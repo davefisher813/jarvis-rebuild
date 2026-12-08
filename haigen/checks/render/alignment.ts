@@ -89,7 +89,7 @@ async function picture(page: Page, findings: Finding[], file: string): Promise<v
       Object.assign(box.style, { position: "fixed", left: `${f.box.x}px`, top: `${f.box.y}px`, width: `${f.box.width}px`, height: `${f.box.height}px`, outline: "2px solid #FF2B3C", zIndex: "99999", pointerEvents: "none" });
       const line = document.createElement("div");
       line.className = "haigen-mark";
-      Object.assign(line.style, { position: "fixed", left: `${f.expect}px`, top: `${f.box.y - 6}px`, width: "0", height: `${f.box.height + 12}px`, borderLeft: "2px dashed #0A84FF", zIndex: "99999", pointerEvents: "none" });
+      Object.assign(line.style, { position: "fixed", left: `${f.expect}px`, top: "0", width: "0", height: "100vh", borderLeft: "2px dashed #0A84FF", zIndex: "99999", pointerEvents: "none" });
       const tag = document.createElement("div");
       tag.className = "haigen-mark";
       tag.textContent = `${f.law}: ${f.detail}`;
@@ -97,8 +97,8 @@ async function picture(page: Page, findings: Finding[], file: string): Promise<v
       document.body.append(box, line, tag);
     }
   }, findings);
-  const top = Math.max(0, Math.min(...findings.map((f) => f.box.y)) - 40);
-  const bottom = Math.max(...findings.map((f) => f.box.y + f.box.height)) + 40;
+  const top = Math.max(0, Math.min(...findings.map((f) => f.box.y)) - 110);
+  const bottom = Math.max(...findings.map((f) => f.box.y + f.box.height)) + 110;
   await page.screenshot({ path: file, clip: { x: 0, y: top, width: 390, height: Math.min(bottom - top, 2400) } });
   await page.evaluate(() => document.querySelectorAll(".haigen-mark").forEach((e) => e.remove()));
 }
