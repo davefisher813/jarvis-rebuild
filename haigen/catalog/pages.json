@@ -1,0 +1,2207 @@
+[
+  {
+    "id": "flow:bigger/BiggerPictureFlow",
+    "kind": "flow",
+    "area": "bigger",
+    "name": "BiggerPictureFlow",
+    "file": "jarvis-app/src/bigger/BiggerPictureFlow.tsx"
+  },
+  {
+    "id": "flow:brain/BrainFlow",
+    "kind": "flow",
+    "area": "brain",
+    "name": "BrainFlow",
+    "file": "jarvis-app/src/brain/BrainFlow.tsx"
+  },
+  {
+    "id": "flow:categories/CategoriesFlow",
+    "kind": "flow",
+    "area": "categories",
+    "name": "CategoriesFlow",
+    "file": "jarvis-app/src/categories/CategoriesFlow.tsx"
+  },
+  {
+    "id": "flow:chat/ChatFlow",
+    "kind": "flow",
+    "area": "chat",
+    "name": "ChatFlow",
+    "file": "jarvis-app/src/chat/ChatFlow.tsx"
+  },
+  {
+    "id": "flow:decisions/DecisionsFlow",
+    "kind": "flow",
+    "area": "decisions",
+    "name": "DecisionsFlow",
+    "file": "jarvis-app/src/decisions/DecisionsFlow.tsx"
+  },
+  {
+    "id": "flow:email/EmailFlow",
+    "kind": "flow",
+    "area": "email",
+    "name": "EmailFlow",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "flow:gym/GymFlow",
+    "kind": "flow",
+    "area": "gym",
+    "name": "GymFlow",
+    "file": "jarvis-app/src/gym/GymFlow.tsx"
+  },
+  {
+    "id": "flow:gym/UploadFlow",
+    "kind": "flow",
+    "area": "gym",
+    "name": "UploadFlow",
+    "file": "jarvis-app/src/gym/UploadFlow.tsx"
+  },
+  {
+    "id": "flow:health/HealthFlow",
+    "kind": "flow",
+    "area": "health",
+    "name": "HealthFlow",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "flow:hub/HubFlow",
+    "kind": "flow",
+    "area": "hub",
+    "name": "HubFlow",
+    "file": "jarvis-app/src/hub/HubFlow.tsx"
+  },
+  {
+    "id": "flow:life/LifeFlow",
+    "kind": "flow",
+    "area": "life",
+    "name": "LifeFlow",
+    "file": "jarvis-app/src/life/LifeFlow.tsx"
+  },
+  {
+    "id": "flow:life/SyllabusUploadFlow",
+    "kind": "flow",
+    "area": "life",
+    "name": "SyllabusUploadFlow",
+    "file": "jarvis-app/src/life/SyllabusUploadFlow.tsx"
+  },
+  {
+    "id": "flow:messages/DeckFlow",
+    "kind": "flow",
+    "area": "messages",
+    "name": "DeckFlow",
+    "file": "jarvis-app/src/messages/DeckFlow.tsx"
+  },
+  {
+    "id": "flow:messages/MessagesFlow",
+    "kind": "flow",
+    "area": "messages",
+    "name": "MessagesFlow",
+    "file": "jarvis-app/src/messages/MessagesFlow.tsx"
+  },
+  {
+    "id": "flow:money/MoneyFlow",
+    "kind": "flow",
+    "area": "money",
+    "name": "MoneyFlow",
+    "file": "jarvis-app/src/money/MoneyFlow.tsx"
+  },
+  {
+    "id": "flow:more/MoreFlow",
+    "kind": "flow",
+    "area": "more",
+    "name": "MoreFlow",
+    "file": "jarvis-app/src/more/MoreFlow.tsx"
+  },
+  {
+    "id": "flow:notes/NotesFlow",
+    "kind": "flow",
+    "area": "notes",
+    "name": "NotesFlow",
+    "file": "jarvis-app/src/notes/NotesFlow.tsx"
+  },
+  {
+    "id": "flow:notifications/NotificationsFlow",
+    "kind": "flow",
+    "area": "notifications",
+    "name": "NotificationsFlow",
+    "file": "jarvis-app/src/notifications/NotificationsFlow.tsx"
+  },
+  {
+    "id": "flow:onboarding/OnboardingFlow",
+    "kind": "flow",
+    "area": "onboarding",
+    "name": "OnboardingFlow",
+    "file": "jarvis-app/src/onboarding/OnboardingFlow.tsx"
+  },
+  {
+    "id": "flow:people/PeopleFlow",
+    "kind": "flow",
+    "area": "people",
+    "name": "PeopleFlow",
+    "file": "jarvis-app/src/people/PeopleFlow.tsx"
+  },
+  {
+    "id": "flow:review/InsightsFlow",
+    "kind": "flow",
+    "area": "review",
+    "name": "InsightsFlow",
+    "file": "jarvis-app/src/review/InsightsFlow.tsx"
+  },
+  {
+    "id": "flow:routine/RoutineFlow",
+    "kind": "flow",
+    "area": "routine",
+    "name": "RoutineFlow",
+    "file": "jarvis-app/src/routine/RoutineFlow.tsx"
+  },
+  {
+    "id": "flow:schedule/ScheduleFlow",
+    "kind": "flow",
+    "area": "schedule",
+    "name": "ScheduleFlow",
+    "file": "jarvis-app/src/schedule/ScheduleFlow.tsx"
+  },
+  {
+    "id": "flow:schedule/ScheduleUploadFlow",
+    "kind": "flow",
+    "area": "schedule",
+    "name": "ScheduleUploadFlow",
+    "file": "jarvis-app/src/schedule/screens/ScheduleUploadFlow.tsx"
+  },
+  {
+    "id": "flow:search/SearchFlow",
+    "kind": "flow",
+    "area": "search",
+    "name": "SearchFlow",
+    "file": "jarvis-app/src/search/SearchFlow.tsx"
+  },
+  {
+    "id": "flow:tasks/RemindersFlow",
+    "kind": "flow",
+    "area": "tasks",
+    "name": "RemindersFlow",
+    "file": "jarvis-app/src/tasks/screens/RemindersFlow.tsx"
+  },
+  {
+    "id": "flow:tasks/TasksFlow",
+    "kind": "flow",
+    "area": "tasks",
+    "name": "TasksFlow",
+    "file": "jarvis-app/src/tasks/TasksFlow.tsx"
+  },
+  {
+    "id": "flow:today/TodayFlow",
+    "kind": "flow",
+    "area": "today",
+    "name": "TodayFlow",
+    "file": "jarvis-app/src/today/TodayFlow.tsx"
+  },
+  {
+    "id": "flow:upnext/FreshStartFlow",
+    "kind": "flow",
+    "area": "upnext",
+    "name": "FreshStartFlow",
+    "file": "jarvis-app/src/upnext/FreshStartFlow.tsx"
+  },
+  {
+    "id": "flow:upnext/UpNextFlow",
+    "kind": "flow",
+    "area": "upnext",
+    "name": "UpNextFlow",
+    "file": "jarvis-app/src/upnext/UpNextFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.ageRule",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.ageRule",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.ateBefore",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.ateBefore",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.callIt",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.callIt",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.doctorReport",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.doctorReport",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.eatingWindows",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.eatingWindows",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.handoff",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.handoff",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.lightsOut",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.lightsOut",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.locker",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.locker",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.medWindow",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.medWindow",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.nightBefore",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.nightBefore",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.pointAtIt",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.pointAtIt",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.refillRunway",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.refillRunway",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.sayItToSomeone",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.sayItToSomeone",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.seasonFeed",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.seasonFeed",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.share",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.share",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.theBag",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.theBag",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.thirdPractice",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.thirdPractice",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.tookIt",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.tookIt",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.twoDaysOff",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.twoDaysOff",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.weekShape",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.weekShape",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:health/HealthFlow.whatTheySee",
+    "kind": "key",
+    "area": "health",
+    "name": "HealthFlow.whatTheySee",
+    "file": "jarvis-app/src/health/HealthFlow.tsx"
+  },
+  {
+    "id": "key:notes/NotesFlow.connections",
+    "kind": "key",
+    "area": "notes",
+    "name": "NotesFlow.connections",
+    "file": "jarvis-app/src/notes/NotesFlow.tsx"
+  },
+  {
+    "id": "key:notes/NotesFlow.createTasks",
+    "kind": "key",
+    "area": "notes",
+    "name": "NotesFlow.createTasks",
+    "file": "jarvis-app/src/notes/NotesFlow.tsx"
+  },
+  {
+    "id": "key:notes/NotesFlow.editor",
+    "kind": "key",
+    "area": "notes",
+    "name": "NotesFlow.editor",
+    "file": "jarvis-app/src/notes/NotesFlow.tsx"
+  },
+  {
+    "id": "key:notes/NotesFlow.linkPicker",
+    "kind": "key",
+    "area": "notes",
+    "name": "NotesFlow.linkPicker",
+    "file": "jarvis-app/src/notes/NotesFlow.tsx"
+  },
+  {
+    "id": "key:notes/NotesFlow.list",
+    "kind": "key",
+    "area": "notes",
+    "name": "NotesFlow.list",
+    "file": "jarvis-app/src/notes/NotesFlow.tsx"
+  },
+  {
+    "id": "key:notes/NotesFlow.page",
+    "kind": "key",
+    "area": "notes",
+    "name": "NotesFlow.page",
+    "file": "jarvis-app/src/notes/NotesFlow.tsx"
+  },
+  {
+    "id": "key:notes/NotesFlow.templates",
+    "kind": "key",
+    "area": "notes",
+    "name": "NotesFlow.templates",
+    "file": "jarvis-app/src/notes/NotesFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.accounts",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.accounts",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.compose",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.compose",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.drafts",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.drafts",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.held",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.held",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.message",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.message",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.outcome",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.outcome",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.paused",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.paused",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.receipt",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.receipt",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.review",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.review",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.reviewList",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.reviewList",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.root",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.root",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.search",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.search",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:email/EmailFlow.waiting",
+    "kind": "kind",
+    "area": "email",
+    "name": "EmailFlow.waiting",
+    "file": "jarvis-app/src/email/EmailFlow.tsx"
+  },
+  {
+    "id": "kind:hub/HubFlow.agent",
+    "kind": "kind",
+    "area": "hub",
+    "name": "HubFlow.agent",
+    "file": "jarvis-app/src/hub/HubFlow.tsx"
+  },
+  {
+    "id": "kind:hub/HubFlow.decision",
+    "kind": "kind",
+    "area": "hub",
+    "name": "HubFlow.decision",
+    "file": "jarvis-app/src/hub/HubFlow.tsx"
+  },
+  {
+    "id": "kind:hub/HubFlow.preview",
+    "kind": "kind",
+    "area": "hub",
+    "name": "HubFlow.preview",
+    "file": "jarvis-app/src/hub/HubFlow.tsx"
+  },
+  {
+    "id": "kind:hub/HubFlow.receipt",
+    "kind": "kind",
+    "area": "hub",
+    "name": "HubFlow.receipt",
+    "file": "jarvis-app/src/hub/HubFlow.tsx"
+  },
+  {
+    "id": "kind:hub/HubFlow.root",
+    "kind": "kind",
+    "area": "hub",
+    "name": "HubFlow.root",
+    "file": "jarvis-app/src/hub/HubFlow.tsx"
+  },
+  {
+    "id": "more:more/about",
+    "kind": "more",
+    "area": "more",
+    "name": "about",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/account",
+    "kind": "more",
+    "area": "more",
+    "name": "account",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/admin",
+    "kind": "more",
+    "area": "more",
+    "name": "admin",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/advanced",
+    "kind": "more",
+    "area": "more",
+    "name": "advanced",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/aicontrol",
+    "kind": "more",
+    "area": "more",
+    "name": "aicontrol",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/appearance",
+    "kind": "more",
+    "area": "more",
+    "name": "appearance",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/backup",
+    "kind": "more",
+    "area": "more",
+    "name": "backup",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/booking",
+    "kind": "more",
+    "area": "more",
+    "name": "booking",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/brainsettings",
+    "kind": "more",
+    "area": "more",
+    "name": "brainsettings",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/categories",
+    "kind": "more",
+    "area": "more",
+    "name": "categories",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/connections",
+    "kind": "more",
+    "area": "more",
+    "name": "connections",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/data",
+    "kind": "more",
+    "area": "more",
+    "name": "data",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/edittabs",
+    "kind": "more",
+    "area": "more",
+    "name": "edittabs",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/emailsections",
+    "kind": "more",
+    "area": "more",
+    "name": "emailsections",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/emailsignatures",
+    "kind": "more",
+    "area": "more",
+    "name": "emailsignatures",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/feedbackstyle",
+    "kind": "more",
+    "area": "more",
+    "name": "feedbackstyle",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/hub",
+    "kind": "more",
+    "area": "more",
+    "name": "hub",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/learned",
+    "kind": "more",
+    "area": "more",
+    "name": "learned",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/learninglab",
+    "kind": "more",
+    "area": "more",
+    "name": "learninglab",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/notifsettings",
+    "kind": "more",
+    "area": "more",
+    "name": "notifsettings",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/privacy",
+    "kind": "more",
+    "area": "more",
+    "name": "privacy",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/profile",
+    "kind": "more",
+    "area": "more",
+    "name": "profile",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/settings",
+    "kind": "more",
+    "area": "more",
+    "name": "settings",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/support",
+    "kind": "more",
+    "area": "more",
+    "name": "support",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/terms",
+    "kind": "more",
+    "area": "more",
+    "name": "terms",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "more:more/training",
+    "kind": "more",
+    "area": "more",
+    "name": "training",
+    "file": "jarvis-app/src/more/MorePage.tsx"
+  },
+  {
+    "id": "screen:categories/CategoriesPage",
+    "kind": "screen",
+    "area": "categories",
+    "name": "CategoriesPage",
+    "file": "jarvis-app/src/categories/screens/CategoriesPage.tsx"
+  },
+  {
+    "id": "screen:categories/CategorySheet",
+    "kind": "screen",
+    "area": "categories",
+    "name": "CategorySheet",
+    "file": "jarvis-app/src/categories/screens/CategorySheet.tsx"
+  },
+  {
+    "id": "screen:health/AgeRuleScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "AgeRuleScreen",
+    "file": "jarvis-app/src/health/screens/AgeRuleScreen.tsx"
+  },
+  {
+    "id": "screen:health/AteBeforeScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "AteBeforeScreen",
+    "file": "jarvis-app/src/health/screens/AteBeforeScreen.tsx"
+  },
+  {
+    "id": "screen:health/CallItScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "CallItScreen",
+    "file": "jarvis-app/src/health/screens/CallItScreen.tsx"
+  },
+  {
+    "id": "screen:health/CheckInScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "CheckInScreen",
+    "file": "jarvis-app/src/health/screens/CheckInScreen.tsx"
+  },
+  {
+    "id": "screen:health/DoctorReportScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "DoctorReportScreen",
+    "file": "jarvis-app/src/health/screens/DoctorReportScreen.tsx"
+  },
+  {
+    "id": "screen:health/DoseTimeline",
+    "kind": "screen",
+    "area": "health",
+    "name": "DoseTimeline",
+    "file": "jarvis-app/src/health/screens/DoseTimeline.tsx"
+  },
+  {
+    "id": "screen:health/EatingWindowsScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "EatingWindowsScreen",
+    "file": "jarvis-app/src/health/screens/EatingWindowsScreen.tsx"
+  },
+  {
+    "id": "screen:health/HandoffScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "HandoffScreen",
+    "file": "jarvis-app/src/health/screens/HandoffScreen.tsx"
+  },
+  {
+    "id": "screen:health/LightsOutScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "LightsOutScreen",
+    "file": "jarvis-app/src/health/screens/LightsOutScreen.tsx"
+  },
+  {
+    "id": "screen:health/LockerScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "LockerScreen",
+    "file": "jarvis-app/src/health/screens/LockerScreen.tsx"
+  },
+  {
+    "id": "screen:health/MealScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "MealScreen",
+    "file": "jarvis-app/src/health/screens/MealScreen.tsx"
+  },
+  {
+    "id": "screen:health/MedicationScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "MedicationScreen",
+    "file": "jarvis-app/src/health/screens/MedicationScreen.tsx"
+  },
+  {
+    "id": "screen:health/MedRows",
+    "kind": "screen",
+    "area": "health",
+    "name": "MedRows",
+    "file": "jarvis-app/src/health/screens/MedRows.tsx"
+  },
+  {
+    "id": "screen:health/MedSheet",
+    "kind": "screen",
+    "area": "health",
+    "name": "MedSheet",
+    "file": "jarvis-app/src/health/screens/MedSheet.tsx"
+  },
+  {
+    "id": "screen:health/MedWindowScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "MedWindowScreen",
+    "file": "jarvis-app/src/health/screens/MedWindowScreen.tsx"
+  },
+  {
+    "id": "screen:health/NightBeforeScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "NightBeforeScreen",
+    "file": "jarvis-app/src/health/screens/NightBeforeScreen.tsx"
+  },
+  {
+    "id": "screen:health/PointAtItScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "PointAtItScreen",
+    "file": "jarvis-app/src/health/screens/PointAtItScreen.tsx"
+  },
+  {
+    "id": "screen:health/RefillRunwayScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "RefillRunwayScreen",
+    "file": "jarvis-app/src/health/screens/RefillRunwayScreen.tsx"
+  },
+  {
+    "id": "screen:health/SayItToSomeoneScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "SayItToSomeoneScreen",
+    "file": "jarvis-app/src/health/screens/SayItToSomeoneScreen.tsx"
+  },
+  {
+    "id": "screen:health/SeasonFeedScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "SeasonFeedScreen",
+    "file": "jarvis-app/src/health/screens/SeasonFeedScreen.tsx"
+  },
+  {
+    "id": "screen:health/ShareLineScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "ShareLineScreen",
+    "file": "jarvis-app/src/health/screens/ShareLineScreen.tsx"
+  },
+  {
+    "id": "screen:health/TheBagScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "TheBagScreen",
+    "file": "jarvis-app/src/health/screens/TheBagScreen.tsx"
+  },
+  {
+    "id": "screen:health/ThirdPracticeScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "ThirdPracticeScreen",
+    "file": "jarvis-app/src/health/screens/ThirdPracticeScreen.tsx"
+  },
+  {
+    "id": "screen:health/TookItScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "TookItScreen",
+    "file": "jarvis-app/src/health/screens/TookItScreen.tsx"
+  },
+  {
+    "id": "screen:health/TwoDaysOffScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "TwoDaysOffScreen",
+    "file": "jarvis-app/src/health/screens/TwoDaysOffScreen.tsx"
+  },
+  {
+    "id": "screen:health/WeekShapeScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "WeekShapeScreen",
+    "file": "jarvis-app/src/health/screens/WeekShapeScreen.tsx"
+  },
+  {
+    "id": "screen:health/WhatTheySeeScreen",
+    "kind": "screen",
+    "area": "health",
+    "name": "WhatTheySeeScreen",
+    "file": "jarvis-app/src/health/screens/WhatTheySeeScreen.tsx"
+  },
+  {
+    "id": "screen:money/BillDetailSheet",
+    "kind": "screen",
+    "area": "money",
+    "name": "BillDetailSheet",
+    "file": "jarvis-app/src/money/screens/BillDetailSheet.tsx"
+  },
+  {
+    "id": "screen:money/HistoryList",
+    "kind": "screen",
+    "area": "money",
+    "name": "HistoryList",
+    "file": "jarvis-app/src/money/screens/HistoryList.tsx"
+  },
+  {
+    "id": "screen:money/MatchesCard",
+    "kind": "screen",
+    "area": "money",
+    "name": "MatchesCard",
+    "file": "jarvis-app/src/money/screens/MatchesCard.tsx"
+  },
+  {
+    "id": "screen:money/ReceiptDetailSheet",
+    "kind": "screen",
+    "area": "money",
+    "name": "ReceiptDetailSheet",
+    "file": "jarvis-app/src/money/screens/ReceiptDetailSheet.tsx"
+  },
+  {
+    "id": "screen:money/ReceiptSheet",
+    "kind": "screen",
+    "area": "money",
+    "name": "ReceiptSheet",
+    "file": "jarvis-app/src/money/screens/ReceiptSheet.tsx"
+  },
+  {
+    "id": "screen:money/ReceiptsSection",
+    "kind": "screen",
+    "area": "money",
+    "name": "ReceiptsSection",
+    "file": "jarvis-app/src/money/screens/ReceiptsSection.tsx"
+  },
+  {
+    "id": "screen:money/TrackerScreen",
+    "kind": "screen",
+    "area": "money",
+    "name": "TrackerScreen",
+    "file": "jarvis-app/src/money/screens/TrackerScreen.tsx"
+  },
+  {
+    "id": "screen:notes/AISheet",
+    "kind": "screen",
+    "area": "notes",
+    "name": "AISheet",
+    "file": "jarvis-app/src/notes/screens/AISheet.tsx"
+  },
+  {
+    "id": "screen:notes/Connections",
+    "kind": "screen",
+    "area": "notes",
+    "name": "Connections",
+    "file": "jarvis-app/src/notes/screens/Connections.tsx"
+  },
+  {
+    "id": "screen:notes/CreateTasks",
+    "kind": "screen",
+    "area": "notes",
+    "name": "CreateTasks",
+    "file": "jarvis-app/src/notes/screens/CreateTasks.tsx"
+  },
+  {
+    "id": "screen:notes/ExportSheet",
+    "kind": "screen",
+    "area": "notes",
+    "name": "ExportSheet",
+    "file": "jarvis-app/src/notes/screens/ExportSheet.tsx"
+  },
+  {
+    "id": "screen:notes/LinkPicker",
+    "kind": "screen",
+    "area": "notes",
+    "name": "LinkPicker",
+    "file": "jarvis-app/src/notes/screens/LinkPicker.tsx"
+  },
+  {
+    "id": "screen:notes/NoteEditor",
+    "kind": "screen",
+    "area": "notes",
+    "name": "NoteEditor",
+    "file": "jarvis-app/src/notes/screens/NoteEditor.tsx"
+  },
+  {
+    "id": "screen:notes/NotesList",
+    "kind": "screen",
+    "area": "notes",
+    "name": "NotesList",
+    "file": "jarvis-app/src/notes/screens/NotesList.tsx"
+  },
+  {
+    "id": "screen:notes/QuickAppendSheet",
+    "kind": "screen",
+    "area": "notes",
+    "name": "QuickAppendSheet",
+    "file": "jarvis-app/src/notes/screens/QuickAppendSheet.tsx"
+  },
+  {
+    "id": "screen:notes/QuickCreateSheet",
+    "kind": "screen",
+    "area": "notes",
+    "name": "QuickCreateSheet",
+    "file": "jarvis-app/src/notes/screens/QuickCreateSheet.tsx"
+  },
+  {
+    "id": "screen:notes/Templates",
+    "kind": "screen",
+    "area": "notes",
+    "name": "Templates",
+    "file": "jarvis-app/src/notes/screens/Templates.tsx"
+  },
+  {
+    "id": "screen:people/PeopleListPage",
+    "kind": "screen",
+    "area": "people",
+    "name": "PeopleListPage",
+    "file": "jarvis-app/src/people/screens/PeopleListPage.tsx"
+  },
+  {
+    "id": "screen:people/PersonDetail",
+    "kind": "screen",
+    "area": "people",
+    "name": "PersonDetail",
+    "file": "jarvis-app/src/people/screens/PersonDetail.tsx"
+  },
+  {
+    "id": "screen:people/PersonSheet",
+    "kind": "screen",
+    "area": "people",
+    "name": "PersonSheet",
+    "file": "jarvis-app/src/people/screens/PersonSheet.tsx"
+  },
+  {
+    "id": "screen:schedule/AnytimeRow",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "AnytimeRow",
+    "file": "jarvis-app/src/schedule/screens/AnytimeRow.tsx"
+  },
+  {
+    "id": "screen:schedule/BlockSheet",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "BlockSheet",
+    "file": "jarvis-app/src/schedule/screens/BlockSheet.tsx"
+  },
+  {
+    "id": "screen:schedule/ConflictSheet",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "ConflictSheet",
+    "file": "jarvis-app/src/schedule/screens/ConflictSheet.tsx"
+  },
+  {
+    "id": "screen:schedule/DayRow",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "DayRow",
+    "file": "jarvis-app/src/schedule/screens/DayRow.tsx"
+  },
+  {
+    "id": "screen:schedule/EventDetailPage",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "EventDetailPage",
+    "file": "jarvis-app/src/schedule/screens/EventDetailPage.tsx"
+  },
+  {
+    "id": "screen:schedule/EventSheet",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "EventSheet",
+    "file": "jarvis-app/src/schedule/screens/EventSheet.tsx"
+  },
+  {
+    "id": "screen:schedule/GapSheet",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "GapSheet",
+    "file": "jarvis-app/src/schedule/screens/GapSheet.tsx"
+  },
+  {
+    "id": "screen:schedule/HeldTasks",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "HeldTasks",
+    "file": "jarvis-app/src/schedule/screens/HeldTasks.tsx"
+  },
+  {
+    "id": "screen:schedule/LockedRow",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "LockedRow",
+    "file": "jarvis-app/src/schedule/screens/LockedRow.tsx"
+  },
+  {
+    "id": "screen:schedule/OverlapSheet",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "OverlapSheet",
+    "file": "jarvis-app/src/schedule/screens/OverlapSheet.tsx"
+  },
+  {
+    "id": "screen:schedule/PlanDaySheet",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "PlanDaySheet",
+    "file": "jarvis-app/src/schedule/screens/PlanDaySheet.tsx"
+  },
+  {
+    "id": "screen:schedule/PlanStrip",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "PlanStrip",
+    "file": "jarvis-app/src/schedule/screens/PlanStrip.tsx"
+  },
+  {
+    "id": "screen:schedule/ProposedRow",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "ProposedRow",
+    "file": "jarvis-app/src/schedule/screens/ProposedRow.tsx"
+  },
+  {
+    "id": "screen:schedule/RetimeSheet",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "RetimeSheet",
+    "file": "jarvis-app/src/schedule/screens/RetimeSheet.tsx"
+  },
+  {
+    "id": "screen:schedule/rowChip",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "rowChip",
+    "file": "jarvis-app/src/schedule/screens/rowChip.tsx"
+  },
+  {
+    "id": "screen:schedule/SchedulePage",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "SchedulePage",
+    "file": "jarvis-app/src/schedule/screens/SchedulePage.tsx"
+  },
+  {
+    "id": "screen:schedule/ScheduleUploadFlow",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "ScheduleUploadFlow",
+    "file": "jarvis-app/src/schedule/screens/ScheduleUploadFlow.tsx"
+  },
+  {
+    "id": "screen:schedule/SkippedBlocks",
+    "kind": "screen",
+    "area": "schedule",
+    "name": "SkippedBlocks",
+    "file": "jarvis-app/src/schedule/screens/SkippedBlocks.tsx"
+  },
+  {
+    "id": "screen:screens/SetNewPassword",
+    "kind": "screen",
+    "area": "screens",
+    "name": "SetNewPassword",
+    "file": "jarvis-app/src/screens/SetNewPassword.tsx"
+  },
+  {
+    "id": "screen:screens/SignIn",
+    "kind": "screen",
+    "area": "screens",
+    "name": "SignIn",
+    "file": "jarvis-app/src/screens/SignIn.tsx"
+  },
+  {
+    "id": "screen:tasks/ContextPromptSheet",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "ContextPromptSheet",
+    "file": "jarvis-app/src/tasks/screens/ContextPromptSheet.tsx"
+  },
+  {
+    "id": "screen:tasks/LinkedItemSheet",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "LinkedItemSheet",
+    "file": "jarvis-app/src/tasks/screens/LinkedItemSheet.tsx"
+  },
+  {
+    "id": "screen:tasks/ReminderDetailSheet",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "ReminderDetailSheet",
+    "file": "jarvis-app/src/tasks/screens/ReminderDetailSheet.tsx"
+  },
+  {
+    "id": "screen:tasks/ReminderSettingsSheet",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "ReminderSettingsSheet",
+    "file": "jarvis-app/src/tasks/screens/ReminderSettingsSheet.tsx"
+  },
+  {
+    "id": "screen:tasks/RemindersFlow",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "RemindersFlow",
+    "file": "jarvis-app/src/tasks/screens/RemindersFlow.tsx"
+  },
+  {
+    "id": "screen:tasks/ReminderSheet",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "ReminderSheet",
+    "file": "jarvis-app/src/tasks/screens/ReminderSheet.tsx"
+  },
+  {
+    "id": "screen:tasks/RemindersPage",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "RemindersPage",
+    "file": "jarvis-app/src/tasks/screens/RemindersPage.tsx"
+  },
+  {
+    "id": "screen:tasks/RitualSheet",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "RitualSheet",
+    "file": "jarvis-app/src/tasks/screens/RitualSheet.tsx"
+  },
+  {
+    "id": "screen:tasks/SnoozeSheet",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "SnoozeSheet",
+    "file": "jarvis-app/src/tasks/screens/SnoozeSheet.tsx"
+  },
+  {
+    "id": "screen:tasks/StartCard",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "StartCard",
+    "file": "jarvis-app/src/tasks/screens/StartCard.tsx"
+  },
+  {
+    "id": "screen:tasks/StartScreen",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "StartScreen",
+    "file": "jarvis-app/src/tasks/screens/StartScreen.tsx"
+  },
+  {
+    "id": "screen:tasks/TaskSheet",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "TaskSheet",
+    "file": "jarvis-app/src/tasks/screens/TaskSheet.tsx"
+  },
+  {
+    "id": "screen:tasks/TasksPage",
+    "kind": "screen",
+    "area": "tasks",
+    "name": "TasksPage",
+    "file": "jarvis-app/src/tasks/screens/TasksPage.tsx"
+  },
+  {
+    "id": "sheet:admin/AdminPanel",
+    "kind": "sheet",
+    "area": "admin",
+    "name": "AdminPanel",
+    "file": "jarvis-app/src/admin/AdminPanel.tsx"
+  },
+  {
+    "id": "sheet:ai/FileAsSheet",
+    "kind": "sheet",
+    "area": "ai",
+    "name": "FileAsSheet",
+    "file": "jarvis-app/src/ai/FileAsSheet.tsx"
+  },
+  {
+    "id": "sheet:ai/FilingSheet",
+    "kind": "sheet",
+    "area": "ai",
+    "name": "FilingSheet",
+    "file": "jarvis-app/src/ai/FilingSheet.tsx"
+  },
+  {
+    "id": "sheet:ai/WhoIsThisSheet",
+    "kind": "sheet",
+    "area": "ai",
+    "name": "WhoIsThisSheet",
+    "file": "jarvis-app/src/ai/WhoIsThisSheet.tsx"
+  },
+  {
+    "id": "sheet:bigger/BiggerPictureFlow",
+    "kind": "sheet",
+    "area": "bigger",
+    "name": "BiggerPictureFlow",
+    "file": "jarvis-app/src/bigger/BiggerPictureFlow.tsx"
+  },
+  {
+    "id": "sheet:bigger/GoalDetailPage",
+    "kind": "sheet",
+    "area": "bigger",
+    "name": "GoalDetailPage",
+    "file": "jarvis-app/src/bigger/GoalDetailPage.tsx"
+  },
+  {
+    "id": "sheet:bigger/RemoveSavingsSheet",
+    "kind": "sheet",
+    "area": "bigger",
+    "name": "RemoveSavingsSheet",
+    "file": "jarvis-app/src/bigger/RemoveSavingsSheet.tsx"
+  },
+  {
+    "id": "sheet:booking/CancelBookingSheet",
+    "kind": "sheet",
+    "area": "booking",
+    "name": "CancelBookingSheet",
+    "file": "jarvis-app/src/booking/CancelBookingSheet.tsx"
+  },
+  {
+    "id": "sheet:booking/DayOffSheet",
+    "kind": "sheet",
+    "area": "booking",
+    "name": "DayOffSheet",
+    "file": "jarvis-app/src/booking/DayOffSheet.tsx"
+  },
+  {
+    "id": "sheet:brain/BrainDocPage",
+    "kind": "sheet",
+    "area": "brain",
+    "name": "BrainDocPage",
+    "file": "jarvis-app/src/brain/docs/BrainDocPage.tsx"
+  },
+  {
+    "id": "sheet:brain/HealthBody",
+    "kind": "sheet",
+    "area": "brain",
+    "name": "HealthBody",
+    "file": "jarvis-app/src/brain/HealthBody.tsx"
+  },
+  {
+    "id": "sheet:brain/MemorySheet",
+    "kind": "sheet",
+    "area": "brain",
+    "name": "MemorySheet",
+    "file": "jarvis-app/src/brain/manual/MemorySheet.tsx"
+  },
+  {
+    "id": "sheet:brain/ReadinessSheet",
+    "kind": "sheet",
+    "area": "brain",
+    "name": "ReadinessSheet",
+    "file": "jarvis-app/src/brain/strands/ReadinessSheet.tsx"
+  },
+  {
+    "id": "sheet:brain/RowSheet",
+    "kind": "sheet",
+    "area": "brain",
+    "name": "RowSheet",
+    "file": "jarvis-app/src/brain/RowSheet.tsx"
+  },
+  {
+    "id": "sheet:brain/StrandsPage",
+    "kind": "sheet",
+    "area": "brain",
+    "name": "StrandsPage",
+    "file": "jarvis-app/src/brain/strands/StrandsPage.tsx"
+  },
+  {
+    "id": "sheet:brain/TriageScreen",
+    "kind": "sheet",
+    "area": "brain",
+    "name": "TriageScreen",
+    "file": "jarvis-app/src/brain/manual/TriageScreen.tsx"
+  },
+  {
+    "id": "sheet:capture/QuickCapture",
+    "kind": "sheet",
+    "area": "capture",
+    "name": "QuickCapture",
+    "file": "jarvis-app/src/capture/QuickCapture.tsx"
+  },
+  {
+    "id": "sheet:capture/SaySheet",
+    "kind": "sheet",
+    "area": "capture",
+    "name": "SaySheet",
+    "file": "jarvis-app/src/capture/SaySheet.tsx"
+  },
+  {
+    "id": "sheet:categories/CategorySheet",
+    "kind": "sheet",
+    "area": "categories",
+    "name": "CategorySheet",
+    "file": "jarvis-app/src/categories/screens/CategorySheet.tsx"
+  },
+  {
+    "id": "sheet:connections/ConnectionsPage",
+    "kind": "sheet",
+    "area": "connections",
+    "name": "ConnectionsPage",
+    "file": "jarvis-app/src/connections/ConnectionsPage.tsx"
+  },
+  {
+    "id": "sheet:decisions/DecisionCaptureSheet",
+    "kind": "sheet",
+    "area": "decisions",
+    "name": "DecisionCaptureSheet",
+    "file": "jarvis-app/src/decisions/DecisionCaptureSheet.tsx"
+  },
+  {
+    "id": "sheet:email/AccountStatusSheet",
+    "kind": "sheet",
+    "area": "email",
+    "name": "AccountStatusSheet",
+    "file": "jarvis-app/src/email/AccountStatusSheet.tsx"
+  },
+  {
+    "id": "sheet:email/CaptureSheet",
+    "kind": "sheet",
+    "area": "email",
+    "name": "CaptureSheet",
+    "file": "jarvis-app/src/email/CaptureSheet.tsx"
+  },
+  {
+    "id": "sheet:email/ComposeScreen",
+    "kind": "sheet",
+    "area": "email",
+    "name": "ComposeScreen",
+    "file": "jarvis-app/src/email/ComposeScreen.tsx"
+  },
+  {
+    "id": "sheet:email/ContactSheet",
+    "kind": "sheet",
+    "area": "email",
+    "name": "ContactSheet",
+    "file": "jarvis-app/src/email/ContactSheet.tsx"
+  },
+  {
+    "id": "sheet:email/HeldSendScreen",
+    "kind": "sheet",
+    "area": "email",
+    "name": "HeldSendScreen",
+    "file": "jarvis-app/src/email/HeldSendScreen.tsx"
+  },
+  {
+    "id": "sheet:email/MessageScreen",
+    "kind": "sheet",
+    "area": "email",
+    "name": "MessageScreen",
+    "file": "jarvis-app/src/email/MessageScreen.tsx"
+  },
+  {
+    "id": "sheet:email/SectionWhySheet",
+    "kind": "sheet",
+    "area": "email",
+    "name": "SectionWhySheet",
+    "file": "jarvis-app/src/email/SectionWhySheet.tsx"
+  },
+  {
+    "id": "sheet:email/SendOutcomeScreen",
+    "kind": "sheet",
+    "area": "email",
+    "name": "SendOutcomeScreen",
+    "file": "jarvis-app/src/email/SendOutcomeScreen.tsx"
+  },
+  {
+    "id": "sheet:email/SendReviewScreen",
+    "kind": "sheet",
+    "area": "email",
+    "name": "SendReviewScreen",
+    "file": "jarvis-app/src/email/SendReviewScreen.tsx"
+  },
+  {
+    "id": "sheet:email/SignatureSheet",
+    "kind": "sheet",
+    "area": "email",
+    "name": "SignatureSheet",
+    "file": "jarvis-app/src/email/SignatureSheet.tsx"
+  },
+  {
+    "id": "sheet:email/WaitingDetail",
+    "kind": "sheet",
+    "area": "email",
+    "name": "WaitingDetail",
+    "file": "jarvis-app/src/email/WaitingDetail.tsx"
+  },
+  {
+    "id": "sheet:email/WhySectionSheet",
+    "kind": "sheet",
+    "area": "email",
+    "name": "WhySectionSheet",
+    "file": "jarvis-app/src/email/WhySectionSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/ActionSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "ActionSheet",
+    "file": "jarvis-app/src/gym/ActionSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/BatchSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "BatchSheet",
+    "file": "jarvis-app/src/gym/BatchSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/ClassifySheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "ClassifySheet",
+    "file": "jarvis-app/src/gym/ClassifySheet.tsx"
+  },
+  {
+    "id": "sheet:gym/DeleteExerciseSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "DeleteExerciseSheet",
+    "file": "jarvis-app/src/gym/DeleteExerciseSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/DuplicateReview",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "DuplicateReview",
+    "file": "jarvis-app/src/gym/DuplicateReview.tsx"
+  },
+  {
+    "id": "sheet:gym/ExerciseSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "ExerciseSheet",
+    "file": "jarvis-app/src/gym/ExerciseSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/FitSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "FitSheet",
+    "file": "jarvis-app/src/gym/FitSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/GymFlow",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "GymFlow",
+    "file": "jarvis-app/src/gym/GymFlow.tsx"
+  },
+  {
+    "id": "sheet:gym/HowSuggestionsSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "HowSuggestionsSheet",
+    "file": "jarvis-app/src/gym/HowSuggestionsSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/LibraryPage",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "LibraryPage",
+    "file": "jarvis-app/src/gym/LibraryPage.tsx"
+  },
+  {
+    "id": "sheet:gym/LibraryPickSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "LibraryPickSheet",
+    "file": "jarvis-app/src/gym/LibraryPickSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/LiftGoalSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "LiftGoalSheet",
+    "file": "jarvis-app/src/gym/LiftGoalSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/LoadSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "LoadSheet",
+    "file": "jarvis-app/src/gym/LoadSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/MetricGoalSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "MetricGoalSheet",
+    "file": "jarvis-app/src/gym/MetricGoalSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/MetricsCard",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "MetricsCard",
+    "file": "jarvis-app/src/gym/MetricsCard.tsx"
+  },
+  {
+    "id": "sheet:gym/MusclePickSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "MusclePickSheet",
+    "file": "jarvis-app/src/gym/MusclePickSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/PlateSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "PlateSheet",
+    "file": "jarvis-app/src/gym/PlateSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/ProgramSuggestSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "ProgramSuggestSheet",
+    "file": "jarvis-app/src/gym/ProgramSuggestSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/ReceiptSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "ReceiptSheet",
+    "file": "jarvis-app/src/gym/ReceiptSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/SetSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "SetSheet",
+    "file": "jarvis-app/src/gym/SetSheet.tsx"
+  },
+  {
+    "id": "sheet:gym/UploadFlow",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "UploadFlow",
+    "file": "jarvis-app/src/gym/UploadFlow.tsx"
+  },
+  {
+    "id": "sheet:gym/VoiceSetSheet",
+    "kind": "sheet",
+    "area": "gym",
+    "name": "VoiceSetSheet",
+    "file": "jarvis-app/src/gym/VoiceSetSheet.tsx"
+  },
+  {
+    "id": "sheet:health/HandoffScreen",
+    "kind": "sheet",
+    "area": "health",
+    "name": "HandoffScreen",
+    "file": "jarvis-app/src/health/screens/HandoffScreen.tsx"
+  },
+  {
+    "id": "sheet:health/MedSheet",
+    "kind": "sheet",
+    "area": "health",
+    "name": "MedSheet",
+    "file": "jarvis-app/src/health/screens/MedSheet.tsx"
+  },
+  {
+    "id": "sheet:health/SeasonFeedScreen",
+    "kind": "sheet",
+    "area": "health",
+    "name": "SeasonFeedScreen",
+    "file": "jarvis-app/src/health/screens/SeasonFeedScreen.tsx"
+  },
+  {
+    "id": "sheet:hub/DecisionSheet",
+    "kind": "sheet",
+    "area": "hub",
+    "name": "DecisionSheet",
+    "file": "jarvis-app/src/hub/DecisionSheet.tsx"
+  },
+  {
+    "id": "sheet:hub/sheets",
+    "kind": "sheet",
+    "area": "hub",
+    "name": "sheets",
+    "file": "jarvis-app/src/hub/sheets.tsx"
+  },
+  {
+    "id": "sheet:insights/AssignMusclesSheet",
+    "kind": "sheet",
+    "area": "insights",
+    "name": "AssignMusclesSheet",
+    "file": "jarvis-app/src/insights/AssignMusclesSheet.tsx"
+  },
+  {
+    "id": "sheet:insights/ExportSheet",
+    "kind": "sheet",
+    "area": "insights",
+    "name": "ExportSheet",
+    "file": "jarvis-app/src/insights/ExportSheet.tsx"
+  },
+  {
+    "id": "sheet:life/GoalSheet",
+    "kind": "sheet",
+    "area": "life",
+    "name": "GoalSheet",
+    "file": "jarvis-app/src/life/GoalSheet.tsx"
+  },
+  {
+    "id": "sheet:life/SyllabusUploadFlow",
+    "kind": "sheet",
+    "area": "life",
+    "name": "SyllabusUploadFlow",
+    "file": "jarvis-app/src/life/SyllabusUploadFlow.tsx"
+  },
+  {
+    "id": "sheet:messages/DemoMail",
+    "kind": "sheet",
+    "area": "messages",
+    "name": "DemoMail",
+    "file": "jarvis-app/src/messages/DemoMail.tsx"
+  },
+  {
+    "id": "sheet:messages/EvidenceChip",
+    "kind": "sheet",
+    "area": "messages",
+    "name": "EvidenceChip",
+    "file": "jarvis-app/src/messages/EvidenceChip.tsx"
+  },
+  {
+    "id": "sheet:messages/LaterSheet",
+    "kind": "sheet",
+    "area": "messages",
+    "name": "LaterSheet",
+    "file": "jarvis-app/src/messages/LaterSheet.tsx"
+  },
+  {
+    "id": "sheet:messages/MailMoreSheet",
+    "kind": "sheet",
+    "area": "messages",
+    "name": "MailMoreSheet",
+    "file": "jarvis-app/src/messages/MailMoreSheet.tsx"
+  },
+  {
+    "id": "sheet:messages/WindowsSheet",
+    "kind": "sheet",
+    "area": "messages",
+    "name": "WindowsSheet",
+    "file": "jarvis-app/src/messages/WindowsSheet.tsx"
+  },
+  {
+    "id": "sheet:money/BillDetailSheet",
+    "kind": "sheet",
+    "area": "money",
+    "name": "BillDetailSheet",
+    "file": "jarvis-app/src/money/screens/BillDetailSheet.tsx"
+  },
+  {
+    "id": "sheet:money/BillSheet",
+    "kind": "sheet",
+    "area": "money",
+    "name": "BillSheet",
+    "file": "jarvis-app/src/money/BillSheet.tsx"
+  },
+  {
+    "id": "sheet:money/MoneyFlow",
+    "kind": "sheet",
+    "area": "money",
+    "name": "MoneyFlow",
+    "file": "jarvis-app/src/money/MoneyFlow.tsx"
+  },
+  {
+    "id": "sheet:money/ReceiptDetailSheet",
+    "kind": "sheet",
+    "area": "money",
+    "name": "ReceiptDetailSheet",
+    "file": "jarvis-app/src/money/screens/ReceiptDetailSheet.tsx"
+  },
+  {
+    "id": "sheet:money/ReceiptSheet",
+    "kind": "sheet",
+    "area": "money",
+    "name": "ReceiptSheet",
+    "file": "jarvis-app/src/money/screens/ReceiptSheet.tsx"
+  },
+  {
+    "id": "sheet:money/TrackerScreen",
+    "kind": "sheet",
+    "area": "money",
+    "name": "TrackerScreen",
+    "file": "jarvis-app/src/money/screens/TrackerScreen.tsx"
+  },
+  {
+    "id": "sheet:money/useMarkBillPaid",
+    "kind": "sheet",
+    "area": "money",
+    "name": "useMarkBillPaid",
+    "file": "jarvis-app/src/money/useMarkBillPaid.tsx"
+  },
+  {
+    "id": "sheet:notes/AISheet",
+    "kind": "sheet",
+    "area": "notes",
+    "name": "AISheet",
+    "file": "jarvis-app/src/notes/screens/AISheet.tsx"
+  },
+  {
+    "id": "sheet:notes/ExportSheet",
+    "kind": "sheet",
+    "area": "notes",
+    "name": "ExportSheet",
+    "file": "jarvis-app/src/notes/screens/ExportSheet.tsx"
+  },
+  {
+    "id": "sheet:notes/ImportReview",
+    "kind": "sheet",
+    "area": "notes",
+    "name": "ImportReview",
+    "file": "jarvis-app/src/notes/pages/ImportReview.tsx"
+  },
+  {
+    "id": "sheet:notes/NoteEditor",
+    "kind": "sheet",
+    "area": "notes",
+    "name": "NoteEditor",
+    "file": "jarvis-app/src/notes/screens/NoteEditor.tsx"
+  },
+  {
+    "id": "sheet:notes/NotesFlow",
+    "kind": "sheet",
+    "area": "notes",
+    "name": "NotesFlow",
+    "file": "jarvis-app/src/notes/NotesFlow.tsx"
+  },
+  {
+    "id": "sheet:notes/PageScreen",
+    "kind": "sheet",
+    "area": "notes",
+    "name": "PageScreen",
+    "file": "jarvis-app/src/notes/pages/PageScreen.tsx"
+  },
+  {
+    "id": "sheet:notes/PageSheets",
+    "kind": "sheet",
+    "area": "notes",
+    "name": "PageSheets",
+    "file": "jarvis-app/src/notes/pages/PageSheets.tsx"
+  },
+  {
+    "id": "sheet:notes/QuickAppendSheet",
+    "kind": "sheet",
+    "area": "notes",
+    "name": "QuickAppendSheet",
+    "file": "jarvis-app/src/notes/screens/QuickAppendSheet.tsx"
+  },
+  {
+    "id": "sheet:notes/QuickCreateSheet",
+    "kind": "sheet",
+    "area": "notes",
+    "name": "QuickCreateSheet",
+    "file": "jarvis-app/src/notes/screens/QuickCreateSheet.tsx"
+  },
+  {
+    "id": "sheet:people/CallPrepSheet",
+    "kind": "sheet",
+    "area": "people",
+    "name": "CallPrepSheet",
+    "file": "jarvis-app/src/people/CallPrepSheet.tsx"
+  },
+  {
+    "id": "sheet:people/MessageDraftSheet",
+    "kind": "sheet",
+    "area": "people",
+    "name": "MessageDraftSheet",
+    "file": "jarvis-app/src/people/MessageDraftSheet.tsx"
+  },
+  {
+    "id": "sheet:people/PeopleFlow",
+    "kind": "sheet",
+    "area": "people",
+    "name": "PeopleFlow",
+    "file": "jarvis-app/src/people/PeopleFlow.tsx"
+  },
+  {
+    "id": "sheet:people/PersonSheet",
+    "kind": "sheet",
+    "area": "people",
+    "name": "PersonSheet",
+    "file": "jarvis-app/src/people/screens/PersonSheet.tsx"
+  },
+  {
+    "id": "sheet:projects/ProjectSheet",
+    "kind": "sheet",
+    "area": "projects",
+    "name": "ProjectSheet",
+    "file": "jarvis-app/src/projects/ProjectSheet.tsx"
+  },
+  {
+    "id": "sheet:routine/DeleteBlockSheet",
+    "kind": "sheet",
+    "area": "routine",
+    "name": "DeleteBlockSheet",
+    "file": "jarvis-app/src/routine/DeleteBlockSheet.tsx"
+  },
+  {
+    "id": "sheet:routine/RoutineFlow",
+    "kind": "sheet",
+    "area": "routine",
+    "name": "RoutineFlow",
+    "file": "jarvis-app/src/routine/RoutineFlow.tsx"
+  },
+  {
+    "id": "sheet:schedule/BlockSheet",
+    "kind": "sheet",
+    "area": "schedule",
+    "name": "BlockSheet",
+    "file": "jarvis-app/src/schedule/screens/BlockSheet.tsx"
+  },
+  {
+    "id": "sheet:schedule/ConflictSheet",
+    "kind": "sheet",
+    "area": "schedule",
+    "name": "ConflictSheet",
+    "file": "jarvis-app/src/schedule/screens/ConflictSheet.tsx"
+  },
+  {
+    "id": "sheet:schedule/EventSheet",
+    "kind": "sheet",
+    "area": "schedule",
+    "name": "EventSheet",
+    "file": "jarvis-app/src/schedule/screens/EventSheet.tsx"
+  },
+  {
+    "id": "sheet:schedule/GapSheet",
+    "kind": "sheet",
+    "area": "schedule",
+    "name": "GapSheet",
+    "file": "jarvis-app/src/schedule/screens/GapSheet.tsx"
+  },
+  {
+    "id": "sheet:schedule/OverlapSheet",
+    "kind": "sheet",
+    "area": "schedule",
+    "name": "OverlapSheet",
+    "file": "jarvis-app/src/schedule/screens/OverlapSheet.tsx"
+  },
+  {
+    "id": "sheet:schedule/PlanDaySheet",
+    "kind": "sheet",
+    "area": "schedule",
+    "name": "PlanDaySheet",
+    "file": "jarvis-app/src/schedule/screens/PlanDaySheet.tsx"
+  },
+  {
+    "id": "sheet:schedule/RetimeSheet",
+    "kind": "sheet",
+    "area": "schedule",
+    "name": "RetimeSheet",
+    "file": "jarvis-app/src/schedule/screens/RetimeSheet.tsx"
+  },
+  {
+    "id": "sheet:schedule/ScheduleFlow",
+    "kind": "sheet",
+    "area": "schedule",
+    "name": "ScheduleFlow",
+    "file": "jarvis-app/src/schedule/ScheduleFlow.tsx"
+  },
+  {
+    "id": "sheet:schedule/ScheduleUploadFlow",
+    "kind": "sheet",
+    "area": "schedule",
+    "name": "ScheduleUploadFlow",
+    "file": "jarvis-app/src/schedule/screens/ScheduleUploadFlow.tsx"
+  },
+  {
+    "id": "sheet:screens/SetNewPassword",
+    "kind": "sheet",
+    "area": "screens",
+    "name": "SetNewPassword",
+    "file": "jarvis-app/src/screens/SetNewPassword.tsx"
+  },
+  {
+    "id": "sheet:screens/SignIn",
+    "kind": "sheet",
+    "area": "screens",
+    "name": "SignIn",
+    "file": "jarvis-app/src/screens/SignIn.tsx"
+  },
+  {
+    "id": "sheet:settings/ChangePasswordSheet",
+    "kind": "sheet",
+    "area": "settings",
+    "name": "ChangePasswordSheet",
+    "file": "jarvis-app/src/settings/ChangePasswordSheet.tsx"
+  },
+  {
+    "id": "sheet:settings/FeedbackSheet",
+    "kind": "sheet",
+    "area": "settings",
+    "name": "FeedbackSheet",
+    "file": "jarvis-app/src/settings/FeedbackSheet.tsx"
+  },
+  {
+    "id": "sheet:settings/ProfilePage",
+    "kind": "sheet",
+    "area": "settings",
+    "name": "ProfilePage",
+    "file": "jarvis-app/src/settings/ProfilePage.tsx"
+  },
+  {
+    "id": "sheet:shared/FormSheet",
+    "kind": "sheet",
+    "area": "shared",
+    "name": "FormSheet",
+    "file": "jarvis-app/src/shared/FormSheet.tsx"
+  },
+  {
+    "id": "sheet:shared/OptionsSheet",
+    "kind": "sheet",
+    "area": "shared",
+    "name": "OptionsSheet",
+    "file": "jarvis-app/src/shared/OptionsSheet.tsx"
+  },
+  {
+    "id": "sheet:shared/RowActionSheet",
+    "kind": "sheet",
+    "area": "shared",
+    "name": "RowActionSheet",
+    "file": "jarvis-app/src/shared/RowActionSheet.tsx"
+  },
+  {
+    "id": "sheet:shared/SheetBar",
+    "kind": "sheet",
+    "area": "shared",
+    "name": "SheetBar",
+    "file": "jarvis-app/src/shared/SheetBar.tsx"
+  },
+  {
+    "id": "sheet:tasks/ContextPromptSheet",
+    "kind": "sheet",
+    "area": "tasks",
+    "name": "ContextPromptSheet",
+    "file": "jarvis-app/src/tasks/screens/ContextPromptSheet.tsx"
+  },
+  {
+    "id": "sheet:tasks/LinkedItemSheet",
+    "kind": "sheet",
+    "area": "tasks",
+    "name": "LinkedItemSheet",
+    "file": "jarvis-app/src/tasks/screens/LinkedItemSheet.tsx"
+  },
+  {
+    "id": "sheet:tasks/ReminderDetailSheet",
+    "kind": "sheet",
+    "area": "tasks",
+    "name": "ReminderDetailSheet",
+    "file": "jarvis-app/src/tasks/screens/ReminderDetailSheet.tsx"
+  },
+  {
+    "id": "sheet:tasks/ReminderSettingsSheet",
+    "kind": "sheet",
+    "area": "tasks",
+    "name": "ReminderSettingsSheet",
+    "file": "jarvis-app/src/tasks/screens/ReminderSettingsSheet.tsx"
+  },
+  {
+    "id": "sheet:tasks/ReminderSheet",
+    "kind": "sheet",
+    "area": "tasks",
+    "name": "ReminderSheet",
+    "file": "jarvis-app/src/tasks/screens/ReminderSheet.tsx"
+  },
+  {
+    "id": "sheet:tasks/RitualSheet",
+    "kind": "sheet",
+    "area": "tasks",
+    "name": "RitualSheet",
+    "file": "jarvis-app/src/tasks/screens/RitualSheet.tsx"
+  },
+  {
+    "id": "sheet:tasks/SnoozeSheet",
+    "kind": "sheet",
+    "area": "tasks",
+    "name": "SnoozeSheet",
+    "file": "jarvis-app/src/tasks/screens/SnoozeSheet.tsx"
+  },
+  {
+    "id": "sheet:tasks/StartScreen",
+    "kind": "sheet",
+    "area": "tasks",
+    "name": "StartScreen",
+    "file": "jarvis-app/src/tasks/screens/StartScreen.tsx"
+  },
+  {
+    "id": "sheet:tasks/TaskSheet",
+    "kind": "sheet",
+    "area": "tasks",
+    "name": "TaskSheet",
+    "file": "jarvis-app/src/tasks/screens/TaskSheet.tsx"
+  },
+  {
+    "id": "sheet:today/DaySheet",
+    "kind": "sheet",
+    "area": "today",
+    "name": "DaySheet",
+    "file": "jarvis-app/src/today/DaySheet.tsx"
+  },
+  {
+    "id": "sheet:today/RemindersStrip",
+    "kind": "sheet",
+    "area": "today",
+    "name": "RemindersStrip",
+    "file": "jarvis-app/src/today/RemindersStrip.tsx"
+  },
+  {
+    "id": "sheet:upnext/FreshStartFlow",
+    "kind": "sheet",
+    "area": "upnext",
+    "name": "FreshStartFlow",
+    "file": "jarvis-app/src/upnext/FreshStartFlow.tsx"
+  },
+  {
+    "id": "tab:shell/brain",
+    "kind": "tab",
+    "area": "shell",
+    "name": "brain",
+    "file": "jarvis-app/src/shell/destinations.tsx"
+  },
+  {
+    "id": "tab:shell/chat",
+    "kind": "tab",
+    "area": "shell",
+    "name": "chat",
+    "file": "jarvis-app/src/shell/destinations.tsx"
+  },
+  {
+    "id": "tab:shell/life",
+    "kind": "tab",
+    "area": "shell",
+    "name": "life",
+    "file": "jarvis-app/src/shell/destinations.tsx"
+  },
+  {
+    "id": "tab:shell/messages",
+    "kind": "tab",
+    "area": "shell",
+    "name": "messages",
+    "file": "jarvis-app/src/shell/destinations.tsx"
+  },
+  {
+    "id": "tab:shell/money",
+    "kind": "tab",
+    "area": "shell",
+    "name": "money",
+    "file": "jarvis-app/src/shell/destinations.tsx"
+  },
+  {
+    "id": "tab:shell/notes",
+    "kind": "tab",
+    "area": "shell",
+    "name": "notes",
+    "file": "jarvis-app/src/shell/destinations.tsx"
+  },
+  {
+    "id": "tab:shell/notifications",
+    "kind": "tab",
+    "area": "shell",
+    "name": "notifications",
+    "file": "jarvis-app/src/shell/destinations.tsx"
+  },
+  {
+    "id": "tab:shell/schedule",
+    "kind": "tab",
+    "area": "shell",
+    "name": "schedule",
+    "file": "jarvis-app/src/shell/destinations.tsx"
+  },
+  {
+    "id": "tab:shell/today",
+    "kind": "tab",
+    "area": "shell",
+    "name": "today",
+    "file": "jarvis-app/src/shell/destinations.tsx"
+  }
+]
