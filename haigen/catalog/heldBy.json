@@ -1,0 +1,2254 @@
+{
+  "_about": "Catalog rules that no check names by id, and what holds them instead. Sorted 2026-12-08 by six readers over the catalog and JARVIS's tests: held-elsewhere names the JARVIS test (file and exact test name) that holds the rule and how; notHeld says what part of the rule nothing holds yet; superseded, needs-an-eye and process say why. The coverage law checks every named test still exists by its exact name. That a test HOLDS the rule is the reader's reading, not proved by machine.",
+  "rules": {
+    "M": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/projects/ProjectDetailPage.areaLinks.test.tsx",
+          "test": "a goal picked with no Area brings its Area in, on screen and in the saved project",
+          "how": "M.3 (linking on the project detail page itself, saved inline, never through the edit sheet): mounts the project page, choose(\"Goal\", /Body Weight Target/) and then `await waitFor(async () => { const d = await saved(); expect(d.category).toBe(ids.bridge); expect(d.goalId).toBe(ids.gWeight); })`, so a pick on the page writes the project with no sheet opened"
+        },
+        {
+          "file": "jarvis-app/src/messages/MessagesFlow.test.tsx",
+          "test": "renders the demo fixture instead of the setup state when demoMail is set",
+          "how": "M.4 first half: the fixture is gated by the explicit demoMail prop on MessagesFlow (MessagesFlow.tsx:3843 `if (demoMail && DemoMail)`), not by environment sniffing"
+        },
+        {
+          "file": "jarvis-app/src/messages/DemoMailDrift.test.tsx",
+          "test": "the demo shows the same title, chips, Sweep head, Tools, outcome tabs, and fold as the connected inbox",
+          "how": "M.4 second half (\"when it drifts from the real MessagesFlow layout, the fixture is the one that's wrong\"): renders DemoMail and the connected flow through MessagesFlow and pins the same anatomy on both"
+        },
+        {
+          "file": "jarvis-app/src/shared/DocEditor.test.tsx",
+          "test": "a Markdown shortcut makes a list, and Return on an empty item leaves it",
+          "how": "M.1's last sentence, Markdown shortcuts on text, for the list shortcut only"
+        }
+      ],
+      "notHeld": "M.1 chip toolbar (Text, Heading, List, Checklist, More) is superseded by §AF: \"THE WRITING BAR ... Undo, Redo, Format, List, Insert and Done\" and \"ONE DOCUMENT SURFACE ... The Add Block sheet and the block-per-field editor are superseded\"; only the list Markdown shortcut is tested, not \"# \", \"[] \" or \"1. \". M.2 decision list anatomy is superseded by §AK (\"V4.1 M.3 said 'one colored fact inside a grey sub, no more' ... M.3 is superseded\", the coloured semibold home fact) and §AM F5 (the date is small caps, pinned by DecisionsList.test.tsx \"renders each home in an area as its own fact, and the date as small caps\"); its surviving clause \"No counts anywhere in Decisions\" has no assertion. M.4's \"its compose is a real typing surface; only Send explains itself\" is not asserted.",
+      "why": "Mixed section. M.3 and M.4 are held by the tests named; M.1 is superseded by §AF (the one-document editor and its writing bar) and M.2 by §AK and §AM F5. What is left unheld: the Decisions no-count clause and DemoMail's compose behaviour."
+    },
+    "N": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/notes/docModel.test.ts",
+          "test": "round-trips the types, the markers, the checklist links and the table",
+          "how": "N.1 storage stays plain text with markers: `expect(back[1]!.text).toBe(\"Went with **option B** and *not* A.\")` after blocksToDoc then docToBlocks, so the stored form is markers, not HTML"
+        },
+        {
+          "file": "jarvis-app/src/notes/templates.test.ts",
+          "test": "Meeting Notes opens dated, then agenda, decisions, action items",
+          "how": "N.8: `expect(n.blocks[0]!.text).toMatch(/^[A-Z][a-z]{2} \\d{1,2} · Attendees$/)` and `expect(heads).toEqual([\"Agenda\", \"Decisions\", \"Action Items\"])`"
+        },
+        {
+          "file": "jarvis-app/src/notes/templates.test.ts",
+          "test": "Project Brief carries objective, key dates, tasks, notes",
+          "how": "N.8: `expect(heads).toEqual([\"Objective\", \"Key Dates\", \"Tasks\", \"Notes\"])`"
+        },
+        {
+          "file": "jarvis-app/src/notes/templates.test.ts",
+          "test": "Journal opens with today's first entry ready to write",
+          "how": "N.8: last block is an empty text block under a dated heading"
+        },
+        {
+          "file": "jarvis-app/src/notes/templates.test.ts",
+          "test": "Tracker starts with an editable row and grows by patch",
+          "how": "N.8 and N.9's first clause: `expect(table.rows).toEqual([[\"\", \"\"]])` and rows grow by editBlock patches"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "every lib-row surface carries section heads or is a registered nav list",
+          "how": "N.11's last sentence, Settings is a registered headerless nav list: NAV_NO_HEAD holds \"more/SettingsPage.tsx\" and `if (src.includes('className=\"sh2\"')) bad.push(rel(f) + \" [nav list grew a head]\")`"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "every section head is quiet, Today's Now too; red text is for verbs",
+          "how": "N.11 as amended (one section-head style, quiet, not red caps): every className with sh2 must carry sh2-quiet, `expect(offenders, \"every head must carry sh2-quiet\").toEqual([])`"
+        }
+      ],
+      "notHeld": "N.2 (floating selection bar), N.3 (Undo/Redo on the nav bar, 50 deep, 30% disabled arrows), N.4 (Turn Into in the block menu), N.5 (empty starters from toolbar blocks) and N.10 (the numbered red steel heads in documents, 26px titles, 16.5px body) are superseded by §AF (\"The Add Block sheet and the block-per-field editor are superseded\"; \"THE WRITING BAR ... Undo, Redo, Format, List, Insert and Done\"; \"THE EDITOR ROLES ... editor body, 18 over 1.5 ... editor title, 30 over 1.15 ... Headings inside a document step 24, 21, 18\"). N.11's red mini-caps head is superseded by §AM and the quiet-head law above. Not held: N.6 the centred quiet word count under the last block; N.7 Brain docs on the same borderless canvas and the ban on a boxed textarea on a writing page; N.9 a numeric column summing itself in a bold sum row computed at render, column add, and the single serialized table write queue.",
+      "why": "Mixed section. N.1, N.8, the Settings clause and the amended head clause of N.11 are held by the tests named; most of the rest was replaced by §AF's one-document editor. Unheld live parts are listed in partHeld."
+    },
+    "K": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/browserWalk.test.ts",
+          "test": "the no-wrap law still covers section heads everywhere else",
+          "how": "K.5 for .sh2 .t only: finds a rule whose selector holds `.sh2 .t` with `white-space: nowrap`, `expect(law, \"the no-wrap law rule is still in the sheet\").toBeTruthy()`"
+        },
+        {
+          "file": "jarvis-app/src/laws/browserWalk.test.ts",
+          "test": "the large page title wraps instead of ellipsizing its own page name",
+          "how": "K.5 for .pagebar-title only: `expect(law, \"the no-wrap law still exists\").toBeTruthy()` on the nowrap rule containing .pagebar-title (and pins the .pagehead-title exception)"
+        }
+      ],
+      "notHeld": "Superseded parts: K.1 (EBEBF5 at 60/30, meta 15px) by §AF's ink ruling (\"Four ink levels collapse to two app-wide\"), §AJ T1 (\"--t-meta drops from 15 to 14\") and §AY's warm inks; K.2 is marked in place \"SUPERSEDED 2026-09-26 ... meta is Title Case too. See H2.\"; K.3 by §AK (\"V4.1 M.3 said 'one colored fact inside a grey sub, no more' ... M.3 is superseded: the cap is on the GREY now\", the words quoted are K.3's); K.4 promo-card banners by R (\"DISMISS IS A SWIPE. The corner × is gone app-wide\", \"ONE COMPONENT, today/NoticeCard.tsx\") and §AL's capsule. Not held: K.4b (.row-signout red only for destructive in-card rows, .row-act its non-destructive sibling); K.4c record block classes (.dec-main 20px semibold, .dec-why, .dec-old struck through and neutral, .dec-meta); K.5 for the rest of its roster (.conn-name, .sched-title as amended, .task-title, .empty-title, .msg-name, .restore-title, .tip-title), the two-line clamp on subs, and the 2026-09-26 amendment that .task-name and .hl-title take two lines before ellipsizing.",
+      "why": "Mostly superseded (K.1 to K.4 by §AF, §AJ, §AK, H2, R and §AL). Only K.5 is partly held, by two browser-walk assertions that the no-wrap rule still exists and still covers .sh2 .t and .pagebar-title. K.4b, K.4c and most of K.5 stand unheld; K.5's roster and the sub clamp are mechanically checkable over components.css."
+    },
+    "J": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "every lib-row surface carries section heads or is a registered nav list",
+          "how": "J.0 universal sectioning: any component drawing className=\"lib-row\" must contain an sh2 head unless registered in NAV_NO_HEAD or HEAD_IN_CALLER, `expect(bad).toEqual([])`"
+        },
+        {
+          "file": "jarvis-app/src/laws/unifiedHeader.test.ts",
+          "test": "every chassis page opens its screen with the bar, so the rule reaches it",
+          "how": "J.1 every page carries the sticky bar, for six chassis pages: `expect(next, f + \" opens its screen with something other than the bar\").toMatch(/<PageHeader\\b|className=\\{\"pagebar /)`"
+        },
+        {
+          "file": "jarvis-app/src/laws/unifiedHeader.test.ts",
+          "test": ".screen and .pagebar each pad by --safe-top, so a screen that opens with the bar pads nothing",
+          "how": "J.2 \"Nothing ever collides with the status bar\": `.pagebar { padding-top: var(--safe-top ...` and `.screen:has(> .pagebar) { padding-top: 0 }`"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "the signature stroke is the energy line, leaves with the large title and keeps a gap under it",
+          "how": "J.1's red energy line, as amended 2026-10-05: the gradient on .pagehead-title::after, and `expect(CSS, \"the condensed bar wears no stroke\").not.toMatch(/\\.pagebar\\.on::after \\{/)`, which replaced the condensed-bar half of J.1"
+        }
+      ],
+      "notHeld": "J.5 (sh2 bold Title Case at 16) is superseded by N.11 and §AJ G0 / §AM F7 (\"one section head rule: --t-caption at 700 with 0.1em\"). J.1's \"page actions are circular accent buttons IN the bar\" is replaced on the five unified pages by the head capsule (unifiedHeader.test.ts \"Add is the capsule recipe with a red glyph, never a second oversized primary\"). Not held: J.0's count-or-See-All only on content lists and empty on nav and settings, \"Decisions never counts\", one row height and one glyph column and one divider inset on every page, search under the large title on long or user-content lists; J.3 and J.4 (lists full bleed, cards only for stat strips, heroes, banners, sheets and the day-draft card; restated in §AA G7 \"Cards stay scarce\"); J.6 each data row's own leading column (checkbox, time column, coloured glyph). J.3, J.4 and the one-chassis clause need an eye on a render.",
+      "why": "Partly held: sectioning, the bar on chassis pages, the safe-area clearance and the energy line have law assertions. The head style is superseded by N.11 and §AM F7. The card-scarcity and one-chassis geometry clauses have no check and are judged on a render."
+    },
+    "A": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "every category fill's on-colour measurably clears 4.5:1 in both themes",
+          "how": "A.1 \"each was searched for a value that carries black on its fill\": every .cat-bg-<slot> must declare an on-colour, `if (r < 4.5) bad.push(...)` for dark and light, `expect(bad).toEqual([])`"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "every category colour drawn as text clears 4.5:1 on its theme's worst surface",
+          "how": "A.1 \"clears 4.5:1 as text on the worst surface in its theme\": dark ink against #3A3A3C, light --cat-tx-<slot> against #F2F2F7 and its own 18% chip, glyph ink at 3:1"
+        },
+        {
+          "file": "jarvis-app/src/laws/colourKey.test.ts",
+          "test": "a category colours its dot, never the words beside it",
+          "how": "A.2 in its §AM form: `.fact.cat` text colour must be var(--tx-3) and a `.fact.cat .cd` rule must exist to carry the hue"
+        },
+        {
+          "file": "jarvis-app/src/laws/colourKey.test.ts",
+          "test": "a fact never wears the brand red, because the brand red means tap me",
+          "how": "A.6 in its §AM form: brand red reserved for interactive things, fact classes may not take a TAP_RED token unless operable"
+        },
+        {
+          "file": "jarvis-app/src/laws/itemCard.test.ts",
+          "test": "gives every category slot its two stops",
+          "how": "A.2 for area cards: reads COLOR_SLOTS from categories/types.ts (`expect(names.length ...).toBeGreaterThan(20)`) and requires a `.ruled .bp-card-<slot>` gradient for each"
+        }
+      ],
+      "notHeld": "Not held: A.1's exact twenty-four, the four picker families (COLOR_GROUPS in src/categories/types.ts: Warm, Pink & Purple, Cool, Green & Earth) and red's absence from the picker (the fill law only asserts `toBeGreaterThanOrEqual(15)` slots); legacy red categories rendering as orange; \"Nothing that has an identity is ever gray\" (needs an eye). Superseded: A.3's fixed tile colours (task blue) by the 2026-10-05 ruling in CLAUDE.md \"a type icon wears its type's colour (Email teal, Task red, Event sky, Waiting purple)\"; A.4's \"info sky\" by §AM's key (sky is \"An estimate: a number the app worked out\"); A.5's per-slot 16% tint tokens by L4 (\"Each chip is now color-mix(in srgb, var(--cat-{slot}) 18%, transparent)\"), and no --cat-*-tint tokens exist. The picker-grouping clause is checkable over src/categories/types.ts (COLOR_SLOTS length 24, COLOR_GROUPS covers each slot once, no \"red\" in COLOR_GROUPS).",
+      "why": "The palette's contrast derivation and the category-on-the-dot rule are held by laws; the count and grouping are not; A.3 to A.5 were replaced by the 2026-10-05 type-colour ruling, §AM and L4."
+    },
+    "C": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "no screen can render more than one filled red at a time",
+          "how": "C.5 one primary action per surface in accent: counts `btn-primary|plan-cta` fills per file and fails over one unless the file is in EXCLUSIVE with a stated reason"
+        },
+        {
+          "file": "jarvis-app/src/shared/Stepper.test.tsx",
+          "test": "turns the readout into an input and commits what you type",
+          "how": "C.3 \"tapping the number opens the keypad (stepper-tap / stepper-edit)\": `fireEvent.click(screen.getByText(\"0\"))` then `container.querySelector(\".stepper-edit\")` is truthy and a typed 185 commits"
+        }
+      ],
+      "notHeld": "Not held: C.1 copy that names an action is the button (needs an eye on rendered copy); C.2 choices as chips with the filled chip for selected, bounded choosers capped with a Never Mind escape (only one screen test, MedRows \"asks first inside ten minutes, and Never Mind logs nothing\", which is not this rule); C.3 that every number the user sets IS a Stepper (only the component is tested); C.4 mode switches as .segmented and on/off as the switch; C.6 counts as pills and figures as stat tiles. C.5's \"Secondary actions are quiet buttons or chips\" is superseded by §AL: \"Every tappable control that is not the screen's one filled primary is a CAPSULE\".",
+      "why": "Only C.5 (one filled red per screen) and the stepper tap-to-type behaviour are held. C.1 needs a human read of rendered copy; C.2, C.4 and C.6 have no check."
+    },
+    "D": {
+      "status": "superseded",
+      "why": "Every banner form in D was replaced. K.4 (V3.3 revision): \"Tint washes and left color bars are retired from banners\" (D's amber left bar plus warn tint, and the accent-bar offer). L.3a: \"every alert, receipt, offer, standing fact, and suggestion renders under the single 'Heads Up' head ... Loose promo cards floating between sections are banned; a new notice joins the stream or it does not ship.\" R (The Notice Law): \"Every card in Heads Up is built ONE way\" and R.7 \"ONE COMPONENT, `today/NoticeCard.tsx`\". Z: \"THE HEADLINER ... No leading glyph: at that size the words are the identity\" and \"Weights are bands ... FAILING (90) beats WAITING (70)\", which replace D's \"Every banner leads with a tile\" and its loud-error form."
+    },
+    "E": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/emptyState.test.ts",
+          "test": "every dead end is one of the three rosters, and every roster entry is a dead end",
+          "how": "\"When an action exists, the button is IN the empty state\": every .empty-state block without a control must be listed in NO_ACTION_EXISTS, ACTION_ON_SCREEN or ACTION_ELSEWHERE, exact both ways"
+        },
+        {
+          "file": "jarvis-app/src/laws/emptyState.test.ts",
+          "test": "the debt list only shrinks",
+          "how": "\"An empty state that tells the user where to go instead of taking them there fails the gate\": ACTION_ELSEWHERE is capped, `toBeLessThanOrEqual(14)`"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "row names, labels, empty titles, and buttons are Title Case",
+          "how": "\"Title Case title\": the class list scanned includes \"empty-title\""
+        }
+      ],
+      "notHeld": "Held as a ratchet, not a pass: up to 14 empty states that point elsewhere are rostered debt, which this section says fail the gate. Not held: the icon tile leading every empty state, and the \"short sub\" (no app-wide length check on .empty-sub; DecisionsList's \"offers the payoff in one short line, not two sentences\" covers one screen).",
+      "why": "The action-in-the-empty-state clause and the Title Case title are held; the icon tile and short sub are not, and the debt roster still admits the violation the section names."
+    },
+    "F": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/undoLaw.test.ts",
+          "test": "every one without an Undo is rostered, and every roster entry is one",
+          "how": "F.1 \"with Undo whenever undo is possible\" for removals: every toast matching the GONE words without an Undo must be in NO_UNDO, exact both ways"
+        },
+        {
+          "file": "jarvis-app/src/laws/undoLaw.test.ts",
+          "test": "the skip toasts carry the inverse write, not just the word Undo",
+          "how": "F.1: the Undo on the skip toasts must really reverse the write"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "the row's provenance is the compact fact, and gives up the tap padding that would not fit",
+          "how": "F.3 on the task row only: `expect(PAGE).toMatch(/<Provenance compact/)` and `.ruled .r-k-one > .prov-line` sized as an 11px caps fact on the meta line"
+        },
+        {
+          "file": "jarvis-app/src/settings/settingsSweep.test.tsx",
+          "test": "Sign Out arms into the solid destructive slab, not the row it was",
+          "how": "F.2 for one control: the first tap adds class armed and `.row-signout.armed` is filled var(--sys-red)"
+        }
+      ],
+      "notHeld": "Not held: F.1 \"Every mutation shows a receipt toast\" (only destructive toasts and Saved toasts are scanned, by undoLaw and savedLaw); F.2 the arm-before-destroy pattern and the \"Tap Again to Confirm\" wording app-wide, and \"Hard deletes state their count in the receipt\"; F.3 provenance as one short meta line on surfaces other than the task row.",
+      "why": "Undo on destructive receipts is a law; provenance and arming are held on one surface each. The every-mutation receipt, the app-wide arm pattern and the hard-delete count have no check."
+    },
+    "G": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "no literal em dash in any source file",
+          "how": "G1: `SOURCES.filter((f) => read(f).includes(\"\u2014\"))` must be empty"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "no escaped em dash in any string we render",
+          "how": "G1: no `\\\\u2014` escape in any source except the scrubber and the HTML entity table"
+        },
+        {
+          "file": "jarvis-app/src/laws/shortCopy.test.ts",
+          "test": "no rendered string literal carries a sentence boundary",
+          "how": "G2: every string literal matching `\\. [A-Z]` (bar abbreviations and initials) is an offender"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "nav titles and section titles are Title Case",
+          "how": "G3: literal text in nav-title, nav-large, sec-title must pass `titleCased` (small words lowercase mid-title)"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "row names, labels, empty titles, and buttons are Title Case",
+          "how": "G3: row names, labels, empty titles and button literals must be Title Case, with onboarding as the TALK_FILES sentence-case exemption"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "ALL CAPS never appears in a source string, only via CSS",
+          "how": "G4 (half): `>\\s*([A-Z][A-Z ]{5,30})\\s*<` multi-word caps literals in components fail"
+        }
+      ],
+      "notHeld": "G4's other half: that CSS `text-transform: uppercase` is applied only to eyebrows, kickers, pills, urgency and times. No law reads which classes carry uppercase; only single selectors are pinned (astra.test.ts:125, browserWalk.test.ts:664). G3's 'sentence case only in conversational surfaces' is held only as the onboarding exemption, not as a positive check that chat, notes bodies and check-ins stay sentence case.",
+      "why": "Each of the four copy laws is restated from existing tests, and an assertion holds G1, G2, G3 and the source-string half of G4."
+    },
+    "H": {
+      "status": "needs-an-eye",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "style={{ }} appears only for dynamic geometry or a custom property",
+          "how": "Holds 'no inline styles in app code': any `style={{` line that is not geometry or a lone custom property fails"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "times, money and counts are tabular",
+          "how": "H.4 in part: `.sched-time ... .money-amt { font-variant-numeric: tabular-nums; }` must exist in the design system"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "every control that paints under 44px expands its hit area",
+          "how": "Tap Ladder (H0) clause: every control painting under --tap-min must say in CSS how it reaches 44"
+        },
+        {
+          "file": "jarvis-app/src/laws/browserWalk.test.ts",
+          "test": "the visual auditor reports the 44px tier, not only the 24px one",
+          "how": "Pins that tools/visual-audit.mjs still has `const HIG = 44` and emits small-44 and small-target, the tool that measures each control against its rung"
+        }
+      ],
+      "notHeld": "Not held by any test: the four locked columns (16 margin, 28pt tile + 12 gap, text edge 56, trailing -16), one text edge per card, dividers inset to the text edge, a shared trailing edge with the chevron outermost, steppers sharing one fixed width, section heads at 16 with the count at -16, and 'new CSS lands in the flagged sections of components.css'. Tabular figures are pinned only for the one selector list in warmPalette.",
+      "why": "The core of H is computed geometry: whether text edges line up at 56, dividers stop at the text edge, and trailing values share one right edge is a property of layout, which jsdom does not have and a static read of the CSS cannot decide (the edge comes from tile width, gaps, padding tokens and flex). It needs a measured render (Chromium at 390, as wholeDayRender.test.ts and tools/visual-audit.mjs do) or an eye on one. Note §AY has since moved the screen edge: '`--s-4` moved from 16 to 20 ... New code reads `--screen-x` (20)', so H's literal 16 is stale."
+    },
+    "H3": {
+      "status": "needs-an-eye",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "ONE shadow recipe: warm, y 8, blur 24, for what floats; a card at rest has none",
+          "how": "H3.1 as superseded by §AY: `--shadow-card` is `none` in both themes and `--shadow-float` is the one recipe"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "the press feedback reaches the capsule family, the checkbox, the tab and the tappable row",
+          "how": "H3.4 'rows compress on press': the press block lists `.task-row` and uses `scale: var(--press-scale)`"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "the tab bar keeps its blur and gains a hairline highlight, with no shadow",
+          "how": "H3.5: `.tab-bar` carries `backdrop-filter: blur(22px) saturate(160%)`"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "the nav bar is a translucent warm token in both themes",
+          "how": "H3.5 large-title nav translucent: `--nav-bg` is an rgba in both themes"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "the tokens: .97 on a spring over 100 to 200 ms, entries 200 to 300 ms ease-out",
+          "how": "H3.6 in part: one spring token `--ease-press` with a bounded duration"
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "does not replay an entrance on every screen open (Dave 2026-07-29: cards re-animating on a tab switch read as jank)",
+          "how": "H3.6 'lists stagger on first paint only' (light theme file)"
+        }
+      ],
+      "notHeld": "Not held: H3.2 stat tile numerals bigger and tighter; H3.3 the daypart gradient wash on Today and the day ring's gradient arc, glow and burst at 100%; H3.4 the native haptic on completion (haptics.test.ts tests the haptics module, not that completion fires it); H3.5's solid fallback for older devices; H3.6 numbers rolling on change.",
+      "why": "What is left is look and motion (a gradient wash by daypart, an arc that glows and bursts, numerals that read bigger, numbers that roll) that only a render or Dave's eye can judge. Two parts have moved since: H3.1 is superseded by §AY ('ONE shadow. `--shadow-float`: warm brown at 8%, blur 24, y 8 ... A card at rest has none (`--shadow-card: none`)'), and H3.4's 'no glow ... primary buttons are the flat brand fill with no halo' is contradicted by §AU ('The red is still `--accent-fill`, now lit on top and shaded at the foot with a warm glow') and §AV ('Start Now, Focus and the mic lit on top, shaded at the foot, a warm glow on black'). That conflict is for Dave to settle, not a check."
+    },
+    "I": {
+      "status": "process",
+      "why": "I lists how the work is enforced, not anything the app draws: 'Laws as tests: em dash, shortCopy, casing, CSS-class existence, versioned keys, typed queries, AI gate, editing primitives', 'Lint gate: react-hooks rules (crash class), runs with tsc + vitest + build on every commit', 'Preview discipline: any visual change ships previews at 390x844 first; Dave approves before code', and 'The five no-floating-text rules (section B, C) are the sweep checklist'. The rules it points at are catalogued under their own sections (G, B, C)."
+    },
+    "P": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/schedule/screens/DayRow.test.tsx",
+          "test": "LAW: a repeating event is movable, and offers Skip Today instead of Tomorrow",
+          "how": "P1 and P3: on `recurrence: \"weekly\"` the rail's +15m fires onShift(15), Tomorrow is absent and Skip Today fires onSkipToday"
+        },
+        {
+          "file": "jarvis-app/src/schedule/eventMoves.test.ts",
+          "test": "a repeating event moves ONE occurrence, with the new length on the copy",
+          "how": "P1 split: the series keeps `start: 09:00` with `exdates: [\"2026-10-02\"]`, a standalone copy holds the new time, and undoRetime deletes the copy"
+        },
+        {
+          "file": "jarvis-app/src/schedule/eventAdjust.test.ts",
+          "test": "a weekly series keeps its weekday: the viewed day is skipped and copied to the next day",
+          "how": "P1: pushing one occurrence leaves the anchor date and every other week untouched"
+        },
+        {
+          "file": "jarvis-app/src/schedule/schedule.test.ts",
+          "test": "Undo after Skip Today puts the occurrence back and drops the empty exdates list",
+          "how": "P3 and P6: addExdate then removeExdate restores the occurrence on that date"
+        },
+        {
+          "file": "jarvis-app/src/laws/undoLaw.test.ts",
+          "test": "the skip toasts carry the inverse write, not just the word Undo",
+          "how": "P6: TodayFlow.tsx and ScheduleFlow.tsx must call `removeExdate(` in the skip Undo"
+        },
+        {
+          "file": "jarvis-app/src/schedule/eventAdjust.test.ts",
+          "test": "Undo takes the copy away and puts the occurrence back",
+          "how": "P6 'including un-splitting a repeating occurrence'"
+        },
+        {
+          "file": "jarvis-app/src/schedule/eventMoves.test.ts",
+          "test": "moves the start AND sets the length in one commit, and one Undo puts both back",
+          "how": "P6 for a retime"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/DayRow.test.tsx",
+          "test": "tapping the TIME changes just the time, without opening the editor",
+          "how": "P5: clicking 'Change time or length' does not call onOpen and Move commits only the time"
+        },
+        {
+          "file": "jarvis-app/src/laws/browserWalk.test.ts",
+          "test": "the rail is the first thing in the row",
+          "how": "P4 for two row kinds only: DayRow.tsx and ProposedRow.tsx draw `sched-bar` inside the row ahead of the time"
+        }
+      ],
+      "notHeld": "P2 is not held and the live code contradicts it: the rail is no longer '-15m · +15m · +1h · Tomorrow'. DayRow.test.tsx 'no longer carries the nudges that never fitted' asserts -15m and +1h are absent (2026-09-20, capped at three by schedRail.ts with Delete taking a slot); earlier and later moves live in the Change Time sheet. The catalog was never amended. P4 is held only for DayRow and ProposedRow, and the code departs from it: ruled.css:861 draws `.ruled .sched-bar` at 3px not 4px, and today/reviewFixes.test.tsx 'draws its rows inside a card with no category bar, so a hairline ends at the card's edge' asserts Today's Tomorrow rows have NO bar (D4, D8), the opposite of P4's 'Today's Tomorrow carries a 4px category-colored bar'; Your Day is the frozen TV guide. P5 holds in its amended form (the time opens the RetimeSheet, browserWalk 'no .time-pop rule remains, and no row draws one'), not 'a time input in place'. P1's toast wording ('Just Today', ScheduleFlow.tsx:1243 and :1330) is asserted by no test. P2 and P4 need Dave's word or a catalog amendment, not a check.",
+      "why": "P is behaviour on the schedule rows and the move services, and tests assert the split-on-move, skip-not-delete, time-tap and undo halves directly."
+    },
+    "Q": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "no list of offerable work forgets to carve reminders out",
+          "how": "Q1: tasks/filters.ts, upnext/upnext.ts, TodayFlow.tsx, ScheduleFlow.tsx and schedule/anytime.ts must each read `data.reminder`"
+        },
+        {
+          "file": "jarvis-app/src/tasks/reminders.test.ts",
+          "test": "is done only on the date it was ticked",
+          "how": "Q2: isDone is true only when lastDone equals the day"
+        },
+        {
+          "file": "jarvis-app/src/tasks/reminders.test.ts",
+          "test": "a device asleep for days still wakes up showing it as due",
+          "how": "Q2: a lastDone days old reads as not done with no reset job"
+        },
+        {
+          "file": "jarvis-app/src/tasks/reminders.test.ts",
+          "test": "takes the three soonest that are still ahead, in time order",
+          "how": "Q3 amended: stripPick.next is the next three by time"
+        },
+        {
+          "file": "jarvis-app/src/today/RemindersStrip.test.tsx",
+          "test": "draws the upcoming rows in Title Case and one red count row, never a row per missed reminder",
+          "how": "Q3 amended: three `.rem-row` plus one `.rem-missed-row` reading '2 Missed Reminders', and no row for an individual missed reminder"
+        },
+        {
+          "file": "jarvis-app/src/today/RemindersStrip.test.tsx",
+          "test": "the Missed row opens the sheet; one tap ticks a reminder; Ask Again is its one quiet word, not a capsule",
+          "how": "Q3 amended: the count row opens the Missed sheet and one tap ticks a reminder"
+        },
+        {
+          "file": "jarvis-app/src/tasks/reminders.test.ts",
+          "test": "is ignored tomorrow, so last night's snooze cannot move this morning",
+          "how": "Q6: a snooze dated yesterday is ignored"
+        },
+        {
+          "file": "jarvis-app/src/tasks/reminders.test.ts",
+          "test": "never spills past the end of the day",
+          "how": "Q6: snoozeTime clamps to 23:59"
+        },
+        {
+          "file": "jarvis-app/src/tasks/ics.test.ts",
+          "test": "uses FLOATING local time, so 8am stays 8am in a new timezone",
+          "how": "Q7: DTSTART has no Z and no TZID"
+        },
+        {
+          "file": "jarvis-app/src/tasks/ics.test.ts",
+          "test": "gives each reminder a stable UID so re-adding updates instead of duplicating",
+          "how": "Q7: the UID is the same across two exports"
+        },
+        {
+          "file": "jarvis-app/src/tasks/ics.test.ts",
+          "test": "puts every reminder in ONE file, so adding them all is one tap",
+          "how": "Q7: three VEVENTs in one VCALENDAR"
+        },
+        {
+          "file": "jarvis-app/src/tasks/ics.test.ts",
+          "test": "emits a complete calendar with an alarm at the time",
+          "how": "Q7: VALARM with TRIGGER:PT0S and an RRULE"
+        },
+        {
+          "file": "jarvis-app/src/tasks/screens/ReminderSettingsSheet.test.tsx",
+          "test": "on the web there is no test row and the note says why; on the phone the row sends",
+          "how": "Q8 for one surface: on the web the sheet says 'Alerts Need the Phone App' instead of offering a test ping"
+        }
+      ],
+      "notHeld": "Q4 and Q3's 'no Heads Up card for it' are not asserted: reminders.test.ts 'a missed reminder leaves the strip while its card stands' still tests the older shape where a missed reminder has a Heads Up card (missedReminders). The live code complies (TodayFlow.tsx no longer calls missedReminders; only a comment at :3668 names it), but no test fails if a Heads Up card for a missed reminder comes back. Q3's red on the count row and the Undo on a tick are not asserted. Q1's partition() and rankOpen() carve-out is held only as a source grep for `data.reminder`. Q5 ('No category ... no project') is superseded in part by §AG THE FORM: 'then Area, Linked Action and Follow-up behind a disclosure'. Q8 is held only for the Reminder Settings sheet, not for every surface that creates a reminder (Quick Capture, the speech box's 'Remind me').",
+      "why": "Most of Q is reminder behaviour (derived done, missed not overdue, same-day snooze, the calendar file) and each is asserted in reminders.test.ts, ics.test.ts and RemindersStrip.test.tsx."
+    },
+    "R": {
+      "status": "checkable",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "no card carries a corner dismiss",
+          "how": "R2: no source file may contain `promo-x`"
+        },
+        {
+          "file": "jarvis-app/src/today/NoticeCard.test.tsx",
+          "test": "Dismiss and alt still find distinct slots with no Delete present (the old two-button case)",
+          "how": "R3: the alt renders on the swipe reveal (`.notice-alt` at right 88px) beside `.notice-dismiss`"
+        },
+        {
+          "file": "jarvis-app/src/today/NoticeCard.test.tsx",
+          "test": "Delete stays outermost (right: 0) even with Dismiss and alt both present",
+          "how": "R3: reveal slot order Delete, Dismiss, alt"
+        },
+        {
+          "file": "jarvis-app/src/laws/browserWalk.test.ts",
+          "test": "a solo notice in the grouped band takes its second line",
+          "how": "R6: `.notice-card .conn-name` and the solo band rule carry `-webkit-line-clamp: 2` and no nowrap"
+        },
+        {
+          "file": "jarvis-app/src/laws/browserWalk.test.ts",
+          "test": "the Tracker's import offer is a notice card, whose title wears the two-line class",
+          "how": "R6: NoticeCard draws its title as `.conn-name`, clamped at two"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "the three offers mount NoticeCard with a capsule and a quiet alt",
+          "how": "R7 for the Email tab's three offers only"
+        }
+      ],
+      "notHeld": "Unheld: R1 (exactly one control on the visible line), R4 (no notice without a control), R5 (opaque, z-index 1, solid --surface-1) and R7 in general (no Heads Up member hand-built out of divs).",
+      "why": "Half of R is held (no corner X, the alt on the reveal, two-line titles); the rest is mechanical over NoticeCard.tsx, components.css and the producers that mount it."
+    },
+    "S": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/messages/home.test.ts",
+          "test": "shows the actual email, not a count",
+          "how": "S1: a needs-you thread becomes a reply notice naming the sender and the ask"
+        },
+        {
+          "file": "jarvis-app/src/messages/home.test.ts",
+          "test": "demotes the count to a footnote, and stays silent when it is covered",
+          "how": "S1: residualLine reads '6 More Emails in Your Inbox' and is empty when every thread is already shown"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "no email copy counts unread mail at the user",
+          "how": "S1: no non-test source line matches `\\d+\\s+unread|unread\\s+(mail|email|message)`"
+        },
+        {
+          "file": "jarvis-app/src/messages/home.test.ts",
+          "test": "shows one of each job before a second of any: not the same job three times",
+          "how": "S2: kinds come back as deadline, reply, promised before any repeat"
+        },
+        {
+          "file": "jarvis-app/src/messages/home.test.ts",
+          "test": "pulls the sender's own deadline out and makes it a task",
+          "how": "S2 and S3: a `by: today` thread is a deadline notice with action 'Add Task' and a task due today"
+        },
+        {
+          "file": "jarvis-app/src/messages/home.test.ts",
+          "test": "catches what HE promised and offers it as a task",
+          "how": "S2: a promise from his sent mail is a promised notice with a task"
+        },
+        {
+          "file": "jarvis-app/src/messages/home.test.ts",
+          "test": "nudges whoever owes him, and says how long without shaming him",
+          "how": "S2: a waiting thread is a nudge notice"
+        },
+        {
+          "file": "jarvis-app/src/messages/home.test.ts",
+          "test": "never invents a deadline the sender did not name",
+          "how": "S4: dueFromBy returns undefined for no phrase or 'no rush'"
+        },
+        {
+          "file": "jarvis-app/src/messages/snapshotRefresh.test.ts",
+          "test": "a failed AI call leaves threads worth_knowing (never fabricated needs_you), and still saves",
+          "how": "S4: an unreadable AI reply yields needsYou 0 and no threads"
+        },
+        {
+          "file": "jarvis-app/src/messages/home.test.ts",
+          "test": "drops a stale snapshot rather than showing last week as current",
+          "how": "S5: a snapshot older than SNAPSHOT_MAX_AGE_MS loads as EMPTY"
+        },
+        {
+          "file": "jarvis-app/src/messages/home.test.ts",
+          "test": "honours dismissals so a swiped notice stays gone",
+          "how": "S6 within the day: a dismissed key is skipped"
+        },
+        {
+          "file": "jarvis-app/src/today/MailNoticesNotify.test.tsx",
+          "test": "View Email opens the thread",
+          "how": "S3: the tap calls onOpenThread with that thread's id, not the inbox"
+        },
+        {
+          "file": "jarvis-app/src/messages/sentSweep.test.ts",
+          "test": "costs nothing when no new mail has gone out",
+          "how": "S7: needsSweep is false when the sent head has not moved"
+        }
+      ],
+      "notHeld": "Not held: S6's expiry at the day's end (messages/home.ts:800-812 keys dismissals by `day` and drops them on a new day, but no test asserts it; the laws.test.ts dismissal law reads tasks/autoSweep.ts and notifications/feed.ts only); S5's 36-hour value (home.ts:172 `36 * 3600e3`, the test uses the constant, so any value passes) and 'Today never waits on the network'; S3's 'Add Task writes the task and the card clears' on Today; S7's 'one capped AI pass'. S2's per-kind button words have moved under §W1 ('THE ASK DECIDES THE ACTION; THE WAIT DECIDES THE TONE'), held by home.test.ts 'no two waiting threads carry the same button', so a nudge notice is not always labelled Nudge. Flag for review: CLAUDE.md (Email, 2026-10-13) says 'A task or a Waiting is never proposed from someone's words', while S2's deadline notice proposes Add Task from the sender's date; whether that ruling reaches the Today notice is not decided here.",
+      "why": "S is the Today mail notice producer in messages/home.ts, and home.test.ts asserts the count-as-footnote, the four jobs, nothing invented and the stale snapshot directly."
+    },
+    "U": {
+      "status": "checkable",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "no list of offerable work forgets to carve reminders out",
+          "how": "U16: the plan candidate builders must read `data.reminder`"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/PlanDaySheet.test.tsx",
+          "test": "names the day the sheet is planning, by its own label",
+          "how": "U1: the sheet is told its day (dayLabel 'Friday') and says it"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/PlanDaySheet.test.tsx",
+          "test": "on the Schedule tab, which passes no target, a weekday is not called Today",
+          "how": "U1: no hardcoded Today"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/PlanDaySheet.test.tsx",
+          "test": "fits: the picks fact is green and says so",
+          "how": "U4: the load line shows the verdict and the open time"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/PlanDaySheet.test.tsx",
+          "test": "over: the picks fact is red, says how far over, and nothing says it fits",
+          "how": "U5: an over-run is said on the load line, at the picks"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/PlanDaySheet.test.tsx",
+          "test": "nothing picked: only the open time, never a picked or over fact",
+          "how": "U4"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/PlanDaySheet.test.tsx",
+          "test": "unpicking everything turns the primary back into Plan It, which replans",
+          "how": "U7: with nothing picked the primary plans the day in one tap"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/PlanDaySheet.test.tsx",
+          "test": "the peak and the landing block are separate facts, one text node each",
+          "how": "U8: 'Your Peak Is 7 PM to 10 PM' is said on the sheet"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/PlanDaySheet.test.tsx",
+          "test": "length chips set the duration in one tap",
+          "how": "U9 and U11 in part: the time chip opens the pick's length chips, and a chip sets the length in one tap"
+        },
+        {
+          "file": "jarvis-app/src/schedule/planning.test.ts",
+          "test": "splits three hours into two real sittings",
+          "how": "U12: splitSittings(180) is [90, 90]"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/PlanDaySheet.test.tsx",
+          "test": "commits both blocks, each saying which sitting it is",
+          "how": "U12: Split It commits two blocks"
+        }
+      ],
+      "notHeld": "Unheld: U2 (the routine fold as one row), U3 (alreadyPlanned named), U5's 'dropping takes the LAST picks' and 'the fix in the same breath', U6 (the finish rate as an offer, never a stat), U9 'one pick shows its controls at a time', U10 (utility controls below the list), U11 'the chips WRAP rather than scroll', U13, U14, U15 (the dead-day row).",
+      "why": "Half of U is held by sheet and planner tests; the unheld half is DOM order, CSS and presence of named controls, all decidable in jsdom or by reading the source."
+    },
+    "V": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "never invents a time out of an email that proposed none",
+          "how": "Item 1 (N1, nothing invented): expects parseMeetingTimes to return nothing for mail that proposed no time."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "reads money only where money is marked",
+          "how": "Item 1 (N2/N6, money never from a filename): amountIn('Net 15 on order #D2565') is null; only a marked total is read."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "makes a bill only when there is a real amount to put on it",
+          "how": "Item 1: an Invoice.pdf with no amount in the body is offered as a task, never a made-up bill."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "REFUSES a quote he never wrote: a drifted word is an invented promise",
+          "how": "Item 1 (N11): a quote not verbatim in his sent mail is refused."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "is off unless it is explicitly on",
+          "how": "Item 2 (N8 auto-send): shouldAutoReply is false by default."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "answers VIPs and nobody else",
+          "how": "Item 2: VIPs only."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "never answers a machine, and never answers himself",
+          "how": "Item 2: never a machine, never himself."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "answers each person once per block",
+          "how": "Item 2: once per person per focus block."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "stays quiet on a thread he already answered himself",
+          "how": "Item 2: never a thread he already answered."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "names a real time he will be back",
+          "how": "Item 2: the deterministic body names a real return time."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "NEVER sweeps something that needs him, however old",
+          "how": "Item 4 (N14): closeCandidates drops needs_you rows."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "never sweeps unsorted mail: not reading it is not evidence",
+          "how": "Item 4: no bucket, no sweep."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "never sweeps a VIP",
+          "how": "Item 4: a VIP sender is never swept."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "names senders so the receipt is checkable, not just a number",
+          "how": "Item 4: closeWho reads 'Supabase, Apple, LinkedIn and 1 other'."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "NEVER claims it worked: 'asked them to stop' is the truth",
+          "how": "Item 5 (N9): sweepReceipt reads 'Asked 2 senders to stop', never a claim of success."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "collapses a pile and leaves everything else alone",
+          "how": "Item 7 (N5): collapseNoise groups a same-sender pile and leaves the rest loose."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "links, relinks to one home only, and unlinks clean",
+          "how": "Item 8 (N7): one home per thread, and unlinking leaves loadLinks empty."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "offers only something he already has",
+          "how": "Item 10 (N15): no suggestion when he has no matching file."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "asks once per draft, ever",
+          "how": "Item 11 (N10 stale drafts): offered exactly once."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "asks once per sender, whatever the answer was",
+          "how": "Item 11 (N9 sweep senders): offered exactly once."
+        },
+        {
+          "file": "jarvis-app/src/messages/features.test.ts",
+          "test": "gates the expensive call on words a proposal actually uses",
+          "how": "Item 12: N1 runs only on words a proposal uses (mightProposeTimes)."
+        },
+        {
+          "file": "jarvis-app/src/messages/brief.test.ts",
+          "test": "caps replies at three and drops empties",
+          "how": "U2: quick reply chips capped at three."
+        }
+      ],
+      "notHeld": "Not held by any assertion found: the card rules U1 (draft editable in place and sent from the card), U2's drop of a chip that asks HIM something, U3 (nudge recipient derived from who the last message was addressed to), U4 (snooze to a same-day time, never one already passed), U5 (inbox summary never characterises what senders want); the shared failure path (no account, no thread or an unusable model reply ends with the card saying so and opening the thread; a refusal or over-long answer is no draft); item 3 (N1 writes the calendar BEFORE it sends the reply); item 5's mailto-is-sent versus https-is-opened split; item 6 (N13: no rung references the history of the request, the last rung changes channel; only the tone thresholds are pinned, by mailAction.test.ts 'tone thresholds are unchanged from the old ladder'); item 9 (N12 never speaks a body; features.test.ts 'says the same things the cards say' only shows speakable reads title and sub); item 12's 'at most twice per load' and the promise sweep running only when new mail has gone out.",
+      "why": "V is behaviour of the email modules (N1 to N15, U1 to U5), most of it pinned by the feature tests in src/messages without naming V. The catalog says: \"Fifteen pure modules, 71 tests.\""
+    },
+    "W": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/messages/mailAction.test.ts",
+          "test": "no two rows carry the same primary action",
+          "how": "W1: Dave's four real rows yield four distinct primaries, expect(new Set(labels).size).toBe(4)."
+        },
+        {
+          "file": "jarvis-app/src/messages/mailAction.test.ts",
+          "test": "same ask at three ages keeps the same action",
+          "how": "W1: the wait does not change the label, [2,10,60] days give one label."
+        },
+        {
+          "file": "jarvis-app/src/messages/mailAction.test.ts",
+          "test": "but the drafter is told something different each time",
+          "how": "W1: the wait is applied to the draft instruction, three distinct instructions."
+        },
+        {
+          "file": "jarvis-app/src/messages/mailAction.test.ts",
+          "test": "a stored phone turns the call into a real dial",
+          "how": "W2: Call needs a stored number; without one the label is 'Ask To Call' on email."
+        },
+        {
+          "file": "jarvis-app/src/messages/mailAction.test.ts",
+          "test": "no phone, no Text Them",
+          "how": "W2: Text needs the same number."
+        },
+        {
+          "file": "jarvis-app/src/messages/mailAction.test.ts",
+          "test": "no task service, no Add as Task",
+          "how": "W2: with canTask and canSchedule false no convert-family action is offered."
+        },
+        {
+          "file": "jarvis-app/src/messages/mailAction.test.ts",
+          "test": "an action that opens no channel has an explicit handler",
+          "how": "W2 law: walks every decide() output and fails on a channel-none key with no case in MessagesFlow runAction."
+        },
+        {
+          "file": "jarvis-app/src/messages/mailAction.test.ts",
+          "test": "no handler exists for an action nothing can offer",
+          "how": "W2 law, reverse direction: no dead case in runAction."
+        },
+        {
+          "file": "jarvis-app/src/messages/mailAction.test.ts",
+          "test": "[edge] two buttons never do one thing",
+          "how": "W3: expect(keys.includes(\"stop\") && keys.includes(\"handled\")).toBe(false) across asks and ages."
+        },
+        {
+          "file": "jarvis-app/src/messages/MailMoreSheet.test.tsx",
+          "test": "every row says what the tap does",
+          "how": "W4: each More Moves row's text contains lineCase(promises(a))."
+        },
+        {
+          "file": "jarvis-app/src/messages/MailMoreSheet.test.tsx",
+          "test": "the reason is said once by the sheet, not down every row",
+          "how": "W5 in the sheet: the decision note appears exactly once."
+        },
+        {
+          "file": "jarvis-app/src/messages/MailMoreSheet.test.tsx",
+          "test": "Let It Go always sits in the slot a swipe actually uncovers",
+          "how": "W6: Let It Go renders as .mail-letgo, never the .mail-arch parked at right:88px."
+        },
+        {
+          "file": "jarvis-app/src/laws/swipeSlot.test.ts",
+          "test": "the stylesheet moves task-snooze-solo to right:0, and the bare slot stays at 88",
+          "how": "W6: a one-action reveal uses right:0 (`.task-snooze.task-snooze-solo { right: 0; }`)."
+        },
+        {
+          "file": "jarvis-app/src/messages/mailAction.test.ts",
+          "test": "offers another human at the same org once a thread is dead",
+          "how": "W7: 'Ask Marcus Instead' is offered when an alt contact is known."
+        },
+        {
+          "file": "jarvis-app/src/messages/reachBy.test.ts",
+          "test": "[edge] a free mail domain is not an organisation",
+          "how": "W7: altFor returns null on gmail.com."
+        },
+        {
+          "file": "jarvis-app/src/messages/reachBy.test.ts",
+          "test": "[edge] with several candidates we offer none",
+          "how": "W7: only when exactly one other person at that domain is known."
+        }
+      ],
+      "notHeld": "Not held: W2's 'Add as Bill needs an amount the sender actually wrote' and 'Block Time For It needs a real free slot' as offer gates in decide() (bookTime.test.ts proves the slot finder, not the gate); W4's 'one button per row' on the Waiting list itself; W5 at the band level on the list (only the sheet is pinned); W7's 'composes OUTSIDE the old thread' (no assertion that Ask X Instead starts a new thread).",
+      "why": "The action model is pinned by the mail action, sheet, swipe and reach tests without naming W."
+    },
+    "X": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/capsuleLaw.test.ts",
+          "test": "the action pill carries a fill and no ring",
+          "how": "X2: .pill-act is a capsule, `background-color: var(--capsule-fill)`, `box-shadow: none`, `color: var(--tint)`."
+        },
+        {
+          "file": "jarvis-app/src/laws/capsuleLaw.test.ts",
+          "test": "the in-list create takes the same capsule, and the quiet action does NOT",
+          "how": ".row-act is a capsule by class (`background-color: var(--capsule-fill)`); also pins the §AL amendment that .quiet-action keeps `color: var(--tx-2)`."
+        },
+        {
+          "file": "jarvis-app/src/laws/capsuleLaw.test.ts",
+          "test": "the small pill takes the capsule fill and the action red, in both themes",
+          "how": "The bare .btn-sm is a capsule by class: the `.btn-sm:not(.btn-primary):not(.btn-danger):not(.btn-secondary)` rule and its light and dark twins carry the capsule fill and the tap red."
+        },
+        {
+          "file": "jarvis-app/src/laws/capsuleLaw.test.ts",
+          "test": "the head action and the state word are NOT swept in",
+          "how": "The one sanctioned exception: `.see-all` stays bare text (`background: 0|none|transparent`, no background-color, no border-radius)."
+        }
+      ],
+      "notHeld": "Not held: .note-fix as a capsule by class (only its 44px hit and sheet red are pinned in browserWalk.test.ts; its dark rule paints `background: var(--press-3)`, not --capsule-fill); 'filled red for the one primary per screen' (one primary per screen is not counted anywhere). .quiet-action as a capsule is superseded by §AL: \"`.quiet-action` ... It keeps a plain press fill and secondary ink.\" The Z4 paragraph printed inside this section is not held: the DAY DRAFT renders above Heads Up and never ranks; rankStream re-forms only NoticeCards; the Noticed insight is one quiet receipt line; the headliner owns its padding; in a verb row the sub shrinks 100x faster to a 52px floor before the fact may ellipsize.",
+      "why": "§AL settles and restates this law (\"It is never bare words (§X) and never an outline\") and capsuleLaw.test.ts pins it by class."
+    },
+    "Y": {
+      "status": "superseded",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "shows the fill at rest and the outline only for an off toggle",
+          "how": "Holds the replacing rule, not Y: `.ic-out { display: none; }` and `.ic-fill { display: inline-block; }` everywhere, outline only under aria-pressed/aria-selected false."
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "nav lists wear the filled glyph in each destination's own tone",
+          "how": "Holds the amended colour axis: MorePage names at least four cat-fg- tones and lib-ico-brand exactly once (Chat)."
+        }
+      ],
+      "why": "The shape axis (\"filled in nav lists ... bare outlined glyphs inside cards and containers. A nav list never shows an outline; a card interior never shows a tile\") is replaced by §AZ: \"Every icon with a filled twin now shows filled at rest, in both themes.\" The colour axis (\"JARVIS red for the app's own features\") is narrowed by the 2026-10-05 ruling pinned in laws.test.ts (\"a type icon carries its type's colour ... only JARVIS itself (Chat) keeps the brand red\") and by §AM, which reserves brand red for 'Tap this'."
+    },
+    "Z": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/today/stream.test.tsx",
+          "test": "puts the heaviest first; failing beats waiting beats new",
+          "how": "Bands are doctrine: ranked order Failing, Waiting, New, Resume."
+        },
+        {
+          "file": "jarvis-app/src/today/stream.test.tsx",
+          "test": "[edge] ties keep the producer's own order",
+          "how": "Ties keep the producer's order."
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "a live session outranks every other band in the stream",
+          "how": "Reads the declared bands in today/stream.ts (`export const FAILING = ...` etc.) and pins their order against LIVE."
+        },
+        {
+          "file": "jarvis-app/src/today/stream.test.tsx",
+          "test": "row: one line, fact plus capsule; the sub rides inline",
+          "how": "VERB ROWS: NoticeCard form row renders .notice-vrow with .vrow-sub inline."
+        },
+        {
+          "file": "jarvis-app/src/today/stream.test.tsx",
+          "test": "a row with more to it expands to the full card on tap",
+          "how": "Tapping the body expands to the full card where there is more."
+        },
+        {
+          "file": "jarvis-app/src/today/stream.test.tsx",
+          "test": "[edge] a plain row with only onOpen opens directly instead of expanding",
+          "how": "A row with only an opener opens."
+        },
+        {
+          "file": "jarvis-app/src/today/stream.test.tsx",
+          "test": "receipts never compete for the headline, and never promote one",
+          "how": "THE RECEIPT LINE: a .receipt-line member lands in r.receipts, not the rows."
+        },
+        {
+          "file": "jarvis-app/src/today/stream.test.tsx",
+          "test": "data pops, words whisper",
+          "how": "Z2: only the data ('3d', '6/17') is wrapped in .qd."
+        },
+        {
+          "file": "jarvis-app/src/today/stream.test.tsx",
+          "test": "heat lands on the data only, and a day count is what earns it",
+          "how": "Z2: .qd-hot wraps '59d' only; the word stays plain."
+        },
+        {
+          "file": "jarvis-app/src/today/quiet.test.tsx",
+          "test": "still lights a fused unit, which is the house form",
+          "how": "Z2: units fused to the figure ('59d', '2h') are one datum."
+        }
+      ],
+      "notHeld": "THE HEADLINER clause is contradicted, not held: stream.test.tsx 'never promotes anything to a headliner any more' pins r.headliner null ('SPEC MOVED (Dave 2026-08-22)' in the test), yet no catalog section records the retirement and BP3 still says \"The stream still owns the headliner\". Not held: Z2 'the band explainer sentence is dead'; Z3 card grammar (the title names the thing, the sub is one fragment with numbers first, copy never explains what the verb says), which only an eye on copy can judge. Note: the verb row's 'fact plus capsule' sits against the 2026-10-05 locked ruling in CLAUDE.md (\"No pills anywhere inside a card or a row\") and capsulesInRows.test.ts.",
+      "why": "The stream's ranking, forms and quiet line are pinned by stream.test.tsx, quiet.test.tsx and laws.test.ts without naming Z."
+    },
+    "L2": {
+      "status": "checkable",
+      "why": "Only L2.X is still live and mechanical. The rest of L2 is light-mode values superseded by §AQ (\"Supersedes the light values in L2 to L6\"), §AT and §AY (\"supersedes the neutrals of §AQ, §AR and §AT\"; page cream #FAF6F0, cards white, \"ONE shadow ... A card at rest has none (`--shadow-card: none`)\"), which replace the cool paper #EEEEF3 ground, the two-layer --shadow-card elevation and the 8/13 percent press fills."
+    },
+    "L3": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "mail notices never take the one-line verb row",
+          "how": "MAIL NOTICES ARE ALWAYS THE STACKED CARD FORM: today/MailNotices.tsx must contain form=\"card\" and never form={...\"row\"}."
+        },
+        {
+          "file": "jarvis-app/src/laws/capsuleLaw.test.ts",
+          "test": "the small pill takes the capsule fill and the action red, in both themes",
+          "how": "The light override of bare .btn-sm matches the `.btn-sm:not(.btn-primary):not(.btn-danger):not(.btn-secondary)` chain: exactRule(CSS, '[data-theme=\"light\"] ' + CHAIN) must exist with the capsule fill and `color: var(--on-light-red)`."
+        }
+      ],
+      "notHeld": "Everything else in L3 is superseded rather than held: the ground #F3F4F9 and surface-3 #F1F2F7 (§AT, then §AY page cream #FAF6F0); the #B80417 capsule label and rgba(204,5,27,0.085) wash (L4, then §AQ and §AR: \"`#D12416` is the action red\"); light tx-3 0.72 (§AQ label ramp, then §AY ink); KICKERS ARE CHIPS (§AM: \"THE CATEGORY RIDES A DOT, NEVER THE WORDS\"; no `.eyebrow[class*=\"cat-fg-\"]` chip rule remains in the sheets); mail glyphs in brand #C7001A (§AQ table: Teal is the Person / Mail glyph); deeper card and float shadows (§AY one shadow, none at rest). The hero wash strength (0.14 lead) is neither held nor explicitly superseded and needs an eye on a light render.",
+      "why": "Two of L3's rules survive and are pinned; the colour values were replaced by §AQ (\"Supersedes the light values in L2 to L6\"), §AR, §AT and §AY."
+    },
+    "L4": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "every category colour drawn as text clears 4.5:1 on its theme's worst surface",
+          "how": "GLYPHS ARE CHROME: every slot must have its own `--cat-ic-{slot}` light glyph ink (`no --cat-ic-${slot} light glyph variant` fails) and it must clear 3:1 (`if (rg < 3) bad.push(...)`); the chip is computed from the slot's FILL, not its ink."
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "brand glyphs take the glyph red, and light never pulls it down",
+          "how": "RED IS ROUTED BY JOB, as amended: icon-only consumers (.lib-ico, .lib-ico-brand, .tip-ico) take var(--accent-glyph), and a theme may set it only to #D12416."
+        }
+      ],
+      "notHeld": "Not held: the APPLICATION of --cat-ic-* to `.row-glyph` and `.lib-ico` in light (components.css:552 onward, `[data-theme=\"light\"] .row-glyph.cat-fg-red, [data-theme=\"light\"] .lib-ico.cat-fg-red { color: var(--cat-ic-red); }`): no test requires one such rule per slot, so a dropped slot would fall back to the text ink unseen. The glyph test also measures against #F2F2F7, not the current light page. Superseded: ONE LIGHT RED #DA0012 (§AQ \"ALL RED IN LIGHT IS JARVIS RED\", then §AR \"`#D12416` is the action red\"); KICKER CHIPS (retired by §AM's dot); the purple-glyph-wears-brand-red rule (2026-10-05 type colour ruling, held by 'nav lists wear the filled glyph in each destination's own tone').",
+      "why": "The glyph-ink idea carries into §AQ's 'Glyph ink' column and is measured in laws.test.ts; the red values were replaced by §AQ and §AR."
+    },
+    "L5": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "nothing imports lucide-react except the icon module",
+          "how": "ONE ICON DOOR: any file other than shared/icons.tsx matching `from \"lucide-react\"` fails."
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "hand-drawn icon SVGs do not multiply",
+          "how": "The ratchet: count of `<svg className=\"ic` outside shared/glyphs.tsx must be <= 43."
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "controls are never given a filled twin",
+          "how": "FILL IS FOR NOUNS: Search, Ellipsis, MoreHorizontal, ChevronRight, Plus, X must be `export const X = ... outline(` in shared/icons.tsx (the six most visible)."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "shows the fill at rest and the outline only for an off toggle",
+          "how": "The pair mechanism as amended by §AZ: `.ic-out { display: none; }`, `.ic-fill { display: inline-block; }`, outline only for an off toggle."
+        }
+      ],
+      "notHeld": "Superseded: the LIGHT-ONLY fill (\"`[data-theme=\\\"light\\\"]` hides `.ic-out` instead\") and 'dark is unchanged by construction', by §AZ: \"Every icon with a filled twin now shows filled at rest, in both themes. This reverses the same-day D3 ruling.\" Not held: that every noun export in shared/icons.tsx actually ships a fill twin (only the six controls are checked, the other way round); the rest of the outline-always set (arrows, send, paperclip, trash, drag handle, check, the editor's bold, italic, heading, lists, table, link); the 2026-09-26 amendment that TargetGlyph and GoalMark are one ring-plus-disc shape in both themes with the disc drawn as its own circle; the compass-blob ban (no CSS fill on a stroke icon).",
+      "why": "The pairing, the one icon door, the ratchet and the control set are pinned in laws.test.ts and glass.test.ts without naming L5; the light-only half was reversed by §AZ."
+    },
+    "BP1": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "the bigger picture never sections by a typed status",
+          "how": "A SECTION HEAD IS A CLAIM ABOUT REALITY: expect(src).toContain(\"bucketOf\") and expect(/status === \"active\"/.test(src)).toBe(false) on bigger/BiggerPicturePage.tsx"
+        },
+        {
+          "file": "jarvis-app/src/bigger/progress.test.ts",
+          "test": "a project with no tasks has not started, it is not moving",
+          "how": "bucketOf derives Not Started from real tasks: expect(bucketOf(R(\"active\", 0, 0))).toBe(\"unstarted\")"
+        },
+        {
+          "file": "jarvis-app/src/bigger/progress.test.ts",
+          "test": "a stalled project is never filed under Moving",
+          "how": "expect(bucketOf(R(\"active\", 1, 3, true))).toBe(\"stalled\")"
+        },
+        {
+          "file": "jarvis-app/src/bigger/progress.test.ts",
+          "test": "offers to close only when the work is finished and the project is not",
+          "how": "FINISHED WORK IS CAUGHT ON OPEN: closable(R(\"active\", 23, 23)) true, closable of a done or unfinished project false"
+        },
+        {
+          "file": "jarvis-app/src/bigger/ProjectRowRuled.test.tsx",
+          "test": "offers Close only when handed one: as the swipe, as one quiet word on the row, and never as a pill",
+          "how": "the row's Close offer in its amended 2026-10-05 form: expect(ctx).toHaveTextContent(\"Close\"), the swipe tray equals [\"Close\"], and no .pill-act"
+        },
+        {
+          "file": "jarvis-app/src/bigger/ProjectRowRuled.test.tsx",
+          "test": "draws the goal row's anatomy: folder, NEXT, the count with its status, the bar, no pie",
+          "how": "THE NEXT MOVE LEADS: expect(row.querySelector(\".r-next-k\")?.textContent).toBe(\"Next\") with the step as .r-next-v, and the count as .goal-meter beneath"
+        },
+        {
+          "file": "jarvis-app/src/bigger/progress.test.ts",
+          "test": "nearest to finishing leads",
+          "how": "GOALS ORDER BY WHAT IS TRUE: rankGoals puts near (8 of 10) before far (1 of 10)"
+        },
+        {
+          "file": "jarvis-app/src/bigger/progress.test.ts",
+          "test": "a finished goal sinks below live work",
+          "how": "rankGoals returns [\"live\", \"done\"]"
+        },
+        {
+          "file": "jarvis-app/src/bigger/progress.test.ts",
+          "test": "goals with nothing to measure sit between live and finished",
+          "how": "rankGoals returns [\"live\", \"empty\", \"done\"]"
+        },
+        {
+          "file": "jarvis-app/src/bigger/progress.test.ts",
+          "test": "never sorts by title, which is what put B first",
+          "how": "rankGoals keeps Zebra (9 of 10) ahead of Apple (1 of 10)"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "no surface calls a task a step",
+          "how": "ONE WORD FOR ONE THING: every source scanned for placeholder/title/aria-label containing Steps, a >Steps< text node, or a bare \"Steps\" string; only gym/metrics.ts exempt"
+        }
+      ],
+      "notHeld": "Not held: (1) THE PAGE OFFERS WHAT IS AVAILABLE. No test asserts that an empty goal offers Add a Project, finished work asks All Work Done, Finish It, and outstanding work drops Mark Achieved to the quiet tier; the ternary lives at jarvis-app/src/bigger/GoalDetailPage.tsx:551-554 and is statically checkable (the three branches, only the first two carry btn-primary). (2) An empty section does not render: no assertion, and the page no longer draws Moving/Stalled/Not Started heads at all (BiggerPicturePage.tsx splits open from done by bucketOf; the words survive only as labels in progress.ts:173), so this half needs a ruling on whether the four sections still exist. (3) SPACING IS INHERITED, NEVER INVENTED (only .sh2 heads, .list-flat bodies, existing capsule classes; a new rhythm must be justified in the catalog first) has no check and is partly process. (4) Close It as a capsule in place of the chevron was amended 2026-10-05 (CLAUDE.md, Row actions, LOCKED: no pills in a row); only the amended form is held.",
+      "why": "BP1 is seven rulings; five are held by named assertions that run the derivation (bucketOf, closable, rankGoals) or scan the copy. The offer ternary and the empty-section rule have no test, and the spacing ruling is not decidable by a check."
+    },
+    "BP2": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "a tag never feeds a goal's done over total",
+          "how": "A TAG NEVER FEEDS done/total, run not grepped: expect(reachOf(done, [], goal).progress).toBeNull() for tagged work, and only filed work yields { done: 1, total: 1, pct: 100 }"
+        },
+        {
+          "file": "jarvis-app/src/bigger/reach.test.ts",
+          "test": "NEVER lets a tag move done/total: that is the whole honesty of pick C",
+          "how": "every Health task closed, a tagged goal still reads expect(r.progress).toBeNull()"
+        },
+        {
+          "file": "jarvis-app/src/bigger/reach.test.ts",
+          "test": "a picked goal counts without a project, the project's goal wins with one, a stale pick is nothing",
+          "how": "the 2026-09-26 amendment (the third route, the task's own pick): goalIdsForTask(idx, task(\"a\", { goalId: \"g2\" })) is [\"g2\"], with projectId p1 it is [\"g1\"], a gone goal is []"
+        },
+        {
+          "file": "jarvis-app/src/laws/sheetFields.test.ts",
+          "test": "every field is written back by every call site that can save it",
+          "how": "the amendment's five WHERE rows: every TaskSheet draft field (goalId, personId, eventId among them) must be saved by every call site; the comment records the personId/eventId exemptions were removed 2026-09-26"
+        },
+        {
+          "file": "jarvis-app/src/laws/sheetFields.test.ts",
+          "test": "every field is read into the draft by every call site that edits",
+          "how": "the same fields must be loaded into initial at every edit call site"
+        }
+      ],
+      "notHeld": "Not held, and contradicted by the code: the TAGGED half. A GOAL REACHES ITS WORK TWO WAYS (tagged through watched categories), A WATCH LIST IS NOT A MOVE (the From Your Areas list), TAGS ARE THE DEFAULT WAY IN (an empty goal offered Choose Its Areas) and A NARROW TAG OR NONE (the demo seed). jarvis-app/src/bigger/reach.test.ts \"never reaches a task just because it shares an area with the goal\" and \"never points a task at a goal because of its area\" assert the opposite, citing Dave 2026-09-13 (\"Why are all of these random tasks and projects and goals combining?\"), and GoalDetailPage.tsx:551 offers Add a Project on an empty goal. No later catalog section records that reversal, so the catalog text is stale on these four rulings and needs a catalog amendment on Dave's word, not a check. Also not held: that the five WHERE rows RENDER on every screen that opens the task sheet (sheetFields checks load and save, not what draws).",
+      "why": "The honesty core (a tag never moves the fraction) and the 2026-09-26 goal-pick amendment are held by behavioural tests. The tagged-route rulings are reversed in code by Dave's 2026-09-13 word with no superseding catalog section to quote, so they cannot be marked superseded here."
+    },
+    "BP3": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/today/goalPulse.test.ts",
+          "test": "counts open tasks filed toward a goal, and never one that only shares its area",
+          "how": "THE HERO COUNTS WHAT MATTERS: movesCount, the number behind the \"N move a goal\" day pill (TodayFlow.tsx:4413 passes it to daySummary)"
+        },
+        {
+          "file": "jarvis-app/src/today/goalPulse.test.ts",
+          "test": "names the goal when the task does not",
+          "how": "LINEAGE ONLY WHEN IT MATTERS (pick 31): movesLine speaks when the goal names something the task does not"
+        },
+        {
+          "file": "jarvis-app/src/today/goalPulse.test.ts",
+          "test": "stays silent when the task already says the whole goal",
+          "how": "movesLine returns null when the task already says the goal"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "the planner still says what a task moves, and the headliner does not",
+          "how": "NOW SAYS WHAT IT MOVES in its amended form (repealed on the headliner 2026-09-21): PlanDaySheet keeps movesLine(t.goal, t.text); TodayFlow must not render {gapMoves ?? \"Fits this gap\"}; MoveHeadliner has no fact sky"
+        },
+        {
+          "file": "jarvis-app/src/today/goalPulse.test.ts",
+          "test": "names the goal nothing on today's plate moves",
+          "how": "THE GOAL NOTHING TODAY TOUCHES (pick 3): untouchedGoal returns that goal"
+        },
+        {
+          "file": "jarvis-app/src/today/goalPulse.test.ts",
+          "test": "stays silent when today covers every goal",
+          "how": "untouchedGoal is null when the plate covers every goal"
+        },
+        {
+          "file": "jarvis-app/src/today/goalPulse.test.ts",
+          "test": "respects a dismissal for three days, then speaks again",
+          "how": "Waved off, it stays quiet three days"
+        },
+        {
+          "file": "jarvis-app/src/today/goalPulse.test.ts",
+          "test": "says nothing when it saw nothing, and never claims nothing moved",
+          "how": "THE END OF THE DAY SAYS WHAT MOVED (pick 4): goalsMovedToday speaks only about completions it saw"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "the Noticed line stays off the home page",
+          "how": "THE NOTICED LINE IS OFF TODAY (pick 29): TodayPage has no {suggestions}, TodayFlow no <TodaySuggestions, StrandsPage still mounts <TodaySuggestions"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "every day pill has a light-theme ink",
+          "how": "EVERY DAY PILL DECLARES ITS LIGHT INK: every .dp-<name> rule in CSS must have a [data-theme=\"light\"] .dp-<name> twin"
+        }
+      ],
+      "notHeld": "Not held: (1) A FINISHED THING SURFACES WHERE HE IS (pick 2): the open-time Close It offer on Today is untested; TodayFlow.reminderWrites.test.tsx tests only the tick-time Finish It toast, which is the path this ruling says is not enough. (2) A PINNED CARD IS NOT A PROMOTION: no test, and TodayFlow.tsx:3530 records the goal nudge's form=\"card\" pin as repealed (Dave 2026-08-26, Option 1, one-line rows that expand in place); no later catalog section records that repeal, so the ruling's text is stale. (3) A GLYPH RULE IS SCOPED TO ITS GLYPH: statically checkable, not checked; the light purple-row-glyph red must be keyed on .mail-glyph only (components.css:5001 [data-theme=\"light\"] .row-glyph.mail-glyph) and no [data-theme=\"light\"] rule on the shared purple row-glyph class may set --accent*. (4) THE INVISIBLE BAR: statically checkable, not checked; .proj-detail-hero .bp-bar must carry align-self: stretch (components.css:1231). (5) The pill's purple hue: .dp-purple exists, but §AM retired purple from the meaning key; a colour ruling may be owed.",
+      "why": "BP3 is eleven rulings; the derivations (movesCount, movesLine, untouchedGoal, goalsMovedToday) are unit tested and three are laws. Two CSS rulings are checkable and unchecked; the pinned-card ruling was repealed in code without a catalog amendment."
+    },
+    "BP4": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "a count measure counts forward from the day it was set",
+          "how": "A COUNT COUNTS FORWARD: a tagged sample 400 days old gives done 0 without since and 1 with since: \"2020-01-01\""
+        },
+        {
+          "file": "jarvis-app/src/bigger/measure.test.ts",
+          "test": "NEVER inherits tagged history: without a stamp, tagged work contributes nothing",
+          "how": "measureState({ kind: \"count\", target: 12 }, c)!.done is 0 for old tagged samples"
+        },
+        {
+          "file": "jarvis-app/src/bigger/measure.test.ts",
+          "test": "counts filed completions in full",
+          "how": "filed completions count in full: toMatchObject({ done: 2, target: 12, met: false })"
+        },
+        {
+          "file": "jarvis-app/src/bigger/measure.test.ts",
+          "test": "counts what Time Sense saw this week",
+          "how": "the cadence finish line, counted from Time Sense completions in the window"
+        },
+        {
+          "file": "jarvis-app/src/bigger/measure.test.ts",
+          "test": "counts closed projects against every project filed under it",
+          "how": "the projects finish line"
+        },
+        {
+          "file": "jarvis-app/src/bigger/measure.test.ts",
+          "test": "turns a date into a weekly rate, which is an estimate",
+          "how": "A DATE IS ARITHMETIC: paceLine gives { when: \"About 2 a Week\", tone: \"est\" }"
+        },
+        {
+          "file": "jarvis-app/src/bigger/measure.test.ts",
+          "test": "counts days when the date is close, with the unit cased like the line",
+          "how": "COPY IS PHRASED FOR THE CASING LAW: \"Due in 6 Days\", \"Due Tomorrow\", a word leads"
+        },
+        {
+          "file": "jarvis-app/src/bigger/measure.test.ts",
+          "test": "has nothing to pace when it is met, undated, or a rhythm",
+          "how": "a cadence is never paced: paceLine is null for { kind: \"cadence\" }"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "a goal's health comes from evidence, not from its stored state",
+          "how": "HEALTH IS DERIVED, NEVER TYPED: a goal stored on_track whose date passed reads \"behind\""
+        },
+        {
+          "file": "jarvis-app/src/bigger/measure.test.ts",
+          "test": "never claims behind without BOTH a date and a finish line",
+          "how": "Behind needs both: no date gives on_track, no measure gives unmeasured"
+        },
+        {
+          "file": "jarvis-app/src/bigger/measure.test.ts",
+          "test": "is idle only with evidence of neglect, never from silence",
+          "how": "Idle needs positive evidence: expect(idle(silent)).toBe(false)"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "dropping a goal writes its decision first",
+          "how": "DROPPING A GOAL WRITES A DECISION: in dropGoal, decisionsSvc.create appears before dropped: {"
+        }
+      ],
+      "notHeld": "Not held, both statically checkable: (1) THE DESTRUCTIVE MOVE IS LAST: Drop This Goal (GoalDetailPage.tsx:570) must come after the achieve offer (GoalDetailPage.tsx:551-554) in source order; no test asserts the order. (2) The Why field is never required: the Drop This Goal FormSheet's onSave (GoalDetailPage.tsx:597) must call onDrop with no emptiness guard; untested. Also: the bar tracking the measure rather than the task fraction, and the amount measure being left where Money v1 put it, have no assertion. The pace copy \"12 To go · About 0.8 a week\" was amended by §AM (the date or rate alone), which is the form measure.test holds.",
+      "why": "The four finish lines, the forward-counting stamp, the pace arithmetic, derived health and the decision-first ordering are each held by a law or a behavioural test; two ordering and optionality rulings on the page are checkable and unchecked."
+    },
+    "BP5": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/projects/shape.test.ts",
+          "test": "names a hold with no date as exactly that",
+          "how": "A HOLD HAS AN END: a hold with no date says exactly that"
+        },
+        {
+          "file": "jarvis-app/src/projects/shape.test.ts",
+          "test": "counts down inside two weeks, and dates beyond",
+          "how": "holdLine \"On Hold 6 More Days\", \"On hold until Oct 1\""
+        },
+        {
+          "file": "jarvis-app/src/projects/shape.test.ts",
+          "test": "says the hold is over, and how long it has been over",
+          "how": "holdLine \"Hold Ended 7 Days Ago\""
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "an expired hold does not put a second red fill on the project page",
+          "how": "ONE FILLED PRIMARY: ProjectDetailPage must match className={\"btn btn-block\" + (expired ? \"\" : \" btn-primary\")}"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "a project's size uses the planner's own learned durations",
+          "how": "HOW BIG IS THIS: BiggerPictureFlow calls setEstimates(learnedDurations(samples, Date.now())), the planner's estimator"
+        },
+        {
+          "file": "jarvis-app/src/projects/shape.test.ts",
+          "test": "sums the learned estimate of every OPEN task",
+          "how": "the size is the open tasks' learned durations"
+        },
+        {
+          "file": "jarvis-app/src/projects/shape.test.ts",
+          "test": "spells minutes, compacts hours, and never promises the estimate is a commitment",
+          "how": "the load-bearing \"About\""
+        },
+        {
+          "file": "jarvis-app/src/bigger/measure.test.ts",
+          "test": "writes '0 of 1 Done' and '1 of 2 Done', never a plural that disagrees or an orphaned Done",
+          "how": "A GOAL ROW SPEAKS ITS FINISH LINE"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "the bigger picture reads a goal through reach, never a second derivation",
+          "how": "list and detail take the same derivation: both must call reachLine( and never goalProgress("
+        }
+      ],
+      "notHeld": "Not held: (1) the expired hold line turning warn and the page offering Pick It Back Up (only the fill half is held). (2) AN EMPTY PROJECT GETS A FIRST STEP, gated on the AI so the button never promises what it cannot do: no assertion. (3) \"Health earns a word only when it is worth saying, which is Behind or Idle; On Track on every row is wallpaper\" is contradicted in code: bigger/measure.test.ts \"a goal measured only by its filed projects is on track, not unmeasured\" cites Dave 2026-09-09 (\"everything with a green bar should say 'on track'\"), and ProjectRowRuled draws On Track; no later catalog section records the reversal, so the catalog text is stale and needs amending. (4) The size line \"4 Open · About 3h 20m\" was amended by §AM to the estimate alone (shape.test \"is the estimate alone: no count, no baked separator\").",
+      "why": "Hold countdown, the single fill, the shared estimator and the goal row's finish line are held by tests. The warn tone, the Pick It Back Up offer and the AI-gated First Step are unchecked, and the wallpaper ruling was reversed by Dave in code without a catalog amendment."
+    },
+    "BP6": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "plan candidates read the upward index, not the project chain alone",
+          "how": "23: today/TodayFlow.tsx and schedule/ScheduleFlow.tsx both match goal: goalTitleForTask(goalIdx, t) and not goal: goalTitleOf("
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "the planner still says what a task moves, and the headliner does not",
+          "how": "23: plan rows apply pick 31 through movesLine(t.goal, t.text) in PlanDaySheet"
+        },
+        {
+          "file": "jarvis-app/src/money/rowActions.test.tsx",
+          "test": "the row has no pill; its tap and its swipe open the amount sheet, and Add lands the money",
+          "how": "24: the Saving Toward band on Money exists and its Add writes the savings entry"
+        },
+        {
+          "file": "jarvis-app/src/bigger/BiggerPictureFlow.notes.test.tsx",
+          "test": "Return makes a note linked to the project, titled by the words, and stays on the project",
+          "how": "27: a note written from inside a project is born connected"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "the AI context sends a derived goal status, never the stored one",
+          "how": "28: ai/useAIContext.ts must not match status: g.data.state, must call goalStatusForAI(, and must filter liveGoals(gl) so dropped goals are left out"
+        }
+      ],
+      "notHeld": "Not held: 24's \"only real logged dollars, never a skipped purchase\"; 25 (the goal page carries the decisions banner, and a dropped goal leaves the attach picker), marked PICK 25 at GoalDetailPage.tsx:163 with no test; 26 (an email-born task inherits its newest filed sibling's filing from the same thread, nothing on the first, the thread id stored; notes/types.ts:272, TodayFlow.tsx:4197) with no test; 27's \"the head renders whenever the project can make one\" and \"titled with the project's own name\" (the held test asserts the note is titled by the words, a different rule the catalog does not record).",
+      "why": "Ties 23, 24, 27 and 28 have assertions; 25 and 26 are logic with no test, and 27's title rule differs between the catalog and the tested code."
+    },
+    "§AC": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "factsLine.tsx drops every tone after the first",
+          "how": "EM5 at most one semantic colour per line: FACTS matches let toned = false and const tone = f.tone && !toned ? f.tone : undefined"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "and nothing in messages/ builds a .facts line by hand",
+          "how": "EM5 one component: no messages/ file but factsLine.tsx carries className=\"facts\""
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "every \\\\u sequence in a component is inside a string, never bare text",
+          "how": "EM6: no line matches /[^\\s=]>[^<{}\\n]*\\\\u[0-9a-fA-F]{4}/"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "no offer-row survives in messages/",
+          "how": "EM7: FLOW does not match offer-row or msg-offer-line"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "the three offers mount NoticeCard with a capsule and a quiet alt",
+          "how": "EM7: the sweep, toss and auto-noise offers mount <NoticeCard with action={{ and alt={{ label: \"[A-Z]..."
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "Clean Out leads its sub with its own count and says what that count is of",
+          "how": "EM8 for Clean Out: counted over visibleRows, the scope named (acctFilter ? acctLabel(acctFilter) : \"all accounts\"); also pins Clean Out as a Tools row"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "SenderRule carries bucket, account and enabled, and nothing else",
+          "how": "EM9: the rule shape is {bucket, account?, enabled}"
+        },
+        {
+          "file": "jarvis-app/src/messages/rowAnatomy.test.ts",
+          "test": "the rail lights for a deadline and never for silence",
+          "how": "EM3 the both-signals rule: a machine's rail is default when quiet and warn only for a stated deadline"
+        },
+        {
+          "file": "jarvis-app/src/messages/rowAnatomy.test.ts",
+          "test": "a person gets a face carrying their initial",
+          "how": "EM3: a person gets the avatar lead"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "the single-window editor refuses with an inline line and never truncates",
+          "how": "EM10: a window past midnight is refused with an inline line"
+        },
+        {
+          "file": "jarvis-app/src/messages/WindowsSheet.test.tsx",
+          "test": "day chips read Su..Sa, invert when on, and the scrim closes without saving",
+          "how": "EM10: the day chips' labels and inversion"
+        },
+        {
+          "file": "jarvis-app/src/messages/WindowsSheet.test.tsx",
+          "test": "lists each window as time · length and nothing is live until Start",
+          "how": "EM10: each window is a time and length row"
+        },
+        {
+          "file": "jarvis-app/src/messages/WindowsSheet.test.tsx",
+          "test": "[E-14] Same on Every Device is off by default and rides out with Save",
+          "how": "EM10: the per-device opt-in to the mail mirror"
+        },
+        {
+          "file": "jarvis-app/src/messages/sweepSession.test.ts",
+          "test": "round-trips a parked hand and drops junk",
+          "how": "THE SWEEP CAN BE PUT DOWN: the parked hand persists"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "every compose change reaches jarvis.mail.composeDraft.v1 through a debounced effect",
+          "how": "THE COMPOSER KEEPS HIS WORDS ON THE DEVICE"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "cancelCompose's Gmail write path is untouched, and it is the only one",
+          "how": "Cancel's Gmail draft is the only Gmail Drafts write"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "the Sweep's task card and its Later",
+          "how": "ONE TASK PER THREAD: these paths ask dupTaskGuard first"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "the ledger, the attachment offer, the waiting row, and the Later picker",
+          "how": "ONE TASK PER THREAD on the remaining manual paths"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "parseCommitment writes one or the other",
+          "how": "a proposed day and a due date never sit on one task"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "TasksService drops a proposal when a due date is present",
+          "how": "the same rule at the service"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "the stores' keys and modules never appear under events/",
+          "how": "WHAT NEVER BECOMES AN EVENT: no event writer reads the sweep session or compose draft"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "and the store modules never emit an event",
+          "how": "the store modules never emit"
+        }
+      ],
+      "notHeld": "Not held: EM1 (the first screen's order: view chips, the Needs You / Waiting On / Nothing Owed segments, the Needs You list with Sweep as its head action, a quiet Tools head last holding Clean Out, the timed drain, Read It to Me and Standing Rules; search and account chips only on All Mail); EM2 (sender white semibold with the time quiet at the right or a deadline chip in its place, never both; bold line two only when unread; the account as small-caps text, never a pill; unread is weight, never a dot); EM4 (10px row padding, a two-line clamp on the headline); EM8 for the Sweep's number, the segments, the weekly close and the close-out line, and search naming its account; EM9's migration of the v1 store and the \"Account: All · On\" facts line; EM10's \"Times are device local\" line and the Open Anyway words; the zero-clock \"Time's up · 5 of 9\" card and the finish screen's \"N still need you\"; Read It to Me one sentence per utterance; the composer's Continue Your Reply lead, the From row of account chips and the Drafts \"25+\"; the Needs You swipe's Later in the defer amber; the unresolved proposed day as a chip. EM2 and EM4 are statically checkable over messages/ CSS and markup; EM1's order is checkable over MessagesFlow.tsx. Note the Email tab mounts email/EmailFlow when email_intake_v1 is on (shell/AppShell.tsx:770) and these laws read messages/ only.",
+      "why": "The section says every rule is held by email.test.ts or laws.test.ts; that is true for the shape, offer, escape, rule-store, composer, one-task, proposal and event rulings, but the screen order, row anatomy and rhythm rulings have no assertion."
+    },
+    "§AD": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/health/settings.test.ts",
+          "test": "seeds the four defaults into an older record once, then keeps his choice",
+          "how": "THE REFERENCE'S FOUR SHORTCUTS: an older record gets [\"bedtime\", \"meal\", \"water\", \"checkin\", ...] once, then his own choice [\"effort\"] stands"
+        },
+        {
+          "file": "jarvis-app/src/health/HealthService.test.ts",
+          "test": "logs the words and the note, lists them, and removes one by its moment",
+          "how": "CHECK IN IS WORDS: logCheckIn stores { energy: \"okay\", mood: \"good\", note: \"fine\" }, words not numbers"
+        },
+        {
+          "file": "jarvis-app/src/gym/LiftDetailScreen.test.tsx",
+          "test": "leads with the best set, counts the sessions, and shows the estimate on tap",
+          "how": "THE LIFT PAGE LEADS WITH THE BEST SET"
+        },
+        {
+          "file": "jarvis-app/src/gym/LiftDetailScreen.test.tsx",
+          "test": "names the estimate with a kicker, says no move when nothing changed, and keeps Epley behind Evidence",
+          "how": "the Epley estimate behind a row, labelled as an estimate"
+        }
+      ],
+      "notHeld": "Superseded in part: THE OVERVIEW HAS THREE TABS (Overview, Training, Logs) was replaced by the later §AE ruling \"THREE HEALTH VIEWS, ONE NAV (2026-09-14). Health, Insights and All Data as one .segmented at the top of each (insights/HealthNav.tsx)\", which is what the code draws; Have Less Time? is now Adjust Time on the next-day sheet (HealthDoors.test \"the Start card's Change Workout capsule opens the next-day sheet, which holds Start (filled), Adjust Time and Change Workout\"), from Dave's 2026-10 Health board, not a catalog section. Not held: THE SHEET IS A PORTAL (set-row rules also naming .sheet-scrim > .card, Last on the kicker line, Rest as presets, the strip behind Customize Individual Sets, Save in the sheet ink), checkable over ruled.css and gym/ExerciseSheet.tsx; THE FOCUSED WORKOUT (.se-grid editable row that logs what the fields say, .se-meter, Up Next, Adjust Time, Plate Calculator rows); THE DAILY PAGES (Sleep, Meal chips and When, Time Taken, Discomfort words, Refill Runway correction, Check Ins in the export, one Workout Reminder); Milestones before Sessions on the lift page; BOOKING, YOUR TIMES.",
+      "why": "§AD governs what the Health pages do; the shortcuts seed, the check-in shape and the lift page lead are held by tests, the three-tab overview was replaced by §AE's one nav, and the portal, focused-workout and daily-page rulings have no assertion."
+    },
+    "§AE": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/brain/HealthWorkoutFirst.test.tsx",
+          "test": "while a workout is open, says so and resumes it, with no second start",
+          "how": "RESUME, AND NO START BESIDE IT: queryByRole(\"button\", { name: \"Start Workout\" }) is null and Resume Workout is the one btn-primary"
+        },
+        {
+          "file": "jarvis-app/src/brain/HealthDoors.test.tsx",
+          "test": "Customize is a door row with a chevron, and Insights and All Data are the segments only",
+          "how": "THREE HEALTH VIEWS, ONE NAV, in part: Insights and All Data are not door rows (doorLabels not.toContain), leaving the segmented control as their only way in"
+        },
+        {
+          "file": "jarvis-app/src/insights/pages.test.tsx",
+          "test": "changes every card with the period, and labels a chart that spans more than it",
+          "how": "INSIGHTS' CARDS: \"A card that spans more than the period says so on its face\" via getByText(/Spans the Workouts, Not Only This Period/)"
+        },
+        {
+          "file": "jarvis-app/src/laws/workoutBoard.test.ts",
+          "test": "an All Data row anchors its dot and its chevron on the name-plus-facts block, the expander on its own row beneath",
+          "how": "ALL DATA ROWS: the page contains <span className=\"h-log-ico ad-dot\" data-hue={r.hue} aria-hidden=\"true\"><i /></span>, the record's hue as a dot"
+        },
+        {
+          "file": "jarvis-app/src/brain/HealthDoors.test.tsx",
+          "test": "a busy week's numbers are white too; the trained days wear the green bar",
+          "how": "THE WEEK CARD in its amended form: seven .h-bar, .on (lime) when trained; the stats are not lime"
+        }
+      ],
+      "notHeld": "Superseded in part: the week card's \"three readings in their hues (.h-stat: lime for sets, amber for time, violet for sleep)\" and \"the count at 44px in lime\" were replaced by §AM, the Colour Key: \"HEALTH KEEPS ITS OWN INKS, NOT ITS OWN MEANINGS\" with lime for done/logged, amber for next up or over budget, violet for a budget or a pairing, and a duration \"sky when the app estimated it and white when it was measured or entered\"; the code and HealthDoors.test hold white stats and no .h-week-count (amended 2026-10-16, Dave's board). Not held: A FINDING IS A ROW (.h-find anatomy, three at most, in the order change, observation, issue, the action word in cyan, no causal claim); the .ins-big, .ins-chart with a <details> twin, .ins-bar lime and amber Unassigned, .ins-nights violet blocks; THE DURATION CARD; that every number comes through insights/analytics.ts (checkable: Health, Insights and All Data pages import their numbers from insights/analytics and compute none); that HealthNav renders on all three pages (checkable: HealthBody.tsx, InsightsPage.tsx and AllDataPage.tsx each render <HealthNav). Delete as a quiet capsule on an All Data row was amended to behind the row's options (pages.test \"filters by kind and day, opens a record, and offers Delete behind the row's options\").",
+      "why": "Resume alone, the nav's doors, the spanning-card label and the All Data dot are held; the week card's hue readings were replaced by §AM's key; findings, Insights cards and the duration card have no assertion."
+    },
+    "§AF": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "no stylesheet rule sets color to --tx-4, apart from the glyph separators",
+          "how": "Holds THE INK RULING's core: scans jarvis-design-system.css, uniformity.css, components.css, ruled.css, mail-rows.css and editor.css and fails any rule with color: var(--tx-4) except the three glyph separators (.r-cue::before, .fact + .fact::before, .conn-meta ... ::before), which must draw a content glyph: expect(bad, \"words on the structure grey; use --tx-2\").toEqual([])"
+        },
+        {
+          "file": "jarvis-app/src/laws/browserWalk.test.ts",
+          "test": "the secondary clears 4.5:1 and the structure grey 3:1 on every ground, in both themes",
+          "how": "Measures --tx-2 >= 4.5 and --tx-4 >= 3 on --bg, --surface-1, --surface-2, --surface-3 in dark and light, the 'both halves are authored and measured' clause"
+        },
+        {
+          "file": "jarvis-app/src/shared/DocEditor.test.tsx",
+          "test": "appears while the surface is focused, in the brief's order, and Done dismisses it",
+          "how": "THE WRITING BAR: expect(labels).toEqual([\"Undo\", \"Redo\", \"Format\", \"List\", \"Insert\", \"Done\"]); body.writing on while focused, off after Done"
+        },
+        {
+          "file": "jarvis-app/src/shared/DocEditor.test.tsx",
+          "test": "swallows mousedown so a tap never blurs the words, and Format opens its menu",
+          "how": "'Every control swallows mousedown' clause of THE WRITING BAR"
+        },
+        {
+          "file": "jarvis-app/src/notes/screens/NoteEditor.test.tsx",
+          "test": "says what is true and offers Retry only on a failure",
+          "how": "THE SAVE LINE: status reads Saving, then Saved on device, then Synced, and expect(screen.queryByText(\"Retry\")).toBeNull() until a failure"
+        },
+        {
+          "file": "jarvis-app/src/notes/screens/NoteEditor.test.tsx",
+          "test": "offers the bar's JARVIS only with a selection, previews the reply, and Apply replaces the words",
+          "how": "JARVIS ON A SELECTION: expect(screen.queryByText(\"JARVIS\", { selector: \"button\" })).toBeNull() with no selection; the preview pane pre.ai-result appears and Apply replaces"
+        },
+        {
+          "file": "jarvis-app/src/settings/settingsSweep.test.tsx",
+          "test": "the fold chevron has a 44px target and a readable ink",
+          "how": "FOLDING: expect(rule(\".doc-pm .doc-fold\")).toMatch(/height:\\s*44px/) and the chevron glyph ink var(--tx-3)"
+        },
+        {
+          "file": "jarvis-app/src/shared/docExtensions.test.tsx",
+          "test": "counts and steps through matches, case-insensitively, and marks the current one",
+          "how": "FINDING: .doc-match count and exactly one .doc-match.current"
+        },
+        {
+          "file": "jarvis-app/src/shared/docExtensions.test.tsx",
+          "test": "closes a section behind its heading, keeps the words, and exports every one",
+          "how": "FOLDING: one button.doc-fold per heading; folded blocks hidden (.doc-folded), never removed"
+        }
+      ],
+      "notHeld": "Not held: the editor roles' numbers (.doc-pm 18 over 1.5 weight 400; .doc-write .doc-title 30 over 1.15 bold -0.02em; the test pins only font-size var(--t-h1) and text-wrap balance; headings 24/21/18; list items 6px apart; a checklist line 44px with a 44px checkbox); the 20pt .doc-write gutter (and the '16pt elsewhere' half is superseded by §AY, which moved --s-4 and --screen-x to 20); .doc-kbar pinned through --vv-top/--vv-h; .doc-kmenu chips; the Export sheet chrome (22pt corners, 40 percent scrim, .exp-format ring filling in the tint, one filled Export File, Preview and More Options disclosures with a turning chevron); .doc-paste chips; amber .doc-match with black ink on the current match; sticky .doc-find; .doc-kai in the reading hue; the three exclusive filled actions in the one-filled-red law; .msg-compose-body wearing the mail field's box. The ink ruling's literal values (dark #D2D2D6, light #3A3A40, structure #7C7C82/#84848A) are superseded by §AY (light #4A423A/#5E554C three tiers, dark #D6D0CA, structure #7A7068/#948B84).",
+      "why": "Many clauses: the ink ruling and the writing bar, save line, JARVIS-on-selection, fold and find are asserted by the tests listed; the type numbers, gutter and sheet chrome are not."
+    },
+    "§AG": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/tasks/screens/ReminderSheet.test.tsx",
+          "test": "Unscheduled is explicit: no time field, no clock anywhere, and the save says so",
+          "how": "THE INVARIANT on the form: expect(container.textContent).not.toMatch(/\\d{1,2}:\\d{2}\\s?(AM|PM)/) after picking Unscheduled, and the receipt 'Reminder Saved · Unscheduled'"
+        },
+        {
+          "file": "jarvis-app/src/tasks/reminders.page.test.ts",
+          "test": "say when in the reference's shape",
+          "how": "THE INVARIANT on the page: expect(whenWords({ time: \"08:00\", scheduleKind: \"unscheduled\" }, null, null, TUE)).toBe(\"Unscheduled\"): the word stands where the time would be"
+        },
+        {
+          "file": "jarvis-app/src/tasks/reminders.home.test.ts",
+          "test": "Unscheduled and Paused carry no date and no time; Completed is what was done today",
+          "how": "expect(s.unscheduled[0]!.time).toBeNull(): no clock is ever handed to a surface for an unscheduled reminder"
+        },
+        {
+          "file": "jarvis-app/src/tasks/screens/RemindersPage.test.tsx",
+          "test": "a future date is the neutral date fact, and a paused row carries no rhythm",
+          "how": "THE CARD's facts line: tomorrow is .fact.warn (expect(tomorrow).toHaveClass(\"warn\")), beyond is .fact.date"
+        },
+        {
+          "file": "jarvis-app/src/tasks/screens/RemindersPage.test.tsx",
+          "test": "in the Done view a daily reminder's date and clock are neutral date facts, and the rhythm is the one grey",
+          "how": "Facts are classed spans with no baked middot: expect(f.textContent).not.toMatch(/·/)"
+        }
+      ],
+      "notHeld": "Not held, and much of it no longer drawn: THE PAGE's On Your Radar card and .rem-orbit (no rem-orbit or rem-overview exists in src), New Reminder as .btn-primary beside Search; THE CARD's quiet answer pills, options glyph and warm left rail, which the 2026-10-05 row-actions ruling (CLAUDE.md, 'No pills anywhere inside a card or a row') replaced and RemindersPage.test 'the row carries no options glyph and no action in its trailing slot' now asserts the opposite of; THE DETAILS SHEET (26px bold words, one .btn-primary then a two-column .btn-secondary grid, More Actions disclosure); CHOOSE A BETTER TIME; THE FORM's .rem-summary green line; REMINDER SETTINGS layout; THE CONTEXT PROMPT (.rem-prompt-sheet) order. No later catalog section supersedes these by heading; the amendment lives in CLAUDE.md and the tests, so the catalog text is stale on the card.",
+      "why": "Only the invariant and the facts-line tones are asserted; the page, card, sheet and form layouts are not, and the card's pills were reversed outside the catalog."
+    },
+    "§AH": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "nothing on the start path can write to the schedule except the support row",
+          "how": "THE CLOCK IS NOT WHAT START MEANS: startAction/startGround/startStore/StartScreen/StartCard must not match /createEvent|commitPlan|writeFifteen|focusStarted/; one schedule.createEvent in the flow, inside bookBlock, wired to onStartTimer"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "no action the resolver can return mentions a clock, a length or a deadline",
+          "how": "JSON of every startAction result must not match /minutes|timer|countdown|clock|due date|deadline/i"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "every action the resolver can return says so in its type and its value",
+          "how": "OPENING IS NOT FINISHING: RESOLVER matches /completesTask: false;/ and never 'completesTask: true'"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "the working surface's primary never ticks the task, and Finish is its own door",
+          "how": "runStartPrimary writes svc.setNotes|svc.setSteps only; SCREEN contains 'Finish This Task' and 'Ticks the Task Itself'"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "the blocker is written by the user and inferred by nobody",
+          "how": "BLOCKED MEANS SOMEBODY SAID SO: setBlocked's only caller is tasks/TasksFlow.tsx answerInTheWay, from text.trim()"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "a blocked task resolves to its blocker and is never offered as a place to begin",
+          "how": "a.kind 'resolve_blocker', launchLabel 'Unblock'; startPick filters !blockerOf"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "a missing fact is named, never filled in",
+          "how": "A HOLE IS NAMED: missing.push(\"Location Still Needed\") and \"Recipients Still Needed\"; no /the usual|as always|TBD|somewhere/i"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "an automated sender is never turned into somebody to reply to",
+          "how": "resolver imports isMachineAddress from ../messages/noReply; a no-reply sender is not prepare_draft and its prompt mentions an error"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "no branch builds an instruction out of the task's own title",
+          "how": "A CLASSIFIER MAY CHOOSE A QUESTION: no string concatenation around the title, no physicalStep/'within reach'"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "every prompt the classifier can choose is a question",
+          "how": "promptFor(shape, kind) matches /\\?$/ for every shape and kind"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "Mark It Done is offered only against a step that already exists",
+          "how": "THE APP ASKS: bare task saves step_new and is not 'Mark It Done'; with a step it is step_tick; the tick branch never steps.push"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "saving never replaces text the task already had",
+          "how": "draft/note append: 'had ? had + \"\\n\\n\" + words : words'"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "the seat is the entity, so repeated Start cannot stack drafts",
+          "how": "ONE WORKSPACE PER THING: saveSession(entityId...), an empty workspace deletes its seat"
+        },
+        {
+          "file": "jarvis-app/src/laws/start.test.ts",
+          "test": "the card's own primary is the only fill on it",
+          "how": "THE WORKING SURFACE's one filled red: StartCard and StartScreen each contain exactly one btn-primary"
+        }
+      ],
+      "notHeld": "Not held: the card's promise words 'No clock starts · No dates change'; the primary reading Start Now or Resume; Why This drawn only from checkable metadata; the resolver's precedence order (blocker, saved work, child in his order, linked record, grounded assistance, template, question) as an order; the two ways out (Make this smaller, Something's in the way) quiet, side by side, as the named Title Case exceptions; the Optional Support row wording; leaving suggests a stopping point from the last real line. The later chat box is recorded only.",
+      "why": "The behavioural laws of the section are asserted line by line in start.test.ts; the drawn words and layout of the card are not."
+    },
+    "§AI": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "an email's appointment has exactly one writer, and it is the one door",
+          "how": "READING HIS MAIL EARNS THE OFFER: one svc.createEvent in the door with clientId; the card writes only via addEmailMeetingOnce"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "nothing schedules it: no effect and no timer reaches the writer",
+          "how": "no useEffect/setTimeout/setInterval within 500 chars before any addEmailMeetingOnce call; ThreadStateCard has no useEffect"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "opening the thread only LOOKS for an event, it never makes one",
+          "how": "THE SAME MEETING IS NOT FILED TWICE: findFiledMeeting reads listEvents() and matches no create/update/delete"
+        },
+        {
+          "file": "jarvis-app/src/messages/MeetingFinishCard.test.tsx",
+          "test": "a reload finds the event that is already on the calendar and does not offer to add it again",
+          "how": "the 'On your calendar' branch instead of a second offer"
+        },
+        {
+          "file": "jarvis-app/src/messages/MeetingFinishCard.test.tsx",
+          "test": "Add writes one event and shows the receipt inline, with an Undo",
+          "how": "created only on the tap, with an Undo carrying the event"
+        },
+        {
+          "file": "jarvis-app/src/connections/google/config.test.ts",
+          "test": "every call in api.ts is satisfied by the scopes we request",
+          "how": "A GOOGLE CALENDAR MIRROR IS NOT BUILT: an endpoint without a granted scope fails"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "the peek is read from the store, not from a fresh false",
+          "how": "A PEEK OUTLIVES THE TAB SWITCH: useState(() => loadPeek())"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "the peek ends: it is a window, not a switch that stays off",
+          "how": "the peek has an end and is cleared"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "the inbox load answers from cache while its last read is fresh",
+          "how": "THE READ HE ALREADY PAID FOR and CACHED IS NOT SORTED: cache path paints and must call void runTriage(cachedRows), never setTriaged(true)"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "and when the read is stale it paints the cache FIRST and asks Gmail the cheap question",
+          "how": "stale cache paints immediately; the screen never blanks"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "every expensive satellite keeps its own clock, per account",
+          "how": "waiting, sweep, meetings, drafts each gated on their own freshness"
+        },
+        {
+          "file": "jarvis-app/src/laws/email.test.ts",
+          "test": "a deliberate refresh always wins",
+          "how": "loadThreads(undefined, true) on pull and Try Again"
+        }
+      ],
+      "notHeld": "Not held: THE CARD IS ORDERED BY WHAT THE READER CAME FOR (Where This Stands as facts line, then offers, then Agreed/Still Open behind one More row, then the correction chips last); A WIDE VERB TAKES ITS OWN LINE (the capsule wraps right-aligned rather than clipping or abbreviating). Note the calendar offer has since moved out of the state card into MeetingFinishCard (email.test 'the state card has no calendar action of its own'), so the card-order clause's 'calendar offer' part is stale in the catalog.",
+      "why": "Behaviour (tap-only write, no double filing, peek, cache, scopes) is asserted in email.test.ts and MeetingFinishCard.test.tsx; the card's visual order and the verb wrap are not."
+    },
+    "AO": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/review/report.test.ts",
+          "test": "money: paid in green, still due the one grey with its count white, Open Money the exit",
+          "how": "facts [{ text: \"$2,437\", tone: \"good\" }, { text: \"2 Still Due\", parts: [{ b: \"2\" }, ...] }], exit Open Money, silence at zero"
+        },
+        {
+          "file": "jarvis-app/src/review/report.test.ts",
+          "test": "mail: the wait follows the rail's ladder and spends the line's one colour",
+          "how": "Mail row: wait on the rail ladder (warn, red at 21 days), drafts unedited green, exit email"
+        },
+        {
+          "file": "jarvis-app/src/review/report.test.ts",
+          "test": "people: quiet ids resolve against the live list and drop the vanished; Check In opens the first",
+          "how": "exit { label: \"Check In\", kind: \"person\", id: \"sam\" }"
+        },
+        {
+          "file": "jarvis-app/src/review/report.test.ts",
+          "test": "health: one line, PRs green, sets the one grey, and the exit is the health area",
+          "how": "3 PRs good, 140 Working Sets grey with count white, Open Health Insights"
+        },
+        {
+          "file": "jarvis-app/src/review/report.test.ts",
+          "test": "decisions: made, revisited, worked; never a verdict",
+          "how": "Decisions row facts and exit"
+        },
+        {
+          "file": "jarvis-app/src/review/report.test.ts",
+          "test": "the cards are exits only: no card proposes anything, and One Change is still the one closer",
+          "how": "order money, mail, people, health, decisions; every exit /^(Open |Check In)/"
+        },
+        {
+          "file": "jarvis-app/src/review/report.test.ts",
+          "test": "a seal without the v4 numbers shows no card, not a row of zeros",
+          "how": "July and August render without the v4 numbers rather than with zeros"
+        },
+        {
+          "file": "jarvis-app/src/shared/duration.test.ts",
+          "test": "",
+          "how": "'45 Min' minutes-only length via minutesLabel/hoursLabel (exact it() name not captured; see partHeld)"
+        },
+        {
+          "file": "jarvis-app/src/laws/browserWalk.test.ts",
+          "test": "the time and the title share the first line, the facts sit under the title",
+          "how": "§AP inside AO: .ruled .sched-row flex-wrap nowrap, .sched-body beside the time, .sched-cat one line max-height calc(var(--t-sub) * 1.4), one sched-cat per DayRow"
+        }
+      ],
+      "notHeld": "Not held: .rep-title Title Case with a .facts sub and the 14px 'Tap anything for its receipts' note; the This Week offer pair (.rep-one-acts, two 50px .btns, wrapping at type scale 1.4); 'None of 3h 30m'; This Week's Money/Mail/People/Health/Decided lines; the account kind dots (green cash, sky savings, blue investment, red credit, graphite other); In green only above $0.00; Available Credit grey with the amount white; sum tiles wrap. Contradicted by live tests: AO says the Tracker row's net is '$1,145.68 More Out' red, but money/roundThreeMoney.test.tsx 'with spending in the month, the row's fact reads the amount in white and More Out in the line's grey' asserts not red; and §AP says the schedule title ellipsizes, while browserWalk's amendment pins -webkit-line-clamp: 2 ('the title wraps to two lines, never an ellipsis'). The duration.test.ts entry above names no it() and should be treated as unconfirmed.",
+      "why": "The Also in {Month} cards and the two-line schedule row are asserted; the report title, offer pair and most Money colour clauses are not, and two clauses have been amended outside the catalog."
+    },
+    "§AR": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/browserWalk.test.ts",
+          "test": "light --sys-red is the unified red, and no rule in either theme paints lateness in the brand red",
+          "how": "Action red: expect(tokenIn(\"light\", \"--sys-red\").toUpperCase()).toBe(\"#D12416\")"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "brand glyphs take the glyph red, and light never pulls it down",
+          "how": "a light --accent-glyph may only be #D12416 (the action red for icons)"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "#FF2B3C stays the signature in dark and the glyph red; light keeps its action red",
+          "how": "light --tint and --accent-fill are #D12416"
+        },
+        {
+          "file": "jarvis-app/src/laws/healthSkin.test.ts",
+          "test": "all six hues and all six tints are byte-identical across the themes",
+          "how": "Health lime: light fill #9EDB43 and tint #E7F1DC (the #A6FF00 / #9EDB43 mismatch settled)"
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "no control on Today states how deep the deck is",
+          "how": "The Focus button carries no count: TodayPage must not match /upNextWaiting|fc-n/"
+        }
+      ],
+      "notHeld": "Superseded: every neutral in the table (page/cards/pills, the three text inks #111318/#363A43/#515661, dividers #E1E4E9, outline #737985, focus ring #111318) by §AY, 'The warm palette and the craft tokens (Dave 2026-10-05, locked; supersedes the neutrals of §AQ, §AR and §AT, and every dark grey above)'; warmPalette.test 'no cool grey is left painting anything, in any stylesheet' bans those literals. Health lime ink #4E7402 became #4A6E02 under §AY. Not held: Completed #037134 on #E5F3EA and Warning #9A5305 on #FFF0DB as chip washes; secondary pills' #D12416 label on the neutral pill and neutral controls' ink; TODAY/TOMORROW badges neutral; 'JARVIS Found N' as one phrase; area tile icon white vs dark by the 3:1 rule; Health metadata pills neutral; project card scrim 42% top / 30% foot with no text shadow; reminder rows' hairlines; light type step-down (no 800, page title 32, body 16, supporting 15, task and note names 17).",
+      "why": "Neutrals superseded by §AY; the action red, lime fill/tint and Focus-no-count are asserted; badges, scrim, washes and light type ladder are not."
+    },
+    "§AT@1036": {
+      "status": "superseded",
+      "why": "Every value in it is a light neutral, replaced by §AY: 'The warm palette and the craft tokens (Dave 2026-10-05, locked; supersedes the neutrals of §AQ, §AR and §AT, and every dark grey above)': 'Light. Page cream #FAF6F0 (never stark white as the dominant field). Cards #FFFFFF ... chrome ... white #FFFFFF (--chrome-bg)' and 'A card at rest has none (--shadow-card: none)'. The flip's page #FFFFFF, cards #F5F6F8, the three-layer card shadow and top bars rgba(255,255,255,.86) are all gone; warmPalette.test 'no cool grey is left painting anything, in any stylesheet' now forbids #F5F6F8 outright, and 'light: a cream page, cards that step down, a warm near-white chrome, warm ink' pins --bg #FAF6F0 and --surface-1 #FFFFFF."
+    },
+    "§AT@1061": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/feedback.test.ts",
+          "test": "no score, level, points, badge, leaderboard or rank in the feedback code",
+          "how": "Never: no score/points/badges/leaderboard/ranking/xp in encourage/*, tasks/progress.ts, settings/FeedbackStylePage.tsx"
+        },
+        {
+          "file": "jarvis-app/src/laws/feedback.test.ts",
+          "test": "nothing resets to zero or decays",
+          "how": "Never: no counter that resets or decays"
+        },
+        {
+          "file": "jarvis-app/src/laws/feedback.test.ts",
+          "test": "nothing is random: no mystery or surprise reward can exist",
+          "how": "Never: no Math.random or mystery reward"
+        },
+        {
+          "file": "jarvis-app/src/laws/feedback.test.ts",
+          "test": "the words carry no shame",
+          "how": "Never: no shame words in messages.ts and FeedbackStylePage.tsx"
+        },
+        {
+          "file": "jarvis-app/src/laws/feedback.test.ts",
+          "test": "no timer holds a celebration over the next action",
+          "how": "Never: no setTimeout/setInterval/rAF in the feedback files"
+        },
+        {
+          "file": "jarvis-app/src/laws/feedback.test.ts",
+          "test": "the sentence saying what changed does not read any setting",
+          "how": "Never: no setting can hide the plain sentence"
+        },
+        {
+          "file": "jarvis-app/src/laws/feedback.test.ts",
+          "test": "accountability is private and cannot be set to anything else in v1",
+          "how": "Accountability Private, the only v1 value"
+        },
+        {
+          "file": "jarvis-app/src/tasks/stepWriters.test.ts",
+          "test": "a second tap, a retry or a second device is not a second credit",
+          "how": "The flow: setStepDone reports changed:false on a repeat"
+        },
+        {
+          "file": "jarvis-app/src/tasks/stepWriters.test.ts",
+          "test": "refuses when the list moved under it, so the wrong step is never ticked",
+          "how": "setStepDone refuses when the words or place differ"
+        },
+        {
+          "file": "jarvis-app/src/tasks/stepWriters.test.ts",
+          "test": "finishing the last step does not complete the task",
+          "how": "the task closes only by Finish This Task"
+        },
+        {
+          "file": "jarvis-app/src/tasks/stepWriters.test.ts",
+          "test": "the person's own smaller move goes in front and becomes next",
+          "how": "Make this smaller"
+        },
+        {
+          "file": "jarvis-app/src/tasks/stepWriters.test.ts",
+          "test": "records the work and touches no step and not done",
+          "how": "Worked on It"
+        },
+        {
+          "file": "jarvis-app/src/tasks/screens/StartScreen.feedback.test.tsx",
+          "test": "the acknowledgment sits in a polite live region that is always present",
+          "how": "The acknowledgment is state in a polite live region"
+        },
+        {
+          "file": "jarvis-app/src/tasks/screens/StartScreen.feedback.test.tsx",
+          "test": "the primary button is never replaced or disabled by an acknowledgment",
+          "how": "never covers or replaces the primary"
+        },
+        {
+          "file": "jarvis-app/src/tasks/screens/StartScreen.feedback.test.tsx",
+          "test": "Undo is offered only when there is an exact state to put back, and it is one tap",
+          "how": "Undo only while the list equals what the tick produced"
+        },
+        {
+          "file": "jarvis-app/src/tasks/screens/StartScreen.feedback.test.tsx",
+          "test": "Done for Now is penalty free: one tap, no reason asked, no failure words",
+          "how": "Done for Now"
+        },
+        {
+          "file": "jarvis-app/src/tasks/screens/StartScreen.feedback.test.tsx",
+          "test": "shows when it was last worked on as a plain fact",
+          "how": "Last Worked on Yesterday as a plain fact"
+        },
+        {
+          "file": "jarvis-app/src/settings/FeedbackStylePage.test.tsx",
+          "test": "Quiet Today lasts until midnight on this device and changes no saved choice",
+          "how": "Quiet Today per device, ends at midnight"
+        },
+        {
+          "file": "jarvis-app/src/encourage/FeedbackProvider.test.tsx",
+          "test": "Gentle draws no burst; Expressive does; Off does not",
+          "how": "Gentle vs Expressive vs Off drawing"
+        },
+        {
+          "file": "jarvis-app/src/encourage/FeedbackProvider.test.tsx",
+          "test": "follows the phone's reduce-motion request",
+          "how": "reduced motion via html[data-motion]"
+        }
+      ],
+      "notHeld": "Not held: Gentle's exact 200ms pulse and 260ms progress-bar fill, Expressive's 420ms pop and 8-dot burst (the forms were since reworked under §AY's 'Celebrations vary' and capped by celebrationForms.test 'every form is over by 500 ms (Dave 2026-10-09: nothing over 500 ms)'); TaskData.worked capped at 30 entries; the acknowledgment's exact words 'Step Done · 1 of 4 Complete' and 'Nothing Left Here'; the Settings defaults list in full (Encouragement Brief Factual / Warm / Minimal).",
+      "why": "The Never list, the step writers, the acknowledgment and Quiet Today are asserted; the animation timings and the worked cap are not."
+    },
+    "§AY": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "light: a cream page, cards that step down, a warm near-white chrome, warm ink",
+          "how": "--bg #FAF6F0, --surface-1 #FFFFFF, --surface-3 #ECE5DA, --chrome-bg #FFFFFF, --divider #E6DED2, ink #1F1A16 / #4A423A / #5E554C"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "dark: warm charcoal, never pure black, warm steps, warm-white ink",
+          "how": "--bg #1C1917, --surface-2 #2C2723, --surface-3 #36312D, --tx-1 #F7F1EA, --tx-2 = --tx-3 = #D6D0CA, --card-bd rgba(255,240,225,0.08)"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "#FF2B3C stays the signature in dark and the glyph red; light keeps its action red",
+          "how": "Brand red exactly as it was: dark --tint #FF2B3C, --accent-glyph #FF2B3C, light --tint #D12416, never coral"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "the semantic colours are unchanged: amber due, red late, green done",
+          "how": "--warn/--good/--sys-red pinned in both themes"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "light: a capsule on a card is a lifted chip and on the sheet it is the page capsule, and the red clears both",
+          "how": "[data-theme=\"light\"] .card { --capsule-fill: #F2EDE4; } and red on it >= 4.5"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "a capsule reads 4.5:1 with its label on its own opaque fill, in both themes, and keeps a visible edge",
+          "how": "capsule fill opaque, --tint on it >= 4.5"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "cards 24, fields and chips 16, pill buttons fully round, and the old names map onto it",
+          "how": "One radius language: --r-card 24px, --r-field 16px, --r-pill 999px, --r-lg/--r-xl 24px, --r-md 16px, --r-inner 16px"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "the grid: 8, 12, 20 (screen margin and card padding), 24, 32 (section gap)",
+          "how": "--s-4 20px, --screen-x, --card-pad var(--s-4), --section-gap var(--s-8)"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "ONE shadow recipe: warm, y 8, blur 24, for what floats; a card at rest has none",
+          "how": "--shadow-float 0 8px 24px rgba(92,64,38,0.08); --shadow-card none in both themes"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "no stylesheet draws a second shadow: only the recipe, a hairline ring, a glow of its own token, or none",
+          "how": "ONE shadow across all sheets"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "the display face is a rounded system face that falls back to the system face, and the body face is untouched",
+          "how": "--f-display ui-rounded, SF Pro Rounded ... system-ui; page titles and hero numbers wear it"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "times, money and counts are tabular",
+          "how": "tabular-nums on .sched-time ... .money-amt"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "the tokens: .97 on a spring over 100 to 200 ms, entries 200 to 300 ms ease-out",
+          "how": "--press-scale 0.97, --ease-press spring, --dur-press and --dur-enter ranges"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "every press rule sits inside prefers-reduced-motion: no-preference, so Reduce Motion gets no transform and no bounce",
+          "how": "press block inside no-preference and html:not([data-motion=\"reduce\"])"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "the press uses the individual scale property, so a swipe's inline transform on the same row is never overwritten",
+          "how": "no transform: scale( in the press block"
+        },
+        {
+          "file": "jarvis-app/src/laws/warmPalette.test.ts",
+          "test": "the tab bar keeps its blur and gains a hairline highlight, with no shadow",
+          "how": "The chrome material: blur(22px) and the hairline"
+        },
+        {
+          "file": "jarvis-app/src/encourage/celebrationForms.test.tsx",
+          "test": "there are several, and they take turns without ever repeating back to back",
+          "how": "Celebrations vary: >= 3 forms, never the same twice in a row, every form gets a turn"
+        },
+        {
+          "file": "jarvis-app/src/encourage/celebrationForms.test.tsx",
+          "test": "a completion publishes its form on the page for the stylesheet and the Burst to read",
+          "how": "html[data-cv]"
+        },
+        {
+          "file": "jarvis-app/src/schedule/screens/rowActions.test.tsx",
+          "test": "the cell itself paints no fill: the fill is a 40px disc behind the numeral, so it can never cover the cell",
+          "how": "The Schedule month's picked day is a circle: .cal-cell.sel::before 40px with border-radius var(--r-circle)"
+        }
+      ],
+      "notHeld": "Not pinned as values: dark card --surface-1 #201C19 (the contrast test uses the literal, not the token); light well --surface-2 / --well #F3EEE6; structure --tx-4 light #7A7068 and dark #948B84 and the control outline #7A7068; focus ring #1F1A16; dark capsule fill #141110 (only opacity and contrast are checked); the light lime ink #4A6E02; the checkbox press .88 and the wide row or card .985 with the card lifting onto the shadow. Sheets 'at 94% of their surface over a blur' was reversed by warmPalette 'a sheet is an opaque warm surface with a hairline rim' (opaque).",
+      "why": "The palette, radius, grid, shadow, face, motion, celebration and month-disc clauses are asserted; a handful of token values and the two smaller press scales are not."
+    },
+    "§AU": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "is imported by the app",
+          "how": "In describe(\"glass-light.css\"): expect(readFileSync(join(SRC, \"main.tsx\"), \"utf8\")).toMatch(/styles\\/glass-light\\.css/) holds that the Pearl Glass file is live."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "is light only: every selector sits under html[data-theme=\\\"light\\\"]",
+          "how": "Every selector in glass-light.css must match /^html\\[data-theme=\"light\"\\]/, which holds \"every selector under html[data-theme=\\\"light\\\"], so dark is untouched\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "has no purple: no violet, lilac or purple, and no hue that leans blue-violet",
+          "how": "expect(noComments).not.toMatch(/violet|lilac|purple|lavender/i) and every saturated r,g,b triplet must not be b > r > g, which holds \"No purple, ever ... The law rejects any blue-violet colour\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "blurs only where content really passes under glass: the sheet, never a card or chip",
+          "how": "Any rule with backdrop-filter must have a selector matching /sheet-scrim/, which holds \"no backdrop-filter on cards, chips or the dock ... blur stays only on the sheet\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "does not replay an entrance on every screen open (Dave 2026-07-29: cards re-animating on a tab switch read as jank)",
+          "how": "expect(noComments).not.toMatch(/animation\\s*:/) and not.toMatch(/@keyframes/) holds \"no entrance animation on screen open\" for this file."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "never moves anything that was placed: no position or z-index on a card",
+          "how": "Every .card rule outside the sheet must not match /position\\s*:|z-index\\s*:/, which holds \"no card gets position and nothing absolutely placed inside one moves\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "leaves the frozen TV guide alone",
+          "how": "expect(css).not.toMatch(/sched-ticker/) holds \"Not touched: the TV guide (.sched-ticker)\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/tabBar.test.ts",
+          "test": "the flush bar's top corners are the card radius, and the light capsule keeps its own",
+          "how": "expect(light).toMatch(/\\.tab-bar \\{[^}]*border-radius:\\s*var\\(--r-dock\\)/) holds the light tab bar's capsule shape (\"tab bar is a floating white-glass capsule\"), shape only."
+        },
+        {
+          "file": "jarvis-app/src/today/headlineScale.test.tsx",
+          "test": "the greeting keeps its display face, the glass sheets keep its tracking and kerning, and the serif word keeps its face, slant and weight",
+          "how": "expect(css, `${theme} tracking`).toMatch(... \\.today-title \\{ letter-spacing: -0\\.03em; \\}) for light holds \"only the Today greeting's tracking\" changed. This file does not load in this checkout (jarvis-core cannot resolve @supabase/supabase-js), so the assertion is CI-only here."
+        }
+      ],
+      "notHeld": "Not held, and largely no longer what the code draws: (1) the haze (\"coral, amber, sky and mint, fixed behind the scroll\") was removed in code under a 2026-10-11 visual-catalog ruling that is not in STYLING_CATALOG_V3; glass-light.css:26 says \"The coral, amber, sky and mint haze is gone\" and the ground is --ground (jarvis-design-system.css:812). No law holds either the haze or its removal. (2) \"the cards stay the grey they were (#F5F6F8)\" is contradicted by §AY (\"Every light-mode card, sheet and modal is white\"), and glass.test.ts \"the pane is white, never tinted ...\" pins white, so this clause is superseded by §AY, not held. (3) \"a red glow under the active tab\": code has none (glass-light.css:104 \"no red glow\"), unheld. (4) The red \"lit on top and shaded at the foot with a warm glow (derived from the token, no new red hex)\": only the token part is held indirectly by the button-finish family check; the glow was removed on 2026-10-11 and nothing pins either. (5) Press feedback at 0.965 for pills, tabs, the dock and primary buttons, off under Reduce Motion: no test asserts 0.965 (glass-light.css:300-320 sets it; §AY separately says .97 through --ease-press, an unresolved catalog conflict). (6) The dock and its round buttons as white glass, the sheet as real glass over a neutral dimmer, icon discs, the mic and the done ring carrying the finish: unheld, eye-only. (7) \"the type scale\" untouched apart from the greeting tracking: unheld beyond the greeting."
+    },
+    "§AV": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "is imported by the app",
+          "how": "In describe(\"glass-dark.css\"): expect(readFileSync(join(SRC, \"main.tsx\"), \"utf8\")).toMatch(/styles\\/glass-dark\\.css/) holds that the Dark Polish file is live."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "is dark only: every selector sits under html[data-theme=\\\"dark\\\"]",
+          "how": "Every selector must match /^html\\[data-theme=\"dark\"\\]/, which holds \"every selector under html[data-theme=\\\"dark\\\"]; light untouched\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "is black, red and white only: every literal colour is a neutral, the red comes from the token",
+          "how": "expect(dNoComments).not.toMatch(/#[0-9a-f]{3,8}\\b/i), every rgb triplet has max-min <= 6, and every color-mix first argument toBe(\"var(--accent-fill)\"), which holds \"Every literal colour is a neutral; the only hue is --accent-fill, through color-mix\" within glass-dark.css."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "blurs only the sheet, never a card, chip or the dock",
+          "how": "A rule with a non-none backdrop-filter must have a selector matching /sheet-scrim/, which holds \"No blur on cards, chips or the dock\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "keeps the tab bar docked and nothing on a card repositioned",
+          "how": "A .tab-bar rule must not match /margin|border-radius|position/ and a .card rule must not match /position\\s*:|z-index\\s*:/, which holds \"The tab bar stays docked\" and \"Cards stay where ... they were\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "does not replay an entrance on screen open, and leaves the TV guide alone",
+          "how": "expect(dNoComments).not.toMatch(/animation\\s*:|@keyframes/) and expect(dcss).not.toMatch(/sched-ticker/)."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "gives the red family and the quiet family the same members in both themes, except the two that already differ by theme",
+          "how": "red(dRules) collects every dark rule with background-color: var(--accent-fill), so the red controls (\"Start Now, Focus and the mic\") take the token red, not a literal."
+        }
+      ],
+      "notHeld": "Not held: (1) the ember. The palette law reads glass-dark.css only, but the ember now lives in the --ground token at jarvis-design-system.css:519 as a literal rgba(255,43,60,...), outside the law and not through --accent-fill; and code draws one ember, not the two the section names (glass-dark.css:26-27, \"The second, bottom left ember is gone\", a 2026-10-11 ruling not in V3). Neither the ember nor \"eased over six stops\" is asserted (the radial has 2 stops). (2) The grain \"so it does not band on an OLED\": unasserted. (3) Card finish (finer lit edge, soft curved highlight, depth at the foot): eye-only, unasserted. (4) \"The active tab's icon glows faintly red\": code removed it (glass-dark.css:101, \"plain red with no glow\", 2026-10-11), unheld either way. (5) \"the sheet is dark glass with a hint of red\": glass-dark.css:110 has it, no assertion."
+    },
+    "§AW": {
+      "status": "checkable",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/today/headlineScale.test.tsx",
+          "test": "the greeting keeps its display face, the glass sheets keep its tracking and kerning, and the serif word keeps its face, slant and weight",
+          "how": "For both GLASS_DARK and GLASS_LIGHT: toMatch(... \\.today-title \\{ text-rendering: optimizeLegibility; font-kerning: normal; \\}) holds item 6, \"the Today title set with optical kerning\". Only that one of the six items is held. This file does not load in this checkout (jarvis-core cannot resolve @supabase/supabase-js)."
+        }
+      ],
+      "why": "Every item names a concrete CSS artefact in the two glass files (stop count, SVG size and background-size, a min-resolution block with 0.5px insets, text-shadow and gradient on the red family, :active brightness, font-kerning), so a static parse decides it; only the kerning item is held today."
+    },
+    "§AX": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "never fills a .pill-act with the background shorthand, and never draws outside it with an outer box-shadow",
+          "how": "For every .pill-act rule in both themes: not.toMatch(/(^|[;\\s])background\\s*:/), every box-shadow part toMatch(/inset/), and a rule with background-image must toMatch(/background-clip:\\s*padding-box/). Holds \"no shorthand and no outer shadow on any .pill-act rule\" and \"the clip restated as padding-box\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "gives the red family and the quiet family the same members in both themes, except the two that already differ by theme",
+          "how": "red = rules with background-color: var(--accent-fill); quiet = rules with background-image and filter: drop-shadow and no --accent-fill; the sets must match across themes except \".ruled .h-hero .pill-act\"; red(light) must have .pill-act.pill-go, .btn-primary, .plan-cta:not(.plan-cta-ghost), .hdr-controls .tasks-focus; quiet(light) must have .pill-act:not(.pill-go), .see-all.pill-action, .btn-secondary, .quiet-action, .plan-cta.plan-cta-ghost; and .row-act is quiet and never red in both themes."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "puts no ring on a capsule (§AL: a fill and no ring)",
+          "how": "Every quiet-family rule (drop-shadow, no --accent-fill) must not match /(^|,)\\s*0 0 0 [\\d.]+px/, which holds \"no ring per §AL\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "leaves the swipe rail alone: Dismiss is not a capsule",
+          "how": "expect(noComments).not.toMatch(/notice-dismiss/) and the same for dark, which holds \".notice-dismiss (the swipe rail)\" left alone."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "never paints a stepped-down (ghost) button red: it keeps its grey and its ink (Dave 2026-10-05: no red with black text)",
+          "how": "Any red-painting selector containing \"ghost\" (outside :not(...ghost...)) or a bare html[data-theme] .plan-cta fails, which holds the Addendum to §AX."
+        }
+      ],
+      "notHeld": "Not held: (1) Full family membership is pinned only for the 4 red and 5 quiet \"musts\"; .mode-hero .mode-go, .convo-send, .btn-sm, .sched-badge-btn, .sched-join, .note-conn-add, Health .h-add, .promo-pill, .hdr-opts, .hdr-add, .ticker-toggle and .dd are held only by the both-themes-equal check, so dropping one from both themes passes. (2) \"colour is never touched (longhand only)\", \"inset shadows only\" and \"anything outside the pill is filter: drop-shadow\" are asserted for .pill-act rules only, not for the other family members (the red family now wears box-shadow per glass-light.css:182-185). (3) \"Not buttons, left alone: chips, selection boxes, avatars, chat bubbles\": unasserted. (4) The section's \".row-act (Today's Focus) in light\" in the red family is contradicted by the later same-day ruling the law holds (\".row-act is a capsule in BOTH themes, never the solid red\"), so that clause is superseded, not held. The \"mutation check\" line is process."
+    },
+    "§AZ": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "is one solid pane in both themes: every stop fully opaque, so nothing behind a card can tint it",
+          "how": "For --gl-pane and --gd-pane: at least 2 colour stops, and every rgba stop's alpha toBe(1), which holds \"The glass pane in both themes (--gl-pane, --gd-pane) is now fully opaque\" and \"refuses any pane stop with alpha below 1\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "shows the fill at rest and the outline only for an off toggle",
+          "how": "components.css must match .ic-out { display: none; }, .ic-fill { display: inline-block; }, [aria-pressed=\"false\"] > .ic-out, and [aria-selected=\"false\"] > .ic-fill { display: none: \"The law checks the four rules in components.css section 4\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "does not hide the fill for the active tab any more (it is the resting glyph)",
+          "how": "expect(comp).not.toMatch(/\\.tab\\.active\\s+\\.ic-out/)."
+        },
+        {
+          "file": "jarvis-app/src/styles/chromeParity.test.ts",
+          "test": "the theme switch for filled icons is gone: filled at rest in light as in dark",
+          "how": "No [data-theme=\"light\"] .ic-out or .ic-fill rule; .ic-fill is inline-block and .ic-out is none: \"filled at rest, in both themes\"."
+        },
+        {
+          "file": "jarvis-app/src/styles/chromeParity.test.ts",
+          "test": "the outline returns only for a toggle that is off (Dave 2026-10-05: all icons colored in)",
+          "how": "Exactly one rule shows .ic-out, and it contains both [aria-pressed=\"false\"] and [aria-selected=\"false\"]."
+        },
+        {
+          "file": "jarvis-app/src/laws/laws.test.ts",
+          "test": "controls are never given a filled twin",
+          "how": "shared/icons.tsx must define Search, Ellipsis, MoreHorizontal, ChevronRight, Plus and X with outline(...), which holds \"Controls with no filled twin stay outline: search, ... chevrons, the ellipsis\" for those names."
+        }
+      ],
+      "notHeld": "Not held, and violated now: lightning. The section says lightning stays outline, but jarvis-app/src/shared/icons.tsx:148 is `export const Zap = /* @__PURE__ */ pair(ZapOutline, LightningFill);`, so the lightning shows filled, and laws.test.ts's controls list omits Zap. ChevronLeft is outline today (icons.tsx:74) but is not in the law's list. \"Same grey (light)\" for the card is superseded by §AY (\"Every light-mode card, sheet and modal is white\"); glass.test.ts \"the pane is white, never tinted ...\" pins white. \"identical on every card, every screen\" beyond the pane token (a card rule overriding background) is unasserted."
+    },
+    "§BA": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/today/DayRing.sheet.test.tsx",
+          "test": "is a button, and opens Still Open above Done, each open row with its two quick actions",
+          "how": "dring.getAttribute(\"role\") toBe(\"button\"); click opens dialog \"Today’s Tasks\"; heads toEqual([\"Still Open\", \"Done\"]); open row has checkbox \"Mark done\" and button \"Tomorrow\"; the done row has no Tomorrow and a .task-check.done."
+        },
+        {
+          "file": "jarvis-app/src/today/DayRing.sheet.test.tsx",
+          "test": "ticking a row moves it from Still Open to Done and the ring behind it follows",
+          "how": "Ticking a row in the sheet makes the ring read \"1/2\": the sheet and the number cannot disagree."
+        },
+        {
+          "file": "jarvis-app/src/today/DayRing.sheet.test.tsx",
+          "test": "Tomorrow takes the row off today and out of the ring",
+          "how": "After Tomorrow the ring reads \"0/1\" and the sheet holds one row."
+        },
+        {
+          "file": "jarvis-app/src/today/DayRing.sheet.test.tsx",
+          "test": "the done-today line is a button that opens the same sheet",
+          "how": "At 21:30, .today-summary has role \"button\", .dring is null, and a click opens \"Today’s Tasks\" with heads [\"Still Open\", \"Done\"]: the Addendum's evening door."
+        },
+        {
+          "file": "jarvis-app/src/today/DaySheet.test.tsx",
+          "test": "draws only what the ring counts: no reminders, nothing due another day",
+          "how": "titles() toEqual([\"Due Today\"]) for a list with a tomorrow task and a reminder: the sheet draws what countsForToday counts."
+        },
+        {
+          "file": "jarvis-app/src/today/DaySheet.test.tsx",
+          "test": "each row, open or done, is the door to its own task",
+          "how": "Every .row has role \"button\" and a click calls onOpen with its id: \"the row is the door to the task\"."
+        },
+        {
+          "file": "jarvis-app/src/today/DaySheet.test.tsx",
+          "test": "the check and Tomorrow act on the row without opening it",
+          "how": "Clicking \"Mark done\" and \"Tomorrow\" calls onToggle and onTomorrow and never onOpen."
+        }
+      ],
+      "notHeld": "Not held: (1) the Addendum's \"44px hit area\" on the evening line; components.css:316 gives `.today-summary[role=\"button\"]::after { inset: -12px 0 }` but no test measures the result. (2) \"the row's quiet text verb Tomorrow (no capsule on a row)\": the tests find a button named Tomorrow but do not assert it is RowCtxAction text, not a capsule. (3) \"The evening's ring inside How Today Went stays a receipt\" (not a button): unasserted. Note: DayRing.sheet.test.tsx does not load in this checkout (jarvis-core cannot resolve @supabase/supabase-js), so its four assertions run in CI only; DaySheet.test.tsx is self-contained."
+    },
+    "R11": {
+      "status": "held-elsewhere",
+      "heldBy": [
+        {
+          "file": "jarvis-app/src/laws/tvGuide.test.ts",
+          "test": "YourDay.tsx's ticker region is byte-identical to what Dave approved",
+          "how": "sha256 of the region between \"// === TV GUIDE, FROZEN (Dave 2026-09-27) ===\" and \"// === END TV GUIDE ===\" toBe(FROZEN_YOURDAY): \"Never change its behaviour\"."
+        },
+        {
+          "file": "jarvis-app/src/laws/tvGuide.test.ts",
+          "test": "the .sched-ticker stylesheet block is byte-identical to what Dave approved",
+          "how": "sha256 of the components.css region between the FROZEN and END markers toBe(FROZEN_CSS)."
+        },
+        {
+          "file": "jarvis-app/src/laws/tvGuide.test.ts",
+          "test": "in words: it moves at all times, in a 252px window, on a 40s loop",
+          "how": "YourDay.tsx matches `const moving = !paused;`, the copies formula and `const WINDOW = 252;`; components.css matches `.sched-ticker { position: relative; height: 252px; overflow: hidden; }` and the 40s tickerScroll."
+        },
+        {
+          "file": "jarvis-app/src/today/YourDay.test.tsx",
+          "test": "moves even when the day fits, with the pause control and the hint",
+          "how": "expect(card, \"the card renders at all times\").not.toBeNull() and its className not.toContain(\"ticker-still\") with at least two copies, for a one-event day."
+        },
+        {
+          "file": "jarvis-app/src/today/YourDay.test.tsx",
+          "test": "a day holding only protected blocks is not empty: the guide draws them",
+          "how": "A day of only locked blocks reaches the guide instead of the empty state (the 2026-10-30 amendment)."
+        },
+        {
+          "file": "jarvis-app/src/today/YourDay.test.tsx",
+          "test": "a phone stuck on 'off' comes back moving, and the stale value is cleared",
+          "how": "With jarvis.today.ticker.v1 = \"off\" the .sched-ticker is present and not ticker-still: nothing stored can turn the card off."
+        },
+        {
+          "file": "jarvis-app/src/today/TodayPage.test.tsx",
+          "test": "renders Your Day and Tomorrow sections",
+          "how": "expect(screen.getByText(\"Your Day\")).toBeInTheDocument() on the Today page."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "leaves the frozen TV guide alone",
+          "how": "glass-light.css must not mention sched-ticker, so no theme finish reaches the card."
+        },
+        {
+          "file": "jarvis-app/src/laws/glass.test.ts",
+          "test": "does not replay an entrance on screen open, and leaves the TV guide alone",
+          "how": "expect(dcss).not.toMatch(/sched-ticker/) for glass-dark.css."
+        }
+      ],
+      "notHeld": "Not held at page level: no single test mounts TodayFlow in every posture (morning with Now head, evening, empty day) and asserts the Your Day card is present in each; TodayPage.test.tsx checks one posture. On a day with nothing scheduled the card is the empty state, not a .sched-ticker (YourDay.test.tsx \"shows an empty state when nothing is scheduled\"), which is the settled reading of \"renders at all times\" in the tvGuide law's comment. Rules in other stylesheets that restyle rows inside .sched-ticker are not hashed. YourDay.test.tsx does not load in this checkout (jarvis-core cannot resolve @supabase/supabase-js); the tvGuide law runs and passes here."
+    }
+  }
+}

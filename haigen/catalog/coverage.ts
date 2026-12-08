@@ -42,3 +42,47 @@ export function checkAssignments(catalog: Catalog, universal: readonly string[],
 export function governing(page: CodePage, universal: readonly string[], byArea: Record<string, AreaRule>): string[] {
   return [...universal, ...(byArea[page.area]?.rules ?? [])];
 }
+
+export type HeldStatus = "held-elsewhere" | "checkable" | "needs-an-eye" | "superseded" | "process";
+export interface Held {
+  status: HeldStatus;
+  heldBy?: { file: string; test: string; how: string }[];
+  notHeld?: string;
+  why?: string;
+}
+export interface HeldGap {
+  law: "rule-unaccounted" | "held-test-missing" | "held-reason-missing" | "held-stale";
+  id: string;
+  detail: string;
+}
+
+/**
+ * Every rule is accounted for: a check cites it; or a JARVIS test that does not
+ * name it holds it, and that test is still there by its exact name; or it is
+ * superseded, needs an eye, or is process, and says why. A "checkable" rule
+ * must be cited by a check by now: being checkable is not an account of it.
+ */
+export function checkHeld(catalog: Catalog, held: Record<string, Held>, read: (path: string) => string | null): HeldGap[] {
+  const out: HeldGap[] = [];
+  const keys = new Set(catalog.rules.map((r) => r.key));
+  for (const k of Object.keys(held)) if (!keys.has(k)) out.push({ law: "held-stale", id: k, detail: "heldBy.json names a rule the catalog does not have" });
+  for (const r of catalog.rules) {
+    if (r.citedBy.length) continue;
+    const h = held[r.key];
+    if (!h || h.status === "checkable") {
+      out.push({ law: "rule-unaccounted", id: r.key, detail: h ? "marked checkable, but no check cites it" : "no check cites it and heldBy.json does not account for it" });
+      continue;
+    }
+    if (h.status === "held-elsewhere") {
+      if (!h.heldBy?.length) out.push({ law: "held-test-missing", id: r.key, detail: "held-elsewhere names no test" });
+      for (const t of h.heldBy ?? []) {
+        const text = read(t.file);
+        if (text === null) out.push({ law: "held-test-missing", id: r.key, detail: `${t.file} is gone` });
+        else if (!text.includes(t.test)) out.push({ law: "held-test-missing", id: r.key, detail: `${t.file} no longer has the test "${t.test}"` });
+      }
+    } else if (!h.why?.trim()) {
+      out.push({ law: "held-reason-missing", id: r.key, detail: `${h.status} with no reason` });
+    }
+  }
+  return out;
+}

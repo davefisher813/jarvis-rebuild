@@ -327,7 +327,9 @@
       "at": "## R. The Notice Law (V4.7, A1 approved by Dave 2026-08-20)",
       "names": [],
       "supersedes": [],
-      "citedBy": []
+      "citedBy": [
+        "haigen/checks/catalog-1.law.test.ts"
+      ]
     },
     {
       "id": "S",
@@ -359,7 +361,9 @@
       "at": "## U. Plan My Day (V4.8, Dave 2026-08-20: \"look at how limited this still is\")",
       "names": [],
       "supersedes": [],
-      "citedBy": []
+      "citedBy": [
+        "haigen/checks/catalog-2.law.test.ts"
+      ]
     },
     {
       "id": "V",
@@ -419,7 +423,9 @@
       "at": "## L2. Light, The Second Sun (V4.12, Dave 2026-08-22: \"the visual quality of the light version is awful... make it better looking than the dark version\")",
       "names": [],
       "supersedes": [],
-      "citedBy": []
+      "citedBy": [
+        "haigen/checks/catalog-3.law.test.ts"
+      ]
     },
     {
       "id": "L3",
@@ -899,7 +905,9 @@
       "at": "## §AW. Quality pass, both themes (Dave 2026-10-05: \"push it to the max ... don't change anything, just enhance\")",
       "names": [],
       "supersedes": [],
-      "citedBy": []
+      "citedBy": [
+        "haigen/checks/catalog-1.law.test.ts"
+      ]
     },
     {
       "id": "§AX",

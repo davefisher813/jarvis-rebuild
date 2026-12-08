@@ -12,10 +12,13 @@ import { buildCatalog, type Catalog } from "./build";
 import { codePages, type CodePage } from "./pages";
 import { repoCatalog, REPO } from "./repo";
 import { UNIVERSAL, BY_AREA } from "./areas";
-import { checkAssignments, diffPages, governing } from "./coverage";
+import { checkAssignments, checkHeld, diffPages, governing, type Held } from "./coverage";
+import { existsSync } from "node:fs";
 
 const committedCatalog: Catalog = JSON.parse(readFileSync(join(REPO, "haigen/catalog/catalog.json"), "utf8"));
 const committedPages: CodePage[] = JSON.parse(readFileSync(join(REPO, "haigen/catalog/pages.json"), "utf8"));
+const HELD: Record<string, Held> = JSON.parse(readFileSync(join(REPO, "haigen/catalog/heldBy.json"), "utf8")).rules;
+const readRepo = (p: string) => (existsSync(join(REPO, p)) ? readFileSync(join(REPO, p), "utf8") : null);
 const REBUILD = "run: node --experimental-strip-types --no-warnings tools/build-catalog.ts";
 
 describe("LAW: the catalog before the pages", () => {
@@ -51,7 +54,24 @@ describe("LAW: the catalog before the pages", () => {
     expect(uncited.length).toBeLessThan(committedCatalog.rules.length);
   });
 
+  it("every rule is accounted for: cited by a check, held by a JARVIS test that is still there, or a stated reason", () => {
+    expect(checkHeld(committedCatalog, HELD, readRepo)).toEqual([]);
+  });
+
   // ── proofs: each hold, shown failing on a planted violation ──
+
+  it("PROOF: a rule nobody accounts for, a held test that was renamed, and a reasonless supersession are caught", () => {
+    const k = committedCatalog.rules.find((r) => !r.citedBy.length && HELD[r.key]?.status === "held-elsewhere")!.key;
+    const t = HELD[k]!.heldBy![0]!;
+    const renamed = { ...HELD, [k]: { ...HELD[k]!, heldBy: [{ ...t, test: `${t.test} (renamed)` }] } };
+    expect(checkHeld(committedCatalog, renamed, readRepo).map((g) => `${g.law}:${g.id}`)).toContain(`held-test-missing:${k}`);
+    const { [k]: _gone, ...without } = HELD;
+    expect(checkHeld(committedCatalog, without, readRepo).map((g) => `${g.law}:${g.id}`)).toContain(`rule-unaccounted:${k}`);
+    const sup = Object.keys(HELD).find((x) => HELD[x]!.status === "superseded")!;
+    const bare = { ...HELD, [sup]: { status: "superseded" as const } };
+    const c = { ...committedCatalog, rules: committedCatalog.rules.map((r) => (r.key === sup ? { ...r, citedBy: [] } : r)) };
+    expect(checkHeld(c, bare, readRepo).map((g) => `${g.law}:${g.id}`)).toContain(`held-reason-missing:${sup}`);
+  });
 
   it("PROOF: a section added to the catalog without a rebuild is caught", () => {
     const read = (p: string) => readFileSync(join(REPO, p), "utf8");
