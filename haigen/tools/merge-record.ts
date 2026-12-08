@@ -94,7 +94,7 @@ for (const e of out) {
 const ORDER = ["id", "topics", "words", "voice", "date", "source", "at", "standing", "scope", "supersedes", "supersededBy"];
 const ordered = out.map((e) => Object.fromEntries(ORDER.filter((k) => k in e).map((k) => [k, (e as Record<string, unknown>)[k]])));
 // The em dash is written as its JSON escape: the house gate bans the character in authored text, and the parsed value is unchanged.
-const asJson = (v: unknown) => JSON.stringify(v, null, 2).replace(/—/g, "\\u2014") + "\n";
+const asJson = (v: unknown) => JSON.stringify(v, null, 2).replace(/\u2014/g, "\\u2014") + "\n";
 writeFileSync(resolve(import.meta.dirname, "../record/entries/entries.json"), asJson(ordered));
 writeFileSync(resolve(import.meta.dirname, "../record/entries/merge-log.json"), asJson(log));
 const tally = log.reduce<Record<string, number>>((a, l) => ((a[l.action] = (a[l.action] ?? 0) + 1), a), {});
