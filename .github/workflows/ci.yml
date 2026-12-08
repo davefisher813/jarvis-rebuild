@@ -85,6 +85,27 @@ jobs:
       - name: Legal pages are in step
         run: npm run build:legal && git diff --exit-code public/
 
+  # HAiGEN's foundation (Dave's order, 2026-12-07): the Record, the laws as
+  # code, the catalog and the gate. Its own package, like the engine, so the
+  # line it builds on is checked on every push before a page stands on it.
+  haigen:
+    name: haigen
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: haigen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: haigen/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: The laws
+        run: npx vitest run
+
   audit:
     name: npm audit
     runs-on: ubuntu-latest

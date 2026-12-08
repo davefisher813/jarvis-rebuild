@@ -1,0 +1,4 @@
+node_modules/
+
+# Drive snapshots stay out of git until their filing in the repo is approved (2026-12-08).
+record/sources/drive/

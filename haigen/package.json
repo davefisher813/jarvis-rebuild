@@ -1,0 +1,16 @@
+{
+  "name": "haigen",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "HAiGEN foundation: the Record, the laws as code, the catalog and the gate. The assembly line the pages are built on.",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.0",
+    "typescript": "^5.5.4",
+    "vitest": "^4.1.11"
+  }
+}
