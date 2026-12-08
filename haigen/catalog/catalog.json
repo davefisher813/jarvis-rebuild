@@ -142,7 +142,9 @@
       "at": "## H. The alignment grid (LAW)",
       "names": [],
       "supersedes": [],
-      "citedBy": []
+      "citedBy": [
+        "haigen/checks/render/alignment.law.test.ts"
+      ]
     },
     {
       "id": "H2",

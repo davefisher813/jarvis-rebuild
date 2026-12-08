@@ -1,0 +1,11 @@
+{
+  "_about": "Catalog H findings the real-browser walk measured on JARVIS as it stands (the seeded demo, Dec 8 2026 at 11:30 AM), accepted as known debt so the law can hold the line. A key is theme, screen, law and the kind of row. A new finding fails; a listed one that is gone fails until it is taken off, so the list only shrinks. jarvis-app is not this seat's to edit; each entry says whose word fixes it.",
+  "findings": [
+    { "key": "light | Tab Today | H1 | div.sched-row", "why": "Inside the frozen Today TV guide (.sched-ticker). The time column is as wide as its time, so a two-digit hour ('10:00 AM') pushes the title 10px right of a one-digit hour's. Only Dave's own word unfreezes it." },
+    { "key": "dark | Tab Today | H1 | div.sched-row", "why": "Frozen TV guide, the same cause, dark theme." },
+    { "key": "light | Tab Schedule | H1 | div.sched-row", "why": "Schedule list: the time column is as wide as its time, so a two-digit hour pushes the title 10px right of the one-digit rows. The JARVIS seat's code (Michael)." },
+    { "key": "dark | Tab Schedule | H1 | div.sched-row", "why": "Schedule list, the same cause, dark theme." },
+    { "key": "light | Tab Schedule | H1 | button.sched-row.sched-gap", "why": "An open-time row (the dashed capsule) starts its words 35px right of the list's text edge. Whether an open slot keeps the grid is a design call: Dave's." },
+    { "key": "dark | Tab Schedule | H1 | button.sched-row.sched-gap", "why": "Open-time row, the same call, dark theme." }
+  ]
+}

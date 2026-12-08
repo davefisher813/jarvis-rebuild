@@ -100,9 +100,19 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: haigen/package-lock.json
+          cache-dependency-path: |
+            haigen/package-lock.json
+            jarvis-app/package-lock.json
+            jarvis-core/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
+      # Catalog H is measured in a real browser (checks/render/alignment.law.test.ts): the law builds JARVIS's seeded
+      # demo, so it needs the app's packages and the engine's (the @core alias), and a Chromium to open it in.
+      - name: JARVIS packages, for the demo build the render law measures
+        run: npm ci && (cd ../jarvis-core && npm ci)
+        working-directory: jarvis-app
+      - name: Chromium, for the render law
+        run: npx playwright install --with-deps chromium
       - name: The laws
         run: npx vitest run
 
