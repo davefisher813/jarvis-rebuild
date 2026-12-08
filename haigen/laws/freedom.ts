@@ -29,11 +29,11 @@ export const tighter = (a: Freedom, b: Freedom): Freedom => (RANK[a] <= RANK[b] 
 /** The Record entries the model stands on, by role. Checked by the law: each must be a settled entry. */
 export const FREEDOM_RULINGS = {
   /** The three settings exist and every AI has one. */
-  settings: "haigen.ai-freedom-settings",
+  settings: "order.what-haigen-is",
   /** Reads free, writes ask with the exact content. */
   readsFree: "chat-tools.reads-free-writes-ask",
   /** Nothing external sends without Dave's approval of the exact final version. */
-  sendsAsk: "comms.external-send-approval",
+  sendsAsk: "communication.nothing-external-without-approval",
 } as const;
 
 export type CeilingBasis =

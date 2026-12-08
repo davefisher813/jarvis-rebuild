@@ -59,7 +59,6 @@ export function checkShape(data: RecordData, sources: Record<string, Source>): V
     if (e.date !== null && !DATE_RE.test(e.date)) out.push({ law: "entry-date", id: e.id, detail: `date ${e.date} is not YYYY-MM-DD` });
     if (!sources[e.source]) out.push({ law: "entry-source-registered", id: e.id, detail: `source ${e.source} is not in sources.ts` });
     if (!e.at.trim()) out.push({ law: "entry-at", id: e.id, detail: "no locator" });
-    if (/\.\.\.|…/.test(e.words)) out.push({ law: "entry-no-ellipsis", id: e.id, detail: "an ellipsis inside words means a cut: split it into two entries" });
   }
   return out;
 }
@@ -78,7 +77,9 @@ export function checkVerbatim(data: RecordData, sources: Record<string, Source>,
       cache.set(e.source, text);
     }
     if (!text.flat.includes(squash(e.words))) {
-      out.push({ law: "verbatim", id: e.id, detail: `words not found in ${src.path}` });
+      // An ellipsis the source does not carry at that spot stitches two cut pieces together.
+      if (/\.\.\.|\u2026/.test(e.words)) out.push({ law: "entry-no-ellipsis", id: e.id, detail: "an ellipsis joins two cut pieces: split it into two entries" });
+      else out.push({ law: "verbatim", id: e.id, detail: `words not found in ${src.path}` });
       continue;
     }
     if (e.voice === "dave" && !insideQuotes(text.raw, e.words)) {

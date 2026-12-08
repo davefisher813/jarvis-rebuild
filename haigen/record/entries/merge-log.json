@@ -1,0 +1,278 @@
+[
+  {
+    "action": "added-by-checker",
+    "id": "colour-key.audit-must-not-undo",
+    "chunk": "claude-a",
+    "detail": "The Colour Key sweep closed (2026-10-30)"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "tv-guide.dave-never-touch",
+    "chunk": "claude-a",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "corrected",
+    "id": "speech-box.dave-spoken-test-line",
+    "chunk": "claude-b",
+    "detail": "date -> 2026-10-28 (The file places this spoken line in 'The Oct 28 live test'; 2026-10-31 is the date of Alfred's order, not of Dave's words.)"
+  },
+  {
+    "action": "corrected",
+    "id": "speech-box.phone-only-live-check",
+    "chunk": "claude-b",
+    "detail": "words -> The box can only be tested where a mic can be granted: a browser tool cannot grant one, so the live check is a phone run (The original span included the parenthetical '(a file-upload test door would be Dave's call)', which is an open question already carried as its own entry (speec)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "email.signature-rules-doc",
+    "chunk": "claude-d",
+    "detail": "Email, 2026-10-13 (issues 104, 112, 113)"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "gym.delegation-quote-sense",
+    "chunk": "claude-d",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "gym.delegation-quote-standard",
+    "chunk": "claude-d",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "gym.overload-prefill-quote",
+    "chunk": "claude-d",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "gym.overload-cursor-quote",
+    "chunk": "claude-d",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "carry-over.order-context",
+    "chunk": "governance",
+    "detail": "Order header"
+  },
+  {
+    "action": "corrected",
+    "id": "email.issue-103-decisions-due",
+    "chunk": "drive-record",
+    "detail": "voice -> record (Alfred did not rule here: the file says the two decisions were stated with the seat's recommendations and 'Answers are still due.' That is the record's own stat)"
+  },
+  {
+    "action": "corrected",
+    "id": "punch.3-decision-card-answers",
+    "chunk": "drive-record",
+    "detail": "date -> null (Punch row 3 gives no date. 2026-10-31 is not in that row.)"
+  },
+  {
+    "action": "corrected",
+    "id": "punch.3-standing-rules",
+    "chunk": "drive-record",
+    "detail": "date -> null (Punch row 3 gives no date.)"
+  },
+  {
+    "action": "corrected",
+    "id": "punch.3-skip-money-deletion-sending",
+    "chunk": "drive-record",
+    "detail": "date -> null (Punch row 3 gives no date.)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "ai.anthropic-credit-restored",
+    "chunk": "drive-record",
+    "detail": "October 27, 2026: the brain is alive, the filing is not"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "speech-box.ideas-knows-your-people",
+    "chunk": "drive-record",
+    "detail": "October 28, 2026: speech box ideas other apps cannot match"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "punch.1-evidence-defects",
+    "chunk": "drive-record",
+    "detail": "Punch 1, Speech Box (Open - TOP PRIORITY), Notes"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "punch.2-notes-filing-item",
+    "chunk": "drive-record",
+    "detail": "Punch 2, Notes (Michael Corleone, JARVIS seat; Open - TOP PRIORITY), Item"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "punch.3-deliver-answers",
+    "chunk": "drive-record",
+    "detail": "Punch 3, Seat Decisions (Alfred; Ready - answers settled, delivery pending), Item"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "punch.7-task-read-item",
+    "chunk": "drive-record",
+    "detail": "Punch 7, Tasks (Dave, then Alfred; Blocked), Item"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "punch.11-tracker-looks-terrible",
+    "chunk": "drive-record",
+    "detail": "Punch 11, Money (Michael; Decided - build ordered), Item"
+  },
+  {
+    "action": "id-renamed",
+    "id": "speech-box.one-step-from-anywhere",
+    "chunk": "drive-record",
+    "detail": "speech-box.one-step-from-anywhere-2"
+  },
+  {
+    "action": "id-renamed",
+    "id": "notes.area-library",
+    "chunk": "drive-record",
+    "detail": "notes.area-library-2"
+  },
+  {
+    "action": "id-renamed",
+    "id": "speech-box.proven-in-production",
+    "chunk": "drive-record",
+    "detail": "speech-box.proven-in-production-2"
+  },
+  {
+    "action": "dropped-by-checker",
+    "id": "rulebook.app-stack",
+    "chunk": "rulebook",
+    "detail": "Implementation trivia (the old working directory and stack), not a ruling or standing rule; the line itself carries no date."
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "casing.dave-dots-numbers",
+    "chunk": "rulebook",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "casing.dave-all-cases",
+    "chunk": "rulebook",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "colour.dave-keep-the-key",
+    "chunk": "rulebook",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "workout.dave-three-dots",
+    "chunk": "rulebook",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "workout.dave-nice-clean",
+    "chunk": "rulebook",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "id-renamed",
+    "id": "tv-guide.frozen",
+    "chunk": "rulebook",
+    "detail": "tv-guide.frozen-2"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "schedule-row.dave-room-laterally",
+    "chunk": "rulebook",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "limits.dave-fix-row-styling",
+    "chunk": "rulebook",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "corrected",
+    "id": "dave-queue.light-sky.options",
+    "chunk": "gate-queue",
+    "detail": "words -> Same call here: keep Apple's cyan, or use a darker sky (#006592, 6.4:1) for estimates in light mode only? (The extracted span starts mid-sentence. This is the whole sentence, verbatim from the file.)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "dave-queue.599.today-now-head-sanctioned",
+    "chunk": "gate-queue",
+    "detail": "dave-queue #599: Brain's two red heads (question)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "dave-queue.673.key-r3-accent",
+    "chunk": "gate-queue",
+    "detail": "dave-queue #673: the user's own chat bubble (question)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "dave-queue.74.key-red-late-only",
+    "chunk": "gate-queue",
+    "detail": "dave-queue #74: Schedule's red Now rule (question)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "dave-queue.74.c28-pick",
+    "chunk": "gate-queue",
+    "detail": "dave-queue #74: Schedule's red Now rule (question)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "dave-queue.437.key-amber-meaning",
+    "chunk": "gate-queue",
+    "detail": "dave-queue #437: warning under a destructive action (question)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "dave-queue.414.size-applied",
+    "chunk": "gate-queue",
+    "detail": "dave-queue #414: disclosure labels (question)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "dave-queue.627.rest-applied",
+    "chunk": "gate-queue",
+    "detail": "dave-queue #627: conditioning clock face (question)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "dave-queue.light-sky.apple-cyan-contrast",
+    "chunk": "gate-queue",
+    "detail": "dave-queue #light-sky: light-mode estimate sky colour (question)"
+  },
+  {
+    "action": "added-by-checker",
+    "id": "catalog-gate.gap.before",
+    "chunk": "gate-queue",
+    "detail": "5. What was missing, and the gap this closes"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "dave-queue.317.ugly-no-color",
+    "chunk": "gate-queue",
+    "detail": "not inside quotation marks in the source"
+  },
+  {
+    "action": "duplicate-words",
+    "id": "dave-queue.74.now-rule-red",
+    "chunk": "gate-queue",
+    "detail": "same words as dave-queue.673.chat-bubble-red"
+  },
+  {
+    "action": "downgraded-voice",
+    "id": "dave-queue.41.both-red-uniform",
+    "chunk": "gate-queue",
+    "detail": "not inside quotation marks in the source"
+  }
+]

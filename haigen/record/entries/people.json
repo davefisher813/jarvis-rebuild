@@ -1,1 +1,6 @@
-[]
+[
+  { "id": "dave", "name": "Dave", "aliases": [], "evidence": ["order.what-haigen-is", "tv-guide.frozen"] },
+  { "id": "alfred", "name": "Alfred", "aliases": [], "evidence": ["order.builder-seat", "alfred-orders.read-first"] },
+  { "id": "michael", "name": "Michael", "aliases": ["the JARVIS build seat"], "evidence": ["seat-record.keeper"] },
+  { "id": "astra", "name": "Astra", "aliases": [], "evidence": ["notes.astra-redesign-brief", "chatgpt.brainstorm-ordered"] }
+]

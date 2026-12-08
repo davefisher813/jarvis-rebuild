@@ -94,7 +94,14 @@ describe("PROOF: each hold bites a planted violation", () => {
     const d = clone();
     const e = firstSettled(d);
     e.words = `${e.words.slice(0, 10)}...${e.words.slice(-10)}`;
-    expect(checkShape(d, SOURCES).some((v) => v.law === "entry-no-ellipsis" && v.id === e.id)).toBe(true);
+    expect(checkVerbatim(d, SOURCES, read).some((v) => v.law === "entry-no-ellipsis" && v.id === e.id)).toBe(true);
+  });
+
+  it("an ellipsis the source itself carries is not a cut", () => {
+    const d = clone();
+    const e = d.entries.find((x) => x.id === "capture.correction-edits-never-creates");
+    expect(e?.words).toMatch(/\.\.\./);
+    expect(checkVerbatim(d, SOURCES, read).filter((v) => v.id === e?.id)).toEqual([]);
   });
 
   it("an entry citing an unregistered source is refused", () => {
