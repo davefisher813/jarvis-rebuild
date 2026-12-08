@@ -37,6 +37,10 @@ export function checkSources(sources: Record<string, Source>, read: ReadFile): V
     if (src.kind === "snapshot") {
       const got = createHash("sha256").update(buf).digest("hex");
       if (got !== src.sha256) out.push({ law: "snapshot-unchanged", id, detail: `${src.path} hashes ${got}, registered ${src.sha256}` });
+      for (const r of src.redactions ?? []) {
+        if (!r.ruledBy.trim() || !r.what.trim()) out.push({ law: "redaction-recorded", id, detail: "a redaction with no ruling or no description" });
+        if (!buf.toString("utf8").includes(r.replacedWith)) out.push({ law: "redaction-recorded", id, detail: `redaction marker "${r.replacedWith}" is not in the copy` });
+      }
     }
   }
   return out;

@@ -23,6 +23,12 @@ export interface SourceSnapshot {
   driveId: string;
   driveTitle: string;
   fetched: string;
+  /**
+   * Byte changes made to the copy before filing, each recorded. A redaction is
+   * the only change a snapshot may carry, and only of personal data; the Drive
+   * file's own hash is kept beside it so the copy can be traced to the original.
+   */
+  redactions?: { what: string; replacedWith: string; ruledBy: string; driveSha256: string }[];
 }
 
 export interface SourceRepo {
@@ -40,6 +46,7 @@ export const SOURCES: Record<SourceId, Source> = {
   "visual-catalog-gate": { kind: "repo", path: "docs/jarvis-unified/VISUAL-CATALOG-GATE.md" },
   "rulebook": { kind: "repo", path: "qa/findings/RULEBOOK.md" },
   "dave-queue": { kind: "repo", path: "qa/findings/dave-queue.json" },
+  "chat-tools": { kind: "repo", path: "docs/jarvis-unified/CHAT-TOOLS.md" },
 
   // ── the builder seat's order ────────────────────────────────────────────
   "order-2026-12-07": {
@@ -55,10 +62,18 @@ export const SOURCES: Record<SourceId, Source> = {
   "drive-the-record": {
     kind: "snapshot",
     path: "haigen/record/sources/drive/JARVIS-The-Record.md.verbatim",
-    sha256: "2776196cd24adc6d01946861c1d40ccddb1f6c1ae9e79d76814cadd91b4a3f0f",
+    sha256: "fda16e11df704b1c48c28e6d63466da904c0d25af6ca052238d312292d8892ac",
     driveId: "1-Mf-UouonissL248-3JN_vYQgiGCcn0Q",
     driveTitle: "JARVIS-The-Record.md",
     fetched: "2026-12-08",
+    redactions: [
+      {
+        what: "one personal email address (Part 1, the sign-in line)",
+        replacedWith: "[email redacted]",
+        ruledBy: "Alfred, under Dave's delegation, 2026-12-08: commit the copies with the one personal email redacted first",
+        driveSha256: "2776196cd24adc6d01946861c1d40ccddb1f6c1ae9e79d76814cadd91b4a3f0f",
+      },
+    ],
   },
   "drive-seat-record": {
     kind: "snapshot",

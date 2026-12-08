@@ -68,6 +68,16 @@ describe("PROOF: each hold bites a planted violation", () => {
     expect(checkSources({ [id]: src }, tampered).map((v) => v.law)).toEqual(["snapshot-unchanged"]);
   });
 
+  it("a redaction with no ruling, or whose marker is not in the copy, is refused", () => {
+    const [id, src] = Object.entries(SOURCES).find(([, s]) => s.kind === "snapshot" && s.redactions?.length) ?? [];
+    if (!id || !src || src.kind !== "snapshot") throw new Error("no redacted snapshot registered");
+    const r = src.redactions![0]!;
+    const noRuling = { ...src, redactions: [{ ...r, ruledBy: " " }] };
+    expect(checkSources({ [id]: noRuling }, read).map((v) => v.law)).toEqual(["redaction-recorded"]);
+    const wrongMarker = { ...src, redactions: [{ ...r, replacedWith: "[phone redacted]" }] };
+    expect(checkSources({ [id]: wrongMarker }, read).map((v) => v.law)).toEqual(["redaction-recorded"]);
+  });
+
   it("a missing source file is refused", () => {
     const ghost: Record<string, Source> = { ghost: { kind: "repo", path: "no/such/file.md" } };
     expect(checkSources(ghost, read).map((v) => v.law)).toEqual(["source-present"]);

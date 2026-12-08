@@ -1,4 +1,5 @@
 node_modules/
 
-# Drive snapshots stay out of git until their filing in the repo is approved (2026-12-08).
+
+# Drive snapshots: filing approved by Alfred 2026-12-08; the push awaits the session permission (see the report).
 record/sources/drive/
