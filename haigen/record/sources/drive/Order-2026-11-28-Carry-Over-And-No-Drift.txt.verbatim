@@ -1,0 +1,13 @@
+ORDER, Nov 28, 2026. Two messages, received while the bat and ball readers of station 3 were being built. Filed word for word.
+
+MESSAGE 1
+
+New ruling from Dave, verbatim in substance: "As long as nothing is compromised. I'm trying to just make this as easy as possible. If we solved something already flawlessly why rebuild it."
+
+What it means for the build, starting with the bat and ball readers and then every station after: before building a piece new, check the old lab for a piece that already does that job. A piece carries over only if all three hold: (1) every number in it matches the register, or is struck and replaced from the register; (2) it passes the station's pass marks and the same-answer test, unchanged; (3) it obeys the foundation rules, each frame read from its own picture, no frame-carrying trackers. When in doubt, rebuild. Report per piece: carried over or rebuilt, with the proof. Nothing compromised is the bar.
+
+MESSAGE 2
+
+One addition to that ruling, Dave's words: "I want no drifts happening because of this."
+
+So every carried-over piece gets a drift check before it is used: for each value the piece depends on, the record's value and its source next to the piece's value, and a verdict. Any value with no source in the record is drift until proven otherwise. A drift is fixed from the register before the piece runs, or the piece is rebuilt. The drift check is filed with the station's report.

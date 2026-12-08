@@ -11,7 +11,7 @@ import { describe, it, expect } from "vitest";
 import { RECORD, renderForBrain, standing } from "./index";
 import { SOURCES, type Source } from "./sources";
 import {
-  checkAll, checkRosters, checkShape, checkSources, checkSupersession, checkVerbatim,
+  checkAll, checkCorrections, checkRosters, checkShape, checkSources, checkSupersession, checkVerbatim,
   insideQuotes, type ReadFile,
 } from "./check";
 import type { RecordData, RecordEntry } from "./types";
@@ -162,5 +162,30 @@ describe("PROOF: each hold bites a planted violation", () => {
     if (!unrelated) throw new Error("every entry names this person");
     p.evidence = [unrelated.id];
     expect(checkRosters(d).some((v) => v.law === "roster-evidence-names" && v.id === p.id)).toBe(true);
+  });
+});
+
+describe("PROOF: every correction becomes a law or check the same day", () => {
+  const base = (): RecordData => clone();
+  const withEntry = (patch: Partial<RecordEntry>): RecordData => {
+    const d = base();
+    const e = { ...firstSettled(d), id: "x.planted-correction", topics: ["build-correction"], date: "2026-12-08", ...patch };
+    d.entries.push(e as RecordEntry);
+    return d;
+  };
+  const laws = (d: RecordData) => checkCorrections(d, read).filter((v) => v.id === "x.planted-correction").map((v) => v.law);
+
+  it("a correction with no law is refused", () => {
+    expect(laws(withEntry({}))).toEqual(["correction-has-law"]);
+  });
+  it("a correction naming a law file that is not there, or a test the file does not have, is refused", () => {
+    expect(laws(withEntry({ law: { file: "haigen/nowhere.law.test.ts", test: "x", added: "2026-12-08" } }))).toEqual(["correction-has-law"]);
+    expect(laws(withEntry({ law: { file: "haigen/record/record.law.test.ts", test: `no such test ${Math.random()}`, added: "2026-12-08" } }))).toEqual(["correction-has-law"]);
+  });
+  it("a law added a day late is refused", () => {
+    expect(laws(withEntry({ law: { file: "haigen/record/record.law.test.ts", test: "a correction with no law is refused", added: "2026-12-09" } }))).toEqual(["correction-same-day"]);
+  });
+  it("a correction held by a real law added the same day passes", () => {
+    expect(laws(withEntry({ law: { file: "haigen/record/record.law.test.ts", test: "a correction with no law is refused", added: "2026-12-08" } }))).toEqual([]);
   });
 });

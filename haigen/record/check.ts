@@ -184,6 +184,27 @@ function checkFreedom(ai: AI, byId: Map<string, RecordEntry>): Violation[] {
   return out;
 }
 
+// ── 6. every correction becomes a law or check the same day ──
+// Not "correction": JARVIS's own speech-box feature is tagged that (a spoken "no, Josh Rudd" correcting a capture).
+// This tag marks a correction made TO THIS BUILD by Dave or Alfred.
+export const CORRECTION = "build-correction";
+export function checkCorrections(data: RecordData, read: ReadFile): Violation[] {
+  const out: Violation[] = [];
+  for (const e of data.entries) {
+    // A correction must carry a law; any entry that names one is held to it.
+    if (!e.law && !e.topics.includes(CORRECTION)) continue;
+    if (!e.law) {
+      out.push({ law: "correction-has-law", id: e.id, detail: "a correction with no law or check holding it" });
+      continue;
+    }
+    const text = read(e.law.file)?.toString("utf8");
+    if (text === undefined) out.push({ law: "correction-has-law", id: e.id, detail: `${e.law.file} is missing` });
+    else if (!text.includes(e.law.test)) out.push({ law: "correction-has-law", id: e.id, detail: `${e.law.file} has no test "${e.law.test}"` });
+    if (e.law.added !== e.date) out.push({ law: "correction-same-day", id: e.id, detail: `corrected ${e.date}, law added ${e.law.added}` });
+  }
+  return out;
+}
+
 export function checkAll(data: RecordData, sources: Record<string, Source>, read: ReadFile): Violation[] {
   return [
     ...checkSources(sources, read),
@@ -191,5 +212,6 @@ export function checkAll(data: RecordData, sources: Record<string, Source>, read
     ...checkVerbatim(data, sources, read),
     ...checkSupersession(data),
     ...checkRosters(data),
+    ...checkCorrections(data, read),
   ];
 }

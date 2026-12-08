@@ -1,0 +1,209 @@
+# Drift by construction: making the whole-body trace the only way the fit can run
+
+**Vision Brain, 2026-11-20.** Dave's order, through Alfred: research how drifts happen in code builds and stop them, worded so nothing drifts and nothing gets a stupid limit. Dave's words govern and are quoted in the order; the ones this page rests on:
+
+> "How many times, how many times do I have to say not to measure the feet the joints nothing individual get a full fucking trace and picture of the entire body and watch it"
+
+> "The problem is clearly you specifically Alfred are allowing drifts you have not built this in a way where drifts can't happen so this is your fucking fault and you need to come up with a real solution so there are no more drifts"
+
+> "And don't put anything there that's going to cause fucking problems. Like don't put stupid rules that don't exist in there because I said something at one point in time. You know the concept we are trying to apply. Word it the best way you see fit so that we don't drift and that we also don't put stupid limits on here."
+
+**The governing concept** (settled Nov 19, as the order states it): trace the entire body from the film as one body; the skeleton renders inside that trace; nothing is measured part by part to build the fit; the visual is never restricted; honesty binds printed numbers only; if it does not mirror the film, make it mirror. The words of that ruling are not yet filed in the book's rulings (R156).
+
+**Adopted in full 2026-11-20** (Dave: "We should just do whatever the brain says. With everything."; filed in [the rulings of 2026-11-20](../../rulings/2026-11-20.md)). The part readers judge only and never touch the fit, the delete-the-readers test the proof; the five principles as written. Dave's ruling s147 (the swing shape) governs wherever it collides; section 7 below applies it to the judge. Where this page and s147 differ, s147 governs.
+
+**What this page read.** Alfred's study (`drift-research-and-solution-2026-11-20.md`) is not in this session: it is not on the remote and not in the Drive. This page works from the order's summary of it and, mostly, from the code. The solver of today's run is `onplane/scripts/film/place_skeleton_cb128.py` on the fit branch (Pass O, commit 4cdfa12b, shipped 11-20 16:31). Labels: REPO (read in that code), RELAYED, PROPOSED. Nothing in the build changes on this page.
+
+## The answer in brief
+
+1. **Today's drift is in the code, and it can be counted.** The solver that ran today carries:
+   - 199 environment switches, 95 of them stage flags. The method is whatever combination was set at launch, and 61 exits guard combinations that need each other.
+   - Seven switches marked "scratch copy only", inside the file that shipped.
+   - 41 lines that set a hold at a sigma of a thousandth or tighter. The foot's toe point is "PLACED on its film read... and HELD (sigma 1e-4 m)", a tenth of a millimetre, so a single-point reader outranks the whole-body outline by orders of magnitude.
+   - Where the toe reader goes quiet, a straight line between its last and next reads, written out three times in the file (and the ankle bridged the same way twice more), with the gap keyed on the reader's silence, not on the film's.
+   - Two solver files side by side (`place_skeleton.py`, `place_skeleton_cb128.py`).
+
+   REPO.
+2. **The whole-body method was built first and then buried.** The solver's own header still says the skeleton is bent "until the outline its volumes cast through each phone's lens lands on the hitter's outline". Later stages construct the legs from the foot posts and hold them (`CB_LEGS_BUILD`, `CB_FOOT_UNIT`), so the outline can no longer move what they place. Nobody deleted the method; it was outvoted, one flag at a time.
+3. **So the fix is to take things away.** The body fit is given exactly one kind of body evidence, the trace. The part readers are moved to the judge. The method is read from one hashed file, not from the environment. Gaps are filled in one place, keyed on the trace's own coverage. After that the part-by-part method has no door back in, whatever the prose says.
+4. **One test would have caught today in a minute:** delete every part reader's output from disk and run the fit. The track must come out byte for byte the same. Today's would not have.
+5. **The principles stay five.** No new limit on the visual; nothing frozen from one remark.
+
+## 1. The taxonomy, attacked
+
+Alfred's ten classes, as the order lists them, against this project's record:
+
+| Alfred's class | Verdict | Why |
+|---|---|---|
+| Method drift | **Kept, but it is a symptom.** Its cause is the next new class | The method changed without anyone writing a new method |
+| A constant silently outranking a ruling | **Kept, sharpened: priority by magnitude.** A ruling's order of evidence is written as relative sigmas, and one small sigma (1e-4 m) inverts it | REPO: 41 lines set holds at 1e-3 or tighter |
+| A later stage consuming an earlier stage's output as if it were film | **Merged with the next one** | Both are provenance loss |
+| Estimates silently becoming facts | **Merged: provenance loss.** A value forgets where it came from: a reader's output read as film, an estimate read as a measure, a reader's silence read as the film's | Today's foot: the reader's dropped frames were treated as a gap in the film |
+| Two components defining the same thing differently | Kept | The bands, joint names and offsets live in the solver, the judge and the viewer separately |
+| Required items silently missing | Kept | |
+| The order changing in transit | Kept | Dave's words to a ruling, to Alfred's order, to a seat's brief, to code |
+| The checker reading the wrong thing | **Split in two.** (a) The checker reads the wrong thing; (b) the checker reads the builder's own inputs as its truth (no independence) | The head anchor judged against the ear marks (R119); the fit pulled toward the same marks it was judged on |
+| Proofs downgraded to arguments under pressure | Kept | |
+| Reporting separating from the disk | Kept | |
+
+**Missing classes:**
+
+| New class | What it is | The record |
+|---|---|---|
+| **N1. The method lives in launch state** | The method is a set of switches read at launch. A run's method is whatever was set, and nothing outside the run records it as a whole | 199 switches, 95 stage flags (REPO) |
+| **N2. Forks** | A component copied per seat or per pass, and the copies diverge. Which one is the fit becomes a question | Two solver files; seat-named tools in `fable-work/s1xx/` |
+| **N3. Scratch leaking into ship** | Test candidates living in the shipping code, one switch away from being the method | Seven "scratch copy only" switches in the shipped solver (REPO) |
+| **N4. Absence without a cause** | Missing data is one value (nothing), whether the film shows nothing, the body is out of frame, or a reader failed. Every later stage then has to guess which | Today's foot |
+| **N5. Accretion** | Rules added for one situation are never removed, and they pile up as constraints. This is the failure Dave named: "stupid rules... because I said something at one point" | The old placement's knees 161/172 and trunk 33 (R89, voided); 41 holds; the 90 degree trail elbow (voided) |
+| **N6. Proxy substitution** | The system measures what is measurable instead of what matters, and gates on it | The elbow facing gate in degrees; the fingers (Dave's precedent) |
+| **N7. Gate-shaped patching** | A failing gate is fixed by a local patch that satisfies the gate, not by the method | A foot line failing, bridged with a straight line so the line exists |
+
+## 2. The eight mechanisms, attacked
+
+For each: does it still rest on prose, on someone remembering, or on the drifting agent grading itself? Would it have caught today?
+
+| Mechanism | Rests on | Today's failure? | Verdict |
+|---|---|---|---|
+| 1. The method as machine-readable properties the solver checks before starting | **The solver certifying itself**, and on the properties being written right. A declared property ("no part reads") can pass while the code loads one | **No**, unless the check reads what was actually loaded, not what was declared | **Changed:** the run's manifest records what was opened and which residuals ran, written by the runner, not the solver |
+| 2. Typed, frozen evidence with checksums | Good for identity | **Yes, if** the types carry kind (trace, reader, estimate) and the fit refuses every kind but the trace | **Kept, strengthened** with kind and allowed consumer |
+| 3. One shared definition module for solver and judge | Good for definitions | **No**; and if it shares evidence too, it correlates the judge's errors with the fit's | **Kept for definitions only.** The judge's evidence must differ from the fit's |
+| 4. Launches generated from a checked spec | Removes the switches if the solver can no longer read the environment at all | **Only if** the spec has no field through which a part read can enter | **Kept, strengthened:** the solver has no environment reads and no file reads |
+| 5. Orders assembled by script from verbatim words, completeness checked | **Prose.** It protects transit, not code | **No** | **Kept for transit only.** It cannot stop code drift |
+| 6. An always-run verifier and a ship gate that checks identity and completeness, never the verdict | Good, if the verifier is not written or run by the agent it checks | **Yes, if** it verifies lineage (the reader-independence test below) | **Kept, strengthened** |
+| 7. Claim-checked reporting | Good | **No** (the report told the truth; the method was wrong) | **Kept** |
+| 8. A tool-written ledger, reconciled nightly | Nightly is too late; reconcile at ship | **No** | **Changed:** the runner's manifest is the ledger, reconciled at ship |
+
+## 3. The hard core: the whole-body trace by construction
+
+The aim is that the part-by-part method cannot run even if every written rule disappeared.
+
+### What the fit is physically able to take in
+
+```
+fit(trace: Trace, bat: Bat, cameras: Cameras, body: Body, method: Method) -> Track
+```
+
+- **Trace** (new, one artifact per take, content-hashed): for each phone and frame,
+  - the body's whole silhouette (the outline atlases already cut, `body_mask.py`);
+  - the film's own motion of the body's pixels (dense optical flow, the route the head reader already proves on these films);
+  - the trace's own coverage with its cause on every frame: the body whole in the picture, cut by the picture's edge, or not in the picture.
+
+  Nothing in a Trace is a point.
+- **Bat**: the bat stage's measured line and the gloves on it. The bat is not the body, and its stage is settled.
+- **Cameras**: closed (stage 1). **Body**: the hitter's lengths, measured per segment from the calibration hold and plainly seen frames (R138). **Method**: one file, its hash written into the track.
+- **Nothing else.** No pose marks, no toe-post reader, no head-ball reader, no shoulder or hip marks, no elbow rays. The fit's module opens no file and reads no environment variable; the runner hands it these five objects.
+
+### What code paths exist, and which do not
+
+| Exists | Does not exist |
+|---|---|
+| A closed set of residual types: the drawn body inside the trace, the trace reached by the drawn body (both phones, every frame), the drawn surface moving with the film's flow, the hands seated on the bat, the floor (one-sided), the body's natural limits (soft walls, R73), the solid body, one temporal term | Any residual on a single body point from a reader |
+| One temporal module: the estimate rule along the path, used only where the trace's coverage says the body is out of the picture | Any other interpolation over the track (no per-part bridge, no straight line) |
+| Seeding from the previous frame and a coarse search on the trace | Seeding that decides the answer (the seed-invariance test below) |
+| One entry point, one file | A second solver; scratch switches |
+
+**Why this ends today's failure without a rule:**
+- The foot reader is no longer an input to the fit, so its dropped frames are not a gap anywhere the fit can see.
+- The lower body is in the trace on every frame (Dave: "His legs, his his entire lower body is fully visible the whole time"), so the fit places it on every frame from the picture of the whole body.
+- If the body did leave the picture, the trace's coverage says so with its cause, and the one temporal module bridges along the path, labelled by its margin.
+
+### Where the part readers go
+
+To the judge. Each reader (pose marks, the toe post, the head ball, the gloves' sightings beyond the bat seat, the shoulder line, the elbow ray) becomes an independent witness against the fit's drawing, on the frames it reads. On a frame where a reader is silent, that reader's line reports "not judged here", never filled.
+
+The judge's first read is the **mirror score**: the drawn body's silhouette against the film's, both phones, every frame, as `tests/audit/film-fit.mjs` already scores the drawing. It has no reader gaps, because it reads the trace. This is Dave's "if it doesn't mirror the film, make it mirror", as a number on every frame.
+
+### Honest limits of a trace-only fit
+
+- **A silhouette does not show an arm crossing in front of the body**, and two phones on near lines of sight leave depth weak. The film's flow inside the silhouette and the bat seat carry the arms there; the independent readers judge them.
+- **Where the trace and the readers disagree, the trace leads the drawing** (Ruling 4) and the disagreement is reported.
+- **Nothing printed** comes from a fitted piece (Law 18), so a trace-only fit cannot put a wrong number on a coach's screen.
+
+## 4. The principles (the curated set, five, worded as properties)
+
+1. **The body is fit to the trace of the whole body in the film, and to nothing else about the body.** The bat and the cameras are their own stages.
+2. **Every value carries where it came from, and nothing changes kind on the way.** An estimate stays an estimate. A reader's silence is not the film's. Absence always carries its cause.
+3. **One method, in one place, recorded by hash.** What ran is what the track says ran. Nothing configures the method at launch.
+4. **The judge is not the fit.** It uses evidence the fit did not, and it reports frames it cannot judge as not judged. Shipping checks identity and completeness, never the verdict.
+5. **A number prints only from the film or a measured anchor, with its margin.** The drawing is never restricted (Law 18, the label rules, R73's natural limits).
+
+**What is deliberately not here:** no shape rule, no joint target, no "hold the X", no number Dave said once. A limit in the method file must name its evidence (an anatomy range, a lab measurement); a remark is not evidence. That is the guard against accretion (N5), and it is a property of the file, not a gate on the swing.
+
+## 5. The strengthened solution, in build order
+
+Each item: what it is, how it trips, how it is itself tested (a planted violation that must make it fail, then reverted, the way the repo's laws are proven).
+
+| # | Mechanism | Trips when | Its own test |
+|---|---|---|---|
+| 1 | **The run manifest and the ship gate.** The runner (a tool, not the agent) writes, for every run: the fit's build hash, the method file's hash, every artifact opened with its hash and kind, every residual type that ran with its count, the judge's report hash. The ship gate checks identity and completeness only | The track's hashes do not match its manifest; an item is missing; the judge's report is absent | Plant a track with one artifact's hash changed: refused. Plant a track whose judge verdict is fail: **ships** (Dave's "ship even if it fails") |
+| 2 | **The method file replaces the switches.** One entry point. The fit reads no environment variable and opens no file. Scratch work lives in a sandbox path that cannot write a track with a registered method hash | A static scan of the fit package finds `os.environ`, `open(`, a second entry point, or a "scratch" switch | Plant `os.environ.get("X")` in the fit: the scan fails. Plant a second solver file in the fit path: fails |
+| 3 | **The Trace artifact**, with silhouettes, flow and coverage-with-cause | Coverage missing a cause on any frame; a frame with no entry | Plant a frame with coverage "missing" and no cause: the artifact's own check refuses it |
+| 4 | **The fit's signature narrowed and its residuals closed** (section 3) | A residual block consumes a kind other than Trace, Bat, Cameras, Body or Method | **The reader-independence test:** delete every reader's output from disk and run the fit; the track's hash must not change. Today's Pass O would fail it. Plant a residual that reads a pose file: the closed-set check fails at start |
+| 5 | **One temporal module** (the estimate rule along the path), keyed on the trace's coverage only | A scan finds interpolation over track arrays outside that module | Plant a straight-line bridge in a stage: the scan fails |
+| 6 | **The judge separated; the mirror score first;** readers as witnesses; one shared definitions module (joint names, bands, labels, offsets), no shared evidence | The judge imports the fit's evidence as its truth; a reader gap is filled; a definition exists twice | Plant a fill in a reader gate: its test fails. Plant a second copy of the placement bands: the definitions scan fails |
+| 7 | **Seed invariance.** The fit started from two different seeds lands on the same drawing within the placement bands | The drawings differ past the bands | Plant a seed that decides the answer (seed from the toe reader with the trace term off): the test fails |
+| 8 | **Claim-checked reports,** generated from the manifest and the judge's report, never typed | A report line names a number or a status the manifest or judge report does not hold | Plant a claim the manifest does not hold: the report generator refuses |
+| 9 | **Transit by script** (Alfred's mechanism 5): orders assembled from the verbatim words with completeness checked | A quoted line is not in its source | Plant an altered quote: fails |
+
+**What drops out of today's solver when items 2 and 4 land:** the 95 stage flags, the seven scratch switches, the tight holds on single points, the straight-line bridges, the constructed legs and feet held over the outline, and the second solver file. What stays: the outline fit the solver was built on (Oct 25), the bat seat, the limits, the temporal term.
+
+## 6. Where this meets the settled record (for Alfred)
+
+The Nov 19 concept already changes these; this page names them so none survives as a fit input by accident:
+
+| Settled | As a fit input | As a judge read |
+|---|---|---|
+| R75, "the toe post is the basis" for the foot | **Superseded by the trace** | Stands |
+| R118, the marks pull the surface points | Superseded | Stands (judged at the surface points) |
+| R119, the head ball's centre pulled | Already changed by Dave on Nov 18 (placed by the body, judged by the film) | Stands |
+| R117, R132: the shoulders' midpoint and the shoulder line's turn | Superseded as pulls | Stand as the turn gate and the shoulders' gate |
+| R136, R137, R140: the elbow from one phone's ray, the ladder | Superseded as pulls; the trace and flow place the arm | Stand as placement reads |
+| R111 to R113: the trunk's outline line in the solve | **Consistent**: it is read off the trace | Stands |
+| The estimate rule, R94 | One temporal module, keyed on the trace's coverage | Stands |
+| Ship even if it fails | The ship gate checks identity and completeness only | Stands |
+
+## Dave's calls (two, one at a time)
+
+1. **May the part readers seed the fit, or not touch it at all?** (a) Not at all: they only judge (recommended; the reader-independence test then holds byte for byte). (b) They may give the fit its starting pose, as long as the seed-invariance test shows they do not decide the answer.
+2. **The five principles as the book's curated set** (section 4): (a) adopted as written; (b) worded otherwise by you. The point of the call is that the list stays short and is yours.
+
+## Rulings proposed
+
+| # | Proposal | Whose call |
+|---|---|---|
+| R150 | The fit's signature: trace, bat, cameras, body, method, and nothing else | Alfred |
+| R151 | The part readers move to the judge; a reader's silence reads "not judged here", never filled (Dave's call 1) | Dave |
+| R152 | The run manifest written by the runner; the ship gate on identity and completeness, never the verdict | Alfred |
+| R153 | The method in one hashed file; no switches, no second solver, no scratch in the shipping path | Alfred |
+| R154 | The tests of section 5, each proven by a planted violation, the reader-independence test first | Alfred |
+| R155 | The five principles (Dave's call 2) | Dave |
+| R156 | The Nov 19 trace ruling's own words filed in the book's rulings (the source law) | Alfred |
+
+## 7. The judge under s147 (added 2026-11-20, after the adoption)
+
+s147: swing shape is the whole visible thing, judged by a person looking; no part read ever gates, holds or degrades it. The fit already cannot be held by a part read (principle 1). What s147 changes is what may give a track a FAIL in the judge's report. The ship gate never reads the verdict either way.
+
+| The judge's report | Under s147 |
+|---|---|
+| **Verdict lines (a track can read FAIL on these)** | The swing shape: the mirror score, the drawn body's silhouette against the film's, both phones, every frame. The bat path: the bat against both phones' bat lines. Posture: Dave's Ruling 3 names it one of the two biggest, and it is the whole trunk, not a part. No glitch: nothing steps off its own path. Calibration: the evidence itself |
+| **Reports, never a FAIL** | Every part read: the feet and toe post, the pelvis and shoulders' anchors, the head, each elbow, knee and hand placement, the trunk's turn line, the forearm, the palms. Each says what it saw on the frames it reads, and "not judged here" on the frames it does not |
+| **Retired** | Render to fit's group A8 (gross shape per joint): the mirror score judges the shape whole, so a gross arm or leg shows there |
+
+This amends [render to fit](../2026-11-19/render-to-fit.md), section 2: its group A shrinks to the verdict lines above, and its feet, pelvis, shoulders and trunk-turn gates move to reports.
+
+**What a part reader still may do.** A reader is a film read, so a printed number may use it, with its margin (principle 5, Law 18 as proposed). Grounded from the toe post is an example. What a reader may never do is enter the fit or fail the shape.
+
+## Open, for Alfred (one line each)
+
+1. Does "do whatever the brain says, with everything" adopt the Brain's other pending proposals (R127 to R149, Laws 17 and 18), or the drift pass only?
+2. The verdict lines of section 7 (shape, bat path, posture, no glitch, calibration): Alfred to route; Dave only if he wants posture off them.
+3. The mirror score needs a measured pass line (the silhouettes' own noise on agreed frames) before it can read FAIL: a seat measurement, first after the manifest.
+4. The trace's flow term: its margin on our films is unmeasured: a seat measurement.
+5. R156: the Nov 19 trace ruling's own words, for the book's rulings, from Alfred.
+6. R92: Dave's own words still owed for his head-size addition and his sequence order.
+
+## Sources
+
+- The fit branch at ba47928b (Pass O): `onplane/scripts/film/place_skeleton_cb128.py` (its header; the counts: 199 environment names, 95 `CB_` flags, 7 "scratch copy only", 41 lines setting holds at 1e-3 or tighter, 61 exits; the toe post held at 1e-4 m; the lead post bridged by a straight line, lines 1149 to 1153, 1397 to 1401 and 1609 to 1613, the ankle at 1410 and 1625); `place_skeleton.py` beside it. REPO.
+- The order's summary of Alfred's study and of today's run. RELAYED.
+- The book: the rotation chain, the simplest direct read, torso first, render to fit, Laws 16 and 18 (proposed), the rulings of 2026-11-14 to 2026-11-19.

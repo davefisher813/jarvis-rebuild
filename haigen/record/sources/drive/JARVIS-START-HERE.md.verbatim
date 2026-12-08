@@ -1,0 +1,17 @@
+# START HERE — JARVIS / HAiGEN App Build
+
+This folder is the JARVIS (HAiGEN) project's Drive home. Read this first.
+
+## Where things live
+
+- **Record and Punch List** — the project's living record: JARVIS-The-Record.md, the JARVIS Punch List, and the JARVIS Seat Record (Oct 31 to Nov 7, 2026).
+- **HAiGEN — Designs** — the HAiGEN design record: wordmarks, lockups, and font variants from the November 2026 rebrand work.
+- **Top level** — this START HERE index only, plus older October 2026 research, screenshots, and build prompts left exactly where they were under Dave's scope rule (file what's current; leave dead material where it lies). Do not file new work loose at the top level.
+- **Repo** — davefisher813/jarvis-rebuild on GitHub. Start from main. ALFRED-ORDERS.md at the repo root carries the standing rules. The live app is the Vercel deployment (Supabase backend); the legacy Netlify PWA and Railway backend are retired.
+- **The single ledger** — Alfred's operations log. Open items reach it through reports filed here and in the repo.
+
+## File-your-work rule
+
+Every run ends with its reports and records filed in this folder's structure — nothing loose at the top level, ever. Logging is automatic, part of every run. A deliverable counts only where it lives: a commit on GitHub, a file in Drive, a build serving live. Branch pushes never wait for a word; merges to main wait for Dave. Sacred, never changed by any fix: the app's font style and its card/surface colors.
+
+Filed by Alfred, overnight alignment pass, November 15, 2026.

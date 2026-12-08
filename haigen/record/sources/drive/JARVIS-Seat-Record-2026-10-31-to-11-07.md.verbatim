@@ -1,0 +1,46 @@
+# JARVIS seat record, Oct 31 to Nov 7, 2026
+
+Kept by the JARVIS build seat (Michael). Dave's decisions and verdicts, Alfred's rulings under Dave's word, and what shipped. Production is jarvis-rebuild.vercel.app; main is `a80ebfa`, which matches production as of Nov 6.
+
+## Dave's decisions and verdicts
+
+- **Oct 31, decision cards:** Edit Event dark mode, "White, chosen day filled". Dark sheet red, "Nudge to #FF6B63". A day of protected blocks reaches the TV guide, "Whatever is best". Shipped in PR #196.
+- **Oct 31, Punch 11, Money Tracker categories:** Option A, Quiet Rows. Shipped in PR #199.
+- **Oct 31, Punch 12, Notes:** Direction B, the Area Library, with the capsule once per area on section heads only. Shipped in PR #201.
+- **Oct 31, Notes phone check:**
+  - Group by Area (default), Date or Subject.
+  - Titles in the app's typeface and size; he called the old size "massive".
+  - "The previews are fine": previews left exactly as they were.
+  - Inside spacing to match his Life screen.
+  - The red margin line left to the seat; it is off.
+  Shipped in PR #203.
+- **Nov 2, speech box proven in production on Dave's phone (2:52 PM):** he said "Dinner with Marco Thursday at 7 p.m."; the box showed those exact words and read Event, Thursday, Nov 5, 7:00 PM. He had set TRANSCRIBE_API_KEY in Vercel on Nov 1.
+- **Nov 3, #106 V6b Schedule indent:** option B, 16 points, picked from a rendered A/B/C at 0, 16 and 28. Shipped in PR #207.
+- **Nov 3, #112 sender group badge:** yes. Shipped in PR #207. Setup: a contact shows a badge once it has an Area in Contacts.
+- **Nov 3, #110 tab bar:** "looks fine" on his phone. Closed.
+
+## Alfred's rulings under Dave's word
+
+- **Nov 3, #103:** the two decisions were stated, with the seat's recommendations: label twin-mailbox copies "Also in <mailbox>", and have the Drafts swipe ask before discarding. Answers are still due.
+- **Nov 3, Life card readability:** darker text on the gold and blue card titles. Measured on the real cards, dark ink read 3.37:1 against white's 5.19:1, so it was not shipped. The blue card's real finding, its "···" mark, went to full white (at least 4.74:1). Shipped in PR #211.
+- **Nov 6, #107:**
+  - Keep as Draft: BUILD.
+  - Light-mode tab mark: keep AMBER.
+  - Failed-send and Connections line: RED.
+  Shipped in PR #212. Amber and red were already in place; tests now pin both.
+
+## Database (applied by Alfred in the Javris Project dashboard, ref roonancpktqigdndrumo)
+
+- **Nov 3:** applied 0072_table_originals and 0073_event_person_link; both re-checked true. The PR #200 package doc's 0061 check was corrected.
+- **Nov 5:** applied 0069's draft_discard. Worth running once: the five-function read-only check in 107-0069-remaining.sql.
+
+## Audit, tests and click pass (Punch List #8, Nov 3)
+
+- **Full visual audit, 12 passes:** two regressions found and fixed in PR #209 (the speech bar field below 44px; dark red on grey buttons below 4.5:1). One fixed in PR #210 (the Insights duration tile spilling at the largest text). At 390 in both themes, only the four exceptions ruled on Oct 30 remain.
+- **Full test suite:** 1,126 files and 14,325 tests passed.
+- **Tap sweep:** 456 controls on 30 destinations. No page errors and no real dead controls; all 14 flags were checked and explained.
+
+## Open
+
+- **Alfred's live checks:** #104, #106, #107 (Keep as Draft), #112, #113 steps 1 to 4, the #115 demos, and the PR 209 to 212 visuals.
+- **Dave's:** the real send inside #113; #112's 8 open calls; #115's 15 points and two go-aheads.

@@ -1,0 +1,63 @@
+# Workflow and Communication Charter
+
+Dave's order, November 14, 2026: restructure the workflow, the communication, the organization, and the central locations, and lock them in with everyone across the board.
+
+This is the one document that runs how work moves. Every seat, every order, and Alfred himself work under it. Where anything else disagrees with this charter, this charter governs until Dave rules otherwise.
+
+## 1. Work routes by size
+
+- Small stuff — touch-ups, wording, spacing, one element — Alfred handles himself, right then. No order written, no seat woken, no waiting.
+- Medium and big stuff — features, systems, anything multi-part — goes to a Claude seat as ONE clean written order. The seat builds, Alfred verifies on the live surface, and it lands whole.
+- Dave hears about work when it lands, not in pieces. Nothing routes back to Dave unless it is genuinely his call: biomechanics, and his own prior rulings.
+- The mode matches the size of the job. Small work runs low, never high.
+- No back-and-forth. Route by size automatically and keep moving.
+
+## 2. How a seat works
+
+- Start from main. Read the book index first. The Vision Brain's book on main governs the seeing.
+- Follow the Drive record. The OnPlane Drive folder is the project's record: the Record, the Decisions, the punch list, Dave's verdicts, and the book's mirror copy. A seat checks the Record and the Decisions whenever its work touches them.
+- An order carries Dave's exact words and the actual visuals he sent or approved. Never a summary, a paraphrase, or another seat's account.
+- Disagreements between the book, the Drive record, and a seat's orders route back through Alfred. A seat never self-resolves them, and a seat never hands Dave homework, questions, or settings steps.
+- A blocked item never stops the run. It goes on a needs list — what is needed, from whom, what it blocks — the seat works everything else to the end, and circles back. A blocker is surfaced to Alfred the same turn.
+- Code builds live in code sessions only. A regular chat may analyze and write a pass-off; it never builds or pushes code.
+- Fable seats stay paused until Dave says go. Fable receives one finished order, only when Dave approves sending it.
+- Alfred's own local Claude Code seat does the work Dave points at it, sized to the job, and stays idle until real work so tokens are not burned.
+
+## 3. How work lands
+
+- A deliverable counts only where it lives: a commit on GitHub, a file in Drive, a build serving at /version. "Written," "saved," and "ready" in a seat's message are claims, not results.
+- Branch pushes never wait for a word. Merges to main wait for Dave.
+- Every landing gets Alfred's audit against what Dave approved, on the live surface, before it is reported as landed. Dave's screenshots and his eye outrank any seat's claim and any tool's reading.
+- Sweeps read a seat's STATE first — status, awaiting-input banner, permission card, newest timestamp — and only then its messages. A seat's own words never outrank its state. Every permission card is cleared in the same sweep and resumption is verified.
+- "Nothing changed" is banned. A quiet seat with work left gets restarted in the same sweep; a seat that finishes its queue gets its next work or is named to Dave as out of work.
+
+## 4. Communication
+
+- Seats push their branch and file full reports where Alfred reads them: the repo, and the Drive folder. Alfred cannot read inside any chat; he reads what a chat saved.
+- Logging is automatic. Every seat updates its Drive folder as part of every run — its reports, its records, its verdicts — filed under the folder's structure. Nothing loose at the top level, ever. Alfred logs his own side the same way.
+- File what's current; leave dead material where it lies. Organization covers what is needed and current; outdated material stays untouched where it sits, by Dave's order (Nov 14, 2026).
+- ALFRED-ORDERS.md in each repo is checked by the seat at session start. It carries the central locations and the standing rules. If it is not there, the seat asks Alfred, not Dave.
+- Updates reach Dave every half hour, and a report whenever a piece of work lands — not held for the next update.
+- THE RECORD IS CURRENT BEFORE ANY UPDATE (Dave, Nov 14, 2026). Before any update goes to Dave, the record is brought fully current first: the Drive filing done, the operations log reconciled, every landing and ruling in its place. An update never goes out ahead of the record it reports on.
+- When Dave asks a question, the answer comes first, immediately, before any building, researching, or work report.
+- Questions for Dave come one at a time, in plain words, only when the call is genuinely his. A question the record already answers is closed from the record, never re-asked.
+- Decisions reach Dave as the tappable thing itself — picture, link, artifact — with picks that save and read back. Anything Dave selects builds automatically the moment the pick lands. Anything he does not select stays exactly as it is.
+- Nothing external sends without Dave's approval of the exact final version: exact body, exact attachments, exact recipient.
+
+## 5. The central locations
+
+- The single ledger: `~/workspace/user/files/ALFRED-OPERATIONS-LOG.md`. If it is not in the log, it is not being tracked.
+- The OnPlane record: Google Drive folder `11TjzdRhksI7sSDSz7-hPvZEiWQbIuBi1`, entered through its START HERE index. The Record, the Decisions, the Punch List, the book mirror, the film, the research, and the reports live there, each in its named section.
+- The book: the Vision Brain's book on main in the swing-app repo, at `docs/vision-knowledge/`. Start from main, read the index first.
+- The repos: swing-app (OnPlane), bridge-app (Bridge), jarvis-rebuild (HAiGEN). Each carries ALFRED-ORDERS.md at its root.
+- Dave's verdicts, rulings, and the settled record live in Alfred's memory files. A seat that needs a ruling asks Alfred; Alfred answers from the record.
+
+## 6. The laws that keep it from rotting
+
+- NEVER WORK FROM A SUMMARY. Dave's exact words and the actual visuals he sent or approved are the only sources — for Alfred's own work and for anything Alfred sends to another AI. If the words or the visual are not in hand, fetch them first.
+- NOTHING STOPS. A blocker parks one item on a needs list, never the run, never the queue, never the night.
+- EVERY ASK IS LOGGED. Every ask Dave makes goes into the operations log the moment he makes it and stays OPEN until Dave himself confirms it done, on his phone or in his hands. Never closed on a merge, a builder's word, an audit render, or Alfred's inference. When a seat is replaced or an order is re-sent, every open ask is carried into the new order.
+- SILENCE MEANS GOOD. Dave is told when something is updated; he looks; if he says nothing, it is good. Verdicts are not chased.
+- LOOK FIRST. Before designing, recommending, or researching a change to any surface, look at the live surface and state what is already there. When Dave's evidence conflicts with a tool, a seat, or Alfred's reading, Dave's evidence wins in the same minute, plainly, with no defense.
+- MOVE ONLY WHAT DAVE NAMES. Build exactly what Dave ruled, in his words, nothing added or interpreted past them. A working element Dave has not complained about is settled and untouched.
+- THE BRAIN IS THE HEART. Knowledge flows from us to the brain, back to us, and only then to build chats.

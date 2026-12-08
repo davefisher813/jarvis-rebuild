@@ -58,6 +58,12 @@ export interface RecordEntry {
   /** Ids this entry replaces. Each must name it back in `supersededBy`. */
   supersedes?: string[];
   supersededBy?: string;
+  /**
+   * Step 6, "every correction becomes a law or check the same day": an entry
+   * tagged "correction" names the law that holds it. The law file must exist
+   * and carry the test by name, and it must be added on the entry's date.
+   */
+  law?: { file: string; test: string; added: string };
 }
 
 /** A person the Brain works with. Dave's contacts are NOT here: they carry over from the backend. */

@@ -1,0 +1,121 @@
+# JARVIS: The Record
+
+This is the standing record for the JARVIS app, kept the same way as the OnPlane Record. Two parts: what Dave has ruled and knows about how this app should work, and the chronicle of how it is being built. Entries are added the same turn things happen. Nothing about this build lives only in chat.
+
+Started October 28, 2026, on Dave's order: do for JARVIS and the Bridge app what is being done for OnPlane. Every app has a Drive folder, a Record, and everything documented.
+
+## Part 1: Dave's rulings and knowledge
+
+- Logging is the core act of this app. It has to be the best there is.
+- Every value on a set card is editable in place before logging, for every exercise type.
+- One tap logs from values already filled in. When logging is blocked, the app says why.
+- Voice rule, settled October 16, 2026: voice makes a draft. The user confirms with one tap. Voice never saves on its own.
+- Colors are coded by purpose and fixed everywhere: red is now and action, green is done, amber is warm up, blue is cool down, purple is best, gold is for a PR only, teal is last time.
+- Card and surface colors do not change. The font style never changes.
+- The two standing standards for all button, flow, logging, and visual work: the October 5, 2026 beloved app visuals report, and the October 16, 2026 world class logging report. Every order cites them. Every audit checks against them.
+- Sign in uses the davefisher813 email, not [email redacted].
+
+## Part 2: Build chronicle
+
+### October 27, 2026: the brain is alive, the filing is not
+
+Anthropic credit was restored. Test: the brain answered "What day is it today?" correctly, but saved the question as a Note instead of answering in chat. The J-01 defect family: on the capture path, items get converted into Notes and Tasks instead of being answered or logged as what they are.
+
+The wrong Josh event: a "Text Josh Rudd" capture was filed under the wrong person, and Dave's correction saved as a second bogus task. Alfred cleaned the live app by hand. Fixes for the Josh defects were ordered.
+
+### October 28, 2026: Josh fixes merged
+
+PRs 191 to 194 merged. Capture no longer attaches a person from a name in the words. The Event sheet has a Person row, and None removes the person. A correction right after a capture is meant to edit that item.
+
+### October 28, 2026: Dave's verdict on voice
+
+Dave spoke "Dinner with Marco Thursday 7:00 PM" into the app. The app heard him and filed it as a Note, with the Note type selected, instead of logging it as the Event it is. Dave's verdict: it did not log. Voice logging does not work today. The failure is filing, not hearing.
+
+### October 28, 2026: the speech box test
+
+Eleven hard cases run live in the app. Full report filed in the JARVIS Drive folder: JARVIS-SpeechBox-Test-Results-2026-10-28.md.
+
+- Workouts: both failed. Sets filed as Notes.
+- Questions: both failed. Saved as Notes instead of answered.
+- Reminder: right type and time, wrong day, set to repeat every day.
+- Correction: made a new item instead of editing.
+- Event, fact, decision, and the note control: all correct.
+- The Josh Rudd trap: passed. No wrong person attached.
+
+### October 28, 2026: speech box research
+
+Dave ordered research on the absolute best way to build the speech box: where it lives, the friendliest flow, and help for users on what to say. Findings filed in the JARVIS Drive folder.
+
+- Winner: a slim capture bar docked at the bottom of every screen, right above the tab bar. One text field, one big mic button.
+- The field shows a rotating example of what to say, and the example changes by screen. On the workout screen: "Log bench press 225 for 8."
+- A standing "What can I say?" page lists every type with examples in plain words.
+- When the app is torn between two types, the draft asks with two big buttons instead of guessing. That is the direct cure for events filed as notes.
+- Tech rule: never rely on the browser's own speech recognition inside an installed web app. It silently stops working. Record the voice and transcribe it on the server.
+- Outside the app: a web app cannot listen from the lock screen. The approved trick is a link that opens JARVIS straight into the speech box, already recording, tied to a Siri phrase or a tap on the back of the phone. One step from anywhere. Dave approved it October 28, 2026: "Perfect."
+
+### October 28, 2026: rename research ordered
+
+Dave asked for research on how to change the app's name, with his concern named: especially the coding. Everywhere the name lives in the code and the services, what breaks, and what happens to the app already installed on his phone. Research running.
+
+### October 28, 2026: rename research, back
+
+Dave's concern was the coding side of changing the app's name. The full research is filed in the JARVIS Drive folder: JARVIS-Rename-Research-2026-10-28.md.
+
+- What users see is easy to change: the words in the app, the install name, the icons.
+- The name and icon on an iPhone home screen never update on their own. They are frozen from the day the app was added. A new name there means delete and re-add.
+- The web address is the dangerous part. Moving it can strand the installed app. Rule: rename everything except the address. Treat an address move as its own careful project later, or not at all.
+- For the App Store: the name on the listing can change with any update, but the bundle ID under the app can never change once set. The rename happens before the App Store record exists.
+- JARVIS is a Marvel name, and App Store rules ban building on someone else's brand. Renaming before submission removes that risk. The butler persona goes too, not just the word.
+
+### October 28, 2026: speech box ideas other apps cannot match
+
+Dave asked for more thinking on using the speech box in friendly ways other apps cannot. The edge is that JARVIS holds the whole life in one brain. Other apps each know one slice.
+
+- One breath, many filings. Say three things at once and each lands in its own place.
+- It knows your people. A fact about Marco's kid stays with Marco.
+- It answers from your own life: your schedule, your money, your last workout.
+- "Same as last time" logging, in two words, mid workout.
+- Fix by voice. "No, Friday" edits the thing just made.
+- It asks one question when it is torn, instead of filing wrong in silence.
+- It reads your day back out loud.
+- Speak a decision and the why. The app keeps a decision book.
+- Money by voice, sorted as it lands.
+- Draft a text by voice, sent on your tap.
+- The box knows where you are standing in the app and expects the right kind of thing.
+- The end of day brain dump. Talk for a minute, wake up to it all filed.
+
+### October 28, 2026: JARVIS is the home base for AI agents
+
+Dave's standing vision, in his words: "I want this to be the best place for ai agents to work out of." Agents today are homeless and forgetful. JARVIS holds what they need: the person's context, memory, facts, and decisions, all in one place.
+
+How it rolls in:
+
+- Jobs. A place in the app where work for agents sits, handed off by voice or tap.
+- Reports. Agents drop their results there as drafts, in the app, not scattered across chats.
+- Approvals. Nothing an agent makes goes out without the user's one tap. Voice can approve too.
+- Shared memory. Every agent reads the same facts and decisions the user keeps, so no agent re-asks a settled thing or crosses another agent.
+- The speech box is the front door. Talk to hand off work. Talk to ask what your agents finished. Talk to approve.
+- Later: outside agents plug into the same home.
+
+Dave already lives the prototype of this: Alfred and the build seats work out of his records, and he approves.
+
+### October 28, 2026: speech box brainstorm with ChatGPT
+
+On Dave's order, a fresh regular ChatGPT chat (not Astra) worked the speech box ideas over. Full write up filed: JARVIS-SpeechBox-Brainstorm-ChatGPT-2026-10-28.md.
+
+Its biggest idea: "What am I forgetting?" answered across promises, plans, money, and conflicts, capped at three, each backed by a record. New ideas that earned their place: Promise Keeper, Ripple Effect, One Call Closer, Who Owes Me an Answer, What Did We Say. Its pushback matched Dave's instincts: facts about people surface only when they matter, the brain dump ends in a review, logging at the gym never becomes a conversation, and the box asks only when the answer changes what happens next.
+
+On the agent angle its line was: agents do the work, JARVIS owns the context, approvals, and memory. The box gains four jobs: hand off, check, approve, unblock. Approvals come in three levels, and a yes never covers a changed draft.
+
+### October 28, 2026: a prompt generator built in
+
+Dave's addition to the brainstorm: JARVIS should have an AI prompt generator built in.
+
+The plain shape of it: the user says the job in rough words, and JARVIS writes the real prompt. Goal, background, limits, and what done looks like. Because JARVIS already holds the context (the people, the facts, the past decisions, the budgets), the prompt comes loaded with the right slice of it. A prompt tool anywhere else starts at zero and asks twenty questions. It also carries the user's standing rules and voice on its own, and the best prompts get saved in the app for one tap reuse, by voice or by tap. It feeds the agent home base directly: the polished prompt is the handoff.
+
+### October 28, 2026: the prompt generator, discussed with ChatGPT
+
+ChatGPT's core correction: do not build a prompt writer, build a job maker. Rough words in, a precise bounded job out. The user approves a short plain brief; the brief is the contract and the full prompt underneath can never allow more than the brief says. Shortest prompt that does the job wins. Context travels as the smallest slice, shown as May Use / Cannot Access, and agents can never widen their own access. A prompt copied out to another AI loses every protection, so the outside version excludes personal context by default. Writing a prompt and delegating a job are different intentions and never become each other silently. Full write up: JARVIS-PromptGenerator-Discussion-ChatGPT-2026-10-28.md, in this folder and in Drive.
+
+- 2026-10-28 8:10 PM — Dave's phone, capture screen, his verdict: "No good." Screenshot (goal files + JARVIS Drive: Dave-JARVIS-CaptureScreen-DuplicateCard-SetAsNote-2026-10-28.jpg) shows two defects live on his phone: (1) the same draft card, "Check Off That I Took My Meds," stacked TWICE on the capture screen, identical chips and all; (2) under Recent Captures, "Most Recent Set: 540 Lbs X 3 Reps" filed as a Note (4:32 PM) — the workout-set-as-Note failure from today's battery, confirmed on his own phone with his own set. Both go into the speech box fix order to the JARVIS seat as evidence, with the battery results. OPEN until Dave's phone verdict after the fix.
+- 2026-10-28 8:36 PM — Dave ordered: "Have Astra redesign the notes pages." Sent to Astra (ChatGPT) with tonight's capture screenshot and Dave's words ("complete reformatting," "all those chips look ridiculous"), plus the settled rules (Whole Day marker under the title before the text, project after it, unmarked items bare; purpose-coded colors; dark look). Asked for the Notes list page + a single note's page, 2–3 directions, recommendation marked, buildable detail. When Astra's redesign lands, it goes to Dave as a selection artifact (Punch 78); the JARVIS seat builds only his pick.

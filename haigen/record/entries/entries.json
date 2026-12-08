@@ -9605,5 +9605,26 @@
     "at": "## A write is a card (proposals.ts, propose.ts, approval.ts, execute.ts)",
     "standing": "settled",
     "scope": "jarvis"
+  },
+  {
+    "id": "record.drive-copies-committed-redacted",
+    "topics": [
+      "record",
+      "drive-copies",
+      "redaction",
+      "privacy"
+    ],
+    "words": "Commit the copies to the private jarvis-rebuild repo, with the one personal email redacted first and the redaction recorded in the commit. The record lives with the build; byte-for-byte is the point.",
+    "voice": "alfred",
+    "date": "2026-12-08",
+    "source": "order-2026-12-08-alfred",
+    "at": "Alfred's message, 2026-12-08",
+    "standing": "settled",
+    "scope": "haigen",
+    "law": {
+      "file": "haigen/record/record.law.test.ts",
+      "test": "a redaction with no ruling, or whose marker is not in the copy, is refused",
+      "added": "2026-12-08"
+    }
   }
 ]

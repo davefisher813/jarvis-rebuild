@@ -49,6 +49,14 @@ export const SOURCES: Record<SourceId, Source> = {
   "chat-tools": { kind: "repo", path: "docs/jarvis-unified/CHAT-TOOLS.md" },
 
   // ── the builder seat's order ────────────────────────────────────────────
+  "order-2026-12-08-alfred": {
+    kind: "snapshot",
+    path: "haigen/record/sources/orders/2026-12-08-alfred-drive-copies.md.verbatim",
+    sha256: "a67381884376c98d28332d72912ad0fc7822b6e1b2cef9cc1c863802bc342dc3",
+    driveId: "",
+    driveTitle: "(Alfred's message to the builder seat session, 2026-12-08, as received)",
+    fetched: "2026-12-08",
+  },
   "order-2026-12-07": {
     kind: "snapshot",
     path: "haigen/record/sources/orders/2026-12-07-builder-seat-order.md.verbatim",

@@ -1,0 +1,2 @@
+# The Record's copies are byte-pinned by SHA-256: git must never rewrite their line endings.
+*.verbatim -text

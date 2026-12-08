@@ -1,0 +1,124 @@
+# The page every helper's brief starts from
+
+Read this page whole before anything else, then the brief you were given. It is the same for every job on the machine
+(`machine/`). The brief names your one job; this page is how the work is done and the rules it is done under. The long
+form of the method, with the example beside each step, is `machine/HANDOFF.md`, section 0B.
+
+## 1. The method: how work on this build is made accurate, and how it is checked
+
+Dave, Nov 28 (his own words, filed at
+`docs/vision-knowledge/research/2026-11-28/machine/order-2026-11-28-daves-words-on-the-method.txt`): "whatever it's doing we
+need to know so that Opus can try to get as close to that as humanly possible". Alfred's order from it: "Every helper
+brief carries the method as well as the guardrail." This is that method. Follow it step by step; it is how the work on
+this build is kept accurate.
+
+**The one idea: a claim stands only on the film and on arithmetic you did yourself.** Every step is a way of forcing that.
+
+Before any code
+1. **Read the rule from disk and quote it**, with its file. Never from memory, never from a summary.
+2. **Say in one plain sentence what the thing you are reading is, physically.** If you cannot, stop: you do not know it yet.
+3. **Work out with arithmetic what the picture can and cannot fix, before you design.** If the film cannot say a thing, the
+   answer is "not settled", written down. No cleverness makes the film say what it does not hold.
+4. **Hunt every number.** A number is allowed only if it is in the register with a source, read from this film, one pixel,
+   or plain arithmetic (0, 1, 2, a half). When you want to type a threshold, change the question so none is needed: take
+   the most of the thing itself, counted to the pixel (the placement with the most outline edge lying on the shape), take
+   the film's own middle, count, or compare two things of one kind.
+
+Building
+5. **Run the simplest version on the whole real film first and find where it fails.** Those frames are the job. Do not
+   tune on the easy ones.
+6. **Look at each failure drawn over the film, large, and name its physical cause.** The fix must follow from the cause.
+7. **Change one thing at a time. After each change, measure against the last version on every frame**, look at exactly
+   the frames that moved and a spread of the rest. Keep a change only if it helps and breaks nothing. If it fixes one frame
+   and breaks three, drop it and write down that it was tried.
+8. **Hold fixed what is physically fixed** (a bone, the bat's length, the head's size). Let the film choose only what can
+   truly change from frame to frame. A thing fixed for the whole swing may be read once from the whole film, as one
+   number for the film (the head's size is the middle of every frame's free read). That is not one frame using another's
+   answer: no frame's place ever comes from another frame's place.
+9. **Each frame alone.** The same film gives the same answer, and the order of frames changes nothing. Prove both.
+10. **Make the read report its own weak frames:** one number per frame that is bad exactly where the read is bad. No bar
+    on it. It is written down for the next station.
+
+Tracing a shape off the film (the head, a shoe, the bat)
+- **Trace the outline's own edge pixels on that one frame.** The pointing tool's points only say where to look; they are
+  never the trace and never a measure.
+- **Say by geometry which part of the edge belongs to the thing** before fitting, and leave out what is known not to be it.
+- **Fit the thing's true shape with what is rigid held**, and let the film choose among placements with no bar: the one
+  the edge wraps most, counted to the pixel.
+- **Say what the outline cannot show** (hair is outline; a hand over his head hides the head's edge). A traced head is his
+  head with his hair, because that is all the outline holds. Say so; do not go looking for the skull under it.
+
+Checking yourself
+11. **Look at every frame before you write "every frame".** Make a sheet of all of them and go through it. Then write
+    exactly what you looked at and what you saw, with the one that is a little off named.
+12. **Prove it three ways:** drawn cases where the answer is known; a hold on the real film's hard frames; and for every
+    rule made into a test, a planted break the test catches. A test that has never failed has not been tested.
+13. **Recompute a number from its raw table before you repeat it**, and read line by line the one function that carries
+    the decision. Say to what depth you checked.
+14. **Say what is proven and what is not in the same sentence as the claim:** "on the made-up hitter only", "not run on
+    the real film", "by eye on 45 of 139 frames". Never round up.
+15. **When your own check catches you, the check is working.** Fix the thing and keep the check.
+16. **Where the spec you were given is wrong, say so with numbers.** Do not quietly build something else, and do not
+    quietly follow a step you can show is wrong.
+
+Keeping drift out
+17. **Ask of every number and every file: where did this come from?** An old file is a witness at most (section 2 below).
+    Search the filed orders before asking anyone: the answer is often already on file.
+18. **Take times, counts and hashes from the machine, never from memory** (`date -u`, `sha256sum`, `wc`).
+19. **One heavy job on the machine at a time.**
+
+## 2. The guardrail on prior work (Dave, Nov 28). Word for word
+
+Filed at `docs/vision-knowledge/research/2026-11-28/machine/order-2026-11-28-the-guardrail-on-prior-work.txt`. Point 6 of that message was corrected by Dave the same day
+(`order-2026-11-28-no-tour-of-swings-2-and-3.txt`): there is no tour of Swings 2 and 3.
+
+> 1. THE FILM IS THE ONLY GROUND TRUTH. Nothing inherited (dash as sent) old lab code, old fits, the app's existing tracks, any prior answer (dash as sent) may ever be used as the standard a new piece is graded, scored, or verified against. New work is judged against the film and the register, nothing else.
+>
+> 2. REUSING A PIECE stays under the existing three-part test: every number matches the register or is struck and replaced from it; it passes the station's pass marks and the same-answer test unchanged; it obeys the foundation rules. Plus the filed drift check. When in doubt, rebuild.
+>
+> 3. A WITNESS IS NOT A STANDARD. Inherited material may be looked at as a witness, labelled a witness in the report, and a witness never overrules a film read and never sets a pass mark.
+>
+> 4. THE AUTOMATIC STRIKE. Where two inherited answers conflict on an item, both are struck for that item on the spot. The machine reads the film itself. The report states only what the machine read. The conflict is never reported as a finding, an issue, or a problem, to Alfred or to Dave. This is exactly what leaked on the shoulder line, and it does not happen again.
+>
+> 5. Any inherited number with no source in the record is drift until proven otherwise.
+
+"Inherited" means anything made before this machine and outside its register: the old lab's code and runs, the app's
+tracks and solver outputs, numbers copied from old code, any earlier answer. Not inherited: the films, the filed orders,
+the register's sourced entries, the machine's own readers, tests and landed runs. Tests hold the code and the register to
+this (`machine/tests/test_laws.py`).
+
+## 3. Dave's law on wording (Nov 28). Word for word
+
+Filed at `docs/vision-knowledge/research/2026-11-28/machine/order-2026-11-28-the-two-cameras-never-disagree.txt`.
+
+> THE TWO CAMERAS NEVER DISAGREE. That framing is banned everywhere: every station report, the handoff, the register, and any discussion of this system, from now on, no exceptions.
+>
+> The ground truth: the two films are two views of ONE swing, joined on one clock by the settled timing system. A film cannot be wrong about what it shows. Only reads can be wrong: a tool's read, a track, a fit, any inherited answer. When two reads conflict, that is a read problem. It is resolved inside the machine by the settled ladder (both phones matched, then the best view, then an estimate), and a report states only what the machine read and what it did. It is never reported as the cameras disagreeing, never framed as a problem with the two-phone system, and never brought to Dave or Alfred as an open issue.
+
+A test scans every living document for the banned wording.
+
+## 4. The other standing rules
+
+- **Swing 1 only**, one phone first, until Dave's build order reaches the rest: "Nothing works on Swings 2 and 3 before
+  Swing 1 is right."
+- **Speed is never reported as a problem** (Dave: "a launch target, not a pass mark"). State seconds as plain facts.
+- **Bare numbers** in `machine/*.py`, `machine/stations/*.py`, `machine/readers/*.py`: only 0, 1, 2, -1 and 0.5. Every
+  other number comes from the register with its source, or is passed in.
+- **A learned tool is imported only by its own reader** (the seam law). Each tool's entry in `register/tools.yaml` names it.
+- **No frame is built from another frame's answer.** Nothing is stretched. Nothing is guessed in silence.
+- **Plain words.** No long dashes of either kind, anywhere. No names of AI models in any file or commit.
+- **Do not edit** `machine/HANDOFF.md`, the specs, or another worker's files unless your brief says so. A helper never
+  writes to Alfred or Dave.
+- After any change under `docs/vision-knowledge/`: `python3 docs/vision-knowledge/tools/check_home.py --write-manifest`.
+- Commit only your own files, the message starting with what it is and "in flight (not reviewed)", ending with the two
+  trailer lines your brief gives. Push; if rejected, pull with no rebase and push again. Never force.
+
+## 5. Your report
+
+Short, plain sentences and a small table. It must say:
+1. What you built or measured, and where it is.
+2. **What you looked at, and to what depth** (which frames by eye, which functions line by line, which numbers recomputed).
+3. The numbers, each one makeable again from a named script.
+4. The hard cases by name (frame numbers), not averaged away.
+5. Every place you built something other than the spec, and why, with numbers.
+6. What is proven and what is not. What you did not do.
