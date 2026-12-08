@@ -15,6 +15,16 @@
 //   once        one approval per call; none after a dismissal; one result per run
 //   unjudged    a call whose roster version the gate was not given is reported,
 //               never passed
+//   content     a call's content hash recomputes from its tool and input, and
+//               the input passes the tool's own check
+//   belongs     an approval, dismissal or result names the same AI and tool as
+//               its call
+//   tap         an approval is re-decided under the roster it was made under:
+//               an AI lowered to Never by then may not be approved
+//   head        the log ends where an independent record of its head says it
+//               does (lines cut off the end leave the chain intact, so the
+//               chain alone cannot see them)
+//   time        time never runs backwards
 //
 // What it cannot see it says. A tool whose run() is called outside the
 // executor leaves no line here at all; that is caught by the static law in
@@ -22,12 +32,12 @@
 
 import type { AI, RecordData } from "../record/types";
 import { decide } from "../laws/freedom";
-import { GENESIS, lineHash, type LogLine } from "../laws/log";
+import { GENESIS, canonical, contentHash, lineHash, type LogLine } from "../laws/log";
 import { rosterHash, type Registry } from "../laws/executor";
 
 export interface GateFinding {
   seq: number;
-  law: "chain" | "decision" | "no-tap-no-effect" | "once" | "unjudged" | "orphan";
+  law: "chain" | "decision" | "no-tap-no-effect" | "once" | "unjudged" | "orphan" | "content" | "belongs" | "tap" | "head" | "time";
   detail: string;
 }
 
@@ -40,9 +50,30 @@ export interface GateReport {
   findings: GateFinding[];
 }
 
-export function replay(lines: readonly LogLine[], tools: Registry, rosters: AI[][]): GateReport {
+/** Where the log's writer says it ended, kept apart from the log (a store writes it on every append). */
+export interface LogHead {
+  lines: number;
+  hash: string;
+}
+
+export function replay(lines: readonly LogLine[], tools: Registry, rosters: AI[][], head?: LogHead): GateReport {
   const findings: GateFinding[] = [];
   const byRoster = new Map(rosters.map((ais) => [rosterHash({ ais } as RecordData), ais] as const));
+  const judge = (h: string | undefined) => (h ? byRoster.get(h) : undefined);
+
+  // ── head ──
+  if (head) {
+    const last = lines.at(-1)?.hash ?? GENESIS;
+    if (lines.length !== head.lines || last !== head.hash) {
+      findings.push({ seq: lines.length, law: "head", detail: `the log has ${lines.length} lines ending ${last.slice(0, 12)}; its head says ${head.lines} ending ${head.hash.slice(0, 12)}` });
+    }
+  }
+
+  // ── time ──
+  for (let i = 1; i < lines.length; i++) {
+    const a = lines[i - 1]!, b = lines[i]!;
+    if (b.at < a.at) findings.push({ seq: b.seq, law: "time", detail: `${b.at} is before the line above it (${a.at})` });
+  }
 
   // ── chain ──
   let prev = GENESIS;
@@ -73,7 +104,16 @@ export function replay(lines: readonly LogLine[], tools: Registry, rosters: AI[]
         continue;
       }
       if (logged === "refused" && !l.contentHash) continue; // refused at the input check, before any decision: nothing to re-decide
-      const ais = l.recordHash ? byRoster.get(l.recordHash) : undefined;
+      if (l.input === undefined || l.contentHash !== contentHash(l.tool, l.input)) {
+        findings.push({ seq: l.seq, law: "content", detail: "the content hash does not recompute from the tool and the input" });
+      } else {
+        let parsed: unknown;
+        try { parsed = JSON.parse(l.input); } catch { parsed = undefined; }
+        const v = parsed === undefined ? { ok: false as const, error: "the input is not JSON" } : spec.validate(parsed);
+        if (!v.ok) findings.push({ seq: l.seq, law: "content", detail: `the input does not pass ${l.tool}'s own check: ${v.error}` });
+        else if (canonical(v.value) !== l.input) findings.push({ seq: l.seq, law: "content", detail: "the input is not in its one canonical form" });
+      }
+      const ais = judge(l.recordHash);
       if (!ais) {
         findings.push({ seq: l.seq, law: "unjudged", detail: "the gate was not given the AI settings this call was decided under" });
         continue;
@@ -85,14 +125,32 @@ export function replay(lines: readonly LogLine[], tools: Registry, rosters: AI[]
 
     const c = calls.get(l.call);
     if (!c) { findings.push({ seq: l.seq, law: "orphan", detail: `${l.kind} for call ${l.call}, which is not in the log before it` }); continue; }
+    if (l.ai !== c.ai || l.tool !== c.tool) findings.push({ seq: l.seq, law: "belongs", detail: `a ${l.kind} naming ${l.ai} / ${l.tool} for call ${l.call}, which was ${c.ai} / ${c.tool}` });
 
     if (l.kind === "approval") {
       if (c.decision?.outcome !== "proposed") findings.push({ seq: l.seq, law: "no-tap-no-effect", detail: `an approval for call ${l.call}, which was ${c.decision?.outcome}, not proposed` });
       if (l.contentHash !== c.contentHash) findings.push({ seq: l.seq, law: "no-tap-no-effect", detail: "the approval is bound to different content than the proposal showed" });
       if (approved.has(l.call)) findings.push({ seq: l.seq, law: "once", detail: `call ${l.call} approved twice` });
       if (dismissed.has(l.call)) findings.push({ seq: l.seq, law: "once", detail: `call ${l.call} approved after it was dismissed` });
+      const spec = tools.get(c.tool);
+      const ais = judge(l.recordHash);
+      if (!ais) findings.push({ seq: l.seq, law: "unjudged", detail: "the gate was not given the AI settings this tap was decided under" });
+      else if (spec && decide(c.ai, spec.class, { entries: [], people: [], ais }).outcome === "refused") {
+        findings.push({ seq: l.seq, law: "tap", detail: `approved, but under the settings at the tap ${c.ai} may not act` });
+      }
       approved.add(l.call);
     } else if (l.kind === "dismissal") {
+      if (c.decision?.outcome !== "proposed") findings.push({ seq: l.seq, law: "orphan", detail: `a dismissal for call ${l.call}, which was ${c.decision?.outcome}, not proposed` });
+      if (approved.has(l.call)) findings.push({ seq: l.seq, law: "once", detail: `call ${l.call} dismissed after it was approved` });
+      if (l.recordHash) {
+        // A tap refused because the AI's freedom was lowered: the settings it names must really refuse it.
+        const ais = judge(l.recordHash);
+        const spec = tools.get(c.tool);
+        if (!ais) findings.push({ seq: l.seq, law: "unjudged", detail: "the gate was not given the AI settings this refused tap names" });
+        else if (spec && decide(c.ai, spec.class, { entries: [], people: [], ais }).outcome !== "refused") {
+          findings.push({ seq: l.seq, law: "tap", detail: `says the tap was refused, but under those settings ${c.ai} could act` });
+        }
+      }
       dismissed.add(l.call);
     } else if (l.kind === "result") {
       const allowed = c.decision?.outcome === "ran" || (c.decision?.outcome === "proposed" && approved.has(l.call));

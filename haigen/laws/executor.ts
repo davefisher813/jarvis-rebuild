@@ -109,12 +109,14 @@ export function executor(d: ExecutorDeps): Executor {
       const spec = d.tools.get(p.tool);
       if (!spec) return { outcome: "refused", call: seq, reasons: [`${p.tool} is no longer a tool`] };
       // The freedom is decided again at the tap: a setting Dave lowered to Never since the card was drawn wins.
-      if (decide(p.ai, spec.class, d.record()).outcome === "refused") {
-        waiting.delete(seq);
+      // Both ends are logged with the roster they were decided under, so the gate re-decides the tap too.
+      const rec = d.record();
+      waiting.delete(seq);
+      if (decide(p.ai, spec.class, rec).outcome === "refused") {
+        d.log.append({ at: d.now(), kind: "dismissal", call: seq, ai: p.ai, tool: p.tool, recordHash: rosterHash(rec), error: "refused at the tap: this AI may no longer act" });
         return { outcome: "refused", call: seq, reasons: ["this AI may no longer act"] };
       }
-      waiting.delete(seq);
-      d.log.append({ at: d.now(), kind: "approval", call: seq, ai: p.ai, tool: p.tool, contentHash: hashSeen });
+      d.log.append({ at: d.now(), kind: "approval", call: seq, ai: p.ai, tool: p.tool, contentHash: hashSeen, recordHash: rosterHash(rec) });
       return runIt(seq, p.ai, spec, JSON.parse(p.input));
     },
 

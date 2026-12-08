@@ -26,7 +26,7 @@ export interface LogLine {
   /** Hash of { tool, input }: what a proposal shows and an approval binds to. */
   contentHash?: string;
   decision?: Decision;
-  /** Hash of the AI roster (their freedom settings) the decision was made under. Only on a call. */
+  /** Hash of the AI roster (their freedom settings) the decision was made under. On a call, and on an approval (the tap is re-decided). */
   recordHash?: string;
   ok?: boolean;
   error?: string;

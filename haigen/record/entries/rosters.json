@@ -1,0 +1,48 @@
+[
+  {
+    "since": "2026-12-08",
+    "ais": [
+      {
+        "id": "claude",
+        "name": "Claude",
+        "aliases": [],
+        "freedom": null,
+        "freedomRuling": null,
+        "evidence": [
+          "order.what-haigen-is"
+        ]
+      },
+      {
+        "id": "chatgpt",
+        "name": "ChatGPT",
+        "aliases": [],
+        "freedom": null,
+        "freedomRuling": null,
+        "evidence": [
+          "order.what-haigen-is",
+          "notes.astra-redesign-brief"
+        ]
+      },
+      {
+        "id": "gemini",
+        "name": "Gemini",
+        "aliases": [],
+        "freedom": null,
+        "freedomRuling": null,
+        "evidence": [
+          "order.what-haigen-is"
+        ]
+      },
+      {
+        "id": "house-ai",
+        "name": "House AI",
+        "aliases": [],
+        "freedom": null,
+        "freedomRuling": null,
+        "evidence": [
+          "order.what-haigen-is"
+        ]
+      }
+    ]
+  }
+]
