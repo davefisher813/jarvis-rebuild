@@ -2073,6 +2073,10 @@ describe("LAW: every module is reachable, or is listed as not", () => {
     "reds.ts",                             // the laws' shared reds, read by colourKey, browserWalk and laws tests
     "catalogSetup.ts",                     // vitest setupFile: runs the visual-catalog DOM checks after every jsdom test (vitest.config.ts)
     "sentenceCase.ts",                     // the casing law's sentence-case roster (Batch 1 casing, 2026-09-26), read by laws.test.ts
+    // THE VISUAL CATALOG (Dave's order, 2026-12-14): the catalog bench, loaded by catalog.html and photographed by tools/catalog/render.mjs,
+    // never part of the production build; and the kit's face registry, read by tools/kit-gate.mjs and laws/kitGate.test.ts.
+    "catalogBench.tsx", "catalogRenderers.tsx", "catalogPreviews.tsx", "catalogPeople.ts", "catalogSeed.ts",
+    "faces.ts",
     // A serverless route is an entry point: Vercel reaches api/book.ts by
     // URL, exactly the way the browser reaches main.tsx, and nothing imports
     // either. The other api routes pass this law only because a comment
@@ -2095,6 +2099,17 @@ describe("LAW: every module is reachable, or is listed as not", () => {
   // Written, tested, and NOT reachable from the running app. Each line is a
   // standing decision to keep the code, and owes a reason.
   const UNWIRED: Record<string, string> = {
+    // THE WORKOUT MODULE'S TWO NEW DOORS (Dave's order, 2026-12-14: "where the surface is new, build the real component in a preview").
+    // Built as real components and rendered in the visual catalog (docs/catalog); the app does not open them until Dave picks from the
+    // board and the doors are wired. Reached only from the catalog bench.
+    "doorsModel.ts": "catalog preview: the doors' week picture and asked-against-done, not opened by the app yet",
+    "AskedVsDone.tsx": "catalog preview: asked against done, not opened by the app yet",
+    "ClientList.tsx": "catalog preview: the coach's client list, not opened by the app yet",
+    "ClientPage.tsx": "catalog preview: the coach's client page, not opened by the app yet",
+    "AssignSheet.tsx": "catalog preview: the coach's assign sheet, not opened by the app yet",
+    "ClientToday.tsx": "catalog preview: the client's Today, not opened by the app yet",
+    "SignupShare.tsx": "catalog preview: the client's signup, not opened by the app yet",
+    "FinishAsked.tsx": "catalog preview: the client's asked-against-done receipt, not opened by the app yet",
     // 516 lines across four files. Pure logic for the Capacitor iOS bridge:
     // contact enrichment, EventKit and HealthKit de-duplication. The web
     // build has no bridge to call it, so it cannot be wired until there is an

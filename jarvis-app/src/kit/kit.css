@@ -1,0 +1,36 @@
+/* ============================================================
+   THE KIT'S OWN STYLES (Dave's order, 2026-12-14: "ONE KIT. Every colour, type size, weight, spacing, radius, and card form is a named value
+   in one kit (tokens + shared styles). No hand-typed design value anywhere: not in the app, not in the catalog, not in a preview.")
+
+   The kit is the house's tokens (styles/jarvis-design-system.css: the sacred card colours and the app's font, never changed here) and the
+   house's shared styles, plus the few primitives below that the two doors needed and the house did not have. Every value on this page is a
+   kit name: tools/kit-gate.mjs refuses a hand-typed one here with no baseline at all. Each primitive is registered as a face or a part in
+   src/kit/faces.ts and has a book entry (docs/catalog).
+
+   The app does not import this file yet: the doors it serves are previews. It is loaded by the catalog bench only.
+   ============================================================ */
+
+/* The catalog bench's stage: no chrome of its own. */
+.cat-stage { min-height: 100%; }
+.cat-refused { display: none; }
+
+/* ASKED AGAINST DONE (the order's surfaces 2 and 10: "plan vs log side by side", "the receipt: what was asked vs what was done").
+   Two columns of the same width under one exercise's name: what the plan asked, in white (the colour code gives a plan no colour, and a
+   stateless number that must stand out is white, §AM), and what the log says was done, in the colour code's green. Whether the plan should
+   wear the cyan a target wears on the program's rows is on NEEDS-DAVE: cyan is also "last time" in the session. A side with nothing in
+   it shows nothing (the house rule): a day still ahead has no Done column at all. */
+.k-vs { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s-3); margin-top: var(--s-1h); }
+.k-vs-col { display: flex; flex-direction: column; gap: var(--s-0h); min-width: 0; }
+.k-vs-k { font-size: var(--t-micro); font-weight: var(--w-semi); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--tx-3); }
+.k-vs-v { font-size: var(--t-sub); font-weight: var(--w-sub); font-variant-numeric: tabular-nums; }
+.k-vs-v.asked { color: var(--tx-1); }
+.k-vs-v.done { color: var(--hl-lime-ink); }
+/* What did not happen is said in words, in the row's one grey: never red, never struck through. */
+.k-vs-v.quiet { color: var(--tx-3); }
+
+/* WHAT IS SHARED (the order's surface 6). Two lists in plain words, each line a mark and a sentence. The mark says which list it is in by
+   shape (a check, a line through a circle), never by colour alone. */
+.k-share-line { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-2h) 0; }
+.k-share-line .ic { flex-shrink: 0; width: var(--s-5); height: var(--s-5); color: var(--tx-3); }
+.k-share-line.yes .ic { color: var(--good); }
+.k-share-t { font-size: var(--t-body); font-weight: var(--w-sub); line-height: var(--lh-default); color: var(--tx-1); }

@@ -1,0 +1,950 @@
+<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HAiGEN Workout Catalog</title><meta name="claude:search" content="A visual catalog of a workout app module: phone screenshots of every screen and state, grouped by coach, client and owner, each labelled. Dark and light switch, a list of open design choices at the top, shared interface pieces at the foot. A design catalog or screen inventory.">
+<style>
+/* The kit, printed from jarvis-app/src/styles/jarvis-design-system.css */
+:root {
+  --f: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  /* THE DISPLAY FACE (Dave 2026-10-05, the craft playbook: "a rounded display
+     face for page titles, greetings and hero numbers"). SF Pro Rounded where
+     the device ships it (ui-rounded on iOS and macOS Safari), the plain
+     system face everywhere else, so nothing ever falls to a serif. Body text
+     keeps --f. The weight and size of every line that wears this are the Type
+     Law's, not this token's. */
+  --f-display: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+
+  /* TEXT SIZE (UP-PLAT-09, 2026-09-06).
+     Every font-size in this app is a multiple of this. 1 is the shipped
+     scale, so nothing moves until somebody asks it to; Settings, Appearance
+     sets it, and the iOS Dynamic Type reading sets it too once the native
+     seam is live (appearance/textZoom.ts). Clamped 1 to 1.4 by whoever
+     writes it: past 1.4 the tab bar loses its labels, which is a worse
+     answer than "as big as this app goes". */
+  --type-scale: 1;
+  /* The top bar's own ground: the page's warm colour, opaque, in both themes (D6: nothing reads through the bar). */
+  --bar-solid: var(--bg);
+
+  /* TYPE SCALE (7-tier) */
+  --t-display: calc(56px * var(--type-scale));  /* hero numbers only */
+  --t-h1: calc(34px * var(--type-scale));       /* screen titles = iOS largeTitle (34pt). Was 32,
+                         which is not a step on Apple's ramp and left
+                         .pagehead-title's hardcoded 34 disagreeing with it. */
+  --t-h2: calc(20px * var(--type-scale));       /* card / section titles */
+  --t-h3: calc(17px * var(--type-scale));       /* row primary text */
+  --t-body: calc(15px * var(--type-scale));     /* body */
+  --t-meta: calc(14px * var(--type-scale));     /* subtext / meta (raised from 13px at Dave's request) */
+  /* THE SMALL END, NAMED (Catalog V5, 2026-09-18). 45 distinct font sizes
+     lived in components.css alone because every facts line, chip, caption and
+     state word picked its own number: 13, 12.5, 12, 10.5, 10. Two stops now
+     carry all of it, so the small end scales with the rest.
+     --t-caption  facts lines, captions, notes under a field, error lines,
+                  section-head words, the capsule on a head.
+     --t-micro    state words, counts, micro labels. Same size as the
+                  eyebrow, which keeps its own name because it is a ROLE
+                  (uppercase kicker, letterspaced), not a size. */
+  --t-caption: calc(13px * var(--type-scale));
+  --t-micro: calc(11px * var(--type-scale));
+  /* A sheet's own title, between the card title and the screen title. Was
+     written by hand as 24, 26, 27, 29 and 30 in six places. */
+  --t-title: calc(26px * var(--type-scale));
+  --t-eyebrow: calc(11px * var(--type-scale));  /* kicker labels */
+
+  /* ===================================================================
+     THE NAME OF A THING (Dave, 2026-09-18, approved from the Type Law
+     artifact: "let's start with bolding all of the main font everywhere...
+     let's just get this done once and for all because I'm exhausted").
+
+     THE AUDIT THAT PRODUCED THIS. Every line below is the name of the
+     thing its row is about -- a task, a note, an email, an event, an
+     exercise -- and the stylesheet had SIX answers for it in FOUR weights:
+
+       .task-title        Tasks, Notes, Projects, Goals    16 / 500
+       .rem-card-title    Reminders                        16 / 500
+       .stream-card       Today                            16 / 500
+       .notice-card       notice rows                      16 / 500
+       .msg-from          Mail                           15.5 / 500
+       .msg-line          Mail rows                        16 / 500
+       .sched-title       Schedule                       15.5 / 600
+       .h-door-k          Health doors                     16 / 500
+       .cr-name           condition receipts               16 / 500
+       .conn-name         everything else                  17 / 700
+       .ins-t             insight cards                  15.5 / 700
+       .ex-name           Exercises                        16 / 700
+
+     Every page he photographed was a 500. The one page he approved -- the
+     Exercises page -- was a 700. He was right every time and the stylesheet
+     was disagreeing with itself.
+
+     WHY A TOKEN AND NOT TWELVE EDITS. The twelve edits have been made
+     before, one screenshot at a time, and drifted back apart because
+     nothing named the treatment. These three custom properties are the one
+     place the answer lives; every rule that draws a name references them
+     and sets no size, weight or tracking of its own, and laws/typeLaw
+     checks that. A future session that wants a different answer changes it
+     here, once, for the whole app.
+
+     16px, not 17: it is what the approved page uses, and raising the Life
+     rows instead would make the densest lists in the app taller.
+     =================================================================== */
+  --t-name: calc(16px * var(--type-scale));
+  --w-name: var(--w-semi);          /* 700 */
+  --track-name: -0.01em;
+
+  /* ===================================================================
+     THE LINE UNDER IT (Dave, 2026-09-18, the same approval: "after that
+     let's address the subtext, I would like for it to be minimal, but if
+     we are going to use it let's figure out how we're going to use it and
+     reestablish those rules").
+
+     The same audit, the same disease, worse: about thirty rules drew "the
+     quiet line" at SEVEN different sizes -- 12, 12.5, 13, 13.5, 14, 14.5
+     and 15 -- in the same grey. Six of those are indistinguishable at
+     arm's length on a phone, which is the point: nobody chose them, they
+     accumulated one screen at a time, and no two screens agreed.
+
+     14px because that is what .facts already used, and .facts is the shape
+     the house contract (G3, G6, K.3) has specified all along; 400 because
+     the ladder under a 700 name has to be visibly lighter, and because
+     .facts was silently INHERITING its weight until this pass caught it.
+
+     The ink stays --tx-3. It is the only grey that clears the contrast
+     floor browserWalk measures, so the hierarchy is carried by weight and
+     size, never by fading the text further.
+     =================================================================== */
+  --t-sub: calc(14px * var(--type-scale));
+  --w-sub: var(--w-normal);         /* 400 */
+
+  /* WEIGHTS */
+  --w-bold: 800; --w-semi: 700; --w-medium: 600; --w-regular: 500; --w-normal: 400;
+
+  /* LINE HEIGHT */
+  --lh-tight: 1.05; --lh-snug: 1.15; --lh-default: 1.3; --lh-relaxed: 1.4;
+
+  /* TRACKING */
+  --track-display: -0.02em; --track-h1: -0.015em; --track-h2: -0.01em;
+  --track-default: 0; --track-eyebrow: 0.06em; --track-caps: 0.04em;
+
+  /* SPACING, THE 8PT GRID WITH GENEROUS AIR (Dave 2026-10-05, the craft
+     playbook: screen margin 20, card padding 20, section gap 32).
+     The big steps are 8, 12, 20, 24, 32, 40, 48. --s-4 is the one that
+     moved: it was 16 and it is the value ~180 rules use as the screen edge
+     AND as a card's inset, so moving the TOKEN keeps every head, card and row
+     aligned with every other (moving call sites one at a time is how a 4px
+     misalignment gets in). --s-5 is the same edge under its older name, and
+     --s-6 and --s-7 are both 24, the gap between groups.
+     The three semantic names below are what new code should read. */
+  --s-0h: 2px; --s-1: 4px; --s-1h: 6px; --s-2: 8px; --s-2h: 10px;
+  --s-3: 12px; --s-3h: 14px; --s-4: 20px; --s-5: 20px; --s-6: 24px;
+  --s-6h: 28px; --s-7: 24px; --s-8: 32px; --s-9: 40px; --s-10: 48px;
+  --screen-x: var(--s-4);    /* the screen margin, 20 */
+  --card-pad: var(--s-4);    /* a card's inset, 20 */
+  --section-gap: var(--s-8); /* between sections, 32 */
+  /* Trailing room at the end of a screen. The capture bar and tab bar are
+     static siblings of the scroll area, NOT overlays, so a screen does not
+     need to reserve their height. Measured 2026-08-02: at 120px every screen
+     carried 120px of dead scroll below its last row. */
+  --s-safe-b: 24px;
+
+  /* RADIUS, ONE LANGUAGE (Dave 2026-10-05): cards and sheets 24, fields and
+     chips and menus 16, pill buttons fully round. The older names map onto it
+     so no call site moves: --r-md is the field radius, --r-lg and --r-xl are
+     the card radius. A card INSIDE a card takes --r-inner (16), the outer 24
+     less the 8 of gutter it sits in, so the two curves stay concentric. */
+  --r-xxs: 2px; --r-xs: 4px; --r-sm: 8px; --r-md: 16px;
+  --r-lg: 24px;  /* canonical card */
+  --r-xl: 24px;  /* featured card / sheet */
+  --r-card: 24px; --r-field: 16px; --r-inner: 16px;
+  --r-pill: 999px; --r-circle: 50%;
+  /* Dave 2026-10-11, visual catalog: the task check's softer square, and the active tab's chip. */
+  --r-check: 9px; --r-tab: 26px; --r-dock: 32px;
+
+  --tap-min: 44px;
+
+  /* GLASS */
+  --glass-blur: 40px; --glass-sat: 180%;
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* ANIMATION TIMING */
+  --dur-fast: 120ms; --dur-normal: 200ms; --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* PRESS FEEDBACK (Dave 2026-10-05, the craft playbook). A capsule or a
+     tappable row gives under the finger: scale .97 on a springy curve over
+     100 to 200 ms, released on the same curve. Entries (a sheet, a menu) are
+     200 to 300 ms ease-out. Every use sits inside prefers-reduced-motion:
+     no-preference, so under Reduce Motion there is no transform and no
+     bounce at all. */
+  --press-scale: 0.97;
+  --ease-press: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-press: 160ms;
+  --dur-enter: 260ms;
+  /* THE MOTION VOCABULARY (Dave 2026-10-09, "as high end of a feel as
+     possible", never childish; the bar is Apple, Linear, Arc and Things 3).
+     Every moment in the app takes its time and its curve from here, and none
+     runs past 500 ms (laws/motion.test.ts). Nothing swells, bounces or throws
+     confetti: a completion is a crisp tick drawn on and a quiet fade, and the
+     loudest thing Expressive adds is one soft accent that leaves the check.
+       --dur-check      the tick drawing itself, one pen stroke
+       --dur-swipe      a swiped row settling back or committing
+       --dur-nav        a drill-in sliding over; --dur-nav-back the settle home
+       --dur-settle     a done title, a number, a progress fill coming to rest
+       --dur-celebrate  the Expressive accent, the longest moment in the app
+       --ease-draw      a pen's stroke: gathers, then lands */
+  --dur-check: 220ms;
+  --dur-swipe: 280ms;
+  --dur-nav: 340ms;
+  --dur-nav-back: 300ms;
+  --dur-settle: 360ms;
+  --dur-celebrate: 440ms;
+  --ease-draw: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Category colors are the neutral palette slots (--cat-red/sky/.../graphite),
+     defined with the slot classes in components.css. */
+  --on-fill-dark: #000000; /* on-color for light category fills (money, friends); theme-constant per RDB-001/003 */
+
+  /* ACCENT = APPLE MUSIC RED (Dave, 2026-08-21: "the exact same coloring
+     system and palette as Apple Music, for everything"). #FA233B is Apple
+     Music's brand red; #FB5C74 is the lighter stop of its icon gradient.
+     Primary actions and app chrome ONLY, same law as before.
+
+     ONE red, THREE jobs, because the same hex cannot do all three legibly
+     (measured 2026-08-21, first WCAG sweep):
+
+       --accent       the brand red. Glyphs, rules, dots, bars, the energy
+                      line: anything with no text on or in it.
+       --accent-fill  the red that carries WHITE text. White on #FA233B is
+                      3.91:1, under the 4.5:1 Apple checks. Any colour with
+                      a full red channel has a relative luminance above 0.21
+                      before green and blue are counted, so no #FA/#FF red
+                      can carry white text at 4.5:1. #E2051E is the
+                      least-darkened Music red that clears it (4.91:1).
+       --accent-tx    the red DRAWN AS text on a surface. Per theme below,
+                      because a red readable on black is not readable on
+                      #F2F2F7 and the reverse. */
+  --accent: #FA233B;
+  --accent-fill: #E2051E;
+  --accent-tx: #FA233B;
+  /* The Apple Music icon gradient, for pure decoration only: never under
+     text or a glyph (the light stop cannot carry either). */
+  --accent-grad: linear-gradient(180deg, #FA233B, #FB5C74);
+  /* CHROME red: the active tab, the brand J, section eyebrows -- text that
+     sits on the PAGE, never on a card. In dark the page is black, where the
+     full Music red measures 5.36:1, so the chrome keeps the saturated brand
+     red exactly as Apple Music's own tab bar does; the pastel text red is
+     only for card surfaces. Light overrides below (its page cannot carry
+     the raw red). */
+  --accent-chrome: var(--accent-tx);
+
+  /* GLYPH red, split out of chrome (Dave 2026-08-24: "make sure all red icons
+     in light version are Jarvis red. It looks a little off on the icons").
+     He was right, and the cause is the trap this file already names twice: a
+     token that serves two roles will eventually be changed for one of them.
+
+     --accent-chrome serves BOTH the red text that sits on the page (the
+     active tab label, section eyebrows, See All) and the red GLYPHS on nav
+     lists. In dark that is harmless, because the page is black and one value
+     (#FF2B3C) clears both bars. In light they are different bars: text on
+     #F3F4F9 needs 4.5:1, which caps red at #DA0012, while a glyph carries no
+     words and is held to 3:1, where the real brand red measures 3.32 on the
+     worst light ground. So light quietly dragged every brand glyph down to
+     the TEXT red and the More list went crimson instead of JARVIS red.
+
+     The catalog has said the right thing since V4.14 ("red is routed by job,
+     not flattened: anything with no words in or on it takes the real
+     #FF2B3C"); only the token never implemented it. It does now, in both
+     themes, which is why dark cannot move: dark's chrome was already
+     #FF2B3C, so every rule repointed here resolves to the identical value.
+     Verified by pixel-diffing the dark More page before and after. */
+  --accent-glyph: #FF2B3C;
+
+  /* SELECTION (2026-08-02). One treatment for "this one is picked", used by
+     every selectable control in the app: chips, segmented controls, radios,
+     checkboxes, the Pick Three rows, onboarding dots. Selection used to be
+     brand red, which meant a single screen could show six reds while the
+     design law allows one, and it made "picked" and "do this" look identical.
+     Red now means only: primary action, the current tab, a count badge, and
+     capture. Everything that merely says "picked" inverts instead.
+     Inversion also fixes a measured accessibility failure: white text on
+     the Music red is 3.91:1, under the 4.5:1 Apple looks for. These are 21:1
+     dark and 19.4:1 light. */
+  /* RED ON AN ELEVATED GROUND (BROWSER-F-10, 2026-09-05). A sheet stacks two
+     or three --press greys on top of the page, and --tint is one red for every
+     ground: on the sheet bar (#2C2C2E) "Save" measures 3.76:1, on the toast
+     (#3A3A3C) "Undo" 3.06, and inside a sheet's grouped card "Add Item" 2.54.
+     The finding proposed a lighter red, and the measurement says that road is
+     closed: #FF6B6B is 3.39 on the deepest of those grounds, and the first red
+     that clears 4.5 there is about #FF9A90, which is the salmon Dave rejected
+     by name on 2026-08-21. This file already answered the same question for
+     card surfaces two lines up, and the answer was --accent-tx: white in dark,
+     the light red in light, with red surviving as chrome, fill and glyph. So
+     that is what a sheet gets too, under its own name, because a sheet is a
+     card with more greys under it. 13.94:1 on the sheet bar, 11.35 on the
+     toast, 9.42 in the grouped card. */
+  --tint-on-sheet: var(--accent-tx);
+  /* THE KEY'S RED ON A SHEET GREY (2026-09-26, the lead). The same problem
+     for the Colour Key's late red that the note above solved for the tap
+     red: the system red on the sheet ground (#2C2C2E) reads 4.09:1 in dark,
+     under AA at the 14px fact size. It cannot go white, because white is the
+     key's "a number with no state", so it takes Apple's own increased-
+     contrast systemRed for dark, #FF6961, 4.94:1 there (nudged to #FF6B63 on
+     2026-10-30 by Dave's pick, 4.52:1 on the grouped card it missed). Light is the system
+     red unchanged (settled: light's key colours are Apple's as text). The
+     dark value is set in the dark block below. */
+  --sys-red-on-sheet: var(--sys-red);
+  /* THE KEY'S AMBER ON A SHEET'S RAISED GREY (2026-09-26, the lead). The
+     amber twin of the token above. Plain --warn clears AA on the sheet
+     itself (6.78:1 on #2C2C2E) and on its grouped card (5.52:1 on #3A3A3C),
+     but not on a grey raised a step above the sheet: a picked row lays 14%
+     white over the sheet, which composites to #4A4A4B, and #FF9F0A reads
+     4.31:1 there. Dark takes Apple's increased-contrast systemOrange,
+     #FFB340, 4.96:1 on that grey (7.81:1 on the bare sheet). Light is the
+     system amber unchanged (settled: light's key colours are Apple's own as
+     text). The dark value is set in the dark block below. */
+  --warn-on-sheet: var(--warn);
+  --sel-bg: var(--tx-1);
+  --sel-fg: var(--bg);
+  --scrim: rgba(24,16,8,0.42); /* modal/sheet backdrop, theme-invariant (resolves uniformity G4); a warm near-black, never pure black (2026-10-05) */
+}
+[data-theme="dark"] {
+  /* WARM CHARCOAL (Dave 2026-10-05, locked: "warm charcoal about #1C1917,
+     never pure black"). The page was OLED black and the surfaces iOS's cool
+     greys; every neutral now carries a little brown so the brand red reads
+     as a signature on a warm ground instead of a siren on a void. */
+  --bg: #1C1917;
+  /* iOS dark system grouped surfaces, exactly: secondarySystemGroupedBackground
+     #1C1C1E, tertiary #2C2C2E, and #3A3A3C for the raised chip/control layer.
+     The old JARVIS surfaces carried a violet cast (#17171E); Apple Music's
+     carry none (Dave, 2026-08-21: the exact Apple Music system). */
+  /* THE WARM STEPS (2026-10-05). Page #1C1917, card #201C19, sheet and field
+     #2C2723, raised #36312D (one step under the brief's #3B3632: the late red on a sheet's grouped card reads 4.56:1 here and 4.42 on #38332F). The card is under the brief's #26221F on
+     purpose: the brand red is fixed and --tint as words must clear 4.5:1 on a
+     card (browserWalk holds it), which caps a card's luminance. #201C19 reads
+     4.56:1; #26221F reads 4.25 and fails. The hairline below does the lifting
+     the last few points of tint would have done, and the card carries NO sheen:
+     a 2.5% white wash across its top took the red words there to 4.41. */
+  --surface-1: #201C19; --surface-2: #2C2723; --surface-3: #36312D; --well: #201C19;
+  /* Hairline borders: warm white at 8% (Dave 2026-10-05). */
+  --card-bd: rgba(255,240,225,0.08); --divider: rgba(255,240,225,0.07);
+  --press-1: rgba(255,244,232,0.04); --press-3: rgba(255,244,232,0.06); --press-5: rgba(255,244,232,0.14);
+  /* THE CAPSULE FILL IS OPAQUE IN DARK, AND THAT IS THE WHOLE POINT
+     (measured 2026-09-22, every ground a pill actually sits on).
+
+     Every press token is an ALPHA, so what a capsule ends up painting -- and
+     therefore its contrast with the red on it -- depends on whatever is
+     behind it. Measured with --tint: --press-3 gives 5.16 on the page, 4.50
+     on a card, 3.12 on a raised surface and 2.55 on surface-3. The same fill
+     passes in one place and fails in another, which is why this control has
+     been re-litigated three times: each pass measured it somewhere different.
+
+     An opaque fill takes the ground out of the question. #141110 reads 5.07
+     against --tint NO MATTER what is behind it (it was #17171A, 4.82, on the
+     black page; the warm charcoal page of 2026-10-05 needed a sink one step
+     deeper to keep a visible edge), and it stays visible as a shape on all
+     of them (it sinks 1.07:1 into the page and 1.19 into a card). A 32% black sink also passed on contrast and was rejected here for
+     a reason worth writing down: on the pure-black page it composites to
+     black-on-black and the capsule disappears, which breaks §X -- a button is
+     a shape, never bare words. */
+  --capsule-fill: #141110;
+  /* iOS label ramp (approved 2026-08-18): titles pure white, secondary at
+     the system 60% (EBEBF5 like UIKit's secondaryLabel), tertiary at 30%.
+     The old 0.76 white meta sat too close to titles and killed hierarchy;
+     recede comes from this ramp plus 15px meta size, not from casing. */
+  /* THE TWO-TIER INK RAMP (Dave 2026-09-14, the writing brief's Appendix A,
+     conflict 1, ruled from the preview harness across Today, Life and
+     Notes). Four levels collapse to two: primary for every word that is
+     content, one secondary for everything that was --tx-2 or --tx-3
+     (section heads, counts, kickers, dates, meta lines, field labels, save
+     status), and --tx-4 as STRUCTURE only (dotted leaders, empty rings,
+     chevrons, hairlines) which may never colour text. The token names stay
+     so no ported surface needs markup changes; the sweep below this ramp's
+     law (laws.test.ts) keeps text off --tx-4.
+     MEASURED (2026-09-14, browserWalk.test.ts): the secondary clears 4.5:1
+     on the page and every surface (7.5:1 on surface-3, 13.9:1 on the page);
+     the structure grey clears the 3:1 non-text bar on all four (3.05:1 on
+     surface-3), which is why it is #84848A and not the ruling's #7C7C82,
+     which measured 2.74:1 there. */
+  --tx-1: #F7F1EA; --tx-2: #D6D0CA; --tx-3: #D6D0CA; --tx-4: #948B84;
+  /* BROWSER-F-09 (2026-09-05), option B. --tx-4 was carrying two meanings at
+     once: "this is finished or out of range" and "this is quiet metadata". The
+     first is a deliberate dimming and 30 percent is right for it. The second is
+     live information a person has to read, and at 30 percent it measures 2.3:1
+     in dark and 1.7:1 in light, which is not quiet, it is gone: "· Proposed",
+     the tag that separates a suggestion from a booked event, was nearly
+     invisible on 81 states, and the receipt rows and "Not This One" are
+     BUTTONS. So the quiet meaning gets its own token and clears AA, and --tx-4
+     keeps the past-state job it was tuned for. 0.55 is the lowest alpha that
+     clears 4.5:1 on all three dark grounds these land on (5.44 on the page,
+     5.22 on a card, 4.68 on a sheet); 0.50 fails the sheet at 4.14. */
+  --tx-quiet: rgba(247,241,234,0.62);
+  /* iOS system colors, DARK variants, exactly as the HIG defines them. */
+  --sys-gray: #9A928B;   /* the warm twin of iOS systemGray (2026-10-05) */
+  /* THE IDLE TAB LABEL, its own token so the tab bar can be readable in
+     daylight without --sys-gray having to stop meaning systemGray. On dark
+     it IS systemGray, which measures fine on the nav ground. */
+  --tab-idle: var(--sys-gray);
+  --red: #FF453A; --sys-red: #FF453A; --warn: #FF9F0A; --good: #30D158; --blue: #0A84FF;
+  /* The key's red straight on a sheet grey: Apple's increased-contrast
+     systemRed (see --sys-red-on-sheet at the top of this file). */
+  --sys-red-on-sheet: #FF6B63; /* Dave 2026-10-30: "Nudge to #FF6B63": Apple's #FF6961 read 4.46:1 on a sheet's grouped card (#333336); this reads 4.52 */
+  /* The key's amber on a sheet's raised grey: Apple's increased-contrast
+     systemOrange (see --warn-on-sheet at the top of this file). */
+  --warn-on-sheet: #FFB340;
+  /* BROWSER-F-04 (2026-09-05). --good and --warn now mean "this colour is
+     going to be READ": the light block below takes them down to the values
+     that clear AA on the tinted chips they sit on. Anything with no words in
+     or on it (a switch, a ring, a progress fill, a swipe ground, a done
+     checkbox) keeps the saturated iOS system colour and takes it from here
+     instead, held to the 3:1 non-text bar. Dark never had the problem, so
+     both pairs resolve to the identical value here and the dark theme cannot
+     move; verified by the token values being the same two hexes. */
+  --good-fill: #30D158; --warn-fill: #FF9F0A;
+  --yellow: #FFD60A; --teal: #40C8E0; --mint: #66D4CF; --pink: #FF375F;
+
+  /* ---------- THE ACTIVITY RAMP (Dave 2026-09-10) ------------------------
+     "The lack of color is a major issue in the health pages... All workout
+     apps are vibrant with colors. Especially neon colors. Implement it now."
+     He is right and the reason is not taste. Every other tab in this app has
+     a colour system doing WORK: an area's dot, a category tint, red for
+     tappable, good/warn for status. The health page had none of that, because
+     nothing on it is an area and nothing on it is a status, so it came out
+     grey on grey with one blue square.
+     Apple's Fitness app solves the same problem the same way: a fixed, very
+     saturated ramp where each colour MEANS one measure -- move, exercise,
+     stand, and the five heart-rate zones -- so a glance reads as data rather
+     than decoration. These are that ramp, using the iOS system hues this app
+     already ships wherever one exists (--pink and --blue are literally the
+     same hexes as above), plus the two neons the ring set adds.
+     SCOPE: these are FILLS, GLYPHS and BIG NUMBERS on the health surfaces.
+     Nothing here overrides --good / --warn / --tint / --accent, so every
+     status word, every tappable red and every contrast law is untouched --
+     which is the "without violating our rules that are already implemented"
+     half of the ask. The -tint pairs are the 12%-alpha grounds these sit on,
+     the same relationship --good-tint has to --good. */
+  --hl-lime: #A6FF00; --hl-lime-tint: rgba(166,255,0,0.14);
+  --hl-cyan: #00E5FF; --hl-cyan-tint: rgba(0,229,255,0.14);
+  --hl-pink: #FF375F; --hl-pink-tint: rgba(255,55,95,0.16);
+  --hl-amber: #FF9F0A; --hl-amber-tint: rgba(255,159,10,0.16);
+  --hl-violet: #BF5AF2; --hl-violet-tint: rgba(191,90,242,0.16);
+  --hl-blue: #0A84FF; --hl-blue-tint: rgba(10,132,255,0.16);
+  /* THE INK TWIN (2026-09-22). Words, chips, kickers and facts read these;
+     the numerals and the tints keep the vivid six above. In dark the two
+     are one and the same, byte for byte. */
+  --hl-lime-ink: #A6FF00; --hl-cyan-ink: #00E5FF; --hl-amber-ink: #FF9F0A;
+  /* Three of the six do NOT clear 4.5 as words on their own tint even in
+     dark, measured: violet 3.95, pink 4.10, blue 3.85 on the 16% wash over
+     the card. So the twin lightens exactly those three until they do on the
+     tint AND on surface-2 (violet 4.56/4.63, pink 4.66/4.56, blue
+     4.67/4.71). The vivid six above are untouched and still wear every
+     numeral, which is what Dave picked. */
+  --hl-pink-ink: #FF537B; --hl-violet-ink: #D179FF; --hl-blue-ink: #1E98FF;
+  /* THE WORKOUT COLOUR CODE (Dave 2026-10-16, like Apple Health: every colour
+     has ONE fixed meaning on every workout screen, never decoration). Two
+     meanings the six-hue ramp had no slot for: BEST (a standing best number)
+     is purple, distinct from --hl-violet, which stays equipment, pair and
+     budget; PR (a personal record, and nothing else) is gold. Ink on its own
+     tint over the card and on the raised surface, measured: best 6.48 / 7.42,
+     gold 7.98 / 10.46. Black on the gold fill 14.9, so the PR pill keeps
+     --on-fill-dark. */
+  --hl-best: #B48CFF; --hl-best-tint: rgba(180,140,255,0.16); --hl-best-ink: #C7A9FF;
+  --hl-gold: #FFD60A; --hl-gold-tint: rgba(255,214,10,0.16); --hl-gold-ink: #FFD60A;
+  /* --tint is the colour of things that are tappable but are not buttons: the
+     nav "+", back chevrons, links, sliders, steppers, action-sheet items.
+     It was blue here and red in light theme, so the same control changed
+     meaning with the theme (Dave, 2026-08-02: "red in both themes"). Now one
+     value in both. 5.49:1 on black, 4.66:1 on the light page. */
+  --tint: #FF2B3C;
+  /* Accent text on the dark card surfaces is WHITE, not a lightened red.
+     Any red that clears 4.5:1 on #3A3A3C is forced light enough to read
+     salmon (Dave rejected #FC828F on sight, 2026-08-21: "I don't like this
+     salmon color"). Apple Music makes the same call: its chip text is
+     white, and red appears only as chrome and fills. The red meaning on
+     chip-shaped controls now comes from --accent-chip below instead. */
+  --accent-tx: #FFFFFF;
+  /* DESTRUCTIVE TEXT (2026-08-24). A Delete button that is not a red fill
+     still has to read as destructive, and --accent-tx cannot do it: on these
+     surfaces it is WHITE by the decision above, which made every Delete in
+     the app identical to the Cancel under it. Measured on the composited
+     secondary-button surface: 5.63:1, and distinct from --tint (5.17:1) so a
+     destructive verb does not look like every other tappable pill. */
+  --danger-tx: #FF453A;
+  --danger-tx-raised: #FF8A80; /* --danger-tx lifted to clear the sheet's grouped card, 4.97:1 on #3A3A3C (2026-09-26) */
+  --accent-chrome: #FF2B3C;
+  /* ROW PILL, option B (Dave's pick 2026-08-21, catalog O.5 revised).
+     The tinted wash it replaces was mixed from SYSTEM red (255,69,58) while
+     every red beside it was BRAND red, and that hue mismatch is exactly why
+     the pills read brown next to a red link. Outlined, no fill, brand red:
+     #FF2B3C on #1C1C1E is 4.62:1, and a filled red pill stays reserved for
+     the one primary action per screen. */
+  --accent-chip: transparent;
+  --accent-chip-bd: #FF2B3C;
+  --accent-chip-tx: #FF2B3C;
+  /* THE LATE WASH (2026-10-05). The late-red word on a wash of itself: 14% over a warm card reads 4.23:1 in dark, 8% reads 4.57. */
+  --late-wash: 8%;
+  /* The red wash is 10% in dark (it was 16): red words on it cleared 4.5:1 on the old black page and read 4.25 on the warm card. 10% reads 4.53 there. */
+  --red-tint: rgba(255,43,60,0.10); --warn-tint: rgba(255,159,10,0.14); --good-tint: rgba(48,209,88,0.16);
+  /* D9/D12 (Training Catalog V2, HEALTH_PREVIEW_SPEC): blue = performance
+     data (charts, trends), yellow = a goal in flight. Same 13-16% wash the
+     three tints above already use -- no new opacity convention. */
+  --blue-tint: rgba(10,132,255,0.16); --yellow-tint: rgba(255,214,10,0.16);
+  --glass-bg: rgba(32,28,25,0.92);
+  --card-sheen: transparent;
+  /* The hairline highlight a warm glass edge catches (2026-10-05): warm white,
+     faint, and no hard black underside. */
+  --rim-card: rgba(255,240,225,0.14); --rim-bottom: rgba(0,0,0,0);
+  /* THE CHROME MATERIAL: tab bar, top bars, sheets. A warm charcoal at 72%
+     over a 22px blur, so the page tints it and it stays one warm family. */
+  --nav-bg: rgba(28,25,23,0.78);
+  --chrome-bg: #26211E;
+  --chrome-hairline: rgba(255,240,225,0.10);
+  --skel: rgba(255,244,232,0.06); --skel-shim: rgba(255,244,232,0.12);
+  /* ONE SHADOW RECIPE (2026-10-05): blur 24, y 8, a warm near-black at 36%
+     in dark (8% brown is invisible on charcoal, so the alpha rises with the
+     ground and the recipe stays one shape). Floating cards, sheets, toasts,
+     menus only. A card at rest has no shadow: spacing and surface tint
+     separate it. */
+  --shadow-card: none;
+  --shadow-float: 0 8px 24px rgba(12,8,4,0.36);
+  /* The shadow's own colour as a triplet, so a button's small shadow is the same warm brown as the float, never a flat black. */
+  --shadow-warm-rgb: 12, 8, 4;
+  /* THE CATALOG PICKS (Dave 2026-10-11, visual catalog). One token per pick, so each theme names its own colour and the
+     rules that wear them are shared: the two themes differ only in colour.
+     Ground: one ember in the top corner over a deeper ramp to near black (the second, bottom left ember is gone).
+     Card: warm charcoal, a 1px rim lit white at the top left and touched with red at the far corner, a deeper shadow.
+     Chip: a hairline rim, no glow on the dot. Check: a soft outline with a faint inner gradient.
+     Progress: the checklist line's track. Dock: the capsule's lit rim; the fade behind it lands on the ground's foot. */
+  --ground: radial-gradient(520px 340px at 104% -4%, rgba(255,43,60,0.20), rgba(255,43,60,0) 60%), linear-gradient(180deg, #131010 0%, #0A0808 50%, #050404 100%);
+  --ground-foot: #050404;
+  --card-fill: linear-gradient(180deg, rgba(36,29,27,0.96), rgba(18,14,13,0.98));
+  --card-lift: inset 0 1px 0 rgba(255,255,255,0.08), 0 30px 60px -28px rgba(0,0,0,0.95);
+  --card-rim: linear-gradient(160deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 45%, rgba(255,43,60,0.08) 100%);
+  --dock-rim: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
+  --chip-fill: rgba(255,255,255,0.06);
+  --chip-ring: rgba(255,255,255,0.08); --chip-hi: rgba(255,255,255,0.06);
+  --kicker-rule: rgba(255,255,255,0.18);
+  /* Raised to the 3:1 control guideline (Dave 2026-10-11: "darken just enough"): 3.3:1 on every dark card. */
+  --check-bd: rgba(255,255,255,0.36);
+  --check-fill: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0));
+  --check-hi: rgba(255,255,255,0.1); --check-hi-blur: 0px;
+  --progress-track: rgba(255,255,255,0.08);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  /* NO TYPE SCALE HERE (Dave, 2026-10-04: "the only difference between light mode and dark mode is the colors. Same
+     weights, same layout, same everything"; applied 2026-10-05, the perfect bar). This block used to size the page title
+     at 32, body 16, supporting 15 and names 17 against dark's 34, 15, 14 and 16, so the same words ran wider in light:
+     "Create Calder Invoice" ended 12px further right, "Quick Wins" wrapped in the segmented control, and the tab strip
+     clipped a different tab. Light now reads the one size ramp in :root, the way it reads the one weight ramp, and the
+     Type Law and catalogStyles hold it: no size or weight token is set under [data-theme="light"]. */
+  /* LIGHT MODE, LOCKED (Dave 2026-09-27, catalog §AQ). Canvas stays the
+     Daylight page (his pick from a side-by-side with pure white). The label
+     ramp is black-based, as picked: title 100%, secondary 60% (5.5-5.7:1 on
+     every light ground, so it reads as picked), tertiary #8C8C8C (solid, the
+     nearest to his 30% that clears the 3:1 structure bar on every light
+     ground; words never use it), and 18%
+     for dividers only. Semantic words take the readable twin of his hues
+     (good #037134, warn #9A5305, late #C10307, each clearing 4.5:1 on its
+     own tinted wash too); fills keep the exact hex.
+     The notes below are the history these values replace. */
+  /* DAYLIGHT (Dave's pick, 2026-08-22, from the four-option round). The
+     gray-blue #EEEEF3 read "overcast" on his phone; one step brighter and
+     one step cooler-clean, so white cards lift instead of blending. */
+  /* THE APPROVED LIGHT PALETTE (Dave, 2026-09-29, from the palette board).
+     Page #F5F6F8, cards #FFFFFF, secondary pills and neutral badges #F0F1F4,
+     text #111318 / #363A43 / #515661 (all opaque), decorative dividers
+     #E1E4E9, control outlines #737985, focus ring #111318, action red
+     #D12416 (white on it), completed #037134 on #E5F3EA, warning #9A5305 on
+     #FFF0DB. The category palette below is unchanged except that the red
+     slot's TEXT ink is the action red: category identity (#E42C18) and
+     action styling (#D12416) are separate roles. Dark is untouched. */
+  /* THE FLIP (Dave 2026-10-03, from the approved "Light Mode Flip" preview):
+     the page is white and the cards take the gray the page used to be. The two
+     hexes swapped and nothing else moved: secondary pills, dividers, text and
+     every accent are as approved on 2026-09-29. The page record: page #FFFFFF,
+     cards #F5F6F8 (was page #F5F6F8, cards #FFFFFF).
+     SAME DAY, "THE WHITE ISN'T WHITE ENOUGH" (Dave): the tab bar, top bars,
+     sheets, modals and the JARVIS dock are pure #FFFFFF, and the card carries a
+     hairline edge. Cards stay #F5F6F8: a fainter #FAFAFB was tried and judged
+     too close to the white page (1.04:1 against 1.08:1). */
+  /* THE WARM FLIP (Dave 2026-10-05, locked): "cream about #FAF6F0 for
+     light-mode backgrounds". The page is cream, never stark white as the
+     dominant field; cards are WHITE (see --surface-1 below: Dave 2026-10-05, the
+     catalog) so they lift off it; a raised or secondary surface is #ECE5DA;
+     chrome (tab bar, top bars, sheets, modals) is white (#FFFFFF, Dave 2026-10-05),
+     which is --chrome-bg. Everything below this line this block set before is
+     history; the values here are the ones that ship. */
+  --bg: #FAF6F0;
+  /* CARDS ARE WHITE (Dave 2026-10-05, the catalog: "light-mode card surfaces = white"; the Brain Explore card had read
+     cream). The page stays the warm cream above; a card is the one white thing on it. A raised or secondary surface is
+     still the warm #ECE5DA. */
+  --surface-1: #FFFFFF; --surface-2: #F3EEE6; --surface-3: #ECE5DA;
+  /* THE WELL (Dave 2026-10-05, "all light-mode cards, sheets and modals are white"): the card is white, so what sits ON a
+     card or a sheet and must still read (a hovered row, a schedule hold, the body map, a ghost chip, a field, a tile) takes
+     this warm step. --surface-2 is the same cream, for fields and tiles. Dark keeps its own steps. */
+  --well: #F3EEE6;
+  --chrome-bg: #FFFFFF; /* white: tab bar, top bars, sheets, modals, menus (Dave 2026-10-05) */
+  --chrome-hairline: rgba(80,55,30,0.08);
+  --ctl-outline: #7A7068;
+  --focus-ring: #1F1A16;
+  /* The hairline serves INPUTS; cards drop their border entirely (border
+     plus shadow was the mud) and let elevation do the separating. */
+  --card-bd: rgba(80,55,30,0.08); --divider: #E6DED2;
+  /* 6% dark-on-white was an anemic capsule. 8% is the lowest fill where a
+     button unmistakably has a body on both the page and a card, and the
+     red label still clears 4.5:1 on it (CC051B on #EBEBEE: 4.9:1). */
+  --press-1: rgba(80,55,30,0.05); --press-3: rgba(80,55,30,0.08); --press-5: rgba(80,55,30,0.13);
+  /* THE OFF TRACK OF A SWITCH (2026-10-05, the review: "almost invisible in light"). --press-5 over the warm card read as a pale beige pill
+     with a white knob; this is a visibly darker warm grey, so the control's edge is there before the knob moves. Dark keeps --press-5. */
+  --switch-off: #C9BFB1;
+  /* Light keeps the alpha, because here it never fails: measured with
+     --on-light-red, --press-3 reads 5.67 on a card and 5.08 on the palest
+     ground in the theme, and it is also the most VISIBLE of the candidates
+     (an opaque near-white capsule all but vanishes on a white card). Dark
+     needed an opaque fill; light does not, and pretending both themes have
+     the same problem is what produced the wrong answer twice. */
+  --capsule-fill: #F2EDE4;
+  /* --tx-3 at 0.72 (Daylight, 2026-08-22). The Apple-exact 0.60 measured
+     3.4:1 on Dave's phone and he named it: "hard to read." 0.72 is the
+     smallest alpha that clears 4.5:1 on BOTH grounds subs actually live on
+     (4.51 on the page, 4.74 on a white card, measured as blends, not as
+     flat hex); 0.66 was tried first and still read 4.02 on card. The
+     pressed-chip case stays the prefers-contrast boost's job (0.75), and
+     the ramp keeps its order: 0.82 tx-2 > 0.72 tx-3 > 0.30 tx-4. */
+  /* The light half of the two-tier ramp (2026-09-14), authored and
+     measured (browserWalk.test.ts): the secondary clears 4.5:1 on the page
+     and every surface (10.1:1 on surface-3, 11.3:1 on white); the structure
+     grey clears the 3:1 non-text bar on all three (3.07:1 on surface-3),
+     which is why it is #8A8A90 and not the harness's HIG twin #8E8E93,
+     which measured 2.92:1 there. */
+  --tx-1: #1F1A16; --tx-2: #4A423A; --tx-3: #5E554C; --tx-4: #7A7068;
+  /* BROWSER-F-09 (2026-09-05). Light's 30 percent is 30 percent of a mid-grey,
+     not of black, so quiet metadata measured 1.7:1 and read as blank space:
+     611 hits on white and 381 on the page. 0.72 is the alpha the --tx-3 note
+     above already proved, and for the same reason: it is the smallest that
+     clears 4.5:1 on BOTH grounds (4.74 on a white card, 4.51 on the page).
+     Quiet and secondary land on the same value in light and stay a step apart
+     in dark, which is the honest answer: daylight has less room. */
+  /* 0.72 measured 4.17:1 on a raised grey row (2026-09-22) -- under the bar
+     the ink ruling holds the secondary to. 0.80 reads 5.07 there and 5.97 on
+     a white card. */
+  --tx-quiet: #5E554C;
+  /* iOS system colors, LIGHT variants, exactly as the HIG defines them. */
+  --sys-gray: #6B6158;
+  /* AND THE ONE PLACE systemGray IS NOT READABLE (visual audit 2026-09-20:
+     99 findings, every one of them a tab label). #8E8E93 on the light nav
+     ground measures 3.1:1 against a 4.5 bar, on the one control that is on
+     screen on EVERY screen, which is why one token was a hundred findings.
+
+     --tx-quiet is the value this theme already proved for exactly this job:
+     the smallest that clears 4.5:1 on the grounds a sub actually lands on
+     (see its note above). Measured as a blend over the nav ground it reads
+     4.62:1, so the fix is a token this app already owns rather than a new
+     hex nobody has checked. The active tab is untouched: it wears the
+     accent, and contrast was never its problem. */
+  --tab-idle: var(--tx-quiet);
+  --red: #D12416; --sys-red: #D12416; --blue: #0A74FF;
+  /* --red unified 2026-09-28 (Dave): every red in light is the in-between
+     red #E42C18, his pick between the brand red and the deep readable red,
+     so red text never sits next to a different red. --sys-red joins it;
+     dark is untouched. */
+  /* BROWSER-F-04 (2026-09-05). These two were the iOS system green and orange,
+     which are tuned to be read on BLACK. In light they sat on a pastel of
+     their own hue and measured 2.0:1: "On Track", "Heavy right now", the
+     month report's "$1,200" and "84", the goal eyebrow, every delta. The app
+     already owned most of the answer (--on-light-good #1B7A3D,
+     --on-light-warn #8A5A00) but reached it through an allow-list of class
+     names in components.css, and the classes above were never in it. The
+     green is one step darker than the old --on-light-good because the token
+     has to clear the WORST ground any of these classes lands on, which is a
+     green stat tile sitting on the page rather than on a white card: #1B7A3D
+     measured 4.43:1 there and #1A7439 measures 4.79.
+     The token carries it now, so a class added tomorrow is readable without
+     anyone remembering a list. Measured on the grounds the audit named:
+     good on the good tint 1.98 -> 5.20, warn on the warn tint 1.96 -> 5.30,
+     good on a white card 2.22 -> 5.83, warn on a white card 2.20 -> 5.93,
+     good on the page 2.02 -> 5.31, warn on the page 2.00 -> 5.40, and the
+     worst of all, a green tile tinted over the page, 1.86 -> 4.79. The
+     saturated pair lives on in --good-fill / --warn-fill for fills.
+
+     THE ASTRA PASS (Dave's ruling, 2026-09-12): Apple's light system
+     colours, as shipped, are the palette, including as text. The darkened
+     pair above was measured, and he looked at it and chose the real
+     colours anyway: the light Today, Brain and Schedule screens he approved
+     wear #34C759 and #FF9500 as words, the same hexes the fills already
+     used. So --good and --warn resolve to the fills again in light, exactly
+     as they always did in dark, and the BROWSER-F-04 law now pins these two
+     values instead of measuring them. The contrast numbers above stay as
+     the record of what was traded for it. */
+  --warn: #9A5305; --good: #037134;
+  /* THE ACTIVITY RAMP, LIGHT, IS THE DARK RAMP (Health R3 / H-03, Dave's
+     picks 2026-09-12). The six values below used to be the neon taken down
+     until it cleared AA as text on a white card, because on a white card
+     #A6FF00 measures about 1.2:1, which is not a colour, it is a smear.
+     That reasoning was sound and he overruled it, the same way he overruled
+     the darkened --good / --warn pair directly above: light stops darkening
+     the ramp, and the same six hex values ship in both themes.
+     The ruling is his, and so is the trade. The ramp exists so DATA reads at
+     a glance -- a lime PR, a cyan reading, an amber duration -- and a hue
+     that changes value between themes stops meaning one thing. He looked at
+     both and picked the vivid one. What this costs is real and is written
+     here so nobody re-derives it as a bug: as TEXT on the light page these
+     miss AA, worst at lime. What protects the light theme is that the ramp
+     is data ink on numerals at 34px and on tiles that carry their own -tint
+     wash -- never body copy, never a label, never a control's only signal.
+     The -tint grounds keep their hue and their alpha, matching dark's: a
+     tint is a wash behind something else, never the thing being read.
+     Law 3 in laws/healthSkin.test.ts pins the two ramps equal, so a
+     future contrast pass cannot quietly darken light back. */
+  /* LIGHT LIME IS THE CATEGORY LIME (Dave 2026-09-29): the fill is #9EDB43,
+     the ink for lime numbers and words is #4E7402, and a reference range
+     tints #E7F1DC. The bright #A6FF00 in the screenshots was this token; it
+     is dark's ramp value and dark keeps it. */
+  --hl-lime: #9EDB43; --hl-lime-tint: #E7F1DC;
+  --hl-cyan: #00E5FF; --hl-cyan-tint: rgba(0,229,255,0.14);
+  --hl-pink: #FF375F; --hl-pink-tint: rgba(255,55,95,0.16);
+  --hl-amber: #FF9F0A; --hl-amber-tint: rgba(255,159,10,0.16);
+  --hl-violet: #BF5AF2; --hl-violet-tint: rgba(191,90,242,0.16);
+  --hl-blue: #0A84FF; --hl-blue-tint: rgba(10,132,255,0.16);
+  /* THE INK TWIN, IN LIGHT (2026-09-22). The ruling above is kept whole:
+     the six vivid hues are Dave's pick and the numerals and tints wear them.
+     What the ruling also says is that the ramp is "never body copy, never a
+     label" -- and by the first light audit that could reach Health, it was
+     both: "1 of 12 Sets" in lime on a white card at 1.24:1, "0:02" in amber
+     at 2.06, "Aug 25" in cyan on the page. Those are words. Words read the
+     ink twin, which is each hue driven down until it clears 4.5:1 on white,
+     on the page and on its own tint wash (measured on white / its own tint / a raised
+     grey row: lime 5.72/5.48/4.50, cyan 5.82/5.34/4.58, amber
+     5.85/5.21/4.60, violet 6.98/5.82/5.50, pink 6.77/5.46/5.33, blue
+     6.25/5.14/4.92). The raised row is the ground that settled the first
+     three: they cleared white and the tint and missed it, and the law found
+     that before a screenshot did. */
+  --hl-lime-ink: #4A6E02; --hl-cyan-ink: #006F84; --hl-pink-ink: #B8003C;
+  --hl-amber-ink: #995300; --hl-violet-ink: #7E22CE; --hl-blue-ink: #0A5DC2;
+  /* BEST and PR in light (the 2026-10-16 colour code): the same two meanings,
+     shaded for white. Ink on its own tint over white and on the raised
+     surface, measured: best 6.43 / 6.35, gold 6.60 / 6.05; black on the gold
+     fill 9.77. */
+  --hl-best: #7C3AED; --hl-best-tint: rgba(124,58,237,0.14); --hl-best-ink: #6428C4;
+  --hl-gold: #E0A800; --hl-gold-tint: rgba(224,168,0,0.18); --hl-gold-ink: #6B5000;
+  --good-fill: #26A153; --warn-fill: #FF8D0A;
+  --yellow: #FAC800; --teal: #27CEC8; --mint: #00C7BE; --pink: #FF6682;
+  /* JARVIS RED, LIGHT (Dave 2026-09-27, catalog §AQ): "I hate it. Make all
+     red Jarvis red." Every red in light, words, fills, glyphs, chips and
+     lateness alike, is #FF3B30. Dave chose this over the readable twins
+     (#C0000D, 5.89:1 on the page) knowing Jarvis Red as small text reads
+     3.23:1 on the page and 3.55:1 on a white card. Do not step it down.
+     AMENDED 2026-09-27 (Dave, same night): the words red steps down to
+     #D22E24, 5.05:1 on white and 4.60:1 on the page, the lightest hex in the
+     brand hue that clears the 4.5 bar on both grounds. Words only: fills, glyphs, the gradient, the tint and the
+     chip wash stay #FF3B30, so the brand still reads Jarvis Red everywhere
+     but the small text.
+     AMENDED 2026-09-28 (Dave): the stepped-down words red sat next to the
+     brand red on the same screens and the two reds clashed. Every red in
+     light is now one red, the in-between #E42C18, his pick: words, fills,
+     glyphs, the gradient's red stop, the tint, the chip border and text,
+     and the category reds. It reads 4.49:1 on a white card and 4.09:1 on
+     the page, under the 4.5 bar by his ruling; the laws pin this hex and
+     record the pair instead of clearing the bar. Dark is untouched. */
+  /* ACTION RED, LIGHT (Dave 2026-09-29, the approved palette): #D12416, white
+     on it. It supersedes the unified #E42C18 for every ACTION and ERROR red
+     (buttons, links, icons beside an action label, money-out, lateness, the
+     chip border and text, the tint). #E42C18 stays as the red CATEGORY
+     fill and glyph; category identity and action styling are separate
+     roles. */
+  --accent: #D12416;
+  --accent-fill: #D12416;
+  --accent-glyph: #D12416;
+  --accent-grad: linear-gradient(180deg, #D12416, #E4553F);
+  --tint: #D12416;
+  --accent-tx: #D12416;
+  --danger-tx: #D12416;
+  /* DESTRUCTIVE WORDS ON A RAISED GREY, LIGHT (2026-10-05, the warm neutrals). A sheet's grouped card is
+     the raised grey #ECE5DA, where the action red as words reads 4.22:1 ("Delete Bill", "Delete Task").
+     Destructive words take one step deeper, #C8210F, 4.56:1 there. The action red itself, --tint and
+     --accent-glyph, is not touched. */
+  --danger-tx-raised: #C8210F;
+  --accent-chip: transparent;
+  --accent-chip-bd: #D12416;
+  --accent-chip-tx: #D12416;
+  /* Astra pass (2026-09-12): the washes step up to the strengths the approved
+     harness draws them at, 18/18/16/18, so a tinted tile in daylight has a
+     visible body under the lighter ink above. The red wash follows the
+     unified light red (2026-09-28, Dave): same 12% strength, #E42C18 hue. */
+  --red-tint: rgba(209,36,22,0.12); --warn-tint: #FFF0DB; --good-tint: #E5F3EA;
+  --late-wash: 14%;
+  --blue-tint: rgba(10,116,255,0.16); --yellow-tint: rgba(250,200,0,0.18);
+  --glass-bg: rgba(255,253,250,0.78);
+  --card-sheen: transparent;
+  --rim-card: rgba(255,253,250,0.9); --rim-bottom: rgba(80,55,30,0.04);
+  /* The chrome material: warm near-white at 90% over a blur, so a cream page
+     tints it a breath and the hairline above carries the edge. */
+  --nav-bg: rgba(255,253,250,0.90);
+  --skel: rgba(80,55,30,0.06); --skel-shim: rgba(80,55,30,0.12);
+  /* Two-layer elevation: a tight contact shadow that draws the card's edge,
+     and a soft ambient that lifts it. The old single 24px blur at 10% read
+     as smudge, not height. */
+  --shadow-card: none;
+  /* ONE SHADOW RECIPE (2026-10-05): warm brown at 8%, blur 24, y 8. */
+  --shadow-float: 0 8px 24px rgba(92,64,38,0.08);
+  --shadow-warm-rgb: 92, 64, 38;
+  /* Selection steel, softened: pure black selection pills read as tar on
+     the light page. Near-black keeps the 2026-08-02 doctrine (picked is
+     neutral, never red) without the harshness. */
+  --sel-bg: #2A231D;
+  --sel-fg: #FFFDFA;
+  /* THE CATALOG PICKS (Dave 2026-10-11, visual catalog), the light half of the tokens named in the dark block.
+     Ground: one quiet cream, a touch lighter at the top, instead of the coral, amber, sky and mint hazes.
+     Card: flat white, a crisp top edge, a softer warm two-layer shadow; the rim stays a clean white edge.
+     The active tab's lifted white chip is glass-light.css (THE ACTIVE TAB). */
+  --ground: linear-gradient(180deg, #FAF7F2 0%, #F3EEE6 100%);
+  --ground-foot: #F3EEE6;
+  --card-fill: #FFFFFF;
+  --card-lift: inset 0 1px 0 #FFFFFF, 0 1px 2px rgba(60,40,20,0.06), 0 20px 44px -24px rgba(60,40,20,0.40);
+  --card-rim: linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9));
+  --dock-rim: linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9));
+  --chip-fill: linear-gradient(180deg, #F7F2EB, #F0E9DF);
+  --chip-ring: rgba(60,40,20,0.06); --chip-hi: #FFFFFF;
+  --kicker-rule: rgba(60,40,20,0.22);
+  /* Raised to the 3:1 control guideline (Dave 2026-10-11: "darken just enough"): 3.6:1 on a white card, 3.1:1 on the cream page. */
+  --check-bd: #91867C;
+  --check-fill: linear-gradient(180deg, #FFFFFF, #FAF6F0);
+  --check-hi: rgba(60,40,20,0.06); --check-hi-blur: 1px;
+  --progress-track: #F1EBE2;
+  color-scheme: light;
+}
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+        --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px);
+        /* THE ROOM UNDER THE TAB LABELS, A FIXED LENGTH (Dave 2026-10-13, round 3). It never reads the phone's reported inset. Round 2
+           derived it from the inset (the inset less 18pt) and was tuned on an emulated 34pt inset; Dave's phone reports an inset
+           far larger than the home indicator needs (a 60pt inset moved the labels to 47pt above the edge, 88pt to 75pt, which is
+           the 65 to 70pt he photographed). The home indicator is a 5pt line whose top sits about 13pt above the screen's foot, so 16pt
+           of bar padding (20pt from label to edge with the tab's own 4pt) clears it on any phone, and a bigger or smaller reported
+           inset no longer moves the bar. src/laws/tabBar.test.ts holds this: nothing on .tab-bar may read env() or --safe-*. */
+        --tab-clear: 16px; }
+/* The board: kit names only */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--tx-1); font-family: var(--f); }
+.b-wrap { max-width: 520px; margin: 0 auto; padding: var(--s-6) var(--s-4) var(--s-8); }
+.b-title { font-family: var(--f-display); font-size: var(--t-h1); font-weight: var(--w-bold); letter-spacing: var(--track-h1); margin: 0; }
+.b-sub { color: var(--tx-2); font-size: var(--t-body); line-height: var(--lh-relaxed); margin: var(--s-2) 0 var(--s-4); }
+.b-switch { position: sticky; top: 0; z-index: 2; display: flex; gap: var(--s-2); padding: var(--s-3) 0; background: var(--bg); }
+.b-switch button, .b-nav a { font: inherit; font-size: var(--t-meta); font-weight: var(--w-semi); color: var(--tx-1); background: var(--press-3); border: 0; border-radius: var(--r-pill); padding: var(--s-2) var(--s-4); text-decoration: none; }
+.b-switch button[aria-pressed="true"] { background: var(--tx-1); color: var(--bg); }
+.b-nav { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-4); }
+.b-door { margin-top: var(--s-8); }
+.b-door-t { font-size: var(--t-h2); font-weight: var(--w-bold); margin: 0; }
+.b-door-w { color: var(--tx-2); font-size: var(--t-meta); margin: var(--s-1) 0 0; }
+.b-surface { margin-top: var(--s-6); }
+.b-s-t { font-size: var(--t-h3); font-weight: var(--w-semi); margin: 0; }
+.b-s-w { color: var(--tx-2); font-size: var(--t-meta); line-height: var(--lh-relaxed); margin: var(--s-1) 0 0; }
+.b-tag { display: inline-block; font-size: var(--t-micro); font-weight: var(--w-semi); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--tx-3); margin-left: var(--s-2); }
+.b-state { margin-top: var(--s-4); background: var(--surface-1); border-radius: var(--r-lg); overflow: hidden; }
+.b-label { padding: var(--s-3) var(--s-4); font-size: var(--t-meta); font-weight: var(--w-semi); color: var(--tx-1); }
+.b-label span { color: var(--tx-3); font-weight: var(--w-normal); }
+.b-state img { display: block; width: 100%; height: auto; }
+.b-same { margin-top: var(--s-4); color: var(--tx-2); font-size: var(--t-meta); line-height: var(--lh-relaxed); }
+.b-pick { margin-top: var(--s-4); background: var(--surface-1); border-radius: var(--r-lg); padding: var(--s-4); }
+.b-pick-q { font-size: var(--t-h3); font-weight: var(--w-semi); margin: 0; }
+.b-pick-w { color: var(--tx-2); font-size: var(--t-meta); line-height: var(--lh-relaxed); margin: var(--s-2) 0; }
+.b-pick ol { margin: var(--s-2) 0; padding-left: var(--s-6); font-size: var(--t-body); line-height: var(--lh-relaxed); }
+.b-pick-see { display: flex; gap: var(--s-2); overflow-x: auto; margin-top: var(--s-3); }
+.b-pick-see img { width: 46%; flex: 0 0 auto; border-radius: var(--r-md); }
+[data-show="dark"] .b-light, [data-show="light"] .b-dark { display: none; }
+</style></head><body data-show="dark"><div class="b-wrap">
+<h1 class="b-title">Workout Catalog</h1>
+<p class="b-sub">Every surface of the workout module, rendered from the real components at a phone's width. Each picture is labelled surface and state. Printed 2026-12-15.</p>
+<div class="b-switch" role="group" aria-label="Theme"><button type="button" aria-pressed="true" data-t="dark">Dark</button><button type="button" aria-pressed="false" data-t="light">Light</button></div>
+<nav class="b-nav"><a href="#needs">Needs Dave</a><a href="#coach">The Coach's Door</a><a href="#client">The Client's Door</a><a href="#dave">Dave's Door</a><a href="#pieces">Pieces</a></nav>
+<section class="b-door" id="needs"><h2 class="b-door-t">Needs Dave</h2><p class="b-door-w">Plain choices. The first is how it is today. Nothing is picked until you say so.</p>
+<div class="b-pick"><p class="b-pick-q">1. In Asked Against Done, what colour are the Asked numbers?</p><p class="b-pick-w">Done wears green, as the colour code says. Asked has no colour of its own in the code; teal is taken by Last Time.</p><ol type="A"><li>White, as built: the plan reads as plain words and only Done is coloured</li><li>Teal, like Last Time: teal would then mean two things</li></ol><div class="b-pick-see"><img class="b-dark" src="renders/client.finish-asked--part--dark.jpg" alt="Finish, Asked Against Done, part, dark" loading="lazy"><img class="b-light" src="renders/client.finish-asked--part--light.jpg" alt="Finish, Asked Against Done, part, light" loading="lazy"><img class="b-dark" src="renders/coach.client--normal--dark.jpg" alt="Client Page, normal, dark" loading="lazy"><img class="b-light" src="renders/coach.client--normal--light.jpg" alt="Client Page, normal, light" loading="lazy"></div></div>
+<div class="b-pick"><p class="b-pick-q">2. How does a missed workout read?</p><p class="b-pick-w">The law is: said once, plainly, with nothing counted against anyone. Amber already means warm-up and due now; red means now or late.</p><ol type="A"><li>The word Missed in plain grey, as built</li><li>The word Missed in amber</li></ol><div class="b-pick-see"><img class="b-dark" src="renders/client.today--missed--dark.jpg" alt="Today, missed, dark" loading="lazy"><img class="b-light" src="renders/client.today--missed--light.jpg" alt="Today, missed, light" loading="lazy"><img class="b-dark" src="renders/coach.client--missed--dark.jpg" alt="Client Page, missed, dark" loading="lazy"><img class="b-light" src="renders/coach.client--missed--light.jpg" alt="Client Page, missed, light" loading="lazy"><img class="b-dark" src="renders/coach.clients--missed--dark.jpg" alt="Client List, missed, dark" loading="lazy"><img class="b-light" src="renders/coach.clients--missed--light.jpg" alt="Client List, missed, light" loading="lazy"></div></div>
+<div class="b-pick"><p class="b-pick-q">3. The live workout receipt shows a new PR in green. Should it be gold?</p><p class="b-pick-w">The colour code (2026-10-16) says gold is a PR and nothing else, and green is done. The live receipt's New Best chip is green today. Nothing was changed: the order keeps the live app as it is.</p><ol type="A"><li>Leave it green, as the app draws it today</li><li>Gold, as the colour code says</li></ol><div class="b-pick-see"><img class="b-dark" src="renders/client.finish--done--dark.jpg" alt="Finish, done, dark" loading="lazy"><img class="b-light" src="renders/client.finish--done--light.jpg" alt="Finish, done, light" loading="lazy"></div></div>
+<div class="b-pick"><p class="b-pick-q">4. Where does a coached client see Asked Against Done when they finish?</p><p class="b-pick-w">The live receipt lists what was done, not what the plan asked. The preview shows the plan beside the log.</p><ol type="A"><li>Not at all: the live receipt as it is</li><li>A section in the live receipt, for a workout from a coach's plan</li><li>Its own sheet after the receipt, as previewed</li></ol><div class="b-pick-see"><img class="b-dark" src="renders/client.finish--partial--dark.jpg" alt="Finish, partial, dark" loading="lazy"><img class="b-light" src="renders/client.finish--partial--light.jpg" alt="Finish, partial, light" loading="lazy"><img class="b-dark" src="renders/client.finish-asked--part--dark.jpg" alt="Finish, Asked Against Done, part, dark" loading="lazy"><img class="b-light" src="renders/client.finish-asked--part--light.jpg" alt="Finish, Asked Against Done, part, light" loading="lazy"></div></div>
+<div class="b-pick"><p class="b-pick-q">5. When a coach builds a plan, does the builder keep the training buttons?</p><p class="b-pick-w">The builder is the live program editor. On a day it also offers Start Lower A, Same as Last Time and Log a Past Workout, and shows the coach's own Last numbers in teal: those are for the person training, not for a coach writing a client's plan.</p><ol type="A"><li>The same editor as it is</li><li>The same editor, with the training buttons and Last numbers hidden on the coach's door</li></ol><div class="b-pick-see"><img class="b-dark" src="renders/coach.builder--day--dark.jpg" alt="Program Builder, day, dark" loading="lazy"><img class="b-light" src="renders/coach.builder--day--light.jpg" alt="Program Builder, day, light" loading="lazy"></div></div>
+<div class="b-pick"><p class="b-pick-q">6. After a set is logged from the capture bar, where is it said back?</p><p class="b-pick-w">The set is filed and said back on a toast with Undo, but the capture box stays open on top of it, so the words and the Undo are hidden (the known toast-under-sheet issue, CLAUDE.md 2026-10-13; the app-wide fix is his call).</p><ol type="A"><li>As it is: the toast under the open box</li><li>The box closes first, then the toast with Undo, as Archive does</li><li>Said back inside the box, with Undo, before it closes</li></ol><div class="b-pick-see"><img class="b-dark" src="renders/dave.capture--logged--dark.jpg" alt="Log by Voice, logged, dark" loading="lazy"><img class="b-light" src="renders/dave.capture--logged--light.jpg" alt="Log by Voice, logged, light" loading="lazy"></div></div>
+</section>
+<section class="b-door" id="coach"><h2 class="b-door-t">The Coach's Door</h2><p class="b-door-w">Dave as a coach: his clients, their plans, what they did.</p>
+<div class="b-surface" id="coach.clients"><h3 class="b-s-t">1. Client List<span class="b-tag">Preview</span></h3><p class="b-s-w">The roster. Each client with this week's one-line picture.</p>
+<div class="b-state"><div class="b-label">Client List <span>· First Run</span></div><img class="b-dark" src="renders/coach.clients--first-run--dark.jpg" alt="Client List, First Run, dark" loading="lazy"><img class="b-light" src="renders/coach.clients--first-run--light.jpg" alt="Client List, First Run, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Client List <span>· This Week</span></div><img class="b-dark" src="renders/coach.clients--normal--dark.jpg" alt="Client List, This Week, dark" loading="lazy"><img class="b-light" src="renders/coach.clients--normal--light.jpg" alt="Client List, This Week, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Client List <span>· A Missed Workout</span></div><img class="b-dark" src="renders/coach.clients--missed--dark.jpg" alt="Client List, A Missed Workout, dark" loading="lazy"><img class="b-light" src="renders/coach.clients--missed--light.jpg" alt="Client List, A Missed Workout, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="coach.client"><h3 class="b-s-t">2. Client Page<span class="b-tag">Preview</span></h3><p class="b-s-w">One client: the current plan, the log, and progress read back from the log; plan and log side by side.</p>
+<div class="b-state"><div class="b-label">Client Page <span>· Plan Sent, Nothing Logged</span></div><img class="b-dark" src="renders/coach.client--first-run--dark.jpg" alt="Client Page, Plan Sent, Nothing Logged, dark" loading="lazy"><img class="b-light" src="renders/coach.client--first-run--light.jpg" alt="Client Page, Plan Sent, Nothing Logged, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Client Page <span>· Plan Against Log</span></div><img class="b-dark" src="renders/coach.client--normal--dark.jpg" alt="Client Page, Plan Against Log, dark" loading="lazy"><img class="b-light" src="renders/coach.client--normal--light.jpg" alt="Client Page, Plan Against Log, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Client Page <span>· A Missed Day</span></div><img class="b-dark" src="renders/coach.client--missed--dark.jpg" alt="Client Page, A Missed Day, dark" loading="lazy"><img class="b-light" src="renders/coach.client--missed--light.jpg" alt="Client Page, A Missed Day, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="coach.builder"><h3 class="b-s-t">3. Program Builder<span class="b-tag">Live</span></h3><p class="b-s-w">Build a plan from the library: days, exercises, sets and reps, notes. The live program editor; the coach's door opens the same one.</p>
+<div class="b-state"><div class="b-label">Program Builder <span>· The Program</span></div><img class="b-dark" src="renders/coach.builder--program--dark.jpg" alt="Program Builder, The Program, dark" loading="lazy"><img class="b-light" src="renders/coach.builder--program--light.jpg" alt="Program Builder, The Program, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Program Builder <span>· A Day</span></div><img class="b-dark" src="renders/coach.builder--day--dark.jpg" alt="Program Builder, A Day, dark" loading="lazy"><img class="b-light" src="renders/coach.builder--day--light.jpg" alt="Program Builder, A Day, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Program Builder <span>· Pick from the Library</span></div><img class="b-dark" src="renders/coach.builder--library-pick--dark.jpg" alt="Program Builder, Pick from the Library, dark" loading="lazy"><img class="b-light" src="renders/coach.builder--library-pick--light.jpg" alt="Program Builder, Pick from the Library, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="coach.assign"><h3 class="b-s-t">4. Assign<span class="b-tag">Preview</span></h3><p class="b-s-w">Send a plan to a client, and what lands on the client's side.</p>
+<div class="b-state"><div class="b-label">Assign <span>· Send a Plan</span></div><img class="b-dark" src="renders/coach.assign--choose--dark.jpg" alt="Assign, Send a Plan, dark" loading="lazy"><img class="b-light" src="renders/coach.assign--choose--light.jpg" alt="Assign, Send a Plan, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Assign <span>· Sent</span></div><img class="b-dark" src="renders/coach.assign--sent--dark.jpg" alt="Assign, Sent, dark" loading="lazy"><img class="b-light" src="renders/coach.assign--sent--light.jpg" alt="Assign, Sent, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Assign <span>· What the Client Sees</span></div><img class="b-dark" src="renders/coach.assign--landed--dark.jpg" alt="Assign, What the Client Sees, dark" loading="lazy"><img class="b-light" src="renders/coach.assign--landed--light.jpg" alt="Assign, What the Client Sees, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="coach.from-doc"><h3 class="b-s-t">5. Plan from a Document<span class="b-tag">Live</span></h3><p class="b-s-w">A program sheet dropped in becomes a candidate plan, reviewed line by line before it prescribes anything.</p>
+<div class="b-state"><div class="b-label">Plan from a Document <span>· Drop a Sheet</span></div><img class="b-dark" src="renders/coach.from-doc--drop--dark.jpg" alt="Plan from a Document, Drop a Sheet, dark" loading="lazy"><img class="b-light" src="renders/coach.from-doc--drop--light.jpg" alt="Plan from a Document, Drop a Sheet, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Plan from a Document <span>· Review Before Saving</span></div><img class="b-dark" src="renders/coach.from-doc--review--dark.jpg" alt="Plan from a Document, Review Before Saving, dark" loading="lazy"><img class="b-light" src="renders/coach.from-doc--review--light.jpg" alt="Plan from a Document, Review Before Saving, light" loading="lazy"></div>
+</div>
+</section>
+<section class="b-door" id="client"><h2 class="b-door-t">The Client's Door</h2><p class="b-door-w">A client of Dave's: their plan, their workout, their own record.</p>
+<div class="b-surface" id="client.signup"><h3 class="b-s-t">6. Signup<span class="b-tag">Preview</span></h3><p class="b-s-w">What is shared with the coach, in plain words, before anything is shared.</p>
+<div class="b-state"><div class="b-label">Signup <span>· Before Anything Is Shared</span></div><img class="b-dark" src="renders/client.signup--before--dark.jpg" alt="Signup, Before Anything Is Shared, dark" loading="lazy"><img class="b-light" src="renders/client.signup--before--light.jpg" alt="Signup, Before Anything Is Shared, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Signup <span>· Shared</span></div><img class="b-dark" src="renders/client.signup--shared--dark.jpg" alt="Signup, Shared, dark" loading="lazy"><img class="b-light" src="renders/client.signup--shared--light.jpg" alt="Signup, Shared, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="client.today"><h3 class="b-s-t">7. Today<span class="b-tag">Preview</span></h3><p class="b-s-w">Today's workout waiting; a rest day shown as a rest day.</p>
+<div class="b-state"><div class="b-label">Today <span>· No Plan Yet</span></div><img class="b-dark" src="renders/client.today--first-run--dark.jpg" alt="Today, No Plan Yet, dark" loading="lazy"><img class="b-light" src="renders/client.today--first-run--light.jpg" alt="Today, No Plan Yet, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Today <span>· Workout Waiting</span></div><img class="b-dark" src="renders/client.today--workout--dark.jpg" alt="Today, Workout Waiting, dark" loading="lazy"><img class="b-light" src="renders/client.today--workout--light.jpg" alt="Today, Workout Waiting, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Today <span>· Rest Day</span></div><img class="b-dark" src="renders/client.today--rest--dark.jpg" alt="Today, Rest Day, dark" loading="lazy"><img class="b-light" src="renders/client.today--rest--light.jpg" alt="Today, Rest Day, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Today <span>· Done</span></div><img class="b-dark" src="renders/client.today--done--dark.jpg" alt="Today, Done, dark" loading="lazy"><img class="b-light" src="renders/client.today--done--light.jpg" alt="Today, Done, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Today <span>· Missed Yesterday</span></div><img class="b-dark" src="renders/client.today--missed--dark.jpg" alt="Today, Missed Yesterday, dark" loading="lazy"><img class="b-light" src="renders/client.today--missed--light.jpg" alt="Today, Missed Yesterday, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="client.session"><h3 class="b-s-t">8. The Workout<span class="b-tag">Live</span></h3><p class="b-s-w">Exercise by exercise, the set in front of them, logged in as few taps as possible; swap or skip stated plainly.</p>
+<div class="b-state"><div class="b-label">The Workout <span>· The First Set</span></div><img class="b-dark" src="renders/client.session--first-set--dark.jpg" alt="The Workout, The First Set, dark" loading="lazy"><img class="b-light" src="renders/client.session--first-set--light.jpg" alt="The Workout, The First Set, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">The Workout <span>· Mid-Workout</span></div><img class="b-dark" src="renders/client.session--mid--dark.jpg" alt="The Workout, Mid-Workout, dark" loading="lazy"><img class="b-light" src="renders/client.session--mid--light.jpg" alt="The Workout, Mid-Workout, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">The Workout <span>· Swap or Skip</span></div><img class="b-dark" src="renders/client.session--swap-skip--dark.jpg" alt="The Workout, Swap or Skip, dark" loading="lazy"><img class="b-light" src="renders/client.session--swap-skip--light.jpg" alt="The Workout, Swap or Skip, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="client.exercise"><h3 class="b-s-t">9. Exercise Page<span class="b-tag">Live</span></h3><p class="b-s-w">How it is done, their history, their best (gold, PR only).</p>
+<div class="b-state"><div class="b-label">Exercise Page <span>· With History</span></div><img class="b-dark" src="renders/client.exercise--history--dark.jpg" alt="Exercise Page, With History, dark" loading="lazy"><img class="b-light" src="renders/client.exercise--history--light.jpg" alt="Exercise Page, With History, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Exercise Page <span>· First Time</span></div><img class="b-dark" src="renders/client.exercise--first-time--dark.jpg" alt="Exercise Page, First Time, dark" loading="lazy"><img class="b-light" src="renders/client.exercise--first-time--light.jpg" alt="Exercise Page, First Time, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="client.finish"><h3 class="b-s-t">10. Finish<span class="b-tag">Live</span></h3><p class="b-s-w">The receipt: what was asked against what was done.</p>
+<div class="b-state"><div class="b-label">Finish <span>· All Done, a PR</span></div><img class="b-dark" src="renders/client.finish--done--dark.jpg" alt="Finish, All Done, a PR, dark" loading="lazy"><img class="b-light" src="renders/client.finish--done--light.jpg" alt="Finish, All Done, a PR, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Finish <span>· Part Done</span></div><img class="b-dark" src="renders/client.finish--partial--dark.jpg" alt="Finish, Part Done, dark" loading="lazy"><img class="b-light" src="renders/client.finish--partial--light.jpg" alt="Finish, Part Done, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="client.finish-asked"><h3 class="b-s-t">10. Finish, Asked Against Done<span class="b-tag">Preview</span></h3><p class="b-s-w">The receipt's head with the plan's sets beside the log's, exercise by exercise: what the live receipt does not yet show.</p>
+<div class="b-state"><div class="b-label">Finish, Asked Against Done <span>· As Asked</span></div><img class="b-dark" src="renders/client.finish-asked--all--dark.jpg" alt="Finish, Asked Against Done, As Asked, dark" loading="lazy"><img class="b-light" src="renders/client.finish-asked--all--light.jpg" alt="Finish, Asked Against Done, As Asked, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Finish, Asked Against Done <span>· One Skipped</span></div><img class="b-dark" src="renders/client.finish-asked--part--dark.jpg" alt="Finish, Asked Against Done, One Skipped, dark" loading="lazy"><img class="b-light" src="renders/client.finish-asked--part--light.jpg" alt="Finish, Asked Against Done, One Skipped, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="client.history"><h3 class="b-s-t">11. History<span class="b-tag">Live</span></h3><p class="b-s-w">Past workouts, the honest record.</p>
+<div class="b-state"><div class="b-label">History <span>· Nothing Logged Yet</span></div><img class="b-dark" src="renders/client.history--empty--dark.jpg" alt="History, Nothing Logged Yet, dark" loading="lazy"><img class="b-light" src="renders/client.history--empty--light.jpg" alt="History, Nothing Logged Yet, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">History <span>· The Record</span></div><img class="b-dark" src="renders/client.history--normal--dark.jpg" alt="History, The Record, dark" loading="lazy"><img class="b-light" src="renders/client.history--normal--light.jpg" alt="History, The Record, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">History <span>· By Lift</span></div><img class="b-dark" src="renders/client.history--lifts--dark.jpg" alt="History, By Lift, dark" loading="lazy"><img class="b-light" src="renders/client.history--lifts--light.jpg" alt="History, By Lift, light" loading="lazy"></div>
+</div>
+</section>
+<section class="b-door" id="dave"><h2 class="b-door-t">Dave's Door</h2><p class="b-door-w">Dave's own training on the same module. Where a surface is the client's, the entry says so instead of rendering it twice.</p>
+<div class="b-surface" id="dave.home"><h3 class="b-s-t">Health, Workout First<span class="b-tag">Live</span></h3><p class="b-s-w">Dave's own Today for training: the Health page with Start Workout first. It differs from the client's Today, so it is rendered.</p>
+<div class="b-state"><div class="b-label">Health, Workout First <span>· Next Workout</span></div><img class="b-dark" src="renders/dave.home--workout--dark.jpg" alt="Health, Workout First, Next Workout, dark" loading="lazy"><img class="b-light" src="renders/dave.home--workout--light.jpg" alt="Health, Workout First, Next Workout, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Health, Workout First <span>· A Workout Open</span></div><img class="b-dark" src="renders/dave.home--resume--dark.jpg" alt="Health, Workout First, A Workout Open, dark" loading="lazy"><img class="b-light" src="renders/dave.home--resume--light.jpg" alt="Health, Workout First, A Workout Open, light" loading="lazy"></div>
+<p class="b-same">The same as the client's door, rendered once there: <a href="#client.session">The Workout</a>, <a href="#client.exercise">Exercise Page</a>, <a href="#client.finish">Finish</a>, <a href="#client.history">History</a>, <a href="#coach.builder">Program Builder</a>.</p>
+</div>
+<div class="b-surface" id="dave.calendar"><h3 class="b-s-t">Workout on the Calendar<span class="b-tag">Live</span></h3><p class="b-s-w">A scheduled workout as a calendar event, on the day card.</p>
+<div class="b-state"><div class="b-label">Workout on the Calendar <span>· Scheduled</span></div><img class="b-dark" src="renders/dave.calendar--upcoming--dark.jpg" alt="Workout on the Calendar, Scheduled, dark" loading="lazy"><img class="b-light" src="renders/dave.calendar--upcoming--light.jpg" alt="Workout on the Calendar, Scheduled, light" loading="lazy"></div>
+</div>
+<div class="b-surface" id="dave.capture"><h3 class="b-s-t">Log by Voice<span class="b-tag">Live</span></h3><p class="b-s-w">Logging a set in his own words from the capture bar, and the explain-it-back beat: the set said back before it is saved, and what was filed said back after.</p>
+<div class="b-state"><div class="b-label">Log by Voice <span>· His Words</span></div><img class="b-dark" src="renders/dave.capture--box--dark.jpg" alt="Log by Voice, His Words, dark" loading="lazy"><img class="b-light" src="renders/dave.capture--box--light.jpg" alt="Log by Voice, His Words, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Log by Voice <span>· Said Back, With Undo</span></div><img class="b-dark" src="renders/dave.capture--logged--dark.jpg" alt="Log by Voice, Said Back, With Undo, dark" loading="lazy"><img class="b-light" src="renders/dave.capture--logged--light.jpg" alt="Log by Voice, Said Back, With Undo, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Log by Voice <span>· Read Back Before Saving</span></div><img class="b-dark" src="renders/dave.capture--read-back--dark.jpg" alt="Log by Voice, Read Back Before Saving, dark" loading="lazy"><img class="b-light" src="renders/dave.capture--read-back--light.jpg" alt="Log by Voice, Read Back Before Saving, light" loading="lazy"></div>
+</div>
+</section>
+<section class="b-door" id="pieces"><h2 class="b-door-t">The Shared Pieces</h2><p class="b-door-w">Each cut from a real render.</p>
+<div class="b-state"><div class="b-label">Primary Button <span>· The screen's one filled action, in the brand red.</span></div><img class="b-dark" src="renders/piece--button.primary--dark.jpg" alt="Primary Button, dark" loading="lazy"><img class="b-light" src="renders/piece--button.primary--light.jpg" alt="Primary Button, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Secondary Button <span>· The quieter action under the primary (Not Now).</span></div><img class="b-dark" src="renders/piece--button.secondary--dark.jpg" alt="Secondary Button, dark" loading="lazy"><img class="b-light" src="renders/piece--button.secondary--light.jpg" alt="Secondary Button, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Section Capsule <span>· A section-level action in a head (Add Client); never inside a row.</span></div><img class="b-dark" src="renders/piece--button.capsule--dark.jpg" alt="Section Capsule, dark" loading="lazy"><img class="b-light" src="renders/piece--button.capsule--light.jpg" alt="Section Capsule, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Quiet Text Action <span>· A text action in the key colour, under a field.</span></div><img class="b-dark" src="renders/piece--button.quiet--dark.jpg" alt="Quiet Text Action, dark" loading="lazy"><img class="b-light" src="renders/piece--button.quiet--light.jpg" alt="Quiet Text Action, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Card <span>· The house card: the sacred card colour, one radius, rows ruled inside.</span></div><img class="b-dark" src="renders/piece--card--dark.jpg" alt="Card, dark" loading="lazy"><img class="b-light" src="renders/piece--card--light.jpg" alt="Card, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Row <span>· Title, one grey line of facts, one door.</span></div><img class="b-dark" src="renders/piece--row--dark.jpg" alt="Row, dark" loading="lazy"><img class="b-light" src="renders/piece--row--light.jpg" alt="Row, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">The Now Card <span>· The set in front: weight and reps prefilled, Log under them.</span></div><img class="b-dark" src="renders/piece--row.set--dark.jpg" alt="The Now Card, dark" loading="lazy"><img class="b-light" src="renders/piece--row.set--light.jpg" alt="The Now Card, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Field Row <span>· A field that is the row: the label, the words, no box inside a box.</span></div><img class="b-dark" src="renders/piece--input.field--dark.jpg" alt="Field Row, dark" loading="lazy"><img class="b-light" src="renders/piece--input.field--light.jpg" alt="Field Row, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">PR Chip <span>· A PR, in gold, the one place gold is used.</span></div><img class="b-dark" src="renders/piece--chip.state--dark.jpg" alt="PR Chip, dark" loading="lazy"><img class="b-light" src="renders/piece--chip.state--light.jpg" alt="PR Chip, light" loading="lazy"></div>
+<div class="b-state"><div class="b-label">Capture Bar <span>· The bar that takes his words: the words open typing, the red mic opens recording.</span></div><img class="b-dark" src="renders/piece--capture.bar--dark.jpg" alt="Capture Bar, dark" loading="lazy"><img class="b-light" src="renders/piece--capture.bar--light.jpg" alt="Capture Bar, light" loading="lazy"></div>
+</section></div><script>for (const b of document.querySelectorAll(".b-switch button")) b.addEventListener("click", () => { document.body.dataset.show = b.dataset.t; document.documentElement.dataset.theme = b.dataset.t; for (const o of document.querySelectorAll(".b-switch button")) o.setAttribute("aria-pressed", String(o === b)); });</script></body></html>

@@ -3,6 +3,18 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## The kit, the book and the gate (Dave's order via Alfred, 2026-12-14; report `docs/catalog/FOUNDATION-REPORT.md`)
+
+- **One kit.** Design values are the token blocks of `src/styles/jarvis-design-system.css` and nothing else; control faces (a
+  control's first class) are registered in `src/kit/faces.ts`. A new face is a decision made there, with its source.
+- **The gate runs before every build** (`npm run build` = `node tools/kit-gate.mjs && vite build`) and as `laws/kitGate.test.ts`:
+  a hand-typed colour, size, weight, space or radius outside the kit, a control wearing an unregistered face, or a catalog renderer
+  drawing a state the book does not name, fails the build. The app's old debt is listed value by value in `src/kit/gate-baseline.json`
+  and may only shrink (`--write-baseline` refuses growth). `src/kit`, `src/doors`, `src/catalog` and the catalog bench carry none.
+- **The book** is `src/catalog/catalogSpec.ts` (what a person decides) printed into `docs/catalog` (what a machine measures). After a
+  change to a catalogued surface: `CHROMIUM_PATH=/opt/pw-browsers/chromium npm run catalog`, or `laws/catalogBook.test.ts` and the
+  ledger's Current column say so. A Dave pick is filed in `NEEDS_DAVE` the same turn, with his words and date.
+
 ## The Colour Key sweep closed (2026-10-30)
 
 The sweep that made the 2026-09-22 rulings (§AK one grey, §AL the capsule, §AM the Colour Key) hold on every screen is closed:
