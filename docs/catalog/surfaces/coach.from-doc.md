@@ -28,7 +28,7 @@ What was read, every line open to fix; nothing is saved until Looks Right.
 
 - Faces worn: `btn` 3, `input` 1, `back-pill` 1, `row` 5. All are kit faces.
 - Kit names used: `--accent-chrome` `--accent-fill` `--bar-solid` `--capsule-fill` `--f` `--gl-ink` `--glass-blur` `--glass-sat` `--hl-cyan-ink` `--lh-relaxed` `--on-light-red` `--rim-card` `--s-1` `--s-1h` `--s-2` `--s-2h` `--s-3` `--s-4` `--s-8` `--s-safe-b` `--safe-bottom` `--safe-top` `--shadow-card` `--shadow-float` `--shadow-warm-rgb` `--t-eyebrow` `--t-h3` `--t-meta` `--t-name` `--t-sub` `--tap-min` `--tint` `--tint-on-sheet` `--track-caps` `--track-default` `--track-eyebrow` `--track-name` `--tx-1` `--tx-3` `--type-scale` `--vv-h` `--vv-top` `--w-bold` `--w-name` `--w-semi` `--w-sub`
-- Hand-typed values in the rules drawing it (23): 
+- Hand-typed values in the rules drawing it (27): 
   - `.back-pill { font-size: calc(14px * var(--type-scale)) }`
   - `.btn-primary { color: rgb(255, 255, 255) }`
   - `.ruled.health-ruled .btn-primary { color: rgb(255, 255, 255) }`
@@ -44,6 +44,10 @@ What was read, every line open to fix; nothing is saved until Looks Right.
   - `html[data-theme="dark"] .card, html[data-theme="dark"] .ruled .card, html[data-t { box-shadow: rgba(255, 255, 255, 0.22) 1px 1px 0px inset, rgba(255, 255,  }`
   - `html[data-theme="dark"] .card, html[data-theme="dark"] .ruled .card, html[data-t { box-shadow: rgba(255, 255, 255, 0.3) 0.5px 0.5px 0px inset, rgba(255, 25 }`
   - `html[data-theme="dark"] .plan-cta.plan-cta-ghost, html[data-theme="dark"] .pill- { box-shadow: rgba(255, 255, 255, 0.16) 0px 1px 0px inset, rgba(0, 0, 0, 0 }`
+  - `html[data-theme="dark"] .sheet-handle { background-color: rgba(255, 255, 255, 0.3) }`
+  - `html[data-theme="dark"] .sheet-handle { box-shadow: rgba(0, 0, 0, 0.5) 0px 1px 0px }`
+  - `html[data-theme="dark"] .sheet-scrim > .card { box-shadow: rgba(255, 255, 255, 0.26) 0px 1px 0px inset, rgba(255, 255,  }`
+  - `html[data-theme="dark"] .sheet-scrim { background-color: rgba(0, 0, 0, 0.45) }`
   - `html[data-theme="light"] .btn-primary, html[data-theme="light"] .ruled.health-ru { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 10px -6px rgb }`
   - `html[data-theme="light"] .btn-primary, html[data-theme="light"] .ruled.health-ru { box-shadow: rgba(255, 255, 255, 0.45) 0px 1px 0px inset }`
   - `html[data-theme="light"] .card, html[data-theme="light"] .ruled .card, html[data { box-shadow: inset 0.5px 0.5px 0 rgba(255, 255, 255, 1), inset -0.5px -0. }`

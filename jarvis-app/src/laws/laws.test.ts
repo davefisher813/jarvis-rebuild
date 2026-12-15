@@ -2076,7 +2076,7 @@ describe("LAW: every module is reachable, or is listed as not", () => {
     // THE VISUAL CATALOG (Dave's order, 2026-12-14): the catalog bench, loaded by catalog.html and photographed by tools/catalog/render.mjs,
     // never part of the production build; and the kit's face registry, read by tools/kit-gate.mjs and laws/kitGate.test.ts.
     "catalogBench.tsx", "catalogRenderers.tsx", "catalogPreviews.tsx", "catalogPeople.ts", "catalogSeed.ts",
-    "faces.ts",
+    "faces.ts", "rulesSpec.ts",
     // A serverless route is an entry point: Vercel reaches api/book.ts by
     // URL, exactly the way the browser reaches main.tsx, and nothing imports
     // either. The other api routes pass this law only because a comment

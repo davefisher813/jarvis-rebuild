@@ -5,7 +5,7 @@
   "description": "JARVIS app shell. Imports the verified jarvis-core engine as its data layer.",
   "scripts": {
     "dev": "vite",
-    "build": "node tools/kit-gate.mjs && vite build",
+    "build": "node tools/kit-gate.mjs && vite build && node tools/kit-gate.mjs --stamp",
     "kit-gate": "node tools/kit-gate.mjs",
     "catalog": "node tools/catalog/render.mjs && node tools/catalog/build-book.mjs",
     "build:legal": "node --experimental-strip-types tools/build-legal.mjs",

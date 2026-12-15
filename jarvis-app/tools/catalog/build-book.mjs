@@ -18,9 +18,11 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, rmSync } 
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { SURFACES, PIECES, NEEDS_DAVE } from "../../src/catalog/catalogSpec.ts";
 import { FACES, STANDING } from "../../src/kit/faces.ts";
-import { handTypedInCss } from "../kit-gate.mjs";
+import { handTypedInCss } from "../checks/_source.mjs";
+import { RULES } from "../../src/catalog/rulesSpec.ts";
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const REPO = join(APP, "..");
@@ -36,25 +38,21 @@ const DOORS = [
 // ------------------------------------------------------------------ what a machine can check
 
 const git = (...a) => { try { return execFileSync("git", a, { cwd: REPO, encoding: "utf8" }).trim(); } catch { return ""; } };
-/** When a component last changed: its last commit, or the file's own time if it has changes not yet committed. */
-function changedAt(file) {
-  const abs = join(APP, file);
-  if (!existsSync(abs)) return null;
-  const dirty = git("status", "--porcelain", "--", join("jarvis-app", file));
-  const committed = Number(git("log", "-1", "--format=%ct", "--", join("jarvis-app", file))) * 1000;
-  return dirty || !committed ? statSync(abs).mtimeMs : committed;
-}
+/** A render is current when the component files it was taken of (by hash, in its page record) are the files as they are now. The gate's
+ *  book.current check holds the same on every build, measured on its own. */
+const sha = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
+const snapOf = (key) => { const p = join(OUT, "snapshots", key + ".json"); return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")).of ?? null : null; };
 
 function status(s) {
   const files = s.component.split(/,\s*/);
   const missing = files.filter((f) => !existsSync(join(APP, f)));
-  const changed = Math.max(...files.map(changedAt).filter((x) => x != null));
+  const now = Object.fromEntries(files.map((f) => [f, existsSync(join(APP, f)) ? sha(join(APP, f)) : null]));
   const renders = [];
   for (const st of s.states) for (const t of THEMES) {
     const key = `${s.id}--${st.id}--${t}`;
     const m = manifest[key];
     const file = m && existsSync(join(OUT, m.file));
-    renders.push({ st, t, key, m, ok: !!file, current: !!file && Date.parse(m.at) >= changed });
+    renders.push({ st, t, key, m, ok: !!file, current: !!file && ((of) => !!of && files.every((f) => of[f] === now[f]))(snapOf(key)) });
   }
   const faces = {}, tokens = new Set(), hand = new Set(), errors = [];
   for (const r of renders) if (r.m) {
@@ -112,7 +110,7 @@ mkdirSync(join(OUT, "surfaces"), { recursive: true });
 
 // The ledger.
 {
-  const L = [GEN, "", "# The Ledger", "", `Printed ${today}. Every column but the first four is measured, not written: renders from \`renders.json\`, current against the component's last change in git, faces and kit names off the real DOM and the real stylesheets in the browser.`, "",
+  const L = [GEN, "", "# The Ledger", "", `Printed ${today}. Every column but the first four is measured, not written: renders from \`renders.json\`, current when the component files hash as they did when the render was taken, faces and kit names off the real DOM and the real stylesheets in the browser.`, "",
     "| # | Surface | Door | Kind | States | Renders | Current | Faces (kit) | Kit Names Used | Hand-Typed Values Drawing It | Source |",
     "|---|---|---|---|---|---|---|---|---|---|---|"];
   for (const s of SURFACES) {
@@ -260,17 +258,68 @@ body { margin: 0; background: var(--bg); color: var(--tx-1); font-family: var(--
     "- [Needs Dave](NEEDS-DAVE.md): the picks waiting on him, each tied to its renders.",
     "- [The Kit](KIT.md): every design value by name, and the faces.",
     "- [The Shared Pieces](PIECES.md): buttons, card, rows, field, chip, capture bar, cut from real renders.",
+    "- [The Rules](RULES.md): every rule, its kind, the check that enforces it and that check's proof; the UNENFORCED ones in plain sight.",
+    "- [Dave's Ledger](OVERRIDES.md): the append-only record of Dave's overrides and signatures.",
     "- [The Board](board.html): every render on one page, by door, for the phone.",
     "- [The Foundation Report](FOUNDATION-REPORT.md): what was built, the gate proof, what is not covered.", "",
     "## The System", "",
     "1. **One kit.** Every colour, size, weight, space and radius is a named token in `jarvis-app/src/styles/jarvis-design-system.css`. Every control face is registered in `jarvis-app/src/kit/faces.ts`. The module's own styles are `jarvis-app/src/kit/kit.css`, tokens only.",
     "2. **One book.** `jarvis-app/src/catalog/catalogSpec.ts` holds what a person decides (surfaces, states, sources, pieces, picks). Everything a machine can check is measured and printed here by `tools/catalog/build-book.mjs`.",
     "3. **Real renders only.** `tools/catalog/render.mjs` opens the real components (live screens through their real flows, previews from `jarvis-app/src/doors`) through the real stylesheets in Chromium at 390 wide, both themes, on one fixed clock (Friday, Dec 18, 2026, 10:30 AM).",
-    "4. **Gates.** `tools/kit-gate.mjs` runs before every build and as `src/laws/kitGate.test.ts`: it refuses a hand-typed design value outside the kit, a control whose face is not registered, and a catalog renderer drawing a state the book does not name. The renderer refuses the same on the real DOM.",
+    "4. **Gates.** `tools/kit-gate.mjs` runs before every build and as `src/laws/kitGate.test.ts`. It enforces every rule in `jarvis-app/src/catalog/rulesSpec.ts` through a separate check in `jarvis-app/tools/checks`, each proved alive on every run (its planted fault refused, its clean case passed); see [The Rules](RULES.md). It fails shut, and only Dave's ledger sits above a rule.",
     "5. **Picks as picture pages.** Anything needing Dave's eye is a plain choice in Needs Dave, tied to its renders. None is invented.",
     "6. **One home.** This folder. The board is one page.", "",
     "## Keeping It", "", "```bash\ncd jarvis-app && CHROMIUM_PATH=/opt/pw-browsers/chromium npm run catalog\n```", "",
     "Renders the book (both themes), then prints it. To render one surface: `node tools/catalog/render.mjs client.today`, then `node tools/catalog/build-book.mjs`."];
   writeFileSync(join(OUT, "README.md"), L.join("\n") + "\n");
 }
-console.log(`book printed: ${SURFACES.length} surfaces, ${PIECES.length} pieces, ${NEEDS_DAVE.length} picks, ${tokens.length} kit names`);
+// The rules and Dave's ledger, printed from the gate's own answer (it runs every check, so this takes as long as the gate).
+let gate = null;
+{
+  let raw = "";
+  try { raw = execFileSync(process.execPath, [join(APP, "tools", "kit-gate.mjs"), "--json"], { cwd: APP, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 << 20 }); }
+  catch (e) { raw = String(e.stdout ?? ""); }
+  try { gate = JSON.parse(raw.trim().split("\n").pop()); } catch { gate = null; }
+  const ruleSrc = (x) => x.kind === "ruling" ? `Dave's ruling, ${x.date}: "${x.words}" (${x.ref})` : x.kind === "order" ? `Dave's order, ${x.date}: "${x.words}"` : `On the record, ${x.date}: ${x.ref}`;
+  const KIND = { number: "Number", shape: "Shape and Look", eye: "Dave's Eye" };
+  const L = [GEN, "", "# The Rules", ""];
+  if (!gate) L.push("**The gate gave no answer when this page was printed. Every rule below is unproven. Run `node tools/kit-gate.mjs` and print again.**", "");
+  else L.push(`Printed ${today} from the gate's own run (\`tools/kit-gate.mjs\`): ${gate.passed ? "**the gate passed**" : `**the gate REFUSED (${gate.refusals.length})**`}. Every status below is what the run measured, not what anyone wrote.`, "");
+  L.push("Dave's order of 2026-12-14 (relayed by Alfred), the four guarantees:", "",
+    "1. **One registry.** Every rule is in `jarvis-app/src/catalog/rulesSpec.ts` with its kind and its check. A rule with no working check is marked UNENFORCED, below, in plain sight. A rule unenforced and unmarked fails the build.",
+    "2. **The checker is separate.** Each check (`jarvis-app/tools/checks`) re-measures the finished surface: the page records and pictures the camera captured, the shipped files, and the registries. None imports the app, the camera, the printer or the camera's own measurements (rule `gate.checker-separate` holds them to it).",
+    "3. **Every check proves it is alive.** On every run, each check must refuse each of its planted faults and pass each of its clean cases, or its rule counts as unenforced. A check that refuses its clean case, or every real thing it measures, is sick and blocks the build.",
+    "4. **The gate fails shut.** A missing, broken or timed-out check blocks the build; no flag skips one. Every release carries a short manifest (`dist/release-manifest.json`) naming the UNENFORCED rules and Dave's overrides in force. Dave is the only authority above a rule: [his ledger](OVERRIDES.md).", "");
+  const byId = Object.fromEntries((gate?.rules ?? []).map((r) => [r.id, r]));
+  const unenf = RULES.filter((r) => byId[r.id]?.status === "UNENFORCED" || (!gate && r.unenforced));
+  L.push(`## UNENFORCED (${unenf.length})`, "");
+  if (!unenf.length) L.push("None.", "");
+  for (const r of unenf) L.push(`- **${md(r.name)}** (\`${r.id}\`, ${KIND[r.kind]}): ${md(r.unenforced ?? "")}${byId[r.id]?.why?.length ? ` Measured: ${md(byId[r.id].why.join("; "))}.` : ""}`);
+  L.push("", "## Every Rule", "", "| Rule | Kind | Check | Proof This Run | Measured | Status |", "|---|---|---|---|---|---|");
+  for (const r of RULES) {
+    const g = byId[r.id];
+    const proof = g?.proof ? `${g.proof.faultsRefused} of ${g.proof.faults} faults refused, ${g.proof.cleansPassed} of ${g.proof.cleans} clean cases passed` : r.check ? "not run" : "no check";
+    L.push(`| ${md(r.name)} (\`${r.id}\`) | ${KIND[r.kind]} | ${r.check ? `\`${r.check}\`` : "none"} | ${proof} | ${g?.targets ?? 0} | ${g?.status ?? "UNPROVEN"}${g?.waived?.length ? `, ${g.waived.length} waived by Dave` : ""} |`);
+  }
+  L.push("");
+  for (const r of RULES) {
+    const g = byId[r.id];
+    L.push(`### ${md(r.name)}`, "", `\`${r.id}\` · ${KIND[r.kind]} · ${g?.status ?? "UNPROVEN"}`, "", r.says, "", `Source: ${ruleSrc(r.source)}`, "");
+    if (r.check) L.push(`Check: \`tools/checks/${r.check}.mjs\`. ${g?.what ?? ""}`, "");
+    if (r.unenforced) L.push(`**UNENFORCED:** ${r.unenforced}`, "");
+    if (g?.why?.length && g.status !== "UNENFORCED") L.push("Refused: " + g.why.map((w) => w.split("\n")[0]).join("; "), "");
+  }
+  writeFileSync(join(OUT, "RULES.md"), L.join("\n") + "\n");
+
+  const ledgerPath = join(APP, "src", "catalog", "dave-ledger.jsonl");
+  const entries = existsSync(ledgerPath) ? readFileSync(ledgerPath, "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l)) : [];
+  const O = [GEN, "", "# Dave's Ledger", "", "The one record of the authority above a rule (Dave's order, 2026-12-14). Append-only: each entry is numbered, dated, chained to the one before it by hash and sealed by its own; the gate checks the chain and every earlier version git holds on every build (rule `gate.ledger-append-only`), so an edit or a removal fails the build. An override waives the findings in its scope until it expires; an eye entry signs one render, by that picture's hash. The file is `jarvis-app/src/catalog/dave-ledger.jsonl`; the only way to write it is `node tools/dave-ledger.mjs`, with Dave's own words and who relayed them.", "",
+    "What the chain proves: nothing written was changed or taken out. What it cannot prove: that Dave said it. Each entry names who relayed his words, and the commit that adds it names who added it.", "",
+    `Ledger: ${entries.length} ${entries.length === 1 ? "entry" : "entries"}, chain ${gate ? (gate.ledger.trusted ? "holds" : "BROKEN: no override is honoured") : "not checked"}.`, "",
+    "| # | Date | Kind | Rule | Scope or Render | Until | Words | Relayed By |", "|---|---|---|---|---|---|---|---|"];
+  for (const e of entries) O.push(`| ${e.seq} | ${e.date} | ${e.kind} | ${e.rule ?? ""} | ${md(e.scope ?? e.target ?? "")} | ${e.expires ?? ""} | ${md(e.words)} | ${e.via ?? e.by} |`);
+  const waived = (gate?.rules ?? []).flatMap((r) => r.waived.map((w) => ({ ...w, rule: r.id })));
+  O.push("", `## In Force This Run (${waived.length})`, "", waived.length ? waived.map((w) => `- \`${w.rule}\` on ${w.target}: entry ${w.seq}, ${w.date}${w.expires ? `, until ${w.expires}` : ""}. Waived: ${md(w.findings.join("; "))}`).join("\n") : "None. Every rule the gate enforces held without one.");
+  writeFileSync(join(OUT, "OVERRIDES.md"), O.join("\n") + "\n");
+}
+console.log(`book printed: ${RULES.length} rules (gate ${gate ? (gate.passed ? "passed" : "REFUSED") : "gave no answer"}), ${SURFACES.length} surfaces, ${PIECES.length} pieces, ${NEEDS_DAVE.length} picks, ${tokens.length} kit names`);

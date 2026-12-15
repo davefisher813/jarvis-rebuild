@@ -8,6 +8,8 @@ Dave's order, relayed by Alfred, 2026-12-14: build the visual catalog and its sy
 - [Needs Dave](NEEDS-DAVE.md): the picks waiting on him, each tied to its renders.
 - [The Kit](KIT.md): every design value by name, and the faces.
 - [The Shared Pieces](PIECES.md): buttons, card, rows, field, chip, capture bar, cut from real renders.
+- [The Rules](RULES.md): every rule, its kind, the check that enforces it and that check's proof; the UNENFORCED ones in plain sight.
+- [Dave's Ledger](OVERRIDES.md): the append-only record of Dave's overrides and signatures.
 - [The Board](board.html): every render on one page, by door, for the phone.
 - [The Foundation Report](FOUNDATION-REPORT.md): what was built, the gate proof, what is not covered.
 
@@ -16,7 +18,7 @@ Dave's order, relayed by Alfred, 2026-12-14: build the visual catalog and its sy
 1. **One kit.** Every colour, size, weight, space and radius is a named token in `jarvis-app/src/styles/jarvis-design-system.css`. Every control face is registered in `jarvis-app/src/kit/faces.ts`. The module's own styles are `jarvis-app/src/kit/kit.css`, tokens only.
 2. **One book.** `jarvis-app/src/catalog/catalogSpec.ts` holds what a person decides (surfaces, states, sources, pieces, picks). Everything a machine can check is measured and printed here by `tools/catalog/build-book.mjs`.
 3. **Real renders only.** `tools/catalog/render.mjs` opens the real components (live screens through their real flows, previews from `jarvis-app/src/doors`) through the real stylesheets in Chromium at 390 wide, both themes, on one fixed clock (Friday, Dec 18, 2026, 10:30 AM).
-4. **Gates.** `tools/kit-gate.mjs` runs before every build and as `src/laws/kitGate.test.ts`: it refuses a hand-typed design value outside the kit, a control whose face is not registered, and a catalog renderer drawing a state the book does not name. The renderer refuses the same on the real DOM.
+4. **Gates.** `tools/kit-gate.mjs` runs before every build and as `src/laws/kitGate.test.ts`. It enforces every rule in `jarvis-app/src/catalog/rulesSpec.ts` through a separate check in `jarvis-app/tools/checks`, each proved alive on every run (its planted fault refused, its clean case passed); see [The Rules](RULES.md). It fails shut, and only Dave's ledger sits above a rule.
 5. **Picks as picture pages.** Anything needing Dave's eye is a plain choice in Needs Dave, tied to its renders. None is invented.
 6. **One home.** This folder. The board is one page.
 

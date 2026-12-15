@@ -14,6 +14,13 @@ the ones a future session would otherwise get wrong.
 - **The book** is `src/catalog/catalogSpec.ts` (what a person decides) printed into `docs/catalog` (what a machine measures). After a
   change to a catalogued surface: `CHROMIUM_PATH=/opt/pw-browsers/chromium npm run catalog`, or `laws/catalogBook.test.ts` and the
   ledger's Current column say so. A Dave pick is filed in `NEEDS_DAVE` the same turn, with his words and date.
+- **The rules and their checks** (Dave's second order, 2026-12-14). Every rule is in `src/catalog/rulesSpec.ts` with its kind and its check in
+  `tools/checks/`, or an `unenforced` reason printed in `docs/catalog/RULES.md`. The gate proves every check alive on every run (planted faults
+  refused, clean cases passed), refuses a dead, sick, missing, throwing or timed-out check, a stale mark, and any finding a mark tries to excuse.
+  A check reads only the finished surface (the camera's page records in `docs/catalog/snapshots`, the shipped files) and the registries, never
+  the app, the camera or `renders.json` (`gate.separation`). Never add a skip flag. Only Dave overrides a rule: `node tools/dave-ledger.mjs`,
+  with his words and who relayed them; the ledger is append-only and hash-chained. Editing a catalogued component blocks the build until
+  `npm run catalog` re-renders it.
 
 ## The Colour Key sweep closed (2026-10-30)
 

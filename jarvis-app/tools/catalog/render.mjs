@@ -1,7 +1,8 @@
 // THE CATALOG'S CAMERA (Dave's order, 2026-12-14: "every catalog entry carries a real, full-fidelity render produced by rendering the actual
 // component"). Starts the dev server, opens catalog.html once per surface, state and theme the book names, waits for the surface to say it is
-// ready, and captures it at the phone's width. It refuses a state the book does not name, and it fails if any control on the page wears a
-// face the kit has not registered (the second gate, checked on the real DOM).
+// ready, and captures it at the phone's width: the picture, and the finished page as data (tools/catalog/snapshot.mjs) for the checks to
+// re-measure. It refuses a state the book does not name. It grades nothing: the camera is not a checker (guarantee 2, 2026-12-14); the
+// checks in tools/checks read what it captured.
 //
 //   node tools/catalog/render.mjs              every surface, both themes
 //   node tools/catalog/render.mjs client.today  one surface
@@ -16,9 +17,15 @@ import { fileURLToPath } from "node:url";
 import { SURFACES, PIECES } from "../../src/catalog/catalogSpec.ts";
 import { FACES } from "../../src/kit/faces.ts";
 import { measurePage } from "./measure.mjs";
+import { snapshotPage } from "./snapshot.mjs";
+import { createHash } from "node:crypto";
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT = join(APP, "..", "docs", "catalog", "renders");
+const SNAP = join(APP, "..", "docs", "catalog", "snapshots");
+mkdirSync(SNAP, { recursive: true });
+/** What each render was taken of: the component files' contents, by hash, so the book can tell a render that no longer matches its source. */
+const hashOf = (files) => Object.fromEntries(files.split(/,\s*/).map((f) => [f, createHash("sha256").update(readFileSync(join(APP, f))).digest("hex")]));
 const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const themes = process.argv.includes("--dark-only") ? ["dark"] : ["dark", "light"];
 mkdirSync(OUT, { recursive: true });
@@ -77,10 +84,13 @@ for (const { s, st, theme } of jobs) {
   }
   const file = `${key}.jpg`;
   await page.screenshot({ path: join(OUT, file), type: "jpeg", quality: 88, animations: "disabled", caret: "hide" });
-  // The module's surfaces wear the kit's own faces only; a standing face (the rest of the app's, not yet catalogued) is refused here too.
+  // For the book's printer only (which faces and kit names a render used); nothing here refuses anything.
   const m = await measurePage(page, FACES.map((f) => f.id));
-  if (m.unregistered.length) problems.push(`${key}: control face not in the kit: ${m.unregistered.map((u) => u.face + " (" + u.text + ")").join(", ")}`);
-  manifest.renders[key] = { surface: s.id, state: st.id, theme, file: "renders/" + file, at: new Date().toISOString(), ...m, errors };
+  const snapFile = `snapshots/${key}.json`;
+  // What the render was taken of rides in the snapshot itself, so a check reads it from the capture and never from the camera's manifest.
+  const of = hashOf(s.component);
+  writeFileSync(join(SNAP, `${key}.json`), JSON.stringify({ key, surface: s.id, state: st.id, of, ...(await snapshotPage(page)) }) + "\n");
+  manifest.renders[key] = { surface: s.id, state: st.id, theme, file: "renders/" + file, snapshot: snapFile, of, at: new Date().toISOString(), ...m, errors };
   // The shared pieces are cut from the real surfaces they name.
   for (const p of PIECES) {
     if (p.foundIn.surface !== s.id || p.foundIn.state !== st.id) continue;

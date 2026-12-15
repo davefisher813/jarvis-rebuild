@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SURFACES, PIECES, NEEDS_DAVE, isNamedState } from "../catalog/catalogSpec";
+import { RULES } from "../catalog/rulesSpec";
 
 const BOOK = join(process.cwd(), "..", "docs", "catalog");
 
@@ -40,5 +41,17 @@ describe("LAW: the catalog book is whole", () => {
       expect(board.includes(`id="${s.id}"`), s.id).toBe(true);
       expect(existsSync(join(BOOK, "surfaces", s.id + ".md")), s.id).toBe(true);
     }
+  });
+
+  it("the printed rules list every rule, and every rule marked unenforced is printed under UNENFORCED, in plain sight", () => {
+    const rules = readFileSync(join(BOOK, "RULES.md"), "utf8");
+    const head = rules.indexOf("## UNENFORCED"), body = rules.indexOf("## Every Rule");
+    expect(head, "the UNENFORCED section").toBeGreaterThan(0);
+    const unenforced = rules.slice(head, body);
+    for (const r of RULES as readonly { id: string; unenforced?: string }[]) {
+      expect(rules.includes(`(\`${r.id}\`)`), r.id).toBe(true);
+      if (r.unenforced) expect(unenforced.includes(`\`${r.id}\``), `${r.id} is marked unenforced and not printed as such`).toBe(true);
+    }
+    expect(existsSync(join(BOOK, "OVERRIDES.md")), "Dave's ledger, printed").toBe(true);
   });
 });
