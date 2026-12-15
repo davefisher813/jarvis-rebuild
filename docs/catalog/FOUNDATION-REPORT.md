@@ -177,8 +177,9 @@ Each fault below was planted in the real tree, then the real gate was run, then 
 | 15 | The same, with `walls.missed-once` marked unenforced to dodge it | `4 finding(s) on the real book (an unenforced mark cannot excuse what an alive check finds; only Dave can, in his ledger)` | 1 |
 | 16 | The same, with a ledger override written for the test (words: "PLANTED TEST, not Dave's words"), scope `client.today--missed--*` | `gate: passed ... 1 waived by Dave`; the manifest printed `DAVE'S OVERRIDES IN FORCE (2): walls.missed-once on client.today--missed--dark (ledger entry 2, 2026-12-15, scope client.today--missed--*, until 2026-12-16)` | 0 |
 | 17 | The same, with the override already expired | `walls.missed-once: 4 finding(s) on the real book` | 1 |
+| 18 | The ledger rewritten with a fresh genesis, re-sealed so its own chain is valid (run after the commit) | `the ledger as committed at 9fd9fe7b18 is not the start of the ledger now: an entry was edited or taken out` | 1 |
 
-Every plant was reverted, and the test override was removed with the restored file before anything was committed. Each check's own planted faults run inside every gate run.
+Every plant was reverted. The test override was removed with the restored file before anything was committed. Each check's own planted faults run inside every gate run.
 
 **Reverted, the full build passes and stamps the release:**
 
