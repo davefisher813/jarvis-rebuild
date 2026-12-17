@@ -14,23 +14,20 @@
    The roles are the key's own tokens now, one per meaning: done is --good,
    needs you is --warn, late or failed is --sys-red, each with its wash mixed
    from it, so both themes and the Increase Contrast inks follow the app. The
-   focus ring was a raw blue; it is the light theme's --focus-ring (and the
-   accent in dark), the one the rest of the app takes. */
+   focus ring was a raw blue, then a 3px line of --focus-ring. It is the app's one
+   ring now (Dave 2026-12-17, G1): THE FOCUS RING at the foot of
+   jarvis-design-system.css, the teal glow, with no ring of the Hub's own. */
 .hub {
   --hub-money: var(--good); --hub-money-tint: color-mix(in srgb, var(--good) 16%, transparent);
   --hub-waiting: var(--warn); --hub-waiting-tint: color-mix(in srgb, var(--warn) 16%, transparent);
   --hub-error: var(--sys-red); --hub-error-tint: color-mix(in srgb, var(--sys-red) var(--late-wash), transparent);
-  --hub-focus: 3px solid var(--focus-ring, var(--accent));
   background: var(--bg);
   color: var(--tx-1);
   min-height: 100vh;
   min-height: 100dvh;
 }
-/* Section 02: a visible 3px focus ring, offset, on every control. */
-.hub :is(button, [role="button"], [role="tab"], [role="switch"], [role="radio"], input, textarea):focus-visible {
-  outline: var(--hub-focus);
-  outline-offset: 3px;
-}
+/* Section 02: a visible focus ring on every control. The Hub draws none of its own: a focusable tab, switch or radio is a
+   button or carries a tabindex, so the app's one ring reaches it (THE FOCUS RING, jarvis-design-system.css). */
 
 /* ONE FILLED RED PER SCREEN (the house law, and section 02's one primary).
    The light theme paints every .row-act as the solid red capsule; in the Hub

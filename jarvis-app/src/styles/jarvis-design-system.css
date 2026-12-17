@@ -530,6 +530,14 @@
   --check-fill: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0));
   --check-hi: rgba(255,255,255,0.1); --check-hi-blur: 0px;
   --progress-track: rgba(255,255,255,0.08);
+  /* THE FOCUS RING, DARK (Dave 2026-12-17, ruling G1, spec Appendix H.1). Measured from his photo of a dark text field: a
+     solid teal ring, a soft glow just inside it, a very faint one just outside. The ring is #2FD3BD, measured on the
+     live grounds: 9.30:1 on the page, 9.00 on a card, 7.86 on a sheet and 6.84 on the raised step. Dark used to carry no
+     ring at all. The three tokens are the whole spec, so every one of
+     his apps can copy the same lines; the rule that wears them is THE FOCUS RING at the foot of this file. */
+  --focus-ring: #2FD3BD;
+  --focus-glow-in: rgba(47,211,189,0.35);
+  --focus-glow-out: rgba(47,211,189,0.18);
   color-scheme: dark;
 }
 
@@ -598,7 +606,14 @@
   --chrome-bg: #FFFFFF; /* white: tab bar, top bars, sheets, modals, menus (Dave 2026-10-05) */
   --chrome-hairline: rgba(80,55,30,0.08);
   --ctl-outline: #7A7068;
-  --focus-ring: #1F1A16;
+  /* THE FOCUS RING, LIGHT (Dave 2026-12-17, G1). The same hue as dark, darkened so it reads on white: #1D8B7C measures, on
+     the live grounds, 4.17:1 on white (a card, the chrome), 3.87 on the cream page, 3.61 on the well and 3.33 on the raised
+     step, all over the 3:1 non-text bar (WCAG 1.4.11). The dark ring colour on white would only reach 1.88:1, so it
+     cannot be reused here. DERIVED, not measured: Dave only photographed dark. It replaces the old
+     near-black #1F1A16. */
+  --focus-ring: #1D8B7C;
+  --focus-glow-in: rgba(29,139,124,0.35);
+  --focus-glow-out: rgba(29,139,124,0.18);
   /* The hairline serves INPUTS; cards drop their border entirely (border
      plus shadow was the mud) and let elevation do the separating. */
   --card-bd: rgba(80,55,30,0.08); --divider: #E6DED2;
@@ -958,7 +973,8 @@ html[data-theme="light"], html[data-theme="light"] body { background-color: var(
    focused field with a hint in it read as already filled. --tx-quiet is the catalog's one quieter ink (dark 62% cream,
    light the secondary grey), and it clears 4.5:1 on the field in both. */
 .input::placeholder { color: var(--tx-quiet); }
-.input:focus, .input.focused { border-color: var(--tint); border-width: 2px; padding: 0 calc(var(--s-3) - 1px); }
+/* No second focus indicator (G1, Dave 2026-12-17: the teal ring is the only one; "Not that other shit"). The red 2px focus border that
+   lived here sat inside the ring. The ring is drawn by THE FOCUS RING block at the foot of this file. */
 .input.error { border-color: var(--sys-red); border-width: 2px; padding: 0 calc(var(--s-3) - 1px); }
 .input.disabled { background: var(--press-1); color: var(--tx-2); pointer-events: none; }
 .input-label { font-size: var(--t-meta); font-weight: var(--w-semi); color: var(--tx-1); margin-bottom: var(--s-1h); display: flex; gap: var(--s-1); }
@@ -1048,7 +1064,7 @@ button:disabled, .btn:disabled { opacity: 0.38; cursor: default; }
 
 /* SEARCH / CHIPS */
 .search-bar { display: flex; align-items: center; gap: var(--s-2); background: var(--press-3); border: 2px solid transparent; border-radius: var(--r-field); padding: var(--s-1h) var(--s-3); min-height: var(--tap-min); }
-.search-bar:focus-within { border-color: var(--accent); }
+/* The search bar's ring is drawn on the bar, never on the bare input inside it (THE FOCUS RING block, foot of this file). */
 .search-bar input { background: transparent; border: 0; outline: none; flex: 1; font-size: var(--t-h3); color: var(--tx-1); font-family: var(--f); }
 .search-bar input::placeholder { color: var(--tx-quiet); }
 .chip { background: var(--press-3); color: var(--tx-2); min-height: 28px; padding: 0 var(--s-3); border-radius: var(--r-pill); font-size: var(--t-meta); font-weight: var(--w-medium); display: inline-flex; align-items: center; gap: var(--s-1); }
@@ -1427,4 +1443,57 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
   }
   html:not([data-motion="reduce"]) .card[role="button"] { transition: scale var(--dur-press) var(--ease-press), box-shadow var(--dur-normal) var(--ease-out); }
   html:not([data-motion="reduce"]) .card[role="button"]:active { scale: 0.985; box-shadow: var(--shadow-float); }
+}
+
+/* ============================================================
+   THE FOCUS RING (Dave 2026-12-17, ruling G1; spec: docs/catalog/HAiGEN-build-ready-catalog.md Appendix H.1).
+   His photo of a dark text field with a teal outline: "And THIS is how things should be outlined ... I want that for
+   all my apps ... Not that other shit that looks awful." One look, every focusable control on keyboard focus and every
+   text field while it is focused: a 2px solid teal ring, a soft glow just inside it, a faint one 1px outside.
+
+   TWO RULES, ON PURPOSE. The ring is an outline, so it can never lose to a control's own box-shadow (the glass buttons,
+   the capsules and the cards each draw one at a higher specificity, and a ring made of box-shadow would have vanished
+   from every one of them). The glows are a box-shadow at the lowest specificity there is, in the first stylesheet the
+   app loads: it fills in where nothing else paints a shadow and never replaces one a control already has ("add the focus
+   shadows to it, do not replace it", H.1). The outer glow is drawn as a 1px ring at 18% (0 0 0 3px, under the 2px
+   outline), not as a blurred shadow: it is the same band the photo shows, and it is the form the one-shadow law in
+   laws/warmPalette admits.
+
+   [tabindex="-1"] is left out: it is focused by code (a sheet taking focus on open), is not in the tab order, and a ring
+   round a whole sheet is not a control showing where the keyboard is. A document's own writing surfaces are
+   contenteditable, not fields, and keep their caret and their line mark (components.css, "a document looks like a form").
+   ============================================================ */
+:is(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+:is(input, textarea, select):focus {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 0 !important;
+}
+:where(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+:where(input, textarea, select):focus {
+  box-shadow: inset 0 0 3px 1px var(--focus-glow-in), 0 0 0 3px var(--focus-glow-out);
+}
+/* Forced colours (Windows high contrast and the like): the system draws its own focus colour and removes shadows, so the
+   ring takes the system's Highlight and the glow steps out of the way. */
+@media (forced-colors: active) {
+  :is(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+  :is(input, textarea, select):focus {
+    outline: 2px solid Highlight !important;
+    box-shadow: none;
+  }
+}
+
+/* The search bar is a frame round a bare input. The ring belongs on the frame (the shape the eye reads as the field), so
+   the bar takes it while its input is focused and the input inside draws none. Beats the general rule on specificity and
+   on source order; both of its declarations are !important, so these are too. */
+.search-bar:has(input:focus) {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 0 !important;
+  box-shadow: inset 0 0 3px 1px var(--focus-glow-in), 0 0 0 3px var(--focus-glow-out);
+}
+html .search-bar input:focus:focus-visible, html .search-bar input:focus {
+  outline: none !important;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .search-bar:has(input:focus) { outline-color: Highlight !important; box-shadow: none; }
 }
