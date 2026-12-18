@@ -538,6 +538,19 @@
   --focus-ring: #2FD3BD;
   --focus-glow-in: rgba(47,211,189,0.35);
   --focus-glow-out: rgba(47,211,189,0.18);
+  /* HAiGEN P1, THE COLOUR ROLES THE LIVE APP HAD NO NAME FOR, AND THE FAMILIES (catalog 3.7 "Colors", 3.10; Dave's picks, 2026-12-17).
+     ADDITIVE: no existing token moved. Nothing reads these yet; P2 and later components do. Contrast measured on this theme's live
+     grounds (page, card, raised): every ink 5.7:1 or better, every status ink on its wash 6.1:1 or better.
+     Not here, on purpose: the neutral pairs (bg, surface, ink, mute, line, track, nav) and action, good, warn, bad. They are held by
+     H2, H3 and laws/warmPalette + colourKey, and the workout renders draw them warm. See docs/catalog/P1-BUILD-STATE.md. */
+  --role-link: #91BCFF;  --role-best: #FFE082;  --role-asked: #B1C6DF;  --role-done: #FFFFFF;
+  --fam-time: #88B3FF;  --fam-time-wash: #132649;
+  --fam-training: #51DCE6;  --fam-training-wash: #073238;
+  --fam-people: #C5A2FF;  --fam-people-wash: #2E1D48;
+  --fam-work: #FF93C9;  --fam-work-wash: #40172D;
+  --fam-money: #72DF9A;  --fam-money-wash: #103320;
+  --fam-shared: #FFFFFF;  --fam-shared-wash: #202020;
+  --status-review-wash: #39260C;  --status-error-wash: #401523;  --status-best-wash: #382B12;
   color-scheme: dark;
 }
 
@@ -614,6 +627,19 @@
   --focus-ring: #1D8B7C;
   --focus-glow-in: rgba(29,139,124,0.35);
   --focus-glow-out: rgba(29,139,124,0.18);
+  /* HAiGEN P1, THE COLOUR ROLES THE LIVE APP HAD NO NAME FOR, AND THE FAMILIES (catalog 3.7 "Colors", 3.10; Dave's picks, 2026-12-17).
+     ADDITIVE: no existing token moved. Nothing reads these yet; P2 and later components do. Contrast measured on this theme's live
+     grounds (page, card, raised): every ink 5.7:1 or better, every status ink on its wash 6.1:1 or better.
+     Not here, on purpose: the neutral pairs (bg, surface, ink, mute, line, track, nav) and action, good, warn, bad. They are held by
+     H2, H3 and laws/warmPalette + colourKey, and the workout renders draw them warm. See docs/catalog/P1-BUILD-STATE.md. */
+  --role-link: #124AB2;  --role-best: #705400;  --role-asked: #415877;  --role-done: #101010;
+  --fam-time: #1649C6;  --fam-time-wash: #E6EFFF;
+  --fam-training: #006775;  --fam-training-wash: #DBF6F8;
+  --fam-people: #6937B5;  --fam-people-wash: #F0E8FF;
+  --fam-work: #A31D66;  --fam-work-wash: #FCE5F1;
+  --fam-money: #12643B;  --fam-money-wash: #DFF5E7;
+  --fam-shared: #151515;  --fam-shared-wash: #F3F3F3;
+  --status-review-wash: #FFF0D6;  --status-error-wash: #FFE7ED;  --status-best-wash: #FFF3D1;
   /* The hairline serves INPUTS; cards drop their border entirely (border
      plus shadow was the mud) and let elevation do the separating. */
   --card-bd: rgba(80,55,30,0.08); --divider: #E6DED2;
@@ -1481,6 +1507,12 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
     box-shadow: none;
   }
 }
+
+/* ROOM FOR THE RING WHERE THE KEYBOARD SCROLLS. The ring is painted outside the box, and a control the browser scrolls into view lands
+   flush with its scroller's edge, which cuts the ring on that side (tools/visual-audit.mjs FOCUS=1: "is still 3px outside its scroller
+   after focus", 18 rows on Today alone). scroll-padding changes no layout: it only tells the browser how much clearance to leave when it
+   scrolls something into view, so the ring and its glow are whole. */
+:where(*) { scroll-padding: var(--s-1h); }
 
 /* The search bar is a frame round a bare input. The ring belongs on the frame (the shape the eye reads as the field), so
    the bar takes it while its input is focused and the input inside draws none. Beats the general rule on specificity and
