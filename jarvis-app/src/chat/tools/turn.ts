@@ -32,6 +32,11 @@ export interface TurnResult {
   ended: "answered" | "cap" | "empty";
 }
 
+/** Explicit user requests use the same validation and proposal store as model calls. */
+export function proposeInboxTask(text: string, deps: TurnDeps["dispatch"]) {
+  return dispatch({ id: "local_inbox", name: "create_task", input: { text } }, { ...deps, budget: newBudget() });
+}
+
 export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise<TurnResult> {
   const messages: AIMessage[] = [...history];
   const outcomes: Outcome[] = [];

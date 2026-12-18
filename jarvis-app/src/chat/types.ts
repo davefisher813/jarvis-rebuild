@@ -12,6 +12,7 @@ export interface ChatProvenance {
   // "error" marks a turn that failed (the AI could not answer, a draft was not written). It is shown, and it is never sent back to
   // the model as if it were part of the conversation.
   kind: "records" | "ai" | "action" | "error";
+  operation?: { id: string; tool: "create_task" | "update_task" | "capture_decision"; state: "saved" | "undone" };
   refs?: { kind: string; id: string; label: string }[];
 }
 

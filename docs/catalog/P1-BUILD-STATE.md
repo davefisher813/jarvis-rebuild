@@ -1,7 +1,15 @@
 # HAiGEN P1 build state
 
-Branch: `claude/wonderful-mendel-kvxp7e`. Spec: `docs/catalog/HAiGEN-build-ready-catalog.md` (Revision 2, ee7aac1).
+Branch: `claude/wonderful-mendel-kvxp7e`. Spec: `docs/catalog/HAiGEN-build-ready-catalog.md` (Revision 3 over the preserved Revision 2).
 This file is the resume point. Update it in the same commit as every step.
+
+## 2026-12-18 • AI core handoff from 9418be9
+
+Work branch `astra/haigen-core-9418be9`. Read Revision 3 and AI-CORE-PLAN.md first. The Stack in today/TodayPage.tsx and all twelve rulings stand. Earlier screen sequencing below is historical.
+
+Step 1 runs in ChatFlow with the existing chat_tools_v1 flag enabled. Speak or type “Add a task to my inbox to call Henry”, send, review and approve. “What did you handle today?” reads recent structured tool card outcomes from this user’s retained chat. The toast can reverse the action. Tests use simulated recording and transcription. A complete phone check and full branch CI remain with Alfred.
+
+Next build common authority and durable operation records before delegating writes. Preserve the required approval tap pending Dave’s ruling on eligible actions. The current receipt and change are separate writes. Clear Chat deletes receipts. See the plan for permission cadence, retention questions and pending P1 reviews.
 
 ## How to resume
 

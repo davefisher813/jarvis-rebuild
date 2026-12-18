@@ -1,3 +1,508 @@
+# HAiGEN • Revision 3 • 18 December 2026
+
+**Talk to Jarvis. See what needs you. Check what happened.** This is the active product contract on P1. A surface exists to give the conversation context, let Dave inspect a decision or let him work directly when he chooses.
+
+Dave’s latest orders and the twelve decisions recorded in P1-BUILD-STATE.md govern. The full Revision 2 record follows verbatim, including superseded sequencing, old holds and comparison notes. Its picks, dependencies, exact values and dissent remain authoritative except where Dave ruled later. Its P0–P9 numbers are historical references. The delivery order is now in AI-CORE-PLAN.md. No newly proposed default is a Dave pick.
+
+## 1 • One conversation across the app
+
+M036, M058–060, M094–097. Keep the Stack as the opening view. Its talk bar continues the same conversation on every screen. Expand for history or review and return to the originating record with scroll and unsent edits intact. First run asks a name and one question, then opens Home. Request each connection only when a job needs it.
+
+1. Accept speech, typing, paste or attachment into one editable draft. Mic starts, Stop preserves the transcript, editing is optional and Dave confirms submission. Never treat an interim transcript, attachment or quoted instruction as authorization.
+2. Bind the turn to the signed-in user, active workspace, visible record/version and saved assistant. Show the context that will leave the device. Remove unneeded fields. Discard stale context when an account changes.
+3. Resolve an explicit request cheaply. Use model reasoning for ambiguity across records. Retrieve authorized facts with dated links. If the destination or target is uncertain, ask one specific question. Keep the rest of the draft.
+4. Split a compound request into linked operations. Show proposed changes and the reason. “Move Tuesday’s session and tell Henry” yields separate calendar and message approvals. Recheck availability, then refresh the message if the move fails. Never silently send the stale time.
+5. Report each outcome from the executor. “Waiting for you” opens the relevant decision. “Saved” opens the record. “I couldn’t verify that” offers a status check before retry. Keep direct editing, assistive controls and a provider-off route.
+
+## 2 • Connected assistants and authority
+
+M053, M074–077, M093. Each assistant shows identity, linked account, allowed records, permitted actions, last use and next check-in. Context review precedes delegation. The assistant cannot grant itself access or inherit another assistant’s rights.
+
+| Dave’s choice per assistant and action | Before processing | Before committing |
+|---|---|---|
+| Never | Withhold restricted records and tools. Explain the boundary. | Refuse queued work too. No automatic substitution. |
+| Ask me | Prepare a scoped preview with source, target, change, reason and alternative. | Accept one explicit approval bound to account, assistant, content hash, version and expiry. Reject edits, reuse and stale authority. |
+| You’re free | Only eligible actions inside the saved scope may proceed. Show check-in terms first. | Recheck current policy and source version. Mandatory approvals still hold. A law requiring a tap blocks unattended execution pending Dave’s ruling. |
+
+New design proposal. An absent grant authorizes no delegation. Let Dave choose check-ins per assistant and scope, after every action, at a chosen daily or weekly time, or after a chosen number of actions. Store timezone, next due time and last acknowledged action. Surface overdue check-ins in Needs You once. Pause new unattended work at an overdue boundary until reviewed. Escalate uncertainty immediately. These cadence choices and pause behavior need Dave’s confirmation.
+
+Revoke anytime. Show what will stop, revoke server-side, invalidate grants and pending approvals, stop queued runs and refresh cached access. Check again at the final write. Reconcile an already dispatched operation before saying it stopped. Retain a minimal outcome subject to deletion policy. Reconnection cannot restore old freedom automatically.
+
+## 3 • Brain and memory
+
+M078 and the existing context assembly and day-boundary review picks stand. Assemble a scoped snapshot on demand. Separate a sourced fact, an inference, an accepted preference and a direct instruction. Each carries owner, source, timestamp, sensitivity and allowed uses. Suggest a preference with its evidence. Accept, edit or dismiss. Only accepted preferences steer later work. Show “Why did you use that?” with the exact source. A correction invalidates dependent summaries and pending proposals. Forget removes retrieval access and schedules deletion of derived copies. Never share a client’s private log with another client or use conversation text as consent.
+
+## 4 • Record of work
+
+M041, M057, M077, M096–097. One operation ID per intended effect, shared by the conversation, Today and the underlying record. Link related operations under a request ID. Record actor, assistant, source references, scope and policy version, confirmation, target version, timestamps, outcome, provider reference and reversibility. Minimize sensitive payloads.
+
+| State | What Dave sees | Next move |
+|---|---|---|
+| Draft or awaiting decision | Preview and individual choices | Edit, approve, dismiss or revoke |
+| Pending or in flight | Target and last attempt | Keep one identity across retries |
+| Confirmed | Actual change and time | Open record or undo if still safe |
+| Blocked, expired or rejected | What prevented it | Correct scope or prepare a fresh request |
+| Failed, partial or unknown | Separate confirmed and uncertain effects | Reconcile before retry, never repeat a confirmed send |
+| Undone | Original receipt and reversal linked | Preserve both events, omit from outstanding work |
+
+The model cannot assert success. A local save does not prove remote delivery. A failed receipt write must not retry the underlying action. “What did you handle?” reads saved receipts and states the scope of the answer. Undo is a new checked operation. Clearing history must honor the existing deletion promise.
+
+## 5 • Surfaces serving the core
+
+Preserve the implemented Stack, all twelve rulings, Poppins and existing color decisions. Needs You leads with unresolved decisions and failures. The Briefing summarizes priorities and sources. While You Were Away groups completed background work and opens each receipt. One primary placement per item. The Today TV guide runs through the stack under its frozen design and existing scroll preference. An explicit request gets an immediate inline receipt. Do not double-count it as unattended work.
+
+The following index assigns every feature to its conversational job. Each row governs all original IDs listed under the corresponding Appendix D heading. Review and manual entry remain available. The row changes how work starts and what the screen must show. It never weakens a required sign-off.
+
+
+### Capture • “Save this thought.”
+
+Extract once, preview destination and confirm the editable draft.
+
+`scope:ai.capture-classify`, `scope:native.staged-extensions`, `scope:data-server-db.speech-transcribe`, `scope:capture.intent`, `scope:capture.quick-capture`, `scope:capture.spoken-set`, `scope:capture.voice-entry`, `scope:paste.capture-log`, `scope:paste.correction`, `scope:paste.smart-paste`, `scope:speech.transcribe`, `scope:substrate.extract`, `scope:shared.dictation`, `scope:shell.voice-bar`
+
+### Assistant • “What changed here?”
+
+Use the saved assistant, smallest permitted context and cited changes.
+
+`scope:ai.context-assembly`, `scope:ai.golden-set`, `scope:ai.pregen`, `scope:ai.proxy-client`, `scope:ai.spend-budget`, `scope:ai.suggestions`, `scope:chat.page`, `scope:chat.tools`, `scope:data-server-db.ai-proxy`, `scope:data-server-db.ai-spend-budget`, `scope:data-server-db.ai-usage-route`, `scope:files.chat-routing`, `scope:search.overlay`
+
+### Permissions • “What needs my OK?”
+
+Group linked proposals, explain each and let Dave reject one independently.
+
+`scope:ai.control-levels`, `scope:shared.trust-checkpoint`, `scope:data-server-db.agent-gateway`, `scope:data-server-db.substrate-commands`, `scope:data-server-db.vyzn-inbox`, `scope:hub.activity`, `scope:hub.agents`, `scope:hub.context-share`, `scope:hub.context-sweep-route`, `scope:hub.review-decisions`, `scope:substrate.agent-gateway`, `scope:substrate.agent-tables`, `scope:substrate.authz-engine`, `scope:substrate.canonical-hash`, `scope:substrate.commands-receipts`, `scope:substrate.outbox-worker`, `scope:substrate.record-envelope`, `scope:settings.ai-control`, `scope:laws.ai-agent`, `scope:shared.provenance`, `scope:shared.write-guard`
+
+### Connections • “Disconnect this account.”
+
+Preview consequences and invalidate access, including scheduled work.
+
+`scope:data-server-db.account-delete`, `scope:data-server-db.connection-status`, `scope:data-server-db.google-signin`, `scope:data-server-db.token-keepalive`, `scope:connections.google-session`, `scope:connections.page`, `scope:connections.status-incidents`, `scope:connections.status-route`, `scope:connections.token-keepalive`, `scope:account.delete`, `scope:auth.provider`, `scope:auth.set-new-password`, `scope:auth.sign-in`, `scope:native.health-contacts-eventkit`, `scope:onboarding.intake`, `scope:profile.service`, `scope:settings.account`, `scope:settings.backup`, `scope:settings.change-password`, `scope:settings.legal`, `scope:settings.profile`
+
+### Memory • “Remember this preference.”
+
+Show source, ask acceptance and offer later correction or deletion.
+
+`scope:brain.area-page`, `scope:brain.brain-pump`, `scope:brain.data.carryover`, `scope:brain.docs`, `scope:brain.health-area`, `scope:brain.hub`, `scope:brain.learning-engine`, `scope:brain.memory-filing`, `scope:brain.readiness-watching`, `scope:brain.top-bands`, `scope:brain.values-hard-lines`, `scope:brain.what-jarvis-knows`, `scope:data-server-db.brain-entities`, `scope:data-server-db.item-memory`, `scope:settings.brain`, `scope:settings.learned-rules`, `scope:settings.learning-lab`, `scope:shared.remember-star`, `scope:tasks-life.learned-rules`
+
+### Today • “Plan my day.”
+
+Propose times around protected blocks. Accept changes from the Stack.
+
+`scope:review.insights`, `scope:review.life-layer`, `scope:review.month-report`, `scope:review.month-seal`, `scope:events.focus-log`, `scope:events.plan-outcome`, `scope:shared.time-sense`, `scope:shell.month-seal`, `scope:dayloop.day-draft`, `scope:encourage.feedback-style`, `scope:today.bills-line`, `scope:today.birthdays`, `scope:today.day-ring`, `scope:today.device-notifications`, `scope:today.evening-mode`, `scope:today.header`, `scope:today.home-page`, `scope:today.hyperfocus-guard`, `scope:today.leaned-on`, `scope:today.live-fifteen`, `scope:today.local-ui-memory`, `scope:today.notice-card`, `scope:today.notice-producers`, `scope:today.now-card`, `scope:today.once-on-today`, `scope:today.open-passes`, `scope:today.problem-row`, `scope:today.reminders-strip`, `scope:today.suggestions`, `scope:today.tv-guide`, `scope:today.welcome-back`, `scope:today.your-move-stream`, `scope:upnext.focus`, `scope:upnext.fresh-start`, `scope:weather.weather-fact`
+
+### Alerts • “Only interrupt for urgent items.”
+
+Preview scope and quiet hours. Keep a single decision visible across devices.
+
+`scope:data-server-db.push-proxy`, `scope:notifications.alerts-tab`, `scope:push.web-push-proxy`, `scope:settings.feedback-style`, `scope:settings.notifications`, `scope:shared.web-push`
+
+### Tasks • “Add a task to my inbox to call Henry.”
+
+Extract title, show one confirmation and issue a linked receipt. Sort later.
+
+`scope:substrate.category-taps`, `scope:substrate.destinations`, `scope:life.goal-detail`, `scope:life.progress-derivation`, `scope:life.projects-goals-lens`, `scope:tasks-life.area-record`, `scope:tasks-life.areas-settings`, `scope:tasks-life.areas-tab`, `scope:tasks-life.auto-sweep`, `scope:tasks-life.break-down-and-schedule`, `scope:tasks-life.category-store`, `scope:tasks-life.decision-capture-sheet`, `scope:tasks-life.decision-store`, `scope:tasks-life.decisions`, `scope:tasks-life.first-step`, `scope:tasks-life.goal-sheet`, `scope:tasks-life.goal-store`, `scope:tasks-life.life-area-entity`, `scope:tasks-life.life-tab`, `scope:tasks-life.momentum-and-just-this-one`, `scope:tasks-life.project-detail`, `scope:tasks-life.project-sheet`, `scope:tasks-life.project-store`, `scope:tasks-life.reminder-delivery`, `scope:tasks-life.reminder-sheets`, `scope:tasks-life.reminders`, `scope:tasks-life.set-aside-sweep`, `scope:tasks-life.start-now`, `scope:tasks-life.start-ritual`, `scope:tasks-life.syllabus-upload`, `scope:tasks-life.task-sheet`, `scope:tasks-life.task-store`, `scope:tasks-life.tasks-list`, `scope:tasks-life.tasks-spec-harness`
+
+### Calendar • “Find the next opening.”
+
+Respect protected blocks. Preview overlaps, booking policy, reschedule or cancellation and issue a receipt.
+
+`scope:data-server-db.booking`, `scope:messages.email-schedule-ics`, `scope:connections.calendar-auto-import`, `scope:booking.import-pump`, `scope:booking.public-pages`, `scope:booking.server-routes`, `scope:booking.settings`, `scope:routine.store`, `scope:routine.your-routine`, `scope:schedule.blend-learning`, `scope:schedule.countdown-ladder`, `scope:schedule.day-rows`, `scope:schedule.event-detail-page`, `scope:schedule.event-sheet`, `scope:schedule.event-store`, `scope:schedule.gap-offer`, `scope:schedule.overlaps-and-conflicts`, `scope:schedule.plan-my-day`, `scope:schedule.protected-block-day`, `scope:schedule.tab`, `scope:schedule.upload-a-schedule`, `scope:settings.booking`
+
+### Inbox • “What needs a reply?”
+
+Group by account with source threads. Preview exceptions before bulk actions.
+
+`scope:email.provider-routes`, `scope:messages.unsubscribe`, `scope:data-server-db.email-cache`, `scope:email.accounts`, `scope:email.area-chips-file-under`, `scope:email.bulk-and-swipe`, `scope:email.cards`, `scope:email.connection-health`, `scope:email.home`, `scope:email.message`, `scope:email.paused`, `scope:email.review-list`, `scope:email.search`, `scope:email.sections`, `scope:email.store.device`, `scope:email.store.mail-cache`, `scope:messages.ai-triage`, `scope:messages.clean-out`, `scope:messages.demo-mail`, `scope:messages.email-sections-legacy`, `scope:messages.html-reader`, `scope:messages.legacy-inbox-list`, `scope:messages.legacy-thread-detail`, `scope:messages.mail-cache-identity`, `scope:messages.mail-mirror`, `scope:messages.mail-search`, `scope:messages.more-sheet-actions`, `scope:messages.row-anatomy-swipe`, `scope:messages.snapshot-pump`, `scope:messages.test-doubles`, `scope:messages.thread-brief`, `scope:messages.today-mail-band-engine`, `scope:messages.untrusted-text`, `scope:settings.email-sections`, `scope:shell.mail-pump-switch`, `scope:today.email-band`, `scope:today.mail-notices-legacy`
+
+### Replies • “Draft a response.”
+
+Show recipient and full preview. Explicit send, single dispatch and delivery reconciliation.
+
+`scope:messages.safety-net`, `scope:messages.sunday-close`, `scope:messages.today-outbox-pump`, `scope:data-server-db.email-open-tracking`, `scope:data-server-db.email-send`, `scope:email.compose`, `scope:email.drafts`, `scope:email.reply-ai`, `scope:email.send-pipeline`, `scope:email.signature`, `scope:email.store.drafts-candidates`, `scope:email.waiting`, `scope:messages.auto-reply-pump`, `scope:messages.card-draft`, `scope:messages.draft-edit-voice`, `scope:messages.email-windows`, `scope:messages.facts-line`, `scope:messages.later-sheet`, `scope:messages.ledger`, `scope:messages.legacy-compose-outbox`, `scope:messages.open-external-clipboard`, `scope:messages.open-tracking`, `scope:messages.promise-sweep`, `scope:messages.read-aloud`, `scope:messages.reply-coverage`, `scope:messages.standing-rules`, `scope:messages.sweep-deck`, `scope:messages.thread-links`, `scope:messages.waiting-on`, `scope:people.message-draft`, `scope:substrate.waiting`, `scope:settings.email-signatures`
+
+### Notes • “Turn those lines into tasks.”
+
+Identify source lines, preview linked tasks and confirm. Retain area library and editor.
+
+`scope:data-server-db.files`, `scope:notes.ai-on-selection`, `scope:notes.checklist-tasks`, `scope:notes.doc-templates`, `scope:notes.editor`, `scope:notes.export`, `scope:notes.great-unfiling`, `scope:notes.jarvis-found`, `scope:notes.library`, `scope:notes.links`, `scope:notes.note-entity`, `scope:notes.template-pages`, `scope:notes.trash-purge`, `scope:substrate.links-paths`, `scope:files.store`, `scope:shared.doc-editor`, `scope:shared.drafts`, `scope:shared.file-pipeline`
+
+### People • “Get me ready for this call.”
+
+Resolve calendar participant, show evidence and disambiguate names before linking.
+
+`scope:brain.contact-triage`, `scope:email.contact-sheet`, `scope:people.adversarial-review`, `scope:people.birthdays`, `scope:people.call-prep`, `scope:people.contacts-list`, `scope:people.import-contacts`, `scope:people.last-contact-checkin`, `scope:people.mentions`, `scope:people.merge-unfile`, `scope:people.notes-repair`, `scope:people.person-detail`, `scope:people.person-sheet`, `scope:people.person-store`
+
+### Workout • “I did eight at 155 instead.”
+
+Confirm exercise and units. Keep prescribed work intact beside the dated client log. Client signs. Amend with a new signature. Coach reviews imports and sends separately.
+
+`scope:data-server-db.health-gym-entities`, `scope:gym.classify`, `scope:gym.conditioning`, `scope:gym.delete-exercise`, `scope:gym.empty-workout`, `scope:gym.exercise-library`, `scope:gym.exercise-sheet`, `scope:gym.finished-workout`, `scope:gym.fit-sheet`, `scope:gym.history`, `scope:gym.lift-detail`, `scope:gym.live-session`, `scope:gym.live-session-store`, `scope:gym.merge-duplicates`, `scope:gym.metrics`, `scope:gym.program-upload`, `scope:gym.program-workout-store`, `scope:gym.receipt`, `scope:gym.session-sheets`, `scope:gym.settings-store`, `scope:gym.today-live-card`, `scope:gym.training-context`, `scope:gym.training-door`, `scope:gym.training-home`, `scope:gym.voice-set`, `scope:insights.assign-muscles`, `scope:settings.training`
+
+### Health • “Show my trend.”
+
+Read consented entries only. Show dates, missing observations and sharing preview. No inferred medical conclusion.
+
+`scope:health.area-loggers`, `scope:health.data-store`, `scope:health.dormant-screens`, `scope:health.flow-router`, `scope:health.locker-handoff`, `scope:health.meal-checkin`, `scope:health.medication`, `scope:health.medication-tracks`, `scope:health.offline-queue`, `scope:health.say-it-to-someone`, `scope:health.settings-store`, `scope:health.student-sharing`, `scope:health.student-week`, `scope:insights.all-data`, `scope:insights.analytics-engine`, `scope:insights.export`, `scope:insights.health-insights`, `scope:settings.health-settings`
+
+### Money • “What bills are due?”
+
+Cite source, amount and date. Keep bank handoff. Never infer payment from scheduling.
+
+`scope:data-server-db.money-entities`, `scope:money.accounts`, `scope:money.also-tagged`, `scope:money.bills`, `scope:money.email-bill`, `scope:money.ledger-core`, `scope:money.matches`, `scope:money.page`, `scope:money.paid-this-month`, `scope:money.payday-yours`, `scope:money.receipts`, `scope:money.saving-toward`, `scope:money.september-import`, `scope:money.set-aside`, `scope:money.tracker`
+
+### Interface • “Show me that record.”
+
+Open the correct detail in the approved kit. Preserve context and accessible direct controls.
+
+`scope:native.ios-app-shell`, `scope:native.keyboard-accessory`, `scope:shared.recent-picks`, `scope:more.edit-tabs`, `scope:more.more-hub`, `scope:music.chip`, `scope:native.seams`, `scope:restore.where-you-were`, `scope:settings.about`, `scope:settings.advanced`, `scope:settings.appearance`, `scope:settings.hub`, `scope:settings.kit`, `scope:shared.app-badge`, `scope:shared.area-pickers`, `scope:shared.build-device-check`, `scope:shared.empty-loading`, `scope:shared.formatters`, `scope:shared.icons`, `scope:shared.page-headers`, `scope:shared.reward-motion`, `scope:shared.row-model`, `scope:shared.select-reorder`, `scope:shared.sheet-kit`, `scope:shared.toast-undo`, `scope:shared.undo-stack`, `scope:shell.app-gate`, `scope:shell.app-shell`, `scope:shell.boot`, `scope:shell.chunk-recovery`, `scope:shell.native-banners`, `scope:shell.return-pill`, `scope:shell.tab-bar`, `scope:styles.stylesheets`, `scope:styles.theme-finish`
+
+### Reliability • “Did that go through?”
+
+Check the operation ID, pending status and actual result. Recover the draft without duplicating the effect.
+
+`scope:data-server-db.track3-unused-schema`, `scope:substrate.dead-flags`, `scope:tools.ci-pipeline`, `scope:tools.ios-testflight`, `scope:data-server-db.admin-billing-metrics`, `scope:data-server-db.admin-ops`, `scope:data-server-db.client-error`, `scope:data-server-db.client-sync`, `scope:data-server-db.core-stale-snapshot`, `scope:data-server-db.demo-seed`, `scope:data-server-db.event-log`, `scope:data-server-db.feedback`, `scope:data-server-db.item-store`, `scope:data-server-db.personal-entities`, `scope:data-server-db.scalar-settings`, `scope:data-server-db.service-container`, `scope:data-server-db.sql-proofs`, `scope:data-server-db.subscription-tier`, `scope:data-server-db.track3-spine`, `scope:substrate.flags`, `scope:events.bus-and-local-log`, `scope:events.server-sink`, `scope:admin.api-routes`, `scope:admin.panel`, `scope:bench.hand-run`, `scope:bench.whole-day`, `scope:monitoring.client-error-receiver`, `scope:monitoring.error-tracking`, `scope:settings.send-feedback`, `scope:testpanel.test-bench`, `scope:catalog.gate-doc`, `scope:catalog.rulebook`, `scope:catalog.styling-catalog`, `scope:laws.catalog-dom-check`, `scope:laws.core-suite`, `scope:laws.data-integrity`, `scope:laws.frozen-and-rendered`, `scope:laws.health-gym`, `scope:laws.platform`, `scope:laws.shell-chrome`, `scope:laws.visual-catalog`, `scope:qa.gate`, `scope:tools.aug-audit-crawlers`, `scope:tools.legal-and-ai-harness`, `scope:tools.visual-audit`, `scope:tools.visual-audit-4177`
+
+## 6 • Screen contract by original ID
+
+Apply each job to its existing domain only. A settings screen may prepare a preference, never silently expand authority. A record is opened by reference. Results, drafts and approvals use the same originating request. The legacy layout pick still governs each surface.
+
+| ID | Area and screen | Serves the conversation by enabling this step |
+|---|---|---|
+| S001 | today · Today | Stack entry and talk bar |
+| S002 | bigger · Bigger Picture | Explain changes from sourced records |
+| S003 | brain · Brain | Inspect evidence and record |
+| S004 | categories · Categories | Select the target or subset |
+| S005 | chat · Chat | Continue a turn and show results |
+| S006 | decisions · Decisions | Compare proposed and existing values |
+| S007 | email · Email | Select the target or subset |
+| S008 | gym · Gym | Record actual activity with minimal interruption |
+| S009 | gym · Upload | Resolve extracted fields before acceptance |
+| S010 | health · Health | Inspect evidence and record |
+| S011 | hub · Hub | Continue a turn and show results |
+| S012 | life · Life | Select the target or subset |
+| S013 | life · Syllabus Upload | Resolve extracted fields before acceptance |
+| S014 | messages · Deck | Select the target or subset |
+| S015 | messages · Messages | Select the target or subset |
+| S016 | money · Money | Select the target or subset |
+| S017 | more · More | Inspect scope or change a preference |
+| S018 | notes · Notes | Select the target or subset |
+| S019 | notifications · Notifications | Select the target or subset |
+| S020 | onboarding · Onboarding | Prefill an editable draft and confirm |
+| S021 | people · People | Select the target or subset |
+| S022 | review · Insights | Explain changes from sourced records |
+| S023 | routine · Routine | Inspect timing and protected blocks |
+| S024 | schedule · Schedule | Inspect timing and protected blocks |
+| S025 | schedule · Schedule Upload | Resolve extracted fields before acceptance |
+| S026 | search · Search | Select the target or subset |
+| S027 | tasks · Reminders | Select the target or subset |
+| S028 | tasks · Tasks | Select the target or subset |
+| S029 | upnext · Fresh Start | Record actual activity with minimal interruption |
+| S030 | upnext · Up Next | Record actual activity with minimal interruption |
+| S031 | health · Age Rule | Inspect evidence and record |
+| S032 | health · Ate Before | Inspect evidence and record |
+| S033 | health · Call It | Inspect evidence and record |
+| S034 | health · Doctor Report | Resolve extracted fields before acceptance |
+| S035 | health · Eating Windows | Inspect evidence and record |
+| S036 | health · Handoff | Inspect evidence and record |
+| S037 | health · Lights Out | Inspect evidence and record |
+| S038 | health · Locker | Inspect evidence and record |
+| S039 | health · Med Window | Inspect evidence and record |
+| S040 | health · Night Before | Inspect evidence and record |
+| S041 | health · Point At It | Inspect evidence and record |
+| S042 | health · Refill Runway | Inspect evidence and record |
+| S043 | health · Say It To Someone | Inspect evidence and record |
+| S044 | health · Season Feed | Read back outcomes or amendments |
+| S045 | health · Share | Inspect evidence and record |
+| S046 | health · The Bag | Inspect evidence and record |
+| S047 | health · Third Practice | Inspect evidence and record |
+| S048 | health · Took It | Inspect evidence and record |
+| S049 | health · Two Days Off | Inspect evidence and record |
+| S050 | health · Week Shape | Explain changes from sourced records |
+| S051 | health · What They See | Compare proposed and existing values |
+| S052 | notes · Connections | Select the target or subset |
+| S053 | notes · Create Tasks | Prefill an editable draft and confirm |
+| S054 | notes · Editor | Prefill an editable draft and confirm |
+| S055 | notes · Link Picker | Select the target or subset |
+| S056 | notes · List | Select the target or subset |
+| S057 | notes · Page | Select the target or subset |
+| S058 | notes · Templates | Resolve extracted fields before acceptance |
+| S059 | email · Accounts | Inspect scope or change a preference |
+| S060 | email · Compose | Prefill an editable draft and confirm |
+| S061 | email · Drafts | Prefill an editable draft and confirm |
+| S062 | email · Held | Select the target or subset |
+| S063 | email · Message | Inspect evidence and record |
+| S064 | email · Outcome | Compare proposed and existing values |
+| S065 | email · Paused | Select the target or subset |
+| S066 | email · Receipt | Read back outcomes or amendments |
+| S067 | email · Review | Compare proposed and existing values |
+| S068 | email · Review List | Compare proposed and existing values |
+| S069 | email · Root | Select the target or subset |
+| S070 | email · Search | Select the target or subset |
+| S071 | email · Waiting | Read back outcomes or amendments |
+| S072 | hub · Agent | Inspect evidence and record |
+| S073 | hub · Decision | Compare proposed and existing values |
+| S074 | hub · Preview | Compare proposed and existing values |
+| S075 | hub · Receipt | Read back outcomes or amendments |
+| S076 | hub · Root | Continue a turn and show results |
+| S077 | more · About | Inspect scope or change a preference |
+| S078 | more · Account | Inspect scope or change a preference |
+| S079 | more · Admin | Inspect scope or change a preference |
+| S080 | more · Advanced | Inspect scope or change a preference |
+| S081 | more · Aicontrol | Inspect scope or change a preference |
+| S082 | more · Appearance | Inspect scope or change a preference |
+| S083 | more · Backup | Resolve extracted fields before acceptance |
+| S084 | more · Booking | Inspect scope or change a preference |
+| S085 | more · Brainsettings | Inspect scope or change a preference |
+| S086 | more · Categories | Inspect scope or change a preference |
+| S087 | more · Connections | Inspect scope or change a preference |
+| S088 | more · Data | Inspect scope or change a preference |
+| S089 | more · Edittabs | Prefill an editable draft and confirm |
+| S090 | more · Emailsections | Inspect scope or change a preference |
+| S091 | more · Emailsignatures | Inspect scope or change a preference |
+| S092 | more · Feedbackstyle | Read back outcomes or amendments |
+| S093 | more · Hub | Inspect scope or change a preference |
+| S094 | more · Learned | Inspect scope or change a preference |
+| S095 | more · Learninglab | Inspect scope or change a preference |
+| S096 | more · Notifsettings | Inspect scope or change a preference |
+| S097 | more · Privacy | Inspect scope or change a preference |
+| S098 | more · Profile | Inspect scope or change a preference |
+| S099 | more · Settings | Inspect scope or change a preference |
+| S100 | more · Support | Inspect scope or change a preference |
+| S101 | more · Terms | Inspect scope or change a preference |
+| S102 | more · Training | Inspect scope or change a preference |
+| S103 | categories · Categories | Select the target or subset |
+| S104 | categories · Category | Select the target or subset |
+| S105 | health · Age Rule | Inspect evidence and record |
+| S106 | health · Ate Before | Inspect evidence and record |
+| S107 | health · Call It | Inspect evidence and record |
+| S108 | health · Check In | Record actual activity with minimal interruption |
+| S109 | health · Doctor Report | Resolve extracted fields before acceptance |
+| S110 | health · Dose Timeline | Read back outcomes or amendments |
+| S111 | health · Eating Windows | Inspect evidence and record |
+| S112 | health · Handoff | Inspect evidence and record |
+| S113 | health · Lights Out | Inspect evidence and record |
+| S114 | health · Locker | Inspect evidence and record |
+| S115 | health · Meal | Inspect evidence and record |
+| S116 | health · Medication | Inspect evidence and record |
+| S117 | health · Med Rows | Inspect evidence and record |
+| S118 | health · Med | Prefill an editable draft and confirm |
+| S119 | health · Med Window | Inspect evidence and record |
+| S120 | health · Night Before | Inspect evidence and record |
+| S121 | health · Point At It | Inspect evidence and record |
+| S122 | health · Refill Runway | Inspect evidence and record |
+| S123 | health · Say It To Someone | Inspect evidence and record |
+| S124 | health · Season Feed | Read back outcomes or amendments |
+| S125 | health · Share Line | Inspect evidence and record |
+| S126 | health · The Bag | Inspect evidence and record |
+| S127 | health · Third Practice | Inspect evidence and record |
+| S128 | health · Took It | Inspect evidence and record |
+| S129 | health · Two Days Off | Inspect evidence and record |
+| S130 | health · Week Shape | Explain changes from sourced records |
+| S131 | health · What They See | Compare proposed and existing values |
+| S132 | money · Bill Detail | Inspect evidence and record |
+| S133 | money · History List | Read back outcomes or amendments |
+| S134 | money · Matches Card | Select the target or subset |
+| S135 | money · Receipt Detail | Read back outcomes or amendments |
+| S136 | money · Receipt | Read back outcomes or amendments |
+| S137 | money · Receipts Section | Read back outcomes or amendments |
+| S138 | money · Tracker | Explain changes from sourced records |
+| S139 | notes · AI | Select the target or subset |
+| S140 | notes · Connections | Select the target or subset |
+| S141 | notes · Create Tasks | Prefill an editable draft and confirm |
+| S142 | notes · Export | Resolve extracted fields before acceptance |
+| S143 | notes · Link Picker | Select the target or subset |
+| S144 | notes · Note Editor | Prefill an editable draft and confirm |
+| S145 | notes · Notes List | Select the target or subset |
+| S146 | notes · Quick Append | Prefill an editable draft and confirm |
+| S147 | notes · Quick Create | Prefill an editable draft and confirm |
+| S148 | notes · Templates | Resolve extracted fields before acceptance |
+| S149 | people · People List | Select the target or subset |
+| S150 | people · Person Detail | Inspect evidence and record |
+| S151 | people · Person | Inspect evidence and record |
+| S152 | schedule · Anytime Row | Inspect timing and protected blocks |
+| S153 | schedule · Block | Inspect timing and protected blocks |
+| S154 | schedule · Conflict | Compare proposed and existing values |
+| S155 | schedule · Day Row | Inspect timing and protected blocks |
+| S156 | schedule · Event Detail | Inspect evidence and record |
+| S157 | schedule · Event | Prefill an editable draft and confirm |
+| S158 | schedule · Gap | Inspect timing and protected blocks |
+| S159 | schedule · Held Tasks | Inspect timing and protected blocks |
+| S160 | schedule · Locked Row | Inspect timing and protected blocks |
+| S161 | schedule · Overlap | Compare proposed and existing values |
+| S162 | schedule · Plan Day | Inspect timing and protected blocks |
+| S163 | schedule · Plan Strip | Inspect timing and protected blocks |
+| S164 | schedule · Proposed Row | Inspect timing and protected blocks |
+| S165 | schedule · Retime | Inspect timing and protected blocks |
+| S166 | schedule · Row Chip | Inspect timing and protected blocks |
+| S167 | schedule · Schedule | Inspect timing and protected blocks |
+| S168 | schedule · Schedule Upload | Resolve extracted fields before acceptance |
+| S169 | schedule · Skipped Blocks | Inspect timing and protected blocks |
+| S170 | screens · Set New Password | Inspect scope or change a preference |
+| S171 | screens · Sign In | Prefill an editable draft and confirm |
+| S172 | tasks · Context Prompt | Select the target or subset |
+| S173 | tasks · Linked Item | Select the target or subset |
+| S174 | tasks · Reminder Detail | Inspect evidence and record |
+| S175 | tasks · Reminder Settings | Inspect scope or change a preference |
+| S176 | tasks · Reminders | Select the target or subset |
+| S177 | tasks · Reminder | Prefill an editable draft and confirm |
+| S178 | tasks · Reminders | Select the target or subset |
+| S179 | tasks · Ritual | Record actual activity with minimal interruption |
+| S180 | tasks · Snooze | Select the target or subset |
+| S181 | tasks · Start Card | Select the target or subset |
+| S182 | tasks · Start | Record actual activity with minimal interruption |
+| S183 | tasks · Task | Prefill an editable draft and confirm |
+| S184 | tasks · Tasks | Select the target or subset |
+| S185 | admin · Admin Panel | Inspect scope or change a preference |
+| S186 | ai · File As | Prefill an editable draft and confirm |
+| S187 | ai · Filing | Continue a turn and show results |
+| S188 | ai · Who Is This | Continue a turn and show results |
+| S189 | bigger · Bigger Picture | Explain changes from sourced records |
+| S190 | bigger · Goal Detail | Inspect evidence and record |
+| S191 | bigger · Remove Savings | Compare proposed and existing values |
+| S192 | booking · Cancel Booking | Compare proposed and existing values |
+| S193 | booking · Day Off | Inspect timing and protected blocks |
+| S194 | brain · Brain Doc | Resolve extracted fields before acceptance |
+| S195 | brain · Health Body | Inspect evidence and record |
+| S196 | brain · Memory | Inspect evidence and record |
+| S197 | brain · Readiness | Inspect evidence and record |
+| S198 | brain · Row | Inspect evidence and record |
+| S199 | brain · Strands | Inspect evidence and record |
+| S200 | brain · Triage | Compare proposed and existing values |
+| S201 | capture · Quick Capture | Prefill an editable draft and confirm |
+| S202 | capture · Say | Continue a turn and show results |
+| S203 | categories · Category | Select the target or subset |
+| S204 | connections · Connections | Inspect scope or change a preference |
+| S205 | decisions · Decision Capture | Compare proposed and existing values |
+| S206 | email · Account Status | Inspect scope or change a preference |
+| S207 | email · Capture | Prefill an editable draft and confirm |
+| S208 | email · Compose | Prefill an editable draft and confirm |
+| S209 | email · Contact | Select the target or subset |
+| S210 | email · Held Send | Compare proposed and existing values |
+| S211 | email · Message | Inspect evidence and record |
+| S212 | email · Section Why | Select the target or subset |
+| S213 | email · Send Outcome | Compare proposed and existing values |
+| S214 | email · Send Review | Compare proposed and existing values |
+| S215 | email · Signature | Inspect scope or change a preference |
+| S216 | email · Waiting Detail | Read back outcomes or amendments |
+| S217 | email · Why Section | Select the target or subset |
+| S218 | gym · Action | Record actual activity with minimal interruption |
+| S219 | gym · Batch | Record actual activity with minimal interruption |
+| S220 | gym · Classify | Record actual activity with minimal interruption |
+| S221 | gym · Delete Exercise | Compare proposed and existing values |
+| S222 | gym · Duplicate Review | Compare proposed and existing values |
+| S223 | gym · Exercise | Inspect evidence and record |
+| S224 | gym · Fit | Record actual activity with minimal interruption |
+| S225 | gym · Gym | Record actual activity with minimal interruption |
+| S226 | gym · How Suggestions | Record actual activity with minimal interruption |
+| S227 | gym · Library | Select the target or subset |
+| S228 | gym · Library Pick | Select the target or subset |
+| S229 | gym · Lift Goal | Record actual activity with minimal interruption |
+| S230 | gym · Load | Record actual activity with minimal interruption |
+| S231 | gym · Metric Goal | Explain changes from sourced records |
+| S232 | gym · Metrics Card | Explain changes from sourced records |
+| S233 | gym · Muscle Pick | Record actual activity with minimal interruption |
+| S234 | gym · Plate | Record actual activity with minimal interruption |
+| S235 | gym · Program Suggest | Record actual activity with minimal interruption |
+| S236 | gym · Receipt | Read back outcomes or amendments |
+| S237 | gym · Set | Record actual activity with minimal interruption |
+| S238 | gym · Upload | Resolve extracted fields before acceptance |
+| S239 | gym · Voice Set | Record actual activity with minimal interruption |
+| S240 | health · Handoff | Inspect evidence and record |
+| S241 | health · Med | Prefill an editable draft and confirm |
+| S242 | health · Season Feed | Read back outcomes or amendments |
+| S243 | hub · Decision | Compare proposed and existing values |
+| S244 | hub · Sheets | Continue a turn and show results |
+| S245 | insights · Assign Muscles | Compare proposed and existing values |
+| S246 | insights · Export | Resolve extracted fields before acceptance |
+| S247 | life · Goal | Prefill an editable draft and confirm |
+| S248 | life · Syllabus Upload | Resolve extracted fields before acceptance |
+| S249 | messages · Demo Mail | Select the target or subset |
+| S250 | messages · Evidence Chip | Select the target or subset |
+| S251 | messages · Later | Select the target or subset |
+| S252 | messages · Mail More | Select the target or subset |
+| S253 | messages · Windows | Select the target or subset |
+| S254 | money · Bill Detail | Inspect evidence and record |
+| S255 | money · Bill | Prefill an editable draft and confirm |
+| S256 | money · Money | Select the target or subset |
+| S257 | money · Receipt Detail | Read back outcomes or amendments |
+| S258 | money · Receipt | Read back outcomes or amendments |
+| S259 | money · Tracker | Explain changes from sourced records |
+| S260 | money · Use Mark Bill Paid | Select the target or subset |
+| S261 | notes · AI | Select the target or subset |
+| S262 | notes · Export | Resolve extracted fields before acceptance |
+| S263 | notes · Import Review | Compare proposed and existing values |
+| S264 | notes · Note Editor | Prefill an editable draft and confirm |
+| S265 | notes · Notes | Select the target or subset |
+| S266 | notes · Page | Select the target or subset |
+| S267 | notes · Page Sheets | Select the target or subset |
+| S268 | notes · Quick Append | Prefill an editable draft and confirm |
+| S269 | notes · Quick Create | Prefill an editable draft and confirm |
+| S270 | people · Call Prep | Inspect evidence and record |
+| S271 | people · Message Draft | Prefill an editable draft and confirm |
+| S272 | people · People | Select the target or subset |
+| S273 | people · Person | Inspect evidence and record |
+| S274 | projects · Project | Prefill an editable draft and confirm |
+| S275 | routine · Delete Block | Compare proposed and existing values |
+| S276 | routine · Routine | Inspect timing and protected blocks |
+| S277 | schedule · Block | Inspect timing and protected blocks |
+| S278 | schedule · Conflict | Compare proposed and existing values |
+| S279 | schedule · Event | Prefill an editable draft and confirm |
+| S280 | schedule · Gap | Inspect timing and protected blocks |
+| S281 | schedule · Overlap | Compare proposed and existing values |
+| S282 | schedule · Plan Day | Inspect timing and protected blocks |
+| S283 | schedule · Retime | Inspect timing and protected blocks |
+| S284 | schedule · Schedule | Inspect timing and protected blocks |
+| S285 | schedule · Schedule Upload | Resolve extracted fields before acceptance |
+| S286 | screens · Set New Password | Inspect scope or change a preference |
+| S287 | screens · Sign In | Prefill an editable draft and confirm |
+| S288 | settings · Change Password | Inspect scope or change a preference |
+| S289 | settings · Feedback | Read back outcomes or amendments |
+| S290 | settings · Profile | Inspect scope or change a preference |
+| S291 | shared · Form | Prefill an editable draft and confirm |
+| S292 | shared · Options | Select the target or subset |
+| S293 | shared · Row Action | Select the target or subset |
+| S294 | shared · Sheet Bar | Select the target or subset |
+| S295 | tasks · Context Prompt | Select the target or subset |
+| S296 | tasks · Linked Item | Select the target or subset |
+| S297 | tasks · Reminder Detail | Inspect evidence and record |
+| S298 | tasks · Reminder Settings | Inspect scope or change a preference |
+| S299 | tasks · Reminder | Prefill an editable draft and confirm |
+| S300 | tasks · Ritual | Record actual activity with minimal interruption |
+| S301 | tasks · Snooze | Select the target or subset |
+| S302 | tasks · Start | Record actual activity with minimal interruption |
+| S303 | tasks · Task | Prefill an editable draft and confirm |
+| S304 | today · Day | Select the target or subset |
+| S305 | today · Reminders Strip | Select the target or subset |
+| S306 | upnext · Fresh Start | Record actual activity with minimal interruption |
+| S307 | brain · Brain | Inspect evidence and record |
+| S308 | chat · Chat | Continue a turn and show results |
+| S309 | life · Life | Select the target or subset |
+| S310 | messages · Messages | Select the target or subset |
+| S311 | money · Money | Select the target or subset |
+| S312 | notes · Notes | Select the target or subset |
+| S313 | notifications · Notifications | Select the target or subset |
+| S314 | schedule · Schedule | Inspect timing and protected blocks |
+| S315 | today · Today | Stack entry and talk bar |
+| S316 | coach · Client list | Select the target or subset |
+| S317 | coach · Client record | Inspect evidence and record |
+| S318 | coach · Program builder | Prefill an editable draft and confirm |
+| S319 | coach · Send plan | Compare proposed and existing values |
+| S320 | coach · Upload sheet | Resolve extracted fields before acceptance |
+| S321 | coach · Review import | Compare proposed and existing values |
+| S322 | client · Signup and sharing | Compare proposed and existing values |
+| S323 | client · Today | Inspect evidence and record |
+| S324 | client · Log a set | Record actual activity with minimal interruption |
+| S325 | client · Exercise detail | Inspect evidence and record |
+| S326 | client · Finish and sign | Compare proposed and existing values |
+| S327 | client · History | Read back outcomes or amendments |
+| S328 | client · Signed log | Read back outcomes or amendments |
+| S329 | shared · Exercise library | Select the target or subset |
+| S330 | client · Progress | Explain changes from sourced records |
+
+## 7 • Binding selection record
+
+The following Revision 2 text is preserved byte for byte. Follow the core order above wherever its historical phase labels differ.
+
 # HAiGEN Build-Ready Catalog
 
 Prepared 2026-12-17 from Dave Fisher's selection export (`HAiGEN-selections.json`, format HAiGEN-selections-2, exported 2026-12-17T04:32:31.933Z).

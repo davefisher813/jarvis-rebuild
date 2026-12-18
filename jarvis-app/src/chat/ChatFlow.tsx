@@ -23,6 +23,7 @@ import { useAIContext, todayISO, gatherFiledMemory } from "../ai/useAIContext";
 import { contextToText } from "../ai/context";
 import { chatSystemPrompt } from "./chatPrompt";
 import { chatFailure } from "./failureWords";
+import { asksHandled, handled, inboxTitle } from "./handled";
 import { chatToolPrompt } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools } from "./tools/useChatTools";
@@ -511,8 +512,20 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
       logAnswered("action");
       // The toast first: it carries the Undo, and it is feedback even if the thread's own write is the thing that is failing.
       const undo = r.undo;
-      showToast({ message: r.toast, actionLabel: "Undo", onAction: async () => { await attemptWrite(() => undo()); } });
-      await say("jarvis", r.receipt, { kind: "action", refs: r.refs });
+      const operation = { id: r.proposalId, tool: p.content.kind };
+      const receipt = r.receipt;
+      let undoing = false;
+      showToast({ message: r.toast, actionLabel: "Undo", onAction: async () => {
+        if (undoing) return;
+        undoing = true;
+        if (!await attemptWrite(() => undo())) return;
+        try {
+          await say("jarvis", "Undone · " + receipt, { kind: "action", operation: { ...operation, state: "undone" } });
+        } catch {
+          showToast({ message: "Undone · Receipt unavailable" });
+        }
+      } });
+      await say("jarvis", receipt, { kind: "action", refs: r.refs, operation: { ...operation, state: "saved" } });
     } catch {
       // The change was made and the toast said so; only the line in the thread did not land.
     } finally {
@@ -574,6 +587,28 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
       }
       try {
         const history = await reload();
+
+        if (toolsOn && asksHandled(text)) {
+          const answer = handled(history, /\btoday\b/i.test(text));
+          logAnswered("records");
+          await say("jarvis", answer.text, { kind: "records", refs: answer.refs });
+          return;
+        }
+        const title = toolsOn ? inboxTitle(text) : null;
+        if (title !== null) {
+          lastCapture.current = null;
+          if (!title || title.length > 200) {
+            setDraft(text);
+            await say("jarvis", title ? "Use up to 200 characters for the task" : "What should the task say?", { kind: "records" });
+            return;
+          }
+          const result = await tools.inbox(title);
+          if (result.state !== "proposed") {
+            setDraft(text);
+            await say("jarvis", "Couldn’t prepare the task · Nothing added", { kind: "error" });
+          }
+          return;
+        }
 
         // A CORRECTION EDITS WHAT WAS JUST CAPTURED (Dave, 2026-10-27: "no, Josh Rudd" was saved as a second task). Read before anything else
         // can take the line, and never handed to the capture lane: it fixes the item, or says it could not and offers the manual buttons.

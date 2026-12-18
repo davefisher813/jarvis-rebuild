@@ -6,7 +6,7 @@ import { todayISO } from "../../ai/useAIContext";
 import { flagOn } from "../../substrate/flags";
 import type { AIService, AIMessage, AISystem } from "../../ai/AIService";
 import { makeReadTools } from "./readTools";
-import { runToolTurn, type TurnResult } from "./turn";
+import { proposeInboxTask, runToolTurn, type TurnResult } from "./turn";
 import { TOOL_NAMES } from "./registry";
 import type { ToolContext } from "./dispatcher";
 import { ProposalStore } from "./proposals";
@@ -136,5 +136,9 @@ export function useChatTools(ai: AIService) {
   /** Where this turn's cards stand NOW (still waiting, already made), for the line the thread writes when the turn ends. */
   const tally = useCallback((ids: readonly string[]) => store.tally(ids), [store]);
 
-  return { run, working, proposals: store.list(), approve, cancel, dismiss, settle, tally };
+  const inbox = (text: string) => proposeInboxTask(text, {
+    impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
+  });
+
+  return { inbox, run, working, proposals: store.list(), approve, cancel, dismiss, settle, tally };
 }

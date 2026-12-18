@@ -244,7 +244,7 @@ describe("a change the model proposes", () => {
     // The card has done its job and is gone.
     await waitFor(() => expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull());
     const receipt = (await chatRef!.list()).find((m) => m.data.text.startsWith("Moved to"))!;
-    expect(receipt.data.provenance).toEqual({ kind: "action", refs: [{ kind: "task", id, label: "Call the plumber" }] });
+    expect(receipt.data.provenance).toEqual({ kind: "action", operation: { id: expect.any(String), state: "saved", tool: "update_task" }, refs: [{ kind: "task", id, label: "Call the plumber" }] });
     // Undo is on the toast and puts the old day back.
     expect(lastToast()).toMatchObject({ message: "Task moved", actionLabel: "Undo" });
     await lastToast().onAction!();
@@ -651,5 +651,50 @@ describe("a new thing that happens to open with an edit verb stays a capture", (
     await ask("Clear the gutters before Friday");
     expect(await screen.findByText(/^Saved: /)).toBeInTheDocument();
     expect(ai.completeTurn).not.toHaveBeenCalled();
+  });
+});
+
+describe("HAiGEN inbox and receipt loop", () => {
+  it("previews, commits once, reads the actual receipt and reports the reversal without a model", async () => {
+    ai.available = false;
+    renderChat("core-inbox");
+    await ask("Jarvis, add a task to my inbox to call Henry");
+    const save = await screen.findByRole("button", { name: "Add Task" });
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(await screen.findByText("Added: call Henry")).toBeInTheDocument();
+    const tasks = await tasksRef!.listTasks();
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]!.data.text).toBe("call Henry");
+    const undo = toast.show.mock.calls.find(c => c[0].actionLabel === "Undo")![0].onAction;
+    await ask("What did you handle today?");
+    await screen.findByText(/Latest card receipts today/);
+    const receipt = (await chatRef!.list()).at(-1)!;
+    expect(receipt.data.provenance?.refs?.[0]?.id).toBe(tasks[0]!.id);
+    await undo();
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
+    await ask("Show my receipts");
+    expect(await screen.findByText(/Latest card receipts in this chat/)).toHaveTextContent("Undone · Added: call Henry");
+    expect((await chatRef!.list()).at(-1)!.data.provenance?.refs).toEqual([]);
+    expect(ai.completeTurn).not.toHaveBeenCalled();
+    expect(ai.complete).not.toHaveBeenCalled();
+  });
+
+  it("keeps a refused proposal out of handled work", async () => {
+    renderChat("core-reject");
+    await ask("Put a task in my inbox: call Henry");
+    fireEvent.click(await screen.findByRole("button", { name: "Not Now" }));
+    await ask("What did you handle?");
+    await screen.findByText("No saved card receipts in this chat");
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
+  });
+
+  it("asks for a missing title and preserves the editable request", async () => {
+    renderChat("core-missing");
+    await ask("Add a task to my inbox");
+    await screen.findByText("What should the task say?");
+    expect(screen.getByPlaceholderText("Ask, Tell or Paste")).toHaveValue("Add a task to my inbox");
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
   });
 });
