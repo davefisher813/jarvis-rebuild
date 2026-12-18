@@ -67,7 +67,7 @@
   padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); /* the disc is the mic at the trailing end now (2026-10-31) */
   background: var(--surface-3); border-radius: var(--r-pill); }
 .voice-mic { width: 40px; height: 40px; border-radius: var(--r-circle); background: var(--accent-fill);
-  color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  color: var(--on-accent-fill); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .voice-hint { font-size: var(--t-body); color: var(--tx-3); min-width: 0; white-space: nowrap; }
 
 /* DEFERRED (intentionally not added):
@@ -118,7 +118,7 @@
 .photo-tile .ic { width:28px; height:28px; }
 .photo-tile.sel { outline:2px solid var(--tint); outline-offset:-2px; }
 .photo-check { position:absolute; bottom:var(--s-1h); right:var(--s-1h); width:20px; height:20px;
-  border-radius:var(--r-circle); background:var(--tint); color:#fff; display:flex; align-items:center; justify-content:center; }
+  border-radius:var(--r-circle); background:var(--tint); color:var(--on-accent-fill); display:flex; align-items:center; justify-content:center; }
 .photo-check .ic { width:13px; height:13px; }
 /* Media: full-screen photo viewer (lightbox), theme-invariant black */
 .photo-viewer { position:absolute; inset:0; background:#000; display:flex; flex-direction:column; }
@@ -180,7 +180,7 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
 .profile .av { margin: 0 auto var(--s-3); }
 .profile-name { font-size: var(--t-h2); font-weight: var(--w-semi); }
 .app-icon { width:64px; height:64px; border-radius:var(--r-lg); margin:0 auto var(--s-3);
-  display:flex; align-items:center; justify-content:center; background:var(--accent-fill); color:#fff;
+  display:flex; align-items:center; justify-content:center; background:var(--accent-fill); color: var(--on-accent-fill);
   font-size:var(--t-h1); font-weight:var(--w-bold); }
 .destructive-row { justify-content:center; color:var(--red); font-weight:var(--w-semi); }
 .swatch { width:24px; height:24px; border-radius:var(--r-circle); flex-shrink:0; }
@@ -195,7 +195,7 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
    .voice-bar). Tokens only.
    ============================================================ */
 .voice-screen { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--s-5); padding:var(--s-9) var(--s-5); min-height:100%; text-align:center; }
-.voice-orb { width:120px; height:120px; border-radius:var(--r-circle); background:var(--accent-fill); color:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.voice-orb { width:120px; height:120px; border-radius:var(--r-circle); background:var(--accent-fill); color: var(--on-accent-fill); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
 .voice-orb .ic { width:46px; height:46px; }
 .voice-orb.listening { box-shadow: 0 0 0 8px var(--red-tint), 0 0 0 20px var(--press-3); }
 .voice-prompt { font-size:var(--t-h2); font-weight:var(--w-semi); }
@@ -203,7 +203,7 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
 .chip-wrap { display:flex; flex-wrap:wrap; gap:var(--s-2); justify-content:center; }
 .convo { display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-4) var(--s-5); }
 .bubble { padding:var(--s-3) var(--s-3h); border-radius:var(--r-lg); font-size:var(--t-body); max-width:82%; line-height:var(--lh-relaxed); }
-.bubble-user { background:var(--accent-fill); color:#fff; align-self:flex-end; border-bottom-right-radius:var(--r-xs); }
+.bubble-user { background:var(--accent-fill); color: var(--on-accent-fill); align-self:flex-end; border-bottom-right-radius:var(--r-xs); }
 .bubble-ai { background:var(--surface-3); color:var(--tx-1); align-self:flex-start; border-bottom-left-radius:var(--r-xs); }
 .convo-actions { display:flex; gap:var(--s-2); padding:var(--s-4) var(--s-5); }
 .convo-actions .btn { flex:1; }
@@ -346,7 +346,7 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
 .albumart-edit { position:absolute; right:var(--s-2); bottom:var(--s-2); z-index:2; width:34px; height:34px; border-radius:var(--r-circle); background:var(--scrim); color:#fff; display:flex; align-items:center; justify-content:center; border:0; }
 .albumart-edit .ic { width:17px; height:17px; }
 /* light cards: solid white (gate: "solid white + shadow in light, glass in dark"); the DS glass-bg is translucent and reads grey on the light background */
-[data-theme="light"] .card { background: var(--surface-1); }
+/* (the light card is the flat --card-fill now, set once on .card; Dave 2026-12-17, ruling 7) */
 
 /* ============================================================
    v2.8  iOS HIG SPACING (locked, app-wide). Fixed at the shared
@@ -357,18 +357,18 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
    re-introduce 18pt edges or 14pt row padding.
    ============================================================ */
 /* 16pt layout margin everywhere the screen edge is set */
-.pad-x { padding: 0 var(--s-4); }
-.grp { padding: var(--s-6) var(--s-4) var(--s-1h); }
-.sub-bar { padding: 0 var(--s-4) var(--s-2); }
+.pad-x { padding: 0 var(--screen-x); }
+.grp { padding: var(--s-6) var(--screen-x) var(--s-1h); }
+.sub-bar { padding: 0 var(--screen-x) var(--s-2); }
 .seg-card { padding: var(--s-2) var(--s-4) var(--s-3); }
-.detail-head { padding: 0 var(--s-4) var(--s-2); }
+.detail-head { padding: 0 var(--screen-x) var(--s-2); }
 .doc { padding: var(--s-4); }
 /* 44pt list rows, 12pt vertical (iOS single-line cell), 16pt leading */
 .row, .task-row, .conn-row, .msg-row, .sched-row, .suggestion-row, .lifemap-row { padding: var(--s-3) var(--s-4); min-height: var(--tap-min); }
 /* keep the player / voice / convo blocks on the 16pt margin too */
 .np, .np-meta, .np-context, .np-head, .volume, .np-tools, .convo, .convo-actions, .lockin, .voice-screen { padding-left: var(--s-4); padding-right: var(--s-4); }
 /* type-ahead completion chips under the search bar */
-.search-chips { display:flex; gap:var(--s-2); padding:var(--s-2) var(--s-4) 0; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.search-chips { display:flex; gap:var(--s-2); padding:var(--s-2) var(--screen-x) 0; overflow-x:auto; -webkit-overflow-scrolling:touch; }
 .search-chips::-webkit-scrollbar { display:none; }
 .search-chip { flex-shrink:0; background:var(--surface-3); border:0; color:var(--tx-1); font-family:var(--f); font-size:var(--t-body); padding:var(--s-1h) var(--s-3); border-radius:var(--r-pill); min-height:var(--tap-min); }
 .search-chip:active { background:var(--press-3); }

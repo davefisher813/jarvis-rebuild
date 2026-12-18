@@ -1769,7 +1769,9 @@ describe("LAW: stored shapes are versioned", () => {
   // not flattened, and anything with no words in or on it takes the real
   // #FF2B3C under the 3:1 bar. This pins the token that finally implements it.
   it("brand glyphs take the glyph red, and light never pulls it down", () => {
-    expect(CSS, "the token exists and is the real brand red").toMatch(/--accent-glyph:\s*#FF2B3C/);
+    // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 8, "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)"): the brand glyph is the action
+    // colour, white in dark and #101010 in light; #FF2B3C is retired from it.
+    expect(CSS, "the token exists and is the Mono glyph (white, the dark default)").toMatch(/--accent-glyph:\s*#FFFFFF/);
     for (const sel of ["\\:where\\(\\.lib-ico\\)", "\\.lib-ico-brand", "\\.tip-ico"]) {
       expect(CSS, sel + " must take the glyph red").toMatch(new RegExp(sel + "[^}]*var\\(--accent-glyph\\)"));
     }
@@ -1781,7 +1783,8 @@ describe("LAW: stored shapes are versioned", () => {
     // #E42C18, his pick, and to nothing else.
     for (const m of CSS.matchAll(/\[data-theme=[^\]]*\][^{]*\{[^}]*--accent-glyph\s*:\s*([^;}]+)/g)) {
       // AMENDED 2026-09-29 (Dave, the approved light palette): the action red #D12416.
-      expect(m[1]!.trim().toUpperCase(), "a theme's --accent-glyph can only be the light action red").toBe("#D12416");
+      // AMENDED 2026-12-17 (Dave, ruling 8): the light action is Mono, #101010.
+      expect(m[1]!.trim().toUpperCase(), "a theme's --accent-glyph can only be the light action colour").toBe("#101010");
     }
   });
 
@@ -1806,8 +1809,13 @@ describe("LAW: stored shapes are versioned", () => {
     // raised grey (#ECE5DA) is not a ground for this pair, because light
     // paints its glyph red as the action red (#D12416, 4.22:1 there), never
     // the brand literal.
-    for (const ground of ["#F3F4F9", "#FFFFFF", "#F5F6F8", "#FAFAFB", "#F1F2F7", "#F2F2F7", "#FAF6F0", "#F3EEE6", "#FFFDFA"]) {
-      expect(ratio("#FF2B3C", ground), "glyph red on " + ground).toBeGreaterThanOrEqual(3);
+    // AMENDED 2026-12-17 (ruling 8, Mono): the light glyph is #101010 and the page and card are #FFFFFF and #F3F3F3 (ruling 7); the
+    // warm raised greys stay as grounds. The dark glyph is white on #070707 and #202020 and the raised greys.
+    for (const ground of ["#F3F4F9", "#FFFFFF", "#F3F3F3", "#F5F6F8", "#FAFAFB", "#F1F2F7", "#F2F2F7", "#FAF6F0", "#F3EEE6", "#FFFDFA", "#ECE5DA"]) {
+      expect(ratio("#101010", ground), "light glyph on " + ground).toBeGreaterThanOrEqual(3);
+    }
+    for (const ground of ["#070707", "#202020", "#2C2723", "#36312D"]) {
+      expect(ratio("#FFFFFF", ground), "dark glyph on " + ground).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -4038,7 +4046,9 @@ describe("LAW 11: cards show their work, tags earn their shape, and no screen is
   // energy line the condensed pagebar wears, so the two read as one element
   // rather than as two headers trading places on scroll.
   it("the signature stroke is the energy line, leaves with the large title and keeps a gap under it", () => {
-    const line = /linear-gradient\(90deg, #FA233B, #FB5C74 55%, rgba\(251,92,116,0\)\)/;
+    // AMENDED 2026-12-17 (ruling 8, Mono): the energy line is drawn in the action colour, so it is white in dark and #101010 in light;
+    // it was the red-to-pink fade #FA233B, #FB5C74 55%, rgba(251,92,116,0).
+    const line = /linear-gradient\(90deg, var\(--accent\), var\(--accent\) 55%, transparent\)/;
     const stroke = /\.pagehead-title::after \{[^}]*\}/.exec(CSS)?.[0] ?? "";
     expect(stroke, "the stroke exists").not.toBe("");
     expect(stroke, "the energy-line gradient").toMatch(line);
@@ -4950,13 +4960,16 @@ describe("LAW: the foot of a list", () => {
     expect(rule, "the ground goes").toContain("background: transparent");
     expect(rule, "the corner goes").toContain("border-radius: 0");
     expect(rule, "the shadow and rim go").toContain("box-shadow: none");
-    // Light theme paints .ruled .card with its own shadow at equal
-    // specificity, so this rule only wins by sitting after it. If someone
-    // moves it up the file, light mode keeps the slab and nothing fails.
+    // The strip only wins by sitting after whatever paints .ruled .card at equal specificity. It used to be a separate light-theme
+    // card rule with its own shadow; ruling 7 (2026-12-17, "Catalog tones": one flat card, no border) removed it, so the base
+    // .ruled .card rule is now the only painter. The order is still the thing to hold: if a light-theme .ruled .card rule is ever added
+    // back it must come before the strip, and the base rule always does.
+    const base = CSS.indexOf(".ruled .card {");
     const light = CSS.indexOf('[data-theme="light"] .ruled .card {');
     const strip = CSS.indexOf(".ruled .card:has(> .row-create:only-child)");
-    expect(light, "the light-theme card rule is present").toBeGreaterThan(-1);
-    expect(strip, "and the strip comes after it, or light keeps the slab").toBeGreaterThan(light);
+    expect(base, "the base .ruled .card rule is present").toBeGreaterThan(-1);
+    expect(strip, "and the strip comes after it, or the slab stays").toBeGreaterThan(base);
+    if (light > -1) expect(strip, "and after any light-theme card rule").toBeGreaterThan(light);
     // The hairline exists to divide a row from the rows above it. Alone,
     // there is nothing to divide.
     expect(CSS, "and the hairline with it")

@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import "@testing-library/jest-dom";
 import { NotesProvider, useOptionalStrands, useTasks, useChat, usePeople } from "../data/NotesProvider";
 import { WRITE_FAILED_MESSAGE } from "../shared/guard";
+import { flagOn } from "../substrate/flags";
 import ChatFlow, { recentTurns } from "./ChatFlow";
 import type { AIService } from "../ai/AIService";
 
@@ -55,6 +56,17 @@ const sendText = (text: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 
+// With Chat Tools enabled, capture waits for the user. Check that the
+// data is still untouched before approving, then run the same Undo checks.
+async function approveCaptureIfEnabled(facts: number) {
+  if (!flagOn("chat_tools_v1")) return;
+  const card = await screen.findByRole("group", { name: "Approval Required" });
+  expect(card).toHaveTextContent("Review Capture");
+  expect(await tasksRef!.listTasks()).toHaveLength(0);
+  expect(await strandsRef!.list()).toHaveLength(facts);
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+}
+
 beforeEach(() => { showToast.mockReset(); strandsRef = null; tasksRef = null; chatRef = null; });
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -62,6 +74,7 @@ describe("ChatFlow capture undo (S4-Q23)", () => {
   it("a fact typed into chat gets a real Undo toast, and Undo forgets it", async () => {
     renderChat("u-chat-fact");
     sendText("I never work out on Sundays");
+    await approveCaptureIfEnabled(0);
     await waitFor(() => expect(screen.getByText(/^JARVIS will remember that:/)).toBeInTheDocument());
     // The reply's own provenance line claims this.
     // SHELL-F-26 (2026-09-05): the bubble used to promise "Undo on the
@@ -85,6 +98,7 @@ describe("ChatFlow capture undo (S4-Q23)", () => {
   it("an ordinary task typed into chat gets the same real Undo, not just facts", async () => {
     renderChat("u-chat-task");
     sendText("call the plumber back");
+    await approveCaptureIfEnabled(0);
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
 
     await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
@@ -104,6 +118,7 @@ describe("ChatFlow capture undo (S4-Q23)", () => {
       for (let i = 0; i < 12; i++) await strandsRef!.add("v " + i, "routine", "2026-01-01");
     });
     sendText("I never work out on Sundays");
+    await approveCaptureIfEnabled(12);
     await waitFor(() => expect(screen.getByText("The Brain is full · Prune it in What JARVIS Knows")).toBeInTheDocument());
     expect(showToast).not.toHaveBeenCalled();
   });
@@ -155,6 +170,7 @@ describe("ChatFlow keeps the message when the store rejects (SHELL-F-17)", () =>
 
     // The store is back: the same words go through on the next tap.
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await approveCaptureIfEnabled(0);
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
     expect(box.value).toBe("");
   });

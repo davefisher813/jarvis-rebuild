@@ -24,6 +24,11 @@ const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
 // change it has to change both on purpose.
 // ---------------------------------------------------------------------------
 
+// AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 8, "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)"): wherever this file says the
+// capsule's label is "the tap red" or "the action red", it reads the tap TOKENS by name (--tint, --on-light-red, --capsule-fill), and the
+// tokens kept their names while their value became Mono: white in dark, #101010 in light. The capsule's SHAPE, size and fill rules are
+// unchanged. The pin at the foot of the first describe records the new value of the capsule's two inks so the next pass that wants a red
+// back has to change this on purpose.
 const CSS = read("src/styles/components.css");
 const DS = read("src/styles/jarvis-design-system.css");
 const CATALOG = read("STYLING_CATALOG_V3.md");
@@ -273,5 +278,20 @@ describe("LAW §AL: the capsule, settled", () => {
     const st = /\.fact\.st\s*\{([^}]*)\}/.exec(CSS)?.[1] ?? "";
     expect(st, "the state word takes no fill").not.toMatch(/background/);
     expect(st, "and no radius").not.toMatch(/border-radius/);
+  });
+});
+
+describe("LAW §AL: the capsule's ink is Mono (Dave 2026-12-17, ruling 8)", () => {
+  it("the capsule label is white in dark and #101010 in light, the capsule fill is a grey that ink clears, and none of it is red", () => {
+    const bare = DS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const dark = /\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/.exec(bare)![1]!;
+    const light = /\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/.exec(bare)![1]!;
+    const val = (b: string, name: string) => new RegExp("(?:^|[;\\s])" + name + ":\\s*([^;]+);").exec(b)?.[1]?.trim().toUpperCase();
+    expect(val(dark, "--tint"), "dark capsule label").toBe("#FFFFFF");
+    expect(val(light, "--tint"), "light capsule label (the tap token)").toBe("#101010");
+    expect(CSS.replace(/\/\*[\s\S]*?\*\//g, "")).toMatch(/--on-light-red:\s*#101010/i);
+    // the card's capsule in light is a lifted grey (the card is #F3F3F3, ruling 7) and the sheet's is the page capsule
+    expect(bare).toMatch(/\[data-theme="light"\] \.card \{ --capsule-fill: #DEDEDE; \}/);
+    for (const v of [val(dark, "--tint"), val(light, "--tint")]) expect(v, "the capsule ink is not a red").not.toMatch(/^#(F|E|D|C)[0-9A-F][0-3]/);
   });
 });

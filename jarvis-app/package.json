@@ -29,6 +29,7 @@
     "@capacitor/share": "^8.0.1",
     "@capacitor/text-zoom": "^8.0.1",
     "@capawesome/capacitor-badge": "^8.0.3",
+    "@fontsource/poppins": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "^2.45.0",
     "@tiptap/extension-highlight": "^3.31.3",

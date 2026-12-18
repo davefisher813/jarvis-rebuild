@@ -16,6 +16,7 @@ import { newSetId, duplicateEntry } from "../gym/strip";
 import { formatSet } from "../gym/measures";
 import { composeLibrary, type LibraryEntry } from "../gym/library";
 import { STARTER_EXERCISES } from "../gym/starterLibrary";
+import { decisionWords, inboxTitle, asksHandled } from "../chat/handled";
 import { readQuestion } from "./intent";
 import { useDictation, spokenInto } from "../shared/useDictation";
 import { DICTATION_HINT } from "../shared/Dictate";
@@ -216,6 +217,10 @@ function fmtRecent(ts: number): string {
 // receipt carries refile chips and undo; correction is post-action, never a
 // confirm gate. Recent Captures shows the last ten so a mis-capture from
 // earlier is one tap away.
+function toConversation(text: string) {
+  return readQuestion(text) || (flagOn("chat_tools_v1") && (inboxTitle(text) !== null || decisionWords(text) !== null || asksHandled(text)));
+}
+
 export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "today", listen = false }: {
   ai: AIService; onClose: () => void; onOpen?: (kind: RecentCapture["kind"], id: string) => void;
   /** The screen the box was opened from: its kind of thing leads the suggestions (a hint order, never a filing rule). */
@@ -331,7 +336,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   const intent = useMemo((): { kind: "question" } | { kind: "set"; set: SpokenSet } | null => {
     const t = typed.trim();
     if (!t) return null;
-    if (onAsk && readQuestion(t)) return { kind: "question" };
+    if (onAsk && toConversation(t)) return { kind: "question" };
     const set = gym ? readSpokenSet(t, lifts.names) : null;
     return set ? { kind: "set", set } : null;
   }, [typed, onAsk, gym, lifts.names]);
@@ -420,8 +425,8 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     // A QUESTION GOES TO CHAT, A SET GOES TO TRAINING (the speech box, 2026-10-31). Neither is a record for the lanes below:
     // both were saved as Notes in the 2026-10-28 test. The tap that got here is the confirm (voice never saves on its own).
     // Read from the words as they stand at the tap, not the deferred live read.
-    const spokenSet = gym && !(onAsk && readQuestion(t)) ? readSpokenSet(t, lifts.names) : null;
-    if (onAsk && readQuestion(t)) {
+    const spokenSet = gym && !(onAsk && toConversation(t)) ? readSpokenSet(t, lifts.names) : null;
+    if (onAsk && toConversation(t)) {
       CAPTURE_DRAFT.clear();
       setTextState("");
       countCapture();
@@ -908,6 +913,15 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
                   setSaved([]); onClose();
                   if (kept > 0) showToast({ message: savedToastText(kept === 1 ? "Saved" : `Saved ${kept} items`, heldText(undefined, kept), pending()) });
                 }}>Done</button>
+              )}
+              {flagOn("chat_tools_v1") && onAsk && text.trim() && intent?.kind !== "question" && dupAge === null && (
+                <button type="button" className="btn btn-secondary btn-block" disabled={phase === "saving"} onClick={() => {
+                  const request = text.trim();
+                  CAPTURE_DRAFT.clear();
+                  setTextState("");
+                  countCapture();
+                  onAsk(request);
+                }}>Ask Jarvis</button>
               )}
               {saved.length === 0 && (
                 <button className="btn btn-secondary btn-block" onClick={() => { CAPTURE_DRAFT.clear(); setTextState(""); onClose(); }} disabled={phase === "saving"}>Cancel</button>

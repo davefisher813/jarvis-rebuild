@@ -6,14 +6,18 @@
    ============================================================ */
 
 :root {
-  --f: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  /* THE TYPEFACE IS POPPINS (Dave 2026-12-17, ruling 6: "Poppins, his catalog pick (M002)"; hold H1 cleared). It replaces the system face
+     that ALFRED-ORDERS rule 9 called sacred; the system faces stay behind it as the fallback while the file loads, and for any script
+     Poppins does not draw. Files: @fontsource/poppins, imported in main.tsx. */
+  --f: "Poppins", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
   /* THE DISPLAY FACE (Dave 2026-10-05, the craft playbook: "a rounded display
      face for page titles, greetings and hero numbers"). SF Pro Rounded where
      the device ships it (ui-rounded on iOS and macOS Safari), the plain
-     system face everywhere else, so nothing ever falls to a serif. Body text
-     keeps --f. The weight and size of every line that wears this are the Type
+     system face everywhere else, so nothing ever falls to a serif. Poppins
+     leads it since 2026-12-17 (ruling 6), so the rounded system face is only
+     the fallback. Body text keeps --f. The weight and size of every line that wears this are the Type
      Law's, not this token's. */
-  --f-display: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  --f-display: "Poppins", ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
 
   /* TEXT SIZE (UP-PLAT-09, 2026-09-06).
      Every font-size in this app is a multiple of this. 1 is the shipped
@@ -28,9 +32,8 @@
 
   /* TYPE SCALE (7-tier) */
   --t-display: calc(56px * var(--type-scale));  /* hero numbers only */
-  --t-h1: calc(34px * var(--type-scale));       /* screen titles = iOS largeTitle (34pt). Was 32,
-                         which is not a step on Apple's ramp and left
-                         .pagehead-title's hardcoded 34 disagreeing with it. */
+  --t-h1: calc(30px * var(--type-scale));       /* screen titles. Dave 2026-12-17, ruling 5, "Catalog 30" (M003, visual:3). Was 34 (iOS largeTitle),
+                         32 before that. The Today greeting keeps its own 38 (his 2026-10-13 S1 order, .today-title in components.css). */
   --t-h2: calc(20px * var(--type-scale));       /* card / section titles */
   --t-h3: calc(17px * var(--type-scale));       /* row primary text */
   --t-body: calc(15px * var(--type-scale));     /* body */
@@ -48,7 +51,7 @@
   --t-micro: calc(11px * var(--type-scale));
   /* A sheet's own title, between the card title and the screen title. Was
      written by hand as 24, 26, 27, 29 and 30 in six places. */
-  --t-title: calc(26px * var(--type-scale));
+  --t-title: calc(30px * var(--type-scale));  /* Dave 2026-12-17, ruling 5, "Catalog 30" (visual:3); was 26. Same size as --t-h1 now. */
   --t-eyebrow: calc(11px * var(--type-scale));  /* kicker labels */
 
   /* ===================================================================
@@ -117,13 +120,13 @@
   --w-sub: var(--w-normal);         /* 400 */
 
   /* WEIGHTS */
-  --w-bold: 800; --w-semi: 700; --w-medium: 600; --w-regular: 500; --w-normal: 400;
+  --w-bold: 700; --w-semi: 700; --w-medium: 600; --w-regular: 500; --w-normal: 400;
 
   /* LINE HEIGHT */
-  --lh-tight: 1.05; --lh-snug: 1.15; --lh-default: 1.3; --lh-relaxed: 1.4;
+  --lh-tight: 1.05; --lh-snug: 1.15; --lh-default: 1.5; --lh-relaxed: 1.4;
 
   /* TRACKING */
-  --track-display: -0.02em; --track-h1: -0.015em; --track-h2: -0.01em;
+  --track-display: -0.02em; --track-h1: -0.02em; --track-h2: -0.01em;
   --track-default: 0; --track-eyebrow: 0.06em; --track-caps: 0.04em;
 
   /* SPACING, THE 8PT GRID WITH GENEROUS AIR (Dave 2026-10-05, the craft
@@ -138,7 +141,8 @@
   --s-0h: 2px; --s-1: 4px; --s-1h: 6px; --s-2: 8px; --s-2h: 10px;
   --s-3: 12px; --s-3h: 14px; --s-4: 20px; --s-5: 20px; --s-6: 24px;
   --s-6h: 28px; --s-7: 24px; --s-8: 32px; --s-9: 40px; --s-10: 48px;
-  --screen-x: var(--s-4);    /* the screen margin, 20 */
+  --screen-x: 22px;          /* the screen margin. Dave 2026-12-17, ruling 1, "Catalog 22" (M006 pick was 16; visual:4 builds 22). Was 20 (--s-4). Read by
+                                the rules that set the screen's edge (.pad-x, .sh2, .today-hero, ...); a card's own inset stays --card-pad. */
   --card-pad: var(--s-4);    /* a card's inset, 20 */
   --section-gap: var(--s-8); /* between sections, 32 */
   /* Trailing room at the end of a screen. The capture bar and tab bar are
@@ -153,21 +157,26 @@
      the card radius. A card INSIDE a card takes --r-inner (16), the outer 24
      less the 8 of gutter it sits in, so the two curves stay concentric. */
   --r-xxs: 2px; --r-xs: 4px; --r-sm: 8px; --r-md: 16px;
-  --r-lg: 24px;  /* canonical card */
-  --r-xl: 24px;  /* featured card / sheet */
-  --r-card: 24px; --r-field: 16px; --r-inner: 16px;
+  --r-lg: 16px;  /* canonical card. Dave 2026-12-17, ruling 4, "Catalog 16" (M008, visual:4); was 24. */
+  --r-xl: 16px;  /* featured card / sheet, the same card radius */
+  --r-card: 16px; --r-field: 16px; --r-inner: 16px;
   --r-pill: 999px; --r-circle: 50%;
   /* Dave 2026-10-11, visual catalog: the task check's softer square, and the active tab's chip. */
   --r-check: 9px; --r-tab: 26px; --r-dock: 32px;
 
   --tap-min: 44px;
+  /* DAVE'S RULINGS 2 AND 3 (2026-12-17). Row height: "Render 56.5", the two-line row in his workout render, measured 56.5 pt; the catalog's 62 and his
+     own M007 pick of 54 both lose. It is a FLOOR, as the catalog's density table says ("row heights stay minimums, so scaled text reflows"): a list
+     row is never shorter than this, and a row whose content is taller keeps its content. Action height: "Catalog 56" (M009). */
+  --row-h: 56.5px;
+  --action-h: 56px;
 
   /* GLASS */
   --glass-blur: 40px; --glass-sat: 180%;
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* ANIMATION TIMING */
-  --dur-fast: 120ms; --dur-normal: 200ms; --dur-slow: 320ms;
+  --dur-fast: 120ms; --dur-normal: 160ms; --dur-slow: 320ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   /* PRESS FEEDBACK (Dave 2026-10-05, the craft playbook). A capsule or a
@@ -223,12 +232,17 @@
        --accent-tx    the red DRAWN AS text on a surface. Per theme below,
                       because a red readable on black is not readable on
                       #F2F2F7 and the reverse. */
-  --accent: #FA233B;
-  --accent-fill: #E2051E;
-  --accent-tx: #FA233B;
+  /* H3 CLEARED (Dave 2026-12-17, ruling 8, "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)"). The action colour is no longer the brand red:
+     it is WHITE in dark and #101010 in light, and a label on an action fill is the opposite ink (--on-accent-fill). Every token below that said
+     "the red that means tap me" keeps its NAME (the laws and a hundred rules read the names) and takes the Mono value. The red that is left is the
+     system red: late, destructive, an error (--sys-red, --danger-tx), and the red category. */
+  --accent: #FFFFFF;
+  --accent-fill: #FFFFFF;
+  --accent-tx: #FFFFFF;
+  --on-accent-fill: #101010;
   /* The Apple Music icon gradient, for pure decoration only: never under
      text or a glyph (the light stop cannot carry either). */
-  --accent-grad: linear-gradient(180deg, #FA233B, #FB5C74);
+  --accent-grad: linear-gradient(180deg, #FFFFFF, #FFFFFF);
   /* CHROME red: the active tab, the brand J, section eyebrows -- text that
      sits on the PAGE, never on a card. In dark the page is black, where the
      full Music red measures 5.36:1, so the chrome keeps the saturated brand
@@ -257,7 +271,7 @@
      themes, which is why dark cannot move: dark's chrome was already
      #FF2B3C, so every rule repointed here resolves to the identical value.
      Verified by pixel-diffing the dark More page before and after. */
-  --accent-glyph: #FF2B3C;
+  --accent-glyph: #FFFFFF;
 
   /* SELECTION (2026-08-02). One treatment for "this one is picked", used by
      every selectable control in the app: chips, segmented controls, radios,
@@ -314,7 +328,10 @@
      never pure black"). The page was OLED black and the surfaces iOS's cool
      greys; every neutral now carries a little brown so the brand red reads
      as a signature on a warm ground instead of a siren on a void. */
-  --bg: #1C1917;
+  /* H2 CLEARED (Dave 2026-12-17, ruling 7, "Catalog tones"): the page is #070707 (tone:bg, M001 "Paper"), not the warm charcoal #1C1917 of
+     2026-10-05. One surface, #202020 (tone:surface "Mist"), is the card, the sheet and the field; a card has no border. The warm steps
+     below that are NOT in the ruling (surface-3, well, divider, press) are left as they were. */
+  --bg: #070707;
   /* iOS dark system grouped surfaces, exactly: secondarySystemGroupedBackground
      #1C1C1E, tertiary #2C2C2E, and #3A3A3C for the raised chip/control layer.
      The old JARVIS surfaces carried a violet cast (#17171E); Apple Music's
@@ -326,9 +343,10 @@
      4.56:1; #26221F reads 4.25 and fails. The hairline below does the lifting
      the last few points of tint would have done, and the card carries NO sheen:
      a 2.5% white wash across its top took the red words there to 4.41. */
-  --surface-1: #201C19; --surface-2: #2C2723; --surface-3: #36312D; --well: #201C19;
-  /* Hairline borders: warm white at 8% (Dave 2026-10-05). */
-  --card-bd: rgba(255,240,225,0.08); --divider: rgba(255,240,225,0.07);
+  --surface-1: #202020; --surface-2: #202020; --surface-3: #36312D; --well: #201C19;
+  /* A CARD HAS NO BORDER (ruling 7). --card-bd is the card's alone; a field, a banner or a bar keeps the warm hairline it always had, as
+     --field-bd (warm white at 8%, Dave 2026-10-05), because a field on a card is now the same grey as the card and its edge is what shows it. */
+  --card-bd: transparent; --field-bd: rgba(255,240,225,0.08); --divider: rgba(255,240,225,0.07);
   --press-1: rgba(255,244,232,0.04); --press-3: rgba(255,244,232,0.06); --press-5: rgba(255,244,232,0.14);
   /* THE CAPSULE FILL IS OPAQUE IN DARK, AND THAT IS THE WHOLE POINT
      (measured 2026-09-22, every ground a pill actually sits on).
@@ -456,7 +474,7 @@
      It was blue here and red in light theme, so the same control changed
      meaning with the theme (Dave, 2026-08-02: "red in both themes"). Now one
      value in both. 5.49:1 on black, 4.66:1 on the light page. */
-  --tint: #FF2B3C;
+  --tint: #FFFFFF;
   /* Accent text on the dark card surfaces is WHITE, not a lightened red.
      Any red that clears 4.5:1 on #3A3A3C is forced light enough to read
      salmon (Dave rejected #FC828F on sight, 2026-08-21: "I don't like this
@@ -472,7 +490,7 @@
      destructive verb does not look like every other tappable pill. */
   --danger-tx: #FF453A;
   --danger-tx-raised: #FF8A80; /* --danger-tx lifted to clear the sheet's grouped card, 4.97:1 on #3A3A3C (2026-09-26) */
-  --accent-chrome: #FF2B3C;
+  --accent-chrome: #FFFFFF;
   /* ROW PILL, option B (Dave's pick 2026-08-21, catalog O.5 revised).
      The tinted wash it replaces was mixed from SYSTEM red (255,69,58) while
      every red beside it was BRAND red, and that hue mismatch is exactly why
@@ -480,12 +498,14 @@
      #FF2B3C on #1C1C1E is 4.62:1, and a filled red pill stays reserved for
      the one primary action per screen. */
   --accent-chip: transparent;
-  --accent-chip-bd: #FF2B3C;
-  --accent-chip-tx: #FF2B3C;
+  --accent-chip-bd: #FFFFFF;
+  --accent-chip-tx: #FFFFFF;
   /* THE LATE WASH (2026-10-05). The late-red word on a wash of itself: 14% over a warm card reads 4.23:1 in dark, 8% reads 4.57. */
-  --late-wash: 8%;
+  /* 6% since ruling 7 (2026-12-17): the flat #202020 card is a little lighter than the old #201C19, and 8% of the late red over it reads 4.41:1; 6% reads 4.52. */
+  --late-wash: 6%;
   /* The red wash is 10% in dark (it was 16): red words on it cleared 4.5:1 on the old black page and read 4.25 on the warm card. 10% reads 4.53 there. */
-  --red-tint: rgba(255,43,60,0.10); --warn-tint: rgba(255,159,10,0.14); --good-tint: rgba(48,209,88,0.16);
+  /* the dark wash is 7% (was 10%): the card is now the flat #202020 (ruling 7), a touch lighter than the old #201C19, and the late red on 10% of itself over it read 4.41:1; at 7% it reads 4.51 */
+  --red-tint: rgba(255,43,60,0.07); --warn-tint: rgba(255,159,10,0.14); --good-tint: rgba(48,209,88,0.16);
   /* D9/D12 (Training Catalog V2, HEALTH_PREVIEW_SPEC): blue = performance
      data (charts, trends), yellow = a goal in flight. Same 13-16% wash the
      three tints above already use -- no new opacity convention. */
@@ -516,9 +536,9 @@
      Card: warm charcoal, a 1px rim lit white at the top left and touched with red at the far corner, a deeper shadow.
      Chip: a hairline rim, no glow on the dot. Check: a soft outline with a faint inner gradient.
      Progress: the checklist line's track. Dock: the capsule's lit rim; the fade behind it lands on the ground's foot. */
-  --ground: radial-gradient(520px 340px at 104% -4%, rgba(255,43,60,0.20), rgba(255,43,60,0) 60%), linear-gradient(180deg, #131010 0%, #0A0808 50%, #050404 100%);
-  --ground-foot: #050404;
-  --card-fill: linear-gradient(180deg, rgba(36,29,27,0.96), rgba(18,14,13,0.98));
+  --ground: var(--bg);   /* ruling 7: one flat page, #070707, no ember and no ramp */
+  --ground-foot: var(--bg);
+  --card-fill: var(--surface-2);   /* ruling 7: flat, no glass, no gradient */
   --card-lift: inset 0 1px 0 rgba(255,255,255,0.08), 0 30px 60px -28px rgba(0,0,0,0.95);
   --card-rim: linear-gradient(160deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 45%, rgba(255,43,60,0.08) 100%);
   --dock-rim: linear-gradient(160deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
@@ -530,6 +550,27 @@
   --check-fill: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0));
   --check-hi: rgba(255,255,255,0.1); --check-hi-blur: 0px;
   --progress-track: rgba(255,255,255,0.08);
+  /* THE FOCUS RING, DARK (Dave 2026-12-17, ruling G1, spec Appendix H.1). Measured from his photo of a dark text field: a
+     solid teal ring, a soft glow just inside it, a very faint one just outside. The ring is #2FD3BD, measured on the
+     live grounds: 9.30:1 on the page, 9.00 on a card, 7.86 on a sheet and 6.84 on the raised step. Dark used to carry no
+     ring at all. The three tokens are the whole spec, so every one of
+     his apps can copy the same lines; the rule that wears them is THE FOCUS RING at the foot of this file. */
+  --focus-ring: #2FD3BD;
+  --focus-glow-in: rgba(47,211,189,0.35);
+  --focus-glow-out: rgba(47,211,189,0.18);
+  /* HAiGEN P1, THE COLOUR ROLES THE LIVE APP HAD NO NAME FOR, AND THE FAMILIES (catalog 3.7 "Colors", 3.10; Dave's picks, 2026-12-17).
+     ADDITIVE: no existing token moved. Nothing reads these yet; P2 and later components do. Contrast measured on this theme's live
+     grounds (page, card, raised): every ink 5.7:1 or better, every status ink on its wash 6.1:1 or better.
+     Not here, on purpose: the neutral pairs (bg, surface, ink, mute, line, track, nav) and action, good, warn, bad. They are held by
+     H2, H3 and laws/warmPalette + colourKey, and the workout renders draw them warm. See docs/catalog/P1-BUILD-STATE.md. */
+  --role-link: #91BCFF;  --role-best: #FFE082;  --role-asked: #B1C6DF;  --role-done: #FFFFFF;
+  --fam-time: #88B3FF;  --fam-time-wash: #132649;
+  --fam-training: #51DCE6;  --fam-training-wash: #073238;
+  --fam-people: #C5A2FF;  --fam-people-wash: #2E1D48;
+  --fam-work: #FF93C9;  --fam-work-wash: #40172D;
+  --fam-money: #72DF9A;  --fam-money-wash: #103320;
+  --fam-shared: #FFFFFF;  --fam-shared-wash: #202020;
+  --status-review-wash: #39260C;  --status-error-wash: #401523;  --status-best-wash: #382B12;
   color-scheme: dark;
 }
 
@@ -586,11 +627,13 @@
      chrome (tab bar, top bars, sheets, modals) is white (#FFFFFF, Dave 2026-10-05),
      which is --chrome-bg. Everything below this line this block set before is
      history; the values here are the ones that ship. */
-  --bg: #FAF6F0;
-  /* CARDS ARE WHITE (Dave 2026-10-05, the catalog: "light-mode card surfaces = white"; the Brain Explore card had read
+  /* H2 CLEARED (Dave 2026-12-17, ruling 7, "Catalog tones"): the page is #FFFFFF (tone:bg, M001 "Paper"), not the cream #FAF6F0 of 2026-10-05, and
+     a card is the flat grey #F3F3F3 (tone:surface "Mist"), not white; it has no border. The page and the chrome are now the same white. */
+  --bg: #FFFFFF;
+  /* CARDS WERE WHITE (Dave 2026-10-05, the catalog: "light-mode card surfaces = white"; the Brain Explore card had read
      cream). The page stays the warm cream above; a card is the one white thing on it. A raised or secondary surface is
      still the warm #ECE5DA. */
-  --surface-1: #FFFFFF; --surface-2: #F3EEE6; --surface-3: #ECE5DA;
+  --surface-1: #F3F3F3; --surface-2: #F3F3F3; --surface-3: #ECE5DA;
   /* THE WELL (Dave 2026-10-05, "all light-mode cards, sheets and modals are white"): the card is white, so what sits ON a
      card or a sheet and must still read (a hovered row, a schedule hold, the body map, a ghost chip, a field, a tile) takes
      this warm step. --surface-2 is the same cream, for fields and tiles. Dark keeps its own steps. */
@@ -598,10 +641,30 @@
   --chrome-bg: #FFFFFF; /* white: tab bar, top bars, sheets, modals, menus (Dave 2026-10-05) */
   --chrome-hairline: rgba(80,55,30,0.08);
   --ctl-outline: #7A7068;
-  --focus-ring: #1F1A16;
+  /* THE FOCUS RING, LIGHT (Dave 2026-12-17, G1). The same hue as dark, darkened so it reads on white: #1D8B7C measures, on
+     the live grounds, 4.17:1 on white (a card, the chrome), 3.87 on the cream page, 3.61 on the well and 3.33 on the raised
+     step, all over the 3:1 non-text bar (WCAG 1.4.11). The dark ring colour on white would only reach 1.88:1, so it
+     cannot be reused here. DERIVED, not measured: Dave only photographed dark. It replaces the old
+     near-black #1F1A16. */
+  --focus-ring: #1D8B7C;
+  --focus-glow-in: rgba(29,139,124,0.35);
+  --focus-glow-out: rgba(29,139,124,0.18);
+  /* HAiGEN P1, THE COLOUR ROLES THE LIVE APP HAD NO NAME FOR, AND THE FAMILIES (catalog 3.7 "Colors", 3.10; Dave's picks, 2026-12-17).
+     ADDITIVE: no existing token moved. Nothing reads these yet; P2 and later components do. Contrast measured on this theme's live
+     grounds (page, card, raised): every ink 5.7:1 or better, every status ink on its wash 6.1:1 or better.
+     Not here, on purpose: the neutral pairs (bg, surface, ink, mute, line, track, nav) and action, good, warn, bad. They are held by
+     H2, H3 and laws/warmPalette + colourKey, and the workout renders draw them warm. See docs/catalog/P1-BUILD-STATE.md. */
+  --role-link: #124AB2;  --role-best: #705400;  --role-asked: #415877;  --role-done: #101010;
+  --fam-time: #1649C6;  --fam-time-wash: #E6EFFF;
+  --fam-training: #006775;  --fam-training-wash: #DBF6F8;
+  --fam-people: #6937B5;  --fam-people-wash: #F0E8FF;
+  --fam-work: #A31D66;  --fam-work-wash: #FCE5F1;
+  --fam-money: #12643B;  --fam-money-wash: #DFF5E7;
+  --fam-shared: #151515;  --fam-shared-wash: #F3F3F3;
+  --status-review-wash: #FFF0D6;  --status-error-wash: #FFE7ED;  --status-best-wash: #FFF3D1;
   /* The hairline serves INPUTS; cards drop their border entirely (border
      plus shadow was the mud) and let elevation do the separating. */
-  --card-bd: rgba(80,55,30,0.08); --divider: #E6DED2;
+  --card-bd: transparent; --field-bd: rgba(80,55,30,0.08); --divider: #E6DED2;
   /* 6% dark-on-white was an anemic capsule. 8% is the lowest fill where a
      button unmistakably has a body on both the page and a card, and the
      red label still clears 4.5:1 on it (CC051B on #EBEBEE: 4.9:1). */
@@ -764,12 +827,14 @@
      chip border and text, the tint). #E42C18 stays as the red CATEGORY
      fill and glyph; category identity and action styling are separate
      roles. */
-  --accent: #D12416;
-  --accent-fill: #D12416;
-  --accent-glyph: #D12416;
-  --accent-grad: linear-gradient(180deg, #D12416, #E4553F);
-  --tint: #D12416;
-  --accent-tx: #D12416;
+  /* H3 CLEARED (Dave 2026-12-17, ruling 8): the action is Mono, #101010 on the light page; white is the ink on it. The red above is history. */
+  --accent: #101010;
+  --accent-fill: #101010;
+  --on-accent-fill: #FFFFFF;
+  --accent-glyph: #101010;
+  --accent-grad: linear-gradient(180deg, #101010, #101010);
+  --tint: #101010;
+  --accent-tx: #101010;
   --danger-tx: #D12416;
   /* DESTRUCTIVE WORDS ON A RAISED GREY, LIGHT (2026-10-05, the warm neutrals). A sheet's grouped card is
      the raised grey #ECE5DA, where the action red as words reads 4.22:1 ("Delete Bill", "Delete Task").
@@ -777,8 +842,8 @@
      --accent-glyph, is not touched. */
   --danger-tx-raised: #C8210F;
   --accent-chip: transparent;
-  --accent-chip-bd: #D12416;
-  --accent-chip-tx: #D12416;
+  --accent-chip-bd: #101010;
+  --accent-chip-tx: #101010;
   /* Astra pass (2026-09-12): the washes step up to the strengths the approved
      harness draws them at, 18/18/16/18, so a tinted tile in daylight has a
      visible body under the lighter ink above. The red wash follows the
@@ -809,9 +874,9 @@
      Ground: one quiet cream, a touch lighter at the top, instead of the coral, amber, sky and mint hazes.
      Card: flat white, a crisp top edge, a softer warm two-layer shadow; the rim stays a clean white edge.
      The active tab's lifted white chip is glass-light.css (THE ACTIVE TAB). */
-  --ground: linear-gradient(180deg, #FAF7F2 0%, #F3EEE6 100%);
-  --ground-foot: #F3EEE6;
-  --card-fill: #FFFFFF;
+  --ground: var(--bg);   /* ruling 7: one flat white page */
+  --ground-foot: var(--bg);
+  --card-fill: var(--surface-2);   /* ruling 7: flat #F3F3F3, no border */
   --card-lift: inset 0 1px 0 #FFFFFF, 0 1px 2px rgba(60,40,20,0.06), 0 20px 44px -24px rgba(60,40,20,0.40);
   --card-rim: linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9));
   --dock-rim: linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9));
@@ -895,15 +960,9 @@ html[data-theme="light"], html[data-theme="light"] body { background-color: var(
    (--shadow-float) is kept for what floats: sheets, menus, toasts, a card
    being pressed. The radius is the one card radius, 24. */
 .card {
-  background: linear-gradient(180deg, var(--card-sheen), transparent 35%), var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  background: var(--card-fill);   /* flat (ruling 7); the glass look this wore until 2026-12-17 is gone */
   border-radius: var(--r-card); overflow: hidden;
-  border: 0.5px solid var(--card-bd);
-  box-shadow: inset 0 0.5px 0 var(--rim-card);
-}
-[data-theme="light"] .card {
-  background: var(--surface-1);
-  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 0.5px solid var(--card-bd);   /* transparent */
   box-shadow: var(--shadow-card);
 }
 /* A card inside a card is a row: the outer card's hairline is the only edge. */
@@ -914,7 +973,7 @@ html[data-theme="light"], html[data-theme="light"] body { background-color: var(
    lifted chip (red on it 5.2:1); the sheet itself is that near-white, so it re-binds back to the page capsule. The
    capsules themselves still read var(--capsule-fill) and nothing else changes. */
 /* The card is white (Dave 2026-10-05), so the chip on it is the warm capsule tone, not the near-white chrome. */
-[data-theme="light"] .card { --capsule-fill: #F2EDE4; }
+[data-theme="light"] .card { --capsule-fill: #DEDEDE; }   /* a card is #F3F3F3 now (ruling 7): the cream capsule would vanish on it; #DEDEDE is the catalog's tone:line */
 [data-theme="light"] .sheet-scrim > .card { --capsule-fill: #F2EDE4; }
 .card.pad { padding: var(--s-4); }
 
@@ -935,30 +994,31 @@ html[data-theme="light"], html[data-theme="light"] body { background-color: var(
    label), so a .btn that forgets its variant can never render as naked
    words. Five did -- the Tasks overwhelm door (now "Just This One") and
    every sheet's quiet sibling. */
-.btn { display: inline-flex; align-items: center; justify-content: center; font-family: var(--f); font-size: var(--t-h3); font-weight: var(--w-semi); min-height: 50px; padding: var(--s-2) var(--s-6); border-radius: var(--r-pill); border: 0; letter-spacing: var(--track-default); min-width: var(--tap-min); cursor: pointer;
+.btn { display: inline-flex; align-items: center; justify-content: center; font-family: var(--f); font-size: var(--t-h3); font-weight: var(--w-semi); min-height: var(--action-h); padding: var(--s-2) var(--s-6); border-radius: var(--r-pill); border: 0; letter-spacing: var(--track-default); min-width: var(--tap-min); cursor: pointer;
   background: var(--press-3); color: var(--tint); }
 /* Primary is the flat brand fill, full stop. The OLED glow it wore from
    2026-07-29 to 2026-08-22 is gone (Dave: "get rid of the glow effect") --
    on his phone it read as a smear around every primary button, and a fill
    that needs a halo to feel primary is a fill that is not doing its job. */
-.btn-primary { background: var(--accent-fill); color: #fff; }
+.btn-primary { background: var(--accent-fill); color: var(--on-accent-fill); }
 .btn-secondary { background: var(--press-3); color: var(--tx-1); }
 .btn-tertiary { background: transparent; color: var(--tint); }
 .btn-danger { background: var(--sys-red); color: #fff; }
 .btn-disabled { background: var(--press-1); color: var(--tx-2); pointer-events: none; }
 .btn:active { opacity: 0.7; }
 .btn-sm { height: 34px; font-size: var(--t-meta); padding: 0 var(--s-3h); }
-.btn-lg { height: 56px; }
+.btn-lg { height: var(--action-h); }
 .btn-icon { width: 44px; height: 44px; padding: 0; border-radius: var(--r-pill); background: var(--press-3); color: var(--tx-1); }
 
 /* INPUTS */
-.input { width: 100%; min-height: 44px; padding: var(--s-2) var(--s-3); background: var(--surface-2); border: 0.5px solid var(--card-bd); border-radius: var(--r-field); font-size: var(--t-h3); color: var(--tx-1); font-family: var(--f); outline: none; }
+.input { width: 100%; min-height: 44px; padding: var(--s-2) var(--s-3); background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-field); font-size: var(--t-h3); color: var(--tx-1); font-family: var(--f); outline: none; }
 /* A PLACEHOLDER IS A HINT, NOT A VALUE (Dave 2026-10-05, the review: "as bright as typed text, so it reads as content", on the
    Smart Paste field and the search bar). --tx-2 and --tx-3 are one hex, a step below the typed ink but only just, so a
    focused field with a hint in it read as already filled. --tx-quiet is the catalog's one quieter ink (dark 62% cream,
    light the secondary grey), and it clears 4.5:1 on the field in both. */
 .input::placeholder { color: var(--tx-quiet); }
-.input:focus, .input.focused { border-color: var(--tint); border-width: 2px; padding: 0 calc(var(--s-3) - 1px); }
+/* No second focus indicator (G1, Dave 2026-12-17: the teal ring is the only one; "Not that other shit"). The red 2px focus border that
+   lived here sat inside the ring. The ring is drawn by THE FOCUS RING block at the foot of this file. */
 .input.error { border-color: var(--sys-red); border-width: 2px; padding: 0 calc(var(--s-3) - 1px); }
 .input.disabled { background: var(--press-1); color: var(--tx-2); pointer-events: none; }
 .input-label { font-size: var(--t-meta); font-weight: var(--w-semi); color: var(--tx-1); margin-bottom: var(--s-1h); display: flex; gap: var(--s-1); }
@@ -973,13 +1033,13 @@ html[data-theme="light"], html[data-theme="light"] body { background-color: var(
 /* SWITCH */
 .switch { width: 51px; height: 31px; background: var(--good-fill); border-radius: var(--r-pill); position: relative; flex-shrink: 0; cursor: pointer; }
 .switch.off { background: var(--switch-off, var(--press-5)); }
-.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; background: #fff; border-radius: var(--r-circle); box-shadow: 0 0 0 0.5px var(--card-bd); transition: transform var(--dur-normal); }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; background: #fff; border-radius: var(--r-circle); box-shadow: 0 0 0 0.5px var(--field-bd); transition: transform var(--dur-normal); }
 .switch:not(.off)::after { transform: translateX(20px); }
 
 /* SLIDER */
 .slider-track { height: 4px; background: var(--press-5); border-radius: var(--r-pill); position: relative; }
 .slider-fill { position: absolute; left: 0; top: 0; height: 100%; background: var(--tint); border-radius: var(--r-pill); }
-.slider-thumb { position: absolute; top: 50%; transform: translate(-50%,-50%); width: 28px; height: 28px; background: #fff; border-radius: var(--r-circle); box-shadow: 0 0 0 0.5px var(--card-bd); }
+.slider-thumb { position: absolute; top: 50%; transform: translate(-50%,-50%); width: 28px; height: 28px; background: #fff; border-radius: var(--r-circle); box-shadow: 0 0 0 0.5px var(--field-bd); }
 
 /* STEPPER */
 /* A DEAD CONTROL MUST LOOK DEAD (2026-08-24).
@@ -1048,7 +1108,7 @@ button:disabled, .btn:disabled { opacity: 0.38; cursor: default; }
 
 /* SEARCH / CHIPS */
 .search-bar { display: flex; align-items: center; gap: var(--s-2); background: var(--press-3); border: 2px solid transparent; border-radius: var(--r-field); padding: var(--s-1h) var(--s-3); min-height: var(--tap-min); }
-.search-bar:focus-within { border-color: var(--accent); }
+/* The search bar's ring is drawn on the bar, never on the bare input inside it (THE FOCUS RING block, foot of this file). */
 .search-bar input { background: transparent; border: 0; outline: none; flex: 1; font-size: var(--t-h3); color: var(--tx-1); font-family: var(--f); }
 .search-bar input::placeholder { color: var(--tx-quiet); }
 .chip { background: var(--press-3); color: var(--tx-2); min-height: 28px; padding: 0 var(--s-3); border-radius: var(--r-pill); font-size: var(--t-meta); font-weight: var(--w-medium); display: inline-flex; align-items: center; gap: var(--s-1); }
@@ -1427,4 +1487,89 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
   }
   html:not([data-motion="reduce"]) .card[role="button"] { transition: scale var(--dur-press) var(--ease-press), box-shadow var(--dur-normal) var(--ease-out); }
   html:not([data-motion="reduce"]) .card[role="button"]:active { scale: 0.985; box-shadow: var(--shadow-float); }
+}
+
+/* ============================================================
+   THE FOCUS RING (Dave 2026-12-17, ruling G1; spec: docs/catalog/HAiGEN-build-ready-catalog.md Appendix H.1).
+   His photo of a dark text field with a teal outline: "And THIS is how things should be outlined ... I want that for
+   all my apps ... Not that other shit that looks awful." One look, every focusable control on keyboard focus and every
+   text field while it is focused: a 2px solid teal ring, a soft glow just inside it, a faint one 1px outside.
+
+   TWO RULES, ON PURPOSE. The ring is an outline, so it can never lose to a control's own box-shadow (the glass buttons,
+   the capsules and the cards each draw one at a higher specificity, and a ring made of box-shadow would have vanished
+   from every one of them). The glows are a box-shadow at the lowest specificity there is, in the first stylesheet the
+   app loads: it fills in where nothing else paints a shadow and never replaces one a control already has ("add the focus
+   shadows to it, do not replace it", H.1). The outer glow is drawn as a 1px ring at 18% (0 0 0 3px, under the 2px
+   outline), not as a blurred shadow: it is the same band the photo shows, and it is the form the one-shadow law in
+   laws/warmPalette admits.
+
+   [tabindex="-1"] is left out: it is focused by code (a sheet taking focus on open), is not in the tab order, and a ring
+   round a whole sheet is not a control showing where the keyboard is. A document's own writing surfaces are
+   contenteditable, not fields, and keep their caret and their line mark (components.css, "a document looks like a form").
+   ============================================================ */
+:is(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+:is(input, textarea, select):focus {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 0 !important;
+}
+:where(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+:where(input, textarea, select):focus {
+  box-shadow: inset 0 0 3px 1px var(--focus-glow-in), 0 0 0 3px var(--focus-glow-out);
+}
+/* Forced colours (Windows high contrast and the like): the system draws its own focus colour and removes shadows, so the
+   ring takes the system's Highlight and the glow steps out of the way. */
+@media (forced-colors: active) {
+  :is(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+  :is(input, textarea, select):focus {
+    outline: 2px solid Highlight !important;
+    box-shadow: none;
+  }
+}
+
+/* ROOM FOR THE RING WHERE THE KEYBOARD SCROLLS. The ring is painted outside the box, and a control the browser scrolls into view lands
+   flush with its scroller's edge, which cuts the ring on that side (tools/visual-audit.mjs FOCUS=1: "is still 3px outside its scroller
+   after focus", 18 rows on Today alone). scroll-padding changes no layout: it only tells the browser how much clearance to leave when it
+   scrolls something into view, so the ring and its glow are whole. */
+:where(*) { scroll-padding: var(--s-1h); }
+
+/* INSET WHERE THE RING WOULD BE CUT (Dave 2026-12-17, ruling 10: "inset ring only where the ring would be cut, outside everywhere else").
+   The ring is 2px outside the control, so a control that sits flush inside something that clips (overflow hidden or auto) loses that
+   band, and the outer glow with it. In those places, and only those, the same ring is drawn 2px INSIDE the control's own edge
+   (outline-offset -2px) and the glow keeps only its inner half. Same teal, same width, same glow: the one look, never a second one.
+   Three kinds of place, found by the keyboard sweep (tools/visual-audit.mjs, FOCUS=1, which reads an inset ring as reaching 0 outside):
+     1. a control inside a strip or shell that clips its children
+        .msg-chips .hdr-controls .hmenu .chip-row .segmented .sched-strip .task-swipe .notice-swipe .swipe-row .bp-grid
+        .card.xs-group .card.gap-offer .card.notice-card
+     2. a full-bleed row inside a card (a card is overflow:hidden, and a row runs edge to edge)
+        .card > .row .task-row .lib-row .sched-row .rem-card .blend-tuck
+     3. a control flush against the page scroller's own edge
+        the back pill, a library row, a shelf head, a fold line, a sheet's full-width Save and Cancel
+   A new strip or shell that clips its children belongs on this list; the sweep names it ("is still Npx outside its scroller"). Anything
+   not listed keeps the ring outside. The glow is a zero-specificity box-shadow so a control's own shadow still wins. */
+:is(.msg-chips, .hdr-controls, .hmenu, .chip-row, .segmented, .sched-strip, .task-swipe, .notice-swipe, .swipe-row, .bp-grid, .card.xs-group, .card.gap-offer, .card.notice-card) :is(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+:is(.msg-chips, .hdr-controls, .hmenu, .chip-row, .segmented, .sched-strip, .task-swipe, .notice-swipe, .swipe-row, .bp-grid, .card.xs-group, .card.gap-offer, .card.notice-card) :is(input, textarea, select):focus,
+.card :is(.row, .task-row, .lib-row, .sched-row, .rem-card, .blend-tuck):focus-visible,
+:is(button.back-pill.nav-back, .lib-row, .bp-shelf-head, .receipt-line, .sheet-actions > .btn-block):focus-visible {
+  outline-offset: -2px !important;
+}
+:where(.msg-chips, .hdr-controls, .hmenu, .chip-row, .segmented, .sched-strip, .task-swipe, .notice-swipe, .swipe-row, .bp-grid, .card.xs-group, .card.gap-offer, .card.notice-card) :where(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+:where(.card :where(.row, .task-row, .lib-row, .sched-row, .rem-card, .blend-tuck)):focus-visible,
+:where(button.back-pill.nav-back, .lib-row, .bp-shelf-head, .receipt-line, .sheet-actions > .btn-block):focus-visible {
+  box-shadow: inset 0 0 3px 1px var(--focus-glow-in);
+}
+
+/* The search bar is a frame round a bare input. The ring belongs on the frame (the shape the eye reads as the field), so
+   the bar takes it while its input is focused and the input inside draws none. Beats the general rule on specificity and
+   on source order; both of its declarations are !important, so these are too. */
+.search-bar:has(input:focus) {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 0 !important;
+  box-shadow: inset 0 0 3px 1px var(--focus-glow-in), 0 0 0 3px var(--focus-glow-out);
+}
+html .search-bar input:focus:focus-visible, html .search-bar input:focus {
+  outline: none !important;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .search-bar:has(input:focus) { outline-color: Highlight !important; box-shadow: none; }
 }

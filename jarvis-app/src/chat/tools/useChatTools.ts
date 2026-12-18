@@ -6,12 +6,13 @@ import { todayISO } from "../../ai/useAIContext";
 import { flagOn } from "../../substrate/flags";
 import type { AIService, AIMessage, AISystem } from "../../ai/AIService";
 import { makeReadTools } from "./readTools";
-import { runToolTurn, type TurnResult } from "./turn";
+import { proposeDecision, proposeInboxTask, runToolTurn, type TurnResult } from "./turn";
 import { TOOL_NAMES } from "./registry";
 import type { ToolContext } from "./dispatcher";
 import { ProposalStore } from "./proposals";
 import { makeProposers } from "./propose";
 import { makeWriteDeps } from "./writeDeps";
+import { ToolLimits, watchLimits } from "./limits";
 import { approveAndRun } from "./approval";
 
 // THE CHAT'S TOOLS, WIRED TO THE APP'S OWN SERVICES (chat box order, 2026-10-24).
@@ -35,9 +36,9 @@ export const chatToolsOn = (): boolean => flagOn("chat_tools_v1");
 
 // One store per signed-in user, for as long as the page lives.
 const stores = new Map<string, ProposalStore>();
-function storeFor(userId: string): ProposalStore {
+export function storeFor(userId: string): ProposalStore {
   let s = stores.get(userId);
-  if (!s) { s = new ProposalStore(); stores.set(userId, s); }
+  if (!s) { s = new ProposalStore(undefined, undefined, new ToolLimits("haigen.tools." + encodeURIComponent(userId) + ".v1")); stores.set(userId, s); }
   return s;
 }
 
@@ -63,6 +64,10 @@ export function useChatTools(ai: AIService) {
 
   // The cards. A subscription redraws the screen when one changes; a timer marks the next one that runs out of time.
   const store = useMemo(() => storeFor(userId ?? "signed-out"), [userId]);
+  useEffect(() => {
+    const sync = () => store.invalidate();
+    return watchLimits(sync);
+  }, [store]);
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   useEffect(() => { store.sweep(); return store.subscribe(bump); }, [store]);
   useEffect(() => {
@@ -118,17 +123,20 @@ export function useChatTools(ai: AIService) {
   // The writes a tap may make. Handed to the approval path and to nothing else.
   const writes = useMemo(() => makeWriteDeps({ tasks, decisions }), [tasks, decisions]);
 
-  const run = useCallback(async (history: AIMessage[], system: AISystem): Promise<TurnResult> => {
+  const run = useCallback(async (history: AIMessage[], system: AISystem, recordRead?: (tool: string) => Promise<void>): Promise<TurnResult> => {
     ctx.current.now = new Date();
     return runToolTurn(history, {
       step: (messages) => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat" }),
-      dispatch: { impls, proposers, proposals: store, ctx: ctx.current },
+      dispatch: { impls, proposers, proposals: store, limitVersion: store.limits.version, ctx: ctx.current },
+      recordRead,
       working: setWorking,
     });
   }, [ai, impls, proposers, store]);
 
   /** The person tapped a card, which drew `shownHash`. The one road to a write. */
   const approve = useCallback((id: string, shownHash: string) => approveAndRun(store, id, shownHash, writes), [store, writes]);
+  const delegated = useCallback((id: string, hash: string, version: number) =>
+    approveAndRun(store, id, hash, writes, version), [store, writes]);
   const cancel = useCallback((id: string) => store.cancel(id), [store]);
   const dismiss = useCallback((id: string) => store.dismiss(id), [store]);
   /** The receipt is written (or the failure said): the card has done its job. */
@@ -136,5 +144,12 @@ export function useChatTools(ai: AIService) {
   /** Where this turn's cards stand NOW (still waiting, already made), for the line the thread writes when the turn ends. */
   const tally = useCallback((ids: readonly string[]) => store.tally(ids), [store]);
 
-  return { run, working, proposals: store.list(), approve, cancel, dismiss, settle, tally };
+  const inbox = (text: string) => proposeInboxTask(text, {
+    impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
+  });
+
+  const decision = (words: string) => proposeDecision(words, {
+    impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
+  });
+  return { store, delegated, decision, inbox, run, working, proposals: store.list(), approve, cancel, dismiss, settle, tally };
 }

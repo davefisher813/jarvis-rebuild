@@ -34,6 +34,12 @@ import { createHash } from "node:crypto";
 // and a data-copies count on the moving track and nothing else; the effect
 // that marks the copies aria-hidden lives above the region. Hash updated
 // with his quote in the same commit, as this law requires.
+//
+// BUILT AS AN OPTION, 2026-12-17. Dave's write-in on the P1 wrap-up page, his exact words: "I want the option to have a tv guide
+// scroll". Built to those words and no further: a switch (Settings, Appearance, Today, TV Guide Scroll; per device, default ON) that
+// decides whether the card STARTS moving. On is the guide as frozen. Off starts the same card in its paused view, and the play button
+// on its head starts it for the visit. The switch is read where `paused` is declared, ABOVE the frozen region, so neither hash below
+// changed and nothing inside the region was touched. Pinned in words in the last test of this file.
 const SRC = join(__dirname, "..");
 const read = (f: string) => readFileSync(join(SRC, f), "utf8");
 const region = (text: string, start: string, end: string) => {
@@ -68,5 +74,13 @@ describe("THE TODAY TV GUIDE IS FROZEN (Dave 2026-09-27)", () => {
     expect(c).toMatch(/\.sched-ticker \{ position: relative; height: 252px; overflow: hidden; \}/);
     expect(c).toMatch(/\.ticker-track \{ animation: tickerScroll 40s linear infinite;/);
     expect(c).toMatch(/@keyframes tickerScroll \{ from \{ transform: translateY\(0\); \} to \{ transform: translateY\(-50%\); \} \}/);
+  });
+  it("the option is read above the frozen region: the card starts from it, and nothing inside the region knows it exists", () => {
+    const y = read("today/YourDay.tsx");
+    expect(y).toMatch(/const \[paused, setPaused\] = useState\(\(\) => !readTvGuideScroll\(\)\);/);
+    const r = region(y, "  // === TV GUIDE, FROZEN (Dave 2026-09-27) ===", "  // === END TV GUIDE ===");
+    expect(r, "the region does not read the option").not.toMatch(/readTvGuideScroll|tvGuideOption|TV_GUIDE_SCROLL/);
+    expect(y.indexOf("readTvGuideScroll()"), "and the read sits before the marker").toBeLessThan(y.indexOf("// === TV GUIDE, FROZEN"));
+    expect(read("settings/AppearancePage.tsx")).toMatch(/<Switch label="TV Guide Scroll"/);
   });
 });

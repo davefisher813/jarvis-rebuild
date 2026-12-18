@@ -19,6 +19,13 @@ export class ChatService {
       .sort((a, b) => a.data.ts.localeCompare(b.data.ts));
   }
 
+  async recordReads(messageId: string, reads: string[]) {
+    const row = await this.store.read(this.ownerId, messageId);
+    if (!row || row.entityType !== ENTITY_CHAT || row.data.role !== "user") throw new Error("Missing request");
+    const prior = Array.isArray(row.data.reads) ? row.data.reads : [];
+    if (await this.store.update(this.ownerId, messageId, { reads: [...prior, ...reads] }) === false) throw new Error("Receipt unavailable");
+  }
+
   async append(data: Omit<ChatMessageData, "ts">): Promise<string> {
     const full: ChatMessageData = { ...data, ts: new Date().toISOString() };
     return this.store.create(this.ownerId, ENTITY_CHAT, full as unknown as ItemData);

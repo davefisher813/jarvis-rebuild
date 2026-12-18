@@ -42,6 +42,7 @@ export interface ProposedDay {
   onAccept?: (taskId: string) => void;
 }
 import { CalendarGlyph } from "../shared/glyphs";
+import { readTvGuideScroll } from "./tvGuideOption";
 
 // One confident blend offer per block, keyed by event id. Built by the flow;
 // this screen only draws it.
@@ -461,7 +462,10 @@ export default function YourDay({
   // the guide back moving. The old saved "off" is cleared on load, so a phone
   // already stuck in the plain list comes back without anyone finding a
   // button.
-  const [paused, setPaused] = useState(false);
+  // THE OPTION (Dave 2026-12-17, "I want the option to have a tv guide scroll"): with Settings, Appearance, TV Guide Scroll on (the
+  // default) the guide starts moving, as it always has; with it off the same card starts in its still view and the play button starts it
+  // for the visit. Read here, above the frozen region, so the region is byte for byte what Dave approved.
+  const [paused, setPaused] = useState(() => !readTvGuideScroll());
   useEffect(() => {
     try { localStorage.removeItem(TICKER_KEY); } catch { /* private mode */ }
   }, []);

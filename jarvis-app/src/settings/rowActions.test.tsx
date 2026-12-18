@@ -120,10 +120,12 @@ describe("Profile, Feedback Style, Booking, Learned Rules", () => {
 });
 
 describe("Appearance", () => {
-  it("is one Display head over Theme and Text Size, each said once, then a Preview of the choice", () => {
+  // AMENDED 2026-12-17 (Dave's write-in, "I want the option to have a tv guide scroll"): a Today head over the one TV Guide Scroll switch sits between
+  // Display and Preview. Display still holds Theme and Text Size, each said once.
+  it("is one Display head over Theme and Text Size, each said once, then Today's one switch, then a Preview of the choice", () => {
     const { container } = render(<AppearanceProvider><AppearancePage onBack={noop} /></AppearanceProvider>);
     const heads = [...container.querySelectorAll(".sh2 .t")].map(norm);
-    expect(heads).toEqual(["Display", "Preview"]);
+    expect(heads).toEqual(["Display", "Today", "Preview"]);
     expect(screen.getByLabelText("Theme")).toBeInTheDocument();
     expect(screen.getByLabelText("Text Size")).toBeInTheDocument();
   });

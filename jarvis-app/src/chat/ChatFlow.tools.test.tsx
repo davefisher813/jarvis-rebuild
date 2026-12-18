@@ -5,6 +5,7 @@ import "@testing-library/jest-dom";
 import { NotesProvider, useTasks, useChat, useDecisions } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
 import { todayISO } from "../ai/useAIContext";
+import { weekdayShortDate } from "../shared/dateFormat";
 import type { AIService, AITurn } from "../ai/AIService";
 import { AIProviderError } from "../ai/providerFailure";
 import { MAX_STEPS } from "./tools/dispatcher";
@@ -22,6 +23,19 @@ vi.mock("../substrate/flags", async (orig) => {
   const real = await orig<typeof import("../substrate/flags")>();
   return { ...real, flagOn: (f: Parameters<typeof real.flagOn>[0]) => (f === "chat_tools_v1" ? flags.tools : real.flagOn(f)) };
 });
+
+// EVERY DATE IN THIS FILE IS READ OFF THE CLOCK (Dave, 2026-12-17, ruling 12). It used to hard-code October 2026, and the dispatcher refuses a day more
+// than two weeks in the past ("the year is probably wrong", propose.ts checkDay), so 19 of 40 tests failed from 2026-11-14 on, on every branch. CLAUDE.md
+// already says "A test must not hard-code a date". The gaps are the ones the hard-coded days had: D0 is the task's day, D1 the next, D2 the one
+// after, D4 four days past D0, D14 two weeks past it. The words "Friday" and "Monday" in the sentences are only what is said to the scripted model.
+const plus = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return todayISO(d); };
+const TODAY = plus(0);
+const D0 = plus(3), D1 = plus(4), D2 = plus(5), D4 = plus(7), D14 = plus(17);
+// The receipt names a day as the app's one short form; the card adds the year when the day is not in this year (proposals.ts dayLabel).
+const R = (iso: string) => weekdayShortDate(iso);
+const C = (iso: string) => (Number(iso.slice(0, 4)) === new Date().getFullYear() ? R(iso) : `${R(iso)}, ${iso.slice(0, 4)}`);
+const R1 = R(D1), R4 = R(D4);
+const C0 = C(D0), C1 = C(D1), C4 = C(D4);
 
 // A question no deterministic rule answers, so it reaches the model.
 const Q = "Why does the plumber keep rescheduling?";
@@ -91,7 +105,7 @@ describe("a question the model looks up", () => {
 
   it("says what it is looking at while it looks, and takes the line away when the answer lands", async () => {
     let release!: (t: AITurn) => void;
-    ai.completeTurn.mockResolvedValueOnce(asks("get_schedule", { from: "2026-10-26", to: "2026-10-26" }))
+    ai.completeTurn.mockResolvedValueOnce(asks("get_schedule", { from: TODAY, to: TODAY }))
       .mockImplementationOnce(() => new Promise<AITurn>((r) => { release = r; }));
     renderChat("u-tools-working");
     await ask(Q);
@@ -186,7 +200,7 @@ const stored = async () => (await chatRef!.list()).map((m) => ({ role: m.data.ro
 async function setUpPlumber(userId: string) {
   renderChat(userId);
   await waitFor(() => expect(tasksRef).not.toBeNull());
-  const id = (await tasksRef!.createTask("Call the plumber", { due: "2026-10-29" }))!;
+  const id = (await tasksRef!.createTask("Call the plumber", { due: D0 }))!;
   return id;
 }
 
@@ -194,7 +208,7 @@ async function setUpPlumber(userId: string) {
 function scriptMove(id: string, after = "I put the move on a card. Tap Move Task to confirm.") {
   ai.completeTurn
     .mockResolvedValueOnce(asks("search_items", { query: "plumber" }, "toolu_01SEARCH1"))
-    .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: "2026-10-30" }, "toolu_01UPDATE1"))
+    .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: D1 }, "toolu_01UPDATE1"))
     .mockResolvedValueOnce(says(after));
 }
 
@@ -206,15 +220,15 @@ describe("a change the model proposes", () => {
 
     expect(await screen.findByText("I put the move on a card. Tap Move Task to confirm.")).toBeInTheDocument();
     const card = (await screen.findByRole("group", { name: "Proposed Change" })).querySelector(".chat-text")!;
-    expect(card.textContent).toBe("Change this task?\nCall the plumber\nDue Fri, Oct 30 (was Thu, Oct 29)");
+    expect(card.textContent).toBe(`Change this task?\nCall the plumber\nDue ${C1} (was ${C0})`);
     expect(screen.getByRole("button", { name: "Move Task" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Not Now" })).toBeInTheDocument();
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-29");
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
 
     // The model was told, in the card's own words, that it is waiting and nothing changed.
     const third = ai.completeTurn.mock.calls[2]![0] as { content: { content?: string }[] }[];
     const result = JSON.parse(third[4]!.content[0]!.content!);
-    expect(result).toMatchObject({ ok: true, status: "awaiting_approval", card: ["Change this task?", "Call the plumber", "Due Fri, Oct 30 (was Thu, Oct 29)"] });
+    expect(result).toMatchObject({ ok: true, status: "awaiting_approval", card: ["Change this task?", "Call the plumber", `Due ${C1} (was ${C0})`] });
     expect(result.note).toContain("Nothing has been changed");
     expect(toast.show).not.toHaveBeenCalled();
   });
@@ -225,16 +239,16 @@ describe("a change the model proposes", () => {
     await ask(MOVE);
     fireEvent.click(await screen.findByRole("button", { name: "Move Task" }));
 
-    expect(await screen.findByText("Moved to Fri, Oct 30: Call the plumber")).toBeInTheDocument();
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-30");
+    expect(await screen.findByText(`Moved to ${R1}: Call the plumber`)).toBeInTheDocument();
+    expect((await tasksRef!.task(id))!.due).toBe(D1);
     // The card has done its job and is gone.
     await waitFor(() => expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull());
     const receipt = (await chatRef!.list()).find((m) => m.data.text.startsWith("Moved to"))!;
-    expect(receipt.data.provenance).toEqual({ kind: "action", refs: [{ kind: "task", id, label: "Call the plumber" }] });
+    expect(receipt.data.provenance).toEqual({ kind: "action", operation: { id: expect.any(String), state: "saved", tool: "update_task" }, refs: [{ kind: "task", id, label: "Call the plumber" }] });
     // Undo is on the toast and puts the old day back.
     expect(lastToast()).toMatchObject({ message: "Task moved", actionLabel: "Undo" });
     await lastToast().onAction!();
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-29");
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
   });
 
   it("a second tap on the same card changes nothing more", async () => {
@@ -244,7 +258,7 @@ describe("a change the model proposes", () => {
     const btn = await screen.findByRole("button", { name: "Move Task" });
     fireEvent.click(btn);
     fireEvent.click(btn);
-    await screen.findByText("Moved to Fri, Oct 30: Call the plumber");
+    await screen.findByText(`Moved to ${R1}: Call the plumber`);
     await waitFor(() => expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull());
     expect((await stored()).filter((m) => m.text.startsWith("Moved to"))).toHaveLength(1);
     expect(toast.show.mock.calls.filter(([o]) => (o as { message: string }).message === "Task moved")).toHaveLength(1);
@@ -257,7 +271,7 @@ describe("a change the model proposes", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Not Now" }));
     expect(await screen.findByText("Left it alone: Call the plumber")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull();
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-29");
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
     expect(toast.show).not.toHaveBeenCalled();
   });
 
@@ -266,10 +280,10 @@ describe("a change the model proposes", () => {
     scriptMove(id);
     await ask(MOVE);
     await screen.findByRole("button", { name: "Move Task" });
-    await tasksRef!.setDue(id, "2026-11-12");
+    await tasksRef!.setDue(id, D14);
     fireEvent.click(screen.getByRole("button", { name: "Move Task" }));
     expect(await screen.findByText("That task changed since this card was drawn · Nothing was changed")).toBeInTheDocument();
-    expect((await tasksRef!.task(id))!.due).toBe("2026-11-12");
+    expect((await tasksRef!.task(id))!.due).toBe(D14);
     await waitFor(() => expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull());
     expect((await stored()).find((m) => m.text.startsWith("That task changed"))!.kind).toBe("error");
   });
@@ -281,15 +295,15 @@ describe("a change the model proposes", () => {
     await screen.findByRole("button", { name: "Move Task" });
     ai.completeTurn
       .mockResolvedValueOnce(asks("search_items", { query: "plumber" }, "toolu_02SEARCH2"))
-      .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: "2026-11-02" }, "toolu_02UPDATE2"))
+      .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: D4 }, "toolu_02UPDATE2"))
       .mockResolvedValueOnce(says("Here is Monday instead."));
     await ask("Move the plumber task to Monday");
     await screen.findByText("Here is Monday instead.");
     await waitFor(() => expect(screen.getAllByRole("group", { name: "Proposed Change" })).toHaveLength(1));
-    expect(screen.getByRole("group", { name: "Proposed Change" }).textContent).toContain("Due Mon, Nov 2");
+    expect(screen.getByRole("group", { name: "Proposed Change" }).textContent).toContain(`Due ${C4}`);
     fireEvent.click(screen.getByRole("button", { name: "Move Task" }));
-    await screen.findByText("Moved to Mon, Nov 2: Call the plumber");
-    expect((await tasksRef!.task(id))!.due).toBe("2026-11-02");
+    await screen.findByText(`Moved to ${R4}: Call the plumber`);
+    expect((await tasksRef!.task(id))!.due).toBe(D4);
   });
 });
 
@@ -298,17 +312,17 @@ describe("a new task, and a decision", () => {
     renderChat("u-w-new");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     ai.completeTurn
-      .mockResolvedValueOnce(asks("create_task", { text: "Call the plumber about the leak", due: "2026-10-30", priority: "high" }))
+      .mockResolvedValueOnce(asks("create_task", { text: "Call the plumber about the leak", due: D1, priority: "high" }))
       .mockResolvedValueOnce(says("It is on a card for you."));
     await ask("Can you add a task to call the plumber about the leak on Friday?");
     expect((await screen.findByRole("group", { name: "Proposed Change" })).querySelector(".chat-text")!.textContent)
-      .toBe("Add this task?\nCall the plumber about the leak\nDue Fri, Oct 30\nHigh Priority");
+      .toBe(`Add this task?\nCall the plumber about the leak\nDue ${C1}\nHigh Priority`);
     expect(await tasksRef!.listTasks()).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Add Task" }));
     expect(await screen.findByText("Added: Call the plumber about the leak")).toBeInTheDocument();
     const [made] = await tasksRef!.listTasks();
-    expect(made!.data).toMatchObject({ text: "Call the plumber about the leak", due: "2026-10-30", priority: "high", done: false });
+    expect(made!.data).toMatchObject({ text: "Call the plumber about the leak", due: D1, priority: "high", done: false });
     expect(lastToast()).toMatchObject({ message: "Task added", actionLabel: "Undo" });
     await lastToast().onAction!();
     expect(await tasksRef!.listTasks()).toHaveLength(0);
@@ -341,7 +355,7 @@ describe("a change that never reaches the screen is never claimed", () => {
     expect(await screen.findByText("Waiting for your OK on the card below · Nothing has changed yet")).toBeInTheDocument();
     expect(screen.queryByText(/I've moved/)).toBeNull();
     expect((await stored()).some((m) => /I've moved/.test(m.text))).toBe(false);
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-29");
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
     expect(await screen.findByRole("button", { name: "Move Task" })).toBeInTheDocument();
   });
 
@@ -351,14 +365,14 @@ describe("a change that never reaches the screen is never claimed", () => {
     await ask(MOVE);
     expect(await screen.findByText("Nothing was changed · Ask again and I'll put it on a card for you to confirm")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull();
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-29");
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
   });
 
   it("a model that proposes and says nothing leaves the card and one honest line, not an error", async () => {
     const id = await setUpPlumber("u-w-silent");
     ai.completeTurn
       .mockResolvedValueOnce(asks("search_items", { query: "plumber" }))
-      .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: "2026-10-30" }))
+      .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: D1 }))
       .mockResolvedValueOnce(says(""));
     await ask(MOVE);
     expect(await screen.findByText("Waiting for your OK on the card below · Nothing has changed yet")).toBeInTheDocument();
@@ -375,10 +389,10 @@ describe("a change that never reaches the screen is never claimed", () => {
   it("a request the record rules out gets no card, and the model's own words say why", async () => {
     renderChat("u-w-noop");
     await waitFor(() => expect(tasksRef).not.toBeNull());
-    const id = (await tasksRef!.createTask("Pay rent", { due: "2026-10-31" }))!;
+    const id = (await tasksRef!.createTask("Pay rent", { due: D2 }))!;
     ai.completeTurn
       .mockResolvedValueOnce(asks("search_items", { query: "rent" }))
-      .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: "2026-10-31" }))
+      .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: D2 }))
       .mockResolvedValueOnce(says("Pay rent is already due that day."));
     await ask("Why is rent not on the 31st?");
     expect(await screen.findByText("Pay rent is already due that day.")).toBeInTheDocument();
@@ -403,7 +417,7 @@ describe("five minutes", () => {
       fireEvent.click(screen.getByRole("button", { name: "Move Task" }));
       expect(await screen.findByText("Timed out · Nothing was changed")).toBeInTheDocument();
       expect(lastToast().message).toBe("That card timed out · Nothing was changed");
-      expect((await tasksRef!.task(id))!.due).toBe("2026-10-29");
+      expect((await tasksRef!.task(id))!.due).toBe(D0);
       expect(screen.queryByRole("button", { name: "Move Task" })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
       await waitFor(() => expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull());
@@ -423,7 +437,7 @@ describe("a card outlives the screen, for its five minutes, and only for this ac
     );
     const view = render(here("u-w-back"));
     await waitFor(() => expect(tasksRef).not.toBeNull());
-    const id = (await tasksRef!.createTask("Call the plumber", { due: "2026-10-29" }))!;
+    const id = (await tasksRef!.createTask("Call the plumber", { due: D0 }))!;
     scriptMove(id);
     await ask(MOVE);
     await screen.findByRole("button", { name: "Move Task" });
@@ -433,8 +447,8 @@ describe("a card outlives the screen, for its five minutes, and only for this ac
     view.rerender(here("u-w-back"));
 
     fireEvent.click(await screen.findByRole("button", { name: "Move Task" }));
-    expect(await screen.findByText("Moved to Fri, Oct 30: Call the plumber")).toBeInTheDocument();
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-30");
+    expect(await screen.findByText(`Moved to ${R1}: Call the plumber`)).toBeInTheDocument();
+    expect((await tasksRef!.task(id))!.due).toBe(D1);
   });
 
   it("another account never sees it", async () => {
@@ -458,7 +472,7 @@ describe("the routing", () => {
     expect(await screen.findByText("Which plumber task do you mean?")).toBeInTheDocument();
     const titles = (await tasksRef!.listTasks()).map((t) => t.data.text);
     expect(titles).toEqual(["Call the plumber"]);
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-29");
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
   });
 
   it("the commands the app reads itself still come first: today and tomorrow are done on the spot, with their own Undo", async () => {
@@ -503,12 +517,12 @@ describe("the model's words cannot switch the guard off", () => {
     ai.completeTurn
       .mockResolvedValueOnce(asks("get_activity", {}, "toolu_01ACTIVE1"))
       .mockResolvedValueOnce(asks("search_items", { query: "plumber" }, "toolu_01SEARCH1"))
-      .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: "2026-10-30" }, "toolu_01UPDATE1"))
+      .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: D1 }, "toolu_01UPDATE1"))
       .mockResolvedValueOnce(says("I've moved the plumber task to Friday."));
     await ask(MOVE);
     expect(await screen.findByText("Waiting for your OK on the card below · Nothing has changed yet")).toBeInTheDocument();
     expect((await stored()).some((m) => /I've moved/.test(m.text))).toBe(false);
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-29");
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
   });
 
   it("a polite way of asking is still a request for a change: 'Can you please move it' answered 'Done! I've moved it' is not believed", async () => {
@@ -517,7 +531,7 @@ describe("the model's words cannot switch the guard off", () => {
     await ask("Can you please move the plumber task to Friday?");
     expect(await screen.findByText("Nothing was changed · Ask again and I'll put it on a card for you to confirm")).toBeInTheDocument();
     expect((await stored()).some((m) => /moved it/.test(m.text))).toBe(false);
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-29");
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
   });
 
   it("a claim that comes with a cheerful 'no problem' is still a claim", async () => {
@@ -554,18 +568,18 @@ describe("the thread tells the truth about the cards when the turn ends", () => 
     let release!: (t: AITurn) => void;
     ai.completeTurn
       .mockResolvedValueOnce(asks("search_items", { query: "plumber" }, "toolu_01SEARCH1"))
-      .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: "2026-10-30" }, "toolu_01UPDATE1"))
+      .mockResolvedValueOnce(asks("update_task", { ref: `task:${id}`, due: D1 }, "toolu_01UPDATE1"))
       .mockImplementationOnce(() => new Promise<AITurn>((r) => { release = r; }));
     await ask(MOVE);
     fireEvent.click(await screen.findByRole("button", { name: "Move Task" }));
-    await screen.findByText("Moved to Fri, Oct 30: Call the plumber");
-    expect((await tasksRef!.task(id))!.due).toBe("2026-10-30");
+    await screen.findByText(`Moved to ${R1}: Call the plumber`);
+    expect((await tasksRef!.task(id))!.due).toBe(D1);
 
     release(says("I put the move on a card. Tap Move Task to confirm."));
     await waitFor(() => expect(ai.completeTurn).toHaveBeenCalledTimes(3));
     // The turn ends with a handful of promise ticks; give it them, then look at what was stored.
     await new Promise((r) => setTimeout(r, 80));
-    expect((await stored()).map((m) => m.text)).toEqual([MOVE, "Moved to Fri, Oct 30: Call the plumber"]);
+    expect((await stored()).map((m) => m.text)).toEqual([MOVE, `Moved to ${R1}: Call the plumber`]);
     expect(screen.queryByText(/Waiting for your OK/)).toBeNull();
   });
 
@@ -576,7 +590,7 @@ describe("the thread tells the truth about the cards when the turn ends", () => 
       .mockResolvedValueOnce({
         text: "",
         toolCalls: [
-          { id: "toolu_01UPDATE1", name: "update_task" as never, input: { ref: `task:${id}`, due: "2026-10-30" } },
+          { id: "toolu_01UPDATE1", name: "update_task" as never, input: { ref: `task:${id}`, due: D1 } },
           { id: "toolu_01UPDATE2", name: "update_task" as never, input: { ref: `task:${id}`, mark_done: true } },
         ],
         stop: "tool_use",
@@ -587,12 +601,12 @@ describe("the thread tells the truth about the cards when the turn ends", () => 
     const groups = await screen.findAllByRole("group", { name: "Proposed Change" });
     expect(groups).toHaveLength(1);
     expect(groups[0]!.textContent).toContain("Mark it done");
-    expect(groups[0]!.textContent).not.toContain("Fri, Oct 30");
+    expect(groups[0]!.textContent).not.toContain(R1);
 
     const third = ai.completeTurn.mock.calls[2]![0] as { content: { content?: string }[] }[];
     const results = third[4]!.content.map((b) => JSON.parse(b.content!));
     expect(results[0]).not.toHaveProperty("replaced_earlier_card");
-    expect(results[1].replaced_earlier_card).toEqual([["Change this task?", "Call the plumber", "Due Fri, Oct 30 (was Thu, Oct 29)"]]);
+    expect(results[1].replaced_earlier_card).toEqual([["Change this task?", "Call the plumber", `Due ${C1} (was ${C0})`]]);
   });
 });
 
@@ -603,14 +617,14 @@ describe("a card survives the session's token being refreshed", () => {
     );
     const view = render(tree("tok-1"));
     await waitFor(() => expect(tasksRef).not.toBeNull());
-    const id = (await tasksRef!.createTask("Call the plumber", { due: "2026-10-29" }))!;
+    const id = (await tasksRef!.createTask("Call the plumber", { due: D0 }))!;
     scriptMove(id);
     await ask(MOVE);
     await screen.findByRole("button", { name: "Move Task" });
 
     view.rerender(tree("tok-2"));
     expect(await screen.findByRole("button", { name: "Move Task" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Proposed Change" }).textContent).toContain("Due Fri, Oct 30 (was Thu, Oct 29)");
+    expect(screen.getByRole("group", { name: "Proposed Change" }).textContent).toContain(`Due ${C1} (was ${C0})`);
   });
 });
 
@@ -635,7 +649,161 @@ describe("a new thing that happens to open with an edit verb stays a capture", (
     renderChat("u-g-gutters");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     await ask("Clear the gutters before Friday");
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     expect(await screen.findByText(/^Saved: /)).toBeInTheDocument();
     expect(ai.completeTurn).not.toHaveBeenCalled();
   });
+});
+
+describe("HAiGEN inbox and receipt loop", () => {
+  it("previews, commits once, reads the actual receipt and reports the reversal without a model", async () => {
+    ai.available = false;
+    renderChat("core-inbox");
+    await ask("Jarvis, add a task to my inbox to call Henry");
+    const save = await screen.findByRole("button", { name: "Add Task" });
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(await screen.findByText("Added: call Henry")).toBeInTheDocument();
+    const tasks = await tasksRef!.listTasks();
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]!.data.text).toBe("call Henry");
+    const undo = toast.show.mock.calls.find(c => c[0].actionLabel === "Undo")![0].onAction;
+    await ask("What did you handle today?");
+    await screen.findByText(/Latest card receipts today/);
+    const receipt = (await chatRef!.list()).at(-1)!;
+    expect(receipt.data.provenance?.refs?.[0]?.id).toBe(tasks[0]!.id);
+    await undo();
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
+    await ask("Show my receipts");
+    expect(await screen.findByText(/Latest card receipts in this chat/)).toHaveTextContent("Undone · Added: call Henry");
+    expect((await chatRef!.list()).at(-1)!.data.provenance?.refs).toEqual([]);
+    expect(ai.completeTurn).not.toHaveBeenCalled();
+    expect(ai.complete).not.toHaveBeenCalled();
+  });
+
+  it("keeps a refused proposal out of handled work", async () => {
+    renderChat("core-reject");
+    await ask("Put a task in my inbox: call Henry");
+    fireEvent.click(await screen.findByRole("button", { name: "Not Now" }));
+    await ask("What did you handle?");
+    await screen.findByText("No saved card receipts in this chat");
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
+  });
+
+  it("asks for a missing title and preserves the editable request", async () => {
+    renderChat("core-missing");
+    await ask("Add a task to my inbox");
+    await screen.findByText("What should the task say?");
+    expect(screen.getByPlaceholderText("Ask, Tell or Paste")).toHaveValue("Add a task to my inbox");
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
+  });
+});
+
+it("closing a tool cancels its pending card and blocks another request on this device", async () => {
+  renderChat("limit-session");
+  await ask("Add a task to my inbox to call Henry");
+  await screen.findByRole("button", { name: "Add Task" });
+  for (const text of ["Chat Tools", "Changes", "Add Tasks", "Turn Off", "Done"]) {
+    fireEvent.click(await screen.findByText(text));
+  }
+  expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();
+  await ask("Add a task to my inbox to call Sam");
+  await screen.findByText(/Couldn’t prepare the task/);
+  expect(await tasksRef!.listTasks()).toHaveLength(0);
+});
+
+it("keeps an explicit decision as a draft until approved without a model", async () => {
+  renderChat("local-decision");
+  ai.available = false;
+  await ask("Record this decision: Hold Friday for coaching");
+  const save = await screen.findByRole("button", { name: "Save Decision" });
+  expect(await decisionsRef!.list()).toHaveLength(0);
+  fireEvent.click(save);
+  await screen.findByText("Saved decision · Hold Friday for coaching");
+  expect(await decisionsRef!.list()).toHaveLength(1);
+  expect(ai.completeTurn).not.toHaveBeenCalled();
+});
+
+async function turnOnInbox() {
+  for (const text of ["Chat Tools", "My Task Inbox", "You’re Free", "Done"]) {
+    fireEvent.click(await screen.findByText(text));
+  }
+}
+
+describe("Dave’s December 18 inbox ruling", () => {
+  it("creates an inbox task without a tap, records the result and reverses it", async () => {
+    renderChat("free-create");
+    await turnOnInbox();
+    await ask("Add a task to my inbox to call Henry");
+    await screen.findByText("Added: call Henry");
+    expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();
+    expect(await tasksRef!.listTasks()).toHaveLength(1);
+    await lastToast().onAction!();
+    await screen.findByText("Undone · Added: call Henry");
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
+  });
+  it("runs a model move only on an owned inbox record and logs its read", async () => {
+    const id = await setUpPlumber("free-move");
+    await turnOnInbox();
+    scriptMove(id);
+    await ask(MOVE);
+    await screen.findByText("Moved to " + R1 + ": Call the plumber");
+    expect((await tasksRef!.task(id))!.due).toBe(D1);
+    expect((await chatRef!.list()).some(m => m.data.reads?.includes("search_items"))).toBe(true);
+    await lastToast().onAction!();
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
+  });
+  it("requires approval for a linked task, a decision and a legacy delete", async () => {
+    renderChat("free-linked");
+    await turnOnInbox();
+    const id = (await tasksRef!.createTask("Call the plumber", { due: D0, eventId: "linked" }))!;
+    scriptMove(id);
+    await ask(MOVE);
+    await screen.findByRole("button", { name: "Move Task" });
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
+    fireEvent.click(screen.getByText("Not Now"));
+    await ask("Record this decision: Keep Friday open");
+    await screen.findByRole("button", { name: "Save Decision" });
+    fireEvent.click(screen.getByText("Not Now"));
+    await ask("delete the task call the plumber");
+    await screen.findByRole("button", { name: "Delete Task" });
+    fireEvent.click(screen.getByText("Not Now"));
+    expect(await tasksRef!.task(id)).toBeTruthy();
+    expect(await decisionsRef!.list()).toHaveLength(0);
+  });
+  it("allows the legacy completion with an Undo receipt", async () => {
+    const id = await setUpPlumber("direct-done");
+    await ask("complete call the plumber");
+    await screen.findByText("Done: Call the plumber");
+    expect((await tasksRef!.task(id))!.done).toBe(true);
+    await lastToast().onAction!();
+    expect((await tasksRef!.task(id))!.done).toBe(false);
+    await screen.findByText("Undone · Done: Call the plumber");
+  });
+});
+
+it("keeps Inbox Undo available after the toast and a remount", async () => {
+  const view = render(<NotesProvider userId="history-undo"><Capture /><ChatFlow key="first" /></NotesProvider>);
+  await turnOnInbox();
+  await ask("Add a task to my inbox to call Henry");
+  await screen.findByText("Added: call Henry");
+  view.rerender(<NotesProvider userId="history-undo"><Capture /><ChatFlow key="second" /></NotesProvider>);
+  await screen.findByText("Added: call Henry");
+  for (const text of ["Chat Tools", "Recent Receipts", "Undo · Added: call Henry"]) fireEvent.click(await screen.findByText(text));
+  await screen.findByText("Undone · Added: call Henry");
+  expect(await tasksRef!.listTasks()).toHaveLength(0);
+});
+
+it("reverses an unchanged granted add when the receipt cannot be stored", async () => {
+  renderChat("receipt-down");
+  await turnOnInbox();
+  const original = chatRef!.append.bind(chatRef!);
+  vi.spyOn(chatRef!, "append").mockImplementation(async data => {
+    if (data.provenance?.operation?.state === "saved") throw Error("Storage failed");
+    return original(data);
+  });
+  await ask("Add a task to my inbox to call Henry");
+  await waitFor(() => expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({ message: "Receipt failed · Change reversed" })));
+  expect(await tasksRef!.listTasks()).toHaveLength(0);
 });

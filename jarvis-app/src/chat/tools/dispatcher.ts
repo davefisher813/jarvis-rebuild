@@ -106,6 +106,7 @@ export interface DispatchDeps {
   proposers?: Partial<Record<WriteToolName, Proposer>>;
   /** Where the cards live. Without it a tier 1 call is refused. */
   proposals?: ProposalStore;
+  limitVersion?: number;
   ctx: ToolContext;
   budget: TurnBudget;
   /** The menu. Tests pass their own to prove a tier-1 tool is refused; the app always uses the real one. */
@@ -158,7 +159,10 @@ export async function dispatch(call: ToolCall, d: DispatchDeps): Promise<Outcome
   }
 
   // THE TIER RULE. A read runs. A write is proposed, never made. Anything above that is not built.
-  if (def.tier === 1) return propose(call, def, d);
+  const version = d.limitVersion ?? d.proposals?.limits.version;
+  const denied = () => refuse(call, "not_available", "Tool unavailable · Review Chat Tools");
+  if (d.proposals && !d.proposals.limits.allows(call.name, version!)) return denied();
+  if (def.tier === 1) return propose(call, def, { ...d, limitVersion: version });
   const impl = def.tier === 0 ? d.impls[def.name as ReadToolName] : undefined;
   if (!impl) {
     return refuse(call, "not_available", REFUSAL_TEXT.not_available);
@@ -168,6 +172,7 @@ export async function dispatch(call: ToolCall, d: DispatchDeps): Promise<Outcome
   let run: ToolRun;
   try {
     run = await impl(call.input, d.ctx);
+    if (d.proposals && !d.proposals.limits.allows(call.name, version!)) return denied();
   } catch (e) {
     // Only a failure the implementation chose to word is passed on. A raw error could carry a record's text, so it never is.
     if (e instanceof ToolFailure) return outcome(call, "failed", e.code, { ok: false, error: { code: e.code, message: e.message } });
@@ -191,7 +196,7 @@ async function propose(call: ToolCall, def: ToolDef, d: DispatchDeps): Promise<O
   d.budget.calls += 1;
   try {
     const content = await proposer(call.input);
-    const p = await d.proposals.open(def.name as WriteToolName, content);
+    const p = await d.proposals.open(def.name as WriteToolName, content, d.limitVersion);
     d.budget.proposals += 1;
     // What the model is shown is the card's own lines, so what it says about the proposal cannot differ from what the person reads.
     // A card that took the place of an older one for the same thing says so, with what the older one asked, so the model does not describe

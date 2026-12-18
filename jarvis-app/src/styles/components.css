@@ -299,7 +299,7 @@ button.voice-mic::after { content: ""; position: absolute; inset: -8px; }
 
 /* Today home hero: slim avatar bar + greeting + day briefing (homepage feel). */
 .today-bar { display: flex; align-items: center; justify-content: flex-end; padding: var(--s-3) var(--s-4) 0; }
-.today-hero { padding: var(--s-3) var(--s-4) var(--s-3); } /* 12 above the date: it sat 5px under the bar (2026-10-05) */
+.today-hero { padding: var(--s-3) var(--screen-x) var(--s-3); } /* 12 above the date: it sat 5px under the bar (2026-10-05) */
 /* THE WASH ALSO FADES IN FROM THE BAR (2026-10-05, the perfect bar: "a hard edge where the header wash starts"). The bar is
    the page colour and the hero's daypart glow began at full strength on its first row, so the top of the hero drew a seam
    straight under the bar in both themes. A short ramp from the page colour sits behind the words and over the glow (z-index -1
@@ -656,7 +656,7 @@ button.voice-mic::after { content: ""; position: absolute; inset: -8px; }
 .ob-card { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4); background: var(--surface-2); border: 1.5px solid var(--card-bd); border-radius: var(--r-md); margin-bottom: var(--s-3); }
 .ob-card.sel { border-color: var(--accent); }
 .ob-card-title { font-size: var(--t-h3); font-weight: var(--w-semi); }
-.ob-check-row { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--r-circle); background: var(--accent-fill); color: #fff; flex-shrink: 0; }
+.ob-check-row { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--r-circle); background: var(--accent-fill); color: var(--on-accent-fill); flex-shrink: 0; }
 .ob-swatch { width: 16px; height: 16px; border-radius: var(--r-xs); flex-shrink: 0; }
 .ob-x { background: 0; border: 0; color: var(--tx-3); padding: var(--s-1); display: flex; }
 .ob-addrow { color: var(--tint); font-weight: var(--w-semi); }
@@ -670,7 +670,7 @@ button.voice-mic::after { content: ""; position: absolute; inset: -8px; }
 .convo-foot { padding: var(--s-3) var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: var(--s-2); }
 .convo-inputbar { display: flex; gap: var(--s-2); align-items: center; }
 .convo-inputbar .input { flex: 1; }
-.convo-send { width: 44px; height: 44px; flex-shrink: 0; border-radius: var(--r-circle); background: var(--accent-fill); color: #fff; border: 0; display: flex; align-items: center; justify-content: center; }
+.convo-send { width: 44px; height: 44px; flex-shrink: 0; border-radius: var(--r-circle); background: var(--accent-fill); color: var(--on-accent-fill); border: 0; display: flex; align-items: center; justify-content: center; }
 .convo-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .ob-num { font-weight: var(--w-bold); }
 .ob-privacy { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-4); margin: var(--s-3) 0 0; background: var(--surface-2); border-radius: var(--r-md); }
@@ -848,7 +848,7 @@ button.voice-mic::after { content: ""; position: absolute; inset: -8px; }
 .test-runbar { padding: 0 var(--s-4) var(--s-3); }
 .bench-btns { display: flex; flex-wrap: wrap; gap: var(--s-2); padding: 0 0 var(--s-2); }
 .bench-act { background: var(--press-3); border: 0; border-radius: var(--r-pill); padding: var(--s-2h) var(--s-3h); font-weight: var(--w-semi); font-size: var(--t-meta); color: var(--tx-1); font-family: var(--f); }
-.bench-act.prim { background: var(--accent-fill); color: #fff; }
+.bench-act.prim { background: var(--accent-fill); color: var(--on-accent-fill); }
 .bench-log { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-1) 0; }
 .bench-line { font-size: var(--t-meta); color: var(--tx-1); line-height: var(--lh-relaxed); }
 .bench-line:first-child { font-weight: var(--w-semi); }
@@ -1258,7 +1258,7 @@ a.row.person-reach { color: inherit; text-decoration: none; }
 .today-av .av-empty .ic { width: var(--s-4); height: var(--s-4); }
 .today-brand { flex: 1; text-align: center; font-size: var(--t-h3); font-weight: var(--w-bold); letter-spacing: -0.02em; color: var(--tx-1); }
 .today-brand .j { color: var(--accent-glyph); }
-.sched-seg { padding: var(--s-1) var(--s-4) var(--s-2); }
+.sched-seg { padding: var(--s-1) var(--screen-x) var(--s-2); }
 .week-strip { display: flex; gap: var(--s-1); padding: 0 var(--s-4) var(--s-2); }
 .wk-cell { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding: var(--s-2) 0; border-radius: var(--r-md); cursor: pointer; }
 .wk-day { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: var(--r-circle); font-size: var(--t-body); font-weight: var(--w-semi); color: var(--tx-1); }
@@ -1461,7 +1461,7 @@ a.row.person-reach { color: inherit; text-decoration: none; }
 /* Uniform large-title header: when the title sits inside the nav bar, the bar
    owns its spacing so every screen's title starts at the same point. */
 .nav-bar > .nav-large { padding: 0; }
-.av-accent { background: var(--accent-fill); }
+.av-accent { background: var(--accent-fill); color: var(--on-accent-fill); } /* Mono: the initials are the ink on the action fill, Dave 2026-12-17 ruling 8 */
 
 /* Modals/sheets pop off the background in dark: lifted surface + crisp edge
    (card shadow is invisible on a black background, so the surface + border carry it). */
@@ -1604,13 +1604,13 @@ a.row.person-reach { color: inherit; text-decoration: none; }
    is more than one inbox to send from. */
 .compose-from { align-items: center; margin-bottom: 0; }
 .compose-from-label { font-size: var(--t-meta); color: var(--tx-3); flex-shrink: 0; padding-right: var(--s-1); }
-.msg-input, .msg-textarea { width: 100%; background: var(--surface-2); border: 0.5px solid var(--card-bd); border-radius: var(--r-md); padding: var(--s-2h) var(--s-3); color: var(--tx-1); font-size: var(--t-body); }
+.msg-input, .msg-textarea { width: 100%; background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-2h) var(--s-3); color: var(--tx-1); font-size: var(--t-body); }
 .msg-textarea { min-height: 160px; resize: vertical; }
 
 /* RULE-9: Admin / master-account panel. */
-.adm-banner { background: var(--surface-2); border: 0.5px solid var(--card-bd); border-radius: var(--r-md); padding: var(--s-2) var(--s-3); color: var(--tx-2); font-size: var(--t-meta); margin-bottom: var(--s-2); }
+.adm-banner { background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-2) var(--s-3); color: var(--tx-2); font-size: var(--t-meta); margin-bottom: var(--s-2); }
 .adm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-2); }
-.adm-tile { background: var(--surface-2); border: 0.5px solid var(--card-bd); border-radius: var(--r-md); padding: var(--s-3); }
+.adm-tile { background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-3); }
 .adm-num { font-size: var(--t-h2); font-weight: var(--w-bold); }
 .adm-label { font-size: var(--t-meta); color: var(--tx-3); margin-top: var(--s-1); }
 /* The role tag is information, so the one grey; its caps set it apart
@@ -1632,7 +1632,7 @@ a.row.person-reach { color: inherit; text-decoration: none; }
 .msg-line { display: flex; align-items: baseline; gap: var(--s-2); }
 .msg-line .conn-name { flex: 1; min-width: 0; }
 .msg-gist { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.msg-turn { padding: var(--s-3) 0; border-bottom: 0.5px solid var(--card-bd); }
+.msg-turn { padding: var(--s-3) 0; border-bottom: 0.5px solid var(--field-bd); }
 .msg-turn:last-of-type { border-bottom: 0; }
 .msg-turn-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); margin-bottom: var(--s-1); }
 .msg-turn-from { font-size: var(--t-body); font-weight: var(--w-semi); }
@@ -1923,7 +1923,8 @@ a.row.person-reach { color: inherit; text-decoration: none; }
    (components.css:3435, the tinted-button form). Dark just never got its
    half. The wash is the app's own --red-tint, no new value. */
 [data-theme="dark"] .sheet-scrim > .card .btn:not(.btn-primary):not(.btn-secondary):not(.btn-danger):not(.btn-disabled):not(.btn-tertiary) {
-  background: var(--red-tint);
+  /* H3 (Dave 2026-12-17, ruling 8, Mono): the action's wash is the capsule fill now, not a red wash behind white lettering. */
+  background: var(--capsule-fill);
 }
 
 .sched-open { display: flex; align-items: center; gap: var(--s-2); width: 100%; text-align: left; background: transparent; border: 1px dashed var(--divider); border-radius: var(--r-md); padding: var(--s-2h) var(--s-3); color: var(--tx-3); font-size: var(--t-meta); font-family: var(--f); }
@@ -2079,9 +2080,9 @@ a.row.person-reach { color: inherit; text-decoration: none; }
 .plan-head > .eyebrow { white-space: nowrap; flex: 0 1 auto; min-width: 0; }
 .plan-head-acts { flex: 1 1 auto; justify-content: flex-end; flex-wrap: wrap;
   row-gap: var(--s-2); }
-.plan-cta { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); background: var(--accent-fill); border: 0; border-radius: var(--r-pill); padding: var(--s-1h) var(--s-3); color: #fff; font-size: var(--t-meta); font-weight: var(--w-semi); flex-shrink: 0; }
+.plan-cta { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); background: var(--accent-fill); border: 0; border-radius: var(--r-pill); padding: var(--s-1h) var(--s-3); color: var(--on-accent-fill); font-size: var(--t-meta); font-weight: var(--w-semi); flex-shrink: 0; }
 .plan-cta svg { width: 18px; height: 18px; flex-shrink: 0; }
-.plan-cta-row { padding: var(--s-1) var(--s-4) var(--s-3); }
+.plan-cta-row { padding: var(--s-1) var(--screen-x) var(--s-3); }
 .plan-cta-block { width: 100%; justify-content: center; padding: var(--s-3h) var(--s-4); font-size: var(--t-body); }
 /* The label is two or three short words; never let it stack into a column. */
 .plan-cta { white-space: nowrap; }
@@ -2233,7 +2234,7 @@ body.jarvis-dragging { overflow: hidden; touch-action: none; -webkit-user-select
      grey it actually lands on: 4.14 on a row, 4.07 on the page's press, 3.91
      on a sheet's (2026-09-22, measured across 43 screens). #BC000E reads
      6.68 / 5.26 / 4.97 and is the same hue. */
-  --on-light-red: #D12416; /* unified light red (Dave 2026-09-28): every red in light is the in-between red, 4.49:1 on white, 4.09:1 on the page, under the 4.5 bar by his ruling */
+  --on-light-red: #101010; /* H3 (Dave 2026-12-17, ruling 8): the words colour for an action is Mono. It was the unified light red #D12416: unified light red (Dave 2026-09-28): every red in light is the in-between red, 4.49:1 on white, 4.09:1 on the page, under the 4.5 bar by his ruling */
   /* --on-light-good and --on-light-warn are gone with the allow-list
      (BROWSER-F-04, 2026-09-05): their values are what the light --good and
      --warn tokens are now, so the two fills that still want the darker green
@@ -2589,7 +2590,7 @@ button {
 .mail-letgo { position: absolute; top: 0; right: 0; bottom: 0; width: 88px; border: 0;
   background: var(--surface-3, #36312D); color: var(--tx-1); display: flex; align-items: center; justify-content: center; }
 .mail-letgo .ic { width: 22px; height: 22px; }
-.mail-arch + .mail-letgo { border-left: 0.5px solid var(--card-bd); }
+.mail-arch + .mail-letgo { border-left: 0.5px solid var(--field-bd); }
 
 /* Who the sheet is about, said once at the top instead of down every row. */
 .more-head { padding-bottom: var(--s-2); }
@@ -2693,7 +2694,7 @@ button {
   /* --tx-quiet (BROWSER-F-09, 2026-09-05): every one of these is a BUTTON that
      opens the pile it describes ("13 More waiting", "4 More Emails in Your
      Inbox"), and 2.3:1 is not a quiet button, it is a hidden one. */
-  color: var(--tx-quiet); padding: var(--s-1) var(--s-9) 0 var(--s-4); white-space: nowrap; overflow: visible;
+  color: var(--tx-quiet); padding: var(--s-1) calc(var(--screen-x) + var(--s-4)) 0 var(--screen-x); white-space: nowrap; overflow: visible;
   text-overflow: ellipsis; background: none; border: 0; width: 100%; text-align: left;
   position: relative; display: flex; align-items: center; gap: var(--s-2); }
 /* I5 (2026-08-24). Every one of these is a <button> that opens something,
@@ -2820,14 +2821,14 @@ button {
 .conn-sub { padding-left: var(--s-5); }
 
 /* Budgeting: the number, and the arithmetic folded behind it. */
-.budget-math { margin-top: var(--s-3); border-top: 0.5px solid var(--card-bd); padding-top: var(--s-2h); }
+.budget-math { margin-top: var(--s-3); border-top: 0.5px solid var(--field-bd); padding-top: var(--s-2h); }
 /* The arithmetic is a fact line per step (§AM F4, 2026-09-25): the label is
    the row's one grey at the fact size, and the amount beside it is a number
    with no state, so it is white rather than a second run of the same grey. */
 .budget-row { display: flex; justify-content: space-between; align-items: baseline; padding: var(--s-1h) 0;
   font-size: var(--t-sub); color: var(--tx-3); }
 .budget-row > span:last-child { color: var(--tx-1); font-variant-numeric: tabular-nums; }
-.budget-total { color: var(--tx-1); font-weight: var(--w-semi); border-top: 0.5px solid var(--card-bd); margin-top: var(--s-1); padding-top: var(--s-2); }
+.budget-total { color: var(--tx-1); font-weight: var(--w-semi); border-top: 0.5px solid var(--field-bd); margin-top: var(--s-1); padding-top: var(--s-2); }
 
 /* Schedule upload: the photo thumbnail on the review screen, and the dimmed
    title for a row the user chose to skip. */
@@ -3013,7 +3014,7 @@ button {
    (.chat-empty), as it always did, and bubbles already hold their content. */
 .chat-thread > .chip-row { flex-shrink: 0; }
 .chat-bubble { max-width: 78%; padding: var(--s-2h) var(--s-3h); border-radius: var(--r-lg); }
-.chat-user { align-self: flex-end; background: var(--accent-fill); color: #fff; border-bottom-right-radius: 6px; }
+.chat-user { align-self: flex-end; background: var(--accent-fill); color: var(--on-accent-fill); border-bottom-right-radius: 6px; }
 .chat-jarvis { align-self: flex-start; background: var(--press-3); color: var(--tx-1); border-bottom-left-radius: 6px; }
 .chat-text { font-size: var(--t-body); line-height: var(--lh-relaxed); white-space: pre-wrap; }
 /* THE BUBBLE AND ITS MENU DOOR (2026-09-29, Brain "Log It"). Only a row that
@@ -3045,7 +3046,7 @@ button {
    control was the one he uses least). Attach is a quiet tonal circle with a neutral glyph; Send is the one red circle, and
    tonal while there is nothing to send, at full strength and not faded to a muddy maroon. */
 .chat-inputbar .chat-attach { background-color: var(--press-3); color: var(--tx-2); }
-.chat-inputbar .chat-mic[aria-pressed="true"] { background-color: var(--accent-fill); color: #fff; }
+.chat-inputbar .chat-mic[aria-pressed="true"] { background-color: var(--accent-fill); color: var(--on-accent-fill); }
 .chat-voice-why { padding: 0 var(--s-4); margin: 0; }
 .chat-inputbar .chat-send:disabled { background-color: var(--press-3); color: var(--tx-3); opacity: 1; }
 
@@ -3273,7 +3274,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
    of the gradient safe here, exactly as the pagebar's comment says of its
    own. */
 .pagehead-title::after { content: ""; display: block; margin-top: var(--s-1h); margin-bottom: var(--s-3); height: 2px; width: 64px;
-  border-radius: var(--r-xxs); background: linear-gradient(90deg, #FA233B, #FB5C74 55%, rgba(251,92,116,0));
+  border-radius: var(--r-xxs); background: linear-gradient(90deg, var(--accent), var(--accent) 55%, transparent);
   transition: opacity var(--dur-fast) var(--ease-out); }
 /* THE STROKE LEAVES WITH THE FIRST SCROLL (Dave 2026-09-16, the Schedule
    screenshot: a red line under the bar with nothing above it). The stroke
@@ -3334,7 +3335,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
    dotted leader to the margin, count quiet at the right. One law, no
    per-page variants. The leader rides ::after between title and count. */
 .sh2 { display: flex; align-items: baseline; gap: var(--s-2h);
-  padding: var(--s-4h, 18px) var(--s-4) var(--s-1h); }
+  padding: var(--s-4h, 18px) var(--screen-x) var(--s-1h); }
 /* ONE RULE, NOT TWO (§AM F7, Dave 2026-09-22, from the Subtext Catalog).
    This said 800 at 0.14em and .ruled .sh2 .t said 700 at 0.1em, and since
    nearly every screen in the app is .ruled, the 800 almost never painted.
@@ -3581,7 +3582,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
 .prop-tag { color: var(--tx-quiet); }
 .sched-proposed:active { background: var(--press-1); }
 /* Under the day, not floating in it: the one decision the proposal asks for. */
-.day-foot { display: flex; gap: var(--s-2); padding: var(--s-3) var(--s-4) var(--s-1); }
+.day-foot { display: flex; gap: var(--s-2); padding: var(--s-3) var(--screen-x) var(--s-1); }
 
 /* The row editor, hosted wherever a proposal lives (see ProposedRow). It is
    the plan sheet's own .plan-controls, so the surfaces cannot drift apart.
@@ -3936,7 +3937,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
    Where the title DOES ride inside the sticky bar, it is suppressed for
    exactly that reason. */
 .nav-large::after { content: ""; display: block; margin-top: var(--s-1h); height: 2px; width: 64px;
-  border-radius: var(--r-xxs); background: linear-gradient(90deg, #FA233B, #FB5C74 55%, rgba(251,92,116,0)); }
+  border-radius: var(--r-xxs); background: linear-gradient(90deg, var(--accent), var(--accent) 55%, transparent); }
 .nav-bar > .nav-large::after, .nav-bar + .nav-large::after { content: none; }
 
 
@@ -4197,7 +4198,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
 .t-strike { text-decoration: line-through; color: var(--tx-3); }
 .t-hl { background: rgba(255, 214, 10, 0.28); border-radius: var(--r-xs); padding: 0 1px; }
 [data-theme="light"] .t-hl { background: rgba(255, 214, 10, 0.45); }
-.sel-bar { position: fixed; z-index: 60; display: flex; background: var(--surface-3); border: 0.5px solid var(--card-bd); border-radius: var(--r-md); box-shadow: var(--shadow-float); overflow: hidden; }
+.sel-bar { position: fixed; z-index: 60; display: flex; background: var(--surface-3); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); box-shadow: var(--shadow-float); overflow: hidden; }
 .selbar-btn { display: flex; align-items: center; justify-content: center; width: 48px; height: 44px; background: transparent; border: 0; color: var(--tx-1); }
 .selbar-btn:active { background: var(--surface-2); }
 .selbar-btn .ic { width: 18px; height: 18px; }
@@ -4297,7 +4298,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
    keeps its per-card layout (senders are any length the world chooses;
    mail's opt-out stands). Rows stay OPAQUE over their own swipe reveals,
    same trick .task-row uses; the group's surface is theirs too. */
-.stream-grouped > .stream-card { margin: 0 var(--s-4); overflow: hidden; }
+.stream-grouped > .stream-card { margin: 0 var(--screen-x); overflow: hidden; }
 .stream-grouped .pad-x { padding: 0; }
 .stream-grouped .notice-swipe { border-radius: 0; }
 .stream-grouped .notice-card-row { background: var(--surface-1); border-radius: 0;
@@ -4379,7 +4380,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
    its line. */
 /* An armed chip: a length, a day, a feel. Reads like the selected state of a
    segmented control because that is what a chip row is. */
-.chip.chip-on { background: var(--accent-fill); color: #fff; }
+.chip.chip-on { background: var(--accent-fill); color: var(--on-accent-fill); }
 /* A THIRD CHIP STATE: ON, BUT THE LESSER OF TWO (2026-09-16, Dave
    photographed the exercise editor: "these modals need to be remodeled and
    cleaned up completely").
@@ -4815,7 +4816,7 @@ button.check-linked:active { opacity: 1; background: var(--press-3); }
    stroke beside the pill's left edge (the round-2 review, Life's segments in light). */
 [data-theme="light"] .segmented .seg.active {
   background: var(--chrome-bg); color: var(--tx-1);
-  box-shadow: inset 0 0 0 0.5px var(--card-bd);
+  box-shadow: inset 0 0 0 0.5px var(--field-bd);
 }
 /* THE PICKED SEGMENT IN DARK IS THE RAISED WARM GREY, NOT A CREAM SLAB (the round 2 review: "the brightest object on the page,
    louder than the red Start Writing above it"). Light lifts a pill out of its track; dark does the same one step up the warm
@@ -4823,7 +4824,7 @@ button.check-linked:active { opacity: 1; background: var(--press-3); }
    A chip is not in a track and keeps the ink pill. */
 [data-theme="dark"] .segmented .seg.active {
   background: var(--surface-3); color: var(--tx-1);
-  box-shadow: inset 0 0 0 0.5px var(--card-bd);
+  box-shadow: inset 0 0 0 0.5px var(--field-bd);
 }
 /* A SEGMENTED CONTROL WITH NOTHING PICKED STILL LOOKS LIKE THREE BUTTONS (the round 2 review: "one flat strip with three bold
    words, no divider, reads as a caption"): a hairline round the track and a hairline between the segments, gone the moment one is picked. */
@@ -4955,7 +4956,7 @@ button.check-linked:active { opacity: 1; background: var(--press-3); }
 /* The variants the tint must NOT bleach, restated so the cascade keeps
    them: primary stays the flat brand fill, danger stays system red,
    neutral stays neutral, icon buttons stay furniture. */
-[data-theme="light"] .btn-primary { background: var(--accent-fill); color: #fff; }
+[data-theme="light"] .btn-primary { background: var(--accent-fill); color: var(--on-accent-fill); }
 [data-theme="light"] .btn-danger { background: var(--sys-red); color: #fff; }
 [data-theme="light"] .btn-secondary { background: var(--press-3); color: var(--tx-1); }
 /* And the destructive variant has to outrank it, or Delete renders near-black
@@ -4971,7 +4972,7 @@ button.check-linked:active { opacity: 1; background: var(--press-3); }
    is 42% of the action red over whatever the button sits on, in both themes, and the label keeps full white, so a
    button that cannot be pressed yet reads as intentionally waiting, not dirty. */
 .btn.btn-primary:disabled, .btn.btn-primary[aria-disabled="true"] {
-  opacity: 1; background-color: color-mix(in srgb, var(--accent-fill) 42%, transparent); color: #fff; }
+  opacity: 1; background-color: color-mix(in srgb, var(--accent-fill) 42%, transparent); color: var(--on-accent-fill); }
 [data-theme="light"] .btn-icon { background: var(--press-3); color: var(--tx-1); }
 /* 4 · ONE GLYPH SET IN BOTH THEMES: FILLED. A toggle that is off shows the OUTLINE. (Dave 2026-10-05, replacing the
    same day's D3, which had outline at rest: "All icons should be colored in".) Every icon ships as a PAIR
@@ -5018,7 +5019,7 @@ body.selecting .voice-dock { display: none; }
 .select-bar {
   display: flex; align-items: center; gap: var(--s-2);
   padding: var(--s-2h) var(--s-4) calc(var(--s-2h) + env(safe-area-inset-bottom, 0px));
-  background: var(--surface-2); border-top: 0.5px solid var(--card-bd);
+  background: var(--surface-2); border-top: 0.5px solid var(--field-bd);
 }
 /* Select All holds the left, the actions hold the right, and the gap between
    them is what flexes. Nothing here may shrink into anything else: the first
@@ -5045,7 +5046,7 @@ body.selecting .voice-dock { display: none; }
   display: flex; align-items: center; justify-content: center; padding: 0; }
 .sel-box::after { content: ""; position: absolute; inset: -11px; }
 .sel-box.on { background: var(--accent-fill); border-color: var(--accent-fill); }
-.sel-box.on .ic { width: 14px; height: 14px; color: #fff; }
+.sel-box.on .ic { width: 14px; height: 14px; color: var(--on-accent-fill); } /* the check is the ink on the action fill (white on white in dark otherwise); Mono, Dave 2026-12-17 ruling 8 */
 .sel-row { display: flex; align-items: center; gap: var(--s-3); }
 
 /* The word form of a bar action (2026-08-24). Select, Done and Cancel are
@@ -5619,13 +5620,13 @@ body.selecting .voice-dock { display: none; }
      #E42C18 is --on-light-red's exact value, the unified light red,
      correct here in BOTH themes because the pill is white in
      both. */
-  background: #FFFDFA; color: #D12416; }
+  background: #FFFDFA; color: #101010; }   /* the pill is white in both themes, so its words are Mono black in both (H3, Dave 2026-12-17) */
 /* The hero's button is the screen's one fill now that its panel is not. */
-.mode-hero .mode-go { background: var(--accent-fill); color: #fff; }
+.mode-hero .mode-go { background: var(--accent-fill); color: var(--on-accent-fill); }
 .mode-go.mode-go-quiet { background: var(--press-5); color: var(--tx-1); }
 [data-theme="light"] .mode-card { background: var(--surface-1); box-shadow: var(--shadow-card); }
 [data-theme="light"] .mode-card.mode-hero { background: var(--surface-1); box-shadow: var(--shadow-card); }
-[data-theme="light"] .mode-go { box-shadow: 0 0 0 0.5px var(--card-bd); }
+[data-theme="light"] .mode-go { box-shadow: 0 0 0 0.5px var(--field-bd); }
 
 /* The launcher row: one mode, full width, its count and its reason. */
 .launch-row { display: flex; align-items: center; gap: var(--s-3);
@@ -5633,7 +5634,7 @@ body.selecting .voice-dock { display: none; }
   margin-bottom: var(--s-2); cursor: pointer; }
 .launch-ic { width: 40px; height: 40px; border-radius: var(--r-sm, 12px); flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  background: var(--red-tint); color: var(--accent-tx); }
+  background: var(--capsule-fill); color: var(--accent-tx); } /* the wash was --red-tint until Mono (Dave 2026-12-17, ruling 8) */
 .launch-ic .ic { width: 20px; height: 20px; }
 .launch-tt { font-size: var(--t-h3); font-weight: var(--w-semi); color: var(--tx-1); }
 [data-theme="light"] .launch-row { background: var(--surface-1); box-shadow: var(--shadow-card); }
@@ -5749,7 +5750,7 @@ body.selecting .voice-dock { display: none; }
    nudge: the same brand red raised two points, not a visible shift, that
    clears 4.52:1 on the ground this control actually sits on. Scoped to dark
    so light keeps reading the token it was already reading correctly. */
-[data-theme="dark"] .set-last-act .act { color: #FF2D3E; }
+[data-theme="dark"] .set-last-act .act { color: var(--tint); }
 /* The gym feature cards open with a kicker (Up Next; Exercise N of M). Give
    the kicker its breathing room once, here -- the only .card.pad > .eyebrow
    in the app is on these gym cards. */
@@ -6852,7 +6853,7 @@ body.selecting .voice-dock { display: none; }
    painted the full border box while everything else on the pill stayed on
    the padding box. Under Option D that showed as a ring floating inside a
    red slab; it was always also a red slab overflowing its own row. */
-.ruled .card .pill-act.pill-go { background-color: var(--accent-fill); color: #fff; }
+.ruled .card .pill-act.pill-go { background-color: var(--accent-fill); color: var(--on-accent-fill); }
 
 /* THE SCHEDULE STATE WORDS (C-28, Push C). LIVE rides the Now rule on both
    day surfaces; a proposed pick nested in its holder carries its facts on
@@ -7009,6 +7010,10 @@ span.row-star { cursor: default; }
    plain tile; only the number takes the ink. The smaller unit rides beside the larger on one line. */
 .itile-sky { background: var(--press-3); color: var(--est-ink); flex: 1.4; }
 .itile-sky span { color: var(--tx-3); }
+/* In light the card is the flat #F3F3F3 (Dave 2026-12-17, ruling 7), and 8% of ink over it is #E6E4E2, which held the sky duration at 4.45:1 (the audit's
+   low-contrast finding on Insights, "45m"). The tile steps UP to the page white instead of down to a deeper grey, so the estimate ink keeps its pin
+   (colourKey holds #036F96) and the tile still reads as a tile. */
+[data-theme="light"] .itile-sky, [data-theme="light"] .itile-plain { background: var(--bg); }
 .itile b { white-space: nowrap; }
 .itile b small { font-size: var(--t-sub); font-weight: var(--w-semi); letter-spacing: 0; margin-left: var(--s-0h); }
 /* A DURATION GIVES WAY BEFORE IT SPILLS (the 2026-11-03 audit: at the largest text "45m" painted 9px outside its tile on a 390
@@ -7050,7 +7055,7 @@ span.row-star { cursor: default; }
    mail EvidenceChip: a surface hands that component this class rather than
    forking it, and the sheet it opens is the Why sheet (C-25). */
 .why { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 34px; padding: var(--s-1h) var(--s-2h); border: 0; border-radius: var(--r-pill);
-  font-family: var(--f); font-size: var(--t-caption); font-weight: var(--w-bold); color: var(--accent-tx); background: var(--red-tint); cursor: pointer; }
+  font-family: var(--f); font-size: var(--t-caption); font-weight: var(--w-bold); color: var(--accent-tx); background: var(--capsule-fill); cursor: pointer; } /* the wash was --red-tint until Mono (Dave 2026-12-17, ruling 8) */
 
 /* ==========================================================================
    THE HEALTH PASS (V4.24, Dave's picks 2026-09-12). HUE BY MEANING, R4.
@@ -8039,3 +8044,10 @@ html[data-motion="reduce"] .card.card-enter { animation: none; }
 .rec-fail > .msg-quiet-acts { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: var(--s-1); }
 /* What Can I Say? teaches whole sentences, so a sentence is never cut: it wraps, balanced. */
 .say-row .conn-name { white-space: normal; overflow: visible; text-overflow: clip; text-wrap: balance; }
+
+/* THE STACK (Dave 2026-12-18): Needs You, The Briefing, While You Were Away. Needs You's sub-bands (the stream, the mail, the
+   reminders) sit in one container so the band can say "Nothing Needs You" exactly when every one of them rendered nothing: the
+   mail and the reminders only know they are empty after they mount, so the rule is CSS (:empty), not state. */
+.needs-bands { display: block; }
+.needs-empty, .away-empty { display: none; padding: var(--s-2) var(--screen-x) var(--s-4); font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--tx-3); }
+.needs-bands:empty + .needs-empty, .away-empty { display: block; }

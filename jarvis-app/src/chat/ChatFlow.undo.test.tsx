@@ -91,6 +91,9 @@ describe("Chat > Task deleted > Undo", () => {
     expect(snapshot.recurrence).toBe("weekly");
 
     sendText("delete the task water the plants");
+    const confirm = await screen.findByRole("button", { name: "Delete Task" });
+    expect(await tasksRef!.task(id)).toEqual(snapshot);
+    fireEvent.click(confirm);
     await waitFor(() => expect(screen.getByText("Deleted: Water the plants")).toBeInTheDocument());
     expect(await tasksRef!.task(id)).toBeNull();
 

@@ -44,6 +44,14 @@ export interface GroupedTasks {
 // same item type (NotesService.tasksFromChecklist writes them), so they appear
 // here automatically. onEvent feeds the gaming event bus (no-op in tests).
 export class TasksService {
+  undoSnapshot(prior: TaskData) {
+    return {
+      done: prior.done, due: prior.due, slips: prior.slips, moved: prior.moved,
+      lastDone: prior.lastDone, runLen: prior.runLen, bestRun: prior.bestRun,
+      doneCount: prior.doneCount, lastCounted: prior.lastCounted,
+    };
+  }
+
   constructor(
     private store: Store,
     private ownerId: string,
@@ -537,6 +545,13 @@ export class TasksService {
   // caller is a person moving their own task, and that write clears the
   // stamp, which is what "cleared on the next user edit" means: the date is
   // his again, so the line about a machine touching it is no longer true.
+  async restoreMove(id: string, before: Pick<TaskData, "due" | "slips" | "moved">): Promise<boolean> {
+    if (!await this.getTask(id)) return false;
+    return (await this.store.update(this.ownerId, id, {
+      due: before.due ?? null, slips: before.slips ?? null, moved: before.moved ?? null,
+    } as unknown as ItemData)) !== false;
+  }
+
   async setDue(id: string, due: string | null, movedBy?: "sweep" | "reflow"): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t) return false;

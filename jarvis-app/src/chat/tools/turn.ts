@@ -20,6 +20,7 @@ export interface TurnDeps {
   dispatch: Omit<DispatchDeps, "budget">;
   /** Told, in words, what is being looked at while a call runs ("Checking your schedule"); null when the turn is over. */
   working?(line: string | null): void;
+  recordRead?: (tool: string) => Promise<void>;
   maxSteps?: number;
 }
 
@@ -30,6 +31,15 @@ export interface TurnResult {
   steps: number;
   /** answered: the model finished in words. cap: it kept asking until the budget was spent. empty: it finished with nothing to say. */
   ended: "answered" | "cap" | "empty";
+}
+
+/** Explicit user requests use the same validation and proposal store as model calls. */
+export function proposeInboxTask(text: string, deps: TurnDeps["dispatch"]) {
+  return dispatch({ id: "local_inbox", name: "create_task", input: { text } }, { ...deps, budget: newBudget() });
+}
+
+export function proposeDecision(decision: string, deps: TurnDeps["dispatch"]) {
+  return dispatch({ id: "local_decision", name: "capture_decision", input: { decision } }, { ...deps, budget: newBudget() });
 }
 
 export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise<TurnResult> {
@@ -57,6 +67,7 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
       for (const call of turn.toolCalls) {
         deps.working?.(TOOL_REGISTRY[call.name]?.working ?? null);
         const o = await dispatch(call, { ...deps.dispatch, budget });
+        if (o.state === "ran") await deps.recordRead?.(call.name);
         outcomes.push(o);
         results.push({ type: "tool_result", tool_use_id: call.id, content: o.content, ...(o.isError ? { is_error: true } : {}) });
       }

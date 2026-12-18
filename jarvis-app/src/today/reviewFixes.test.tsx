@@ -84,9 +84,9 @@ describe("section heads: a calm number of capsules, section actions in the head 
     expect([...head.querySelectorAll(".see-all.pill-action")].map((b) => b.textContent)).toEqual(["Open Inbox"]);
   });
 
-  it("Focus is Your Move's capsule, and the Focus pill under the card is gone", () => {
+  it("Focus is Needs You's capsule (Your Move until the Stack, Dave 2026-12-18), and the Focus pill under the card is gone", () => {
     const { container } = page();
-    const head = [...container.querySelectorAll(".sh2")].find((h) => h.querySelector(".t")?.textContent === "Your Move")!;
+    const head = [...container.querySelectorAll(".sh2")].find((h) => h.querySelector(".t")?.textContent === "Needs You")!;
     expect([...head.querySelectorAll(".see-all.pill-action")].map((b) => b.textContent)).toEqual(["Focus"]);
     expect(container.querySelector(".focus-row")).toBeNull();
   });
@@ -336,7 +336,8 @@ describe("the stylesheet holds the review's visual fixes", () => {
     expect(c).toMatch(/\.today-hero, \.today-hero\.hero-morning, \.today-hero\.hero-evening \{ background: none; \}/);
     expect(c).not.toMatch(/\.today-hero\.hero-(morning|evening) \{\s*background: linear-gradient/);
     expect(c).not.toMatch(/\.today-hero::before/);
-    expect(c).toMatch(/\.today-hero \{ padding: var\(--s-3\) var\(--s-4\) var\(--s-3\); \}/);
+    // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 1, "Side margin: Catalog 22"): the header's side padding is the screen margin token, 22, not 20.
+    expect(c).toMatch(/\.today-hero \{ padding: var\(--s-3\) var\(--screen-x\) var\(--s-3\); \}/);
   });
 
   it("the goal tile is the neutral tile (a count with no state, not the key's green) and the due tile is as deep in daylight", () => {

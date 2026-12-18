@@ -859,7 +859,7 @@ This is the rule that decides §AM F1 below, and it is the reason the answer the
 | Late: overdue, over the limit, missed | Red | `--sys-red` | `3d late`, an overdue task, a hot queue, a day count |
 | An estimate: a number the app worked out | Sky | `--cat-sky`, worn as `--est-ink` (`#006592` in light, 2026-09-26) | the estimate on a task row, a goal's projection |
 | Which area of life this belongs to | the category's own | `--cat-*`, **on the dot** | every category on every row |
-| **Tap this** (not a meaning -- an affordance) | Brand red | `--tint` | `Until 8:30 PM`, the nav `+`, links |
+| **Tap this** (not a meaning -- an affordance) | Mono: white in dark, #101010 in light (Dave 2026-12-17, ruling 8; it was the brand red) | `--tint` | `Until 8:30 PM`, the nav `+`, links |
 | A number with no state, that still needs to stand out | White | `--tx-1` | a balance, a total, a step count |
 | Everything else, ONCE per row | The one grey | `--tx-3` | where it came from, a place, a person |
 

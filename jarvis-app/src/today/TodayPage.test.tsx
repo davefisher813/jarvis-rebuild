@@ -83,7 +83,8 @@ describe("TodayPage", () => {
       <TodayPage {...base} upNext={[tk("over", "2026-05-18")]}
         upNextReason="Waiting 2 days" onUpNext={() => {}} onStartTask={() => {}} />,
     );
-    expect(screen.getByText("Your Move")).toBeInTheDocument();
+    // THE STACK (Dave 2026-12-18: "Needs You on top, then The Briefing, then While You Were Away"): Your Move is Needs You.
+    expect(screen.getByText("Needs You")).toBeInTheDocument();
     expect(screen.queryByText("Up Next")).toBeNull(); // the section is gone, not renamed twice
     expect(screen.queryByText("See All")).toBeNull();
     // C-24's promotion is repealed (Dave 2026-09-16: "make the dealt task a
@@ -108,7 +109,7 @@ describe("TodayPage", () => {
     // a pill hung under its card), the word alone.
     const focus = screen.getByText("Focus");
     expect(focus.closest(".sh2"), "Focus is on the head").not.toBeNull();
-    expect(focus.closest(".sh2")!.querySelector(".t")).toHaveTextContent("Your Move");
+    expect(focus.closest(".sh2")!.querySelector(".t")).toHaveTextContent("Needs You");
     expect(focus).toHaveClass("see-all", "pill-action");
     expect(focus.textContent).toBe("Focus");
     expect(document.querySelector(".focus-row"), "no centred pill under the card").toBeNull();
@@ -294,7 +295,7 @@ describe("TodayPage", () => {
     expect(texts.indexOf("over")).toBeLessThan(texts.indexOf("Day Is Sliding"));
   });
 
-  it("shows today's birthdays above Up Next, and nothing on ordinary days", () => {
+  it("shows today's birthdays in The Briefing, below Needs You, and nothing on ordinary days", () => {
     const { container, rerender } = render(
       <TodayPage {...base} birthdays={[{ id: "p1", name: "Mike Torres" }]} upNext={[tk("due", "2026-05-20")]} onUpNext={() => {}} />,
     );
@@ -304,9 +305,11 @@ describe("TodayPage", () => {
     // SPEC MOVED (Library phase 2, 2026-08-18): section heads are the bold
     // sh2 form; the birthday avatar keeps people-pink (never red).
     expect(container.querySelector(".av.cat-bg-pink")).toBeTruthy();
-    // section order: Birthday section head precedes Your Move's
+    // THE STACK (Dave 2026-12-18): Needs You on top, then The Briefing, which holds the day and the birthdays, then While You Were Away.
     const heads = [...container.querySelectorAll(".sh2 .t")].map((e) => e.textContent);
-    expect(heads.indexOf("Birthday")).toBeLessThan(heads.indexOf("Your Move"));
+    expect(heads.indexOf("Needs You")).toBeLessThan(heads.indexOf("The Briefing"));
+    expect(heads.indexOf("The Briefing")).toBeLessThan(heads.indexOf("Birthday"));
+    expect(heads.indexOf("Birthday")).toBeLessThan(heads.indexOf("While You Were Away"));
     // absent = the normal state, and the plural title only with 2+
     rerender(<TodayPage {...base} birthdays={[]} />);
     expect(screen.queryByText("Birthday")).toBeNull();

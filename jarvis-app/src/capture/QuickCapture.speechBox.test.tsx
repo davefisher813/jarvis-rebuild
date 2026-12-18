@@ -94,3 +94,24 @@ describe("Speech box: a close call asks with two big buttons", () => {
     expect(await refs.notes!.listNotes()).toHaveLength(0);
   });
 });
+
+const switches = vi.hoisted(() => ({ chat: false }));
+vi.mock("../substrate/flags", async orig => {
+  const actual = await orig<typeof import("../substrate/flags")>();
+  return { ...actual, flagOn: (f: Parameters<typeof actual.flagOn>[0]) =>
+    f === "chat_tools_v1" ? switches.chat : actual.flagOn(f) };
+});
+
+it("hands an explicit inbox request from the shared dock to chat without filing a second copy", async () => {
+  switches.chat = true;
+  try {
+    const onAsk = vi.fn();
+    mount("dock-inbox", { onAsk });
+    const text = "Add a task to my inbox to call Henry";
+    await type(text);
+    fireEvent.click(await screen.findByText("Ask JARVIS"));
+    expect(onAsk).toHaveBeenCalledWith(text);
+    expect(await refs.tasks!.listTasks()).toHaveLength(0);
+    expect(await refs.notes!.listNotes()).toHaveLength(0);
+  } finally { switches.chat = false; }
+});

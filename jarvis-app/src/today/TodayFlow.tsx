@@ -22,6 +22,7 @@ import { greetingFor, longDate, shortDate } from "./greeting";
 import DaySheet from "./DaySheet";
 import { tomorrowISO, nowHHMM, daySummary, dayRing, todaysTasks, billsLine, dueBills, payTarget } from "./todayData";
 import { eventsOnceOnToday, onceById } from "./onceOnToday";
+import PendingReviews from "../chat/PendingReviews";
 import TodayPage from "./TodayPage";
 import MailNotices, { type MailActResult } from "./MailNotices";
 import ReportFlow, { reportSeen, markReportSeen } from "../review/ReportPage";
@@ -264,6 +265,7 @@ export default function TodayFlow({
   onOpenProject,
   onOpenPerson,
   onAskSaid,
+  onReviewChat,
   onGoBigger,
   reminderOpenId,
   reminderNonce,
@@ -297,6 +299,7 @@ export default function TodayFlow({
   onGoTasksOverdue?: () => void;
   // Picks 3 and 5: the home page can now send him to a goal. With an id it
   // opens that goal; without one it lands on the Bigger Picture itself.
+  onReviewChat?: () => void;
   onGoBigger?: (goalId?: string) => void;
   onGoEmail?: (threadId?: string, draftId?: string) => void;
   /** Slice 08: the unified Email band's doors (the review line, a waiting record). */
@@ -4408,6 +4411,7 @@ export default function TodayFlow({
     <>
     <RowChipWordsContext.Provider value={rowChipWords}>
     <TodayPage
+      pendingReviews={flagOn("chat_tools_v1") && onReviewChat ? <PendingReviews open={onReviewChat} /> : null}
       greeting={name ? `${greetingFor(now)}, ${name}` : greetingFor(now)}
       dateLong={longDate(now)}
       summary={daySummary(todayEvents, taskItems, today, movesCount(goalIdx, todaysTasks(taskItems, today, emailAsNormal)), emailAsNormal)}

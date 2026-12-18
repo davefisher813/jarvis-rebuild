@@ -458,11 +458,12 @@ describe("BROWSER-F-10: red words on a sheet grey are readable", () => {
       const cr = contrast(tokenIn("dark", "--accent-tx"), ground);
       expect(cr, `dark --tint-on-sheet on ${where} is ${cr.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     }
-    // And the red it replaces genuinely could not do it, which is the reason
-    // this token exists rather than a lighter red: the first red that clears
-    // 4.5 on the deepest ground is paler than the salmon Dave rejected.
-    expect(contrast(tokenIn("dark", "--tint"), "rgb(70,70,72)")).toBeLessThan(4.5);
-    expect(contrast("#FF6B6B", "rgb(70,70,72)")).toBeLessThan(4.5);
+    // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 8, "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)"). This token existed because
+    // the dark action RED could not clear 4.5 on the deepest sheet ground and a lighter red was the salmon Dave rejected. The action is
+    // white now, which clears every sheet grey on its own, so the pin that said the plain tint falls short is retired and the plain
+    // tint is pinned to clear instead. The token keeps its name and its indirection: a hundred rules read it.
+    expect(contrast(tokenIn("dark", "--tint"), "rgb(70,70,72)"), "the Mono tint clears the deepest sheet ground without help").toBeGreaterThanOrEqual(4.5);
+    expect(contrast("#FF6B6B", "rgb(70,70,72)"), "a lighter red still could not, and is not what the action is").toBeLessThan(4.5);
   });
 
   it("the action sheet's destructive verb keeps a red that clears the sheet", () => {
@@ -570,7 +571,9 @@ describe("BROWSER-F-10: red words on a sheet grey are readable", () => {
     expect(capDark, `dark capsule label on its fill is ${capDark.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     const fillRed = tokenIn("light", "--accent-fill");
     // AMENDED 2026-09-29 (Dave, the approved light palette): the action red is #D12416.
-    expect(fillRed.toUpperCase(), "the light capsule fill is Dave's action red").toBe("#D12416");
+    // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 8, "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)"): the action is #101010 in light
+    // and the label on it is white. The red is retired from the action; it is the system red (late, destructive) only.
+    expect(fillRed.toUpperCase(), "the light action fill is Dave's Mono action").toBe("#101010");
     const cr = contrast("#ffffff", fillRed);
     expect(cr, `light capsule white label on its fill is ${cr.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.4);
     // The .btn variants declare their own ink against their own fill; taking
@@ -584,11 +587,16 @@ describe("BROWSER-F-10: red words on a sheet grey are readable", () => {
   });
 
   // Red is still the verb on a sheet: it moved from the lettering to the fill.
-  it("the mid-tier sheet button keeps its red as a wash", () => {
+  // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 8, "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)"): the wash was the red
+  // (--red-tint) behind lettering the action colour. The action is white now, and white lettering on a red wash is a stray red, so
+  // the button keeps its OWN wash, the capsule fill: darker than the sheet where .btn-secondary (press-3) is lighter than it, so the
+  // two are still two things.
+  it("the mid-tier sheet button keeps its own wash, the capsule fill, so it is not .btn-secondary", () => {
     const bare = css().replace(/\/\*[\s\S]*?\*\//g, "");
     const wash = [...bare.matchAll(/([^{}]+)\{([^}]*)\}/g)]
-      .find((m) => m[1]!.includes(".sheet-scrim > .card .btn") && /background:\s*var\(--red-tint\)/.test(m[2]!));
+      .find((m) => m[1]!.includes(".sheet-scrim > .card .btn") && /background:\s*var\(--capsule-fill\)/.test(m[2]!));
     expect(wash, "otherwise it is indistinguishable from .btn-secondary").toBeTruthy();
+    expect(wash![2]!, "and it is not red").not.toMatch(/red/);
   });
 
   // THE KEY'S RED HAS A SHEET TWIN TOO (the lead, 2026-09-26, #60/#61). The

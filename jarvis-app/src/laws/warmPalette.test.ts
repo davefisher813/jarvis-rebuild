@@ -7,9 +7,14 @@ import { join } from "node:path";
 // on these tokens, so the values are pinned here with the reason, and the
 // contrast the app promises is MEASURED from the tokens rather than asserted.
 //
-//   light  cream page #FAF6F0, warm cards, warm near-white chrome, warm ink
-//   dark   warm charcoal #1C1917, never pure black, warm steps, warm-white ink
-//   brand red #FF2B3C stays exactly as it is (and the light action red with it)
+//   light  white page #FFFFFF, flat grey cards #F3F3F3, white chrome, warm ink
+//   dark   near-black page #070707, flat grey cards #202020, warm steps beyond them, warm-white ink
+//   the action colour is Mono (white in dark, #101010 in light); the red that is left is the system red
+//
+// AMENDED 2026-12-17 (Dave's P1 wrap-up, rulings 1 to 8): the cream page (#FAF6F0), the warm charcoal (#1C1917) and the brand red
+// (#FF2B3C) were his 2026-10-05 locks, and he has ruled the catalog's values over them: bg #FFFFFF / #070707, surface #F3F3F3 / #202020, a
+// flat card with no border, the action colour Mono, the typeface Poppins, the card radius 16, the screen margin 22. Each pin below says
+// which ruling moved it; nothing was loosened, the number was replaced.
 //   one radius language, an 8pt grid with generous air, ONE shadow recipe,
 //   a rounded display face, springy press feedback gated by Reduce Motion.
 
@@ -43,10 +48,14 @@ const ratio = (a: string, b: string): number => {
 };
 
 describe("the warm neutrals are the ones Dave locked", () => {
-  it("light: a cream page, cards that step down, a warm near-white chrome, warm ink", () => {
+  it("light: a white page, flat grey cards, white chrome, warm ink (ruling 7, \"Catalog tones\")", () => {
     const L = block("light");
-    expect(tok(L, "--bg"), "cream, never stark white as the dominant field").toBe("#FAF6F0");
-    expect(tok(L, "--surface-1"), "cards are white on the cream (Dave 2026-10-05, the catalog)").toBe("#FFFFFF");
+    expect(tok(L, "--bg"), "tone:bg Paper: the page is white (it was cream #FAF6F0 until 2026-12-17)").toBe("#FFFFFF");
+    expect(tok(L, "--surface-1"), "tone:surface Mist: the card is #F3F3F3 (it was white until 2026-12-17)").toBe("#F3F3F3");
+    expect(tok(L, "--surface-2"), "and so is the field and the sheet's grey: one surface").toBe("#F3F3F3");
+    expect(tok(L, "--card-fill"), "the card fill is the surface, flat").toBe("var(--surface-2)");
+    expect(tok(L, "--card-bd"), "a card has no border").toBe("transparent");
+    expect(tok(L, "--field-bd"), "a field keeps its warm hairline").toBe("rgba(80,55,30,0.08)");
     expect(tok(L, "--surface-3"), "raised and secondary").toBe("#ECE5DA");
     expect(tok(L, "--chrome-bg"), "tab bar, top bars, sheets, modals are white (Dave 2026-10-05)").toBe("#FFFFFF");
     expect(tok(L, "--divider")).toBe("#E6DED2");
@@ -55,18 +64,21 @@ describe("the warm neutrals are the ones Dave locked", () => {
     expect(tok(L, "--tx-3")).toBe("#5E554C");
   });
 
-  it("dark: warm charcoal, never pure black, warm steps, warm-white ink", () => {
+  it("dark: a near-black page, flat grey cards, warm steps beyond them, warm-white ink (ruling 7, \"Catalog tones\")", () => {
     const D = block("dark");
-    expect(tok(D, "--bg")).toBe("#1C1917");
+    expect(tok(D, "--bg"), "tone:bg Paper: #070707 (it was the warm charcoal #1C1917 until 2026-12-17)").toBe("#070707");
     for (const t of ["--bg", "--surface-1", "--surface-2", "--surface-3", "--capsule-fill"]) {
       expect(tok(D, t), t + " is never pure black").not.toMatch(/^#0{3}(0{3})?$/);
     }
-    expect(tok(D, "--surface-2")).toBe("#2C2723");
+    expect(tok(D, "--surface-1"), "tone:surface Mist: the card").toBe("#202020");
+    expect(tok(D, "--surface-2"), "and the field and the sheet: one surface (it was #2C2723)").toBe("#202020");
+    expect(tok(D, "--card-fill"), "the card fill is the surface, flat").toBe("var(--surface-2)");
     expect(tok(D, "--surface-3")).toBe("#36312D");
     expect(tok(D, "--tx-1")).toBe("#F7F1EA");
     expect(tok(D, "--tx-2"), "one grey per theme: --tx-2 and --tx-3 are the same hex").toBe(tok(D, "--tx-3"));
     expect(tok(D, "--tx-2")).toBe("#D6D0CA");
-    expect(tok(D, "--card-bd"), "hairline borders are warm white at 8%").toBe("rgba(255,240,225,0.08)");
+    expect(tok(D, "--card-bd"), "a card has no border").toBe("transparent");
+    expect(tok(D, "--field-bd"), "a field's hairline is warm white at 8%").toBe("rgba(255,240,225,0.08)");
   });
 
   it("the page can never fall back to black or white: the document paints the token", () => {
@@ -107,21 +119,26 @@ describe("the warm neutrals are the ones Dave locked", () => {
   });
 });
 
-describe("the brand red is exactly as it was", () => {
-  it("#FF2B3C stays the signature in dark and the glyph red; light keeps its action red", () => {
+describe("the action colour is Mono (H3, Dave 2026-12-17, ruling 8)", () => {
+  it("white in dark and #101010 in light, with the opposite ink on a fill; the old brand red #FF2B3C and the light action red #D12416 are retired", () => {
     const D = block("dark");
-    expect(tok(D, "--tint"), "dark tappable red").toBe("#FF2B3C");
-    expect(tok(rootBlock, "--accent-glyph"), "the brand glyph red").toBe("#FF2B3C");
-    expect(tok(D, "--accent-chrome")).toBe("#FF2B3C");
+    expect(tok(D, "--tint"), "dark tappable colour: tone:action Mono, white").toBe("#FFFFFF");
+    expect(tok(rootBlock, "--accent-fill"), "dark is the :root default").toBe("#FFFFFF");
+    expect(tok(rootBlock, "--on-accent-fill"), "the ink on a white action fill").toBe("#101010");
+    expect(tok(rootBlock, "--accent-glyph"), "the glyph follows the action").toBe("#FFFFFF");
+    expect(tok(D, "--accent-chrome")).toBe("#FFFFFF");
     const L = block("light");
-    expect(tok(L, "--tint"), "light action red, white on it").toBe("#D12416");
-    expect(tok(L, "--accent-fill")).toBe("#D12416");
-    expect(DS, "never shifted toward coral").not.toMatch(/--(tint|accent-glyph|accent-chrome):\s*#(FF6B|FF7A|FF5)/i);
+    expect(tok(L, "--tint"), "light action: tone:action Mono, #101010").toBe("#101010");
+    expect(tok(L, "--accent-fill")).toBe("#101010");
+    expect(tok(L, "--on-accent-fill"), "the ink on a #101010 action fill").toBe("#FFFFFF");
+    expect(tok(L, "--accent-glyph")).toBe("#101010");
+    expect(DS, "the red is gone from every action token").not.toMatch(/--(tint|accent|accent-fill|accent-tx|accent-glyph|accent-chrome):\s*#(FF2B3C|FA233B|E2051E|D12416)/i);
   });
 
   it("the semantic colours are unchanged: amber due, red late, green done", () => {
     const D = block("dark");
     const L = block("light");
+    // (the system red is what red means now: late, destructive, an error; the action is Mono)
     expect([tok(D, "--warn"), tok(D, "--good"), tok(D, "--sys-red")]).toEqual(["#FF9F0A", "#30D158", "#FF453A"]);
     expect([tok(L, "--warn"), tok(L, "--good"), tok(L, "--sys-red")]).toEqual(["#9A5305", "#037134", "#D12416"]);
   });
@@ -129,8 +146,9 @@ describe("the brand red is exactly as it was", () => {
 
 describe("every contrast the app promises still holds on the warm grounds", () => {
   const grounds = {
-    light: { page: "#FAF6F0", card: "#FFFFFF", raised: "#ECE5DA", chrome: "#FFFFFF", well: "#F3EEE6" },
-    dark: { page: "#1C1917", card: "#201C19", sheet: "#2C2723", raised: "#36312D" },
+    // ruling 7: the grounds are the catalog's. The raised steps are the warm ones that were not ruled.
+    light: { page: "#FFFFFF", card: "#F3F3F3", raised: "#ECE5DA", chrome: "#FFFFFF", well: "#F3EEE6" },
+    dark: { page: "#070707", card: "#202020", sheet: "#202020", raised: "#36312D" },
   };
   for (const theme of ["light", "dark"] as const) {
     it(theme + ": text clears 4.5:1 and structure clears 3:1 on every ground it sits on", () => {
@@ -151,35 +169,36 @@ describe("every contrast the app promises still holds on the warm grounds", () =
     for (const [name, g] of Object.entries(grounds.light)) expect(ratio(o, g), "outline on " + name).toBeGreaterThanOrEqual(3);
   });
 
-  it("light: the action red as words clears 4.5:1 on the page, the card and the chrome", () => {
+  it("light: the action colour as words clears 4.5:1 on the page, the card and the chrome", () => {
     const red = tok(block("light"), "--tint");
     for (const g of [grounds.light.page, grounds.light.card, grounds.light.chrome]) {
       expect(ratio(red, g), "action red on " + g).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it("dark: the brand red as words clears 4.5:1 on the page and the card", () => {
+  it("dark: the action colour as words clears 4.5:1 on the page and the card", () => {
     const red = tok(block("dark"), "--tint");
     for (const g of [grounds.dark.page, grounds.dark.card]) expect(ratio(red, g), "tint on " + g).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("light: a capsule on a card is a lifted chip and on the sheet it is the page capsule, and the red clears both", () => {
-    expect(DS).toMatch(/\[data-theme="light"\] \.card \{ --capsule-fill: #F2EDE4; \}/);
+  it("light: a capsule on a card is a lifted chip (#DEDEDE, tone:line, since the card is #F3F3F3) and on the sheet it is the page capsule, and the action colour clears both", () => {
+    expect(DS).toMatch(/\[data-theme="light"\] \.card \{ --capsule-fill: #DEDEDE; \}/);
     expect(DS).toMatch(/\[data-theme="light"\] \.sheet-scrim > \.card \{ --capsule-fill: #F2EDE4; \}/);
-    const red = tok(block("light"), "--tint");
-    expect(ratio(red, "#F2EDE4"), "red on the chip").toBeGreaterThanOrEqual(4.5);
-    expect(ratio("#F2EDE4", grounds.light.card), "the chip against the white card").toBeGreaterThan(1.05);
-    expect(ratio("#F2EDE4", grounds.light.page), "the page capsule against the cream").toBeGreaterThan(1.06);
+    const ink = tok(block("light"), "--tint");
+    expect(ratio(ink, "#DEDEDE"), "the action colour on the card's chip").toBeGreaterThanOrEqual(4.5);
+    expect(ratio(ink, "#F2EDE4"), "and on the page chip").toBeGreaterThanOrEqual(4.5);
+    expect(ratio("#DEDEDE", grounds.light.card), "the chip against the grey card").toBeGreaterThan(1.05);
+    expect(ratio("#F2EDE4", grounds.light.page), "the page capsule against the white page").toBeGreaterThan(1.06);
   });
 
-  it("dark: the late red as words clears 4.5:1 on its own wash over the page and the card (the wash was 16% on a black page)", () => {
+  it("dark: the late red as words clears 4.5:1 on its own wash over the page and the card (the wash was 16% on a black page, then 10%, and is 7% on the flat #202020 card of ruling 7)", () => {
     const D = block("dark");
     const wash = Number(/rgba\(255,43,60,([\d.]+)\)/.exec(tok(D, "--red-tint"))![1]);
     const over = (fg: string, a: number, bg: string) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(fg.slice(i, i + 2), 16) * a + parseInt(bg.slice(i, i + 2), 16) * (1 - a)).toString(16).padStart(2, "0")).join("");
     for (const g of [grounds.dark.page, grounds.dark.card]) {
       expect(ratio(tok(D, "--sys-red"), over("#FF2B3C", wash, g)), "--sys-red on --red-tint over " + g).toBeGreaterThanOrEqual(4.5);
     }
-    // the late-red chip's wash is a token, 14% in light and 8% in dark, and every late chip reads it
+    // the late-red chip's wash is a token, 14% in light and 6% in dark (8% until ruling 7's flat #202020 card), and every late chip reads it
     const late = Number(/([\d.]+)%/.exec(tok(D, "--late-wash"))![1]) / 100;
     for (const g of [grounds.dark.page, grounds.dark.card]) {
       expect(ratio(tok(D, "--sys-red"), over(tok(D, "--sys-red"), late, g)), "--sys-red on its own late wash over " + g).toBeGreaterThanOrEqual(4.5);
@@ -207,13 +226,13 @@ describe("every contrast the app promises still holds on the warm grounds", () =
 });
 
 describe("one radius language, an 8pt grid with air, one shadow, one display face", () => {
-  it("cards 24, fields and chips 16, pill buttons fully round, and the old names map onto it", () => {
-    expect(tok(rootBlock, "--r-card")).toBe("24px");
+  it("cards 16, fields and chips 16, pill buttons fully round, and the old names map onto it (ruling 4, \"Catalog 16\": cards were 24)", () => {
+    expect(tok(rootBlock, "--r-card")).toBe("16px");
     expect(tok(rootBlock, "--r-field")).toBe("16px");
     expect(tok(rootBlock, "--r-pill")).toBe("999px");
-    expect([tok(rootBlock, "--r-lg"), tok(rootBlock, "--r-xl")], "both card names are the card radius").toEqual(["24px", "24px"]);
+    expect([tok(rootBlock, "--r-lg"), tok(rootBlock, "--r-xl")], "both card names are the card radius").toEqual(["16px", "16px"]);
     expect(tok(rootBlock, "--r-md"), "the field radius").toBe("16px");
-    expect(tok(rootBlock, "--r-inner"), "a card inside a card, concentric with the 24 outside").toBe("16px");
+    expect(tok(rootBlock, "--r-inner"), "a card inside a card: still 16, no longer concentric with a 24 outside; not part of the ruling").toBe("16px");
   });
 
   it("every card rule wears the card radius", () => {
@@ -221,10 +240,10 @@ describe("one radius language, an 8pt grid with air, one shadow, one display fac
     expect(strip(read("ruled.css"))).toMatch(/\.ruled \.card \{[^}]*border-radius: var\(--r-card\)/);
   });
 
-  it("the grid: 8, 12, 20 (screen margin and card padding), 24, 32 (section gap)", () => {
+  it("the grid: 8, 12, 20 (card padding), 24, 32 (section gap); the screen margin is 22 (ruling 1, \"Catalog 22\": it was 20)", () => {
     expect([tok(rootBlock, "--s-2"), tok(rootBlock, "--s-3"), tok(rootBlock, "--s-4"), tok(rootBlock, "--s-7"), tok(rootBlock, "--s-8")])
       .toEqual(["8px", "12px", "20px", "24px", "32px"]);
-    expect(tok(rootBlock, "--screen-x")).toBe("var(--s-4)");
+    expect(tok(rootBlock, "--screen-x")).toBe("22px");
     expect(tok(rootBlock, "--card-pad")).toBe("var(--s-4)");
     expect(tok(rootBlock, "--section-gap")).toBe("var(--s-8)");
   });
@@ -257,11 +276,11 @@ describe("one radius language, an 8pt grid with air, one shadow, one display fac
     expect(bad, "a harsh or second shadow").toEqual([]);
   });
 
-  it("the display face is a rounded system face that falls back to the system face, and the body face is untouched", () => {
+  it("the typeface is Poppins (H1, Dave 2026-12-17, ruling 6), the display face falls back to the rounded system face, and both fall back to the system face", () => {
     const fd = tok(rootBlock, "--f-display");
-    expect(fd).toMatch(/^ui-rounded, "SF Pro Rounded", /);
+    expect(fd).toMatch(/^"Poppins", ui-rounded, "SF Pro Rounded", /);
     expect(fd).toMatch(/system-ui, sans-serif$/);
-    expect(tok(rootBlock, "--f")).toBe('-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif');
+    expect(tok(rootBlock, "--f")).toBe('"Poppins", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif');
     for (const cls of [".pagehead-title", ".today-title", ".nav-large", ".hero-num", ".money-hero-total"]) {
       expect(DS, cls + " wears the display face").toContain(cls);
     }

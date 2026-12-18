@@ -16,6 +16,7 @@ export function makeWriteDeps(s: { tasks: TasksService; decisions: DecisionServi
     // Words the model wrote and the person approved: the task says where it came from, as the chat's other model-made tasks (a split) do.
     createTask: (text, o) => s.tasks.createTask(text, { source: madeBy("chat"), ...(o.due ? { due: o.due } : {}), ...(o.priority ? { priority: o.priority } : {}), ...(o.personId ? { personId: o.personId } : {}) }),
     deleteTask: (id) => s.tasks.deleteTask(id),
+    restoreMove: (id, before) => s.tasks.restoreMove(id, before),
     setDue: (id, due) => s.tasks.setDue(id, due),
     completeTask: (id) => s.tasks.completeTask(id),
     restoreCompletion: (id, before) => s.tasks.restoreCompletion(id, before),

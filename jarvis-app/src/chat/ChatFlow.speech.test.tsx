@@ -16,6 +16,13 @@ vi.mock("../shared/toast", () => ({ showToast: () => {} }));
 vi.mock("../data/store", async (orig) => ({ ...(await orig<object>()), backendConfigured: true }));
 vi.mock("../auth/AuthProvider", async (orig) => ({ ...(await orig<object>()), useOptionalSession: () => ({ access_token: "tok" }) }));
 
+const tools = vi.hoisted(() => ({ enabled: false }));
+vi.mock("../substrate/flags", async (orig) => {
+  const real = await orig<typeof import("../substrate/flags")>();
+  return { ...real, flagOn: (f: Parameters<typeof real.flagOn>[0]) =>
+    (tools.enabled && f === "chat_tools_v1") || real.flagOn(f) };
+});
+
 class FakeRecorder {
   static isTypeSupported = () => true;
   state = "inactive";
@@ -32,6 +39,7 @@ function Capture() { chatRef = useChat(); return null; }
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
 beforeEach(() => {
+  tools.enabled = false;
   ai.complete.mockReset();
   chatRef = null;
   (window as unknown as { MediaRecorder: unknown }).MediaRecorder = FakeRecorder;
@@ -70,4 +78,22 @@ describe("speaking into the chat box", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Voice Isn't Set Up Yet · Use the Keyboard Mic");
     expect(box).toHaveValue("");
   });
+});
+
+it("moves a spoken inbox draft through Send and approval to a task receipt", async () => {
+  tools.enabled = true;
+  const text = "Add a task to my inbox to call Henry";
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ text }))));
+  render(<NotesProvider userId="u-speech-inbox"><Capture /><ChatFlow /></NotesProvider>);
+  const box = await screen.findByPlaceholderText("Ask, Tell or Paste");
+  fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+  await settle();
+  fireEvent.click(screen.getByRole("button", { name: "Stop Listening" }));
+  await waitFor(() => expect(box).toHaveValue(text));
+  expect((await chatRef!.list()).filter(m => m.data.role === "user")).toEqual([]);
+  expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add Task" }));
+  expect(await screen.findByText("Added: call Henry")).toBeInTheDocument();
+  expect(ai.complete).not.toHaveBeenCalled();
 });

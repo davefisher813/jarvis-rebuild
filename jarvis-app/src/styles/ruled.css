@@ -43,9 +43,8 @@
 .ruled .card {
   border-radius: var(--r-card);
   border: 0.5px solid var(--card-bd);
-  box-shadow: inset 0 0.5px 0 var(--rim-card);
+  box-shadow: var(--shadow-card);
 }
-[data-theme="light"] .ruled .card { box-shadow: var(--shadow-card); }
 
 /* ---------- A CARD INSIDE A CARD IS A ROW (Dave 2026-09-01, pic 2) --------
    The rows in Your Move are NoticeCards, which carry .card, riding inside
@@ -137,7 +136,7 @@
    It wears the grouped card now, same as Your Move: two-line rows, sender
    over subject, one line each, the verb in the action column. Row type
    inside a ruled stream card is the ruled row's: 16/500 for the name. */
-.ruled .stream-grouped .notice-card-uniform { min-height: 56px; }
+.ruled .stream-grouped .notice-card-uniform { min-height: var(--row-h); }
 .ruled .stream-card .conn-name { font-size: var(--t-name); font-weight: var(--w-name); letter-spacing: var(--track-name); }
 /* A notice row's title is the name of what the row is about, like every other name in the card, so it wears the name
    weight (Dave, 2026-10-04, on the live Today: "Your September is ready", "7 Moved to Today" and "Create V1 of Hitting
@@ -249,7 +248,7 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
    Name truncates LAST, goal truncates FIRST, the chip and the trailing slot
    never shrink. That order is the whole fix: the old row had two things
    fighting for the trailing slot and the name lost. */
-.ruled .task-row { min-height: 56px; padding: 8px var(--s-4); gap: var(--s-2h); }
+.ruled .task-row { min-height: var(--row-h); padding: 8px var(--s-4); gap: var(--s-2h); }
 .ruled .task-row .task-check { border-color: var(--check-bd); }           /* never category-coloured; a rounded square since 2026-09-02 */
 .ruled .task-row .task-check.done { border-color: var(--good-fill); background: var(--good-fill); }
 /* DOING TODAY, on the fit sheet (2026-09-21). The checklist is not a task
@@ -679,7 +678,7 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
 .ruled .card .receipt-line { min-height: 44px; padding: 0 var(--s-4); background: transparent; border: 0;
   margin: 0; border-radius: 0; width: 100%; box-shadow: none; }
 .ruled .one-ask-row { margin-top: var(--s-2); }
-.ruled .one-ask-row .card.stream-card { margin: 0 var(--s-4); }
+.ruled .one-ask-row .card.stream-card { margin: 0 var(--screen-x); }
 /* The plain second-line texts: a category (no goal to name) and, on Today's
    dealt row, the reason it was dealt. Both are subtext and look like it. */
 .ruled .r-goal.r-cat, .ruled .r-goal.r-why { color: var(--tx-3); }
@@ -754,7 +753,7 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
    check column, and the hairline under it is the list's own. */
 .ruled .list-card-ruled > .pad-x { padding: 0; }
 .ruled .list-card-ruled > .pad-x .notice-swipe { border-radius: 0; }
-.ruled .list-card-ruled .notice-card { min-height: 56px; }
+.ruled .list-card-ruled .notice-card { min-height: var(--row-h); }
 .ruled .list-card-ruled .notice-card .notice-disc { margin: 0 var(--s-2); border-radius: var(--r-sm); }
 .ruled .list-card-ruled .notice-card .conn-name { font-size: var(--t-name); font-weight: var(--w-name); letter-spacing: var(--track-name); }
 .ruled .list-card-ruled > .pad-x + .task-swipe { position: relative; }
@@ -1041,7 +1040,7 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
    box further, so Health's Start painted about 50px of red -- three times a
    normal pill -- and spilled out of its own row. The pill's own geometry is
    already 34 painted inside a 44 tap box; a hero does not need to restate it. */
-.ruled .h-hero .pill-act { font-weight: var(--w-bold); background-color: var(--accent-fill); color: #fff; padding-left: var(--s-4); padding-right: var(--s-4); font-size: calc(14px * var(--type-scale)); }
+.ruled .h-hero .pill-act { font-weight: var(--w-bold); background-color: var(--accent-fill); color: var(--on-accent-fill); padding-left: var(--s-4); padding-right: var(--s-4); font-size: calc(14px * var(--type-scale)); }
 .ruled .h-hero { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3h) var(--s-4) var(--s-2h); cursor: pointer; }
 /* THE ONE COLOURED THING ON THE PAGE WAS THIS SQUARE, AND IT WAS BLUE (Dave
    2026-09-10: "the lack of color is a major issue in the health pages... All
@@ -1305,7 +1304,7 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
    line carrying the day's one derived number with Plan My Day at its right
    in the head-action pill. The caps count eyebrow, the circular steppers
    and the floating button row are all gone. --------------------------- */
-.ruled .sc-head { display: flex; align-items: center; gap: var(--s-2h); padding: var(--s-4) var(--s-4) 0; }
+.ruled .sc-head { display: flex; align-items: center; gap: var(--s-2h); padding: var(--s-4) var(--screen-x) 0; }
 .ruled .sc-date { font-size: var(--t-h2); font-weight: var(--w-bold); letter-spacing: -0.02em; line-height: 1.1; }
 .ruled .sc-date .yr { color: var(--tx-3); font-weight: var(--w-semi); margin-left: var(--s-2); }
 .ruled .sc-sp { flex: 1; }
@@ -1542,7 +1541,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    The Brain hub and More keep the library row (the filled brand glyph, the
    name, the chevron) and gain the card every other list on a ruled screen
    wears. Hairlines inset past the glyph column, as the bare list's did. */
-.ruled .nav-card > .lib-row { padding: 11px var(--s-4); min-height: 54px; }
+.ruled .nav-card > .lib-row { padding: 11px var(--s-4); min-height: var(--row-h); }
 .ruled .nav-card > .lib-row:active { background: var(--press-1); }
 /* A DESTINATION'S NAME IS A ROW TITLE (Dave 2026-10-05, the review: Explore's names were 20px beside the Needs You titles
    at 16 on one screen): the title token and the title weight, so a nav list and a fact list share one type scale. */
@@ -1734,7 +1733,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    the text box inside it needs its own ground or it reads as a hole in the
    card rather than a place to type. Same treatment .sheet-form already
    gives inputs that sit on one. */
-.ruled.start-ruled .start-box { background: var(--surface-3); border: 0.5px solid var(--card-bd); }
+.ruled.start-ruled .start-box { background: var(--surface-3); border: 0.5px solid var(--field-bd); }
 /* The two ways out are text, not pills: a pill beside a filled red reads as
    a second answer to the same question, and these are exits from it. */
 .ruled.start-ruled .start-support .quiet-action { background: none; padding: 0; min-height: 44px;
@@ -1990,7 +1989,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    goes back to meaning logged work. The :active override goes with it -- the
    standard primary already presses correctly, and R2 bans opacity on anything
    in Health that carries text. */
-.ruled.health-ruled .btn-primary { background: var(--accent-fill); color: #fff; }
+.ruled.health-ruled .btn-primary { background: var(--accent-fill); color: var(--on-accent-fill); }
 .ruled.health-ruled .btn-danger, .ruled.health-ruled .btn-destructive { background: var(--red); color: #fff; }
 
 /* Section heads wore cyan here until 2026-09-25, on their count and on their
@@ -3690,7 +3689,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 
 /* THE SHEET'S SAVE IS ITS ONE FILLED PRIMARY, THE SAME IN BOTH THEMES (the review: white in dark, red in light, so the sheet's primary
    changed identity). A filled pill in the action red with white ink; waiting is the same washed fill every disabled primary wears. */
-.sheet-bar-save, .form-sheet .sheet-bar-save, .sheet-scrim > .card .sheet-bar-save { background-color: var(--accent-fill); color: #fff; border-radius: var(--r-pill); padding: 0 var(--s-4); min-height: 36px; min-width: 0; align-self: center; position: relative; }
+.sheet-bar-save, .form-sheet .sheet-bar-save, .sheet-scrim > .card .sheet-bar-save { background-color: var(--accent-fill); color: var(--on-accent-fill); border-radius: var(--r-pill); padding: 0 var(--s-4); min-height: 36px; min-width: 0; align-self: center; position: relative; }
 .sheet-bar-save::after { content: ""; position: absolute; inset: -4px -6px; }
 .sheet-bar-save.dim, .form-sheet .sheet-bar-save.dim, .sheet-scrim > .card .sheet-bar-save.dim { opacity: 1; background-color: color-mix(in srgb, var(--accent-fill) 42%, transparent); }
 
@@ -3865,7 +3864,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* The Now card: 14 inside, 16 corners (its red ring is the colour code's); a planned set row 12 by 14, corners 12,
    with a solid soft edge; the kicker of a planned row 14 / 700 in the row's own ink and the line under it the grey. */
 .ruled.health-ruled.wo-screen .set-chip-ghost, .ruled.health-ruled.wo-screen .set-chip { min-height: 0; padding: var(--s-3) var(--s-3h);
-  border-radius: var(--r-field); border-style: solid; border-color: var(--card-bd); }
+  border-radius: var(--r-field); border-style: solid; border-color: var(--field-bd); }
 .ruled.health-ruled.wo-screen .set-chip-ghost.setrow-now { padding: var(--s-3h); border-radius: var(--r-card); }
 .ruled.health-ruled.wo-screen .set-chip-ghost .se-kick:not(.now) { font-size: calc(14px * var(--type-scale)); font-weight: var(--w-semi);
   text-transform: none; letter-spacing: 0; color: var(--tx-1); margin-bottom: var(--s-0h); }
@@ -3875,7 +3874,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* Each field a box: the number 26 / 800 over its unit 11 / 700, 12 inside, corners 12, side by side 8 apart. */
 .ruled.health-ruled.wo-screen .se-grid { gap: var(--s-2); margin-top: var(--s-2h); align-items: stretch; }
 .ruled.health-ruled.wo-screen .se-field { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center;
-  padding: var(--s-3); border-radius: var(--r-field); background: var(--press-3); border: 1px solid var(--card-bd); }
+  padding: var(--s-3); border-radius: var(--r-field); background: var(--press-3); border: 1px solid var(--field-bd); }
 .ruled.health-ruled.wo-screen .se-grid .set-field { width: 100%; height: auto; font-size: calc(26px * var(--type-scale)); font-weight: var(--w-bold);
   line-height: 1; color: var(--tx-1); }
 .ruled.health-ruled.wo-screen .se-field .se-grid-u { margin-top: var(--s-0h); font-weight: var(--w-semi); letter-spacing: 0.06em; }
@@ -3887,7 +3886,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
   -webkit-backdrop-filter: none; backdrop-filter: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
 .ruled.health-ruled.wo-screen .se-facts > .se-chips { display: contents; }
 .ruled.health-ruled.wo-screen .se-facts .se-chip { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-0h);
-  padding: var(--s-2); border-radius: var(--r-sm); border: 1px solid var(--card-bd); font-size: calc(14px * var(--type-scale));
+  padding: var(--s-2); border-radius: var(--r-sm); border: 1px solid var(--field-bd); font-size: calc(14px * var(--type-scale));
   font-weight: var(--w-medium); white-space: normal; min-width: 0; max-width: none; overflow-wrap: anywhere; }
 .ruled.health-ruled.wo-screen .se-facts .se-chip em { font-size: calc(10px * var(--type-scale)); letter-spacing: 0.07em;
   max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
