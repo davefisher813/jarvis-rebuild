@@ -7010,6 +7010,10 @@ span.row-star { cursor: default; }
    plain tile; only the number takes the ink. The smaller unit rides beside the larger on one line. */
 .itile-sky { background: var(--press-3); color: var(--est-ink); flex: 1.4; }
 .itile-sky span { color: var(--tx-3); }
+/* In light the card is the flat #F3F3F3 (Dave 2026-12-17, ruling 7), and 8% of ink over it is #E6E4E2, which held the sky duration at 4.45:1 (the audit's
+   low-contrast finding on Insights, "45m"). The tile steps UP to the page white instead of down to a deeper grey, so the estimate ink keeps its pin
+   (colourKey holds #036F96) and the tile still reads as a tile. */
+[data-theme="light"] .itile-sky, [data-theme="light"] .itile-plain { background: var(--bg); }
 .itile b { white-space: nowrap; }
 .itile b small { font-size: var(--t-sub); font-weight: var(--w-semi); letter-spacing: 0; margin-left: var(--s-0h); }
 /* A DURATION GIVES WAY BEFORE IT SPILLS (the 2026-11-03 audit: at the largest text "45m" painted 9px outside its tile on a 390

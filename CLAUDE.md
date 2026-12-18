@@ -50,6 +50,12 @@ Amended (2026-10-30): a day holding only protected blocks reaches the guide. Ask
 "Nothing Scheduled Today" and drew none of the blocks, because the emptiness test in `YourDay.tsx` (above the frozen region)
 counted events and proposals only; it counts `locked` too now. The frozen region and its hash did not change.
 
+Amended (2026-12-17): the option to scroll. Dave's write-in on the P1 wrap-up page, exact words: "I want the option to have a tv guide scroll."
+Built to those words and no further: Settings, Appearance, Today, TV Guide Scroll (per device, `today/tvGuideOption.ts`, default ON). On is the
+guide as frozen, moving at all times. Off starts the same card in its paused view, and the play button on its head starts it for the visit. It is
+read where `paused` is declared, above the frozen region, so the region and both hashes did not change. A stray touch still pauses for the visit and
+never writes the option. If he meant something else by "option" (a different look, a different default), that is his word to give.
+
 
 ## The Whole Day card is measured in a real browser (Dave, 2026-10-19: "The schedule is broke")
 
@@ -190,6 +196,23 @@ Life screenshot was the reference). The red margin line is off: he left it as a 
 limit), the house hairline. Over its limit the amount is the key's red. The Limit field and Remove live on the category's own sheet,
 opened by tapping the row (`CategorySheet` in `TrackerScreen.tsx`); Done updates the month's form and Save This Month still writes it.
 
+## P1 foundation rulings (Dave, 2026-12-17, the twelve cards of the wrap-up page, relayed by Alfred)
+
+These SUPERSEDE the matching 2026-10-05 locks below (warm neutrals, brand red). The record is `docs/catalog/P1-BUILD-STATE.md`.
+- Side margin 22 (`--screen-x`; it was read by nothing and the page used a hard-coded 20). Row height 56.5 (`--row-h`, his render over the catalog's 62).
+  Action height 56 (`--action-h`). Card radius 16 (`--r-card`, `--r-lg`, `--r-xl`; `--r-inner` stays 16). Title size 30 (`--t-h1`, `--t-title`).
+- Typeface Poppins (his catalog pick M002), `@fontsource/poppins`, ahead of the system stack. Wider than SF: expect earlier truncation.
+- H2 surfaces, catalog tones: `--bg` #FFFFFF / #070707, `--surface-1`/`--surface-2` #F3F3F3 / #202020, `--card-fill` flat `var(--surface-2)`,
+  `--card-bd` transparent. No cream, no warm charcoal, no card gradient, no card rim. A non-card hairline is `--field-bd` (the old warm hairline).
+- H3 action colour, Mono (his catalog pick, tone:action): #101010 in light, #FFFFFF in dark, and `--on-accent-fill` is the opposite ink on a fill. Every
+  token kept its NAME (`--tint*`, `--accent*`, `--on-light-red`, the laws read names) and took the Mono value. The red that is left is the system red:
+  late, destructive, an error, and the red category. capsuleLaw, colourKey, warmPalette, browserWalk and laws.test record it with his words.
+- Focus ring: the teal of his photo, light #1D8B7C; outside the control everywhere except where a clipping container would cut it, where it is drawn
+  inset (`jarvis-design-system.css`, "INSET WHERE THE RING WOULD BE CUT"; a new clipping strip belongs on that list, the FOCUS=1 audit names it).
+- The dark red washes went down (`--red-tint` 7%, `--late-wash` 6%) because the flat #202020 card is lighter than the old #201C19 and the late red on its
+  own wash fell under 4.5:1. Not his ruling, a consequence of it; warmPalette holds the numbers.
+- ChatFlow.tools.test.tsx builds every date from the clock (CLAUDE.md already forbade hard-coded dates).
+
 ## The visual catalog is a hard gate (Dave, 2026-10-05)
 
 "I am sick of this shit." A thin grey subtext came back on the live Email card
@@ -220,7 +243,7 @@ reported, never edited around.
 - **Clean rows. No pills anywhere inside a card or a row.** Tap a row: its detail sheet, with every action (the primary prominent, the quieter ones beneath: Snooze, Move, Edit, Drop). Swipe left: the row's quickest contextual action (task: Done; upcoming reminder: Snooze; ready-to-work task: Start; active task: Wrap Up; low priority: Drop or Move). Swipe right: Complete. Long press: the context menu (`RowActionSheet`), never the only way to anything essential. The completion checkbox stays on the row (state, not a command). Section-level actions (Add, Plan My Day, Copy Yesterday, Add Account, Add Bill, Add Item) live in the section head, never inside a card. This supersedes the older "in-list create is a trailing `.row-act` row" ruling (§AK) and the "bare text is not a category" line for the one case below.
 - **Contextual surfacing.** A row whose moment has come quietly surfaces its one action on the row (a due-now reminder shows Snooze; an overdue item shows its action). Future items stay clean. It is a quiet text action in the key colour, never a capsule, and is the same action as the swipe.
 - **Discoverability, three parts and no permanent affordance:** one row on the Today list peeks open and closes once, ever; a dismissible tip at the top of the list on first run ("Swipe a task for quick actions") that is gone for good after one swipe or one dismiss; no grip dots or always-visible hints.
-- **Colour.** Brand red `#FF2B3C` stays EXACTLY the signature accent, reserved for actions; never shifted toward coral. Neutrals warm up around it: light-mode background cream about `#FAF6F0`, dark mode warm charcoal about `#1C1917`, never pure black and never stark white as the dominant field. Semantic colours stay disciplined: amber due-now, red late or destructive only, green done.
+- **Colour. SUPERSEDED 2026-12-17 (Dave, H2 and H3, see "P1 foundation rulings" above): the cream and warm-charcoal grounds and the red action are replaced by the catalog tones and Mono. The text below is the history.** Brand red `#FF2B3C` stays EXACTLY the signature accent, reserved for actions; never shifted toward coral. Neutrals warm up around it: light-mode background cream about `#FAF6F0`, dark mode warm charcoal about `#1C1917`, never pure black and never stark white as the dominant field. Semantic colours stay disciplined: amber due-now, red late or destructive only, green done.
 - **Craft (the research playbook, `qa/findings/2026-10-05-design/aesthetic-playbook-report.md`):** one radius language (24 cards, 16 fields, pill buttons), an 8pt spacing grid, ONE shadow recipe (warm brown, about 8%, blur 24, y 8) or none, a rounded display face for headers and tabular digits for numbers, springy 100 to 200 ms press feedback, completion celebrations that vary and respect Reduced Motion, a voice in the microcopy, crafted empty, loading and error states.
 
 When the keyboard is up in a document, two bars sit above the keys:

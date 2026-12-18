@@ -66,12 +66,11 @@ Alfred's pictures to Dave; nothing in it is built.
 
 ## Rules this build follows
 
-- Dave's picks govern. Holds H1, H2, H3 are NOT built and NOT resolved here (spec 1.5).
-  - H1: `--f`, `--f-display` untouched. No Poppins. M012's wordmark in Poppins waits with it.
-  - H2: `--bg`, `--surface-1/2/3`, `--card-fill`, `--card-bd` untouched.
-  - H3: `--accent*`, `--tint*`, `--capsule-fill`, `--on-light-red` untouched. `capsuleLaw` and `colourKey` are not edited.
-- A law is a law. No law test is edited. Where a pick would fail a law, the pick is NOT applied on this branch; it goes in
-  the collision register below with both sides, for Dave's verdict. The branch stays green so it can merge the day he rules.
+- Dave's picks govern. Holds H1, H2 and H3 were held by the spec (1.5) until 2026-12-17, when Dave ruled all twelve cards of the P1 wrap-up page
+  (see "Dave's twelve rulings" below). They are built now, and each law that pinned the old value was updated WITH HIS WORDS beside the new pin.
+- A law is a law. No law test was edited to dodge a failure. Where Dave ruled, the pin that held the old value now holds the ruled one, with the quote
+  and the date in a comment beside it (the CLAUDE.md convention, the same one `tvGuide.test.ts` uses). Where a ruling made a NEIGHBOURING number fail
+  (the dark red washes on the new card grey), the number was moved, the law's bar was not, and it is listed under "Consequences nobody ruled".
 - Light and dark differ in colour only (CLAUDE.md, Dave 2026-10-05). Density, motion and size tokens live in `:root`.
 
 ## Baseline (before any change, this branch at ee7aac1)
@@ -86,7 +85,40 @@ Alfred's pictures to Dave; nothing in it is built.
 | 0 | Baseline and this file | done | c2d6f5d |
 | 1 | G1 focus ring (Appendix H.1): tokens, one global rule, Hub's own ring removed, red focus borders removed | done, see notes | b8adee7 |
 | 2 | Token values with no law collision and no render that contradicts them: `--w-bold` 700, `--track-h1` -0.02em, `--lh-default` 1.5, `--dur-normal` 160ms | done | cab072f |
-| 3 | Additive colour roles, 6 families, 3 status washes; `scroll-padding` so a scrolled-to control keeps its focus ring; ChatFlow cause; visual-audit runs; P1 ledger. (`--t-caption` 12 tried and backed out: it fails a law in combination with lh 1.5.) | done | this commit |
+| 3 | Additive colour roles, 6 families, 3 status washes; `scroll-padding` so a scrolled-to control keeps its focus ring; ChatFlow cause; visual-audit runs; P1 ledger. (`--t-caption` 12 tried and backed out: it fails a law in combination with lh 1.5.) | done | 552916b |
+| 4 | Dave's twelve rulings (2026-12-17), rulings 12: ChatFlow.tools test reads its dates off the clock | done | 574f9462 |
+| 5 | Rulings 1 to 8 at token and stylesheet level (margin 22, row 56.5, action 56, radius 16, title 30, Poppins, catalog surfaces, Mono action) | done | d07994c6 |
+| 6 | Every law pin that held an old value now holds the ruled one, with his quote beside it; dark red washes lowered for the flat card | done | 75e95382 |
+| 7 | Ruling 10 (inset focus ring where a clipper would cut it), ruling 11 (TV Guide Scroll option), neutral capsule washes, ink on the action fill, remaining pins, audits, this file, CLAUDE.md | done | this push |
+
+## Dave's twelve rulings, 2026-12-17 (the P1 wrap-up page): what landed
+
+Relayed by Alfred. Each row says what was built and which law pin moved with it. His words are in the comment beside each pin.
+
+| # | Ruling (his words) | What landed |
+|---|---|---|
+| 1 | Side margin: "Catalog 22" | `--screen-x: 22px`. It was declared and read by NOTHING; the page's 20px was hard-coded in many rules. Now read by `.pad-x`, `.sh2`, `.today-hero`, `.stream-grouped > .stream-card`, `.plan-cta-row`, `.sched-seg`, `.day-foot`, `.ruled .sc-head`, `.one-ask-row .card.stream-card`, `.grp`, `.sub-bar`, `.detail-head`, `.search-chips`, `.receipt-line`. An edge scan of the four tabs finds no other element sitting at x=20 on a 20px owner. Pins moved: `warmPalette` (grid), `emailCss`, `reviewFixes`, `round3Fixes`. |
+| 2 | Row height: "Render 56.5" (his render over the catalog's 62) | `--row-h: 56.5px`, the floor of `.ruled .task-row`, `.ruled .stream-grouped .notice-card-uniform`, `.ruled .list-card-ruled .notice-card`, `.ruled .nav-card > .lib-row`. NOT touched: the workout row (58) and the Notes row (64, Dave 2026-10-31 and CLAUDE.md), which are their own rulings. |
+| 3 | Action height: "Catalog 56" | `--action-h: 56px`; `.btn` and `.btn-lg` read it. `--tap-min` stays 44 (the catalog's 48 still collides with `headlineScale`, unruled). |
+| 4 | Card radius: "Catalog 16" | `--r-card`, `--r-lg`, `--r-xl` are 16px. `--r-inner` was 16 and stays 16 (it is no longer concentric inside a card; not part of the ruling). Pin moved: `warmPalette`. |
+| 5 | Title size: "Catalog 30", pinned tests updated | `--t-h1` and `--t-title` are 30px x scale. `headlineScale.test.tsx` updated in both places. The Today greeting keeps its own 38 / 34 (Dave's Oct 13 order, written in the rule, not the token); the Today chip numbers (`--t-title`) go from 26 to 30. |
+| 6 | H1 typeface: "Poppins, his catalog pick (M002)" | `@fontsource/poppins@5` (latin 400/500/600/700 and italics, latin-ext) imported in `main.tsx`; `--f` and `--f-display` lead with "Poppins". Pin moved: `warmPalette` (the display face and the body face). Poppins is wider than SF: expect earlier truncation (audit below). |
+| 7 | H2 surfaces: "Catalog tones" | `--bg` #FFFFFF / #070707, `--surface-1` and `--surface-2` #F3F3F3 / #202020, `--card-fill` flat `var(--surface-2)`, `--card-bd` transparent. The page ground (`--ground`) follows `--bg`. The card is flat in both themes: no gradient, no blur, no rim (`glass-dark.css`, `glass-light.css`, `.ruled .card`, `.card`). A non-card hairline (fields, dividers' neighbours, promo, sheet) is the new `--field-bd` (the old warm hairline). Pins moved: `warmPalette`, `glass`, `laws.test` (create-row strip order). |
+| 8 | H3 action colour: "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)" | Dark `--accent`, `--accent-fill`, `--accent-tx`, `--accent-glyph`, `--tint`, `--accent-chrome`, `--accent-chip-*` are #FFFFFF; light the same set is #101010. New `--on-accent-fill` (#101010 dark, #FFFFFF light) is the ink on an action fill; every label that was `color: #fff` on `var(--accent-fill)` reads it (buttons, chips, the Save pill, chat bubbles, the mic, avatars, check marks, the photo check). Token NAMES are unchanged, so `capsuleLaw` and `colourKey` (which read names) pass as written; both now carry a comment and a pin recording his ruling (`--tint` white / #101010, capsule inks, the card capsule `#DEDEDE`). Pins moved: `warmPalette`, `browserWalk` (3), `laws.test` (glyph, energy line, create row), `settingsSweep`, `chromeParity`. The catalog's own line for "Tap this" in `STYLING_CATALOG_V3.md` says Mono now. The red that is left is the system red (late, destructive, an error), the red category, and the Start Workout launch button (below). |
+| 9 | Light focus ring: "deep teal #1D8B7C" | Confirmed, already built in step 1 (`--focus-ring: #1D8B7C` in light, #2FD3BD in dark). |
+| 10 | Focus ring at clipping edges: "inset ring only where the ring would be cut, outside everywhere else" | `jarvis-design-system.css`, "INSET WHERE THE RING WOULD BE CUT": `outline-offset: -2px` and an inset-only glow in three kinds of place (a control in a clipping strip or shell; a full-bleed row in a card; a control flush against the page scroller). Everything else keeps the ring outside. `tools/visual-audit.mjs` now reads an inset ring as reaching 0 outside (it charged every ring its full width, so it could never see this fix). Sweep results below. |
+| 11 | TV guide, his write-in: "I want the option to have a tv guide scroll" | Settings, Appearance, Today, **TV Guide Scroll** (per device, default ON; `today/tvGuideOption.ts`). On is the guide exactly as frozen. Off starts the same card in its paused view and the play button on its head starts it for the visit. Read above the frozen region, so `tvGuide.test.ts`'s two hashes did not change; the law gained a pin in words recording his quote. Tests: `today/tvGuideOption.test.tsx`. **Read this reading, it is mine:** "option" built as a switch whose default keeps today's behaviour. If he meant a different look or a different default, that is a word from him. |
+| 12 | ChatFlow test: "build the test's dates from today's date" | `ChatFlow.tools.test.tsx` builds every date from the clock, the labels with the app's own formatter. 40 of 40 today and under pinned clocks 2026-12-17, 2026-12-29 (year boundary), 2027-03-01, 2028-02-26. |
+
+### Consequences nobody ruled (each one is a choice made here, named so it can be reversed)
+
+- Dark late red: the flat #202020 card is a little lighter than the old #201C19, so the system red on its own wash fell under 4.5:1 (4.41 and 4.41). `--red-tint` 10% to 7% and `--late-wash` 8% to 6% in dark. The law's bar did not move; `warmPalette` holds the numbers.
+- The light capsule's pink wash, red ring and red shadow (`glass-light.css`) are neutral ink now, and the washes behind Mono lettering on `.why`, `.launch-ic` and the dark sheet's mid-tier button are the capsule fill instead of the red wash (`browserWalk` pin updated with the reason: the button is still not `.btn-secondary`).
+- `--surface-3`, `--well`, `--divider`, `--press-*`, `--chrome-bg` and the sheet greys were NOT in the ruling and stay warm. In light the page is white and the card is #F3F3F3, but a raised step (#ECE5DA) and the sheet's page capsule (#F2EDE4) are still cream.
+- Not built: Mono tone pairs for ink, mute, line, track and nav, and good/warn/bad (colourKey's semantic colours); G4 Compact density (waits on the three sizes, now ruled, but Compact is still undefined at a 56.5 row); `--section-gap`, `--dur-enter`, `--tap-min`, `--t-caption`, `--shadow-card` remain unruled (collision register below).
+- **`.btn-launch` (Start Workout, a hard-coded red gradient #E32438 to #BE0C25) was left red.** The workout screens are "approved as built" (CLAUDE.md, Dave 2026-10-17) and he ruled the action colour, not that button. It is the one action that is still red. His call.
+- M012 (the wordmark in Poppins) is unblocked by ruling 6 and was not built: it is a header task, not P1.
+- Line height 1.5 (step 2) lengthens screens; Poppins and the 56 action height lengthen them more.
 
 ## Step 1 notes (G1 focus ring)
 
@@ -149,13 +181,17 @@ Alfred's pictures to Dave; nothing in it is built.
 | G4 density, Comfortable and Compact | HELD: 3 of its 5 values (row 62/52, action 56/48, margin 22) are Dave's five. |
 | Contrast review | Done for what was built: see the next section. |
 
-## Contrast review of what P1 built (WCAG 2.1, measured on this app's live grounds)
+## Contrast review of what P1 built (WCAG 2.1, measured on this app's live grounds; recomputed 2026-12-18 after the twelve rulings)
 
-- Focus ring: dark 9.30 on the page, 9.00 on a card, 7.86 on a sheet, 6.84 on a raised surface; light 4.17 on white, 3.87 on the cream page,
-  3.61 on a well, 3.33 on a raised surface (all above the 3:1 WCAG 1.4.11 needs; the dark ring on white would be 1.88).
-- New text colours, on page, card and raised ground: light 5.7:1 to 19.0:1 (lowest: Training family on a well 5.69), dark 7.0:1 to 17.5:1.
-- Status inks on their own wash (catalog build inks): light 6.15 to 6.84, dark 7.37 to 10.66. Family hues on their own wash: light 5.80 to 16.46, dark 7.09 to 16.29.
-- Not reviewed: the held neutrals and status inks (not built).
+- Focus ring (ruling 9): dark #2FD3BD is 10.72 on the page (#070707) and 8.67 on a card (#202020); light #1D8B7C is 4.17 on the page (#FFFFFF) and 3.76 on a card
+  (#F3F3F3). All above the 3:1 WCAG 1.4.11 needs. (The old cream-page figures, 3.87 and 3.61, are superseded with the cream.)
+- Mono action (ruling 8): a dark-mode white fill is 20.14 on the page and 16.29 on a card; a light-mode #101010 fill is 19.03 on the page and 17.15 on a card. The label on
+  the fill (`--on-accent-fill`, the opposite ink) is 19.03 in both themes.
+- The suite holds the text bars: the laws check 4.5:1 for text on its own ground (warmPalette, colourKey, the browserWalk pins). Two grounds moved because of the flat
+  #202020 card and were brought back over the bar, not the bar down: dark `--red-tint` 10% to 7% and `--late-wash` 8% to 6% (the late red on its wash fell to 4.41).
+- Found by the visual audit, fixed in CSS: light Insights "45m" (sky #036F96 on press-3 over the new #F3F3F3 card) read 4.45:1; the two Insights tiles now sit on the
+  page ground, about 5.6:1.
+- Not reviewed: the held neutrals and status inks (not built; see "Not built").
 
 ## Visual audit (`tools/visual-audit.mjs`, demo build, 390x844, seeded, sheets on), run 2026-12-17
 
@@ -204,52 +240,51 @@ departs from the recipe's "offset 0" and moves the ring 2px inward on those cont
 miss containers it did not reach. Dave's call whether the ring may sit inside the control there. The diagnostic copy of the tool (names the element and the
 clipping ancestor) is scratch, not in the repo: it is `tools/visual-audit.mjs` with the worst clipper recorded per stop.
 
-## Collision register (pick vs law; both sides kept, nothing changed)
+## Collision register (pick vs law)
 
-Found by applying each pick alone and running `vitest run src/laws`, then the full suite on what was kept. LESSON: picks that pass alone can fail together (`--t-caption` 12 with `--lh-default` 1.5), so the kept set is re-run as a set. None applied. Each needs Dave's verdict (change the law, or keep the old value).
+RESOLVED 2026-12-17 by Dave's rulings: `--r-card` 16, `--screen-x` 22, title size 30 (`--t-h1`, `--t-title`), and the three holds H1, H2, H3. The laws that held the old values
+were updated with his words (see "Dave's twelve rulings"). Nothing in this register was changed around a law; the pins moved because he ruled.
+
+STILL OPEN, each needs Dave's verdict (change the law, or keep the old value). Found by applying each pick alone and running `vitest run src/laws`, then the full suite on what
+was kept. LESSON: picks that pass alone can fail together (`--t-caption` 12 with `--lh-default` 1.5), so the kept set is re-run as a set.
 
 | Token | Pick (catalog) | Current value, held by the law | Law |
 |---|---|---|---|
-| `--r-card` | 16px (M008, M105 preset). The render shows about 12 to 16. | 24px | `warmPalette.test.ts:211` "cards 24" |
-| `--screen-x` | 22px (M006, M112 preset). The render shows 24. | `var(--s-4)` (20) | `warmPalette.test.ts:227` |
-| `--section-gap` | 20px (M016, M112 preset) | `var(--s-8)` (32) | `warmPalette.test.ts:229`; also `laws.test.ts:765` (a raw px in a spacing token; `var(--s-4)` would pass that one) |
-| `--dur-enter` | 160ms (M111 preset) | 260ms | `warmPalette.test.ts:283` "entries 200 to 300 ms" |
+| `--section-gap` | 20px (M016, M112 preset) | `var(--s-8)` (32) | `warmPalette.test.ts` ("the grid", `--section-gap`); also `laws.test.ts` (a raw px in a spacing token; `var(--s-4)` would pass that one) |
+| `--dur-enter` | 160ms (M111 preset) | 260ms | `warmPalette.test.ts` "entries 200 to 300 ms" |
 | `--t-caption` | 12px (M005 as C1 builds it; the render agrees) | 13px (Dave's own M005 pick) | `laws.test.ts` DEFECT 1 "the chip fits at 1x", but ONLY together with `--lh-default` 1.5: 12 alone passes, 1.5 alone passes, both fail (22.4 vs 22.499) |
-| `--tap-min` | 48px (fine:18; R2 says keep the drawn size and enlarge the tappable area to 48) | 44px | `today/headlineScale.test.tsx:101` `--tap-min: 44px`, and `:98` (a chip's `min-width` is `var(--tap-min)`). Found by the full suite, not by `src/laws`: it passed all 65 law files at 48. |
+| `--tap-min` | 48px (fine:18; R2 says keep the drawn size and enlarge the tappable area to 48) | 44px | `today/headlineScale.test.tsx` `--tap-min: 44px` and a chip's `min-width` is `var(--tap-min)`. Found by the full suite, not by `src/laws`. |
 
 Page entrance (fine:39, R4): 180 ms ease-out as its own value. Not built: the app's page entrance is `.screen-push` on `--dur-nav`
-(340ms spring), and `--dur-enter` serves the sheet entrance, whose rule `warmPalette.test.ts:284` pins by exact text. Giving page entrance its
+(340ms spring), and `--dur-enter` serves the sheet entrance, whose rule `warmPalette.test.ts` pins by exact text. Giving page entrance its
 own token means changing the drill-in animation, a visible change to every navigation. Held for Dave's word with the rest of motion.
-
-Also not applied, because the pick is held by a picture disagreement, not a law: `--t-h1` 30 and `--t-title` 30 (title size, one of Dave's five),
-`--screen-x` and `--r-card` (see the table above). RE-TESTED 2026-12-18 against the kept set as built: `--t-h1` 30 and `--t-title` 30 TOGETHER pass
-`src/laws` (65 files, 1042 tests) but FAIL 2 tests in `src/today/headlineScale.test.tsx` (the "chip numbers go up one ramp step, 20 to --t-title (26)" test and
-the "step fades out as Larger Text rises ... exactly the old 34 x scale at 1.4" test), because that file pins the Today header's step to `--t-title` 26 and
-`--t-h1` 34. The other nine test files that mention the title tokens pass. So a title size of 30 needs that file changed with it: Dave's verdict, then
-Alfred's, never edited around. Ruling on the five arrives first.
 
 ## Not built, and why
 
-- H1, H2, H3: held by the spec. Pictures for all three are now in `docs/designs/workout/` (see above); Alfred takes them to Dave.
-- M012 header (tile and wordmark in Poppins): waits with H1.
+- H1, H2, H3: RULED by Dave 2026-12-17 and built (see "Dave's twelve rulings").
+- M012 header (tile and wordmark in Poppins): H1 is ruled, so it is unblocked; it is a header task, not P1, and was not built.
 - `--shadow-card` fine:26 ("0 4 16 at 8%"): pinned `none` by `warmPalette.test.ts` ("one shadow") and the render shows hairline cards with no shadow. Not applied.
-- Tone pairs (ink, mute, line, warn, good, bad): `warmPalette.test.ts` pins the warm hexes and `colourKey` the semantic colours (the H3 area). Not applied.
+- Tone pairs (ink, mute, line, warn, good, bad): only tone:bg, tone:surface and tone:action were ruled. `warmPalette.test.ts` still pins the warm ink and `colourKey` the semantic colours. Not applied.
 - fine:17 icon family: collides with the filled-icon rules (L5, section AZ). Not applied.
-- M007 row height 62 against CLAUDE.md's 64px Notes row: HELD above (render says 56.5).
-- G4 Compact density: tokens not yet defined; waiting on the margin, row-height and action-height question, since two of the five Compact values derive from them.
+- M007 row height 62: Dave ruled 56.5 (his render). CLAUDE.md's 64px Notes row and the 58px workout row are their own rulings and were not touched.
+- G4 Compact density: the margin (22), row height (56.5) and action height (56) are ruled now, but Compact's own values were not, so the tokens are still not defined.
 - Density setting screen is P8.
 - Light and dark must differ in colour only: size, motion and density tokens live in `:root`.
 
 ## Open facts a future seat needs
 
-- Step 2 full suite (this branch): 1106 of 1108 files, 13966 tests passed, 20 failed: the 19 below plus `headlineScale.test.tsx` (the `--tap-min` collision above, reverted; it passes again).
-- `ChatFlow.tools.test.tsx` (19 of 40 fail): CAUSE FOUND, not P1, not a product bug. The file hard-codes dates in October 2026 (a task due
-  `2026-10-29`, moved to `2026-10-30`, one due `2026-10-31`), and the product rejects any date more than 14 days in the past
-  (`src/chat/tools/propose.ts:37-40`, `checkDay`: "That date is more than two weeks ago or five years ahead, so the year is probably wrong").
-  Every write the test scripts is refused once the real date passes the latest hard-coded date plus 14 days. Proof: the same file, copied and
-  run under a pinned clock, passes 40 of 40 at 2026-10-26 and at 2026-11-13, and fails 18 of 40 at 2026-11-14 and 19 of 40 at 2026-12-17. It has
-  been failing on every branch since 2026-11-14. CLAUDE.md already names this class ("A test must not hard-code a date. Read the clock.").
-  Fix, not made here (it is another seat's test and Dave said report): derive the dates from `todayISO()` plus 3 or 4 days and build the
-  expected card text from the same dates. 29 ISO dates and 11 "Oct NN" labels in `ChatFlow.tools.test.tsx`.
-- The TV guide (frozen) reads none of the changed tokens inside its own region, but rows inside it draw through shared rules. N3 wants a look at it
-  before P1 merges; that look is Dave's, with this branch rendered, and has not been done.
+- Full suite, final state of this branch (2026-12-18): 1109 of 1109 files, 13994 tests passed, 5 skipped. Baseline before the twelve rulings: 1107 of 1108 files,
+  only `ChatFlow.tools.test.tsx` failing. `vitest run src/laws`: 65 files, 1045 tests pass.
+- `ChatFlow.tools.test.tsx` (was 19 of 40 failing): FIXED by Dave's ruling 12 (commit 574f9462). Cause was not P1 and not a product bug: the file hard-coded dates in
+  October 2026, and the product rejects any date more than 14 days in the past (`src/chat/tools/propose.ts`, `checkDay`). Every date and card label in the file is now
+  built from the clock. Proof it stays fixed: 40 of 40 under pinned clocks 2026-12-17, 2026-12-29, 2027-03-01 and 2028-02-26.
+- The TV guide's LOOK is still Dave's. Ruling 11 gave the option to scroll (built, per device, default ON, Settings > Appearance > Today > TV Guide Scroll); it did not
+  rule on the guide's look. The region and both hashes are untouched. N3 wants a look at the guide, rendered on this branch, before P1 merges. Rows inside it draw through
+  shared rules (card fill, ink, Poppins), so the guide's rows do look different from before P1 even though the region is frozen.
+- My reading of ruling 11, so it can be corrected: "option" = a per-device switch, default ON (the guide as frozen, moving at all times); OFF starts the same card in
+  its paused view, and the play button on its head starts it for the visit. If Dave meant something else (a different look, a different default), that is his word to give.
+- Start Workout (`.btn-launch`) keeps its hard-coded red gradient (#E32438 to #BE0C25). The workout screens are "approved as built" (CLAUDE.md, 2026-10-17), so the
+  Mono ruling was not carried into them. Dave's call whether the button goes Mono.
+- Not ruled, so still warm: `--surface-3`, `--well`, `--divider`, `--press`, `--chrome-bg` and the sheet greys. They sit next to the new neutral grounds.
+- Settings > Advanced > This Device is how Dave's phone reports itself. Nothing in P1 was checked on his phone; the audits are Chromium at 390 wide, on Linux, with
+  Poppins from the bundle. Poppins is wider than SF, so expect earlier truncation than the render shows.
