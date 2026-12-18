@@ -84,9 +84,9 @@ describe("section heads: a calm number of capsules, section actions in the head 
     expect([...head.querySelectorAll(".see-all.pill-action")].map((b) => b.textContent)).toEqual(["Open Inbox"]);
   });
 
-  it("Focus is Your Move's capsule, and the Focus pill under the card is gone", () => {
+  it("Focus is Needs You's capsule (Your Move until the Stack, Dave 2026-12-18), and the Focus pill under the card is gone", () => {
     const { container } = page();
-    const head = [...container.querySelectorAll(".sh2")].find((h) => h.querySelector(".t")?.textContent === "Your Move")!;
+    const head = [...container.querySelectorAll(".sh2")].find((h) => h.querySelector(".t")?.textContent === "Needs You")!;
     expect([...head.querySelectorAll(".see-all.pill-action")].map((b) => b.textContent)).toEqual(["Focus"]);
     expect(container.querySelector(".focus-row")).toBeNull();
   });

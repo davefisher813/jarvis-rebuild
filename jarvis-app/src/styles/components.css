@@ -8044,3 +8044,10 @@ html[data-motion="reduce"] .card.card-enter { animation: none; }
 .rec-fail > .msg-quiet-acts { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: var(--s-1); }
 /* What Can I Say? teaches whole sentences, so a sentence is never cut: it wraps, balanced. */
 .say-row .conn-name { white-space: normal; overflow: visible; text-overflow: clip; text-wrap: balance; }
+
+/* THE STACK (Dave 2026-12-18): Needs You, The Briefing, While You Were Away. Needs You's sub-bands (the stream, the mail, the
+   reminders) sit in one container so the band can say "Nothing Needs You" exactly when every one of them rendered nothing: the
+   mail and the reminders only know they are empty after they mount, so the rule is CSS (:empty), not state. */
+.needs-bands { display: block; }
+.needs-empty, .away-empty { display: none; padding: var(--s-2) var(--screen-x) var(--s-4); font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--tx-3); }
+.needs-bands:empty + .needs-empty, .away-empty { display: block; }

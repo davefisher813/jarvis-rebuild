@@ -861,6 +861,17 @@ export default function TodayPage({
     !offersQuiet ? <WeatherOfferRow key="weather" weight={AMBIENT} /> : null,
   ].filter(Boolean);
 
+  // THE STACK'S FIRST BAND (Dave 2026-12-18, "build the Stack"). The one stream is ranked once, here, so its two halves can sit
+  // in two different sections: the rows that need him ride Needs You, the receipts that need nothing ride While You Were Away.
+  // FORM FOLLOWS DECISION (Law 3E): the producers only declare weight, form is decided in one place, so no card can promote itself.
+  const ranked = rankStream([...headsUp]);
+  // STRIP THE BOXES, SHOW THREE (Dave 2026-08-26, five-way catalog: "Option 1 with a limit. Have a see all button if it exceeds 3
+  // things"). The cap counts ROWS: the ranker has already put the heaviest three on top, so what folds is by definition the
+  // lightest. Receipts never count and never fold.
+  const STREAM_SHOWN = 3;
+  const foldable = ranked.rows.length > STREAM_SHOWN;
+  const shownRows = streamOpen ? ranked.rows : ranked.rows.slice(0, STREAM_SHOWN);
+
   return (
     <TodayPeek.Provider value={true}>
     <div className="screen ruled">
@@ -926,37 +937,6 @@ export default function TodayPage({
           the first swipe or the first dismiss. It shows only when there is a row to swipe. Nothing permanent anywhere. */}
       {(headliner || notices.length > 0 || reminders || (evening && tasks.length > 0)) && <SwipeTip />}
 
-      {/* HOW TODAY WENT (Dave, on the list since 2026-09-07: "'How did I do
-          today' never re-evaluated"; built 2026-09-09).
-          The plan he commits every morning was written to storage, scored at
-          midnight into an event log, and read only by planCap to size the NEXT
-          plan. The one person it was about never saw it.
-          It is a receipt, not a set of controls: the same tasks are already
-          tappable in Still Open below, and two places to tick one thing off is
-          the repetition this page keeps having to remove. Every render
-          re-derives it from the tasks as they stand right now
-          (today/evening.ts, todayPlan), so ticking one off downstairs changes
-          this the moment it happens, which is the whole of what
-          "re-evaluated" had to mean. Evening only, and silent on a day with no
-          committed plan. */}
-      {plan && (
-        <>
-          <div className="sh2 sh2-quiet"><span className="t">How Today Went</span></div>
-          <div className="pad-x"><div className="card list-card-ruled">
-            <div className="row">
-              <div className="row-grow"><div className="conn-name">{todayPlanLine(plan)}</div></div>
-              <DayRing done={plan.done} total={plan.total} />
-            </div>
-            {plan.picks.map((p) => (
-              <div className="row" key={p.id}>
-                <div className={"task-check" + (p.done ? " done" : "")} aria-hidden="true" />
-                <div className="row-grow"><div className={"conn-name" + (p.done ? " pick-done" : "")}>{titleCase(p.text)}</div></div>
-              </div>
-            ))}
-          </div></div>
-        </>
-      )}
-
       {/* THE DAY'S OWN ORDER (Dave 2026-08-19: "the order should have the
           same flow as the day", amended by Your Move 2026-08-26): Your Move
           → Email → Reminders → Your Day → Tomorrow. Nothing about this
@@ -972,76 +952,41 @@ export default function TodayPage({
           there is no now card, YourDay gets no head, and the full-day view it
           has always had comes back untouched. */}
 
-      {birthdaySection}
-
-      {/* YOUR MOVE: the one stream, and the dealt task is its first member
-          (Combine B, 2026-08-26). Heads Up and Up Next were two sections
-          answering the same question from different angles; now the page
-          has a single place that says what needs him, sorted by weight,
-          with the next task leading its band. Every member is a uniform
-          row (the headliner is retired, see stream.ts); the deck behind
-          the dealt task folds to the waiting receipt. Evening has no dealt
-          card, so the stream stays what it always was there: Heads Up. */}
-      {(headsUp.length > 0 || headliner || liveGym) && (() => {
-        // FORM FOLLOWS DECISION (Law 3E). The stream ranks its members;
-        // the producers only declare weight, form is decided here, in one
-        // place, so no card can promote itself.
-        const ranked = rankStream([...headsUp]);
-        // STRIP THE BOXES, SHOW THREE (Dave 2026-08-26, five-way catalog:
-        // "Option 1 with a limit. Have a see all button if it exceeds 3
-        // things"). The cap counts ROWS: the ranker has already put the
-        // heaviest three on top, so what folds is by definition the
-        // lightest. Receipts never count and never fold; they are one quiet
-        // line each and the deck receipt is the Focus flow's front door.
-        const STREAM_SHOWN = 3;
-        const foldable = ranked.rows.length > STREAM_SHOWN;
-        const shownRows = streamOpen ? ranked.rows : ranked.rows.slice(0, STREAM_SHOWN);
-        return (
-          <>
-            <div className="sh2 sh2-quiet">
-              <span className="t">{evening ? "Heads Up" : "Your Move"}</span>
-              {/* See All expands IN PLACE. It used to land on the Tasks
-                  page, but what folds here is mostly notices, and notices
-                  live nowhere else: a See All that navigates would show him
-                  everything except what it hid. */}
-              {foldable && (
-                <button className="see-all pill-action" onClick={() => setStreamOpen((v) => !v)}>
-                  {streamOpen ? "Less" : "See All"}
-                </button>
-              )}
-              {focusCapsule}
+      {/* NEEDS YOU, THE STACK'S TOP BAND (Dave 2026-12-18: "build the chat-led home ... Needs You on top, then The Briefing, then
+          While You Were Away, the Today TV guide strip running through it, and the conversation as the talk bar on every screen, not
+          the whole page"). It was Your Move (Heads Up in the evening). The one stream, its dealt task first, then the mail band and
+          the reminders: everything that is waiting on him sits under one head, in one place, above everything the day holds.
+          Everything the older heads said about the stream still holds: Focus rides this head (Dave 2026-09-11, 2026-10-05), See All
+          expands IN PLACE (what folds here is mostly notices, and notices live nowhere else), the rows are the uniform task row,
+          and the stream is one grouped card. A band with nothing in it says "Nothing Needs You" once, from the stylesheet's
+          :empty rule, because the mail and the reminders only know they are empty after they mount. */}
+      <div className="sh2 sh2-quiet">
+        <span className="t">Needs You</span>
+        {foldable && (
+          <button className="see-all pill-action" onClick={() => setStreamOpen((v) => !v)}>
+            {streamOpen ? "Less" : "See All"}
+          </button>
+        )}
+        {focusCapsule}
+      </div>
+      <div className="needs-bands">
+        {(shownRows.length > 0 || headliner || liveGym) && (
+          <div className="heads-up-stream stream-grouped">
+            {/* ONE CARD, THREE ROWS (Dave 2026-08-26: bare rows "don't look like the rest of the home page"). The rows keep
+                Option 1's economy and ride inside one grouped card, the same material as every other band on Today. C-24: the
+                headliner rides the same card, at its head. */}
+            <div className="card stream-card">
+              {liveGym}
+              {headliner}
+              {/* THE PINNED CARD IS REPEALED, IN THE STREAM (Dave 2026-08-26, picking Option 1 with the tradeoff stated: long
+                  titles truncate to one line, tap opens the full thing). Every member rows down, no exceptions; the dealt task
+                  passes through untouched because a task row is already the uniform. */}
+              {shownRows.map((r) => (r.type === NoticeCard || r.type === WeatherOfferRow
+                ? cloneElement(r, { form: "row" })
+                : r))}
             </div>
-            <div className="heads-up-stream stream-grouped">
-              {/* ONE CARD, THREE ROWS (Dave 2026-08-26: bare rows "don't
-                  look like the rest of the home page"). The rows keep
-                  Option 1's economy and ride inside one grouped card, the
-                  same material as every other band on Today.
-                  C-24: the headliner rides the same card, at its head. The
-                  harness draws this band without a card at all, but every
-                  band on the real page has one and Push A did not change
-                  that; the anatomy inside it is the harness's. */}
-              {(shownRows.length > 0 || headliner || liveGym) && (
-                <div className="card stream-card">
-                  {liveGym}
-                  {headliner}
-                  {/* THE PINNED CARD IS REPEALED, IN THE STREAM (Dave
-                      2026-08-26, picking Option 1 with the tradeoff stated:
-                      long titles truncate to one line, tap opens the full
-                      thing). The pin existed so user-written titles could
-                      wrap; the row's tap-to-expand already carries that
-                      need, one tap later. Every member rows down, no
-                      exceptions; the dealt task passes through untouched
-                      because a task row is already the uniform. */}
-                  {shownRows.map((r) => (r.type === NoticeCard || r.type === WeatherOfferRow
-                    ? cloneElement(r, { form: "row" })
-                    : r))}
-                </div>
-              )}
-              {ranked.receipts}
-            </div>
-          </>
-        );
-      })()}
+          </div>
+        )}
 
       {/* PICK 29, THE NOTICED LINE IS GONE (Dave 2026-08-22, filed under
           "Remove: pays for the rest"). An insight is the least urgent thing
@@ -1083,7 +1028,13 @@ export default function TodayPage({
       {mail && <div className="heads-up-stream stream-grouped">{mail}</div>}
 
       {reminders}
+      </div>
+      <div className="needs-empty">Nothing Needs You</div>
 
+      {/* THE BRIEFING, THE STACK'S MIDDLE BAND (Dave 2026-12-18). The day itself: the Today TV guide, frozen and moving, then the
+          birthdays and tomorrow. The guide is the strip that runs through the Stack, so it is drawn here untouched: its region,
+          its hash and its loop are exactly what Dave froze on 2026-09-27. */}
+      <div className="sh2 sh2-quiet"><span className="t">The Briefing</span></div>
       <YourDay
         events={dayEvents}
         proposed={proposedDay}
@@ -1125,8 +1076,50 @@ export default function TodayPage({
         gymDoorFor={gymDoorFor}
       />
 
-      {/* Sunday evening only: the weekly close-out card. Two lines, no charts;
-          this is what the Insights page folds into (roadmap v2). */}
+      {birthdaySection}
+
+      {tomorrowSection || tomorrowEmpty}
+
+      {/* WHILE YOU WERE AWAY, THE STACK'S LAST BAND (Dave 2026-12-18). What JARVIS handled and what changed that needs nothing from
+          him: the stream's receipts, which used to trail under Your Move's card. They are one quiet line each, so the band is the
+          only place the app reports what it did without being asked. Nothing handled, nothing reported: it says so in one line. */}
+      <div className="sh2 sh2-quiet"><span className="t">While You Were Away</span></div>
+      {ranked.receipts.length > 0
+        ? <div className="heads-up-stream stream-grouped">{ranked.receipts}</div>
+        : <div className="away-empty">Nothing While You Were Away</div>}
+
+      {/* HOW TODAY WENT (Dave, on the list since 2026-09-07: "'How did I do
+          today' never re-evaluated"; built 2026-09-09).
+          The plan he commits every morning was written to storage, scored at
+          midnight into an event log, and read only by planCap to size the NEXT
+          plan. The one person it was about never saw it.
+          It is a receipt, not a set of controls: the same tasks are already
+          tappable in Still Open below, and two places to tick one thing off is
+          the repetition this page keeps having to remove. Every render
+          re-derives it from the tasks as they stand right now
+          (today/evening.ts, todayPlan), so ticking one off downstairs changes
+          this the moment it happens, which is the whole of what
+          "re-evaluated" had to mean. Evening only, and silent on a day with no
+          committed plan. */}
+      {plan && (
+        <>
+          <div className="sh2 sh2-quiet"><span className="t">How Today Went</span></div>
+          <div className="pad-x"><div className="card list-card-ruled">
+            <div className="row">
+              <div className="row-grow"><div className="conn-name">{todayPlanLine(plan)}</div></div>
+              <DayRing done={plan.done} total={plan.total} />
+            </div>
+            {plan.picks.map((p) => (
+              <div className="row" key={p.id}>
+                <div className={"task-check" + (p.done ? " done" : "")} aria-hidden="true" />
+                <div className="row-grow"><div className={"conn-name" + (p.done ? " pick-done" : "")}>{titleCase(p.text)}</div></div>
+              </div>
+            ))}
+          </div></div>
+        </>
+      )}
+
+      {/* Sunday evening only: the weekly close-out card. Two lines, no charts; this is what the Insights page folds into (roadmap v2). */}
       {evening && weekly && (
         <>
           <div className="sh2 sh2-quiet"><span className="t">Your Week</span></div>
@@ -1142,19 +1135,8 @@ export default function TodayPage({
         </>
       )}
 
-      {/* Daytime: Up Next (top of page) replaces the old task list; evening
-          keeps the softened Still Open recap. */}
-      {evening && (tomorrowSection || tomorrowEmpty)}
+      {/* Evening keeps the softened Still Open recap under the Stack; the daytime task list is Up Next, at the head of Needs You. */}
       {evening && tasksSection}
-      {!evening && (tomorrowSection || tomorrowEmpty)}
-
-      {/* HOW DID TODAY GO lives at the BOTTOM (Dave, 2026-08-21: "it should
-          be down at the bottom of the page somewhere because it's the end of
-          the day"). It sat inside Heads Up, which is the stream of things
-          JARVIS noticed and wants acted on NOW. A reflection question is the
-          opposite of that: it is the last thing on the page because it is
-          the last thing in the day, and it reads as a close-out instead of
-          an interruption. */}
 
       <div className="screen-foot" />
     </div>
