@@ -74,8 +74,8 @@ describe("S1: the Today header steps up, and only its size moves", () => {
     const m = /^max\(calc\((\d+)px \* var\(--type-scale\)\), calc\((\d+)px \* var\(--type-scale\) \+ (\d+)px\)\)$/.exec(valueOf(rule(COMPONENTS, GREETING), "font-size")!);
     expect(m, "the greeting size is max(old size per step, new size per step plus a floor)").not.toBeNull();
     const [old, perStep, plus] = m!.slice(1).map(Number) as [number, number, number];
-    expect(old, "the floor is the old 34 per step, --t-h1").toBe(34);
-    expect(DESIGN).toMatch(/--t-h1:\s*calc\(34px \* var\(--type-scale\)\)/);
+    expect(old, "the floor is the old 34 per step, written in the rule itself (it was --t-h1 until Dave's 2026-12-17 ruling 5, \"Catalog 30\", took the token to 30; the greeting stays at its own 38 and 34 by his Oct 13 order)").toBe(34);
+    expect(DESIGN).toMatch(/--t-h1:\s*calc\(30px \* var\(--type-scale\)\)/);
     const size = (s: number) => Math.max(old * s, perStep * s + plus);
     expect(size(1)).toBe(38);
     expect(size(1.2)).toBeCloseTo(42.8, 9);
@@ -84,11 +84,11 @@ describe("S1: the Today header steps up, and only its size moves", () => {
     for (const s of [1, 1.05, 1.1, 1.2, 1.3, 1.4, 1.6, 2]) expect(size(s), `never under the old size at ${s}x`).toBeGreaterThanOrEqual(34 * s - 1e-9);
   });
 
-  it("the chip numbers go up one ramp step, 20 to --t-title (26), scoped to the Today header, and that rule writes nothing but the size", () => {
+  it("the chip numbers go up one ramp step, 20 to --t-title (30, Dave 2026-12-17 ruling 5, \"Catalog 30\"; it was 26), scoped to the Today header, and that rule writes nothing but the size", () => {
     const body = rule(RULED, CHIP_NUMBER);
     expect(propsOf(body)).toEqual(["font-size"]);
     expect(valueOf(body, "font-size")).toBe("var(--t-title)");
-    expect(DESIGN).toMatch(/--t-title:\s*calc\(26px \* var\(--type-scale\)\)/);
+    expect(DESIGN).toMatch(/--t-title:\s*calc\(30px \* var\(--type-scale\)\)/);
   });
 
   it("a chip's number carries the room it needs and nothing else: side padding on the 10 step, and never narrower than a tap", () => {

@@ -73,7 +73,9 @@ describe("the revisit decision's outcome row", () => {
 
 describe("a fold on the page's ground lines its chevron up with the cards above", () => {
   it("reserves the card gutter plus the card's own padding on the right", () => {
-    expect(rule(css(), ".receipt-line")).toMatch(/padding:\s*var\(--s-1\) var\(--s-9\) 0 var\(--s-4\)/);
+    // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 1, "Side margin: Catalog 22"): the gutter is --screen-x (22), so the fold's left padding is the gutter and its
+    // right padding is the gutter plus the card's own 20 (it was var(--s-9) 40 and var(--s-4) 20, the same two numbers while the gutter was 20).
+    expect(rule(css(), ".receipt-line")).toMatch(/padding:\s*var\(--s-1\) calc\(var\(--screen-x\) \+ var\(--s-4\)\) 0 var\(--screen-x\)/);
     // ...and a fold INSIDE a card or an inset block keeps the plain gutter.
     expect(css()).toMatch(/\.pad-x > \.receipt-line, \.card \.receipt-line \{ padding-right: var\(--s-4\); \}/);
   });

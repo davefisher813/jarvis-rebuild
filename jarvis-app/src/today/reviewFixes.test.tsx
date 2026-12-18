@@ -336,7 +336,8 @@ describe("the stylesheet holds the review's visual fixes", () => {
     expect(c).toMatch(/\.today-hero, \.today-hero\.hero-morning, \.today-hero\.hero-evening \{ background: none; \}/);
     expect(c).not.toMatch(/\.today-hero\.hero-(morning|evening) \{\s*background: linear-gradient/);
     expect(c).not.toMatch(/\.today-hero::before/);
-    expect(c).toMatch(/\.today-hero \{ padding: var\(--s-3\) var\(--s-4\) var\(--s-3\); \}/);
+    // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 1, "Side margin: Catalog 22"): the header's side padding is the screen margin token, 22, not 20.
+    expect(c).toMatch(/\.today-hero \{ padding: var\(--s-3\) var\(--screen-x\) var\(--s-3\); \}/);
   });
 
   it("the goal tile is the neutral tile (a count with no state, not the key's green) and the due tile is as deep in daylight", () => {

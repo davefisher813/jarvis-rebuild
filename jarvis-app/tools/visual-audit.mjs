@@ -1132,7 +1132,12 @@ async function focusScreen(page, name) {
       // hidden ancestor, exactly as the main audit clips a rect.
       const ow = parseFloat(cs.outlineWidth) || 0;
       const off = parseFloat(cs.outlineOffset) || 0;
-      const pad = cs.outlineStyle === "none" ? 0 : ow + Math.max(0, off) + 1;
+      // THE RING'S REACH OUTSIDE THE BOX (2026-12-17, Dave's ruling 10: "inset ring only where the ring would be cut, outside everywhere
+      // else"). An outline at offset `off` spans off to off+ow beyond the border edge, so a ring drawn INSET (offset -2px, width 2px) reaches
+      // 0 outside and cannot be cut by the edge it sits on. This used to be ow + max(0, off) + 1, which charged an inset ring its full width
+      // and called every flush control clipped. The +1 is the outer glow, which an inset ring does not draw.
+      const reach = Math.max(0, off + ow);
+      const pad = cs.outlineStyle === "none" ? 0 : reach + (reach > 0 ? 1 : 0);
       let clip = { top: r.top - pad, bottom: r.bottom + pad, left: r.left - pad, right: r.right + pad };
       const want = { ...clip };
       let n = e.parentElement;

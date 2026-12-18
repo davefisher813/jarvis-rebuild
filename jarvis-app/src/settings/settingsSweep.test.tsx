@@ -226,7 +226,8 @@ describe("Notifications: the way to turn the dead-looking Alerts switch on sits 
 describe("Appearance: the choice is shown, and the note belongs to the row it is about", () => {
   it("draws a Preview on the real task row anatomy, with an event beside it, and no false line on Text Size", () => {
     const { container } = render(<AppearanceProvider><AppearancePage onBack={() => {}} /></AppearanceProvider>);
-    expect([...container.querySelectorAll(".sh2 .t")].map(norm)).toEqual(["Display", "Preview"]);
+    // AMENDED 2026-12-17 (Dave's write-in, "I want the option to have a tv guide scroll"): the Today head with the TV Guide Scroll switch.
+    expect([...container.querySelectorAll(".sh2 .t")].map(norm)).toEqual(["Display", "Today", "Preview"]);
     const size = screen.getByText("Text Size").closest(".row")!;
     expect(size.querySelector(".conn-meta"), "the line that contradicted the value is gone").toBeNull();
     // THE SAMPLE IS THE REAL ROWS (round 2 review): a task with its ring and its amber due word, and an event with its sky glyph.
@@ -442,10 +443,12 @@ describe("Areas: the tile is inside the row's own padding, the sheet says Area, 
 });
 
 describe("The sheet's Save is the one filled primary, the same in both themes", () => {
-  it("a filled action-red pill with white ink, and the dark-only white override is gone", () => {
+  // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 8, "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)"): the Save pill is the action fill
+  // (white in dark, #101010 in light) with the opposite ink on it, --on-accent-fill; it was a red pill with literal white ink.
+  it("a filled action pill with the action's own ink, the same in both themes, and the dark-only white override is gone", () => {
     const save = rule(".form-sheet .sheet-bar-save");
     expect(save).toMatch(/background-color:\s*var\(--accent-fill\)/);
-    expect(save).toMatch(/color:\s*#fff/);
+    expect(save).toMatch(/color:\s*var\(--on-accent-fill\)/);
     expect(save).toMatch(/border-radius:\s*var\(--r-pill\)/);
   });
 

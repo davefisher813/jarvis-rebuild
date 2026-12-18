@@ -4,7 +4,8 @@ import { useAppearance, type Appearance, type TextSize, type Theme } from "../ap
 import { useSettings } from "../data/NotesProvider";
 import { SETTING_APPEARANCE } from "../data/SettingsService";
 import LargeTitleNav from "../shared/LargeTitleNav";
-import { Head, Card, Menu, Foot } from "./kit";
+import { Head, Card, Menu, Foot, Switch } from "./kit";
+import { readTvGuideScroll, writeTvGuideScroll } from "../today/tvGuideOption";
 import { CalendarDays } from "../shared/icons";
 
 // UP-PLAT-09 (2026-09-06): Title Case, because these name a setting.
@@ -38,6 +39,8 @@ export default function AppearancePage({ onBack }: { onBack: () => void }) {
   // is null until the native plugin is wired. The moment it answers a number, Default follows the phone (the
   // AppearanceProvider already applies it) and the footer says so; until then it says only what the menu does.
   const [phoneScale, setPhoneScale] = useState<number | null>(null);
+  // THE TV GUIDE SCROLL (Dave 2026-12-17, "I want the option to have a tv guide scroll"). Per device; today/tvGuideOption.ts says why.
+  const [tvScroll, setTvScroll] = useState(readTvGuideScroll);
   useEffect(() => {
     let on = true;
     void readSystemTextScale().then((n) => { if (on) setPhoneScale(n); });
@@ -57,6 +60,10 @@ export default function AppearancePage({ onBack }: { onBack: () => void }) {
             row has nothing true to add until the phone's own size is wired, and the Preview below already shows what the choice does. */}
         <Menu label="Text Size" meta={phoneScale !== null ? "Default Follows Your Phone" : undefined} value={appearance.textSize} options={SIZE_OPTIONS}
           onPick={(v) => { setTextSize(v as TextSize); save({ textSize: v as TextSize }); }} />
+      </Card>
+      <Head label="Today" />
+      <Card>
+        <Switch label="TV Guide Scroll" on={tvScroll} onToggle={() => { const next = !tvScroll; setTvScroll(next); writeTvGuideScroll(next); }} />
       </Card>
       {/* THE CHOICE, SHOWN (2026-10-05, Dave "he opens the app and finds nothing": two rows on a blank page said nothing about
           what either did). The sample is a real row on the real tokens, so it is drawn at whatever the Text Size menu says and in

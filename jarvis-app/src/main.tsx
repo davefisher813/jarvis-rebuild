@@ -15,6 +15,22 @@ import { trackVisualViewport, markStandalone } from "./shared/viewport";
 import { checkBuild } from "./shared/buildCheck";
 import { reloadOnWorkerUpdate } from "./shared/serviceWorkerReload";
 
+// POPPINS, THE APP'S TYPEFACE (Dave 2026-12-17, ruling 6, "Poppins, his catalog pick (M002)"). Self-hosted from @fontsource so the face is the
+// same on every device and offline; each file is fetched only when a line of that weight and style is drawn. The four weights are the four
+// the type ramp uses (400, 500, 600, 700) and italic is the notes preview's. Latin and Latin Extended cover names with accents; any other
+// script falls through the stack to the system face.
+import "@fontsource/poppins/latin-400.css";
+import "@fontsource/poppins/latin-500.css";
+import "@fontsource/poppins/latin-600.css";
+import "@fontsource/poppins/latin-700.css";
+import "@fontsource/poppins/latin-400-italic.css";
+import "@fontsource/poppins/latin-500-italic.css";
+import "@fontsource/poppins/latin-600-italic.css";
+import "@fontsource/poppins/latin-700-italic.css";
+import "@fontsource/poppins/latin-ext-400.css";
+import "@fontsource/poppins/latin-ext-500.css";
+import "@fontsource/poppins/latin-ext-600.css";
+import "@fontsource/poppins/latin-ext-700.css";
 import "./styles/jarvis-design-system.css";
 import "./styles/uniformity.css";
 import "./styles/components.css";

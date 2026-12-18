@@ -213,7 +213,7 @@
 .email-acct:focus-visible, .email-search:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; border-radius: var(--r-xs); }
 /* Search is a field to look at and a door to tap: it opens the search screen with the keyboard up. */
 .email-search { display: flex; align-items: center; gap: var(--s-2h); width: 100%; min-height: 48px; margin-top: var(--s-3); padding: 0 var(--s-4);
-  border-radius: var(--r-lg); border: 0.5px solid var(--card-bd); background: var(--press-1); font-family: var(--f); font-size: var(--t-h3);
+  border-radius: var(--r-lg); border: 0.5px solid var(--field-bd); background: var(--press-1); font-family: var(--f); font-size: var(--t-h3);
   font-weight: var(--w-sub); color: var(--tx-3); text-align: left; }
 .email-search .ic { width: 20px; height: 20px; flex: 0 0 auto; color: var(--tx-2); }
 /* Grouped or by date, Select, Compose: one row, every control 44 tall. */

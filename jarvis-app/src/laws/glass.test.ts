@@ -94,10 +94,13 @@ describe("glass-light.css", () => {
     expect(noComments).not.toMatch(/@keyframes/);
   });
 
-  it("the pane is white, never tinted (Dave 2026-10-05, the catalog: light-mode card surfaces are white; it was a cool grey that read cream on the cream page)", () => {
+  it("the pane is the one flat card surface, never tinted (Dave 2026-12-17, ruling 7, \"Catalog tones\": the card is #F3F3F3 in light, var(--surface-2); it was white until then, and a cool grey before 2026-10-05)", () => {
     const pane = css.match(/--gl-pane:\s*([^;]+);/)![1]!;
-    expect(pane.match(/#[0-9A-Fa-f]{6}/g), "every stop of the pane is white").toEqual(["#FFFFFF", "#FFFFFF"]);
-    expect(pane).not.toMatch(/rgba?\(/);
+    expect(pane.trim(), "the pane reads the card fill and nothing else").toBe("var(--card-fill)");
+    expect(pane).not.toMatch(/rgba?\(|#[0-9A-Fa-f]{3,6}/);
+    const ds = readFileSync(join(SRC, "styles/jarvis-design-system.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(ds, "light: the card fill is the surface").toMatch(/\[data-theme="light"\][\s\S]*?--card-fill:\s*var\(--surface-2\)/);
+    expect(ds.match(/\[data-theme="light"\]\s*\{[\s\S]*?\n\}/)![0], "light surface-2 is #F3F3F3, one solid hex").toMatch(/--surface-2:\s*#F3F3F3;/);
   });
 
   it("never moves anything that was placed: no position or z-index on a card", () => {
@@ -190,14 +193,20 @@ describe("the button finish", () => {
 // beige and Today's were grey-white). The pane was translucent, so the haze
 // tinted it by position. It is solid now, and stays solid.
 describe("the card colour", () => {
-  it("is one solid pane in both themes: every stop fully opaque, so nothing behind a card can tint it", () => {
-    for (const [name, src] of [["light", noComments], ["dark", dNoComments]] as const) {
-      const pane = src.match(/--g[ld]-pane:\s*([^;]+);/)![1]!;
-      const stops = [...pane.matchAll(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/g), ...pane.matchAll(/#[0-9A-Fa-f]{6}\b/g)];
-      expect(stops.length, `${name}: pane has colour stops`).toBeGreaterThanOrEqual(2);
-      // A hex stop (light's white pane, Dave 2026-10-05) is opaque by construction.
-      for (const m of stops) if (m[0].startsWith("rgba")) expect(Number(m[4]), `${name}: translucent pane stop ${m[0]}`).toBe(1);
+  it("is one solid pane in both themes: the card fill is one opaque hex surface, so nothing behind a card can tint it (ruling 7: the pane is var(--card-fill), a flat surface-2)", () => {
+    const ds = readFileSync(join(SRC, "styles/jarvis-design-system.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [name, src, token] of [["light", noComments, "--gl-pane"], ["dark", dNoComments, "--gd-pane"]] as const) {
+      const pane = src.match(new RegExp(token + ":\\s*([^;]+);"))![1]!.trim();
+      expect(pane, `${name}: the pane is the card fill`).toBe("var(--card-fill)");
     }
+    const darkBlock = /\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/.exec(ds)![1]!;
+    const light = /\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/.exec(ds)![1]!;
+    expect(darkBlock.match(/--card-fill:\s*([^;]+);/)![1]!.trim(), "dark card fill").toBe("var(--surface-2)");
+    expect(light.match(/--card-fill:\s*([^;]+);/)![1]!.trim(), "light card fill").toBe("var(--surface-2)");
+    const dark2 = darkBlock.match(/--surface-2:\s*([^;]+);/)![1]!.trim();
+    const light2 = light.match(/--surface-2:\s*([^;]+);/)![1]!.trim();
+    expect(dark2, "dark surface-2 is one opaque hex").toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect(light2, "light surface-2 is one opaque hex").toMatch(/^#[0-9A-Fa-f]{6}$/);
   });
 });
 

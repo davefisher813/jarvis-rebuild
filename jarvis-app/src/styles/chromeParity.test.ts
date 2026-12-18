@@ -71,11 +71,13 @@ describe("D3: one capsule recipe, in both themes", () => {
     expect(joined(".sched-open-plus")).toMatch(/color:\s*var\(--tint\)/);
   });
 
-  it("a disabled primary is a washed copy of its own red with the label at full ink, never a faded whole", () => {
+  // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 8, "Mono, his catalog pick"): the wash is of the action fill (white in dark, #101010 in light) and the
+  // label at full ink is --on-accent-fill, the opposite ink; it was a wash of the red with literal white.
+  it("a disabled primary is a washed copy of its own fill with the label at full ink, never a faded whole", () => {
     const b = joined(".btn.btn-primary:disabled");
     expect(b).toMatch(/opacity:\s*1/);
     expect(b).toMatch(/color-mix\(in srgb, var\(--accent-fill\) 42%, transparent\)/);
-    expect(b).toMatch(/color:\s*#fff/i);
+    expect(b).toMatch(/color:\s*var\(--on-accent-fill\)/i);
   });
 });
 

@@ -202,7 +202,9 @@ describe("mail-rows.css and the swipe shell: a row's text ends inside the card",
   it("the row's own padding is the section head's inset, and no mail row rule adds a horizontal padding of its own", () => {
     const DS = strip(read("styles/jarvis-design-system.css"));
     expect(DS, "the row's inset is --s-4").toMatch(/\.row,[^{]*\{[^}]*padding:\s*var\(--s-3h\)\s+var\(--s-4\)/);
-    expect(bodyOf(COMP, ".sh2"), "the head's inset is --s-4").toMatch(/padding:\s*var\(--s-4h, 18px\)\s+var\(--s-4\)\s+var\(--s-1h\)/);
+    // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 1, "Side margin: Catalog 22"): the head's inset is the screen margin token (22); the row's own padding
+    // inside its card stays the card's 20.
+    expect(bodyOf(COMP, ".sh2"), "the head's inset is --screen-x").toMatch(/padding:\s*var\(--s-4h, 18px\)\s+var\(--screen-x\)\s+var\(--s-1h\)/);
     for (const r of rules(ROWS)) {
       if (!/\.(mrow|erow)\b/.test(r.sel)) continue;
       expect(r.body, r.sel + " sets its own horizontal padding").not.toMatch(/padding-left|padding-inline|padding:\s*[^;]+\s[^;]+;/);

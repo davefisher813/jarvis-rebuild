@@ -31,7 +31,7 @@ html[data-theme="light"] {
   --gl-rim: 38, 48, 96;
   /* The pane is WHITE (Dave 2026-10-05, the catalog: card surfaces are white, the page is the warm cream). It was a cool pearl
      grey, which read as cream on the cream page. The lit edge, the rim and the shadows below still do the glass. */
-  --gl-pane: linear-gradient(#FFFFFF, #FFFFFF);
+  --gl-pane: var(--card-fill);   /* ruling 7: the one flat card surface, #F3F3F3 */
   --gl-chip: linear-gradient(168deg, rgba(241, 243, 247, 0.96), rgba(231, 234, 240, 0.90));
   --gl-chrome: linear-gradient(168deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.76));
 }
@@ -51,23 +51,13 @@ html[data-theme="light"] .app-shell::after {
 html[data-theme="light"] .app-scroll { position: relative; z-index: 1; background: transparent; }
 html[data-theme="light"] .app-shell .screen { background: transparent; }
 
-/* THE CARD: the same grey, lit. The pane is SOLID (Dave 2026-10-05: "all cards should be the same color"). It was
-   translucent, so wherever the coral and amber haze was strong a card turned beige and the same card was a different
-   colour from one screen to the next. The haze stays behind the page; it never tints a card. */
+/* THE CARD IS FLAT (Dave 2026-12-17, ruling 7, "card fill flat var(--surface-2), card border transparent"). It was a lit white pane with a
+   highlight, a rim and three shadows (Dave 2026-10-05). Now one solid fill, the catalog's tone:surface, and nothing around it. */
 html[data-theme="light"] .card,
 html[data-theme="light"] .ruled .card,
 html[data-theme="light"] .email-note.quiet {
-  background:
-    radial-gradient(520px 220px at 6% 0%, rgba(255, 255, 255, 0.70), rgba(255, 255, 255, 0) 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0) 120px),
-    var(--gl-pane);
-  box-shadow:
-    inset 1px 1px 0 rgba(255, 255, 255, 0.95),
-    inset -1px -1px 0 rgba(120, 130, 170, 0.14),
-    inset 0 -10px 18px -12px rgba(var(--gl-ink), 0.10),
-    0 1px 1px rgba(var(--gl-ink), 0.05),
-    0 4px 10px -2px rgba(var(--gl-ink), 0.07),
-    0 18px 34px -10px rgba(var(--gl-ink), 0.14);
+  background: var(--card-fill);
+  box-shadow: none;
 }
 /* A card inside a card is a row group, not a pane. Sheet groups stay panes. */
 html[data-theme="light"] .card .card:not(.xs-group),
@@ -217,6 +207,7 @@ html[data-theme="light"] .btn.btn-primary:disabled, html[data-theme="light"] .bt
 html[data-theme="light"] .plan-cta.plan-cta-ghost,
 html[data-theme="light"] .pill-act:not(.pill-go),
 html[data-theme="light"] .see-all.pill-action,
+/* H3 (Dave 2026-12-17, ruling 8, Mono): the capsule's pink wash, red ring and red shadow are the ink, #101010, now: a red here would be a stray one. */
 html[data-theme="light"] .row-act,
 html[data-theme="light"] .ruled .card .row.row-act,
 html[data-theme="light"] .btn-sm:not(.btn-primary):not(.btn-danger):not(.btn-secondary),
@@ -250,17 +241,17 @@ html[data-theme="light"] .ruled .card .row.row-act,
 html[data-theme="light"] .btn-sm:not(.btn-primary):not(.btn-danger):not(.btn-secondary),
 html[data-theme="light"] .hdr-add,
 html[data-theme="light"] .pagehead-acts .tasks-focus {
-  background-image: linear-gradient(180deg, #FFFFFF, #FFF1EF);
+  background-image: linear-gradient(180deg, #FFFFFF, #F3F3F3);
   background-clip: padding-box;
-  box-shadow: inset 0 0 0 1px rgba(209, 36, 22, 0.18), 0 8px 18px -12px rgba(209, 36, 22, 0.4);
+  box-shadow: inset 0 0 0 1px rgba(16, 16, 16, 0.14), 0 8px 18px -12px rgba(16, 16, 16, 0.32);
   filter: none;
 }
 html[data-theme="light"] .see-all.pill-action,
 html[data-theme="light"] .pill-act:not(.pill-go) {
-  background-image: linear-gradient(180deg, #FFFFFF, #FFF1EF);
+  background-image: linear-gradient(180deg, #FFFFFF, #F3F3F3);
   background-clip: padding-box;
-  box-shadow: inset 0 0 0 1px rgba(209, 36, 22, 0.18);
-  filter: drop-shadow(0 5px 6px rgba(209, 36, 22, 0.14));
+  box-shadow: inset 0 0 0 1px rgba(16, 16, 16, 0.14);
+  filter: drop-shadow(0 5px 6px rgba(16, 16, 16, 0.12));
 }
 
 /* PRESS: everything pressable gives a little under the thumb and dims a touch. */
@@ -401,5 +392,4 @@ html[data-theme="light"] .tab:active { transform: none; }
 
 @media (min-resolution: 2dppx) {
   html[data-theme="light"] .card .card:not(.xs-group), html[data-theme="light"] .ruled .card .card:not(.xs-group) { box-shadow: none; }
-  html[data-theme="light"] .card, html[data-theme="light"] .ruled .card, html[data-theme="light"] .email-note.quiet { box-shadow: inset 0.5px 0.5px 0 rgba(255, 255, 255, 1), inset -0.5px -0.5px 0 rgba(120, 130, 170, 0.20), inset 0 -10px 18px -12px rgba(var(--gl-ink), 0.10), 0 0.5px 1px rgba(var(--gl-ink), 0.07), 0 4px 10px -2px rgba(var(--gl-ink), 0.07), 0 18px 34px -10px rgba(var(--gl-ink), 0.14); }
 }

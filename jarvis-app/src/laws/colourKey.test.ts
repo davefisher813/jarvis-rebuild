@@ -73,7 +73,27 @@ describe("LAW §AM: the colour key", () => {
   });
 
   // -------------------------------------------------------------------------
+  // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 8, "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)"): "Tap this" is no longer a red.
+  // The action colour is WHITE in dark and #101010 in light; the red that is left is the system red (Late, destructive, an error).
+  // Every rule below still holds as written, because it reads the tap TOKENS by name and the tokens kept their names: a fact still
+  // may not wear the tap colour, because it still promises a tap that is not there. Only the value moved, and this pin records it.
+  // -------------------------------------------------------------------------
+  it("Tap this is Mono: --tint is white in dark and #101010 in light, and no tap token is a red any more", () => {
+    const ds = read("src/styles/jarvis-design-system.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const dark = /\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/.exec(ds)![1]!;
+    const light = /\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/.exec(ds)![1]!;
+    const val = (b: string, name: string) => new RegExp("(?:^|[;\\s])" + name + ":\\s*([^;]+);").exec(b)?.[1]?.trim().toUpperCase();
+    expect(val(dark, "--tint"), "dark: tone:action").toBe("#FFFFFF");
+    expect(val(light, "--tint"), "light: tone:action").toBe("#101010");
+    expect(val(light, "--accent-tx"), "light: the action as words").toBe("#101010");
+    expect(read("src/styles/components.css")).toMatch(/--on-light-red:\s*#101010/i);
+    // the late red stays red: it is the one red that means something
+    expect(val(dark, "--sys-red")).toBe("#FF453A");
+  });
+
+  // -------------------------------------------------------------------------
   // BRAND RED IS AN AFFORDANCE, NOT A MEANING.
+  // (Read "brand red" below as "the tap colour": its tokens are the same, its value is Mono since 2026-12-17, above.)
   //
   // This is the one that answers F1. --tint says "this responds to a tap";
   // every other red thing on screen opens something. Rendered, the picked
