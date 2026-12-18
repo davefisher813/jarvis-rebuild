@@ -187,16 +187,22 @@ added and nothing removed. Beyond the 3 above: "Every Set at the Top" loses 25% 
 white on `rgb(148, 132, 46)` (Life tab and Goals). Both are pre-existing. Result: **P1 adds no audit finding at 390 in either theme.**
 Not run: 430 and 834 wide, type scale 1.4 (the tool's other passes).
 
-Keyboard-focus sweep (`FOCUS=1`, 390x844 dark, final state): the tool reports 142 "still 3px outside its scroller after focus" and 2 "loses 70/128px to an
-overflow:hidden ancestor" findings (Today 18, Schedule 11, Brain pages, Notes > Use a Template 38, Email, and more). Measured cause, not a scroller problem:
-the flagged rows sit flush inside `overflow: hidden` cards (`.notice-card`, `.notice-swipe`, `.stream-card`; the probe shows 0 to 2px between the row and the
-card edge), so the ring, which the catalog's recipe draws OUTSIDE the box (2px, offset 0), is cut where the row meets the card. The tool's pad is
-outline width + 1, so the old 1px ring (pad 2) sat under its "lost > 2" tolerance and never reported; the new 2px ring (pad 3) crosses it. The ring was
-cut on those edges before too; it is now a reported finding because the ring is wider. What the browser shows on such a row: the ring on the sides the
-card does not touch, the inner glow all round. `scroll-padding` (step 3) does work (a row scrolled to the foot of `.app-scroll` leaves 6px, measured), but it
-cannot help a row inside a clipping card. No row has no ring (`no-ring` 0), none is off screen. NOT fixed: the fix is an inset ring (negative offset) on rows
-inside clipping cards, which departs from the recipe's "offset 0" and needs the list of row classes; a diagnostic run that names each flagged element and its
-clipping ancestor is in flight (scratch copy of the tool, not in the repo). Dave's call whether the ring may go inside the row.
+Keyboard-focus sweep (`FOCUS=1`, 390x844 dark, final state, 40 Tab stops a screen, 92 screens): 274 findings on 68 screens (272 "still Npx outside its scroller
+after focus", 2 "loses 70 / 128px to an overflow:hidden ancestor"); run twice, the same 274 both times (the second run's copy of the tool also names each element and
+what clips it; the log prints 167 of the 274 by name, and the causes below are tallied from those 167). `no-ring` 0, `focus-offscreen` 0, `focus-backwards` 0.
+Every finding is the ring, which the catalog's recipe draws OUTSIDE the box (2px, offset 0), cut at a clip edge the control touches.
+The tool's pad is outline width + 1, so by its own arithmetic a 1px ring (pad 2) sits under its "lost > 2" tolerance and a 2px ring (pad 3) crosses it. The
+baseline was NOT swept in this mode (inferred from the tool's code, not measured), so "the old ring reported nothing" is a reading of the arithmetic.
+The label "still Npx outside its scroller" is the tool's wording for any clip on a page that also has a scroller. Measured causes, from the second run:
+- A horizontal strip with `overflow: auto` clips the ring top and bottom (76 of the 167 named): `.msg-chips` 36, `.hdr-controls` 17, `.hmenu` 14, `.chip-row.strand-filters` 9. Controls: `button.chip` 44, `.dd`, `.hmenu-item`.
+- A swipe or card shell with `overflow: hidden` holds the row flush (about 47 of the 167): `.task-swipe` 11, `.xs-group` 15, `.notice-swipe` 8, `.gap-offer` 4, `.sched-strip` 4, `.swipe-row` 3, `.notice-card` 4. Controls: `.row.xs-row`, `.task-row`, `.sched-row`, `.gap-offer-row`.
+- The page scroller itself (about 40 of the 167): `button.back-pill.nav-back` 32 (flush at the scroller's left edge), `div.lib-row` 4 (Notes > Use a Template), `bp-shelf-head`, and two full-width buttons (`Save`, `Cancel`, 70 and 128px, a sheet footer under `overflow: hidden`).
+What the browser shows on such a control: the ring on the sides the clip does not touch, and the inner glow all round. `scroll-padding` (step 3) works (a row
+scrolled to the foot of `.app-scroll` leaves 6px, measured), but cannot help a control flush inside a clipping card or strip.
+NOT FIXED, and a design call: the fix is an inset ring (negative `outline-offset`) for controls inside those containers, about a dozen selectors, which
+departs from the recipe's "offset 0" and moves the ring 2px inward on those controls; the sweep reaches only 40 stops a screen, so a list written from it would
+miss containers it did not reach. Dave's call whether the ring may sit inside the control there. The diagnostic copy of the tool (names the element and the
+clipping ancestor) is scratch, not in the repo: it is `tools/visual-audit.mjs` with the worst clipper recorded per stop.
 
 ## Collision register (pick vs law; both sides kept, nothing changed)
 
@@ -216,8 +222,11 @@ Page entrance (fine:39, R4): 180 ms ease-out as its own value. Not built: the ap
 own token means changing the drill-in animation, a visible change to every navigation. Held for Dave's word with the rest of motion.
 
 Also not applied, because the pick is held by a picture disagreement, not a law: `--t-h1` 30 and `--t-title` 30 (title size, one of Dave's five),
-`--screen-x` and `--r-card` (see the table above). `--t-h1` 30 and `--t-title` 30 each passed `src/laws` alone against the ORIGINAL token set; they have
-not been re-run against the set as built now (see the lesson above), so re-test them together before applying.
+`--screen-x` and `--r-card` (see the table above). RE-TESTED 2026-12-18 against the kept set as built: `--t-h1` 30 and `--t-title` 30 TOGETHER pass
+`src/laws` (65 files, 1042 tests) but FAIL 2 tests in `src/today/headlineScale.test.tsx` (the "chip numbers go up one ramp step, 20 to --t-title (26)" test and
+the "step fades out as Larger Text rises ... exactly the old 34 x scale at 1.4" test), because that file pins the Today header's step to `--t-title` 26 and
+`--t-h1` 34. The other nine test files that mention the title tokens pass. So a title size of 30 needs that file changed with it: Dave's verdict, then
+Alfred's, never edited around. Ruling on the five arrives first.
 
 ## Not built, and why
 
