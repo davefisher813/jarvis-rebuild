@@ -32,3 +32,11 @@ export function handled(history: ChatMessage[], today: boolean, now = new Date()
   const scope = today ? "today" : "in this chat";
   return { text: lines.length ? ["Latest card receipts " + scope, ...lines].join("\n") : "No saved card receipts " + scope, refs };
 }
+
+/** Only the user's explicit instruction, with no inferred reasons or targets. */
+export function decisionWords(text: string): string | null {
+  const match = /^(?:jarvis[, ]+)?(?:please )?(?:record|save|log) (?:this |a |my )?decision\b(.*)$/i.exec(text.trim());
+  if (!match) return null;
+  const words = match[1]!.replace(/^[\s,:\p{Pd}]+/u, "").trim();
+  return /^[.?!]*$/.test(words) ? "" : words;
+}

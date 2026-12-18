@@ -1,3 +1,4 @@
+import tile from "../shared/haigen-tile.png";
 import { useEffect, useRef, useState } from "react";
 import { useProfile, useCategories, usePeople, useRoutine, useTasks, useOptionalStrands, useUserId } from "../data/NotesProvider";
 import { wakeFromBrief, DEFAULT_ROUTINE } from "../routine/types";
@@ -252,7 +253,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   // permanently." setSaving(true) above had no matching false on the way
   // out, and onFinish() only ran after every await succeeded, so a single
   // flaky write on a brand-new account (no data to lose retrying) latched
-  // "Enter JARVIS" disabled forever with nothing on screen to explain why.
+  // "Enter HAiGEN" disabled forever with nothing on screen to explain why.
   // attemptWrite is the house-wide answer to exactly this shape of problem:
   // the whole sequence runs as one write, the standard toast fires on
   // failure, and the finally below always releases the button so the user
@@ -434,9 +435,9 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     return (
       <div className="ob-screen ruled">
         <div className="ob-body">
-          <div className="ob-brand ob-brand-lg"><span className="jr">J</span>ARVIS</div>
+          <div className="ob-brand ob-brand-lg"><img src={tile} alt="" width={42} height={39} /> HAiGEN</div>
           <div className="ob-card-title ob-tagline-1">Your personal operating system</div>
-          <div className="ob-sub">Build your Brain. Let JARVIS run the rest.</div>
+          <div className="ob-sub">Tell Jarvis what you need</div>
           <div className="grp"><div className="eyebrow">Three Steps</div></div>
           {/* §AM: the step numbers mean nothing but order, so their tiles are
               the neutral one (no brand red, category yellow or done green on
@@ -774,7 +775,7 @@ function PayoffScreen({ name, briefLabel, seeds, taskTitle, slotLine, saving, on
         {slotLine && <div className="ob-privacy"><div className="ob-privacy-txt">{slotLine} Tap it when it’s done. I love that part.</div></div>}
       </div>
       <div className="ob-foot">
-        <button className="btn btn-primary btn-block btn-lg" onClick={onEnter} disabled={saving}>Enter JARVIS</button>
+        <button className="btn btn-primary btn-block btn-lg" onClick={onEnter} disabled={saving}>Enter HAiGEN</button>
       </div>
     </div>
   );

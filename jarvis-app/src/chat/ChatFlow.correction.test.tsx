@@ -2,6 +2,7 @@
 // A CORRECTION EDITS THE ITEM JUST CAPTURED (Dave, 2026-10-27). He captured "Text Josh Rudd", it was filed under the wrong contact, he typed
 // "no, Josh Rudd", and the correction became a second bogus task. Now the capture files nobody, and a correction right after it fixes that
 // item and saves nothing new.
+import { flagOn } from "../substrate/flags";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useEffect, useState } from "react";
 import type React from "react";
@@ -31,9 +32,14 @@ function Seed({ children, withRudd = true }: { children: React.ReactNode; withRu
   return ready ? <>{children}</> : null;
 }
 
-const say = async (line: string) => {
+const say = async (line: string, review = "Review Capture") => {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: line } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  if (review && flagOn("chat_tools_v1")) {
+    const card = await screen.findByRole("group", { name: "Approval Required" });
+    expect(card).toHaveTextContent(review);
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  }
 };
 const rows = async () => (await tasksRef!.listTasks());
 
@@ -48,7 +54,7 @@ describe("Chat: a correction right after a capture edits it", () => {
     expect(all).toHaveLength(1);
     expect(all[0]!.data.personId).toBeUndefined();
 
-    await say("no, Josh Rudd");
+    await say("no, Josh Rudd", "Apply Correction");
     await waitFor(() => expect(screen.getByText(/^Fixed: /)).toBeInTheDocument());
     all = await rows();
     expect(all).toHaveLength(1);
@@ -60,9 +66,9 @@ describe("Chat: a correction right after a capture edits it", () => {
     render(<NotesProvider userId="u-corr-2"><Seed><ChatFlow /></Seed></NotesProvider>);
     await say("Call Josh Rudd about the roster");
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
-    await say("no, Josh Rudd");
+    await say("no, Josh Rudd", "Apply Correction");
     await waitFor(() => expect(screen.getByText(/Fixed: .* · With Josh Rudd/)).toBeInTheDocument());
-    await say("no, nobody");
+    await say("no, nobody", "Apply Correction");
     await waitFor(() => expect(screen.getByText(/Person Taken Off/)).toBeInTheDocument());
     const all = await rows();
     expect(all).toHaveLength(1);
@@ -73,7 +79,7 @@ describe("Chat: a correction right after a capture edits it", () => {
     render(<NotesProvider userId="u-corr-3"><Seed withRudd={false}><ChatFlow /></Seed></NotesProvider>);
     await say("Call Josh Rudd about the roster");
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
-    await say("no, Josh Rudd");
+    await say("no, Josh Rudd", "Apply Correction");
     await waitFor(() => expect(screen.getByText(/couldn't tell what to fix/)).toBeInTheDocument());
     expect(await rows()).toHaveLength(1);
     expect(screen.getByText("Save as Task")).toBeInTheDocument();
@@ -92,7 +98,7 @@ describe("Chat: a correction right after a capture edits it", () => {
     render(<NotesProvider userId="u-corr-5"><Seed><ChatFlow /></Seed></NotesProvider>);
     await say("Call Josh Rudd about the roster");
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
-    await say("hello");
+    await say("hello", "");
     await waitFor(() => expect(screen.getAllByText(/./).length).toBeGreaterThan(0));
     await say("no, Josh Rudd");
     // Nothing recent to fix: it is read like any other line and no existing task is edited.

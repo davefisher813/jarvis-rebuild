@@ -14,7 +14,13 @@ import { AIUnavailableError } from "../ai/aiGate";
 // and reads the thread: the cause, in words, and a Try Again only where trying again can work.
 
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
-const ai = vi.hoisted(() => ({ available: true, complete: vi.fn() }));
+// Drive the same provider responses through both AIService entry points.
+const ai = vi.hoisted(() => {
+  const complete = vi.fn();
+  return { available: true, complete, completeTurn: async (...args: unknown[]) => ({
+    text: await complete(...args), toolCalls: [], stop: "end_turn",
+  }) };
+});
 vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
 vi.mock("../shared/toast", () => ({ showToast: () => {} }));
 

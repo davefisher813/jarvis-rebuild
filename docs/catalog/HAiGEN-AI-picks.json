@@ -1,0 +1,70 @@
+{
+  "catalog": "HAiGEN-AI-01",
+  "base": "e3be6849681599593c2017d6efbbac44511b0c906ed58ac08da807a070202e0c",
+  "bundles": {
+    "talk": "B",
+    "grant": "B",
+    "confirm": "B",
+    "check": "B",
+    "needs": "B",
+    "away": "B",
+    "memory": "B",
+    "record": "B"
+  },
+  "picks": {
+    "T1": "open",
+    "T2": "peek",
+    "T3": "pin",
+    "T4": "last",
+    "G1": "guided",
+    "G2": "area",
+    "G3": "inbox",
+    "G4": "month",
+    "G5": "five",
+    "C1": "diff",
+    "C2": "five",
+    "C3": "stack",
+    "C4": "delete",
+    "K1": "daily",
+    "K2": "morning",
+    "K3": "changes",
+    "K4": "grace",
+    "K5": "retry",
+    "N1": "soon",
+    "N2": "risk",
+    "N3": "three",
+    "W1": "review",
+    "W2": "outputs",
+    "W3": "job",
+    "W4": "three",
+    "M1": "twice",
+    "M2": "area",
+    "M3": "review",
+    "M4": "ask",
+    "M5": "day",
+    "R1": "minimal",
+    "R2": "year",
+    "R3": "week",
+    "R4": "preview",
+    "R5": "twice"
+  },
+  "dormant": {},
+  "open": [],
+  "holds": [],
+  "ruling": {
+    "date": "2026-12-18",
+    "by": "Dave Fisher",
+    "words": "Ruling on the \"You're free\" tier:\n1. Free, no approval tap: all reads, and add, move, or complete on tasks in my own inbox. Each must write to the record and be undoable.\n2. Always the approval card: delete, anything that contacts another person, anything that spends money, and any calendar change.\n3. Old direct shortcuts: move and complete may skip the card. Delete must go through the card.\nAnything not listed here goes through the card until I rule on it.",
+    "overrides": {
+      "G3": "inbox",
+      "C4": "delete"
+    }
+  },
+  "exportedAt": "2026-12-18T10:37:58.389001+00:00",
+  "decisionDate": "2026-12-18",
+  "source": [
+    "All B",
+    "What you recommend"
+  ],
+  "status": "Product design selected. No runtime permissions granted."
+}

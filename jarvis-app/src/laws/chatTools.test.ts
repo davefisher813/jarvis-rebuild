@@ -12,7 +12,7 @@ import { makeProposers } from "../chat/tools/propose";
 // others, and none of them is visible in a screenshot.
 //
 // The menu is six reads and three PROPOSALS (tier 1). A proposal is a card in the thread that shows the exact content; the change is made
-// only by the person's tap, through one path (proposals.ts approves it, approval.ts runs it, execute.ts makes it), and the second half of
+// by a tap or Dave’s explicit inbox grant, through one path (proposals.ts approves it, approval.ts runs it, execute.ts makes it), and the second half of
 // this file holds that path to its shape. Tiers 2 and 3 (drafts, sends, deletes) are not on the menu: when they arrive the roster below is
 // edited on purpose, in the same change that adds their path. A change to this file is a decision.
 
@@ -111,7 +111,7 @@ const nonTestToolFiles = toolFiles.filter((f) => !/\.test\./.test(f));
 const valueImports = (f: string) => [...read(f).matchAll(/^import\s+(?!type\b)[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]!);
 const OWN_THE_SERVICES = ["useChatTools.ts", "writeDeps.ts"];
 
-describe("a write is a card, and the card is made real only by a tap", () => {
+describe("writes require a card or the Dec 18 inbox grant", () => {
   it("the menu offers reads at tier 0 and proposals at tier 1, and nothing above", () => {
     for (const n of READ_TOOL_NAMES) expect(TOOL_REGISTRY[n].tier, n).toBe(0);
     for (const n of WRITE_TOOL_NAMES) expect(TOOL_REGISTRY[n].tier, n).toBe(1);
@@ -148,7 +148,7 @@ describe("a write is a card, and the card is made real only by a tap", () => {
     expect(importersOf(code("writeDeps"))).toEqual(["chat/tools/useChatTools.ts"]);
   });
 
-  it("a proposal is executed in one place, and only after the store has accepted the tap", () => {
+  it("a proposal is executed in one place, and only after the store has authorized the proposal", () => {
     const callers = allFiles.filter((f) => /\bexecuteProposal\(/.test(read(f)) && !/execute\.ts$/.test(f)).map(rel);
     expect(callers).toEqual(["chat/tools/approval.ts"]);
     const src = read(join(TOOLS_DIR, "approval.ts"));
@@ -172,7 +172,7 @@ describe("a write is a card, and the card is made real only by a tap", () => {
     expect(read(join(SRC, "substrate", "canonical.ts"))).toMatch(/export function hashPayload/);
   });
 
-  it("the screen reaches a write only by the card's button: one call to approve, made from the handler the card's tap is wired to", () => {
+  it("the default path requires the card button: one call to approve, made from the handler the card's tap is wired to", () => {
     const chat = read(join(SRC, "chat", "ChatFlow.tsx"));
     expect(chat.match(/tools\.approve\(/g)).toHaveLength(1);
     expect(chat.match(/const approveCard = async/g)).toHaveLength(1);
@@ -181,6 +181,15 @@ describe("a write is a card, and the card is made real only by a tap", () => {
     const cards = read(join(TOOLS_DIR, "ProposalCards.tsx"));
     // Every call of it (not its declaration in the props) sits inside a click.
     expect(cards.match(/onApprove\(p\)/g)!.length).toBe(cards.match(/onClick=\{\(\) => onApprove\(p\)/g)!.length);
+  });
+
+  it("the only delegated execution rechecks the inbox rule and reserves a grant slot", () => {
+    const chat = read(join(SRC, "chat", "ChatFlow.tsx"));
+    expect(chat.match(/tools\.delegated\(/g)).toHaveLength(1);
+    const route = read(join(TOOLS_DIR, "approval.ts"));
+    expect(route).toContain("if (!eligible(p.content, t)) return");
+    expect(route).toContain("!store.limits.reserve(freeVersion)");
+    expect(chat).toContain('cmd.kind === "deleteTask" || !ownInbox(before)');
   });
 
   it("the cards belong to the signed-in user, not to a service the provider rebuilds on every token refresh", () => {

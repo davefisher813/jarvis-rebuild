@@ -1,7 +1,13 @@
+> **18 December 2026 · Current authority** [Dave’s ruling](HAiGEN-Approval-Ruling.md) supersedes the earlier G3 hold, private note permission and direct shortcut guidance below. Use [the revised selections](HAiGEN-Dave-Selections.md). The earlier report follows for traceability.
+
 # HAiGEN P1 build state
 
 Branch: `claude/wonderful-mendel-kvxp7e`. Spec: `docs/catalog/HAiGEN-build-ready-catalog.md` (Revision 3 over the preserved Revision 2).
 This file is the resume point. Update it in the same commit as every step.
+
+## 2026-12-18 • Current resume point
+
+Dave picked B in all eight AI groups. HAiGEN-AI-picks.json resolves all 35 product settings. Read HAiGEN-Execution-Report.md for implemented behavior and the remaining build. The earlier AI plan is historical wherever a selection now settles a question. The approval amendment is still held in HAiGEN-Approval-Ruling.md. Private writes still require taps. Do not enable provider autonomy.
 
 ## 2026-12-18 • AI core handoff from 9418be9
 

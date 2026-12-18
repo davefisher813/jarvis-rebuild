@@ -14,6 +14,7 @@
 // change that fails part-way is put back step by step, and if a step cannot be put back the person is told it was saved in part, never that
 // nothing changed. An Undo that cannot put a step back says so too (it throws, and the screen's standard failure toast speaks).
 
+import { eligible } from "./freedom";
 import type { TaskData } from "../../notes/types";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import type { RecordRef } from "./dispatcher";
@@ -24,6 +25,7 @@ export interface WriteDeps {
   task(id: string): Promise<TaskData | null>;
   createTask(text: string, opts: { due?: string; priority?: Priority; personId?: string }): Promise<string | null>;
   deleteTask(id: string): Promise<void>;
+  restoreMove?(id: string, before: TaskData): Promise<boolean>;
   setDue(id: string, due: string | null): Promise<boolean>;
   /** `changed` is false when nothing was written (a repeating task already ticked off today); `rolled` when it moved to `nextDue` instead of finishing. */
   completeTask(id: string): Promise<{ ok: boolean; rolled: boolean; changed: boolean; nextDue?: string }>;
@@ -43,6 +45,7 @@ export type Executed =
       toast: string;
       refs: RecordRef[];
       undo: () => Promise<void>;
+      before?: TaskData;
     }
   | { ok: false; message: string };
 
@@ -62,8 +65,9 @@ async function putBack(steps: readonly (() => Promise<unknown>)[]): Promise<bool
   return missed;
 }
 
-export async function executeProposal(c: ProposalContent, deps: WriteDeps): Promise<Executed> {
+export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?: () => boolean): Promise<Executed> {
   try {
+    if (free && (!free() || (c.kind !== "update_task" && !eligible(c, null)))) return failed("Review required");
     switch (c.kind) {
       case "create_task": {
         const id = await deps.createTask(c.text, { ...(c.due ? { due: c.due } : {}), ...(c.priority ? { priority: c.priority } : {}), ...(c.personId ? { personId: c.personId } : {}) });
@@ -79,6 +83,7 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps): Prom
 
       case "update_task": {
         const now = await deps.task(c.taskId);
+        if (free && (!free() || !eligible(c, now))) return failed("Review required");
         if (!now) return failed("That task is gone · Nothing was changed");
         if (now.done) return failed("That task is already done · Nothing was changed");
         if (now.bill || now.reminder) return failed("That one is changed somewhere else · Nothing was changed");
@@ -94,7 +99,7 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps): Prom
         try {
           if (ch.text !== undefined) land(await deps.editText(c.taskId, ch.text), () => deps.editText(c.taskId, now.text));
           if (ch.priority !== undefined) land(await deps.setPriority(c.taskId, ch.priority), () => deps.setPriority(c.taskId, (now.priority ?? null) as Priority | null));
-          if (ch.due !== undefined) land(await deps.setDue(c.taskId, ch.due), () => deps.setDue(c.taskId, now.due ?? null));
+          if (ch.due !== undefined) land(await deps.setDue(c.taskId, ch.due), () => deps.restoreMove ? deps.restoreMove(c.taskId, now) : deps.setDue(c.taskId, now.due ?? null));
           if (ch.done) {
             const r = await deps.completeTask(c.taskId);
             // Nothing written is not a tick: no receipt for it.
@@ -111,6 +116,7 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps): Prom
         }
         return {
           ok: true,
+          ...(free ? { before: now } : {}),
           receipt: receiptFor(c, ticked),
           toast: ticked?.rolled ? "Ticked off for today" : ch.done ? "Task completed" : ch.due !== undefined ? "Task moved" : "Task changed",
           refs: [{ kind: "task", id: c.taskId, label: ch.text ?? plain(c.title) }],

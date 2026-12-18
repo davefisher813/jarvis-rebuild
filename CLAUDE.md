@@ -104,7 +104,9 @@ attaches the definitions from the registry it holds (`registry.ts`), and the dis
 input's schema, that every ref is one a search in this chat returned, and the tier. The menu is six reads (tier 0) and three proposals (tier 1:
 `create_task`, `update_task`, `capture_decision`), dark behind `chat_tools_v1` (a `VITE_JARVIS_FLAGS` build variable: a per-deploy switch).
 
-**A write is a card, and only a tap makes it real.** The dispatcher turns a tier 1 call into a proposal (`proposals.ts`): the exact content, a hash of it in
+**Approval defaults to a card.** Dave’s 18 December 2026 [ruling](docs/catalog/HAiGEN-Approval-Ruling.md) governs over earlier text. All authorized reads and only personal inbox task adds, moves and completions can proceed under a live free grant with record and Undo for changes. Exact personal move and complete shortcuts can remain direct. Delete always requires a card, as do communications, spending, calendar changes and every unlisted effect. Never or revoked means blocked. Do not widen the grant or enable remote writers from this selection.
+
+**Proposal checks.** The dispatcher turns a tier 1 call into a proposal (`proposals.ts`): the exact content, a hash of it in
 the app's one canonical form, five minutes, one use. The thread draws it as a bubble of the card's own lines with the change named on a capsule beside Not Now
 (`ProposalCards.tsx`). The tap goes through `approval.ts`, the only module that imports `execute.ts`, and `writeDeps.ts` is the only tool-layer file that
 calls a service write. The receipt in the thread is built from what was made, with an Undo from the record as it was (a write the service refuses, or that

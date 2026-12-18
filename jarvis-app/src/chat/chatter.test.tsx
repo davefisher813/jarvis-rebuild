@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { flagOn } from "../substrate/flags";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
@@ -19,13 +20,20 @@ let tasksRef: ReturnType<typeof useTasks> | null = null;
 let notesRef: ReturnType<typeof useNotes> | null = null;
 function Capture() { tasksRef = useTasks(); notesRef = useNotes(); return null; }
 function renderChat(userId: string) { render(<NotesProvider userId={userId}><Capture /><ChatFlow /></NotesProvider>); }
-async function say(text: string) {
+async function say(text: string, capture = false) {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  if (capture && flagOn("chat_tools_v1")) {
+    expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Review Capture");
+    expect(await taskCount()).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  }
 }
 const taskCount = async () => (await tasksRef!.listTasks()).length;
 
-beforeEach(() => { ai.available = true; ai.complete.mockReset(); ai.completeTurn.mockReset(); tasksRef = null; notesRef = null; });
+beforeEach(() => { ai.available = true; ai.complete.mockReset(); ai.completeTurn.mockReset().mockImplementation(async (...args: unknown[]) => ({
+    text: await ai.complete(...args), toolCalls: [], stop: "end_turn",
+  })); tasksRef = null; notesRef = null; });
 
 describe("what counts as talk", () => {
   it.each([
@@ -92,7 +100,7 @@ describe("in the chat box", () => {
     renderChat("u-j01-off");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
+    await say("summer roster stuff", true);
     expect(await screen.findByText("I couldn't read that without the AI · Nothing was saved")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
     expect(screen.queryByText(/^Saved: /)).toBeNull();
@@ -104,7 +112,7 @@ describe("in the chat box", () => {
     renderChat("u-j01-fail");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
+    await say("summer roster stuff", true);
     expect(await screen.findByText("I couldn't read that without the AI · Nothing was saved")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
   });
@@ -114,7 +122,7 @@ describe("in the chat box", () => {
     renderChat("u-j01-manual-task");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
+    await say("summer roster stuff", true);
     fireEvent.click(await screen.findByRole("button", { name: "Save as Task" }));
     expect(await screen.findByText("Saved: Summer Roster Stuff")).toBeInTheDocument();
     expect(await taskCount()).toBe(before + 1);
@@ -126,7 +134,7 @@ describe("in the chat box", () => {
     renderChat("u-j01-manual-note");
     await waitFor(() => expect(notesRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
+    await say("summer roster stuff", true);
     fireEvent.click(await screen.findByRole("button", { name: "Save as Note" }));
     expect(await screen.findByText("Saved: Summer Roster Stuff")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
@@ -138,7 +146,7 @@ describe("in the chat box", () => {
     renderChat("u-j01-confident");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("Call Marco about the roster");
+    await say("Call Marco about the roster", true);
     expect(await screen.findByText(/^Saved: /)).toBeInTheDocument();
     expect(await taskCount()).toBe(before + 1);
   });

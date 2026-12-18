@@ -649,6 +649,7 @@ describe("a new thing that happens to open with an edit verb stays a capture", (
     renderChat("u-g-gutters");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     await ask("Clear the gutters before Friday");
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     expect(await screen.findByText(/^Saved: /)).toBeInTheDocument();
     expect(ai.completeTurn).not.toHaveBeenCalled();
   });
@@ -697,4 +698,112 @@ describe("HAiGEN inbox and receipt loop", () => {
     expect(screen.getByPlaceholderText("Ask, Tell or Paste")).toHaveValue("Add a task to my inbox");
     expect(await tasksRef!.listTasks()).toHaveLength(0);
   });
+});
+
+it("closing a tool cancels its pending card and blocks another request on this device", async () => {
+  renderChat("limit-session");
+  await ask("Add a task to my inbox to call Henry");
+  await screen.findByRole("button", { name: "Add Task" });
+  for (const text of ["Chat Tools", "Changes", "Add Tasks", "Turn Off", "Done"]) {
+    fireEvent.click(await screen.findByText(text));
+  }
+  expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();
+  await ask("Add a task to my inbox to call Sam");
+  await screen.findByText(/Couldn’t prepare the task/);
+  expect(await tasksRef!.listTasks()).toHaveLength(0);
+});
+
+it("keeps an explicit decision as a draft until approved without a model", async () => {
+  renderChat("local-decision");
+  ai.available = false;
+  await ask("Record this decision: Hold Friday for coaching");
+  const save = await screen.findByRole("button", { name: "Save Decision" });
+  expect(await decisionsRef!.list()).toHaveLength(0);
+  fireEvent.click(save);
+  await screen.findByText("Saved decision · Hold Friday for coaching");
+  expect(await decisionsRef!.list()).toHaveLength(1);
+  expect(ai.completeTurn).not.toHaveBeenCalled();
+});
+
+async function turnOnInbox() {
+  for (const text of ["Chat Tools", "My Task Inbox", "You’re Free", "Done"]) {
+    fireEvent.click(await screen.findByText(text));
+  }
+}
+
+describe("Dave’s December 18 inbox ruling", () => {
+  it("creates an inbox task without a tap, records the result and reverses it", async () => {
+    renderChat("free-create");
+    await turnOnInbox();
+    await ask("Add a task to my inbox to call Henry");
+    await screen.findByText("Added: call Henry");
+    expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();
+    expect(await tasksRef!.listTasks()).toHaveLength(1);
+    await lastToast().onAction!();
+    await screen.findByText("Undone · Added: call Henry");
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
+  });
+  it("runs a model move only on an owned inbox record and logs its read", async () => {
+    const id = await setUpPlumber("free-move");
+    await turnOnInbox();
+    scriptMove(id);
+    await ask(MOVE);
+    await screen.findByText("Moved to " + R1 + ": Call the plumber");
+    expect((await tasksRef!.task(id))!.due).toBe(D1);
+    expect((await chatRef!.list()).some(m => m.data.reads?.includes("search_items"))).toBe(true);
+    await lastToast().onAction!();
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
+  });
+  it("requires approval for a linked task, a decision and a legacy delete", async () => {
+    renderChat("free-linked");
+    await turnOnInbox();
+    const id = (await tasksRef!.createTask("Call the plumber", { due: D0, eventId: "linked" }))!;
+    scriptMove(id);
+    await ask(MOVE);
+    await screen.findByRole("button", { name: "Move Task" });
+    expect((await tasksRef!.task(id))!.due).toBe(D0);
+    fireEvent.click(screen.getByText("Not Now"));
+    await ask("Record this decision: Keep Friday open");
+    await screen.findByRole("button", { name: "Save Decision" });
+    fireEvent.click(screen.getByText("Not Now"));
+    await ask("delete the task call the plumber");
+    await screen.findByRole("button", { name: "Delete Task" });
+    fireEvent.click(screen.getByText("Not Now"));
+    expect(await tasksRef!.task(id)).toBeTruthy();
+    expect(await decisionsRef!.list()).toHaveLength(0);
+  });
+  it("allows the legacy completion with an Undo receipt", async () => {
+    const id = await setUpPlumber("direct-done");
+    await ask("complete call the plumber");
+    await screen.findByText("Done: Call the plumber");
+    expect((await tasksRef!.task(id))!.done).toBe(true);
+    await lastToast().onAction!();
+    expect((await tasksRef!.task(id))!.done).toBe(false);
+    await screen.findByText("Undone · Done: Call the plumber");
+  });
+});
+
+it("keeps Inbox Undo available after the toast and a remount", async () => {
+  const view = render(<NotesProvider userId="history-undo"><Capture /><ChatFlow key="first" /></NotesProvider>);
+  await turnOnInbox();
+  await ask("Add a task to my inbox to call Henry");
+  await screen.findByText("Added: call Henry");
+  view.rerender(<NotesProvider userId="history-undo"><Capture /><ChatFlow key="second" /></NotesProvider>);
+  await screen.findByText("Added: call Henry");
+  for (const text of ["Chat Tools", "Recent Receipts", "Undo · Added: call Henry"]) fireEvent.click(await screen.findByText(text));
+  await screen.findByText("Undone · Added: call Henry");
+  expect(await tasksRef!.listTasks()).toHaveLength(0);
+});
+
+it("reverses an unchanged granted add when the receipt cannot be stored", async () => {
+  renderChat("receipt-down");
+  await turnOnInbox();
+  const original = chatRef!.append.bind(chatRef!);
+  vi.spyOn(chatRef!, "append").mockImplementation(async data => {
+    if (data.provenance?.operation?.state === "saved") throw Error("Storage failed");
+    return original(data);
+  });
+  await ask("Add a task to my inbox to call Henry");
+  await waitFor(() => expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({ message: "Receipt failed · Change reversed" })));
+  expect(await tasksRef!.listTasks()).toHaveLength(0);
 });

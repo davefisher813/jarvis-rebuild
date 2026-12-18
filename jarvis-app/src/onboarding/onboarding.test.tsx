@@ -25,7 +25,7 @@ describe("OnboardingFlow", () => {
     const onFinish = setup();
 
     // intro
-    expect(screen.getByText("Build your Brain. Let JARVIS run the rest.")).toBeInTheDocument();
+    expect(screen.getByText("Tell Jarvis what you need")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Begin"));
 
     // name
@@ -75,7 +75,7 @@ describe("OnboardingFlow", () => {
 
     // done, personalized
     expect(screen.getByText(/You’re set, Alex\./)).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Enter JARVIS"));
+    fireEvent.click(screen.getByText("Enter HAiGEN"));
 
     await waitFor(() => expect(onFinish).toHaveBeenCalled());
   });
@@ -123,10 +123,10 @@ describe("OnboardingFlow", () => {
   });
 
   // B6-1 (2026-09-04): a failed profile write used to leave saving latched
-  // true forever, so "Enter JARVIS" stayed disabled with nothing on screen
+  // true forever, so "Enter HAiGEN" stayed disabled with nothing on screen
   // to explain why and no way to retry. The fix wraps the whole write in
   // attemptWrite and always releases saving on the way out.
-  it("a failed save unlocks Enter JARVIS instead of bricking it forever", async () => {
+  it("a failed save unlocks Enter HAiGEN instead of bricking it forever", async () => {
     const onFinish = setup();
     const spy = vi.spyOn(ProfileService.prototype, "save").mockRejectedValueOnce(new Error("network"));
 
@@ -143,7 +143,7 @@ describe("OnboardingFlow", () => {
     fireEvent.click(screen.getByText("Continue"));
     fireEvent.click(screen.getByText("7:00 AM"));
 
-    const enter = screen.getByText("Enter JARVIS");
+    const enter = screen.getByText("Enter HAiGEN");
     fireEvent.click(enter);
 
     await waitFor(() => expect(spy).toHaveBeenCalled());
@@ -300,7 +300,7 @@ describe("OnboardingFlow", () => {
     fireEvent.click(screen.getByText("Draft Only"));
     fireEvent.click(screen.getByText("Continue"));
     fireEvent.click(screen.getByText("7:00 AM"));
-    fireEvent.click(screen.getByText("Enter JARVIS"));
+    fireEvent.click(screen.getByText("Enter HAiGEN"));
 
     await waitFor(() => expect(patches.length).toBe(1));
     expect(patches[0]!.areasSeeded).toBe(true);
@@ -440,7 +440,7 @@ describe("finish seeds before it marks the account onboarded", () => {
     fireEvent.click(screen.getByText("Continue"));
     fireEvent.click(screen.getByText("7:00 AM"));
 
-    const enter = screen.getByText("Enter JARVIS");
+    const enter = screen.getByText("Enter HAiGEN");
     fireEvent.click(enter);
     await waitFor(() => expect(create).toHaveBeenCalled());
     await waitFor(() => expect(enter).not.toBeDisabled());

@@ -102,3 +102,64 @@ describe("a change that cannot be made", () => {
     expect(s.store.get(p.id)?.state).toBe("approved");
   });
 });
+
+describe("device restrictions at the execution boundary", () => {
+  it("rejects a revoked card even after re-enabling", async () => {
+    const s = setup();
+    const p = await s.store.open("update_task", move);
+    s.store.limits.restrict(["update_task"], true);
+    s.store.limits.restrict(["update_task"], false);
+    expect((await approveAndRun(s.store, p.id, p.hash, s.deps)).ok).toBe(false);
+    expect(s.deps.setDue).not.toHaveBeenCalled();
+  });
+
+  it("blocks approval while hashing and prevents a fresh proposal", async () => {
+    const s = setup();
+    const p = await s.store.open("update_task", move);
+    const result = approveAndRun(s.store, p.id, p.hash, s.deps);
+    s.store.limits.restrict(["update_task"], true);
+    expect((await result).ok).toBe(false);
+    await expect(s.store.open("update_task", move)).rejects.toThrow();
+    expect(s.deps.setDue).not.toHaveBeenCalled();
+  });
+});
+
+describe("You’re free is a closed set", () => {
+  it("rejects an ungranted request, then rejects it again after revocation", async () => {
+    const s = setup();
+    const p = await s.store.open("update_task", move);
+    const version = s.store.limits.version;
+    expect((await approveAndRun(s.store, p.id, p.hash, s.deps, version)).ok).toBe(false);
+    s.store.limits.grantInbox(true);
+    const next = await s.store.open("update_task", move);
+    const permitted = s.store.limits.version;
+    s.store.limits.grantInbox(false);
+    expect((await approveAndRun(s.store, next.id, next.hash, s.deps, permitted)).ok).toBe(false);
+    expect(s.deps.setDue).not.toHaveBeenCalled();
+  });
+  it("blocks rename, priority, mixed operations, contact links and non-task operations", async () => {
+    const s = setup();
+    s.store.limits.grantInbox(true);
+    const inputs: ProposalContent[] = [
+      { ...move, change: { text: "Renamed" } },
+      { ...move, change: { priority: "high" } },
+      { ...move, change: { done: true, due: "2026-10-30" } },
+      { kind: "create_task", text: "Call Henry", personId: "someone" },
+      { kind: "capture_decision", decision: "Use the gym" },
+    ];
+    for (const c of inputs) {
+      const p = await s.store.open(c.kind, c);
+      expect((await approveAndRun(s.store, p.id, p.hash, s.deps, s.store.limits.version)).ok).toBe(false);
+    }
+    for (const write of s.writes()) expect(write).not.toHaveBeenCalled();
+  });
+  it("only allows five autonomous writes before review", async () => {
+    const s = setup();
+    s.store.limits.grantInbox(true);
+    for (let i = 0; i < 6; i++) {
+      const p = await s.store.open("create_task", { kind: "create_task", text: "Task " + i });
+      expect((await approveAndRun(s.store, p.id, p.hash, s.deps, s.store.limits.version)).ok).toBe(i < 5);
+    }
+    expect(s.deps.createTask).toHaveBeenCalledTimes(5);
+  });
+});

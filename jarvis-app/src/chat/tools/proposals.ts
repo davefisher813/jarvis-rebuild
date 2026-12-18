@@ -2,7 +2,7 @@
 // content before it can happen. Any edit invalidates the approval: hash-bound, 5-minute expiry, single use").
 //
 // A model that wants a change does not make it. It PROPOSES: the dispatcher turns the call into a Proposal, a card in the thread shows the
-// person exactly what would be saved, and only their tap on that card makes the change. This file is the whole of what a proposal is:
+// person exactly what would be saved, and require a tap outside Dave’s Dec 18 inbox grant. This file is the whole of what a proposal is:
 //
 //   - THE CONTENT is a closed shape per tool (ProposalContent), built from the validated call and from the record as it is NOW. The card is
 //     drawn from the content by cardLines, never from the model's words, so the card cannot say anything the change does not do.
@@ -16,6 +16,7 @@
 // chat's version of the same rules for the writes the chat can make, held in the dispatcher where the model cannot reach them. It runs
 // nothing: executing is writeTools.ts, reachable only from an approval.
 
+import { ToolLimits } from "./limits";
 import { hashPayload } from "../../substrate/canonical";
 import type { Json } from "../../substrate/contracts";
 import { weekdayShortDate } from "../../shared/dateFormat";
@@ -101,7 +102,19 @@ export class ProposalStore {
     private now: () => number = Date.now,
     // Minted here, never by the model: a model-made id could repeat or collide.
     private newId: () => string = () => crypto.randomUUID(),
+    readonly limits = new ToolLimits(),
   ) {}
+
+  private versions = new Map<string, number>();
+
+  allowed(p: Proposal) {
+    return p.tool === p.content.kind && this.limits.allows(p.tool, this.versions.get(p.id) ?? -1);
+  }
+
+  invalidate() {
+    for (const p of this.all.values()) if (p.state === "open" && !this.allowed(p)) p.state = "cancelled";
+    this.changed();
+  }
 
   subscribe(fn: () => void): () => void {
     this.subs.add(fn);
@@ -114,14 +127,16 @@ export class ProposalStore {
    * Open a proposal. Any open one for the same thing is superseded, and can no longer be approved. The hash is made first, so the older card
    * is only taken away in the same breath as the newer one is put up: a failure while hashing leaves the person's card where it was.
    */
-  async open(tool: WriteToolName, content: ProposalContent): Promise<Proposal> {
+  async open(tool: WriteToolName, content: ProposalContent, version = this.limits.version): Promise<Proposal> {
     const hash = await contentHash(content);
+    if (tool !== content.kind || !this.limits.allows(tool, version)) throw new Error("Tool unavailable");
     const slot = slotOf(content);
     const replaced: ProposalContent[] = [];
     for (const p of this.all.values()) if (p.state === "open" && slotOf(p.content) === slot) { p.state = "superseded"; replaced.push(p.content); }
     this.prune();
     const createdAt = this.now();
     const p: Proposal = { id: this.newId(), tool, content, hash, createdAt, expiresAt: createdAt + APPROVAL_MS, state: "open", ...(replaced.length ? { replaced } : {}) };
+    this.versions.set(p.id, version);
     this.all.set(p.id, p);
     this.changed();
     return p;
@@ -167,6 +182,7 @@ export class ProposalStore {
     if (p.state === "open" && this.now() >= p.expiresAt) { p.state = "expired"; this.changed(); }
     if (p.state === "expired") return { ok: false, reason: "expired" };
     if (p.state !== "open") return { ok: false, reason: "not_open" };
+    if (!this.allowed(p)) return { ok: false, reason: "changed" };
     if (shownHash !== p.hash || current !== p.hash) return { ok: false, reason: "changed" };
     p.state = "approved";
     this.changed();
@@ -197,7 +213,7 @@ export class ProposalStore {
   dismiss(id: string): boolean {
     const p = this.all.get(id);
     if (!p || p.state !== "expired") return false;
-    this.all.delete(id);
+    { this.all.delete(id); this.versions.delete(id); }
     this.changed();
     return true;
   }

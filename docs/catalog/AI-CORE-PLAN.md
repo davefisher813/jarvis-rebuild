@@ -1,3 +1,5 @@
+> **18 December 2026 · Current authority** [Dave’s ruling](HAiGEN-Approval-Ruling.md) supersedes the earlier G3 hold, private note permission and direct shortcut guidance below. Use [the revised selections](HAiGEN-Dave-Selections.md). The earlier report follows for traceability.
+
 # HAiGEN • Core-first delivery from 9418be9
 
 ## What already runs

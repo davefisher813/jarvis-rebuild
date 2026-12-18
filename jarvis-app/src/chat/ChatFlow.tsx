@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
 import { Sparkles } from "../shared/icons";
-import { useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory } from "../data/NotesProvider";
+import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory } from "../data/NotesProvider";
 import { useOptionalGoogle } from "../connections/google/GoogleSession";
 import { lastContactFor } from "../people/lastContact";
 import { askSaid } from "../messages/saidWhat";
@@ -23,7 +23,11 @@ import { useAIContext, todayISO, gatherFiledMemory } from "../ai/useAIContext";
 import { contextToText } from "../ai/context";
 import { chatSystemPrompt } from "./chatPrompt";
 import { chatFailure } from "./failureWords";
-import { asksHandled, handled, inboxTitle } from "./handled";
+import OptionsSheet from "../shared/OptionsSheet";
+import ToolPanel from "./ToolPanel";
+import { eligible, ownInbox } from "./tools/freedom";
+import type { TaskData } from "../notes/types";
+import { decisionWords, asksHandled, handled, inboxTitle } from "./handled";
 import { chatToolPrompt } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools } from "./tools/useChatTools";
@@ -42,7 +46,9 @@ import { smartPasteSave, undoSaved } from "../paste/smartPaste";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast } from "../shared/toast";
 import type { ChatMessage } from "./ChatService";
-import type { ChatProvenance } from "./types";
+import { hashPayload } from "../substrate/canonical";
+import type { Json } from "../substrate/contracts";
+import type { ChatProvenance, InboxReversal } from "./types";
 import type { EventItem } from "../schedule/types";
 import type { SheetCategory } from "../tasks/screens/TaskSheet";
 import { emit } from "../events";
@@ -150,6 +156,11 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   onAskTextConsumed?: () => void;
 } = {}) {
   const chat = useChat();
+  const owner = useUserId();
+  const liveOwner = useRef(owner);
+  liveOwner.current = owner;
+  const [review, setReview] = useState<{ cmd: ChatCommand; target: CommandTarget; before: TaskData; until: number; who: string | null } | null>(null);
+  const consumed = useRef(new WeakSet<object>());
   const tasksSvc = useTasks();
   const schedule = useSchedule();
   const notes = useNotes();
@@ -166,6 +177,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   const gather = useAIContext();
   // 2026-10-24 (chat box order): the model's tools, behind chat_tools_v1. Off, nothing below changes.
   const tools = useChatTools(ai);
+  const [panel, setPanel] = useState<"tools" | "history" | null>(null);
   const toolsOn = chatToolsOn();
 
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
@@ -174,6 +186,25 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   // by speaking; Send is the person's own tap (Logging Standard rule 10).
   const spokenBase = useRef<string | null>(null);
   const dictation = useDictation({ onText: (words, final) => setDraft((cur) => spokenInto(spokenBase, cur, words, final)) });
+  const [approval, setApproval] = useState<{ title: string; preview: string; answer: (accept: boolean) => void } | null>(null);
+  const approvalStop = useRef<(() => void) | null>(null);
+  useEffect(() => () => { approvalStop.current?.(); }, [owner]);
+  const askFirst = (title: string, preview: string) => new Promise<boolean>(resolve => {
+    approvalStop.current?.();
+    let ended = false;
+    const expires = Date.now() + 300000;
+    const answer = (accept: boolean) => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      approvalStop.current = null;
+      setApproval(null);
+      resolve(accept && Date.now() < expires && liveOwner.current === owner);
+    };
+    const timer = setTimeout(() => answer(false), 300000);
+    approvalStop.current = () => answer(false);
+    setApproval({ title, preview, answer });
+  });
   const [busy, setBusy] = useState(false);
   // 2026-10-24: the words of a turn that failed in a way asking again can fix (the provider was busy, the connection dropped). Set only
   // then: a failure that retrying cannot fix (out of credit, AI turned off) leaves nothing to tap, because there is nothing to retry.
@@ -260,7 +291,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     return list;
   }, [chat]);
   useEffect(() => { void reload(); }, [reload]);
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [msgs.length, choice, tools.working, tools.proposals.length]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [msgs.length, choice, review, approval, tools.working, tools.proposals.length]);
 
   const say = async (role: "user" | "jarvis", text: string, provenance?: ChatProvenance) => {
     await chat.append({ role, text, ...(provenance ? { provenance } : {}) });
@@ -390,48 +421,117 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     logAnswered("action");
   };
 
-  const runCommand = async (cmd: ChatCommand, target: CommandTarget) => {
-    if (cmd.kind === "complete") {
-      // SHARED-F-03 (2026-09-05): the Undo was a second toggleDone, which
-      // flips whatever the row is NOW and rolls a recurring task forward
-      // again. The state before the tick is read here and put back on Undo.
-      const before = await tasksSvc.task(target.id);
-      // "Complete" is a set, not a flip (issue 102), and a refused write is a failure.
-      const ok = await attemptWrite(async () => { if (!(await tasksSvc.completeTask(target.id)).ok) throw new Error("not written"); });
-      if (!ok) return;
-      await say("jarvis", `Done: ${target.text}`, { kind: "action", refs: [{ kind: "task", id: target.id, label: target.text }] });
-      if (before) showToast({ message: "Task completed", actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.restoreCompletion(target.id, before)); } });
-    } else if (cmd.kind === "reschedule") {
-      const today = todayISO();
-      // SHELL-F-07 (2026-09-05): tomorrow used to be local noon plus a fixed
-      // day, read back through toISOString(). Beyond UTC+12 (Auckland in
-      // summer, Kiribati) local noon is still yesterday in UTC, so "move it
-      // to tomorrow" moved it to today. addDays walks with setDate and
-      // formats from local getters.
-      const when = cmd.when === "today" ? today : addDays(today, 1);
-      const prior = (await tasksSvc.task(target.id))?.due ?? null;
-      const ok = await attemptWrite(() => tasksSvc.setDue(target.id, when));
-      if (!ok) return;
-      await say("jarvis", `Moved to ${cmd.when}: ${target.text}`, { kind: "action", refs: [{ kind: "task", id: target.id, label: target.text }] });
-      showToast({ message: `Moved to ${cmd.when}`, actionLabel: "Undo", onAction: async () => { await attemptWrite(() => tasksSvc.setDue(target.id, prior)); } });
-    } else {
-      const snapshotTask = await tasksSvc.task(target.id);
-      const ok = await attemptWrite(() => tasksSvc.deleteTask(target.id));
-      if (!ok) return;
-      await say("jarvis", `Deleted: ${target.text}`, { kind: "action", refs: [{ kind: "task", id: target.id, label: target.text }] });
-      showToast({
-        message: "Task deleted",
-        actionLabel: "Undo",
-        // 2026-10-04: Undo wrote a bare text, category and due copy under a
-        // NEW id, so a recurring task, its steps, notes and links did not come
-        // back and anything holding the old id stopped opening it.
-        // recreateFrom(snapshot, id) restores the whole record under its own
-        // id.
-        onAction: async () => {
-          if (snapshotTask) await attemptWrite(() => tasksSvc.recreateFrom(snapshotTask, target.id));
-        },
-      });
+  const versionOf = (task: TaskData) => hashPayload(1, task as unknown as Json);
+  const inverseFor = async (task: string, effect: InboxReversal["effect"], after: TaskData | null, prior?: TaskData): Promise<InboxReversal | undefined> => {
+    if (!after || !ownInbox(after)) return;
+    const before = prior ? tasksSvc.undoSnapshot(prior) : undefined;
+    return { task, effect, version: await versionOf(after), ...(before ? { before } : {}) };
+  };
+  // A failed receipt must not silently strand a free change. Reload errors
+  // are distinct from failed persistence. Never roll back over a later edit.
+  const recordInbox = async (text: string, provenance: ChatProvenance, id: string,
+    after: TaskData | null, undo: () => Promise<unknown>) => {
+    try {
+      if (!provenance.inverse || !after) throw Error("Missing reversal");
+      await chat.append({ role: "jarvis", text, provenance });
+    } catch {
+      try {
+        if (!after || owner !== liveOwner.current ||
+            JSON.stringify(await tasksSvc.task(id)) !== JSON.stringify(after) || await undo() === false) throw Error();
+        showToast({ message: "Receipt failed · Change reversed" });
+      } catch { showToast({ message: "Receipt failed · Check the task before retrying" }); }
+      return false;
     }
+    await reload().catch(() => showToast({ message: "Reopen Chat to check your receipt" }));
+    return true;
+  };
+  const reversing = useRef(new Set<string>());
+  const reverseReceipt = async (m: ChatMessage) => {
+    const op = m.data.provenance?.operation;
+    const inv = m.data.provenance?.inverse;
+    if (!inv || !op || op.state !== "saved" || reversing.current.has(op.id)) return;
+    reversing.current.add(op.id);
+    setPanel(null);
+    try {
+      const history = await chat.list();
+      const row = history.find(x => x.id === m.id);
+      const age = Date.now() - Date.parse(m.data.ts);
+      if (row?.data.role !== "jarvis" || !(age >= 0 && age < 7 * 86400000) ||
+          history.some(x => x.data.provenance?.operation?.id === op.id && x.data.provenance.operation.state === "undone")) return;
+      const current = await tasksSvc.task(inv.task);
+      if (!ownInbox(current) || await versionOf(current) !== inv.version || owner !== liveOwner.current) {
+        showToast({ message: "Task changed · Undo unavailable" });
+        return;
+      }
+      if (inv.effect === "add" && op.tool === "create_task") await tasksSvc.deleteTask(inv.task);
+      else if (inv.before && op.tool === "update_task") {
+        const ok = inv.effect === "move" ? await tasksSvc.restoreMove(inv.task, inv.before) :
+          inv.effect === "complete" && await tasksSvc.restoreCompletion(inv.task, inv.before);
+        if (!ok) throw new Error("Not restored");
+      } else return;
+      await say("jarvis", "Undone · " + m.data.text, { kind: "action", operation: { ...op, state: "undone" } });
+    } catch { showToast({ message: "Check the task · Undo unverified" }); }
+    finally { reversing.current.delete(op.id); }
+  };
+
+  const runCommand = async (cmd: ChatCommand, target: CommandTarget, card?: typeof review) => {
+    if (cmd.kind === "draft") return;
+    if (card) {
+      if (consumed.current.has(card)) return;
+      consumed.current.add(card);
+      setReview(null);
+    }
+    const before = await tasksSvc.task(target.id);
+    if (!before || before.text !== target.text || owner !== liveOwner.current ||
+        (card && (card.who !== owner || card.until <= Date.now() || JSON.stringify(card.before) !== JSON.stringify(before)))) {
+      await say("jarvis", "That review changed or expired · Nothing changed", { kind: "error" });
+      return;
+    }
+    if (!card && (cmd.kind === "deleteTask" || !ownInbox(before))) {
+      setReview({ cmd, target, before, until: Date.now() + 300000, who: owner });
+      return;
+    }
+    const deleting = cmd.kind === "deleteTask";
+    const move = cmd.kind === "reschedule";
+    const operation = { id: crypto.randomUUID(), tool: deleting ? "delete_task" as const : "update_task" as const };
+    const receipt = (deleting ? "Deleted" : move ? "Moved to " + cmd.when : "Done") + ": " + target.text;
+    const when = move ? (cmd.when === "today" ? todayISO() : addDays(todayISO(), 1)) : null;
+    const ok = await attemptWrite(async () => {
+      if (deleting) await tasksSvc.deleteTask(target.id);
+      else if (move) {
+        if (!(await tasksSvc.setDue(target.id, when))) throw new Error("not written");
+      } else {
+        const result = await tasksSvc.completeTask(target.id);
+        if (!result.ok || !result.changed) throw new Error("not written");
+      }
+    });
+    if (!ok) return;
+    const after = await tasksSvc.task(target.id);
+    if (!card && !await recordInbox(receipt, { kind: "action", operation: { ...operation, state: "saved" },
+      inverse: await inverseFor(target.id, move ? "move" : "complete", after, before),
+      refs: [{ kind: "task", id: target.id, label: target.text }] }, target.id, after,
+      async () => {
+        try {
+          return move ? await tasksSvc.restoreMove(target.id, before) : await tasksSvc.restoreCompletion(target.id, before);
+        } catch { return false; }
+      })) return;
+    let used = false;
+    showToast({
+      message: deleting ? "Task deleted" : move ? "Moved to " + cmd.when : "Task completed", actionLabel: "Undo",
+      onAction: async () => {
+        if (used || owner !== liveOwner.current) return;
+        used = true;
+        const reversed = await attemptWrite(async () => {
+          if (JSON.stringify(await tasksSvc.task(target.id)) !== JSON.stringify(after)) throw new Error("task changed");
+          const restored = deleting ? await tasksSvc.recreateFrom(before, target.id) :
+            move ? await tasksSvc.restoreMove(target.id, before) : await tasksSvc.restoreCompletion(target.id, before);
+          if (!restored) throw new Error("not restored");
+        });
+        if (reversed) await say("jarvis", "Undone · " + receipt, { kind: "action", operation: { ...operation, state: "undone" } });
+      },
+    });
+    if (card) await say("jarvis", receipt, { kind: "action", operation: { ...operation, state: "saved" },
+      refs: deleting ? [] : [{ kind: "task", id: target.id, label: target.text }] });
   };
 
   const pickChoice = async (target: CommandTarget) => {
@@ -492,13 +592,27 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
 
   }, [draft, busy]);
 
-  // THE CARDS (2026-10-24, chat box order). A tap is the only thing that makes a change the model asked for: the hook's approve checks the
+  // THE CARDS (2026-10-24, chat box order). Outside the Dec 18 personal inbox grant, require a tap. the hook's approve checks the
   // card is still open, inside its five minutes and the very content this tap drew, and only then makes it. The receipt in the thread comes
   // from what was made, never from the model's words; the card stays, resting, until the receipt is written, and Undo comes with the toast.
   const approveCard = async (p: Proposal) => {
+    await finishAction(p);
+  };
+
+  const maybeFree = async (id: string | undefined, version: number) => {
+    if (!id || !owner || !tools.store.limits.remaining || liveOwner.current !== owner) return false;
+    const p = tools.store.get(id);
+    if (!p || p.state !== "open" || !tools.store.allowed(p)) return false;
+    const t = p.content.kind === "update_task" ? await tasksSvc.task(p.content.taskId) : null;
+    if (!eligible(p.content, t) || liveOwner.current !== owner || version !== tools.store.limits.version) return false;
+    await finishAction(p, version);
+    return true;
+  };
+
+  const finishAction = async (p: Proposal, version?: number) => {
     let r: Awaited<ReturnType<typeof tools.approve>>;
     try {
-      r = await tools.approve(p.id, p.hash);
+      r = version === undefined ? await tools.approve(p.id, p.hash) : await tools.delegated(p.id, p.hash, version);
     } catch {
       // Nothing was claimed or written (the only thing that can throw before a write is checking the card), so the card is still there.
       showToast({ message: WRITE_FAILED_MESSAGE });
@@ -512,22 +626,32 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
       logAnswered("action");
       // The toast first: it carries the Undo, and it is feedback even if the thread's own write is the thing that is failing.
       const undo = r.undo;
+      const taskRef = r.refs.find(ref => ref.kind === "task");
+      const after = taskRef ? await tasksSvc.task(taskRef.id).catch(() => null) : null;
       const operation = { id: r.proposalId, tool: p.content.kind };
       const receipt = r.receipt;
+      const inverse = version !== undefined && taskRef ? await inverseFor(taskRef.id,
+        p.content.kind === "create_task" ? "add" : p.content.kind === "update_task" && p.content.change.done ? "complete" : "move",
+        after, r.before) : undefined;
+      if (version !== undefined && taskRef && !await recordInbox(receipt,
+        { kind: "action", refs: r.refs, inverse, operation: { ...operation, state: "saved" } }, taskRef.id, after, undo)) return;
       let undoing = false;
       showToast({ message: r.toast, actionLabel: "Undo", onAction: async () => {
         if (undoing) return;
         undoing = true;
-        if (!await attemptWrite(() => undo())) return;
+        if (!await attemptWrite(async () => {
+          if (owner !== liveOwner.current || (taskRef && (!after || JSON.stringify(await tasksSvc.task(taskRef.id)) !== JSON.stringify(after)))) throw new Error("Review the changed task");
+          await undo();
+        })) return;
         try {
           await say("jarvis", "Undone · " + receipt, { kind: "action", operation: { ...operation, state: "undone" } });
         } catch {
           showToast({ message: "Undone · Receipt unavailable" });
         }
       } });
-      await say("jarvis", receipt, { kind: "action", refs: r.refs, operation: { ...operation, state: "saved" } });
+      if (version === undefined) await say("jarvis", receipt, { kind: "action", refs: r.refs, operation: { ...operation, state: "saved" } });
     } catch {
-      // The change was made and the toast said so; only the line in the thread did not land.
+      showToast({ message: "Check the record · Receipt unavailable" });
     } finally {
       tools.settle(p.id, r.ok);
     }
@@ -594,6 +718,21 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           await say("jarvis", answer.text, { kind: "records", refs: answer.refs });
           return;
         }
+        const words = toolsOn ? decisionWords(text) : null;
+        if (words !== null) {
+          if (!words || words.length > 300) {
+            setDraft(text);
+            await say("jarvis", words ? "Use up to 300 characters for the decision" : "What did you decide?", { kind: "records" });
+            return;
+          }
+          lastCapture.current = null;
+          const result = await tools.decision(words);
+          if (result.state !== "proposed") {
+            setDraft(text);
+            await say("jarvis", "Couldn’t prepare the decision · Nothing saved", { kind: "error" });
+          }
+          return;
+        }
         const title = toolsOn ? inboxTitle(text) : null;
         if (title !== null) {
           lastCapture.current = null;
@@ -602,7 +741,9 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             await say("jarvis", title ? "Use up to 200 characters for the task" : "What should the task say?", { kind: "records" });
             return;
           }
+          const version = tools.store.limits.version;
           const result = await tools.inbox(title);
+          if (result.state === "proposed") await maybeFree(result.proposalId, version);
           if (result.state !== "proposed") {
             setDraft(text);
             await say("jarvis", "Couldn’t prepare the task · Nothing added", { kind: "error" });
@@ -619,6 +760,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           const people = (await peopleSvc.list().catch(() => [])).map((p) => ({ id: p.id, name: p.data.name, ...(p.data.aliases?.length ? { aliases: p.data.aliases } : {}) }));
           const c = resolveCorrection(lead, people);
           const got: { fixed: Fixed | null } = { fixed: null };
+          if (toolsOn && !await askFirst("Apply Correction", prevCapture.entity.title + " · " + text)) return;
           const wrote = await attemptWrite(async () => { got.fixed = await applyCorrection(c, prevCapture.entity, { tasks: tasksSvc, schedule }); });
           if (!wrote) { lastCapture.current = prevCapture; return; }
           const f = got.fixed;
@@ -652,6 +794,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           const mine = [...history].reverse().find((m) => m.data.role === "user");
           const cap = detectDecision({ role: "user", text }, prevJ ? { role: "assistant", text: prevJ.data.text } : null);
           if (cap) {
+            if (toolsOn && !await askFirst("Save Decision", [cap.decision, cap.why, cap.ruledOut].filter(Boolean).join(" · "))) return;
             let id: string | null = null;
             const okD = await attemptWrite(async () => {
               id = await decisionsSvc.create({
@@ -751,13 +894,21 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
               // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order). It can search the person's records, read a note, check the
               // schedule, search mail and recall what they have told JARVIS, through the dispatcher and nothing else. It reads and
               // answers; it changes nothing, and what the thread says about the turn comes from what the dispatcher did.
-              const turn = await tools.run(recentTurns(history, text), chatToolPrompt(contextToText(ctx), filedInstructions));
+              const version = tools.store.limits.version;
+              const request = [...history].reverse().find(m => m.data.role === "user" && m.data.text === text);
+              const turn = await tools.run(recentTurns(history, text), chatToolPrompt(contextToText(ctx), filedInstructions), async name => {
+                if (!request) throw new Error("Missing request");
+                await chat.recordReads(request.id, [name]);
+              });
               setPrior({ question: asked });
               logAnswered("ai");
               // WHAT THE TURN ACTUALLY DID. The cards it put up, and where each stands now (the person may have tapped one while the model was
               // still writing). Nothing a tool does is a change until a tap, so a claim in the model's words that something was done is
               // never true: those sentences come out, and the thread says where the person really stands. A turn that is about changing
               // something is read strictly; one that only read the activity log is reporting earlier work, which is true and is left alone.
+              const proposals = turn.outcomes.filter(o => o.state === "proposed");
+              if (proposals.length === 1 && turn.ended === "answered" && (editAsk || asksForChange(text)) &&
+                  await maybeFree(proposals[0]!.proposalId, version)) return;
               const cards = tools.tally(turn.outcomes.flatMap((o) => (o.state === "proposed" && o.proposalId ? [o.proposalId] : [])));
               const strict = turn.outcomes.some((o) => (WRITE_TOOL_NAMES as readonly string[]).includes(o.call.name)) || asksForChange(text) || asksForChange(asked);
               const reportOnly = !strict && turn.outcomes.some((o) => o.call.name === "get_activity" && o.state === "ran");
@@ -805,6 +956,13 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           return;
         }
 
+        if (toolsOn && !ai.available && looksLikeEdit(asked)) {
+          setRetryText(text);
+          await say("jarvis", "I couldn't read that without the AI · Nothing was saved", { kind: "records" });
+          return;
+        }
+        // In tool-enabled Chat the free grant never authorizes a fallback capture.
+        if (toolsOn && !await askFirst("Review Capture", text)) return;
         // 4. Everything else is a capture: the Smart Paste pipeline, verbatim.
         const cats = await catsSvc.list().catch(() => []);
         // Phase 0.5 (behind memory_v1): Chat matches the same contacts Quick
@@ -1100,7 +1258,16 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
 
   return (
     <div className="screen ruled chat-ruled">
-      <PageHeader title="Chat" hero={<div className="pagehead-title">JARVIS</div>} />
+      {toolsOn && panel === "tools" && <ToolPanel store={tools.store} history={() => setPanel("history")} close={() => setPanel(null)} />}
+      {toolsOn && panel === "history" && <OptionsSheet title="Recent Receipts" onClose={() => setPanel(null)}
+        rows={[
+          ...handled(msgs, false).text.split("\n").map((label, i) => ({ key: String(i), label })),
+          ...msgs.filter(m => m.data.provenance?.inverse && Date.now() - Date.parse(m.data.ts) < 7 * 86400000 &&
+            !msgs.some(a => a.data.provenance?.operation?.state === "undone" && a.data.provenance.operation.id === m.data.provenance?.operation?.id))
+            .reverse().map(m => ({ key: "undo" + m.id, label: "Undo · " + m.data.text, onClick: () => void reverseReceipt(m) })),
+          ...msgs.filter(m => m.data.reads?.length).slice(-5).reverse().map(m => ({ key: m.id, label: "Read · " + m.data.reads!.join(", ").replaceAll("_", " "), value: new Date(m.data.ts).toLocaleDateString() })),
+        ]} />}
+      <PageHeader title="Chat" headActions={toolsOn && <button type="button" className="nav-action-text" onClick={() => setPanel("tools")}>Chat Tools</button>} hero={<div className="pagehead-title">JARVIS</div>} />
       <div className="chat-thread">
         {/* B4 (audit 2026-08-21): Chat opened on a blank wall with a text
             field, which asks the person with the initiation problem to think
@@ -1165,6 +1332,28 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           </div>
         )}
         {/* THE CARDS: a change the model asked for, shown whole, waiting for a tap. Not stored: they last five minutes and no longer. */}
+        {approval && <div role="group" aria-label="Approval Required">
+          <div className="chat-bubble chat-jarvis"><div className="chat-text">{approval.title}<br />{approval.preview}</div></div>
+          <div className="chip-row chat-refs">
+            <button type="button" className="chip chip-act" onClick={() => approval.answer(true)}>Approve</button>
+            <button type="button" className="chip" onClick={() => approval.answer(false)}>Not Now</button>
+          </div>
+        </div>}
+        {review && review.who === owner && (
+          <div role="group" aria-label="Review Task Change">
+            <div className="chat-bubble chat-jarvis"><div className="chat-text">
+              {review.cmd.kind === "deleteTask" ? "Delete this task?" : review.cmd.kind === "reschedule" ? "Move to " + review.cmd.when + "?" : "Complete this task?"}
+              <br />{review.target.text}
+              <br />{review.before.category || "My Inbox"} · {review.before.due || "No due date"}
+            </div></div>
+            <div className="chip-row chat-refs">
+              <button type="button" className="chip chip-act" onClick={() => void runCommand(review.cmd, review.target, review)}>
+                {review.cmd.kind === "deleteTask" ? "Delete Task" : review.cmd.kind === "reschedule" ? "Move Task" : "Mark Done"}
+              </button>
+              <button type="button" className="chip" onClick={() => setReview(null)}>Not Now</button>
+            </div>
+          </div>
+        )}
         <ProposalCards
           proposals={tools.proposals}
           onApprove={(p) => void approveCard(p)}

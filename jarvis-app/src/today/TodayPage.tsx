@@ -1,3 +1,4 @@
+import tile from "../shared/haigen-tile.png";
 import type { ReactNode } from "react";
 import { highFirst, isHigh, PriorityFlag } from "../tasks/priority";
 import { Camera, DollarSign, RotateCcw } from "../shared/icons";
@@ -271,6 +272,7 @@ export default function TodayPage({
   onSeeAllTasks,
   onSeeAllOpen,
   onSeeAllOverdue,
+  pendingReviews,
   onGoBigger,
   movedLine,
   onStartTask,
@@ -440,6 +442,7 @@ export default function TodayPage({
   // absent the red pill falls back to the unfiltered tab it always had.
   onSeeAllOverdue?: () => void;
   // Pick 5: the goal-aware pill lands on the Bigger Picture.
+  pendingReviews?: ReactNode;
   onGoBigger?: () => void;
   // Pick 4: what today moved, already built by the flow. Absent most days.
   movedLine?: string | null;
@@ -885,7 +888,7 @@ export default function TodayPage({
               quiet neutral disc and glyph (`av-empty`, the same Camera); initials only when a name exists. */}
           <div className={"av av-32 " + (avatarPhoto || avatar ? "av-accent" : "av-empty")}>{avatarPhoto ? <img className="av-photo" src={avatarPhoto} alt="" /> : avatar || <Camera className="ic" aria-hidden="true" />}</div>
         </button>
-        <div className="today-brand"><span className="j">J</span>ARVIS</div>
+        <div className="today-brand"><img src={tile} alt="" width={24} height={22} /> HAiGEN</div>
         {onSearch ? (
           <button className="today-search" aria-label="Search" onClick={onSearch}>
             <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
@@ -970,6 +973,7 @@ export default function TodayPage({
         {focusCapsule}
       </div>
       <div className="needs-bands">
+        {pendingReviews}
         {(shownRows.length > 0 || headliner || liveGym) && (
           <div className="heads-up-stream stream-grouped">
             {/* ONE CARD, THREE ROWS (Dave 2026-08-26: bare rows "don't look like the rest of the home page"). The rows keep
