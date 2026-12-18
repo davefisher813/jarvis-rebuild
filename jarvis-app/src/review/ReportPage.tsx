@@ -347,7 +347,7 @@ export function ReportScreen({ report, capped, onCap, onOpenTask, onDropTask, on
 
       {/* JARVIS: what it learned and did, the one change, the seal. */}
       {(report.learned || report.did || report.closer) && (
-        <div className="sh2 sh2-quiet"><span className="t">JARVIS</span></div>
+        <div className="sh2 sh2-quiet"><span className="t">HAiGEN</span></div>
       )}
       <div className="pad-x">
         {(report.learned || report.did) && (

@@ -57,7 +57,7 @@ function hhmm(min: number): string {
  *  built from a snapshot, and a snapshot from three hours ago that reads as
  *  live is the app lying about what it knows. */
 export function asOfLine(snapTs: number): string {
-  if (!snapTs) return "JARVIS hasn't checked yet";
+  if (!snapTs) return "HAiGEN hasn't checked yet";
   const d = new Date(snapTs);
   return "As of " + hhmm(d.getHours() * 60 + d.getMinutes());
 }

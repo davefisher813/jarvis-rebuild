@@ -137,7 +137,7 @@ describe("every status line is Title Case (2026-10-12, V09)", () => {
       viewOf({ ...base, delivery: { kind: "poll", liveness: "stale" }, checkedAt: now.toISOString() }, now, true),
       viewOf({ ...base, delivery: { kind: "poll", liveness: "never" }, lastSuccessfulSyncAt: null, checkedAt: now.toISOString() }, now, true),
     ];
-    expect(cases.map((v) => v.detail?.replace(/ (Oct|\d).*$/, ""))).toEqual(["Last Checked", "Stopped Working", "Signed In as a Different Account", "Gmail Refused the Last Check", "JARVIS Keeps Retrying", "Last Updated", "Nothing Synced Yet"]);
+    expect(cases.map((v) => v.detail?.replace(/ (Oct|\d).*$/, ""))).toEqual(["Last Checked", "Stopped Working", "Signed In as a Different Account", "Gmail Refused the Last Check", "HAiGEN Keeps Retrying", "Last Updated", "Nothing Synced Yet"]);
     for (const v of cases) expect(v.detail ?? "", v.detail ?? "").not.toMatch(/\b(checked|working|retrying|updated|synced|refused|signed)\b/);
   });
 });

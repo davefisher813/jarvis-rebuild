@@ -12,6 +12,12 @@ export interface ChatMessage {
 export class ChatService {
   constructor(private store: Store, private ownerId: string) {}
 
+  private listeners = new Set<() => void>();
+  subscribe(listener: () => void) {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  }
+
   async list(): Promise<ChatMessage[]> {
     const items = await this.store.listForUser(this.ownerId, ENTITY_CHAT);
     return items
@@ -28,13 +34,16 @@ export class ChatService {
 
   async append(data: Omit<ChatMessageData, "ts">): Promise<string> {
     const full: ChatMessageData = { ...data, ts: new Date().toISOString() };
-    return this.store.create(this.ownerId, ENTITY_CHAT, full as unknown as ItemData);
+    const id = await this.store.create(this.ownerId, ENTITY_CHAT, full as unknown as ItemData);
+    this.listeners.forEach(fn => fn());
+    return id;
   }
 
   // The Settings button. Hard deletes, every row.
   async clearAll(): Promise<number> {
     const items = await this.store.listForUser(this.ownerId, ENTITY_CHAT);
     for (const i of items) await this.store.delete(this.ownerId, i.id);
+    this.listeners.forEach(fn => fn());
     return items.length;
   }
 }

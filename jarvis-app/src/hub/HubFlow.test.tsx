@@ -112,7 +112,7 @@ describe("H1 Agents", () => {
     const { client } = rig({}, { ...overview, connections: [] });
     render(<HubFlow onBack={() => {}} client={client} />);
     expect(await screen.findByText("No Assistant Connected")).toBeInTheDocument();
-    expect(screen.getByText("JARVIS Still Works")).toBeInTheDocument();
+    expect(screen.getByText("HAiGEN Still Works")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Assistant" })).toBeInTheDocument();
   });
 
@@ -223,7 +223,7 @@ describe("H1 Clear Expired Shares", () => {
     vi.unstubAllGlobals();
     withFetch(async () => new Response(JSON.stringify({ code: "UNAVAILABLE" }), { status: 503 }));
     fireEvent.click(screen.getByRole("button", { name: "Clear Expired Shares" }));
-    await waitFor(() => expect(toasts).toContain("Couldn't Reach JARVIS · Try Again"));
+    await waitFor(() => expect(toasts).toContain("Couldn't Reach HAiGEN · Try Again"));
   });
 });
 
@@ -423,7 +423,7 @@ describe("the states every screen inherits", () => {
     let n = 0;
     const { client } = rig({ hub_overview: () => { n++; if (n === 1) return { error: "UNAVAILABLE" }; return overview; } });
     render(<HubFlow onBack={() => {}} client={client} />);
-    expect(await screen.findByText("Couldn't Reach JARVIS · Try Again")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't Reach HAiGEN · Try Again")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Claude")).toBeInTheDocument();
   });
@@ -446,7 +446,7 @@ describe("the states every screen inherits", () => {
 
   it("no client at all is an honest unavailable, not a blank", async () => {
     render(<HubFlow onBack={() => {}} client={null} />);
-    expect(await screen.findByText("Couldn't Reach JARVIS · Try Again")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't Reach HAiGEN · Try Again")).toBeInTheDocument();
   });
 });
 

@@ -129,7 +129,7 @@ export default function ScheduleUploadFlow({
       // The model did not answer, but the sentence still can: read it here before saying so.
       const plain = source === "text" ? readPlainSentences(pasted, todayISO()) : null;
       if (plain) { afterExtract(plain, year); return; }
-      say(ctl.signal.aborted ? "That Took Too Long · Try Again" : "Couldn't Reach JARVIS · Try Again");
+      say(ctl.signal.aborted ? "That Took Too Long · Try Again" : "Couldn't Reach HAiGEN · Try Again");
     } finally {
       clearTimeout(timer);
       setBusy(false);

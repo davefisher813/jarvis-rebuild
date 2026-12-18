@@ -81,7 +81,7 @@ describe("Life and Brain: the first load failing", () => {
   it("What JARVIS Knows", async () => {
     vi.spyOn(StrandsService.prototype, "list").mockRejectedValueOnce(new Error("offline"));
     render(<NotesProvider userId="lf-strands"><StrandsPage onBack={() => {}} /></NotesProvider>);
-    expect(await screen.findByText("Couldn't Load What JARVIS Knows")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't Load What HAiGEN Knows")).toBeInTheDocument();
     expect(screen.queryByText("Nothing Remembered Yet")).toBeNull();
     retry();
     expect(await screen.findByText("Nothing Remembered Yet")).toBeInTheDocument();

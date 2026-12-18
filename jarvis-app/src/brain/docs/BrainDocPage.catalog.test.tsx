@@ -100,7 +100,7 @@ describe("BrainDocPage: the hard line form (2026-10-05)", () => {
   it("the field is labelled with what it asks; its verb is Cancel until something is typed, then Add", async () => {
     const { container } = render(<BrainDocPage topic="values" onBack={() => {}} />);
     await open(container);
-    expect(screen.getByText("What Should JARVIS Leave Alone?")).toBeInTheDocument();
+    expect(screen.getByText("What Should HAiGEN Leave Alone?")).toBeInTheDocument();
     const input = screen.getByLabelText("What this line is about") as HTMLInputElement;
     expect(input.placeholder).toBe("Gym, Family, School.org");
     expect(input.placeholder).not.toContain("·");
@@ -136,14 +136,14 @@ describe("BrainDocPage: the hard line form (2026-10-05)", () => {
       expect(head.querySelector("button.see-all.pill-action")!.textContent).toBe("Add a Line");
       const empty = screen.getByText("No Hard Lines Yet").closest(".empty-state")!;
       // One warm line about what a hard line stops, a glyph in the Brain's own tone, and no second button repeating the head's verb.
-      expect(empty.querySelector(".empty-sub")!.textContent).toBe("A Hard Line Stops JARVIS From Acting on Something You Care About");
+      expect(empty.querySelector(".empty-sub")!.textContent).toBe("A Hard Line Stops HAiGEN From Acting on Something You Care About");
       expect(empty.querySelector(".empty-icon")!.className).toContain("cat-fg-purple");
       expect(empty.querySelector("button")).toBeNull();
       // And no bare form: the composer waits for the head's capsule.
       expect(container.querySelector(".hard-add, .segmented")).toBeNull();
       fireEvent.click(head.querySelector("button")!);
       expect(container.querySelector(".hard-add .segmented")).not.toBeNull();
-      expect(container.querySelector(".hard-add .input-label")!.textContent).toBe("What Should JARVIS Leave Alone?");
+      expect(container.querySelector(".hard-add .input-label")!.textContent).toBe("What Should HAiGEN Leave Alone?");
     } finally { docsSvc.hardLines = was; }
   });
 

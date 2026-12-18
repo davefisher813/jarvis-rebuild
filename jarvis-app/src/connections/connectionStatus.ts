@@ -228,7 +228,7 @@ export function viewOf(a: AccountStatus, now: Date, online: boolean): ClientView
   if (a.state === "pending_auth") return { state: "pending_auth", headline: "Needs Reconnecting", detail: a.lastErrorAt ? `Stopped Working ${clock(a.lastErrorAt)}` : null, offerReconnect: true };
   if (a.state === "error") return { state: "error", headline: "Can't Read Mail", detail: a.lastError === "identity_mismatch" ? "Signed In as a Different Account" : "Gmail Refused the Last Check", offerReconnect: false };
   if (a.state === "warning") {
-    return { state: "warning", headline: a.transient === "temporarily_limited" ? "Temporarily Limited" : "Service Unavailable", detail: "JARVIS Keeps Retrying", offerReconnect: false };
+    return { state: "warning", headline: a.transient === "temporarily_limited" ? "Temporarily Limited" : "Service Unavailable", detail: "HAiGEN Keeps Retrying", offerReconnect: false };
   }
   if (a.delivery.liveness !== "fresh") {
     return { state: "warning", headline: "Mail Not Updating", detail: a.lastSuccessfulSyncAt ? `Last Updated ${clock(a.lastSuccessfulSyncAt)}` : "Nothing Synced Yet", offerReconnect: false };

@@ -200,7 +200,7 @@ describe("Focus is the whole screen: the kicker, the countdown, the bars out of 
     const { container } = render(<FocusScreen {...props} />);
     const card = container.querySelector(".focus-card")!;
     const kicker = card.querySelector(":scope > .eyebrow");
-    expect(kicker).toHaveTextContent("Jarvis");
+    expect(kicker).toHaveTextContent("HAiGEN");
     expect(card.firstElementChild, "the first thing on the card").toBe(kicker);
     expect(kicker!.nextElementSibling, "straight over the facts line").toBe(card.querySelector(".facts"));
     expect(card.querySelector(".facts .fact.warn")).toHaveTextContent("Due Today");

@@ -49,7 +49,7 @@ describe("The Learning Lab says why the list is not growing", () => {
 
   it("gives every detector a row, so none of them fails invisibly", async () => {
     render(<LearningLabPage onBack={() => {}} />);
-    await screen.findByText("What JARVIS Is Watching");
+    await screen.findByText("What HAiGEN Is Watching");
     for (const label of [
       "When Tasks Get Done", "The Area That Slips", "Whether Plans Finish",
       "When You Train", "When Email Gets Done", "The Person You Email Most",
@@ -61,7 +61,7 @@ describe("The Learning Lab says why the list is not growing", () => {
 
   it("says what each detector is still waiting for, never just nothing", async () => {
     const { container } = render(<LearningLabPage onBack={() => {}} />);
-    await screen.findByText("What JARVIS Is Watching");
+    await screen.findByText("What HAiGEN Is Watching");
     const whys = [...container.querySelectorAll(".rdy-why")].map((e) => e.textContent ?? "");
     expect(whys.length).toBeGreaterThanOrEqual(10); // 8 detectors plus the two evidence rows
     expect(whys.every((w) => w.trim().length > 0)).toBe(true);

@@ -114,7 +114,7 @@ const CATEGORY_LABELS: Record<BrainMemoryCategory, string> = {
   philosophy: "Philosophy",
   value: "Values",
   voice: "How You Write",
-  fact: "What JARVIS Knows",
+  fact: "What HAiGEN Knows",
 };
 
 /** "Philosophy", "Values", ...: used in toasts and page headers. */

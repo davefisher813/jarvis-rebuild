@@ -479,7 +479,7 @@ export default function NotesList({
             {when && <span className="note-date">{when}</span>}
           </div>
           {/* The preview is one thing (rowLine): who the meeting was with, or the note's own words; never a label with
-              nothing after it. It gives up whole words to fit (WordFit). Tags and what JARVIS found are not on the row. */}
+              nothing after it. It gives up whole words to fit (WordFit). Tags and what HAiGEN found are not on the row. */}
           {/* ONE ROW GRAMMAR ON EVERY ROW (Dave 2026-10-18, Notes screen order item 5): a note with nothing written says so in
               the preview's slot, so the rhythm never breaks. */}
           {/* NO MARK ON THE ROW (Punch 12, Dave 2026-10-31: the capsule once per area, on the head, "is the whole point").

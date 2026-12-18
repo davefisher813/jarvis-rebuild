@@ -36,7 +36,7 @@ describe("hand off", () => {
   // Brain Personalization Phase 3: the note goes out over the user's name.
   it("carries the JARVIS voice, which this prompt never had", () => {
     const p = handoffPrompt({ name: "Jen", email: "j@x.com" }, "Invoice", "");
-    expect(p.system).toContain("You are JARVIS");
+    expect(p.system).toContain("You are HAiGEN");
     expect(p.system).toContain("Never use em dashes");
   });
 

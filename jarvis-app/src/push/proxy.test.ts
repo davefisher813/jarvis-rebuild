@@ -260,7 +260,7 @@ describe("the backend inbox pull", () => {
       const { f, calls } = fakeFetch({ ...authOk, ...inbox(item(ID1)), "https://supa.example/rest/v1/rpc/records_import": () => ({ ok: true, ...bad }) });
       const res = await handlePush(req("POST", "/api/push?inbox=pull"), { env: ON, fetchImpl: f });
       expect(res.status).toBe(502);
-      expect(await res.json()).toEqual({ pulled: 1, proposed: 0, replayed: 0, already: 0, superseded: 0, deleted: 0, refused: 0, remaining: 0, error: "JARVIS did not answer" });
+      expect(await res.json()).toEqual({ pulled: 1, proposed: 0, replayed: 0, already: 0, superseded: 0, deleted: 0, refused: 0, remaining: 0, error: "HAiGEN did not answer" });
       expect(deletes(calls)).toEqual([]);
     }
   });

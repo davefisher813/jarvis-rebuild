@@ -584,7 +584,7 @@ describe("buildTaskReminderNotifications, the settings", () => {
   it("a private reminder's banner carries no words of its own", () => {
     const out = buildTaskReminderNotifications([{ id: "r1", text: "Take the blue pill", reminder: { time: "21:00", onMiss: "let_go" }, sensitive: true }], TODAY, NOW, 1);
     expect(out[0]!.title).toBe("Health Reminder");
-    expect(out[0]!.body).toBe("Open JARVIS to See It");
+    expect(out[0]!.body).toBe("Open HAiGEN to See It");
     expect(JSON.stringify(out)).not.toContain("blue pill");
   });
 });

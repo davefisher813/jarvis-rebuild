@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Brain, Mail } from "../shared/icons";
+import tile from "../shared/haigen-tile.png";
+import { Mail } from "../shared/icons";
 import BackPill from "../shared/BackPill";
 import { useAuth } from "../auth/AuthProvider";
 import { appleErrorMessage, useProviderEnabled } from "../auth/providers";
@@ -177,8 +178,8 @@ export default function SignIn() {
   return (
     <div className="screen signin">
       <div className="signin-body">
-        <div className="app-icon cat-bg-blue"><Brain size={32} /></div>
-        <h1 className="signin-title">Welcome to JARVIS</h1>
+        <div className="app-icon"><img src={tile} alt="" width={66} height={62} /></div>
+        <h1 className="signin-title">Welcome to HAiGEN</h1>
         <p className="signin-tag">Your day, handled.</p>
 
         <div className="signin-actions">
@@ -196,10 +197,10 @@ export default function SignIn() {
         </div>
         {/* UP-LAUNCH-10 (2026-09-05): Hide My Email hands the app a relay
             address, and a relay address does not match the one on an existing
-            password account, so Apple would quietly create a SECOND JARVIS
+            password account, so Apple would quietly create a SECOND HAiGEN
             account with none of the person's things in it. Nothing in the
             flow can detect that has happened, so it is said before it does. */}
-        {appleOn && <p className="signin-tag">If you already have a JARVIS account, continue with email so you keep it.</p>}
+        {appleOn && <p className="signin-tag">If you already have a HAiGEN account, continue with email so you keep it.</p>}
         {error && <div className="pad-x"><div className="input-error">{error}</div></div>}
 
         <p className="signin-legal">

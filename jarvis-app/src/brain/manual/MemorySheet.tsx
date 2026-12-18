@@ -123,7 +123,7 @@ export default function MemorySheet({
               {/* The exact Forget copy, word for word (Brain Manual v1): the
                   casing laws bow to it. */}
               <div className="strand-head">Forget this?</div>
-              <div className="conn-meta">Jarvis will stop using it.</div>
+              <div className="conn-meta">HAiGEN will stop using it.</div>
             </div>
             <div className="pad-x sheet-actions">
               <button className="btn btn-secondary btn-block btn-danger-text" disabled={saving}

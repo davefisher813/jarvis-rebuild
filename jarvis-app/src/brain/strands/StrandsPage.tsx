@@ -209,7 +209,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
         const made = (await svc.list()).find((s) => s.id === id);
         if (made) await svc.setChannel(made, channel);
       }
-      showToast({ message: id ? "JARVIS Will Remember That" : "The Brain Is Full · Delete One First" });
+      showToast({ message: id ? "HAiGEN Will Remember That" : "The Brain Is Full · Delete One First" });
     });
     setSaving(false);
     if (!ok) return;
@@ -232,7 +232,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
       await svc.edit(open, text, today);
       if (cat !== open.data.category) {
         const moved = await svc.recategorize(open, cat);
-        if (!moved) showToast({ message: "The Brain Is Full · Prune It in What JARVIS Knows" });
+        if (!moved) showToast({ message: "The Brain Is Full · Prune It in What HAiGEN Knows" });
       }
       // S4-Q24: the only writer of strength, and only when it actually
       // changed -- re-saving an unchanged edit is not a rule declaration.
@@ -342,7 +342,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
 
   return (
     <div className="screen ruled">
-      <PageHeader title="What JARVIS Knows" back="Brain" onBack={onBack} />
+      <PageHeader title="What HAiGEN Knows" back="Brain" onBack={onBack} />
 
       {/* PICK 29 (Dave 2026-08-22): the Noticed offer moved here off Today.
           It renders NOTHING most days, exactly as it did before, so this adds
@@ -389,7 +389,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
           {watching.length === 0 && (
             <div className="empty-state">
               <div className="empty-title">Nothing Close Yet</div>
-              <div className="empty-sub">Something lands here once JARVIS is close to certain</div>
+              <div className="empty-sub">Something lands here once HAiGEN is close to certain</div>
             </div>
           )}
           {watching.length > 0 && (
@@ -400,7 +400,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
                 // it used to open the Add One Thing form), and Tell JARVIS is
                 // in that sheet and is the row's swipe (clean rows, Dave
                 // 2026-10-05: no capsule on a row).
-                <RowShell key={r.key} verb={{ label: "Tell JARVIS", run: () => tellAbout(r.key) }}>
+                <RowShell key={r.key} verb={{ label: "Tell HAiGEN", run: () => tellAbout(r.key) }}>
                   {/* The head already says Watching, and the chip said it first, so the row says only the count: the word on every
                       row was the third time on one screen (Dave 2026-10-05, the review). */}
                   <div {...pressable(() => setReadyKey(r.key))} id={"rdy-" + r.key} className={"row strand-row" + (r.key === focusReadinessKey ? " rdy-row-focus" : "")}>
@@ -431,8 +431,8 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
       {/* RAW JSX TEXT IS INVISIBLE TO THE SHORT-COPY LAW (states sweep,
           2026-09-20). That law reads string LITERALS, and these two wrote
           their copy as bare text between tags, so a three-sentence paragraph
-          shipped on the one screen about what JARVIS has noticed: "Nothing
-          yet. JARVIS only writes here what it has watched you do, or what you
+          shipped on the one screen about what HAiGEN has noticed: "Nothing
+          yet. HAiGEN only writes here what it has watched you do, or what you
           tell it. Add one thing below, or just live in the app and let it
           notice." It also pointed at a control -- "add one thing below" --
           that is already on screen and says so itself.
@@ -441,12 +441,12 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
           over "Nothing Noticed Yet"). The notices are offers, not yet facts, so what is empty is what has been KEPT: the
           title says so, and the line holds with or without a notice above it. A glyph in the Brain's own purple, and the
           one capsule that fills it is the head's Add One Thing. */}
-      {strands.length === 0 && loadFailed && filter !== "watching" && <LoadFailed what="What JARVIS Knows" onRetry={() => { setLoadFailed(false); void reload(); }} />}
+      {strands.length === 0 && loadFailed && filter !== "watching" && <LoadFailed what="What HAiGEN Knows" onRetry={() => { setLoadFailed(false); void reload(); }} />}
       {strands.length === 0 && !loadFailed && filter !== "watching" && (
         <div className="empty-state empty-compact">
           <div className="empty-icon cat-fg-purple"><Sparkles className="ic" /></div>
           <div className="empty-title">Nothing Remembered Yet</div>
-          <div className="empty-sub">What JARVIS notices, and anything you tell it, lands here once it is kept</div>
+          <div className="empty-sub">What HAiGEN notices, and anything you tell it, lands here once it is kept</div>
         </div>
       )}
       {strands.length > 0 && filter !== "all" && filter !== "watching" && visible.length === 0 && (
@@ -563,7 +563,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
             <div className="grp"><div className="eyebrow">{adding ? "One True Thing" : "Say It Right"}</div></div>
             <div className="pad-x sheet-form">
               <div className="field">
-                <label className="input-label">{adding ? "Something JARVIS Should Know About You" : "The Fact, in Your Words"}</label>
+                <label className="input-label">{adding ? "Something HAiGEN Should Know About You" : "The Fact, in Your Words"}</label>
                 <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Brainstorms best at night" />
               </div>
               {/* S4-Q22: the edit sheet is the only exit for a fact already

@@ -98,7 +98,7 @@ export class BackupService {
   // collected instead of vanishing.
   async importBundle(bundle: BackupBundle): Promise<ImportResult> {
     if (!bundle || bundle.app !== "jarvis" || !Array.isArray(bundle.items)) {
-      throw new Error("This file is not a JARVIS backup.");
+      throw new Error("This file is not a HAiGEN backup.");
     }
     const rows = await this.store.listForUser(this.ownerId);
     // Skip exact duplicates (2026-08-09): running the same import twice used

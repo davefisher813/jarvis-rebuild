@@ -69,14 +69,14 @@ describe("BrainTop", () => {
     rows = [known, waiting];
     svc.list.mockResolvedValue([
       strand(),
-      strand({ text: "Bridge wins ties over optional Jarvis work", category: "values", source: "told", strength: "rule", derivation: undefined }, "s2"),
+      strand({ text: "Bridge wins ties over optional HAiGEN work", category: "values", source: "told", strength: "rule", derivation: undefined }, "s2"),
       strand({ text: "Drops formal greetings in email", category: "writing", source: "watched", derivation: "email_window" }, "s3"),
       strand({ text: "A fourth fact", category: "people", source: "told", derivation: undefined }, "s4"),
     ]);
     const onOpenFact = vi.fn();
     const onBands = vi.fn();
     const { container } = render(<BrainTop onOpenFact={onOpenFact} onOpenWatching={() => {}} onBands={onBands} />);
-    await screen.findByText("Shaping JARVIS Now");
+    await screen.findByText("Shaping HAiGEN Now");
     const cardRows = [...container.querySelectorAll(".strand-row")];
     expect(cardRows.length).toBe(3);
     // told outranks watched in rankForRecall, so the rule leads.
@@ -116,7 +116,7 @@ describe("BrainTop", () => {
     const { container } = render(<BrainTop onOpenFact={() => {}} onOpenWatching={onOpenWatching} onBands={onBands} />);
     await screen.findByText("Needs You");
     // Both facts are fading, so nothing is left to shape: Needs You and Watching, two bands.
-    expect(screen.queryByText("Shaping JARVIS Now")).toBeNull();
+    expect(screen.queryByText("Shaping HAiGEN Now")).toBeNull();
     await waitFor(() => expect(onBands).toHaveBeenLastCalledWith(2));
     const needsHead = [...container.querySelectorAll(".sh2")].find((h) => h.textContent?.startsWith("Needs You"))!;
     const needsRows = [...needsHead.nextElementSibling!.querySelectorAll(".strand-row")];
@@ -164,7 +164,7 @@ describe("BrainTop draws every fact in Title Case", () => {
       strand({ text: "Finishes things across the whole day rather than in one stretch", source: "told", derivation: undefined }, "c"),
     ]);
     const { container } = render(<BrainTop onOpenFact={() => {}} onOpenWatching={() => {}} />);
-    await screen.findByText("Shaping JARVIS Now");
+    await screen.findByText("Shaping HAiGEN Now");
     const names = [...container.querySelectorAll(".strand-row .conn-name")].map((e) => e.textContent).sort();
     expect(names).toEqual([
       "Brainstorms Best at Night",
@@ -252,8 +252,8 @@ describe("BrainPage with the top bands", () => {
     expect(screen.queryByText("Explore")).toBeNull();
     svc.list.mockResolvedValue([strand({ source: "told", derivation: undefined })]);
     rerender(<BrainPage onOpen={() => {}} key="again" />);
-    await screen.findByText("Shaping JARVIS Now");
+    await screen.findByText("Shaping HAiGEN Now");
     expect(screen.getByText("Explore")).toBeInTheDocument();
-    expect(screen.getByText("What JARVIS Knows")).toBeInTheDocument();
+    expect(screen.getByText("What HAiGEN Knows")).toBeInTheDocument();
   });
 });

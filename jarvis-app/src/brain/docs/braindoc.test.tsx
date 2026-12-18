@@ -30,7 +30,7 @@ describe("BrainDocPage", () => {
     expect(screen.getAllByText("How You Write").length).toBeGreaterThan(0);
     // A page with nothing written is a crafted empty state with ONE way in (Dave 2026-10-05: "he opens the app and finds
     // nothing"); Start Writing opens the editor card and its caret.
-    expect(await screen.findByText("Teach JARVIS Your Voice")).toBeInTheDocument();
+    expect(await screen.findByText("Teach HAiGEN Your Voice")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Start Writing"));
     // The writing system (wave 3c): the shared editor on the document
     // level; its cue is the topic's placeholder (Title Case, no typed dots), its name the topic's title.
@@ -92,7 +92,7 @@ describe("BrainDocPage load failure (BRAIN-F-12)", () => {
 describe("BrainDocPage: an empty doc is crafted, never blank (2026-10-05)", () => {
   for (const [topic, title, emptyTitle] of [
     ["philosophy", "Life Philosophy", "Your Philosophy Starts Here"],
-    ["writing", "How You Write", "Teach JARVIS Your Voice"],
+    ["writing", "How You Write", "Teach HAiGEN Your Voice"],
     ["values", "Values", "Say What Matters"],
   ] as const) {
     it(`${title}: a purple glyph, its own title, one line and Start Writing`, async () => {

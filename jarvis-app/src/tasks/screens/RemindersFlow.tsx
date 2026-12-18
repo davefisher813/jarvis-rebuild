@@ -227,7 +227,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
     setTesting(true);
     const r = await sendTestReminder();
     setTesting(false);
-    showToast({ message: r === "sent" ? `Test Reminder in ${TEST_REMINDER_DELAY_S} Seconds · Lock the Phone to See It` : r === "denied" ? "Notifications Are Off for JARVIS in iOS Settings" : "Test Reminders Need the Phone App" });
+    showToast({ message: r === "sent" ? `Test Reminder in ${TEST_REMINDER_DELAY_S} Seconds · Lock the Phone to See It` : r === "denied" ? "Notifications Are Off for HAiGEN in iOS Settings" : "Test Reminders Need the Phone App" });
   };
 
   const detail = itemOf(detailId);

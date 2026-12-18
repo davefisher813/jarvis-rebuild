@@ -23,6 +23,7 @@ afterEach(() => resetToasts());
 describe("a toast does not survive a change of screen", () => {
   it("is gone after a tab change, but not if it was raised with the change", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-toast-nav"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
     await screen.findByText("Brain", { selector: ".tab" }, { timeout: 8000 });
 
     // A receipt from Today, seen for a while, then the person goes to Brain.
@@ -33,7 +34,7 @@ describe("a toast does not survive a change of screen", () => {
     await waitFor(() => expect(screen.queryByText("Moved Rent to Tomorrow")).toBeNull());
 
     // A toast raised in the same gesture as the change belongs to the screen being opened.
-    await screen.findByText("What JARVIS Knows", { selector: ".lib-name" }, { timeout: 8000 });
+    await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
     act(() => showToast({ message: "Opened Today" }));
     fireEvent.click(tab("Today"));
     await act(async () => { await wait(50); });

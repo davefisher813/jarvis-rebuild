@@ -10,7 +10,7 @@ import { LIMITS } from "../gateway/protocol";
 import type { Json } from "../contracts";
 
 export const EXPORT_DISCLOSURE = "Imported suggestions are unverified until reviewed.";
-export const EXPORT_REVOCATION_NOTE = "A copy outside JARVIS cannot be recalled. Revoking an assistant does not reach it.";
+export const EXPORT_REVOCATION_NOTE = "A copy outside HAiGEN cannot be recalled. Revoking an assistant does not reach it.";
 
 export interface IssuedPackage {
   package_id: string;
@@ -110,7 +110,7 @@ export function parseImport(text: string, maxBytes: number = LIMITS.importBytes)
     // Authority in any item refuses the whole file, before the shape check
     // names a friendlier reason.
     const smuggled = carriesAuthority(parsed);
-    if (smuggled) return { ok: false, code: "IMPORT_INVALID", reason: `The file carries a field JARVIS never accepts: ${smuggled}.` };
+    if (smuggled) return { ok: false, code: "IMPORT_INVALID", reason: `The file carries a field HAiGEN never accepts: ${smuggled}.` };
     const v = validate(parsed, RESPONSE);
     if (!v.ok) return { ok: false, code: "IMPORT_INVALID", reason: `${v.path}: ${v.reason}` };
     const items = ((parsed as { items: ImportItem[] }).items).map((it) => ({

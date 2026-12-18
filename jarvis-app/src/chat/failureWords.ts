@@ -49,7 +49,7 @@ export function chatFailure(e: unknown): ChatFailure {
   }
 
   const raw = e instanceof Error ? e.message : typeof e === "string" ? e : "";
-  if (NETWORK.test(raw)) return { text: "Couldn't reach JARVIS · Check your connection, then try again", retryable: true };
+  if (NETWORK.test(raw)) return { text: "Couldn't reach HAiGEN · Check your connection, then try again", retryable: true };
 
   // An untyped proxy failure: "AI request failed (503). {...}".
   const m = /^AI request failed \((\d{3})\)\.?\s*([\s\S]*)$/.exec(raw);

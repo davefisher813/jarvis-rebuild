@@ -52,7 +52,7 @@ export function ImportSheet({ projectTitle, onSave, onCancel, busy = false, erro
         <div className="row"><div className="row-grow"><div className="conn-name">{projectTitle}</div><HubFacts facts={[{ text: IMPORT_LANDS }]} /></div></div>
       </Group>
       <Group label="The Words">
-        <TextRow value={text} onChange={setText} placeholder="A JARVIS Context Response or the Conversation Itself" ariaLabel="Pasted conversation" rows={8} />
+        <TextRow value={text} onChange={setText} placeholder="A HAiGEN Context Response or the Conversation Itself" ariaLabel="Pasted conversation" rows={8} />
       </Group>
       <Note>{EXPORT_DISCLOSURE}</Note>
       {error && <ErrorLine text={error} />}

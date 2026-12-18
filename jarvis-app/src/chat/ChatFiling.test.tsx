@@ -72,9 +72,9 @@ describe("chat Log It: the doors", () => {
       { role: "jarvis", text: "Noted. Mondays open at 9." },
     ]);
     expect(screen.getByRole("button", { name: "More Actions for Your Message" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "More Actions for JARVIS Message" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "More Actions for HAiGEN Message" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "More Actions for JARVIS Message" }));
+    fireEvent.click(screen.getByRole("button", { name: "More Actions for HAiGEN Message" }));
     fireEvent.click(await screen.findByText("Log It"));
     expect(box().value).toBe("Noted. Mondays open at 9.");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -195,7 +195,7 @@ describe("chat Log It: what the sheet opens with", () => {
 
   it("JARVIS's stock opener and closer come off, the substance stays", async () => {
     await openChat([{ role: "jarvis", text: "Sure!\n\nThe dentist is Tuesday at 3.\n\nLet me know if you need anything else." }]);
-    fireEvent.click(screen.getByRole("button", { name: "More Actions for JARVIS Message" }));
+    fireEvent.click(screen.getByRole("button", { name: "More Actions for HAiGEN Message" }));
     fireEvent.click(await screen.findByText("Log It"));
     expect(box().value).toBe("The dentist is Tuesday at 3.");
   });
@@ -203,7 +203,7 @@ describe("chat Log It: what the sheet opens with", () => {
   it("meaningful JARVIS text is preserved whole", async () => {
     const text = "Sure, Marco can do Thursday but not before noon.\nHope that helps a little, he said.";
     await openChat([{ role: "jarvis", text }]);
-    fireEvent.click(screen.getByRole("button", { name: "More Actions for JARVIS Message" }));
+    fireEvent.click(screen.getByRole("button", { name: "More Actions for HAiGEN Message" }));
     fireEvent.click(await screen.findByText("Log It"));
     expect(box().value).toBe(text);
   });

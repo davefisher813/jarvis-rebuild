@@ -116,7 +116,7 @@ describe("a person's card: the lines it writes are Title Case", () => {
 
   it("the way JARVIS writes, the trusted adult and the promise", () => {
     render(<PersonDetail person={p("m", "Mom", { register: "friend" })} {...baseProps} />);
-    expect(screen.getByText("JARVIS Writes")).toBeInTheDocument();
+    expect(screen.getByText("HAiGEN Writes")).toBeInTheDocument();
     expect(screen.getByText("Like a Close Friend")).toBeInTheDocument();
     cleanup();
     render(<PersonDetail person={p("m", "Mom", { flagged: true })} {...baseProps} />);

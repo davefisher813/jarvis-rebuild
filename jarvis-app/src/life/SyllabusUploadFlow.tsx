@@ -71,7 +71,7 @@ export default function SyllabusUploadFlow({
       if (!found) { showToast({ message: "Couldn't Read That · Try a Clearer Photo" }); return; }
       afterExtract(found, year);
     } catch {
-      showToast({ message: "Couldn't Reach JARVIS · Try Again" });
+      showToast({ message: "Couldn't Reach HAiGEN · Try Again" });
     } finally {
       setBusy(false);
     }

@@ -39,7 +39,7 @@ export default function SeasonFeedScreen({ ai, onCommit, onBack, backLabel = "He
       }
       setDraft(parsed);
     } catch {
-      showToast({ message: "Couldn't Reach JARVIS · Try Again" });
+      showToast({ message: "Couldn't Reach HAiGEN · Try Again" });
     } finally {
       setBusy(false);
     }

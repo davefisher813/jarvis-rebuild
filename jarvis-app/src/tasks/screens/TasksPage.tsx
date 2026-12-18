@@ -1101,7 +1101,7 @@ export default function TasksPage({
 
       {/* THE DUPLICATE ADD BOX IS GONE (2026-08-21, Dave: "Add task type box
           makes no sense"). It was a plain text field that parsed dates and
-          nothing else, sitting one screen above the JARVIS capture bar, which
+          nothing else, sitting one screen above the HAiGEN capture bar, which
           does the same job and also reads categories, people and projects.
           Two boxes, one job, and the worse one was on top. */}
 

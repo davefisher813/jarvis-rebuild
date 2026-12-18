@@ -23,7 +23,7 @@ export const AI_ACTIONS: { key: AIActionKey; label: string }[] = [
 ];
 
 export function actionLabel(key: AIActionKey): string {
-  return AI_ACTIONS.find((a) => a.key === key)?.label ?? "JARVIS";
+  return AI_ACTIONS.find((a) => a.key === key)?.label ?? "HAiGEN";
 }
 
 const COMMON = "Reply with the rewritten text only: no preamble, no explanation, no quotation marks around it. Keep the person's meaning, names, numbers and facts exactly. Keep Markdown structure where the text has it (headings, lists, checklists, links). Never add facts that are not in the text.";
@@ -49,7 +49,7 @@ export async function runAction(ai: AIService, key: AIActionKey, text: string): 
   const p = promptFor(key, text);
   const out = await ai.complete([{ role: "user", content: p.user }], p.system, { tier: "write", kind: "notes-" + key });
   const clean = noDashes(out).trim().replace(/^```(?:markdown|md)?\n([\s\S]*?)\n```$/m, "$1").trim();
-  if (!clean) throw new Error("JARVIS had nothing to offer");
+  if (!clean) throw new Error("HAiGEN had nothing to offer");
   return clean;
 }
 

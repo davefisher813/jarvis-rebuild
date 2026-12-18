@@ -152,7 +152,7 @@ describe("Copy", () => {
     expect(document.querySelector(".sheet-form .exp-note")).toBeNull();
     const notes = document.querySelectorAll(".sheet-form .input-hint");
     expect(notes).toHaveLength(1);
-    expect(notes[0]).toHaveTextContent("This browser did not let JARVIS copy, so the words are selected: press Copy on your keyboard or in the menu");
+    expect(notes[0]).toHaveTextContent("This browser did not let HAiGEN copy, so the words are selected: press Copy on your keyboard or in the menu");
     expect(seen).toEqual([]);
     stop(); resetToasts();
   });
@@ -219,9 +219,9 @@ describe("JARVIS on a selection", () => {
     pm.focus();
     fireEvent.focus(pm);
     await screen.findByRole("toolbar");
-    expect(screen.queryByText("JARVIS", { selector: "button" })).toBeNull();
+    expect(screen.queryByText("HAiGEN", { selector: "button" })).toBeNull();
     await selectAgenda(container);
-    fireEvent.click(await screen.findByText("JARVIS", { selector: "button" }));
+    fireEvent.click(await screen.findByText("HAiGEN", { selector: "button" }));
     fireEvent.click(await screen.findByText("Make Clearer"));
     expect(await screen.findByText("Plan", { selector: "pre.ai-result" })).toBeInTheDocument();
     expect(service.complete).toHaveBeenCalledTimes(1);
@@ -235,13 +235,13 @@ describe("JARVIS on a selection", () => {
     const onCreateLinkedTask = vi.fn();
     const { container } = render(<NoteEditor {...base} ai={ai("Anything")} onCreateLinkedTask={onCreateLinkedTask} />);
     const pm = await selectAgenda(container);
-    fireEvent.click(await screen.findByText("JARVIS", { selector: "button" }));
+    fireEvent.click(await screen.findByText("HAiGEN", { selector: "button" }));
     fireEvent.click(await screen.findByText("Shorten"));
     expect(await screen.findByText("Anything", { selector: "pre.ai-result" })).toBeInTheDocument();
     fireEvent.click(screen.getByText("Keep Original"));
     expect(pm.querySelector("h1")!.textContent).toBe("Agenda");
     await selectAgenda(container);
-    fireEvent.click(await screen.findByText("JARVIS", { selector: "button" }));
+    fireEvent.click(await screen.findByText("HAiGEN", { selector: "button" }));
     fireEvent.click(await screen.findByText("Create Linked Task"));
     expect(onCreateLinkedTask).toHaveBeenCalledWith("Agenda");
   });

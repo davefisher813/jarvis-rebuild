@@ -137,7 +137,7 @@ function slipRow(rows: WindowRow[]): Built {
     // BRAIN-F-05's other half: the leader is a category id, and an id that no
     // longer resolves to a name gets no derivation, because a sentence about
     // an area nobody can see is not a fact anyone can check.
-    detail = "The area in front is one JARVIS can no longer name";
+    detail = "The area in front is one HAiGEN can no longer name";
   } else {
     // The branch that used to sit here read "N pushes lead · No area is
     // pushed 2 times as often as the next", and it is gone because it is now
@@ -211,7 +211,7 @@ function quietRow(people: DerivePerson[], nowMs: number): Built {
     ? `One of them has not written in ${QUIET_DAYS} days or more`
     : candidates.length > 0
       ? `Nobody you labelled has been quiet ${QUIET_DAYS} days yet`
-      : "Needs somebody you labelled, and a last contact JARVIS knows";
+      : "Needs somebody you labelled, and a last contact HAiGEN knows";
   return {
     key: "gone_quiet", label: "Who Has Gone Quiet",
     have: candidates.length, need: 1, unit: "labeled people",
@@ -242,7 +242,7 @@ function timingRow(rows: WindowRow[], nowMs: number): Built {
       // Same answer slipRow gives above, from the same cause. Without this
       // branch the panel would report a met gate as an unmet one, which is
       // the one thing an instrument may never do.
-      ? "The area in front is one JARVIS can no longer name"
+      ? "The area in front is one HAiGEN can no longer name"
       : have >= MIN_TIMING_SAMPLES
         ? `${have} corrections in one area, but either not all the same way or under ${MIN_AVG_ABS_MIN} minutes on average, from this device's log`
         : `Needs ${MIN_TIMING_SAMPLES} corrections in one area, same way, ${MIN_AVG_ABS_MIN} minutes or more, from this device's log`;
@@ -302,7 +302,7 @@ export function readiness(rows: WindowRow[], strands: Strand[], people: DerivePe
     // amber-forever reading this change exists to end.
     const twin = NO_PATTERN_TWIN[r.key];
     if (known.has(r.key) || (twin && known.has(twin))) {
-      return { ...r, state: "known" as const, detail: "JARVIS already knows this one" };
+      return { ...r, state: "known" as const, detail: "HAiGEN already knows this one" };
     }
     // Muted is asked of the side that would actually speak. The nod test is
     // recorded per derivation, so a band detector he has corrected twice says

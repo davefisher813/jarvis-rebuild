@@ -63,7 +63,7 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   PACKAGE_EXPIRED: { status: 410, safe_message: "This shared context expired.", retryable: false },
   CONNECTION_REVOKED: { status: 410, safe_message: "Access was revoked.", retryable: false },
   INVALID_PAYLOAD: { status: 422, safe_message: "The request didn't match the protocol.", retryable: false },
-  IMPORT_INVALID: { status: 422, safe_message: "This file isn't a supported JARVIS context response.", retryable: false },
+  IMPORT_INVALID: { status: 422, safe_message: "This file isn't a supported HAiGEN context response.", retryable: false },
   RATE_LIMITED: { status: 429, safe_message: "Too many requests. Try again shortly.", retryable: true },
   UNAVAILABLE: { status: 503, safe_message: "Not available yet.", retryable: true },
   NOT_FOUND: { status: 404, safe_message: "Not found.", retryable: false },

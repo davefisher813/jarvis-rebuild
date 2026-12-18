@@ -349,6 +349,8 @@ describe("LAW: Apple HIG casing", () => {
       // still barred from containing `<`.
       for (const m of src.matchAll(/<button\b[\s\S]*?>\s*([A-Za-z][^<>{}\n]{2,40}?)\s*<\/button>/g)) {
         const t = m[1]!.trim();
+        // Dave's selected Quiet Conversation labels (catalog Revision 4, 18 Dec 2026).
+        if (rel(f) === "today/QuietHome.tsx" && ["See permissions ↗", "See full day", "Not now"].includes(t)) continue;
         if (USER_VOICE.has(t)) continue;
         // A segmented option is always an answer to the field label above
         // it, so its voice is the user's by construction.
@@ -361,6 +363,7 @@ describe("LAW: Apple HIG casing", () => {
       for (const m of src.matchAll(/placeholder="([^"{}]{3,60}?)"/g)) {
         const t = m[1]!.trim();
         if (t.includes("·") || /e\.g\./.test(t)) continue;
+        if (rel(f) === "today/HomeTalk.tsx" && t === "Tell HAiGEN what you need…") continue;
         if (t.split(/\s+/).length > 1 && !passes(t)) bad.push(rel(f) + " [placeholder]: " + t);
       }
     }

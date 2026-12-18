@@ -46,7 +46,7 @@ export default function LearnedRulesPage({ onBack }: { onBack: () => void }) {
     setRemoving(null);
     await reload();
     if (ok) showToast({
-      message: "Rule Deleted · JARVIS Asks Again",
+      message: "Rule Deleted · HAiGEN Asks Again",
       actionLabel: "Undo",
       onAction: () => void (async () => {
         await attemptWrite(() => svc.restore(kept));
@@ -59,8 +59,8 @@ export default function LearnedRulesPage({ onBack }: { onBack: () => void }) {
     <div className="screen ruled">
       {/* ONE LINE, NOT TWO (2026-10-05, the review: the title wrapped to "What JARVIS / Learned" and made this the one Settings page with a title
           twice the height). The name stays what the app calls it everywhere; the display title steps down one size so all of it fits the line. */}
-      <PageHeader title="What JARVIS Learned" back="Settings" onBack={onBack}
-        hero={<div className="pagehead-title pagehead-title-fit">What JARVIS Learned</div>} />
+      <PageHeader title="What HAiGEN Learned" back="Settings" onBack={onBack}
+        hero={<div className="pagehead-title pagehead-title-fit">What HAiGEN Learned</div>} />
       {/* THE SAME EMPTY SCREEN AS CONNECTIONS AND EMAIL SECTIONS (D9, the round 2 review: three whole-screen empties, three heights): the head the rules
           will live under, then the app's one bare empty state. There is no capsule because nothing here is added by hand. */}
       {loaded && rules.length === 0 && <Head label="Rules" />}
@@ -69,7 +69,7 @@ export default function LearnedRulesPage({ onBack }: { onBack: () => void }) {
           {/* D9: a crafted empty state, the type's glyph and colour, the title, one warm line. */}
           <div className="empty-icon cat-fg-yellow"><Lightbulb className="ic" /></div>
           <div className="empty-title">Nothing Learned Yet</div>
-          <div className="empty-sub">A Rule Lands Here After You Correct JARVIS Twice</div>
+          <div className="empty-sub">A Rule Lands Here After You Correct HAiGEN Twice</div>
         </div>
       )}
       {rules.length > 0 && (

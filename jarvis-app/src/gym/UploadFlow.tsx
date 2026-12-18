@@ -49,7 +49,7 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
       }
       setDraft(parsed);
     } catch {
-      showToast({ message: "Couldn't Reach JARVIS · Try Again" });
+      showToast({ message: "Couldn't Reach HAiGEN · Try Again" });
     } finally {
       setBusy(false);
     }

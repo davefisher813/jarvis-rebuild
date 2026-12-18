@@ -135,9 +135,9 @@ export function providerWords(code: ProviderErrorCode, said: string | null = nul
       return "The AI provider account reached its usage limit" + (when ? " · " + when : "");
     }
     case "AI_PROVIDER_AUTH":
-      return "The AI provider refused JARVIS's key · That needs the admin, asking again won't help";
+      return "The AI provider refused HAiGEN's key · That needs the admin, asking again won't help";
     case "AI_PROVIDER_ACCESS":
-      return "The AI provider says JARVIS's key can't use that model · That needs the admin";
+      return "The AI provider says HAiGEN's key can't use that model · That needs the admin";
     case "AI_PROVIDER_RATE":
       return "The AI provider is limiting requests right now · Try again in a minute";
     case "AI_PROVIDER_BUSY":

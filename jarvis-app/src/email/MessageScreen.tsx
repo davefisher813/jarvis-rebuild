@@ -416,7 +416,7 @@ export default function MessageScreen({ client, token, userId, row, account, off
           {cards}
 
           {/* Astra's design, approved 2026-10-10: four visible rows, not a More
-              menu (Move to Section is a fifth, issue 104). Add to JARVIS and
+              menu (Move to Section is a fifth, issue 104). Add to HAiGEN and
               Track This hand off to the same manual-capture door the More
               menu's own Capture entry already opens (EmailFlow's
               startCapture); Archive and Open in Gmail are the message's own

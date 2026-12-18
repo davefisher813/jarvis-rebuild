@@ -24,9 +24,9 @@ export function useRemember(entityType: string, entityId: string, title: string)
   const run = async () => {
     haptics.selection();
     const r = await toggle(title.trim().slice(0, 140));
-    if (r === "starred") showToast({ message: "JARVIS Will Remember That", actionLabel: "Undo", onAction: () => void toggle(title) });
+    if (r === "starred") showToast({ message: "HAiGEN Will Remember That", actionLabel: "Undo", onAction: () => void toggle(title) });
     else if (r === "unstarred") showToast({ message: "Forgotten", actionLabel: "Undo", onAction: () => void toggle(title) });
-    else if (r === "full") showToast({ message: "The Brain Is Full · Prune It in What JARVIS Knows" });
+    else if (r === "full") showToast({ message: "The Brain Is Full · Prune It in What HAiGEN Knows" });
     else showToast({ message: "Couldn't Save · Try Again" });
   };
   return { on, run };

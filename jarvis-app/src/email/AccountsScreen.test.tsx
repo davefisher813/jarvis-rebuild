@@ -63,10 +63,10 @@ describe("the signature editor (AC17, AC18, AC19's own settings half)", () => {
     render(<AccountsScreen accounts={[account()]} client={r.client} userId="u1" onBack={() => {}} onOpenConnections={() => {}} onSignatureSaved={onSignatureSaved} />);
     openEditor();
     expect(screen.getByLabelText("Signature")).toHaveValue("Dave Fisher");
-    fireEvent.change(screen.getByLabelText("Signature"), { target: { value: "Dave Fisher\nSent from JARVIS" } });
+    fireEvent.change(screen.getByLabelText("Signature"), { target: { value: "Dave Fisher\nSent from HAiGEN" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(onSignatureSaved).toHaveBeenCalledWith("acct-dave", "Dave Fisher\nSent from JARVIS", 2, { accountId: "acct-dave", text: "Dave Fisher\nSent from JARVIS", revision: 2, kind: "text", fields: {}, image: null }));
-    expect(r.calls).toEqual([{ fn: "email_signature_set", args: { p_owner: "u1", p_account: "acct-dave", p_text: "Dave Fisher\nSent from JARVIS", p_expected_revision: 1 } }]);
+    await waitFor(() => expect(onSignatureSaved).toHaveBeenCalledWith("acct-dave", "Dave Fisher\nSent from HAiGEN", 2, { accountId: "acct-dave", text: "Dave Fisher\nSent from HAiGEN", revision: 2, kind: "text", fields: {}, image: null }));
+    expect(r.calls).toEqual([{ fn: "email_signature_set", args: { p_owner: "u1", p_account: "acct-dave", p_text: "Dave Fisher\nSent from HAiGEN", p_expected_revision: 1 } }]);
     expect(toasts.some((t) => t.message === SIGNATURE_SAVED)).toBe(true);
     // The sheet closed on its own.
     expect(screen.queryByLabelText("Signature")).toBeNull();

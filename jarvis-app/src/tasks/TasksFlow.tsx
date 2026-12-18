@@ -481,7 +481,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       if (!step) throw new Error("empty");
       setFsStep({ taskId: target.id, step });
     } catch {
-      showToast({ message: "Couldn't Reach JARVIS \u00b7 Try Again" });
+      showToast({ message: "Couldn't Reach HAiGEN \u00b7 Try Again" });
     } finally {
       setFsBusy(false);
     }
@@ -1202,7 +1202,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     await reload();
     if (!ok || !res) return;
     const r = res as BreakdownResult;
-    if (r.reason === "no-ai") { showToast({ message: "Couldn't Reach JARVIS \u00b7 Try Again" }); return; }
+    if (r.reason === "no-ai") { showToast({ message: "Couldn't Reach HAiGEN \u00b7 Try Again" }); return; }
     showToast({
       message: splitLine(r.made.length),
       actionLabel: "Undo",

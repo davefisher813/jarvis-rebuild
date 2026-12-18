@@ -135,12 +135,12 @@ describe("Today: the taps", () => {
     save({ actionable: [note("i", action("accept_invite", { url: inviteUrl, meeting }), { from: "Coach Ana", account: ACCOUNT })] });
     mount();
     fireEvent.click(await screen.findByText("Accept"));
-    await waitFor(() => expect(receipts()).toContain("Opened · Added to Jarvis · RSVP not confirmed"));
+    await waitFor(() => expect(receipts()).toContain("Opened · Added to HAiGEN · RSVP not confirmed"));
     expect(open.mock.calls[0]![0]).toBe(inviteUrl);
     await waitFor(async () => expect((await sched!.listEvents()).filter((e) => e.data.title === "Practice Plan")).toHaveLength(1));
     // Tapped again (the notice stays: an opened page is not an accepted invitation).
     fireEvent.click(screen.getByText("Accept"));
-    await waitFor(() => expect(receipts()).toContain("Opened · Already on Jarvis · RSVP not confirmed"));
+    await waitFor(() => expect(receipts()).toContain("Opened · Already on HAiGEN · RSVP not confirmed"));
     expect((await sched!.listEvents()).filter((e) => e.data.title === "Practice Plan")).toHaveLength(1);
     expect(receipts().some((m) => /accepted/i.test(m))).toBe(false);
   });
@@ -155,7 +155,7 @@ describe("Today: the taps", () => {
     mount();
     expect(await screen.findByText("Take 3:00 PM")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Accept"));
-    await waitFor(() => expect(receipts()).toContain("Opened · Added to Jarvis · RSVP not confirmed"));
+    await waitFor(() => expect(receipts()).toContain("Opened · Added to HAiGEN · RSVP not confirmed"));
     const titles = (await sched!.listEvents()).map((e) => e.data.title);
     expect(titles).toContain("Practice Plan");
     expect(titles.some((t) => t.startsWith("Call With"))).toBe(false);

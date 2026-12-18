@@ -45,6 +45,7 @@ describe("Today after a Focus visit", () => {
       await tasks!.createTask("Beta", { due: todayISO() });
     });
     view.rerender(tree(true));
+    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
     await screen.findByText("Alpha", undefined, { timeout: 8000 });
 
     // Ask for Focus with the bolt, then dismiss it.
@@ -57,6 +58,7 @@ describe("Today after a Focus visit", () => {
     fireEvent.click(tab("Life"));
     await screen.findByText("Areas", undefined, { timeout: 8000 });
     fireEvent.click(tab("Today"));
+    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
     await screen.findByText("Alpha", undefined, { timeout: 8000 });
     await new Promise((r) => setTimeout(r, 300));
     expect(focusUp(), "a dismissed Focus must not reopen on its own").toBe(false);

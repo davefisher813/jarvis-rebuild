@@ -41,7 +41,7 @@ export default function ExportSheet({ records, workouts, sleepDef, logs, today, 
     try {
       const text = format === "csv" ? buildCsv(rows, cats) : buildSummary(periodOverview(workouts, sleepDef, logs, period), rows, cats);
       const name = exportFilename(format, period, cats);
-      const sent = await saveTextFile(text, name, { title: "JARVIS health data", mime: format === "csv" ? "text/csv;charset=utf-8" : "text/plain;charset=utf-8" });
+      const sent = await saveTextFile(text, name, { title: "HAiGEN health data", mime: format === "csv" ? "text/csv;charset=utf-8" : "text/plain;charset=utf-8" });
       if (sent) { showToast({ message: `${name} exported` }); onClose(); }
     } catch {
       showToast({ message: "The Export Did Not Leave the App · Try the Other Format" });

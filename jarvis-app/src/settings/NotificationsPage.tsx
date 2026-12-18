@@ -39,9 +39,9 @@ const webMeta = (status: WebPushStatus): string | undefined => WEB_META[status];
 export function webNote(status: WebPushStatus | null): string {
   if (status === null) return "";
   if (status === "off") return "Turn on Alerts on This Phone and iOS will ask to allow notifications, and it is all alerts or none, since the switches below only shape the Notifications screen inside the app";
-  if (status === "on") return "JARVIS alerts arrive on this phone, all or none, and the switches below only shape the Notifications screen inside the app";
-  if (status === "not-standalone") return "Tap Share, then Add to Home Screen, then open JARVIS from there";
-  if (status === "denied") return "Turn them on under Notifications, JARVIS in iOS Settings";
+  if (status === "on") return "HAiGEN alerts arrive on this phone, all or none, and the switches below only shape the Notifications screen inside the app";
+  if (status === "not-standalone") return "Tap Share, then Add to Home Screen, then open HAiGEN from there";
+  if (status === "denied") return "Turn them on under Notifications, HAiGEN in iOS Settings";
   return "";
 }
 
@@ -59,8 +59,8 @@ export function emailAlertsMeta(native: boolean): string {
 export const PREVIEWS_META = "Account Name Only";
 export function emailFoot(native: boolean): string {
   return native
-    ? "Alerts say only that JARVIS needs your attention, and Show Previews adds the account's name, never a sender, subject or message"
-    : "Email connection alerts arrive in the iPhone app and show inside JARVIS, never in this browser";
+    ? "Alerts say only that HAiGEN needs your attention, and Show Previews adds the account's name, never a sender, subject or message"
+    : "Email connection alerts arrive in the iPhone app and show inside HAiGEN, never in this browser";
 }
 export const EMAIL_WRITE_FAILED = "Couldn't Save Email Alerts · Your Last Setting Stands";
 
@@ -135,7 +135,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
   }, [native, readPerm]);
   // A locked switch answers a tap with the reason (kit.tsx Switch: a locked
   // switch with no onLocked sat there dead, audit 2026-09-29).
-  const sayDenied = () => showToast({ message: "Notifications Are Off for JARVIS in iOS Settings · Turn Them on There" });
+  const sayDenied = () => showToast({ message: "Notifications Are Off for HAiGEN in iOS Settings · Turn Them on There" });
   // WEB PUSH (2026-09-20, Dave's go through Clemenza). The web half of this
   // page: one master switch behind a real tap, gated on a Home Screen launch
   // and iOS 16.4, with a sentence for every state, and a test row. It is all
@@ -160,7 +160,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
     const p: Promise<string> = web === "on" ? disableWebPush(deps).then((ok) => (ok ? "off" : "failed")) : enableWebPush(deps);
     void p.then((r) => {
       setWebBusy(false);
-      if (r === "denied") showToast({ message: "Notifications Are Blocked for JARVIS · Allow Them in Your Phone or Browser Settings" });
+      if (r === "denied") showToast({ message: "Notifications Are Blocked for HAiGEN · Allow Them in Your Phone or Browser Settings" });
       else if (r === "dismissed") showToast({ message: "Not Allowed Yet · Turn It on Whenever You Are Ready" });
       else if (r === "no-key") showToast({ message: "The Server Has No Push Key Yet" });
       else if (r === "failed") showToast({ message: "Could Not Change Alerts on This Phone · Try Again" });
@@ -187,7 +187,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
     setTesting(true);
     const r = await sendTestReminder();
     setTesting(false);
-    showToast({ message: r === "sent" ? `Test Reminder in ${TEST_REMINDER_DELAY_S} Seconds · Lock the Phone to See It` : r === "denied" ? "Notifications Are Off for JARVIS in iOS Settings" : "Test Reminders Need the Phone App" });
+    showToast({ message: r === "sent" ? `Test Reminder in ${TEST_REMINDER_DELAY_S} Seconds · Lock the Phone to See It` : r === "denied" ? "Notifications Are Off for HAiGEN in iOS Settings" : "Test Reminders Need the Phone App" });
   };
   return (
     <div className="screen ruled">
@@ -257,7 +257,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
       {native && (
         <Foot>
           {denied
-            ? "Notifications are off for JARVIS in iOS Settings, so check-ins, the rest timer and event alerts wait until you turn them on there"
+            ? "Notifications are off for HAiGEN in iOS Settings, so check-ins, the rest timer and event alerts wait until you turn them on there"
             : perm === "prompt"
               // Asked for the first time by turning a switch on, which is what
               // S1-03 moved here. Saying so beats promising alerts that are

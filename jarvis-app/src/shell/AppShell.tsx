@@ -1,3 +1,4 @@
+import HomeTalk from "../today/HomeTalk";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { watchScreenEntrances } from "../shared/screenEntrance";
 import { lazyWithRecovery } from "./chunkRecovery";
@@ -124,6 +125,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const tabWarn = connStatus.answer && bannerModels(connStatus.answer.accounts, incidents.ledger).length > 0 ? ["messages"] : [];
 
   const [tabKeys, setTabKeys] = useState<string[]>(DEFAULT_TABS);
+  const [fullDay, setFullDay] = useState(false);
   const [active, setActive] = useState<string>("today");
   // AN AREA OPENED FROM LIFE IS LIFE'S PAGE (Dave 2026-10-05, the round-2 review: on Health, Work or Family reached from Life's
   // Areas list the bar lit More and left Life grey). The page itself is Brain's CategoryDetail, so `active` is "brain", which is
@@ -670,6 +672,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     return watchScreenEntrances(scroller.current, () => activeRef.current);
   }, [ready]);
   const showTabBar = active === "notes" ? notesChrome : !sessionOpen;
+  const home = active === "today" && !fullDay && showTabBar;
   const showCapture = showTabBar && active !== "chat";
 
   // The boot splash (index.html) stays up until the shell is actually ready,
@@ -736,7 +739,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         Brain never reviewed. Keyed on the local day, mounted where the mail
         pump is, for the same reason. */}
     <BrainPump dayKey={dayKey} />
-    <div className="app-shell">
+    <div className={"app-shell" + (home ? " quiet-shell" : "")}>
       <div className="app-scroll" ref={scroller}>
         {/* key remounts the flow per tab; no transition class: tab switches
             are instant, like native iOS (RDB, Dave 2026-07-29) */}
@@ -756,7 +759,10 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
             every once-per-open job (the sweep, the autopay roll, the spot,
             the Day Loop draft, Fresh Start, the mail dismissals) runs for
             the new day instead of yesterday's. See shell/useDayKey.ts. */}
-        {active === "today" && <TodayFlow onReviewChat={() => jump(() => setActive("chat"))} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => jump(() => goLife("tasks"))} onGoTasksAll={() => jump(() => { goLife("tasks"); taskFilterIntent.fire("all"); })} onGoTasksOverdue={() => jump(() => { goLife("tasks"); taskFilterIntent.fire("overdue"); })} onSearch={() => setSearchOpen(true)} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
+        {active === "today" && <TodayFlow home={home ? {
+          full: () => { setFullDay(true); if (scroller.current) scroller.current.scrollTop = 0; },
+          focus: openFocus, visit: k => jump(() => { if (k === "aihub") { brainIntent.fire("aihub"); setActive("brain"); return; } if (k === "more") setMoreRoute(null); setActive(k); }),
+        } : undefined} onReviewChat={() => jump(() => setActive("chat"))} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => jump(() => goLife("tasks"))} onGoTasksAll={() => jump(() => { goLife("tasks"); taskFilterIntent.fire("all"); })} onGoTasksOverdue={() => jump(() => { goLife("tasks"); taskFilterIntent.fire("overdue"); })} onSearch={() => setSearchOpen(true)} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
           /* UP-MIND-24 (2026-09-05): the meeting line's two taps. Both go to
              screens that already answer the question: the person's own card
              for what is open, and Chat for what you told them. */
@@ -813,10 +819,12 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
           down while a workout session is open (Dave 2026-09-26): the session
           owns the bottom edge (§AB R8), and the pill floated over its set list. */}
       {!sessionOpen && <ReturnPill />}
-      {showCapture && (
+      {home && <HomeTalk key={session?.user.id} mic={() => openCapture("voice")}
+        send={text => jump(() => { chatQuestionIntent.fire(text); setActive("chat"); })} />}
+      {showCapture && !home && (
         <VoiceBar screen={active} onTap={() => openCapture("type")} onMic={() => openCapture("voice")} onSearch={() => setSearchOpen(true)} onWhatNow={openFocus} />
       )}
-      {showTabBar && (
+      {showTabBar && !home && (
         <>
           {/* BROWSER-F-12 moved VoiceBar out to showCapture above, so Chat's
               own composer is the only field on that screen. The tab bar is not
@@ -838,6 +846,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
             // in the composer) keep their old behaviour: nothing nests inside
             // them that a tab tap needs to pop.
             if (k === active && k !== "today" && k !== "chat") setRootNonce((n) => n + 1);
+            setFullDay(false);
             setActive(k);
           }} />
         </>

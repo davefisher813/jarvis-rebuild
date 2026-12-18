@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>JARVIS</string>
+        <string>HAiGEN</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -29,7 +29,7 @@
 	     failed silently on every phone. Says what it is for and what it
 	     stores: a coarse fix, kept on the device. -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>JARVIS uses your approximate location to put one weather line on your day. It is stored on this device only.</string>
+	<string>HAiGEN uses your approximate location to put one weather line on your day. It is stored on this device only.</string>
 	<!-- UP-LAUNCH-03 (2026-09-05): four image inputs offer Take Photo
 	     (shared/usePickFile.tsx, and the schedule, program, gym and document
 	     upload flows that open it). iOS terminates an app that reaches the
@@ -45,11 +45,11 @@
 	     requires the strings to exist before any build that will, and App Review
 	     reads them. They say what the microphone is for and what is kept. -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>JARVIS listens only while you hold the microphone to capture a task, a note or an answer by voice. The audio is turned into text and is not stored.</string>
+	<string>HAiGEN listens only while you hold the microphone to capture a task, a note or an answer by voice. The audio is turned into text and is not stored.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>JARVIS turns what you say into text so you can add things by voice. Speech is used only while you are dictating and is not kept.</string>
+	<string>HAiGEN turns what you say into text so you can add things by voice. Speech is used only while you are dictating and is not kept.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>JARVIS uses the camera only when you choose Take Photo to read a schedule, a program or a document. Photos stay in your JARVIS account.</string>
+	<string>HAiGEN uses the camera only when you choose Take Photo to read a schedule, a program or a document. Photos stay in your HAiGEN account.</string>
 	<!-- UP-LAUNCH-12 (2026-09-05): the URL schemes this app answers to.
 	     `jarvis` is ours: the widget and shortcut deep links the native seven
 	     stages already assume it, and the Supabase magic link lands on it.

@@ -145,7 +145,7 @@ export interface OutcomeCopy {
 export function wrongAccountCopy(selected: string, intended: string): OutcomeCopy {
   return {
     title: "That's a Different Google Account",
-    lines: [`You selected ${selected}.`, `JARVIS is reconnecting ${intended}.`],
+    lines: [`You selected ${selected}.`, `HAiGEN is reconnecting ${intended}.`],
     actions: ["retry", "not_now"],
   };
 }
@@ -155,8 +155,8 @@ export function needsStepCopy(again: boolean): OutcomeCopy {
   return {
     title: "Reconnect Needs One More Step",
     lines: again
-      ? ["Google still did not return a way to renew.", "Remove JARVIS in your Google permissions, then reconnect."]
-      : ["Google allowed access now.", "JARVIS cannot renew it automatically."],
+      ? ["Google still did not return a way to renew.", "Remove HAiGEN in your Google permissions, then reconnect."]
+      : ["Google allowed access now.", "HAiGEN cannot renew it automatically."],
     actions: again ? ["permissions", "not_now"] : ["finish", "not_now"],
   };
 }
@@ -164,10 +164,10 @@ export function needsStepCopy(again: boolean): OutcomeCopy {
 export const GOOGLE_PERMISSIONS_URL = "https://myaccount.google.com/permissions";
 
 export function scopeMissingCopy(): OutcomeCopy {
-  return { title: "Mail Permission Was Not Granted", lines: ["Reconnect and allow JARVIS to read and send mail."], actions: ["retry", "not_now"] };
+  return { title: "Mail Permission Was Not Granted", lines: ["Reconnect and allow HAiGEN to read and send mail."], actions: ["retry", "not_now"] };
 }
 export function unverifiedCopy(): OutcomeCopy {
-  return { title: "Couldn't Confirm the Connection", lines: ["Google signed in, but JARVIS could not read the mailbox yet.", "Nothing was changed."], actions: ["retry", "not_now"] };
+  return { title: "Couldn't Confirm the Connection", lines: ["Google signed in, but HAiGEN could not read the mailbox yet.", "Nothing was changed."], actions: ["retry", "not_now"] };
 }
 /** Google's own reason, as it gave it. */
 export function deniedCopy(reason: string): OutcomeCopy {

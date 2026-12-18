@@ -69,9 +69,9 @@ export default function ReminderSettingsSheet({ initial, native, permission, tes
         {native && onTest && !denied && <Row tone="red" glyph={<Bell className="ic" />} label={testing ? "Sending" : "Send a Test Reminder"} meta="Arrives in 10 Seconds" onClick={testing ? undefined : onTest} chev />}
         <Note>
           {!native
-            ? "Alerts Need the Phone App · On the Web Reminders Show Inside JARVIS Only"
+            ? "Alerts Need the Phone App · On the Web Reminders Show Inside HAiGEN Only"
             : denied
-              ? "Notifications Are Off for JARVIS in iOS Settings · Turn Them on There and Nothing Here Has to Change"
+              ? "Notifications Are Off for HAiGEN in iOS Settings · Turn Them on There and Nothing Here Has to Change"
               : permission === "prompt"
                 ? "iOS Will Ask to Allow Notifications the First Time a Reminder Is Set"
                 : "Reminders Arrive on This Phone"}

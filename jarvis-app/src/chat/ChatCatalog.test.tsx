@@ -53,7 +53,7 @@ describe("Chat catalog", () => {
     const empty = document.querySelector(".empty-state.chat-empty")!;
     expect(empty).toBeTruthy();
     expect(empty.querySelector(".empty-icon .ic"), "a glyph").toBeTruthy();
-    expect(empty.querySelector(".empty-title")!.textContent).toBe("Ask JARVIS Anything");
+    expect(empty.querySelector(".empty-title")!.textContent).toBe("Ask HAiGEN Anything");
     expect(empty.querySelector(".empty-sub")!.textContent).not.toMatch(/\. [A-Z]/);
     // Full-width rows in a column, never a scrolling chip row that clips the last one.
     const list = empty.querySelector(".chat-starter-list")!;

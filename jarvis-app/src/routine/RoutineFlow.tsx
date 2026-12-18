@@ -307,7 +307,7 @@ export default function RoutineFlow({ onBack, focusId, onFocusConsumed }: { onBa
         <Row label="Wake Up"><input type="time" className="set-field set-field-well set-field-time" aria-label="Wake up" value={toHHMM(data.wakeMin)} disabled={!loaded} onChange={(e) => { const v = minutesOf(e.target.value); if (v != null) set({ wakeMin: v }); }} /></Row>
         <Row label="Sleep"><input type="time" className="set-field set-field-well set-field-time" aria-label="Sleep" value={toHHMM(data.sleepMin)} disabled={!loaded} onChange={(e) => { const v = minutesOf(e.target.value); if (v != null) set({ sleepMin: v }); }} /></Row>
       </Card>
-      {overnight && <Foot>Overnight · JARVIS Plans the Day</Foot>}
+      {overnight && <Foot>Overnight · HAiGEN Plans the Day</Foot>}
 
       <Head label="Work Hours" />
       <Card>

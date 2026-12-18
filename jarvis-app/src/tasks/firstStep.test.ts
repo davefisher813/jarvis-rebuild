@@ -7,7 +7,7 @@ import { firstStepPrompt, parseFirstStep } from "./firstStep";
 describe("firstStepPrompt", () => {
   it("always carries the JARVIS voice, which is what it used to be missing", () => {
     const { system } = firstStepPrompt("Call the accountant", "task");
-    expect(system).toContain("You are JARVIS");
+    expect(system).toContain("You are HAiGEN");
     expect(system).toContain("Never use em dashes");
     expect(system).toContain("Never guilt or shame");
   });
@@ -28,9 +28,9 @@ describe("firstStepPrompt", () => {
   });
 
   it("includes the person's identity context when there is any", () => {
-    const { system } = firstStepPrompt("Call the accountant", "task", "Goals: Ship JARVIS\nValues: build things that last");
+    const { system } = firstStepPrompt("Call the accountant", "task", "Goals: Ship HAiGEN\nValues: build things that last");
     expect(system).toContain("About this person:");
-    expect(system).toContain("Ship JARVIS");
+    expect(system).toContain("Ship HAiGEN");
     expect(system).toContain("build things that last");
   });
 

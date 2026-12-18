@@ -201,7 +201,7 @@ export default function FocusScreen({
             <div className="card pad focus-card">
               {/* THE KICKER (issue 108): the app's own eyebrow over the facts line, which is where "Due Today" is. The
                   card's own rule (.card.pad > .eyebrow) gives it its air; CSS makes it caps. */}
-              <div className="eyebrow">Jarvis</div>
+              <div className="eyebrow">HAiGEN</div>
               {(face.areaName || face.reasons.length > 0) && (
                 <div className="facts">
                   {face.areaName && <span className="fact cat"><span className={"cd cat-bg-" + face.areaSlot} />{face.areaName}</span>}

@@ -75,7 +75,7 @@ export default function FeedbackSheet({ token, build, template, onClose }: {
         </Group>
       )}
       {/* One note, fragments joined by a dot (2026-10-05, the catalog gate): it was two sentences. */}
-      <Note>This goes straight to the person who builds JARVIS · It carries the build number and the kind of device, and nothing else from your account</Note>
+      <Note>This goes straight to the person who builds HAiGEN · It carries the build number and the kind of device, and nothing else from your account</Note>
     </FormSheet>
   );
 }

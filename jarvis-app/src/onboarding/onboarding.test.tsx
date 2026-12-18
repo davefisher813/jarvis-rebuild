@@ -25,7 +25,7 @@ describe("OnboardingFlow", () => {
     const onFinish = setup();
 
     // intro
-    expect(screen.getByText("Tell Jarvis what you need")).toBeInTheDocument();
+    expect(screen.getByText("Tell HAiGEN what you need")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Begin"));
 
     // name
@@ -34,7 +34,7 @@ describe("OnboardingFlow", () => {
     fireEvent.click(screen.getByLabelText("Send"));
 
     // template
-    expect(screen.getByText(/How will you use JARVIS/)).toBeInTheDocument();
+    expect(screen.getByText(/How will you use HAiGEN/)).toBeInTheDocument();
     fireEvent.click(screen.getByText("Personal"));
 
     // categories (defaults seeded into the step)
@@ -332,7 +332,7 @@ describe("OnboardingFlow", () => {
       expect(screen.getByDisplayValue("Clients")).toBeInTheDocument();
 
       fireEvent.click(screen.getByText("Previous"));
-      expect(screen.getByText(/How will you use JARVIS/)).toBeInTheDocument();
+      expect(screen.getByText(/How will you use HAiGEN/)).toBeInTheDocument();
       fireEvent.click(screen.getByText("Student"));
 
       // The student areas, not the business ones.

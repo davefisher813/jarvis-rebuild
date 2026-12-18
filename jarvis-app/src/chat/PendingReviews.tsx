@@ -24,6 +24,6 @@ export default function PendingReviews({ open }: { open: () => void }) {
   const count = store?.list().filter(p => p.state === "open" && store.allowed(p)).length;
   if (!count) return null;
   return <div className="pad-x"><button type="button" className="btn btn-secondary btn-block" onClick={open}>
-    Review Jarvis Changes ({count})
+    Review HAiGEN Changes ({count})
   </button></div>;
 }

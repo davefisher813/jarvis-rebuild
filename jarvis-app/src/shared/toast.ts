@@ -11,7 +11,7 @@
 // hand edit, lands on the same answer.
 import { onScreenChange } from "./screenChange";
 
-export interface ToastState { message: string; actionLabel?: string; onAction?: () => void }
+export interface ToastState { operationId?: string; message: string; actionLabel?: string; onAction?: () => void }
 type Sub = (t: ToastState | null) => void;
 
 let current: ToastState | null = null;
@@ -71,6 +71,12 @@ export function showToast(t: ToastState, ms = hasAction(t) ? UNDO_TOAST_MS : TOA
   if (timer) clearTimeout(timer);
   timer = setTimeout(hideToast, ms);
 }
+/** A reversal from Handled retires its matching banner, never an unrelated Undo. */
+export function retireOperation(id: string): void {
+  held = held.filter(h => h.t.operationId !== id);
+  if (current?.operationId === id) hideToast();
+}
+
 export function hideToast(): void {
   current = null;
   if (timer) clearTimeout(timer);

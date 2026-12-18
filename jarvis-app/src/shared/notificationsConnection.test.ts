@@ -41,7 +41,7 @@ describe("the connection incident notification", () => {
 
   it("carries the incident ID and nothing about the mail: no address, subject, recipient or text", () => {
     const one = connectionNoticeText({ incidentIds: ["JC-0A1B2C3D"], kind: "auth" });
-    expect(one).toEqual({ title: "Gmail Needs Reconnecting", body: "Incident JC-0A1B2C3D · Tap to Open JARVIS" });
+    expect(one).toEqual({ title: "Gmail Needs Reconnecting", body: "Incident JC-0A1B2C3D · Tap to Open HAiGEN" });
     expect(JSON.stringify(one)).not.toMatch(/@/);
     const two = connectionNoticeText({ incidentIds: ["JC-AAAAAAAA", "JC-BBBBBBBB"], kind: "auth" });
     expect(two.body).toBe("2 Accounts · Incidents JC-AAAAAAAA, JC-BBBBBBBB");

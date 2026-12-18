@@ -60,7 +60,7 @@ describe("SignIn legal links", () => {
     // SHELL-F-26 (2026-09-05): the back button used to say "About", a screen
     // nobody who is signing in has ever seen.
     fireEvent.click(screen.getByText("Sign In"));
-    expect(screen.getByText("Welcome to JARVIS")).toBeInTheDocument();
+    expect(screen.getByText("Welcome to HAiGEN")).toBeInTheDocument();
   });
 
   it("Privacy Policy opens the real Privacy Policy screen", () => {
@@ -141,7 +141,7 @@ describe("SignIn: Apple and the magic link", () => {
     appleEnabled = false;
     render(<SignIn />);
     expect(screen.queryByText("Continue with Apple")).toBeNull();
-    expect(screen.queryByText(/If you already have a JARVIS account, continue with email/)).toBeNull();
+    expect(screen.queryByText(/If you already have a HAiGEN account, continue with email/)).toBeNull();
     // Email is the way in, and it leads.
     const email = screen.getByText("Continue with Email").closest("button")!;
     expect(email).toBeInTheDocument();

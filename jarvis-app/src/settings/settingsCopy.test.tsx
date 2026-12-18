@@ -112,7 +112,7 @@ describe("item 5: Notifications foot and switch names", () => {
 
   it("the note for a browser that is not on the Home Screen is the whole instruction, in one node, and says only the steps", async () => {
     // The copy itself is whole in source.
-    expect(webNote("not-standalone")).toMatch(/then open JARVIS from there$/);
+    expect(webNote("not-standalone")).toMatch(/then open HAiGEN from there$/);
     expect(webNote("not-standalone").length).toBeLessThan(100);
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
     vi.spyOn(webPush, "currentStatus").mockResolvedValue("not-standalone");
@@ -210,7 +210,7 @@ describe("no Settings sentence is split across text nodes", () => {
   it("Learning Lab detector sentences render as one node per line", async () => {
     const { default: LearningLabPage } = await import("./LearningLabPage");
     const { container } = render(<LearningLabPage onBack={() => {}} />);
-    await screen.findByText("What JARVIS Is Watching");
+    await screen.findByText("What HAiGEN Is Watching");
     const whys = [...container.querySelectorAll(".rdy-why")];
     expect(whys.length).toBeGreaterThanOrEqual(10);
     for (const w of whys) expectOneNode(w, w.textContent!);

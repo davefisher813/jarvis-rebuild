@@ -69,7 +69,7 @@ describe("the worker shows every push", () => {
     await settle();
     expect(showNotification).toHaveBeenCalledTimes(1);
     const [title, opts] = showNotification.mock.calls[0] as unknown as [string, { body: string; data: { url: string } }];
-    expect(title).toBe("JARVIS");
+    expect(title).toBe("HAiGEN");
     expect(opts.body.length).toBeGreaterThan(0);
     expect(opts.data.url).toBe("/");
   });
@@ -80,7 +80,7 @@ describe("the worker shows every push", () => {
     listeners.get("push")!({ data: null, waitUntil: (p: Promise<unknown>) => { waits.push(p); } });
     await Promise.all(waits);
     expect(showNotification).toHaveBeenCalledTimes(1);
-    expect((showNotification.mock.calls[0] as unknown as [string])[0]).toBe("JARVIS");
+    expect((showNotification.mock.calls[0] as unknown as [string])[0]).toBe("HAiGEN");
   });
 
   it("a tap opens the app at the payload's url when no window is open", async () => {

@@ -380,7 +380,7 @@ export default function PersonDetail({
       {hasAttrs && (
         <div className="pad-x"><div className="card list-card-ruled">
           <KV label="Birthday" value={birthday} onEdit={onEdit} />
-          <KV label="JARVIS Writes" value={writeStyle} onEdit={onEdit} />
+          <KV label="HAiGEN Writes" value={writeStyle} onEdit={onEdit} />
           <KV label="Areas" value={categoryNames.length > 0 ? categoryNames.join(", ") : undefined} onEdit={onEdit} />
           {/* UP-ATH-07: the one person Say It to Someone reaches. It sat
               under the name as a second grey beside the relationship (§AK),

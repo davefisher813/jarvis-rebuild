@@ -68,7 +68,7 @@ export const PRIVACY: LegalDoc = {
   title: "Privacy Policy",
   updated: "September 5, 2026",
   intro: [
-    { kind: "p", runs: ["JARVIS is a personal productivity app. This policy explains what we collect, why, and what we never do with it. The short version: your data exists to run your app, and for nothing else."] },
+    { kind: "p", runs: ["HAiGEN is a personal productivity app. This policy explains what we collect, why, and what we never do with it. The short version: your data exists to run your app, and for nothing else."] },
   ],
   sections: [
     {
@@ -88,7 +88,7 @@ export const PRIVACY: LegalDoc = {
     {
       heading: "Google Account Data",
       blocks: [
-        { kind: "p", runs: ["Optional. If you choose to connect Gmail or Google Calendar, JARVIS accesses that data solely to show your email and events inside the app. JARVIS's use of information received from Google APIs adheres to the ", { a: "Google API Services User Data Policy", href: "https://developers.google.com/terms/api-services-user-data-policy" }, ", including the Limited Use requirements. Access tokens are held in memory only. The refresh token that lets the app reconnect is encrypted and stored on our server, and it is revoked with Google when you disconnect or delete your account. You can disconnect at any time."] },
+        { kind: "p", runs: ["Optional. If you choose to connect Gmail or Google Calendar, HAiGEN accesses that data solely to show your email and events inside the app. HAiGEN's use of information received from Google APIs adheres to the ", { a: "Google API Services User Data Policy", href: "https://developers.google.com/terms/api-services-user-data-policy" }, ", including the Limited Use requirements. Access tokens are held in memory only. The refresh token that lets the app reconnect is encrypted and stored on our server, and it is revoked with Google when you disconnect or delete your account. You can disconnect at any time."] },
       ],
     },
     {
@@ -122,9 +122,9 @@ export const PRIVACY: LegalDoc = {
       ],
     },
     {
-      heading: "Conversations with JARVIS",
+      heading: "Conversations with HAiGEN",
       blocks: [
-        { kind: "p", runs: ["Your conversations with JARVIS are stored in your account so the assistant can keep context. You can delete your entire chat history at any time in Settings. Deleted history is removed from our systems and is not used afterward."] },
+        { kind: "p", runs: ["Your conversations with HAiGEN are stored in your account so the assistant can keep context. You can delete your entire chat history at any time in Settings. Deleted history is removed from our systems and is not used afterward."] },
       ],
     },
     {
@@ -136,7 +136,7 @@ export const PRIVACY: LegalDoc = {
     {
       heading: "Email Open Receipts",
       blocks: [
-        { kind: "p", runs: ["When enabled in Settings, mail you send through JARVIS includes an invisible image that reports back when the message is first displayed. Only an anonymous identifier and a timestamp are stored; never the recipient, subject, or content. You can turn this off any time under Settings, Connections."] },
+        { kind: "p", runs: ["When enabled in Settings, mail you send through HAiGEN includes an invisible image that reports back when the message is first displayed. Only an anonymous identifier and a timestamp are stored; never the recipient, subject, or content. You can turn this off any time under Settings, Connections."] },
       ],
     },
     {
@@ -160,7 +160,7 @@ export const PRIVACY: LegalDoc = {
     {
       heading: "Children and Teens",
       blocks: [
-        { kind: "p", runs: ["JARVIS is not directed at children under 13, and we do not knowingly collect data from them. If you are between 13 and 17, use JARVIS with a parent's or guardian's permission. A parent or guardian can email us to have a teen's account and data deleted."] },
+        { kind: "p", runs: ["HAiGEN is not directed at children under 13, and we do not knowingly collect data from them. If you are between 13 and 17, use HAiGEN with a parent's or guardian's permission. A parent or guardian can email us to have a teen's account and data deleted."] },
       ],
     },
     {
@@ -183,13 +183,13 @@ export const TERMS: LegalDoc = {
   title: "Terms of Service",
   updated: "September 5, 2026",
   intro: [
-    { kind: "p", runs: ["These terms are a plain-language agreement between you and JARVIS (\"we\"). By creating an account or using the app, you agree to them."] },
+    { kind: "p", runs: ["These terms are a plain-language agreement between you and HAiGEN (\"we\"). By creating an account or using the app, you agree to them."] },
   ],
   sections: [
     {
       heading: "The Service",
       blocks: [
-        { kind: "p", runs: ["JARVIS is a personal productivity app: tasks, schedule, notes, and related features, with optional AI assistance. We work to keep it available and improving, but it is provided \"as is\", without warranties, and features may change."] },
+        { kind: "p", runs: ["HAiGEN is a personal productivity app: tasks, schedule, notes, and related features, with optional AI assistance. We work to keep it available and improving, but it is provided \"as is\", without warranties, and features may change."] },
       ],
     },
     {
@@ -201,7 +201,7 @@ export const TERMS: LegalDoc = {
     {
       heading: "Your Content",
       blocks: [
-        { kind: "p", runs: ["Everything you create in JARVIS remains yours. You grant us only the limited license needed to store, process, and display it back to you, which is what makes the app function. We claim no other rights to it."] },
+        { kind: "p", runs: ["Everything you create in HAiGEN remains yours. You grant us only the limited license needed to store, process, and display it back to you, which is what makes the app function. We claim no other rights to it."] },
       ],
     },
     {
@@ -214,7 +214,7 @@ export const TERMS: LegalDoc = {
     {
       heading: "AI Features",
       blocks: [
-        { kind: "p", runs: ["AI-generated suggestions (like a proposed day plan) are assistance, not professional advice. They can be wrong. Review them before relying on them, and never treat anything JARVIS says as medical, legal or financial advice."] },
+        { kind: "p", runs: ["AI-generated suggestions (like a proposed day plan) are assistance, not professional advice. They can be wrong. Review them before relying on them, and never treat anything HAiGEN says as medical, legal or financial advice."] },
       ],
     },
     {
@@ -226,7 +226,7 @@ export const TERMS: LegalDoc = {
     {
       heading: "Ending Things",
       blocks: [
-        { kind: "p", runs: ["You can stop using JARVIS at any time, and Settings, Account, Delete Account ends it immediately and erases your data. We may terminate accounts that violate these terms."] },
+        { kind: "p", runs: ["You can stop using HAiGEN at any time, and Settings, Account, Delete Account ends it immediately and erases your data. We may terminate accounts that violate these terms."] },
       ],
     },
     {
@@ -248,7 +248,7 @@ export const SUPPORT: LegalDoc = {
   slug: "support",
   title: "Support",
   intro: [
-    { kind: "p", runs: ["Need help with JARVIS? You're in the right place."] },
+    { kind: "p", runs: ["Need help with HAiGEN? You're in the right place."] },
   ],
   sections: [
     {

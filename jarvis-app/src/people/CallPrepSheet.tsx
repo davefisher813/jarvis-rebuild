@@ -114,7 +114,7 @@ export default function CallPrepSheet({
             <div className="row"><div className="row-stack"><div className="eyebrow">Relationship</div><div className="conn-meta">{relationship}</div></div></div>
           )}
           {writeStyle && (
-            <div className="row"><div className="row-stack"><div className="eyebrow">JARVIS Writes</div><div className="conn-meta">{writeStyle}</div></div></div>
+            <div className="row"><div className="row-stack"><div className="eyebrow">HAiGEN Writes</div><div className="conn-meta">{writeStyle}</div></div></div>
           )}
           {notes && (
             <div className="row"><div className="row-stack"><div className="eyebrow">Notes</div><div className="conn-meta">{notes}</div></div></div>

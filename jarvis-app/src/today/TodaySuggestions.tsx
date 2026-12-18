@@ -333,9 +333,9 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
     haptics.success();
     showToast({
       message: landed === "created"
-        ? (replaced ? "JARVIS Will Remember That · It Replaced What It Thought Before" : "JARVIS Will Remember That")
-        : landed === "refreshed" ? "JARVIS Already Knew · Receipts Updated"
-          : "The Brain Is Full · Prune It in What JARVIS Knows",
+        ? (replaced ? "HAiGEN Will Remember That · It Replaced What It Thought Before" : "HAiGEN Will Remember That")
+        : landed === "refreshed" ? "HAiGEN Already Knew · Receipts Updated"
+          : "The Brain Is Full · Prune It in What HAiGEN Knows",
     });
     dismissPattern("brain-" + m.derivation, today);
     setMoments((cur) => cur.filter((x) => x.derivation !== m.derivation));
@@ -371,7 +371,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
       const stale = pattern.stale;
       if (!(await attemptWrite(async () => { await strandsSvc?.confirm(stale, today); }))) return;
       haptics.success();
-      showToast({ message: "Confirmed · JARVIS Will Keep Leaning on It" });
+      showToast({ message: "Confirmed · HAiGEN Will Keep Leaning on It" });
     } else if (pattern.routineBlock) {
       const block = pattern.routineBlock;
       const ok = await attemptWrite(async () => {
@@ -415,7 +415,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
         if (r && r !== "full") {
           landed = true;
           haptics.success();
-          showToast({ message: r === "created" ? "JARVIS Will Remember That" : "JARVIS Already Knew · Receipts Updated" });
+          showToast({ message: r === "created" ? "HAiGEN Will Remember That" : "HAiGEN Already Knew · Receipts Updated" });
         }
       }
       if (!landed) {
@@ -574,7 +574,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
              (NoticeCard's own note, 2026-08-25 "mail stays"), for the same
              reason: content this card cannot promise will fit. And the
              uniform ruling was about the TODAY STREAM looking like three
-             different components; this component renders only on What JARVIS
+             different components; this component renders only on What HAiGEN
              Knows (pinned by laws.test.ts:1551), in a list of at most three
              cards that are all the same kind, so nothing here is being made
              uneven against a neighbour of another sort. */

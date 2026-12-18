@@ -99,7 +99,7 @@ self.addEventListener("fetch", (e) => {
       const late = await net;
       if (late) return late;
       return new Response(
-        "<!doctype html><meta charset=utf-8><title>Offline</title><body style='background:#000;color:#fff;font-family:-apple-system,sans-serif;padding:2rem'>You're offline. Reconnect and reopen JARVIS.</body>",
+        "<!doctype html><meta charset=utf-8><title>Offline</title><body style='background:#000;color:#fff;font-family:-apple-system,sans-serif;padding:2rem'>You're offline. Reconnect and reopen HAiGEN.</body>",
         { headers: { "Content-Type": "text/html" } },
       );
     })());
@@ -148,12 +148,12 @@ self.addEventListener("fetch", (e) => {
 // So EVERY push shows a notification. A payload the server built (see
 // pushService.sendToAll in the backend: title, body, tag, url, icon, badge,
 // actions) is shown as sent; a payload that cannot be parsed still shows a
-// generic JARVIS alert rather than being dropped.
+// generic HAiGEN alert rather than being dropped.
 self.addEventListener("push", (e) => {
   let data = null;
   try { data = e.data ? e.data.json() : null; } catch (_) { data = null; }
   const str = (v, fallback) => (typeof v === "string" && v ? v : fallback);
-  const title = str(data && data.title, "JARVIS");
+  const title = str(data && data.title, "HAiGEN");
   const body = data ? str(data.body, "") : "You have a new alert";
   const opts = {
     body,

@@ -50,7 +50,7 @@ describe("the legal screens", () => {
   // the same failure in the other direction.
   it("keep the app-specific disclosures the published policy has no room for", () => {
     const { container } = render(<PrivacyPage onBack={() => {}} />);
-    for (const heading of ["Files You Upload", "Conversations with JARVIS", "Documents You Upload for Extraction", "Email Open Receipts"]) {
+    for (const heading of ["Files You Upload", "Conversations with HAiGEN", "Documents You Upload for Extraction", "Email Open Receipts"]) {
       expect(container.textContent).toContain(heading);
     }
   });

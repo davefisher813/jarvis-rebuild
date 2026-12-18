@@ -31,9 +31,9 @@ export interface BrainDocMeta {
 }
 
 export const BRAIN_DOCS: BrainDocMeta[] = [
-  { topic: "philosophy", title: "Life Philosophy", placeholder: "Worldview, Drives, and Principles", emptyTitle: "Your Philosophy Starts Here", emptyLine: "How You See Life and Work Shapes How JARVIS Thinks", tone: "cat-fg-purple" },
-  { topic: "writing", title: "How You Write", placeholder: "Tone, Style, and Words You Use and Avoid", emptyTitle: "Teach JARVIS Your Voice", emptyLine: "Your Voice, in Your Own Words, Shapes Every Draft", tone: "cat-fg-purple" },
-  { topic: "values", title: "Values", placeholder: "What Matters and What to Protect", emptyTitle: "Say What Matters", emptyLine: "What Matters to You Guides What JARVIS Does", tone: "cat-fg-purple" },
+  { topic: "philosophy", title: "Life Philosophy", placeholder: "Worldview, Drives, and Principles", emptyTitle: "Your Philosophy Starts Here", emptyLine: "How You See Life and Work Shapes How HAiGEN Thinks", tone: "cat-fg-purple" },
+  { topic: "writing", title: "How You Write", placeholder: "Tone, Style, and Words You Use and Avoid", emptyTitle: "Teach HAiGEN Your Voice", emptyLine: "Your Voice, in Your Own Words, Shapes Every Draft", tone: "cat-fg-purple" },
+  { topic: "values", title: "Values", placeholder: "What Matters and What to Protect", emptyTitle: "Say What Matters", emptyLine: "What Matters to You Guides What HAiGEN Does", tone: "cat-fg-purple" },
 ];
 
 export const docMeta = (topic: string): BrainDocMeta | undefined => BRAIN_DOCS.find((d) => d.topic === topic);

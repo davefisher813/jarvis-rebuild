@@ -614,7 +614,7 @@ export default function HealthFlow({
       // HMN-F-22 (2026-09-05): with no AI service this returned null, which
       // is a blank screen with no way back, on a stack whose only exit is
       // the Back button it did not draw.
-      if (!ai) return <NothingHere title="The Season Feed Isn't On" sub="Reading a schedule out of a photo needs JARVIS's AI turned on" onBack={onExit} backLabel={backLabel} />;
+      if (!ai) return <NothingHere title="The Season Feed Isn't On" sub="Reading a schedule out of a photo needs HAiGEN's AI turned on" onBack={onExit} backLabel={backLabel} />;
       return (
         <SeasonFeedScreen
           ai={ai}

@@ -30,7 +30,7 @@ const recent = (n: number, over: Partial<WindowRow>): WindowRow[] =>
 const strand = (derivation: DerivationKey): Strand => ({
   id: "s-" + derivation,
   data: {
-    text: "Something JARVIS already believes", category: "energy", source: "watched",
+    text: "Something HAiGEN already believes", category: "energy", source: "watched",
     strength: "influence", status: "active", createdAt: "2026-08-01",
     lastConfirmed: "2026-08-20", derivation,
   },
@@ -172,7 +172,7 @@ describe("the count is met and the second condition is not: the reading Dave was
     const people: DerivePerson[] = [{ id: "p1", name: "Marco", label: "Work" }];
     const r = pick(readiness([], [], people, NOW), "gone_quiet");
     expect(r.have).toBe(0);
-    expect(r.detail).toContain("a last contact JARVIS knows");
+    expect(r.detail).toContain("a last contact HAiGEN knows");
   });
 });
 

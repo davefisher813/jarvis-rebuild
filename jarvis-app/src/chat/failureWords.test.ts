@@ -51,7 +51,7 @@ describe("chatFailure: typed causes", () => {
 describe("chatFailure: untyped failures", () => {
   it("a dropped connection is a connection problem, in Chrome's words and Safari's", () => {
     for (const m of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource.", "The network connection was lost."]) {
-      expect(chatFailure(new TypeError(m)), m).toEqual({ text: "Couldn't reach JARVIS · Check your connection, then try again", retryable: true });
+      expect(chatFailure(new TypeError(m)), m).toEqual({ text: "Couldn't reach HAiGEN · Check your connection, then try again", retryable: true });
     }
   });
 

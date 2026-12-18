@@ -158,7 +158,7 @@ export default function PersonSheet({
         {ownWords && (
           <FieldRow tone="purple" glyph={<PeopleGlyph />} label="In Your Words" value={relationship} onChange={setRelationship} placeholder="Attorney, Neighbour, Mentor" ariaLabel="Who they are to you, in your words" />
         )}
-        <MenuRow tone="indigo" glyph={<PenLine className="ic" />} label="JARVIS Writes" value={register ?? ""} ariaLabel="How JARVIS writes to them"
+        <MenuRow tone="indigo" glyph={<PenLine className="ic" />} label="HAiGEN Writes" value={register ?? ""} ariaLabel="How HAiGEN writes to them"
           off={!register} options={REGISTERS} onPick={(v) => setRegister(v === "" ? undefined : (v as Register))} />
       </Group>
       <Group label="Contact">
@@ -190,7 +190,7 @@ export default function PersonSheet({
         </Group>
       )}
       <Group label="Notes">
-        <TextRow value={notes} onChange={setNotes} placeholder="What JARVIS Should Remember" ariaLabel="Notes" />
+        <TextRow value={notes} onChange={setNotes} placeholder="What HAiGEN Should Remember" ariaLabel="Notes" />
       </Group>
       {/* THE FORM IS SHORTER THAN ITS SCROLL (Dave 2026-10-05, the review: four groups before the colour and Save two screens
           down). The colour and the birthday are the two things most people never change, so they sit behind one disclosure. */}

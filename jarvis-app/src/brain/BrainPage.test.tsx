@@ -61,7 +61,7 @@ describe("BrainPage", () => {
     expect(toneOf("Contacts")).toBe("cat-fg-teal");
     // D5: a decision is purple on every screen.
     expect(toneOf("Decisions")).toBe("cat-fg-purple");
-    expect(toneOf("What JARVIS Knows")).toBe("cat-fg-purple");
+    expect(toneOf("What HAiGEN Knows")).toBe("cat-fg-purple");
     // The routine is the schedule's own shape, in the schedule's sky; Insights does not borrow it.
     expect(toneOf("Your Routine")).toBe("cat-fg-sky");
     expect(toneOf("Insights")).toBe("cat-fg-purple");
