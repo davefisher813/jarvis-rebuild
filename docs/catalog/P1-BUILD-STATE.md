@@ -193,52 +193,52 @@ Relayed by Alfred. Each row says what was built and which law pin moved with it.
   page ground, about 5.6:1.
 - Not reviewed: the held neutrals and status inks (not built; see "Not built").
 
-## Visual audit (`tools/visual-audit.mjs`, demo build, 390x844, seeded, sheets on), run 2026-12-17
+## Visual audit (`tools/visual-audit.mjs`, demo build, 390x844, seeded, sheets on), re-run 2026-12-18 after the twelve rulings
 
-Run on the branch and on the original commit ee7aac1 (a worktree, same tool, same machine), dark and light. The branch numbers below are from the FINAL
-state of the working tree (`--t-caption` back at 13, additive colour roles, `scroll-padding`); an earlier run with `--t-caption` 12 gave the same result and is
-superseded.
+Same tool, same machine, demo build of the final state of this branch (`DEMO=1 vite build`, `vite preview`), 105 screens, 41 sheet screens, both themes.
+Baseline for comparison: ee7aac1 (before P1), dark, 107 screens, 4 findings, run 2026-12-17 from a worktree.
 
 | Build | Theme | Screens | Findings |
 |---|---|---|---|
 | ee7aac1 (before P1) | dark | 107 | 4 |
-| this branch, final state | dark | 105 | 3 |
-| this branch, final state | light | 105 | 3 |
+| this branch, after the twelve rulings | dark | 105 | 5 |
+| this branch, after the twelve rulings | light | 105 | 5 |
 
-The 3 findings on the branch are the SAME 3 that ee7aac1 shows, so none is caused by P1:
-- Schedule: "Ridgeline Fields" loses 100% (truncated).
-- Live: Health: "Log a New Workout" and "Change Workout" are 160x29 where the capsule rung is 34.
-The 4th finding at ee7aac1, Settings > Training "Every Set at the Top" loses 25%, does not show on the branch at 844 high, but it is NOT fixed:
-it shows on both builds at 940 high (below). At 844 the branch run simply did not reach it (see the fold note).
-CLAUDE.md's Oct 30 close said nothing was left outside the ruled exemptions but two dark reds that Dave then settled, so these have appeared since.
-Not investigated.
+The same 5 in both themes:
+- Schedule: "Ridgeline Fields" loses 100% (truncated). Pre-existing: it is in the ee7aac1 run too.
+- Live: Health: "Log a New Workout" and "Change Workout" are 160x32 where the capsule rung is 34. Pre-existing: 160x29 at ee7aac1. The 44px action height
+  and Poppins moved them 3px closer; neither rung is met. The workout screens are "approved as built", so not touched.
+- Life and Life > Goals: "Money" (`button.bp-shelf-head`) hit 390x30, needs 44. NEW against the baseline. Read as a position artefact of the audit, NOT a small target,
+  and NOT fixed: the shelf head's own `::after` hit area works (hit-tested at 6 and 9px beyond the 30px box, clear when scrolled), but at scrollTop 0 the head sits
+  directly above the floating capture bar, whose `button.voice-mic` covers the head's last 6px, which is what the audit's overlap check reports. It appears now
+  because Poppins and the 1.5 line height lengthen Life so the head lands behind the bar at 844 high. Not proven on a phone.
 
-Two sheets the baseline reached at 844 are not reached on the branch: Settings > Booking "Add a Day Off" and Settings > Notifications "8:00 AM".
-Cause measured, not a defect: `--lh-default` 1.5 makes the Booking page 41 px taller ("Add a Day Off" ends at y 856 on the branch, y 815 at
-ee7aac1, in an 844 px window), and the audit only taps doors fully in view. It is also the one measured consequence of fine:13 for Dave:
-**body line height 1.5 lengthens screens**.
+Fixed during this run: light Insights "45m" 4.45:1 (see the contrast review). It is gone from the final light run.
 
-Supplemental run, 390x940 dark, both builds, so every door is in view (109 screens each): ee7aac1 and the branch show the SAME 6 findings, nothing
-added and nothing removed. Beyond the 3 above: "Every Set at the Top" loses 25% (Settings > Training); "Build a Six-Month Runway" 3.75:1 needs 4.5,
-white on `rgb(148, 132, 46)` (Life tab and Goals). Both are pre-existing. Result: **P1 adds no audit finding at 390 in either theme.**
-Not run: 430 and 834 wide, type scale 1.4 (the tool's other passes).
+Fold note: Settings > Booking "Add a Day Off" and Settings > Notifications "8:00 AM" were reached at ee7aac1 and are not at 844 high on the branch. Cause measured, not a
+defect: `--lh-default` 1.5 makes the Booking page 41px taller, and the audit only taps doors fully in view. Body line height 1.5 lengthens screens.
+Earlier 390x940 dark run (2026-12-17, every door in view, 109 screens, both builds): the same 6 findings at ee7aac1 and on the branch, which then included
+"Every Set at the Top" loses 25% (Settings > Training) and "Build a Six-Month Runway" 3.75:1 (white on `rgb(148, 132, 46)`, Life and Goals). Both pre-existing and not
+re-run after the twelve rulings. Not run: 430 and 834 wide, type scale 1.4 (the tool's other passes).
 
-Keyboard-focus sweep (`FOCUS=1`, 390x844 dark, final state, 40 Tab stops a screen, 92 screens): 274 findings on 68 screens (272 "still Npx outside its scroller
-after focus", 2 "loses 70 / 128px to an overflow:hidden ancestor"); run twice, the same 274 both times (the second run's copy of the tool also names each element and
-what clips it; the log prints 167 of the 274 by name, and the causes below are tallied from those 167). `no-ring` 0, `focus-offscreen` 0, `focus-backwards` 0.
-Every finding is the ring, which the catalog's recipe draws OUTSIDE the box (2px, offset 0), cut at a clip edge the control touches.
-The tool's pad is outline width + 1, so by its own arithmetic a 1px ring (pad 2) sits under its "lost > 2" tolerance and a 2px ring (pad 3) crosses it. The
-baseline was NOT swept in this mode (inferred from the tool's code, not measured), so "the old ring reported nothing" is a reading of the arithmetic.
-The label "still Npx outside its scroller" is the tool's wording for any clip on a page that also has a scroller. Measured causes, from the second run:
-- A horizontal strip with `overflow: auto` clips the ring top and bottom (76 of the 167 named): `.msg-chips` 36, `.hdr-controls` 17, `.hmenu` 14, `.chip-row.strand-filters` 9. Controls: `button.chip` 44, `.dd`, `.hmenu-item`.
-- A swipe or card shell with `overflow: hidden` holds the row flush (about 47 of the 167): `.task-swipe` 11, `.xs-group` 15, `.notice-swipe` 8, `.gap-offer` 4, `.sched-strip` 4, `.swipe-row` 3, `.notice-card` 4. Controls: `.row.xs-row`, `.task-row`, `.sched-row`, `.gap-offer-row`.
-- The page scroller itself (about 40 of the 167): `button.back-pill.nav-back` 32 (flush at the scroller's left edge), `div.lib-row` 4 (Notes > Use a Template), `bp-shelf-head`, and two full-width buttons (`Save`, `Cancel`, 70 and 128px, a sheet footer under `overflow: hidden`).
-What the browser shows on such a control: the ring on the sides the clip does not touch, and the inner glow all round. `scroll-padding` (step 3) works (a row
-scrolled to the foot of `.app-scroll` leaves 6px, measured), but cannot help a control flush inside a clipping card or strip.
-NOT FIXED, and a design call: the fix is an inset ring (negative `outline-offset`) for controls inside those containers, about a dozen selectors, which
-departs from the recipe's "offset 0" and moves the ring 2px inward on those controls; the sweep reaches only 40 stops a screen, so a list written from it would
-miss containers it did not reach. Dave's call whether the ring may sit inside the control there. The diagnostic copy of the tool (names the element and the
-clipping ancestor) is scratch, not in the repo: it is `tools/visual-audit.mjs` with the worst clipper recorded per stop.
+Keyboard-focus sweep (`FOCUS=1`, 390x844 dark, 40 Tab stops a screen, 92 screens), the ring, before and after ruling 10:
+- Before (the catalog's outside ring, 2026-12-17): 274 findings on 68 screens (272 "still Npx outside its scroller after focus", 2 "loses 70 / 128px").
+  `no-ring` 0, `focus-offscreen` 0, `focus-backwards` 0. The baseline at ee7aac1 was not swept (inferred, not measured).
+- Ruling 10 (inset only where the ring would be cut): `jarvis-design-system.css`, "INSET WHERE THE RING WOULD BE CUT". Zero-specificity inset glow plus
+  `outline-offset: -2px` for controls inside `.msg-chips, .hdr-controls, .hmenu, .chip-row, .segmented, .sched-strip, .task-swipe, .notice-swipe, .swipe-row, .bp-grid`,
+  `.card.xs-group`, `.card.gap-offer`, `.card.notice-card`, for rows inside a card (`.row, .task-row, .lib-row, .sched-row, .rem-card, .blend-tuck`), and for
+  `button.back-pill.nav-back`, `.lib-row`, `.bp-shelf-head`, `.receipt-line`, `.sheet-actions > .btn-block`. Everywhere else the ring is outside. A new clipping strip
+  belongs on that list; the `FOCUS=1` audit names it.
+- The audit tool's own maths had to change: it ignored a negative `outline-offset`, so an inset ring still read as reaching outside. It now reads
+  `reach = max(0, offset + width)`, so an inset ring reaches 0.
+- After (final state, 2026-12-18, 92 screens, run twice across the work with the same result): **6 findings, down from 274.** `no-ring` 0, `focus-offscreen` 0,
+  `focus-backwards` 0. The 6 that remain, none of them the ring being cut by a strip or a card:
+  - Today, the frozen TV guide: "8:30 AM Morning Standup" is 161px and "10:00 AM Call with Nadia" is 93px outside the scroller after focus. These are the guide's moving
+    rows; where the row is when it is focused depends on the loop's phase. The region is frozen, so it was not touched. Not a ring clip.
+  - Contacts and Backup: a hidden file input (`input.visually-hidden-input`), 4px outside its scroller after focus. Not a visible control.
+  - More > Brain > When Tasks Get Done > "Add One Thing" form: "Save" loses 61px and "Cancel" 125px "of the focus ring to an overflow:hidden ancestor". They are
+    `.sheet-actions > .btn-block`, which IS on the inset list, so the loss is not the ring's 2px. The first sweep of this branch showed 70px and 128px; the sweep was
+    never run at ee7aac1, so whether it predates P1 is NOT known. Cause not found. Open.
 
 ## Collision register (pick vs law)
 
