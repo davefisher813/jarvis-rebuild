@@ -31,7 +31,7 @@ const ITEMS: Item[] = [
   { label: "Email Sections", route: "emailsections", group: 2 },
   { label: "Email Signatures", route: "emailsignatures", group: 2 },
   { label: "AI Control", route: "aicontrol", group: 2 },
-  { label: "What JARVIS Learned", route: "learned", group: 2 },
+  { label: "What HAiGEN Learned", route: "learned", group: 2 },
   // Brain Manual v1: Export and Erase live one level below Settings, next to
   // the brain's own row, not out on the More hub.
   { label: "Brain", route: "brainsettings", group: 2 },

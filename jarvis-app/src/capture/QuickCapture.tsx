@@ -341,7 +341,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     return set ? { kind: "set", set } : null;
   }, [typed, onAsk, gym, lifts.names]);
   const liveLine = phase !== "input" ? []
-    : intent?.kind === "question" ? [<span className="fact" key="q">Question for JARVIS</span>]
+    : intent?.kind === "question" ? [<span className="fact" key="q">Question for HAiGEN</span>]
     : intent?.kind === "set" ? [<span className="fact" key="set">Set <b>{setWords(intent.set, intent.set.name)}</b></span>]
     : live ? liveFacts(live) : [];
   // UP-CORE-01 (2026-09-05): the bounded lists the capture matches people and
@@ -511,7 +511,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
       // The middle dot, not a full stop: the short-copy law forbids a
       // sentence boundary in rendered copy, and this is the exact string
       // TodaySuggestions already says for the identical refusal.
-      if (ok) setError(refused ? "The Brain Is Full · Prune It in What JARVIS Knows" : billNote || "Nothing to save in that.");
+      if (ok) setError(refused ? "The Brain Is Full · Prune It in What HAiGEN Knows" : billNote || "Nothing to save in that.");
       setPhase("input");
       return;
     }
@@ -566,7 +566,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     const ok = await attemptWrite(async () => { next = await refileSaved(s, kind, deps(cats)); });
     if (!ok) return;
     if (!next) {
-      showToast({ message: kind === "fact" ? "The Brain Is Full · Prune It in What JARVIS Knows" : WRITE_FAILED_MESSAGE });
+      showToast({ message: kind === "fact" ? "The Brain Is Full · Prune It in What HAiGEN Knows" : WRITE_FAILED_MESSAGE });
       return;
     }
     dropCapture(s.id);
@@ -648,7 +648,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     let moved = false;
     const ok = await attemptWrite(async () => { moved = await recategorizeFact(s, category, deps(cats)); });
     if (!ok) return;
-    if (!moved) { showToast({ message: "The Brain Is Full · Prune It in What JARVIS Knows" }); return; }
+    if (!moved) { showToast({ message: "The Brain Is Full · Prune It in What HAiGEN Knows" }); return; }
     setSaved(saved.map((x) => (x.id === s.id ? { ...x, factCategory: category } : x)));
   };
 
@@ -900,7 +900,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
               {text.trim() || dupAge !== null || saved.length === 0 ? (
                 dupAge === null ? (
                   <button className="btn btn-primary btn-block" onClick={() => void capture()} disabled={!text.trim() || phase === "saving"}>
-                    {phase === "saving" ? "Saving..." : intent?.kind === "question" ? "Ask JARVIS" : intent?.kind === "set" ? "Log Set" : "Capture"}
+                    {phase === "saving" ? "Saving..." : intent?.kind === "question" ? "Ask HAiGEN" : intent?.kind === "set" ? "Log Set" : "Capture"}
                   </button>
                 ) : (
                   // B12: the sibling Capture button already disables while
@@ -921,7 +921,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
                   setTextState("");
                   countCapture();
                   onAsk(request);
-                }}>Ask Jarvis</button>
+                }}>Ask HAiGEN</button>
               )}
               {saved.length === 0 && (
                 <button className="btn btn-secondary btn-block" onClick={() => { CAPTURE_DRAFT.clear(); setTextState(""); onClose(); }} disabled={phase === "saving"}>Cancel</button>

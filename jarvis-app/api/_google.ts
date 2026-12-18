@@ -101,9 +101,9 @@ export function googleFailure(code: GoogleCode, account = ""): GoogleFailure {
     case "GOOGLE_NETWORK_ERROR":
       return { code, status: 503, retryable: true, message: "Couldn't reach Google. Check your connection and try again." };
     case "GOOGLE_AUTH_EXPIRED":
-      return { code, status: 401, retryable: false, message: "Your JARVIS sign-in expired. Sign in again." };
+      return { code, status: 401, retryable: false, message: "Your HAiGEN sign-in expired. Sign in again." };
     case "GOOGLE_STORAGE_FAILURE":
-      return { code, status: 503, retryable: true, message: "JARVIS couldn't reach its saved sign-ins. Try again." };
+      return { code, status: 503, retryable: true, message: "HAiGEN couldn't reach its saved sign-ins. Try again." };
   }
 }
 

@@ -22,7 +22,7 @@ describe("PersonSheet", () => {
     fireEvent.click(screen.getByLabelText("Who they are to you"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Coworker" }));
     // the register is a menu (the form sheets on the sheet bar, 2026-09-02)
-    fireEvent.click(screen.getByLabelText("How JARVIS writes to them"));
+    fireEvent.click(screen.getByLabelText("How HAiGEN writes to them"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Casual" }));
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@work.com" } });
     fireEvent.click(screen.getByText("Save"));
@@ -42,9 +42,9 @@ describe("PersonSheet", () => {
     fireEvent.click(screen.getByLabelText("Who they are to you"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Your Own Words" }));
     fireEvent.change(screen.getByLabelText("Who they are to you, in your words"), { target: { value: "College roommate" } });
-    fireEvent.click(screen.getByLabelText("How JARVIS writes to them"));
+    fireEvent.click(screen.getByLabelText("How HAiGEN writes to them"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Professional" }));
-    fireEvent.click(screen.getByLabelText("How JARVIS writes to them"));
+    fireEvent.click(screen.getByLabelText("How HAiGEN writes to them"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Not Set" })); // unknown => clean prose
     fireEvent.click(screen.getByText("Save"));
     const draft = onSave.mock.calls[0]![0] as { relationship: string; register?: string };
@@ -58,7 +58,7 @@ describe("PersonSheet", () => {
   it("every field row has its label, and the alias placeholder is no invitation to a nonsense alias", () => {
     render(<PersonSheet mode="new" onSave={() => {}} onCancel={() => {}} />);
     const labels = Array.from(document.body.querySelectorAll(".row .conn-name")).map((e) => e.textContent);
-    for (const l of ["Name", "Also Called", "Relationship", "JARVIS Writes", "Email", "Phone"]) expect(labels).toContain(l);
+    for (const l of ["Name", "Also Called", "Relationship", "HAiGEN Writes", "Email", "Phone"]) expect(labels).toContain(l);
     expect(screen.queryByPlaceholderText("Mom, Linda")).toBeNull();
     expect(screen.getByLabelText("Other names for this person")).toHaveAttribute("placeholder", "Nicknames");
   });
@@ -99,7 +99,7 @@ describe("PersonSheet", () => {
     const onSave = vi.fn();
     render(<PersonSheet mode="new" onSave={onSave} onCancel={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "Chris" } });
-    fireEvent.click(screen.getByLabelText("How JARVIS writes to them"));
+    fireEvent.click(screen.getByLabelText("How HAiGEN writes to them"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Close Friend" }));
     fireEvent.click(screen.getByText("Save"));
     const draft = onSave.mock.calls[0]![0] as { register?: string; relationship: string };

@@ -69,7 +69,7 @@ describe("NotificationsPage tells the truth about the OS permission", () => {
     onPhone();
     vi.spyOn(notifications, "notificationPermissionState").mockResolvedValue("denied");
     render(<NotesProvider userId="u-notif-denied"><NotificationsPage onBack={() => {}} /></NotesProvider>);
-    await waitFor(() => expect(screen.getByText(/Notifications are off for JARVIS in iOS Settings/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Notifications are off for HAiGEN in iOS Settings/)).toBeInTheDocument());
     expect(screen.queryByText(/arrive on this phone/)).not.toBeInTheDocument();
     // 2026-10-04: only the alerts that exist as lock-screen alerts are locked.
     for (const name of ["Daily Check-Ins", "Rest Timer"]) {
@@ -193,7 +193,7 @@ describe("NotificationsPage, the lock is honest", () => {
       const before = sw.getAttribute("aria-checked");
       seen.length = 0;
       fireEvent.click(sw);
-      expect(seen, name + " switch tap").toEqual(["Notifications Are Off for JARVIS in iOS Settings · Turn Them on There"]);
+      expect(seen, name + " switch tap").toEqual(["Notifications Are Off for HAiGEN in iOS Settings · Turn Them on There"]);
       fireEvent.click(row);
       expect(seen, name + " row tap").toHaveLength(2);
       expect(sw.getAttribute("aria-checked")).toBe(before);
@@ -205,7 +205,7 @@ describe("NotificationsPage, the lock is honest", () => {
     onPhone();
     vi.spyOn(notifications, "notificationPermissionState").mockResolvedValue("denied");
     render(<NotesProvider userId="u-lock-free"><NotificationsPage onBack={() => {}} /></NotesProvider>);
-    await waitFor(() => expect(screen.getByText(/Notifications are off for JARVIS in iOS Settings/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Notifications are off for HAiGEN in iOS Settings/)).toBeInTheDocument());
     for (const name of ["Overdue and Due Tasks", "Today's Events", "Goal and Life-Area Nudges"]) {
       const sw = (await rowOf(name)).querySelector(".switch")!;
       expect(sw.classList.contains("switch-locked"), name + " is not locked").toBe(false);

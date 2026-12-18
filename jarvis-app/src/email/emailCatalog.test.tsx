@@ -395,7 +395,7 @@ describe("Drafts: one facts line per row, state first in its colour, time in sma
     expect(line(2)).toEqual(["Today", expect.stringMatching(/^9:12 AM$/)]);
     expect(rows[3]!.querySelector(".fact.good")).toHaveTextContent("Sent");
     expect(rows[4]!.querySelector(".fact.warn")).toHaveTextContent("Unknown");
-    expect(container).not.toHaveTextContent(/\(No Recipient\)|No Messages Sent From JARVIS Yet/);
+    expect(container).not.toHaveTextContent(/\(No Recipient\)|No Messages Sent From HAiGEN Yet/);
     expect(container.querySelectorAll(".row").length).toBe(5);
     expect(catalogViolations(container)).toEqual([]);
   });
@@ -416,8 +416,8 @@ describe("Search: the coverage line is facts, wrapping, with every fact whole", 
     expect(catalogViolations(cover)).toEqual([]);
   });
   it("saved mail that could not reach Gmail says so in red; saved mail only is amber; searching is the one grey", () => {
-    const red = search({ coverage: "cached", window: 40, transportFailed: "Couldn't Reach JARVIS" });
-    expect(red.container.querySelector(".email-cover .fact.red")).toHaveTextContent("Couldn't Reach JARVIS");
+    const red = search({ coverage: "cached", window: 40, transportFailed: "Couldn't Reach HAiGEN" });
+    expect(red.container.querySelector(".email-cover .fact.red")).toHaveTextContent("Couldn't Reach HAiGEN");
     cleanup();
     const searching = search({ coverage: "cached", window: 40, searching: true });
     expect(texts(searching.container, ".email-cover .fact")).toEqual(["Saved Mail", "40 Messages Searched", "Searching Gmail..."]);
@@ -594,7 +594,7 @@ describe("copy.ts: every constant is Title Case after every dot and number, and 
   });
   it("the grey line under the Today review row is not a constant any more, and neither are the placeholders", () => {
     const all = strings().map(([, v]) => v);
-    for (const dead of ["Open Email to Review", "No Follow-Up Date", "No Messages Sent From JARVIS Yet", "Check Gmail Before Trying Again", "A Reply Never Resolves This on Its Own"]) expect(all).not.toContain(dead);
+    for (const dead of ["Open Email to Review", "No Follow-Up Date", "No Messages Sent From HAiGEN Yet", "Check Gmail Before Trying Again", "A Reply Never Resolves This on Its Own"]) expect(all).not.toContain(dead);
     expect(Object.keys(copy)).not.toContain("OPEN_TO_REVIEW");
   });
 });

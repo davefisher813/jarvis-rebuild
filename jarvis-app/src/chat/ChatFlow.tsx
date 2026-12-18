@@ -1,3 +1,4 @@
+import { undoRecord } from "./record";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
@@ -445,33 +446,9 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     await reload().catch(() => showToast({ message: "Reopen Chat to check your receipt" }));
     return true;
   };
-  const reversing = useRef(new Set<string>());
-  const reverseReceipt = async (m: ChatMessage) => {
-    const op = m.data.provenance?.operation;
-    const inv = m.data.provenance?.inverse;
-    if (!inv || !op || op.state !== "saved" || reversing.current.has(op.id)) return;
-    reversing.current.add(op.id);
+  const reverseReceipt = (m: ChatMessage) => {
     setPanel(null);
-    try {
-      const history = await chat.list();
-      const row = history.find(x => x.id === m.id);
-      const age = Date.now() - Date.parse(m.data.ts);
-      if (row?.data.role !== "jarvis" || !(age >= 0 && age < 7 * 86400000) ||
-          history.some(x => x.data.provenance?.operation?.id === op.id && x.data.provenance.operation.state === "undone")) return;
-      const current = await tasksSvc.task(inv.task);
-      if (!ownInbox(current) || await versionOf(current) !== inv.version || owner !== liveOwner.current) {
-        showToast({ message: "Task changed · Undo unavailable" });
-        return;
-      }
-      if (inv.effect === "add" && op.tool === "create_task") await tasksSvc.deleteTask(inv.task);
-      else if (inv.before && op.tool === "update_task") {
-        const ok = inv.effect === "move" ? await tasksSvc.restoreMove(inv.task, inv.before) :
-          inv.effect === "complete" && await tasksSvc.restoreCompletion(inv.task, inv.before);
-        if (!ok) throw new Error("Not restored");
-      } else return;
-      await say("jarvis", "Undone · " + m.data.text, { kind: "action", operation: { ...op, state: "undone" } });
-    } catch { showToast({ message: "Check the task · Undo unverified" }); }
-    finally { reversing.current.delete(op.id); }
+    return undoRecord(m, chat, tasksSvc, () => owner === liveOwner.current, reload);
   };
 
   const runCommand = async (cmd: ChatCommand, target: CommandTarget, card?: typeof review) => {
@@ -517,7 +494,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
       })) return;
     let used = false;
     showToast({
-      message: deleting ? "Task deleted" : move ? "Moved to " + cmd.when : "Task completed", actionLabel: "Undo",
+      operationId: operation.id, message: deleting ? "Task deleted" : move ? "Moved to " + cmd.when : "Task completed", actionLabel: "Undo",
       onAction: async () => {
         if (used || owner !== liveOwner.current) return;
         used = true;
@@ -636,7 +613,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
       if (version !== undefined && taskRef && !await recordInbox(receipt,
         { kind: "action", refs: r.refs, inverse, operation: { ...operation, state: "saved" } }, taskRef.id, after, undo)) return;
       let undoing = false;
-      showToast({ message: r.toast, actionLabel: "Undo", onAction: async () => {
+      showToast({ operationId: operation.id, message: r.toast, actionLabel: "Undo", onAction: async () => {
         if (undoing) return;
         undoing = true;
         if (!await attemptWrite(async () => {
@@ -999,7 +976,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           return;
         }
         if (saved.length === 0) {
-          await say("jarvis", refusedFact ? "The Brain is full · Prune it in What JARVIS Knows" : "Nothing to save in that", { kind: "records" });
+          await say("jarvis", refusedFact ? "The Brain is full · Prune it in What HAiGEN Knows" : "Nothing to save in that", { kind: "records" });
           return;
         }
         logAnswered("capture");
@@ -1012,7 +989,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           saved.length === 1
             // A fact is not "saved" the way a task is: it was remembered. The
             // receipt says which, because the two land in different places.
-            ? (first.kind === "fact" ? `JARVIS will remember that: ${first.title}` : `Saved: ${first.title}`)
+            ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : `Saved: ${first.title}`)
             : `Saved ${saved.length} items`,
           { kind: "action", refs: saved.map((s) => ({ kind: s.kind, id: s.id, label: s.title })) },
         );
@@ -1267,7 +1244,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             .reverse().map(m => ({ key: "undo" + m.id, label: "Undo · " + m.data.text, onClick: () => void reverseReceipt(m) })),
           ...msgs.filter(m => m.data.reads?.length).slice(-5).reverse().map(m => ({ key: m.id, label: "Read · " + m.data.reads!.join(", ").replaceAll("_", " "), value: new Date(m.data.ts).toLocaleDateString() })),
         ]} />}
-      <PageHeader title="Chat" headActions={toolsOn && <button type="button" className="nav-action-text" onClick={() => setPanel("tools")}>Chat Tools</button>} hero={<div className="pagehead-title">JARVIS</div>} />
+      <PageHeader title="Chat" headActions={toolsOn && <button type="button" className="nav-action-text" onClick={() => setPanel("tools")}>Chat Tools</button>} hero={<div className="pagehead-title">HAiGEN</div>} />
       <div className="chat-thread">
         {/* B4 (audit 2026-08-21): Chat opened on a blank wall with a text
             field, which asks the person with the initiation problem to think
@@ -1282,7 +1259,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         {msgs.length === 0 && (
           <div className="empty-state empty-compact chat-empty">
             <div className="empty-icon cat-fg-purple"><Sparkles className="ic" /></div>
-            <div className="empty-title">Ask JARVIS Anything</div>
+            <div className="empty-title">Ask HAiGEN Anything</div>
             <div className="empty-sub">Ask About Your Day, Change a Task or Paste Something to File</div>
             <div className="chat-starter-list">
               {[

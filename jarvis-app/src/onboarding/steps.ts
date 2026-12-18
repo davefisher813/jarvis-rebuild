@@ -15,11 +15,11 @@ export interface OnbStep {
 
 export const STEPS: OnbStep[] = [
   { id: "intro", kind: "intro" },
-  { id: "name", kind: "text", prompt: "Hi, I\u2019m JARVIS. What should I call you?", key: "name", placeholder: "Your name" },
+  { id: "name", kind: "text", prompt: "Hi, I\u2019m HAiGEN. What should I call you?", key: "name", placeholder: "Your name" },
   {
     id: "template",
     kind: "choice",
-    prompt: "How will you use JARVIS?",
+    prompt: "How will you use HAiGEN?",
     key: "template",
     options: [
       { label: "Personal", value: "personal" },
@@ -64,7 +64,7 @@ export const STEPS: OnbStep[] = [
       { label: "Draft Only", value: "draft" },
     ],
   },
-  { id: "connect", kind: "connect", prompt: "Gmail and Google Calendar work in JARVIS. You can connect them now or later." },
+  { id: "connect", kind: "connect", prompt: "Gmail and Google Calendar work in HAiGEN. You can connect them now or later." },
   {
     id: "time",
     kind: "time",

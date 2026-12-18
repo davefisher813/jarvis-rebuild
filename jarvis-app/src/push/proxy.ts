@@ -123,7 +123,7 @@ export async function handlePush(req: Request, deps: { env: PushEnv; fetchImpl: 
   if (pull) return pullInbox(req, env, fetchImpl, base, secretHeaders);
 
   if (method === "POST" && url.searchParams.get("test") === "1") {
-    const r = await fetchImpl(`${base}/api/push/test`, { method: "POST", headers: secretHeaders, body: JSON.stringify({ message: "Test alert from JARVIS" }) });
+    const r = await fetchImpl(`${base}/api/push/test`, { method: "POST", headers: secretHeaders, body: JSON.stringify({ message: "Test alert from HAiGEN" }) });
     return json({ ok: r.ok }, r.ok ? 200 : 502);
   }
 
@@ -193,11 +193,11 @@ async function pullInbox(req: Request, env: PushEnv, fetchImpl: FetchLike, base:
       headers: { apikey: String(env.SUPABASE_ANON_KEY), Authorization: `Bearer ${jwt}`, "content-type": "application/json" },
       body: JSON.stringify({ p_source_app: "backend-inbox", p_records: batch }),
     });
-    if (!r.ok) return json({ ...answer, error: "JARVIS did not take the records" }, 502);
+    if (!r.ok) return json({ ...answer, error: "HAiGEN did not take the records" }, 502);
     // A 2xx whose body is not an answer (null, {}, not JSON) stops the pull with the counts so far: nothing in this
     // batch is deleted, because nothing says Dave took it.
     const out = await readJson(r);
-    if (!isObject(out) || (!("error" in out) && !Array.isArray(out.results))) return json({ ...answer, error: "JARVIS did not answer" }, 502);
+    if (!isObject(out) || (!("error" in out) && !Array.isArray(out.results))) return json({ ...answer, error: "HAiGEN did not answer" }, 502);
     if ("error" in out) {
       const bad = out as { error: string; detail?: string };
       refusedBatches += 1;

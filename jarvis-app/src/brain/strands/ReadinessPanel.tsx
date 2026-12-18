@@ -151,7 +151,7 @@ function WordRow({ r, focused = false, onTell, onOpen }: { r: Readiness; focused
     // THE SAME ROW AS THE FACTS BELOW IT (Dave 2026-10-05, the review: "Readiness rows look unlike the rows below them",
     // and "The Person You Email / Most" wrapped because the state word took a column of its own). Title across the whole
     // width, the state word and the count as its facts line, a chevron because every row opens its sheet.
-    <RowShell verb={onTell ? { label: "Tell JARVIS", run: onTell } : undefined}>
+    <RowShell verb={onTell ? { label: "Tell HAiGEN", run: onTell } : undefined}>
       <div id={"rdy-" + r.key} className={"row strand-row" + (focused ? " rdy-row-focus" : "")} {...(door ? pressable(door) : {})}>
         <div className="row-grow">
           <div className="conn-name">{r.label}</div>
@@ -179,7 +179,7 @@ export default function ReadinessPanel({ read, today, variant = "words", focusKe
       <>
         <div className="sh2 sh2-quiet"><span className="t">{variant === "lab" ? "The Evidence" : "Readiness"}</span></div>
         <div className="pad-x"><div className="card list-card-ruled">
-          <Row label="Could Not Be Read" why="JARVIS could not read your activity just now, so open this screen again on a connection" />
+          <Row label="Could Not Be Read" why="HAiGEN could not read your activity just now, so open this screen again on a connection" />
         </div></div>
       </>
     );
@@ -220,7 +220,7 @@ export default function ReadinessPanel({ read, today, variant = "words", focusKe
   const passWhy = !pass
     ? "No day recorded yet, but a quiet month looks the same, since the pass records only days it proposes"
     : passAge === 0
-      ? "Ran today, and what it chose is offered on What JARVIS Knows"
+      ? "Ran today, and what it chose is offered on What HAiGEN Knows"
       : `Last recorded ${passAge} ${passAge === 1 ? "day" : "days"} ago, and it reviews once a local day, whenever the app is open`;
 
   return (
@@ -242,7 +242,7 @@ export default function ReadinessPanel({ read, today, variant = "words", focusKe
         />
       </div></div>
 
-      <div className="sh2 sh2-quiet"><span className="t">What JARVIS Is Watching</span><span className="n">{read.rows.length}</span></div>
+      <div className="sh2 sh2-quiet"><span className="t">What HAiGEN Is Watching</span><span className="n">{read.rows.length}</span></div>
       <div className="pad-x"><div className="card list-card-ruled">
         {read.rows.map((r) => <DetectorRow r={r} key={r.key} />)}
       </div></div>

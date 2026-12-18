@@ -5,7 +5,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // (change here + in ios/App if it differs; one rename, low cost).
 const config: CapacitorConfig = {
   appId: "com.bridge.jarvis",
-  appName: "JARVIS",
+  appName: "HAiGEN",
   webDir: "dist",
   ios: {
     // Match the app's dark shell so the webview never flashes white behind

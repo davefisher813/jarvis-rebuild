@@ -339,7 +339,7 @@ describe("M8: search", () => {
     await waitFor(() => expect(subjects().length).toBe(4));
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     fireEvent.change(screen.getByPlaceholderText("Search Mail"), { target: { value: "Coach" } });
-    await waitFor(() => expect(document.querySelector(".email-cover")).toHaveTextContent(/^Saved Mail4 Messages SearchedCouldn't Reach JARVIS/));
+    await waitFor(() => expect(document.querySelector(".email-cover")).toHaveTextContent(/^Saved Mail4 Messages SearchedCouldn't Reach HAiGEN/));
     expect(subjects()).toEqual(["m2"]);
     expect(screen.queryByText(EMPTY_SEARCH.title)).toBeNull();
     fireEvent.change(screen.getByPlaceholderText("Search Mail"), { target: { value: "zzz-nothing" } });

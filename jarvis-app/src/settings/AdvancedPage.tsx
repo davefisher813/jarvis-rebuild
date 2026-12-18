@@ -140,7 +140,7 @@ export default function AdvancedPage({ onBack, onLearningLab }: { onBack: () => 
           onToggle={() => setEmailHome(emailHome === "list" ? "email" : "list")} />
       </Card>
       {/* C-39 (Astra, 2026-09-12): the numbers behind each detector moved
-          here from What JARVIS Knows, which now says one word per row. */}
+          here from What HAiGEN Knows, which now says one word per row. */}
       <Head label="Brain" />
       <Card>
         <Row label="Learning Lab" chev onClick={onLearningLab} />

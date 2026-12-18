@@ -10,8 +10,8 @@ const labels: Record<ToolName, string> = {
   create_task: "Add Tasks", update_task: "Change Tasks", capture_decision: "Record Decisions",
 };
 
-export default function ToolPanel({ store, history, close }: {
-  store: ProposalStore; history: () => void; close: () => void;
+export default function ToolPanel({ store, history, close, agents }: {
+  agents?: () => void; store: ProposalStore; history: () => void; close: () => void;
 }) {
   const [grant, setGrant] = useState(false);
   const [group, setGroup] = useState<"reads" | "writes" | null>(null);
@@ -20,7 +20,7 @@ export default function ToolPanel({ store, history, close }: {
   const version = limits.version;
   const allowed = (name: ToolName) => limits.allows(name, version);
   if (grant) return <OptionsSheet title="My Task Inbox" onClose={close} rows={[
-    { key: "scope", label: "Jarvis on this browser · Add, move or complete my own inbox tasks" },
+    { key: "scope", label: "HAiGEN on this browser · Add, move or complete my own inbox tasks" },
     { key: "others", label: "Everything else still needs approval" },
     { key: "time", label: "Up to five changes in 30 days · Review again to renew" },
     { key: "allow", label: "You’re Free", onClick: () => {
@@ -51,8 +51,9 @@ export default function ToolPanel({ store, history, close }: {
     })),
     { key: "back", label: "Back", onClick: () => setGroup(null) },
   ]} />;
-  return <OptionsSheet title="Chat Tools" onClose={close} rows={[
-    { key: "inbox", label: "My Task Inbox", value: limits.remaining ? "Free · " + limits.remaining + " Left" : "Ask me", onClick: () => setGrant(true) },
+  return <OptionsSheet title={agents ? "Permissions" : "Chat Tools"} onClose={close} rows={[
+    ...(agents ? [{ key: "agents", label: "Connected AIs", onClick: agents }] : []),
+    { key: "inbox", label: "My Task Inbox", value: !allowed("create_task") && !allowed("update_task") ? "Off" : limits.remaining ? "Free · " + limits.remaining + " Left" : "Ask me", onClick: () => setGrant(true) },
     { key: "history", label: "Recent Receipts", onClick: history },
     { key: "read", label: "Lookups", value: String(READ_TOOL_NAMES.filter(allowed).length), onClick: () => setGroup("reads") },
     { key: "write", label: "Changes", value: "Tool access", onClick: () => setGroup("writes") },

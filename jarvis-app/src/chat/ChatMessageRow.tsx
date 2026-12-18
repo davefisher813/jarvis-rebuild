@@ -114,13 +114,13 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile }: {
       {body}
       <span className="chat-row-menu">
         <RowMenuButton
-          what={m.data.role === "user" ? "Your Message" : "JARVIS Message"}
+          what={m.data.role === "user" ? "Your Message" : "HAiGEN Message"}
           onMenu={() => setMenu(true)}
         />
       </span>
       {menu && (
         <RowActionSheet
-          title={m.data.role === "user" ? "Your Message" : "JARVIS Message"}
+          title={m.data.role === "user" ? "Your Message" : "HAiGEN Message"}
           actions={[{
             label: "Log It",
             icon: <Brain className="ic cat-fg-purple" />,

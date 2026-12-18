@@ -241,7 +241,7 @@ export default function SearchFlow({ onClose, onOpen }: { onClose: () => void; o
 
         {results && !empty && results.facts.length > 0 && (
           <>
-            <div className="sh2 sh2-quiet"><span className="t">What JARVIS Knows</span></div>
+            <div className="sh2 sh2-quiet"><span className="t">What HAiGEN Knows</span></div>
             <div className="pad-x"><div className="card list-card-ruled">
               {results.facts.map((f) => (
                 <div className="row" role="button" tabIndex={0} key={f.id} onClick={() => open("fact", f.id)}><RowIcon kind="insight" /><div className="row-grow"><div className="conn-name">{f.text}</div></div><div className="chev"></div></div>

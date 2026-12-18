@@ -64,7 +64,7 @@ describe("saveBackupFile on native", () => {
     expect(JSON.parse(opts.data)).toEqual(bundle());
 
     expect(share).toHaveBeenCalledWith({
-      title: "JARVIS Backup",
+      title: "HAiGEN Backup",
       files: ["file:///cache/jarvis-backup-2026-09-04.json"],
     });
   });

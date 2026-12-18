@@ -264,8 +264,8 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
     <div className={pushCls} key="base">
       <BrainPage
         onOpen={(key, name) => setOpen({ key, name })}
-        onOpenFact={(id) => { setTopFact((t) => ({ id, nonce: (t?.nonce ?? 0) + 1 })); setOpen({ key: "knows", name: "What JARVIS Knows" }); }}
-        onOpenWatching={(key) => { setKnowsFilter("watching"); setKnowsFocusKey(key); setOpen({ key: "knows", name: "What JARVIS Knows" }); }}
+        onOpenFact={(id) => { setTopFact((t) => ({ id, nonce: (t?.nonce ?? 0) + 1 })); setOpen({ key: "knows", name: "What HAiGEN Knows" }); }}
+        onOpenWatching={(key) => { setKnowsFilter("watching"); setKnowsFocusKey(key); setOpen({ key: "knows", name: "What HAiGEN Knows" }); }}
         categories={categories}
         memo={topMemo}
       />

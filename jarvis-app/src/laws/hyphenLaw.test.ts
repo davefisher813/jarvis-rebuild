@@ -183,7 +183,7 @@ const RULING_PENDING: Record<string, string> = {
   "messages/MessagesFlow.tsx · Too short to learn much from - save anyway?": "ruling pending: the voice sample confirm's title attribute; the reword is a middle dot or a question in two sentences",
   "schedule/calendar.ts · {} - {} {}": "ruling pending: fmtRange renders '7:00 - 8:30 PM' on every event row with an end time; '7:00 to 8:30 PM' changes every row's copy and must pass the catalog gate",
   "schedule/calendar.ts · {} {} - {} {}": "ruling pending: fmtRange across noon, '11:30 AM - 1:00 PM'; the same reword as the line above",
-  "legal/html.ts · <title>JARVIS - ": "ruling pending: the generated legal pages' title; a change regenerates public/ through build:legal and is diffed by the gate",
+  "legal/html.ts · <title>HAiGEN - ": "ruling pending: the generated legal pages' title; a change regenerates public/ through build:legal and is diffed by the gate",
 };
 
 describe("LAW: no rendered line carries a spaced hyphen", () => {

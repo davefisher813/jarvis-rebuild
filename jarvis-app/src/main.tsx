@@ -40,6 +40,7 @@ import "./styles/hub.css";
 import "./styles/email.css";
 import "./styles/glass-light.css";
 import "./styles/glass-dark.css";
+import "./styles/quietHome.css";
 
 initMonitoring();
 // A sheet is fixed to the layout viewport, and iOS moves the VISIBLE one when

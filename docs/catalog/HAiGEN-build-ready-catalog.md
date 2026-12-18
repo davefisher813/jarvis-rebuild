@@ -1,3 +1,36 @@
+# HAiGEN • Revision 4 • 18 December 2026
+
+Dave selected the interactive prototype. His latest instruction governs the opening experience, Handled and Permissions. Earlier selections remain in force everywhere else. The historical record below keeps the original names and alternatives for traceability. All product-facing names use HAiGEN and the locked H tile.
+
+## Home • M036, M058–060, M094–097, T1–4
+
+Reference selected by Dave on 18 December 2026 from Design HAiGEN Screens, 16 November. HAiGEN_Interactive.html, SHA-256 617034e9de821def8c9308258cbd1445dba392213cb9a22e83d5aba0bef385b0. Use Dave’s final permissions wording. Keep the locked H mark. Never ship the demo’s fictional payment, people, connection claims or phone chrome.
+
+- Header with search and menu. Local long date, then “Good morning,” and “Dave.” on separate lines, using the actual local daypart and saved name. One decision needs you only when true. Indicate additional waiting decisions and expose just one review at a time. Use real connection or activity information.
+- Coming up shows the next timed event and known departure time. The conversation resumes this account’s thread. Show the latest two messages. Keep the first real decision beneath them and bind Review to the existing approval flow. Not now defers without executing.
+- Today previews three schedule items. See full day opens the original day tools including the guide and activity. Already handled previews one receipt. View all expands history. Keep Undo by its own receipt. Close with “Your AIs are working within your rules.” and “See permissions” when supported by real status. When activity is unknown, state the rules without claiming live workers.
+- Dock a single 54px talk bar with “Tell HAiGEN what you need…” and a 39px send action. Preserve mic access and explicit submission. Keep all destinations available from the menu. Existing screens keep their capture and chat paths.
+- Home uses the prototype’s local visual system. Center a 430px column with 25px gutters, 22px through 420px. Georgia or Iowan Old Style headings, 40px greeting (38px through 420px), line height 1.06 and tracking −0.04em. Section titles 25px. Native sans body, 15px lead, 13px conversation, 12px schedule metadata and 10px speaker labels. Approval padding 21px by 20px, 17px corners. The rest of the app keeps its existing typography.
+- In order of background, card, ink, secondary, muted, line, accent, on-accent and chip, light uses #F8F7F3 #FEFDFA #232520 #646861 #858982 #DEDFD9 #697960 #FFFFFF #EFEFE9. Dark uses #111310 #191C18 #EFEFE8 #C3C5BC #959A91 #343A32 #A6B29B #121A10 #252922. Follow the existing appearance preference.
+
+## Handled • receipts and Undo
+
+Open Handled from Home. Show actual recorded operations and lookups newest first, with time and outcome. Pair each reversible change with its own Undo. Keep reversal history, suppress duplicate Undo, and check owner, task state, version and the seven-day window again at execution. A read cannot be unread. Never show a successful reversal before it is confirmed. Distinguish no records from a failure to load them.
+
+## Permissions • G1–3 and C4
+
+Show the effective inbox permission on Home and open the existing controls from that line. Report blocked, limited or unavailable tools honestly. No grants follow from opening Home. The 18 December approval ruling still governs. Never blocks access. Ask me requires review. You’re free applies only within an active grant to authorized reads and personal inbox adds, moves and completions. Delete, contact, spending, any calendar change and unlisted effects always require review. Retain the direct move and complete exceptions and the existing expiry, reservation limits and revoke controls.
+
+## Named copy decisions • Dave, 18 December 2026
+
+“The home is the prototype's home” governs the conflicts with Title Case and single-sentence UI copy. Keep the selected “See full day”, “Not now”, “See permissions ↗”, “Tell HAiGEN what you need…” and “One decision needs you. The rest of your day is already taking shape.” only in their Home slots. The tests still check every other control and sentence.
+
+## Precedence
+
+This replaces Revision 3’s opening order and its earlier restriction on conversation previews. Coming up summarizes the schedule before the conversation. While You Were Away remains accessible as day activity. Handled uses the signed-in operation record. The eight B selections and the approval ruling are unchanged.
+
+---
+
 # HAiGEN • Revision 3 • 18 December 2026
 
 **Talk to Jarvis. See what needs you. Check what happened.** This is the active product contract on P1. A surface exists to give the conversation context, let Dave inspect a decision or let him work directly when he chooses.

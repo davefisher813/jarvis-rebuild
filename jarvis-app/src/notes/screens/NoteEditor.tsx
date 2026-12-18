@@ -121,7 +121,7 @@ function CopyFallback({ text, onClose }: { text: string; onClose: () => void }) 
               .input-hint, as the export and AI sheets' notes already are.
               It sits above the field here because the field is 40vh tall,
               and under it the note would fall below the fold. */}
-          <div className="input-hint">This browser did not let JARVIS copy, so the words are selected: press Copy on your keyboard or in the menu</div>
+          <div className="input-hint">This browser did not let HAiGEN copy, so the words are selected: press Copy on your keyboard or in the menu</div>
           <textarea className="copy-fallback" ref={ref} readOnly value={text} aria-label="The note, ready to copy" />
           <div className="exp-acts"><button type="button" className="btn btn-secondary" onClick={onClose}>Done</button></div>
         </div>
@@ -386,7 +386,7 @@ export default function NoteEditor({
       const result = await runAction(ai, action, sel.text);
       setAiRun((cur) => (cur && cur.action === action && cur.from === sel.from ? { ...cur, result } : cur));
     } catch (e) {
-      setAiRun((cur) => (cur && cur.action === action && cur.from === sel.from ? { ...cur, error: e instanceof Error && e.message ? e.message : "JARVIS could not answer" } : cur));
+      setAiRun((cur) => (cur && cur.action === action && cur.from === sel.from ? { ...cur, error: e instanceof Error && e.message ? e.message : "HAiGEN could not answer" } : cur));
     }
   };
   const [preparing, setPreparing] = useState(false);
@@ -610,7 +610,7 @@ export default function NoteEditor({
 
       {foundLive.length > 0 && (onFoundAdd || onFoundLink) && (
         <>
-          <div className="sh2 sh2-quiet"><span className="t">JARVIS Found</span><span className="n">{foundLive.length}</span></div>
+          <div className="sh2 sh2-quiet"><span className="t">HAiGEN Found</span><span className="n">{foundLive.length}</span></div>
           <div className="pad-x"><div className="card list-card-ruled">
             {foundLive.map(({ c, i }) => (
               // CLEAN ROW (Dave 2026-10-05, locked: no pill in a row). Nothing exists to open until it is added or
@@ -724,7 +724,7 @@ export default function NoteEditor({
       {versionsOpen && onRestoreVersion && <VersionsSheet versions={versions} onRestore={onRestoreVersion} onClose={() => setVersionsOpen(false)} />}
       {aiPick && (
         <RowActionSheet
-          title="JARVIS on the Selection"
+          title="HAiGEN on the Selection"
           actions={[
             ...AI_ACTIONS.map((a) => ({ label: a.label, onPick: () => void runAI(a.key, aiPick) })),
             ...(onCreateLinkedTask ? [{ label: "Create Linked Task", onPick: () => onCreateLinkedTask(aiPick.text) }] : []),

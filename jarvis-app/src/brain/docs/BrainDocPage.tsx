@@ -98,7 +98,7 @@ export default function BrainDocPage({ topic, onBack }: { topic: string; onBack:
       await rulesSvc.markAnnounced(p.rule as LearnedRule);
     });
     if (!ok) return;
-    if (!id) { showToast({ message: "The Brain Is Full · Prune It in What JARVIS Knows" }); return; }
+    if (!id) { showToast({ message: "The Brain Is Full · Prune It in What HAiGEN Knows" }); return; }
     showToast({ message: "Saved to Writing" });
     await loadWriting();
   };
@@ -308,7 +308,7 @@ export default function BrainDocPage({ topic, onBack }: { topic: string; onBack:
             <div className="empty-state empty-compact">
               <div className={"empty-icon " + (meta?.tone ?? "")}><ShieldCheck className="ic" weight="regular" /></div>
               <div className="empty-title">No Hard Lines Yet</div>
-              <div className="empty-sub">A Hard Line Stops JARVIS From Acting on Something You Care About</div>
+              <div className="empty-sub">A Hard Line Stops HAiGEN From Acting on Something You Care About</div>
             </div>
           )}
           {(lines.length > 0 || adding) && (
@@ -328,7 +328,7 @@ export default function BrainDocPage({ topic, onBack }: { topic: string; onBack:
             ))}
             {adding && (
               <div className="pad-x sheet-form hard-add">
-                <div className="input-label">What Should JARVIS Leave Alone?</div>
+                <div className="input-label">What Should HAiGEN Leave Alone?</div>
                 {/* THREE KINDS FIT ONE ROW (Dave 2026-10-05, the review: the chips ran off the card and "Protect" was cut).
                     One choice of three is the app's segmented control. */}
                 <div className="segmented seg-tri" role="group" aria-label="What this line does">

@@ -104,7 +104,7 @@ describe("aiPlanDay respects the Morning Plan and Estimates pins", () => {
 describe("planDayUserMessage profile line (Brain Personalization Phase 1, 2026-08-06)", () => {
   it("includes the assembled profile context when given", () => {
     const msg = planDayUserMessage([pick("a")], [], 540, 1260, { profile: "Values: family first." });
-    expect(msg).toContain("About this person, from their JARVIS profile:");
+    expect(msg).toContain("About this person, from their HAiGEN profile:");
     expect(msg).toContain("Values: family first.");
   });
 
@@ -186,17 +186,17 @@ describe("rules vs. influences (S4-Q24)", () => {
     });
     expect(msg).toContain("Rules about this person you MUST respect, no exceptions:");
     expect(msg).toContain("[r1] Family dinner is non-negotiable");
-    expect(msg).toContain("Facts JARVIS has learned about this person");
+    expect(msg).toContain("Facts HAiGEN has learned about this person");
     expect(msg).toContain("[s1] Brainstorms best at night");
     // Neither list leaks into the other.
-    const rulesBlock = msg.slice(msg.indexOf("Rules about"), msg.indexOf("Facts JARVIS has learned"));
+    const rulesBlock = msg.slice(msg.indexOf("Rules about"), msg.indexOf("Facts HAiGEN has learned"));
     expect(rulesBlock).not.toContain("Brainstorms best at night");
   });
 
   it("a strand with no strength at all reads as an influence, unchanged from before this item", () => {
     const msg = planDayUserMessage([pick("a")], [], 540, 1260, { strands: [{ id: "s1", text: "Brainstorms best at night" }] });
     expect(msg).not.toContain("Rules about this person");
-    expect(msg).toContain("Facts JARVIS has learned about this person");
+    expect(msg).toContain("Facts HAiGEN has learned about this person");
   });
 
   it("omits the Rules header entirely when nothing is marked a rule", () => {
@@ -211,7 +211,7 @@ describe("rules vs. influences (S4-Q24)", () => {
       strands: [{ id: "r1", text: "Family dinner is non-negotiable", strength: "rule" }],
     });
     expect(msg).toContain("Rules about this person you MUST respect");
-    expect(msg).not.toContain("Facts JARVIS has learned about this person");
+    expect(msg).not.toContain("Facts HAiGEN has learned about this person");
   });
 
   it("the system prompt tells the model rules bind and facts merely inform", () => {

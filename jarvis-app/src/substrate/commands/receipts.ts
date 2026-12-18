@@ -112,7 +112,7 @@ export function eraseReceipt(client: RpcClient, actionId: string): Promise<Comma
 
 /** "Suggested by Claude · Approved by You" (07.4). */
 export function actorLine(d: Pick<ReceiptDetail, "actor_kind" | "actor_display" | "approved_by_user"> & { assurance?: Assurance }): string {
-  if (d.assurance === "reported_external") return `Reported by ${d.actor_display} · Not Verified by JARVIS`;
+  if (d.assurance === "reported_external") return `Reported by ${d.actor_display} · Not Verified by HAiGEN`;
   if (d.actor_kind === "agent") return d.approved_by_user ? `Suggested by ${d.actor_display} · Approved by You` : `Suggested by ${d.actor_display}`;
   if (d.actor_kind === "rule") return d.approved_by_user ? "Suggested by a Rule · Approved by You" : "By a Rule";
   return "You";
@@ -120,7 +120,7 @@ export function actorLine(d: Pick<ReceiptDetail, "actor_kind" | "actor_display" 
 
 export function assuranceLine(a: Assurance): string {
   switch (a) {
-    case "verified_jarvis": return "Verified by JARVIS";
+    case "verified_jarvis": return "Verified by HAiGEN";
     case "provider_ack": return "Accepted by Gmail";
     case "reported_external": return "Reported by Assistant · Not Verified";
   }

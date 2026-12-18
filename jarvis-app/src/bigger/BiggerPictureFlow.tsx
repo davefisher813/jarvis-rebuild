@@ -286,7 +286,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
       if (!step) throw new Error("empty");
       setProjStep({ projectId: stalled.id, step });
     } catch {
-      showToast({ message: "Couldn't Reach JARVIS \u00b7 Try Again" });
+      showToast({ message: "Couldn't Reach HAiGEN \u00b7 Try Again" });
     } finally {
       setProjStepBusy(false);
     }
@@ -330,7 +330,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
       if (!step) throw new Error("empty");
       setOpenStep({ projectId: proj.id, step });
     } catch {
-      showToast({ message: "Couldn't Reach JARVIS \u00b7 Try Again" });
+      showToast({ message: "Couldn't Reach HAiGEN \u00b7 Try Again" });
     } finally {
       setOpenStepBusy(false);
     }
@@ -646,7 +646,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     let id: string | null = null;
     const ok = await attemptWrite(async () => { id = await strandsSvc.seed(checkinText(g.data.title, word, today), "values", today, { entityType: ENTITY_GOAL, entityId: g.id }); });
     if (!ok) return;
-    if (!id) { showToast({ message: "The Brain Is Full · Prune It in What JARVIS Knows" }); return; }
+    if (!id) { showToast({ message: "The Brain Is Full · Prune It in What HAiGEN Knows" }); return; }
     emit({ type: "goal.checkin", entityType: ENTITY_GOAL, entityId: g.id, props: { kind: word } });
     await loadCheckins();
     showToast({ message: "Check-In Saved · " + CHECKIN_LABEL[word] });

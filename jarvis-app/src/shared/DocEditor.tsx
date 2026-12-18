@@ -379,7 +379,7 @@ const DocEditor = forwardRef<DocEditorHandle, DocEditorProps>(function DocEditor
         )}
         <span className="doc-kgrow" />
         {onAI && !editor.state.selection.empty && (
-          <button type="button" className="doc-kbtn doc-kword doc-kai" onClick={() => { setMenu(null); onAI(); }}>JARVIS</button>
+          <button type="button" className="doc-kbtn doc-kword doc-kai" onClick={() => { setMenu(null); onAI(); }}>HAiGEN</button>
         )}
         <button type="button" className="doc-kbtn doc-kword doc-kdone" onClick={() => editor.commands.blur()}>Done</button>
       </div>

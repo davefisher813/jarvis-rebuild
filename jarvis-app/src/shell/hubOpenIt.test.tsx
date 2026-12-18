@@ -34,6 +34,7 @@ const tab = (label: string) => screen.getByText(label, { selector: ".tab" });
 
 async function openHub() {
   render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-hub-open-it"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+  fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
   await screen.findByText("Brain", { selector: ".tab" }, { timeout: 8000 });
   fireEvent.click(tab("Brain"));
   fireEvent.click(await screen.findByText("AI Hub", { selector: ".lib-name" }, { timeout: 8000 }));

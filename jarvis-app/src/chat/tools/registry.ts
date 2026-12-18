@@ -148,7 +148,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     tier: 0,
     working: "Checking what you've told me",
     description: [
-      "Look up what the person has told JARVIS to remember: facts, decisions, philosophy and values, in their own words with the date filed.",
+      "Look up what the person has told HAiGEN to remember: facts, decisions, philosophy and values, in their own words with the date filed.",
       "Everything returned is STATED by the person, and none of it is a guess.",
     ].join(" "),
     input_schema: {
@@ -230,7 +230,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     tier: 0,
     working: "Checking what I've done",
     description: [
-      "What JARVIS has done on the person's behalf lately (tasks completed or moved, things saved, drafts written), newest first, with when.",
+      "What HAiGEN has done on the person's behalf lately (tasks completed or moved, things saved, drafts written), newest first, with when.",
       "Use it for \"what did you do\" and \"what changed\" questions.",
     ].join(" "),
     input_schema: {

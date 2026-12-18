@@ -231,7 +231,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
       id = await strands.add(rec.data.decision, "values", todayISO(), "rule", "principle", { entityType: ENTITY_DECISION, entityId: rec.id });
     });
     if (!ok) return;
-    if (!id) { showToast({ message: "The Brain Is Full · Prune It in What JARVIS Knows" }); return; }
+    if (!id) { showToast({ message: "The Brain Is Full · Prune It in What HAiGEN Knows" }); return; }
     await patch(rec.id, { ruleStrandId: id });
     showToast({ message: "Rule Saved to Values · Linked to This Decision" });
   };

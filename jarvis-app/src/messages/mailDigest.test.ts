@@ -49,7 +49,7 @@ describe("the digest", () => {
   it("says when the app last looked, rather than pretending to be live", () => {
     const t = new Date(2026, 7, 15, 8, 50).getTime();
     expect(asOfLine(t)).toBe("As of 8:50 AM");
-    expect(asOfLine(0)).toBe("JARVIS hasn't checked yet");
+    expect(asOfLine(0)).toBe("HAiGEN hasn't checked yet");
   });
 });
 

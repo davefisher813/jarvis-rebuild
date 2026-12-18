@@ -789,7 +789,7 @@ export default function TaskSheet({
 
                 The learned median is shown as a fact under the row, never
                 pre-selected. Selecting it for him would store a number
-                JARVIS guessed as one he chose, and from then on the
+                HAiGEN guessed as one he chose, and from then on the
                 category could no longer teach this task anything. */}
             <div className="row xs-row" {...fieldDoor}>
               <Tile tone="purple"><Hourglass className="ic" /></Tile>

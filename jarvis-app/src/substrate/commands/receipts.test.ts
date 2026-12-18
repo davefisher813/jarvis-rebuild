@@ -50,10 +50,10 @@ describe("receipts: the lines", () => {
     expect(actorLine({ actor_kind: "user", actor_display: "You", approved_by_user: true })).toBe("You");
   });
   it("a reported outside action is never shown as verified", () => {
-    expect(actorLine({ actor_kind: "agent", actor_display: "Claude", approved_by_user: false, assurance: "reported_external" })).toBe("Reported by Claude · Not Verified by JARVIS");
+    expect(actorLine({ actor_kind: "agent", actor_display: "Claude", approved_by_user: false, assurance: "reported_external" })).toBe("Reported by Claude · Not Verified by HAiGEN");
     expect(assuranceLine("reported_external")).toBe("Reported by Assistant · Not Verified");
     expect(assuranceLine("provider_ack")).toBe("Accepted by Gmail");
-    expect(assuranceLine("verified_jarvis")).toBe("Verified by JARVIS");
+    expect(assuranceLine("verified_jarvis")).toBe("Verified by HAiGEN");
   });
   it("the status pill never says Done for anything but confirmed", () => {
     expect(statusLine("confirmed")).toBe("Done");

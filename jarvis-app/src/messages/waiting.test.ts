@@ -153,7 +153,7 @@ describe("nudgePrompt", () => {
   // Brain Personalization Phase 3: this message is sent over the user's name.
   it("carries the JARVIS voice, which this prompt never had", () => {
     const { system } = nudgePrompt(row);
-    expect(system).toContain("You are JARVIS");
+    expect(system).toContain("You are HAiGEN");
     expect(system).toContain("Never use em dashes");
   });
 

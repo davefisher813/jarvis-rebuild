@@ -586,7 +586,7 @@ export default function NoticeCard({
         {/* UP-CORE-14 (2026-09-05): HOLD AN AUTOMATED CARD AND TUNE IT. This
             is how the paid AI tier stays welcome: the person tunes it where
             it happens, without a settings trip, and every tuning is a
-            visible, deletable rule in What JARVIS Learned. The sheet is
+            visible, deletable rule in What HAiGEN Learned. The sheet is
             three rows and nothing else, because there are exactly three
             things to say to a producer. */}
         {sheetOpen && (

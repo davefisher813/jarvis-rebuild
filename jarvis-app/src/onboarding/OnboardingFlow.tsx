@@ -437,14 +437,14 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
         <div className="ob-body">
           <div className="ob-brand ob-brand-lg"><img src={tile} alt="" width={42} height={39} /> HAiGEN</div>
           <div className="ob-card-title ob-tagline-1">Your personal operating system</div>
-          <div className="ob-sub">Tell Jarvis what you need</div>
+          <div className="ob-sub">Tell HAiGEN what you need</div>
           <div className="grp"><div className="eyebrow">Three Steps</div></div>
           {/* §AM: the step numbers mean nothing but order, so their tiles are
               the neutral one (no brand red, category yellow or done green on
               a step nobody can tap or has finished). Each step's length is
               the app's own estimate, so it wears the key's sky. */}
           <div className="card">
-            <div className="row"><div className="sec-ico ico-surface ob-num">1</div><div className="row-grow"><div className="conn-name">Tell JARVIS about you</div></div><span className="row-status fact est">2 Min</span></div>
+            <div className="row"><div className="sec-ico ico-surface ob-num">1</div><div className="row-grow"><div className="conn-name">Tell HAiGEN about you</div></div><span className="row-status fact est">2 Min</span></div>
             <div className="row"><div className="sec-ico ico-surface ob-num">2</div><div className="row-grow"><div className="conn-name">Connect Gmail and Calendar</div></div><span className="row-status fact est">1 Min</span></div>
             <div className="row"><div className="sec-ico ico-surface ob-num">3</div><div className="row-grow"><div className="conn-name">Set your daily rhythm</div></div><span className="row-status fact est">1 Min</span></div>
           </div>
@@ -476,7 +476,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   // ---- conversation steps ----
   const transcript = (
     <div className="convo" ref={convoRef}>
-      <div className="convo-sender">JARVIS</div>
+      <div className="convo-sender">HAiGEN</div>
       {STEPS.slice(1, idx).map((s) => (
         <Turn key={s.id} prompt={promptOf(s)} answer={answerOf(STEPS.indexOf(s))} />
       ))}
@@ -642,7 +642,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
           {found === "unknown" && (
             <div className="row"><div className="row-grow">
               <div className="conn-name">{FOUND_UNKNOWN}</div>
-              <div className="conn-meta">Your inbox is connected. JARVIS will look again in a moment.</div>
+              <div className="conn-meta">Your inbox is connected. HAiGEN will look again in a moment.</div>
             </div></div>
           )}
           {found === "ready" && n === 0 && (
@@ -689,7 +689,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
           ) : (
             <button className="btn btn-primary btn-block" onClick={() => setIdx(idx + 1)}>Continue</button>
           )}
-          <div className="ob-skip" role="button" tabIndex={0} onClick={() => setIdx(idx + 1)}>Later, JARVIS works fine without it</div>
+          <div className="ob-skip" role="button" tabIndex={0} onClick={() => setIdx(idx + 1)}>Later, HAiGEN works fine without it</div>
         </div>
       </>
     );

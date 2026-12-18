@@ -22,7 +22,7 @@ export const PASSWORD_WORDS = {
   wrongCurrent: "That isn't your current password · If you signed in with an email link and never set one, use Forgot Password on the sign-in screen",
   tooWeak: "That password is too easy to guess · Try a longer one, with numbers or symbols",
   tooManyTries: "Too many tries · Wait a minute and try again",
-  offline: "Couldn't reach JARVIS · Check your connection and try again",
+  offline: "Couldn't reach HAiGEN · Check your connection and try again",
   signedOut: "Your session ended · Sign in again, then change your password",
   noEmail: "This account has no email to check a password against",
   generic: "Couldn't change your password · Try again",

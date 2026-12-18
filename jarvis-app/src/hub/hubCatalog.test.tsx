@@ -254,7 +254,7 @@ describe("the Hub follows the visual catalog on every screen", () => {
     expect(lineViolations()).toEqual([]);
     // One grey (who), the approval folded into it, the assurance in green, the moment in small caps.
     expect(screen.getByText("Suggested by Claude, Approved by You")).toBeInTheDocument();
-    expect(screen.getByText("Verified by JARVIS").className).toContain("good");
+    expect(screen.getByText("Verified by HAiGEN").className).toContain("good");
     // The provider's sentence is the card's note, not a fourth grey on its row.
     expect(screen.getByText("Accepted Means Gmail Took It, Not That It Was Read").closest(".input-hint")).not.toBeNull();
     expect(screen.getByText("Outbox Not Done, 3 Attempts").className).toContain("red");

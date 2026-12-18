@@ -97,7 +97,7 @@ describe("Change Password sheet", () => {
   it("a dropped connection says so and the sheet stays open to try again", async () => {
     changePassword.mockRejectedValue(new TypeError("Failed to fetch"));
     const onClose = open(); fill(); save();
-    expect(await screen.findByText(/Couldn't reach JARVIS/)).toBeInTheDocument();
+    expect(await screen.findByText(/Couldn't reach HAiGEN/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     changePassword.mockResolvedValue(undefined);
     save();

@@ -48,7 +48,7 @@ async function saveNative(bundle: BackupBundle): Promise<boolean> {
     encoding: Encoding.UTF8,
   });
   try {
-    await Share.share({ title: "JARVIS Backup", files: [uri] });
+    await Share.share({ title: "HAiGEN Backup", files: [uri] });
   } catch (e) {
     if (isShareCancel(e)) return false;
     throw e;

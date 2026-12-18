@@ -87,7 +87,7 @@ describe("Focus: the countdown and the 15 Min flow (issue 108)", () => {
     expect(clock.querySelector(".hero-num")).toHaveTextContent("15:00");
     expect(clock.querySelector(".conn-meta")).toHaveTextContent("Fifteen Minutes");
     expect(clock.getAttribute("role")).toBeNull();
-    expect(container.querySelector(".focus-card > .eyebrow")).toHaveTextContent("Jarvis");
+    expect(container.querySelector(".focus-card > .eyebrow")).toHaveTextContent("HAiGEN");
     expect(screen.getByRole("button", { name: "Focus 15 Minutes" })).toBeInTheDocument();
   });
 

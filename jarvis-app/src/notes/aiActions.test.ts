@@ -27,7 +27,7 @@ describe("running one", () => {
     const ai = { available: true, complete } as unknown as AIService;
     expect(await runAction(ai, "sections", "plan one")).toBe("## Plan\n- one");
     expect(complete.mock.calls[0]![2]).toMatchObject({ tier: "write", kind: "notes-sections" });
-    await expect(runAction(ai, "typos", "x")).rejects.toThrow("JARVIS had nothing to offer");
+    await expect(runAction(ai, "typos", "x")).rejects.toThrow("HAiGEN had nothing to offer");
   });
 });
 

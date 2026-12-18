@@ -179,7 +179,7 @@ describe("Notifications: the way to turn the dead-looking Alerts switch on sits 
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
     vi.spyOn(webPush, "currentStatus").mockResolvedValue("not-standalone");
     const { container } = render(<NotesProvider userId="u-sweep-notif"><NotificationsPage onBack={() => {}} /></NotesProvider>);
-    await screen.findByText("Tap Share, then Add to Home Screen, then open JARVIS from there");
+    await screen.findByText("Tap Share, then Add to Home Screen, then open HAiGEN from there");
     const heads = [...container.querySelectorAll(".sh2 .t")].map(norm);
     expect(heads[0]).toBe("This Phone");
     const phoneCard = container.querySelector(".set-card")!.closest(".pad-x")!;
@@ -208,7 +208,7 @@ describe("Notifications: the way to turn the dead-looking Alerts switch on sits 
     await screen.findByText("Today's Events");
     for (const m of container.querySelectorAll(".set-row .conn-meta")) {
       const t = norm(m);
-      if (t.startsWith("Add JARVIS")) continue; // the locked reason, with the how-to right under it
+      if (t.startsWith("Add HAiGEN")) continue; // the locked reason, with the how-to right under it
       expect(t.length, t).toBeLessThanOrEqual(36);
     }
     expect(container.textContent).not.toContain("What Tomorrow Morning Means");
@@ -303,7 +303,7 @@ describe("Empty states are crafted (D9): a glyph in its type's colour, a title, 
     await waitFor(() => expect(container.querySelector(".empty-state")).not.toBeNull());
     glyphed(container.querySelector(".empty-state"));
     expect(norm(container.querySelector(".empty-title"))).toBe("Nothing Learned Yet");
-    expect(norm(container.querySelector(".empty-sub"))).toBe("A Rule Lands Here After You Correct JARVIS Twice");
+    expect(norm(container.querySelector(".empty-sub"))).toBe("A Rule Lands Here After You Correct HAiGEN Twice");
   });
 
   it("What JARVIS Learned: the long page title steps down to fit one line, and breaks evenly if it still wraps", () => {

@@ -35,8 +35,8 @@ describe("Speech box: a question is asked, never saved", () => {
     const onAsk = vi.fn();
     mount("u-sb-q", { onAsk });
     await type("What is on my schedule tomorrow?");
-    await waitFor(() => expect(screen.getByText("Question for JARVIS")).toBeInTheDocument());
-    fireEvent.click(screen.getByText("Ask JARVIS"));
+    await waitFor(() => expect(screen.getByText("Question for HAiGEN")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Ask HAiGEN"));
     expect(onAsk).toHaveBeenCalledWith("What is on my schedule tomorrow?");
     expect(await refs.notes!.listNotes()).toHaveLength(0);
     expect(await refs.tasks!.listTasks()).toHaveLength(0);
@@ -109,7 +109,7 @@ it("hands an explicit inbox request from the shared dock to chat without filing 
     mount("dock-inbox", { onAsk });
     const text = "Add a task to my inbox to call Henry";
     await type(text);
-    fireEvent.click(await screen.findByText("Ask JARVIS"));
+    fireEvent.click(await screen.findByText("Ask HAiGEN"));
     expect(onAsk).toHaveBeenCalledWith(text);
     expect(await refs.tasks!.listTasks()).toHaveLength(0);
     expect(await refs.notes!.listNotes()).toHaveLength(0);

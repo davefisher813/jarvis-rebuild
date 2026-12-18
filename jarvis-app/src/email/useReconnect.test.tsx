@@ -58,7 +58,7 @@ describe("the tap", () => {
     const d = deps({ reconnect: vi.fn(async () => { throw new ReconnectOutcomeError("wrong_account", DAVE, { selected: "other@gmail.com" }); }) });
     const { result } = renderHook(() => useReconnect(d));
     await act(async () => { await result.current.start(DAVE); });
-    expect(result.current.outcome!.copy.lines).toEqual(["You selected other@gmail.com.", `JARVIS is reconnecting ${DAVE}.`]);
+    expect(result.current.outcome!.copy.lines).toEqual(["You selected other@gmail.com.", `HAiGEN is reconnecting ${DAVE}.`]);
     expect(d.catchUp).not.toHaveBeenCalled();
     // The screen's own view of the account is re-read, never assumed.
     expect(d.refreshStatus).toHaveBeenCalledWith(true);
@@ -162,7 +162,7 @@ describe("the banner draws it", () => {
   it("the wrong-account card is three short lines with Reconnect and Not Now, and the amber banner stays above it", () => {
     const onOutcomeAction = vi.fn();
     render(<ConnectionBanner models={[model]} notes={[]} onReconnect={() => {}} onAcknowledge={() => {}} onSeen={() => {}} onOutcomeAction={onOutcomeAction}
-      outcome={{ email: DAVE, status: "wrong_account", copy: { title: "That's a Different Google Account", lines: ["You selected other@gmail.com.", `JARVIS is reconnecting ${DAVE}.`], actions: ["retry", "not_now"] } }} />);
+      outcome={{ email: DAVE, status: "wrong_account", copy: { title: "That's a Different Google Account", lines: ["You selected other@gmail.com.", `HAiGEN is reconnecting ${DAVE}.`], actions: ["retry", "not_now"] } }} />);
     expect(screen.getByText("That's a Different Google Account")).toBeInTheDocument();
     expect(screen.getByText("You selected other@gmail.com.")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveClass("conn-banner");
@@ -175,7 +175,7 @@ describe("the banner draws it", () => {
 
   it("one more step offers exactly Finish Reconnecting and Not Now", () => {
     render(<ConnectionBanner models={[model]} notes={[]} onReconnect={() => {}} onAcknowledge={() => {}} onSeen={() => {}}
-      outcome={{ email: DAVE, status: "needs_step", copy: { title: "Reconnect Needs One More Step", lines: ["Google allowed access now.", "JARVIS cannot renew it automatically."], actions: ["finish", "not_now"] } }} />);
+      outcome={{ email: DAVE, status: "needs_step", copy: { title: "Reconnect Needs One More Step", lines: ["Google allowed access now.", "HAiGEN cannot renew it automatically."], actions: ["finish", "not_now"] } }} />);
     const outcome = screen.getByText("Reconnect Needs One More Step").closest(".conn-outcome")!;
     expect([...outcome.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Finish Reconnecting", "Not Now"]);
   });

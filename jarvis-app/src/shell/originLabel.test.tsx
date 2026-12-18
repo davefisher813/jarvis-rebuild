@@ -54,6 +54,7 @@ function Seed() {
 describe("a project opened from an area reached from Life", () => {
   it("says Life on the return pill, never Brain", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-origin-label"><Seed /><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
     await screen.findByText("Life", { selector: ".tab" }, { timeout: 8000 });
     fireEvent.click(tab("Life"));
     const area = await waitFor(() => {

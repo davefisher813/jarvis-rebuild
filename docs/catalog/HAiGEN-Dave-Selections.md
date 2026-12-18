@@ -1,5 +1,7 @@
 # HAiGEN • Dave’s decisions • 18 December 2026
 
+**Revision 4** · Dave chose [Quiet Conversation](HAiGEN-build-ready-catalog.md) for Home on 18 December. This replaces the opening Stack layout. All eight AI bundles below still govern behavior.
+
 Dave wrote “All B” and “What you recommend”. All eight bundles are B. All 35 settings match their recommendations, including both conditional settings. No earlier selection changes. The letter is the bundle letter. For individual controls use the option IDs in HAiGEN-AI-picks.json.
 
 Dave’s December 18 ruling governs G3 and C4. See HAiGEN-Approval-Ruling.md. These decisions describe the product. They do not grant access to any account.

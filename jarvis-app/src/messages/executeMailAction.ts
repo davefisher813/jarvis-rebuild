@@ -136,13 +136,13 @@ async function acceptInvite(t: MailActionTarget, deps: MailActionDeps): Promise<
   }
   const tail = rsvp === "confirmed" ? "RSVP confirmed" : "RSVP not confirmed";
   if (local?.status === "added") {
-    return { status: "partial", message: `Opened · Added to Jarvis · ${tail}`, settled: false, localEvent: "added", rsvp, ...(local.undo ? { undo: local.undo } : {}) };
+    return { status: "partial", message: `Opened · Added to HAiGEN · ${tail}`, settled: false, localEvent: "added", rsvp, ...(local.undo ? { undo: local.undo } : {}) };
   }
   if (local?.status === "already") {
-    return { status: "opened", message: `Opened · Already on Jarvis · ${tail}`, settled: false, localEvent: "already", rsvp };
+    return { status: "opened", message: `Opened · Already on HAiGEN · ${tail}`, settled: false, localEvent: "already", rsvp };
   }
   if (local?.status === "failed") {
-    return { status: "partial", message: `Opened · Couldn't Add to Jarvis · ${tail}`, settled: false, localEvent: "failed", rsvp };
+    return { status: "partial", message: `Opened · Couldn't Add to HAiGEN · ${tail}`, settled: false, localEvent: "failed", rsvp };
   }
   return { status: "opened", message: `Opened · ${tail}`, settled: false, rsvp };
 }

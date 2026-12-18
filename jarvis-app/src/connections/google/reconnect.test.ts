@@ -62,12 +62,12 @@ describe("the words", () => {
   it("wrong account names both addresses, one sentence a line", () => {
     const c = wrongAccountCopy("other@gmail.com", "dave@gmail.com");
     expect(c.title).toBe("That's a Different Google Account");
-    expect(c.lines).toEqual(["You selected other@gmail.com.", "JARVIS is reconnecting dave@gmail.com."]);
+    expect(c.lines).toEqual(["You selected other@gmail.com.", "HAiGEN is reconnecting dave@gmail.com."]);
     for (const l of [c.title, ...c.lines]) expect(l).not.toMatch(/\. [A-Z]/);
   });
   it("one more step offers Finish and Not Now once, then ends the loop with Google's permissions page", () => {
     expect(needsStepCopy(false).actions).toEqual(["finish", "not_now"]);
-    expect(needsStepCopy(false).lines).toEqual(["Google allowed access now.", "JARVIS cannot renew it automatically."]);
+    expect(needsStepCopy(false).lines).toEqual(["Google allowed access now.", "HAiGEN cannot renew it automatically."]);
     expect(needsStepCopy(true).actions).toEqual(["permissions", "not_now"]);
     expect(needsStepCopy(true).actions).not.toContain("finish");
   });

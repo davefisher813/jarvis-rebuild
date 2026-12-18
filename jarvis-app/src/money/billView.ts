@@ -115,7 +115,7 @@ const FIELD_LABEL: Record<string, string> = {
   paidEvidence: "Evidence",
 };
 
-const WHO: Record<HistoryEntry["by"], string> = { user: "You", email: "An Email", system: "JARVIS" };
+const WHO: Record<HistoryEntry["by"], string> = { user: "You", email: "An Email", system: "HAiGEN" };
 
 // Title Case, because it lands inside a History line's facts (2026-10-05, the
 // visual catalog gate, H2): "Evidence None to You confirmed it" was a sentence
@@ -147,7 +147,7 @@ export function historyLines(history: HistoryEntry[] | undefined, currency: stri
   return (history ?? []).map((h) => {
     const ms = Date.parse(h.at);
     return {
-      who: WHO[h.by] ?? "JARVIS",
+      who: WHO[h.by] ?? "HAiGEN",
       when: Number.isFinite(ms) ? shortDateFromMs(ms) : "",
       what: lineCase(h.action),
       changes: Object.entries(h.changes ?? {}).map(([k, c]) => ({

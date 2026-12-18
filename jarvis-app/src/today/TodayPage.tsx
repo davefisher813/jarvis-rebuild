@@ -995,8 +995,8 @@ export default function TodayPage({
       {/* PICK 29, THE NOTICED LINE IS GONE (Dave 2026-08-22, filed under
           "Remove: pays for the rest"). An insight is the least urgent thing
           the app can say, and it was still taking a line on the busiest
-          screen. It was not deleted: the same offer now lives on What JARVIS
-          Knows, which is the page about what JARVIS has noticed, where it is
+          screen. It was not deleted: the same offer now lives on What HAiGEN
+          Knows, which is the page about what HAiGEN has noticed, where it is
           the point instead of an interruption. */}
 
       {/* EMAIL IS ITS OWN BAND (2026-08-21, Dave: "emails should be sectioned

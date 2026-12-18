@@ -15,7 +15,7 @@ import { lineCase } from "../../shared/casing";
 // one place that exists to say it). Each state is a few words, and the facts line wraps rather than ending in an
 // ellipsis (components.css, a sheet's .facts), so neither fact can be cut.
 function missingLine(r: Readiness): string {
-  if (r.state === "known") return "JARVIS Already Knows This";
+  if (r.state === "known") return "HAiGEN Already Knows This";
   if (r.state === "muted") return "Switched Off";
   if (r.state === "ready") return "Ready to Accept";
   const short = Math.max(0, r.need - r.have);
@@ -26,11 +26,11 @@ function missingLine(r: Readiness): string {
 // does, or what the form will ask"). One sentence per state, a field note (.input-hint, the one class for it), so the primary
 // is never a commitment to something unexplained.
 function whatItMeans(r: Readiness): string {
-  if (r.state === "known") return "JARVIS already holds this one, so tell it again only if it has changed";
-  if (r.state === "muted") return "You corrected this twice and JARVIS stopped offering it, but you can still tell it yourself";
-  if (r.state === "ready") return "JARVIS has seen enough to say this out loud, so tell it in your own words and it will remember";
-  if (r.state === "close") return "JARVIS is nearly sure, so tell it now in your own words or let a few more days settle it";
-  return "JARVIS is still watching for a pattern, and you can skip the wait by telling it yourself";
+  if (r.state === "known") return "HAiGEN already holds this one, so tell it again only if it has changed";
+  if (r.state === "muted") return "You corrected this twice and HAiGEN stopped offering it, but you can still tell it yourself";
+  if (r.state === "ready") return "HAiGEN has seen enough to say this out loud, so tell it in your own words and it will remember";
+  if (r.state === "close") return "HAiGEN is nearly sure, so tell it now in your own words or let a few more days settle it";
+  return "HAiGEN is still watching for a pattern, and you can skip the wait by telling it yourself";
 }
 
 export default function ReadinessSheet({ r, onTell, onClose }: { r: Readiness; onTell: () => void; onClose: () => void }) {
@@ -63,7 +63,7 @@ export default function ReadinessSheet({ r, onTell, onClose }: { r: Readiness; o
           )}
         </div>
         <div className="pad-x sheet-actions">
-          <button type="button" className="btn btn-primary btn-block" onClick={onTell}>Tell JARVIS</button>
+          <button type="button" className="btn btn-primary btn-block" onClick={onTell}>Tell HAiGEN</button>
           {/* Done, never Close: Close is the eyebrow's own state word (nearly enough evidence), and one word that means two things
             180px apart reads as a mistake (Dave 2026-10-05, the review). */}
           <button type="button" className="btn btn-secondary btn-block" onClick={onClose}>Done</button>

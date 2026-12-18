@@ -21,16 +21,17 @@ const tab = (label: string) => screen.getByText(label, { selector: ".tab" });
 describe("tapping the active tab", () => {
   it("goes back to the tab's root from a screen inside it", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-active-tab-root"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
     await screen.findByText("Brain", { selector: ".tab" }, { timeout: 8000 });
     fireEvent.click(tab("Brain"));
     // The hub lists its doors; open one, which is a screen inside the tab.
-    const door = await screen.findByText("What JARVIS Knows", { selector: ".lib-name" }, { timeout: 8000 });
+    const door = await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
     fireEvent.click(door);
-    await waitFor(() => expect(screen.queryByText("What JARVIS Knows", { selector: ".lib-name" })).toBeNull(), { timeout: 8000 });
+    await waitFor(() => expect(screen.queryByText("What HAiGEN Knows", { selector: ".lib-name" })).toBeNull(), { timeout: 8000 });
     expect(tab("Brain")).toHaveClass("active");
     // The same tab again: the hub is back.
     fireEvent.click(tab("Brain"));
-    await screen.findByText("What JARVIS Knows", { selector: ".lib-name" }, { timeout: 8000 });
+    await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
     expect(tab("Brain")).toHaveClass("active");
   }, 40_000);
 });

@@ -28,7 +28,7 @@
   ],
   "shortcuts": [
     {
-      "name": "Speak to JARVIS",
+      "name": "Speak to HAiGEN",
       "short_name": "Speak",
       "description": "Opens the speech box already recording",
       "url": "/capture?mode=voice",
@@ -41,7 +41,7 @@
       ]
     },
     {
-      "name": "Type to JARVIS",
+      "name": "Type to HAiGEN",
       "short_name": "Type",
       "description": "Opens the speech box for typing",
       "url": "/capture",

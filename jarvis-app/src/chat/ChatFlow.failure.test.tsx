@@ -72,7 +72,7 @@ describe("a failed AI turn names its cause", () => {
     ai.complete.mockRejectedValue(new TypeError("Failed to fetch"));
     renderChat("u-fail-net");
     await ask(Q);
-    expect(await screen.findByText("Couldn't reach JARVIS · Check your connection, then try again")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't reach HAiGEN · Check your connection, then try again")).toBeInTheDocument();
     expect(tryAgain()).not.toBeNull();
   });
 

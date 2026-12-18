@@ -1,0 +1,92 @@
+/* Revision 4 · HAiGEN_Interactive.html. Keep the palette inside Home. */
+.quiet-shell, .quietHome {--bg:#f8f7f3;--card:#fefdfa;--ink:#232520;--sub:#646861;--muted:#858982;--line:#dedfd9;--accent:#697960;--accentText:#fff;--chip:#efefe9; }
+[data-theme="dark"] .quiet-shell, [data-theme="dark"] .quietHome {--bg:#111310;--card:#191c18;--ink:#efefe8;--sub:#c3c5bc;--muted:#959a91;--line:#343a32;--accent:#a6b29b;--accentText:#121a10;--chip:#252922}
+.app-shell.quiet-shell, .quietHome {background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.quietHome {overflow-wrap:anywhere}
+.quietHome button {background:none;border:0;padding:0;text-align:inherit}
+.quietHome button,.quietHome input,.quietHome select{font:inherit}
+.quietHome button{cursor:pointer;color:inherit}
+.quietHome button:focus-visible,.quietHome input:focus-visible,.quietHome select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quietHome .hdr{display:flex;align-items:center;justify-content:space-between;padding:var(--s-3) 0}
+.quietHome .brand{display:flex;gap:var(--s-2h);align-items:center;font-weight:650;font-size:17px;letter-spacing:.18em}
+.quietHome .round{background:none;border:1px solid var(--line);height:35px;width:35px;border-radius:50%;font-size:17px;margin-left:var(--s-1h)}
+.quietHome .micro{font-size:10px;letter-spacing:.17em;text-transform:uppercase;color:var(--muted);font-weight:650}
+.quietHome .hero{padding:var(--s-9) 0 var(--home-space-23)}
+.quietHome h1,.quietHome h2,.quietHome .amount{font-family:Georgia,"Iowan Old Style",serif;font-weight:400;letter-spacing:-.04em}
+.quietHome h1{font-size:40px;line-height:1.06;margin:var(--s-3) 0 var(--home-space-16)}
+.quietHome .lead{font-size:15px;line-height:1.55;color:var(--sub);max-width:350px;margin:0}
+.quietHome .proof{margin:var(--home-space-17) 0 0;display:flex;align-items:center;gap:var(--s-2);color:var(--muted);font-size:11px}
+.quietHome .dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.quietHome .context{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:var(--s-3h) 0;font-size:12px;color:var(--sub);line-height:1.5}
+.quietHome .context b{color:var(--ink);font-weight:600}
+.quietHome .chat{padding:var(--home-space-29) 0 var(--s-1)}
+.quietHome .msg{display:grid;grid-template-columns:47px 1fr;gap:var(--s-2h);margin:0 0 var(--home-space-17);font-size:13px;line-height:1.55}
+.quietHome .who{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.04em;padding-top:var(--home-space-3)}
+.quietHome .who.ai{color:var(--accent)}
+.quietHome .msg p{margin:0}
+.quietHome .msg.user p{color:var(--sub)}
+.quietHome .sect{margin-top:var(--s-6)}
+.quietHome .secthead{display:flex;justify-content:space-between;align-items:center;gap:var(--s-3);margin:0 0 var(--s-3)}
+.quietHome .quietbtn{background:none;border:0;color:var(--muted);font-size:12px;text-decoration:underline;text-underline-offset:3px;padding:var(--s-1h) 0}
+.quietHome .approval{background:var(--card);border:1px solid var(--line);padding:var(--home-space-21) var(--s-4);border-radius:var(--r-home-decision)}
+.quietHome .merchant{font-size:16px;font-weight:620}
+.quietHome .detail{font-size:12px;color:var(--muted);margin-top:var(--s-1)}
+.quietHome .note{font-size:12px;color:var(--sub);margin-top:var(--home-space-15);line-height:1.5}
+.quietHome .actions{display:flex;gap:var(--home-space-9);margin-top:var(--s-4)}
+.quietHome .action{border:1px solid var(--line);border-radius:var(--r-home-action);padding:var(--home-space-11) var(--home-space-13);flex:1;min-height:43px;font-size:13px;font-weight:600;background:var(--chip)}
+.quietHome .action.main{background:var(--accent);color:var(--accentText);border-color:var(--accent)}
+.quietHome .sect h2{font-size:25px;margin:0;font-weight:400}
+.quietHome .agenda{padding:0;list-style:none;margin:0}
+.quietHome .agenda li{display:grid;grid-template-columns:65px 1fr;gap:var(--home-space-9);padding:var(--s-2h) 0;border-bottom:1px solid var(--line);font-size:13px}
+.quietHome .agenda li:last-child{border:0}
+.quietHome .time{font-size:12px;color:var(--muted)}
+.quietHome .hint{display:block;font-size:11px;color:var(--muted);margin-top:var(--s-0h)}
+.quietHome .away{padding:var(--s-3) 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:var(--home-space-15);font-size:12px;line-height:1.45}
+.quietHome .away:last-child{border:0}
+.quietHome .away .sub{color:var(--muted);margin-top:var(--home-space-3);font-size:11px}
+.quietHome .away button{background:transparent;color:var(--muted);border:0;text-decoration:underline;font-size:11px;padding:0}
+.quietHome .aispeek{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);border-top:1px solid var(--line);margin-top:var(--home-space-34);padding-top:var(--home-space-18);font-size:12px;line-height:1.5;color:var(--sub)}
+.quietHome .aispeek button{white-space:nowrap;background:none;border:0;color:var(--accent);font-size:12px}
+.quietHome .compose{height:54px;border:1px solid var(--line);border-radius:var(--r-home-talk);background:var(--card);display:flex;align-items:center;gap:var(--home-space-9);padding:var(--s-1h) var(--home-space-7) var(--s-1h) var(--home-space-17)}
+.quietHome .compose input{border:0;outline:0;background:transparent;min-width:0;width:100%;flex:1;color:var(--ink);font-size:13px}
+.quietHome .compose input::placeholder{color:var(--muted)}
+.quietHome .compose button{height:39px;width:39px;background:var(--accent);border:0;border-radius:50%;color:var(--accentText)}
+
+.quietHome .viewport {max-width:430px;margin:auto;padding:calc(var(--s-3) + env(safe-area-inset-top)) var(--home-space-25) var(--home-space-30)}
+.quietHome .round,.quietHome .compose button {display:inline-grid;place-items:center}
+.quietHome .chat {display:block;width:100%;text-align:left}
+.quietHome .words {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+.quietHome .msg.user .words {color:var(--sub)}
+.quietHome .merchant {margin-top:var(--s-2h)}
+.quietHome .action {text-align:center}
+.quietHome .away button {min-height:44px}
+.quietHome .agenda button {text-align:left}
+.quietHome .aispeek button {min-height:44px}
+.quietHome.inputbar {flex:none;z-index:3;padding:var(--s-2) var(--home-space-18) calc(var(--home-space-16) + env(safe-area-inset-bottom));margin:0}
+.quietHome .compose {max-width:394px;margin:auto}
+.quietHome .compose input {font-size:16px}
+@media(max-width:420px) {
+ .quietHome .viewport {padding-inline:var(--home-space-22)}
+ .quietHome h1 {font-size:38px}
+}
+.quietHome {
+  --r-home-decision:17px; --r-home-action:10px; --r-home-talk:30px;
+  --home-space-3:3px;
+  --home-space-7:7px;
+  --home-space-9:9px;
+  --home-space-11:11px;
+  --home-space-13:13px;
+  --home-space-15:15px;
+  --home-space-16:16px;
+  --home-space-17:17px;
+  --home-space-18:18px;
+  --home-space-21:21px;
+  --home-space-22:22px;
+  --home-space-23:23px;
+  --home-space-25:25px;
+  --home-space-29:29px;
+  --home-space-30:30px;
+  --home-space-34:34px;
+}
+.quietHome .brand img {border-radius:var(--r-sm)}
+body.sheet-open .quietHome.inputbar {visibility:hidden}

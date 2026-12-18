@@ -85,7 +85,7 @@ export const OPEN_GMAIL_GENERIC = "Open Gmail";
 // Astra's bottom-sheet design (2026-10-10): the sheet's own kind picker behind
 // Add to JARVIS. Track This reuses PRIMARY.waiting ("Track This") from
 // candidates.ts rather than a second constant for the same word.
-export const ADD_TO_JARVIS = "Add to JARVIS";
+export const ADD_TO_JARVIS = "Add to HAiGEN";
 export const GENERIC_WHY = "Gmail Gave No Link for This Message · Opening Your Inbox Instead";
 export const READ_CONFLICT = "Read Status Updated in Gmail";
 export const READ_FAILED = "Couldn't Mark as Read";
@@ -241,12 +241,12 @@ export const DRAFT_SAVED = "Draft Saved";
 export const DRAFT_SAVED_HERE = "Draft Saved on This Device";
 // The one confirm before a draft is deleted (the issue quotes the live wording "Delete this draft?"); its action is Discard Draft.
 export const DISCARD_ASK = "Delete This Draft?";
-export const DISCARD_OFFLINE = "Connect to Discard · The Draft Is Saved on JARVIS";
+export const DISCARD_OFFLINE = "Connect to Discard · The Draft Is Saved on HAiGEN";
 export const DRAFT_ONLY = "Draft Only · Nothing Is Sent";
 export const SAVED_HERE = "Saved on This Device";
 export const SAVED_LINE = "Saved";
 export const SAVING_LINE = "Saving";
-export const SAVE_FAILED = "Couldn't Save to JARVIS · Kept on This Device";
+export const SAVE_FAILED = "Couldn't Save to HAiGEN · Kept on This Device";
 export const KEEP_THIS_DRAFT = "Keep This Draft";
 export const USE_NEWER_DRAFT = "Use Newer Draft";
 export const THIS_DEVICE = "On This Device";
@@ -275,7 +275,7 @@ export const PREPARING_LINE = "Preparing to Send";
 export const UNDO_SEND = "Undo";
 export const UNDO_TOO_LATE = "Already Sending · Checking the Result";
 export const UNDO_UNCONFIRMED = "Undo Not Confirmed · Reconnect to Check";
-export const HOLD_FIRST_USE = "Sends After 30 Seconds, Even If You Close JARVIS";
+export const HOLD_FIRST_USE = "Sends After 30 Seconds, Even If You Close HAiGEN";
 export const HOLD_WINDOW = "30-Second Undo Window";
 export const UNDONE_LINE = "Not Sent · Back in Your Drafts";
 export const SENT_TITLE = "Sent";
@@ -283,13 +283,13 @@ export const NOT_SENT_TITLE = "Not Sent";
 export const UNKNOWN_TITLE = "Send Status Unknown";
 export const SENT_LINE = "Gmail Accepted It · Accepted Is Not Read";
 export const SENT_FROM = "Sent From";
-export const UNKNOWN_WHY = "JARVIS Couldn't Confirm Whether Gmail Accepted It · Nothing Is Resent on Its Own";
+export const UNKNOWN_WHY = "HAiGEN Couldn't Confirm Whether Gmail Accepted It · Nothing Is Resent on Its Own";
 export const CHECK_AGAIN = "Check Again";
 export const RESEND_SHUT = "Resend Unavailable While Unknown";
 export const STILL_UNKNOWN = "Still Unknown · Not Found in Gmail Yet";
 export const NOW_CONFIRMED = "Found in Gmail · Sent";
 export const DRAFTS_TITLE = "Drafts";
-export const SENT_FOLDER = "Sent from JARVIS";
+export const SENT_FOLDER = "Sent from HAiGEN";
 export const EMPTY_DRAFTS = { title: "No Saved Drafts", sub: "A Message You Close Without Sending Waits Here", action: "Write a Message" };
 export const FORWARD_IN_GMAIL = "Forward in Gmail";
 export const FORWARD_WHY = "Forwarding and Rich Formatting Stay in Gmail";
@@ -299,7 +299,7 @@ export const UNKNOWN_BADGE = "Unknown";
 export const SENDING_BADGE = "Sending";
 export const NO_SUBJECT = "(No Subject)";
 export const RECIPIENTS_LABEL = "Recipients";
-export const DRAFTS_AND_SENT = "Drafts and Sent from JARVIS";
+export const DRAFTS_AND_SENT = "Drafts and Sent from HAiGEN";
 export const VIEW_RECEIPT_LONG = "View Receipt";
 
 // ---- Waiting, and Email on Today (slice 08) ----
@@ -455,7 +455,7 @@ export const WHY_SECTION_NONE = "No Specific Reason Kept for These Messages";
 export const WHY_FACTS_NOT_KEPT = "Facts Not Kept";
 export const TRASH_HELPER = "Moves Selected Messages to Trash.";
 export const RETRY_FAILED = "Retry Failed";
-export const SIGN_IN_FIRST = "Signed Out of JARVIS";
+export const SIGN_IN_FIRST = "Signed Out of HAiGEN";
 export const RECONNECT_FIRST = "Reconnect Gmail Before Acting on Its Mail";
 export const NOTHING_SELECTED = "Nothing Selected";
 // The contact sheet on the sender's circle (issue 112, item 14; Email v1 spec 4: "Unknown address: Not in contacts."). Every

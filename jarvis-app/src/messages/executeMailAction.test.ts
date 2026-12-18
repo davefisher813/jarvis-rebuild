@@ -99,7 +99,7 @@ describe("Accept: the page opens, Jarvis may add the event, and the RSVP is neve
     expect(addMeeting).toHaveBeenCalledTimes(1);
     expect(addMeeting).toHaveBeenCalledWith({ candidate: t.action.meeting, threadId: t.threadId, account: ACCOUNT });
     expect(r).toMatchObject({ status: "partial", localEvent: "added", rsvp: "not_confirmed", settled: false });
-    expect(r.message).toBe("Opened · Added to Jarvis · RSVP not confirmed");
+    expect(r.message).toBe("Opened · Added to HAiGEN · RSVP not confirmed");
     expect(await r.undo!()).toBe(true);
   });
 
@@ -114,13 +114,13 @@ describe("Accept: the page opens, Jarvis may add the event, and the RSVP is neve
   it("an event already on the schedule is not added again, and says so", async () => {
     const { deps } = harness({ addMeeting: async () => ({ status: "already", message: "Already on your schedule" }) });
     const r = await executeMailAction(targetOf(calendarInvite), deps);
-    expect(r).toMatchObject({ status: "opened", localEvent: "already", message: "Opened · Already on Jarvis · RSVP not confirmed" });
+    expect(r).toMatchObject({ status: "opened", localEvent: "already", message: "Opened · Already on HAiGEN · RSVP not confirmed" });
   });
 
   it("a save that failed is said to have failed, next to the page that did open", async () => {
     const { deps } = harness({ addMeeting: async () => { throw new Error("disk"); } });
     const r = await executeMailAction(targetOf(calendarInvite), deps);
-    expect(r).toMatchObject({ status: "partial", localEvent: "failed", message: "Opened · Couldn't Add to Jarvis · RSVP not confirmed" });
+    expect(r).toMatchObject({ status: "partial", localEvent: "failed", message: "Opened · Couldn't Add to HAiGEN · RSVP not confirmed" });
   });
 
   it("confirms the RSVP only when a read-only check says so", async () => {

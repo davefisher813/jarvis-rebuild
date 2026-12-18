@@ -50,7 +50,7 @@ describe("the headline's order", () => {
   });
 
   it("4. catch-up or staleness, last: a limited service or a failed sync says so, with Retry Sync where it helps", () => {
-    expect(h({ views: new Map([[A, view({ state: "warning", headline: "Service Unavailable", detail: "JARVIS Keeps Retrying" })]]) })).toMatchObject({ tier: "sync", facts: [{ text: "Service Unavailable", tone: "warn" }, { text: "JARVIS Keeps Retrying" }] });
+    expect(h({ views: new Map([[A, view({ state: "warning", headline: "Service Unavailable", detail: "HAiGEN Keeps Retrying" })]]) })).toMatchObject({ tier: "sync", facts: [{ text: "Service Unavailable", tone: "warn" }, { text: "HAiGEN Keeps Retrying" }] });
     expect(h({ accounts: [acct({ sync_state: "failed" })] })).toMatchObject({ tier: "sync", facts: [{ text: SYNC_FAILED, tone: "warn" }, { text: A }], action: { kind: "retry_sync" } });
     // A catch-up in progress holds the tier but draws nothing: the header already says Catching Up on Mail.
     expect(h({ accounts: [acct({ sync_state: "catching_up" })] })).toMatchObject({ tier: "sync", facts: [] });

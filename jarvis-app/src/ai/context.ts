@@ -316,7 +316,7 @@ export function contextToText(ctx: AIContext): string {
   // Brain Manual v1 (2026-09-27): facts the user filed themselves. The
   // assembler's "+N more facts filed" line keeps this honest when the
   // budget cut the list short.
-  if (ctx.facts?.length) lines.push(`Filed facts (what they have asked JARVIS to remember): ${ctx.facts.join("; ")}`);
+  if (ctx.facts?.length) lines.push(`Filed facts (what they have asked HAiGEN to remember): ${ctx.facts.join("; ")}`);
   if (ctx.months?.length) lines.push(`Recent months: ${ctx.months.join(" | ")}`);
   if (ctx.pulse?.length) lines.push(`How they have been (their own logs, facts not judgments): ${ctx.pulse.join("; ")}`);
   // UP-ATH-19 (2026-09-06): beside the pulse and phrased the same way,

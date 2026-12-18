@@ -166,7 +166,7 @@ export default function BrainTop({ onOpenFact, onOpenWatching, onBands, areas = 
       await rulesSvc.markAnnounced(p.rule as LearnedRule);
     });
     if (!ok) return;
-    if (!id) { showToast({ message: "The Brain Is Full · Prune It in What JARVIS Knows" }); return; }
+    if (!id) { showToast({ message: "The Brain Is Full · Prune It in What HAiGEN Knows" }); return; }
     haptics.confirm();
     showToast({ message: "Saved to Writing" });
     setTick((t) => t + 1);
@@ -186,7 +186,7 @@ export default function BrainTop({ onOpenFact, onOpenWatching, onBands, areas = 
       });
       if (!ok) return;
       if (outcome !== "full") haptics.confirm();
-      showToast({ message: outcome === "full" ? "The Brain Is Full · Prune It in What JARVIS Knows" : "Saved to Values" });
+      showToast({ message: outcome === "full" ? "The Brain Is Full · Prune It in What HAiGEN Knows" : "Saved to Values" });
     } else {
       answerPrinciple(d.strandText, answer, today);
       showToast({ message: answer === "sometimes" ? "Asked again in a month" : "Closed" });
@@ -206,7 +206,7 @@ export default function BrainTop({ onOpenFact, onOpenWatching, onBands, areas = 
     <>
       {shaping.length > 0 && (
         <>
-          <div className="sh2 sh2-quiet"><span className="t">Shaping JARVIS Now</span><span className="n">{shaping.length}</span></div>
+          <div className="sh2 sh2-quiet"><span className="t">Shaping HAiGEN Now</span><span className="n">{shaping.length}</span></div>
           <div className="pad-x"><div className="card list-card-ruled glyph-rows">
             {shaping.map((s) => {
               const st = stateForStrand(s, today);
@@ -233,7 +233,7 @@ export default function BrainTop({ onOpenFact, onOpenWatching, onBands, areas = 
                           list sat here: static per category, identical on
                           every fact in it, and cut off at 390px. It is on
                           the fact's sheet, where there is room to read it.
-                          The row is now the What JARVIS Knows row, as its
+                          The row is now the What HAiGEN Knows row, as its
                           comment always claimed. */}
                       <span className="fact">{STRAND_CATEGORY_LABEL[s.data.category]}</span>
                     </div>

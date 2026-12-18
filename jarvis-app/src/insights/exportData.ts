@@ -36,7 +36,7 @@ export function buildSummary(overview: PeriodOverview, rows: DataRecord[], categ
   const counts = new Map<DataCategory, number>();
   for (const r of rows) if (want.has(r.category)) counts.set(r.category, (counts.get(r.category) ?? 0) + 1);
   const out: string[] = [];
-  out.push(`JARVIS health summary, ${overview.period.from} to ${overview.period.to}`);
+  out.push(`HAiGEN health summary, ${overview.period.from} to ${overview.period.to}`);
   out.push("");
   if (want.has("workouts") || want.has("sets")) {
     out.push(`Workouts: ${overview.workouts}`);

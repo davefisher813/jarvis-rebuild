@@ -78,7 +78,7 @@ describe("the readiness sheet says its two facts in full, and its state word is 
   it("a known detector: the count in white, and what is missing in the key's green", () => {
     show(row({}));
     const facts = [...document.querySelectorAll(".facts > .fact")];
-    expect(facts.map((f) => f.textContent)).toEqual(["21 Completions", "JARVIS Already Knows This"]);
+    expect(facts.map((f) => f.textContent)).toEqual(["21 Completions", "HAiGEN Already Knows This"]);
     expect(facts[0]!.querySelector("b")).not.toBeNull();
     expect(facts[1]!.className).toContain("good");
   });
@@ -108,7 +108,7 @@ describe("the readiness sheet says its two facts in full, and its state word is 
   it("says what telling it does, in one warm sentence per state, and shows how it is counted without a tap", () => {
     const hint = () => document.querySelector(".input-hint")!.textContent!;
     const { unmount } = show(row({ state: "ready", have: 12, need: 10, detail: "Needs 10 completions" }));
-    expect(hint()).toBe("JARVIS has seen enough to say this out loud, so tell it in your own words and it will remember");
+    expect(hint()).toBe("HAiGEN has seen enough to say this out loud, so tell it in your own words and it will remember");
     expect(document.querySelector("details.exp-more")!.hasAttribute("open")).toBe(true);
     unmount();
     for (const state of ["known", "close", "waiting", "muted"] as const) {

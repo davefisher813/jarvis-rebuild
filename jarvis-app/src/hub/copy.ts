@@ -13,7 +13,7 @@ export const TABS = [
 export type HubTab = (typeof TABS)[number]["key"];
 
 export const BRIEF = "Your Context · Your Call";
-export const AI_OFF_STILL_WORKS = "AI Off? Every Core JARVIS Tool Still Works";
+export const AI_OFF_STILL_WORKS = "AI Off? Every Core HAiGEN Tool Still Works";
 export const ADMIN_OFF = "Turned Off by Admin";
 // 2026-10-05 (catalog gate): the AI row's line used to say "On" under a switch
 // that already shows it is on (a line that restates the row, R1) and
@@ -21,7 +21,7 @@ export const ADMIN_OFF = "Turned Off by Admin";
 // (R6). On says nothing now; Off says the one thing the switch cannot.
 export const AI_OFF = "Nothing Runs";
 
-export const EMPTY_AGENTS = { title: "No Assistant Connected", sub: "JARVIS Still Works", action: "Add Assistant" };
+export const EMPTY_AGENTS = { title: "No Assistant Connected", sub: "HAiGEN Still Works", action: "Add Assistant" };
 export const EMPTY_REVIEW = { title: "Nothing Waiting for Your Decision", sub: "New Project Suggestions Appear Here", action: "Paste a Conversation" };
 export const EMPTY_ACTIVITY = { title: "Your Actions Will Appear Here", sub: "What Changed · Who Did It · Why", action: "Open Review" };
 
@@ -34,7 +34,7 @@ export const STATUS_WORD: Record<string, string> = {
 export const TRANSPORT_WORD = { manual: "Export and Import", https: "Connected Directly" } as const;
 
 export const REVOKE = "Revoke Access";
-export const REVOKE_NOTE = "Revoking Stops Future Access · It Cannot Retrieve Anything Already Copied Outside JARVIS";
+export const REVOKE_NOTE = "Revoking Stops Future Access · It Cannot Retrieve Anything Already Copied Outside HAiGEN";
 export const PREVIEW_CONTEXT = "Preview Shared Context";
 export const SHARE_ONCE = "Share Once · 15 Minutes";
 export const SHARE_PROJECT = "Share for This Project";
@@ -51,7 +51,7 @@ export const EXPORT_NOT_SENT = "Couldn't Share · Your Export Is Below";
 export const EXPORT_COPIED = "Copied · Paste It Into Your Assistant";
 export const COPY_EXPORT = "Copy Export";
 export const COPY_EXPORT_FAILED = "Couldn't Copy · Select the Text Below";
-export const EXPORT_CAVEAT = "A Copy Outside JARVIS Cannot Be Recalled · Revoking Does Not Reach It";
+export const EXPORT_CAVEAT = "A Copy Outside HAiGEN Cannot Be Recalled · Revoking Does Not Reach It";
 
 export const REVIEW_HEAD = "Save What We Decided";
 export const NOT_SAVED_YET = "Not Saved Yet";

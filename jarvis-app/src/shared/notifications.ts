@@ -309,7 +309,7 @@ export function connectionNoticeText(n: ConnectionNotice): { title: string; body
   return {
     title,
     body: count === 1
-      ? `Incident ${n.incidentIds[0]} · Tap to Open JARVIS`
+      ? `Incident ${n.incidentIds[0]} · Tap to Open HAiGEN`
       : `${count} Accounts · Incidents ${n.incidentIds.join(", ")}`,
   };
 }
@@ -717,7 +717,7 @@ export interface ReminderNotifyOptions {
   quietTo?: string;
 }
 export const PRIVATE_TITLE = "Health Reminder";
-export const PRIVATE_BODY = "Open JARVIS to See It"; // Title Case, a banner the app writes (2026-10-05)
+export const PRIVATE_BODY = "Open HAiGEN to See It"; // Title Case, a banner the app writes (2026-10-05)
 export function buildTaskReminderNotifications(
   reminders: TaskReminderInput[],
   today: string,

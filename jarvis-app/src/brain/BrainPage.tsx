@@ -30,7 +30,7 @@ interface BrainRow { key: string; name: string; icon: ReactNode; color: string; 
 const NAV_ROWS: BrainRow[] = [
   // Brain Layer 2 (item 04): the genome made visible. One row, keeping the
   // hub's one-flat-list law; the strands live on their own page behind it.
-  { key: "knows", name: "What JARVIS Knows", icon: filledIcon("knows"), color: "cat-fg-purple" },
+  { key: "knows", name: "What HAiGEN Knows", icon: filledIcon("knows"), color: "cat-fg-purple" },
   // Insights (2026-08-25, the Life View): this month still open, the sealed
   // shelf, and the life layer. The key stays "month" so old deep links and
   // the report's arrival path keep working. One row, same flat-list law.
@@ -104,8 +104,8 @@ export default function BrainPage({
     <div className="screen ruled">
       <PageHeader title="Brain" />
       <BrainTop
-        onOpenFact={(id) => (onOpenFact ? onOpenFact(id) : onOpen("knows", "What JARVIS Knows"))}
-        onOpenWatching={(key) => (onOpenWatching ? onOpenWatching(key) : onOpen("knows", "What JARVIS Knows"))}
+        onOpenFact={(id) => (onOpenFact ? onOpenFact(id) : onOpen("knows", "What HAiGEN Knows"))}
+        onOpenWatching={(key) => (onOpenWatching ? onOpenWatching(key) : onOpen("knows", "What HAiGEN Knows"))}
         onBands={setBands}
         memo={memo}
         areas={categories.map((c) => c.name)}

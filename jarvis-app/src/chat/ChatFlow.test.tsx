@@ -75,7 +75,7 @@ describe("ChatFlow capture undo (S4-Q23)", () => {
     renderChat("u-chat-fact");
     sendText("I never work out on Sundays");
     await approveCaptureIfEnabled(0);
-    await waitFor(() => expect(screen.getByText(/^JARVIS will remember that:/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^HAiGEN will remember that:/)).toBeInTheDocument());
     // The reply's own provenance line claims this.
     // SHELL-F-26 (2026-09-05): the bubble used to promise "Undo on the
     // toast" under every stored action, including yesterday's, and a toast
@@ -119,7 +119,7 @@ describe("ChatFlow capture undo (S4-Q23)", () => {
     });
     sendText("I never work out on Sundays");
     await approveCaptureIfEnabled(12);
-    await waitFor(() => expect(screen.getByText("The Brain is full · Prune it in What JARVIS Knows")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("The Brain is full · Prune it in What HAiGEN Knows")).toBeInTheDocument());
     expect(showToast).not.toHaveBeenCalled();
   });
 });

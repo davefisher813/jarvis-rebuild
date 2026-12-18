@@ -341,7 +341,7 @@ describe("the Brain hub actually reaches the page", () => {
         <BrainFlow />
       </NotesProvider>,
     );
-    fireEvent.click(await screen.findByText("What JARVIS Knows"));
+    fireEvent.click(await screen.findByText("What HAiGEN Knows"));
     // The row and the screen title share their words, so the proof the row
     // went somewhere is the page's own furniture.
     await screen.findByText("Add One Thing");
@@ -532,10 +532,10 @@ describe("What JARVIS Knows: leaving the form, and what a readiness row opens", 
   it("Add One Thing has a visible Cancel that closes it and saves nothing", async () => {
     render(<StrandsPage onBack={() => {}} />);
     fireEvent.click(await screen.findByText("Add One Thing"));
-    expect(screen.getByText("Something JARVIS Should Know About You")).toBeInTheDocument();
+    expect(screen.getByText("Something HAiGEN Should Know About You")).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText("e.g. Brainstorms best at night"), { target: { value: "Half typed" } });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByText("Something JARVIS Should Know About You")).not.toBeInTheDocument();
+    expect(screen.queryByText("Something HAiGEN Should Know About You")).not.toBeInTheDocument();
     expect(svc.add).not.toHaveBeenCalled();
   });
 
@@ -547,7 +547,7 @@ describe("What JARVIS Knows: leaving the form, and what a readiness row opens", 
     const dialog = await screen.findByRole("dialog", { name: "When You Train" });
     // The state is said once on the sheet, by its facts and its warm line (the round 2 review): the kicker only names the sheet.
     expect(dialog).toHaveTextContent("Readiness");
-    expect(dialog).toHaveTextContent("JARVIS is still watching for a pattern");
+    expect(dialog).toHaveTextContent("HAiGEN is still watching for a pattern");
     expect(dialog).toHaveTextContent("4 of 10 Sessions");
     expect(dialog).toHaveTextContent("6 More to Go");
     // THE CATALOG (Dave 2026-10-05): one facts line (a white count, then what is missing), not three
@@ -558,12 +558,12 @@ describe("What JARVIS Knows: leaving the form, and what a readiness row opens", 
     expect(dialog.querySelector("details .conn-meta")!.textContent).toBe("Needs 10 Sessions, with One 3-Hour Stretch Holding 40 Percent of Them");
     expect(dialog.querySelector("details summary")!.textContent).toBe("How It Is Counted");
     // Not the insight form.
-    expect(screen.queryByText("Something JARVIS Should Know About You")).not.toBeInTheDocument();
+    expect(screen.queryByText("Something HAiGEN Should Know About You")).not.toBeInTheDocument();
     // The way to add it yourself is one tap on from the detail.
     // The tray's swipe-left verb carries the same words (clean rows, Dave 2026-10-05): the sheet's is the one in the dialog.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Tell JARVIS" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tell HAiGEN" }));
     expect(screen.queryByRole("dialog", { name: "When You Train" })).not.toBeInTheDocument();
-    expect(screen.getByText("Something JARVIS Should Know About You")).toBeInTheDocument();
+    expect(screen.getByText("Something HAiGEN Should Know About You")).toBeInTheDocument();
   });
 
   it("the detail closes from its own Done button, never a Close that is also the state word", async () => {

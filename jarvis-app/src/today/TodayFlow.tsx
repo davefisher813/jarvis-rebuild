@@ -1,3 +1,4 @@
+import QuietHome, { type HomeDoors } from "./QuietHome";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { focusStarted } from "../events/focus";
 import { useUserId, useSchedule, useTasks, useProfile, useCategories, useRoutine, usePeople, useProjects, useGoals, useDecisions, useNotes, useOptionalRules, useBrainDocs, useOptionalStrands, useStore } from "../data/NotesProvider";
@@ -265,6 +266,7 @@ export default function TodayFlow({
   onOpenProject,
   onOpenPerson,
   onAskSaid,
+  home,
   onReviewChat,
   onGoBigger,
   reminderOpenId,
@@ -299,6 +301,7 @@ export default function TodayFlow({
   onGoTasksOverdue?: () => void;
   // Picks 3 and 5: the home page can now send him to a goal. With an id it
   // opens that goal; without one it lands on the Bigger Picture itself.
+  home?: HomeDoors;
   onReviewChat?: () => void;
   onGoBigger?: (goalId?: string) => void;
   onGoEmail?: (threadId?: string, draftId?: string) => void;
@@ -1669,7 +1672,7 @@ export default function TodayFlow({
     await reload();
     if (!ok || !res) return;
     const r = res as BreakdownResult;
-    if (r.reason === "no-ai") { showToast({ message: "Couldn't Reach JARVIS · Try Again" }); return; }
+    if (r.reason === "no-ai") { showToast({ message: "Couldn't Reach HAiGEN · Try Again" }); return; }
     showToast({
       message: splitLine(r.made.length),
       actionLabel: "Undo",
@@ -4410,7 +4413,9 @@ export default function TodayFlow({
   return (
     <>
     <RowChipWordsContext.Provider value={rowChipWords}>
-    <TodayPage
+    {home ? <QuietHome key={userId} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
+      events={todayEvents} search={onSearch} profile={onProfile} event={onOpenEvent}
+      problem={problems.length > 0 ? <ProblemRow problems={problems} /> : null} /> : <TodayPage
       pendingReviews={flagOn("chat_tools_v1") && onReviewChat ? <PendingReviews open={onReviewChat} /> : null}
       greeting={name ? `${greetingFor(now)}, ${name}` : greetingFor(now)}
       dateLong={longDate(now)}
@@ -4578,7 +4583,7 @@ export default function TodayFlow({
       onTextPerson={(id) => setMsgPerson({ id, about: BIRTHDAY_ABOUT })}
       onOpenPerson={onOpenPerson}
       onCallPerson={(id) => setCallPerson(id)}
-    />
+    />}
     </RowChipWordsContext.Provider>
     {planOpen && (
       <PlanDaySheet

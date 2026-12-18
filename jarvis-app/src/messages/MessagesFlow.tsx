@@ -4130,7 +4130,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             );
           })()}
           {/* FOUR LAYERS OF ONE APPOINTMENT REMINDER (Dave 2026-08-25). His
-              screenshot: the subject, then a JARVIS Summary, then the raw
+              screenshot: the subject, then a HAiGEN Summary, then the raw
               body opening with the same sentence, then "Read the whole thing
               · 141 words".
 
@@ -4154,7 +4154,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           )}
           {summary && worthSummarising && (
             <div className="card msg-summary">
-              <div className="eyebrow">JARVIS Summary</div>
+              <div className="eyebrow">HAiGEN Summary</div>
               <div className="msg-summary-text">{summary}</div>
             </div>
           )}
