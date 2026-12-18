@@ -46,7 +46,7 @@ export const INCIDENT_WORKER = "incidents";
  *  incident alert carries unless the person turned Show Previews on: no account name or address, no sender, no subject, no
  *  excerpt, no amount, in the payload, a URL, a tag or any metadata. With previews on, the account label is added to the
  *  text (alertTextFor) and nothing else; the collapse id and every other field stay the same. */
-export const INCIDENT_ALERT_TEXT = "JARVIS needs your attention";
+export const INCIDENT_ALERT_TEXT = "HAiGEN needs your attention";
 
 /** THE PERSON'S OWN SWITCHES (Notifications, Email; 2026-10-12, spec 10 and L5), read at dispatch from their profile
  *  (item, entity_type 'profile', data.notify): Email Alerts off sends nothing; Show Previews on may add the account's

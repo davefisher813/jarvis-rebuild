@@ -205,7 +205,7 @@ describe("the transport seam (for when a user-scoped sender exists)", () => {
     const r = await runIncidentWorker(post("good"), { transportFor: async () => transport });
     expect(await r.json()).toMatchObject({ submitted: 1 });
     expect(sent).toEqual([{ text: INCIDENT_ALERT_TEXT, kind: "connection" }]);
-    expect(INCIDENT_ALERT_TEXT).toBe("JARVIS needs your attention");
+    expect(INCIDENT_ALERT_TEXT).toBe("HAiGEN needs your attention");
     expect(JSON.stringify(sent)).not.toMatch(/dave|gmail|@|JC-/i);
     expect(statusAtSend).toEqual(["unknown"]);
     expect(w.rows[0]!.alert_status).toBe("submitted");
