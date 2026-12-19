@@ -64,3 +64,20 @@ describe("the task lists and the bigger picture fold into the talk bar (remodel 
     expect(biggerAnswer("projects", [])).toEqual({ text: "No Active Projects", refs: [] });
   });
 });
+
+import { readWaiting, waitingAnswer } from "./oneDoor";
+
+describe("Waiting folds into the talk bar (remodel stage 3, audit item 17: \"Email Waiting FOLDS IN\")", () => {
+  it("reads the asks for the whole list, and nothing near them", () => {
+    for (const q of ["What am I waiting on?", "what am i waiting for", "Who owes me", "show my waiting", "What’s outstanding?"]) expect(readWaiting(q), q).toBe(true);
+    for (const q of ["waiting on Josh to call", "Remind me what I'm waiting on tomorrow", "What's due today?"]) expect(readWaiting(q), q).toBe(false);
+  });
+
+  it("answers the open records only, the earliest follow-up first, each a link to its record", () => {
+    const w = (id: string, status: string, followUpOn?: string) => ({ id, data: { title: "T " + id, status, ...(followUpOn ? { followUpOn } : {}) } });
+    const a = waitingAnswer([w("c", "open"), w("b", "open", "2026-12-20"), w("a", "open", "2026-12-15"), w("d", "resolved", "2026-12-01")]);
+    expect(a.text).toBe("3 Waiting");
+    expect(a.refs.map((r) => [r.kind, r.id])).toEqual([["waiting", "a"], ["waiting", "b"], ["waiting", "c"]]);
+    expect(waitingAnswer([w("d", "resolved")])).toEqual({ text: "Nothing You're Waiting On", refs: [] });
+  });
+});

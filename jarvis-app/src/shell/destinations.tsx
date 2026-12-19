@@ -1,4 +1,4 @@
-import { Home, ListChecks, Calendar, Brain, FileText, Mail, MessageSquare, Bell, Wallet, type LucideIcon } from "../shared/icons";
+import { Home, ListChecks, Calendar, Brain, FileText, Mail, MessageSquare, Wallet, type LucideIcon } from "../shared/icons";
 
 // Every page that can live in the bottom tab bar. Whatever the user does not put
 // in the bar falls into More. "More" itself is always the fixed last tab and is
@@ -39,10 +39,6 @@ export const DESTINATIONS: Destination[] = [
   // Email is the envelope it wears on every other screen, and Chat is a speech bubble, so the dock's own four-point sparkle (Add
   // Anything) means one thing (2026-10-05, the round 2 review: Email drew a chat bubble and Chat drew the sparkle).
   { key: "messages", label: "Email", Icon: Mail },
-  // Thirteen characters, and it would have wrapped exactly the way Bigger
-  // Picture did the moment anyone put it in the bar. Found by the law rather
-  // than by a screenshot, which is the point of writing the law.
-  { key: "notifications", label: "Notifications", tabLabel: "Alerts", Icon: Bell },
   { key: "money", label: "Money", Icon: Wallet },
   { key: "chat", label: "Chat", Icon: MessageSquare },
 ];
@@ -76,6 +72,9 @@ const RETIRED: Record<string, string | null> = {
   tasks: "life",
   bigger: "life",
   insights: null,
+  // NOTIFICATIONS FOLDS IN (remodel stage 3, Alfred's audit 2026-12-19, item 20). Its rows (late and due tasks, today's events, a goal
+  // at risk, the task that keeps sliding) are the stack's Needs You and The Briefing; a saved bar holding it drops it.
+  notifications: null,
 };
 
 export function migrateTabs(saved: string[]): string[] {

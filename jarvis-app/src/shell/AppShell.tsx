@@ -58,7 +58,6 @@ const MessagesFlow = lazyWithRecovery(() => import("../messages/MessagesFlow"));
 // the Email tab is the new flow; off, it is exactly the MessagesFlow it was.
 const EmailFlow = lazyWithRecovery(() => import("../email/EmailFlow"));
 type EmailFocus = import("../email/waiting").EmailFocus;
-const NotificationsFlow = lazyWithRecovery(() => import("../notifications/NotificationsFlow"));
 const MoneyFlow = lazyWithRecovery(() => import("../money/MoneyFlow"));
 const ChatFlow = lazyWithRecovery(() => import("../chat/ChatFlow"));
 
@@ -776,7 +775,6 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
 
         {active === "messages" && flagOn("email_intake_v1") && <EmailFlow briefAI={ai} openId={mailIntent.value} openNonce={mailIntent.nonce} onOpenConsumed={mailIntent.clear} focus={emailFocusIntent.value} focusNonce={emailFocusIntent.nonce} onFocusConsumed={emailFocusIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenModule={(m) => jump(() => { if (m === "Money") setActive("money"); else if (m === "Tasks") { chatQuestionIntent.fire("What's open?"); setActive("chat"); } else if (m === "Schedule") setActive("schedule"); })} />}
         {active === "messages" && !flagOn("email_intake_v1") && <MessagesFlow ai={ai} demoMail={seedDemo} openThreadId={mailIntent.value} threadNonce={mailIntent.nonce} onThreadConsumed={mailIntent.clear} openDraftId={draftIntent.value} draftNonce={draftIntent.nonce} onDraftConsumed={draftIntent.clear} composeNonce={composeIntent.nonce} onComposeConsumed={composeIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenTask={(id) => void navigateToEntity("task", id)} />}
-        {active === "notifications" && <NotificationsFlow onOpen={(kind, id) => void navigateToEntity(kind, id)} onBack={() => setActive("more")} />}
         {active === "money" && <MoneyFlow onBack={() => setActive("more")} inTabBar={tabKeys.includes("money")} onOpenTask={(id) => void navigateToEntity("task", id)} onOpenEntity={(k, id) => void navigateToEntity(k, id)} openAccountId={accountIntent.value} openNonce={accountIntent.nonce} onOpenConsumed={accountIntent.clear} />}
         {active === "chat" && <ChatFlow
           askPersonId={chatAskIntent.value}

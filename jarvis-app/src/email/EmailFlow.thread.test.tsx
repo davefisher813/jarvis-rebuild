@@ -149,8 +149,8 @@ describe("ruling 6: a confirmed booking is a one-tap finish card", () => {
   });
 });
 
-describe("ruling 8: Track This lands in Waiting", () => {
-  it("the saved record shows in Waiting at once, even while the list's cached copy has not caught up", async () => {
+describe("ruling 8: Track This keeps the record", () => {
+  it("the saved record is kept as typed (the Waiting list folded in, audit item 17)", async () => {
     const r = rig();
     const saved: Record<string, WaitingItem> = {};
     // The production list answers from the device cache first: it does not have the new record yet.
@@ -168,11 +168,8 @@ describe("ruling 8: Track This lands in Waiting", () => {
     const save = await waitFor(() => { const b = document.querySelector(".sheet-bar-save") as HTMLElement; expect(b).toHaveTextContent(PRIMARY.waiting); expect(b).not.toHaveClass("dim"); return b; });
     fireEvent.click(save);
     await waitFor(() => expect(r.items.filter((i) => i.kind === "waiting")).toHaveLength(1));
-    // Close the message and look at Waiting.
-    fireEvent.click(document.querySelector(".sheet-scrim") as HTMLElement);
-    fireEvent.click(screen.getByRole("tab", { name: "Waiting" }));
-    await waitFor(() => expect(screen.getByText("Fall Roster")).toBeInTheDocument());
-    expect(document.querySelector(".email-waiting-chips .chip.active .email-chip-n")).toHaveTextContent("1");
+    // The record is kept as typed. (The Waiting list it used to land on folded in, audit item 17: it reaches Needs You when due.)
+    expect(Object.values(saved).map((w) => w.data.title)).toEqual(["Fall Roster"]);
   });
 });
 

@@ -62,13 +62,13 @@ import type { Person } from "../people/types";
 import type { Bill, Receipt } from "../money/ledger/types";
 import ReceiptDetail from "../hub/ReceiptDetail";
 import {
-  ALL_CHIP, ARCHIVED, AREAS_LABEL, CAPTURE_KIND, CAPTURE_TITLE, EMAIL_TITLE, EMPTY_ACCOUNTS, EMPTY_FILTER, EMPTY_INBOX, EMPTY_WAITING, FIND_DETAILS, HIDE_DISMISSED, MESSAGE_TITLE, NOT_NOW,
-  NO_CLIENT, LOAD_FAILED_TITLE, OFFLINE_LINE, PULL_HINT, REAUTH_LINE, RECONNECT, REFRESHING, REFRESH_FAILED, REFRESH_LABEL, REMEMBER, RETRY, SEARCH_LABEL, SEGMENTS, SHOW_DISMISSED, SUGGEST_TITLE,
+  ALL_CHIP, ARCHIVED, AREAS_LABEL, CAPTURE_KIND, CAPTURE_TITLE, EMAIL_TITLE, EMPTY_ACCOUNTS, EMPTY_FILTER, EMPTY_INBOX, FIND_DETAILS, HIDE_DISMISSED, MESSAGE_TITLE, NOT_NOW,
+  NO_CLIENT, LOAD_FAILED_TITLE, OFFLINE_LINE, PULL_HINT, REAUTH_LINE, RECONNECT, REFRESHING, REFRESH_FAILED, REFRESH_LABEL, REMEMBER, RETRY, SEARCH_LABEL, SHOW_DISMISSED, SUGGEST_TITLE,
   TRASHED, UNDO, PUT_BACK, RESTORED, UNSUPPORTED_ACTION, foundLine, type Segment,
   COMPOSE_LABEL, DRAFT_DISCARDED, DRAFT_KEPT, DRAFT_SAVED, DRAFT_SAVED_HERE, NOT_SENT_TITLE, NOW_CONFIRMED, SENT_TITLE, STILL_UNKNOWN, UNKNOWN_TITLE, SENDING_LINE, UNDONE_LINE,
   REVIEW_OPEN, reviewItemsLine, WAITING_TITLE, waitingDeleted,
   ACCOUNT_PICK_TITLE, ALL_ACCOUNTS_PICK, CANCEL, INBOX_TITLE, MOVE_TO_SECTION, MOVED_BACK, movedToLine, NOTHING_SELECTED, PUT_BACK_SECTION, RECONNECT_FIRST, RETRY_FAILED, SEARCH_PLACEHOLDER, SELECT,
-  SIGN_IN_FIRST, VIEW_DATE, VIEW_GROUPED, VIEW_LABEL, WAITING_SEGMENT_TITLE, WHY_SECTION, selectAllLoaded, selectedWord,
+  SIGN_IN_FIRST, VIEW_DATE, VIEW_GROUPED, VIEW_LABEL, WHY_SECTION, selectAllLoaded, selectedWord,
   GROUPED_INTRO_SUB, GROUPED_INTRO_TITLE, USE_GROUPED,
 } from "./copy";
 import {
@@ -103,7 +103,7 @@ import { useOptionalGoogle } from "../connections/google/GoogleSession";
 import { useIncidentLedger } from "../connections/useConnectionAnnouncements";
 import { bannerModels, recoveryNotes } from "../connections/incidentView";
 import { emptyFields, fieldsOf, getDraft, listDrafts, newLocalKey, outcomeOf, pausedOpenTarget, reconcileSend, reopenDraft, replyFields, saveDraft, sendApproved, withSignature, type DraftFields, type DraftRow, type LocalDraft, type Review } from "./drafts";
-import WaitingList, { type WaitingView } from "./WaitingList";
+import EmailToday from "../today/EmailToday";
 import WaitingDetail, { type FollowUpStart } from "./WaitingDetail";
 import { localDate, pausedSends, reviewCount, reviewList, threadsLatest, type EmailFocus, type LatestInThread, type PausedSends } from "./waiting";
 import ReviewListScreen from "./ReviewListScreen";
@@ -249,6 +249,8 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
   const [syncIssues, setSyncIssues] = useState<Record<string, string>>({});
   const [offline, setOffline] = useState(typeof navigator !== "undefined" && navigator.onLine === false);
   const [segment, setSegment] = useState<Segment>("inbox");
+  const [needsEmpty, setNeedsEmpty] = useState(true);
+  const [needsTick, setNeedsTick] = useState(0);
   const [chip, setChip] = useState<string | null>(null);
   // The mail home (spec 3.1): grouped or by date, kept per device; Move to Section, kept per device; one account or all.
   const [view, setView] = useState<HomeView>(() => loadView(userId));
@@ -308,7 +310,6 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
   // Waiting (slice 08).
   const waitingSvc = useMemo(() => (givenWaiting !== undefined ? givenWaiting : store ? new WaitingService(store, userId) : null), [givenWaiting, store, userId]);
   const [waitingItems, setWaitingItems] = useState<WaitingItem[]>([]);
-  const [waitingView, setWaitingView] = useState<WaitingView>("open");
   const [waitingLatest, setWaitingLatest] = useState<Record<string, LatestInThread>>({});
   /** The server's review count (the number Today used to carry), read on each load: the door to the review list. */
   const [reviewTotal, setReviewTotal] = useState<number | null>(null);
@@ -962,9 +963,10 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
       if (client && threads.length) { const r = await threadsLatest(client, threads); if (r.ok) setWaitingLatest(r.value); }
     } catch { /* the list stays as it was */ }
   }, [waitingSvc, client]);
-  useEffect(() => { if (segment === "waiting") void loadWaiting(); }, [segment, loadWaiting]);
+  // The head of the page reads the Waiting records (Needs You), so they load with the page (remodel stage 3).
+  useEffect(() => { void loadWaiting(); }, [loadWaiting]);
   // The background refresh behind the cached list found a change (a Track This that landed on the server): read it again.
-  useFreshLists(["waiting"], () => { if (segment === "waiting") { store?.invalidateAll(); void loadWaiting(); } });
+  useFreshLists(["waiting"], () => { store?.invalidateAll(); void loadWaiting(); setNeedsTick((n) => n + 1); });
   // TRACK THIS LANDS IN WAITING (ruling 8, 2026-10-12). capture_approve writes the record on the server, not through
   // the Store, so the Waiting list (which answers from the device's cached copy first) did not have it: the person
   // tapped Track This and Email > Waiting still said Nothing You're Waiting On. The saved record is read back by its
@@ -992,7 +994,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     const kept = box.gone ?? it;
     delete tracked.current[it.id];
     setWaitingItems((list) => list.filter((w) => w.id !== it.id));
-    setSegment("waiting");
+    setSegment("inbox");
     setScreen({ kind: "root" });
     showToast({ message: waitingDeleted(kept.data.title), actionLabel: UNDO, onAction: () => void (async () => {
       const back = await attemptWrite(async () => { if (!(await waitingSvc.get(kept.id))) await waitingSvc.create(kept.data, kept.id); });
@@ -1006,7 +1008,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     if (!focus || !focusNonce) return;
     if (focus.kind === "candidates") openReview();
     else if (focus.kind === "paused") openPaused();
-    else { setSegment("waiting"); setScreen({ kind: "waiting", id: focus.id }); void loadWaiting(); }
+    else { setSegment("inbox"); setScreen({ kind: "waiting", id: focus.id }); void loadWaiting(); }
     onFocusConsumed?.();
     // The nonce is the signal; the focus value rides with it.
   }, [focusNonce]);
@@ -1339,7 +1341,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     }
     return <div className={pushCls}>
       <WaitingDetail client={client} item={it} own={accounts.map((a) => a.address)} today={todayLocal} zone={zone} offline={offline} latest={it.data.threadId ? waitingLatest[it.data.threadId] : undefined}
-        onBack={() => { setSegment("waiting"); setScreen({ kind: "root" }); }}
+        onBack={() => { setSegment("inbox"); setScreen({ kind: "root" }); }}
         onChanged={(data) => setWaitingItems((list) => list.map((w) => (w.id === it.id ? { id: w.id, data } : w)))}
         onOpenMessage={(id) => void openMessageById(id)}
         onDraftFollowUp={(start) => startFollowUp(it, start)}
@@ -1409,7 +1411,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
 
   const fresh = homeFreshness(accounts, now);
   const dateWord = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", timeZone: zone });
-  const homeTitle = segment === "waiting" ? WAITING_SEGMENT_TITLE : INBOX_TITLE;
+  const homeTitle = INBOX_TITLE;
   const inbox = client && segment === "inbox";
   return (
     <div className={"screen ruled " + pushCls} {...handlers} data-extractor={EXTRACTOR_VERSION}>
@@ -1417,7 +1419,6 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         hero={<div className="email-hero"><div className="eyebrow">{dateWord}</div><div className="pagehead-title">{homeTitle}</div></div>}
         actions={<>
           {/* Compose and Search live on the page beside the list (spec 3.1, the approved visual); Waiting keeps Compose in the bar. */}
-          {segment === "waiting" && canCompose && client && <BarAction label={COMPOSE_LABEL} onClick={() => startCompose(emptyFields(), defaultAccountId(), { kind: "root" })}><PenLine className="ic" /></BarAction>}
           {/* Refresh needs a mailbox to ask: with no client (the not-set-up state) it did nothing when tapped, the tap sweep's
               finding (2026-10-04, Dave: no dead buttons), so it is not offered. */}
           {client && <BarAction label={REFRESH_LABEL} onClick={() => void load("refresh")}><RotateCcw className="ic" /></BarAction>}
@@ -1434,13 +1435,6 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
             {fresh.length > 0 && <button className="email-fresh" onClick={() => setScreen({ kind: "accounts" })}>{refreshing ? <EmailFacts facts={[{ text: REFRESHING }]} /> : <EmailFacts facts={fresh} />}</button>}
           </div>
         )}
-        <div className="pad-x">
-          <div className="segmented" role="tablist" aria-label={EMAIL_TITLE}>
-            {SEGMENTS.map((sg) => (
-              <button key={sg.key} role="tab" aria-selected={segment === sg.key} className={"seg" + (segment === sg.key ? " active" : "")} onClick={() => { setSegment(sg.key); if (sg.key !== "inbox") endSelect(); }}>{sg.label}</button>
-            ))}
-          </div>
-        </div>
         {inbox && (
           <div className="pad-x">
             <button className="email-search" aria-label={SEARCH_LABEL} onClick={() => setScreen({ kind: "search" })}>
@@ -1503,15 +1497,23 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         <EmptyState copy={{ title: LOAD_FAILED_TITLE, sub: lineFor(error), action: RETRY }} onAction={() => void load("first")} />
       )}
 
-      {client && segment === "waiting" && (waitingSvc ? (
-        <WaitingList items={waitingItems} latest={waitingLatest} own={accounts.map((a) => a.address)} today={todayLocal} zone={zone} view={waitingView} onView={setWaitingView}
-          onOpen={(it) => setScreen({ kind: "waiting", id: it.id })} onShowInbox={() => setSegment("inbox")} />
-      ) : (
-        <EmptyState copy={EMPTY_WAITING} onAction={() => setSegment("inbox")} />
-      ))}
       {/* The review count stays on the Email surface (spec section 7): one quiet line, the door to every card it counts. */}
+      {/* EMAIL IS TRIAGED BEFORE IT IS A LIST (remodel stage 3, Alfred's audit 2026-12-19, item 16: the inbox is "reachable, not a
+          workplace"). What waits on him from mail leads the page under Needs You, the same rows Today's Needs You draws (paused sends
+          and the Waiting follow-ups that are due, today/EmailToday), with the review count beside them; the inbox follows under its
+          own head. Nothing waiting, no head: the page is the inbox, as before. */}
+      {client && !selecting && (!needsEmpty || (reviewTotal !== null && reviewTotal > 0)) && (
+        <div className="sh2 sh2-quiet"><span className="t">Needs You</span></div>
+      )}
+      {client && !selecting && (
+        <div className="pad-x email-needs"><EmailToday client={offline ? null : client} waiting={waitingSvc} today={todayLocal} refreshKey={needsTick} onEmptyChange={setNeedsEmpty}
+          onOpenEmail={(f) => { if (!f) return; if (f.kind === "paused") openPaused(); else if (f.kind === "waiting") { setScreen({ kind: "waiting", id: f.id }); void loadWaiting(); } }} /></div>
+      )}
       {client && segment === "inbox" && reviewTotal !== null && reviewTotal > 0 && (
         <div className="email-note quiet" data-review-count={reviewTotal}><span>{reviewItemsLine(reviewTotal)}</span><button className="quiet-action" onClick={openReview}>{REVIEW_OPEN}</button></div>
+      )}
+      {client && !selecting && (!needsEmpty || (reviewTotal !== null && reviewTotal > 0)) && visible.length > 0 && (
+        <div className="sh2 sh2-quiet"><span className="t">Inbox</span></div>
       )}
 
       {client && segment === "inbox" && !pending && !error && accounts.length === 0 && (

@@ -82,11 +82,10 @@ describe("a one-action swipe reveal uses the outer slot", () => {
     // reveal is counted from its actions (88px each) and slot i sits at right: i * 88, so the first verb is the outer
     // one and no slot is ever under the row.
     const shell = readFileSync(join(SRC, "today/MoveHeadliner.tsx"), "utf8");
-    const nudge = readFileSync(join(SRC, "notifications/NotificationsFlow.tsx"), "utf8");
     const momentum = readFileSync(join(SRC, "tasks/screens/TasksPage.tsx"), "utf8");
     expect(shell).toMatch(/revealW:\s*actions\.length\s*\*\s*88/);
     expect(shell).toMatch(/className="notice-alt"[^]*?style=\{i \? \{ right: i \* 88 \} : undefined\}/);
-    expect(nudge, "Notifications ride the shell").toMatch(/<SwipeShell/);
+    // (The Notifications screen rode the shell too; it folded into Needs You, remodel stage 3, audit item 20.)
     expect(momentum).toMatch(/className="task-snooze task-snooze-solo"[^]*?aria-label="Not now"/);
   });
 

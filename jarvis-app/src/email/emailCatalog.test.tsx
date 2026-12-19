@@ -21,7 +21,6 @@ import type { RpcClient } from "../substrate/commands/errors";
 import type { WaitingItem } from "../substrate/waiting/types";
 import type { Category } from "../categories/types";
 import CandidateCards from "./CandidateCards";
-import WaitingList from "./WaitingList";
 import WaitingDetail from "./WaitingDetail";
 import AccountsScreen from "./AccountsScreen";
 import DraftsScreen from "./DraftsScreen";
@@ -251,50 +250,11 @@ describe("the cards: the facts are separate spans, the colour is the key, the li
 });
 
 // ---------------------------------------------------------------------------
-// WAITING: the list, and one record
+// WAITING: one record
 // ---------------------------------------------------------------------------
 const wait = (id: string, o: Partial<WaitingItem["data"]> = {}): WaitingItem => ({ id, data: { title: `Waiting ${id}`, waitingFor: "it", counterpartyDisplay: "Coach Miller", status: "open", startedAt: "2026-10-02T15:00:00Z", threadId: "t-" + id, ...o } });
 
-describe("Waiting: one facts line per row, the colour first, the name last", () => {
-  const list = (items: WaitingItem[], view: "open" | "resolved" = "open", latest = {}) => render(
-    <WaitingList items={items} latest={latest} own={["dave@example.test"]} today={TODAY} zone="UTC" view={view} onView={noop} onOpen={noop} onShowInbox={noop} />,
-  );
-
-  it("an overdue follow-up is red, today is amber, a later one is a neutral small-caps date; the age is small caps and Waiting On is the one grey, last", () => {
-    const { container } = list([wait("late", { followUpOn: "2026-10-03" }), wait("today", { followUpOn: TODAY }), wait("later", { followUpOn: "2026-10-20" }), wait("none")]);
-    const row = (id: string) => container.querySelector(`[data-waiting='${id}']`)!;
-    expect(row("late").querySelector(".fact.red")).toHaveTextContent("Follow Up Was Oct 3");
-    expect(row("today").querySelector(".fact.warn")).toHaveTextContent("Follow Up Today");
-    expect(row("later").querySelector(".fact.warn, .fact.red")).toBeNull();
-    expect(row("later").querySelector(".fact.date")).toHaveTextContent("Follow Up Oct 20");
-    for (const id of ["late", "today", "later", "none"]) {
-      const facts = [...row(id).querySelectorAll(".conn-meta")][0]!;
-      const all = [...facts.querySelectorAll(".fact")];
-      expect(all.at(-1)).toHaveTextContent("Waiting On Coach Miller");
-      expect(all.at(-1)!.classList.contains("warn") || all.at(-1)!.classList.contains("red")).toBe(false);
-    }
-    expect(catalogViolations(container)).toEqual([]);
-  });
-
-  it("New Reply is its own amber line, so a row never carries two coloured facts on one line", () => {
-    const latest = { "t-r": { message_id: "m9", internal_date: "2026-10-04T10:00:00Z", from_address: "coach@example.test", from_name: "Coach", subject: "Re", account_id: "a" } };
-    const { container } = list([wait("r", { followUpOn: TODAY })], "open", latest);
-    const lines = [...container.querySelectorAll("[data-waiting='r'] .conn-meta")];
-    expect(lines.length).toBe(2);
-    expect(lines[0]!.querySelector(".fact.warn")).toHaveTextContent("Follow Up Today");
-    expect(texts(lines[1]!, ".fact")).toEqual(["New Reply"]);
-    expect(catalogViolations(container)).toEqual([]);
-  });
-
-  it("the Resolved view says Resolved in green with its day; and no count note under the list repeats the chips", () => {
-    const { container } = list([wait("a", { status: "resolved", resolvedAt: "2026-10-04T10:00:00Z" })], "resolved");
-    expect(container.querySelector("[data-waiting='a'] .fact.good")).toHaveTextContent("Resolved Oct 4");
-    expect(container).not.toHaveTextContent(/\d Records?/);
-    expect(container.querySelector(".email-note")).toBeNull();
-    expect(catalogViolations(container)).toEqual([]);
-  });
-});
-
+// The Waiting list folded in (remodel stage 3, audit item 17: "Email Waiting FOLDS IN"); the record below is how a waiting item opens.
 describe("a waiting record is a table of labelled values, with no placeholder and no manual", () => {
   const detail = (item: WaitingItem, latest?: Parameters<typeof WaitingDetail>[0]["latest"]) => render(
     <WaitingDetail client={noClient} item={item} own={["dave@example.test"]} today={TODAY} zone="UTC" offline={false} latest={latest} onBack={noop} onChanged={noop} onOpenMessage={noop} onDraftFollowUp={noop} />,

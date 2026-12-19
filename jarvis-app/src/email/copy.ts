@@ -9,11 +9,9 @@ import type { MoneySemantics } from "./moneyRegistry";
 import type { CalendarHit, WhyVia } from "./sections";
 
 export const EMAIL_TITLE = "Email";
-export const SEGMENTS = [
-  { key: "inbox", label: "Inbox" },
-  { key: "waiting", label: "Waiting" },
-] as const;
-export type Segment = (typeof SEGMENTS)[number]["key"];
+// WAITING FOLDS IN (remodel stage 3, Alfred's audit 2026-12-19, item 17). The Inbox and Waiting strip is gone: a due follow-up is in
+// Needs You (on Today and at the head of Email), a record opens on its own page, and the rest is asked: "What am I waiting on?".
+export type Segment = "inbox";
 
 export const ALL_CHIP = "All";
 export const SEARCH_LABEL = "Search";
@@ -46,7 +44,6 @@ export const CHECKED = "Last Checked";
 // app writes ("New mail lands here" was sentence case); the casing boundary names only chat, note bodies, onboarding and field notes.
 export const EMPTY_INBOX = { title: "Nothing in Your Inbox", sub: "New Mail Lands Here on the Next Refresh", action: REFRESH_LABEL };
 export const EMPTY_FILTER = { title: "Nothing Here Under This Area", sub: "Every Message Is Still in All", action: SHOW_ALL };
-export const EMPTY_WAITING = { title: "Nothing You're Waiting On", sub: "Track a Reply from a Message and It Waits Here", action: "Show Inbox" };
 export const EMPTY_SEARCH = { title: "No Matching Mail", sub: "Try a Different Search or Area", action: "Clear Search" };
 export const SEARCH_FAILED = { title: "Couldn't Search Gmail", sub: "Saved Mail Was Searched · Gmail Wasn't Reached", action: "Try Again" };
 export const EMPTY_ACCOUNTS = { title: "No Gmail Connected", sub: "Connect a Mailbox and Its Inbox Reads Here", action: "Add Gmail" };
@@ -371,7 +368,6 @@ export const PAUSED_DEFAULT = "Not Sent";
 
 // The mail home (Email v1 spec 3.1 to 3.3, 11; Dave's ruling 2026-10-12).
 export const INBOX_TITLE = "Inbox";
-export const WAITING_SEGMENT_TITLE = "Waiting";
 export const ALL_ACCOUNTS_PICK = "All Accounts";
 export const ACCOUNT_PICK_TITLE = "Show Mail From";
 export const VIEW_LABEL = "Arrange Mail";

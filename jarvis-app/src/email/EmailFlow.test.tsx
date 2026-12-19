@@ -15,7 +15,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within, cleanup, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import EmailFlow, { CRAWL_MAX_IDLE, CRAWL_MAX_ROUNDS } from "./EmailFlow";
-import { EMPTY_INBOX, OFFLINE_LINE, REAUTH_LINE, RECONNECT, READ_CONFLICT, READ_FAILED, EMPTY_SEARCH, SEARCH_FAILED, EMPTY_FILTER, EMPTY_WAITING, OPEN_GMAIL_EXACT, OPEN_GMAIL_GENERIC, GENERIC_WHY, ATTACHMENT_TOO_BIG, IMAGES_OFF, SHOW_IMAGES, ARCHIVED, UNDO, UNSUPPORTED_ACTION, RETENTION_NOTE, LOAD_MORE, STATE_WORD, PAUSED_TITLE, UNKNOWN_TITLE } from "./copy";
+import { EMPTY_INBOX, OFFLINE_LINE, REAUTH_LINE, RECONNECT, READ_CONFLICT, READ_FAILED, EMPTY_SEARCH, SEARCH_FAILED, EMPTY_FILTER, OPEN_GMAIL_EXACT, OPEN_GMAIL_GENERIC, GENERIC_WHY, ATTACHMENT_TOO_BIG, IMAGES_OFF, SHOW_IMAGES, ARCHIVED, UNDO, UNSUPPORTED_ACTION, RETENTION_NOTE, LOAD_MORE, STATE_WORD, PAUSED_TITLE, UNKNOWN_TITLE } from "./copy";
 import type { EmailAccount, InboxRow, MessageDetail, RpcClient } from "./emailClient";
 import { newestFirst } from "./emailClient";
 import { saveSnapshot } from "./deviceCache";
@@ -174,13 +174,11 @@ describe("M1: the inbox", () => {
     expect(subjects()).toEqual(["m3", "m2", "m1", "m0"]);
   });
 
-  it("Waiting is honest: nothing there yet, and the empty state carries its way back", async () => {
+  // Remodel stage 3, audit item 17: "Email Waiting FOLDS IN." There is no Waiting tab to be empty; the inbox is the page's one list.
+  it("has no Waiting tab: the inbox is the one list (audit item 17)", async () => {
     mount(rig());
     await waitFor(() => expect(subjects().length).toBe(4));
-    fireEvent.click(screen.getByRole("tab", { name: "Waiting" }));
-    expect(screen.getByText(EMPTY_WAITING.title)).toBeInTheDocument();
-    fireEvent.click(screen.getByText(EMPTY_WAITING.action));
-    expect(subjects().length).toBe(4);
+    expect(screen.queryByRole("tab", { name: "Waiting" })).toBeNull();
   });
 });
 

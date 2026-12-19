@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
 import { Sparkles } from "../shared/icons";
-import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects } from "../data/NotesProvider";
-import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer } from "./oneDoor";
+import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
+import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer, readWaiting, waitingAnswer } from "./oneDoor";
+import { WaitingService } from "../substrate/waiting/WaitingService";
 import { briefLife } from "../today/stackLife";
 import { readSamples } from "../shared/timeSense";
 import { runSearch } from "../search/search";
@@ -179,6 +180,9 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   const strands = useOptionalStrands();
   const decisionsSvc = useOptionalDecisions();
   const goalsSvc = useOptionalGoals();
+  // Waiting folds into the talk bar (remodel stage 3): the same store Today and Email read.
+  const waitingStore = useStore();
+  const waitingUid = owner;
   const projectsSvc = useOptionalProjects();
   // UP-MIND-03: "when did I last talk to Marco" reads the cached Gmail
   // lookup the person card already uses. Optional, because Chat has to
@@ -860,6 +864,12 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         const list = readTaskList(asked);
         if (list) {
           const a = taskListAnswer(list, await tasksSvc.listTasks(), todayISO());
+          logAnswered("records");
+          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+          return;
+        }
+        if (readWaiting(asked) && waitingStore && waitingUid) {
+          const a = waitingAnswer(await new WaitingService(waitingStore, waitingUid).list().catch(() => []));
           logAnswered("records");
           await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
           return;

@@ -88,7 +88,9 @@ function rig(o: { reply?: boolean; evidenceDeleted?: boolean; secondSender?: boo
 }
 
 const mount = (r: Rig, extra: Partial<Parameters<typeof EmailFlow>[0]> = {}) => render(<EmailFlow client={r.client} token="jwt" userId={USER} categories={[]} now={() => NOW} zone="America/New_York" onOpenConnections={() => {}} onOpenModule={() => {}} waiting={r.world.waiting} {...extra} />);
-const goWaiting = async () => { fireEvent.click(screen.getByRole("tab", { name: "Waiting" })); await waitFor(() => expect(document.querySelector("[data-waiting]")).toBeTruthy()); };
+// Remodel stage 3, audit item 17 (Email Waiting FOLDS IN): "Waiting on someone else is a Needs You item when it is due and a question
+// for the talk bar otherwise." The Waiting list is gone; a record opens from a focus (Needs You, a chat answer, a link), as here.
+const openRecord = (r: Rig, id: string) => mount(r, { focus: { kind: "waiting", id }, focusNonce: 1 });
 const itemCount = async (r: Rig) => (await r.world.store.listForUser(USER)).length;
 
 let toasts: ToastState[] = [];
@@ -97,18 +99,10 @@ beforeEach(() => { localStorage.clear(); resetToasts(); toasts = []; unsub = sub
 afterEach(() => { unsub(); cleanup(); vi.unstubAllGlobals(); });
 
 describe("E12, E13: Track, then Waiting, then Resolve and Reopen", () => {
-  it("a tracked record is listed under Open with who, how long and nothing red; Resolve is one call with a receipt's verb, the record moves to Resolved; Reopen reverses it; nothing is sent", async () => {
+  it("a tracked record opens with who and since when; Resolve is one call with a receipt's verb, the record moves to Resolved; Reopen reverses it; nothing is sent", async () => {
     const r = rig();
     const id = await r.world.waiting.create(openItem());
-    mount(r);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Waiting" })).toBeInTheDocument());
-    await goWaiting();
-    const rowEl = document.querySelector(`[data-waiting='${id}']`) as HTMLElement;
-    expect(rowEl).toHaveTextContent("Peña's Transcript");
-    expect(rowEl).toHaveTextContent("Waiting On Coach Miller");
-    expect(rowEl).toHaveTextContent("Yesterday");
-    expect(rowEl.querySelector(".fact.warn")).toBeNull();
-    fireEvent.click(rowEl);
+    openRecord(r, id);
     await waitFor(() => expect(screen.getByRole("button", { name: RESOLVE })).toBeInTheDocument());
     expect(screen.getByText("Since").nextElementSibling).toHaveTextContent("Oct 2");
     fireEvent.click(screen.getByRole("button", { name: RESOLVE }));
@@ -130,10 +124,7 @@ describe("E12, E13: Track, then Waiting, then Resolve and Reopen", () => {
   it("a resolution note rides on the record, optional", async () => {
     const r = rig();
     const id = await r.world.waiting.create(openItem());
-    mount(r);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Waiting" })).toBeInTheDocument());
-    await goWaiting();
-    fireEvent.click(document.querySelector(`[data-waiting='${id}']`) as HTMLElement);
+    openRecord(r, id);
     fireEvent.click(await screen.findByText("Add a Note (Optional)"));
     fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Arrived by post" } });
     fireEvent.click(screen.getByRole("button", { name: RESOLVE }));
@@ -144,13 +135,10 @@ describe("E12, E13: Track, then Waiting, then Resolve and Reopen", () => {
 });
 
 describe("12: a follow-up date is tracker metadata", () => {
-  it("setting a date writes the record and no task or event; the list shows it in warning only when due; Clear Date removes it", async () => {
+  it("setting a date writes the record and no task or event; Clear Date removes it", async () => {
     const r = rig();
     const id = await r.world.waiting.create(openItem());
-    mount(r);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Waiting" })).toBeInTheDocument());
-    await goWaiting();
-    fireEvent.click(document.querySelector(`[data-waiting='${id}']`) as HTMLElement);
+    openRecord(r, id);
     fireEvent.change(await screen.findByLabelText(FOLLOW_UP_DATE), { target: { value: "2026-10-03" } });
     await waitFor(() => expect(r.calls.find((c) => c.fn === "waiting_follow_up")).toBeTruthy());
     expect(r.calls.find((c) => c.fn === "waiting_follow_up")!.args).toMatchObject({ p_item: id, p_date: "2026-10-03" });
@@ -159,10 +147,6 @@ describe("12: a follow-up date is tracker metadata", () => {
     expect(await r.world.schedule.listEvents()).toEqual([]);
     expect(await itemCount(r)).toBe(1);
     await waitFor(() => expect(screen.getAllByText("Follow Up Today").length).toBeGreaterThan(0));
-    fireEvent.click(screen.getByRole("button", { name: "Email" }));
-    await waitFor(() => expect(document.querySelector(`[data-waiting='${id}']`)).toBeTruthy());
-    expect(document.querySelector(`[data-waiting='${id}'] .fact.warn`)).toHaveTextContent("Follow Up Today");
-    fireEvent.click(document.querySelector(`[data-waiting='${id}']`) as HTMLElement);
     fireEvent.click(await screen.findByRole("button", { name: CLEAR_DATE }));
     await waitFor(() => expect((r.calls.filter((c) => c.fn === "waiting_follow_up").at(-1)!.args).p_date).toBeNull());
     // 2026-10-05: no date says nothing. "No Follow-Up Date" was a placeholder under an empty date field.
@@ -175,23 +159,17 @@ describe("E12, 13: the source and the reply", () => {
   it("deleted evidence keeps its excerpt and says so; no Open Source Message door for a message that is gone", async () => {
     const r = rig({ evidenceDeleted: true });
     const id = await r.world.waiting.create(openItem());
-    mount(r);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Waiting" })).toBeInTheDocument());
-    await goWaiting();
-    fireEvent.click(document.querySelector(`[data-waiting='${id}']`) as HTMLElement);
+    openRecord(r, id);
     expect(await screen.findByText(SOURCE_DELETED)).toBeInTheDocument();
     expect(screen.getByText(/I'll get Peña's transcript over to you/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open Source Message" })).toBeNull();
   });
 
-  it("an incoming reply is New Reply on the row and the record, with Review Reply opening the message, and the record stays open", async () => {
+  it("an incoming reply is New Reply on the record, with Review Reply opening the message, and the record stays open", async () => {
     const r = rig({ reply: true });
     const id = await r.world.waiting.create(openItem());
-    mount(r);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Waiting" })).toBeInTheDocument());
-    await goWaiting();
-    await waitFor(() => expect(document.querySelector(`[data-waiting='${id}']`)).toHaveTextContent(NEW_REPLY));
-    fireEvent.click(document.querySelector(`[data-waiting='${id}']`) as HTMLElement);
+    openRecord(r, id);
+    await waitFor(() => expect(screen.getAllByText(NEW_REPLY).length).toBeGreaterThan(0));
     expect(await screen.findByRole("button", { name: REVIEW_REPLY })).toBeInTheDocument();
     expect((await r.world.waiting.get(id))!.data.status).toBe("open");
     expect(r.calls.filter((c) => c.fn === "waiting_resolve")).toEqual([]);
@@ -203,10 +181,7 @@ describe("E14: Draft Follow-Up", () => {
   it("opens the composer to the thread's real address, threaded under its newest message, and sends nothing", async () => {
     const r = rig({ reply: true });
     const id = await r.world.waiting.create(openItem());
-    mount(r);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Waiting" })).toBeInTheDocument());
-    await goWaiting();
-    fireEvent.click(document.querySelector(`[data-waiting='${id}']`) as HTMLElement);
+    openRecord(r, id);
     const btn = await screen.findByRole("button", { name: DRAFT_FOLLOW_UP });
     await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
@@ -223,10 +198,7 @@ describe("E14: Draft Follow-Up", () => {
   it("two senders in the thread: the person picks, nothing is guessed", async () => {
     const r = rig({ secondSender: true });
     const id = await r.world.waiting.create(openItem());
-    mount(r);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Waiting" })).toBeInTheDocument());
-    await goWaiting();
-    fireEvent.click(document.querySelector(`[data-waiting='${id}']`) as HTMLElement);
+    openRecord(r, id);
     const btn = await screen.findByRole("button", { name: DRAFT_FOLLOW_UP });
     await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
@@ -239,16 +211,13 @@ describe("E14: Draft Follow-Up", () => {
 describe("V12 (2026-10-12): Waiting never dead-ends, and a machine's answer is not a reply", () => {
   const open = async (r: Rig) => {
     const id = await r.world.waiting.create(openItem());
-    mount(r);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Waiting" })).toBeInTheDocument());
-    await goWaiting();
+    openRecord(r, id);
     return id;
   };
 
   it("a thread that cannot be read: Original Email Unavailable, and Draft Follow-Up still opens the composer with an empty To and the reason", async () => {
     const r = rig({ threadDown: true, evidenceDown: true });
-    const id = await open(r);
-    fireEvent.click(document.querySelector(`[data-waiting='${id}']`) as HTMLElement);
+    await open(r);
     expect(await screen.findByText(ORIGINAL_UNAVAILABLE)).toBeInTheDocument();
     const btn = await screen.findByRole("button", { name: DRAFT_FOLLOW_UP });
     expect(btn).toBeEnabled();
@@ -259,8 +228,7 @@ describe("V12 (2026-10-12): Waiting never dead-ends, and a machine's answer is n
 
   it("while the thread is still being read, the greyed button says why on itself", async () => {
     const r = rig({ threadHang: true });
-    const id = await open(r);
-    fireEvent.click(document.querySelector(`[data-waiting='${id}']`) as HTMLElement);
+    await open(r);
     const btn = await screen.findByRole("button", { name: READING_THREAD });
     expect(btn).toBeDisabled();
     expect(screen.queryByRole("button", { name: DRAFT_FOLLOW_UP })).toBeNull();
@@ -268,31 +236,19 @@ describe("V12 (2026-10-12): Waiting never dead-ends, and a machine's answer is n
 
   it("a thread that reads fine says nothing about availability", async () => {
     const r = rig();
-    const id = await open(r);
-    fireEvent.click(document.querySelector(`[data-waiting='${id}']`) as HTMLElement);
+    await open(r);
     await waitFor(() => expect(screen.getByRole("button", { name: DRAFT_FOLLOW_UP })).toBeEnabled());
     expect(screen.queryByText(ORIGINAL_UNAVAILABLE)).toBeNull();
   });
 
-  it("an out-of-office answer is not New Reply, on the list or the record (spec 5.3)", async () => {
+  it("an out-of-office answer is not New Reply on the record (spec 5.3)", async () => {
     const r = rig({ autoReply: true });
-    const id = await open(r);
-    await waitFor(() => expect(r.calls.some((c) => c.fn === "threads_latest")).toBe(true));
-    const rowEl = document.querySelector(`[data-waiting='${id}']`) as HTMLElement;
-    expect(rowEl).not.toHaveTextContent(NEW_REPLY);
-    fireEvent.click(rowEl);
+    await open(r);
     await screen.findByRole("button", { name: RESOLVE });
     expect(screen.queryByText(NEW_REPLY)).toBeNull();
   });
 
-  it("with two mailboxes each row says which one it came from, as a small-caps fact beside the one grey", async () => {
-    const r = rig({ twoAccounts: true });
-    const id = await open(r);
-    const rowEl = await waitFor(() => { const x = document.querySelector(`[data-waiting='${id}']`) as HTMLElement; expect(x.querySelectorAll(".fact.date").length).toBe(2); return x; });
-    const facts = [...rowEl.querySelectorAll(".conn-meta .fact")];
-    expect(facts.map((f) => f.textContent)).toContain("example.test");
-    expect(rowEl.querySelectorAll(".conn-meta .fact:not(.date):not(.warn):not(.red):not(.good)")).toHaveLength(1);
-  });
+  // The two-mailbox fact lived on the Waiting list's rows; the list folded in (audit item 17).
 });
 
 describe("T1: a focus from Today", () => {
@@ -309,55 +265,38 @@ describe("T1: a focus from Today", () => {
 });
 
 describe("Delete, for resolved records only (2026-10-12)", () => {
-  const chipN = (label: string) => screen.getByRole("button", { name: new RegExp("^" + label) }).querySelector(".email-chip-n")?.textContent;
-
   it("an open record offers no Delete; a resolved one does, as the last quiet action, in the destructive red", async () => {
     const r = rig();
     const open = await r.world.waiting.create(openItem());
     const done = await r.world.waiting.create(openItem({ title: "Field Trip Form", status: "resolved", resolvedAt: "2026-10-03T12:00:00Z", startedAt: "2026-10-01T15:10:00Z" }));
-    mount(r);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Waiting" })).toBeInTheDocument());
-    await goWaiting();
-    fireEvent.click(document.querySelector(`[data-waiting='${open}']`) as HTMLElement);
+    const view = openRecord(r, open);
     await waitFor(() => expect(screen.getByRole("button", { name: RESOLVE })).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: DELETE_WAITING })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Email/ }));
-    await waitFor(() => expect(document.querySelector("[data-waiting]")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: /^Resolved/ }));
-    fireEvent.click(await waitFor(() => { const x = document.querySelector(`[data-waiting='${done}']`) as HTMLElement; expect(x).toBeTruthy(); return x; }));
+    view.rerender(<EmailFlow client={r.client} token="jwt" userId={USER} categories={[]} now={() => NOW} zone="America/New_York" onOpenConnections={() => {}} onOpenModule={() => {}} waiting={r.world.waiting} focus={{ kind: "waiting", id: done }} focusNonce={2} />);
     const del = await screen.findByRole("button", { name: DELETE_WAITING });
     expect(del).toHaveClass("quiet-action", "btn-danger-text");
     const acts = del.parentElement!.querySelectorAll("button");
     expect(acts[acts.length - 1]).toBe(del);
   });
 
-  it("Delete takes it off the list at once (the Resolved count with it), with Undo that puts back the exact record under its own id", async () => {
+  it("Delete removes the record at once, with Undo that puts back the exact record under its own id", async () => {
     const r = rig();
     await r.world.waiting.create(openItem());
     const data = openItem({ title: "Field Trip Form", status: "resolved", resolvedAt: "2026-10-03T12:00:00Z", resolutionNote: "Signed", startedAt: "2026-10-01T15:10:00Z" });
     const done = await r.world.waiting.create(data);
-    mount(r);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Waiting" })).toBeInTheDocument());
-    await goWaiting();
-    expect(chipN("Resolved")).toBe("1");
-    fireEvent.click(screen.getByRole("button", { name: /^Resolved/ }));
-    fireEvent.click(await waitFor(() => { const x = document.querySelector(`[data-waiting='${done}']`) as HTMLElement; expect(x).toBeTruthy(); return x; }));
+    openRecord(r, done);
     fireEvent.click(await screen.findByRole("button", { name: DELETE_WAITING }));
-    await waitFor(() => expect(chipN("Resolved")).toBe("0"));
-    expect(chipN("Open")).toBe("1");
-    expect(document.querySelector(`[data-waiting='${done}']`)).toBeNull();
-    expect(await r.world.waiting.get(done)).toBeNull();
+    await waitFor(async () => expect(await r.world.waiting.get(done)).toBeNull());
     // Nothing went to the server as a Waiting write, and nothing was sent.
     expect(r.calls.filter((c) => c.fn.startsWith("waiting_"))).toEqual([]);
     expect(r.posts.filter((u) => u.includes("/api/email/send"))).toEqual([]);
     const toast = toasts.find((t) => t.message === "Deleted · Field Trip Form");
     expect(toast?.actionLabel).toBe("Undo");
     toast!.onAction!();
-    await waitFor(() => expect(chipN("Resolved")).toBe("1"));
-    expect((await r.world.waiting.get(done))?.data).toEqual(data);
+    await waitFor(async () => expect((await r.world.waiting.get(done))?.data).toEqual(data));
     // An Undo sets a state: a second tap finds it there and changes nothing.
     toast!.onAction!();
-    await waitFor(() => expect(chipN("Resolved")).toBe("1"));
+    await new Promise((res) => setTimeout(res, 20));
     expect(await itemCount(r)).toBe(2);
   });
 });

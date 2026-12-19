@@ -177,7 +177,6 @@
 .email-file-input { display: none; }
 
 /* ---- Waiting, and Email on Today (slice 08) ---- */
-.email-waiting-chips { padding: var(--s-1h) var(--s-4) var(--s-0h); }
 .email-waiting-card { padding: var(--s-3h) var(--s-4); display: flex; flex-direction: column; gap: var(--s-1h); }
 .email-waiting-title { font-size: var(--t-h2); font-weight: var(--w-semi); line-height: 1.25; overflow-wrap: anywhere; }
 .email-waiting-badges { display: flex; gap: var(--s-1h); flex-wrap: wrap; }
@@ -277,3 +276,8 @@
 .sig-pic-row { min-height: var(--tap-min); gap: var(--s-3); }
 /* The preview: the signature on white, exactly as the email carries it, in a frame that cannot be tapped (SignaturePaper sets its height from its content). */
 .sig-paper { display: block; width: calc(100% - 2 * var(--s-3)); margin: var(--s-3); border: 0; border-radius: var(--r-sm); pointer-events: none; }
+
+/* NEEDS YOU AT THE HEAD OF EMAIL (remodel stage 3, Alfred's audit item 16): Today's mail rows, the same card, before the inbox. The
+   wrapper draws nothing when the band is empty, so an empty Needs You costs no space. */
+.email-needs:empty { display: none; }
+.email-needs { margin-bottom: var(--s-2); }

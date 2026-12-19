@@ -96,3 +96,21 @@ export function biggerAnswer(kind: "goals" | "projects", rows: { id: string; tit
     refs: rows.slice(0, 12).map((r) => ({ kind: ref, id: r.id, label: r.title })),
   };
 }
+
+// WAITING FOLDS IN (remodel stage 3, Alfred's audit 2026-12-19, item 17). The Waiting list in Email is gone: a due follow-up is in
+// Needs You, and the whole list is asked here. Open records only, the follow-up that is due or late first, then by its date.
+type WaitingLike = { id: string; data: { title: string; status: string; followUpOn?: string } };
+
+/** "What am I waiting on", "what am I waiting for", "who owes me", "show my waiting". */
+export function readWaiting(raw: string): boolean {
+  const q = raw.trim().toLowerCase().replace(/[?.!]+$/, "").replace(/’/g, "'");
+  return /^(what am i waiting (on|for)|what('| i)?s outstanding|who owes me( anything)?|(show|list) (me )?(my )?waiting)$/.test(q);
+}
+
+export function waitingAnswer(items: readonly WaitingLike[]): { text: string; refs: Ref[] } {
+  const open = items.filter((w) => w.data.status === "open");
+  if (open.length === 0) return { text: "Nothing You're Waiting On", refs: [] };
+  const key = (w: WaitingLike) => w.data.followUpOn ?? "9999-99-99";
+  const sorted = [...open].sort((a, b) => key(a).localeCompare(key(b)) || a.id.localeCompare(b.id));
+  return { text: lineCase(`${open.length} waiting`), refs: sorted.slice(0, 12).map((w) => ({ kind: "waiting", id: w.id, label: w.data.title })) };
+}

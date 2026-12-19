@@ -20,14 +20,27 @@ import { monthDay } from "../money/bills";
 import {
   ACCOUNT_LABEL, CLEAR_DATE, DELETE_WAITING, DRAFT_FOLLOW_UP, EMAIL_TITLE, FOLLOW_UP_DATE, FOR_LABEL, NEW_REPLY, NO_RECIPIENT, OPEN_GMAIL_EXACT, OPEN_GMAIL_GENERIC, PICK_RECIPIENT, REOPEN,
   ORIGINAL_UNAVAILABLE, READING_THREAD, RESOLUTION_NOTE, RESOLUTION_NOTE_LABEL, RESOLVE, RESOLVED_WORD, REVIEW_REPLY, SINCE, SOURCE_DELETED, SOURCE_DISCONNECTED, SOURCE_MESSAGE, TRACKED_FROM, WAITED, WAITING_ON, WAITING_TITLE,
+  FOLLOW_UP_TODAY, followUpOnWord, followUpWas,
 } from "./copy";
 import EmailFacts from "./EmailFacts";
 import { whenFacts, whenWords } from "./format";
 import { gmailLink } from "./emailClient";
-import { followUpWord } from "./WaitingList";
-import { ageWord, followUpRecipients, newReply, readEvidence, reopenWaiting, resolveWaiting, setFollowUp, threadMessages, type Evidence, type LatestInThread, type ThreadMessage } from "./waiting";
+import { ageWord, followUpRecipients, followUpState, windowTone, newReply, readEvidence, reopenWaiting, resolveWaiting, setFollowUp, threadMessages, type Evidence, type LatestInThread, type ThreadMessage } from "./waiting";
 
 export interface FollowUpStart { to: string; message: ThreadMessage | null }
+
+/**
+ * The follow-up date in the key's colour (2026-10-05): late is red, today or tomorrow amber, later a neutral
+ * date in small caps. It was amber for "was due" and a plain grey for everything later, which drew a missed
+ * follow-up in the colour of a due one and a due one in the colour of nothing.
+ */
+function followUpWord(followUpOn: string | undefined, today: string): { word: string; tone: "red" | "warn" | "date" } | null {
+  const s = followUpState(followUpOn, today);
+  if (s === "none" || !followUpOn) return null;
+  if (s === "today") return { word: FOLLOW_UP_TODAY, tone: "warn" };
+  if (s === "overdue") return { word: followUpWas(monthDay(followUpOn)), tone: "red" };
+  return { word: followUpOnWord(monthDay(followUpOn)), tone: windowTone(followUpOn, today) };
+}
 
 export default function WaitingDetail({ client, item, own, today, zone, offline, latest, onBack, onChanged, onOpenMessage, onDraftFollowUp, onDelete }: {
   client: RpcClient;

@@ -12,12 +12,12 @@ describe("MorePage glyph tones", () => {
   const view = () => render(<MorePage extras={extras} onOpenExtra={() => {}} onNavigate={() => {}} />);
   const tone = (el: Element) => [...el.classList].find((c) => c.startsWith("cat-fg-") || c === "lib-ico-brand");
 
-  it("Email is teal, Money green, Notes yellow, Brain purple, Notifications orange: not one flat brand red", () => {
+  it("Email is teal, Money green, Notes yellow, Brain purple: not one flat brand red (Notifications folded in, audit item 20)", () => {
     const { container } = view();
     const rows = [...container.querySelectorAll(".lib-row")];
     const byName = Object.fromEntries(rows.map((r) => [r.querySelector(".lib-name")!.textContent, tone(r.querySelector(".lib-ico")!)]));
     expect(byName).toMatchObject({
-      Email: "cat-fg-teal", Money: "cat-fg-green", Notes: "cat-fg-yellow", Brain: "cat-fg-purple", Notifications: "cat-fg-orange",
+      Email: "cat-fg-teal", Money: "cat-fg-green", Notes: "cat-fg-yellow", Brain: "cat-fg-purple",
     });
   });
 

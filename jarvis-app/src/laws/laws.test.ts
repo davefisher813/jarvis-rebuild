@@ -3040,8 +3040,8 @@ describe("LAW: a notice proves itself before it renders", () => {
     const feed = read(join(SRC, "notifications/feed.ts"));
     expect(feed, "buildFeed takes the time of day").toMatch(/nowHHMM\?: string/);
     expect(feed, "and drops events already over").toMatch(/e\.data\.end \?\? e\.data\.start\) > nowHHMM/);
-    const flow = read(join(SRC, "notifications/NotificationsFlow.tsx"));
-    expect(flow, "and the screen actually passes one").toMatch(/buildFeed\([\s\S]{0,120}nowHHMM/);
+    // The Notifications screen that passed it is gone (remodel stage 3, Alfred's audit item 20, "Notifications FOLDS IN":
+    // what it listed is Needs You). The feed's own half of this law stands for anything that still reads it.
   });
 });
 

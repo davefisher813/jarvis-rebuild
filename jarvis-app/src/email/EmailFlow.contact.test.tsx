@@ -124,7 +124,7 @@ const searchFor = async (text: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
   fireEvent.change(screen.getByPlaceholderText("Search Mail"), { target: { value: text } });
 };
-const written = (r: ReturnType<typeof rig>) => r.calls.filter((c) => !/^(email_accounts|email_inbox|email_message_read|email_search_cached|substrate_readiness|candidates_for|candidate_review_count|candidates_to_review|draft_list)$/.test(c.fn));
+const written = (r: ReturnType<typeof rig>) => r.calls.filter((c) => !/^(email_accounts|email_inbox|email_message_read|email_search_cached|substrate_readiness|candidates_for|candidate_review_count|candidates_to_review|draft_list|paused_sends)$/.test(c.fn)); // paused_sends: the Needs You band's count, a read (remodel stage 3, audit item 16)
 
 beforeEach(() => {
   localStorage.clear();

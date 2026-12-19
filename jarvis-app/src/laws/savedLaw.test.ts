@@ -198,7 +198,6 @@ const STORE_PENDING_RULING: Record<string, string> = {
   "notes/NotesFlow.tsx · Added to ": RULING + " (svc.appendToDoc)",
   "notes/NotesFlow.tsx · Task Added": RULING + " (tasksSvc.createTask)",
   "notes/NotesFlow.tsx · Decision Saved": RULING + " (decisionsSvc.create)",
-  "notifications/NotificationsFlow.tsx · Done": RULING + " (tasksSvc.toggleDone)",
   "onboarding/OnboardingFlow.tsx · message: ok ? \"Added to your tasks\" : \"Could": RULING + " (saveFoundTask)",
   "people/CallPrepSheet.tsx · Saved · Linked to ": RULING + " (onCaptureNote, a notes write)",
   "people/PeopleFlow.tsx · Added to Tasks": RULING + " (tasksSvc.createTask)",

@@ -117,7 +117,7 @@ describe("the first visit to Grouped (spec 2.2, AC01)", () => {
   it("is not an arrangement control: the Grouped and All by Date tabs are the screen's own, and the card holds neither", async () => {
     mount(rig());
     await loaded();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Inbox", "Waiting", VIEW_DATE, VIEW_GROUPED]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([VIEW_DATE, VIEW_GROUPED]); // the Inbox/Waiting strip folded (audit item 17)
     expect(within(intro()!).queryByRole("tab")).toBeNull();
     expect(within(intro()!).queryByRole("button", { name: VIEW_DATE })).toBeNull();
     expect(tab(VIEW_GROUPED)).toHaveAttribute("aria-selected", "true");
@@ -270,7 +270,7 @@ describe("only over a Grouped list that has mail, outside select mode", () => {
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
-  it("is not in Search (its own screen) and is still waiting when Search is left; and not under the Waiting tab", async () => {
+  it("is not in Search (its own screen) and is still waiting when Search is left;", async () => {
     mount(rig());
     await loaded();
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
@@ -278,11 +278,6 @@ describe("only over a Grouped list that has mail, outside select mode", () => {
     expect(intro()).toBeNull();
     expect(document.querySelector(".notice-card")).toBeNull();
     fireEvent.click(screen.getByText(EMAIL_TITLE, { selector: ".nav-back .back-pill-t" }));
-    expect(intro()).not.toBeNull();
-    // The Waiting tab is not the Grouped list.
-    fireEvent.click(tab("Waiting"));
-    expect(intro()).toBeNull();
-    fireEvent.click(tab("Inbox"));
     expect(intro()).not.toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();
   });

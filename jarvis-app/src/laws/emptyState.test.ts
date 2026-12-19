@@ -98,7 +98,6 @@ const NO_ACTION_EXISTS: Record<string, string> = {
   "health/screens/HandoffScreen.tsx · Nothing Needs You Right Now": "the good outcome; the sub says it appears the moment it does",
   "health/screens/ThirdPracticeScreen.tsx · No Day Carries Two Teams Right Now": "the good outcome, stated",
   "health/screens/AteBeforeScreen.tsx · Nothing Left to Answer": "waits on a practice or game landing on the calendar",
-  "notifications/NotificationsFlow.tsx · You're All Caught Up": "the good outcome; the sub names what would appear",
   "messages/MessagesFlow.tsx · Nothing Is Open": "nothing promised and nothing waited on, which is the good outcome",
   "review/InsightsFlow.tsx · The First Crossing Starts It": "waiting on an achievement, which cannot be tapped into being",
   "review/ReportPage.tsx · No Month Sealed Yet": "the report arrives on the 1st on its own",
