@@ -1784,7 +1784,14 @@ describe("LAW: stored shapes are versioned", () => {
     // set it to Jarvis Red #FF3B30 and to nothing else, which is not darker.
     // AMENDED 2026-09-28 (Dave): every red in light is the in-between
     // #E42C18, his pick, and to nothing else.
+    // AMENDED 2026-12-18 (Dave, final picks, edition quiet-5, appearance.themes, role "Action"): the action colour now belongs to the
+    // palette (Champagne's dark action is #F0E0C0, Glacier's is #BAE3FF, and so on), and the glyph is still the action colour. So a
+    // [data-palette] block may set --accent-glyph, and to var(--hg-action) and nothing else, which is the same rule in the palette's words.
     for (const m of CSS.matchAll(/\[data-theme=[^\]]*\][^{]*\{[^}]*--accent-glyph\s*:\s*([^;}]+)/g)) {
+      if (m[0].includes("data-palette")) {
+        expect(m[1]!.trim(), "a palette's --accent-glyph can only be its action role").toBe("var(--hg-action)");
+        continue;
+      }
       // AMENDED 2026-09-29 (Dave, the approved light palette): the action red #D12416.
       // AMENDED 2026-12-17 (Dave, ruling 8): the light action is Mono, #101010.
       expect(m[1]!.trim().toUpperCase(), "a theme's --accent-glyph can only be the light action colour").toBe("#101010");

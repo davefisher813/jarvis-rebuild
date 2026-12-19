@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { readSystemTextScale, clampScale } from "./textZoom";
+import { DEFAULT_PALETTE, PALETTE_IDS, type PaletteId } from "./palettes";
 
 // Appearance is one axis today: theme (dark/light), written to the document
 // root as data-theme, which the locked CSS overrides design tokens through.
@@ -39,15 +40,25 @@ export const TEXT_SCALE: Record<TextSize, number> = {
   largest: 1.3,
 };
 
+// QUIET-5 (Dave 2026-12-18, final picks): the third axis. Four palettes, each with a light and a dark, written to the root as
+// data-palette; styles/palettes.css (generated, tools/gen-palettes.mjs) restyles every neutral token. Champagne is the default.
+export type { PaletteId };
+
 export interface Appearance {
   theme: Theme;
   textSize: TextSize;
+  palette: PaletteId;
 }
 
 const DEFAULT_APPEARANCE: Appearance = {
   theme: "dark", // JARVIS DNA
   textSize: "default",
+  palette: DEFAULT_PALETTE,
 };
+
+export function readPalette(raw: unknown): PaletteId {
+  return PALETTE_IDS.includes(raw as PaletteId) ? (raw as PaletteId) : DEFAULT_APPEARANCE.palette;
+}
 
 function readSize(raw: unknown): TextSize {
   return raw === "larger" || raw === "largest" || raw === "default" ? raw : DEFAULT_APPEARANCE.textSize;
@@ -64,6 +75,7 @@ interface AppearanceContextValue {
   appearance: Appearance;
   setTheme: (t: Theme) => void;
   setTextSize: (t: TextSize) => void;
+  setPalette: (p: PaletteId) => void;
   // UP-PLAT-10 (2026-09-06): the whole object at once, for the one caller
   // that has the account's copy in hand and must not apply it in two steps
   // (two renders, two writes to the root, a visible flicker between them).
@@ -83,6 +95,7 @@ function readInitial(): Appearance {
             ? parsed.theme
             : DEFAULT_APPEARANCE.theme,
         textSize: readSize(parsed.textSize),
+        palette: readPalette(parsed.palette),
       };
     }
   } catch {
@@ -108,6 +121,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = appearance.theme;
+    root.dataset.palette = appearance.palette;
     // Both, on purpose: the custom property is what every font-size in the
     // stylesheets multiplies by (styles/jarvis-design-system.css), and the
     // data attribute is what a future [data-textsize] block would target,
@@ -128,9 +142,11 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     appearance,
     setTheme: (theme) => setAppearance((a) => ({ ...a, theme })),
     setTextSize: (textSize) => setAppearance((a) => ({ ...a, textSize })),
+    setPalette: (palette) => setAppearance((a) => ({ ...a, palette })),
     applyAppearance: (patch) => setAppearance((a) => ({
       theme: patch.theme ?? a.theme,
       textSize: patch.textSize ?? a.textSize,
+      palette: patch.palette === undefined ? a.palette : readPalette(patch.palette),
     })),
   };
 

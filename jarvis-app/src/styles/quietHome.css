@@ -1,18 +1,18 @@
 /* Revision 4 · HAiGEN_Interactive.html. Keep the palette inside Home. */
-.quiet-shell, .quietHome {--bg:#f8f7f3;--card:#fefdfa;--ink:#232520;--sub:#646861;--muted:#858982;--line:#dedfd9;--accent:#697960;--accentText:#fff;--chip:#efefe9; }
-[data-theme="dark"] .quiet-shell, [data-theme="dark"] .quietHome {--bg:#111310;--card:#191c18;--ink:#efefe8;--sub:#c3c5bc;--muted:#959a91;--line:#343a32;--accent:#a6b29b;--accentText:#121a10;--chip:#252922}
-.app-shell.quiet-shell, .quietHome {background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.quiet-shell, .quietHome {--bg:var(--hg-canvas,#f8f7f3);--card:var(--hg-card,#fefdfa);--ink:var(--hg-ink,#232520);--sub:var(--hg-secondary,#646861);--muted:var(--hg-secondary,#646861);--line:var(--hg-border,#dedfd9);--accent:var(--hg-action,#697960);--accentText:var(--hg-on-action,#fff);--chip:var(--hg-quiet,#efefe9); }
+/* QUIET-5 (Dave 2026-12-18): Home no longer carries a palette of its own. Every colour is a role from the chosen palette (palettes.css), with the old Sage value only as the fallback before a palette is set. The dark twin is the same variables, so the dark block is gone. */
+.app-shell.quiet-shell, .quietHome {background:var(--bg);color:var(--ink);font-family:var(--f)}
 .quietHome {overflow-wrap:anywhere}
 .quietHome button {background:none;border:0;padding:0;text-align:inherit}
 .quietHome button,.quietHome input,.quietHome select{font:inherit}
 .quietHome button{cursor:pointer;color:inherit}
-.quietHome button:focus-visible,.quietHome input:focus-visible,.quietHome select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quietHome button:focus-visible,.quietHome input:focus-visible,.quietHome select:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 .quietHome .hdr{display:flex;align-items:center;justify-content:space-between;padding:var(--s-3) 0}
 .quietHome .brand{display:flex;gap:var(--s-2h);align-items:center;font-weight:650;font-size:17px;letter-spacing:.18em}
 .quietHome .round{background:none;border:1px solid var(--line);height:35px;width:35px;border-radius:50%;font-size:17px;margin-left:var(--s-1h)}
 .quietHome .micro{font-size:10px;letter-spacing:.17em;text-transform:uppercase;color:var(--muted);font-weight:650}
 .quietHome .hero{padding:var(--s-9) 0 var(--home-space-23)}
-.quietHome h1,.quietHome h2,.quietHome .amount{font-family:Georgia,"Iowan Old Style",serif;font-weight:400;letter-spacing:-.04em}
+.quietHome h1,.quietHome h2,.quietHome .amount{font-family:var(--f-display);font-weight:600;letter-spacing:-.02em}
 .quietHome h1{font-size:40px;line-height:1.06;margin:var(--s-3) 0 var(--home-space-16)}
 .quietHome .lead{font-size:15px;line-height:1.55;color:var(--sub);max-width:350px;margin:0}
 .quietHome .proof{margin:var(--home-space-17) 0 0;display:flex;align-items:center;gap:var(--s-2);color:var(--muted);font-size:11px}

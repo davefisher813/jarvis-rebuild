@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { readSystemTextScale } from "../appearance/textZoom";
 import { useAppearance, type Appearance, type TextSize, type Theme } from "../appearance/AppearanceProvider";
+import { PALETTE_IDS, PALETTE_LABELS, type PaletteId } from "../appearance/palettes";
 import { useSettings } from "../data/NotesProvider";
 import { SETTING_APPEARANCE } from "../data/SettingsService";
 import LargeTitleNav from "../shared/LargeTitleNav";
@@ -16,7 +17,7 @@ const SIZE_OPTIONS = [
 ];
 
 export default function AppearancePage({ onBack }: { onBack: () => void }) {
-  const { appearance, setTheme, setTextSize } = useAppearance();
+  const { appearance, setTheme, setTextSize, setPalette } = useAppearance();
   const settings = useSettings();
 
   // UP-PLAT-10 (2026-09-06): both choices follow the ACCOUNT now, through
@@ -58,6 +59,10 @@ export default function AppearancePage({ onBack }: { onBack: () => void }) {
           onPick={(v) => { setTheme(v as Theme); save({ theme: v as Theme }); }} />
         {/* NO LINE THAT CONTRADICTS THE VALUE (2026-10-05, the round 2 review: "Larger Text Everywhere" under a value of "Default"). The
             row has nothing true to add until the phone's own size is wired, and the Preview below already shows what the choice does. */}
+        {/* THE PALETTE (Dave 2026-12-18, final picks): Champagne is the default; Sage, Carbon and Glacier are the alternates. Each has a light
+            and a dark, so Theme above still decides which. */}
+        <Menu label="Palette" value={appearance.palette} options={PALETTE_IDS.map((id) => ({ value: id, label: PALETTE_LABELS[id] }))}
+          onPick={(v) => { setPalette(v as PaletteId); save({ palette: v as PaletteId }); }} />
         <Menu label="Text Size" meta={phoneScale !== null ? "Default Follows Your Phone" : undefined} value={appearance.textSize} options={SIZE_OPTIONS}
           onPick={(v) => { setTextSize(v as TextSize); save({ textSize: v as TextSize }); }} />
       </Card>

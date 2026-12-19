@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-skin="default" data-mode="standard">
+<html lang="en" data-theme="dark" data-palette="champagne" data-skin="default" data-mode="standard">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -22,6 +22,17 @@
          on iOS is marked here, synchronously, before anything paints, so the --app-h rule in components.css sizes the shell to
          the real screen from the first frame. Nothing measures or moves the bottom after load. Mirrors isIosStandalone in
          src/shared/viewport.ts, which re-applies the same mark at boot. -->
+    <script>
+      // THE PALETTE AND THEME AT FIRST PAINT (quiet-5, 2026-12-18): read from the same mirror the provider writes, so a saved Sage or
+      // a saved light theme is on before the first frame and nothing flashes Champagne dark first. The provider re-applies both at boot.
+      (function () {
+        try {
+          var a = JSON.parse(localStorage.getItem("jarvis.appearance") || "null"), r = document.documentElement;
+          if (a && /^(champagne|sage|carbon|glacier)$/.test(a.palette)) r.setAttribute("data-palette", a.palette);
+          if (a && (a.theme === "light" || a.theme === "dark")) r.setAttribute("data-theme", a.theme);
+        } catch (e) { /* no storage: the defaults on <html> stand */ }
+      })();
+    </script>
     <script>
       (function () {
         try {

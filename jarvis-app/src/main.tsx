@@ -41,6 +41,7 @@ import "./styles/email.css";
 import "./styles/glass-light.css";
 import "./styles/glass-dark.css";
 import "./styles/quietHome.css";
+import "./styles/palettes.css"; // after every sheet that sets a neutral token: the palette is the last word on neutrals (quiet-5, 2026-12-18)
 
 initMonitoring();
 // A sheet is fixed to the layout viewport, and iOS moves the VISIBLE one when
