@@ -97,3 +97,93 @@ html[data-theme][data-palette] .pagehead-title::after { content: none; }
 
 /* The header search field was a cool grey of its own: the quiet fill like every other field well. */
 html[data-theme][data-palette] .hdr-search { background: var(--hg-quiet); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ===== AI-CORE PICKS (core/picks.tsx). Each block quotes its pick. Roles only. ===== */
+
+/* b · Edge marks: "a 3px × 32px area mark and a 10px uppercase area label". The label is ink: area colours are too light to be words. */
+.hg-edge { display: inline-block; flex: none; width: 3px; height: 32px; border-radius: var(--r-xxs); }
+.hg-edge-none { background: transparent; }
+.hg-edge-label { display: block; margin-top: var(--s-0h); font-size: calc(10px * var(--type-scale)); font-weight: var(--w-medium);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--hg-ink); }
+
+/* c · At the composer: "one 12px target line 8px above the composer. Tap it to inspect the scope." */
+.hg-target { margin: 0 var(--screen-x) 8px; }
+.hg-target-line { min-height: 44px; display: flex; align-items: flex-end; padding: 0; border: 0; background: none; text-align: left;
+  font-size: calc(12px * var(--type-scale)); color: var(--hg-secondary); }
+.hg-target-to { font-weight: var(--w-medium); color: var(--hg-ink); margin-right: var(--s-1); }
+.hg-target-scope { margin: var(--s-1) 0 0; padding: 12px 16px; list-style: none; border-radius: var(--r-card); background: var(--hg-quiet);
+  font-size: calc(12px * var(--type-scale)); color: var(--hg-ink); display: grid; gap: var(--s-1h); }
+
+/* d · Labeled rows: "up to 3 rows with a full name and workspace. Each row is 56.5px high." */
+.hg-choose { margin-top: var(--s-2); border-radius: var(--r-card); background: var(--hg-card); box-shadow: inset 0 0 0 1px var(--hg-border); overflow: hidden; }
+.hg-choose-row { width: 100%; min-height: var(--row-h); display: flex; flex-direction: column; justify-content: center; gap: var(--s-0h);
+  padding: 8px 16px; border: 0; background: none; text-align: left; color: var(--hg-ink); }
+.hg-choose-row + .hg-choose-row { border-top: 1px solid var(--hg-border); }
+.hg-choose-name { font-size: var(--t-body); font-weight: var(--w-medium); }
+.hg-choose-sub { font-size: var(--t-sub); color: var(--hg-secondary); }
+
+/* e · Next action: "one current step and a count. Expand to see the full sequence." */
+.hg-steps-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin: var(--s-2) 0 var(--s-1);
+  font-size: calc(12px * var(--type-scale)); color: var(--hg-secondary); }
+.hg-steps-toggle { min-height: 44px; border: 0; background: none; padding: 0; color: var(--hg-action); font-size: calc(12px * var(--type-scale));
+  font-weight: var(--w-medium); }
+.hg-steps-rest { margin: var(--s-1) 0 0; padding: 0 0 0 var(--s-4); color: var(--hg-secondary); font-size: var(--t-sub); display: grid; gap: var(--s-1); }
+
+/* f · Draft preview: "2 lines of text and one Resume action." */
+.hg-draft { margin: 0 var(--screen-x) 8px; padding: 12px 16px; border-radius: var(--r-card); background: var(--hg-quiet); }
+.hg-draft-k { font-size: calc(10px * var(--type-scale)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--hg-secondary); font-weight: var(--w-medium); }
+.hg-draft-text { margin-top: var(--s-1); color: var(--hg-ink); font-size: var(--t-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+.hg-draft-acts { display: flex; gap: var(--s-2); margin-top: 8px; }
+.hg-draft-discard { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--hg-secondary); }
+
+/* g · Quoted evidence: "one excerpt of up to 64 characters with a 3px rule and one source link." */
+.hg-evidence { margin-top: 8px; }
+.hg-evidence-q { margin: 0; padding: var(--s-0h) 0 var(--s-0h) var(--s-2h); border-left: 3px solid var(--hg-border); color: var(--hg-ink); font-size: var(--t-sub); }
+.hg-evidence-src { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none;
+  color: var(--hg-action); font-size: calc(12px * var(--type-scale)); text-decoration: underline; text-underline-offset: 3px; }
+
+/* h · By freedom: "Show Free first, then Ask me and Never. Expand the exact account and actions in each." */
+.hg-freedom { display: grid; gap: var(--s-2); }
+.hg-freedom-grp { border-radius: var(--r-card); background: var(--hg-card); box-shadow: inset 0 0 0 1px var(--hg-border); overflow: hidden; }
+.hg-freedom-head { width: 100%; min-height: var(--row-h); display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+  border: 0; background: none; color: var(--hg-ink); font-size: var(--t-body); font-weight: var(--w-medium); }
+.hg-freedom-n { color: var(--hg-secondary); font-weight: var(--w-normal); }
+.hg-freedom-acct { padding: 0 16px 12px; }
+.hg-freedom-acct-name { padding: 8px 0 var(--s-1); font-size: calc(10px * var(--type-scale)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--hg-secondary); font-weight: var(--w-medium); }
+.hg-freedom-act { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; border-top: 1px solid var(--hg-border);
+  background: none; text-align: left; color: var(--hg-ink); font-size: var(--t-body); }
+.hg-freedom-none { padding: 0 16px var(--s-3h); color: var(--hg-secondary); font-size: var(--t-sub); }
+
+/* i · Hold card: "one labeled hold card with the next check time and a link to the original record." */
+.hg-hold { padding: 12px 16px; border-radius: var(--r-card); background: var(--hg-card); box-shadow: inset 3px 0 0 var(--hg-signal), inset 0 0 0 1px var(--hg-border); }
+.hg-hold-ok { box-shadow: inset 0 0 0 1px var(--hg-border); }
+.hg-hold-k { font-size: calc(10px * var(--type-scale)); letter-spacing: 0.08em; text-transform: uppercase; font-weight: var(--w-medium); color: var(--hg-ink); }
+.hg-hold-what { margin-top: var(--s-1); color: var(--hg-ink); font-size: var(--t-body); }
+.hg-hold-when { margin-top: var(--s-0h); color: var(--hg-secondary); font-size: var(--t-sub); }
+.hg-hold-open { min-height: 44px; padding: 0; border: 0; background: none; color: var(--hg-action); text-decoration: underline; text-underline-offset: 3px; font-size: var(--t-sub); }
+
+/* j · Decision first: "the unresolved item above a compact list of up to 3 changes." */
+.hg-brief { display: grid; gap: var(--s-4); }
+.hg-brief-k { font-size: calc(10px * var(--type-scale)); letter-spacing: 0.12em; text-transform: uppercase; font-weight: var(--w-medium); color: var(--hg-secondary); margin-bottom: 8px; }
+.hg-brief-decision { padding: 16px; border-radius: var(--r-card); background: var(--hg-quiet); color: var(--hg-ink); }
+.hg-brief-changes ul { margin: 0; padding: 0; list-style: none; }
+.hg-brief-changes li { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2h) 0; border-top: 1px solid var(--hg-border); font-size: var(--t-sub); color: var(--hg-ink); }
+.hg-brief-when { flex: none; color: var(--hg-secondary); }
+.hg-brief-none { color: var(--hg-secondary); font-size: var(--t-sub); }
+
+/* b on Home's Today list: time, the edge mark, then the label above the title. */
+.quietHome .agenda.hg-marked li { grid-template-columns: 65px 3px 1fr; align-items: start; }
+.hg-sheet-body { padding-bottom: var(--s-4); }
+.hg-brief-title { font-size: var(--t-body); font-weight: var(--w-medium); color: var(--hg-ink); }
+.hg-brief-decision .actions { margin-top: 12px; }
+.hg-freedom-more { margin-top: var(--s-4); }
+.hg-choose-more { order: 9; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--hg-border); background: none; color: var(--hg-action); font-size: var(--t-sub); }
+.hg-choose { display: flex; flex-direction: column; }
+.hg-brief-text { min-width: 0; }
+.hg-freedom-name { min-width: 0; }
+.hg-steps { margin: var(--s-2) 0; }
+.hg-evidence-more summary { min-height: 44px; display: flex; align-items: center; color: var(--hg-secondary); font-size: calc(12px * var(--type-scale)); cursor: pointer; }
+.chat-thread .hg-draft, .msg-list .hg-draft { margin: var(--s-2) 0; }
+/* The scope floats above its line, so opening it never pushes the composer off the screen. */
+.hg-target { position: relative; }
+.hg-target-scope { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 3; margin: 0 0 var(--s-1); box-shadow: var(--shadow-float); background: var(--hg-card); border: 1px solid var(--hg-border); }

@@ -48,6 +48,8 @@ export function parseCommand(raw: string): ChatCommand | null {
 export interface CommandTarget {
   id: string;
   text: string;
+  /** The second line of a labeled chooser row (d · Clarification, B): where this one lives, so two Mayas are told apart. */
+  sub?: string;
 }
 
 export type Resolution =

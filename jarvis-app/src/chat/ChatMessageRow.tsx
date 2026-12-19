@@ -1,3 +1,4 @@
+import { HoldCard, QuotedEvidence, type HoldVerdict } from "../core/picks";
 import { useRef, useState } from "react";
 import EntityStar from "../shared/EntityStar";
 import RowActionSheet from "../shared/RowActionSheet";
@@ -45,7 +46,10 @@ function selectionInside(el: HTMLElement | null): boolean {
   return !!sel.anchorNode && el.contains(sel.anchorNode);
 }
 
-export default function ChatMessageRow({ m, prov, refs, onOpen, onFile }: {
+const KIND_WORDS: Record<string, string> = { task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill" };
+const kindWord = (k: string) => KIND_WORDS[k] ?? "Record";
+
+export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdCheck }: {
   m: ChatMessage;
   // The provenance line's words, worked out by ChatFlow (it owns the wording).
   prov: string | null;
@@ -53,7 +57,12 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile }: {
   onOpen?: (kind: string, id: string) => void;
   // Present only when the Brain service exists.
   onFile?: (m: ChatMessage) => void;
+  /** Reads the record behind a hold card (i): did the change land? */
+  holdCheck?: (m: ChatMessage) => Promise<HoldVerdict>;
 }) {
+  // An answer FROM records (or the AI citing them) shows its evidence; a receipt and a "Which one?" keep their chips.
+  const kind = m.data.provenance?.kind;
+  const evidence = m.data.role === "jarvis" && (kind === "records" || kind === "ai") && m.data.text !== "Which one?";
   const bubble = useRef<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState(false);
   const canFile = !!onFile && m.data.text.trim() !== "";
@@ -93,7 +102,20 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile }: {
             : prov}
         </div>
       )}
-      {onOpen && refs.length > 0 && (
+      {/* i · Hold card: the outcome could not be confirmed. Checks at 30 seconds and 5 minutes; never sent again. */}
+      {m.data.provenance?.hold && <HoldCard what={m.data.provenance.hold.what} since={m.data.provenance.hold.since}
+        clock={(ms) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+        {...(holdCheck ? { check: () => holdCheck(m) } : {})}
+        {...(onOpen && m.data.provenance.hold.taskId ? { onOpen: () => onOpen("task", m.data.provenance!.hold!.taskId!), record: "Open the Task" } : {})} />}
+      {/* g · Sources, C, Quoted evidence: "Show one excerpt of up to 64 characters with a 3px rule and one source link." An answer
+          drawn from records quotes the first record and links to it; any further records stay one tap away. */}
+      {onOpen && refs.length > 0 && evidence && (<>
+        <QuotedEvidence quote={refs[0]!.label} source={"Open " + kindWord(refs[0]!.kind)} onOpen={() => onOpen(refs[0]!.kind, refs[0]!.id)} />
+        {refs.length > 1 && <details className="hg-evidence-more"><summary>{refs.length - 1} More {refs.length === 2 ? "Source" : "Sources"}</summary>
+          <div className="chip-row chat-refs">{refs.slice(1).map((r) => <button key={r.kind + ":" + r.id} type="button" className="chip" onClick={() => onOpen(r.kind, r.id)}>{r.label}</button>)}</div>
+        </details>}
+      </>)}
+      {onOpen && refs.length > 0 && !evidence && (
         <div className="chip-row chat-refs">
           {refs.map((r) => (
             <button

@@ -85,8 +85,10 @@ describe("a question the model looks up", () => {
     expect(result.type).toBe("tool_result");
     expect(JSON.parse(result.content!)).toMatchObject({ ok: true, items: [{ ref: `task:${id}`, kind: "task", title: "Call the plumber" }] });
 
-    // The record the answer named is a chip that opens it; the stored bubble is an AI answer with that source.
-    fireEvent.click(await screen.findByRole("button", { name: "Call the plumber" }));
+    // The record the answer named is quoted, with one source link that opens it (pick g, Quoted evidence, Dave 2026-12-18: "Show one
+    // excerpt of up to 64 characters with a 3px rule and one source link"); the stored bubble is an AI answer with that source.
+    expect(await screen.findByText("Call the plumber", { selector: "blockquote" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Open Task" }));
     expect(onOpen).toHaveBeenCalledWith("task", id);
     const stored = (await chatRef!.list()).filter((m) => m.data.role === "jarvis");
     expect(stored).toHaveLength(1);
@@ -101,6 +103,7 @@ describe("a question the model looks up", () => {
     await ask(Q);
     await screen.findByText("Nothing is booked.");
     expect(screen.queryByRole("button", { name: "Call the plumber" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open Task" })).toBeNull();
   });
 
   it("says what it is looking at while it looks, and takes the line away when the answer lands", async () => {
@@ -704,7 +707,8 @@ it("closing a tool cancels its pending card and blocks another request on this d
   renderChat("limit-session");
   await ask("Add a task to my inbox to call Henry");
   await screen.findByRole("button", { name: "Add Task" });
-  for (const text of ["Chat Tools", "Changes", "Add Tasks", "Turn Off", "Done"]) {
+  // The panel opens By freedom (pick h, Dave 2026-12-18: "Show Free first, then Ask me and Never. Expand the exact account and actions in each").
+  for (const text of ["Chat Tools", "Ask Me", "Add Tasks", "Turn Off", "Done"]) {
     fireEvent.click(await screen.findByText(text));
   }
   expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();

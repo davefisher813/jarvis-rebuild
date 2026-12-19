@@ -9,7 +9,7 @@ the ones a future session would otherwise get wrong.
 neutral tokens; `styles/haigen-kit.css`, imported LAST, retires the old glass skin (sheens, rims, drop shadows on bars, capsules and
 tiles) and draws pick a, the Tinted header, on `.pagehead`. A new surface reads palette roles (`--hg-*` or the kit tokens they feed);
 a literal gradient or sheen on a control comes back as the old Jarvis look on every palette. Record: `docs/catalog/P1-BUILD-STATE.md`,
-"Quiet-5". Ten of the twelve final picks still have no screen; see that section.
+"Quiet-5". The eight AI-core picks (b to j) live in one kit, `src/core/picks.tsx`; the workout pair (k, l) is next.
 
 ## The Colour Key sweep closed (2026-10-30)
 

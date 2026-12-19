@@ -3,6 +3,7 @@ import OptionsSheet from "../shared/OptionsSheet";
 import { READ_TOOL_NAMES, WRITE_TOOL_NAMES, TOOL_NAMES, type ToolName } from "./tools/registry";
 import type { ProposalStore } from "./tools/proposals";
 import { showToast } from "../shared/toast";
+import { ByFreedom, CoreSheet, type FreedomRow } from "../core/picks";
 
 const labels: Record<ToolName, string> = {
   search_items: "Search Across Areas", read_document: "Open Documents", get_schedule: "Read Schedule",
@@ -51,12 +52,31 @@ export default function ToolPanel({ store, history, close, agents }: {
     })),
     { key: "back", label: "Back", onClick: () => setGroup(null) },
   ]} />;
-  return <OptionsSheet title={agents ? "Permissions" : "Chat Tools"} onClose={close} rows={[
+  // h · Permissions, A, By freedom (Dave's final picks, 2026-12-18): "Show Free first, then Ask me and Never. Expand the exact account
+  // and actions in each." Every row is a fact this panel already holds, sorted by what can happen without a tap. The four "always the
+  // card" lines are Dave's "You're free" ruling of 2026-12-18, item 2, in his words.
+  const acct = "HAiGEN on this browser";
+  const inboxFree = (allowed("create_task") || allowed("update_task")) && !!limits.remaining;
+  const freedom: FreedomRow[] = [
+    ...READ_TOOL_NAMES.map((k): FreedomRow => ({ key: k, account: acct, action: labels[k], freedom: allowed(k) ? "free" : "never", onTap: () => setTarget({ keys: [k], block: allowed(k) }) })),
+    ...(inboxFree ? [{ key: "inbox", account: acct, action: "Add, Move or Complete My Own Inbox Tasks · " + limits.remaining + " Left", freedom: "free" as const, onTap: () => setGrant(true) }] : []),
+    ...WRITE_TOOL_NAMES.map((k): FreedomRow => ({ key: "w-" + k, account: acct, action: labels[k] + (inboxFree && k !== "capture_decision" ? " Outside My Inbox" : ""), freedom: allowed(k) ? "ask" : "never", onTap: () => setTarget({ keys: [k], block: allowed(k) }) })),
+    ...["Delete Anything", "Anything That Contacts Another Person", "Anything That Spends Money", "Any Calendar Change"].map((a): FreedomRow => ({ key: a, account: "Always the approval card", action: a, freedom: "ask" })),
+  ];
+  const more = [
     ...(agents ? [{ key: "agents", label: "Connected AIs", onClick: agents }] : []),
     { key: "inbox", label: "My Task Inbox", value: !allowed("create_task") && !allowed("update_task") ? "Off" : limits.remaining ? "Free · " + limits.remaining + " Left" : "Ask me", onClick: () => setGrant(true) },
     { key: "history", label: "Recent Receipts", onClick: history },
-    { key: "read", label: "Lookups", value: String(READ_TOOL_NAMES.filter(allowed).length), onClick: () => setGroup("reads") },
-    { key: "write", label: "Changes", value: "Tool access", onClick: () => setGroup("writes") },
     { key: "stop", label: "Turn Off All Nine Tools", onClick: () => setTarget({ keys: TOOL_NAMES, block: true }) },
-  ]} />;
+  ];
+  return <CoreSheet title={agents ? "Permissions" : "Chat Tools"} onClose={close}>
+    <ByFreedom rows={freedom} empty={{ free: "Nothing Runs Without Your Tap", ask: "Nothing Waits for Your Approval", never: "Nothing Is Turned Off" }} />
+    <div className="card list-card-ruled hg-freedom-more">
+      {more.map((r) => <div key={r.key} className="row" role="button" tabIndex={0} onClick={r.onClick}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onClick(); } }}>
+        <div className="row-grow"><div className="conn-name">{r.label}</div></div>
+        {"value" in r && r.value && <span className="opt-val">{r.value}</span>}<div className="chev" />
+      </div>)}
+    </div>
+  </CoreSheet>;
 }

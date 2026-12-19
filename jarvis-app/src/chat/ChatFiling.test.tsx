@@ -153,7 +153,8 @@ describe("chat Log It: long press", () => {
       [{ role: "jarvis", text: "You have one task", provenance: { kind: "records", refs: [{ kind: "task", id: "t9", label: "Call the plumber" }] } }],
       (k, id) => opened.push(k + ":" + id),
     );
-    const chip = screen.getByRole("button", { name: "Call the plumber" });
+    // A records answer's one source link (pick g, Quoted evidence, Dave 2026-12-18) is the chip now.
+    const chip = screen.getByRole("button", { name: "Open Task" });
     fireEvent.touchStart(chip, touch(20, 20));
     await wait(560);
     expect(screen.queryByText("Log It")).toBeNull();

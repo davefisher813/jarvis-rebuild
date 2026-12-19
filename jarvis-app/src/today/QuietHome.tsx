@@ -14,6 +14,7 @@ import { fmtTime } from "../schedule/calendar";
 import { leaveByOf } from "../schedule/leaveBy";
 import { DESTINATIONS } from "../shell/destinations";
 import { greetingFor } from "./greeting";
+import { CoreSheet, DecisionFirst, EdgeLabel, EdgeMark } from "../core/picks";
 
 const clock = (s: string) => {
   const { time, ap } = fmtTime(s);
@@ -35,7 +36,7 @@ export default function QuietHome({ doors, name, date, now, time, events, search
   const tasks = useTasks();
   const store = owner ? storeFor(owner) : null;
   const enabled = chatToolsOn() && !!store;
-  const [panel, setPanel] = useState<"menu" | "tools" | null>(null);
+  const [panel, setPanel] = useState<"menu" | "tools" | "brief" | null>(null);
   const [history, setHistory] = useState<ChatMessage[] | null>(null);
   const [error, failed] = useState(false);
   const [all, expand] = useState(false);
@@ -102,7 +103,7 @@ export default function QuietHome({ doors, name, date, now, time, events, search
         <div className="micro">{date}</div>
         <h1>{greet}{name && <>,<br />{name}</>}.</h1>
         <p className="lead">{line}</p>
-        <button className="proof" onClick={doors.full}><span className="dot" />{navigator.onLine ? "Open your day briefing" : "Offline · Open your day briefing"}</button>
+        <button className="proof" onClick={() => setPanel("brief")}><span className="dot" />{navigator.onLine ? "Open your day briefing" : "Offline · Open your day briefing"}</button>
       </section>
       {problem}
       <div className="context"><b>Coming up: </b>{next ? <button onClick={() => event(upcoming[0]!.id)}>{next.title} at {clock(next.start)}.{leave && " Leave by " + clock(leave) + "."}</button> : "No more scheduled events today."}</div>
@@ -122,8 +123,9 @@ export default function QuietHome({ doors, name, date, now, time, events, search
       </section> : waiting.length > 0 && <button className="quietbtn" onClick={() => defer([])}>Show Waiting Decisions</button>}
       <section className="sect">
         <div className="secthead"><h2>Today</h2><button className="quietbtn" onClick={doors.full}>See full day</button></div>
-        <ul className="agenda">{upcoming.slice(0,3).map(({id,data}) => <li key={id}><span className="time">{clock(data.start)}</span>
-          <button onClick={() => event(id)}>{data.title}{data.location && <span className="hint">{data.location}</span>}</button></li>)}</ul>
+        <ul className="agenda hg-marked">{upcoming.slice(0,3).map(({id,data}) => <li key={id}><span className="time">{clock(data.start)}</span>
+          <EdgeMark category={data.category} />
+          <button onClick={() => event(id)}><EdgeLabel category={data.category} />{data.title}{data.location && <span className="hint">{data.location}</span>}</button></li>)}</ul>
         {!upcoming.length && <button className="quietbtn" onClick={() => doors.visit("schedule")}>Open Schedule</button>}
       </section>
       <section className="sect" id="handled">
@@ -137,6 +139,13 @@ export default function QuietHome({ doors, name, date, now, time, events, search
       <div className="aispeek"><span>{enabled && records.length ? "Your AIs are working within your rules." : "You set the rules for your AIs."}</span>
         <button onClick={() => setPanel("tools")}>See permissions ↗</button></div>
     </div>
+    {panel === "brief" && <CoreSheet title="Your Briefing" onClose={close}>
+      <DecisionFirst
+        decision={decision ? <><div className="hg-brief-title">{cardLines(decision.content)[1] ?? cardLines(decision.content)[0]}</div>
+          <div className="actions"><button className="btn btn-primary btn-sm" onClick={() => { close(); openChat(); }}>Review</button></div></> : null}
+        changes={records.slice(0, 3).map(({ m, text }) => ({ key: m.id, text, when: new Date(m.data.ts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) }))}
+        more={<button className="hg-steps-toggle" onClick={() => { close(); doors.full(); }}>See Full Day</button>} />
+    </CoreSheet>}
     {panel === "menu" && <OptionsSheet title="Your space" onClose={close} rows={[
       {key:"day",label:"Full Day",onClick:()=>{close();doors.full();}},
       {key:"focus",label:"What should I do now",onClick:()=>{close();doors.focus();}},

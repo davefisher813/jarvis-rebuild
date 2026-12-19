@@ -33,6 +33,10 @@ import { chatToolPrompt } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools } from "./tools/useChatTools";
 import ProposalCards from "./tools/ProposalCards";
+import { ChooseRows, DraftPreview, NextAction, TargetLine, type HoldVerdict } from "../core/picks";
+import { chipArea } from "../shared/CatChipLine";
+import { cardLines } from "./tools/proposals";
+import { parkedDraft, parkDraft } from "./parkedDraft";
 import { subjectOf, type Proposal } from "./tools/proposals";
 import { asksForChange, looksLikeEdit, notDoneLine, screenClaims } from "./tools/turnWords";
 import { WRITE_TOOL_NAMES } from "./tools/registry";
@@ -183,6 +187,11 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
 
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  // f · Returning to drafts, C, Draft preview (Dave's final picks, 2026-12-18): "Show 2 lines of text and one Resume action. Open the
+  // full editor on tap." Unsent words are parked on this device for this person; coming back shows them as a preview, never sends them.
+  const [parked, setParked] = useState<string | null>(() => parkedDraft(owner));
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => { if (draft.trim()) parkDraft(owner, draft); else if (parked === null) parkDraft(owner, null); }, [draft, owner, parked]);
   // THE SPEECH BOX (2026-10-27): Speak records, the server writes the words down, and they land in THIS box as a draft. Nothing is sent
   // by speaking; Send is the person's own tap (Logging Standard rule 10).
   const spokenBase = useRef<string | null>(null);
@@ -598,7 +607,18 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     // A tap that could not count (it ran out, was replaced, was already handled) says so and changes nothing.
     if (!r.ok && r.reason !== "failed") { showToast({ message: r.message }); return; }
     try {
-      if (!r.ok) { await say("jarvis", r.message, { kind: "error" }); return; }
+      if (!r.ok) {
+        // i · Hold card: a write that may have landed (part-way, or the connection dropped mid-write) is held, not retried. Its status is
+        // read from the record at 30 seconds and 5 minutes; nothing sends it again.
+        const unsure = /saved in part|Check Your Connection/i.test(r.message);
+        const c = p.content;
+        await say("jarvis", r.message, { kind: "error", ...(unsure ? { hold: {
+          what: cardLines(c).slice(0, 2).join(" · "), since: Date.now(),
+          ...(c.kind === "update_task" ? { taskId: c.taskId, ...(c.change.done ? { done: true } : {}), ...(c.change.due !== undefined ? { due: c.change.due } : {}), ...(c.change.text !== undefined ? { text: c.change.text } : {}) } : {}),
+          ...(c.kind === "create_task" ? { text: c.text, had: (await tasksSvc.listTasks().catch(() => [])).filter((t) => t.data.text === c.text).length } : {}),
+        } } : {}) });
+        return;
+      }
       haptics.confirm();
       logAnswered("action");
       // The toast first: it carries the Undo, and it is feedback even if the thread's own write is the thing that is failing.
@@ -804,7 +824,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           }
           if (matches.length > 1) {
             await say("jarvis", "Which one?", { kind: "records", refs: matches.slice(0, 4).map((p) => ({ kind: "person", id: p.id, label: p.data.name })) });
-            setChoice({ command: cmd, options: matches.slice(0, 4).map((p) => ({ id: p.id, text: p.data.name })) });
+            setChoice({ command: cmd, options: matches.slice(0, 4).map((p) => { const sub = chipArea(p.data.categoryIds?.[0])?.name ?? p.data.email; return { id: p.id, text: p.data.name, ...(sub ? { sub } : {}) }; }) });
             return;
           }
           await runDraft(cmd, matches[0]!, text);
@@ -846,7 +866,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             await say("jarvis", ans.text, ans.provenance);
             // UP-MIND-03: more than one person answers to that name. The
             // chips are the same bounded chooser the command path renders.
-            if (ans.choose) setChoice({ question: text, options: ans.choose.map((o) => ({ id: o.id, text: o.text })) });
+            if (ans.choose) setChoice({ question: text, options: ans.choose.map((o) => ({ id: o.id, text: o.text, ...(o.sub ? { sub: o.sub } : {}) })) });
             return;
           }
           // 3. Grounded AI for the questions the rules cannot read.
@@ -1214,6 +1234,24 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   // the bubble since Chat shipped (types.ts ChatProvenance.refs) and nothing
   // ever rendered them, so "when is the dentist" answered with a date and
   // left the user to go and find the event themselves.
+  // i · The hold card's status check: read the record and compare it with what the change meant to do. Reading only.
+  const checkHold = async (m: ChatMessage): Promise<HoldVerdict> => {
+    const h = m.data.provenance?.hold;
+    if (!h) return "unknown";
+    if (h.taskId) {
+      const t = await tasksSvc.task(h.taskId);
+      if (!t) return "unknown";
+      const ok = (h.done === undefined || !!t.done === h.done) && (h.due === undefined || (t.due ?? null) === h.due) && (h.text === undefined || t.text === h.text);
+      return ok ? "confirmed" : "unknown";
+    }
+    if (h.text) {
+      const list = await tasksSvc.listTasks();
+      // Confirmed only if there are MORE tasks with these words than when the hold began: an older one with the same words proves nothing.
+      return list.filter((t) => t.data.text === h.text).length > (h.had ?? 0) ? "confirmed" : "unknown";
+    }
+    return "unknown";
+  };
+
   const refsOf = (m: ChatMessage) => (m.data.role === "jarvis" ? m.data.provenance?.refs ?? [] : []);
 
   const provLine = (m: ChatMessage): string | null => {
@@ -1283,6 +1321,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             refs={refsOf(m)}
             {...(onOpen ? { onOpen } : {})}
             {...(brainMemory ? { onFile: openMessageFiling } : {})}
+            holdCheck={checkHold}
           />
         ))}
         {/* UP-PLAT-08: refile chips, Smart Paste's anatomy applied to bytes.
@@ -1300,14 +1339,14 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
               ))}
           </div>
         )}
-        {choice && (
+        {/* d · Clarification, B, Labeled rows (Dave's final picks, 2026-12-18) */}
+        {choice && (<>
+          <ChooseRows rows={choice.options.map((o) => ({ id: o.id, label: o.text, ...(o.sub ? { sub: o.sub } : {}) }))}
+            onPick={(id) => { const o = choice.options.find((x) => x.id === id); if (o) void pickChoice(o); }} />
           <div className="chip-row chip-picker-open">
-            {choice.options.map((o) => (
-              <div key={o.id} className="chip" role="button" tabIndex={0} onClick={() => void pickChoice(o)}>{o.text}</div>
-            ))}
             <div className="chip" role="button" tabIndex={0} onClick={() => setChoice(null)}>Never Mind</div>
           </div>
-        )}
+        </>)}
         {/* THE CARDS: a change the model asked for, shown whole, waiting for a tap. Not stored: they last five minutes and no longer. */}
         {approval && <div role="group" aria-label="Approval Required">
           <div className="chat-bubble chat-jarvis"><div className="chat-text">{approval.title}<br />{approval.preview}</div></div>
@@ -1331,12 +1370,13 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             </div>
           </div>
         )}
-        <ProposalCards
-          proposals={tools.proposals}
+        {/* e · Multiple requests, A, Next action (Dave's final picks, 2026-12-18): each card stays its own approval */}
+        <NextAction steps={tools.proposals} label={(card) => cardLines(card.content)[1] ?? cardLines(card.content)[0] ?? "Change"} render={(card) => <ProposalCards key={card.id}
+          proposals={[card]}
           onApprove={(p) => void approveCard(p)}
           onCancel={(p) => void cancelCard(p)}
           onDismiss={(p) => tools.dismiss(p.id)}
-        />
+        />} />
         {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands. */}
         {tools.working && (
           <div className="chat-bubble chat-jarvis" role="status" aria-live="polite"><div className="chat-text">{tools.working}…</div></div>
@@ -1361,6 +1401,9 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             <button type="button" className="chip" onClick={() => setEmailDraft(null)}>Discard</button>
           </div>
         )}
+        {parked && !draft && <DraftPreview text={parked}
+          onResume={() => { setDraft(parked); setParked(null); requestAnimationFrame(() => inputRef.current?.focus()); }}
+          onDiscard={() => { setParked(null); parkDraft(owner, null); }} />}
         <div ref={endRef} />
       </div>
       {/* BRAIN "LOG IT": remember mode (Philosophy, Value, Fact), the words as
@@ -1387,6 +1430,12 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         />
       )}
       {dictation.status === "error" && dictation.error && <div className="input-error chat-voice-why" role="alert">{dictation.error}</div>}
+      {/* c · Active workspace, A, At the composer (Dave's final picks, 2026-12-18) */}
+      <TargetLine target="HAiGEN · Your Space" scope={[
+        "Your Words · Sent to the AI to Answer",
+        toolsOn ? "Lookups · Your Areas, Schedule, Email and Saved Facts" : "Lookups · Off for This Build",
+        "Changes · A Card Waits for Your Tap Unless You Made It Free",
+      ]} />
       <div className="chat-inputbar">
         {/* UP-PLAT-08 (2026-09-06): the attach button. One picker, the
             phone's own sheet (camera, library, Files), same seam Money and
@@ -1408,6 +1457,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           >{MIC}</button>
         )}
         <input
+          ref={inputRef}
           className="input"
           placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Ask, Tell or Paste"}
           value={draft}

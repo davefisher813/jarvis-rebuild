@@ -60,7 +60,7 @@ export interface ChatAnswer {
   // UP-MIND-03: a question that named more than one person it knows. The
   // bounded chooser the command path already renders, reused for Q&A, so
   // ambiguity is a question back rather than a confident wrong answer.
-  choose?: { id: string; text: string }[];
+  choose?: { id: string; text: string; sub?: string }[];
 }
 
 const fmt12 = (hhmm: string): string => {
@@ -170,7 +170,7 @@ function chooser(matches: SnapPerson[]): ChatAnswer {
   return {
     text: "Which one?",
     provenance: { kind: "records", refs: matches.slice(0, 4).map(personRef) },
-    choose: matches.slice(0, 4).map((p) => ({ id: p.id, text: p.name })),
+    choose: matches.slice(0, 4).map((p) => ({ id: p.id, text: p.name, ...(p.relationship || p.email ? { sub: p.relationship || p.email } : {}) })),
   };
 }
 

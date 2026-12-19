@@ -22,6 +22,20 @@ export interface ChatProvenance {
   kind: "records" | "ai" | "action" | "error";
   operation?: { id: string; tool: "create_task" | "update_task" | "capture_decision" | "delete_task"; state: "saved" | "undone" };
   refs?: { kind: string; id: string; label: string }[];
+  /** i · Unconfirmed actions, C, Hold card (Dave's final picks, 2026-12-18): a change whose outcome could not be confirmed. What it was
+   *  meant to do, so a status check can read the record and say whether it landed. Never a reason to send it again. */
+  hold?: HoldExpect;
+}
+
+export interface HoldExpect {
+  what: string;
+  since: number;
+  taskId?: string;
+  text?: string;
+  done?: boolean;
+  due?: string | null;
+  /** For a new task: how many tasks already had these words when the hold began. */
+  had?: number;
 }
 
 export interface ChatMessageData {

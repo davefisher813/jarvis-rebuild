@@ -132,16 +132,37 @@ What landed (branch, then main):
 - Tests: law suite 67 files / 1200 tests pass (palette contrast included); full suite and typecheck: see the merge commit.
 
 Not done yet, and named so nobody thinks otherwise:
-- **Ten of the twelve final picks have no screen to land on yet**: b Edge marks on mixed lists (the Whole Day rows already carry a 3px
-  bar; the 10px uppercase label is not built), c the workspace line at the composer, d Labeled rows for two matches, e Next action for
-  multi-step requests, f Draft preview on return, g Quoted evidence under answers, h By freedom on See permissions, i the Hold card for
-  an unconfirmed result, j Decision first in the morning report. k Set by Set and l the rest Progress strip restyle the existing workout
-  screens and are not built either. Next in order: the AI-core surfaces (c, d, e, f, g, h, i, j), then the workout pair.
-- Inner pages still have the four-tab bar while Home uses the menu (M058 "One conversation > Open menu > Choose area"). The bar is
-  restyled, not removed: removing it is a navigation change, and #110 accepted the bar. Dave's call.
+- **k Set by Set and l the rest Progress strip** restyle the existing workout screens and are not built yet. Next in order.
+- Inner pages keep the four-tab bar while Home uses the menu. Settled 2026-12-19 (Dave: "Whatever is best you two can discuss"; Alfred: it stays).
 - Category hues are the old system colours (blue, pink, green, teal, purple...), not the palette's Training/Foundation/Personal/Signal.
-  Kept per pick b's context; mapping user areas onto four role colours would need Dave's word.
+  Kept per pick b's context. Settled 2026-12-19 with the tab bar: area colours stay as they are.
 - The earlier Mono retone on this branch (stash "mono retone") is superseded by the palette layer and was not applied.
+
+### The eight AI-core picks, built (2026-12-19)
+
+Order from Alfred on Dave's "Whatever is best you two can discuss": the AI pick screens first, then the workout pair. One shared kit,
+`src/core/picks.tsx` (styles in the "AI-CORE PICKS" block of `styles/haigen-kit.css`), pinned by `src/core/picks.test.tsx`.
+
+- **b Edge marks** (`EdgeMark`, `EdgeLabel`): Home's agenda rows carry the area's 3px edge and its 10px uppercase label. Area hues are the
+  existing ones (settled above).
+- **c Active workspace at the composer** (`TargetLine`): "To HAiGEN · Your Space" above Chat's input; a tap floats what is sent where
+  (Your Words, Lookups, Changes) over the thread without moving the input.
+- **d Labeled rows** (`ChooseRows`): the chooser for two matches lists at most three rows, name plus the person's area or email, then
+  Show N More, and Never Mind.
+- **e Next action** (`NextAction`): several proposal cards show the first one, "Step 1 of N", and See All Steps.
+- **f Draft preview** (`DraftPreview`, `chat/parkedDraft.ts`): an unsent draft left in Chat is kept per user for 24 hours and shown in
+  the thread on return with Resume and Discard.
+- **g Quoted evidence** (`QuotedEvidence`): an answer built from records quotes the first one with one Open button; the rest sit under
+  a disclosure.
+- **h By freedom** (`ByFreedom`): the Chat Tools sheet lists You're Free, Ask Me, Never, with the four always-card rows from the
+  approval ruling (delete, contacting a person, spending, calendar).
+- **i Hold card** (`HoldCard`): a change the service saved in part or could not confirm is held on screen, checked again at 30 seconds
+  and 5 minutes against the record, and never sent again.
+- **j Decision first** (`DecisionFirst`): Home's proof line opens Your Briefing: Needs You first, then up to three of What Changed.
+
+Limits, said plainly: the hold checks run while the thread is open (no background job). d, e, g and i need a model or duplicate names,
+so the demo build cannot reach them; they were rendered from the real components on a scratch bench. The old Lookups / Changes group
+views in `ToolPanel.tsx` are no longer reachable from the sheet.
 
 ## Dave's twelve rulings, 2026-12-17 (the P1 wrap-up page): what landed
 
