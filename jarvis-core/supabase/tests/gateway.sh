@@ -55,6 +55,8 @@ check "forward again is idempotent" 3 "$(q -c "select count(*) from pg_proc wher
 
 A=00000000-0000-0000-0000-00000000000a
 B=00000000-0000-0000-0000-00000000000b
+# New accounts start with AI off by the admin (0052); the admin allows it for both, as api/admin/users.ts does.
+q -c "update auth.users set raw_app_meta_data = raw_app_meta_data || '{\"ai_allowed\":true}' where id in ('$A','$B')" >/dev/null
 CONN=50000000-0000-0000-0000-00000000000a
 JOB=a0000000-0000-0000-0000-00000000000a
 PROJ=10000000-0000-0000-0000-00000000000a
@@ -192,7 +194,7 @@ check "AI off: the owner's own preview still works (manual export)" 3 "$(as_user
 q -c "delete from item where owner_id='$A' and entity_type='profile'" >/dev/null
 q -c "update auth.users set raw_app_meta_data='{\"ai_allowed\":false}' where id='$A'" >/dev/null
 check "admin off: no preview" ADMIN_AI_DISABLED "$(as_user $A $SVC "select context_preview('$JOB','{}','{}',null,'$A','$CONN')" | jget error)"
-q -c "update auth.users set raw_app_meta_data='{}' where id='$A'" >/dev/null
+q -c "update auth.users set raw_app_meta_data='{\"ai_allowed\":true}' where id='$A'" >/dev/null
 
 echo "-- S22: an expired package is refused"
 q -c "update context_package set expires_at = now() - interval '1 second' where id='$PKG'" >/dev/null

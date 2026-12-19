@@ -75,6 +75,12 @@ the evidence once, the failed attempt with its condition, and the uncertainty. N
 
 ## Not done (Phases 2 to 4, and the needs list)
 
+**Status, 2026-12-19 (later the same day):** Phases 2, 3 and 4 are built and live in the app (`AGENT-LAYER-PHASE2.md`,
+`PHASE3.md`, `PHASE4.md`): claims and leases, handoffs, questions, approval cards carrying the payload, completion
+verification, the rare earned line and While You Were Away as proof. What still holds from the list below: 0074 to 0077 are
+not applied live, no agent holds a token, and the MCP adapter, the capability directory and disputes are not built. The list
+is kept as it was written.
+
 - **Not applied live.** This seat has no access to the JARVIS database (project `roonancpktqigdndrumo`), and cannot see
   which earlier migrations are live there. 0074 needs 0044 and 0045 (agent_connection, jarvis_ai_switch) applied first. Apply 0074 there (SQL editor, after a backup; it is additive). Until then the Hub section
   draws nothing and the seven methods answer Not Available.
