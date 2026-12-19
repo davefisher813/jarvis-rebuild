@@ -18,8 +18,9 @@ Built on the agent layer (Phases 1 to 4, migrations 0074 to 0077). Migration 007
 
 **Waiting on the keys (Alfred holds this blocker):**
 
-- Nothing in the hub works live until migrations 0074, 0075, 0076, 0077 and then 0078 are applied, in that order, after a
-  backup. 0078 needs all four before it.
+- 0074 to 0077 are applied live (Alfred, 19 December, about 5:29 PM, in the SQL Editor, each verified). 0078 is not yet:
+  the steps are in `AGENT-HUB-APPLY.md`. Nothing in the hub works live until it is.
+- The gateway's tier check comes from 0078 and fails closed, so 0078 must be applied before any key is useful.
 - An assistant can only check in, read the room or post once it has its access key (an agent token on its connection).
 - Until then the app says so in words: the Room's row reads "Opens Once Your Assistants Are Connected", and an assistant's
   page reads "Check-In, What It May Do and What Waits for It Open Once Your Assistants Are Connected". Nothing is faked.
@@ -76,5 +77,5 @@ Built on the agent layer (Phases 1 to 4, migrations 0074 to 0077). Migration 007
 
 ## Needs list (routed through Alfred, never Dave's homework)
 
-- Apply 0074, 0075, 0076, 0077, then 0078, in order, after a backup.
-- Mint each assistant's access key once they are applied.
+- Apply 0078 and record 0074 to 0078 (`AGENT-HUB-APPLY.md`, steps 1 to 3). 0074 to 0077 are done.
+- Mint each assistant's access key after 0078.

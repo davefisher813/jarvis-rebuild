@@ -23,26 +23,27 @@ scoreboard on the AI Hub's Agents tab. Dave's balance rule governs every surface
 The user sees the scoreboard, never the playbook"; four places only (While You Were Away as proof, benefits named once in
 onboarding and the Hub, a rare earned line, the Hub). Astra's addition: a consequential failure or uncertainty is always
 surfaced. Only Dave records a direct ruling or hold; an agent's is relayed, a recommendation or an inference, and a
-recommendation never supersedes a ruling. 0074 is not applied live until whoever holds the database applies it.
+recommendation never supersedes a ruling. 0074 to 0077 were applied live by Alfred on 2026-12-19 (SQL Editor, each verified, no schema_migrations rows).
 Phase 2 is built (`docs/catalog/AGENT-LAYER-PHASE2.md`): migration 0075 (work_claim, work_handoff, work_question; 0074's readers wrapped,
 not edited), eight methods (`claim`, `release`, `handoff.offer`/`accept`/`decline`, `ask`, `answer`, `question.applied`), and Dave's
 questions on the Hub (`hub/QuestionSheet.tsx`). A lease lives in `work_claim`, never on the item, so renewing it never moves the item's
-revision. Proof: `tests/coordination.sh`. 0075 needs 0074 and is not applied live either.
+revision. Proof: `tests/coordination.sh`. 0075 is applied live (2026-12-19).
 Phase 3 is built (`docs/catalog/AGENT-LAYER-PHASE3.md`): migration 0076 (work_request), four methods (`preflight`, `request`,
 `request.status`, `request.withdraw`). An agent never writes: it asks, the request waits on the Hub as his card (`hub/RequestSheet.tsx`),
 and his Approve asks the server first (the payload's hash, seven days, one use, stale on a newer ruling or hold) and only then makes the
 change through `approveRequestAndRun` (approval.ts) with the chat's executor, record and Undo; the app settles each request back.
-A request record's own failure words ride as `failure`, never `error` (every reader takes a top-level `error` as a refusal). 0076 is not applied live either.
+A request record's own failure words ride as `failure`, never `error` (every reader takes a top-level `error` as a refusal). 0076 is applied live (2026-12-19).
 Phase 4 is built (`docs/catalog/AGENT-LAYER-PHASE4.md`), the last of Astra's four: migration 0077 (work_stage, append-only), one method (`stage`),
 `stage_record` for his own hands. Two tracks (work: approved to verified; calendar: proposed to read back), in order, approval only his or
 cited from his ruling, nobody verifies their own work, done refused until verified, a failure stays up in the warn colour. Seen in the
 four places only: While You Were Away as proof (`today/verifiedWork.ts`), the Hub row and its sheet (`hub/StageSheet.tsx`), the earned
-line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). 0077 is not applied live either.
+line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). 0077 is applied live (2026-12-19).
 The hub is built (`docs/catalog/AGENT-HUB.md`, Dave's order of 18 Dec): migration 0078 (agent_room_message, agent_checkin), three methods
 (`checkin`, `room.post`, `room.read`), and his three tiers per assistant per action enforced at the gateway (step 4c, `POLICY_NEVER`) and again
 in the hub's SQL. Request is never Free (Ask Me or Never); delete, contact, spending and calendar are not offered to an assistant at all. The Room
 (`hub/RoomScreen.tsx`), each assistant's Check-In, What It May Do and Waiting For live on the Hub only; Needs You does not carry a late check-in.
-0078 needs 0074 to 0077 and is not applied live either; until it is, the Hub says the Room opens once assistants are connected.
+0078 is not applied live yet (`docs/catalog/AGENT-HUB-APPLY.md`); until it is, the Hub says the Room opens once assistants are connected, and the gateway's
+tier check fails closed, so every agent call is refused: 0078 before the keys.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 
