@@ -116,9 +116,12 @@ describe("TodayPage", () => {
     expect(document.querySelector(".notice-clear-row"), "nothing hangs under the card").toBeNull();
     // C-24: one headliner, and no task row left in the stream at all.
     expect(container.querySelectorAll(".hl-title").length).toBe(1);
-    expect(container.querySelectorAll(".heads-up-stream .task-row").length).toBe(0);
-    // the old daytime task list stays replaced
-    expect(screen.queryByText("Today\u2019s Tasks")).toBeNull();
+    expect(container.querySelectorAll(".heads-up-stream:not(.needs-tasks) .task-row").length).toBe(0);
+    // THE STACK CARRIES LIFE (remodel stage 2, Alfred's audit 2026-12-19, item 10: "what is waiting on Dave is Needs You"). The
+    // daytime task list is back, inside Needs You, every task due or late less the dealt one, and it never names the dealt one twice.
+    const list = container.querySelector(".needs-bands .needs-tasks")!;
+    expect(screen.getByText("Today\u2019s Tasks")).toBeInTheDocument();
+    expect([...list.querySelectorAll(".task-row")].map((r) => r.textContent)).toEqual([expect.stringContaining("Due")]);
   });
 
   // TWO SLOTS, NOT FOUR (2026-09-16). The sub has about 175px beside the
@@ -224,9 +227,11 @@ describe("TodayPage", () => {
           notice("Old Thread", RESUME),
         ]} />,
     );
+    // The stack carries Life (remodel stage 2, Alfred's audit item 10: "what is waiting on Dave is Needs You"): the day's task list
+    // rides Needs You as its own card (.needs-tasks), outside the stream this fold counts.
     const streamRows = () =>
-      container.querySelectorAll(".heads-up-stream .notice-vrow").length +
-      container.querySelectorAll(".heads-up-stream .task-row").length;
+      container.querySelectorAll(".heads-up-stream:not(.needs-tasks) .notice-vrow").length +
+      container.querySelectorAll(".heads-up-stream:not(.needs-tasks) .task-row").length;
     // C-24 (Astra, 2026-09-12): the dealt task left the stream for the
     // headliner, so the cap counts notices alone. Three shown, the lightest
     // folded, and the headliner above them is never part of the fold: it is
@@ -330,7 +335,8 @@ describe("TodayPage", () => {
         onTextPerson={onText} onCallPerson={onCall} />,
     );
     expect(container.querySelector(".av.cat-bg-pink")!.closest(".row")!.querySelectorAll(".pill-act").length, "no capsule on the birthday row").toBe(0);
-    fireEvent.click(container.querySelector(".row-ctx") as HTMLElement);
+    // Scoped to the birthday row: the day's late task rides Needs You above it with its own quiet word (remodel stage 2).
+    fireEvent.click(container.querySelector(".av.cat-bg-pink")!.closest(".row")!.querySelector(".row-ctx") as HTMLElement);
     expect(onText).toHaveBeenCalledWith("p1");
     onText.mockClear();
     // And the same verb is the first button in the swipe tray.

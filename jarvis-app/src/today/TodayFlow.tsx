@@ -85,6 +85,7 @@ import { inheritFromThread } from "../messages/threadTasks";
 import { endOfAct, type MailAct } from "../messages/mailAct";
 import { dayPhrase } from "../money/bills";
 import { rankProjects, closable, projectPaceParts, projectProgress } from "../bigger/progress";
+import { briefLife, doneToday } from "./stackLife";
 import { movesCount, goalsMovedToday, movedLine, untouchedGoal, openWorkOf, dismissGoalNudge } from "./goalPulse";
 import SkeletonScreen from "../shared/SkeletonScreen";
 import type { Recurrence } from "../notes/types";
@@ -4428,6 +4429,10 @@ export default function TodayFlow({
       tomorrowTasks={taskItems.filter((t) => !t.data.done && t.data.recurrence && t.data.recurrence !== "daily" && t.data.due === tmrw)}
       tomorrowDate={shortDate(new Date(tmrw + "T00:00:00"))}
       tasks={todaysTasks(taskItems, today, emailAsNormal)}
+      briefLife={briefLife(goalList, projList, taskItems, samples, Date.now())}
+      doneToday={doneToday(taskItems, samples, dayStart, dayEnd)}
+      onOpenGoal={onGoBigger ? (id) => onGoBigger(id) : undefined}
+      onOpenProject={onOpenProject}
       parentOf={(t) => parentForTask(parentIdx, t)}
       // SHARED-F-16 (2026-09-05): the escalating burst finally reaches a
       // row. burstSize has existed in shared/completion since the dopamine

@@ -8051,3 +8051,11 @@ html[data-motion="reduce"] .card.card-enter { animation: none; }
 .needs-bands { display: block; }
 .needs-empty, .away-empty { display: none; padding: var(--s-2) var(--screen-x) var(--s-4); font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--tx-3); }
 .needs-bands:empty + .needs-empty, .away-empty { display: block; }
+/* The day's task list inside Needs You (remodel stage 2, Alfred's audit item 10): the same grouped card as the stream, named so the
+   stream's own fold and tests can tell it apart. */
+.needs-tasks { display: block; }
+/* The Briefing's goal and project rows and While You Were Away's done rows (remodel stage 2) have no 44px slot before their words,
+   so the stream card's hairline, inset to that slot, starts at their own text edge instead: measured at 390, a plain row's words
+   sit 21px in and a row led by the 22px check sits 55px in. */
+.stream-card.brief-card > .pad-x + .pad-x::before { left: 21px; }
+.stream-card.done-card > .pad-x + .pad-x::before { left: 55px; }

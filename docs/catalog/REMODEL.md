@@ -79,3 +79,18 @@ Alfred walked every page of the live app and made the calls. His audit is the ba
 - The Search sheet and its magnifier buttons are gone (`search/SearchFlow.tsx` removed; `search/search.ts` stays and is what Chat uses).
 - Not done yet: the Focus panel's code in `TodayFlow` is no longer opened by anything and is removed with stage 2, when Today's Life
   doors move.
+
+### Stage 2a, the stack carries Life (2026-12-19)
+
+Audit items 7 to 10: "Done work is While You Were Away, what is waiting on Dave is Needs You, and anything else is a question for the
+talk bar." The stack now does Life's job before any Life page goes (2b).
+- **Needs You** lists every task due today or late, under the dealt one, as Today's Tasks (it showed only the dealt one in the day). No
+  See All: nothing is folded. Evening keeps its softened Still Open recap.
+- **The Briefing** names up to three live goals and three active projects in words: the title and how much is done, from the tasks
+  (`today/stackLife.ts`, the same derivation the Life pages draw; a goal or project with no tasks says No Tasks Yet, never 0%). A tap
+  opens the goal or the project.
+- **While You Were Away** reports what was ticked off today, newest first, with the green check; five show and the rest open in place.
+- Pins moved with the audit's words: `TodayPage.test.tsx` ("the old daytime task list stays replaced" is reversed by item 10).
+- Not done yet (2b): the Tasks, Goals, Projects and Reminders pages still exist and are still where a task, goal or project opens; Areas
+  is not rebuilt; the Focus panel's code in `TodayFlow` is still there. A repeating task ticked today rolls forward and is not reported
+  as done in While You Were Away.

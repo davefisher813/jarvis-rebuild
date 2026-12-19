@@ -1,0 +1,55 @@
+import type { TaskItem } from "../tasks/TasksService";
+import type { Project } from "../projects/types";
+import type { Goal } from "../life/types";
+import { lineCase } from "../shared/casing";
+import { liveGoals, reachOf } from "../bigger/reach";
+import { rankProjects, type Progress } from "../bigger/progress";
+
+// THE STACK CARRIES LIFE (remodel stage 2, Alfred's audit 2026-12-19, items 7 to 10: "Done work is While You Were Away, what is
+// waiting on Dave is Needs You, and anything else is a question for the talk bar"). Goals and Projects fold in, so The Briefing
+// says where they stand in words, and the work finished today is reported under While You Were Away. Every number here is the
+// same derivation the Life pages draw (bigger/reach, bigger/progress): nothing is claimed that the tasks do not show.
+
+export interface BriefRow { id: string; title: string; facts: string[] }
+export interface BriefLife { goals: BriefRow[]; projects: BriefRow[] }
+export interface DoneRow { id: string; text: string }
+
+/** How many of each kind The Briefing names. The rest is a question for the talk bar. */
+export const BRIEF_EACH = 3;
+
+function progressFacts(p: Progress | null): string[] {
+  // A goal or project with no tasks reports nothing measured, never 0% (bigger/progress: "Callers must render that as no tasks yet").
+  if (!p) return ["No Tasks Yet"];
+  if (p.done === p.total) return [lineCase(`all ${p.total} done`)];
+  return [lineCase(`${p.done} of ${p.total} done`)];
+}
+
+export function briefLife(goals: Goal[], projects: Project[], tasks: TaskItem[], samples: { id?: string; t: number }[], now: number): BriefLife {
+  const goalRows = liveGoals(goals)
+    .slice()
+    .sort((a, b) => (a.data.order ?? Number.MAX_SAFE_INTEGER) - (b.data.order ?? Number.MAX_SAFE_INTEGER))
+    .slice(0, BRIEF_EACH)
+    .map((g) => ({ id: g.id, title: g.data.title, facts: progressFacts(reachOf(tasks, projects, g).progress) }));
+  const projectRows = rankProjects(projects.filter((p) => p.data.status === "active"), tasks, samples, now)
+    .slice(0, BRIEF_EACH)
+    .map((r) => ({
+      id: r.project.id,
+      title: r.project.data.title,
+      facts: [...progressFacts(r.progress), ...(r.stalled ? ["Stalled"] : [])],
+    }));
+  return { goals: goalRows, projects: projectRows };
+}
+
+/** Tasks ticked off today, newest first: the completion log's ids for the day, joined to tasks still marked done. */
+export function doneToday(tasks: TaskItem[], samples: { id?: string; t: number }[], dayStart: number, dayEnd: number): DoneRow[] {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const seen = new Set<string>();
+  const out: DoneRow[] = [];
+  for (const s of samples.slice().sort((a, b) => b.t - a.t)) {
+    if (!s.id || s.t < dayStart || s.t >= dayEnd || seen.has(s.id)) continue;
+    seen.add(s.id);
+    const t = byId.get(s.id);
+    if (t && t.data.done) out.push({ id: t.id, text: t.data.text });
+  }
+  return out;
+}

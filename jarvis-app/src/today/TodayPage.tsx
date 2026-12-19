@@ -4,6 +4,7 @@ import { highFirst, isHigh, PriorityFlag } from "../tasks/priority";
 import { Camera, DollarSign, RotateCcw } from "../shared/icons";
 import NoticeCard from "./NoticeCard";
 import { rowDoor, own } from "../shared/rowDoor";
+import type { BriefLife, DoneRow } from "./stackLife";
 import { rankStream, DEALT, WAITING, NEW, AMBIENT } from "./stream";
 import { cloneElement } from "react";
 import type { EventItem } from "../schedule/types";
@@ -241,6 +242,10 @@ export default function TodayPage({
   tomorrowTasks = [],
   tomorrowDate,
   tasks,
+  briefLife,
+  doneToday,
+  onOpenGoal,
+  onOpenProject,
   today,
   onToggleTask,
   onOpenTask,
@@ -382,6 +387,11 @@ export default function TodayPage({
   /** The dealt card's reason line (reasonFor, computed by the flow). */
   upNextReason?: string | null;
   upNext?: TaskItem[];
+  /** Remodel stage 2: goals and projects in words for The Briefing, and today's finished work for While You Were Away. */
+  briefLife?: BriefLife;
+  doneToday?: DoneRow[];
+  onOpenGoal?: (id: string) => void;
+  onOpenProject?: (id: string) => void;
   // C-24 (Astra, 2026-09-12): the headliner's other two facts and its two
   // doors. All optional: a harness that renders this page without them gets
   // the title, the urgency and the reason, which is still the answer.
@@ -504,6 +514,7 @@ export default function TodayPage({
   // things"). Session-local, like a row's own expansion: navigating away and
   // back re-folds, which is the right default for a triage surface.
   const [streamOpen, setStreamOpen] = useState(false);
+  const [doneOpen, setDoneOpen] = useState(false);
   // THE STAT TILES (ruled 2026-09-01, superseding Catalog V3.1's pills and
   // the contract's D5). Three rulings, one element:
   //   "Tinted, coloured by what it counts": time is blue, goal movement is
@@ -717,11 +728,13 @@ export default function TodayPage({
   // planner is the real home for it; tonight is his.
   const EVENING_TASKS_SHOWN = 5;
   // High sorts to the top of the list, and is therefore never the part the evening fold hides.
-  const orderedTasks = highFirst(tasks);
+  // THE STACK CARRIES LIFE (remodel stage 2, Alfred's audit item 10: "what is waiting on Dave is Needs You"). In the day the
+  // list rides inside Needs You, every task due today or late, less the one already dealt at the band's head.
+  const orderedTasks = highFirst(evening ? tasks : tasks.filter((t) => t.id !== upNextTop?.id && t.id !== fifteen?.taskId));
   const shownTasks = evening ? orderedTasks.slice(0, EVENING_TASKS_SHOWN) : orderedTasks;
-  const foldedTasks = tasks.length - shownTasks.length;
+  const foldedTasks = orderedTasks.length - shownTasks.length;
   const openDoor = onSeeAllOpen ?? onSeeAllTasks;
-  const tasksSection = tasks.length > 0 && (
+  const tasksSection = orderedTasks.length > 0 && (
     <>
       {/* WAVE 4, DUPLICATE DOORS (2026-08-29). "See All" here and the fold
           receipt seven rows below both called onSeeAllTasks, and the receipt
@@ -736,8 +749,9 @@ export default function TodayPage({
           three or four. The due tile keeps onSeeAllTasks, because that tile
           really does count only what is due today. */}
       <div className="sh2 sh2-quiet"><span className="t">{evening ? "Still Open" : "Today’s Tasks"}</span>
-        {foldedTasks <= 0 && <button className="see-all pill-action" onClick={openDoor}>See All</button>}</div>
-      <div className="heads-up-stream stream-grouped">
+        {/* In the day the list is every task due, so there is nothing behind a See All (remodel stage 2, audit item 10). */}
+        {evening && foldedTasks <= 0 && <button className="see-all pill-action" onClick={openDoor}>See All</button>}</div>
+      <div className="heads-up-stream stream-grouped needs-tasks">
         <div className="card stream-card">
           {shownTasks.map((t) => (
             <TaskRow key={t.id} t={t} u={evening ? null : urgencyFor(t.data, today)} parent={parentOf?.(t)} today={today} burstSize={burstSizeOf?.(t) ?? "small"} onToggle={() => onToggleTask?.(t.id)} onOpen={() => onOpenTask?.(t.id)} />
@@ -753,6 +767,57 @@ export default function TodayPage({
       {evening && <div className="pad-x"><div className="input-help">{EVENING_TASKS_NOTE}</div></div>}
     </>
   );
+
+  // THE BRIEFING NAMES WHAT HE IS WORKING TOWARD (remodel stage 2, Alfred's audit items 7 and 8: Goals and Projects fold in). Up to
+  // three of each, in words: the title and how much of it is done, from the tasks. A tap opens the goal or the project.
+  const briefRows = (rows: { id: string; title: string; facts: string[] }[], open: ((id: string) => void) | undefined) => rows.map((r) => (
+    <div className="pad-x" key={r.id}>
+      <div className="row" {...(open ? rowDoor(() => open(r.id)) : {})}>
+        <div className="row-grow">
+          <div className="conn-name truncate">{titleCase(r.title)}</div>
+          <Facts facts={r.facts.map((text) => ({ text }))} />
+        </div>
+      </div>
+    </div>
+  ));
+  const briefGroup = (head: string, rows: { id: string; title: string; facts: string[] }[], open: ((id: string) => void) | undefined) => rows.length > 0 && (
+    <>
+      <div className="sh2 sh2-quiet"><span className="t">{head}</span></div>
+      <div className="heads-up-stream stream-grouped"><div className="card stream-card brief-card">{briefRows(rows, open)}</div></div>
+    </>
+  );
+  const briefSection = briefLife && (briefLife.goals.length > 0 || briefLife.projects.length > 0) ? (
+    <>
+      {briefGroup("Goals", briefLife.goals, onOpenGoal)}
+      {briefGroup("Projects", briefLife.projects, onOpenProject)}
+    </>
+  ) : null;
+
+  // DONE WORK IS WHILE YOU WERE AWAY (remodel stage 2, Alfred's audit item 10). What was ticked off today, newest first, a tap
+  // opening the task. Five show; the rest open in place.
+  const DONE_SHOWN = 5;
+  const doneList = doneToday ?? [];
+  const doneShown = doneOpen ? doneList : doneList.slice(0, DONE_SHOWN);
+  const doneSection = doneList.length > 0 ? (
+    <div className="heads-up-stream stream-grouped">
+      <div className="card stream-card done-card">
+        {doneShown.map((d) => (
+          <div className="pad-x" key={d.id}>
+            <div className="row" {...(onOpenTask ? rowDoor(() => onOpenTask(d.id)) : {})}>
+              <div className="task-check done" aria-hidden="true" />
+              <div className="row-grow"><div className="conn-name truncate">{titleCase(d.text)}</div></div>
+            </div>
+          </div>
+        ))}
+        {doneList.length > DONE_SHOWN && (
+          <button className="receipt-line" onClick={() => setDoneOpen((v) => !v)}>
+            <span className="rl-t">{doneOpen ? "Show Less" : lineCase(`${doneList.length - DONE_SHOWN} more done today`)}</span>
+            <div className="chev" />
+          </button>
+        )}
+      </div>
+    </div>
+  ) : null;
 
   // PLAN TOMORROW IS ONE CAPSULE IN ONE PLACE (Dave 2026-10-05, locked; Alfred R6: it wore two styles, a dark one on
   // the Tonight card and a red one here). It is a section-level action, so it lives on Tomorrow's head and nowhere
@@ -1032,6 +1097,8 @@ export default function TodayPage({
       {mail && <div className="heads-up-stream stream-grouped">{mail}</div>}
 
       {reminders}
+
+      {!evening && tasksSection}
       </div>
       <div className="needs-empty">Nothing Needs You</div>
 
@@ -1082,15 +1149,17 @@ export default function TodayPage({
 
       {birthdaySection}
 
+      {briefSection}
+
       {tomorrowSection || tomorrowEmpty}
 
       {/* WHILE YOU WERE AWAY, THE STACK'S LAST BAND (Dave 2026-12-18). What JARVIS handled and what changed that needs nothing from
           him: the stream's receipts, which used to trail under Your Move's card. They are one quiet line each, so the band is the
           only place the app reports what it did without being asked. Nothing handled, nothing reported: it says so in one line. */}
       <div className="sh2 sh2-quiet"><span className="t">While You Were Away</span></div>
-      {ranked.receipts.length > 0
-        ? <div className="heads-up-stream stream-grouped">{ranked.receipts}</div>
-        : <div className="away-empty">Nothing While You Were Away</div>}
+      {ranked.receipts.length > 0 && <div className="heads-up-stream stream-grouped">{ranked.receipts}</div>}
+      {doneSection}
+      {ranked.receipts.length === 0 && !doneSection && <div className="away-empty">Nothing While You Were Away</div>}
 
       {/* HOW TODAY WENT (Dave, on the list since 2026-09-07: "'How did I do
           today' never re-evaluated"; built 2026-09-09).
