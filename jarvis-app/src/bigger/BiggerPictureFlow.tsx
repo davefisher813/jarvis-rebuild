@@ -72,8 +72,11 @@ type Sheet =
 // openGoalId (2026-08-09): goal deep-links used to be set by the shell and
 // then dropped on the floor here, so tapping a linked goal landed on the
 // list instead of the goal.
-export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, openGoalId, goalNonce, onGoalConsumed, onOpenNote, onOpenDecision, onGoEmail, lens = "goals", title, segments }: {
+export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, openGoalId, goalNonce, onGoalConsumed, onOpenNote, onOpenDecision, onGoEmail, lens = "goals", title, segments, onExit }: {
   openId?: string; openGoalId?: string;
+  /** THE LISTS FOLD (remodel stage 2b, Alfred's audit items 7 and 8: Goals and Projects fold in). With onExit this flow hosts
+   *  one goal or project page and never draws the list: when no page is open it hands back, and the Life tab shows Areas. */
+  onExit?: () => void;
   // LIFE-F-07 (2026-09-05): both ids used to be read once, in the useState
   // initialisers below, so searching a project while already on Life >
   // Projects (or a goal on Goals, or tapping one in Recent Captures) closed
@@ -560,6 +563,9 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
 
   // ---- Goal detail (Session 6.6): the goal as a place ----
   const goalDetail = goalDetailId ? goals.find((g) => g.id === goalDetailId) : undefined;
+  // A hosted flow with nothing open (Back from the page, a delete, a link to a record that is gone) hands back once it has read.
+  const exitNow = !!onExit && !loading && !detail && !goalDetail;
+  useEffect(() => { if (exitNow) onExit!(); }, [exitNow]);
   // PICKS 13/14/15: one context, one derivation, handed to the page whole.
   const measureCtxFor = useCallback((g: Goal): MeasureContext => ({
     reach: reachOfGoal(g.id),
@@ -1125,6 +1131,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     );
   }
 
+  if (onExit) return null;
   return (
     <>
       <BiggerPicturePage

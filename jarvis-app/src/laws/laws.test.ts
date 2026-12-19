@@ -3300,8 +3300,12 @@ describe("LAW 5: one door per destination, per screen", () => {
     // SHELL-F-12 (2026-09-05): the intents became one-shots with a nonce and
     // an onConsumed callback (shell/intents.ts). Same law, same destination,
     // the setter is now the intent's own fire().
-    expect(shell, "and the shell knows the filter to land on")
-      .toMatch(/taskFilterIntent\.fire\("overdue"\)/);
+    // MOVED WITH THE REMODEL (stage 2b, Alfred's audit 2026-12-19, item 10: Tasks FOLDS IN, "anything else is a question for the
+    // talk bar"). The Tasks page and its filters are gone; the overdue door still lands on exactly what it counts, asked in the
+    // conversation and answered from the records (chat/oneDoor readTaskList "late"), and the due door asks what is due today.
+    expect(shell, "and the shell asks the question the overdue count answers")
+      .toMatch(/onGoTasksOverdue=\{\(\) => askTalkBar\("What's late\?"\)\}/);
+    expect(shell).toMatch(/onGoTasks=\{\(\) => askTalkBar\("What's due today\?"\)\}/);
   });
 
   // A label may only promise what its handler performs (catalog W3). The

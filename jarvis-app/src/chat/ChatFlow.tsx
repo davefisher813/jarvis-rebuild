@@ -4,7 +4,9 @@ import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
 import { Sparkles } from "../shared/icons";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects } from "../data/NotesProvider";
-import { readWhatNow, whatNowAnswer, readFind, findAnswer } from "./oneDoor";
+import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer } from "./oneDoor";
+import { briefLife } from "../today/stackLife";
+import { readSamples } from "../shared/timeSense";
 import { runSearch } from "../search/search";
 import { useOptionalGoogle } from "../connections/google/GoogleSession";
 import { lastContactFor } from "../people/lastContact";
@@ -851,6 +853,23 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         // 1a. THE ONE DOOR (remodel stage 1): the Focus and Search sheets folded into the talk bar, read from the records.
         if (readWhatNow(asked)) {
           const a = whatNowAnswer(await tasksSvc.listTasks(), todayISO());
+          logAnswered("records");
+          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+          return;
+        }
+        const list = readTaskList(asked);
+        if (list) {
+          const a = taskListAnswer(list, await tasksSvc.listTasks(), todayISO());
+          logAnswered("records");
+          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+          return;
+        }
+        const bigger = readBigger(asked);
+        if (bigger && goalsSvc && projectsSvc) {
+          const none = () => [] as never[];
+          const [t, g, pr] = await Promise.all([tasksSvc.listTasks().catch(none), goalsSvc.list().catch(none), projectsSvc.list().catch(none)]);
+          const rows = briefLife(g, pr, t, readSamples(), Date.now(), 12);
+          const a = biggerAnswer(bigger, bigger === "goals" ? rows.goals : rows.projects);
           logAnswered("records");
           await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
           return;

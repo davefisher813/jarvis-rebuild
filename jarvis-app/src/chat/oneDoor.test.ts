@@ -35,3 +35,32 @@ describe("the one door", () => {
     expect(findAnswer(none, "zzz").text).toBe('Nothing Matching "Zzz"');
   });
 });
+
+import { readTaskList, taskListAnswer, readBigger, biggerAnswer } from "./oneDoor";
+
+describe("the task lists and the bigger picture fold into the talk bar (remodel stage 2b, audit items 7 to 10)", () => {
+  const today = "2030-03-10";
+  const tk = (id: string, due: string | null, done = false) => ({ id, data: { text: "Task " + id, due, done } }) as never;
+  it("reads the questions Today's doors ask, and leaves other words alone", () => {
+    expect(readTaskList("What's due today?")).toBe("due");
+    expect(readTaskList("what’s late")).toBe("late");
+    expect(readTaskList("What's overdue?")).toBe("late");
+    expect(readTaskList("What's open?")).toBe("open");
+    expect(readTaskList("Show my tasks")).toBe("open");
+    expect(readTaskList("Buy milk")).toBeNull();
+    expect(readBigger("How are my goals?")).toBe("goals");
+    expect(readBigger("Where do my projects stand")).toBe("projects");
+    expect(readBigger("Goals for the year")).toBeNull();
+  });
+  it("answers each list from the records, every task a ref, done ones left out", () => {
+    const tasks = [tk("late", "2030-03-01"), tk("due", today), tk("later", "2030-04-01"), tk("none", null), tk("done", "2030-03-01", true)];
+    expect(taskListAnswer("late", tasks, today)).toEqual({ text: "1 Late", refs: [{ kind: "task", id: "late", label: "Task late" }] });
+    expect(taskListAnswer("due", tasks, today).refs.map((r) => r.id).sort()).toEqual(["due", "late"]);
+    expect(taskListAnswer("open", tasks, today).refs).toHaveLength(4);
+    expect(taskListAnswer("late", [], today)).toEqual({ text: "Nothing Late", refs: [] });
+  });
+  it("names goals and projects as refs to open", () => {
+    expect(biggerAnswer("goals", [{ id: "g", title: "Run", facts: ["No Tasks Yet"] }])).toEqual({ text: "1 Goal", refs: [{ kind: "goal", id: "g", label: "Run" }] });
+    expect(biggerAnswer("projects", [])).toEqual({ text: "No Active Projects", refs: [] });
+  });
+});

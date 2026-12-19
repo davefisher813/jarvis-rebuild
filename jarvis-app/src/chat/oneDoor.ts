@@ -1,5 +1,5 @@
 import type { TaskItem } from "../tasks/TasksService";
-import { pickNext, reasonFor } from "../upnext/upnext";
+import { pickNext, reasonFor, rankOpen } from "../upnext/upnext";
 import { totalHits, type SearchResults } from "../search/search";
 import { lineCase } from "../shared/casing";
 
@@ -46,4 +46,53 @@ export function findAnswer(r: SearchResults, query: string): { text: string; ref
     ...r.facts.map((x) => ({ kind: "fact", id: x.id, label: x.text })),
   ];
   return { text: n === 1 ? "1 Found" : `${n} Found`, refs: refs.slice(0, 12) };
+}
+
+// THE TASK LISTS FOLD IN TOO (remodel stage 2b; Alfred's audit item 10: "anything else is a question for the talk bar"). The Tasks
+// page's three filters a door on Today opened (due today, late, everything open) are asked here, and answered from the records with
+// every task as a ref to open. Repeating and done tasks are counted the way the Tasks page counted them: by the task's own due.
+export type TaskList = "due" | "late" | "open";
+
+/** "What's due today", "what's late", "what's overdue", "what's open", "what's still open", "show my tasks". */
+export function readTaskList(raw: string): TaskList | null {
+  const q = raw.trim().toLowerCase().replace(/[?.!]+$/, "").replace(/’/g, "'");
+  if (/^(what('| i)?s|what is) (due( today)?|on my plate today)$/.test(q)) return "due";
+  if (/^(what('| i)?s|what is|what am i) (late|overdue|behind on)$/.test(q)) return "late";
+  if (/^(what('| i)?s|what is) (still )?open$|^(show|list) (me )?(my|all my|all) tasks$|^what are my tasks$/.test(q)) return "open";
+  return null;
+}
+
+export function taskListAnswer(list: TaskList, tasks: TaskItem[], today: string): { text: string; refs: Ref[] } {
+  const open = tasks.filter((t) => !t.data.done);
+  const pick = list === "late" ? open.filter((t) => !!t.data.due && t.data.due < today)
+    : list === "due" ? open.filter((t) => !!t.data.due && t.data.due <= today)
+    : open;
+  const word = list === "late" ? "late" : list === "due" ? "due today" : "open";
+  if (pick.length === 0) return { text: lineCase(`nothing ${word}`), refs: [] };
+  const ranked = rankOpenFirst(pick, today);
+  return { text: lineCase(`${pick.length} ${word}`), refs: ranked.slice(0, 12).map((t) => ({ kind: "task", id: t.id, label: t.data.text })) };
+}
+
+function rankOpenFirst(tasks: TaskItem[], today: string): TaskItem[] {
+  // Late first, then the order the Focus sheet would deal them; nothing is dropped.
+  const r = rankOpen(tasks, today);
+  const seen = new Set(r.map((t) => t.id));
+  return [...r, ...tasks.filter((t) => !seen.has(t.id))];
+}
+
+/** "How are my goals", "where do my projects stand", "show my goals". */
+export function readBigger(raw: string): "goals" | "projects" | null {
+  const q = raw.trim().toLowerCase().replace(/[?.!]+$/, "").replace(/’/g, "'");
+  const m = q.match(/^(?:how are|where (?:are|do)|show(?: me)?|list|what are) my (goals|projects)(?: going| doing| at| stand)?$/);
+  return m ? (m[1] as "goals" | "projects") : null;
+}
+
+/** Each live goal or active project, opened from the thread (today/stackLife's rows, the same The Briefing draws). */
+export function biggerAnswer(kind: "goals" | "projects", rows: { id: string; title: string; facts: string[] }[]): { text: string; refs: Ref[] } {
+  const ref = kind === "goals" ? "goal" : "project";
+  if (rows.length === 0) return { text: kind === "goals" ? "No Goals Yet" : "No Active Projects", refs: [] };
+  return {
+    text: lineCase(`${rows.length} ${rows.length === 1 ? ref : kind}`),
+    refs: rows.slice(0, 12).map((r) => ({ kind: ref, id: r.id, label: r.title })),
+  };
 }

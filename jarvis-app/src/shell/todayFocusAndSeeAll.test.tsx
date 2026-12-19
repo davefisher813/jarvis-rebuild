@@ -28,7 +28,7 @@ const tab = (label: string) => screen.getByText(label, { selector: ".tab" });
 const focusUp = () => screen.queryByText("Not This One") !== null;
 
 describe("Today after a Focus visit", () => {
-  it("Focus stays closed once dismissed, and the first tap on See All goes to Life", async () => {
+  it("Focus stays closed once dismissed, and the first tap on See All asks the talk bar", async () => {
     // Evening, so Today shows the Still Open list and its See All.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(new Date().setHours(21, 0, 0, 0)));
@@ -54,10 +54,11 @@ describe("Today after a Focus visit", () => {
     expect(screen.queryByLabelText("What should I do now")).toBeNull();
     expect(focusUp()).toBe(false);
 
-    // The first tap on See All (Still Open) is the door to Life.
+    // The first tap on See All (Still Open) asks the question the list answered (remodel stage 2b, Alfred's audit 2026-12-19,
+    // item 10: Tasks FOLDS IN, "anything else is a question for the talk bar"). The Tasks page is gone; Chat answers from the records.
     const seeAll = screen.getAllByText("See All").pop()!;
     expect(seeAll.closest(".sh2")).toHaveTextContent("Still Open");
     fireEvent.click(seeAll);
-    await waitFor(() => expect(tab("Life")).toHaveClass("active"), { timeout: 8000 });
+    expect(await screen.findByText("What's open?", undefined, { timeout: 8000 })).toBeInTheDocument();
   }, 40_000);
 });

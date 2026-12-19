@@ -31,7 +31,7 @@ const retry = () => {
 describe("Life and Brain: the first load failing", () => {
   it("Areas", async () => {
     vi.spyOn(TasksService.prototype, "listTasks").mockRejectedValueOnce(new Error("offline"));
-    render(<NotesProvider userId="lf-areas"><AreasTab segments={null} onOpenCategory={() => {}} /></NotesProvider>);
+    render(<NotesProvider userId="lf-areas"><AreasTab onOpenCategory={() => {}} /></NotesProvider>);
     expect(await screen.findByText("Couldn't Load Your Areas")).toBeInTheDocument();
     expect(screen.queryByText("No Areas Yet")).toBeNull();
     retry();

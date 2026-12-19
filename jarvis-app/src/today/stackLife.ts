@@ -24,14 +24,14 @@ function progressFacts(p: Progress | null): string[] {
   return [lineCase(`${p.done} of ${p.total} done`)];
 }
 
-export function briefLife(goals: Goal[], projects: Project[], tasks: TaskItem[], samples: { id?: string; t: number }[], now: number): BriefLife {
+export function briefLife(goals: Goal[], projects: Project[], tasks: TaskItem[], samples: { id?: string; t: number }[], now: number, each = BRIEF_EACH): BriefLife {
   const goalRows = liveGoals(goals)
     .slice()
     .sort((a, b) => (a.data.order ?? Number.MAX_SAFE_INTEGER) - (b.data.order ?? Number.MAX_SAFE_INTEGER))
-    .slice(0, BRIEF_EACH)
+    .slice(0, each)
     .map((g) => ({ id: g.id, title: g.data.title, facts: progressFacts(reachOf(tasks, projects, g).progress) }));
   const projectRows = rankProjects(projects.filter((p) => p.data.status === "active"), tasks, samples, now)
-    .slice(0, BRIEF_EACH)
+    .slice(0, each)
     .map((r) => ({
       id: r.project.id,
       title: r.project.data.title,

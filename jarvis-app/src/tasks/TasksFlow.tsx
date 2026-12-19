@@ -63,7 +63,11 @@ import { ENTITY_TASK } from "../notes/types";
 const EMPTY: Partitioned = { all: [], today: [], tomorrow: [], overdue: [], nodate: [], email: [], done: [] };
 type SheetState = { mode: "new"; initial?: Partial<TaskDraft> } | { mode: "edit"; id: string; initial: TaskDraft; source?: import("../shared/provenance").Source } | null;
 
-export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, startNonce, onStartConsumed, openFilter, filterNonce, onFilterApplied, onOpenNote, onGoEmail, onOpenEntity, onWhatNow, title, segments }: {
+export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, startNonce, onStartConsumed, openFilter, filterNonce, onFilterApplied, onOpenNote, onGoEmail, onOpenEntity, onWhatNow, title, segments, host, onCover }: {
+  /** THE TASKS PAGE FOLDS (remodel stage 2b, Alfred's audit item 10: "Done work is While You Were Away, what is waiting on Dave is
+   *  Needs You, and anything else is a question for the talk bar"). Hosted, this flow draws no list: only a task's sheet and the
+   *  Start screen, over whatever page hosts it. onCover says when the Start screen holds the whole screen. */
+  host?: boolean; onCover?: (covered: boolean) => void;
   openId?: string; openFilter?: string; onOpenNote?: (id: string) => void;
   // SHARED-F-17 (2026-09-05): the mail route, so a task made from an email
   // can open the thread it came from.
@@ -1213,6 +1217,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     });
   };
 
+  useEffect(() => { onCover?.(!!starting); }, [starting, onCover]);
   // The working surface replaces the list while it is open, the same way
   // every other full screen in this flow does.
   if (starting) {
@@ -1244,7 +1249,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   return (
     <>
       {conflictSheet}
-      <TasksPage
+      {!host && <TasksPage
         title={title}
         segments={segments}
         // THE HEADER'S SEARCH (2026-09-17, Unified Headers). Held by the flow
@@ -1336,7 +1341,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
         loading={loading}
         loadFailed={loadFailed}
         onRetryLoad={() => { setLoading(true); void reload(); }}
-      />
+      />}
       {sheet && (
         <TaskSheet
           projects={sheetProjects(projects, goals)}

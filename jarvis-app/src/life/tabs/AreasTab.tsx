@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { useCategories, useTasks, useProjects, useGoals } from "../../data/NotesProvider";
-import { isIn } from "../../tasks/categories";
-import { buildGoalIndex, liveGoals } from "../../bigger/reach";
+import { useCategories, useTasks } from "../../data/NotesProvider";
+import { areaWords, type AreaWords } from "../areaWords";
+import { readSamples } from "../../shared/timeSense";
+import { todayISO } from "../../tasks/grouping";
 import { effectiveKind } from "../../categories/kinds";
 import type { CategoryKind } from "../../categories/types";
 import PageHeader from "../../shared/PageHeader";
 import CategorySheet, { type CategoryDraft } from "../../categories/screens/CategorySheet";
 import { attemptWrite } from "../../shared/guard";
 import LoadFailed from "../../shared/LoadFailed";
-import AreaItemStandard, { type AreaCounts, type AreaSummary } from "../cards/AreaItemStandard";
+import AreaItemStandard, { type AreaSummary } from "../cards/AreaItemStandard";
 
 // AREAS, FIRST (LIFE_AREAS_TAB_HANDOFF, 2026-09-16, from Dave's Brain
 // audit: a fact, a task, a decision all carry an Area, but the one place
@@ -25,16 +26,13 @@ import AreaItemStandard, { type AreaCounts, type AreaSummary } from "../cards/Ar
 // section capsules it carried inside its card are gone, no pills in a card).
 const OTHER_KIND_ORDER: Exclude<CategoryKind, "money" | "health">[] = ["org", "people", "plain"];
 
-interface AreaRow extends AreaSummary { kind: CategoryKind; counts: AreaCounts }
+interface AreaRow extends AreaSummary { kind: CategoryKind; words: AreaWords }
 
-export default function AreasTab({ segments, onOpenCategory }: {
-  segments: React.ReactNode;
+export default function AreasTab({ onOpenCategory }: {
   onOpenCategory: (id: string) => void;
 }) {
   const catsSvc = useCategories();
   const tasksSvc = useTasks();
-  const projectsSvc = useProjects();
-  const goalsSvc = useGoals();
   const [loaded, setLoaded] = useState(false);
   const [health, setHealth] = useState<AreaRow | null>(null);
   const [areas, setAreas] = useState<AreaRow[]>([]);
@@ -44,24 +42,13 @@ export default function AreasTab({ segments, onOpenCategory }: {
   // It says what could not be read and offers Retry; a later refresh that fails keeps the areas on screen.
   const [failed, setFailed] = useState(false);
   const read = useCallback(async () => {
-    const [cats, tasks, projects, goals] = await Promise.all([
-      catsSvc.list(),
-      tasksSvc.listTasks(),
-      projectsSvc.list(),
-      goalsSvc.list(),
-    ]);
-    // The same reach a category's own detail page counts by (CategoryDetail's
-    // Up Next and Goals Here): open tasks that carry this category anywhere,
-    // open projects filed to it, and goals that watch it through a tag. A
-    // count here that used a different rule than the page it points to is
-    // exactly the "numbers disagree on adjacent screens" defect the Brain
-    // audit found in Insights; this reuses the same primitives so it can't.
-    const goalIdx = buildGoalIndex(projects, liveGoals(goals));
-    const countsFor = (categoryId: string): AreaCounts => ({
-      taskCount: tasks.filter((t) => !t.data.done && isIn(t.data, categoryId)).length,
-      projectCount: projects.filter((p) => p.data.category === categoryId && p.data.status !== "done").length,
-      goalCount: goalIdx.byCategory.get(categoryId)?.length ?? 0,
-    });
+    const [cats, tasks] = await Promise.all([catsSvc.list(), tasksSvc.listTasks()]);
+    // AREAS SHOW HAiGEN'S WORK (remodel stage 2b, audit item 6): each card says what is late, due and done in the area and what
+    // HAiGEN would deal next there (life/areaWords), read the way the stack reads them.
+    const samples = readSamples();
+    const today = todayISO();
+    const now = Date.now();
+    const countsFor = (categoryId: string): AreaWords => areaWords(categoryId, tasks, samples, today, now);
 
     let healthRow: AreaRow | null = null;
     const rows: AreaRow[] = [];
@@ -70,7 +57,7 @@ export default function AreasTab({ segments, onOpenCategory }: {
       if (kind === "money") continue;
       const row: AreaRow = {
         id: c.id, name: c.data.name, color: c.data.color, icon: c.data.icon,
-        kind, counts: countsFor(c.id),
+        kind, words: countsFor(c.id),
       };
       if (kind === "health" && !healthRow) healthRow = row;
       else rows.push(row);
@@ -80,7 +67,7 @@ export default function AreasTab({ segments, onOpenCategory }: {
     setHealth(healthRow);
     setAreas(rows);
     setLoaded(true);
-  }, [catsSvc, tasksSvc, projectsSvc, goalsSvc]);
+  }, [catsSvc, tasksSvc]);
   const reload = useCallback(async () => {
     try {
       await read();
@@ -113,15 +100,14 @@ export default function AreasTab({ segments, onOpenCategory }: {
   return (
     <div className="screen ruled">
       <PageHeader title="Life" />
-      {segments}
       {failed && !loaded && <LoadFailed what="Your Areas" onRetry={() => { setFailed(false); void reload(); }} />}
       {loaded && <div className="sh2 sh2-quiet"><span className="t">Areas</span><button className="see-all pill-action" onClick={() => setAdding(true)}>Add Area</button></div>}
       {loaded && total > 0 && (
         <>
           <div className="pad-x area-cards">
-            {health && <AreaItemStandard area={health} counts={health.counts} onOpen={() => onOpenCategory(health.id)} health />}
+            {health && <AreaItemStandard area={health} words={health.words} onOpen={() => onOpenCategory(health.id)} health />}
             {areas.map((a) => (
-              <AreaItemStandard key={a.id} area={a} counts={a.counts} onOpen={() => onOpenCategory(a.id)} />
+              <AreaItemStandard key={a.id} area={a} words={a.words} onOpen={() => onOpenCategory(a.id)} />
             ))}
           </div>
         </>

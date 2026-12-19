@@ -94,3 +94,24 @@ talk bar." The stack now does Life's job before any Life page goes (2b).
 - Not done yet (2b): the Tasks, Goals, Projects and Reminders pages still exist and are still where a task, goal or project opens; Areas
   is not rebuilt; the Focus panel's code in `TodayFlow` is still there. A repeating task ticked today rolls forward and is not reported
   as done in While You Were Away.
+
+### Stage 2b, the Life pages fold and Areas is rebuilt (2026-12-19)
+
+Audit items 6 to 10.
+- **Life is Areas.** The five-lens strip is gone (`life/LifeSegments.tsx` removed). Goals, Projects, Reminders and Tasks no longer have
+  list pages. An area's own page (Brain's `CategoryDetail`) already holds its projects, goals and tasks with Add Project, Add Goal and
+  Add Task in their heads, so nothing that could be made or browsed by area was lost.
+- **Areas show HAiGEN's work** (item 6). A card said how many tasks, goals and projects were filed in the area. It says what is late,
+  what is due today, what was done this week (or how much is open, or Nothing Open), and the task HAiGEN would deal next there
+  (`life/areaWords.ts`, read the way the stack reads them).
+- **A link still opens its one record.** A task opens its sheet (or its Start screen) over Areas through `TasksFlow` hosted with no list;
+  a project or a goal opens its page through `BiggerPictureFlow` hosted with no list (`onExit`), and Back comes home. A reminder opens on
+  Today, where its band lives.
+- **The doors that opened a folded list ask the talk bar instead.** Today's Due tile, See All and Still Open ask "What's due today?",
+  "What's open?" and "What's late?"; the Goals door with no goal asks "How are my goals?"; Email's Tasks door asks "What's open?".
+  `chat/oneDoor.ts` answers each from the records with every item as a ref to open (and "where do my projects stand").
+- Laws and pins moved with the audit's words: LAW 5 (the overdue door still lands on what it counts, now as the question), the
+  Areas and Life tests, the See All test.
+- Not done: the `TasksPage`, `BiggerPicturePage` and `RemindersFlow` list code is still in the tree, unreachable as a page
+  (`RemindersFlow` still serves Today's reminder sheet). It goes when the next catalog is designed. A task with no area, or a goal
+  or project with no area, is reachable through The Briefing, a search or a question, not through Areas.

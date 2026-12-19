@@ -10,7 +10,9 @@ the base; the stage plan and the stage log are in `docs/catalog/REMODEL.md`. Wor
 fold puts the page's job in the stack (Needs You, The Briefing, While You Were Away, the Today strip, the talk bar) BEFORE the page
 goes. A law that pins a folded page moves in that stage with the audit's words beside it. The tab bar goes in stage 7 (audit item 26),
 superseding the 2026-12-19 "four-tab bar stays" note. Stage 1 (one door) is live: the talk bar opens the conversation on every page,
-and `chat/oneDoor.ts` answers "what should I do now" and "search X" from the records.
+and `chat/oneDoor.ts` answers "what should I do now" and "search X" from the records. Stage 2 is live: the stack carries Life (every task due in Needs You, goals and
+projects in The Briefing, done work in While You Were Away); Life is Areas only (`life/areaWords.ts`), a task, project or goal link opens
+its one record over it, and the doors that opened a folded list ask the talk bar ("What's due today?", "What's late?", "How are my goals?").
 
 ## Quiet-5: every page wears the palette, not the old glass (Dave, 2026-12-18/19)
 

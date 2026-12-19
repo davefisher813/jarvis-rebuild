@@ -35,11 +35,14 @@ function Seeded() {
       setReady(true);
     })();
   }, [cats, tasks, projects, goals]);
-  return ready ? <AreasTab segments={<div>segments</div>} onOpenCategory={vi.fn()} /> : null;
+  return ready ? <AreasTab onOpenCategory={vi.fn()} /> : null;
 }
 
 describe("AreasTab", () => {
-  it("loads and shows every non-money area, with accurate task/goal/project counts", async () => {
+  // REBUILT (remodel stage 2b, Alfred's audit 2026-12-19, item 6: "Areas become how HAiGEN shows its work, not shelves he browses").
+  // The card said how many tasks, goals and projects were filed in the area. It says what HAiGEN sees there now: what is late, due
+  // and done this week (or how much is open), and the task it would deal next (life/areaWords).
+  it("loads and shows every non-money area, with what HAiGEN sees in each", async () => {
     render(<NotesProvider userId="areas-1"><Seeded /></NotesProvider>);
     expect(await screen.findByText("Bridge", {}, { timeout: 3000 })).toBeInTheDocument();
     const row = screen.getByText("Bridge").closest(".area-card") as HTMLElement;
@@ -49,7 +52,8 @@ describe("AreasTab", () => {
     // The line shows every count, so it is the wrapping .conn-meta, never
     // the one-line .facts that cut "2 Projects" to "2 ..." (2026-09-26).
     const facts = Array.from(row.querySelectorAll(".conn-meta > .fact")).map((f) => f.textContent);
-    expect(facts).toEqual(["2 Tasks", "1 Goal", "1 Project"]);
+    expect(facts).toEqual(["2 Open"]);
+    expect(row.querySelector(".area-next")?.textContent).toMatch(/^Next: /);
     // Regular weight, the one grey: no bold inside the counts (the round-2 review, "as loud as the title"). The title stays the
     // only bold run on the card.
     expect(row.querySelectorAll(".conn-meta b, .conn-meta strong")).toHaveLength(0);
@@ -65,7 +69,7 @@ describe("AreasTab", () => {
   // Privacy) inside it: pills in a card. It is the same plain card every area
   // is, first in the list, with its own counts; the five sections are the
   // doors on its own page.
-  it("renders Health first, as a plain area card with its own counts and no section chips", async () => {
+  it("renders Health first, as a plain area card with its own words and no section chips", async () => {
     render(<NotesProvider userId="areas-2"><Seeded /></NotesProvider>);
     await screen.findByText("Bridge", {}, { timeout: 3000 });
     const healthRow = screen.getByText("Health").closest(".area-card-health") as HTMLElement;
@@ -74,8 +78,8 @@ describe("AreasTab", () => {
     ["Track", "Train", "Reports", "Meds", "Privacy"].forEach((label) => expect(screen.queryByText(label)).toBeNull());
     expect(screen.queryByText("5 Sections")).toBeNull();
     expect(healthRow.querySelector(".health-chip, .health-sections")).toBeNull();
-    // It draws what every area draws: one fact per count.
-    expect([...healthRow.querySelectorAll(".conn-meta > .fact")].map((f) => f.textContent)).toEqual(["1 Task"]);
+    // It draws what every area draws (remodel stage 2b, audit item 6).
+    expect([...healthRow.querySelectorAll(".conn-meta > .fact")].map((f) => f.textContent)).toEqual(["1 Open"]);
     // Dave 2026-10-05 (caps): Health is the big card. Its five doors are named in one plain line, not capsules.
     expect(healthRow.querySelector(".area-sections")!.textContent).toBe("Track · Train · Reports · Meds · Privacy");
     expect(document.querySelectorAll(".area-sections")).toHaveLength(1);
@@ -108,7 +112,7 @@ describe("AreasTab", () => {
           setReady(true);
         })();
       }, [cats]);
-      return ready && ids ? <AreasTab segments={<div>segments</div>} onOpenCategory={onOpenCategory} /> : null;
+      return ready && ids ? <AreasTab onOpenCategory={onOpenCategory} /> : null;
     }
     const onOpenCategory = vi.fn();
     render(<NotesProvider userId="areas-3"><SeededWithSpy onOpenCategory={onOpenCategory} /></NotesProvider>);
@@ -121,16 +125,18 @@ describe("AreasTab", () => {
     expect(onOpenCategory.mock.calls[1]![0]).not.toBe("health");
   });
 
-  it("an area with nothing filed shows its name alone, no fact line", async () => {
+  // REBUILT (remodel stage 2b, audit item 6): an area with nothing in it is a fact HAiGEN reports, not a blank line.
+  it("an area with nothing open says Nothing Open and deals nothing next", async () => {
     function Empty() {
       const cats = useCategories();
       const [ready, setReady] = useState(false);
       useEffect(() => { void cats.create("Personal", "purple").then(() => setReady(true)); }, [cats]);
-      return ready ? <AreasTab segments={<div>segments</div>} onOpenCategory={vi.fn()} /> : null;
+      return ready ? <AreasTab onOpenCategory={vi.fn()} /> : null;
     }
     render(<NotesProvider userId="areas-4"><Empty /></NotesProvider>);
     const row = (await screen.findByText("Personal", {}, { timeout: 3000 })).closest(".area-card") as HTMLElement;
-    expect(row.querySelector(".conn-meta")).toBeNull();
+    expect(row.querySelector(".conn-meta")?.textContent).toBe("Nothing Open");
+    expect(row.querySelector(".area-next")).toBeNull();
   });
 
   // THE ADD IS THE HEAD'S (Dave 2026-10-05, locked; the perfect bar: the Areas head held a bare count and the page offered

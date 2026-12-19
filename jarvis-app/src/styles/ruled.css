@@ -3034,6 +3034,8 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled .area-card-health .area-tile { width: 72px; height: 72px; border-radius: var(--r-lg); }
 .ruled .area-card-health .area-tile .ic { width: 36px; height: 36px; }
 .ruled .area-card-health .area-name { font-size: var(--t-title); font-weight: var(--w-bold); letter-spacing: -0.02em; }
+/* The task HAiGEN would deal next in the area (remodel stage 2b, audit item 6): the meta line's grey and size, one line. */
+.ruled .area-next { margin-top: var(--s-1); font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--tx-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ruled .area-card-health .area-sections { margin-top: var(--s-1); font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--tx-3); line-height: 1.4; }
 .ruled .area-card-health .area-chev { width: 32px; height: 32px; }
 .ruled .area-tile { width: 44px; height: 44px; border-radius: var(--r-md); display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
