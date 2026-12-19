@@ -281,8 +281,22 @@ export interface WorkRequest {
   stale_reason: "expired" | "revoked" | "ruling" | "held" | "changed" | null;
   created_at: string; expires_at: string; decided_at: string | null; settled_at: string | null; result: unknown; failure: string | null;
 }
+/** One stage of a piece of work (0077), the newest record of it. */
+export interface StageRecord { stage: StageName; outcome: "reached" | "failed"; evidence: string; evidence_ref: string | null; by: string; at: string }
+export type Track = "software" | "schedule";
+export type StageName = "approved" | "implemented" | "tested" | "merged" | "deployed" | "verified" | "proposed" | "written" | "read_back";
+/** Where one track stands: the last stage reached in order, the failure in force (never buried), and the stages so far. */
+export interface TrackState {
+  track: Track; reached: StageName | null; reached_at: string | null; last: StageName; complete: boolean;
+  failed: { stage: StageName; evidence: string; by: string; at: string } | null; stages: StageRecord[];
+}
+export interface VerifiedWork { work_item_id: string; title: string; track: Track; stage: StageName; evidence: string; evidence_ref: string | null; by: string; at: string }
 export interface ContinuityOverview {
   items: WorkItem[]; holds: WorkHold[]; rulings: Ruling[]; questions?: WorkQuestion[];
+  /** Each item's tracks, by item id (0077). */
+  stages?: Record<string, TrackState[]>;
+  /** Work verified (or read back) in the last seven days, its track complete. */
+  verified?: VerifiedWork[];
   /** Waiting on his card. */
   requests?: WorkRequest[];
   /** Approved more than a minute ago and never settled: the page closed between his tap and the write. Checked against the record. */
@@ -316,4 +330,9 @@ export function settleRequest(client: RpcClient, id: string, outcome: "done" | "
 /** He took a done request back with Undo. */
 export function undoRequest(client: RpcClient, id: string): Promise<CommandResult<{ id: string; status: "undone" }>> {
   return callCommand(client, "request_undone", { p_request: id });
+}
+
+/** His own stage: approval, or his own check that it works (verified, read back). Evidence is his words. */
+export function recordStage(client: RpcClient, workId: string, track: Track, stage: "approved" | "verified" | "read_back", outcome: "reached" | "failed", evidence: string): Promise<CommandResult<{ id: string; work_item_id: string; stages: TrackState[] }>> {
+  return callCommand(client, "stage_record", { p_work: workId, p_track: track, p_stage: stage, p_outcome: outcome, p_evidence: evidence.trim() });
 }

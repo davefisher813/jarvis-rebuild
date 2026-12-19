@@ -26,6 +26,10 @@ export const AGENT_METHODS = [
   // Phase 3: execution (migration 0076). Dave, 18 Dec: "Keep unattended remote execution off." An agent never writes: it asks for one
   // change from a closed menu, under an operation id it keeps, and the change is made only after his tap on a card carrying the payload.
   "preflight", "request", "request.status", "request.withdraw",
+  // Phase 4: verification (migration 0077). Each stage of a piece of work is its own record with its evidence, in order: software
+  // approved, implemented, tested, merged, deployed, verified; scheduling proposed, approved, written, read back. Approval is Dave's;
+  // verification is never the maker's own word; done waits for the last stage.
+  "stage",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -59,6 +63,8 @@ export const ERROR_CODES = [
   "VERSION_CONFLICT", "HELD",
   // 0075: work another agent holds a live lease on, a lease that ran out under its holder, a handoff past its deadline.
   "CLAIMED", "LEASE_EXPIRED", "OFFER_EXPIRED",
+  // 0077: a stage before the one before it, an approval that is not Dave's, a maker verifying its own work, done before verified.
+  "STAGE_SKIPPED", "APPROVAL_REQUIRED", "SELF_VERIFY", "NOT_VERIFIED",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -85,6 +91,10 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   CLAIMED: { status: 409, safe_message: "Another assistant is working on this.", retryable: true },
   LEASE_EXPIRED: { status: 409, safe_message: "Your claim on this work ran out. Claim it again first.", retryable: false },
   OFFER_EXPIRED: { status: 410, safe_message: "This handoff expired.", retryable: false },
+  STAGE_SKIPPED: { status: 409, safe_message: "The stage before this one isn't reached yet.", retryable: false },
+  APPROVAL_REQUIRED: { status: 403, safe_message: "Approval is the owner's. Cite a ruling in force or ask.", retryable: false },
+  SELF_VERIFY: { status: 403, safe_message: "Work can't be verified by the one who made it.", retryable: false },
+  NOT_VERIFIED: { status: 409, safe_message: "This work isn't verified yet.", retryable: false },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -332,6 +342,18 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
     optional: ["work_item_id", "reason"],
   },
   "request.status": { type: "object", fields: { request_id: { type: "string", min: 1, max: 128 } } },
+  stage: {
+    type: "object",
+    fields: {
+      work_id: uuid,
+      track: { type: "string", enum: ["software", "schedule"] },
+      stage: { type: "string", enum: ["approved", "implemented", "tested", "merged", "deployed", "verified", "proposed", "written", "read_back"] },
+      outcome: { type: "string", enum: ["reached", "failed"] },
+      evidence: text(1000),
+      evidence_ref: text(500),
+    },
+    optional: ["outcome", "evidence_ref"],
+  },
   "request.withdraw": { type: "object", fields: { request_id: { type: "string", min: 1, max: 128 } } },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },

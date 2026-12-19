@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+// WHERE A PIECE OF WORK STANDS, AND ITS PROOF (the agent layer, Phase 4, migration 0077). Astra's step 4: the software stages and the
+// scheduling stages tracked separately. Dave's balance rule: a row says one thing; the stages are one tap away. Astra's addition: a
+// failure is never buried. These hold the words a row says, that his approval puts the work in Waiting on You, that a failure leads in
+// the warn colour, the rare earned line, and what his tap on the proof sheet sends.
+import { describe, it, expect, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import WorkSection, { WORK_WORDS } from "./WorkSection";
+import HubFlow from "./HubFlow";
+import { NotesProvider } from "../data/NotesProvider";
+import { nextStage, hisStage, trackFact, waitsOnHim } from "./stages";
+import type { ContinuityOverview, HubOverview, RpcClient, StageRecord, TrackState, VerifiedWork, WorkItem } from "./hubClient";
+
+afterEach(cleanup);
+const NOW = new Date().toISOString();
+
+const item = (over: Partial<WorkItem> = {}): WorkItem => ({
+  id: "w1", title: "the agenda page", goal: "Ship the agenda page.", status: "in_progress", next_owner: "Alfred", waiting_on: null,
+  due_at: null, safe_next: null, held: false, blocked_by: [], uncertain: null, updated_at: NOW, ...over,
+});
+const rec = (stage: StageRecord["stage"], over: Partial<StageRecord> = {}): StageRecord => ({ stage, outcome: "reached", evidence: `${stage} proof`, evidence_ref: null, by: "Astra", at: NOW, ...over });
+const sw = (over: Partial<TrackState> = {}): TrackState => ({ track: "software", reached: null, reached_at: null, last: "verified", complete: false, failed: null, stages: [], ...over });
+const board = (over: Partial<ContinuityOverview> = {}): ContinuityOverview => ({ items: [], holds: [], rulings: [], ...over });
+
+describe("a track in words", () => {
+  it("names the next stage, his own stage, and the one fact a row says", () => {
+    expect(nextStage(sw())).toBe("approved");
+    expect(waitsOnHim(sw())).toBe(true);
+    const live = sw({ reached: "deployed", stages: [rec("approved"), rec("implemented"), rec("tested"), rec("merged"), rec("deployed")] });
+    expect(nextStage(live)).toBe("verified");
+    expect(hisStage(live)).toBe("verified");
+    expect(waitsOnHim(live)).toBe(false);
+    expect(trackFact(live)).toEqual({ text: "Live" });
+    expect(nextStage(sw({ reached: "verified", complete: true }))).toBeNull();
+    const cal: TrackState = { track: "schedule", reached: "written", reached_at: NOW, last: "read_back", complete: false, failed: null, stages: [] };
+    expect(hisStage(cal)).toBe("read_back");
+    expect(trackFact(cal)).toEqual({ text: "On the Calendar" });
+    expect(trackFact(sw({ reached: "implemented", failed: { stage: "tested", evidence: "two failing", by: "CI", at: NOW } }))).toEqual({ text: "Tests Failed", tone: "warn" });
+  });
+});
+
+describe("the scoreboard carries the stages", () => {
+  it("a track waiting on his approval puts the work in Waiting on You", () => {
+    render(<WorkSection work={board({ items: [item()], stages: { w1: [sw()] } })} />);
+    expect([...document.querySelectorAll(".sh2 .t")].map((e) => e.textContent)).toEqual([WORK_WORDS.yours]);
+  });
+
+  it("a failure leads in the warn colour with what failed and its own words, and the row opens to the proof", () => {
+    let opened: string | null = null;
+    const t = sw({ reached: "implemented", failed: { stage: "tested", evidence: "two tests failing on the agenda", by: "CI", at: NOW } });
+    render(<WorkSection work={board({ items: [item()], stages: { w1: [t] } })} onOpenWork={(w) => { opened = w.id; }} />);
+    const line = screen.getByText("Tests Failed: Two Tests Failing on the Agenda");
+    expect(line.className).toContain("warn");
+    fireEvent.click(screen.getByText("The Agenda Page"));
+    expect(opened).toBe("w1");
+  });
+
+  it("the earned line is rare: drawn at three verified this week, not at two", () => {
+    const v = (id: string): VerifiedWork => ({ work_item_id: id, title: id, track: "software", stage: "verified", evidence: "x", evidence_ref: null, by: "Alfred", at: NOW });
+    const { rerender } = render(<WorkSection work={board({ items: [item()], verified: [v("a"), v("b")] })} />);
+    expect(screen.queryByText(WORK_WORDS.earned(2))).toBeNull();
+    rerender(<WorkSection work={board({ items: [item()], verified: [v("a"), v("b"), v("c")] })} />);
+    expect(screen.getByText("3 Pieces of Work Verified This Week")).toBeInTheDocument();
+  });
+});
+
+describe("the proof sheet", () => {
+  const overview: HubOverview = { ai: "ok", connections: [], projects: [], proposals: [], decisions: [], email_review_count: 0, exploration_notes: [] };
+  function rig(t: TrackState) {
+    const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
+    const table: Record<string, (a: Record<string, unknown>) => unknown> = {
+      hub_overview: () => overview,
+      decision_dependencies_check: () => ({ suggested: 0 }),
+      continuity_overview: () => board({ items: [item()], stages: { w1: [t] } }),
+      stage_record: (a) => ({ id: "s9", work_item_id: a.p_work, stages: [t] }),
+    };
+    const client: RpcClient = { rpc: async (fn, args) => { calls.push({ fn, args: args ?? {} }); const f = table[fn]; return f ? { data: f(args ?? {}), error: null } : { data: null, error: { message: "no such function" } }; } };
+    return { client, calls };
+  }
+  let n = 0;
+  const mount = (client: RpcClient) => { n += 1; render(<NotesProvider userId={`stage-${n}-${Date.now()}`}><HubFlow onBack={() => {}} client={client} /></NotesProvider>); };
+  const save = () => document.querySelector<HTMLButtonElement>(".sheet-bar-save")!;
+
+  it("shows each stage with its proof and who gave it, and his It Works sends his words as the verified stage", async () => {
+    const live = sw({ reached: "deployed", stages: [rec("approved", { by: "Dave" }), rec("implemented"), rec("tested"), rec("merged"), rec("deployed")] });
+    const { client, calls } = rig(live);
+    mount(client);
+    fireEvent.click(await screen.findByText("The Agenda Page"));
+    await waitFor(() => expect(save().textContent).toBe("It Works"));
+    const sheet = document.querySelector(".form-sheet")!;
+    expect(sheet.textContent).toContain("The Proof");
+    expect(sheet.textContent).toContain("Live");
+    expect(sheet.textContent).toContain("Deployed Proof");
+    expect(sheet.textContent).toContain("By Astra");
+    expect(save().className).toContain("dim");
+    fireEvent.click(save());
+    expect(calls.some((c) => c.fn === "stage_record")).toBe(false);
+    fireEvent.change(screen.getByLabelText("Your words"), { target: { value: "opened it on my phone" } });
+    fireEvent.click(save());
+    await waitFor(() => expect(calls.some((c) => c.fn === "stage_record")).toBe(true));
+    expect(calls.find((c) => c.fn === "stage_record")!.args).toEqual({ p_work: "w1", p_track: "software", p_stage: "verified", p_outcome: "reached", p_evidence: "opened it on my phone" });
+  });
+
+  it("a stage that is not his has nothing to give: the save only closes", async () => {
+    const { client, calls } = rig(sw({ reached: "approved", stages: [rec("approved", { by: "Dave" })] }));
+    mount(client);
+    fireEvent.click(await screen.findByText("The Agenda Page"));
+    await waitFor(() => expect(save().textContent).toBe("Done"));
+    expect(screen.queryByLabelText("Your words")).toBeNull();
+    fireEvent.click(save());
+    expect(calls.some((c) => c.fn === "stage_record")).toBe(false);
+  });
+});
+
+describe("proof keeps its evidence exact", () => {
+  it("title-cases the words and leaves a commit, a file and an address as given", async () => {
+    const { proofCase } = await import("./stages");
+    expect(proofCase("commit 8def165 on main")).toBe("Commit 8def165 on Main");
+    expect(proofCase("version.json shows 8def165")).toBe("version.json Shows 8def165");
+    expect(proofCase("opened it on my phone")).toBe("Opened It on My Phone");
+  });
+});

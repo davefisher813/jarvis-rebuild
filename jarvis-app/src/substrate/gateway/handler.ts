@@ -284,6 +284,14 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
       const r = await deps.rpc("continuity_request_withdraw", { p_owner: owner, p_connection: conn, p_request_id: p.request_id });
       return answer(r, cid);
     }
+    // Phase 4 (migration 0077): a stage of the work, with its evidence. The order, the approval and who may verify are held in SQL.
+    case "stage": {
+      const r = await deps.rpc("continuity_stage", {
+        p_owner: owner, p_connection: conn, p_work: p.work_id,
+        p_stage: { track: p.track, stage: p.stage, outcome: p.outcome ?? "reached", evidence: p.evidence, ...(p.evidence_ref ? { evidence_ref: p.evidence_ref } : {}) },
+      });
+      return answer(r, cid, 201);
+    }
     case "connection.revoke":
       // A person revokes, from JARVIS, signed in as themselves. An agent
       // cannot revoke itself or anyone else through this door.

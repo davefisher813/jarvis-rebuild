@@ -89,6 +89,7 @@ import { endOfAct, type MailAct } from "../messages/mailAct";
 import { dayPhrase } from "../money/bills";
 import { rankProjects, closable, projectPaceParts, projectProgress } from "../bigger/progress";
 import { briefLife, doneToday } from "./stackLife";
+import { useVerifiedWork, type ProofClient } from "./verifiedWork";
 import { movesCount, goalsMovedToday, movedLine, untouchedGoal, openWorkOf, dismissGoalNudge } from "./goalPulse";
 import SkeletonScreen from "../shared/SkeletonScreen";
 import type { Recurrence } from "../notes/types";
@@ -271,6 +272,7 @@ export default function TodayFlow({
   onOpenPerson,
   onAskSaid,
   home,
+  onOpenAgents,
   onReviewChat,
   onGoBigger,
   reminderOpenId,
@@ -306,6 +308,8 @@ export default function TodayFlow({
   // Picks 3 and 5: the home page can now send him to a goal. With an id it
   // opens that goal; without one it lands on the Bigger Picture itself.
   home?: HomeDoors;
+  /** The AI Hub, where verified work on While You Were Away opens (agent layer Phase 4). */
+  onOpenAgents?: () => void;
   onReviewChat?: () => void;
   onGoBigger?: (goalId?: string) => void;
   onGoEmail?: (threadId?: string, draftId?: string) => void;
@@ -347,6 +351,8 @@ export default function TodayFlow({
   const google = useGoogle();
   // Whose mail Today is showing: notification codes and dismissals are keyed by it.
   const userId = useUserId() ?? "local";
+  // Agent layer Phase 4: verified work rides While You Were Away as proof.
+  const verifiedWork = useVerifiedWork(supabase as unknown as ProofClient);
   const schedule = useSchedule();
   // Read to answer "does the thing this bookmark names still exist" (Law 1),
   // and, since UP-CORE-08, to make and find a meeting's own page.
@@ -4449,6 +4455,8 @@ export default function TodayFlow({
       briefHealth={healthBrief(healthData.workouts, healthData.defs, healthData.logs, today)}
       onOpenHealth={gymCatId && onOpenEntity ? () => onOpenEntity("category", gymCatId) : undefined}
       doneToday={doneToday(taskItems, samples, dayStart, dayEnd)}
+      verifiedWork={verifiedWork}
+      onOpenAgents={onOpenAgents}
       onOpenGoal={onGoBigger ? (id) => onGoBigger(id) : undefined}
       onOpenProject={onOpenProject}
       parentOf={(t) => parentForTask(parentIdx, t)}

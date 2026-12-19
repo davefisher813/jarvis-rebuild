@@ -246,6 +246,8 @@ export default function TodayPage({
   briefHealth,
   onOpenHealth,
   doneToday,
+  verifiedWork,
+  onOpenAgents,
   onOpenGoal,
   onOpenProject,
   today,
@@ -395,6 +397,10 @@ export default function TodayPage({
   briefHealth?: { id: string; title: string; facts: string[] }[];
   onOpenHealth?: () => void;
   doneToday?: DoneRow[];
+  /** Agent work someone else checked in the last day (the agent layer, Phase 4): proof, one row each. */
+  verifiedWork?: { id: string; title: string; facts: string[] }[];
+  /** A proof row opens the AI Hub, where the work's stages and their evidence are. */
+  onOpenAgents?: () => void;
   onOpenGoal?: (id: string) => void;
   onOpenProject?: (id: string) => void;
   // C-24 (Astra, 2026-09-12): the headliner's other two facts and its two
@@ -827,6 +833,15 @@ export default function TodayPage({
     </div>
   ) : null;
 
+  // WORK AN ASSISTANT FINISHED AND SOMEONE ELSE CHECKED (the agent layer, Phase 4): While You Were Away as proof, Dave's first of the
+  // four places the agents may show. The row says what it was and who checked it; the stages and their evidence are on the Hub.
+  const proofList = verifiedWork ?? [];
+  const proofSection = proofList.length > 0 ? (
+    <div className="heads-up-stream stream-grouped" data-proof>
+      <div className="card stream-card brief-card">{briefRows(proofList, onOpenAgents ? () => onOpenAgents() : undefined)}</div>
+    </div>
+  ) : null;
+
   // PLAN TOMORROW IS ONE CAPSULE IN ONE PLACE (Dave 2026-10-05, locked; Alfred R6: it wore two styles, a dark one on
   // the Tonight card and a red one here). It is a section-level action, so it lives on Tomorrow's head and nowhere
   // else, whether tomorrow holds anything or not. An empty Tomorrow is its head and the capsule, with no plate behind
@@ -1167,7 +1182,8 @@ export default function TodayPage({
       <div className="sh2 sh2-quiet"><span className="t">While You Were Away</span></div>
       {ranked.receipts.length > 0 && <div className="heads-up-stream stream-grouped">{ranked.receipts}</div>}
       {doneSection}
-      {ranked.receipts.length === 0 && !doneSection && <div className="away-empty">Nothing While You Were Away</div>}
+      {proofSection}
+      {ranked.receipts.length === 0 && !doneSection && !proofSection && <div className="away-empty">Nothing While You Were Away</div>}
 
       {/* HOW TODAY WENT (Dave, on the list since 2026-09-07: "'How did I do
           today' never re-evaluated"; built 2026-09-09).

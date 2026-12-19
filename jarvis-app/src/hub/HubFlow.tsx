@@ -19,7 +19,7 @@ import { useAdminAiBlocked } from "../ai/useAdminAiGate";
 import { DEFAULT_AI_LEVEL, type AIControlState } from "../ai/aiGate";
 import { COMMAND_LINES, failure, type CommandFailure } from "../substrate/commands/errors";
 import { ADMIN_OFF, HUB_TITLE, NOTE_NOT_FOUND, TABS, sweepLine, type ActivityFilter, type HubTab } from "./copy";
-import { checkDependencies, continuityOverview, questionSeen, answerQuestion, decideRequest, settleRequest, undoRequest, type WorkRequest, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type WorkQuestion, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
+import { checkDependencies, continuityOverview, questionSeen, answerQuestion, decideRequest, settleRequest, undoRequest, recordStage, type WorkRequest, type WorkItem, type TrackState, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type WorkQuestion, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
 import AgentsTab from "./AgentsTab";
 import AgentDetail from "./AgentDetail";
 import ContextPreview from "./ContextPreview";
@@ -30,6 +30,7 @@ import ReceiptDetail from "./ReceiptDetail";
 import { AddAssistantSheet } from "./sheets";
 import QuestionSheet from "./QuestionSheet";
 import RequestSheet from "./RequestSheet";
+import StageSheet from "./StageSheet";
 import { useAgentRequests } from "../chat/tools/useChatTools";
 import type { AgentCard } from "../chat/tools/agentRequests";
 import type { ProposalContent } from "../chat/tools/proposals";
@@ -75,6 +76,8 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   const [req, setReq] = useState<WorkRequest | null>(null);
   const [reqCard, setReqCard] = useState<AgentCard | null>(null);
   const [reqError, setReqError] = useState<string | null>(null);
+  const [proof, setProof] = useState<{ work: WorkItem; tracks: TrackState[] } | null>(null);
+  const [proofError, setProofError] = useState<string | null>(null);
   const pushCls = usePushDepth(screen.kind === "root" ? 0 : 1);
 
   const load = useCallback(async (check = false) => {
@@ -224,6 +227,19 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     }
   }, [client, work, agentReqs]);
 
+  // A PIECE OF WORK'S PROOF (Phase 4). He gives the stages that are his: his approval, or his own check that it works.
+  const openWork = (work: WorkItem, tracks: TrackState[]) => { setProofError(null); setProof({ work, tracks }); };
+  const giveStage = async (track: TrackState["track"], stage: "approved" | "verified" | "read_back", words: string) => {
+    if (!client || !proof) return;
+    setBusy("stage");
+    const r = await recordStage(client, proof.work.id, track, stage, "reached", words);
+    setBusy(null);
+    if (!r.ok) { setProofError(COMMAND_LINES[r.code]); return; }
+    setProof(null);
+    showToast({ message: stage === "approved" ? "Approved" : "Checked" });
+    await load();
+  };
+
   const add = async (name: string) => {
     if (!client) return;
     setBusy("add");
@@ -303,7 +319,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
 
       {overview && client && tab === "agents" && (
         <AgentsTab connections={overview.connections} aiOn={aiOn} adminOff={adminOff} canToggle={!!profile} onToggleAI={() => void toggleAI()}
-          onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} onOpenRequest={openRequest} />
+          onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} onOpenRequest={openRequest} onOpenWork={openWork} />
       )}
       {overview && client && tab === "review" && (
         <ReviewTab client={client} overview={overview} projectId={projectId} onPickProject={setProjectId} segment={segment} onSegment={setSegment} offline={offline} taskOptions={taskOptions}
@@ -317,6 +333,8 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
       {asking && <QuestionSheet question={asking} busy={busy === "answer"} error={askError} onAnswer={(k, w) => void answer(k, w)} onCancel={() => setAsking(null)} />}
       {req && <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
         onApprove={(c) => void approveRequest(c)} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />}
+      {proof && <StageSheet work={proof.work} tracks={proof.tracks} busy={busy === "stage"} error={proofError}
+        onGive={(t, st, w) => void giveStage(t, st, w)} onCancel={() => setProof(null)} />}
       {adding && <AddAssistantSheet busy={busy === "add"} onSave={(n) => void add(n)} onCancel={() => setAdding(false)} />}
     </div>
   );

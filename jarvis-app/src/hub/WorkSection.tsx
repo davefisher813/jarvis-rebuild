@@ -9,11 +9,13 @@
 // it to answer (QuestionSheet).
 
 import HubFacts from "./HubFacts";
+import { Foot } from "../settings/kit";
 import { pressable } from "../shared/pressable";
 import { titleCase } from "../shared/casing";
 import { whenFacts } from "./format";
 import { REQUEST_WORDS } from "./RequestSheet";
-import type { ContinuityOverview, Ruling, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
+import { FAILED_WORDS, trackFact, waitsOnHim, proofCase } from "./stages";
+import type { ContinuityOverview, Ruling, TrackState, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
 
 export const WORK_WORDS = {
   yours: "Waiting on You",
@@ -27,7 +29,12 @@ export const WORK_WORDS = {
   asked: (by: string) => titleCase(`Asked by ${by}`),
   overdue: "Past Its Deadline",
   op: { "task.create": "Add a Task", "task.update": "Change a Task", "decision.capture": "Save a Decision" },
+  /** The rare earned line (Dave's balance rule: a benefit named when it is earned, never a running count). */
+  earned: (n: number) => `${n} Pieces of Work Verified This Week`,
 } as const;
+
+/** Earned at three verified in the last seven days: below that it is not news, so nothing is drawn. */
+export const EARNED_AT = 3;
 
 /** What a request is about, from its own payload: the task's words, the decision's, or the task as the agent saw it. */
 export function requestSubject(r: WorkRequest): string {
@@ -38,10 +45,13 @@ export function requestSubject(r: WorkRequest): string {
 const isYours = (w: WorkItem) => w.next_owner.trim().toLowerCase() === "dave";
 
 /** The one grey line a work row says: the actual question if it waits on one, otherwise who owns the next step. */
-function workFacts(w: WorkItem, yours: boolean) {
+function workFacts(w: WorkItem, yours: boolean, tracks: TrackState[]) {
+  // Where the work stands, in a word ("Live", "Verified"), when it has a track; a failure has its own warn line below.
+  const stand = tracks.map((t) => (t.failed ? null : trackFact(t))).find((f) => f) ?? null;
   return [
     // The key colour, only for meaning: a hold, else a block. An uncertainty has its own line, in its own words, below.
     w.held ? { text: WORK_WORDS.held, tone: "warn" as const } : w.blocked_by.length > 0 ? { text: WORK_WORDS.blocked, tone: "red" as const } : null,
+    stand,
     { text: titleCase(yours ? (w.waiting_on ?? w.goal) : w.next_owner) },
   ];
 }
@@ -50,15 +60,21 @@ function rulingFacts(r: Ruling) {
   return [...whenFacts(r.ruled_at).slice(0, 1), { text: r.source_kind === "direct" ? WORK_WORDS.yourWords : r.relayed_by ? WORK_WORDS.relayed(r.relayed_by) : titleCase(r.source_kind) }];
 }
 
-export default function WorkSection({ work, onOpenQuestion, onOpenRequest }: {
+export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpenWork }: {
   work: ContinuityOverview | null; onOpenQuestion?: (q: WorkQuestion) => void; onOpenRequest?: (r: WorkRequest) => void;
+  /** A piece of work with a track opens to its proof (Phase 4). */
+  onOpenWork?: (w: WorkItem, tracks: TrackState[]) => void;
 }) {
   if (!work) return null;
   const questions = work.questions ?? [];
   // An item that waits on one of his questions is drawn once, as the question.
   const asked = new Set(questions.flatMap((q) => [q.work_item_id, ...q.blocked_work]).filter((x): x is string => !!x));
-  const yours = work.items.filter((w) => isYours(w) && !(w.status === "waiting" && asked.has(w.id)));
-  const inHand = work.items.filter((w) => !isYours(w));
+  const tracksOf = (w: WorkItem): TrackState[] => work.stages?.[w.id] ?? [];
+  // A track waiting on his approval is his, whoever owns the next step otherwise.
+  const his = (w: WorkItem) => isYours(w) || tracksOf(w).some(waitsOnHim);
+  const yours = work.items.filter((w) => his(w) && !(w.status === "waiting" && asked.has(w.id)));
+  const inHand = work.items.filter((w) => !his(w));
+  const verified = work.verified ?? [];
   const rulings = work.rulings.slice(0, 5);
   const block = (label: string, rows: React.ReactNode[], key: string) => rows.length === 0 ? null : (
     <div key={key}>
@@ -66,17 +82,25 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest }: {
       <div className="pad-x"><div className="card list-card-ruled">{rows}</div></div>
     </div>
   );
-  const workRow = (w: WorkItem, mine: boolean) => (
-    <div className="row" key={w.id} data-work={w.id}>
-      <div className="row-grow">
-        <div className="conn-name">{titleCase(w.title)}</div>
-        {/* What waits on him wraps in full: the actual question is the payload, never cut to an ellipsis (Alfred 5). */}
-        <HubFacts facts={workFacts(w, mine)} wrap={mine} />
-        {/* The uncertainty itself, in the agent's words, never only a badge. */}
-        {w.uncertain && <HubFacts facts={[{ text: titleCase(w.uncertain), tone: "warn" }]} />}
+  const workRow = (w: WorkItem, mine: boolean) => {
+    const tracks = tracksOf(w);
+    const failed = tracks.find((t) => t.failed)?.failed ?? null;
+    const opens = onOpenWork && tracks.length > 0;
+    return (
+      <div className="row" key={w.id} data-work={w.id} {...(opens ? pressable(() => onOpenWork(w, tracks)) : {})}>
+        <div className="row-grow">
+          <div className="conn-name">{titleCase(w.title)}</div>
+          {/* What waits on him wraps in full: the actual question is the payload, never cut to an ellipsis (Alfred 5). */}
+          <HubFacts facts={workFacts(w, mine, tracks)} wrap={mine} />
+          {/* What failed, in the words it was reported with: a consequential failure is never buried (Astra). */}
+          {failed && <HubFacts facts={[{ text: `${FAILED_WORDS[failed.stage]}: ${proofCase(failed.evidence)}`, tone: "warn" }]} />}
+          {/* The uncertainty itself, in the agent's words, never only a badge. */}
+          {w.uncertain && <HubFacts facts={[{ text: titleCase(w.uncertain), tone: "warn" }]} />}
+        </div>
+        {opens && <div className="chev"></div>}
       </div>
-    </div>
-  );
+    );
+  };
   const questionRow = (q: WorkQuestion) => (
     <div className="row" key={q.id} data-question={q.id} {...(onOpenQuestion ? pressable(() => onOpenQuestion(q)) : {})}>
       <div className="row-grow">
@@ -98,6 +122,7 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest }: {
   );
   return (
     <>
+      {verified.length >= EARNED_AT && <Foot>{WORK_WORDS.earned(verified.length)}</Foot>}
       {block(WORK_WORDS.yours, [...(work.requests ?? []).map(requestRow), ...questions.map(questionRow), ...yours.map((w) => workRow(w, true))], "yours")}
       {block(WORK_WORDS.inHand, inHand.map((w) => workRow(w, false)), "inhand")}
       {block(WORK_WORDS.holds, work.holds.map((h) => (

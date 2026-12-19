@@ -33,6 +33,11 @@ Phase 3 is built (`docs/catalog/AGENT-LAYER-PHASE3.md`): migration 0076 (work_re
 and his Approve asks the server first (the payload's hash, seven days, one use, stale on a newer ruling or hold) and only then makes the
 change through `approveRequestAndRun` (approval.ts) with the chat's executor, record and Undo; the app settles each request back.
 A request record's own failure words ride as `failure`, never `error` (every reader takes a top-level `error` as a refusal). 0076 is not applied live either.
+Phase 4 is built (`docs/catalog/AGENT-LAYER-PHASE4.md`), the last of Astra's four: migration 0077 (work_stage, append-only), one method (`stage`),
+`stage_record` for his own hands. Two tracks (work: approved to verified; calendar: proposed to read back), in order, approval only his or
+cited from his ruling, nobody verifies their own work, done refused until verified, a failure stays up in the warn colour. Seen in the
+four places only: While You Were Away as proof (`today/verifiedWork.ts`), the Hub row and its sheet (`hub/StageSheet.tsx`), the earned
+line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). 0077 is not applied live either.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 
