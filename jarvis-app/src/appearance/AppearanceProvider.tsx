@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { readSystemTextScale, clampScale } from "./textZoom";
-import { DEFAULT_PALETTE, PALETTE_IDS, type PaletteId } from "./palettes";
+import { DEFAULT_PALETTE, PALETTES, PALETTE_IDS, type PaletteId } from "./palettes";
 
 // Appearance is one axis today: theme (dark/light), written to the document
 // root as data-theme, which the locked CSS overrides design tokens through.
@@ -122,6 +122,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.dataset.theme = appearance.theme;
     root.dataset.palette = appearance.palette;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PALETTES[appearance.palette][appearance.theme].Canvas);
     // Both, on purpose: the custom property is what every font-size in the
     // stylesheets multiplies by (styles/jarvis-design-system.css), and the
     // data attribute is what a future [data-textsize] block would target,

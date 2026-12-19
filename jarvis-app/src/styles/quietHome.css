@@ -1,6 +1,9 @@
-/* Revision 4 · HAiGEN_Interactive.html. Keep the palette inside Home. */
-.quiet-shell, .quietHome {--bg:var(--hg-canvas,#f8f7f3);--card:var(--hg-card,#fefdfa);--ink:var(--hg-ink,#232520);--sub:var(--hg-secondary,#646861);--muted:var(--hg-secondary,#646861);--line:var(--hg-border,#dedfd9);--accent:var(--hg-action,#697960);--accentText:var(--hg-on-action,#fff);--chip:var(--hg-quiet,#efefe9); }
-/* QUIET-5 (Dave 2026-12-18): Home no longer carries a palette of its own. Every colour is a role from the chosen palette (palettes.css), with the old Sage value only as the fallback before a palette is set. The dark twin is the same variables, so the dark block is gone. */
+/* Home shares the active palette, including its text-safe signal and action roles. */
+.quiet-shell, .quietHome {
+  --card:var(--hg-card); --ink:var(--hg-ink); --sub:var(--hg-secondary);
+  --muted:var(--hg-secondary); --line:var(--hg-border); --accent:var(--hg-action);
+  --accentText:var(--hg-on-action); --chip:var(--hg-quiet);
+}
 .app-shell.quiet-shell, .quietHome {background:var(--bg);color:var(--ink);font-family:var(--f)}
 .quietHome {overflow-wrap:anywhere}
 .quietHome button {background:none;border:0;padding:0;text-align:inherit}
@@ -16,13 +19,13 @@
 .quietHome h1{font-size:40px;line-height:1.06;margin:var(--s-3) 0 var(--home-space-16)}
 .quietHome .lead{font-size:15px;line-height:1.55;color:var(--sub);max-width:350px;margin:0}
 .quietHome .proof{margin:var(--home-space-17) 0 0;display:flex;align-items:center;gap:var(--s-2);color:var(--muted);font-size:11px}
-.quietHome .dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.quietHome .dot{width:5px;height:5px;border-radius:50%;background:var(--hg-signal)}
 .quietHome .context{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:var(--s-3h) 0;font-size:12px;color:var(--sub);line-height:1.5}
 .quietHome .context b{color:var(--ink);font-weight:600}
 .quietHome .chat{padding:var(--home-space-29) 0 var(--s-1)}
 .quietHome .msg{display:grid;grid-template-columns:47px 1fr;gap:var(--s-2h);margin:0 0 var(--home-space-17);font-size:13px;line-height:1.55}
 .quietHome .who{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.04em;padding-top:var(--home-space-3)}
-.quietHome .who.ai{color:var(--accent)}
+.quietHome .who.ai,.quietHome .approval .micro{color:var(--hg-signal-text)}
 .quietHome .msg p{margin:0}
 .quietHome .msg.user p{color:var(--sub)}
 .quietHome .sect{margin-top:var(--s-6)}
@@ -46,7 +49,7 @@
 .quietHome .away .sub{color:var(--muted);margin-top:var(--home-space-3);font-size:11px}
 .quietHome .away button{background:transparent;color:var(--muted);border:0;text-decoration:underline;font-size:11px;padding:0}
 .quietHome .aispeek{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);border-top:1px solid var(--line);margin-top:var(--home-space-34);padding-top:var(--home-space-18);font-size:12px;line-height:1.5;color:var(--sub)}
-.quietHome .aispeek button{white-space:nowrap;background:none;border:0;color:var(--accent);font-size:12px}
+.quietHome .aispeek button{white-space:nowrap;background:none;border:0;color:var(--hg-link);font-size:12px}
 .quietHome .compose{height:54px;border:1px solid var(--line);border-radius:var(--r-home-talk);background:var(--card);display:flex;align-items:center;gap:var(--home-space-9);padding:var(--s-1h) var(--home-space-7) var(--s-1h) var(--home-space-17)}
 .quietHome .compose input{border:0;outline:0;background:transparent;min-width:0;width:100%;flex:1;color:var(--ink);font-size:13px}
 .quietHome .compose input::placeholder{color:var(--muted)}

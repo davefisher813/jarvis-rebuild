@@ -1,3 +1,4 @@
+import { variants } from "../../tools/approvedPalettes";
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { posix } from "node:path";
@@ -1771,38 +1772,14 @@ describe("LAW: stored shapes are versioned", () => {
   // The catalog has said the right thing since V4.14: red is routed by JOB,
   // not flattened, and anything with no words in or on it takes the real
   // #FF2B3C under the 3:1 bar. This pins the token that finally implements it.
-  it("brand glyphs take the glyph red, and light never pulls it down", () => {
-    // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 8, "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)"): the brand glyph is the action
-    // colour, white in dark and #101010 in light; #FF2B3C is retired from it.
-    expect(CSS, "the token exists and is the Mono glyph (white, the dark default)").toMatch(/--accent-glyph:\s*#FFFFFF/);
+  it("brand glyphs follow the selected action color", () => {
+    for (const {declarations} of variants) expect(declarations["--accent-glyph"]).toBe("var(--hg-action)");
     for (const sel of ["\\:where\\(\\.lib-ico\\)", "\\.lib-ico-brand", "\\.tip-ico"]) {
       expect(CSS, sel + " must take the glyph red").toMatch(new RegExp(sel + "[^}]*var\\(--accent-glyph\\)"));
     }
-    // No theme may redefine it. The whole point is that one value clears the
-    // 3:1 glyph bar on black AND on paper, so there is nothing to override.
-    // AMENDED 2026-09-27 (§AQ, Dave: "Make all red Jarvis red."): light may
-    // set it to Jarvis Red #FF3B30 and to nothing else, which is not darker.
-    // AMENDED 2026-09-28 (Dave): every red in light is the in-between
-    // #E42C18, his pick, and to nothing else.
-    // AMENDED 2026-12-18 (Dave, final picks, edition quiet-5, appearance.themes, role "Action"): the action colour now belongs to the
-    // palette (Champagne's dark action is #F0E0C0, Glacier's is #BAE3FF, and so on), and the glyph is still the action colour. So a
-    // [data-palette] block may set --accent-glyph, and to var(--hg-action) and nothing else, which is the same rule in the palette's words.
-    for (const m of CSS.matchAll(/\[data-theme=[^\]]*\][^{]*\{[^}]*--accent-glyph\s*:\s*([^;}]+)/g)) {
-      if (m[0].includes("data-palette")) {
-        expect(m[1]!.trim(), "a palette's --accent-glyph can only be its action role").toBe("var(--hg-action)");
-        continue;
-      }
-      // AMENDED 2026-09-29 (Dave, the approved light palette): the action red #D12416.
-      // AMENDED 2026-12-17 (Dave, ruling 8): the light action is Mono, #101010.
-      expect(m[1]!.trim().toUpperCase(), "a theme's --accent-glyph can only be the light action colour").toBe("#101010");
-    }
   });
 
-  // ...and it is legal on the worst light ground it can land on. A glyph
-  // carries no words, so the bar is 3:1, not 4.5:1. Computed as a real
-  // relative-luminance ratio rather than eyeballed, because eyeballing is how
-  // #DA0012 got onto the icons in the first place.
-  it("the glyph red clears 3:1 on every light surface", () => {
+  it("the action glyph clears 3:1 on every selected surface", () => {
     const lum = (hex: string) => {
       const v = [1, 3, 5].map((i) => {
         const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -1814,18 +1791,10 @@ describe("LAW: stored shapes are versioned", () => {
       const la = lum(a), lb = lum(b);
       return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     };
-    // page, white card, and the strict constant the palette sweep judges by.
-    // The warm cream page, card and chrome joined 2026-10-05 (Dave); the warm
-    // raised grey (#ECE5DA) is not a ground for this pair, because light
-    // paints its glyph red as the action red (#D12416, 4.22:1 there), never
-    // the brand literal.
-    // AMENDED 2026-12-17 (ruling 8, Mono): the light glyph is #101010 and the page and card are #FFFFFF and #F3F3F3 (ruling 7); the
-    // warm raised greys stay as grounds. The dark glyph is white on #070707 and #202020 and the raised greys.
-    for (const ground of ["#F3F4F9", "#FFFFFF", "#F3F3F3", "#F5F6F8", "#FAFAFB", "#F1F2F7", "#F2F2F7", "#FAF6F0", "#F3EEE6", "#FFFDFA", "#ECE5DA"]) {
-      expect(ratio("#101010", ground), "light glyph on " + ground).toBeGreaterThanOrEqual(3);
-    }
-    for (const ground of ["#070707", "#202020", "#2C2723", "#36312D"]) {
-      expect(ratio("#FFFFFF", ground), "dark glyph on " + ground).toBeGreaterThanOrEqual(3);
+    for (const {name,m} of variants) {
+      for (const ground of [m.Canvas,m.Card,m["Quiet button"]]) {
+        expect(ratio(m.Action,ground), name + " glyph on " + ground).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 

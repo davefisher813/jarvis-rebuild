@@ -1,3 +1,4 @@
+import { variants } from "../../tools/approvedPalettes";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -94,13 +95,12 @@ describe("glass-light.css", () => {
     expect(noComments).not.toMatch(/@keyframes/);
   });
 
-  it("the pane is the one flat card surface, never tinted (Dave 2026-12-17, ruling 7, \"Catalog tones\": the card is #F3F3F3 in light, var(--surface-2); it was white until then, and a cool grey before 2026-10-05)", () => {
-    const pane = css.match(/--gl-pane:\s*([^;]+);/)![1]!;
-    expect(pane.trim(), "the pane reads the card fill and nothing else").toBe("var(--card-fill)");
-    expect(pane).not.toMatch(/rgba?\(|#[0-9A-Fa-f]{3,6}/);
-    const ds = readFileSync(join(SRC, "styles/jarvis-design-system.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(ds, "light: the card fill is the surface").toMatch(/\[data-theme="light"\][\s\S]*?--card-fill:\s*var\(--surface-2\)/);
-    expect(ds.match(/\[data-theme="light"\]\s*\{[\s\S]*?\n\}/)![0], "light surface-2 is #F3F3F3, one solid hex").toMatch(/--surface-2:\s*#F3F3F3;/);
+  it("the pane uses the selected opaque card", () => {
+    expect(css.match(/--gl-pane:\s*([^;]+);/)![1]!.trim()).toBe("var(--card-fill)");
+    for (const {m,declarations} of variants) {
+      expect(declarations["--surface-2"]).toBe("var(--hg-card)");
+      expect(m.Card).toMatch(/^#[0-9A-F]{6}$/);
+    }
   });
 
   it("never moves anything that was placed: no position or z-index on a card", () => {
