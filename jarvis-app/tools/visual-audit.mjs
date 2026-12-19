@@ -1217,6 +1217,27 @@ async function focusScreen(page, name) {
           return "@page";
         })(),
         vh: window.innerHeight, vw: window.innerWidth,
+        // THE RING TRACES THE FIELD'S OWN SHAPE (Dave, 2026-12-19, with a photo of the talk bar: a teal box inside the pill). A field
+        // is the shape the eye reads: its own box when it has a fill or a border, else the frame drawn round it (a pill, a box). The
+        // ring must sit on that shape, never on a bare input inside it. frame: the field's shape; ring: the element that drew it.
+        shape: (() => {
+          if (!(e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "SELECT")) return null;
+          const seen = (x) => { const c = getComputedStyle(x); const bg = c.backgroundColor; const hasBg = bg && bg !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(bg);
+            const bw = parseFloat(c.borderTopWidth) + parseFloat(c.borderLeftWidth); const hasBd = bw > 0 && c.borderTopStyle !== "none" && !/rgba\([^)]*,\s*0\)$/.test(c.borderTopColor);
+            return hasBg || hasBd; };
+          const ringed = (x) => { const c = getComputedStyle(x); return c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0; };
+          const name = (x) => x.tagName.toLowerCase() + "." + (x.className || "").toString().trim().split(/\s+/).join(".");
+          const er = e.getBoundingClientRect();
+          let frame = null;
+          for (let x = e, i = 0; x && i < 4; x = x.parentElement, i++) {
+            const xr = x.getBoundingClientRect();
+            if (x !== e && (xr.height > er.height + 48 || xr.width > er.width + 140)) break;
+            if (seen(x)) { frame = x; break; }
+          }
+          let ring = null;
+          for (let x = e, i = 0; x && i < 4; x = x.parentElement, i++) if (ringed(x)) { ring = x; break; }
+          return { frame: frame ? name(frame) : null, ring: ring ? name(ring) : null, same: !!frame && frame === ring };
+        })(),
       };
     });
     if (!s) break;
@@ -1235,6 +1256,9 @@ async function focusScreen(page, name) {
         s.scrolled
           ? `"${s.txt}" is still ${lost}px outside its scroller after focus`
           : `"${s.txt}" loses ${lost}px of its focus ring to an overflow:hidden ancestor`);
+    }
+    if (s.shape && s.shape.frame && !s.shape.same) {
+      add("ring-shape", `"${s.txt}": the ring is on ${s.shape.ring ?? "nothing"}, the field's shape is ${s.shape.frame}`);
     }
     const [x, y, w, h] = s.rect;
     if (y + h < 0 || y > s.vh || x + w < 0 || x > s.vw) {
@@ -1743,6 +1767,8 @@ async function runPass({ w, h, theme, scale = 1 }) {
     await page.goto("http://localhost:4173/", { waitUntil: "networkidle" });
     try { await page.click('text="Skip for now"', { timeout: 8000 }); } catch { /* already past it */ }
     await page.waitForTimeout(3000);
+    // THE STACK IS HOME (remodel, 2026-12-19): the quiet home draws no tab bar. "See full day" opens Today's stack, which does.
+    try { await page.click('text="See full day"', { timeout: 4000 }); await page.waitForTimeout(1200); } catch { /* the tab bar is already up */ }
     // Set the theme EXPLICITLY in both passes. Leaving dark implicit means
     // the dark run is really "whatever the container's prefers-color-scheme
     // happens to be", which is not a thing to build a report on.

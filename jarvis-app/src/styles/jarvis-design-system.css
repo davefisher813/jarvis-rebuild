@@ -1558,18 +1558,38 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
   box-shadow: inset 0 0 3px 1px var(--focus-glow-in);
 }
 
-/* The search bar is a frame round a bare input. The ring belongs on the frame (the shape the eye reads as the field), so
-   the bar takes it while its input is focused and the input inside draws none. Beats the general rule on specificity and
-   on source order; both of its declarations are !important, so these are too. */
-.search-bar:has(input:focus) {
+/* THE RING TRACES THE FIELD'S OWN SHAPE (Dave, 2026-12-19, with his photo of the talk bar: a teal box inside the pill). "The focus
+   outline follows the field's own shape. On a pill it traces the pill's whole perimeter. On a box it traces the box. It never draws a
+   rectangle inside a rounded field." Bright teal glow, as already ruled. An outline follows its element's border-radius, so the ring is
+   put on the element that IS the field's shape, and the bare input inside it draws nothing. Two kinds:
+     1. A FRAME round a bare input: the frame has the fill, the border and the radius, the input has none. The talk bar (.quietHome
+        .compose), the voice bar (.voice-bar, its words are a button), the search bar, the Life header's search, a workout set's box
+        (.se-field). The ring goes on the frame, outside, and traces the pill or the box whole.
+     2. A FORM ROW holding a bare input (.xs-input, a time or number .set-field, a picker's invisible .xs-pick-in): the row is the field's
+        box, edge to edge in its card. The ring goes on the row, inset (the card clips, ruling 10), and the first and last rows take the
+        card's own corners so the ring meets the card's curve instead of cutting a square into it.
+   A field with its own fill and radius (.input, the set wells, the exercise search) keeps the ring on itself; it already traces its shape.
+   tools/visual-audit.mjs FOCUS=1 reports any field whose ring is not on its shape ("ring-shape"); laws/fieldRing.test.ts holds every
+   bare input the stylesheets draw to one of the two lists. A new framed field belongs in the first list. */
+:is(.search-bar, .quietHome .compose, .hdr-search, .voice-bar, .se-field):has(:is(input, textarea, select):focus, .voice-field:focus-visible) {
   outline: 2px solid var(--focus-ring) !important;
   outline-offset: 0 !important;
   box-shadow: inset 0 0 3px 1px var(--focus-glow-in), 0 0 0 3px var(--focus-glow-out);
 }
-html .search-bar input:focus:focus-visible, html .search-bar input:focus {
+.row:has(:is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus) {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: -2px !important;
+  box-shadow: inset 0 0 3px 1px var(--focus-glow-in);
+}
+.card > .row:first-child:has(:is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus) { border-top-left-radius: var(--r-card); border-top-right-radius: var(--r-card); }
+.card > .row:last-child:has(:is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus) { border-bottom-left-radius: var(--r-card); border-bottom-right-radius: var(--r-card); }
+html :is(.search-bar, .quietHome .compose, .hdr-search, .voice-bar, .se-field) :is(input, textarea, select, .voice-field):focus,
+html .row :is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus {
   outline: none !important;
   box-shadow: none;
 }
 @media (forced-colors: active) {
-  .search-bar:has(input:focus) { outline-color: Highlight !important; box-shadow: none; }
+  :is(.search-bar, .quietHome .compose, .hdr-search, .voice-bar, .se-field):has(:is(input, textarea, select):focus, .voice-field:focus-visible), .row:has(:is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus) { outline-color: Highlight !important; box-shadow: none; }
 }
+
+
