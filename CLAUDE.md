@@ -23,7 +23,7 @@ scoreboard on the AI Hub's Agents tab. Dave's balance rule governs every surface
 The user sees the scoreboard, never the playbook"; four places only (While You Were Away as proof, benefits named once in
 onboarding and the Hub, a rare earned line, the Hub). Astra's addition: a consequential failure or uncertainty is always
 surfaced. Only Dave records a direct ruling or hold; an agent's is relayed, a recommendation or an inference, and a
-recommendation never supersedes a ruling. 0074 to 0077 were applied live by Alfred on 2026-12-19 (SQL Editor, each verified, no schema_migrations rows).
+recommendation never supersedes a ruling. 0074 to 0078 were applied live by Alfred on 2026-12-19 (SQL Editor, each verified) and recorded in schema_migrations.
 Phase 2 is built (`docs/catalog/AGENT-LAYER-PHASE2.md`): migration 0075 (work_claim, work_handoff, work_question; 0074's readers wrapped,
 not edited), eight methods (`claim`, `release`, `handoff.offer`/`accept`/`decline`, `ask`, `answer`, `question.applied`), and Dave's
 questions on the Hub (`hub/QuestionSheet.tsx`). A lease lives in `work_claim`, never on the item, so renewing it never moves the item's
@@ -42,8 +42,8 @@ The hub is built (`docs/catalog/AGENT-HUB.md`, Dave's order of 18 Dec): migratio
 (`checkin`, `room.post`, `room.read`), and his three tiers per assistant per action enforced at the gateway (step 4c, `POLICY_NEVER`) and again
 in the hub's SQL. Request is never Free (Ask Me or Never); delete, contact, spending and calendar are not offered to an assistant at all. The Room
 (`hub/RoomScreen.tsx`), each assistant's Check-In, What It May Do and Waiting For live on the Hub only; Needs You does not carry a late check-in.
-0078 is not applied live yet (`docs/catalog/AGENT-HUB-APPLY.md`); until it is, the Hub says the Room opens once assistants are connected, and the gateway's
-tier check fails closed, so every agent call is refused: 0078 before the keys.
+0078 is applied live and recorded (Alfred, 2026-12-19, `docs/catalog/AGENT-HUB-APPLY.md`). The gateway's tier check fails closed if it
+cannot be read. What waits is the agents' keys (Alfred's lane, `agent_connection_verify`).
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 

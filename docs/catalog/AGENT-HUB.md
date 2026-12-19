@@ -18,12 +18,14 @@ Built on the agent layer (Phases 1 to 4, migrations 0074 to 0077). Migration 007
 
 **Waiting on the keys (Alfred holds this blocker):**
 
-- 0074 to 0077 are applied live (Alfred, 19 December, about 5:29 PM, in the SQL Editor, each verified). 0078 is not yet:
-  the steps are in `AGENT-HUB-APPLY.md`. Nothing in the hub works live until it is.
-- The gateway's tier check comes from 0078 and fails closed, so 0078 must be applied before any key is useful.
+- 0074 to 0078 are applied live and recorded in schema_migrations (Alfred, 19 December: 0074 to 0077 about 5:29 PM, 0078
+  about 5:44 PM, in the SQL Editor, each verified). The database side is done.
+- What waits is the keys: an assistant does nothing until its connection has one.
 - An assistant can only check in, read the room or post once it has its access key (an agent token on its connection).
-- Until then the app says so in words: the Room's row reads "Opens Once Your Assistants Are Connected", and an assistant's
-  page reads "Check-In, What It May Do and What Waits for It Open Once Your Assistants Are Connected". Nothing is faked.
+- With 0078 live, Dave's side opens now: the Room (he can post; no assistant can read or answer until it has a key), and each
+  assistant's tiers, check-in rhythm and Waiting For list. An assistant with no key shows as never checked in, never as late
+  unless he set a rhythm it missed. If the hub ever cannot be read, the app says "Opens Once Your Assistants Are Connected"
+  rather than faking it.
 
 ## The rules, in one place
 
@@ -77,5 +79,5 @@ Built on the agent layer (Phases 1 to 4, migrations 0074 to 0077). Migration 007
 
 ## Needs list (routed through Alfred, never Dave's homework)
 
-- Apply 0078 and record 0074 to 0078 (`AGENT-HUB-APPLY.md`, steps 1 to 3). 0074 to 0077 are done.
-- Mint each assistant's access key after 0078.
+- Done: 0074 to 0078 applied and recorded (`AGENT-HUB-APPLY.md`, steps 1 to 3).
+- Open: mint each assistant's access key (Alfred's lane).

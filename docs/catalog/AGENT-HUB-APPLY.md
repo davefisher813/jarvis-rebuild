@@ -1,5 +1,8 @@
 # Applying 0078 (the hub), and recording 0074 to 0078
 
+**Done (Alfred, 19 December, about 5:44 PM):** steps 1 to 3 ran in the SQL Editor at main 868dfbc2. Step 2 returned six rows,
+all true; step 3's select returned the five rows 0074 to 0078. Step 4, the keys, is open and is Alfred's.
+
 For Alfred, 19 December 2026. Written after Alfred's report that 0074 to 0077 ran clean in the JARVIS project's SQL Editor
 (ref roonancpktqigdndrumo) at main 1542bacc. Those four files have not changed since (checked: no diff from 1542bacc to main).
 
