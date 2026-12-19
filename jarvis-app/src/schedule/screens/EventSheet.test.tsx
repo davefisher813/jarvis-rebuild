@@ -28,11 +28,12 @@ describe("EventSheet", () => {
   it("blocks save until title present, then saves the draft", () => {
     const onSave = vi.fn();
     render(<EventSheet mode="new" initial={{ date: "2026-05-24" }} categories={CATS} onSave={onSave} onCancel={() => {}} />);
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByText("Needs Title · Date · Start")).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText(/happening/i), { target: { value: "Standup" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave).toHaveBeenCalledWith({ title: "Standup", date: "2026-05-24", start: "09:00", end: "10:00", category: "c1", location: "", recurrence: "none", until: "", taskIds: [], gym: false });
   });
 
@@ -47,7 +48,8 @@ describe("EventSheet", () => {
     fireEvent.click(screen.getByRole("menuitemradio", { name: /Friends/ }));
     expect(area.querySelector(".cat-dot.cat-bg-teal")).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText(/happening/i), { target: { value: "Lunch" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave).toHaveBeenCalledWith({ title: "Lunch", date: "2026-05-24", start: "09:00", end: "10:00", category: "c2", location: "", recurrence: "none", until: "", taskIds: [], gym: false });
   });
 
@@ -57,7 +59,9 @@ describe("EventSheet", () => {
     const onSave = vi.fn();
     render(<EventSheet mode="new" initial={{ date: "2026-05-24" }} categories={CATS} onSave={onSave} onCancel={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText(/happening/i), { target: { value: "Standup" } });
-    const save = screen.getByText("Save");
+    fireEvent.click(screen.getByText("Review"));
+    expect(onSave).not.toHaveBeenCalled();
+    const save = screen.getByText("Confirm");
     fireEvent.click(save);
     expect(save).toHaveTextContent("Saving");
     fireEvent.click(save);
@@ -98,14 +102,16 @@ describe("EventSheet move chips", () => {
   it("shifts start and end together, so the duration is untouched", () => {
     const onSave = openEdit({ date: "2026-05-26", start: "10:00", end: "11:30" });
     fireEvent.click(screen.getByText("+30 Min"));
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ start: "10:30", end: "12:00" });
   });
 
   it("moves earlier too, which the swipe action never could", () => {
     const onSave = openEdit({ date: "2026-05-26", start: "10:00", end: "11:00" });
     fireEvent.click(screen.getByText("\u221215 Min"));
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ start: "09:45", end: "10:45" });
   });
 
@@ -114,7 +120,8 @@ describe("EventSheet move chips", () => {
     fireEvent.click(screen.getByText("+30 Min"));
     fireEvent.click(screen.getByText("+30 Min"));
     fireEvent.click(screen.getByText("+15 Min"));
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ start: "11:15", end: "12:15" });
   });
 
@@ -129,7 +136,8 @@ describe("EventSheet move chips", () => {
       expect(tomorrow.closest(".xs-row")!.querySelector(".conn-name")!.textContent).toBe("Date");
       expect(tomorrow.closest(".xs-nudge")).toBeNull();
       fireEvent.click(tomorrow);
-      fireEvent.click(screen.getByText("Save"));
+      fireEvent.click(screen.getByText("Review"));
+      fireEvent.click(screen.getByText("Confirm"));
       expect(onSave.mock.calls[0]![0]).toMatchObject({ date: "2026-05-27", start: "10:00", end: "11:00" });
     } finally { vi.useRealTimers(); }
   });
@@ -158,7 +166,8 @@ describe("EventSheet move chips", () => {
       fireEvent.click(screen.getByText("Tomorrow"));
       fireEvent.click(screen.getByText("Today"));
       expect(screen.getByText("Today")).toHaveAttribute("aria-pressed", "true");
-      fireEvent.click(screen.getByText("Save"));
+      fireEvent.click(screen.getByText("Review"));
+      fireEvent.click(screen.getByText("Confirm"));
       expect(onSave.mock.calls[0]![0]).toMatchObject({ date: "2026-05-26" });
     } finally { vi.useRealTimers(); }
   });
@@ -203,7 +212,8 @@ describe("EventSheet move chips", () => {
   it("moves an event with no end time set, leaving it without one", () => {
     const onSave = openEdit({ date: "2026-05-26", start: "10:00", end: "" });
     fireEvent.click(screen.getByText("+15 Min"));
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ start: "10:15", end: "" });
   });
 
@@ -229,7 +239,7 @@ describe("EventSheet: a series end before the start blocks the save", () => {
   it("says Ends before it starts and refuses to save", () => {
     const onSave = openSeries();
     expect(screen.getByText("Ends before it starts")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -237,7 +247,8 @@ describe("EventSheet: a series end before the start blocks the save", () => {
     const onSave = openSeries();
     fireEvent.change(screen.getByLabelText("Until date"), { target: { value: "2026-11-30" } });
     expect(screen.queryByText("Ends before it starts")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ until: "2026-11-30" });
   });
 });
@@ -261,7 +272,8 @@ describe("EventSheet: Leave By", () => {
     fireEvent.click(screen.getByRole("menuitemradio", { name: "10 Min" }));
     expect((screen.getByLabelText("Leave by") as HTMLInputElement).value).toBe("15:10");
     fireEvent.change(screen.getByPlaceholderText(/happening/i), { target: { value: "Practice" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ travelMin: 20, bufferMin: 10, location: "Rink 2" });
   });
 
@@ -287,7 +299,8 @@ describe("EventSheet: Leave By", () => {
     fireEvent.click(screen.getByLabelText("Travel"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Forget This Place" }));
     fireEvent.change(screen.getByPlaceholderText(/happening/i), { target: { value: "Practice" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0].forgetTravel).toBe(true);
     expect(onSave.mock.calls[0]![0].travelMin).toBeUndefined();
   });
@@ -305,7 +318,8 @@ describe("EventSheet: last time's travel is one tap", () => {
     // Filled, so the offer has done its job and goes.
     expect(screen.queryByRole("button", { name: "Use Last Time's 25 Min" })).toBeNull();
     fireEvent.change(screen.getByPlaceholderText(/happening/i), { target: { value: "Practice" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0].travelMin).toBe(25);
   });
 });
@@ -318,7 +332,8 @@ describe("EventSheet: the meeting itself", () => {
     fireEvent.change(screen.getByLabelText("Meeting Link"), { target: { value: "https://zoom.us/j/1" } });
     fireEvent.change(screen.getByLabelText("Meeting Notes"), { target: { value: "Q3 numbers" } });
     fireEvent.change(screen.getByPlaceholderText(/happening/i), { target: { value: "Board sync" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ url: "https://zoom.us/j/1", notes: "Q3 numbers" });
   });
 
@@ -366,7 +381,8 @@ describe("EventSheet: weekly on chosen days", () => {
     fireEvent.click(screen.getByLabelText("Every"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "2 Weeks" }));
     fireEvent.change(screen.getByPlaceholderText(/happening/i), { target: { value: "Bio" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ recurrence: "weekly", days: [1], interval: 2 });
   });
 });
@@ -382,7 +398,8 @@ describe("EventSheet: the meeting notes are a paragraph", () => {
     fireEvent.change(screen.getByPlaceholderText(/happening/i), { target: { value: "Bridge Foundation Zoom" } });
     fireEvent.change(screen.getByLabelText("Meeting Link"), { target: { value: "https://zoom.us/j/123" } });
     fireEvent.change(notes, { target: { value: "Dial in early.\nPasscode 4821." } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({
       url: "https://zoom.us/j/123",
       notes: "Dial in early.\nPasscode 4821.",
@@ -421,7 +438,7 @@ describe("EventSheet: actions, and empty picks", () => {
 // THE LOGGING STANDARD, rule 4 (2026-10-17): Return in the title saves, with
 // the same refusal the Save tap gives a sheet that is missing its date.
 describe("EventSheet: Return in the title saves", () => {
-  it("Return saves a titled event with its defaults, and refuses an untitled one out loud", () => {
+  it("Return reviews a titled event with its defaults, and refuses an untitled one out loud", () => {
     const onSave = vi.fn();
     render(<EventSheet mode="new" initial={{ date: "2026-05-24" }} categories={CATS} onSave={onSave} onCancel={() => {}} />);
     const title = screen.getByLabelText("Event title");
@@ -430,6 +447,8 @@ describe("EventSheet: Return in the title saves", () => {
     expect(screen.getByText("Needs Title · Date · Start")).toBeInTheDocument();
     fireEvent.change(title, { target: { value: "Standup" } });
     fireEvent.keyDown(title, { key: "Enter" });
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0]![0]).toMatchObject({ title: "Standup", date: "2026-05-24", start: "09:00" });
   });
@@ -450,7 +469,8 @@ describe("EventSheet: a new event's title survives a remount", () => {
     first.unmount();
     const second = draw();
     expect(title().value).toBe("Dentist");
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     await waitFor(() => expect(localStorage.getItem("jarvis.event.draft.v1")).toBeNull());
     second.unmount();
     const third = draw();
@@ -488,4 +508,15 @@ describe("EventSheet: a new event's title survives a remount", () => {
     r.unmount();
     localStorage.clear();
   });
+});
+
+it("cancelling an inline review restores the original time without a write",()=>{
+  const save=vi.fn();
+  render(<EventSheet mode="edit" categories={CATS} initial={{date:"2026-12-19",title:"Practice",start:"09:00",end:"10:00"}} onSave={save} onCancel={()=>{}}/>);
+  fireEvent.change(screen.getByLabelText("Start"),{target:{value:"09:30"}});
+  fireEvent.click(screen.getByText("Review"));
+  expect(screen.getByText(/Practice · 2026-12-19 · 09:30/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Cancel"));
+  expect(screen.getByLabelText("Start")).toHaveValue("09:00");
+  expect(save).not.toHaveBeenCalled();
 });

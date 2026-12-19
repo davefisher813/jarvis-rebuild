@@ -1,3 +1,4 @@
+import { matchesMove, updateJobs } from "./MailJobs";
 // THE EMAIL TAB, REDESIGNED IN PLACE (docs/jarvis-unified, slices 05 and 06;
 // IMPLEMENTATION-SPEC.md 08 E01 to E11, E20 to E25, E28, E29; 09 M1, M2, M3,
 // M8, M9; 10; 11; 13). Behind the email_intake_v1 flag the Email tab mounts
@@ -707,7 +708,8 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     setRows((prev) => { const next = prev.filter((r) => r.id !== row.id); persist(accounts, next); return next; });
     setCachedTotal((n) => Math.max(0, n - 1));
     forgetMessage(userId, row.id);
-    showToast({ message: info.op === "archive" ? ARCHIVED : TRASHED, actionLabel: UNDO, onAction: () => void (async () => { if (await info.undo()) restoreRow(row, info.restored); })() });
+    if (matchesMove(info.op,row.provider_labels)) updateJobs(userId,[row.id],info.op);
+    showToast({ message: info.op === "archive" ? ARCHIVED : TRASHED, actionLabel: UNDO, onAction: () => void (async () => { if (await info.undo()) { updateJobs(userId,[row.id]); restoreRow(row, info.restored); } })() });
   }, [accounts, persist, userId, restoreRow]);
 
   // THE SWIPE ON AN INBOX ROW (Dave 2026-10-13: swipe is the standard). Archive and Delete (Gmail's Trash, recoverable) are the open
@@ -882,6 +884,12 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
   const applyOutcomes = useCallback((op: BatchOp, outcomes: readonly BatchOutcome[], snapshot: ReadonlyMap<string, InboxRow>) => {
     const ok = outcomes.filter((o) => o.result.status === "accepted" || o.result.status === "conflict");
     if (ok.length === 0) return;
+    if (op==="archive" || op==="trash") {
+      const verified=ok.filter(({result:r})=>r.status==="accepted" && r.in_inbox===false && r.labels && matchesMove(op,r.labels));
+      updateJobs(userId,verified.map(o=>o.picked.rowId),op);
+    } else if (op==="unarchive" || op==="untrash") {
+      updateJobs(userId,ok.filter(o=>o.result.status==="accepted").map(o=>o.picked.rowId));
+    }
     const byRow = new Map(ok.map((o) => [o.picked.rowId, o.result]));
     setRows((prev) => {
       let next: InboxRow[];

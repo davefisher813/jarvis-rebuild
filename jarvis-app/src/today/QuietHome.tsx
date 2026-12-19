@@ -27,7 +27,8 @@ export interface HomeDoors {
   focus: () => void;
 }
 
-export default function QuietHome({ doors, name, date, now, time, events, search, event, problem }: {
+export default function QuietHome({ doors, name, date, now, time, events, search, event, problem, needs, briefing, away }: {
+  needs?: (limit:number)=>ReactNode; briefing?:ReactNode; away?:ReactNode;
   doors: HomeDoors; name?: string | null; date: string; now: Date; time: string; events: EventItem[];
   search?: () => void; profile?: () => void; event: (id: string) => void; problem?: ReactNode;
 }) {
@@ -76,7 +77,8 @@ export default function QuietHome({ doors, name, date, now, time, events, search
     return () => clearTimeout(id);
   }, [store, enabled, tick]);
   const waiting = enabled ? store.list().filter(p => p.state === "open" && p.expiresAt > Date.now() && store.allowed(p)) : [];
-  const decision = waiting.find(p => !later.includes(p.id));
+  const visible = waiting.filter(p => !later.includes(p.id)).slice(0,3);
+  const decision = visible[0];
   const records = recordRows(history ?? []);
   useEffect(() => {
     for (const m of history ?? []) {
@@ -106,21 +108,21 @@ export default function QuietHome({ doors, name, date, now, time, events, search
         <button className="proof" onClick={() => setPanel("brief")}><span className="dot" />{navigator.onLine ? "Open your day briefing" : "Offline · Open your day briefing"}</button>
       </section>
       {problem}
-      <div className="context"><b>Coming up: </b>{next ? <button onClick={() => event(upcoming[0]!.id)}>{next.title} at {clock(next.start)}.{leave && " Leave by " + clock(leave) + "."}</button> : "No more scheduled events today."}</div>
-      <button className="chat" aria-label="Open conversation" onClick={openChat}>
-        {history?.length ? history.slice(-2).map(({ id, data }) =>
-          <span key={id} className={"msg " + data.role}><span className={"who" + (data.role === "user" ? "" : " ai")}>{data.role === "user" ? "YOU" : "HAiGEN"}</span>
-          <span className="words">{data.text}</span></span>) :
-          <span className="msg"><span className="who ai">HAiGEN</span><span>{status || "What would you like to take care of?"}</span></span>}
-      </button>
-      {decision ? <section className="sect">
-        <div className="secthead"><span className="micro">One decision</span><span className="detail">{waiting.length > 1 && waiting.length + " Waiting"}</span></div>
-        <div className="approval">{cardLines(decision.content).map((s,i) => <div key={i} className={i === 0 ? "micro" : i === 1 ? "merchant" : "detail"}>{s}</div>)}
+      <section className="sect"><h2>Needs You</h2>
+      {visible.length ? visible.map((item,index) => <section className="sect" key={item.id}>
+        <div className="secthead"><span className="micro">Decision</span><span className="detail">{index === 0 && waiting.length > 1 && waiting.length + " Waiting"}</span></div>
+        <div className="approval">{cardLines(item.content).map((s,i) => <div key={i} className={i === 0 ? "micro" : i === 1 ? "merchant" : "detail"}>{s}</div>)}
           <div className="note">Nothing changes until you approve in the conversation.</div>
           <div className="actions"><button className="action main" onClick={openChat}>Review</button>
-            <button className="action" onClick={() => defer(ids => [...ids, decision.id])}>Not now</button></div>
+            <button className="action" onClick={() => defer(ids => [...ids, item.id])}>Not now</button></div>
         </div>
-      </section> : waiting.length > 0 && <button className="quietbtn" onClick={() => defer([])}>Show Waiting Decisions</button>}
+      </section>) : waiting.length > 0 && <button className="quietbtn" onClick={() => defer([])}>Show Waiting Decisions</button>}
+      {needs?.(3-visible.length)}
+      </section>
+      <section className="sect"><h2>The Briefing</h2>
+      <div className="context"><b>Coming up: </b>{next ? <button onClick={() => event(upcoming[0]!.id)}>{next.title} at {clock(next.start)}.{leave && " Leave by " + clock(leave) + "."}</button> : "No more scheduled events today."}</div>
+      {briefing}
+      </section>
       <section className="sect">
         <div className="secthead"><h2>Today</h2><button className="quietbtn" onClick={doors.full}>See full day</button></div>
         <ul className="agenda hg-marked">{upcoming.slice(0,3).map(({id,data}) => <li key={id}><span className="time">{clock(data.start)}</span>
@@ -129,7 +131,8 @@ export default function QuietHome({ doors, name, date, now, time, events, search
         {!upcoming.length && <button className="quietbtn" onClick={() => doors.visit("schedule")}>Open Schedule</button>}
       </section>
       <section className="sect" id="handled">
-        <div className="secthead"><h2>Already handled</h2>{records.length > 1 && <button className="quietbtn" onClick={() => expand(!all)}>{all ? "Show less" : "View all " + records.length}</button>}</div>
+        <div className="secthead"><h2>While You Were Away</h2>{records.length > 1 && <button className="quietbtn" onClick={() => expand(!all)}>{all ? "Show less" : "View all " + records.length}</button>}</div>
+        {away}
         {!records.length && <div className="detail">{error ? <button onClick={() => void reload()}>Retry</button> : status || "No actions recorded yet."}</div>}
         {records.slice(0, all ? undefined : 1).map(({m,text,undo}) => <div key={m.id} className="away">
           <div><strong>{text}</strong><div className="sub">HAiGEN · {new Date(m.data.ts).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</div></div>

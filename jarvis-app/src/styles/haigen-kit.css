@@ -232,3 +232,32 @@ html[data-palette="glacier"][data-theme="dark"] {
   --sys-red-on-sheet: var(--danger-tx-raised);
   --danger-tx: var(--danger-tx-raised);
 }
+
+.hg-review, .quietHome .hg-group {
+  margin-block: 12px;
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: var(--hg-card);
+  color: var(--hg-ink);
+  overflow-wrap: anywhere;
+}
+.hg-review { display: grid; gap: 8px; overflow: auto; }
+.hg-review .actions { display: flex; gap: 12px; }
+.hg-unfiled { min-height: 48px; }
+.quietHome .hg-line, .hg-found button.row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  width: 100%;
+  gap: 4px;
+  min-height: 44px;
+  justify-content: center;
+  padding-block: 12px;
+  color: var(--hg-ink);
+  border-bottom: 1px solid var(--hg-border);
+  overflow-wrap: anywhere;
+}
+.hg-found .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.hg-found .chip[aria-pressed=true] { color: var(--hg-on-action); background: var(--hg-action); }
+.hg-found .see-all, .quietHome summary { min-height: 44px; color: var(--hg-link); cursor: pointer; }

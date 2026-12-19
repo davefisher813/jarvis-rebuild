@@ -43,20 +43,23 @@ describe("EventSheet: the Person row", () => {
     const { onSave } = mount({ initial: { title: "Catch Up", date: "2026-10-28", start: "09:00", end: "10:00", category: "work", personId: "josh-b" } });
     choose("Person", "None");
     expect(value("Person")).toContain("None");
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ personId: "" });
   });
 
   it("another person can be picked in place of the first", () => {
     const { onSave } = mount({ initial: { title: "Catch Up", date: "2026-10-28", start: "09:00", end: "10:00", category: "work", personId: "josh-b" } });
     choose("Person", /Josh Rudd/);
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ personId: "josh-r" });
   });
 
   it("opening a record never edits it: a person who disagrees with the Area stays until the Area changes", () => {
     const { onSave } = mount({ initial: { title: "Catch Up", date: "2026-10-28", start: "09:00", end: "10:00", category: "work", personId: "josh-b" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ category: "work", personId: "josh-b" });
   });
 
@@ -77,7 +80,8 @@ describe("EventSheet: the Person row", () => {
   it("with no contacts there is no Person row, and the save carries no personId to overwrite a real one", () => {
     const { onSave } = mount({ people: [] });
     expect(screen.queryAllByLabelText("Person")).toHaveLength(0);
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).not.toHaveProperty("personId");
   });
 });

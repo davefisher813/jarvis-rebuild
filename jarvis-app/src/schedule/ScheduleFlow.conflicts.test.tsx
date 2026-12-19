@@ -69,7 +69,8 @@ describe("Schedule: saving an event onto something asks first", () => {
     fireEvent.change(screen.getByLabelText("End"), { target: { value: "13:20" } });
     // The sheet itself already names it while he is still editing.
     expect(await screen.findByText("Overlaps Gym 10:00 AM to 12:00 PM")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
 
     // The prompt: the same single line, and the three choices.
     expect(await screen.findByText("Heads Up")).toBeInTheDocument();
@@ -82,7 +83,8 @@ describe("Schedule: saving an event onto something asks first", () => {
     expect((await t.get().sched.event(openId))!.start).toBe("15:00");
     expect(screen.getByText("Edit Event")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     fireEvent.click(await screen.findByText("Book Anyway"));
     await waitFor(async () => expect((await t.get().sched.event(openId))!.start).toBe("11:20"));
   });
@@ -99,7 +101,8 @@ describe("Schedule: saving an event onto something asks first", () => {
     await screen.findAllByText("Schedule");
     fireEvent.click(screen.getByText("fire"));
     expect(await screen.findByText("Edit Event", undefined, { timeout: 4000 })).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     await waitFor(() => expect(screen.queryByText("Edit Event")).not.toBeInTheDocument());
     expect(screen.queryByText("Already Booked")).not.toBeInTheDocument();
   });
@@ -155,6 +158,7 @@ describe("Schedule: a time he picks in the retime sheet asks first", () => {
     fireEvent.click(await screen.findByLabelText(/Change time or length, currently 9:00 AM/, undefined, { timeout: 4000 }));
     fireEvent.change(await screen.findByLabelText("New time"), { target: { value: "10:30" } });
     fireEvent.click(screen.getByText("Move"));
+    fireEvent.click(screen.getByText("Confirm"));
 
     expect(await screen.findByText("Already Booked")).toBeInTheDocument();
     expect(screen.getAllByText("Overlaps Interview 10:00 to 11:00 AM").length).toBeGreaterThan(0);
@@ -166,6 +170,7 @@ describe("Schedule: a time he picks in the retime sheet asks first", () => {
     fireEvent.click(await screen.findByLabelText(/Change time or length, currently 9:00 AM/));
     fireEvent.change(await screen.findByLabelText("New time"), { target: { value: "10:30" } });
     fireEvent.click(screen.getByText("Move"));
+    fireEvent.click(screen.getByText("Confirm"));
     fireEvent.click(await screen.findByText("Book Anyway"));
     await waitFor(async () => expect((await t.get().sched.event(movingId))!.start).toBe("10:30"));
   });

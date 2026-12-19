@@ -86,7 +86,8 @@ describe("EventSheet: the Project menu follows the Area", () => {
     choose("Area", /Work/);
     expect(value("Project")).toContain("None");
     fireEvent.change(screen.getByPlaceholderText(/happening/i), { target: { value: "Standup" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ category: "work", projectId: "" });
   });
 
@@ -111,7 +112,8 @@ describe("EventSheet: a record opened with a project that disagrees with its Are
     const { onSave } = mount({ mode: "edit", initial });
     expect(value("Project")).toContain("Trip");
     expect(peek("Project")).toEqual(["None", "Trip", "Launch Plan"]);
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ category: "work", projectId: "p-trip" });
   });
 

@@ -199,14 +199,15 @@ describe("MeetingFinishCard: missing details are requested, never guessed", () =
     expect((screen.getByLabelText("Start") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("Event title") as HTMLInputElement).value).toBe("Practice");
     // Saving without a time is refused by the sheet itself.
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
     expect(await svc.listEvents()).toHaveLength(0);
     // Give it a time and the event is made, once, through the same door.
     fireEvent.change(screen.getByLabelText("Start"), { target: { value: "09:30" } });
     // Whatever else is typed on the sheet is written too, not dropped on Save.
     fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Field 3" } });
     fireEvent.change(screen.getByLabelText("Meeting Notes"), { target: { value: "Bring cleats" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     await screen.findByText("On Your Calendar");
     const evs = await svc.listEvents();
     expect(evs).toHaveLength(1);
@@ -249,7 +250,8 @@ describe("MeetingFinishCard: reschedules and cancellations", () => {
     expect((screen.getByLabelText("Start") as HTMLInputElement).value).toBe("16:00");
     // Still not applied until Save.
     expect((await svc.listEvents())[0]!.data.start).toBe("15:00");
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     await screen.findByText("On Your Calendar");
     const evs = await svc.listEvents();
     expect(evs).toHaveLength(1);
