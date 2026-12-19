@@ -560,7 +560,8 @@ describe("TodayFlow: the meeting link and notes survive an edit", () => {
     // And what is typed is what comes back, newlines included.
     fireEvent.change(link, { target: { value: "https://zoom.us/j/new" } });
     fireEvent.change(screen.getByLabelText("Meeting Notes"), { target: { value: "Dial in early.\nPasscode 4821." } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     await waitFor(async () => {
       const e = await sched!.event(id);
       expect(e?.url).toBe("https://zoom.us/j/new");

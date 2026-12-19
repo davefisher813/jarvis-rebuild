@@ -46,7 +46,7 @@ function selectionInside(el: HTMLElement | null): boolean {
   return !!sel.anchorNode && el.contains(sel.anchorNode);
 }
 
-const KIND_WORDS: Record<string, string> = { task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill", waiting: "Waiting", schedule: "Schedule" };
+const KIND_WORDS: Record<string, string> = { category: "Area", fact: "Fact", account: "Account", file: "File", task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill", waiting: "Waiting", schedule: "Schedule" };
 const kindWord = (k: string) => KIND_WORDS[k] ?? "Record";
 
 export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdCheck }: {
@@ -62,6 +62,7 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
 }) {
   // An answer FROM records (or the AI citing them) shows its evidence; a receipt and a "Which one?" keep their chips.
   const kind = m.data.provenance?.kind;
+  const grouped = kind === "records" && /^\d+ found$/i.test(m.data.text) && refs.length > 3;
   const evidence = m.data.role === "jarvis" && (kind === "records" || kind === "ai") && m.data.text !== "Which one?";
   const bubble = useRef<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState(false);
@@ -109,13 +110,14 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
         {...(onOpen && m.data.provenance.hold.taskId ? { onOpen: () => onOpen("task", m.data.provenance!.hold!.taskId!), record: "Open the Task" } : {})} />}
       {/* g · Sources, C, Quoted evidence: "Show one excerpt of up to 64 characters with a 3px rule and one source link." An answer
           drawn from records quotes the first record and links to it; any further records stay one tap away. */}
-      {onOpen && refs.length > 0 && evidence && (<>
+      {onOpen && grouped && <FoundGroups hits={refs} open={onOpen} />}
+      {onOpen && !grouped && refs.length > 0 && evidence && (<>
         <QuotedEvidence quote={refs[0]!.label} source={"Open " + kindWord(refs[0]!.kind)} onOpen={() => onOpen(refs[0]!.kind, refs[0]!.id)} />
         {refs.length > 1 && <details className="hg-evidence-more"><summary>{refs.length - 1} More {refs.length === 2 ? "Source" : "Sources"}</summary>
           <div className="chip-row chat-refs">{refs.slice(1).map((r) => <button key={r.kind + ":" + r.id} type="button" className="chip" onClick={() => onOpen(r.kind, r.id)}>{r.label}</button>)}</div>
         </details>}
       </>)}
-      {onOpen && refs.length > 0 && !evidence && (
+      {onOpen && !grouped && refs.length > 0 && !evidence && (
         <div className="chip-row chat-refs">
           {refs.map((r) => (
             <button
@@ -153,4 +155,25 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
       )}
     </div>
   );
+}
+
+type Found = { id: string; kind: string; label: string };
+export function FoundGroups({ hits, open }: { hits: Found[]; open: (kind: string, id: string) => void }) {
+  const [active, setActive] = useState(hits[0]?.kind);
+  const [all, setAll] = useState(false);
+  const groups = new Map<string, Found[]>();
+  for (const hit of hits) {
+    const group = groups.get(hit.kind) ?? [];
+    group.push(hit);
+    groups.set(hit.kind, group);
+  }
+  const rows = groups.get(active ?? "") ?? [];
+  return <div className="hg-found">
+    <div className="chip-row chat-refs">{Array.from(groups, ([k, items]) =>
+      <button type="button" className="chip" key={k} aria-pressed={k === active} onClick={() => { setActive(k); setAll(false); }}>
+        {kindWord(k)}{items.length === 1 ? "" : "s"} · {items.length}
+      </button>)}</div>
+    {rows.slice(0, all ? undefined : 3).map(r => <button type="button" className="row" key={r.kind + r.id} onClick={() => open(r.kind,r.id)}>{r.label}</button>)}
+    {rows.length > 3 && <button type="button" className="see-all" onClick={() => setAll(!all)}>{all ? "Show Less" : "Show All " + rows.length}</button>}
+  </div>;
 }

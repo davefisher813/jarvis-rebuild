@@ -111,7 +111,8 @@ describe("Schedule: editing one occurrence of a repeating event", () => {
     fireEvent.click(screen.getByLabelText("Apply to"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "This Event" }));
     fireEvent.change(screen.getByLabelText("Start"), { target: { value: "11:00" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     await waitFor(() => expect(screen.queryByText("Edit Event")).not.toBeInTheDocument());
     // The series skips that day, and the one standalone copy lands on it too.
     await waitFor(async () => expect((await sched!.event(id))!.exdates).toEqual([nextWeek]));
@@ -233,7 +234,8 @@ describe("Schedule: All Events plus a new date moves the whole series", () => {
     // Apply To is already All Events; the Date field moves the day (the
     // sheet's Tomorrow chip writes the same field).
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: addDays(anchor, 8) } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     await waitFor(() => expect(screen.queryByText("Edit Event")).not.toBeInTheDocument());
     // One day later, from the anchor: the series keeps its shape and its start.
     await waitFor(async () => expect((await sched!.event(id))!.date).toBe(addDays(anchor, 1)));

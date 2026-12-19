@@ -43,9 +43,12 @@ export function findAnswer(r: SearchResults, query: string): { text: string; ref
     ...r.projects.map((x) => ({ kind: "project", id: x.id, label: x.title })),
     ...r.goals.map((x) => ({ kind: "goal", id: x.id, label: x.title })),
     ...r.decisions.map((x) => ({ kind: "decision", id: x.id, label: x.decision })),
+    ...r.categories.map((x) => ({ kind: "category", id: x.id, label: x.name })),
+    ...r.accounts.map((x) => ({ kind: "account", id: x.id, label: x.name })),
+    ...r.files.map((x) => ({ kind: "file", id: x.id, label: x.name })),
     ...r.facts.map((x) => ({ kind: "fact", id: x.id, label: x.text })),
   ];
-  return { text: n === 1 ? "1 Found" : `${n} Found`, refs: refs.slice(0, 12) };
+  return { text: n === 1 ? "1 Found" : `${n} Found`, refs };
 }
 
 // THE TASK LISTS FOLD IN TOO (remodel stage 2b; Alfred's audit item 10: "anything else is a question for the talk bar"). The Tasks

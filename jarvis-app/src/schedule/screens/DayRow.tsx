@@ -1,3 +1,4 @@
+import CalendarReview from "./CalendarReview";
 import { useRef, useState } from "react";
 import { WholeDayChip, useRowChipWords } from "./rowChip";
 import EntityStar, { useRemember } from "../../shared/EntityStar";
@@ -153,6 +154,7 @@ export default function DayRow({
   const gymVerb = gymDoor && gymDoor.trainedMin == null && !selecting
     ? gymDoor.onResume ? { label: "Resume", run: gymDoor.onResume } : gymDoor.onStart ? { label: "Start", run: gymDoor.onStart } : null
     : null;
+  const [pending, review] = useState<{label:string; commit:()=>void} | null>(null);
   const swipeable = !selecting && !isPast && (onShift || onPushTomorrow || onSkipToday || onDelete || gymVerb);
   // THE RAIL IS AS WIDE AS THE BUTTONS IN IT, and it was not (swipe audit,
   // 2026-09-20). .sched-act is a fixed 88 and .sched-strip clips, so a hard
@@ -170,9 +172,9 @@ export default function DayRow({
   const remember = useRemember("event", e.id, title);
   const menuActions: RowAction[] = [
     ...(gymVerb ? [{ label: gymVerb.label + (gymDoor?.dayName ? " " + titleCase(gymDoor.dayName) : ""), onPick: gymVerb.run }] : []),
-    ...(swipeable && onShift ? [{ label: "+15 Min", onPick: () => onShift(15) }] : []),
-    ...(swipeable && rep && onSkipToday ? [{ label: "Skip Today", onPick: onSkipToday }] : []),
-    ...(swipeable && !rep && onPushTomorrow ? [{ label: "Move to Tomorrow", onPick: onPushTomorrow }] : []),
+    ...(swipeable && onShift ? [{ label: "+15 Min", onPick: () => review({label:"+" + minutesLabel(15),commit:()=>onShift(15)}) }] : []),
+    ...(swipeable && rep && onSkipToday ? [{ label: "Skip Today", onPick: () => review({label:"Skip today",commit:onSkipToday}) }] : []),
+    ...(swipeable && !rep && onPushTomorrow ? [{ label: "Move to Tomorrow", onPick: () => review({label:"Move to tomorrow",commit:onPushTomorrow}) }] : []),
     ...(onNotes && !selecting ? [{ label: hasNote ? "Open Notes" : "Add Notes", onPick: onNotes }] : []),
     ...(remember && !selecting ? [{ label: remember.on ? "Forget" : "Remember", onPick: () => void remember.run() }] : []),
     ...(swipeable && onDelete ? [{ label: "Delete", destructive: true, onPick: onDelete }] : []),
@@ -240,10 +242,10 @@ export default function DayRow({
               was working. */}
           {gymVerb
             ? <button className="sched-act" data-verb tabIndex={open ? 0 : -1} aria-label={gymVerb.label + " " + (gymDoor?.dayName ? titleCase(gymDoor.dayName) : "Training")} onClick={() => closeThen(gymVerb.run)}>{gymVerb.label}</button>
-            : onShift && <button className="sched-act" tabIndex={open ? 0 : -1} onClick={() => closeThen(() => onShift(15))}>+15m</button>}
+            : onShift && <button className="sched-act" tabIndex={open ? 0 : -1} onClick={() => closeThen(() => review({label:"+" + minutesLabel(15),commit:()=>onShift(15)}))}>+15m</button>}
           {rep
-            ? onSkipToday && <button className="sched-act sched-act-quiet" tabIndex={open ? 0 : -1} onClick={() => closeThen(onSkipToday)}>Skip Today</button>
-            : onPushTomorrow && <button className="sched-act sched-act-quiet" tabIndex={open ? 0 : -1} onClick={() => closeThen(onPushTomorrow)}>Tomorrow</button>}
+            ? onSkipToday && <button className="sched-act sched-act-quiet" tabIndex={open ? 0 : -1} onClick={() => closeThen(() => review({label:"Skip today",commit:onSkipToday}))}>Skip Today</button>
+            : onPushTomorrow && <button className="sched-act sched-act-quiet" tabIndex={open ? 0 : -1} onClick={() => closeThen(() => review({label:"Move to tomorrow",commit:onPushTomorrow}))}>Tomorrow</button>}
           {/* Delete is last, so it is the furthest from where the finger
               starts and the last thing a long swipe reaches. */}
           {onDelete && <button className="sched-act sched-act-danger" tabIndex={open ? 0 : -1} onClick={() => closeThen(onDelete)}>Delete</button>}
@@ -529,6 +531,7 @@ export default function DayRow({
           exact controls, and two ways to edit a row is how the app grew two
           schedule formats in the first place. Same .plan-controls, so the
           surfaces cannot drift. */}
+      {pending && <CalendarReview label={e.data.title + " · " + pending.label} before={e.data.start} cancel={()=>review(null)} confirm={()=>{review(null);pending.commit();}} />}
       {sizing && onSetEnd && (
         <div className="draft-edit-body" onClick={(ev) => ev.stopPropagation()}>
           <div className="plan-controls">
@@ -539,7 +542,7 @@ export default function DayRow({
                   type="button"
                   className={"chip" + (mins === d ? " chip-on" : "")}
                   aria-label={e.data.title + ": " + d + " minutes"}
-                  onClick={() => { setSizing(false); onSetEnd(endFor(e.data.start, d)); }}
+                  onClick={() => { setSizing(false); const end = endFor(e.data.start,d); review({label:"End at " + end,commit:()=>onSetEnd(end)}); }}
                 >{durLabel(d)}</button>
               ))}
             </div>
@@ -575,10 +578,10 @@ export default function DayRow({
             setPicking(false);
             const lenChanged = m != null && m !== mins;
             const end = lenChanged ? endFor(s, m) : undefined;
-            if (s !== e.data.start) { if (end) onMoveTo(s, end); else onMoveTo(s); }
+            if (s !== e.data.start) review({label:s + (end ? " – " + end : ""),commit:()=>end ? onMoveTo(s,end) : onMoveTo(s)});
             // Length alone resizes the series, as the length chips always
             // have; a start change moves this one day and takes the length.
-            else if (end) (onSetEnd ?? ((x: string) => onMoveTo(s, x)))(end);
+            else if (end) review({label:"End at " + end,commit:()=>onSetEnd ? onSetEnd(end) : onMoveTo(s,end)});
           }}
         />
       )}

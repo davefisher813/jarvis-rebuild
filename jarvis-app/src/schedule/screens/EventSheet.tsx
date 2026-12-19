@@ -1,3 +1,4 @@
+import CalendarReview from "./CalendarReview";
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import { nudgeViewport } from "../../shared/viewport";
@@ -311,7 +312,8 @@ export default function EventSheet({
     else if (!knownId && onAddPerson) onAddPerson(a);
   };
 
-  const save = () => {
+  const [review, setReview] = useState(false);
+  const save = (confirmed = false) => {
     // SCHED-F-11 (2026-09-05): untilBad was display only. "Ends before it
     // starts" showed in red and Save closed the sheet anyway, with the
     // service quietly dropping the end date, so the series stayed endless
@@ -322,6 +324,7 @@ export default function EventSheet({
       return;
     }
     if (saving) return;
+    if (!confirmed || !review) { setReview(true); return; }
     setSaving(true);
     const draft = {
       title: title.trim(), date, start, end, category, location: location.trim(),
@@ -347,7 +350,7 @@ export default function EventSheet({
     if (projects.length > 0 && projectId) notePick("project", projectId);
     const done = recurringEdit ? onSave(draft, scope) : onSave(draft);
     void Promise.resolve(done).then((v) => {
-      if (v === false) { setSaving(false); return; }
+      if (v === false) { setSaving(false); setReview(false); return; }
       if (mode === "new") EVENT_DRAFT.clear();
     });
   };
@@ -441,8 +444,13 @@ export default function EventSheet({
     <div className="sheet-scrim" onClick={onCancel}>
       <div className="card xs form-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <SheetBar title={mode === "new" ? "New Event" : "Edit Event"} onCancel={cancel} onSave={save} saveLabel={saving ? "Saving" : "Save"} />
-        <div className="sheet-form">
+        {review ? <CalendarReview label={[title.trim(), date, start + (end ? " – " + end : ""), location, recurrence !== "none" && recurrence, recurringEdit && scope].filter(Boolean).join(" · ")}
+          before={mode === "edit" ? [initial?.date,initial?.start,initial?.end].filter(Boolean).join(" · ") : undefined}
+          busy={saving} confirm={() => save(true)} cancel={() => {
+            if (initial?.date) setDate(initial.date);
+            setStart(initial?.start ?? "09:00"); setEnd(initial?.end ?? addMinutes(initial?.start ?? "09:00",60)); setReview(false);
+          }} /> : <SheetBar title={mode === "new" ? "New Event" : "Edit Event"} onCancel={cancel} onSave={() => save()} saveLabel="Review" />}
+        <div className="sheet-form" hidden={review} {...(review ? { inert: "" } : {})}>
           <Provenance source={source} {...(source && openSourceFor ? { onOpen: openSourceFor(source) } : {})} />
           <div className="grp xs-grp"><div className="eyebrow">Event</div></div>
           <div className="pad-x"><div className="card xs-group">

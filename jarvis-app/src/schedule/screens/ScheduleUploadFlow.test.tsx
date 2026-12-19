@@ -151,7 +151,8 @@ describe("Schedule upload: what the fix sheet sets reaches the calendar", () => 
     fireEvent.change(screen.getByLabelText("Meeting Link"), { target: { value: "https://zoom.example/j/1" } });
     fireEvent.change(screen.getByLabelText("Meeting Notes"), { target: { value: "Bring cleats" } });
     fireEvent.click(screen.getByLabelText("Training door"));
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     fireEvent.click(await screen.findByText("Add 1 to Calendar"));
     await waitFor(async () => expect(await svc.listEvents()).toHaveLength(1));
     const [ev] = await svc.listEvents();
@@ -170,7 +171,8 @@ describe("Schedule upload: what the fix sheet sets reaches the calendar", () => 
     fireEvent.click(screen.getByRole("menuitemradio", { name: "20 Min" }));
     fireEvent.click(screen.getByLabelText("Buffer"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "10 Min" }));
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     fireEvent.click(await screen.findByText("Add 1 to Calendar"));
     await waitFor(async () => expect(await svc.listEvents()).toHaveLength(1));
     expect((await svc.listEvents())[0]!.data).toMatchObject({ location: "Rink 2", travelMin: 20, bufferMin: 10 });
@@ -197,7 +199,8 @@ describe("Schedule upload: what the fix sheet sets reaches the calendar", () => 
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Pick a Date" }));
     fireEvent.change(screen.getByLabelText("Until date"), { target: { value: "2026-11-30" } });
     fireEvent.change(screen.getByLabelText("Meeting Link"), { target: { value: "https://new.example" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     fireEvent.click(await screen.findByText("Add 1 to Calendar"));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const after = (await svc.event(id))!;
@@ -226,7 +229,8 @@ describe("Schedule upload: what the fix sheet sets reaches the calendar", () => 
     await screen.findByText("Review the Schedule");
     fireEvent.click(screen.getByLabelText("Fix Practice"));
     fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Rink 2" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     fireEvent.click(await screen.findByText("Once")); // Repeats weekly, after the fix
     fireEvent.click(await screen.findByText("Add 1 to Calendar"));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -250,7 +254,8 @@ describe("Schedule upload: what the fix sheet sets reaches the calendar", () => 
     fireEvent.click(screen.getByLabelText("Travel"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "20 Min" }));
     fireEvent.click(screen.getByLabelText("Training door"));
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     fireEvent.click(await screen.findByText("Add 1 to Calendar"));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(await svc.event(id)).toMatchObject({ location: "Rink 2", travelMin: 20, gym: true });

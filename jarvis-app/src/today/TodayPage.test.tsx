@@ -185,14 +185,11 @@ describe("TodayPage", () => {
     expect(container.querySelectorAll(".hl .fact.warn, .hl .fact.red")).toHaveLength(1);
   });
 
-  // §AM (2026-09-26): one bill is two facts with the dot drawn by the
-  // stylesheet: the amount white, the day in its window's tone.
-  it("a bill due tomorrow reads as a white amount and an amber day, with no typed dot", () => {
-    render(<TodayPage {...base} billLine={{ title: "Rent", amount: "$1850", due: { text: "Due tomorrow", tone: "warn" } }} />);
-    const card = screen.getByText("Rent").closest(".notice-card")!;
-    expect(card.querySelector(".fact b")).toHaveTextContent("$1850");
-    expect(card.querySelector(".fact.warn")).toHaveTextContent("Due tomorrow");
-    expect(card).not.toHaveTextContent("\u00b7");
+  it("shows only the count and timing on the bill card", () => {
+    render(<TodayPage {...base} billLine={{ title:"1 Bill Due", sub:"Due Tomorrow" }} />);
+    const card=screen.getByText("1 Bill Due").closest(".notice-card")!;
+    expect(card).toHaveTextContent("Due Tomorrow");
+    expect(card).not.toHaveTextContent("Paid");
   });
 
   // §AK and §AM (2026-09-26): the evening line is facts, what got done in

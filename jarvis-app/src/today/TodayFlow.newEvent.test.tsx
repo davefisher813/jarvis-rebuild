@@ -42,7 +42,8 @@ describe("TodayFlow: New Event", () => {
     expect(document.querySelector(".sheet-bar-title")).toHaveTextContent("New Event");
     expect((screen.getByLabelText("Date") as HTMLInputElement).value, "set to today").toBe(todayISO());
     fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Coffee With Sam" } });
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review"));
+    fireEvent.click(screen.getByText("Confirm"));
     await waitFor(() => expect(document.querySelector(".sheet-bar-title")).toBeNull());
     await waitFor(async () => {
       const made = (await sched!.eventsOn(todayISO())).map((e) => e.data.title);

@@ -1,3 +1,5 @@
+import { minutesLabel } from "../../shared/duration";
+import CalendarReview from "./CalendarReview";
 import React, { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { LATE_CHOICES } from "../durations";
 import PageHeader, { BarAction, BarText } from "../../shared/PageHeader";
@@ -251,6 +253,8 @@ export default function SchedulePage({
   // kept gesture). Long-press to lift so a quick tap still scrolls/opens; the
   // drop only fires over the grid, so a mis-drop just falls back to nothing.
   const gridZoneRef = useRef<HTMLDivElement>(null);
+  const [proposal, propose] = useState<{id:string; label:string; at:string; day:string} | null>(null);
+  useEffect(() => { propose(null); }, [selected]);
   const [drag, setDrag] = useState<{ id: string; label: string; x: number; y: number; over: boolean } | null>(null);
   const overGrid = (x: number, y: number) => {
     const r = gridZoneRef.current?.getBoundingClientRect();
@@ -303,7 +307,7 @@ export default function SchedulePage({
         window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
       }
       cleanup();
-      if (dropped) onScheduleTask(id, at ?? undefined);
+      if (dropped) propose(at ? {id, label, at, day:selected} : null);
     };
     timer = window.setTimeout(() => {
       active = true;
@@ -794,9 +798,8 @@ export default function SchedulePage({
                 </div>
               </React.Fragment>
             ) : en.kind === "gap" ? (
-              <button
+              <React.Fragment key={"gap-" + i}><button
                 className={"sched-row sched-gap" + (isToday && toMin(en.end) <= nowMin ? " past" : "")}
-                key={"gap-" + i}
                 /* C3 (audit 2026-08-21): a dropped task used to land wherever
                    nextFreeSlot said, no matter which gap you dropped it on,
                    which made the drag a long-winded way to press a button.
@@ -835,6 +838,10 @@ export default function SchedulePage({
                   </div>
                 </div>
               </button>
+              {proposal && proposal.day === selected && proposal.at === en.start && anytimeItems.some(t => t.id === proposal.id) &&
+                <CalendarReview label={proposal.label + " · " + selected + " · " + proposal.at + " · " + minutesLabel(DROP_MINUTES)}
+                  cancel={() => propose(null)} confirm={() => { propose(null); onScheduleTask?.(proposal.id, proposal.at); }} />}
+              </React.Fragment>
             ) : en.kind === "proposed" ? (
               // Penciled into the day among the real rows, never below it. A pick a holding block holds is the same row,
               // marked nested (V6): its own check, time column, swipe, menu and tap, after the block it sits under.

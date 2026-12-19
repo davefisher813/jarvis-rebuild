@@ -14,7 +14,7 @@ import { fmtTime } from "../schedule/calendar";
 import { urgencyFor, distanceFor, type UrgencyKind } from "../tasks/grouping";
 import { catColor, catName } from "../shared/categories";
 import { useRef, useState } from "react";
-import type { BillLine, DaySummary } from "./todayData";
+import type { DaySummary } from "./todayData";
 import RollingNumber from "../shared/RollingNumber";
 import YourDay from "./YourDay";
 import DayRing from "./DayRing";
@@ -314,7 +314,6 @@ export default function TodayPage({
   onClearMail,
   onClearPlan,
   billLine,
-  onPayBill,
   onOpenBill,
   conflicts,
   attachMap,
@@ -361,8 +360,7 @@ export default function TodayPage({
   onClearMail?: () => void;
   /** Clear This Plan, the standing draft's decline, which lives in the day head's overflow (Dave 2026-10-05, locked). */
   onClearPlan?: () => void;
-  billLine?: BillLine; // bills due within 3 days, from billsLine (2026-08-09)
-  onPayBill?: () => void; // marks the SOONEST due bill paid, with undo
+  billLine?: {title:string;sub:string};
   onOpenBill?: () => void; // the bill card's body: the bill, or the list of them
   summary: DaySummary;
   todayEvents: EventItem[];
@@ -819,7 +817,7 @@ export default function TodayPage({
           <div className="pad-x" key={d.id}>
             <div className="row" {...(onOpenTask ? rowDoor(() => onOpenTask(d.id)) : {})}>
               <div className="task-check done" aria-hidden="true" />
-              <div className="row-grow"><div className="conn-name truncate">{titleCase(d.text)}</div></div>
+              <div className="row-grow"><div className="conn-name truncate">{titleCase(d.text)}</div>{d.next && <div className="sub">Done{(d.count ?? 0)>1 ? " × "+d.count : ""} · Next {d.next}</div>}</div>
             </div>
           </div>
         ))}
@@ -907,23 +905,7 @@ export default function TodayPage({
         icon={<DollarSign className="ic" />}
         tone="cat-fg-green"
         title={billLine.title}
-        // §AM (2026-09-26): one bill is two facts, the dot drawn by the
-        // stylesheet. The amount is a number with no state (white); the day
-        // takes the key's tone for its window (today or tomorrow is due,
-        // amber; later is a neutral date, small caps).
-        sub={billLine.due ? (
-          <div className="facts">
-            {billLine.amount && <span className="fact"><b>{billLine.amount}</b></span>}
-            <span className={"fact " + billLine.due.tone}>{billLine.due.text}</span>
-          </div>
-        ) : billLine.sub}
-        // A bill card with no button is the same dead end the old email line
-        // was: it tells him he owes money and stops. One tap marks it paid.
-        action={onPayBill ? { label: "Paid", onClick: onPayBill } : undefined}
-        // ROW-TAP (Dave 2026-09-15): the body opens the bill; paying is the
-        // swipe, and once the bill is due today or late it is also the one
-        // quiet word on the row (Dave 2026-10-05: no pill on a row).
-        due={!!billLine.due?.now}
+        sub={billLine.sub}
         onOpen={onOpenBill}
       />
     ) : null,

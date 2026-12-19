@@ -21,7 +21,7 @@ import type { TaskItem } from "../tasks/TasksService";
 import { onProfileName } from "../profile/profileName";
 import { greetingFor, longDate, shortDate } from "./greeting";
 import DaySheet from "./DaySheet";
-import { tomorrowISO, nowHHMM, daySummary, dayRing, todaysTasks, billsLine, dueBills, payTarget } from "./todayData";
+import { tomorrowISO, nowHHMM, daySummary, dayRing, todaysTasks } from "./todayData";
 import { eventsOnceOnToday, onceById } from "./onceOnToday";
 import PendingReviews from "../chat/PendingReviews";
 import TodayPage from "./TodayPage";
@@ -33,7 +33,7 @@ import { healthBrief } from "./healthBrief";
 import type { Workout } from "../gym/types";
 import type { MetricDef, MetricLog } from "../gym/metrics";
 import { ENTITY_MONEY_BILL, type Bill } from "../money/ledger/types";
-import { useMarkBillPaid } from "../money/useMarkBillPaid";
+import { Needs, Group, Away, timing } from "./Remodel";
 import { fileEmailBill, type FiledBill } from "../money/ledger/emailBill";
 import NoticeCard from "./NoticeCard";
 import ProblemRow, { type Problem } from "./ProblemRow";
@@ -893,7 +893,7 @@ export default function TodayFlow({
   const [daySheetOpen, setDaySheetOpen] = useState(false);
   // Mark Paid for a ledger bill from the bill card: the same door the Money
   // tab uses (confirm, or one tap with Undo), so the two cannot disagree.
-  const ledgerPay = useMarkBillPaid(reload);
+
 
   // WHAT THE TICK MOVED (dopamine layer, 2026-08-20). The strongest finding
   // in the motivation literature is Amabile's: nothing drives people like
@@ -4433,10 +4433,23 @@ export default function TodayFlow({
     });
   };
 
+  const moneyTiming = timing(ledgerBills,taskItems,today);
+  const lifeBrief = briefLife(goalList, projList, taskItems, samples, Date.now());
   return (
     <>
     <RowChipWordsContext.Provider value={rowChipWords}>
     {home ? <QuietHome key={userId} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
+      needs={limit=><Needs owner={userId} limit={limit} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={onOpenTask} hub={()=>home.visit("aihub")} more={home.full}/>}
+      briefing={<>
+        {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}>{moneyTiming.title} · {moneyTiming.sub}</button>}
+        <Group title="Goals" rows={lifeBrief.goals} open={onGoBigger ? id=>onGoBigger(id) : undefined}/>
+        <Group title="Projects" rows={lifeBrief.projects} open={onOpenProject}/>
+        <Group title="Health" rows={healthBrief(healthData.workouts,healthData.defs,healthData.logs,today)} open={gymCatId && onOpenEntity ? ()=>onOpenEntity("category",gymCatId) : undefined}/>
+      </>}
+      away={<>
+        <Group title="Checked work" rows={verifiedWork} open={()=>home.visit("aihub")}/>
+        <Away owner={userId} done={doneToday(taskItems,samples,dayStart,dayEnd)} open={onOpenTask}/>
+      </>}
       events={todayEvents} search={onSearch} profile={onProfile} event={onOpenEvent}
       problem={problems.length > 0 ? <ProblemRow problems={problems} /> : null} /> : <TodayPage
       pendingReviews={flagOn("chat_tools_v1") && onReviewChat ? <PendingReviews open={onReviewChat} /> : null}
@@ -4451,7 +4464,7 @@ export default function TodayFlow({
       tomorrowTasks={taskItems.filter((t) => !t.data.done && t.data.recurrence && t.data.recurrence !== "daily" && t.data.due === tmrw)}
       tomorrowDate={shortDate(new Date(tmrw + "T00:00:00"))}
       tasks={todaysTasks(taskItems, today, emailAsNormal)}
-      briefLife={briefLife(goalList, projList, taskItems, samples, Date.now())}
+      briefLife={lifeBrief}
       briefHealth={healthBrief(healthData.workouts, healthData.defs, healthData.logs, today)}
       onOpenHealth={gymCatId && onOpenEntity ? () => onOpenEntity("category", gymCatId) : undefined}
       doneToday={doneToday(taskItems, samples, dayStart, dayEnd)}
@@ -4525,25 +4538,8 @@ export default function TodayFlow({
           onClearAllChange={onMailClearChange}
         />
       )}
-      billLine={billsLine(taskItems, today, ledgerBills) ?? undefined}
-      // B5 (2026-09-04): bills.ts's own first rule is that autopay never
-      // says "paid" -- the app cannot know a payment cleared -- but this
-      // offered the button on whatever bill was soonest, autopay or not.
-      // The line above still shows an autopay bill (informational: "Set to
-      // autopay" is exactly what money's law wants said); payableBill()
-      // withholds only the false "Paid" affordance.
-      onPayBill={(() => {
-        const next = payTarget(taskItems, today, ledgerBills);
-        if (!next) return undefined;
-        return next.kind === "task" ? () => void onToggleTask(next.task.id) : () => ledgerPay.request(next.bill);
-      })()}
-      onOpenBill={(() => {
-        const due = dueBills(taskItems, today, ledgerBills);
-        const one = due.length === 1 ? due[0] : undefined;
-        if (one) return one.kind === "ledger" ? () => onOpenEntity?.("bill", one.id) : () => void onOpenTask(one.id);
-        // Several bills: legacy ones live in Tasks, ledger ones in Money.
-        return due.some((b) => b.kind === "ledger") && onOpenEntity ? () => onOpenEntity("bill", "") : onGoTasks;
-      })()}
+      billLine={moneyTiming}
+      onOpenBill={()=>onOpenEntity?.("bill","")}
       freshStart={offTrack ? () => setFreshOpen(true) : undefined}
       locked={blocked}
       onOpenEvent={onOpenEvent}
@@ -4732,7 +4728,7 @@ export default function TodayFlow({
       />
     )}
     {conflictSheet}
-    {ledgerPay.sheet}
+
     {eventSheet && (
       <EventSheet
         mode="edit"
