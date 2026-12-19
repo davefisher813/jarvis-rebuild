@@ -46,7 +46,7 @@ function selectionInside(el: HTMLElement | null): boolean {
   return !!sel.anchorNode && el.contains(sel.anchorNode);
 }
 
-const KIND_WORDS: Record<string, string> = { task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill" };
+const KIND_WORDS: Record<string, string> = { task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill", waiting: "Waiting", schedule: "Schedule" };
 const kindWord = (k: string) => KIND_WORDS[k] ?? "Record";
 
 export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdCheck }: {

@@ -62,7 +62,7 @@ Alfred walked every page of the live app and made the calls. His audit is the ba
 3. **Email triage.** LIVE: see the stage log. What needs him lands in Needs You, what HAiGEN handled in While You Were Away. Waiting and Notifications fold. The
    inbox stays reachable and stops being a workplace.
 4. **Notes into the Brain.** LIVE: see the stage log. Notes move into the Brain as memory, asked through the talk bar. Nothing is deleted.
-5. **Schedule as a view.** Opened from the Today strip; changes through the approval card; the month grid for looking.
+5. **Schedule as a view.** LIVE: see the stage log. Opened from the Today strip; changes through the approval card; the month grid for looking.
 6. **Health insights in the Briefing**, in words. The raw numbers stay one tap inside the module.
 7. **The map.** The menu sheet rebuilt small, the More page goes, Settings down to the six pages and one system page, the tab bar and
    Edit Tabs go, Email Sections goes.
@@ -144,4 +144,21 @@ Audit item 18: "Notes are memory. HAiGEN keeps them in the Brain and Dave asks t
   about X" answer the notes about it, each a link that opens the note (`chat/oneDoor.ts` `readNotes`, ahead of the general find).
 - Tests moved with the audit's words: the Brain row count (9), the Edit Tabs and More tests (Money stands in for Notes).
 - Not done: the library is its own screen reached from the Brain, not drawn inside the Brain's page.
+
+### Stage 5, Schedule as a view (2026-12-19)
+
+Audit item 15: "A view HAiGEN opens for him. The Today strip is the door, changes go through the approval card, the month grid is for
+looking."
+- **Changes go through the approval card.** "Move dinner with Marco to 8pm", "push the dentist to Thursday at 3", "cancel lunch with
+  Sam" are read at the talk bar (`chat/eventChange.ts`). The thread shows the exact change on the approval card ("Move Dinner with
+  Marco?", the old time, an arrow, the new one; the length is kept) and nothing is written until Approve. Approved, it moves or cancels
+  with a receipt line and an Undo that puts it back exactly. Not Now changes nothing and says so. A repeating event is not changed here:
+  the thread points at its sheet, where one day or the whole rule is chosen. Words that also name an open task keep the task lane.
+- **A view HAiGEN opens.** "Show my week", "open my calendar", "pull up my schedule" answer with the door to the view. What is on a day
+  is still answered in words by the deterministic answers. The Today strip's door to Schedule is as it was.
+- **The month grid is for looking.** Checked, not changed: a tap picks a day and shows its events; there is no create, drag or select
+  in Month.
+- Not done: the Schedule view's own editors (the event sheet, drag, the day's row actions) still save directly when Dave uses them by
+  hand. Only changes asked of HAiGEN go through the card. Whether his own taps should also ask first is his call, not made here. The
+  tab bar still carries Schedule until stage 7.
 

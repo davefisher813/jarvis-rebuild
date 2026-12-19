@@ -285,6 +285,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     if (kind === "task") { taskIntent.fire(targetId); goLife("tasks"); }
     else if (kind === "project") { projectIntent.fire(targetId); goLife("projects"); }
     else if (kind === "event") { eventIntent.fire(targetId); setActive("schedule"); }
+    // Schedule as a view (remodel stage 5, audit item 15): HAiGEN opens it when he asks for his week.
+    else if (kind === "schedule") { setActive("schedule"); }
     else if (kind === "goal") { goalIntent.fire(targetId); goLife("goals"); }
     else if (kind === "decision") {
       decisionIntent.fire(targetId);

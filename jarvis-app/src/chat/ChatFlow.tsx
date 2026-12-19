@@ -4,7 +4,7 @@ import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
 import { Sparkles } from "../shared/icons";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
-import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer, readWaiting, waitingAnswer, readNotes, notesAnswer } from "./oneDoor";
+import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer, readWaiting, waitingAnswer, readNotes, notesAnswer, readOpenSchedule, openScheduleAnswer } from "./oneDoor";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { briefLife } from "../today/stackLife";
 import { readSamples } from "../shared/timeSense";
@@ -52,6 +52,8 @@ import { answerQuestion, looksLikeQuestion, rewriteFollowUp, detectDecision, typ
 // already read -- a synchronous cache read, no network, no AI call.
 import { loadMailSnapshot } from "../messages/home";
 import { parseCommand, resolveTarget, type ChatCommand, type CommandTarget } from "./commands";
+import { readEventChange, landing, slotWords } from "./eventChange";
+import { lineCase } from "../shared/casing";
 import { smartPasteSave, undoSaved } from "../paste/smartPaste";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast } from "../shared/toast";
@@ -822,6 +824,59 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         }
 
         // 1. Commands, before any AI call (cost guard).
+        // SCHEDULE AS A VIEW (remodel stage 5, audit item 15: "changes go through the approval card"). A change to an event is put on
+        // an approval card first; nothing is written until it is approved. A task that matches the same words keeps the old lane.
+        const evChange = readEventChange(asked);
+        if (evChange) {
+          const today = todayISO();
+          const events = (await schedule.listEvents().catch(() => [])).filter((e) => e.data.date >= today);
+          const hit = resolveTarget(events.map((e) => ({ id: e.id, text: e.data.title })), evChange.query);
+          const taskCmd = parseCommand(asked);
+          const taskHit = taskCmd && taskCmd.kind !== "draft" ? resolveTarget((await tasksSvc.listTasks().catch(() => [])).filter((t) => !t.data.done).map((t) => ({ id: t.id, text: t.data.text })), taskCmd.query) : { kind: "none" as const };
+          if (hit.kind !== "none" && taskHit.kind === "none") {
+            logAnswered("action");
+            if (hit.kind === "choose") {
+              await say("jarvis", "Which One? · Say More of Its Name", { kind: "records", refs: hit.options.map((o) => ({ kind: "event", id: o.id, label: o.text })) });
+              return;
+            }
+            const ev = events.find((e) => e.id === hit.target.id)!;
+            const was = { ...ev.data };
+            const ref = [{ kind: "event", id: ev.id, label: was.title }];
+            if (was.recurrence) {
+              await say("jarvis", "It Repeats · Change It on Its Sheet", { kind: "records", refs: ref });
+              return;
+            }
+            if (evChange.kind === "cancel") {
+              const ok = await askFirst(lineCase(`Cancel ${was.title}?`), slotWords(was));
+              if (!ok) { await say("jarvis", "Not Cancelled · Nothing Changed", { kind: "records", refs: ref }); return; }
+              await schedule.deleteEvent(ev.id);
+              await say("jarvis", lineCase(`Cancelled ${was.title}`), { kind: "action" });
+              showToast({ message: lineCase(`Cancelled ${was.title}`), actionLabel: "Undo", onAction: () => { void schedule.recreateFrom(was, ev.id); } });
+              return;
+            }
+            const to = landing(was, evChange.when, today);
+            if (!to) {
+              await say("jarvis", "When To? · Nothing Changed", { kind: "records", refs: ref });
+              return;
+            }
+            const ok = await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} → ${slotWords(to)}`);
+            if (!ok) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
+            const moved = (to.date === was.date || await schedule.moveDay(ev.id, to.date))
+              && (to.start === was.start || await schedule.editTime(ev.id, to.start))
+              && (!to.end || to.end === was.end || await schedule.editEnd(ev.id, to.end));
+            if (!moved) {
+              await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref });
+              return;
+            }
+            await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`), { kind: "action", refs: ref });
+            showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
+              if (to.date !== was.date) await schedule.moveDay(ev.id, was.date);
+              if (to.start !== was.start) await schedule.editTime(ev.id, was.start);
+              if (was.end && to.end !== was.end) await schedule.editEnd(ev.id, was.end);
+            })(); } });
+            return;
+          }
+        }
         const cmd = parseCommand(asked);
         // UP-MIND-22: a draft resolves against PEOPLE, not against open
         // tasks, so it branches before the task chooser below.
@@ -882,6 +937,12 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           const a = biggerAnswer(bigger, bigger === "goals" ? rows.goals : rows.projects);
           logAnswered("records");
           await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+          return;
+        }
+        if (readOpenSchedule(asked)) {
+          const a = openScheduleAnswer();
+          logAnswered("records");
+          await say("jarvis", a.text, { kind: "records", refs: a.refs });
           return;
         }
         const notesAbout = readNotes(asked);

@@ -139,3 +139,11 @@ export function notesAnswer(notes: readonly NoteLike[], about: string): { text: 
     refs: sorted.slice(0, 12).map((n) => ({ kind: "note", id: n.id, label: n.data.title?.trim() || "Untitled" })),
   };
 }
+
+// SCHEDULE AS A VIEW (remodel stage 5, audit item 15: "A view HAiGEN opens for him"). "Show my week", "open my calendar": the answer
+// is the door to the view. What is on a day is answered by the deterministic answers (chat/answers.ts).
+export function readOpenSchedule(raw: string): boolean {
+  const q = raw.trim().toLowerCase().replace(/[?.!]+$/, "");
+  return /^(?:show|open|pull up|see)\s+(?:me\s+)?(?:my\s+|the\s+)?(?:week|calendar|schedule|month)$/.test(q);
+}
+export const openScheduleAnswer = (): { text: string; refs: Ref[] } => ({ text: "Your Schedule", refs: [{ kind: "schedule", id: "week", label: "Your Week, Month and Day" }] });
