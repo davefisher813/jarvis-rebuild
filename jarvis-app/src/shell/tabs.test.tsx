@@ -24,8 +24,8 @@ describe("EditTabsPage", () => {
   it("toggles a page in or out of the tab bar", () => {
     const onToggle = vi.fn();
     render(<EditTabsPage tabKeys={["today", "life", "schedule"]} onToggle={onToggle} onBack={() => {}} />);
-    fireEvent.click(screen.getByRole("switch", { name: "Notes" }));
-    expect(onToggle).toHaveBeenCalledWith("notes");
+    fireEvent.click(screen.getByRole("switch", { name: "Money" }));
+    expect(onToggle).toHaveBeenCalledWith("money");
   });
 
   it("locks the only remaining tab and blocks adding past the max", () => {
@@ -46,7 +46,8 @@ describe("EditTabsPage", () => {
 // the saved bar had four, so Email took the last slot and every other switch
 // locked with no word. The cap is real, so the page now says so.
 describe("EditTabsPage at the cap", () => {
-  const FULL = ["today", "life", "schedule", "brain", "notes"];
+  // Notes is not a tab since it moved into the Brain (remodel stage 4, audit item 18); Money stands in.
+  const FULL = ["today", "life", "schedule", "brain", "money"];
 
   it("has a cap, and one slot left lets exactly one more switch on", () => {
     expect(MAX_TABS).toBe(5);
@@ -73,8 +74,8 @@ describe("EditTabsPage at the cap", () => {
     expect(onToggle).not.toHaveBeenCalled();
     expect(seen).toEqual([TAB_CAP_MESSAGE, TAB_CAP_MESSAGE]);
     // A tab that is in the bar can still be turned off, and says nothing.
-    fireEvent.click(screen.getByRole("switch", { name: "Notes" }));
-    expect(onToggle).toHaveBeenCalledWith("notes");
+    fireEvent.click(screen.getByRole("switch", { name: "Money" }));
+    expect(onToggle).toHaveBeenCalledWith("money");
     stop();
   });
 
@@ -86,5 +87,17 @@ describe("EditTabsPage at the cap", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Today" }));
     expect(seen).toEqual([TAB_FLOOR_MESSAGE]);
     stop();
+  });
+});
+
+import { extrasFor, migrateTabs } from "./destinations";
+
+describe("Notes lives in the Brain (remodel stage 4, audit item 18: \"Nothing is deleted; it moves\")", () => {
+  it("is no tab, no More page and no Edit Tabs switch; a saved bar holding Notes holds the Brain", () => {
+    expect(extrasFor(["today", "life", "schedule"]).map((d) => d.key)).not.toContain("notes");
+    expect(migrateTabs(["today", "notes", "schedule"])).toEqual(["today", "brain", "schedule"]);
+    expect(migrateTabs(["today", "brain", "notes"])).toEqual(["today", "brain"]);
+    render(<EditTabsPage tabKeys={["today", "life", "schedule"]} onToggle={() => {}} onBack={() => {}} />);
+    expect(screen.queryByRole("switch", { name: "Notes" })).toBeNull();
   });
 });

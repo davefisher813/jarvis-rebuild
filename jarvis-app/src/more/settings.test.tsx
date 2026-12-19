@@ -87,8 +87,10 @@ describe("Settings", () => {
         </AuthProvider>
       </AppearanceProvider>,
     );
-    fireEvent.click(screen.getByText("Notes"));
-    expect(onOpen).toHaveBeenCalledWith("notes");
+    // Notes moved into the Brain (remodel stage 4, audit item 18), so it is not a More page; Money is.
+    expect(screen.queryByText("Notes")).toBeNull();
+    fireEvent.click(screen.getByText("Money"));
+    expect(onOpen).toHaveBeenCalledWith("money");
   });
 });
 

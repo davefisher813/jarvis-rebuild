@@ -18,6 +18,8 @@ export interface Destination {
   // wears the short one. Optional, because every other destination already
   // fits and giving them all a second label would be ceremony.
   tabLabel?: string;
+  /** A page that lives inside another now (the remodel's folds): still a route, never a tab, a More row or a menu door of its own. */
+  under?: string;
   Icon: LucideIcon;
 }
 
@@ -35,7 +37,9 @@ export const DESTINATIONS: Destination[] = [
   { key: "life", label: "Life", Icon: ListChecks },
   { key: "schedule", label: "Schedule", Icon: Calendar },
   { key: "brain", label: "Brain", Icon: Brain },
-  { key: "notes", label: "Notes", Icon: FileText },
+  // NOTES MOVES INTO THE BRAIN (remodel stage 4, Alfred's audit 2026-12-19, item 18: "Notes are memory. HAiGEN keeps them in the
+  // Brain and Dave asks the talk bar. Nothing is deleted; it moves."). Still the route a note opens on; its door is the Brain's Notes row.
+  { key: "notes", label: "Notes", Icon: FileText, under: "brain" },
   // Email is the envelope it wears on every other screen, and Chat is a speech bubble, so the dock's own four-point sparkle (Add
   // Anything) means one thing (2026-10-05, the round 2 review: Email drew a chat bubble and Chat drew the sparkle).
   { key: "messages", label: "Email", Icon: Mail },
@@ -55,7 +59,7 @@ export const destOf = (key: string): Destination | undefined =>
 
 // Given the chosen tab keys, return the destinations that fall into More.
 export function extrasFor(tabKeys: string[]): Destination[] {
-  return DESTINATIONS.filter((d) => !tabKeys.includes(d.key));
+  return DESTINATIONS.filter((d) => !d.under && !tabKeys.includes(d.key));
 }
 
 
@@ -75,6 +79,8 @@ const RETIRED: Record<string, string | null> = {
   // NOTIFICATIONS FOLDS IN (remodel stage 3, Alfred's audit 2026-12-19, item 20). Its rows (late and due tasks, today's events, a goal
   // at risk, the task that keeps sliding) are the stack's Needs You and The Briefing; a saved bar holding it drops it.
   notifications: null,
+  // Notes moved into the Brain (stage 4, audit item 18); a saved bar holding Notes holds the Brain in its place.
+  notes: "brain",
 };
 
 export function migrateTabs(saved: string[]): string[] {

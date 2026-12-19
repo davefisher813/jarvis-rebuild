@@ -61,7 +61,7 @@ Alfred walked every page of the live app and made the calls. His audit is the ba
    reports goals and projects in words. Then Tasks, Goals, Projects and Reminders fold, and Areas are rebuilt as how HAiGEN shows its work.
 3. **Email triage.** LIVE: see the stage log. What needs him lands in Needs You, what HAiGEN handled in While You Were Away. Waiting and Notifications fold. The
    inbox stays reachable and stops being a workplace.
-4. **Notes into the Brain.** Notes move into the Brain as memory, asked through the talk bar. Nothing is deleted.
+4. **Notes into the Brain.** LIVE: see the stage log. Notes move into the Brain as memory, asked through the talk bar. Nothing is deleted.
 5. **Schedule as a view.** Opened from the Today strip; changes through the approval card; the month grid for looking.
 6. **Health insights in the Briefing**, in words. The raw numbers stay one tap inside the module.
 7. **The map.** The menu sheet rebuilt small, the More page goes, Settings down to the six pages and one system page, the tab bar and
@@ -132,4 +132,16 @@ Audit items 16, 17 and 20.
 - Not done: While You Were Away does not yet show what HAiGEN handled in mail. Nothing records that today, and it is not invented. The
   inbox is still on the Email page under its head; it moves behind a door with stage 7's map. Resolved waiting records are reached only
   through a link or a search now, not a list. Offline, the Email Needs You band asks nothing and stays empty.
+
+### Stage 4, Notes into the Brain (2026-12-19)
+
+Audit item 18: "Notes are memory. HAiGEN keeps them in the Brain and Dave asks the talk bar. Nothing is deleted; it moves."
+- **Nothing is deleted.** Every note, its editor, its grouping and its writing chrome are as they were. The library keeps its route,
+  so every link to a note still opens it.
+- **It moves.** Notes is no longer a tab, a More page, an Edit Tabs switch or a menu door (`Destination.under`). The Brain's list has a
+  Notes row (the Brain's purple), which opens the library with a "Brain" return pill. A saved tab bar holding Notes holds the Brain.
+- **The talk bar asks for them.** "Show my notes" lists them newest first; "notes about X", "find my notes on X" and "what did I write
+  about X" answer the notes about it, each a link that opens the note (`chat/oneDoor.ts` `readNotes`, ahead of the general find).
+- Tests moved with the audit's words: the Brain row count (9), the Edit Tabs and More tests (Money stands in for Notes).
+- Not done: the library is its own screen reached from the Brain, not drawn inside the Brain's page.
 

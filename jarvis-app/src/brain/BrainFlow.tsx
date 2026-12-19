@@ -31,7 +31,7 @@ const DOC_TOPIC: Record<string, string> = {
 // The Brain tab. The hub is built. Contacts opens the one people list (the
 // Inner Circle / Adversarial rows were cut 2026-08-03); the doc rows open a
 // lightweight placeholder for now. "Your Categories" is populated live.
-export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBlockId, onRoutineBlockConsumed, personOpenId, personNonce, onPersonConsumed, decisionOpenId, decisionNonce, onDecisionConsumed, factOpenId, factNonce, onFactConsumed, onOpenNote, onOpenProject, onOpenMoney, onOpenEntity, autoOpenGym, gymNonce, onGymConsumed, healthLogKey, healthLogNonce, onHealthLogConsumed }: { openKey?: string;
+export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBlockId, onRoutineBlockConsumed, personOpenId, personNonce, onPersonConsumed, decisionOpenId, decisionNonce, onDecisionConsumed, factOpenId, factNonce, onFactConsumed, onOpenNote, onOpenNotes, onOpenProject, onOpenMoney, onOpenEntity, autoOpenGym, gymNonce, onGymConsumed, healthLogKey, healthLogNonce, onHealthLogConsumed }: { openKey?: string;
   // BRAIN-F-03 (2026-09-05): the nonce and the callback, the shape
   // shell/intents.ts describes. Without them openKey was read once in the
   // useState below, so a deep link that arrived while the Brain tab was
@@ -47,7 +47,7 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
   personOpenId?: string; personNonce?: number; onPersonConsumed?: () => void;
   decisionOpenId?: string; decisionNonce?: number; onDecisionConsumed?: () => void;
   factOpenId?: string; factNonce?: number; onFactConsumed?: () => void;
-  onOpenNote?: (id: string) => void; onOpenProject?: (id: string) => void; onOpenMoney?: () => void; onOpenEntity?: (kind: string, id: string) => void;
+  onOpenNote?: (id: string) => void; /** The Notes row: the notes library, which moved here (stage 4). */ onOpenNotes?: () => void; onOpenProject?: (id: string) => void; onOpenMoney?: () => void; onOpenEntity?: (kind: string, id: string) => void;
   autoOpenGym?: boolean; gymNonce?: number; onGymConsumed?: () => void;
   /** Push D: open the health area with this log (a ShortcutKey) already open. */
   healthLogKey?: string; healthLogNonce?: number; onHealthLogConsumed?: () => void } = {}) {
@@ -176,8 +176,15 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
     clearOrigin();
   };
 
+  // NOTES MOVED IN (remodel stage 4, audit item 18): the Notes row opens the notes library, which keeps its own route and its own
+  // writing chrome; the shell's return pill brings him back here.
+  useEffect(() => {
+    if (open && open.key === "notes" && onOpenNotes) { setOpen(null); onOpenNotes(); }
+  }, [open, onOpenNotes]);
+
   const detail = (() => {
     if (!open) return null;
+    if (open.key === "notes") return null;
     if (open.key === "knows") {
       return (
         <StrandsPage

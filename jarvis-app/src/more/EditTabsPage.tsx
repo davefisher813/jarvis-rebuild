@@ -38,7 +38,7 @@ export default function EditTabsPage({
       )}
       <Head label="In the Tab Bar" count={lineCase(`${tabKeys.length} of ${MAX_TABS} tabs`)} />
       <Card>
-        {DESTINATIONS.map(({ key, label, Icon }) => {
+        {DESTINATIONS.filter((d) => !d.under).map(({ key, label, Icon }) => {
           const on = tabKeys.includes(key);
           const locked = (on && tabKeys.length === 1) || (!on && atMax);
           // The same tile the Tab Order rows above wear, so a tab is the same mark in both lists (2026-10-05).

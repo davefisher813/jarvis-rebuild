@@ -114,3 +114,28 @@ export function waitingAnswer(items: readonly WaitingLike[]): { text: string; re
   const sorted = [...open].sort((a, b) => key(a).localeCompare(key(b)) || a.id.localeCompare(b.id));
   return { text: lineCase(`${open.length} waiting`), refs: sorted.slice(0, 12).map((w) => ({ kind: "waiting", id: w.id, label: w.data.title })) };
 }
+
+// NOTES MOVE INTO THE BRAIN (remodel stage 4, Alfred's audit 2026-12-19, item 18: "Notes are memory. HAiGEN keeps them in the Brain
+// and Dave asks the talk bar. Nothing is deleted; it moves."). The talk bar asks for them: every note, newest first, or the notes
+// about something. Read before the general find, so "find my notes about X" answers notes, not every kind.
+/** null: not a notes ask. "": the notes themselves. Otherwise the words they are about. */
+export function readNotes(raw: string): string | null {
+  const q = raw.trim().replace(/[?.!]+$/, "").replace(/’/g, "'");
+  if (/^(?:show|open|list)?\s*(?:me\s+)?(?:all\s+)?(?:of\s+)?my notes$/i.test(q)) return "";
+  const m = q.match(/^(?:(?:find|show|open|search)\s+(?:me\s+)?)?(?:my\s+|the\s+)?notes?\s+(?:about|on|for|from)\s+(.+)$/i)
+    ?? q.match(/^what did i (?:write|note|jot)(?: down)? (?:about|on) (.+)$/i);
+  const w = m?.[1]?.trim();
+  return w ? w : null;
+}
+
+type NoteLike = { id: string; serverTime?: number; data: { title?: string } };
+
+/** The notes, newest first (or the ones a search found), each a ref that opens it. */
+export function notesAnswer(notes: readonly NoteLike[], about: string): { text: string; refs: Ref[] } {
+  if (notes.length === 0) return { text: about ? lineCase(`No notes about "${about}"`) : "No Notes Yet", refs: [] };
+  const sorted = about ? [...notes] : [...notes].sort((a, b) => (b.serverTime ?? 0) - (a.serverTime ?? 0));
+  return {
+    text: lineCase(`${notes.length} ${notes.length === 1 ? "note" : "notes"}`),
+    refs: sorted.slice(0, 12).map((n) => ({ kind: "note", id: n.id, label: n.data.title?.trim() || "Untitled" })),
+  };
+}

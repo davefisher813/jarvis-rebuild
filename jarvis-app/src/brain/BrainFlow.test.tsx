@@ -431,3 +431,15 @@ describe("BrainFlow: scroll is per page, not per box", () => {
     } finally { document.body.removeChild(box); }
   });
 });
+
+// NOTES MOVED INTO THE BRAIN (remodel stage 4, Alfred's audit 2026-12-19, item 18: "Notes are memory. HAiGEN keeps them in the
+// Brain and Dave asks the talk bar. Nothing is deleted; it moves.")
+describe("the Brain's Notes row (remodel stage 4)", () => {
+  it("opens the notes library, and the hub stays where it was", async () => {
+    const onOpenNotes = vi.fn();
+    render(<NotesProvider userId="notes1"><BrainFlow onOpenNotes={onOpenNotes} /></NotesProvider>);
+    fireEvent.click(await screen.findByText("Notes"));
+    await waitFor(() => expect(onOpenNotes).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("What HAiGEN Knows")).toBeInTheDocument();
+  });
+});

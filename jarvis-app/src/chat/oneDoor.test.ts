@@ -81,3 +81,25 @@ describe("Waiting folds into the talk bar (remodel stage 3, audit item 17: \"Ema
     expect(waitingAnswer([w("d", "resolved")])).toEqual({ text: "Nothing You're Waiting On", refs: [] });
   });
 });
+
+import { readNotes, notesAnswer } from "./oneDoor";
+
+describe("Notes are asked for at the talk bar (remodel stage 4, audit item 18: \"Notes are memory ... Nothing is deleted; it moves\")", () => {
+  it("reads the notes asks, and leaves the rest to the other lanes", () => {
+    expect(readNotes("Show my notes")).toBe("");
+    expect(readNotes("my notes")).toBe("");
+    expect(readNotes("Notes about the roster?")).toBe("the roster");
+    expect(readNotes("find my notes on Calder")).toBe("Calder");
+    expect(readNotes("What did I write about Marco?")).toBe("Marco");
+    for (const q of ["Note to self buy milk", "find my keys", "notes", "What's due today?"]) expect(readNotes(q), q).toBeNull();
+  });
+
+  it("answers the notes newest first, each a link that opens it; says so plainly when there are none", () => {
+    const n = (id: string, t: number, title = "N " + id) => ({ id, serverTime: t, data: { title } });
+    const a = notesAnswer([n("a", 1), n("b", 3), n("c", 2, "  ")], "");
+    expect(a.text).toBe("3 Notes");
+    expect(a.refs.map((r) => [r.kind, r.id, r.label])).toEqual([["note", "b", "N b"], ["note", "c", "Untitled"], ["note", "a", "N a"]]);
+    expect(notesAnswer([], "")).toEqual({ text: "No Notes Yet", refs: [] });
+    expect(notesAnswer([], "roster").text).toBe('No Notes About "Roster"');
+  });
+});

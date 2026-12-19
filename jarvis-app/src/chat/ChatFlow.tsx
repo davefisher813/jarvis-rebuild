@@ -4,7 +4,7 @@ import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
 import { Sparkles } from "../shared/icons";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
-import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer, readWaiting, waitingAnswer } from "./oneDoor";
+import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer, readWaiting, waitingAnswer, readNotes, notesAnswer } from "./oneDoor";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { briefLife } from "../today/stackLife";
 import { readSamples } from "../shared/timeSense";
@@ -880,6 +880,16 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           const [t, g, pr] = await Promise.all([tasksSvc.listTasks().catch(none), goalsSvc.list().catch(none), projectsSvc.list().catch(none)]);
           const rows = briefLife(g, pr, t, readSamples(), Date.now(), 12);
           const a = biggerAnswer(bigger, bigger === "goals" ? rows.goals : rows.projects);
+          logAnswered("records");
+          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+          return;
+        }
+        const notesAbout = readNotes(asked);
+        if (notesAbout !== null) {
+          // Notes moved into the Brain (remodel stage 4, audit item 18); the talk bar asks for them.
+          const all = (await notes.listNotes().catch(() => [])) as unknown as Array<{ id: string; serverTime?: number; data: { title?: string } }>;
+          const hits = notesAbout ? runSearch(notesAbout, { tasks: [], events: [], notes: all as never[], people: [], projects: [], accounts: [], goals: [], categories: [], decisions: [], strands: [] }).notes.map((h) => all.find((n) => n.id === h.id)!).filter(Boolean) : all;
+          const a = notesAnswer(hits, notesAbout);
           logAnswered("records");
           await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
           return;

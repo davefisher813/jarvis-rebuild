@@ -12,7 +12,7 @@ goes. A law that pins a folded page moves in that stage with the audit's words b
 superseding the 2026-12-19 "four-tab bar stays" note. Stage 1 (one door) is live: the talk bar opens the conversation on every page,
 and `chat/oneDoor.ts` answers "what should I do now" and "search X" from the records. Stage 2 is live: the stack carries Life (every task due in Needs You, goals and
 projects in The Briefing, done work in While You Were Away); Life is Areas only (`life/areaWords.ts`), a task, project or goal link opens
-its one record over it, and the doors that opened a folded list ask the talk bar ("What's due today?", "What's late?", "How are my goals?"). Stage 3 is live: Email opens on Needs You (due waiting follow-ups, paused sends); the Waiting list and the Notifications page are gone ("What am I waiting on?" asks the talk bar).
+its one record over it, and the doors that opened a folded list ask the talk bar ("What's due today?", "What's late?", "How are my goals?"). Stage 3 is live: Email opens on Needs You (due waiting follow-ups, paused sends); the Waiting list and the Notifications page are gone ("What am I waiting on?" asks the talk bar). Stage 4 is live: Notes lives in the Brain (its row, a "Brain" return pill; `Destination.under` keeps it off tabs, More and menus) and "show my notes" / "notes about X" ask the talk bar.
 
 ## Quiet-5: every page wears the palette, not the old glass (Dave, 2026-12-18/19)
 

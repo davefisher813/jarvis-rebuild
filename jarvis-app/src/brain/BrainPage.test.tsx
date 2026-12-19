@@ -45,7 +45,7 @@ describe("BrainPage", () => {
   it("every row is a filled glyph in a meaningful tone, never the flat brand red or a flat grey; no category discs", () => {
     const { container } = render(<BrainPage onOpen={() => {}} categories={CATS} />);
     const glyphs = [...container.querySelectorAll(".lib-ico")];
-    expect(glyphs.length).toBe(8); // the static nav rows only
+    expect(glyphs.length).toBe(9); // the static nav rows only (Notes joined, remodel stage 4: "Notes are memory")
     expect(container.querySelectorAll(".lib-ico.lib-ico-brand").length).toBe(0);
     expect(container.querySelectorAll(".lib-ico.lib-disc").length).toBe(0);
     const tones = glyphs.map((g) => [...g.classList].find((c) => c.startsWith("cat-fg-") || c === "lib-ico-neutral"));
@@ -72,7 +72,7 @@ describe("BrainPage", () => {
   it("every nav row's name is the shared .lib-name with no inline size", () => {
     const { container } = render(<BrainPage onOpen={() => {}} categories={CATS} />);
     const names = [...container.querySelectorAll(".lib-row .lib-name")] as HTMLElement[];
-    expect(names.length).toBe(8);
+    expect(names.length).toBe(9); // Notes joined (stage 4)
     expect(names.every((n) => n.getAttribute("style") === null)).toBe(true);
   });
 

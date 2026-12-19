@@ -248,7 +248,7 @@ describe("Edit Tabs: a tab is the same mark in both lists, and the count says wh
   it("every toggle row carries its tab's glyph tile, and the head says N of the cap", () => {
     const { container } = render(<EditTabsPage tabKeys={["today", "life", "schedule"]} onToggle={() => {}} onBack={() => {}} />);
     const rows = [...container.querySelectorAll(".set-card .set-row")];
-    expect(rows.length).toBe(DESTINATIONS.length);
+    expect(rows.length).toBe(DESTINATIONS.filter((d) => !d.under).length); // a page moved inside another is not a tab (stage 4)
     for (const r of rows) expect(r.querySelector(".sec-ico svg"), norm(r.querySelector(".conn-name"))).not.toBeNull();
     expect(norm(container.querySelector(".sh2 .n"))).toBe(`3 of ${MAX_TABS} Tabs`);
   });

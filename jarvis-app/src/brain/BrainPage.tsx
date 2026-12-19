@@ -34,6 +34,8 @@ const NAV_ROWS: BrainRow[] = [
   // Insights (2026-08-25, the Life View): this month still open, the sealed
   // shelf, and the life layer. The key stays "month" so old deep links and
   // the report's arrival path keep working. One row, same flat-list law.
+  // NOTES (remodel stage 4, audit item 18: "Notes are memory ... Nothing is deleted; it moves"). The Brain's own memory, so its purple.
+  { key: "notes", name: "Notes", icon: filledIcon("notes"), color: "cat-fg-purple" },
   { key: "month", name: "Insights", icon: filledIcon("month"), color: "cat-fg-purple" },
   { key: "contacts", name: "Contacts", icon: filledIcon("contacts"), color: "cat-fg-teal" },
   { key: "decisions", name: "Decisions", icon: filledIcon("decisions"), color: "cat-fg-purple" },

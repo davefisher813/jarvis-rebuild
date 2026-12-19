@@ -149,7 +149,7 @@ export default function QuietHome({ doors, name, date, now, time, events, search
     {panel === "menu" && <OptionsSheet title="Your space" onClose={close} rows={[
       {key:"day",label:"Full Day",onClick:()=>{close();doors.full();}},
       {key:"focus",label:"What should I do now",onClick:()=>{close();doors.focus();}},
-      ...DESTINATIONS.filter(d=>d.key!=="today").map(d=>({key:d.key,label:d.label,onClick:()=>doors.visit(d.key)})),
+      ...DESTINATIONS.filter(d=>d.key!=="today"&&!d.under).map(d=>({key:d.key,label:d.label,onClick:()=>doors.visit(d.key)})),
       {key:"profile",label:"Account",onClick:profile},
       {key:"more",label:"More",onClick:()=>doors.visit("more")},
     ]} />}
