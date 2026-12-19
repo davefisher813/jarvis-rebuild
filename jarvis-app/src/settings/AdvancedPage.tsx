@@ -151,7 +151,9 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
       <Card>
         <Row label="Database" value={!readiness ? "Checking" : readiness.migration === "applied" ? "Migration 0044 Applied" : readiness.migration === "missing" ? "Migration 0044 Not Applied" : "Couldn't Check"} />
         {CAPTURE_KINDS.map((k) => <Row key={k} label={CAPTURE_LABEL[k]} value={readiness?.kinds[k].state === "ready" ? "Ready" : "Not Ready"} />)}
-        <Row label="Flags" value={flagLabels.join(", ")} />
+        {/* The flags are a list, so they wrap on the row's own line: as a value they squeezed the label to one letter a line (Alfred's
+            live check, 2026-12-19). */}
+        <Row label="Flags" meta={flagLabels.length ? flagLabels.join(", ") : undefined} value={flagLabels.length ? undefined : "None"} />
       </Card>
       </>)}
       <Head label="Data" />

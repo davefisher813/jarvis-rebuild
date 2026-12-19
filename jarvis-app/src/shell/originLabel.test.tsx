@@ -79,12 +79,14 @@ describe("a project opened from an area reached from Life", () => {
     }, { timeout: 8000 });
     fireEvent.click(row);
     const pill = await waitFor(() => {
-      const el = document.querySelector(".return-pill, .nav-back");
+      const el = document.querySelector(".nav-back");
       if (!el) throw new Error("no way back yet");
       return el;
     }, { timeout: 8000 });
-    // The project's own back claims the origin, so the shell's pill stands down: one way back, and it says Life.
+    // The project's own back says Life, never Brain; the shell's bottom pill is the way Home (Alfred's live check,
+    // 2026-12-19: "Every page gets the bottom back pill").
     expect(pill.textContent).not.toBe("Brain");
     expect(pill.textContent).toBe("Life");
+    expect(document.querySelector(".return-pill")?.textContent).toBe("Home");
   }, 40_000);
 });

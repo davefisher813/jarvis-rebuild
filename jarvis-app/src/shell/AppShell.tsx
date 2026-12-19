@@ -148,7 +148,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const jump = (run: () => void) => {
     const { key } = placeRef.current;
     const d = DESTINATIONS.find((x) => x.key === key);
-    setOrigin({ key, label: d?.label ?? (key === "more" ? "Settings" : "Back") });
+    // Home, every time (Alfred's live check, 2026-12-19: the pill read "Today" and "Home" by turns for the same way back).
+    setOrigin({ key, label: key === "today" ? "Home" : d?.label ?? (key === "more" ? "Settings" : "Back") });
     run();
   };
   const clearAllRef = useRef<() => void>(() => {});
@@ -177,6 +178,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const navBack = (): boolean => {
     const o = origin;
     if (!o) return false;
+    // Back to Home is Home: the same root the Home pill opens.
+    if (o.key === "today") { goHome(); return true; }
     setOrigin(null);
     clearAllRef.current();
     setActive(o.key);

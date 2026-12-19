@@ -126,16 +126,18 @@ describe("closing a modal never strands you", () => {
   it("the shell draws one way home while a jump is live", () => {
     const pill = read("shell/ReturnPill.tsx");
     expect(pill, "it reads the origin").toMatch(/useNavOrigin\(\)/);
-    // Remodel stage 7: with the tab bar gone, the same pill says Home where nothing jumped you, and a claim still stands it down.
-    expect(pill, "a claim stands it down").toMatch(/if \(nav\.claimed\) return null;/);
+    // Remodel stage 7: with the tab bar gone, the same pill says Home where nothing jumped you. Alfred's live check (2026-12-19):
+    // "Every page gets the bottom back pill." A claim no longer stands it down; the pill says Home while the page's own top
+    // control offers the way back to the origin.
+    expect(pill, "a claim turns it into Home").toMatch(/if \(nav\.claimed\) return home \? <BackPill className="return-pill" label="Home"/);
     expect(pill, "the origin first").toMatch(/if \(nav\.origin\) return <BackPill/);
     expect(SHELL, "the shell mounts it once, outside every flow").toMatch(/<ReturnPill home=\{home \? undefined : goHome\} \/>/);
   });
 
-  // TWO BACKS ON ONE SCREEN IS THE DRIFT THIS WHOLE PASS IS ABOUT. A page
-  // whose own control already offers the way home claims the origin, and the
-  // pill stands down for as long as that page is mounted.
-  it("a page that offers its own way home suppresses the pill", () => {
+  // TWO BACKS OFFERING THE SAME WAY IS THE DRIFT THIS WHOLE PASS IS ABOUT. A page
+  // whose own control already offers the way back to the origin claims it, and the
+  // pill says Home for as long as that page is mounted (Alfred, 2026-12-19: every page gets the bottom pill).
+  it("a page that offers its own way back claims the origin", () => {
     const helper = read("shell/navOrigin.tsx");
     expect(helper).toMatch(/return claim\(\);/);
     expect(SHELL, "and the claim is stable, or the effect claims in a loop")
@@ -193,7 +195,9 @@ describe("the page a jump opens offers the way back", () => {
   it("a page's own close still runs before the shell returns", () => {
     const helper = read("shell/navOrigin.tsx");
     const fn = helper.slice(helper.indexOf("export function useLeaveVia"));
-    expect(fn, "own() is called unconditionally").toMatch(/onBack: \(\) => \{ own\(\); nav\.back\(\); \}/);
+    // Alfred's live check (2026-12-19): a jump from Home is not claimed, so the shell's Home pill is the way there and this
+    // button keeps its own way; own() still runs first, every time.
+    expect(fn, "own() is called unconditionally").toMatch(/onBack: \(\) => \{ own\(\); if \(live\) nav\.back\(\); \}/);
     expect(read("tasks/screens/StartScreen.tsx"), "and the stop point is what it writes")
       .toMatch(/useLeaveVia\("All Tasks", \(\) => onBack\(suggestStopPoint\(text\)\)\)/);
   });

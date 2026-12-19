@@ -82,7 +82,7 @@ describe("Settings", () => {
       </AppearanceProvider>,
     );
     fireEvent.click(screen.getByText("System"));
-    fireEvent.click(await screen.findByText("About"));
+    fireEvent.click(await screen.findByText("About HAiGEN"));
     // The build line is plain text (issue 106 V5, 2026-10-13), so it is found by its words and not by a button role.
     const line = await screen.findByText(/^Build /);
     for (let i = 0; i < 5; i++) fireEvent.click(line);

@@ -37,6 +37,9 @@ function PageWithItsOwnBack() {
 }
 
 const TODAY: NavOrigin = { key: "today", label: "Today" };
+// A page's own back claims a jump from anywhere but Home (Alfred's live check, 2026-12-19: from Home, the shell's Home pill is
+// the way back, and every page gets it).
+const LIFE: NavOrigin = { key: "life", label: "Life" };
 
 describe("the way home", () => {
   it("is not drawn at all when nothing jumped you here", () => {
@@ -55,9 +58,9 @@ describe("the way home", () => {
 
   // TWO BACKS ON ONE SCREEN is the drift this whole pass is about.
   it("stands down where the page already offers it, and says the origin instead", () => {
-    render(<Harness origin={TODAY} page="own" />);
+    render(<Harness origin={LIFE} page="own" />);
     // One control, not two, and it wears the origin's name rather than "All Tasks".
-    expect(screen.getAllByText("Today")).toHaveLength(1);
+    expect(screen.getAllByText("Life")).toHaveLength(1);
     expect(screen.queryByText("All Tasks")).toBeNull();
     expect(document.querySelector(".return-pill")).toBeNull();
   });
@@ -71,18 +74,28 @@ describe("the way home", () => {
   // which is an infinite loop rather than churn. If this ever regresses the
   // test does not fail slowly, it hangs -- so it is pinned on the count.
   it("claims once, not once per render", () => {
-    const { rerender } = render(<Harness origin={TODAY} page="own" />);
-    for (let i = 0; i < 5; i++) rerender(<Harness origin={TODAY} page="own" />);
-    expect(screen.getAllByText("Today")).toHaveLength(1);
+    const { rerender } = render(<Harness origin={LIFE} page="own" />);
+    for (let i = 0; i < 5; i++) rerender(<Harness origin={LIFE} page="own" />);
+    expect(screen.getAllByText("Life")).toHaveLength(1);
     expect(document.querySelector(".return-pill")).toBeNull();
   });
 
   it("closes the page its own way before the shell returns", () => {
     closed.mockClear();
-    render(<Harness origin={TODAY} page="own" />);
-    fireEvent.click(screen.getByText("Today"));
+    render(<Harness origin={LIFE} page="own" />);
+    fireEvent.click(screen.getByText("Life"));
     expect(closed, "the stop point is written by this").toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("where")).toHaveTextContent("home");
+  });
+
+  it("a jump from Home is not claimed: the page keeps its own back and the shell's pill stays", () => {
+    closed.mockClear();
+    render(<Harness origin={TODAY} page="own" />);
+    expect(screen.getByText("All Tasks")).toBeInTheDocument();
+    expect(document.querySelector(".return-pill")).not.toBeNull();
+    fireEvent.click(screen.getByText("All Tasks"));
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("where")).not.toHaveTextContent("home");
   });
 
   // THE ROOT FIX (Alfred 2026-10-04, a stray "< Life" over a hub): a page the

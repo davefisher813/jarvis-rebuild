@@ -3,17 +3,21 @@ import BackupPage from "./BackupPage";
 import AdvancedPage from "./AdvancedPage";
 import { Card, Row } from "./kit";
 
-// ONE SYSTEM PAGE (remodel stage 7, Alfred's audit item 26: "Backup and Advanced fold into one system page."). Backup's sections
-// first (your data, account sync), then Advanced's (this device, the switches, the danger rows), then About at the foot. The two
-// pages' own code draws their sections, embedded, so nothing they do changed.
+// ONE SYSTEM PAGE (remodel stage 7, Alfred's audit item 26: "Backup and Advanced fold into one system page."). Three named
+// sections, in this order: Backup (your data, account sync), Advanced (this device, the switches, the danger rows), About.
+// Alfred's live check (2026-12-19) found the page drawn as one long run with neither word on it; each folded page now sits
+// under its own name. The two pages' own code draws their sections, embedded, so nothing they do changed.
 export default function SystemPage({ onBack, onLearningLab, onAbout }: { onBack: () => void; onLearningLab: () => void; onAbout: () => void }) {
   return (
     <div className="screen ruled">
       <LargeTitleNav title="System" back="Settings" onBack={onBack} />
+      <div className="sh2 sh2-quiet"><span className="t">Backup</span></div>
       <BackupPage onBack={onBack} embedded />
+      <div className="sh2 sh2-quiet"><span className="t">Advanced</span></div>
       <AdvancedPage onBack={onBack} onLearningLab={onLearningLab} embedded />
+      <div className="sh2 sh2-quiet"><span className="t">About</span></div>
       <div className="set-gap"><Card>
-        <Row label="About" onClick={onAbout} chev />
+        <Row label="About HAiGEN" onClick={onAbout} chev />
       </Card></div>
       <div className="screen-foot" />
     </div>

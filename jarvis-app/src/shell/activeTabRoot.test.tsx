@@ -35,8 +35,8 @@ describe("the way home is a new root", () => {
     const door = await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
     fireEvent.click(door);
     await waitFor(() => expect(screen.queryByText("What HAiGEN Knows", { selector: ".lib-name" })).toBeNull(), { timeout: 8000 });
-    // The jump came from the stack, so the pill names it.
-    expect(pill()?.textContent).toBe("Today");
+    // The jump came from the stack, and the stack is Home, every time (Alfred's live check, 2026-12-19).
+    expect(pill()?.textContent).toBe("Home");
     fireEvent.click(pill()!);
     await visit("Brain");
     await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
