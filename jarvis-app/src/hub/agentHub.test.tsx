@@ -137,6 +137,24 @@ describe("the Room", () => {
     expect(calls.filter((c) => c.fn === "room_post")[1]!.args).toEqual({ p_body: "Your turn", p_to: "c2" });
   });
 
+  it("stays current while open: a new message appears without leaving, and nothing is read once it closes", async () => {
+    const { client, calls } = rig();
+    const later: RoomMessage = { id: "m3", from: "Alfred", from_kind: "agent", from_connection: "c2", to: "everyone", to_connection: null, to_name: null, work_item_id: null, body: "Keys are moving", at: at(9) };
+    let live = room;
+    const polled: RpcClient = { rpc: async (fn, args) => fn === "agent_hub_overview" ? (calls.push({ fn, args: args ?? {} }), { data: { ...hub, room: live }, error: null }) : client.rpc(fn, args) };
+    n += 1;
+    render(<NotesProvider userId={`hub-${n}-${Date.now()}`}><HubFlow onBack={() => {}} client={polled} roomPollMs={40} /></NotesProvider>);
+    fireEvent.click(await screen.findByText(ROOM_WORDS.row));
+    await screen.findByText("Morning, all of you");
+    live = [...room, later];
+    expect(await screen.findByText("Keys are moving", {}, { timeout: 2000 })).toBeInTheDocument();
+    fireEvent.click(screen.getByText("AI Hub"));
+    await screen.findByText(ROOM_WORDS.row);
+    const after = calls.filter((c) => c.fn === "agent_hub_overview").length;
+    await new Promise((r) => setTimeout(r, 200));
+    expect(calls.filter((c) => c.fn === "agent_hub_overview").length).toBe(after);
+  });
+
   it("before the hub answers, its row says when it opens and the thread does not open", async () => {
     const { client } = rig(false);
     mount(client);

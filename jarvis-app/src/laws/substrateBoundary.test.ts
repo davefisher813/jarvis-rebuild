@@ -212,7 +212,10 @@ describe("SUBSTRATE law 5: the Email module runs with AI off", () => {
     // the server's 30 seconds and asks the server what became of the command. It exists only while that screen is open, is
     // started by the person's own Send tap, and stops the moment the command settles, comes back, or the screen closes.
     // It is a view of a server-side hold, not background work: the hold itself runs with the page closed.
-    const ALLOWED_INTERVALS = new Set(["email/useHeldSend.ts"]);
+    // The hub (Alfred, 19 Dec, on Dave's standing orders): the open Room reads the server's room again every 15 seconds. The same shape as
+    // the held send: it exists only while the Room is on screen, visible and online, it only reads (no AI, no write), and it stops the
+    // moment the Room closes, hides or goes offline. A view of server state, not background work.
+    const ALLOWED_INTERVALS = new Set(["email/useHeldSend.ts", "hub/useRoomRefresh.ts"]);
     const bad: string[] = [];
     for (const f of MANUAL) {
       const src = read(f);

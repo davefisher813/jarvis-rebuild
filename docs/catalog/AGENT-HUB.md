@@ -53,6 +53,8 @@ Built on the agent layer (Phases 1 to 4, migrations 0074 to 0077). Migration 007
 8. **The Room is words, never a change.** A message changes no record. He writes to everyone or to one assistant (the "To"
    control over the composer). An assistant writes to everyone, to Dave, or to another assistant by name. Messages are
    append-only; nothing is edited or deleted.
+   While the Room is open, visible and online it reads itself again every 15 seconds, and once when the screen comes back
+   into view (`hub/useRoomRefresh.ts`); a failed read keeps what is shown. It is not a live push.
 9. **Dave's balance rule holds.** The Room and the tiers live on the Hub, one of the four places. Needs You does not show a late
    check-in: it is not one of the four places, and a late check-in is a fact about an assistant, not a failure of his work.
    If a late assistant ever means a consequential failure (work he is waiting on), that is the Phase 4 stage failure, which

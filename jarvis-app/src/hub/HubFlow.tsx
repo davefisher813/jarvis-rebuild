@@ -32,6 +32,7 @@ import QuestionSheet from "./QuestionSheet";
 import RequestSheet from "./RequestSheet";
 import StageSheet from "./StageSheet";
 import RoomScreen from "./RoomScreen";
+import { ROOM_POLL_MS, useRoomRefresh } from "./useRoomRefresh";
 import { agentHub, type AgentHub } from "./hubClient";
 import { ROOM_WORDS } from "./hubWords";
 import { useAgentRequests } from "../chat/tools/useChatTools";
@@ -53,13 +54,15 @@ type Screen =
 export const OFFLINE_LINE = "Offline · Showing Saved Data";
 export const REFRESH_FAILED = "Couldn't Refresh · Showing Saved Data";
 
-export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: given, initialTab = "agents" }: {
+export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: given, initialTab = "agents", roomPollMs = ROOM_POLL_MS }: {
   onBack: () => void;
   onOpenEntity?: (kind: string, id: string) => void;
   onOpenEmail?: () => void;
   /** The session's client. A test passes a fake; undefined means the app's. */
   client?: RpcClient | null;
   initialTab?: HubTab;
+  /** How often the open Room reads itself again. A test passes a short one. */
+  roomPollMs?: number;
 }) {
   const client: RpcClient | null = given === undefined ? supabase : given;
   const [tab, setTab] = useState<HubTab>(initialTab);
@@ -104,6 +107,9 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     setRefreshKey((k) => k + 1);
   }, [client]);
   useEffect(() => { void load(true); }, [load]);
+
+  // The open Room stays current (useRoomRefresh): only while it is on screen, visible and online.
+  useRoomRefresh(client, screen.kind === "room", offline, setHub, roomPollMs);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
