@@ -264,6 +264,26 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
       const r = await deps.rpc("continuity_question_applied", { p_owner: owner, p_connection: conn, p_question: p.question_id });
       return answer(r, cid);
     }
+    // Phase 3 (migration 0076): execution, never unattended. The capability and the mode were checked above (a request is a proposal).
+    case "preflight": {
+      const r = await deps.rpc("continuity_preflight", { p_owner: owner, p_connection: conn, p_operation: p.operation, p_work: p.work_id ?? null });
+      return answer(r, cid);
+    }
+    case "request": {
+      const r = await deps.rpc("continuity_request", {
+        p_owner: owner, p_connection: conn,
+        p_request: { request_id: p.request_id, operation: p.operation, payload: p.payload, ...(p.work_item_id ? { work_item_id: p.work_item_id } : {}), ...(p.reason ? { reason: p.reason } : {}) },
+      });
+      return answer(r, cid, 202);
+    }
+    case "request.status": {
+      const r = await deps.rpc("continuity_request_status", { p_owner: owner, p_connection: conn, p_request_id: p.request_id });
+      return answer(r, cid);
+    }
+    case "request.withdraw": {
+      const r = await deps.rpc("continuity_request_withdraw", { p_owner: owner, p_connection: conn, p_request_id: p.request_id });
+      return answer(r, cid);
+    }
     case "connection.revoke":
       // A person revokes, from JARVIS, signed in as themselves. An agent
       // cannot revoke itself or anyone else through this door.
@@ -279,6 +299,8 @@ function operationOf(method: AgentMethod, surface: unknown): Operation | null {
     // An app proposes; it never commits (family/README.md: Dave's input always wins).
     case "record.push": return "propose";
     case "draft.submit": return "write_inert_draft";
+    // An agent's request for a change is a proposal: it needs the propose capability and a mode above read only, and his card.
+    case "request": return "propose";
     default: return null;
   }
 }

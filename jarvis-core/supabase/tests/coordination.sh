@@ -28,7 +28,7 @@ check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected 
 
 echo "-- forward: stub, chain, fixtures; rollback 0075 gives 0074 back; forward twice"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 007[6-9]_*|00[89]*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 q -f "$here/../rollback/0075_agent_coordination_down.sql" >/dev/null
 check "rollback removes the three tables" 0 "$(q -c "select count(*) from pg_class where relname in ('work_claim','work_handoff','work_question')")"

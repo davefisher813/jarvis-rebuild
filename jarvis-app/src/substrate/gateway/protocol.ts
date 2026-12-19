@@ -23,6 +23,9 @@ export const AGENT_METHODS = [
   // Phase 2: coordination (migration 0075, Astra's build order step 2). A claim is a ten-minute lease, renewed by claiming again;
   // a handoff is done only when the receiver accepts; a question goes to one decision maker and is answered once.
   "claim", "release", "handoff.offer", "handoff.accept", "handoff.decline", "ask", "answer", "question.applied",
+  // Phase 3: execution (migration 0076). Dave, 18 Dec: "Keep unattended remote execution off." An agent never writes: it asks for one
+  // change from a closed menu, under an operation id it keeps, and the change is made only after his tap on a card carrying the payload.
+  "preflight", "request", "request.status", "request.withdraw",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -288,6 +291,48 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
   },
   answer: { type: "object", fields: { question_id: uuid, answer_key: { type: "string", min: 1, max: 40, pattern: /^[a-z0-9_-]+$/ }, words: text(2000) }, optional: ["words"] },
   "question.applied": { type: "object", fields: { question_id: uuid } },
+  preflight: { type: "object", fields: { operation: { type: "string", min: 1, max: 64 }, work_id: uuid }, optional: ["work_id"] },
+  request: {
+    type: "object",
+    fields: {
+      request_id: { type: "string", min: 1, max: 128 },
+      work_item_id: uuid,
+      reason: text(1000),
+      operation: { type: "string", enum: ["task.create", "task.update", "decision.capture"] },
+      payload: {
+        type: "union",
+        of: [
+          // task.create
+          { type: "object", fields: { text: text(500), due: { type: "string", pattern: /^\d{4}-\d{2}-\d{2}$/ }, priority: { type: "string", enum: ["high", "medium", "low"] } }, optional: ["due", "priority"] },
+          // task.update: the task as the agent saw it, and the change
+          {
+            type: "object",
+            fields: {
+              task_id: uuid,
+              basis: {
+                type: "object",
+                fields: { text: text(500), due: { type: "union", of: [{ type: "null" }, { type: "string", pattern: /^\d{4}-\d{2}-\d{2}$/ }] }, priority: { type: "union", of: [{ type: "null" }, { type: "string", enum: ["high", "medium", "low"] }] }, done: { type: "boolean" } },
+                optional: ["due", "priority", "done"],
+              },
+              change: {
+                type: "object",
+                fields: {
+                  text: text(500), due: { type: "union", of: [{ type: "null" }, { type: "string", pattern: /^\d{4}-\d{2}-\d{2}$/ }] },
+                  priority: { type: "union", of: [{ type: "null" }, { type: "string", enum: ["high", "medium", "low"] }] }, done: { type: "boolean" },
+                },
+                optional: ["text", "due", "priority", "done"],
+              },
+            },
+          },
+          // decision.capture
+          { type: "object", fields: { decision: text(500), why: text(1000), ruled_out: text(500) }, optional: ["why", "ruled_out"] },
+        ],
+      },
+    },
+    optional: ["work_item_id", "reason"],
+  },
+  "request.status": { type: "object", fields: { request_id: { type: "string", min: 1, max: 128 } } },
+  "request.withdraw": { type: "object", fields: { request_id: { type: "string", min: 1, max: 128 } } },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },
 };
