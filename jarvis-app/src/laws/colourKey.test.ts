@@ -1,3 +1,4 @@
+import { variants } from "../../tools/approvedPalettes";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
@@ -73,22 +74,17 @@ describe("LAW §AM: the colour key", () => {
   });
 
   // -------------------------------------------------------------------------
-  // AMENDED 2026-12-17 (Dave, P1 wrap-up ruling 8, "Mono, his catalog pick (tone:action, #101010 / #FFFFFF)"): "Tap this" is no longer a red.
-  // The action colour is WHITE in dark and #101010 in light; the red that is left is the system red (Late, destructive, an error).
-  // Every rule below still holds as written, because it reads the tap TOKENS by name and the tokens kept their names: a fact still
-  // may not wear the tap colour, because it still promises a tap that is not there. Only the value moved, and this pin records it.
-  // -------------------------------------------------------------------------
-  it("Tap this is Mono: --tint is white in dark and #101010 in light, and no tap token is a red any more", () => {
-    const ds = read("src/styles/jarvis-design-system.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  it("tappable text follows the selected text-safe link role", () => {
+    for (const {declarations} of variants) {
+      expect(declarations["--tint"]).toBe("var(--hg-link)");
+      expect(declarations["--accent-tx"]).toBe("var(--hg-link)");
+      expect(declarations["--accent-fill"]).toBe("var(--hg-action)");
+    }
+    expect(read("src/styles/haigen-kit.css")).toContain("--on-light-red: var(--hg-link)");
+    const ds = read("src/styles/jarvis-design-system.css");
     const dark = /\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/.exec(ds)![1]!;
-    const light = /\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/.exec(ds)![1]!;
-    const val = (b: string, name: string) => new RegExp("(?:^|[;\\s])" + name + ":\\s*([^;]+);").exec(b)?.[1]?.trim().toUpperCase();
-    expect(val(dark, "--tint"), "dark: tone:action").toBe("#FFFFFF");
-    expect(val(light, "--tint"), "light: tone:action").toBe("#101010");
-    expect(val(light, "--accent-tx"), "light: the action as words").toBe("#101010");
-    expect(read("src/styles/components.css")).toMatch(/--on-light-red:\s*#101010/i);
     // the late red stays red: it is the one red that means something
-    expect(val(dark, "--sys-red")).toBe("#FF453A");
+    expect(dark).toContain("--sys-red: #FF453A;");
   });
 
   // -------------------------------------------------------------------------

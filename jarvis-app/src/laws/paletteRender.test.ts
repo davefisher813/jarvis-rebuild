@@ -1,0 +1,61 @@
+import { readFileSync } from "node:fs";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { hex2rgb } from "../../tools/paletteCss";
+import { variants } from "../../tools/approvedPalettes";
+
+// Source tests alone cannot see a later glass or sheet selector winning the cascade.
+// Read the real import order, then exercise the same DOM across all eight transitions.
+const read = (path: string) => readFileSync(path, "utf8");
+const sheets = Array.from(read("src/main.tsx").matchAll(/import ["']\.\/(styles\/[^"']+\.css)["']/g), m => m[1]!);
+let browser: Browser;
+let page: Page;
+beforeAll(async () => {
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.setContent(`<main class="screen ruled">
+    <div class="pagehead"><h1 class="pagehead-title">Client</h1></div>
+    <div class="card"><button class="btn btn-primary">Review</button><button class="btn btn-secondary">Cancel</button></div>
+    <div class="voice-bar"><button class="voice-mic">Speak</button></div>
+    <div class="quietHome"><div class="approval"><button class="action main">Review</button></div><span class="who ai">HAiGEN</span></div>
+    <span class="rest-bar"><span class="rest-bar-fill">Rest</span></span>
+    <span class="sbs-cell is-changed">6</span>
+    <div class="tab-bar"><button class="tab active">Today</button></div>
+    <div class="sheet-scrim"><div class="card">Sheet</div></div>
+  </main>`);
+  for (const sheet of sheets) await page.addStyleTag({ content: read("src/" + sheet) });
+  await page.addStyleTag({ content: "* { transition: none !important; animation: none !important }" });
+}, 30000);
+afterAll(async () => { await browser?.close(); });
+
+for (const { id, name, mode, m, declarations } of variants) {
+  it(name + " renders the approved roles across shared surfaces", async () => {
+    const checks: Record<string, string[]> = {
+      body: [m.Canvas, m.Ink], ".pagehead-title": [m["Quiet button"]],
+      ".card": [m.Card], ".sheet-scrim > .card": [m.Card], ".tab-bar": [m.Card],
+      ".btn-primary": [m.Action, m["On action"]], ".btn-secondary": [m["Quiet button"], m.Ink],
+      ".quietHome": [m.Canvas,m.Ink], ".approval": [m.Card], ".action.main": [m.Action,m["On action"]],
+      ".voice-bar": [m.Card], ".voice-mic": [m.Action,m["On action"]],
+      ".rest-bar-fill": [m.Action], ".sbs-cell.is-changed": [m.Action,m["On action"]],
+    };
+    const rendered = await page.evaluate(({id,mode,selectors}) => {
+      document.documentElement.dataset.theme = mode;
+      document.documentElement.dataset.palette = id;
+      const read = (s: string) => getComputedStyle(document.querySelector(s)!);
+      return {
+        pairs: selectors.map(s => [read(s).backgroundColor,read(s).color]),
+        signal: read(".who.ai").color, titlePadding: read(".pagehead-title").paddingLeft,
+        titleRadius: read(".pagehead-title").borderRadius,
+        late: read("body").getPropertyValue("--sys-red-on-sheet").trim(),
+      };
+    }, {id,mode,selectors:Object.keys(checks)});
+    const rgb = (hex: string) => "rgb(" + hex2rgb(hex).join(", ") + ")";
+    Object.entries(checks).forEach(([selector,values],i) => {
+      expect.soft(rendered.pairs[i]?.slice(0,values.length), selector).toEqual(values.map(rgb));
+    });
+    expect(rendered.signal).toBe(rgb(declarations["--hg-signal-text"] === "var(--hg-ink)" ? m.Ink : m.Signal));
+    expect(rendered.titlePadding).toBe("16px");
+    expect(rendered.titleRadius).toBe("16px");
+    if (mode === "dark" && id === "glacier") expect(rendered.late).toBe("#FF958D");
+  });
+}

@@ -13,7 +13,7 @@
    It is drawn once, on the kit's one page header (.pagehead, shared/PageHeader.tsx), so every page that uses the kit header has it. */
 
 html[data-theme][data-palette] {
-  --on-light-red: var(--hg-action);
+  --on-light-red: var(--hg-link);
   --role-done: var(--hg-ink);
   --fam-shared: var(--hg-ink);
   --fam-shared-wash: var(--hg-quiet);
@@ -125,7 +125,7 @@ html[data-theme][data-palette] .hdr-search { background: var(--hg-quiet); box-sh
 /* e · Next action: "one current step and a count. Expand to see the full sequence." */
 .hg-steps-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin: var(--s-2) 0 var(--s-1);
   font-size: calc(12px * var(--type-scale)); color: var(--hg-secondary); }
-.hg-steps-toggle { min-height: 44px; border: 0; background: none; padding: 0; color: var(--hg-action); font-size: calc(12px * var(--type-scale));
+.hg-steps-toggle { min-height: 44px; border: 0; background: none; padding: 0; color: var(--hg-link); font-size: calc(12px * var(--type-scale));
   font-weight: var(--w-medium); }
 .hg-steps-rest { margin: var(--s-1) 0 0; padding: 0 0 0 var(--s-4); color: var(--hg-secondary); font-size: var(--t-sub); display: grid; gap: var(--s-1); }
 
@@ -140,7 +140,7 @@ html[data-theme][data-palette] .hdr-search { background: var(--hg-quiet); box-sh
 .hg-evidence { margin-top: 8px; }
 .hg-evidence-q { margin: 0; padding: var(--s-0h) 0 var(--s-0h) var(--s-2h); border-left: 3px solid var(--hg-border); color: var(--hg-ink); font-size: var(--t-sub); }
 .hg-evidence-src { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none;
-  color: var(--hg-action); font-size: calc(12px * var(--type-scale)); text-decoration: underline; text-underline-offset: 3px; }
+  color: var(--hg-link); font-size: calc(12px * var(--type-scale)); text-decoration: underline; text-underline-offset: 3px; }
 
 /* h · By freedom: "Show Free first, then Ask me and Never. Expand the exact account and actions in each." */
 .hg-freedom { display: grid; gap: var(--s-2); }
@@ -160,7 +160,7 @@ html[data-theme][data-palette] .hdr-search { background: var(--hg-quiet); box-sh
 .hg-hold-k { font-size: calc(10px * var(--type-scale)); letter-spacing: 0.08em; text-transform: uppercase; font-weight: var(--w-medium); color: var(--hg-ink); }
 .hg-hold-what { margin-top: var(--s-1); color: var(--hg-ink); font-size: var(--t-body); }
 .hg-hold-when { margin-top: var(--s-0h); color: var(--hg-secondary); font-size: var(--t-sub); }
-.hg-hold-open { min-height: 44px; padding: 0; border: 0; background: none; color: var(--hg-action); text-decoration: underline; text-underline-offset: 3px; font-size: var(--t-sub); }
+.hg-hold-open { min-height: 44px; padding: 0; border: 0; background: none; color: var(--hg-link); text-decoration: underline; text-underline-offset: 3px; font-size: var(--t-sub); }
 
 /* j · Decision first: "the unresolved item above a compact list of up to 3 changes." */
 .hg-brief { display: grid; gap: var(--s-4); }
@@ -177,7 +177,7 @@ html[data-theme][data-palette] .hdr-search { background: var(--hg-quiet); box-sh
 .hg-brief-title { font-size: var(--t-body); font-weight: var(--w-medium); color: var(--hg-ink); }
 .hg-brief-decision .actions { margin-top: 12px; }
 .hg-freedom-more { margin-top: var(--s-4); }
-.hg-choose-more { order: 9; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--hg-border); background: none; color: var(--hg-action); font-size: var(--t-sub); }
+.hg-choose-more { order: 9; width: 100%; min-height: 44px; border: 0; border-top: 1px solid var(--hg-border); background: none; color: var(--hg-link); font-size: var(--t-sub); }
 .hg-choose { display: flex; flex-direction: column; }
 .hg-brief-text { min-width: 0; }
 .hg-freedom-name { min-width: 0; }
@@ -220,3 +220,15 @@ html[data-theme][data-palette] .rest-more .pill-act { align-self: auto; max-widt
 .sbs-cell.is-warm, .sbs-cell.is-drop { color: var(--hg-secondary); border-style: dashed; }
 .sbs-skipped { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 44px; }
 .sbs-skip { flex: none; color: var(--hg-secondary); font-size: var(--t-sub); }
+
+/* Glacier has identical light canvas and quiet colors. Keep the fill and use the approved border to show its edge. */
+html[data-palette="glacier"][data-theme="light"] :is(.pill-act:not(.pill-go), .btn-secondary, .back-pill, .quiet-action, .hdr-add, .hdr-opts, .pagehead-row, .pagehead > .pagehead-title) {
+  box-shadow: inset 0 0 0 1px var(--hg-border);
+}
+/* The deeper Glacier sheet needs the existing raised danger ink for late labels. */
+html[data-palette="glacier"][data-theme="dark"] {
+  --danger-tx-raised: #FF958D;
+  --sys-red: var(--danger-tx-raised);
+  --sys-red-on-sheet: var(--danger-tx-raised);
+  --danger-tx: var(--danger-tx-raised);
+}
