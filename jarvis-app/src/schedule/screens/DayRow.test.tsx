@@ -55,12 +55,16 @@ describe("DayRow quick actions", () => {
     expect(screen.getByRole("button", { name: "Move to Tomorrow" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "+15 Min" }));
+    expect(onShift).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onShift).toHaveBeenCalledWith(15);
   });
 
   it("the swipe's rail still fires a forward shift", () => {
     const { onShift } = render1();
     fireEvent.click(screen.getByText("+15m"));
+    expect(onShift).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onShift).toHaveBeenCalledWith(15);
   });
 
@@ -100,12 +104,16 @@ describe("DayRow quick actions", () => {
     fireEvent.change(screen.getByLabelText("New time"), { target: { value: "09:45" } });
     expect(onMoveTo, "a draft: nothing is written until Move").not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Move"));
+    expect(onMoveTo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onMoveTo).toHaveBeenCalledWith("09:45");
   });
 
   it("reaches Tomorrow the same way", () => {
     const { onPushTomorrow } = render1();
     fireEvent.click(screen.getByText("Tomorrow"));
+    expect(onPushTomorrow).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onPushTomorrow).toHaveBeenCalled();
   });
 
@@ -120,10 +128,14 @@ describe("DayRow quick actions", () => {
   it("LAW: a repeating event is movable, and offers Skip Today instead of Tomorrow", () => {
     const { onShift, onSkipToday } = render1({ recurrence: "weekly" });
     fireEvent.click(screen.getByText("+15m"));
+    expect(onShift).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onShift).toHaveBeenCalledWith(15);
     // Tomorrow would move the whole series' anchor; skipping one day cannot.
     expect(screen.queryByText("Tomorrow")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("Skip Today"));
+    expect(onSkipToday).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSkipToday).toHaveBeenCalled();
   });
 
@@ -153,6 +165,8 @@ describe("DayRow quick actions", () => {
     expect(onOpen).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("New time"), { target: { value: "14:30" } });
     fireEvent.click(screen.getByText("Move"));
+    expect(onMoveTo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onMoveTo).toHaveBeenCalledWith("14:30");
   });
 });
@@ -204,6 +218,8 @@ describe("DayRow resize", () => {
     expect(screen.getByText("How Long")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Client Call: 45 minutes"));
     fireEvent.click(screen.getByText("Move"));
+    expect(onSetEnd).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSetEnd).toHaveBeenCalledWith("10:45");
     expect(onMoveTo).not.toHaveBeenCalled();
   });
@@ -222,6 +238,8 @@ describe("DayRow resize", () => {
     const { onSetEnd, onOpen } = withEnd();
     fireEvent.click(screen.getByLabelText("Change length, currently 60 minutes"));
     fireEvent.click(screen.getByLabelText("Client Call: 90 minutes"));
+    expect(onSetEnd).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSetEnd).toHaveBeenCalledWith("11:30");
     expect(onOpen).not.toHaveBeenCalled();
   });
@@ -238,6 +256,8 @@ describe("DayRow resize", () => {
     const { onSetEnd } = withEnd({}, { start: "23:00", end: "23:30" });
     fireEvent.click(screen.getByLabelText(/Change length/));
     fireEvent.click(screen.getByLabelText("Client Call: 120 minutes"));
+    expect(onSetEnd).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSetEnd).toHaveBeenCalledWith("23:59");
   });
 });
@@ -305,6 +325,8 @@ describe("the Change Time sheet (schedule audit 2026-10-01)", () => {
     fireEvent.click(screen.getByText("\u221215m"));
     expect(onMoveTo).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Move"));
+    expect(onMoveTo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onMoveTo).toHaveBeenCalledTimes(1);
     expect(onMoveTo).toHaveBeenCalledWith("10:15");
   });
@@ -314,6 +336,8 @@ describe("the Change Time sheet (schedule audit 2026-10-01)", () => {
     fireEvent.click(screen.getByText("+30m"));
     fireEvent.click(screen.getByLabelText("Client Call: 120 minutes"));
     fireEvent.click(screen.getByText("Move"));
+    expect(onMoveTo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onMoveTo).toHaveBeenCalledTimes(1);
     expect(onMoveTo).toHaveBeenCalledWith("10:30", "12:30");
     expect(onSetEnd).not.toHaveBeenCalled();
@@ -323,6 +347,8 @@ describe("the Change Time sheet (schedule audit 2026-10-01)", () => {
     const { onMoveTo, onSetEnd } = open();
     fireEvent.click(screen.getByLabelText("Client Call: 45 minutes"));
     fireEvent.click(screen.getByText("Move"));
+    expect(onSetEnd).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSetEnd).toHaveBeenCalledWith("10:45");
     expect(onMoveTo).not.toHaveBeenCalled();
   });
@@ -351,6 +377,8 @@ describe("the Change Time sheet (schedule audit 2026-10-01)", () => {
     const { onMoveTo, onSetEnd } = open({}, { end: undefined });
     fireEvent.click(screen.getByLabelText("Client Call: 60 minutes"));
     fireEvent.click(screen.getByText("Move"));
+    expect(onSetEnd).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Confirm"));
     expect(onSetEnd).toHaveBeenCalledWith("11:00");
     expect(onMoveTo).not.toHaveBeenCalled();
   });

@@ -12,7 +12,7 @@ import { rankProjects, type Progress } from "../bigger/progress";
 
 export interface BriefRow { id: string; title: string; facts: string[] }
 export interface BriefLife { goals: BriefRow[]; projects: BriefRow[] }
-export interface DoneRow { id: string; text: string }
+export interface DoneRow { id: string; text: string; next?: string; count?: number }
 
 /** How many of each kind The Briefing names. The rest is a question for the talk bar. */
 export const BRIEF_EACH = 3;
@@ -45,11 +45,19 @@ export function doneToday(tasks: TaskItem[], samples: { id?: string; t: number }
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const seen = new Set<string>();
   const out: DoneRow[] = [];
+  const counts = new Map<string, number>();
+  for (const s of samples) if (s.id && s.t >= dayStart && s.t < dayEnd) counts.set(s.id, (counts.get(s.id) ?? 0) + 1);
   for (const s of samples.slice().sort((a, b) => b.t - a.t)) {
     if (!s.id || s.t < dayStart || s.t >= dayEnd || seen.has(s.id)) continue;
     seen.add(s.id);
     const t = byId.get(s.id);
-    if (t && t.data.done) out.push({ id: t.id, text: t.data.text });
+    if (t?.data.bill) continue;
+    if (t && t.data.recurrence && !t.data.done && t.data.due) {
+      const date = new Date(dayStart);
+      const day = [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+      if (t.data.lastDone === day || t.data.lastCounted === day)
+        out.push({id:t.id,text:t.data.text,next:t.data.due,count:counts.get(t.id)});
+    } else if (t && t.data.done) out.push({ id: t.id, text: t.data.text });
   }
   return out;
 }

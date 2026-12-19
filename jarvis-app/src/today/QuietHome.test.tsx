@@ -17,18 +17,19 @@ const props = { doors, date:"Friday, December 18", now:new Date(2026,11,18,9), t
   events: ["13:30","07:00","11:00"].map(start => ({id:start,data:{category:"",date:"2026-12-18",start,
     travelMin:25,title:start === "11:00" ? "Dentist" : "Call"}})) };
 
-it("shows the current account's next event and only one decision, and never approves by navigation", async () => {
+it("shows the current account's next event and the expanded decision stack, and never approves by navigation", async () => {
   const store = storeFor("quiet-a");
   const first = await store.open("create_task",{kind:"create_task", text:"Call Henry"});
   await store.open("capture_decision",{kind:"capture_decision",decision:"Choose a venue"});
   render(<NotesProvider userId="quiet-a"><QuietHome {...props}/></NotesProvider>);
   expect(screen.getByRole("heading",{name:"Good morning, Dave."})).toBeTruthy();
   expect(screen.getByText(/Dentist at 11:00 AM. Leave by 10:35 AM/)).toBeTruthy();
-  expect(screen.queryByText("Choose a venue")).toBeNull();
-  fireEvent.click(screen.getByText("Review"));
-  expect(doors.visit).toHaveBeenCalledWith("chat");
-  fireEvent.click(screen.getByText("Not now"));
   expect(screen.getByText("Choose a venue")).toBeTruthy();
+  expect(screen.getAllByText("Review")).toHaveLength(2);
+  fireEvent.click(screen.getAllByText("Review")[0]!);
+  expect(doors.visit).toHaveBeenCalledWith("chat");
+  fireEvent.click(screen.getAllByText("Not now")[0]!);
+  expect(screen.getAllByText("Review")).toHaveLength(1);
   expect(first.state).toBe("open");
   fireEvent.click(screen.getByText(/See permissions/));
   expect(screen.getByText("My Task Inbox")).toBeTruthy();

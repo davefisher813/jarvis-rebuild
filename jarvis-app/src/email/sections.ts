@@ -303,7 +303,7 @@ export function moveToSection(userId: string, id: string, key: SectionKey | null
 
 /** What a move remembers about its message so Settings can name it without the inbox loaded: never a body, only the row's
  *  own subject and sender, which are already on this device. */
-export interface MoveInfo { subject: string; from: string; at: string }
+export interface MoveInfo { previous?: SectionKey | null; destination?: SectionKey; subject: string; from: string; at: string }
 export interface SectionMove { id: string; key: SectionKey; subject: string | null; from: string | null; at: string | null }
 
 const moveInfoKey = (userId: string) => `jarvis.email.sectionMoveInfo.v1:${userId}`;
@@ -318,9 +318,10 @@ function loadMoveInfo(userId: string, storage: Store | null): Record<string, Mov
 /** Move to Section from the Email tab: the override, and the words Settings will name it by. Null puts it back. */
 export function recordMove(userId: string, row: Pick<InboxRow, "id" | "subject" | "from_name" | "from_address">, key: SectionKey | null,
   now: Date = new Date(), storage: Store | null = typeof localStorage !== "undefined" ? localStorage : null): Overrides {
+  const previous = loadOverrides(userId, storage)[row.id] ?? null;
   const next = moveToSection(userId, row.id, key, storage);
   const info = { ...loadMoveInfo(userId, storage) };
-  if (key) info[row.id] = { subject: row.subject, from: row.from_name.trim() || row.from_address, at: now.toISOString() };
+  if (key) info[row.id] = { previous, destination:key, subject: row.subject, from: row.from_name.trim() || row.from_address, at: now.toISOString() };
   else delete info[row.id];
   try { storage?.setItem(moveInfoKey(userId), JSON.stringify(info)); } catch { /* private mode */ }
   return next;
@@ -389,4 +390,25 @@ export function sectionSummary(key: SectionKey, rows: readonly (Facts & Pick<Inb
   s.issuers = [...issuerCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([i]) => i);
   s.accounts = [...accounts].sort();
   return s;
+}
+
+// Local section moves only. The stored destination must match the independently read override.
+export function moveReceipts(user:string, now=Date.now(), storage: Store|null=typeof localStorage !== "undefined" ? localStorage : null) {
+  const info=loadMoveInfo(user,storage);
+  return listMoves(user,[],storage).filter(m=>{
+    const i=info[m.id];
+    const age=now-Date.parse(m.at ?? "");
+    return i && i.destination===m.key && i.previous!==undefined && i.previous!==m.key && age>=0 && age<86400000;
+  });
+}
+
+export function reverseReceipt(user:string, move:SectionMove, now=Date.now(), storage: Store|null=typeof localStorage !== "undefined" ? localStorage : null) {
+  const info=loadMoveInfo(user,storage);
+  const i=info[move.id];
+  if(!i || i.previous===undefined || !moveReceipts(user,now,storage).some(m=>m.id===move.id && m.at===move.at && m.key===move.key)) return false;
+  moveToSection(user,move.id,i.previous,storage);
+  if((loadOverrides(user,storage)[move.id]??null)!==i.previous) return false;
+  delete info[move.id];
+  try { storage?.setItem(moveInfoKey(user),JSON.stringify(info)); } catch { /* destination check excludes stale metadata */ }
+  return true;
 }

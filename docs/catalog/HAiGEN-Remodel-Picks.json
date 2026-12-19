@@ -1,0 +1,121 @@
+{
+  "edition": "HAiGEN-remodel-2026-12-19-r1",
+  "appliesTo": [
+    "Champagne",
+    "Sage",
+    "Carbon",
+    "Glacier"
+  ],
+  "modes": [
+    "light",
+    "dark"
+  ],
+  "base": "BCABACCACABC",
+  "previousAI": "BBBBBBBB",
+  "source": "adfd09f + 8def165",
+  "code": "CCBBABABC",
+  "complete": true,
+  "runtimePermissionsGranted": false,
+  "choices": [
+    {
+      "id": "home-depth",
+      "area": "Home",
+      "question": "How much of the day should open with you?",
+      "pick": "C",
+      "selected": [
+        "Full stack",
+        "Keep the greeting and open the expanded stack below it. Show up to three needs, then the briefing and handled groups. Keep conversation at the talk bar."
+      ],
+      "note": ""
+    },
+    {
+      "id": "search-overflow",
+      "area": "Talk bar",
+      "question": "What happens after the first 12 matches?",
+      "pick": "C",
+      "selected": [
+        "By kind",
+        "Show counts for each nonempty group. Open the best group first with three links and a full list for that group."
+      ],
+      "note": ""
+    },
+    {
+      "id": "life-no-area",
+      "area": "Life",
+      "question": "Where can you find work that has no area yet?",
+      "pick": "B",
+      "selected": [
+        "Below the areas",
+        "When the count is above zero, add one 48px row after Areas. Open a temporary list with optional assignment."
+      ],
+      "note": ""
+    },
+    {
+      "id": "repeats",
+      "area": "Life",
+      "question": "Where should today’s completion stay visible?",
+      "pick": "B",
+      "selected": [
+        "One daily result",
+        "Include one completed occurrence per task per day, with a next-due label. Multiple completions today share a count."
+      ],
+      "note": ""
+    },
+    {
+      "id": "calendar-manual",
+      "area": "Schedule",
+      "question": "Where should the final confirmation sit?",
+      "pick": "A",
+      "selected": [
+        "Inside the editor",
+        "Replace Save with a review card in the same editor. After a drag, anchor it beneath the proposed slot. Cancel restores the old time."
+      ],
+      "note": ""
+    },
+    {
+      "id": "mail-receipts",
+      "area": "Email",
+      "question": "Where should a verified mail move appear?",
+      "pick": "B",
+      "selected": [
+        "One summary",
+        "Add one mail line to the job for verified moves. Expand to see each message and Undo while reversal is available."
+      ],
+      "note": ""
+    },
+    {
+      "id": "money-brief",
+      "area": "Money",
+      "question": "How much money detail belongs on Home?",
+      "pick": "A",
+      "selected": [
+        "Timing only",
+        "Show the count and nearest due date. Open Money for names and amounts. Omit the line when nothing is due in seven days."
+      ],
+      "note": ""
+    },
+    {
+      "id": "questions",
+      "area": "AI Hub",
+      "question": "How should a waiting question reach you?",
+      "pick": "B",
+      "selected": [
+        "Open a sheet",
+        "Tap the question for the Hub sheet over Home. Show the consequence under each option. Select one, then tap Answer."
+      ],
+      "note": ""
+    },
+    {
+      "id": "saved-error",
+      "area": "Activity",
+      "question": "What should an earned save line tell you?",
+      "pick": "C",
+      "selected": [
+        "Name the save",
+        "Use a single plain sentence of up to 64 characters describing the verified issue. Suppress repeats for the same job."
+      ],
+      "note": ""
+    }
+  ],
+  "provenance": "IMG_7923.jpeg · Nine selections as shown. Optional browser notes were not visible."
+}

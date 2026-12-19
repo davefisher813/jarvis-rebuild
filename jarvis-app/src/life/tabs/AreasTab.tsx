@@ -1,3 +1,5 @@
+import { useOptionalGoals, useOptionalProjects } from "../../data/NotesProvider";
+import { CoreSheet } from "../../core/picks";
 import { useCallback, useEffect, useState } from "react";
 import { useCategories, useTasks } from "../../data/NotesProvider";
 import { areaWords, type AreaWords } from "../areaWords";
@@ -33,6 +35,12 @@ export default function AreasTab({ onOpenCategory, onManage }: {
   /** Remodel stage 7: the Areas page (reorder, edit) that was a Settings row opens from this head now. */
   onManage?: () => void;
 }) {
+  const projects = useOptionalProjects();
+  const goals = useOptionalGoals();
+  const [unfiled, setUnfiled] = useState<{id:string; kind:string; label:string}[]>([]);
+  const [browsing, setBrowsing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
   const catsSvc = useCategories();
   const tasksSvc = useTasks();
   const [loaded, setLoaded] = useState(false);
@@ -44,7 +52,12 @@ export default function AreasTab({ onOpenCategory, onManage }: {
   // It says what could not be read and offers Retry; a later refresh that fails keeps the areas on screen.
   const [failed, setFailed] = useState(false);
   const read = useCallback(async () => {
-    const [cats, tasks] = await Promise.all([catsSvc.list(), tasksSvc.listTasks()]);
+    const [cats, tasks, ps, gs] = await Promise.all([catsSvc.list(), tasksSvc.listTasks(), projects?.list(), goals?.list()]);
+    setUnfiled([
+      ...tasks.filter(({data:t})=>!t.category && !t.extraCategories?.length && !t.done && !t.bill && !t.reminder).map(t=>({id:t.id, kind:"Task", label:t.data.text})),
+      ...(gs ?? []).filter(({data:g})=>!g.tags?.length && !g.dropped && g.state !== "achieved").map(g=>({id:g.id,kind:"Goal",label:g.data.title})),
+      ...(ps ?? []).filter(({data:p})=>!p.category && p.status !== "done").map(p=>({id:p.id,kind:"Project",label:p.data.title})),
+    ]);
     // AREAS SHOW HAiGEN'S WORK (remodel stage 2b, audit item 6): each card says what is late, due and done in the area and what
     // HAiGEN would deal next there (life/areaWords), read the way the stack reads them.
     const samples = readSamples();
@@ -69,7 +82,7 @@ export default function AreasTab({ onOpenCategory, onManage }: {
     setHealth(healthRow);
     setAreas(rows);
     setLoaded(true);
-  }, [catsSvc, tasksSvc]);
+  }, [catsSvc, tasksSvc, projects, goals]);
   const reload = useCallback(async () => {
     try {
       await read();
@@ -81,6 +94,27 @@ export default function AreasTab({ onOpenCategory, onManage }: {
 
   useEffect(() => { void reload(); }, [reload]);
 
+  const assign = async ({id,kind}: typeof unfiled[number], category:string) => {
+    if (!category || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      let ok = false;
+      if (kind === "Task") {
+        const t = await tasksSvc.task(id);
+        if (t && !t.category && !t.extraCategories?.length) ok = await tasksSvc.setCategory(id, category);
+      } else if (kind === "Goal" && goals) {
+        const g = await goals.get(id);
+        if (g && !g.data.tags?.length) ok = await goals.update(id, {tags:[category]});
+      } else if (kind === "Project" && projects) {
+        const p = await projects.get(id);
+        if (p && !p.data.category) ok = await projects.update(id, {category});
+      }
+      if (!ok) setMessage("Item changed · Check its area");
+      await reload();
+    } catch { setMessage("Couldn’t assign this item · Try again"); }
+    finally { setBusy(false); }
+  };
   const total = (health ? 1 : 0) + areas.length;
 
   // THE ADD IS THE HEAD'S (Dave 2026-10-05, locked: a section-level action lives in the section head; the perfect bar:
@@ -121,6 +155,18 @@ export default function AreasTab({ onOpenCategory, onManage }: {
         </div></div>
       )}
       <div className="screen-foot" />
+      {unfiled.length > 0 && <button className="row hg-unfiled" onClick={() => {setBrowsing(true);setMessage("");}}>Without an Area · {unfiled.length}</button>}
+      {browsing && <CoreSheet title="Without an Area" onClose={() => setBrowsing(false)}>
+        {message && <p role="status">{message}</p>}
+        {!unfiled.length && <p>All items have an area.</p>}
+        {unfiled.map(item => <label key={item.kind+item.id} className="row">
+          <span className="row-grow">{item.label}<span className="sub"> · {item.kind}</span></span>
+          <select className="chip" value="" disabled={busy} onChange={e=>void assign(item,e.target.value)}>
+            <option value="">Assign area</option>
+            {(health ? [health,...areas] : areas).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </label>)}
+      </CoreSheet>}
       {adding && <CategorySheet mode="new" onSave={addArea} onCancel={() => setAdding(false)} />}
     </div>
   );

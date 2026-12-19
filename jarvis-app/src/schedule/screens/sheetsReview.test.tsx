@@ -110,7 +110,8 @@ describe("New Event: one column of values", () => {
     render(<EventSheet mode="new" initial={{ title: "x", date: "2026-11-09", start: "11:00", end: "12:00" }} categories={[{ id: "c1", name: "Work", color: "blue" }]} onSave={onSave} onCancel={() => {}} />);
     fireEvent.change(screen.getByLabelText("Start"), { target: { value: "13:30" } });
     expect(document.querySelectorAll(".xs-pick-v")[1]!.textContent).toBe("1:30 PM");
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
+    fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));
     expect(onSave.mock.calls[0]![0]).toMatchObject({ start: "13:30" });
   });
 

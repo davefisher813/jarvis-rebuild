@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 
 export interface ProofRow { id: string; title: string; facts: string[] }
-export interface StageRow { work_item_id: string; track: string; stage: string; outcome: string; actor_display: string; created_at: string }
+export interface StageRow { evidence?: string; work_item_id: string; track: string; stage: string; outcome: string; actor_display: string; created_at: string }
 
 /** The newest check of each piece of work's track decides: a later failed check takes the proof away. */
 export function proofRows(stages: readonly StageRow[], titles: ReadonlyMap<string, string>): ProofRow[] {
@@ -23,7 +23,19 @@ export function proofRows(stages: readonly StageRow[], titles: ReadonlyMap<strin
     .filter((s) => s.outcome === "reached" && titles.has(s.work_item_id))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .filter((s) => (seen.has(s.work_item_id) ? false : (seen.add(s.work_item_id), true)))
-    .map((s) => ({ id: s.work_item_id, title: titles.get(s.work_item_id)!, facts: [`${s.stage === "read_back" ? "Checked" : "Verified"} by ${s.actor_display}`] }));
+    .map((s) => ({ id: s.work_item_id, title: titles.get(s.work_item_id)!, facts: [`${s.stage === "read_back" ? "Checked" : "Verified"} by ${s.actor_display}`, ...saveLine(s.evidence)] }));
+}
+
+// Only an explicit attestation can name a save. Never quote arbitrary evidence on Home.
+function saveLine(evidence?: string): string[] {
+  const issue = evidence?.trim().split(/[.\n]/)[0]?.trim().toLowerCase();
+  switch (issue) {
+    case "duplicate prevented": case "duplicate skipped": case "prevented: duplicate": return ["Stopped a duplicate."];
+    case "wrong recipient blocked": case "prevented: wrong recipient": return ["Stopped a message to the wrong recipient."];
+    case "stale version blocked": case "prevented: stale version": return ["Caught an outdated version."];
+    case "double booking prevented": case "prevented: double booking": return ["Prevented a double booking."];
+    default: return [];
+  }
 }
 
 type Q = PromiseLike<{ data: unknown; error: unknown }>;
@@ -34,7 +46,7 @@ export const PROOF_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export async function readProof(client: ProofClient, now: number): Promise<ProofRow[]> {
   const since = new Date(now - PROOF_WINDOW_MS).toISOString();
-  const s = await client.from("work_stage").select("work_item_id,track,stage,outcome,actor_display,created_at")
+  const s = await client.from("work_stage").select("work_item_id,track,stage,outcome,actor_display,evidence,created_at")
     .in("stage", ["verified", "read_back"]).gte("created_at", since).order("created_at", { ascending: false }).limit(50);
   if (s.error || !Array.isArray(s.data) || s.data.length === 0) return [];
   const stages = s.data as StageRow[];
