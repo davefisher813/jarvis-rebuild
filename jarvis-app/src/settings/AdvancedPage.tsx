@@ -5,7 +5,7 @@ import { runBackupExport } from "../backup/runExport";
 import { attemptWrite } from "../shared/guard";
 import { showToast } from "../shared/toast";
 import { clearLocalData } from "./clearLocalData";
-import { Head, Card, Row, DangerRow, Foot, Switch } from "./kit";
+import { Wrap, Head, Card, Row, DangerRow, Foot, Switch } from "./kit";
 import { readDoneClearing, type DoneClearing } from "../bigger/doneClearing";
 import { SETTING_DONE_CLEARING, SETTING_EMAIL_TASKS } from "../data/SettingsService";
 import { readEmailTaskHome, type EmailTaskHome } from "../tasks/emailTasks";
@@ -28,7 +28,8 @@ const CAPTURE_LABEL: Record<CaptureKind, string> = {
 // layer actually sits on THIS phone. It lives on the document, not in storage: closing the app puts it away.
 const OUTLINE_ATTR = "data-outline-layers";
 
-export default function AdvancedPage({ onBack, onLearningLab }: { onBack: () => void; onLearningLab?: () => void }) {
+/** `embedded`: drawn inside the System page (remodel stage 7), without its own bar, and without a second Export (Backup's is above it). */
+export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBack: () => void; onLearningLab?: () => void; embedded?: boolean }) {
   const chat = useChat();
   // THIS DEVICE (issue 110): what build this copy is and what the screen measures, read from the phone itself.
   const stamp = { id: typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev", date: typeof __BUILD_DATE__ === "string" ? __BUILD_DATE__ : "" };
@@ -110,8 +111,8 @@ export default function AdvancedPage({ onBack, onLearningLab }: { onBack: () => 
     setChatBusy(false);
   };
   return (
-    <div className="screen ruled">
-      <LargeTitleNav title="Advanced" back="Settings" onBack={onBack} />
+    <Wrap embedded={embedded}>
+      {!embedded && <LargeTitleNav title="Advanced" back="Settings" onBack={onBack} />}
       <Head label="This Device" actions={[
         { label: "Copy", onClick: copyReadout },
         { label: "Measure", onClick: () => { measure(); askLatest(); } },
@@ -121,7 +122,7 @@ export default function AdvancedPage({ onBack, onLearningLab }: { onBack: () => 
           <Row key={l.label} label={l.label} value={<>{l.parts.map((p, i) => <Fragment key={i}>{i > 0 ? " " : ""}<span className="fact">{p}</span></Fragment>)}</>} />
         ))}
         <Switch label="Outline the Layers"
-          meta="Shell Red, Scroll Green, Page Bar Blue, Tab Bar Amber"
+          meta="Shell Red, Scroll Green, Page Bar Blue"
           on={outline}
           onToggle={toggleOutline} />
       </Card>
@@ -155,7 +156,7 @@ export default function AdvancedPage({ onBack, onLearningLab }: { onBack: () => 
       </>)}
       <Head label="Data" />
       <Card>
-        <Row label="Export Data" value={exporting ? "Exporting" : "JSON"} onClick={() => void exportNow()} disabled={exporting} />
+        {!embedded && <Row label="Export Data" value={exporting ? "Exporting" : "JSON"} onClick={() => void exportNow()} disabled={exporting} />}
         {/* Which commit this build came from. Exists so "is my phone on the
             new build?" is a ten-second look instead of a debugging session:
             that question has now been guessed at twice and guessed wrong. */}
@@ -172,7 +173,7 @@ export default function AdvancedPage({ onBack, onLearningLab }: { onBack: () => 
           : <DangerRow label="Tap Again to Confirm" onClick={() => { clearLocalData(); location.reload(); }} />}
       </Card></div>
       <Foot><span className="slip-warn">This device only · No undo</span></Foot>
-      <div className="screen-foot" />
-    </div>
+      {!embedded && <div className="screen-foot" />}
+    </Wrap>
   );
 }

@@ -10,20 +10,17 @@ import { AuthProvider } from "../auth/AuthProvider";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { GoogleSessionProvider } from "../connections/google/GoogleSession";
 import SettingsPage from "../more/SettingsPage";
-import EditTabsPage from "../more/EditTabsPage";
 import AccountPage from "./AccountPage";
 import AppearancePage from "./AppearancePage";
 import BookingPage from "./BookingPage";
 import BrainSettingsPage from "./BrainSettingsPage";
 import AIControlPage from "./AIControlPage";
-import EmailSectionsPage from "./EmailSectionsPage";
 import LearnedRulesPage from "./LearnedRulesPage";
 import NotificationsPage, { emailFoot, webNote } from "./NotificationsPage";
 import { Head, DangerRow } from "./kit";
 import ConnectionsPage from "../connections/ConnectionsPage";
 import CategoriesPage from "../categories/screens/CategoriesPage";
 import CategorySheet from "../categories/screens/CategorySheet";
-import { DESTINATIONS, MAX_TABS } from "../shell/destinations";
 import { filledSettingsIcon, FILLED_FALLBACK } from "../shared/filledIcons";
 import * as toast from "../shared/toast";
 import * as webPush from "../shared/webPush";
@@ -45,25 +42,22 @@ function rule(sel: string): string {
 const norm = (e: Element | null) => (e?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 describe("Settings hub: every row wears its own type's colour, one glyph style, no placeholder disc", () => {
-  const view = () => render(<AuthProvider><NotesProvider userId="u-sweep-hub"><SettingsPage onNavigate={() => {}} onBack={() => {}} /></NotesProvider></AuthProvider>);
+  const view = () => render(<AuthProvider><NotesProvider userId="u-sweep-hub"><SettingsPage onNavigate={() => {}} /></NotesProvider></AuthProvider>);
   const tone = (el: Element) => [...el.classList].find((c) => c.startsWith("cat-fg-") || c === "lib-ico-brand");
 
   it("no row is the flat brand red, and the colours are the types' own", () => {
     const { container } = view();
     const rows = [...container.querySelectorAll(".lib-row")];
-    expect(rows.length).toBe(17);
+    // Remodel stage 7, Alfred's audit item 26: the six pages he kept and one System page.
+    expect(rows.length).toBe(7);
     expect(container.querySelector(".lib-ico-brand"), "the 2026-08-18 all-red wash is superseded").toBeNull();
     const by = Object.fromEntries(rows.map((r) => [norm(r.querySelector(".lib-name")), tone(r.querySelector(".lib-ico")!)]));
-    expect(by).toMatchObject({
-      Notifications: "cat-fg-orange", "Email Sections": "cat-fg-teal", "Email Signatures": "cat-fg-teal", Brain: "cat-fg-purple", Connections: "cat-fg-blue",
-      Backup: "cat-fg-graphite", About: "cat-fg-graphite",
-    });
+    expect(by).toMatchObject({ Connections: "cat-fg-blue", "AI Control": "cat-fg-purple", System: "cat-fg-graphite", Account: "cat-fg-graphite" });
     // A SETTINGS PAGE IS CHROME, NOT AN ENTITY (round 2 review): no row borrows Event's sky or Task's red.
-    expect(by.Booking, "Booking is not Event's sky").not.toBe("cat-fg-sky");
     expect(by.Training, "Training is not the Task's red").not.toBe("cat-fg-red");
     // ONE ICON SYSTEM: every row's glyph sits on the same tile.
     for (const r of rows) expect(r.querySelector(".lib-ico")!.classList.contains("lib-ico-tile"), norm(r.querySelector(".lib-name"))).toBe(true);
-    expect(new Set(Object.values(by)).size).toBeGreaterThan(6);
+    expect(new Set(Object.values(by)).size).toBeGreaterThan(4);
   });
 
   it("Booking has its own calendar glyph and no destination falls back to the placeholder disc", () => {
@@ -75,10 +69,11 @@ describe("Settings hub: every row wears its own type's colour, one glyph style, 
     }
   });
 
-  it("the long list is four cards, so the groups read apart", () => {
+  // Remodel stage 7 (audit item 26): four cards still, Account alone, the two kept personal pages, the three AI pages, System alone.
+  it("the list is four cards, so the groups read apart", () => {
     const { container } = view();
     expect(container.querySelectorAll(".nav-card").length).toBe(4);
-    expect(container.querySelectorAll(".nav-card")[1]!.querySelectorAll(".lib-row").length).toBe(7);
+    expect([...container.querySelectorAll(".nav-card")].map((c) => c.querySelectorAll(".lib-row").length)).toEqual([1, 2, 3, 1]);
   });
 });
 
@@ -244,20 +239,6 @@ describe("Appearance: the choice is shown, and the note belongs to the row it is
   });
 });
 
-describe("Edit Tabs: a tab is the same mark in both lists, and the count says what it counts", () => {
-  it("every toggle row carries its tab's glyph tile, and the head says N of the cap", () => {
-    const { container } = render(<EditTabsPage tabKeys={["today", "life", "schedule"]} onToggle={() => {}} onBack={() => {}} />);
-    const rows = [...container.querySelectorAll(".set-card .set-row")];
-    expect(rows.length).toBe(DESTINATIONS.filter((d) => !d.under).length); // a page moved inside another is not a tab (stage 4)
-    for (const r of rows) expect(r.querySelector(".sec-ico svg"), norm(r.querySelector(".conn-name"))).not.toBeNull();
-    expect(norm(container.querySelector(".sh2 .n"))).toBe(`3 of ${MAX_TABS} Tabs`);
-  });
-
-  it("the cap note is one sentence with no typed dot", () => {
-    const { container } = render(<EditTabsPage tabKeys={["today", "life", "schedule", "brain", "notes"]} onToggle={() => {}} onBack={() => {}} />);
-    expect(norm(container.querySelector(".input-hint"))).toBe(`The tab bar holds ${MAX_TABS}, so turn another off first`);
-  });
-});
 
 describe("AI Control: short lines, a visible radio, no placeholder section, no jargon", () => {
   const view = () => render(<NotesProvider userId="u-sweep-ai"><AIControlPage onBack={() => {}} /></NotesProvider>);
@@ -313,15 +294,7 @@ describe("Empty states are crafted (D9): a glyph in its type's colour, a title, 
     expect(rule(".pagehead-title")).toMatch(/text-wrap:\s*balance/);
   });
 
-  it("Email Sections", async () => {
-    const { container } = render(<NotesProvider userId="u-sweep-sections"><EmailSectionsPage onBack={() => {}} onOpenEmail={() => {}} /></NotesProvider>);
-    await waitFor(() => expect(container.querySelector(".empty-state")).not.toBeNull());
-    glyphed(container.querySelector(".empty-state"));
-    expect(norm(container.querySelector(".empty-sub"))).toBe("Move to Section on a Message Puts It Here");
-    // 2026-10-12: the rules builder is gone (spec 2.7); the empty state carries its own door, to Email, where a move is made.
-    expect(screen.getByRole("button", { name: "Open Email" }).closest(".empty-state")).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Add Section" })).toBeNull();
-  });
+
 
   it("Booking: the two empty states and the head capsules that fill them", async () => {
     const { container } = render(<BookingPage onBack={() => {}} readLinkImpl={async () => null} readBookingsImpl={async () => []} readDaysOffImpl={async () => []} saveDaysOffImpl={async (d: string[]) => d} />);

@@ -143,8 +143,8 @@ html.overlay-open { overflow: hidden; }
    dead key in it. */
 .chip.chip-off { opacity: 0.38; pointer-events: none; }
 
-/* Voice bar docked above the tab bar (real app, was preview-only). */
-.voice-dock { padding-bottom: var(--s-3); }
+/* The voice bar is the foot of the shell (remodel stage 7: the tab bar under it is gone), so it clears the home indicator itself. */
+.voice-dock { padding-bottom: calc(var(--s-3) + env(safe-area-inset-bottom, 0px)); }
 /* THE SPEECH BOX (2026-10-31): the pill holds two doors. The words are the typing door and fill the pill; the red mic at the
    trailing end is the recording door, its reach the pill's own height. */
 .voice-field { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; background: none; border: 0; padding: 0;

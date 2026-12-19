@@ -5,7 +5,7 @@ import { PALETTE_IDS, PALETTE_LABELS, type PaletteId } from "../appearance/palet
 import { useSettings } from "../data/NotesProvider";
 import { SETTING_APPEARANCE } from "../data/SettingsService";
 import LargeTitleNav from "../shared/LargeTitleNav";
-import { Head, Card, Menu, Foot, Switch } from "./kit";
+import { AlsoHere, Head, Card, Menu, Foot, Switch } from "./kit";
 import { readTvGuideScroll, writeTvGuideScroll } from "../today/tvGuideOption";
 import { CalendarDays } from "../shared/icons";
 
@@ -16,7 +16,7 @@ const SIZE_OPTIONS = [
   { value: "largest", label: "Largest" },
 ];
 
-export default function AppearancePage({ onBack }: { onBack: () => void }) {
+export default function AppearancePage({ onBack, also }: { onBack: () => void; also?: { label: string; onOpen: () => void }[] }) {
   const { appearance, setTheme, setTextSize, setPalette } = useAppearance();
   const settings = useSettings();
 
@@ -94,6 +94,7 @@ export default function AppearancePage({ onBack }: { onBack: () => void }) {
         </div>
       </Card>
       <Foot>A sample of how rows look at the size and in the theme you pick</Foot>
+      <AlsoHere rows={also} />
       <div className="screen-foot" />
     </div>
   );

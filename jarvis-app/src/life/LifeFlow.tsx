@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import TasksFlow from "../tasks/TasksFlow";
 import BiggerPictureFlow from "../bigger/BiggerPictureFlow";
 import AreasTab from "./tabs/AreasTab";
+import CategoriesFlow from "../categories/CategoriesFlow";
 
 // LIFE (ruled 2026-09-01; remodel stage 2b, 2026-12-19): the Life tab is Areas. The deep links a task, a project or a goal arrive
 // by still name the lens they used to open, so the type stays.
@@ -51,6 +52,9 @@ export default function LifeFlow({
   );
   const [taskHost, setTaskHost] = useState(!!(taskOpenId || startOpenId));
   const [covered, setCovered] = useState(false);
+  // AREAS LIVE ON LIFE (remodel stage 7, Alfred's audit item 19: "What survives moves to its real home"): the Settings row that
+  // reordered and edited them is gone, and its page opens from the Areas head here.
+  const [managing, setManaging] = useState(false);
   useEffect(() => {
     if (segment === "projects" && projectOpenId) setBigger({ lens: "projects", nav: segmentNav ?? 0 });
     else if (segment === "goals" && goalOpenId) setBigger({ lens: "goals", nav: segmentNav ?? 0 });
@@ -77,7 +81,8 @@ export default function LifeFlow({
   }
   return (
     <>
-      {!covered && <AreasTab onOpenCategory={onOpenCategory ?? (() => {})} />}
+      {!covered && !managing && <AreasTab onOpenCategory={onOpenCategory ?? (() => {})} onManage={() => setManaging(true)} />}
+      {!covered && managing && <CategoriesFlow onBack={() => setManaging(false)} />}
       {taskHost && (
         <TasksFlow host onCover={setCovered} title="Life" openId={taskOpenId} openNonce={taskNonce} onOpenConsumed={onTaskOpened} startId={startOpenId} startNonce={startNonce} onStartConsumed={onStartConsumed} onOpenNote={onOpenNote} onGoEmail={onGoEmail} onOpenEntity={onOpenEntity} onWhatNow={onWhatNow} />
       )}

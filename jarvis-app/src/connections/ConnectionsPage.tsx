@@ -1,3 +1,4 @@
+import { AlsoHere } from "../settings/kit";
 import { useEffect, useRef, useState } from "react";
 import { useSchedule, useProfile } from "../data/NotesProvider";
 import { useOptionalSession } from "../auth/AuthProvider";
@@ -32,9 +33,12 @@ export const SIGNED_OUT_HELP = "Google Asks Once for Access to Gmail, Calendar a
 export default function ConnectionsPage({
   onBack,
   configured = googleConfigured(),
+  also,
 }: {
   onBack?: () => void;
   configured?: boolean;
+  /** Remodel stage 7: the settings that live inside Connections now (Email Signatures, Booking). */
+  also?: { label: string; onOpen: () => void }[];
 }) {
   const g = useGoogle();
   // THE PROVEN STATUS (Foundation Fix Spec 1): what each account's connection is, from a real refresh and a named read, not from a stored token.
@@ -368,6 +372,7 @@ export default function ConnectionsPage({
       })()}
       {status && <div className="pad-x conn-status">{status}</div>}
       {error && <div className="pad-x conn-error">{error}</div>}
+      <AlsoHere rows={also} />
       <div className="screen-foot" />
     </div>
   );

@@ -28,8 +28,10 @@ const OTHER_KIND_ORDER: Exclude<CategoryKind, "money" | "health">[] = ["org", "p
 
 interface AreaRow extends AreaSummary { kind: CategoryKind; words: AreaWords }
 
-export default function AreasTab({ onOpenCategory }: {
+export default function AreasTab({ onOpenCategory, onManage }: {
   onOpenCategory: (id: string) => void;
+  /** Remodel stage 7: the Areas page (reorder, edit) that was a Settings row opens from this head now. */
+  onManage?: () => void;
 }) {
   const catsSvc = useCategories();
   const tasksSvc = useTasks();
@@ -101,7 +103,7 @@ export default function AreasTab({ onOpenCategory }: {
     <div className="screen ruled">
       <PageHeader title="Life" />
       {failed && !loaded && <LoadFailed what="Your Areas" onRetry={() => { setFailed(false); void reload(); }} />}
-      {loaded && <div className="sh2 sh2-quiet"><span className="t">Areas</span><button className="see-all pill-action" onClick={() => setAdding(true)}>Add Area</button></div>}
+      {loaded && <div className="sh2 sh2-quiet"><span className="t">Areas</span>{onManage && <button className="see-all pill-action" onClick={onManage}>Edit</button>}<button className="see-all pill-action" onClick={() => setAdding(true)}>Add Area</button></div>}
       {loaded && total > 0 && (
         <>
           <div className="pad-x area-cards">

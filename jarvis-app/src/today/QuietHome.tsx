@@ -12,7 +12,7 @@ import tile from "../shared/haigen-tile.png";
 import type { EventItem } from "../schedule/types";
 import { fmtTime } from "../schedule/calendar";
 import { leaveByOf } from "../schedule/leaveBy";
-import { DESTINATIONS } from "../shell/destinations";
+import { menuDestinations } from "../shell/destinations";
 import { greetingFor } from "./greeting";
 import { CoreSheet, DecisionFirst, EdgeLabel, EdgeMark } from "../core/picks";
 
@@ -27,7 +27,7 @@ export interface HomeDoors {
   focus: () => void;
 }
 
-export default function QuietHome({ doors, name, date, now, time, events, search, profile, event, problem }: {
+export default function QuietHome({ doors, name, date, now, time, events, search, event, problem }: {
   doors: HomeDoors; name?: string | null; date: string; now: Date; time: string; events: EventItem[];
   search?: () => void; profile?: () => void; event: (id: string) => void; problem?: ReactNode;
 }) {
@@ -148,10 +148,8 @@ export default function QuietHome({ doors, name, date, now, time, events, search
     </CoreSheet>}
     {panel === "menu" && <OptionsSheet title="Your space" onClose={close} rows={[
       {key:"day",label:"Full Day",onClick:()=>{close();doors.full();}},
-      {key:"focus",label:"What should I do now",onClick:()=>{close();doors.focus();}},
-      ...DESTINATIONS.filter(d=>d.key!=="today"&&!d.under).map(d=>({key:d.key,label:d.label,onClick:()=>doors.visit(d.key)})),
-      {key:"profile",label:"Account",onClick:profile},
-      {key:"more",label:"More",onClick:()=>doors.visit("more")},
+      ...menuDestinations().map(d=>({key:d.key,label:d.label,onClick:()=>doors.visit(d.key)})),
+      {key:"more",label:"Settings",onClick:()=>doors.visit("more")},
     ]} />}
     {panel === "tools" && (enabled ? <ToolPanel store={store} close={close} agents={() => doors.visit("aihub")} history={()=>{
       close(); expand(true); document.getElementById("handled")?.scrollIntoView?.();

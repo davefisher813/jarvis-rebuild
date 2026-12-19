@@ -35,6 +35,8 @@ const { join } = posix;
 const SRC = join(process.cwd().replace(/\\/g, "/"), "src");
 const read = (f: string) => readFileSync(join(SRC, f), "utf8");
 const SHELL = read("shell/AppShell.tsx");
+const GOHOME = SHELL.slice(SHELL.indexOf("const goHome ="), SHELL.indexOf("const goHome =") + 300);
+const BOOT = SHELL.slice(SHELL.indexOf("if (firstBoot.current) {"), SHELL.indexOf("if (firstBoot.current) {") + 120);
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir)) {
@@ -67,16 +69,22 @@ describe("a cross-tab jump remembers where it came from", () => {
       // are what decide whether a jump is happening.
       // (A page that came from More goes back to More: that is a root move like the tab bar, not a jump:
       // Notifications' own back link, 2026-10-05.)
-      if (/setActive\(k\)|setActive\(keys\[0\]|setActive\(o\.key\)|const goLife =|onBack=\{\(\) => setActive\("more"\)\}/.test(line)) continue;
+      // Remodel stage 7 (Alfred's audit item 26, "the tab bar goes"): the tab bar's root move is now Home (goHome), and the boot
+      // opens on the stack; both are roots, not jumps.
+      if (/setActive\(o\.key\)|const goLife =/.test(line)) continue;
+      if (GOHOME.includes(line) || BOOT.includes(line)) continue;
       if (JUMPED.includes(line) || TAPPED.includes(line)) continue;
       if (!/jump\(/.test(line)) loose.push(line.trim().slice(0, 90));
     }
     expect(loose, "these change tab without recording an origin").toEqual([]);
   });
 
-  it("a tab tap is a new root and clears the origin", () => {
-    const bar = SHELL.slice(SHELL.indexOf("<TabBar"), SHELL.indexOf("<TabBar") + 900);
-    expect(bar).toMatch(/setOrigin\(null\)/);
+  // Remodel stage 7, Alfred's audit item 26: "Edit Tabs goes (the tab bar goes)". The tab tap's job (a new root, the origin
+  // cleared, every pending intent dropped) is Home's now.
+  it("Home is a new root and clears the origin", () => {
+    expect(SHELL).not.toMatch(/<TabBar/);
+    expect(GOHOME).toMatch(/setOrigin\(null\)/);
+    expect(GOHOME).toMatch(/clearAllRef\.current\(\)/);
   });
 
   // Going back must leave the tab you return to as a tab, not as a tab with
@@ -118,9 +126,10 @@ describe("closing a modal never strands you", () => {
   it("the shell draws one way home while a jump is live", () => {
     const pill = read("shell/ReturnPill.tsx");
     expect(pill, "it reads the origin").toMatch(/useNavOrigin\(\)/);
-    expect(pill, "and nothing else decides when it shows")
-      .toMatch(/if \(!nav\.origin \|\| nav\.claimed\) return null;/);
-    expect(SHELL, "the shell mounts it once, outside every flow").toMatch(/<ReturnPill \/>/);
+    // Remodel stage 7: with the tab bar gone, the same pill says Home where nothing jumped you, and a claim still stands it down.
+    expect(pill, "a claim stands it down").toMatch(/if \(nav\.claimed\) return null;/);
+    expect(pill, "the origin first").toMatch(/if \(nav\.origin\) return <BackPill/);
+    expect(SHELL, "the shell mounts it once, outside every flow").toMatch(/<ReturnPill home=\{home \? undefined : goHome\} \/>/);
   });
 
   // TWO BACKS ON ONE SCREEN IS THE DRIFT THIS WHOLE PASS IS ABOUT. A page

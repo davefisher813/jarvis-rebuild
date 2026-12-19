@@ -365,11 +365,12 @@ describe("HEALTH law 6: every browsing row wears the one anatomy", () => {
 });
 
 describe("HEALTH law 5: the shell hides its chrome while a session is live", () => {
-  it("AppShell reads the session store and its tab bar follows it", () => {
+  // Remodel stage 7 (audit item 26, the tab bar goes): the chrome the session hides is the dock and the way home.
+  it("AppShell reads the session store and its chrome follows it", () => {
     const shell = read(join(SRC, "shell/AppShell.tsx"));
     expect(shell, "the shell must read the store").toMatch(/const sessionOpen = useSessionOpen\(\)/);
-    expect(shell, "and hide the tab bar on it").toMatch(/const showTabBar = [^;]*!sessionOpen/);
-    expect(shell, "the dock follows the tab bar").toMatch(/const showCapture = showTabBar && /);
+    expect(shell, "and hide the chrome on it").toMatch(/const showChrome = [^;]*!sessionOpen/);
+    expect(shell, "the dock follows the chrome").toMatch(/const showCapture = showChrome && /);
   });
   it("the gym says so on enter and takes it back on park, finish or unmount", () => {
     const gym = read(join(SRC, "gym/GymFlow.tsx"));

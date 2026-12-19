@@ -20,7 +20,6 @@ import type { EmailAccount, InboxRow, MessageDetail, RpcClient } from "./emailCl
 import { newestFirst } from "./emailClient";
 import { subscribeToast, resetToasts, type ToastState } from "../shared/toast";
 import { NotesProvider } from "../data/NotesProvider";
-import EmailSectionsPage from "../settings/EmailSectionsPage";
 
 const NOW = new Date("2026-10-13T15:00:00Z");
 const USER = "user-1";
@@ -358,38 +357,3 @@ describe("every way into a message has the row", () => {
   });
 });
 
-describe("Settings lists the move, and the two screens agree on whose it is", () => {
-  const settings = (props: Record<string, unknown> = {}) => render(<NotesProvider userId={USER}><EmailSectionsPage onBack={() => {}} userId={USER} {...props} /></NotesProvider>);
-
-  it("a move made from the message sheet is in Email Sections with its section and sender, and Put Back returns it to the tab", async () => {
-    const view = mount(rig());
-    await open("o1");
-    fireEvent.click(faceRow()!);
-    pick("Money");
-    view.unmount();
-    settings();
-    const settingsRows = [...document.querySelectorAll(".set-row")];
-    expect(settingsRows.map((e) => e.querySelector(".conn-name")!.textContent)).toEqual(["Subject o1 Invoice $40"]);
-    expect([...settingsRows[0]!.querySelectorAll(".conn-meta .fact")].map((f) => f.textContent)).toEqual(["In Money", "Invoice Desk"]);
-    fireEvent.click(screen.getByText("Subject o1 Invoice $40"));
-    fireEvent.click(within(document.querySelector(".sheet-scrim") as HTMLElement).getByRole("button", { name: "Put Back" }));
-    expect(loadOverrides(USER)).toEqual({});
-    expect(screen.getByText("No Moves Yet")).toBeInTheDocument();
-    cleanup();
-    mount(rig());
-    await waitFor(() => expect(rowEls().length).toBe(4));
-    expect(headNames()).toEqual(["Conversations", "Schedule", "Mailing Lists", "Other"]);
-  });
-
-  it("with no signed-in id at all the tab files the move under 'local' and Settings reads the same key", async () => {
-    const r = rig();
-    const view = render(<EmailFlow client={r.client} token="jwt" categories={[]} now={() => NOW} onOpenConnections={() => {}} />);
-    await moveViaMore("o1", "Money");
-    expect(loadOverrides("local")).toEqual({ "u-o1": "money" });
-    expect(loadOverrides("")).toEqual({});
-    view.unmount();
-    render(<EmailSectionsPage onBack={() => {}} />);
-    expect(screen.getByText("Subject o1 Invoice $40")).toBeInTheDocument();
-    expect(screen.queryByText("No Moves Yet")).toBeNull();
-  });
-});

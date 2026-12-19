@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { lazyWithRecovery } from "../shell/chunkRecovery";
-import MorePage, { type MoreRoute } from "./MorePage";
+import type { MoreRoute } from "./routes";
 import { usePushDepth } from "../shared/pushNav";
 import ProfilePage from "../settings/ProfilePage";
 import AppearancePage from "../settings/AppearancePage";
@@ -16,16 +16,13 @@ import BackupPage from "../settings/BackupPage";
 import TermsPage from "../settings/TermsPage";
 import PrivacyPage from "../settings/PrivacyPage";
 import SupportPage from "../settings/SupportPage";
-import CategoriesFlow from "../categories/CategoriesFlow";
 import ConnectionsPage from "../connections/ConnectionsPage";
-import EditTabsPage from "./EditTabsPage";
 import AIControlPage from "../settings/AIControlPage";
 import LearnedRulesPage from "../settings/LearnedRulesPage";
 import BrainSettingsPage from "../settings/BrainSettingsPage";
-import EmailSectionsPage from "../settings/EmailSectionsPage";
 import EmailSignaturesPage from "../settings/EmailSignaturesPage";
 import LearningLabPage from "../settings/LearningLabPage";
-import type { Destination } from "../shell/destinations";
+import SystemPage from "../settings/SystemPage";
 // Admin is a hidden owner-only surface; its chunk loads on first open.
 const AdminPanel = lazyWithRecovery(() => import("../admin/AdminPanel"));
 import { createAdminApi, adminConfigured, makeSampleAdminSource } from "../admin/AdminService";
@@ -38,20 +35,10 @@ import { backendConfigured } from "../data/store";
 // shell (onOpenExtra) so they render full-screen with the dock; settings screens
 // stay inside More with a back button.
 export default function MoreFlow({
-  extras,
-  onOpenExtra,
-  tabKeys,
-  onToggleTab,
-  onReorderTabs,
   onSignOut,
   openRoute,
   onRouteConsumed,
 }: {
-  extras: Destination[];
-  onOpenExtra: (key: string) => void;
-  tabKeys: string[];
-  onToggleTab: (key: string) => void;
-  onReorderTabs?: (next: string[]) => void | Promise<boolean | void>;
   onSignOut?: () => void;
   // Deep-link intent from elsewhere in the shell (e.g. Email's Open
   // Connections button). Consumed once.
@@ -78,44 +65,42 @@ export default function MoreFlow({
 
   // Stack depth per route, so navigation animates as an iOS push going deeper
   // and a pop coming back, whatever path led here.
+  // THE MAP (remodel stage 7, Alfred's audit item 19: "The junk drawer. What survives moves to its real home, and the bucket goes";
+  // item 26: "Keep Account, Appearance, AI Control, Connections, Training, What HAiGEN Learned. Edit Tabs goes (the tab bar goes),
+  // Email Sections goes (HAiGEN files email). Backup and Advanced fold into one system page."). The More list is gone: this flow's
+  // root IS Settings. A page that was its own Settings row lives one tap inside the page it belongs to, and backs out to it.
   const DEPTH: Record<string, number> = {
-    hub: 0,
-    settings: 1,
-    appearance: 2, categories: 2, connections: 2, edittabs: 2, account: 2, notifsettings: 2, about: 2, advanced: 2, backup: 2, aicontrol: 2, learned: 2, booking: 2, emailsections: 2, emailsignatures: 2, feedbackstyle: 2,
-    profile: 3, terms: 3, privacy: 3, support: 3, admin: 3,
+    hub: 0, settings: 0,
+    appearance: 1, connections: 1, account: 1, aicontrol: 1, learned: 1, training: 1, system: 1,
+    notifsettings: 2, about: 2, advanced: 1, backup: 1, booking: 2, emailsignatures: 2, feedbackstyle: 2, brainsettings: 2, learninglab: 2,
+    profile: 2, terms: 3, privacy: 3, support: 3, admin: 3,
   };
   const pushCls = usePushDepth(DEPTH[route] ?? 1);
+  const home = () => setRoute("hub");
 
   const screen = (() => {
-  if (route === "settings") return <SettingsPage onNavigate={(r) => setRoute(r)} onBack={() => setRoute("hub")} />;
   if (route === "profile") return <ProfilePage onBack={() => setRoute("account")} />;
-  if (route === "appearance") return <AppearancePage onBack={() => setRoute("settings")} />;
-  if (route === "feedbackstyle") return <FeedbackStylePage onBack={() => setRoute("settings")} />;
-  if (route === "training") return <TrainingPage onBack={() => setRoute("settings")} />;
-  if (route === "booking") return <BookingPage onBack={() => setRoute("settings")} />;
-  if (route === "categories") return <CategoriesFlow onBack={() => setRoute("settings")} />;
-  if (route === "connections") return <ConnectionsPage onBack={() => setRoute("settings")} />;
-  if (route === "edittabs") return <EditTabsPage tabKeys={tabKeys} onToggle={onToggleTab} onReorder={onReorderTabs} onBack={() => setRoute("settings")} />;
-  if (route === "account") return <AccountPage onBack={() => setRoute("settings")} onEditProfile={() => setRoute("profile")} onSignOut={onSignOut} />;
-  if (route === "notifsettings") return <NotificationsPage onBack={() => setRoute("settings")} />;
-  if (route === "aicontrol") return <AIControlPage onBack={() => setRoute("settings")} />;
-  // Email Sections (2026-10-12): the section moves made on the Email tab, each with Put Back; the empty state opens Email.
-  if (route === "emailsections") return <EmailSectionsPage onBack={() => setRoute("settings")} onOpenEmail={() => onOpenExtra("messages")} />;
-  // Email Signatures (2026-10-12): the per-mailbox signature, where a person looks for it.
-  if (route === "emailsignatures") return <EmailSignaturesPage onBack={() => setRoute("settings")} onOpenConnections={() => setRoute("connections")} />;
-  if (route === "learned") return <LearnedRulesPage onBack={() => setRoute("settings")} />;
-  // Brain Manual v1: Export and Erase for the categorized memory.
-  if (route === "brainsettings") return <BrainSettingsPage onBack={() => setRoute("settings")} />;
-  if (route === "about") return <AboutPage onBack={() => setRoute("settings")} onTerms={() => setRoute("terms")} onPrivacy={() => setRoute("privacy")} onSupport={() => setRoute("support")} onSecret={() => setRoute("admin")} />;
-  if (route === "admin") return <Suspense fallback={<div className="screen" />}><AdminPanel isAdmin={canAdmin} probe={backendConfigured ? adminProbe.state : "yes"} onRecheck={adminProbe.recheck} source={adminSource} onBack={() => setRoute("settings")} /></Suspense>;
+  if (route === "appearance") return <AppearancePage onBack={home} also={[{ label: "Feedback Style", onOpen: () => setRoute("feedbackstyle") }]} />;
+  if (route === "feedbackstyle") return <FeedbackStylePage onBack={() => setRoute("appearance")} />;
+  if (route === "training") return <TrainingPage onBack={home} />;
+  if (route === "booking") return <BookingPage onBack={() => setRoute("connections")} />;
+  if (route === "connections") return <ConnectionsPage onBack={home} also={[{ label: "Email Signatures", onOpen: () => setRoute("emailsignatures") }, { label: "Booking", onOpen: () => setRoute("booking") }]} />;
+  if (route === "account") return <AccountPage onBack={home} onEditProfile={() => setRoute("profile")} onSignOut={onSignOut} also={[{ label: "Notifications", onOpen: () => setRoute("notifsettings") }]} />;
+  if (route === "notifsettings") return <NotificationsPage onBack={() => setRoute("account")} />;
+  if (route === "aicontrol") return <AIControlPage onBack={home} />;
+  if (route === "emailsignatures") return <EmailSignaturesPage onBack={() => setRoute("connections")} onOpenConnections={() => setRoute("connections")} />;
+  if (route === "learned") return <LearnedRulesPage onBack={home} also={[{ label: "Brain", onOpen: () => setRoute("brainsettings") }]} />;
+  if (route === "brainsettings") return <BrainSettingsPage onBack={() => setRoute("learned")} />;
+  if (route === "about") return <AboutPage onBack={() => setRoute("system")} onTerms={() => setRoute("terms")} onPrivacy={() => setRoute("privacy")} onSupport={() => setRoute("support")} onSecret={() => setRoute("admin")} />;
+  if (route === "admin") return <Suspense fallback={<div className="screen" />}><AdminPanel isAdmin={canAdmin} probe={backendConfigured ? adminProbe.state : "yes"} onRecheck={adminProbe.recheck} source={adminSource} onBack={() => setRoute("system")} /></Suspense>;
   if (route === "terms") return <TermsPage onBack={() => setRoute("about")} />;
   if (route === "privacy") return <PrivacyPage onBack={() => setRoute("about")} />;
   if (route === "support") return <SupportPage onBack={() => setRoute("about")} />;
-  if (route === "advanced") return <AdvancedPage onBack={() => setRoute("settings")} onLearningLab={() => setRoute("learninglab")} />;
-  if (route === "learninglab") return <LearningLabPage onBack={() => setRoute("advanced")} />;
-  if (route === "backup") return <BackupPage onBack={() => setRoute("settings")} />;
+  // Backup and Advanced are one page now; an old deep link to either lands on it.
+  if (route === "system" || route === "advanced" || route === "backup") return <SystemPage onBack={home} onLearningLab={() => setRoute("learninglab")} onAbout={() => setRoute("about")} />;
+  if (route === "learninglab") return <LearningLabPage onBack={() => setRoute("system")} />;
 
-  return <MorePage extras={extras} onOpenExtra={onOpenExtra} onNavigate={(r) => setRoute(r)} />;
+  return <SettingsPage onNavigate={(r) => setRoute(r)} />;
   })();
 
   return <div className={pushCls} key={route}>{screen}</div>;

@@ -33,8 +33,13 @@ import { useNavOrigin } from "./navOrigin";
 // It is a row of the shell's own column now, between the scroll box and the capture bar (the toast, when there is one,
 // sits above it, so the pill is out of the toast's way by order). The scroll box is exactly as much shorter as the pill
 // is tall while a jump is live, and not one pixel otherwise. Nothing measures, nothing publishes, and nothing is under it.
-export default function ReturnPill() {
+// HOME WHERE NOTHING JUMPED YOU (remodel stage 7, Alfred's audit item 26: the tab bar goes). With no tab bar, a page reached any
+// other way would have no way back to the stack, so the shell passes `home` and the pill says Home there. A page that claims the
+// origin still stands the pill down, so there are never two backs offering the same way.
+export default function ReturnPill({ home }: { home?: () => void } = {}) {
   const nav = useNavOrigin();
-  if (!nav.origin || nav.claimed) return null;
-  return <BackPill className="return-pill" label={nav.origin.label} onClick={() => nav.back()} />;
+  if (nav.claimed) return null;
+  if (nav.origin) return <BackPill className="return-pill" label={nav.origin.label} onClick={() => nav.back()} />;
+  if (!home) return null;
+  return <BackPill className="return-pill" label="Home" onClick={home} />;
 }

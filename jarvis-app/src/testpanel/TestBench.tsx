@@ -10,7 +10,6 @@ import { assembleContext, contextToText } from "../ai/context";
 import { localParse, parseCapture, applyCapture } from "../ai/capture";
 import { parseSuggestions } from "../ai/suggestions";
 import { CHECKS } from "./checks";
-import TabOrderList from "../more/TabOrderList";
 import SkeletonRows from "../shared/SkeletonRows";
 import type { Category } from "../categories/types";
 
@@ -39,7 +38,6 @@ export default function TestBench() {
   const say = useCallback((s: string) => setLog((l) => [s, ...l].slice(0, 14)), []);
 
   const [testing, setTesting] = useState(false);
-  const [tabOrder, setTabOrder] = useState<string[]>(["today", "tasks", "schedule", "brain"]);
   const [fxDone, setFxDone] = useState(false);
   const [fxBurst, setFxBurst] = useState(false);
   const fxToggle = () => { const next = !fxDone; setFxDone(next); if (next) { setFxBurst(true); setTimeout(() => setFxBurst(false), 650); } };
@@ -99,11 +97,6 @@ export default function TestBench() {
         </div>
       </div></div>
       <SkeletonRows />
-
-      <div className="sec-head"><div className="sec-left"><div className="sec-title">Tab Reorder (drag test)</div></div></div>
-      <div className="test-summary">Drag the grip handle on the right to reorder. Real TabOrderList component, same as Edit Tabs.</div>
-      <div className="pad-x"><TabOrderList keys={tabOrder} onReorder={(next) => { setTabOrder(next); say("Reordered -> " + next.join(", ")); }} /></div>
-      <div className="pad-x"><div className="card"><div className="row"><div className="row-grow"><div className="conn-name">Order: {tabOrder.join(" · ")}</div></div></div></div></div>
 
       <div className="sec-head"><div className="sec-left"><div className="sec-title">Tasks</div></div></div>
       <div className="pad-x"><div className="field"><input className="input" ref={taskText} placeholder="task text" defaultValue="Email Sam the Q3 plan" /></div>

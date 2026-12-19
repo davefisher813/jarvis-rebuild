@@ -16,22 +16,38 @@ import AppShell from "./AppShell";
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
 
-const tab = (label: string) => screen.getByText(label, { selector: ".tab" });
+// Remodel stage 7 (Alfred's audit item 26: "the tab bar goes"): the stack's menu sheet is the map, the return pill the way home.
+const visit = async (label: string) => {
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 }));
+  const row = await waitFor(() => {
+    const el = [...document.querySelectorAll(".sheet-scrim .row .conn-name")].find((n) => n.textContent === label) as HTMLElement | undefined;
+    if (!el) throw new Error("no menu row " + label);
+    return el;
+  }, { timeout: 8000 });
+  fireEvent.click(row);
+};
+const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
 
-describe("tapping the active tab", () => {
-  it("goes back to the tab's root from a screen inside it", async () => {
+describe("the way home is a new root", () => {
+  it("from a screen inside Brain, the pill goes home, and Brain opens at its root again", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-active-tab-root"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
-    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
-    await screen.findByText("Brain", { selector: ".tab" }, { timeout: 8000 });
-    fireEvent.click(tab("Brain"));
-    // The hub lists its doors; open one, which is a screen inside the tab.
+    await visit("Brain");
     const door = await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
     fireEvent.click(door);
     await waitFor(() => expect(screen.queryByText("What HAiGEN Knows", { selector: ".lib-name" })).toBeNull(), { timeout: 8000 });
-    expect(tab("Brain")).toHaveClass("active");
-    // The same tab again: the hub is back.
-    fireEvent.click(tab("Brain"));
+    // The jump came from the stack, so the pill names it.
+    expect(pill()?.textContent).toBe("Today");
+    fireEvent.click(pill()!);
+    await visit("Brain");
     await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
-    expect(tab("Brain")).toHaveClass("active");
+  }, 40_000);
+
+  it("where nothing jumped you, the pill says Home and goes back to the stack", async () => {
+    render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-home-pill"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
+    await waitFor(() => expect(pill()?.textContent).toBe("Home"), { timeout: 8000 });
+    fireEvent.click(pill()!);
+    expect(await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 })).toBeInTheDocument();
+    expect(pill()).toBeNull();
   }, 40_000);
 });

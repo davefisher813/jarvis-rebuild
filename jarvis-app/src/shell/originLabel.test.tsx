@@ -16,7 +16,17 @@ import AppShell from "./AppShell";
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
 
-const tab = (label: string) => screen.getByText(label, { selector: ".tab" });
+// Remodel stage 7 (Alfred's audit item 26: "the tab bar goes"): the stack's menu sheet is the map, the return pill the way home.
+const visit = async (label: string) => {
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 }));
+  const row = await waitFor(() => {
+    const el = [...document.querySelectorAll(".sheet-scrim .row .conn-name")].find((n) => n.textContent === label) as HTMLElement | undefined;
+    if (!el) throw new Error("no menu row " + label);
+    return el;
+  }, { timeout: 8000 });
+  fireEvent.click(row);
+};
+const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
 
 describe("originPlace: where a jump returns to", () => {
   it("is the tab you are on", () => {
@@ -54,9 +64,7 @@ function Seed() {
 describe("a project opened from an area reached from Life", () => {
   it("says Life on the return pill, never Brain", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-origin-label"><Seed /><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
-    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
-    await screen.findByText("Life", { selector: ".tab" }, { timeout: 8000 });
-    fireEvent.click(tab("Life"));
+    await visit("Life");
     const area = await waitFor(() => {
       const el = [...document.querySelectorAll(".area-card")].find((a) => /Work/.test(a.textContent ?? "")) as HTMLElement | undefined;
       if (!el) throw new Error("no Work area yet");

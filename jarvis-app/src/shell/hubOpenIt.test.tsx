@@ -30,13 +30,21 @@ vi.mock("../hub/HubFlow", () => ({
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
 
-const tab = (label: string) => screen.getByText(label, { selector: ".tab" });
+// Remodel stage 7 (Alfred's audit item 26: "the tab bar goes"): the stack's menu sheet is the map, the return pill the way home.
+const visit = async (label: string) => {
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 }));
+  const row = await waitFor(() => {
+    const el = [...document.querySelectorAll(".sheet-scrim .row .conn-name")].find((n) => n.textContent === label) as HTMLElement | undefined;
+    if (!el) throw new Error("no menu row " + label);
+    return el;
+  }, { timeout: 8000 });
+  fireEvent.click(row);
+};
+const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
 
 async function openHub() {
   render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-hub-open-it"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
-  fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
-  await screen.findByText("Brain", { selector: ".tab" }, { timeout: 8000 });
-  fireEvent.click(tab("Brain"));
+  await visit("Brain");
   fireEvent.click(await screen.findByText("AI Hub", { selector: ".lib-name" }, { timeout: 8000 }));
 }
 
@@ -46,9 +54,8 @@ describe("Open It on a Bill or Receipt capture", () => {
     expect(destinationKindOf("capture_receipt")).toBe("money");
   });
 
-  it("leaves the Hub for the Money tab instead of doing nothing", async () => {
+  it("leaves the Hub for Money instead of doing nothing", async () => {
     await openHub();
-    expect(tab("Brain")).toHaveClass("active");
     fireEvent.click(await screen.findByText("open-it-bill"));
     // Money is not a tab of its own; its empty state is the proof it is up.
     expect(await screen.findByText("Add an Account", undefined, { timeout: 8000 })).toBeInTheDocument();

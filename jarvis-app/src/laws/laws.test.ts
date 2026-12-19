@@ -1469,7 +1469,8 @@ describe("LAW: one filled red per screen", () => {
   // add a file here only when its caller is known to head the list, same as
   // NAV_NO_HEAD is only for a list that heads nothing on purpose.
   it("every lib-row surface carries section heads or is a registered nav list", () => {
-    const NAV_NO_HEAD = new Set(["more/MorePage.tsx", "more/SettingsPage.tsx"]);
+    // Remodel stage 7: the More list is gone ("the bucket goes", audit item 19); Settings is the one headless nav list left.
+    const NAV_NO_HEAD = new Set(["more/SettingsPage.tsx"]);
     const HEAD_IN_CALLER = new Set(["life/cards/AreaItemStandard.tsx", "life/cards/HealthMiniAppCard.tsx"]);
     const bad: string[] = [];
     for (const f of COMPONENTS) {
@@ -1489,15 +1490,13 @@ describe("LAW: one filled red per screen", () => {
   // itself (Chat) keeps the brand red (lib-ico-brand). More and Settings use the filledIcon set; Brain's rows carry a
   // per-row colour; auto-filling stroke icons is the compass-blob bug and stays banned.
   it("nav lists wear the filled glyph in each destination's own tone", () => {
-    for (const f of ["more/MorePage.tsx", "more/SettingsPage.tsx"]) {
+    // Remodel stage 7 (audit item 19, "the bucket goes"): More's list, where the per-destination tones lived, is gone. Settings
+    // keeps its filled glyph in each page's own tone.
+    for (const f of ["more/SettingsPage.tsx"]) {
       const src = read(join(SRC, f));
       expect(src, f).toMatch(/cat-fg-[a-z]+/);
       expect(src, f).toMatch(/filled(Settings)?Icon\(/);
     }
-    const more = read(join(SRC, "more/MorePage.tsx"));
-    // Not one flat red: at least four different tones are named, and brand red is Chat's alone.
-    expect(new Set(more.match(/cat-fg-[a-z]+/g)).size, "more/MorePage.tsx: per-destination tones").toBeGreaterThanOrEqual(4);
-    expect(more.match(/lib-ico-brand/g)?.length ?? 0, "more/MorePage.tsx: brand red is for JARVIS (Chat) only").toBe(1);
     expect(read(join(SRC, "brain/BrainPage.tsx")), "brain/BrainPage.tsx: each row draws its own colour").toMatch(/"lib-ico " \+ r\.color/);
     const filled = read(join(SRC, "shared/filledIcons.tsx"));
     // Quality law (Dave: "make sure all red icons are improved"): the filled
@@ -2487,26 +2486,12 @@ describe("LAW: applying a rule requires announcing it", () => {
 //
 // The fix was to let the bar carry its own word. This is what stops the next
 // long name from arriving without one.
-describe("LAW: a tab label fits on one line", () => {
-  // Measured against the bar, not guessed: six tabs across a 390px phone is
-  // 65px each, and the tab type is small enough that eight characters is the
-  // honest ceiling once the label has any padding at all.
-  const MAX = 8;
-
-  it("every destination's tab label is short enough for the bar", () => {
-    const src = read(join(SRC, "shell/destinations.tsx"));
-    const bad: string[] = [];
-    for (const m of src.matchAll(/\{\s*key:\s*"(\w+)",\s*label:\s*"([^"]+)"(?:,\s*tabLabel:\s*"([^"]+)")?/g)) {
-      const shown = m[3] ?? m[2]!;
-      if (shown.length > MAX) bad.push(`${m[1]}: the bar would show "${shown}" (${shown.length} chars)`);
-    }
-    expect(bad, "give it a tabLabel").toEqual([]);
-  });
-
-  // And the bar must actually USE it. A tabLabel nothing reads is the same
-  // wrap with an extra field.
-  it("the bar renders the short label", () => {
-    expect(read(join(SRC, "shell/TabBar.tsx"))).toContain("tabLabelOf");
+// RETIRED with the tab bar (remodel stage 7, Alfred's audit item 26: "Edit Tabs goes (the tab bar goes)"). There is no bar for a
+// label to fit; the menu sheet's rows wrap like any row. Kept as a law that the bar does not come back by the back door.
+describe("LAW: the tab bar is gone", () => {
+  it("nothing renders a tab bar, and no destination carries a bar-only label", () => {
+    expect(read(join(SRC, "shell/AppShell.tsx"))).not.toMatch(/<TabBar\b/);
+    expect(read(join(SRC, "shell/destinations.tsx"))).not.toMatch(/tabLabel/);
   });
 });
 
@@ -4983,18 +4968,19 @@ describe("LAW: a tab's crash is its own, never the shell's", () => {
       .toMatch(/<ErrorBoundary key=\{active \+ ":" \+ rootNonce\}>/);
   });
 
-  it("VoiceBar and TabBar sit outside that boundary, so a crashed tab can't take them down", () => {
+  // Remodel stage 7: the tab bar is gone (audit item 26); the way home (the return pill) is the chrome that must outlive a crash.
+  it("VoiceBar and the way home sit outside that boundary, so a crashed page can't take them down", () => {
     const shell = read(join(SRC, "shell/AppShell.tsx"));
     const boundaryOpen = shell.indexOf('<ErrorBoundary key={active + ":" + rootNonce}>');
     const boundaryClose = shell.indexOf("</ErrorBoundary>");
     expect(boundaryOpen, "the boundary must exist").toBeGreaterThan(-1);
     expect(boundaryClose, "and close").toBeGreaterThan(boundaryOpen);
     const voiceBar = shell.indexOf("<VoiceBar ");
-    const tabBar = shell.indexOf("<TabBar ");
+    const pill = shell.indexOf("<ReturnPill ");
     expect(voiceBar, "VoiceBar renders").toBeGreaterThan(-1);
-    expect(tabBar, "TabBar renders").toBeGreaterThan(-1);
+    expect(pill, "the return pill renders").toBeGreaterThan(-1);
     expect(voiceBar > boundaryClose, "VoiceBar is a sibling after the boundary closes, not inside it").toBe(true);
-    expect(tabBar > boundaryClose, "TabBar is a sibling after the boundary closes, not inside it").toBe(true);
+    expect(pill > boundaryClose, "the return pill is a sibling after the boundary closes, not inside it").toBe(true);
   });
 
   it("the root boundary in main.tsx still stands, for crashes before the shell exists", () => {

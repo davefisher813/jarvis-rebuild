@@ -12,7 +12,7 @@ goes. A law that pins a folded page moves in that stage with the audit's words b
 superseding the 2026-12-19 "four-tab bar stays" note. Stage 1 (one door) is live: the talk bar opens the conversation on every page,
 and `chat/oneDoor.ts` answers "what should I do now" and "search X" from the records. Stage 2 is live: the stack carries Life (every task due in Needs You, goals and
 projects in The Briefing, done work in While You Were Away); Life is Areas only (`life/areaWords.ts`), a task, project or goal link opens
-its one record over it, and the doors that opened a folded list ask the talk bar ("What's due today?", "What's late?", "How are my goals?"). Stage 3 is live: Email opens on Needs You (due waiting follow-ups, paused sends); the Waiting list and the Notifications page are gone ("What am I waiting on?" asks the talk bar). Stage 4 is live: Notes lives in the Brain (its row, a "Brain" return pill; `Destination.under` keeps it off tabs, More and menus) and "show my notes" / "notes about X" ask the talk bar. Stage 5 is live: an event change asked at the talk bar ("move X to 8pm", "cancel X") is an approval card first, then a receipt and Undo (`chat/eventChange.ts`); "show my week" opens the view. His own edits in the Schedule view still save directly (his call if they should ask). Stage 6 is live: The Briefing has a Health group in words (`today/healthBrief.ts`, the same reads as Health's findings); a tap opens Health, where the numbers stay.
+its one record over it, and the doors that opened a folded list ask the talk bar ("What's due today?", "What's late?", "How are my goals?"). Stage 3 is live: Email opens on Needs You (due waiting follow-ups, paused sends); the Waiting list and the Notifications page are gone ("What am I waiting on?" asks the talk bar). Stage 4 is live: Notes lives in the Brain (its row, a "Brain" return pill; `Destination.under` keeps it off tabs, More and menus) and "show my notes" / "notes about X" ask the talk bar. Stage 5 is live: an event change asked at the talk bar ("move X to 8pm", "cancel X") is an approval card first, then a receipt and Undo (`chat/eventChange.ts`); "show my week" opens the view. His own edits in the Schedule view still save directly (his call if they should ask). Stage 6 is live: The Briefing has a Health group in words (`today/healthBrief.ts`, the same reads as Health's findings); a tap opens Health, where the numbers stay. Stage 7 is live: the tab bar, Edit Tabs, the More list and Email Sections are gone; the menu sheet is Full Day, Life, Schedule, Brain, Email, Money, Settings; Settings is the six pages plus System (Backup + Advanced + About); the return pill says Home where nothing jumped you. The tab bar notes below are history.
 
 ## Quiet-5: every page wears the palette, not the old glass (Dave, 2026-12-18/19)
 
@@ -377,7 +377,7 @@ box is a front door and every section keeps its own fast surface; voice set
 logging is built as a test with a command phrase, read-back and undo; one
 event, one record). Read it before touching any capture surface.
 
-## The tab bar is accepted on Dave's phone (issue 110 CLOSED, 2026-11-03)
+## The tab bar is accepted on Dave's phone (issue 110 CLOSED, 2026-11-03). SUPERSEDED 2026-12-19: the tab bar is gone (remodel stage 7, audit item 26)
 
 Dave's verdict on his phone, relayed by Alfred: the bottom tab bar looks fine. #110 is closed; do not rework the tab bar. The
 history below stays because the method (ask for the phone's own readout before touching a layout value) still holds.

@@ -873,7 +873,7 @@ describe("BROWSER-F-09: quiet is not the same word as finished", () => {
   });
 });
 
-describe("BROWSER-F-12: Chat has one input, and the shell keeps its tab bar", () => {
+describe("BROWSER-F-12: Chat has one input, and the shell keeps a way home", () => {
   const shell = () => readFileSync(join(SRC, "shell/AppShell.tsx"), "utf8");
 
   it("the capture dock steps aside on Chat, the way it does in the note editor", () => {
@@ -882,15 +882,13 @@ describe("BROWSER-F-12: Chat has one input, and the shell keeps its tab bar", ()
     expect(src, "and Chat is what it excludes").toMatch(/showCapture[^;]*active !== "chat"/);
   });
 
-  // The tab bar is not the dock. Hiding it on a tab you reach FROM the tab bar
-  // would strand you there, which is why one flag became two.
-  it("the tab bar is not tied to the capture dock", () => {
+  // Remodel stage 7, Alfred's audit item 26: "Edit Tabs goes (the tab bar goes)". What this guarded (a way off every page that the
+  // dock's own rule could not hide) is the return pill now: it says Home where nothing jumped you, Chat included.
+  it("the tab bar is gone, and the way home does not follow the capture dock", () => {
     const src = shell().replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "");
-    const cap = src.indexOf("{showCapture &&");
-    const tabs = src.indexOf("{showTabBar &&");
-    expect(cap, "the dock has its own block").toBeGreaterThan(-1);
-    expect(tabs, "the tab bar has its own block").toBeGreaterThan(-1);
-    expect(src.slice(cap, tabs), "the dock block does not contain the tab bar").not.toContain("<TabBar");
+    expect(src).not.toContain("<TabBar");
+    expect(src).toMatch(/<ReturnPill home=\{home \? undefined : goHome\} \/>/);
+    expect(src.slice(src.indexOf("{showCapture &&"), src.indexOf("{showCapture &&") + 200)).not.toContain("ReturnPill");
   });
 });
 

@@ -35,7 +35,7 @@ export default function CategoriesPage({
   const [reordering, setReordering] = useState(false);
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Areas" back="Settings" onBack={onBack} />
+      <LargeTitleNav title="Areas" back="Life" onBack={onBack} />
       {/* THE ADD IS ON THE HEAD (Dave 2026-10-05, locked: a section-level action lives in the section head, never in a card
           or at the foot of a list). The grey card that held only Add Area is gone (rule 12). */}
       {/* REORDER IS A MODE, NOT A PERMANENT GRIP (Dave 2026-10-05, locked: no grip dots or always-visible hints; the round 2 review: a chevron and a

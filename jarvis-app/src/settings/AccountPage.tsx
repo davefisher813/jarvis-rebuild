@@ -4,7 +4,7 @@ import { useAuth } from "../auth/AuthProvider";
 import type { ProfileData } from "../profile/types";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import { backendConfigured } from "../data/store";
-import { Head, Card, Row, DangerRow, Foot } from "./kit";
+import { AlsoHere, Head, Card, Row, DangerRow, Foot } from "./kit";
 import { attemptWrite } from "../shared/guard";
 import { showToast } from "../shared/toast";
 import RowActionSheet from "../shared/RowActionSheet";
@@ -12,7 +12,7 @@ import { avatarFromFile, announceAvatar } from "../profile/avatarPhoto";
 import ChangePasswordSheet from "./ChangePasswordSheet";
 import { Camera } from "../shared/icons";
 
-export default function AccountPage({ onBack, onEditProfile, onSignOut }: { onBack: () => void; onEditProfile?: () => void; onSignOut?: () => void }) {
+export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: { onBack: () => void; onEditProfile?: () => void; onSignOut?: () => void; also?: { label: string; onOpen: () => void }[] }) {
   const svc = useProfile();
   const { deleteAccount } = useAuth();
   const [p, setP] = useState<ProfileData | null>(null);
@@ -166,6 +166,7 @@ export default function AccountPage({ onBack, onEditProfile, onSignOut }: { onBa
           {deleteError && <Foot><span className="slip-warn">{deleteError}</span></Foot>}
         </div>
       )}
+      <AlsoHere rows={also} />
       <div className="screen-foot" />
       {passwordSheet && <ChangePasswordSheet onClose={() => setPasswordSheet(false)} />}
       {photoSheet && (

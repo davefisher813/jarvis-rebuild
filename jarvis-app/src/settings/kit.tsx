@@ -17,6 +17,18 @@ export interface HeadAction { label: string; onClick: () => void; disabled?: boo
 /** The quiet caps head over a group. A section-level action (Add Section, Add Matcher) is the head's one capsule, never
  *  a row inside the card below it (Dave 2026-10-05, locked; docs/jarvis-unified/ROW-ACTIONS-SPEC.md section 2). A head
  *  holds at most TWO capsules (D1); `actions` is for the head that has a Cancel beside its confirm. */
+/** A settings page's own screen, or, `embedded`, its sections alone inside another page (remodel stage 7, the System page). */
+export function Wrap({ embedded, children }: { embedded?: boolean; children: ReactNode }) {
+  return embedded ? <>{children}</> : <div className="screen ruled">{children}</div>;
+}
+
+/** A page's doors to the settings that live inside it now (remodel stage 7, Alfred's audit item 19: "What survives moves to its
+ *  real home"). One card at the foot, a chevron row each. */
+export function AlsoHere({ rows }: { rows?: { label: string; onOpen: () => void }[] }) {
+  if (!rows || rows.length === 0) return null;
+  return <div className="set-gap"><Card>{rows.map((r) => <Row key={r.label} label={r.label} onClick={r.onOpen} chev />)}</Card></div>;
+}
+
 export function Head({ label, count, action, actions }: {
   /** A bare count, or a short labelled one ("3 of 5 Tabs"). Either is a stateless number, so it is ink and not grey. */
   label: string; count?: number | string; action?: HeadAction; actions?: HeadAction[];

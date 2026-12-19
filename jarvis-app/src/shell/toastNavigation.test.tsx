@@ -15,28 +15,37 @@ import { showToast, resetToasts, TOAST_NAV_GRACE_MS } from "../shared/toast";
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
 
-const tab = (label: string) => screen.getByText(label, { selector: ".tab" });
+// Remodel stage 7 (Alfred's audit item 26: "the tab bar goes"): the stack's menu sheet is the map, the return pill the way home.
+const visit = async (label: string) => {
+  fireEvent.click(await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 }));
+  const row = await waitFor(() => {
+    const el = [...document.querySelectorAll(".sheet-scrim .row .conn-name")].find((n) => n.textContent === label) as HTMLElement | undefined;
+    if (!el) throw new Error("no menu row " + label);
+    return el;
+  }, { timeout: 8000 });
+  fireEvent.click(row);
+};
+const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 afterEach(() => resetToasts());
 
 describe("a toast does not survive a change of screen", () => {
-  it("is gone after a tab change, but not if it was raised with the change", async () => {
+  it("is gone after a change of screen, but not if it was raised with the change", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-toast-nav"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
-    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
-    await screen.findByText("Brain", { selector: ".tab" }, { timeout: 8000 });
+    await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 });
 
     // A receipt from Today, seen for a while, then the person goes to Brain.
     act(() => showToast({ message: "Moved Rent to Tomorrow", actionLabel: "Undo", onAction: () => {} }));
     expect(screen.getByText("Moved Rent to Tomorrow")).toBeInTheDocument();
     await act(async () => { await wait(TOAST_NAV_GRACE_MS + 100); });
-    fireEvent.click(tab("Brain"));
+    await visit("Brain");
     await waitFor(() => expect(screen.queryByText("Moved Rent to Tomorrow")).toBeNull());
 
     // A toast raised in the same gesture as the change belongs to the screen being opened.
     await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
     act(() => showToast({ message: "Opened Today" }));
-    fireEvent.click(tab("Today"));
+    fireEvent.click(pill()!);
     await act(async () => { await wait(50); });
     expect(screen.getByText("Opened Today")).toBeInTheDocument();
   }, 40_000);

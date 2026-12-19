@@ -20,7 +20,6 @@ import AIControlPage from "./AIControlPage";
 import AdvancedPage from "./AdvancedPage";
 import BackupPage from "./BackupPage";
 import BrainSettingsPage from "./BrainSettingsPage";
-import EmailSectionsPage from "./EmailSectionsPage";
 import HealthSettingsPage from "./HealthSettingsPage";
 import TrainingPage from "./TrainingPage";
 import LearnedRulesPage from "./LearnedRulesPage";
@@ -314,18 +313,6 @@ describe("Advanced, Backup and Brain", () => {
   });
 });
 
-describe("Email Sections", () => {
-  it("a move's row is one grey (the sender) beside its section as a small-caps fact, with no typed dot", async () => {
-    const user = "u-cat-sections-" + Math.random().toString(36).slice(2);
-    recordMove(user, { id: "m1", subject: "Your October Bill", from_name: "Con Edison", from_address: "billing@conedison.test" }, "money");
-    render(<NotesProvider userId={user}><EmailSectionsPage onBack={() => {}} userId={user} /></NotesProvider>);
-    const r = (await screen.findByText("Your October Bill")).closest(".row")!;
-    const facts = [...r.querySelectorAll(".conn-meta .fact")];
-    expect(facts.map(norm)).toEqual(["In Money", "Con Edison"]);
-    expect(r.querySelectorAll(".conn-meta .fact:not(.date)")).toHaveLength(1);
-    expect(r.querySelector(".conn-meta")!.textContent).not.toContain(MIDDOT);
-  });
-});
 
 describe("Health Settings and Training", () => {
   it("Health Settings: every switch line is Title Case and the units are words with capitals", () => {

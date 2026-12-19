@@ -17,14 +17,12 @@ export interface Destination {
   // name it earned everywhere it has room; only the bar, which has none,
   // wears the short one. Optional, because every other destination already
   // fits and giving them all a second label would be ceremony.
-  tabLabel?: string;
   /** A page that lives inside another now (the remodel's folds): still a route, never a tab, a More row or a menu door of its own. */
   under?: string;
   Icon: LucideIcon;
 }
 
 // What the bar shows: the short word when there is one, else the real name.
-export const tabLabelOf = (d: Destination): string => d.tabLabel ?? d.label;
 
 export const DESTINATIONS: Destination[] = [
   { key: "today", label: "Today", Icon: Home },
@@ -47,49 +45,13 @@ export const DESTINATIONS: Destination[] = [
   { key: "chat", label: "Chat", Icon: MessageSquare },
 ];
 
-export const DEFAULT_TABS = ["today", "life", "schedule", "brain"];
-// New users start with three tabs: fewer choices on day one, and Brain is one
-// tap away in More. Persisted at onboarding completion so existing users (who
-// fall back to DEFAULT_TABS above) keep their current layout untouched.
-export const NEW_USER_TABS = ["today", "life", "schedule"];
-export const MAX_TABS = 5;
-
 export const destOf = (key: string): Destination | undefined =>
   DESTINATIONS.find((d) => d.key === key);
 
-// Given the chosen tab keys, return the destinations that fall into More.
-export function extrasFor(tabKeys: string[]): Destination[] {
-  return DESTINATIONS.filter((d) => !d.under && !tabKeys.includes(d.key));
-}
-
-
-// Session 6 consolidation. Life Map and Projects merged into Bigger Picture and
-// the Insights page was removed (the Sunday close-out card replaces it). Saved
-// tab bars still hold the retired keys, so every load repairs them: retired
-// keys map forward or drop, order and de-dupe are preserved, and the result is
-// capped. A saved bar must never render a tab that resolves to nothing.
-// 2026-09-01: Tasks and Your Life ("bigger") became Life. A saved bar that
-// held both collapses to one Life tab in the earlier one's slot.
-const RETIRED: Record<string, string | null> = {
-  goals: "life",
-  projects: "life",
-  tasks: "life",
-  bigger: "life",
-  insights: null,
-  // NOTIFICATIONS FOLDS IN (remodel stage 3, Alfred's audit 2026-12-19, item 20). Its rows (late and due tasks, today's events, a goal
-  // at risk, the task that keeps sliding) are the stack's Needs You and The Briefing; a saved bar holding it drops it.
-  notifications: null,
-  // Notes moved into the Brain (stage 4, audit item 18); a saved bar holding Notes holds the Brain in its place.
-  notes: "brain",
-};
-
-export function migrateTabs(saved: string[]): string[] {
-  const out: string[] = [];
-  for (const key of saved) {
-    const mapped = key in RETIRED ? RETIRED[key] : key;
-    if (!mapped) continue;
-    if (!destOf(mapped)) continue; // unknown key from a newer or older build
-    if (!out.includes(mapped)) out.push(mapped);
-  }
-  return out.slice(0, MAX_TABS);
+// THE MAP (remodel stage 7, Alfred's audit items 5, 19 and 26): no tab bar, no More list, no Edit Tabs. What is left of the old
+// map is the menu sheet on the stack, small ("What survives will not need a map that big"): these pages, then Settings. A page
+// with `under` lives inside another and has no door of its own; Chat is the talk bar, so it is not on the menu either.
+export const MENU_KEYS = ["life", "schedule", "brain", "messages", "money"];
+export function menuDestinations(): Destination[] {
+  return MENU_KEYS.map((k) => destOf(k)).filter((d): d is Destination => !!d && !d.under);
 }

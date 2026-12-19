@@ -2,7 +2,6 @@ import HomeTalk from "../today/HomeTalk";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { watchScreenEntrances } from "../shared/screenEntrance";
 import { lazyWithRecovery } from "./chunkRecovery";
-import TabBar from "./TabBar";
 import VoiceBar from "./VoiceBar";
 import ErrorBoundary from "../monitoring/ErrorBoundary";
 // TODAY IS EAGER, THE REST ARE NOT (2026-08-26, build queue item 13).
@@ -21,8 +20,8 @@ const ScheduleFlow = lazyWithRecovery(() => import("../schedule/ScheduleFlow"));
 const BrainFlow = lazyWithRecovery(() => import("../brain/BrainFlow"));
 import { dismissSplash } from "../shared/splash";
 import SkeletonScreen from "../shared/SkeletonScreen";
-import { DEFAULT_TABS, DESTINATIONS, MAX_TABS, extrasFor, migrateTabs } from "./destinations";
-import type { MoreRoute } from "../more/MorePage";
+import { DESTINATIONS } from "./destinations";
+import type { MoreRoute } from "../more/routes";
 import { NavOriginProvider, originPlace, type NavOrigin } from "./navOrigin";
 import ReturnPill from "./ReturnPill";
 import { useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings } from "../data/NotesProvider";
@@ -86,9 +85,9 @@ import { minutesLabel } from "../shared/duration";
 import { readCaptureLink, withoutCaptureLink, type CaptureMode } from "../capture/captureLink";
 import { onAppUrl } from "../native/appUrl";
 
-// Hosts the app. The bottom tab bar is user-editable: tabKeys (from the profile)
-// decides which pages are tabs; everything else lives in More. Any page can be
-// the active content, whether reached from a tab or opened from More.
+// Hosts the app. THE TAB BAR IS GONE (remodel stage 7, Alfred's audit item 26: "Edit Tabs goes (the tab bar goes)"): the stack
+// is home, the menu sheet on it is the small map, the talk bar is the one door, and every other page carries the way home (the
+// return pill, or Home where nothing jumped there).
 export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const tasks = useTasks();
   const schedule = useSchedule();
@@ -120,9 +119,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // The notification's tap re-proves the status first, so the screen it opens is current and never the answer the banner was posted from.
   const refreshStatus = useRef(connStatus.refresh);
   refreshStatus.current = connStatus.refresh;
-  const tabWarn = connStatus.answer && bannerModels(connStatus.answer.accounts, incidents.ledger).length > 0 ? ["messages"] : [];
 
-  const [tabKeys, setTabKeys] = useState<string[]>(DEFAULT_TABS);
   const [fullDay, setFullDay] = useState(false);
   const [active, setActive] = useState<string>("today");
   // AN AREA OPENED FROM LIFE IS LIFE'S PAGE (Dave 2026-10-05, the round-2 review: on Health, Work or Family reached from Life's
@@ -151,10 +148,19 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const jump = (run: () => void) => {
     const { key } = placeRef.current;
     const d = DESTINATIONS.find((x) => x.key === key);
-    setOrigin({ key, label: d?.label ?? "Back" });
+    setOrigin({ key, label: d?.label ?? (key === "more" ? "Settings" : "Back") });
     run();
   };
   const clearAllRef = useRef<() => void>(() => {});
+  // HOME, WHERE NOTHING JUMPED YOU (remodel stage 7): the tab bar was the way back to Today from a page reached without a jump.
+  // With it gone, the return pill says Home there and does what the Today tab did: a new root, every pending intent cleared.
+  const goHome = () => {
+    clearAllRef.current();
+    setOrigin(null);
+    setFullDay(false);
+    setRootNonce((n) => n + 1);
+    setActive("today");
+  };
   // How many mounted pages are offering the way home through their own back
   // control. While one is, the shell's return pill stands down rather than
   // drawing a second back beside it.
@@ -458,10 +464,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         showToast({ message: "Couldn't Load Everything · Try Again in a Moment" });
       }
       if (!on) return;
-      const keys = migrateTabs(prof?.tabs?.length ? prof.tabs : DEFAULT_TABS);
-      setTabKeys(keys);
       if (firstBoot.current) {
-        setActive(keys[0] ?? "today");
+        setActive("today");
         firstBoot.current = false;
       }
       setReady(true);
@@ -613,30 +617,6 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [ready, tasks, profile, categories, dayKey]);
 
-  // SHELL-F-14 (2026-09-05): these two predate the attemptWrite convention
-  // every other user-initiated write in the app goes through. The tab bar
-  // moved on screen, the profile write failed silently, and the next launch
-  // had the old bar back with nothing ever having said so.
-  const toggleTab = (key: string) => {
-    const has = tabKeys.includes(key);
-    if (has && tabKeys.length === 1) return;
-    if (!has && tabKeys.length >= MAX_TABS) return;
-    const prev = tabKeys;
-    const next = has ? tabKeys.filter((k) => k !== key) : [...tabKeys, key];
-    setTabKeys(next);
-    void attemptWrite(() => profile.save({ tabs: next })).then((ok) => { if (!ok) setTabKeys(prev); });
-  };
-
-  // Returns whether the write landed, so the drag list puts the rows back
-  // itself (SHELL-F-11 taught ReorderList to listen for exactly this).
-  const reorderTabs = async (next: string[]): Promise<boolean> => {
-    const prev = tabKeys;
-    setTabKeys(next);
-    const ok = await attemptWrite(() => profile.save({ tabs: next }));
-    if (!ok) setTabKeys(prev);
-    return ok;
-  };
-
   // BROWSER-F-12 (2026-09-05), option A. Chat rendered its own "Ask · tell ·
   // paste" composer AND the shell kept the capture dock under it, so one
   // screen carried two fields making nearly the same promise. Chat keeps its
@@ -673,9 +653,9 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     if (!ready || !scroller.current) return;
     return watchScreenEntrances(scroller.current, () => activeRef.current);
   }, [ready]);
-  const showTabBar = active === "notes" ? notesChrome : !sessionOpen;
-  const home = active === "today" && !fullDay && showTabBar;
-  const showCapture = showTabBar && active !== "chat";
+  const showChrome = active === "notes" ? notesChrome : !sessionOpen;
+  const home = active === "today" && !fullDay && showChrome;
+  const showCapture = showChrome && active !== "chat";
 
   // The boot splash (index.html) stays up until the shell is actually ready,
   // then fades. This is the first real UI of a signed-in launch.
@@ -777,7 +757,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
 
         {active === "messages" && flagOn("email_intake_v1") && <EmailFlow briefAI={ai} openId={mailIntent.value} openNonce={mailIntent.nonce} onOpenConsumed={mailIntent.clear} focus={emailFocusIntent.value} focusNonce={emailFocusIntent.nonce} onFocusConsumed={emailFocusIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenModule={(m) => jump(() => { if (m === "Money") setActive("money"); else if (m === "Tasks") { chatQuestionIntent.fire("What's open?"); setActive("chat"); } else if (m === "Schedule") setActive("schedule"); })} />}
         {active === "messages" && !flagOn("email_intake_v1") && <MessagesFlow ai={ai} demoMail={seedDemo} openThreadId={mailIntent.value} threadNonce={mailIntent.nonce} onThreadConsumed={mailIntent.clear} openDraftId={draftIntent.value} draftNonce={draftIntent.nonce} onDraftConsumed={draftIntent.clear} composeNonce={composeIntent.nonce} onComposeConsumed={composeIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenTask={(id) => void navigateToEntity("task", id)} />}
-        {active === "money" && <MoneyFlow onBack={() => setActive("more")} inTabBar={tabKeys.includes("money")} onOpenTask={(id) => void navigateToEntity("task", id)} onOpenEntity={(k, id) => void navigateToEntity(k, id)} openAccountId={accountIntent.value} openNonce={accountIntent.nonce} onOpenConsumed={accountIntent.clear} />}
+        {active === "money" && <MoneyFlow inTabBar onOpenTask={(id) => void navigateToEntity("task", id)} onOpenEntity={(k, id) => void navigateToEntity(k, id)} openAccountId={accountIntent.value} openNonce={accountIntent.nonce} onOpenConsumed={accountIntent.clear} />}
         {active === "chat" && <ChatFlow
           askPersonId={chatAskIntent.value}
           askNonce={chatAskIntent.nonce}
@@ -793,11 +773,6 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
 
         {active === "more" && (
           <MoreFlow
-            extras={extrasFor(tabKeys)}
-            onOpenExtra={(k) => setActive(k)}
-            tabKeys={tabKeys}
-            onToggleTab={toggleTab}
-            onReorderTabs={reorderTabs}
             onSignOut={backendConfigured ? signOut : undefined}
             openRoute={moreRoute}
             onRouteConsumed={() => setMoreRoute(null)}
@@ -819,38 +794,11 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       {/* The way home from anything a jump opened: see ReturnPill. It stands
           down while a workout session is open (Dave 2026-09-26): the session
           owns the bottom edge (§AB R8), and the pill floated over its set list. */}
-      {!sessionOpen && <ReturnPill />}
+      {!sessionOpen && <ReturnPill home={home ? undefined : goHome} />}
       {home && <HomeTalk key={session?.user.id} mic={() => openCapture("voice")}
         send={text => jump(() => { chatQuestionIntent.fire(text); setActive("chat"); })} />}
       {showCapture && !home && (
         <VoiceBar screen={active} onTap={() => jump(() => setActive("chat"))} onMic={() => openCapture("voice")} />
-      )}
-      {showTabBar && !home && (
-        <>
-          {/* BROWSER-F-12 moved VoiceBar out to showCapture above, so Chat's
-              own composer is the only field on that screen. The tab bar is not
-              the dock and stays either way. */}
-          <TabBar warn={tabWarn} tabKeys={tabKeys} active={active === "brain" && areaFromLife && tabKeys.includes("life") ? "life" : active} onTab={(k) => {
-            // A tab tap is a fresh visit: anything still pending is cancelled
-            // here. Each intent also clears itself the moment its own screen
-            // consumes it (shell/intents.ts), so this is the belt, not the
-            // braces: it only ever catches an intent nothing acted on.
-            for (const i of allIntents) i.clear();
-            setLifeSegment(undefined);
-            // A TAB TAP IS A NEW ROOT (2026-09-21). Whatever jumped you here
-            // is no longer where you came from, so the origin goes with it
-            // and the back buttons that were borrowing it go back to their
-            // own behaviour.
-            setOrigin(null);
-            // The tab already open: back to its root, not a no-op. Today
-            // (its once-per-open jobs re-run on a mount) and Chat (a draft
-            // in the composer) keep their old behaviour: nothing nests inside
-            // them that a tab tap needs to pop.
-            if (k === active && k !== "today" && k !== "chat") setRootNonce((n) => n + 1);
-            setFullDay(false);
-            setActive(k);
-          }} />
-        </>
       )}
       {/* Each overlay wears its own boundary (audit 2026-09-29): they mount
           outside the tab boundary above, so a failed chunk or a render crash

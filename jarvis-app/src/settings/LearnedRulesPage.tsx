@@ -4,7 +4,7 @@ import PageHeader from "../shared/PageHeader";
 import { attemptWrite } from "../shared/guard";
 import { showToast } from "../shared/toast";
 import type { LearnedRule } from "../rules/LearnedRulesService";
-import { Head, Card, Row } from "./kit";
+import { AlsoHere, Head, Card, Row } from "./kit";
 import { Lightbulb } from "../shared/icons";
 import SwipeDelete from "../shared/SwipeDelete";
 import { lineCase, titleCase } from "../shared/casing";
@@ -14,7 +14,7 @@ import { lineCase, titleCase } from "../shared/casing";
 // every other kind, which keeps the sentence this page already had.
 import { tuningLine } from "../rules/tuning";
 
-export default function LearnedRulesPage({ onBack }: { onBack: () => void }) {
+export default function LearnedRulesPage({ onBack, also }: { onBack: () => void; also?: { label: string; onOpen: () => void }[] }) {
   const svc = useRules();
   const catsSvc = useCategories();
   const [rules, setRules] = useState<LearnedRule[]>([]);
@@ -99,6 +99,7 @@ export default function LearnedRulesPage({ onBack }: { onBack: () => void }) {
           </Card>
         </>
       )}
+      <AlsoHere rows={also} />
       <div className="screen-foot" />
     </div>
   );

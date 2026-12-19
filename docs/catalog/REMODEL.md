@@ -64,7 +64,7 @@ Alfred walked every page of the live app and made the calls. His audit is the ba
 4. **Notes into the Brain.** LIVE: see the stage log. Notes move into the Brain as memory, asked through the talk bar. Nothing is deleted.
 5. **Schedule as a view.** LIVE: see the stage log. Opened from the Today strip; changes through the approval card; the month grid for looking.
 6. **Health insights in the Briefing**, in words. LIVE: see the stage log. The raw numbers stay one tap inside the module.
-7. **The map.** The menu sheet rebuilt small, the More page goes, Settings down to the six pages and one system page, the tab bar and
+7. **The map.** LIVE: see the stage log. The menu sheet rebuilt small, the More page goes, Settings down to the six pages and one system page, the tab bar and
    Edit Tabs go, Email Sections goes.
 
 ## Stage log
@@ -173,4 +173,27 @@ Audit item 14: "Insights belong in the Briefing, in words. Raw numbers stay one 
 - **Raw numbers stay one tap inside.** Every Health row opens the Health area, where Insights and All Data are as they were.
 - Not done: the coverage and duration warnings (data issues) stay on the Health page only; the Briefing does not repeat them. Money's
   summaries feeding the Briefing (audit item 21) are not part of this stage.
+
+### Stage 7, the map (2026-12-19)
+
+Audit items 5 ("The old app's map. What survives will not need a map that big."), 19 ("The junk drawer. What survives moves to its
+real home, and the bucket goes.") and 26 ("Keep Account, Appearance, AI Control, Connections, Training, What HAiGEN Learned. Edit Tabs
+goes (the tab bar goes), Email Sections goes (HAiGEN files email). Backup and Advanced fold into one system page.").
+- **The tab bar is gone**, and Edit Tabs with it. This supersedes the 2026-12-19 "four-tab bar stays" note and the #110 closure.
+  The way home is the return pill: it names where a jump came from, and says **Home** on any page nothing jumped to (the full day,
+  for one). Home is a new root, as a tab tap was: the origin and every pending intent are cleared. The voice bar is the shell's foot
+  now and clears the home indicator itself. The app opens on the stack.
+- **The menu sheet is small**: Full Day, Life, Schedule, Brain, Email, Money, Settings (`shell/destinations.tsx` `MENU_KEYS`). Chat is
+  the talk bar; "What should I do now" is asked there (stage 1); the AI Hub is the permissions panel's door.
+- **More is gone.** Its flow's root is Settings. Settings is the six pages he kept and **System** (`settings/SystemPage.tsx`: Backup's
+  sections, then Advanced's, then About; one Export, Backup's).
+- **What survives, at its real home**, one tap inside the page it belongs to: Notifications in Account, Feedback Style in Appearance,
+  Email Signatures and Booking in Connections, Brain in What HAiGEN Learned, About in System, the Areas page (reorder, edit) on
+  Life's Areas head (Edit). The Settings search still finds each by its old name and opens it.
+- **Email Sections is gone.** A move is still made, and undone, on the message sheet ("Use Its Own Section"); the moves already made
+  stay. The list of moves with Put Back went with the page.
+- Laws moved with the audit's words beside them: backNav (Home is the new root), browserWalk, healthSkin, oneFlow, laws.test (the
+  tab label law is now "the tab bar is gone"; the nav-tone law reads Settings only; the crash-boundary law guards the return pill).
+- Not done: the tab bar's stylesheet rules (`.tab-bar` in components.css and the glass files) and the CSS laws that pin them are left
+  in place, dead; removing them is a cleanup pass. The profile's saved `tabs` field is untouched (data untouched); nothing reads it.
 

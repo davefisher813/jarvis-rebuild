@@ -8,7 +8,6 @@ import { AuthProvider } from "../auth/AuthProvider";
 import AppearancePage from "../settings/AppearancePage";
 import ProfilePage from "../settings/ProfilePage";
 import MoreFlow from "./MoreFlow";
-import { extrasFor } from "../shell/destinations";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -31,44 +30,59 @@ describe("Settings", () => {
     await waitFor(() => expect(screen.getByText("Saved")).toBeInTheDocument());
   });
 
-  it("More -> Settings -> Categories and back", async () => {
+  // Remodel stage 7, Alfred's audit item 26: "Keep Account, Appearance, AI Control, Connections, Training, What HAiGEN Learned.
+  // Edit Tabs goes (the tab bar goes), Email Sections goes (HAiGEN files email). Backup and Advanced fold into one system page."
+  it("Settings is the flow's root: six pages and one System page, nothing else", async () => {
     render(
       <AppearanceProvider>
         <AuthProvider>
         <NotesProvider userId="u1">
-          <MoreFlow extras={extrasFor(["today", "tasks", "schedule", "brain"])} onOpenExtra={() => {}} tabKeys={["today", "tasks", "schedule", "brain"]} onToggleTab={() => {}} />
+          <MoreFlow />
         </NotesProvider>
         </AuthProvider>
       </AppearanceProvider>,
     );
-    // SPEC MOVED (Library chassis 2026-08-18): every page title renders twice
-    // (large title + condensed bar title), so queries pick the large one.
-    expect(screen.getAllByText("More").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByText("Settings")[0]!);
-    await waitFor(() => expect(screen.getByText("Areas")).toBeInTheDocument());
-    fireEvent.click(screen.getByText("Areas"));
-    await waitFor(() => expect(screen.getByText("Add Area")).toBeInTheDocument());
-    fireEvent.click(screen.getAllByText("Settings")[0]!);
-    await waitFor(() => expect(screen.getByText("Edit Tabs")).toBeInTheDocument());
+    const names = [...document.querySelectorAll(".lib-row .lib-name")].map((n) => n.textContent);
+    expect(names).toEqual(["Account", "Appearance", "Training", "Connections", "AI Control", "What HAiGEN Learned", "System"]);
+    for (const gone of ["More", "Edit Tabs", "Email Sections", "Areas", "Backup", "Advanced"]) expect(names).not.toContain(gone);
+    fireEvent.click(screen.getByText("System"));
+    // Backup's sections and Advanced's sections on the one page.
+    await waitFor(() => expect(screen.getByText("Export All Data")).toBeInTheDocument());
+    expect(screen.getByText("Clear Local Data")).toBeInTheDocument();
+    expect(screen.queryByText("Export Data")).toBeNull();
   });
 
+  // Audit item 19: "What survives moves to its real home, and the bucket goes."
+  it("a setting that was its own row opens from the page it lives in, and a search still finds it", async () => {
+    render(
+      <AppearanceProvider>
+        <AuthProvider>
+        <NotesProvider userId="u1">
+          <MoreFlow />
+        </NotesProvider>
+        </AuthProvider>
+      </AppearanceProvider>,
+    );
+    fireEvent.click(screen.getByText("Appearance"));
+    fireEvent.click(await screen.findByText("Feedback Style"));
+    expect(await screen.findAllByText("Feedback Style")).not.toHaveLength(0);
+  });
   // Slice 09 QA (2026-10-04): the door to Admin only existed once the admin
   // probe had said yes, so for everyone it had not answered for, five taps did
   // nothing. The door is always wired now; the Admin screen itself says Not
   // Authorized when the server does.
-  it("More -> Settings -> About -> five taps on the build line opens Admin", async () => {
+  it("Settings -> System -> About -> five taps on the build line opens Admin", async () => {
     render(
       <AppearanceProvider>
         <AuthProvider>
         <NotesProvider userId="u1">
-          <MoreFlow extras={extrasFor(["today", "tasks", "schedule", "brain"])} onOpenExtra={() => {}} tabKeys={["today", "tasks", "schedule", "brain"]} onToggleTab={() => {}} />
+          <MoreFlow />
         </NotesProvider>
         </AuthProvider>
       </AppearanceProvider>,
     );
-    fireEvent.click(screen.getAllByText("Settings")[0]!);
-    await waitFor(() => expect(screen.getByText("About")).toBeInTheDocument());
-    fireEvent.click(screen.getByText("About"));
+    fireEvent.click(screen.getByText("System"));
+    fireEvent.click(await screen.findByText("About"));
     // The build line is plain text (issue 106 V5, 2026-10-13), so it is found by its words and not by a button role.
     const line = await screen.findByText(/^Build /);
     for (let i = 0; i < 5; i++) fireEvent.click(line);
@@ -76,21 +90,19 @@ describe("Settings", () => {
     await waitFor(() => expect(screen.getByText("Admin")).toBeInTheDocument());
   });
 
-  it("More lists an unpicked page and can open it", () => {
-    const onOpen = vi.fn();
+  it("the search finds a setting by its old name where it lives now", () => {
     render(
       <AppearanceProvider>
         <AuthProvider>
         <NotesProvider userId="u1">
-          <MoreFlow extras={extrasFor(["today", "tasks", "schedule", "brain"])} onOpenExtra={onOpen} tabKeys={["today", "tasks", "schedule", "brain"]} onToggleTab={() => {}} />
+          <MoreFlow />
         </NotesProvider>
         </AuthProvider>
       </AppearanceProvider>,
     );
-    // Notes moved into the Brain (remodel stage 4, audit item 18), so it is not a More page; Money is.
-    expect(screen.queryByText("Notes")).toBeNull();
-    fireEvent.click(screen.getByText("Money"));
-    expect(onOpen).toHaveBeenCalledWith("money");
+    fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "notif" } });
+    fireEvent.click(screen.getByText("Notifications"));
+    expect(screen.getAllByText("Notifications").length).toBeGreaterThan(0);
   });
 });
 
@@ -104,12 +116,12 @@ describe("the Account avatar", () => {
       <AppearanceProvider>
         <AuthProvider>
         <NotesProvider userId="u1">
-          <MoreFlow extras={extrasFor(["today", "tasks", "schedule", "brain"])} onOpenExtra={() => {}} tabKeys={["today", "tasks", "schedule", "brain"]} onToggleTab={() => {}} openRoute="account" onRouteConsumed={consumed} />
+          <MoreFlow openRoute="account" onRouteConsumed={consumed} />
         </NotesProvider>
         </AuthProvider>
       </AppearanceProvider>,
     );
-    expect(await screen.findByText("Edit Profile")).toBeInTheDocument(); // the Account page, not the More hub
+    expect(await screen.findByText("Edit Profile")).toBeInTheDocument(); // the Account page, not the Settings list
     expect(screen.queryByText("Edit Tabs")).toBeNull();
     expect(consumed).toHaveBeenCalled();
   });

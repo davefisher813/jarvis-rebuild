@@ -11,9 +11,7 @@ import { capsulesInCards } from "../laws/catalogCheck";
 import { lineCase } from "../shared/casing";
 import { recordMove } from "../email/sections";
 import * as textZoom from "../appearance/textZoom";
-import { extrasFor } from "../shell/destinations";
 import AppearancePage from "./AppearancePage";
-import EmailSectionsPage from "./EmailSectionsPage";
 import ProfilePage from "./ProfilePage";
 import LearnedRulesPage from "./LearnedRulesPage";
 import BookingPage from "./BookingPage";
@@ -31,8 +29,7 @@ import PrivacyPage from "./PrivacyPage";
 import TermsPage from "./TermsPage";
 import SupportPage from "./SupportPage";
 import LearningLabPage from "./LearningLabPage";
-import EditTabsPage from "../more/EditTabsPage";
-import MorePage from "../more/MorePage";
+import SystemPage from "./SystemPage";
 import SettingsPage from "../more/SettingsPage";
 
 // ROW ACTIONS ON SETTINGS (Dave 2026-10-05, locked; docs/jarvis-unified/ROW-ACTIONS-SPEC.md).
@@ -53,25 +50,6 @@ const wrap = (ui: React.ReactElement, user = "u-ra") => (
 beforeEach(() => { try { localStorage.clear(); } catch { /* ignore */ } });
 afterEach(() => { vi.restoreAllMocks(); });
 
-describe("Email Sections: the moves and Put Back", () => {
-  it("a move's Put Back is in the row's sheet, never a capsule in the row or the card", async () => {
-    const user = "u-ra-sections";
-    recordMove(user, { id: "m1", subject: "Your October Bill", from_name: "Con Edison", from_address: "billing@conedison.test" }, "money");
-    render(wrap(<EmailSectionsPage onBack={noop} userId={user} />, user));
-    const r = await screen.findByText("Your October Bill");
-    expect(capsulesInCards(document.body)).toEqual([]);
-    expect(screen.queryByRole("button", { name: "Put Back" })).toBeNull();
-    fireEvent.click(r);
-    expect(await screen.findByRole("button", { name: "Put Back" })).toBeInTheDocument();
-  });
-
-  it("with no moves the empty words carry their own door, and no box holds only the button", async () => {
-    const { container } = render(wrap(<EmailSectionsPage onBack={noop} onOpenEmail={noop} />, "u-ra-sections-empty"));
-    expect(await screen.findByText("No Moves Yet")).toBeInTheDocument();
-    expect(container.querySelector(".empty-state .empty-title")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Open Email" })).toBeInTheDocument();
-  });
-});
 
 describe("Profile, Feedback Style, Booking, Learned Rules", () => {
   it("Profile: Save is the screen's one filled button, outside the card", () => {
@@ -166,10 +144,9 @@ describe("Every Settings sub-page is Title Case, in both builds", () => {
     return bad;
   }
   const pages: [string, React.ReactElement][] = [
-    ["More", <MorePage extras={extrasFor(["today", "life"])} onOpenExtra={noop} onNavigate={noop} />],
-    ["Settings", <SettingsPage onNavigate={noop} onBack={noop} />],
+    ["Settings", <SettingsPage onNavigate={noop} />],
+    ["System", <SystemPage onBack={noop} onLearningLab={noop} onAbout={noop} />],
     ["Appearance", <AppearancePage onBack={noop} />],
-    ["Edit Tabs", <EditTabsPage tabKeys={["today", "life", "schedule"]} onToggle={noop} onReorder={noop} onBack={noop} />],
     ["Data and Privacy", <PrivacyPage onBack={noop} />],
     ["Terms", <TermsPage onBack={noop} />],
     ["Support", <SupportPage onBack={noop} />],
@@ -185,7 +162,6 @@ describe("Every Settings sub-page is Title Case, in both builds", () => {
     ["Health Settings", <HealthSettingsPage onBack={noop} />],
     ["About", <AboutPage onBack={noop} onTerms={noop} onPrivacy={noop} onSupport={noop} onSecret={noop} />],
     ["Notifications", <NotificationsPage onBack={noop} />],
-    ["Email Sections", <EmailSectionsPage onBack={noop} />],
     ["Learned Rules", <LearnedRulesPage onBack={noop} />],
   ];
   for (const native of [false, true]) {

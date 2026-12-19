@@ -6,7 +6,6 @@ import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
 import { ProfileService } from "../profile/ProfileService";
 import { CategoriesService } from "../categories/CategoriesService";
-import { NEW_USER_TABS } from "../shell/destinations";
 import OnboardingFlow from "./OnboardingFlow";
 import * as notifications from "../shared/notifications";
 
@@ -237,7 +236,8 @@ describe("OnboardingFlow", () => {
       expect(patches[0]!.ai).toEqual({ level: "everything", pins: { emailDrafts: "off" } });
     });
 
-    it("a first run still gets the new-user tab bar", async () => {
+    // Remodel stage 7, Alfred's audit item 26: "the tab bar goes". A first run writes no tab bar at all.
+    it("a first run writes no tab bar", async () => {
       const get = vi.spyOn(ProfileService.prototype, "get").mockResolvedValue(null);
       const patches: Record<string, unknown>[] = [];
       vi.spyOn(ProfileService.prototype, "save").mockImplementation(async (p) => { patches.push(p as Record<string, unknown>); return EXISTING as never; });
@@ -245,7 +245,7 @@ describe("OnboardingFlow", () => {
       await waitFor(() => expect(get).toHaveBeenCalled());
       fireEvent.click(screen.getByText("Skip for now"));
       await waitFor(() => expect(patches.length).toBe(1));
-      expect(patches[0]!.tabs).toEqual(NEW_USER_TABS);
+      expect(patches[0]!.tabs).toBeUndefined();
     });
 
     it("the payoff draws the areas that exist, not six that were never made", async () => {

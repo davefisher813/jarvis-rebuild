@@ -137,9 +137,9 @@ describe("The Edit Tabs glyphs say what the tab is", () => {
 
 describe("The Settings hub: every row is one glyph on the same tile", () => {
   it("each row's glyph sits on .lib-ico-tile, drawn once in the stylesheet at one size", () => {
-    const { container } = render(<NotesProvider userId="u-r3-hub"><SettingsPage onNavigate={() => {}} onBack={() => {}} /></NotesProvider>);
+    const { container } = render(<NotesProvider userId="u-r3-hub"><SettingsPage onNavigate={() => {}} /></NotesProvider>);
     const icons = [...container.querySelectorAll(".lib-row .lib-ico")];
-    expect(icons.length).toBe(17);
+    expect(icons.length).toBe(7);
     for (const i of icons) expect(i, norm(i.parentElement!.querySelector(".lib-name"))).toHaveClass("lib-ico-tile");
     const tile = rule("components.css", ".lib-row .lib-ico.lib-ico-tile");
     expect(tile).toMatch(/height:\s*30px/);

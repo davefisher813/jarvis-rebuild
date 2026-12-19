@@ -5,9 +5,10 @@ import { backendConfigured } from "../data/store";
 import { LAST_EXPORT_KEY, runBackupExport } from "../backup/runExport";
 import { useSyncState, syncFacts } from "../data/useSyncState";
 import { attemptWrite } from "../shared/guard";
-import { Head, Card, Row, Foot } from "./kit";
+import { Wrap, Head, Card, Row, Foot } from "./kit";
 
-export default function BackupPage({ onBack }: { onBack: () => void }) {
+/** `embedded`: drawn inside the System page (remodel stage 7: "Backup and Advanced fold into one system page"), without its own bar. */
+export default function BackupPage({ onBack, embedded }: { onBack: () => void; embedded?: boolean }) {
   const backup = useBackup();
   const store = useStore();
   const sync = useSyncState();
@@ -85,8 +86,8 @@ export default function BackupPage({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <div className="screen ruled">
-      <LargeTitleNav title="Backup" back="Settings" onBack={onBack} />
+    <Wrap embedded={embedded}>
+      {!embedded && <LargeTitleNav title="Backup" back="Settings" onBack={onBack} />}
       <Head label="Your Data" />
       <Card>
         {/* §AM F5 (2026-09-26): the stamp is a neutral date on a row, so it
@@ -154,7 +155,7 @@ export default function BackupPage({ onBack }: { onBack: () => void }) {
         <Row label="Sync Follows Your Account" meta="Turns on with a Synced Sign-In" />
       </Card>
       <input ref={fileRef} className="visually-hidden-input" type="file" accept="application/json,.json" onChange={onFile} />
-      <div className="screen-foot" />
-    </div>
+      {!embedded && <div className="screen-foot" />}
+    </Wrap>
   );
 }

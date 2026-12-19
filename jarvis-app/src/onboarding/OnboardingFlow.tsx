@@ -12,7 +12,6 @@ import { DEFAULT_CATEGORIES, type CategorySeed, type TemplateKey } from "../cate
 import { COLOR_SLOTS } from "../categories/types";
 import { STEPS } from "./steps";
 import { seedQuestions, factsFrom } from "./seeds";
-import { NEW_USER_TABS } from "../shell/destinations";
 import { dismissSplash } from "../shared/splash";
 import { attemptWrite } from "../shared/guard";
 import { showToast } from "../shared/toast";
@@ -349,12 +348,6 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
           // so first launch must not answer it again. Only on a completed
           // walk: intro Skip never showed the step at all.
           ...(complete ? { areasSeeded: true } : {}),
-          // New users start with the trimmed tab set (see destinations.tsx).
-          // Persisted here so the default fallback never shifts under anyone who
-          // onboarded before this existed. SHELL-F-09: only when there is no
-          // tab bar yet. This was unconditional, so Redo Setup threw away the
-          // arrangement its own copy promises to keep.
-          ...(prof?.tabs?.length ? {} : { tabs: NEW_USER_TABS }),
         });
       });
       if (ok) onFinish();
