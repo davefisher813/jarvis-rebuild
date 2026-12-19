@@ -61,7 +61,11 @@ export default function ToolPanel({ store, history, close, agents }: {
     ...READ_TOOL_NAMES.map((k): FreedomRow => ({ key: k, account: acct, action: labels[k], freedom: allowed(k) ? "free" : "never", onTap: () => setTarget({ keys: [k], block: allowed(k) }) })),
     ...(inboxFree ? [{ key: "inbox", account: acct, action: "Add, Move or Complete My Own Inbox Tasks · " + limits.remaining + " Left", freedom: "free" as const, onTap: () => setGrant(true) }] : []),
     ...WRITE_TOOL_NAMES.map((k): FreedomRow => ({ key: "w-" + k, account: acct, action: labels[k] + (inboxFree && k !== "capture_decision" ? " Outside My Inbox" : ""), freedom: allowed(k) ? "ask" : "never", onTap: () => setTarget({ keys: [k], block: allowed(k) }) })),
-    ...["Delete Anything", "Anything That Contacts Another Person", "Anything That Spends Money", "Any Calendar Change"].map((a): FreedomRow => ({ key: a, account: "Always the approval card", action: a, freedom: "ask" })),
+    ...["Delete Anything", "Anything That Contacts Another Person", "Anything That Spends Money"].map((a): FreedomRow => ({ key: a, account: "Always the approval card", action: a, freedom: "ask" })),
+    // W15 (Alfred, 2026-12-19, under Dave's "Anything you can decide on, do it"): the calendar row is a proposal right only. "His rule
+    // stands that any calendar change takes the approval card unless he orders it himself in plain words, so the card must not claim a
+    // freedom the rule denies."
+    { key: "Any Calendar Change", account: "Always the approval card", action: "Propose Calendar Changes", freedom: "ask" },
   ];
   const more = [
     ...(agents ? [{ key: "agents", label: "Connected AIs", onClick: agents }] : []),

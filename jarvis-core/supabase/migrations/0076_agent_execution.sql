@@ -80,7 +80,7 @@ as $$
       (select bool_and(k in ('text', 'due', 'priority')) from jsonb_object_keys(p) k)
       and length(coalesce(p->>'text', '')) between 1 and 500
       and (not p ? 'due' or (p->>'due') ~ '^\d{4}-\d{2}-\d{2}$')
-      and (not p ? 'priority' or p->>'priority' in ('high', 'medium', 'low'))
+      and (not p ? 'priority' or p->>'priority' in ('high', 'low'))
     when 'task.update' then
       (select bool_and(k in ('task_id', 'basis', 'change')) from jsonb_object_keys(p) k)
       and p ? 'task_id' and jsonb_typeof(p->'basis') = 'object' and jsonb_typeof(p->'change') = 'object'
@@ -90,7 +90,7 @@ as $$
       and (not (p->'change') ? 'done' or (p->'change'->>'done') = 'true')
       and (not (p->'change') ? 'text' or length(p->'change'->>'text') between 1 and 500)
       and (not (p->'change') ? 'due' or jsonb_typeof(p->'change'->'due') = 'null' or (p->'change'->>'due') ~ '^\d{4}-\d{2}-\d{2}$')
-      and (not (p->'change') ? 'priority' or jsonb_typeof(p->'change'->'priority') = 'null' or p->'change'->>'priority' in ('high', 'medium', 'low'))
+      and (not (p->'change') ? 'priority' or jsonb_typeof(p->'change'->'priority') = 'null' or p->'change'->>'priority' in ('high', 'low'))
     when 'decision.capture' then
       (select bool_and(k in ('decision', 'why', 'ruled_out')) from jsonb_object_keys(p) k)
       and length(coalesce(p->>'decision', '')) between 1 and 500

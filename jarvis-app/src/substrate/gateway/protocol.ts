@@ -303,7 +303,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
         type: "union",
         of: [
           // task.create
-          { type: "object", fields: { text: text(500), due: { type: "string", pattern: /^\d{4}-\d{2}-\d{2}$/ }, priority: { type: "string", enum: ["high", "medium", "low"] } }, optional: ["due", "priority"] },
+          { type: "object", fields: { text: text(500), due: { type: "string", pattern: /^\d{4}-\d{2}-\d{2}$/ }, priority: { type: "string", enum: ["high", "low"] } }, optional: ["due", "priority"] },
           // task.update: the task as the agent saw it, and the change
           {
             type: "object",
@@ -311,14 +311,14 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
               task_id: uuid,
               basis: {
                 type: "object",
-                fields: { text: text(500), due: { type: "union", of: [{ type: "null" }, { type: "string", pattern: /^\d{4}-\d{2}-\d{2}$/ }] }, priority: { type: "union", of: [{ type: "null" }, { type: "string", enum: ["high", "medium", "low"] }] }, done: { type: "boolean" } },
+                fields: { text: text(500), due: { type: "union", of: [{ type: "null" }, { type: "string", pattern: /^\d{4}-\d{2}-\d{2}$/ }] }, priority: { type: "union", of: [{ type: "null" }, { type: "string", enum: ["high", "low"] }] }, done: { type: "boolean" } },
                 optional: ["due", "priority", "done"],
               },
               change: {
                 type: "object",
                 fields: {
                   text: text(500), due: { type: "union", of: [{ type: "null" }, { type: "string", pattern: /^\d{4}-\d{2}-\d{2}$/ }] },
-                  priority: { type: "union", of: [{ type: "null" }, { type: "string", enum: ["high", "medium", "low"] }] }, done: { type: "boolean" },
+                  priority: { type: "union", of: [{ type: "null" }, { type: "string", enum: ["high", "low"] }] }, done: { type: "boolean" },
                 },
                 optional: ["text", "due", "priority", "done"],
               },
