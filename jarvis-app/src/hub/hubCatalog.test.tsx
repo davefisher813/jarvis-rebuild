@@ -340,6 +340,43 @@ describe("the Hub follows the visual catalog on every screen", () => {
 // Paste or Import a Conversation and Revoke Access. Every Hub screen is rendered and the two DOM checks the laws own are
 // run on what it draws: no capsule in a card or a row except in a settled home (a section head, a sheet bar, a notice's
 // own action row), and no card whose only content is a button.
+describe("the hub (0078) follows the visual catalog", () => {
+  const AT = new Date(); AT.setHours(9, 0, 0, 0);
+  const hubRig = () => rig({
+    agent_hub_overview: () => ({
+      agents: [
+        { connection_id: "c1", display_name: "Claude", status: "connected", rhythm: { every: "day", at: "09:00" }, timezone: "UTC", policy: { read: "free", talk: "free", ask: "free", coordinate: "free", request: "ask" }, last_checkin_at: AT.toISOString(), next_due_at: AT.toISOString(), late: true, waiting: { room: 1, questions: 0, answers: 0, handoffs: 0, requests: 0, work: 0 } },
+        { connection_id: "c2", display_name: "ChatGPT", status: "manual", rhythm: { every: "week", at: "17:30", day: 1 }, timezone: "UTC", policy: { read: "free", talk: "never", ask: "free", coordinate: "free", request: "never" }, last_checkin_at: null, next_due_at: AT.toISOString(), late: false, waiting: { room: 0, questions: 0, answers: 0, handoffs: 0, requests: 0, work: 0 } },
+      ],
+      room: [
+        { id: "m1", from: "Dave", from_kind: "user", from_connection: null, to: "agent", to_connection: "c1", to_name: "Claude", work_item_id: null, body: "Hold the release", at: NOW },
+        { id: "m2", from: "Claude", from_kind: "agent", from_connection: "c1", to: "owner", to_connection: null, to_name: null, work_item_id: null, body: "Holding it", at: NOW },
+      ],
+    }),
+    agent_waiting: () => ({ room: [{ id: "m1", from: "Dave", from_kind: "user", from_connection: null, to: "agent", to_connection: "c1", to_name: "Claude", work_item_id: null, body: "Hold the release", at: NOW }], questions_for_me: [], answers: [], handoffs_offered: [], requests_decided: [], work: [] }),
+  });
+  it("Agents: the Room row and each check-in fact keep one grey and one key colour", async () => {
+    render(<HubFlow onBack={() => {}} client={hubRig()} onOpenEmail={() => {}} />);
+    await screen.findByText("Last From Claude");
+    expect(lineViolations()).toEqual([]);
+  });
+  it("the Room: each bubble's line is one grey and a 12-hour time", async () => {
+    render(<HubFlow onBack={() => {}} client={hubRig()} onOpenEmail={() => {}} />);
+    fireEvent.click(await screen.findByText("The Room"));
+    await screen.findByText("Holding it");
+    expect(lineViolations()).toEqual([]);
+    expect(capsulesInCards(document.body)).toEqual([]);
+  });
+  it("Agent detail: Check-In, What It May Do and the inbox follow the rules", async () => {
+    render(<HubFlow onBack={() => {}} client={hubRig()} onOpenEmail={() => {}} />);
+    fireEvent.click(await screen.findByText("Claude"));
+    await screen.findByText("Waiting for Claude");
+    expect(lineViolations()).toEqual([]);
+    expect(capsulesInCards(document.body)).toEqual([]);
+    expect(loneActionBoxes(document.body)).toEqual([]);
+  });
+});
+
 describe("the Hub holds no capsule in a card and no action alone in a box", () => {
   const clean = () => { expect(capsulesInCards(document.body)).toEqual([]); expect(loneActionBoxes(document.body)).toEqual([]); };
 

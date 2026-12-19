@@ -4,7 +4,9 @@
 // the answer is the capability summary, never a new grant. Revoke is one
 // tap, immediate, server side, and says what it cannot do.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import OptionsSheet from "../shared/OptionsSheet";
+import { ByFreedom, type FreedomRow } from "../core/picks";
 import PageHeader from "../shared/PageHeader";
 import { Foot, Menu } from "../settings/kit";
 import { showToast } from "../shared/toast";
@@ -14,7 +16,8 @@ import type { AgentMode } from "../substrate/contracts";
 import { revokeAgent } from "../substrate/agentClient";
 import { COMMAND_LINES } from "../substrate/commands/errors";
 import { ADMIN_OFF, MODES, MODE_LABEL, NOTHING_SHARED, PICK_PROJECT_FIRST, PREVIEW_AI_OFF, PREVIEW_CONTEXT, PREVIEW_OFFLINE, PREVIEW_REVOKED, REVOKE, REVOKE_NOTE, STATUS_WORD, TRANSPORT_WORD, HUB_TITLE } from "./copy";
-import { setMode, type HubConnection, type HubGrant, type HubProject, type RpcClient } from "./hubClient";
+import { setMode, agentHubSet, agentWaiting, type AgentWaiting, type HubAction, type HubAgent, type HubConnection, type HubGrant, type HubProject, type HubTier, type Rhythm, type RpcClient } from "./hubClient";
+import { ACTIONS, ACTION_WORDS, CHECKIN_WORDS, DAY_WORDS, HALF_HOURS, HUB_CLOSED, NOT_OFFERED, NOT_OFFERED_ACCOUNT, RHYTHM_WORDS, TIERS_FOOT, TIERS_FOR, TIERS_HEAD, TIER_WORDS, WAITING_WORDS, clockWords, momentFacts, waitingRows, withEvery } from "./hubWords";
 import { dayLabel, timeOf, whenFacts } from "./format";
 import HubFacts, { type HubFact, type HubFactInput } from "./HubFacts";
 import { titleCase } from "../shared/casing";
@@ -45,7 +48,10 @@ export function grantFacts(g: Pick<HubGrant, "record_count" | "fields" | "expire
   ];
 }
 
-export default function AgentDetail({ client, connection, projects, aiAllowed, adminOff, offline, onBack, onChanged, onPreview }: {
+/** The device's own time zone, for a rhythm said in his clock. */
+const zone = (): string => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
+
+export default function AgentDetail({ client, connection, projects, aiAllowed, adminOff, offline, onBack, onChanged, onPreview, hubAgent = null, hubOpen = false }: {
   client: RpcClient;
   connection: HubConnection;
   projects: HubProject[];
@@ -57,12 +63,49 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
   onBack: () => void;
   onChanged: () => void | Promise<void>;
   onPreview: (connectionId: string, projectId: string) => void;
+  /** This assistant in the hub (0078): its rhythm, its tiers, what waits for it. */
+  hubAgent?: HubAgent | null;
+  /** False until the hub answers: the three hub groups say when they open instead. */
+  hubOpen?: boolean;
 }) {
   const c = connection;
   const revoked = c.status === "revoked";
   const [projectId, setProjectId] = useState<string>(c.project_id ?? "");
   const [busy, setBusy] = useState<"mode" | "revoke" | null>(null);
   const project = projects.find((p) => p.id === projectId) ?? null;
+
+  // THE HUB (Dave, 18 Dec): his check-in rhythm and his three tiers for this assistant, and what it will be handed when it checks in.
+  const [rhythm, setRhythm] = useState<Rhythm>(hubAgent?.rhythm ?? { every: "none" });
+  const [policy, setPolicy] = useState<Record<HubAction, HubTier> | null>(hubAgent?.policy ?? null);
+  const [tierFor, setTierFor] = useState<HubAction | null>(null);
+  const [waiting, setWaiting] = useState<AgentWaiting | null>(null);
+  useEffect(() => { if (hubAgent) { setRhythm(hubAgent.rhythm); setPolicy(hubAgent.policy); } }, [hubAgent]);
+  useEffect(() => {
+    let on = true;
+    if (!hubOpen || revoked) { setWaiting(null); return; }
+    void agentWaiting(client, c.id).then((r) => { if (on) setWaiting(r.ok ? r.value : null); });
+    return () => { on = false; };
+  }, [client, c.id, hubOpen, revoked, hubAgent]);
+  const saveHub = async (nextRhythm: Rhythm, nextPolicy: Record<HubAction, HubTier>) => {
+    if (offline) { showToast({ message: COMMAND_LINES.UNAVAILABLE }); return; }
+    const was = { rhythm, policy };
+    setRhythm(nextRhythm); setPolicy(nextPolicy);
+    const r = await agentHubSet(client, c.id, nextRhythm, zone(), nextPolicy);
+    if (!r.ok) { setRhythm(was.rhythm); setPolicy(was.policy); showToast({ message: COMMAND_LINES[r.code] }); return; }
+    await onChanged();
+  };
+  const pickTier = (a: HubAction, t: HubTier) => {
+    setTierFor(null);
+    if (!policy || policy[a] === t) return;
+    haptics.selection();
+    void saveHub(rhythm, { ...policy, [a]: t });
+  };
+  const freedomRows: FreedomRow[] = policy ? [
+    ...ACTIONS.map((a) => ({ freedom: policy[a], account: c.display_name, action: ACTION_WORDS[a], key: a, onTap: () => setTierFor(a) })),
+    ...NOT_OFFERED.map((n) => ({ freedom: "never" as const, account: NOT_OFFERED_ACCOUNT, action: n, key: n })),
+  ] : [];
+  const rows = waiting ? waitingRows(waiting) : [];
+  const lastAt = hubAgent?.last_checkin_at ?? null;
 
   const pickMode = async (mode: AgentMode) => {
     if (mode === c.mode || revoked || busy || offline) return;
@@ -120,6 +163,46 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
       </div></div>
       <Foot>{modeSummary(MODES[0]!).at(-1)}</Foot>
 
+      {!revoked && hubOpen && hubAgent && policy && <>
+        <div className="sh2 sh2-quiet"><span className="t">{CHECKIN_WORDS.head}</span></div>
+        <div className="pad-x"><div className="card list-card-ruled">
+          <div className="row"><div className="row-grow">
+            <div className="conn-name">{lastAt ? CHECKIN_WORDS.last : CHECKIN_WORDS.never}</div>
+            <HubFacts facts={[
+              lastAt && { text: momentFacts(lastAt).join(" "), tone: "date" },
+              hubAgent.late ? { text: CHECKIN_WORDS.late, tone: "warn" } : hubAgent.next_due_at && { text: CHECKIN_WORDS.next(momentFacts(hubAgent.next_due_at).join(" ")), tone: "date" },
+            ]} />
+          </div></div>
+          <Menu label={CHECKIN_WORDS.rhythm} value={rhythm.every} word={RHYTHM_WORDS[rhythm.every]} off={offline}
+            options={(Object.keys(RHYTHM_WORDS) as Rhythm["every"][]).map((k) => ({ value: k, label: RHYTHM_WORDS[k] }))}
+            onPick={(k) => void saveHub(withEvery(rhythm, k as Rhythm["every"]), policy)} />
+          {rhythm.every === "week" && <Menu label={CHECKIN_WORDS.day} value={String(rhythm.day)} word={DAY_WORDS[rhythm.day]} off={offline}
+            options={DAY_WORDS.map((d, i) => ({ value: String(i), label: d }))}
+            onPick={(k) => void saveHub({ ...rhythm, day: Number(k) }, policy)} />}
+          {(rhythm.every === "day" || rhythm.every === "week") && <Menu label={CHECKIN_WORDS.clock} value={rhythm.at} word={clockWords(rhythm.at)} off={offline}
+            options={HALF_HOURS.map((h) => ({ value: h, label: clockWords(h) }))}
+            onPick={(k) => void saveHub({ ...rhythm, at: k }, policy)} />}
+        </div></div>
+        <Foot>{CHECKIN_WORDS.foot}</Foot>
+
+        <div className="sh2 sh2-quiet"><span className="t">{TIERS_HEAD}</span></div>
+        <div className="pad-x"><ByFreedom rows={freedomRows} /></div>
+        <Foot>{TIERS_FOOT}</Foot>
+
+        <div className="sh2 sh2-quiet"><span className="t">{WAITING_WORDS.head(c.display_name)}</span></div>
+        <div className="pad-x"><div className="card list-card-ruled">
+          {rows.length === 0 && <div className="row"><div className="conn-name">{WAITING_WORDS.none}</div></div>}
+          {rows.map((r) => (
+            <div className="row" key={r.key}><div className="row-grow">
+              <div className="conn-name">{r.title}</div>
+              <HubFacts facts={[{ text: r.fact }]} />
+            </div></div>
+          ))}
+        </div></div>
+        <Foot>{WAITING_WORDS.foot(c.display_name)}</Foot>
+      </>}
+      {!revoked && !hubOpen && <Foot>{HUB_CLOSED}</Foot>}
+
       <div className="sh2 sh2-quiet"><span className="t">What's Shared</span></div>
       <div className="pad-x"><div className="card list-card-ruled">
         {c.grants.length === 0 && <div className="row"><div className="conn-name">{NOTHING_SHARED}</div></div>}
@@ -143,6 +226,8 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
       </div>
       <Foot>{REVOKE_NOTE}</Foot>
       <div className="screen-foot" />
+      {tierFor && policy && <OptionsSheet title={ACTION_WORDS[tierFor]} onClose={() => setTierFor(null)}
+        rows={TIERS_FOR[tierFor].map((t) => ({ key: t, label: TIER_WORDS[t], value: policy[tierFor] === t ? "Chosen" : undefined, onClick: () => pickTier(tierFor, t) }))} />}
     </div>
   );
 }

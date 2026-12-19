@@ -124,3 +124,19 @@
 /* A question routed to him (the agent layer, Phase 2): the actual question is the payload, so its title wraps in full, never cut to
    an ellipsis (Alfred 5). The row type is .conn-name's own; only the clipping is lifted. */
 .conn-name.work-q { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+
+/* THE ROOM (migration 0078). The chat's own bubbles and composer. Each message is a column: the bubble, then who and when under it
+   (never on the fill, where the grey would not read on his Mono bubble). The composer stays at the foot of the screen, and the talk
+   bar steps aside on this screen as it does on Chat, because two text fields at the foot would be two doors. */
+.hub-room .chat-thread { padding-bottom: var(--s-4); }
+.hub-room-day { display: flex; flex-direction: column; gap: var(--s-2); }
+.hub-room-msg { display: flex; flex-direction: column; gap: var(--s-1); max-width: 78%; min-width: 0; }
+.hub-room-msg.mine { align-self: flex-end; align-items: flex-end; }
+.hub-room-msg.theirs { align-self: flex-start; align-items: flex-start; }
+.hub-room-msg > .chat-bubble { max-width: none; align-self: auto; }
+.hub-room-bar { position: sticky; bottom: 0; z-index: 3; flex-direction: column; align-items: stretch; background: var(--bg); border-top: 0.5px solid var(--divider); }
+.hub-room-line { display: flex; gap: var(--s-2); align-items: center; }
+.hub-room-line .input { flex: 1; min-width: 0; }
+.hub-room-to { align-self: flex-start; min-height: 44px; padding: 0 var(--s-1); background: none; border: 0; color: var(--tint); font: inherit; font-size: var(--t-sub); font-weight: var(--w-semi); }
+.hub-room-to:disabled { color: var(--tx-3); }
+body:has(.hub-room) :is(.voice-dock, .return-pill) { visibility: hidden; }

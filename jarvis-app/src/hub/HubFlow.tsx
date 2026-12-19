@@ -31,6 +31,9 @@ import { AddAssistantSheet } from "./sheets";
 import QuestionSheet from "./QuestionSheet";
 import RequestSheet from "./RequestSheet";
 import StageSheet from "./StageSheet";
+import RoomScreen from "./RoomScreen";
+import { agentHub, type AgentHub } from "./hubClient";
+import { ROOM_WORDS } from "./hubWords";
 import { useAgentRequests } from "../chat/tools/useChatTools";
 import type { AgentCard } from "../chat/tools/agentRequests";
 import type { ProposalContent } from "../chat/tools/proposals";
@@ -44,7 +47,8 @@ type Screen =
   | { kind: "agent"; id: string }
   | { kind: "preview"; connectionId: string | null; projectId: string }
   | { kind: "decision"; itemId: string }
-  | { kind: "receipt"; actionId: string };
+  | { kind: "receipt"; actionId: string }
+  | { kind: "room" };
 
 export const OFFLINE_LINE = "Offline · Showing Saved Data";
 export const REFRESH_FAILED = "Couldn't Refresh · Showing Saved Data";
@@ -69,6 +73,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   const [filter, setFilter] = useState<ActivityFilter>("all");
   const [refreshKey, setRefreshKey] = useState(0);
   const [work, setWork] = useState<ContinuityOverview | null>(null);
+  const [hub, setHub] = useState<AgentHub | null>(null);
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<WorkQuestion | null>(null);
   const [askError, setAskError] = useState<string | null>(null);
@@ -86,8 +91,10 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     if (check) await checkDependencies(client);
     // The agent layer's scoreboard (0074) beside the overview. A deploy without the migration answers an error: the section is
     // simply not drawn, and nothing else on the Hub depends on it.
-    const [r, w] = await Promise.all([hubOverview(client), continuityOverview(client)]);
+    // The hub (0078): the room, each assistant's check-in and tiers. Without it the Room says it opens once assistants are connected.
+    const [r, w, h] = await Promise.all([hubOverview(client), continuityOverview(client), agentHub(client)]);
     setWork(w.ok ? w.value : null);
+    setHub(h.ok ? h.value : null);
     if (r.ok) {
       setOverview(shownOverview(r.value));
       setError(null);
@@ -271,6 +278,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   if (client && overview && screen.kind === "agent") {
     const c = connectionOf(screen.id);
     if (c) return <div className={pushCls}><AgentDetail client={client} connection={c} projects={overview.projects} aiAllowed={aiOn} adminOff={adminOff} offline={offline}
+      hubAgent={hub?.agents.find((a) => a.connection_id === c.id) ?? null} hubOpen={hub !== null}
       onBack={() => setScreen({ kind: "root" })} onChanged={changed} onPreview={(connectionId, pid) => setScreen({ kind: "preview", connectionId, projectId: pid })} /></div>;
   }
   if (client && overview && screen.kind === "preview") {
@@ -281,6 +289,9 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   if (client && overview && screen.kind === "decision") {
     return <div className={pushCls}><DecisionDetail client={client} itemId={screen.itemId} overview={overview} offline={offline} taskOptions={taskOptions}
       onBack={() => setScreen({ kind: "root" })} onChanged={changed} onOpenItem={openItem} /></div>;
+  }
+  if (client && hub && screen.kind === "room") {
+    return <div className={pushCls}><RoomScreen client={client} room={hub.room} agents={hub.agents} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed} /></div>;
   }
   if (client && screen.kind === "receipt") {
     return <div className={pushCls}><ReceiptDetail client={client} actionId={screen.actionId} offline={offline} back={HUB_TITLE} onBack={() => setScreen({ kind: "root" })} onChanged={changed} onOpenItem={openItem} /></div>;
@@ -319,7 +330,8 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
 
       {overview && client && tab === "agents" && (
         <AgentsTab connections={overview.connections} aiOn={aiOn} adminOff={adminOff} canToggle={!!profile} onToggleAI={() => void toggleAI()}
-          onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} onOpenRequest={openRequest} onOpenWork={openWork} />
+          onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} onOpenRequest={openRequest} onOpenWork={openWork}
+          hub={hub} onOpenRoom={() => { if (hub) setScreen({ kind: "room" }); else showToast({ message: ROOM_WORDS.closed }); }} />
       )}
       {overview && client && tab === "review" && (
         <ReviewTab client={client} overview={overview} projectId={projectId} onPickProject={setProjectId} segment={segment} onSegment={setSegment} offline={offline} taskOptions={taskOptions}

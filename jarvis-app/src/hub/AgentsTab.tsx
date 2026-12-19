@@ -11,7 +11,8 @@ import type { HubConnection } from "./hubClient";
 import HubFacts from "./HubFacts";
 import { whenFacts } from "./format";
 import WorkSection from "./WorkSection";
-import type { ContinuityOverview, TrackState, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
+import type { AgentHub, ContinuityOverview, TrackState, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
+import { CHECKIN_WORDS, ROOM_WORDS, lastWords, momentFacts } from "./hubWords";
 
 // 2026-10-05 (catalog gate, R1 and R3): an assistant's row is its name, ONE
 // grey (what it may do), and a status word that wears the key only when it
@@ -25,7 +26,7 @@ const STATUS_TONE: Record<string, string> = { connected: " fg-good", expired: " 
 
 const Chev = () => <div className="chev" />;
 
-export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onToggleAI, onOpenAgent, onAdd, onSweep, sweeping, work = null, onOpenQuestion, onOpenRequest, onOpenWork }: {
+export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onToggleAI, onOpenAgent, onAdd, onSweep, sweeping, work = null, onOpenQuestion, onOpenRequest, onOpenWork, hub = null, onOpenRoom }: {
   connections: HubConnection[];
   aiOn: boolean;
   adminOff: boolean;
@@ -43,10 +44,17 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
   onOpenQuestion?: (q: WorkQuestion) => void;
   onOpenRequest?: (r: WorkRequest) => void;
   onOpenWork?: (w: WorkItem, tracks: TrackState[]) => void;
+  /** The hub (0078): the room and each assistant's check-in. Null: the room says it opens once assistants are connected. */
+  hub?: AgentHub | null;
+  onOpenRoom?: () => void;
 }) {
   const live = connections.filter((c) => c.status !== "revoked");
   const gone = connections.filter((c) => c.status === "revoked");
   const sayLocked = () => onToggleAI();
+  const last = hub?.room.at(-1) ?? null;
+  const roomFacts = !hub ? [{ text: ROOM_WORDS.closed }] : last
+    ? [{ text: lastWords(last) }, { text: momentFacts(last.at).join(" "), tone: "date" as const }] : [];
+  const agentOf = (id: string) => hub?.agents.find((a) => a.connection_id === id) ?? null;
   return (
     <>
       <Foot>{BRIEF}</Foot>
@@ -54,6 +62,18 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
       <Card>
         <Switch label="AI" meta={adminOff ? ADMIN_OFF : aiOn ? undefined : AI_OFF} on={aiOn} onToggle={onToggleAI} ariaLabel="AI on or off" locked={adminOff || !canToggle} onLocked={sayLocked} />
       </Card>
+
+      {/* THE ROOM (Dave, 18 Dec: "One chat room inside the app where Dave and the agents talk to each other"). Its row says the last
+          word in it; before the hub is live it says when it opens. */}
+      {onOpenRoom && <div className="pad-x"><div className="card list-card-ruled">
+        <div {...pressable(onOpenRoom)} className="row">
+          <div className="row-grow">
+            <div className="conn-name">{ROOM_WORDS.row}</div>
+            <HubFacts facts={roomFacts} />
+          </div>
+          <Chev />
+        </div>
+      </div></div>}
 
       <WorkSection work={work} onOpenQuestion={onOpenQuestion} onOpenRequest={onOpenRequest} onOpenWork={onOpenWork} />
 
@@ -74,7 +94,9 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
               <div {...pressable(() => onOpenAgent(c.id))} className="row" key={c.id}>
                 <div className="row-grow">
                   <div className="conn-name">{c.display_name}</div>
-                  <HubFacts facts={[{ text: MODE_LABEL[c.mode] }]} />
+                  {/* A missed check-in beside its mode, in the warn colour (Astra: a consequential failure is always surfaced). On time says
+                      nothing here: the next time is on the assistant's own page, and a third line squeezed the row. */}
+                  <HubFacts facts={[{ text: MODE_LABEL[c.mode] }, agentOf(c.id)?.late && { text: CHECKIN_WORDS.late, tone: "warn" }]} />
                 </div>
                 {STATUS_TONE[c.status] && <span className={"row-status" + STATUS_TONE[c.status]}>{STATUS_WORD[c.status] ?? c.status}</span>}
                 <Chev />

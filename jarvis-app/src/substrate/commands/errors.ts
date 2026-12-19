@@ -53,6 +53,7 @@ export const COMMAND_LINES: Record<CommandErrorCode, string> = {
   APPROVAL_REQUIRED: "Needs Your Approval",
   SELF_VERIFY: "Needs Someone Else to Check It",
   NOT_VERIFIED: "Not Verified Yet",
+  POLICY_NEVER: "Set to Never for This Assistant",
   MISSING_DETAILS: "Add the Highlighted Details Before Saving",
   MODULE_UNAVAILABLE: "Not Ready Yet · Your Details Are Still Here",
   DESTINATION_CHANGED: "This Item Changed · Open It to Review",

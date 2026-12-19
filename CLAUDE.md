@@ -38,6 +38,11 @@ Phase 4 is built (`docs/catalog/AGENT-LAYER-PHASE4.md`), the last of Astra's fou
 cited from his ruling, nobody verifies their own work, done refused until verified, a failure stays up in the warn colour. Seen in the
 four places only: While You Were Away as proof (`today/verifiedWork.ts`), the Hub row and its sheet (`hub/StageSheet.tsx`), the earned
 line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). 0077 is not applied live either.
+The hub is built (`docs/catalog/AGENT-HUB.md`, Dave's order of 18 Dec): migration 0078 (agent_room_message, agent_checkin), three methods
+(`checkin`, `room.post`, `room.read`), and his three tiers per assistant per action enforced at the gateway (step 4c, `POLICY_NEVER`) and again
+in the hub's SQL. Request is never Free (Ask Me or Never); delete, contact, spending and calendar are not offered to an assistant at all. The Room
+(`hub/RoomScreen.tsx`), each assistant's Check-In, What It May Do and Waiting For live on the Hub only; Needs You does not carry a late check-in.
+0078 needs 0074 to 0077 and is not applied live either; until it is, the Hub says the Room opens once assistants are connected.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 

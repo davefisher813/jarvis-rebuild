@@ -336,3 +336,44 @@ export function undoRequest(client: RpcClient, id: string): Promise<CommandResul
 export function recordStage(client: RpcClient, workId: string, track: Track, stage: "approved" | "verified" | "read_back", outcome: "reached" | "failed", evidence: string): Promise<CommandResult<{ id: string; work_item_id: string; stages: TrackState[] }>> {
   return callCommand(client, "stage_record", { p_work: workId, p_track: track, p_stage: stage, p_outcome: outcome, p_evidence: evidence.trim() });
 }
+
+// ---------------------------------------------------------------------------
+// THE HUB (migration 0078, Dave's order of 18 December): the room, each assistant's check-in and his three tiers.
+// ---------------------------------------------------------------------------
+
+export type Rhythm =
+  | { every: "none" } | { every: "hour" } | { every: "four_hours" }
+  | { every: "day"; at: string } | { every: "week"; at: string; day: number };
+export type HubTier = "free" | "ask" | "never";
+export type HubAction = "read" | "talk" | "ask" | "coordinate" | "request";
+export interface RoomMessage {
+  id: string; from: string; from_kind: "user" | "agent"; from_connection: string | null;
+  to: "everyone" | "owner" | "agent"; to_connection: string | null; to_name: string | null;
+  work_item_id: string | null; body: string; at: string;
+}
+export interface HubAgentWaiting { room: number; questions: number; answers: number; handoffs: number; requests: number; work: number }
+export interface HubAgent {
+  connection_id: string; display_name: string; status: string; rhythm: Rhythm; timezone: string; policy: Record<HubAction, HubTier>;
+  last_checkin_at: string | null; next_due_at: string | null; late: boolean; waiting: HubAgentWaiting;
+}
+export interface AgentHub { agents: HubAgent[]; room: RoomMessage[] }
+/** What one assistant will be handed at its next check-in. */
+export interface AgentWaiting {
+  room: RoomMessage[]; questions_for_me: WorkQuestion[]; answers: WorkQuestion[];
+  handoffs_offered: Array<{ id: string; work_item_id?: string; work_title?: string; objective?: string }>;
+  requests_decided: WorkRequest[]; work: Array<{ id: string; title: string; status: string }>;
+}
+export interface CheckinState { connection_id: string; rhythm: Rhythm; timezone: string; policy: Record<HubAction, HubTier>; last_checkin_at: string | null; next_due_at: string | null; late: boolean }
+
+export function agentHub(client: RpcClient): Promise<CommandResult<AgentHub>> {
+  return callCommand<AgentHub>(client, "agent_hub_overview", {});
+}
+export function roomPost(client: RpcClient, body: string, to: string | null): Promise<CommandResult<RoomMessage>> {
+  return callCommand<RoomMessage>(client, "room_post", { p_body: body.trim(), p_to: to });
+}
+export function agentHubSet(client: RpcClient, connectionId: string, rhythm: Rhythm, timezone: string, policy: Partial<Record<HubAction, HubTier>>): Promise<CommandResult<CheckinState>> {
+  return callCommand<CheckinState>(client, "agent_hub_set", { p_connection: connectionId, p_rhythm: rhythm, p_timezone: timezone, p_policy: policy });
+}
+export function agentWaiting(client: RpcClient, connectionId: string): Promise<CommandResult<AgentWaiting>> {
+  return callCommand<AgentWaiting>(client, "agent_waiting", { p_connection: connectionId });
+}

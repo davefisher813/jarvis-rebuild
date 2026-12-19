@@ -30,6 +30,9 @@ export const AGENT_METHODS = [
   // approved, implemented, tested, merged, deployed, verified; scheduling proposed, approved, written, read back. Approval is Dave's;
   // verification is never the maker's own word; done waits for the last stage.
   "stage",
+  // The hub (migration 0078, Dave's order of 18 December): one room where he and the agents talk, a check-in that hands an agent
+  // everything waiting for it, and his three tiers (Never, Ask me, You're free) per agent and per action, enforced before any function.
+  "checkin", "room.post", "room.read",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -65,6 +68,8 @@ export const ERROR_CODES = [
   "CLAIMED", "LEASE_EXPIRED", "OFFER_EXPIRED",
   // 0077: a stage before the one before it, an approval that is not Dave's, a maker verifying its own work, done before verified.
   "STAGE_SKIPPED", "APPROVAL_REQUIRED", "SELF_VERIFY", "NOT_VERIFIED",
+  // 0078: an action the owner set to Never for this assistant.
+  "POLICY_NEVER",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -95,6 +100,7 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   APPROVAL_REQUIRED: { status: 403, safe_message: "Approval is the owner's. Cite a ruling in force or ask.", retryable: false },
   SELF_VERIFY: { status: 403, safe_message: "Work can't be verified by the one who made it.", retryable: false },
   NOT_VERIFIED: { status: 409, safe_message: "This work isn't verified yet.", retryable: false },
+  POLICY_NEVER: { status: 403, safe_message: "The owner set this to Never for this assistant.", retryable: false },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -355,8 +361,30 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
     optional: ["outcome", "evidence_ref"],
   },
   "request.withdraw": { type: "object", fields: { request_id: { type: "string", min: 1, max: 128 } } },
+  checkin: { type: "object", fields: {} },
+  "room.post": { type: "object", fields: { body: text(4000), to: text(120), work_id: uuid }, optional: ["to", "work_id"] },
+  "room.read": {
+    type: "object",
+    fields: { since: { type: "string", min: 10, max: 40, pattern: ISO_AT }, limit: { type: "integer", min: 1, max: 200 } },
+    optional: ["since", "limit"],
+  },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },
+};
+
+/** Dave's three tiers, per agent and per action (catalog M075, migration 0078). The database's jarvis_hub_actions() is the same list. */
+export const HUB_ACTIONS = ["read", "talk", "ask", "coordinate", "request"] as const;
+export type HubAction = (typeof HUB_ACTIONS)[number];
+export type HubTier = "free" | "ask" | "never";
+/** Which tier governs a method. A method not here (capabilities, the context and proposal methods, checkin) is governed by the
+ *  mode and the grants it always was; checkin is how an agent learns its tiers, and it carries only what they allow. */
+export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
+  inbox: "read", resume: "read", "rules.resolve": "read", board: "read", preflight: "read", "request.status": "read",
+  "room.post": "talk", "room.read": "talk",
+  ask: "ask", answer: "ask", "question.applied": "ask",
+  claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",
+  checkpoint: "coordinate", "ruling.record": "coordinate", "hold.record": "coordinate", stage: "coordinate",
+  request: "request", "request.withdraw": "request",
 };
 
 export const REQUEST_SCHEMA: Schema = {

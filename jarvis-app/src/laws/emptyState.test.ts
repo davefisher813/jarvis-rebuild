@@ -152,6 +152,8 @@ const ACTION_ON_SCREEN: Record<string, string> = {
   "people/screens/PersonDetail.tsx · Nothing to Bring Up Yet": "Add Topic is the Next Time We Talk head's capsule, directly above these words (Dave 2026-10-05)",
   "people/screens/PeopleListPage.tsx · No One Here Yet": "Add Person is the Your People head's capsule, directly above these words (Dave 2026-10-05)",
   "money/screens/TrackerScreen.tsx · No Accounts Yet": "Add Account is the Accounts head's capsule, directly above these words (Dave 2026-10-05)",
+  // The Room (migration 0078, Dave's order of 18 December): an empty thread's door is the composer pinned under it on the same screen.
+  "hub/RoomScreen.tsx · #1": "Message Your Assistants, the Room's composer, sits directly under the empty thread on this screen",
   "routine/RoutineFlow.tsx · Nothing Protected Yet":"Add is the Protected Time head's capsule, directly above these words (Dave 2026-10-05)",
 };
 

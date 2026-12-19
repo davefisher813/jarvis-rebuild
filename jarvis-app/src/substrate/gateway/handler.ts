@@ -24,7 +24,7 @@ import { authorize, type Operation } from "../authz/engine";
 import type { Flag } from "../flagList";
 import type { AgentCapability, AgentMode } from "../contracts";
 import {
-  LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError,
+  ACTION_OF, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError,
   type AgentMethod, type ErrorCode, type ProtocolError,
 } from "./protocol";
 
@@ -127,6 +127,18 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
       const code = verdict.code === "USER_ONLY" ? "SCOPE_DENIED" : verdict.code;
       await deps.rpc("access_denied_record", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_method: method, p_code: code }).then(() => undefined, () => undefined);
       return fail(code, cid);
+    }
+  }
+
+  // 4c. Dave's tier for this agent and this action (migration 0078). Never is refused here, before any function runs, and the
+  // functions refuse it again. A database that cannot answer refuses: a tier is never assumed.
+  const action = ACTION_OF[method];
+  if (action) {
+    const t = await deps.rpc("agent_hub_tier", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_action: action });
+    if (t.error) return fail("UNAVAILABLE", cid);
+    if ((t.data as { tier?: unknown } | null)?.tier === "never") {
+      await deps.rpc("access_denied_record", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_method: method, p_code: "POLICY_NEVER" }).then(() => undefined, () => undefined);
+      return fail("POLICY_NEVER", cid);
     }
   }
 
@@ -292,6 +304,12 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
       });
       return answer(r, cid, 201);
     }
+    case "checkin":
+      return answer(await deps.rpc("continuity_checkin", { p_owner: owner, p_connection: conn }), cid);
+    case "room.post":
+      return answer(await deps.rpc("continuity_room_post", { p_owner: owner, p_connection: conn, p_body: p.body, p_to: p.to ?? null, p_work: p.work_id ?? null }), cid, 201);
+    case "room.read":
+      return answer(await deps.rpc("continuity_room_read", { p_owner: owner, p_connection: conn, p_since: p.since ?? null, p_limit: p.limit ?? 50 }), cid);
     case "connection.revoke":
       // A person revokes, from JARVIS, signed in as themselves. An agent
       // cannot revoke itself or anyone else through this door.
