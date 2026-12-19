@@ -20,6 +20,9 @@ export const AGENT_METHODS = [
   // The agent layer, Phase 1: read-only continuity (migration 0074, Alfred's order 2026-12-19). An agent reads what is waiting
   // for it, the brief for one piece of work, the rulings in force and the board; it writes only its own continuity records.
   "inbox", "resume", "rules.resolve", "board", "checkpoint", "ruling.record", "hold.record",
+  // Phase 2: coordination (migration 0075, Astra's build order step 2). A claim is a ten-minute lease, renewed by claiming again;
+  // a handoff is done only when the receiver accepts; a question goes to one decision maker and is answered once.
+  "claim", "release", "handoff.offer", "handoff.accept", "handoff.decline", "ask", "answer", "question.applied",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -51,6 +54,8 @@ export const ERROR_CODES = [
   "INVALID_PAYLOAD", "IMPORT_INVALID", "RATE_LIMITED", "UNAVAILABLE", "NOT_FOUND",
   // 0074: a checkpoint against a revision that moved, and a change to held work.
   "VERSION_CONFLICT", "HELD",
+  // 0075: work another agent holds a live lease on, a lease that ran out under its holder, a handoff past its deadline.
+  "CLAIMED", "LEASE_EXPIRED", "OFFER_EXPIRED",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -74,6 +79,9 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   NOT_FOUND: { status: 404, safe_message: "Not found.", retryable: false },
   VERSION_CONFLICT: { status: 409, safe_message: "This work changed. Resume it again first.", retryable: false },
   HELD: { status: 423, safe_message: "This work is on hold.", retryable: false },
+  CLAIMED: { status: 409, safe_message: "Another assistant is working on this.", retryable: true },
+  LEASE_EXPIRED: { status: 409, safe_message: "Your claim on this work ran out. Claim it again first.", retryable: false },
+  OFFER_EXPIRED: { status: 410, safe_message: "This handoff expired.", retryable: false },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -234,6 +242,52 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
       },
     },
   },
+  claim: { type: "object", fields: { work_id: uuid, expected_version: { type: "integer", min: 0, max: 2147483647 } } },
+  release: { type: "object", fields: { work_id: uuid, version: { type: "integer", min: 1, max: 2147483647 } } },
+  "handoff.offer": {
+    type: "object",
+    fields: {
+      work_id: uuid,
+      to_connection: uuid,
+      offer: {
+        type: "object",
+        fields: {
+          objective: text(1000), what_changed: text(2000), last_verified: text(2000), remaining_steps: strings(20, 500),
+          proof_required: text(1000), accept_by: { type: "string", max: 40, pattern: ISO_AT },
+        },
+        optional: ["what_changed", "last_verified", "remaining_steps", "proof_required", "accept_by"],
+      },
+    },
+  },
+  // The receiver confirms it can open the sources and states its next step; the work moves against the revision it read.
+  "handoff.accept": {
+    type: "object",
+    fields: {
+      handoff_id: uuid, expected_revision: { type: "integer", min: 1, max: 2147483647 },
+      sources_confirmed: { type: "boolean" }, next_step: text(1000),
+    },
+  },
+  "handoff.decline": { type: "object", fields: { handoff_id: uuid, reason: text(1000) } },
+  ask: {
+    type: "object",
+    fields: {
+      question: {
+        type: "object",
+        fields: {
+          work_item_id: uuid, question: text(1000), decision_maker: text(64),
+          alternatives: {
+            type: "array", max: 6,
+            items: { type: "object", fields: { key: { type: "string", min: 1, max: 40, pattern: /^[a-z0-9_-]+$/ }, label: text(200), unblocks: text(500) }, optional: ["unblocks"] },
+          },
+          recommendation: text(1000), delay_cost: text(1000), deadline: { type: "string", max: 40, pattern: ISO_AT }, fallback: text(1000),
+          blocked_work: uuids(20),
+        },
+        optional: ["work_item_id", "decision_maker", "recommendation", "delay_cost", "deadline", "fallback", "blocked_work"],
+      },
+    },
+  },
+  answer: { type: "object", fields: { question_id: uuid, answer_key: { type: "string", min: 1, max: 40, pattern: /^[a-z0-9_-]+$/ }, words: text(2000) }, optional: ["words"] },
+  "question.applied": { type: "object", fields: { question_id: uuid } },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },
 };

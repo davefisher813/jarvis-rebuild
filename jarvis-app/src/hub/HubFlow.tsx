@@ -19,7 +19,7 @@ import { useAdminAiBlocked } from "../ai/useAdminAiGate";
 import { DEFAULT_AI_LEVEL, type AIControlState } from "../ai/aiGate";
 import { COMMAND_LINES, failure, type CommandFailure } from "../substrate/commands/errors";
 import { ADMIN_OFF, HUB_TITLE, NOTE_NOT_FOUND, TABS, sweepLine, type ActivityFilter, type HubTab } from "./copy";
-import { checkDependencies, continuityOverview, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
+import { checkDependencies, continuityOverview, questionSeen, answerQuestion, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type WorkQuestion, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
 import AgentsTab from "./AgentsTab";
 import AgentDetail from "./AgentDetail";
 import ContextPreview from "./ContextPreview";
@@ -28,6 +28,7 @@ import DecisionDetail from "./DecisionDetail";
 import ActivityTab from "./ActivityTab";
 import ReceiptDetail from "./ReceiptDetail";
 import { AddAssistantSheet } from "./sheets";
+import QuestionSheet from "./QuestionSheet";
 import { shownOverview } from "./format";
 import { Foot } from "../settings/kit";
 import type { DependencyOption } from "./DecisionSheet";
@@ -63,6 +64,8 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   const [refreshKey, setRefreshKey] = useState(0);
   const [work, setWork] = useState<ContinuityOverview | null>(null);
   const [adding, setAdding] = useState(false);
+  const [asking, setAsking] = useState<WorkQuestion | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const pushCls = usePushDepth(screen.kind === "root" ? 0 : 1);
 
@@ -133,6 +136,24 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   }, [tasks, projectId, refreshKey]);
 
   const changed = async () => { await load(); };
+
+  // A question routed to him (0075). Opening it is the evidence it was seen; the answer wakes the work that waited on it.
+  const openQuestion = (q: WorkQuestion) => {
+    setAskError(null);
+    setAsking(q);
+    if (client) void questionSeen(client, q.id);
+  };
+  const answer = async (key: string, words: string) => {
+    if (!client || !asking) return;
+    setBusy("answer");
+    const r = await answerQuestion(client, asking.id, key, words);
+    setBusy(null);
+    if (!r.ok) { setAskError(COMMAND_LINES[r.code]); return; }
+    // The sheet closes first: a toast under an open sheet cannot be seen.
+    setAsking(null);
+    showToast({ message: answeredLine(r.value.woke?.length ?? 0) });
+    await load();
+  };
 
   const add = async (name: string) => {
     if (!client) return;
@@ -213,7 +234,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
 
       {overview && client && tab === "agents" && (
         <AgentsTab connections={overview.connections} aiOn={aiOn} adminOff={adminOff} canToggle={!!profile} onToggleAI={() => void toggleAI()}
-          onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} />
+          onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} />
       )}
       {overview && client && tab === "review" && (
         <ReviewTab client={client} overview={overview} projectId={projectId} onPickProject={setProjectId} segment={segment} onSegment={setSegment} offline={offline} taskOptions={taskOptions}
@@ -224,7 +245,13 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
           onOpenReceipt={(actionId) => setScreen({ kind: "receipt", actionId })} onOpenDecision={(itemId) => setScreen({ kind: "decision", itemId })} onOpenEmail={onOpenEmail} onOpenReview={() => setTab("review")} />
       )}
       <div className="screen-foot" />
+      {asking && <QuestionSheet question={asking} busy={busy === "answer"} error={askError} onAnswer={(k, w) => void answer(k, w)} onCancel={() => setAsking(null)} />}
       {adding && <AddAssistantSheet busy={busy === "add"} onSave={(n) => void add(n)} onCancel={() => setAdding(false)} />}
     </div>
   );
+}
+
+/** The receipt for his answer: what it set moving, by count. */
+export function answeredLine(woke: number): string {
+  return woke === 0 ? "Answered" : `Answered · ${woke} ${woke === 1 ? "Item" : "Items"} Ready`;
 }

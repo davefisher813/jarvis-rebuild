@@ -24,6 +24,10 @@ The user sees the scoreboard, never the playbook"; four places only (While You W
 onboarding and the Hub, a rare earned line, the Hub). Astra's addition: a consequential failure or uncertainty is always
 surfaced. Only Dave records a direct ruling or hold; an agent's is relayed, a recommendation or an inference, and a
 recommendation never supersedes a ruling. 0074 is not applied live until whoever holds the database applies it.
+Phase 2 is built (`docs/catalog/AGENT-LAYER-PHASE2.md`): migration 0075 (work_claim, work_handoff, work_question; 0074's readers wrapped,
+not edited), eight methods (`claim`, `release`, `handoff.offer`/`accept`/`decline`, `ask`, `answer`, `question.applied`), and Dave's
+questions on the Hub (`hub/QuestionSheet.tsx`). A lease lives in `work_claim`, never on the item, so renewing it never moves the item's
+revision. Proof: `tests/coordination.sh`. 0075 needs 0074 and is not applied live either.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 

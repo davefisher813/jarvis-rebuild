@@ -226,6 +226,44 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
       const r = await deps.rpc("continuity_hold_record", { p_owner: owner, p_connection: conn, p_hold: p.hold });
       return answer(r, cid, 201);
     }
+    // Phase 2 (migration 0075): coordination. Same questions asked again in SQL; the owner comes from the token.
+    case "claim": {
+      const r = await deps.rpc("continuity_claim", { p_owner: owner, p_connection: conn, p_work: p.work_id, p_expected_version: p.expected_version });
+      return answer(r, cid);
+    }
+    case "release": {
+      const r = await deps.rpc("continuity_release", { p_owner: owner, p_connection: conn, p_work: p.work_id, p_version: p.version });
+      return answer(r, cid);
+    }
+    case "handoff.offer": {
+      const r = await deps.rpc("continuity_handoff_offer", { p_owner: owner, p_connection: conn, p_work: p.work_id, p_to: p.to_connection, p_offer: p.offer });
+      return answer(r, cid, 201);
+    }
+    case "handoff.accept": {
+      // Accepting is a confirmation, not a click: the sources open and the next step is said.
+      if (p.sources_confirmed !== true) return fail("INVALID_PAYLOAD", cid);
+      const r = await deps.rpc("continuity_handoff_accept", {
+        p_owner: owner, p_connection: conn, p_handoff: p.handoff_id, p_expected_revision: p.expected_revision,
+        p_sources_confirmed: true, p_next_step: p.next_step,
+      });
+      return answer(r, cid);
+    }
+    case "handoff.decline": {
+      const r = await deps.rpc("continuity_handoff_decline", { p_owner: owner, p_connection: conn, p_handoff: p.handoff_id, p_reason: p.reason });
+      return answer(r, cid);
+    }
+    case "ask": {
+      const r = await deps.rpc("continuity_ask", { p_owner: owner, p_connection: conn, p_ask: p.question });
+      return answer(r, cid, 201);
+    }
+    case "answer": {
+      const r = await deps.rpc("continuity_answer", { p_owner: owner, p_connection: conn, p_question: p.question_id, p_key: p.answer_key, p_words: p.words ?? null });
+      return answer(r, cid);
+    }
+    case "question.applied": {
+      const r = await deps.rpc("continuity_question_applied", { p_owner: owner, p_connection: conn, p_question: p.question_id });
+      return answer(r, cid);
+    }
     case "connection.revoke":
       // A person revokes, from JARVIS, signed in as themselves. An agent
       // cannot revoke itself or anyone else through this door.

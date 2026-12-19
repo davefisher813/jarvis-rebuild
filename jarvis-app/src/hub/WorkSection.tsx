@@ -4,13 +4,15 @@
 // 8), and the rulings every agent reads the same way (Alfred 2). No checkpoint, no cursor, no artifact list. An uncertainty an
 // agent recorded is always on its row (Astra's addition: a consequential failure or uncertainty is never buried).
 //
-// Nothing to show, nothing drawn (a row with nothing to say shows nothing). Read only: a hold or a ruling of his own goes in
-// through the talk bar in a later phase, never through a form here.
+// Nothing to show, nothing drawn (a row with nothing to say shows nothing). A hold or a ruling of his own goes in through the talk
+// bar in a later phase, never through a form here. Phase 2 (0075): a question routed to him leads Waiting on You, and a tap opens
+// it to answer (QuestionSheet).
 
 import HubFacts from "./HubFacts";
+import { pressable } from "../shared/pressable";
 import { titleCase } from "../shared/casing";
 import { whenFacts } from "./format";
-import type { ContinuityOverview, Ruling, WorkItem } from "./hubClient";
+import type { ContinuityOverview, Ruling, WorkItem, WorkQuestion } from "./hubClient";
 
 export const WORK_WORDS = {
   yours: "Waiting on You",
@@ -21,6 +23,8 @@ export const WORK_WORDS = {
   blocked: "Blocked",
   relayed: (by: string) => `Relayed by ${titleCase(by)}`,
   yourWords: "Your Words",
+  asked: (by: string) => titleCase(`Asked by ${by}`),
+  overdue: "Past Its Deadline",
 } as const;
 
 const isYours = (w: WorkItem) => w.next_owner.trim().toLowerCase() === "dave";
@@ -38,9 +42,12 @@ function rulingFacts(r: Ruling) {
   return [...whenFacts(r.ruled_at).slice(0, 1), { text: r.source_kind === "direct" ? WORK_WORDS.yourWords : r.relayed_by ? WORK_WORDS.relayed(r.relayed_by) : titleCase(r.source_kind) }];
 }
 
-export default function WorkSection({ work }: { work: ContinuityOverview | null }) {
+export default function WorkSection({ work, onOpenQuestion }: { work: ContinuityOverview | null; onOpenQuestion?: (q: WorkQuestion) => void }) {
   if (!work) return null;
-  const yours = work.items.filter(isYours);
+  const questions = work.questions ?? [];
+  // An item that waits on one of his questions is drawn once, as the question.
+  const asked = new Set(questions.flatMap((q) => [q.work_item_id, ...q.blocked_work]).filter((x): x is string => !!x));
+  const yours = work.items.filter((w) => isYours(w) && !(w.status === "waiting" && asked.has(w.id)));
   const inHand = work.items.filter((w) => !isYours(w));
   const rulings = work.rulings.slice(0, 5);
   const block = (label: string, rows: React.ReactNode[], key: string) => rows.length === 0 ? null : (
@@ -60,9 +67,18 @@ export default function WorkSection({ work }: { work: ContinuityOverview | null 
       </div>
     </div>
   );
+  const questionRow = (q: WorkQuestion) => (
+    <div className="row" key={q.id} data-question={q.id} {...(onOpenQuestion ? pressable(() => onOpenQuestion(q)) : {})}>
+      <div className="row-grow">
+        <div className="conn-name work-q">{titleCase(q.question)}</div>
+        <HubFacts facts={[q.overdue ? { text: WORK_WORDS.overdue, tone: "warn" } : null, { text: WORK_WORDS.asked(q.asked_by) }]} />
+      </div>
+      {onOpenQuestion && <div className="chev"></div>}
+    </div>
+  );
   return (
     <>
-      {block(WORK_WORDS.yours, yours.map((w) => workRow(w, true)), "yours")}
+      {block(WORK_WORDS.yours, [...questions.map(questionRow), ...yours.map((w) => workRow(w, true))], "yours")}
       {block(WORK_WORDS.inHand, inHand.map((w) => workRow(w, false)), "inhand")}
       {block(WORK_WORDS.holds, work.holds.map((h) => (
         <div className="row" key={h.id}>

@@ -266,8 +266,25 @@ export interface WorkItem {
 }
 export interface WorkHold { id: string; work_item_id: string | null; work_title?: string | null; scope: string | null; words: string; source_kind: "direct" | "relayed"; relayed_by: string | null; placed_at: string }
 export interface Ruling { id: string; scope: string; title: string; words: string; source_kind: "direct" | "relayed" | "recommendation" | "inference"; source_ref: string | null; relayed_by: string | null; ruled_at: string; status: string }
-export interface ContinuityOverview { items: WorkItem[]; holds: WorkHold[]; rulings: Ruling[] }
+export interface QuestionChoice { key: string; label: string; unblocks?: string }
+/** A question routed to him (0075): asked once, the alternatives exact, the asker's recommendation and what waiting costs. */
+export interface WorkQuestion {
+  id: string; work_item_id: string | null; asked_by: string; decision_maker: string; question: string; alternatives: QuestionChoice[];
+  recommendation: string | null; delay_cost: string | null; deadline: string | null; fallback: string | null; blocked_work: string[];
+  status: "queued" | "delivered" | "seen" | "answered" | "applied" | "withdrawn"; answer_key: string | null; overdue: boolean;
+}
+export interface ContinuityOverview { items: WorkItem[]; holds: WorkHold[]; rulings: Ruling[]; questions?: WorkQuestion[] }
 
 export function continuityOverview(client: RpcClient): Promise<CommandResult<ContinuityOverview>> {
   return callCommand<ContinuityOverview>(client, "continuity_overview", {});
+}
+
+/** He opened the question: the one evidence that it was seen. */
+export function questionSeen(client: RpcClient, id: string): Promise<CommandResult<{ question_id: string; marked: boolean }>> {
+  return callCommand(client, "question_seen", { p_question: id });
+}
+
+/** His answer, one of the alternatives' keys. The same answer twice is a replay; it wakes the waiting work once. */
+export function answerQuestion(client: RpcClient, id: string, key: string, words?: string): Promise<CommandResult<{ question_id: string; status: string; answer_key: string; woke?: string[]; replay?: boolean }>> {
+  return callCommand(client, "question_answer", { p_question: id, p_key: key, p_words: words?.trim() ? words.trim() : null });
 }

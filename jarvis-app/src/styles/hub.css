@@ -120,3 +120,7 @@
    suggestion or an insight card has its own words and its own answers, so its action row is not a row of a list and the
    capsule check does not count what is in it. The class names the home and gives it no layout of its own. */
 .notice-actions, .promo-actions { min-width: 0; }
+
+/* A question routed to him (the agent layer, Phase 2): the actual question is the payload, so its title wraps in full, never cut to
+   an ellipsis (Alfred 5). The row type is .conn-name's own; only the clipping is lifted. */
+.conn-name.work-q { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
