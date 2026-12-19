@@ -44,6 +44,8 @@ export const COMMAND_LINES: Record<CommandErrorCode, string> = {
   RATE_LIMITED: "Gmail Needs a Moment · Try Again Shortly",
   UNAVAILABLE: "Couldn't Reach HAiGEN · Try Again",
   NOT_FOUND: "Item Removed",
+  VERSION_CONFLICT: "Changed Since You Looked · Open It Again",
+  HELD: "On Hold",
   MISSING_DETAILS: "Add the Highlighted Details Before Saving",
   MODULE_UNAVAILABLE: "Not Ready Yet · Your Details Are Still Here",
   DESTINATION_CHANGED: "This Item Changed · Open It to Review",

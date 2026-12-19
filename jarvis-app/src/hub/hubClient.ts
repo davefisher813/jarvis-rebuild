@@ -247,3 +247,27 @@ export function destinationKindOf(actionKind: string): string | null {
 export function sweepExpiredShares(token: string | null | undefined, doFetch?: typeof fetch): Promise<CommandResult<{ ok: true; expired: number; purged: number }>> {
   return apiPost<{ ok: true; expired: number; purged: number }>("/api/context/sweep", {}, token, doFetch);
 }
+
+// THE AGENT LAYER, PHASE 1 (migration 0074): the Hub's one read of the continuity records. The waiting-on board, the holds and
+// the rulings in force; every open uncertainty rides on its item, so it is never buried (Astra's addition, Dave accepted).
+export interface WorkItem {
+  id: string;
+  title: string;
+  goal: string;
+  status: "ready" | "in_progress" | "blocked" | "waiting" | "done" | "cancelled";
+  next_owner: string;
+  waiting_on: string | null;
+  due_at: string | null;
+  safe_next: string | null;
+  held: boolean;
+  blocked_by: { id: string; title: string; status: string }[];
+  uncertain: string | null;
+  updated_at: string;
+}
+export interface WorkHold { id: string; work_item_id: string | null; work_title?: string | null; scope: string | null; words: string; source_kind: "direct" | "relayed"; relayed_by: string | null; placed_at: string }
+export interface Ruling { id: string; scope: string; title: string; words: string; source_kind: "direct" | "relayed" | "recommendation" | "inference"; source_ref: string | null; relayed_by: string | null; ruled_at: string; status: string }
+export interface ContinuityOverview { items: WorkItem[]; holds: WorkHold[]; rulings: Ruling[] }
+
+export function continuityOverview(client: RpcClient): Promise<CommandResult<ContinuityOverview>> {
+  return callCommand<ContinuityOverview>(client, "continuity_overview", {});
+}

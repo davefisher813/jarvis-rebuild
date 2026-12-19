@@ -19,7 +19,7 @@ import { useAdminAiBlocked } from "../ai/useAdminAiGate";
 import { DEFAULT_AI_LEVEL, type AIControlState } from "../ai/aiGate";
 import { COMMAND_LINES, failure, type CommandFailure } from "../substrate/commands/errors";
 import { ADMIN_OFF, HUB_TITLE, NOTE_NOT_FOUND, TABS, sweepLine, type ActivityFilter, type HubTab } from "./copy";
-import { checkDependencies, hubOverview, addManualAssistant, sweepExpiredShares, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
+import { checkDependencies, continuityOverview, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
 import AgentsTab from "./AgentsTab";
 import AgentDetail from "./AgentDetail";
 import ContextPreview from "./ContextPreview";
@@ -61,6 +61,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   const [segment, setSegment] = useState<ProposalSegment>("decided");
   const [filter, setFilter] = useState<ActivityFilter>("all");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [work, setWork] = useState<ContinuityOverview | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const pushCls = usePushDepth(screen.kind === "root" ? 0 : 1);
@@ -69,7 +70,10 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     if (!client) { setLoading(false); setError(failure("UNAVAILABLE")); return; }
     setLoading(true);
     if (check) await checkDependencies(client);
-    const r = await hubOverview(client);
+    // The agent layer's scoreboard (0074) beside the overview. A deploy without the migration answers an error: the section is
+    // simply not drawn, and nothing else on the Hub depends on it.
+    const [r, w] = await Promise.all([hubOverview(client), continuityOverview(client)]);
+    setWork(w.ok ? w.value : null);
     if (r.ok) {
       setOverview(shownOverview(r.value));
       setError(null);
@@ -209,7 +213,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
 
       {overview && client && tab === "agents" && (
         <AgentsTab connections={overview.connections} aiOn={aiOn} adminOff={adminOff} canToggle={!!profile} onToggleAI={() => void toggleAI()}
-          onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} />
+          onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} />
       )}
       {overview && client && tab === "review" && (
         <ReviewTab client={client} overview={overview} projectId={projectId} onPickProject={setProjectId} segment={segment} onSegment={setSegment} offline={offline} taskOptions={taskOptions}

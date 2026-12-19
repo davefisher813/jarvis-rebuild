@@ -12,7 +12,20 @@ goes. A law that pins a folded page moves in that stage with the audit's words b
 superseding the 2026-12-19 "four-tab bar stays" note. Stage 1 (one door) is live: the talk bar opens the conversation on every page,
 and `chat/oneDoor.ts` answers "what should I do now" and "search X" from the records. Stage 2 is live: the stack carries Life (every task due in Needs You, goals and
 projects in The Briefing, done work in While You Were Away); Life is Areas only (`life/areaWords.ts`), a task, project or goal link opens
-its one record over it, and the doors that opened a folded list ask the talk bar ("What's due today?", "What's late?", "How are my goals?"). Stage 3 is live: Email opens on Needs You (due waiting follow-ups, paused sends); the Waiting list and the Notifications page are gone ("What am I waiting on?" asks the talk bar). Stage 4 is live: Notes lives in the Brain (its row, a "Brain" return pill; `Destination.under` keeps it off tabs, More and menus) and "show my notes" / "notes about X" ask the talk bar. Stage 5 is live: an event change asked at the talk bar ("move X to 8pm", "cancel X") is an approval card first, then a receipt and Undo (`chat/eventChange.ts`); "show my week" opens the view. His own edits in the Schedule view still save directly (his call if they should ask). Stage 6 is live: The Briefing has a Health group in words (`today/healthBrief.ts`, the same reads as Health's findings); a tap opens Health, where the numbers stay. Stage 7 is live: the tab bar, Edit Tabs, the More list and Email Sections are gone; the menu sheet is Full Day, Life, Schedule, Brain, Email, Money, Settings; Settings is the six pages plus System (Backup + Advanced + About); the return pill says Home where nothing jumped you. The tab bar notes below are history.
+its one record over it, and the doors that opened a folded list ask the talk bar ("What's due today?", "What's late?", "How are my goals?"). Stage 3 is live: Email opens on Needs You (due waiting follow-ups, paused sends); the Waiting list and the Notifications page are gone ("What am I waiting on?" asks the talk bar). Stage 4 is live: Notes lives in the Brain (its row, a "Brain" return pill; `Destination.under` keeps it off tabs, More and menus) and "show my notes" / "notes about X" ask the talk bar. Stage 5 is live: an event change asked at the talk bar ("move X to 8pm", "cancel X") is an approval card first, then a receipt and Undo (`chat/eventChange.ts`); "show my week" opens the view. His own edits in the Schedule view save directly (settled 2026-12-19: his hands are his approval). Stage 6 is live: The Briefing has a Health group in words (`today/healthBrief.ts`, the same reads as Health's findings); a tap opens Health, where the numbers stay. Stage 7 is live: the tab bar, Edit Tabs, the More list and Email Sections are gone; the menu sheet is Full Day, Life, Schedule, Brain, Email, Money, Settings; Settings is the six pages plus System (Backup + Advanced + About); the return pill says Home where nothing jumped you. The tab bar notes below are history.
+
+## The agent layer (Alfred's order with the full proposals, 2026-12-19)
+
+Built in Astra's order: 1 read-only continuity, 2 coordination, 3 execution, 4 verification. Phase 1 is built
+(`docs/catalog/AGENT-LAYER-PHASE1.md`): migration 0074 (work_item, ruling, work_hold, work_checkpoint, work_artifact, work_event),
+seven gateway methods (`inbox`, `resume`, `rules.resolve`, `board`, `checkpoint`, `ruling.record`, `hold.record`), and the
+scoreboard on the AI Hub's Agents tab. Dave's balance rule governs every surface: "visible as a benefit, invisible as machinery.
+The user sees the scoreboard, never the playbook"; four places only (While You Were Away as proof, benefits named once in
+onboarding and the Hub, a rare earned line, the Hub). Astra's addition: a consequential failure or uncertainty is always
+surfaced. Only Dave records a direct ruling or hold; an agent's is relayed, a recommendation or an inference, and a
+recommendation never supersedes a ruling. 0074 is not applied live until whoever holds the database applies it.
+Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
+changes an AI makes.
 
 ## Quiet-5: every page wears the palette, not the old glass (Dave, 2026-12-18/19)
 

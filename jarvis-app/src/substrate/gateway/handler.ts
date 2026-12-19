@@ -191,6 +191,41 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
       const r = await deps.rpc("action_status", { p_owner: owner, p_connection: conn, p_action: p.action_id });
       return answer(r, cid);
     }
+    // The agent layer, Phase 1 (migration 0074). Each function asks the connection's questions again (owner, connected, the AI
+    // switch) and takes the owner from the token. No operation in the ceiling above: these touch no item, no mail, no send.
+    case "inbox": {
+      const r = await deps.rpc("continuity_inbox", { p_owner: owner, p_connection: conn, p_since: p.since ?? 0 });
+      return answer(r, cid);
+    }
+    case "resume": {
+      const r = await deps.rpc("continuity_resume", { p_owner: owner, p_connection: conn, p_work: p.work_id, p_since: p.since ?? 0 });
+      return answer(r, cid);
+    }
+    case "rules.resolve": {
+      const r = await deps.rpc("continuity_rules", { p_owner: owner, p_connection: conn, p_scope: p.scope ?? null });
+      return answer(r, cid);
+    }
+    case "board": {
+      const r = await deps.rpc("continuity_board", { p_owner: owner, p_connection: conn });
+      return answer(r, cid);
+    }
+    case "checkpoint": {
+      // A new piece of work names its title and goal; an existing one names the revision it read.
+      const u = p.update as Record<string, unknown>;
+      if (p.work_id === undefined ? !(u.title && u.goal) : p.expected_revision === undefined) return fail("INVALID_PAYLOAD", cid);
+      const r = await deps.rpc("continuity_checkpoint", {
+        p_owner: owner, p_connection: conn, p_work: p.work_id ?? null, p_expected_revision: p.expected_revision ?? null, p_update: u,
+      });
+      return answer(r, cid, 201);
+    }
+    case "ruling.record": {
+      const r = await deps.rpc("continuity_ruling_record", { p_owner: owner, p_connection: conn, p_ruling: p.ruling });
+      return answer(r, cid, 201);
+    }
+    case "hold.record": {
+      const r = await deps.rpc("continuity_hold_record", { p_owner: owner, p_connection: conn, p_hold: p.hold });
+      return answer(r, cid, 201);
+    }
     case "connection.revoke":
       // A person revokes, from JARVIS, signed in as themselves. An agent
       // cannot revoke itself or anyone else through this door.

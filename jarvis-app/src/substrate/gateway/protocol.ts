@@ -17,6 +17,9 @@ export const AGENT_METHODS = [
   // Phase 0 (PHASE0-DESIGN.md D6): an outside app hands JARVIS records; each lands as a proposal on the
   // app surface and nothing else. Behind the vyzn_sync_v1 flag at the handler.
   "record.push",
+  // The agent layer, Phase 1: read-only continuity (migration 0074, Alfred's order 2026-12-19). An agent reads what is waiting
+  // for it, the brief for one piece of work, the rulings in force and the board; it writes only its own continuity records.
+  "inbox", "resume", "rules.resolve", "board", "checkpoint", "ruling.record", "hold.record",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -46,6 +49,8 @@ export const ERROR_CODES = [
   "AUTH_REQUIRED", "AI_DISABLED", "ADMIN_AI_DISABLED", "SCOPE_DENIED", "CAPABILITY_UNVERIFIED", "MODE_CEILING",
   "SOURCE_CHANGED", "STALE_SCOPE", "IDEMPOTENCY_CONFLICT", "PACKAGE_EXPIRED", "CONNECTION_REVOKED",
   "INVALID_PAYLOAD", "IMPORT_INVALID", "RATE_LIMITED", "UNAVAILABLE", "NOT_FOUND",
+  // 0074: a checkpoint against a revision that moved, and a change to held work.
+  "VERSION_CONFLICT", "HELD",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -67,6 +72,8 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   RATE_LIMITED: { status: 429, safe_message: "Too many requests. Try again shortly.", retryable: true },
   UNAVAILABLE: { status: 503, safe_message: "Not available yet.", retryable: true },
   NOT_FOUND: { status: 404, safe_message: "Not found.", retryable: false },
+  VERSION_CONFLICT: { status: 409, safe_message: "This work changed. Resume it again first.", retryable: false },
+  HELD: { status: 423, safe_message: "This work is on hold.", retryable: false },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -83,6 +90,11 @@ export function protocolError(code: ErrorCode, correlationId: string): ProtocolE
 const uuid: Schema = { type: "uuid" };
 const uuids = (max: number): Schema => ({ type: "array", items: uuid, max });
 const strings = (max: number, each: number): Schema => ({ type: "array", items: { type: "string", max: each }, max });
+const text = (max: number): Schema => ({ type: "string", min: 1, max });
+const cursor: Schema = { type: "integer", min: 0, max: Number.MAX_SAFE_INTEGER };
+/** A ruling's or a hold's scope: "remodel", "remodel.stage5". The database holds the same pattern. */
+const scope: Schema = { type: "string", min: 1, max: 64, pattern: /^[a-z0-9][a-z0-9_.-]{0,63}$/ };
+const ISO_AT = /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/;
 
 /** The params each method accepts, and nothing else. */
 export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
@@ -151,6 +163,77 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
     },
   },
   "review.link": { type: "object", fields: { proposal_id: uuid } },
+  inbox: { type: "object", fields: { since: cursor }, optional: ["since"] },
+  resume: { type: "object", fields: { work_id: uuid, since: cursor }, optional: ["since"] },
+  "rules.resolve": { type: "object", fields: { scope }, optional: ["scope"] },
+  board: { type: "object", fields: {} },
+  checkpoint: {
+    type: "object",
+    fields: {
+      work_id: uuid,
+      expected_revision: { type: "integer", min: 1, max: 2147483647 },
+      update: {
+        type: "object",
+        fields: {
+          title: text(200), goal: text(1000),
+          status: { type: "string", enum: ["ready", "in_progress", "blocked", "waiting", "done", "cancelled"] },
+          next_owner: text(64), waiting_on: text(1000), due_at: { type: "string", max: 40, pattern: ISO_AT },
+          depends_on: uuids(20), safe_next: text(1000), stop_condition: text(1000), proof_required: text(1000),
+          known_gap: text(1000), could_fool: text(1000), verified_fact: text(2000), next_step: text(1000),
+          changed_files: strings(100, 500), risks: strings(20, 500), uncertain: text(1000),
+          failed_attempts: {
+            type: "array", max: 20,
+            items: { type: "object", fields: { what: text(500), error: text(1000), conditions: text(1000), retry_when: text(500) }, optional: ["error", "conditions", "retry_when"] },
+          },
+          artifacts: {
+            type: "array", max: 20,
+            items: {
+              type: "object",
+              fields: {
+                kind: { type: "string", enum: ["catalog", "design", "export", "screenshot", "build", "doc", "commit", "deploy", "other"] },
+                title: text(200), version: text(80), location: text(1000),
+                checksum: { type: "string", min: 40, max: 128, pattern: /^[0-9a-f]+$/ },
+                origin: text(120), access: { type: "string", enum: ["readable", "restricted", "missing", "stale"] },
+              },
+              optional: ["version", "checksum", "origin", "access"],
+            },
+          },
+        },
+        optional: [
+          "title", "goal", "status", "next_owner", "waiting_on", "due_at", "depends_on", "safe_next", "stop_condition", "proof_required",
+          "known_gap", "could_fool", "verified_fact", "next_step", "changed_files", "risks", "uncertain", "failed_attempts", "artifacts",
+        ],
+      },
+    },
+    optional: ["work_id", "expected_revision"],
+  },
+  "ruling.record": {
+    type: "object",
+    fields: {
+      ruling: {
+        type: "object",
+        fields: {
+          // Never "direct": only the person records his own words as direct (the database refuses it too).
+          source_kind: { type: "string", enum: ["relayed", "recommendation", "inference"] },
+          scope, title: text(200), words: text(4000), source_ref: text(500), relayed_by: text(120),
+          ruled_at: { type: "string", max: 40, pattern: ISO_AT }, exceptions: text(2000), supersedes_id: uuid, replaces_part: text(1000),
+        },
+        optional: ["source_ref", "relayed_by", "ruled_at", "exceptions", "supersedes_id", "replaces_part"],
+      },
+    },
+  },
+  "hold.record": {
+    type: "object",
+    fields: {
+      hold: {
+        type: "union",
+        of: [
+          { type: "object", fields: { work_item_id: uuid, scope, words: text(2000), relayed_by: text(120) }, optional: ["work_item_id", "scope", "relayed_by"] },
+          { type: "object", fields: { lift_id: uuid, lift_words: text(2000) } },
+        ],
+      },
+    },
+  },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },
 };

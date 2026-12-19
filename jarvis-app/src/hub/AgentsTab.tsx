@@ -10,6 +10,8 @@ import { ADMIN_OFF, AI_OFF, AI_OFF_STILL_WORKS, BRIEF, EMPTY_AGENTS, MODE_LABEL,
 import type { HubConnection } from "./hubClient";
 import HubFacts from "./HubFacts";
 import { whenFacts } from "./format";
+import WorkSection from "./WorkSection";
+import type { ContinuityOverview } from "./hubClient";
 
 // 2026-10-05 (catalog gate, R1 and R3): an assistant's row is its name, ONE
 // grey (what it may do), and a status word that wears the key only when it
@@ -23,7 +25,7 @@ const STATUS_TONE: Record<string, string> = { connected: " fg-good", expired: " 
 
 const Chev = () => <div className="chev" />;
 
-export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onToggleAI, onOpenAgent, onAdd, onSweep, sweeping }: {
+export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onToggleAI, onOpenAgent, onAdd, onSweep, sweeping, work = null }: {
   connections: HubConnection[];
   aiOn: boolean;
   adminOff: boolean;
@@ -35,6 +37,8 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
   /** Runs the context sweep: expire what has run out, delete the copies whose time has come. */
   onSweep: () => void;
   sweeping: boolean;
+  /** The agents' scoreboard (Phase 1 of the agent layer). Null draws nothing. */
+  work?: ContinuityOverview | null;
 }) {
   const live = connections.filter((c) => c.status !== "revoked");
   const gone = connections.filter((c) => c.status === "revoked");
@@ -46,6 +50,8 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
       <Card>
         <Switch label="AI" meta={adminOff ? ADMIN_OFF : aiOn ? undefined : AI_OFF} on={aiOn} onToggle={onToggleAI} ariaLabel="AI on or off" locked={adminOff || !canToggle} onLocked={sayLocked} />
       </Card>
+
+      <WorkSection work={work} />
 
       {live.length === 0 && (
         <div className="empty-state">
