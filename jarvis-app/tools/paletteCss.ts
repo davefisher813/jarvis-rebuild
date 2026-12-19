@@ -47,6 +47,10 @@ function modeBlock(id: PaletteId, mode: "light" | "dark"): string {
   const m = PALETTES[id][mode];
   const dark = mode === "dark";
   const t4 = structureGrey(m);
+  // A colored glyph can pass 3:1 while text in the same color fails 4.5:1 (Sage light).
+  const words = (role: "action" | "signal", value: string) =>
+    [m.Canvas, m.Card, m["Quiet button"]].every(bg => contrast(value, bg) >= 4.5) ? "var(--hg-" + role + ")" : "var(--hg-ink)";
+  const link = words("action", m.Action);
   const L = [
     `/* ${id} ${mode} */`,
     `html[data-theme="${mode}"][data-palette="${id}"] {`,
@@ -54,7 +58,7 @@ function modeBlock(id: PaletteId, mode: "light" | "dark"): string {
     `  --hg-canvas: ${m.Canvas}; --hg-card: ${m.Card}; --hg-ink: ${m.Ink}; --hg-secondary: ${m.Secondary}; --hg-border: ${m.Border};`,
     `  --hg-action: ${m.Action}; --hg-on-action: ${m["On action"]}; --hg-quiet: ${m["Quiet button"]};`,
     `  --hg-training: ${m.Training}; --hg-foundation: ${m.Foundation}; --hg-personal: ${m.Personal}; --hg-signal: ${m.Signal};`,
-    `  --hg-structure: ${t4};`,
+    `  --hg-structure: ${t4}; --hg-link: ${link}; --hg-signal-text: ${words("signal", m.Signal)};`,
     // Page, card and the steps between them.
     `  --bg: var(--hg-canvas); --surface-1: var(--hg-card); --surface-2: var(--hg-card); --surface-3: var(--hg-quiet); --well: var(--hg-quiet);`,
     `  --chrome-bg: var(--hg-${dark ? "card" : "canvas"}); --chrome-hairline: var(--hg-border); --nav-bg: ${rgba(m.Canvas, dark ? 0.78 : 0.9)}; --glass-bg: ${rgba(m.Card, dark ? 0.92 : 0.78)};`,
@@ -68,7 +72,7 @@ function modeBlock(id: PaletteId, mode: "light" | "dark"): string {
     `  --check-fill: var(--hg-card); --check-hi: transparent; --sel-bg: var(--hg-ink); --sel-fg: var(--hg-canvas);`,
     // The action: one fill, one ink on it.
     `  --accent: var(--hg-action); --accent-fill: var(--hg-action); --accent-glyph: var(--hg-action); --accent-grad: linear-gradient(180deg, var(--hg-action), var(--hg-action));`,
-    `  --tint: var(--hg-action); --accent-tx: var(--hg-action); --accent-chrome: var(--hg-action); --accent-chip-bd: var(--hg-action); --accent-chip-tx: var(--hg-action);`,
+    `  --tint: var(--hg-link); --accent-tx: var(--hg-link); --accent-chrome: var(--hg-link); --accent-chip-bd: var(--hg-action); --accent-chip-tx: var(--hg-link);`,
     `  --on-accent-fill: var(--hg-on-action);`,
     // Area marks (Dave pick 2, Edge marks): the mark carries the color, the label stays in ink.
     `  --area-training: var(--hg-training); --area-foundation: var(--hg-foundation); --area-personal: var(--hg-personal); --signal: var(--hg-signal);`,
@@ -78,9 +82,9 @@ function modeBlock(id: PaletteId, mode: "light" | "dark"): string {
 }
 
 // Class rules in the stylesheets that wrote a literal where a token belonged. They are lifted onto the roles for a palette only; the base
-// sheets stay as they were so the laws that read them are unchanged.
+// sheets are fallback styles for documents without a palette.
 const CLASS_PATCHES = `/* Literal fills in glass-light.css and the card capsule, lifted onto the roles. */
-html[data-theme="light"][data-palette] .card { --capsule-fill: var(--hg-border); }
+html[data-theme="light"][data-palette] .card { --capsule-fill: var(--hg-quiet); }
 html[data-theme="light"][data-palette] .sheet-scrim > .card { --capsule-fill: var(--hg-quiet); }
 html[data-theme="light"][data-palette] .tab-bar .tab.active { background: var(--hg-quiet); box-shadow: none; }
 html[data-theme="light"][data-palette] .row-act,

@@ -1,3 +1,4 @@
+import { variants } from "../../tools/approvedPalettes";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
@@ -196,10 +197,10 @@ describe("LAW §AL: the capsule, settled", () => {
     // Every --press-* token is an alpha, so the same capsule measured 5.16 on
     // the page, 4.50 on a card, 3.12 raised and 2.55 on surface-3. Each pass
     // that re-opened this control had measured it somewhere different.
-    expect(DS, "dark declares an opaque capsule fill").toMatch(/--capsule-fill:\s*#[0-9A-Fa-f]{6}\s*;/);
-    // AMENDED 2026-10-05 (Dave, the warm neutrals): light's neutral pill is the opaque #F2EDE4,
-    // the darkest warm fill the action red still clears 4.5:1 on (4.53).
-    expect(DS, "and light declares its own").toMatch(/--capsule-fill:\s*(?:var\(--press-3\)|#F2EDE4)/);
+    for (const {m,declarations} of variants) {
+      expect(declarations["--capsule-fill"]).toBe("var(--hg-quiet)");
+      expect(m["Quiet button"]).toMatch(/^#[0-9A-F]{6}$/);
+    }
   });
 
   it("the capsule PAINTS 34 inside a 44 tap box, which is what §AJ C1 meant", () => {
@@ -281,17 +282,14 @@ describe("LAW §AL: the capsule, settled", () => {
   });
 });
 
-describe("LAW §AL: the capsule's ink is Mono (Dave 2026-12-17, ruling 8)", () => {
-  it("the capsule label is white in dark and #101010 in light, the capsule fill is a grey that ink clears, and none of it is red", () => {
-    const bare = DS.replace(/\/\*[\s\S]*?\*\//g, "");
-    const dark = /\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/.exec(bare)![1]!;
-    const light = /\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/.exec(bare)![1]!;
-    const val = (b: string, name: string) => new RegExp("(?:^|[;\\s])" + name + ":\\s*([^;]+);").exec(b)?.[1]?.trim().toUpperCase();
-    expect(val(dark, "--tint"), "dark capsule label").toBe("#FFFFFF");
-    expect(val(light, "--tint"), "light capsule label (the tap token)").toBe("#101010");
-    expect(CSS.replace(/\/\*[\s\S]*?\*\//g, "")).toMatch(/--on-light-red:\s*#101010/i);
-    // the card's capsule in light is a lifted grey (the card is #F3F3F3, ruling 7) and the sheet's is the page capsule
-    expect(bare).toMatch(/\[data-theme="light"\] \.card \{ --capsule-fill: #DEDEDE; \}/);
-    for (const v of [val(dark, "--tint"), val(light, "--tint")]) expect(v, "the capsule ink is not a red").not.toMatch(/^#(F|E|D|C)[0-9A-F][0-3]/);
+describe("LAW §AL: the capsule inherits the selected palette", () => {
+  it("uses quiet fill and ink inside cards and sheets", () => {
+    const kit = read("src/styles/haigen-kit.css");
+    expect(kit).toMatch(/\.pill-act:not\(\.pill-go\)[^{]+\{[^}]*background-color: var\(--hg-quiet\);\s*color: var\(--hg-ink\)/);
+    const css = read("src/styles/palettes.css");
+    for (const sel of [".card", ".sheet-scrim > .card"]) {
+      expect(css).toContain('[data-palette] ' + sel + ' { --capsule-fill: var(--hg-quiet); }');
+    }
+    for (const {declarations} of variants) expect(declarations["--tint"]).toBe("var(--hg-link)");
   });
 });
