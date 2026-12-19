@@ -9,7 +9,7 @@ makes the change with the same executor, record and Undo as a chat card.
 
 | Part | Where | Proof |
 | --- | --- | --- |
-| Schema | `jarvis-core/supabase/migrations/0076_agent_execution.sql` (needs 0074 and 0075) | `jarvis-core/supabase/tests/execution.sh`: 56 checks on a local Postgres 16, the whole chain, rollback and forward. `continuity.sh` and `coordination.sh` still pass. |
+| Schema | `jarvis-core/supabase/migrations/0076_agent_execution.sql` (needs 0074 and 0075) | `jarvis-core/supabase/tests/execution.sh`: 55 checks on a local Postgres 16, the whole chain, rollback and forward. `continuity.sh` and `coordination.sh` still pass. |
 | Rollback | `jarvis-core/supabase/rollback/0076_agent_execution_down.sql` | In `execution.sh`. |
 | Gateway | `preflight`, `request`, `request.status`, `request.withdraw` in `src/substrate/gateway/` | `src/substrate/gateway/execution.test.ts` |
 | The card | Requests lead Waiting on You on the Hub's Agents tab; a tap opens `src/hub/RequestSheet.tsx` | `src/hub/RequestSheet.test.tsx` (8), light and dark renders at 390 |
