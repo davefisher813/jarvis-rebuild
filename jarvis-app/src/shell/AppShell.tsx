@@ -63,7 +63,6 @@ const MoneyFlow = lazyWithRecovery(() => import("../money/MoneyFlow"));
 const ChatFlow = lazyWithRecovery(() => import("../chat/ChatFlow"));
 
 const QuickCapture = lazyWithRecovery(() => import("../capture/QuickCapture"));
-const SearchFlow = lazyWithRecovery(() => import("../search/SearchFlow"));
 
 import { setCategoryRegistry } from "../shared/categories";
 import ToastHost from "../shared/ToastHost";
@@ -333,7 +332,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // shapes. The sheet is gone and every door -- the capture bar's bolt, the
   // Tasks list's own control -- opens Focus, which is still global: being
   // stuck happens wherever you are.
-  const openFocus = () => jump(() => { setActive("today"); focusIntent.fire(true); });
+  // THE ONE DOOR (remodel stage 1, Alfred's audit item 3): "What should I do now" is the talk bar's job, so every Focus door asks Chat.
+  const openFocus = () => jump(() => { chatQuestionIntent.fire("What should I do now?"); setActive("chat"); });
 
 
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -354,10 +354,9 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     return onAppUrl(take);
 
   }, []);
-  const [searchOpen, setSearchOpen] = useState(false);
   // A TOAST BELONGS TO ITS SCREEN (2026-10-05). A receipt about the last screen's action does not ride along into the
   // next one: the tab, Search and Quick Capture each count as a screen. See shared/screenChange.ts and dismissForNavigation (shared/toast.ts).
-  useEffect(() => { noteScreenChange(); }, [active, searchOpen, captureOpen]);
+  useEffect(() => { noteScreenChange(); }, [active, captureOpen]);
 
   // FIRST TAP, FIRST FETCH (audit 2026-09-29). Quick Capture and Search are
   // lazy chunks reached from the always-visible dock, so the first tap was
@@ -366,7 +365,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // shortly after boot (best effort; the real mount still runs the full
   // recovery ladder), so the tap finds them already in the module cache.
   useEffect(() => {
-    const t = setTimeout(() => { QuickCapture.preload(); SearchFlow.preload(); }, 1500);
+    const t = setTimeout(() => { QuickCapture.preload(); }, 1500);
     return () => clearTimeout(t);
   }, []);
 
@@ -762,7 +761,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         {active === "today" && <TodayFlow home={home ? {
           full: () => { setFullDay(true); if (scroller.current) scroller.current.scrollTop = 0; },
           focus: openFocus, visit: k => jump(() => { if (k === "aihub") { brainIntent.fire("aihub"); setActive("brain"); return; } if (k === "more") setMoreRoute(null); setActive(k); }),
-        } : undefined} onReviewChat={() => jump(() => setActive("chat"))} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => jump(() => goLife("tasks"))} onGoTasksAll={() => jump(() => { goLife("tasks"); taskFilterIntent.fire("all"); })} onGoTasksOverdue={() => jump(() => { goLife("tasks"); taskFilterIntent.fire("overdue"); })} onSearch={() => setSearchOpen(true)} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
+        } : undefined} onReviewChat={() => jump(() => setActive("chat"))} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => jump(() => goLife("tasks"))} onGoTasksAll={() => jump(() => { goLife("tasks"); taskFilterIntent.fire("all"); })} onGoTasksOverdue={() => jump(() => { goLife("tasks"); taskFilterIntent.fire("overdue"); })} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
           /* UP-MIND-24 (2026-09-05): the meeting line's two taps. Both go to
              screens that already answer the question: the person's own card
              for what is open, and Chat for what you told them. */
@@ -822,7 +821,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       {home && <HomeTalk key={session?.user.id} mic={() => openCapture("voice")}
         send={text => jump(() => { chatQuestionIntent.fire(text); setActive("chat"); })} />}
       {showCapture && !home && (
-        <VoiceBar screen={active} onTap={() => openCapture("type")} onMic={() => openCapture("voice")} onSearch={() => setSearchOpen(true)} onWhatNow={openFocus} />
+        <VoiceBar screen={active} onTap={() => jump(() => setActive("chat"))} onMic={() => openCapture("voice")} />
       )}
       {showTabBar && !home && (
         <>
@@ -856,16 +855,6 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
           used to reach the root card. Now the sheet closes, a toast says so,
           and the next tap starts a clean import (see lazyWithRecovery). */}
       {captureOpen && <ErrorBoundary fallback={null} onFail={() => { setCaptureOpen(false); showToast({ message: "Couldn't Open Quick Capture · Try Again" }); }}><Suspense fallback={null}><QuickCapture ai={ai} screen={active} listen={captureListen} onClose={() => { setCaptureOpen(false); setCaptureListen(false); }} onOpen={(kind, id) => void navigateToEntity(kind, id)} onAsk={(q) => { setCaptureOpen(false); jump(() => { chatQuestionIntent.fire(q); setActive("chat"); }); }} /></Suspense></ErrorBoundary>}
-      {searchOpen && <ErrorBoundary fallback={null} onFail={() => { setSearchOpen(false); showToast({ message: "Couldn't Open Search · Try Again" }); }}><Suspense fallback={null}><SearchFlow onClose={() => setSearchOpen(false)} onOpen={(kind, id) => {
-        // A search hit becomes the open thing (2026-08-09). SHELL-F-21
-        // (2026-09-05): an account is now one of them, so the only surface
-        // still landing on its tab rather than its item is a category, which
-        // IS the surface. Everything else opens the exact item. The category
-        // case moved into navigateToEntity itself (2026-09-16) once the
-        // Areas tab needed the same door; one branch, two callers.
-        if (kind === "account") jump(() => { accountIntent.fire(id); setActive("money"); });
-        else void navigateToEntity(kind, id);
-      }} /></Suspense></ErrorBoundary>}
     </div>
     </GoogleSessionProvider>
     </NavOriginProvider>

@@ -14,7 +14,7 @@ describe("VoiceBar", () => {
     const onTap = vi.fn();
     const onMic = vi.fn();
     render(<VoiceBar onTap={onTap} onMic={onMic} />);
-    fireEvent.click(screen.getByRole("button", { name: "Quick capture" }));
+    fireEvent.click(screen.getByRole("button", { name: "Talk to HAiGEN" }));
     expect(onTap).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Voice capture" }));
     expect(onMic).toHaveBeenCalledTimes(1);

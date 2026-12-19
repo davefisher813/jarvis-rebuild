@@ -42,7 +42,7 @@ export default function VoiceBar({ onTap, onMic, onSearch, onWhatNow, screen = "
   return (
     <div className="pad-x voice-dock">
       <div className="voice-bar">
-        <button type="button" className="voice-field" onClick={onTap} aria-label="Quick capture">
+        <button type="button" className="voice-field" onClick={onTap} aria-label="Talk to HAiGEN">
           <span className="voice-hint" aria-hidden="true">{hint}</span>
         </button>
         {onMic && (

@@ -1,0 +1,81 @@
+# The remodel (Dave's ruling, 2026-12-18; Alfred's audit, 2026-12-19)
+
+Dave: the app is still the old app with a new home page. "It's like there's a new app and the old app in one." The job is a complete
+remodel in the AI-core direction. Every page gets one of three calls: STAYS (serves the new app as it is), REBUILT (stays, redone around
+the AI core), FOLDS IN (its job moves into the stack and the page goes). The stack is home: Needs You, The Briefing, While You Were Away,
+the Today strip, the talk bar on every screen. His picks, the four palettes and his data carry over untouched. Nothing settled is re-asked.
+When the remodel is done, the next catalog is designed from the remodeled app.
+
+Alfred walked every page of the live app and made the calls. His audit is the base. The additions below are on top of it, not a re-walk.
+
+## Alfred's audit (the base)
+
+| # | Page | Call | Why (Alfred) |
+|---|------|------|--------------|
+| 1 | Home (the stack) | STAYS | It is the new app: Needs You, the Briefing, While You Were Away, the Today strip, the talk bar on every screen. |
+| 2 | The Briefing | STAYS | Decision first, Needs You first. Dave's pick, working the way he picked it. |
+| 3 | Focus sheet | FOLDS IN | "What should I do now" is the Briefing's job and the talk bar's job. A third place to ask is the old app. |
+| 4 | Smart Paste | FOLDS IN | A second door into the same thing. The talk bar is the one door. |
+| 5 | The menu sheet | REBUILT | The old app's map. What survives will not need a map that big. |
+| 6 | Areas | REBUILT | Areas stay (how HAiGEN files his life; the area marks read them) but become how HAiGEN shows its work, not shelves he browses. |
+| 7 | Goals | FOLDS IN | HAiGEN tracks and reports them in the Briefing and While You Were Away. A goals list page is furniture. |
+| 8 | Projects | FOLDS IN | Projects live inside their area and in what HAiGEN reports back. |
+| 9 | Reminders | FOLDS IN | A reminder is a Needs You item or a line in the Briefing. A reminders page duplicates Schedule. |
+| 10 | Tasks | FOLDS IN | Done work is While You Were Away, what waits on Dave is Needs You, anything else is a question for the talk bar. |
+| 11 | Health home | STAYS | A working tool: his program, his week, his lifts. |
+| 12 | 5 Day Program | STAYS | The module's plan. Set by Set and the rest strip live here. |
+| 13 | Workout history and detail | STAYS | His records, where Set by Set shows what happened. |
+| 14 | Health insights and all data | REBUILT | Insights belong in the Briefing, in words. Raw numbers stay one tap inside the module. |
+| 15 | Schedule: Day, Week, Month | REBUILT | A view HAiGEN opens for him. The Today strip is the door, changes go through the approval card, the month grid is for looking. |
+| 16 | Email inbox | REBUILT | HAiGEN triages into Needs You and While You Were Away. The full inbox stays reachable; it stops being a place he works. |
+| 17 | Email Waiting | FOLDS IN | A waiting email is a Needs You item. |
+| 18 | Notes | FOLDS IN | Notes are memory. HAiGEN keeps them in the Brain and Dave asks the talk bar. Nothing is deleted; it moves. |
+| 19 | More page | REBUILT | The junk drawer. What survives moves to its real home, and the bucket goes. |
+| 20 | Notifications | FOLDS IN | Repeats Needs You and While You Were Away. |
+| 21 | Money | STAYS | A real module. Its summaries feed the Briefing. |
+| 22 | Chat | STAYS | The room, where the other AIs join as they plug in. |
+| 23 | Brain | STAYS | HAiGEN's memory, open to inspect: what it knows, contacts, decisions, values, routine. |
+| 24 | AI Hub | STAYS | Where the connected AIs and their permissions live. |
+| 25 | Search | FOLDS IN | Asking is searching now. The talk bar does it. |
+| 26 | Settings | REBUILT | Keep Account, Appearance, AI Control, Connections, Training, What HAiGEN Learned. Edit Tabs goes (the tab bar goes), Email Sections goes (HAiGEN files email). Backup and Advanced fold into one system page. |
+
+## Additions on top (the code seat, 2026-12-19)
+
+- **A1. The stack sits behind a button.** Home today is the conversation page (`today/QuietHome.tsx`); Needs You, The Briefing and While
+  You Were Away are on the Full Day page (`today/TodayPage.tsx`), reached by "See full day". Each fold below needs the stack to carry the
+  folded page's job first, so every stage starts by putting that job in the stack.
+- **A2. There were two talk bars.** Home's bar sent words to Chat; every other page's bar opened the capture sheet (Smart Paste). Stage 1.
+- **A3. The talk bar could not do the jobs it was taking over.** With no model, Chat could not answer "what should I do now" or find
+  anything. Stage 1 teaches it both from the records (`chat/oneDoor.ts`), the same picks the Focus and Search sheets made.
+- **A4. The mic stays the speech box.** It was proven on Dave's phone on 2026-11-02 and files by its own settled rules (questions to Chat,
+  sets to the workout, the rest as captures). Stage 1 moves the typed door only.
+- **A5. The tab bar goes.** Item 26 removes Edit Tabs "because the tab bar it edits goes with the remodel". That supersedes the 2026-12-19
+  note that the four-tab bar stays and the 2026-11-03 #110 acceptance. It lands in stage 7, when there is nothing left for it to switch.
+- **A6. Laws move with the pages.** A law or test that pins a folded page is updated in the stage that folds it, with the audit's words
+  beside the change. None is edited around.
+
+## Stages (each lands live, on its own, in this order)
+
+1. **One door.** Focus, Smart Paste (typed) and Search fold into the talk bar. LIVE: see the stage log.
+2. **The stack carries Life.** Needs You takes due and late tasks and due reminders, While You Were Away takes done work, the Briefing
+   reports goals and projects in words. Then Tasks, Goals, Projects and Reminders fold, and Areas are rebuilt as how HAiGEN shows its work.
+3. **Email triage.** What needs him lands in Needs You, what HAiGEN handled in While You Were Away. Waiting and Notifications fold. The
+   inbox stays reachable and stops being a workplace.
+4. **Notes into the Brain.** Notes move into the Brain as memory, asked through the talk bar. Nothing is deleted.
+5. **Schedule as a view.** Opened from the Today strip; changes through the approval card; the month grid for looking.
+6. **Health insights in the Briefing**, in words. The raw numbers stay one tap inside the module.
+7. **The map.** The menu sheet rebuilt small, the More page goes, Settings down to the six pages and one system page, the tab bar and
+   Edit Tabs go, Email Sections goes.
+
+## Stage log
+
+### Stage 1, one door (2026-12-19)
+
+- Every Focus door ("What should I do now" in the menu, Life, Schedule) now asks the talk bar. Chat answers from the records with the
+  Focus sheet's own pick (`upnext.pickNext`) and its reason, as one line with the task to open.
+- "Search X", "search for X", "look up X", "find my X", "where did I put X" search everything the Search sheet searched (`search/runSearch`)
+  and answer with the count and every hit to open. A bare "Find the passport" is still a task: that is how people write one.
+- The talk bar on every page opens the conversation (it opened the capture sheet). The mic still opens the speech box (A4).
+- The Search sheet and its magnifier buttons are gone (`search/SearchFlow.tsx` removed; `search/search.ts` stays and is what Chat uses).
+- Not done yet: the Focus panel's code in `TodayFlow` is no longer opened by anything and is removed with stage 2, when Today's Life
+  doors move.

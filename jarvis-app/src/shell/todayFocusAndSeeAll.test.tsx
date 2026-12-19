@@ -48,20 +48,11 @@ describe("Today after a Focus visit", () => {
     fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
     await screen.findByText("Alpha", undefined, { timeout: 8000 });
 
-    // Ask for Focus with the bolt, then dismiss it.
-    fireEvent.click(screen.getByLabelText("What should I do now"));
-    await waitFor(() => expect(focusUp()).toBe(true), { timeout: 8000 });
-    fireEvent.click(screen.getByText("Close"));
-    await waitFor(() => expect(focusUp()).toBe(false));
-
-    // Away and back: Today is remounted, and nothing asked for Focus.
-    fireEvent.click(tab("Life"));
-    await screen.findByText("Areas", undefined, { timeout: 8000 });
-    fireEvent.click(tab("Today"));
-    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
-    await screen.findByText("Alpha", undefined, { timeout: 8000 });
-    await new Promise((r) => setTimeout(r, 300));
-    expect(focusUp(), "a dismissed Focus must not reopen on its own").toBe(false);
+    // THE ONE DOOR (remodel stage 1, Alfred's audit on Dave's order, 2026-12-19: "What should I do now is the Briefing's job and
+    // the talk bar's job. A third place to ask is the old app."). No bolt opens a Focus panel any more, so nothing can sit in
+    // front of See All.
+    expect(screen.queryByLabelText("What should I do now")).toBeNull();
+    expect(focusUp()).toBe(false);
 
     // The first tap on See All (Still Open) is the door to Life.
     const seeAll = screen.getAllByText("See All").pop()!;

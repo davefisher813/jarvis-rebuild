@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
 import { Sparkles } from "../shared/icons";
-import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory } from "../data/NotesProvider";
+import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects } from "../data/NotesProvider";
+import { readWhatNow, whatNowAnswer, readFind, findAnswer } from "./oneDoor";
+import { runSearch } from "../search/search";
 import { useOptionalGoogle } from "../connections/google/GoogleSession";
 import { lastContactFor } from "../people/lastContact";
 import { askSaid } from "../messages/saidWhat";
@@ -174,6 +176,8 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   const brainMemory = useOptionalBrainMemory();
   const strands = useOptionalStrands();
   const decisionsSvc = useOptionalDecisions();
+  const goalsSvc = useOptionalGoals();
+  const projectsSvc = useOptionalProjects();
   // UP-MIND-03: "when did I last talk to Marco" reads the cached Gmail
   // lookup the person card already uses. Optional, because Chat has to
   // render with no Google provider above it, and the answer says so.
@@ -841,6 +845,29 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           } else {
             await say("jarvis", `Nothing matching "${cmd.query}" · Nothing changed`, { kind: "records" });
           }
+          return;
+        }
+
+        // 1a. THE ONE DOOR (remodel stage 1): the Focus and Search sheets folded into the talk bar, read from the records.
+        if (readWhatNow(asked)) {
+          const a = whatNowAnswer(await tasksSvc.listTasks(), todayISO());
+          logAnswered("records");
+          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+          return;
+        }
+        const findWords = readFind(asked);
+        if (findWords) {
+          const none = () => [] as never[];
+          const [t, e, n, p, pr, g, c, dec, st] = await Promise.all([
+            tasksSvc.listTasks().catch(none), schedule.listEvents().catch(none), notes.listNotes().catch(none), peopleSvc.list().catch(none),
+            projectsSvc ? projectsSvc.list().catch(none) : Promise.resolve([]), goalsSvc ? goalsSvc.list().catch(none) : Promise.resolve([]),
+            catsSvc.list().catch(none), decisionsSvc ? decisionsSvc.list().catch(none) : Promise.resolve([]),
+            strands ? strands.list().catch(none) : Promise.resolve([]),
+          ]);
+          const found = runSearch(findWords, { tasks: t, events: e, notes: n, people: p, projects: pr, accounts: [], goals: g, categories: c, decisions: dec, strands: st }, { links: flagOn("memory_v1") });
+          const a = findAnswer(found, findWords);
+          logAnswered("records");
+          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
           return;
         }
 

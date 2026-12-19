@@ -3,6 +3,15 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## The remodel (Dave, 2026-12-18; Alfred's audit, 2026-12-19)
+
+"It's like there's a new app and the old app in one." Every page has a call (STAYS, REBUILT, FOLDS IN) from Alfred's audit, which is
+the base; the stage plan and the stage log are in `docs/catalog/REMODEL.md`. Work the stages in order, each landed live on its own. A
+fold puts the page's job in the stack (Needs You, The Briefing, While You Were Away, the Today strip, the talk bar) BEFORE the page
+goes. A law that pins a folded page moves in that stage with the audit's words beside it. The tab bar goes in stage 7 (audit item 26),
+superseding the 2026-12-19 "four-tab bar stays" note. Stage 1 (one door) is live: the talk bar opens the conversation on every page,
+and `chat/oneDoor.ts` answers "what should I do now" and "search X" from the records.
+
 ## Quiet-5: every page wears the palette, not the old glass (Dave, 2026-12-18/19)
 
 "I want to make sure ... all the pages in the app align styling-wise." The palette layer (`styles/palettes.css`, generated) sets the
