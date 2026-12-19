@@ -63,7 +63,7 @@ Alfred walked every page of the live app and made the calls. His audit is the ba
    inbox stays reachable and stops being a workplace.
 4. **Notes into the Brain.** LIVE: see the stage log. Notes move into the Brain as memory, asked through the talk bar. Nothing is deleted.
 5. **Schedule as a view.** LIVE: see the stage log. Opened from the Today strip; changes through the approval card; the month grid for looking.
-6. **Health insights in the Briefing**, in words. The raw numbers stay one tap inside the module.
+6. **Health insights in the Briefing**, in words. LIVE: see the stage log. The raw numbers stay one tap inside the module.
 7. **The map.** The menu sheet rebuilt small, the More page goes, Settings down to the six pages and one system page, the tab bar and
    Edit Tabs go, Email Sections goes.
 
@@ -161,4 +161,16 @@ looking."
 - Not done: the Schedule view's own editors (the event sheet, drag, the day's row actions) still save directly when Dave uses them by
   hand. Only changes asked of HAiGEN go through the card. Whether his own taps should also ask first is his call, not made here. The
   tab bar still carries Schedule until stage 7.
+
+### Stage 6, Health insights in the Briefing (2026-12-19)
+
+Audit item 14: "Insights belong in the Briefing, in words. Raw numbers stay one tap inside the module."
+- **The Briefing has a Health group** (`today/healthBrief.ts`), up to three rows about the last seven days, each from the same
+  derivation the Health page's findings use (`insights/findings`, `insights/analytics`): the lift that moved most at a comparable rep
+  count ("Up 10 Lb at 5 Reps Since Dec 2"), sleep over the nights logged once there are three ("7h 30m a Night", "5 of 7 Nights
+  Logged"), and the week's training against the week before ("3 Workouts This Week", "4 More Sets Than Last Week"). A week with
+  nothing logged says nothing. Nothing claims a cause.
+- **Raw numbers stay one tap inside.** Every Health row opens the Health area, where Insights and All Data are as they were.
+- Not done: the coverage and duration warnings (data issues) stay on the Health page only; the Briefing does not repeat them. Money's
+  summaries feeding the Briefing (audit item 21) are not part of this stage.
 

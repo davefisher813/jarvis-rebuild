@@ -28,7 +28,10 @@ import TodayPage from "./TodayPage";
 import MailNotices, { type MailActResult } from "./MailNotices";
 import ReportFlow, { reportSeen, markReportSeen } from "../review/ReportPage";
 import { monthName as monthTitle } from "../review/report";
-import { useOptionalSeal, useOptionalLedger } from "../data/NotesProvider";
+import { useOptionalSeal, useOptionalLedger, useOptionalGym, useOptionalMetrics } from "../data/NotesProvider";
+import { healthBrief } from "./healthBrief";
+import type { Workout } from "../gym/types";
+import type { MetricDef, MetricLog } from "../gym/metrics";
 import { ENTITY_MONEY_BILL, type Bill } from "../money/ledger/types";
 import { useMarkBillPaid } from "../money/useMarkBillPaid";
 import { fileEmailBill, type FiledBill } from "../money/ledger/emailBill";
@@ -727,6 +730,19 @@ export default function TodayFlow({
     Promise.all([projectsSvc.list(), goalsSvc.list()]).then(([p, g]) => { if (on) { setProjList(p); setGoalList(g); } });
     return () => { on = false; };
   }, [projectsSvc, goalsSvc]);
+  // Health in The Briefing (remodel stage 6, audit item 14): the week's workouts and metric logs, read, never written.
+  const gymRead = useOptionalGym();
+  const metricsRead = useOptionalMetrics();
+  const [healthData, setHealthData] = useState<{ workouts: Workout[]; defs: MetricDef[]; logs: MetricLog[] }>({ workouts: [], defs: [], logs: [] });
+  useEffect(() => {
+    let on = true;
+    Promise.all([
+      gymRead ? gymRead.listWorkouts().catch(() => [] as Workout[]) : Promise.resolve([] as Workout[]),
+      metricsRead ? metricsRead.listDefs().catch(() => [] as MetricDef[]) : Promise.resolve([] as MetricDef[]),
+      metricsRead ? metricsRead.listLogs().catch(() => [] as MetricLog[]) : Promise.resolve([] as MetricLog[]),
+    ]).then(([workouts, defs, logs]) => { if (on) setHealthData({ workouts, defs, logs }); });
+    return () => { on = false; };
+  }, [gymRead, metricsRead]);
   const [sheet, setSheet] = useState<{ mode: "edit"; id: string; initial: TaskDraft } | null>(null);
   const [eventSheet, setEventSheet] = useState<{ id: string; occurrence: string; initial: EventDraft } | null>(null);
   // THE SAME TAP AS AN EVENT (2026-08-28, Dave: "when I click on something in
@@ -4430,6 +4446,8 @@ export default function TodayFlow({
       tomorrowDate={shortDate(new Date(tmrw + "T00:00:00"))}
       tasks={todaysTasks(taskItems, today, emailAsNormal)}
       briefLife={briefLife(goalList, projList, taskItems, samples, Date.now())}
+      briefHealth={healthBrief(healthData.workouts, healthData.defs, healthData.logs, today)}
+      onOpenHealth={gymCatId && onOpenEntity ? () => onOpenEntity("category", gymCatId) : undefined}
       doneToday={doneToday(taskItems, samples, dayStart, dayEnd)}
       onOpenGoal={onGoBigger ? (id) => onGoBigger(id) : undefined}
       onOpenProject={onOpenProject}

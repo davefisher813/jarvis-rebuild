@@ -243,6 +243,8 @@ export default function TodayPage({
   tomorrowDate,
   tasks,
   briefLife,
+  briefHealth,
+  onOpenHealth,
   doneToday,
   onOpenGoal,
   onOpenProject,
@@ -389,6 +391,9 @@ export default function TodayPage({
   upNext?: TaskItem[];
   /** Remodel stage 2: goals and projects in words for The Briefing, and today's finished work for While You Were Away. */
   briefLife?: BriefLife;
+  /** Health in words (remodel stage 6): today/healthBrief. A tap opens Health, where the numbers live. */
+  briefHealth?: { id: string; title: string; facts: string[] }[];
+  onOpenHealth?: () => void;
   doneToday?: DoneRow[];
   onOpenGoal?: (id: string) => void;
   onOpenProject?: (id: string) => void;
@@ -786,10 +791,13 @@ export default function TodayPage({
       <div className="heads-up-stream stream-grouped"><div className="card stream-card brief-card">{briefRows(rows, open)}</div></div>
     </>
   );
-  const briefSection = briefLife && (briefLife.goals.length > 0 || briefLife.projects.length > 0) ? (
+  // Health speaks here in words (remodel stage 6, audit item 14); every row opens Health, where the numbers stay.
+  const healthRows = briefHealth ?? [];
+  const briefSection = (briefLife && (briefLife.goals.length > 0 || briefLife.projects.length > 0)) || healthRows.length > 0 ? (
     <>
-      {briefGroup("Goals", briefLife.goals, onOpenGoal)}
-      {briefGroup("Projects", briefLife.projects, onOpenProject)}
+      {briefLife && briefGroup("Goals", briefLife.goals, onOpenGoal)}
+      {briefLife && briefGroup("Projects", briefLife.projects, onOpenProject)}
+      {briefGroup("Health", healthRows, onOpenHealth ? () => onOpenHealth() : undefined)}
     </>
   ) : null;
 
