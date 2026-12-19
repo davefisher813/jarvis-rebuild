@@ -3,7 +3,8 @@ import { useState } from "react";
 import MarkdownField from "../shared/MarkdownField";
 import { createPortal } from "react-dom";
 import type { Receipt } from "./prs";
-import type { Workout } from "./types";
+import type { Workout, WorkoutExercise } from "./types";
+import SetBySet from "./SetBySet";
 import { doneCount } from "./history";
 import { pressable } from "../shared/pressable";
 import { CalendarDays, Check, FileText, RotateCcw } from "../shared/icons";
@@ -23,10 +24,13 @@ const CHEV = <div className="chev" />;
 // names the done-kind work instead of folding it into a number. Each name
 // also gets a plain count fact ("done N times") pulled from history plus this
 // session -- a count, never a streak, never red, never a target.
-export default function ReceiptSheet({ dayName, receipt, workouts, onDone, onFinish, keep, onKeepTraining, onAchieveGoal, onRateSession, onLogSoreSpot, celebrations = true, noteDraft }: {
+export default function ReceiptSheet({ dayName, receipt, workouts, exercises, onDone, onFinish, keep, onKeepTraining, onAchieveGoal, onRateSession, onLogSoreSpot, celebrations = true, noteDraft }: {
   dayName: string;
   receipt: Receipt;
   workouts: Workout[];
+  /** Pick k, Set by Set: the session just finished, read back plan against
+   *  what was logged. Absent, the section is not drawn. */
+  exercises?: WorkoutExercise[];
   /** H-30 (Health Push B, 2026-09-12): Done commits the session, carrying
    *  the note if he wrote one. */
   onDone: (note?: string) => void;
@@ -91,6 +95,12 @@ export default function ReceiptSheet({ dayName, receipt, workouts, onDone, onFin
                 <div className="stat-tile" key={t.label}><div className="stat-num">{t.num}</div><div className="stat-label">{t.label}</div></div>
               ))}
             </div>
+          )}
+          {exercises && exercises.length > 0 && (
+            <>
+              <div className="grp"><div className="eyebrow">Set by Set</div></div>
+              <SetBySet exercises={exercises} inset={false} />
+            </>
           )}
           {keep && (
             <>

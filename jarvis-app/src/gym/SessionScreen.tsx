@@ -687,12 +687,12 @@ export default function SessionScreen({
       const roundRest = roundRestFor(me, dayEx) || (stated.length ? Math.min(...stated) : 0);
       if (roundRest <= 0) return;
       const eff = live.restCut ? Math.max(REST_FLOOR_SEC, roundRest - 30) : roundRest;
-      onFit({ restEndsAt: Date.now() + eff * 1000 });
+      onFit({ restEndsAt: Date.now() + eff * 1000, restStartedAt: Date.now() });
       return;
     }
-    if (restSecEff > 0) onFit({ restEndsAt: Date.now() + restSecEff * 1000 });
+    if (restSecEff > 0) onFit({ restEndsAt: Date.now() + restSecEff * 1000, restStartedAt: Date.now() });
   };
-  const endRest = () => onFit({ restEndsAt: undefined });
+  const endRest = () => onFit({ restEndsAt: undefined, restStartedAt: undefined });
   // UP-ATH-03 (2026-09-06): what the lock screen says when the rest lands,
   // built from what actually just happened rather than from the plan: the
   // exercise by name, and the working set number, or the word warm-up when
@@ -1223,6 +1223,7 @@ export default function SessionScreen({
         <RestTimer
           key={restEndsAt}
           endsAt={restEndsAt}
+          startedAt={live.restStartedAt}
           fillerName={filler?.name}
           onLogFiller={filler && fillerLiveIdx >= 0 ? () => { onMove(fillerLiveIdx); endRest(); } : undefined}
           onDismiss={endRest}
@@ -1620,7 +1621,7 @@ export default function SessionScreen({
           title="Start Rest"
           actions={[60, 90, 120, 180].map((sec) => ({
             label: sec % 60 === 0 ? `${sec / 60} Min` : `${Math.floor(sec / 60)} Min ${sec % 60} Sec`,
-            onClick: () => onFit({ restEndsAt: Date.now() + sec * 1000 }),
+            onClick: () => onFit({ restEndsAt: Date.now() + sec * 1000, restStartedAt: Date.now() }),
           }))}
           onClose={() => setRestPickOpen(false)}
         />

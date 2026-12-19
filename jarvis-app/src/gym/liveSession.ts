@@ -69,6 +69,10 @@ export interface LiveSession {
    *  the app being killed mid-rest, and so the countdown is a function of
    *  the clock rather than of how many timer ticks the webview let fire. */
   restEndsAt?: number;
+  /** When the current rest began (pick l, the Progress strip, 2026-12-19): the
+   *  strip's length is what is left of endsAt - startedAt. +30 Sec moves only
+   *  the end. Absent on an older session; the strip then measures from mount. */
+  restStartedAt?: number;
   /** H-52 (Health Push B, 2026-09-12): a parked session keeps the clock
    *  honest. `pausedAt` is stamped when Back or Pause parks it; resuming
    *  folds now - pausedAt into `pausedMs` and clears it. Elapsed and the

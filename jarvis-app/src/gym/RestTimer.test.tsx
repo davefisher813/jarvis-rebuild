@@ -83,3 +83,28 @@ describe("RestTimer", () => {
     expect(screen.queryByRole("button", { name: "Or Do T-Spine Rotations" })).toBeNull();
   });
 });
+
+// Pick l (Dave's final picks, 2026-12-19): "Use a 7px countdown strip with
+// remaining time, then the editable next set."
+describe("RestTimer, pick l: the Progress strip", () => {
+  const T0 = 1_700_000_000_000;
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(T0); });
+  afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
+
+  it("draws one line with the time left and a strip that empties as the rest runs", () => {
+    render(<RestTimer endsAt={T0 + 60_000} startedAt={T0} onDismiss={() => {}} />);
+    const bar = screen.getByRole("progressbar", { name: "Rest Left" });
+    expect(bar).toHaveAttribute("aria-valuenow", "100");
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(screen.getByText("0:40")).toBeInTheDocument();
+    expect(bar).toHaveAttribute("aria-valuenow", "67");
+    act(() => { vi.advanceTimersByTime(40_000); });
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+  });
+
+  it("measures from when the rest began, so +30 Sec grows the strip back", () => {
+    vi.setSystemTime(T0 + 30_000);
+    render(<RestTimer endsAt={T0 + 90_000} startedAt={T0} onDismiss={() => {}} />);
+    expect(screen.getByRole("progressbar", { name: "Rest Left" })).toHaveAttribute("aria-valuenow", "67");
+  });
+});

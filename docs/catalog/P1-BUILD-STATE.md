@@ -132,7 +132,6 @@ What landed (branch, then main):
 - Tests: law suite 67 files / 1200 tests pass (palette contrast included); full suite and typecheck: see the merge commit.
 
 Not done yet, and named so nobody thinks otherwise:
-- **k Set by Set and l the rest Progress strip** restyle the existing workout screens and are not built yet. Next in order.
 - Inner pages keep the four-tab bar while Home uses the menu. Settled 2026-12-19 (Dave: "Whatever is best you two can discuss"; Alfred: it stays).
 - Category hues are the old system colours (blue, pink, green, teal, purple...), not the palette's Training/Foundation/Personal/Signal.
   Kept per pick b's context. Settled 2026-12-19 with the tab bar: area colours stay as they are.
@@ -163,6 +162,18 @@ Order from Alfred on Dave's "Whatever is best you two can discuss": the AI pick 
 Limits, said plainly: the hold checks run while the thread is open (no background job). d, e, g and i need a model or duplicate names,
 so the demo build cannot reach them; they were rendered from the real components on a scratch bench. The old Lookups / Changes group
 views in `ToolPanel.tsx` are no longer reachable from the sheet.
+
+### The workout pair, built (2026-12-19)
+
+- **k Set by Set** (`gym/SetBySet.tsx`, pinned by `SetBySet.test.tsx`): on a past workout's page and on the Workout Complete sheet. Each
+  exercise shows its original prescription ("Plan · 3 Sets · 90 Lb × 8", read from `WorkoutExercise.plan`, the plan copied in when the
+  session started), then one cell per logged set in order. A working set that differs from the planned set at its position, or runs past
+  the plan, is a filled cell. Warm-ups and drops are dashed and never marked. A skipped exercise is one line. An older record with no saved
+  plan shows no plan line and marks nothing. The editable strips on the past workout page are unchanged, under Exercises.
+- **l Progress strip** (`gym/RestTimer.tsx`): one line, "Resting · 0:39" with Skip Rest, then a 7px strip that empties as the rest runs,
+  measured from `LiveSession.restStartedAt` so +30 Sec grows it back. +30 Sec and the filler sit under the strip (the line has room for one
+  capsule at 390). The strip stays under the Now card (defect J, his 2026-10-17 ruling), so the editable next set above never moves. The
+  56px clock is retired by this pick.
 
 ## Dave's twelve rulings, 2026-12-17 (the P1 wrap-up page): what landed
 

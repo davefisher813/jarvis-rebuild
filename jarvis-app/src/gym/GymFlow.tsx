@@ -51,6 +51,7 @@ import EmptyWorkoutScreen from "./EmptyWorkoutScreen";
 import ProgramSuggestSheet from "./ProgramSuggestSheet";
 import { appendWorkoutToDay, dayFromWorkout, isScratch, suggestProgram, workoutOnDay, type ProgramSuggestion } from "./patterns";
 import SessionScreen from "./SessionScreen";
+import SetBySet from "./SetBySet";
 import ReceiptSheet from "./ReceiptSheet";
 import { receiptDraftStore } from "./sessionDrafts";
 import UploadFlow from "./UploadFlow";
@@ -2120,6 +2121,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         // The session is not saved until Done, so the receipt's own counts
         // include it here (GYM-F-27 wanted the count right, not one behind).
         workouts={finishing.current ? [...workouts, { id: "pending", data: finishing.current.data } as Workout] : workouts}
+        exercises={finishing.current?.data.exercises}
         onDone={(note) => void commitFinish(note)}
         onFinish={finishOrSuggest}
         // The note survives a kill (Logging Standard rule 8); commitFinish's
@@ -2793,6 +2795,9 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
           setViewWorkout({ ...w, data: { ...w.data, ...patch } });
           showToast({ message: "Workout End Corrected" });
         }} />
+        {/* PICK k, SET BY SET (Dave's final picks, 2026-12-19): the plan above each strip, the changed sets filled. */}
+        <div className="sh2 sh2-quiet"><span className="t">Set by Set</span></div>
+        <SetBySet exercises={w.data.exercises} />
         {/* HOW IT WENT, ON THE SESSION ITSELF (Dave 2026-09-10). These two were
             on the health home page, next to bedtime and bodyweight, which put
             a fact about ONE workout in the place a person writes down facts

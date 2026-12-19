@@ -40,8 +40,11 @@ export function restRemainingSec(endsAt: number, now: number = Date.now()): numb
  * state on a key change), which is how the countdown restarts clean each
  * time rather than this component tracking which set it belongs to.
  */
-export default function RestTimer({ endsAt, fillerName, onLogFiller, onDismiss, notifyLine, onExtend }: {
+export default function RestTimer({ endsAt, startedAt, fillerName, onLogFiller, onDismiss, notifyLine, onExtend }: {
   endsAt: number;
+  /** When this rest began, for the strip's length (pick l). +30 Sec moves only
+   *  the end, so the strip grows back by the thirty seconds it was given. */
+  startedAt?: number;
   fillerName?: string;
   onLogFiller?: () => void;
   onDismiss: () => void;
@@ -97,20 +100,36 @@ export default function RestTimer({ endsAt, fillerName, onLogFiller, onDismiss, 
   }, [endsAt, notifyLine]);
 
   const over = remaining <= 0;
+  // The strip's whole length: the rest as it was started, or, on a session
+  // saved before startedAt existed, the time left when this mounted.
+  const mountLeftRef = useRef(Math.max(1, endsAt - Date.now()));
+  const totalMs = startedAt != null && endsAt > startedAt ? endsAt - startedAt : mountLeftRef.current;
+  const left = over ? 0 : Math.min(1, (remaining * 1000) / totalMs);
 
+  // PICK l, THE PROGRESS STRIP (Dave's final picks, 2026-12-19: "Use a 7px
+  // countdown strip with remaining time, then the editable next set"). One
+  // line, the time left in it, a 7px strip that empties as the rest runs. It
+  // sits under the Now card (defect J), so the set above never moves.
   return (
-    <div className="pad-x"><div className="card pad rest-timer">
-      <div className="eyebrow">{over ? "Rest Over" : "Resting"}</div>
-      <div className="p3-q rest-clock">{mmss(remaining)}</div>
-      {/* H-18: capsules, as the harness draws them: +30s, Skip Rest and the
-          filler while the rest runs; Continue once it is over. */}
-      <div className="rest-acts">
-        {!over && onExtend && <button className="pill-act" onClick={onExtend}>+30 Sec</button>}
-        <button className={"pill-act" + (over ? "" : " pill-quiet")} onClick={onDismiss}>{over ? "Continue" : "Skip Rest"}</button>
-        {fillerName && !over && (
-          <button className="pill-act pill-quiet rest-filler-btn" onClick={onLogFiller}>Or Do {fillerName}</button>
-        )}
+    <div className="pad-x"><div className="card pad rest-timer rest-strip">
+      <div className="rest-line">
+        <span className="rest-facts">
+          <span className="rest-word">{over ? "Rest Over" : "Resting"}</span>
+          <span className="rest-clock">{mmss(remaining)}</span>
+        </span>
+        <span className="rest-acts">
+          <button className={"pill-act" + (over ? "" : " pill-quiet")} onClick={onDismiss}>{over ? "Continue" : "Skip Rest"}</button>
+        </span>
       </div>
+      <div className="rest-bar" role="progressbar" aria-label="Rest Left" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(left * 100)}>
+        <span className="rest-bar-fill" style={{ width: `${left * 100}%` }} />
+      </div>
+      {!over && (onExtend || fillerName) && (
+        <div className="rest-more">
+          {onExtend && <button className="pill-act pill-quiet" onClick={onExtend}>+30 Sec</button>}
+          {fillerName && <button className="pill-act pill-quiet rest-filler-btn" onClick={onLogFiller}>Or Do {fillerName}</button>}
+        </div>
+      )}
     </div></div>
   );
 }

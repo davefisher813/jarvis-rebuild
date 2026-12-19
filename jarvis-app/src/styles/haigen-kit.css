@@ -187,3 +187,36 @@ html[data-theme][data-palette] .hdr-search { background: var(--hg-quiet); box-sh
 /* The scope floats above its line, so opening it never pushes the composer off the screen. */
 .hg-target { position: relative; }
 .hg-target-scope { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 3; margin: 0 0 var(--s-1); box-shadow: var(--shadow-float); background: var(--hg-card); border: 1px solid var(--hg-border); }
+
+/* ── WORKOUT PICKS (k, l) ─────────────────────────────────────────────── */
+/* l · Progress strip: "Use a 7px countdown strip with remaining time, then the editable next set." One line, then the strip. */
+html[data-theme][data-palette] .rest-strip { text-align: left; }
+.rest-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 44px; }
+.rest-facts { display: flex; align-items: baseline; min-width: 0; color: var(--hg-ink); font-size: var(--t-body); font-weight: var(--w-medium); }
+.rest-word, html[data-theme][data-palette] .rest-strip .rest-clock { flex: none; white-space: nowrap; }
+.rest-facts > span + span::before { content: "·"; margin: 0 var(--s-1h); color: var(--hg-secondary); }
+html[data-theme][data-palette] .rest-strip .rest-clock { font-size: var(--t-body); font-weight: var(--w-medium); letter-spacing: 0; line-height: inherit; margin: 0; font-variant-numeric: tabular-nums; text-align: left; }
+html[data-theme][data-palette] .rest-strip .rest-acts { flex: none; margin: 0; justify-content: flex-end; flex-wrap: nowrap; }
+.rest-bar { height: 7px; margin-top: var(--s-2); border-radius: var(--r-pill); background: var(--hg-quiet); overflow: hidden; }
+.rest-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--hg-action); transition: width 0.5s linear; }
+@media (prefers-reduced-motion: reduce) { .rest-bar-fill { transition: none; } }
+.rest-more { display: flex; flex-wrap: wrap; gap: var(--s-1h); margin-top: var(--s-2); }
+html[data-theme][data-palette] .rest-more .pill-act { align-self: auto; max-width: none; }
+
+/* k · Set by Set: "Keep the original prescription above each set strip. One cell per logged set, in order.
+   Mark changed values with a filled cell. Show a skipped exercise once." */
+.sbs { padding: 0 16px; }
+.sbs-ex { padding: var(--s-3) 0; }
+.sbs-ex + .sbs-ex { border-top: 1px solid var(--hg-border); }
+.sbs-name { font-size: var(--t-body); font-weight: var(--w-medium); color: var(--hg-ink); }
+.sbs-plan { display: flex; align-items: baseline; gap: var(--s-2); margin-top: var(--s-0h); font-size: var(--t-sub); color: var(--hg-secondary); }
+.sbs-plan-k { flex: none; font-size: calc(10px * var(--type-scale)); letter-spacing: 0.08em; text-transform: uppercase; font-weight: var(--w-medium); }
+.sbs-facts { display: flex; flex-wrap: wrap; min-width: 0; }
+.sbs-facts > span + span::before { content: "·"; margin: 0 var(--s-1h); }
+.sbs-cells { display: flex; flex-wrap: wrap; gap: var(--s-1h); margin: var(--s-2) 0 0; padding: 0; list-style: none; }
+.sbs-cell { min-height: 32px; display: inline-flex; align-items: center; padding: 0 var(--s-2h); border-radius: var(--r-pill);
+  border: 1px solid var(--hg-border); color: var(--hg-ink); font-size: var(--t-sub); font-variant-numeric: tabular-nums; }
+.sbs-cell.is-changed { background: var(--hg-action); border-color: var(--hg-action); color: var(--hg-on-action); }
+.sbs-cell.is-warm, .sbs-cell.is-drop { color: var(--hg-secondary); border-style: dashed; }
+.sbs-skipped { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 44px; }
+.sbs-skip { flex: none; color: var(--hg-secondary); font-size: var(--t-sub); }
