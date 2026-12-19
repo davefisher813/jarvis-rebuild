@@ -28,6 +28,11 @@ Phase 2 is built (`docs/catalog/AGENT-LAYER-PHASE2.md`): migration 0075 (work_cl
 not edited), eight methods (`claim`, `release`, `handoff.offer`/`accept`/`decline`, `ask`, `answer`, `question.applied`), and Dave's
 questions on the Hub (`hub/QuestionSheet.tsx`). A lease lives in `work_claim`, never on the item, so renewing it never moves the item's
 revision. Proof: `tests/coordination.sh`. 0075 needs 0074 and is not applied live either.
+Phase 3 is built (`docs/catalog/AGENT-LAYER-PHASE3.md`): migration 0076 (work_request), four methods (`preflight`, `request`,
+`request.status`, `request.withdraw`). An agent never writes: it asks, the request waits on the Hub as his card (`hub/RequestSheet.tsx`),
+and his Approve asks the server first (the payload's hash, seven days, one use, stale on a newer ruling or hold) and only then makes the
+change through `approveRequestAndRun` (approval.ts) with the chat's executor, record and Undo; the app settles each request back.
+A request record's own failure words ride as `failure`, never `error` (every reader takes a top-level `error` as a refusal). 0076 is not applied live either.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 

@@ -273,7 +273,21 @@ export interface WorkQuestion {
   recommendation: string | null; delay_cost: string | null; deadline: string | null; fallback: string | null; blocked_work: string[];
   status: "queued" | "delivered" | "seen" | "answered" | "applied" | "withdrawn"; answer_key: string | null; overdue: boolean;
 }
-export interface ContinuityOverview { items: WorkItem[]; holds: WorkHold[]; rulings: Ruling[]; questions?: WorkQuestion[] }
+/** An agent's request to change something of his (0076): the exact payload under its hash, kept until his card decides it. */
+export interface WorkRequest {
+  id: string; request_id: string; operation: "task.create" | "task.update" | "decision.capture"; payload: unknown; payload_hash: string;
+  work_item_id: string | null; work_title: string | null; agent: string; reason: string | null;
+  status: "pending" | "approved" | "done" | "failed" | "declined" | "stale" | "cancelled" | "undone";
+  stale_reason: "expired" | "revoked" | "ruling" | "held" | "changed" | null;
+  created_at: string; expires_at: string; decided_at: string | null; settled_at: string | null; result: unknown; failure: string | null;
+}
+export interface ContinuityOverview {
+  items: WorkItem[]; holds: WorkHold[]; rulings: Ruling[]; questions?: WorkQuestion[];
+  /** Waiting on his card. */
+  requests?: WorkRequest[];
+  /** Approved more than a minute ago and never settled: the page closed between his tap and the write. Checked against the record. */
+  unsettled?: WorkRequest[];
+}
 
 export function continuityOverview(client: RpcClient): Promise<CommandResult<ContinuityOverview>> {
   return callCommand<ContinuityOverview>(client, "continuity_overview", {});
@@ -287,4 +301,19 @@ export function questionSeen(client: RpcClient, id: string): Promise<CommandResu
 /** His answer, one of the alternatives' keys. The same answer twice is a replay; it wakes the waiting work once. */
 export function answerQuestion(client: RpcClient, id: string, key: string, words?: string): Promise<CommandResult<{ question_id: string; status: string; answer_key: string; woke?: string[]; replay?: boolean }>> {
   return callCommand(client, "question_answer", { p_question: id, p_key: key, p_words: words?.trim() ? words.trim() : null });
+}
+
+/** His tap on an agent's card. `shownHash` is the hash of the payload the card drew; a different one is REVIEW_CHANGED. */
+export function decideRequest(client: RpcClient, id: string, decision: "approve" | "decline", shownHash: string): Promise<CommandResult<WorkRequest & { replay?: boolean }>> {
+  return callCommand(client, "request_decide", { p_request: id, p_decision: decision, p_shown_hash: shownHash });
+}
+
+/** What the app's write did with an approved request: done (with the receipt), failed, or changed (the record moved first). */
+export function settleRequest(client: RpcClient, id: string, outcome: "done" | "failed" | "changed", result?: { receipt: string }, error?: string): Promise<CommandResult<WorkRequest & { replay?: boolean }>> {
+  return callCommand(client, "request_settle", { p_request: id, p_outcome: outcome, p_result: result ?? null, p_error: error ?? null });
+}
+
+/** He took a done request back with Undo. */
+export function undoRequest(client: RpcClient, id: string): Promise<CommandResult<{ id: string; status: "undone" }>> {
+  return callCommand(client, "request_undone", { p_request: id });
 }

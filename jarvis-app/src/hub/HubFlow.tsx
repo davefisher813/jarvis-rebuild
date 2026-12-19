@@ -6,7 +6,7 @@
 // an empty state only after an empty answer, an offline banner that disables
 // writes and keeps everything readable.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import SkeletonRows from "../shared/SkeletonRows";
 import { usePushDepth } from "../shared/pushNav";
@@ -19,7 +19,7 @@ import { useAdminAiBlocked } from "../ai/useAdminAiGate";
 import { DEFAULT_AI_LEVEL, type AIControlState } from "../ai/aiGate";
 import { COMMAND_LINES, failure, type CommandFailure } from "../substrate/commands/errors";
 import { ADMIN_OFF, HUB_TITLE, NOTE_NOT_FOUND, TABS, sweepLine, type ActivityFilter, type HubTab } from "./copy";
-import { checkDependencies, continuityOverview, questionSeen, answerQuestion, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type WorkQuestion, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
+import { checkDependencies, continuityOverview, questionSeen, answerQuestion, decideRequest, settleRequest, undoRequest, type WorkRequest, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type WorkQuestion, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
 import AgentsTab from "./AgentsTab";
 import AgentDetail from "./AgentDetail";
 import ContextPreview from "./ContextPreview";
@@ -29,6 +29,11 @@ import ActivityTab from "./ActivityTab";
 import ReceiptDetail from "./ReceiptDetail";
 import { AddAssistantSheet } from "./sheets";
 import QuestionSheet from "./QuestionSheet";
+import RequestSheet from "./RequestSheet";
+import { useAgentRequests } from "../chat/tools/useChatTools";
+import type { AgentCard } from "../chat/tools/agentRequests";
+import type { ProposalContent } from "../chat/tools/proposals";
+import type { CommandErrorCode } from "../substrate/commands/errors";
 import { shownOverview } from "./format";
 import { Foot } from "../settings/kit";
 import type { DependencyOption } from "./DecisionSheet";
@@ -67,6 +72,9 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   const [asking, setAsking] = useState<WorkQuestion | null>(null);
   const [askError, setAskError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [req, setReq] = useState<WorkRequest | null>(null);
+  const [reqCard, setReqCard] = useState<AgentCard | null>(null);
+  const [reqError, setReqError] = useState<string | null>(null);
   const pushCls = usePushDepth(screen.kind === "root" ? 0 : 1);
 
   const load = useCallback(async (check = false) => {
@@ -155,6 +163,67 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     await load();
   };
 
+  // AN AGENT'S REQUEST (Phase 3). The card is drawn against the record as it is now; Approve asks the server first (the exact payload's
+  // hash, seven days, one use, the switch, the connection, a hold, a newer ruling) and only its yes makes the change, by the chat's own
+  // executor, with the record and Undo. What the write did goes back to the server, so the agent hears done or not done, never nothing.
+  const agentReqs = useAgentRequests();
+  const openRequest = (r: WorkRequest) => {
+    setReqError(null); setReqCard(null); setReq(r);
+    const target = r.operation === "task.update" ? (r.payload as { task_id?: string })?.task_id ?? null : null;
+    void agentReqs.card(r.operation, r.payload, r.id, target).then(setReqCard, () => setReqCard({ ok: false, why: "gone" }));
+  };
+  const approveRequest = async (content: ProposalContent) => {
+    if (!client || !req) return;
+    const r = req;
+    setBusy("request");
+    let decided = false;
+    const done = await agentReqs.run(async () => {
+      const d = await decideRequest(client, r.id, "approve", r.payload_hash);
+      if (!d.ok) return { ok: false, message: requestRefusal(d.code) };
+      decided = true;
+      return { ok: true };
+    }, content);
+    if (!done.ok) {
+      if (decided) await settleRequest(client, r.id, "failed", undefined, done.message);
+      setBusy(null);
+      setReqError(done.message);
+      if (decided) await load();
+      return;
+    }
+    await settleRequest(client, r.id, "done", { receipt: done.receipt });
+    setBusy(null);
+    setReq(null);
+    showToast({ message: done.toast, actionLabel: "Undo", onAction: () => void (async () => {
+      if (await attemptWrite(done.undo)) await undoRequest(client, r.id);
+      await load();
+    })() });
+    await load();
+  };
+  const declineRequest = async () => {
+    if (!client || !req) return;
+    setBusy("request");
+    const d = await decideRequest(client, req.id, "decline", req.payload_hash);
+    setBusy(null);
+    if (!d.ok) { setReqError(requestRefusal(d.code)); return; }
+    setReq(null);
+    showToast({ message: "Declined" });
+    await load();
+  };
+  // Approved and never settled: the page closed between his tap and the write. The record says whether it landed; nothing is run again.
+  const checked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!client || !agentReqs.ready) return;
+    for (const r of work?.unsettled ?? []) {
+      if (checked.current.has(r.id)) continue;
+      checked.current.add(r.id);
+      void agentReqs.check(r.operation, r.payload, r.id).then((seen) => {
+        if (seen === "yes") return settleRequest(client, r.id, "done", { receipt: "Made before the page closed" });
+        if (seen === "no") return settleRequest(client, r.id, "failed", undefined, "Not made: the page closed first");
+        if (seen === "changed") return settleRequest(client, r.id, "changed", undefined, "The record changed first");
+      });
+    }
+  }, [client, work, agentReqs]);
+
   const add = async (name: string) => {
     if (!client) return;
     setBusy("add");
@@ -234,7 +303,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
 
       {overview && client && tab === "agents" && (
         <AgentsTab connections={overview.connections} aiOn={aiOn} adminOff={adminOff} canToggle={!!profile} onToggleAI={() => void toggleAI()}
-          onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} />
+          onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} onOpenRequest={openRequest} />
       )}
       {overview && client && tab === "review" && (
         <ReviewTab client={client} overview={overview} projectId={projectId} onPickProject={setProjectId} segment={segment} onSegment={setSegment} offline={offline} taskOptions={taskOptions}
@@ -246,6 +315,8 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
       )}
       <div className="screen-foot" />
       {asking && <QuestionSheet question={asking} busy={busy === "answer"} error={askError} onAnswer={(k, w) => void answer(k, w)} onCancel={() => setAsking(null)} />}
+      {req && <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
+        onApprove={(c) => void approveRequest(c)} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />}
       {adding && <AddAssistantSheet busy={busy === "add"} onSave={(n) => void add(n)} onCancel={() => setAdding(false)} />}
     </div>
   );
@@ -254,4 +325,17 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
 /** The receipt for his answer: what it set moving, by count. */
 export function answeredLine(woke: number): string {
   return woke === 0 ? "Answered" : `Answered · ${woke} ${woke === 1 ? "Item" : "Items"} Ready`;
+}
+
+/** Why the server would not take his Approve, said for a card (the command lines name these for other surfaces). */
+export function requestRefusal(code: CommandErrorCode): string {
+  switch (code) {
+    case "REVIEW_CHANGED": return "The Ask Changed · Nothing Was Changed";
+    case "APPROVAL_EXPIRED": return "Its Seven Days Ran Out · Nothing Was Changed";
+    case "CONNECTION_REVOKED": return "That Assistant’s Access Was Revoked · Nothing Was Changed";
+    case "HELD": return "That Work Is On Hold · Nothing Was Changed";
+    case "STALE_SCOPE": return "A Newer Ruling Came First · Nothing Was Changed";
+    case "VERSION_CONFLICT": return "Already Decided · Nothing Was Changed";
+    default: return COMMAND_LINES[code];
+  }
 }

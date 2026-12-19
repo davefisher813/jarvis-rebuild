@@ -11,7 +11,7 @@ import type { HubConnection } from "./hubClient";
 import HubFacts from "./HubFacts";
 import { whenFacts } from "./format";
 import WorkSection from "./WorkSection";
-import type { ContinuityOverview, WorkQuestion } from "./hubClient";
+import type { ContinuityOverview, WorkQuestion, WorkRequest } from "./hubClient";
 
 // 2026-10-05 (catalog gate, R1 and R3): an assistant's row is its name, ONE
 // grey (what it may do), and a status word that wears the key only when it
@@ -25,7 +25,7 @@ const STATUS_TONE: Record<string, string> = { connected: " fg-good", expired: " 
 
 const Chev = () => <div className="chev" />;
 
-export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onToggleAI, onOpenAgent, onAdd, onSweep, sweeping, work = null, onOpenQuestion }: {
+export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onToggleAI, onOpenAgent, onAdd, onSweep, sweeping, work = null, onOpenQuestion, onOpenRequest }: {
   connections: HubConnection[];
   aiOn: boolean;
   adminOff: boolean;
@@ -41,6 +41,7 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
   work?: ContinuityOverview | null;
   /** A question routed to him (Phase 2): opens it to answer. */
   onOpenQuestion?: (q: WorkQuestion) => void;
+  onOpenRequest?: (r: WorkRequest) => void;
 }) {
   const live = connections.filter((c) => c.status !== "revoked");
   const gone = connections.filter((c) => c.status === "revoked");
@@ -53,7 +54,7 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
         <Switch label="AI" meta={adminOff ? ADMIN_OFF : aiOn ? undefined : AI_OFF} on={aiOn} onToggle={onToggleAI} ariaLabel="AI on or off" locked={adminOff || !canToggle} onLocked={sayLocked} />
       </Card>
 
-      <WorkSection work={work} onOpenQuestion={onOpenQuestion} />
+      <WorkSection work={work} onOpenQuestion={onOpenQuestion} onOpenRequest={onOpenRequest} />
 
       {live.length === 0 && (
         <div className="empty-state">

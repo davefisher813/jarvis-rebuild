@@ -23,7 +23,7 @@ import { plain, type Priority, type ProposalContent } from "./proposals";
 /** The writes a proposal may make, and the reads that check the record first. Handed in by the hook; nothing else reaches the services. */
 export interface WriteDeps {
   task(id: string): Promise<TaskData | null>;
-  createTask(text: string, opts: { due?: string; priority?: Priority; personId?: string }): Promise<string | null>;
+  createTask(text: string, opts: { due?: string; priority?: Priority; personId?: string; agentRequest?: string }): Promise<string | null>;
   deleteTask(id: string): Promise<void>;
   restoreMove?(id: string, before: TaskData): Promise<boolean>;
   setDue(id: string, due: string | null): Promise<boolean>;
@@ -70,7 +70,7 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
     if (free && (!free() || (c.kind !== "update_task" && !eligible(c, null)))) return failed("Review required");
     switch (c.kind) {
       case "create_task": {
-        const id = await deps.createTask(c.text, { ...(c.due ? { due: c.due } : {}), ...(c.priority ? { priority: c.priority } : {}), ...(c.personId ? { personId: c.personId } : {}) });
+        const id = await deps.createTask(c.text, { ...(c.due ? { due: c.due } : {}), ...(c.priority ? { priority: c.priority } : {}), ...(c.personId ? { personId: c.personId } : {}), ...(c.origin ? { agentRequest: c.origin.agentRequest } : {}) });
         if (!id) return failed("That task could not be saved · Nothing was added");
         return {
           ok: true,

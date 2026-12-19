@@ -14,7 +14,8 @@ export function makeWriteDeps(s: { tasks: TasksService; decisions: DecisionServi
   return {
     task: (id) => s.tasks.task(id),
     // Words the model wrote and the person approved: the task says where it came from, as the chat's other model-made tasks (a split) do.
-    createTask: (text, o) => s.tasks.createTask(text, { source: madeBy("chat"), ...(o.due ? { due: o.due } : {}), ...(o.priority ? { priority: o.priority } : {}), ...(o.personId ? { personId: o.personId } : {}) }),
+    // A task an outside agent asked for and Dave approved says so, with the request it came from (the agent layer, Phase 3).
+    createTask: (text, o) => s.tasks.createTask(text, { source: o.agentRequest ? madeBy("agent", o.agentRequest) : madeBy("chat"), ...(o.due ? { due: o.due } : {}), ...(o.priority ? { priority: o.priority } : {}), ...(o.personId ? { personId: o.personId } : {}) }),
     deleteTask: (id) => s.tasks.deleteTask(id),
     restoreMove: (id, before) => s.tasks.restoreMove(id, before),
     setDue: (id, due) => s.tasks.setDue(id, due),

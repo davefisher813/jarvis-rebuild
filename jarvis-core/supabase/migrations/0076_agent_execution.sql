@@ -112,6 +112,8 @@ as $$
   end;
 $$;
 
+-- A request's own failure words ride as 'failure', never 'error': every reader of these functions takes a top-level 'error' key as the
+-- call's refusal (the app's callCommand, the gateway's errorOf), and a request record that failed is still a record, read fine.
 create or replace function jarvis_request_json(r work_request)
 returns jsonb
 language sql
@@ -123,7 +125,7 @@ as $$
     'work_item_id', r.work_item_id, 'work_title', (select title from work_item where id = r.work_item_id), 'agent', r.agent_display,
     'reason', r.reason, 'status', r.status, 'stale_reason', coalesce(r.stale_reason, case when r.status = 'pending' then jarvis_request_stale(r) end),
     'created_at', r.created_at, 'expires_at', r.expires_at, 'decided_at', r.decided_at, 'settled_at', r.settled_at,
-    'result', r.result, 'error', r.error);
+    'result', r.result, 'failure', r.error);
 $$;
 
 -- ---------------------------------------------------------------------------

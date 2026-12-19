@@ -9,7 +9,7 @@
 
 import { eligible } from "./freedom";
 import { executeProposal, type Executed, type WriteDeps } from "./execute";
-import type { ApprovalVerdict, ProposalStore } from "./proposals";
+import type { ApprovalVerdict, ProposalContent, ProposalStore } from "./proposals";
 
 type Refused = Extract<ApprovalVerdict, { ok: false }>["reason"];
 
@@ -51,4 +51,16 @@ export async function approveAndRun(store: ProposalStore, id: string, shownHash:
     () => store.allowed(verdict.proposal) && store.limits.version === freeVersion);
   if (!done.ok) return { ok: false, reason: "failed", message: done.message };
   return { ...done, proposalId: id };
+}
+
+/** The server's answer to his tap on an agent's card (0076 request_decide): approved, or why not, in words. */
+export type RequestVerdict = { ok: true } | { ok: false; message: string };
+
+/** An outside agent's request (the agent layer, Phase 3). The card is the Hub's; the server holds the approval (the exact payload under its
+ *  hash, seven days, one use, the AI switch, a revoked connection, a hold or a newer ruling), and only its yes goes on to the same executor,
+ *  with the same record and Undo, as a chat card. `content` is what the card drew (agentRequests.ts). */
+export async function approveRequestAndRun(decide: () => Promise<RequestVerdict>, content: ProposalContent, deps: WriteDeps): Promise<Executed> {
+  const verdict = await decide();
+  if (!verdict.ok) return { ok: false, message: verdict.message };
+  return executeProposal(content, deps);
 }

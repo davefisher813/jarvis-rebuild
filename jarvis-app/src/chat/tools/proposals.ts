@@ -48,7 +48,11 @@ export function plain(s: string): string {
 }
 
 export type ProposalContent =
-  | { kind: "create_task"; text: string; due?: string; priority?: Priority; personId?: string; personName?: string }
+  | {
+      kind: "create_task"; text: string; due?: string; priority?: Priority; personId?: string; personName?: string;
+      /** An outside agent's request this card came from (the agent layer, Phase 3): the new task carries it as its source. Never on a chat card. */
+      origin?: { agentRequest: string };
+    }
   | {
       kind: "update_task";
       taskId: string;

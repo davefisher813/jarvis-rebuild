@@ -48,7 +48,9 @@ export type SourceType =
   // Phase 0 D3: a bulk import (a contact file, a bank export) with no finer
   // origin to name. Neither of these has a route (openSource.ts): nothing in
   // the app to open, so the line is a plain fact.
-  | "import";
+  | "import"
+  // The agent layer, Phase 3 (2026-12-19): an outside assistant asked for it and Dave approved the card. ref is the request's id.
+  | "agent";
 
 export interface Source {
   type: SourceType;
@@ -108,6 +110,7 @@ const LABEL: Record<SourceType, string> = {
   contacts: "From Contacts",
   app: "From another app",
   import: "From an import",
+  agent: "Asked for by an assistant",
 };
 
 // Phase 0 D3 (2026-10-10): ONE READ-TIME MAP FROM EVERY MODULE'S OWN SOURCE

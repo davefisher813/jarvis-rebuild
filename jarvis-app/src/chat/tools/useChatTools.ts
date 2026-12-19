@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalFiles, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
+import { useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalFiles, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
 import { useOptionalGoogle } from "../../connections/google/GoogleSession";
 import { noteBlockText } from "../../search/search";
 import { todayISO } from "../../ai/useAIContext";
@@ -13,7 +13,9 @@ import { ProposalStore } from "./proposals";
 import { makeProposers } from "./propose";
 import { makeWriteDeps } from "./writeDeps";
 import { ToolLimits, watchLimits } from "./limits";
-import { approveAndRun } from "./approval";
+import { approveAndRun, approveRequestAndRun, type RequestVerdict } from "./approval";
+import { agentCard, asked, landed, type AgentCard, type AgentOperation } from "./agentRequests";
+import type { ProposalContent } from "./proposals";
 
 // THE CHAT'S TOOLS, WIRED TO THE APP'S OWN SERVICES (chat box order, 2026-10-24).
 //
@@ -152,4 +154,34 @@ export function useChatTools(ai: AIService) {
     impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
   });
   return { store, delegated, decision, inbox, run, working, proposals: store.list(), approve, cancel, dismiss, settle, tally };
+}
+
+// AN OUTSIDE AGENT'S REQUEST, MADE ON THE AI HUB (the agent layer, Phase 3, migration 0076). The Hub draws the card and asks the server
+// for the approval; the write is made here, by the same road as a chat card (approval.ts, then execute.ts, with writeDeps), so it carries
+// the same record and the same Undo. Nothing here writes on its own: `run` is called from the card's Approve and from nothing else.
+export function useAgentRequests() {
+  const tasks = useOptionalTasks();
+  const decisions = useOptionalDecisions();
+  const writes = useMemo(() => tasks && decisions ? makeWriteDeps({ tasks, decisions }) : null, [tasks, decisions]);
+  /** The card for a request, drawn against the record as it is now. */
+  const card = useCallback(async (operation: AgentOperation, payload: unknown, requestId: string, target: string | null): Promise<AgentCard | null> => {
+    if (!tasks) return null;
+    const now = operation === "task.update" && target ? await tasks.task(target) : null;
+    return agentCard(operation, payload, now, requestId);
+  }, [tasks]);
+  /** His Approve: the server's yes first, then the write. */
+  const run = useCallback((decide: () => Promise<RequestVerdict>, content: ProposalContent) =>
+    writes ? approveRequestAndRun(decide, content, writes) : Promise.resolve({ ok: false as const, message: "Couldn’t reach your tasks · Nothing was changed" }), [writes]);
+  /** A request approved and never settled: is what it asked for on the record? */
+  const check = useCallback(async (operation: AgentOperation, payload: unknown, requestId: string): Promise<"yes" | "no" | "changed" | null> => {
+    if (!tasks || !decisions) return null;
+    const content = asked(operation, payload, requestId);
+    if (content.kind === "create_task") {
+      const list = await tasks.listTasks();
+      return landed(content, { taskBySource: list.some((t) => t.data.source?.type === "agent" && t.data.source.ref === requestId) });
+    }
+    if (content.kind === "capture_decision") return landed(content, { decisionTexts: (await decisions.list()).map((d) => d.data.decision) });
+    return landed(content, { task: await tasks.task(content.taskId) });
+  }, [tasks, decisions]);
+  return { ready: !!writes, card, run, check };
 }

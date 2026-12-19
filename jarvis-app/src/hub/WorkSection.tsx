@@ -12,7 +12,8 @@ import HubFacts from "./HubFacts";
 import { pressable } from "../shared/pressable";
 import { titleCase } from "../shared/casing";
 import { whenFacts } from "./format";
-import type { ContinuityOverview, Ruling, WorkItem, WorkQuestion } from "./hubClient";
+import { REQUEST_WORDS } from "./RequestSheet";
+import type { ContinuityOverview, Ruling, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
 
 export const WORK_WORDS = {
   yours: "Waiting on You",
@@ -25,7 +26,14 @@ export const WORK_WORDS = {
   yourWords: "Your Words",
   asked: (by: string) => titleCase(`Asked by ${by}`),
   overdue: "Past Its Deadline",
+  op: { "task.create": "Add a Task", "task.update": "Change a Task", "decision.capture": "Save a Decision" },
 } as const;
+
+/** What a request is about, from its own payload: the task's words, the decision's, or the task as the agent saw it. */
+export function requestSubject(r: WorkRequest): string {
+  const p = (r.payload ?? {}) as { text?: string; decision?: string; basis?: { text?: string } };
+  return p.text ?? p.decision ?? p.basis?.text ?? r.work_title ?? WORK_WORDS.op[r.operation];
+}
 
 const isYours = (w: WorkItem) => w.next_owner.trim().toLowerCase() === "dave";
 
@@ -42,7 +50,9 @@ function rulingFacts(r: Ruling) {
   return [...whenFacts(r.ruled_at).slice(0, 1), { text: r.source_kind === "direct" ? WORK_WORDS.yourWords : r.relayed_by ? WORK_WORDS.relayed(r.relayed_by) : titleCase(r.source_kind) }];
 }
 
-export default function WorkSection({ work, onOpenQuestion }: { work: ContinuityOverview | null; onOpenQuestion?: (q: WorkQuestion) => void }) {
+export default function WorkSection({ work, onOpenQuestion, onOpenRequest }: {
+  work: ContinuityOverview | null; onOpenQuestion?: (q: WorkQuestion) => void; onOpenRequest?: (r: WorkRequest) => void;
+}) {
   if (!work) return null;
   const questions = work.questions ?? [];
   // An item that waits on one of his questions is drawn once, as the question.
@@ -76,9 +86,19 @@ export default function WorkSection({ work, onOpenQuestion }: { work: Continuity
       {onOpenQuestion && <div className="chev"></div>}
     </div>
   );
+  // An agent's request waits on his card (Phase 3): the change in its own words, what it is, who asked; a stale one says why, in warn.
+  const requestRow = (r: WorkRequest) => (
+    <div className="row" key={r.id} data-request={r.id} {...(onOpenRequest ? pressable(() => onOpenRequest(r)) : {})}>
+      <div className="row-grow">
+        <div className="conn-name work-q">{titleCase(requestSubject(r))}</div>
+        <HubFacts facts={[r.stale_reason ? { text: REQUEST_WORDS.stale[r.stale_reason], tone: "warn" } : { text: WORK_WORDS.op[r.operation] }, { text: WORK_WORDS.asked(r.agent) }]} />
+      </div>
+      {onOpenRequest && <div className="chev"></div>}
+    </div>
+  );
   return (
     <>
-      {block(WORK_WORDS.yours, [...questions.map(questionRow), ...yours.map((w) => workRow(w, true))], "yours")}
+      {block(WORK_WORDS.yours, [...(work.requests ?? []).map(requestRow), ...questions.map(questionRow), ...yours.map((w) => workRow(w, true))], "yours")}
       {block(WORK_WORDS.inHand, inHand.map((w) => workRow(w, false)), "inhand")}
       {block(WORK_WORDS.holds, work.holds.map((h) => (
         <div className="row" key={h.id}>
