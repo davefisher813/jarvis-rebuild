@@ -75,8 +75,8 @@ the evidence once, the failed attempt with its condition, and the uncertainty. N
 
 ## Not done (Phases 2 to 4, and the needs list)
 
-- **Not applied live.** This seat has no access to the JARVIS database (project `roonancpktqigdndrumo`); 0044 to 0073 were
-  applied by whoever holds it. Apply 0074 there (SQL editor, after a backup; it is additive). Until then the Hub section
+- **Not applied live.** This seat has no access to the JARVIS database (project `roonancpktqigdndrumo`), and cannot see
+  which earlier migrations are live there. 0074 needs 0044 and 0045 (agent_connection, jarvis_ai_switch) applied first. Apply 0074 there (SQL editor, after a backup; it is additive). Until then the Hub section
   draws nothing and the seven methods answer Not Available.
 - **No agent holds a token yet.** A connection becomes callable only through `agent_connection_verify` (service role). Minting
   tokens for Alfred, Astra and this seat is Alfred's lane (access).
