@@ -17,6 +17,11 @@ import { loadOverrides, recordMove, saveView } from "./sections";
 import type { EmailAccount, InboxRow, MessageDetail, RpcClient } from "./emailClient";
 import { newestFirst } from "./emailClient";
 import { subscribeToast, resetToasts, type ToastState } from "../shared/toast";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 // Each case mounts the whole home and waits on its rows and its debounced search: a second or two on a busy machine, more while the
 // whole suite runs in parallel, so the default one second wait and five second test are not the honest limits.

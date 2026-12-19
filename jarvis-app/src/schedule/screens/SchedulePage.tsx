@@ -101,8 +101,10 @@ export default function SchedulePage({
   onShiftBlock, onRetimeBlock, onResizeBlock, onDeleteBlock, onDeleteEvent,
   proposed, dayFooter, onDismissProposal,
   anytimeItems = [], onToggleTask, onScheduleTask, onDeleteTask, onOpenTask, parentOf, attachMap = {}, firstMoveMap = {}, blendMap = {},
-  windowStartMin, windowEndMin, skippedBlocks = [], onBackToNormal,
+  windowStartMin, windowEndMin, skippedBlocks = [], onBackToNormal, onBackToView,
 }: {
+  /** The remodel's finish: the planner is one tap inside the Schedule view; Back returns to it. */
+  onBackToView?: () => void;
   year: number; month: number; selected: string; todayDate: string;
   dots: Record<number, string[]>; dayEvents: EventItem[]; conflicts?: Set<string>;
   // THE TRAINING DOOR (D4-C): the flow derives what a gym block says for
@@ -493,7 +495,7 @@ export default function SchedulePage({
 
   return (
     <div className="screen ruled">
-      <PageHeader title="Schedule" actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : <>
+      <PageHeader title={onBackToView ? "Planner" : "Schedule"} {...(onBackToView ? { back: "Schedule", onBack: onBackToView } : {})} actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : <>
         {/* Select only appears in Day mode: a month grid has no rows to tick,
             and offering it there would be a control that does nothing. */}
         {onDeleteMany && mode === "day" && dayIds.length > 0 && <BarText label="Select" onClick={() => sel.enter()} />}

@@ -7,11 +7,12 @@ import { readSamples } from "../../shared/timeSense";
 import { todayISO } from "../../tasks/grouping";
 import { effectiveKind } from "../../categories/kinds";
 import type { CategoryKind } from "../../categories/types";
-import PageHeader from "../../shared/PageHeader";
+import { titleCase } from "../../shared/casing";
+import { CorePage, CoreSection, CoreLine, CoreDoor } from "../../core/CorePage";
 import CategorySheet, { type CategoryDraft } from "../../categories/screens/CategorySheet";
 import { attemptWrite } from "../../shared/guard";
 import LoadFailed from "../../shared/LoadFailed";
-import AreaItemStandard, { type AreaSummary } from "../cards/AreaItemStandard";
+import type { AreaSummary } from "../cards/AreaItemStandard";
 
 // AREAS, FIRST (LIFE_AREAS_TAB_HANDOFF, 2026-09-16, from Dave's Brain
 // audit: a fact, a task, a decision all carry an Area, but the one place
@@ -30,8 +31,10 @@ const OTHER_KIND_ORDER: Exclude<CategoryKind, "money" | "health">[] = ["org", "p
 
 interface AreaRow extends AreaSummary { kind: CategoryKind; words: AreaWords }
 
-export default function AreasTab({ onOpenCategory, onManage }: {
+export default function AreasTab({ onOpenCategory, onManage, onOpenTask }: {
   onOpenCategory: (id: string) => void;
+  /** The task HAiGEN would deal next in an area opens its own sheet. */
+  onOpenTask?: (id: string) => void;
   /** Remodel stage 7: the Areas page (reorder, edit) that was a Settings row opens from this head now. */
   onManage?: () => void;
 }) {
@@ -47,6 +50,7 @@ export default function AreasTab({ onOpenCategory, onManage }: {
   const [health, setHealth] = useState<AreaRow | null>(null);
   const [areas, setAreas] = useState<AreaRow[]>([]);
   const [adding, setAdding] = useState(false);
+  const [overall, setOverall] = useState({ late: 0, due: 0 });
 
   // The first read failed with nothing on screen (research standard, section 5 rule 18, 2026-10-19): the tab sat blank under its segments for good.
   // It says what could not be read and offers Retry; a later refresh that fails keeps the areas on screen.
@@ -79,6 +83,8 @@ export default function AreasTab({ onOpenCategory, onManage }: {
     }
     rows.sort((a, b) => OTHER_KIND_ORDER.indexOf(a.kind as typeof OTHER_KIND_ORDER[number])
       - OTHER_KIND_ORDER.indexOf(b.kind as typeof OTHER_KIND_ORDER[number]));
+    const openAll = tasks.filter((t) => !t.data.done && !t.data.bill && !t.data.reminder);
+    setOverall({ late: openAll.filter((t) => !!t.data.due && t.data.due < today).length, due: openAll.filter((t) => t.data.due === today).length });
     setHealth(healthRow);
     setAreas(rows);
     setLoaded(true);
@@ -133,29 +139,33 @@ export default function AreasTab({ onOpenCategory, onManage }: {
     return true;
   };
 
+  // LIFE, IN THE STACK'S LANGUAGE (the remodel's finish, Alfred 2026-12-19 on Dave's walk: "the old areas page with the colored
+  // folder cards"). The page says, in one sentence, what HAiGEN sees across his areas; each area is a section under its edge mark
+  // (pick b) with what is late, due and done there and the one task HAiGEN would deal next, a tap away. The area's own page is one
+  // tap in (Open). No tiles.
+  const all = health ? [health, ...areas] : areas;
+  const lateAll = overall.late, dueAll = overall.due;
+  const lead = !loaded ? undefined : total === 0 ? "No areas yet. Add one and HAiGEN files your work into it."
+    : lateAll === 0 && dueAll === 0 ? "Across your areas, nothing is late or due today."
+      : `Across your areas, ${lateAll === 0 ? "nothing is late" : lateAll === 1 ? "one thing is late" : `${lateAll} things are late`}${dueAll > 0 ? ` and ${dueAll === 1 ? "one is" : `${dueAll} are`} due today` : ""}.`;
   return (
-    <div className="screen ruled">
-      <PageHeader title="Life" />
+    <CorePage kicker="Your Areas" title="Life" lead={lead} className="life-core"
+      tools={loaded ? <><CoreDoor onClick={() => setAdding(true)}>Add Area</CoreDoor>{onManage && <CoreDoor onClick={onManage}>Edit Areas</CoreDoor>}</> : undefined}>
       {failed && !loaded && <LoadFailed what="Your Areas" onRetry={() => { setFailed(false); void reload(); }} />}
-      {loaded && <div className="sh2 sh2-quiet"><span className="t">Areas</span>{onManage && <button className="see-all pill-action" onClick={onManage}>Edit</button>}<button className="see-all pill-action" onClick={() => setAdding(true)}>Add Area</button></div>}
-      {loaded && total > 0 && (
-        <>
-          <div className="pad-x area-cards">
-            {health && <AreaItemStandard area={health} words={health.words} onOpen={() => onOpenCategory(health.id)} health />}
-            {areas.map((a) => (
-              <AreaItemStandard key={a.id} area={a} words={a.words} onOpen={() => onOpenCategory(a.id)} />
-            ))}
-          </div>
-        </>
+      {loaded && all.map((a) => {
+        const [first, ...rest] = a.words.facts;
+        return (
+          <CoreSection key={a.id} title={a.name} area={a.id} action={<CoreDoor onClick={() => onOpenCategory(a.id)}>Open</CoreDoor>}>
+            {first && <CoreLine title={first.text} tone={first.tone === "red" ? "late" : first.tone === "warn" ? "due" : undefined} facts={rest.map((f) => f.text)} onOpen={() => onOpenCategory(a.id)} />}
+            {a.words.next && <CoreLine title={titleCase(a.words.next)} facts={["Next Up"]} onOpen={a.words.nextId && onOpenTask ? () => onOpenTask(a.words.nextId!) : undefined} />}
+          </CoreSection>
+        );
+      })}
+      {unfiled.length > 0 && (
+        <CoreSection title="Without an Area">
+          <CoreLine title={unfiled.length === 1 ? "One Item" : `${unfiled.length} Items`} facts={["Choose Their Areas"]} onOpen={() => { setBrowsing(true); setMessage(""); }} />
+        </CoreSection>
       )}
-      {loaded && total === 0 && (
-        <div className="pad-x"><div className="empty-state">
-          <div className="empty-title">No Areas Yet</div>
-          <div className="empty-sub">Add One in Settings &gt; Categories</div>
-        </div></div>
-      )}
-      <div className="screen-foot" />
-      {unfiled.length > 0 && <button className="row hg-unfiled" onClick={() => {setBrowsing(true);setMessage("");}}>Without an Area · {unfiled.length}</button>}
       {browsing && <CoreSheet title="Without an Area" onClose={() => setBrowsing(false)}>
         {message && <p role="status">{message}</p>}
         {!unfiled.length && <p>All items have an area.</p>}
@@ -163,11 +173,11 @@ export default function AreasTab({ onOpenCategory, onManage }: {
           <span className="row-grow">{item.label}<span className="sub"> · {item.kind}</span></span>
           <select className="chip" value="" disabled={busy} onChange={e=>void assign(item,e.target.value)}>
             <option value="">Assign area</option>
-            {(health ? [health,...areas] : areas).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+            {all.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>)}
       </CoreSheet>}
       {adding && <CategorySheet mode="new" onSave={addArea} onCancel={() => setAdding(false)} />}
-    </div>
+    </CorePage>
   );
 }

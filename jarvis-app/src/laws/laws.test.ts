@@ -2057,6 +2057,7 @@ describe("LAW: every module is reachable, or is listed as not", () => {
     // AMENDED 2026-09-26 (round 3): the one definition of red that the
     // Colour Key, F-04 and L1 read. Laws only; the app never imports it.
     "reds.ts",                             // the laws' shared reds, read by colourKey, browserWalk and laws tests
+    "inboxDoorKit.ts",                     // the Email tests' shared door opener (the remodel's finish, audit item 16: the inbox is one tap in)
     "catalogSetup.ts",                     // vitest setupFile: runs the visual-catalog DOM checks after every jsdom test (vitest.config.ts)
     "sentenceCase.ts",                     // the casing law's sentence-case roster (Batch 1 casing, 2026-09-26), read by laws.test.ts
     // A serverless route is an entry point: Vercel reaches api/book.ts by

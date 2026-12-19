@@ -22,6 +22,11 @@ import type { ThreadBriefAI } from "../messages/threadBrief";
 import { setAIControl } from "../ai/levelStore";
 import { resetInboxRefreshState } from "../messages/inboxRefresh";
 import { resetToasts } from "../shared/toast";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 const NOW = new Date("2026-10-12T15:00:00Z");
 const USER = "user-1";

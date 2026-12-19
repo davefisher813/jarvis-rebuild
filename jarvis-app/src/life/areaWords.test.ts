@@ -15,7 +15,7 @@ describe("an area card says what HAiGEN sees (remodel stage 2b, audit item 6)", 
     expect(w.next).toBe("Task a");
   });
   it("an area with nothing pressing counts what is open, and an empty one says so", () => {
-    expect(areaWords("work", [tk("c", null)], [], today, now)).toEqual({ facts: [{ text: "1 Open" }], next: "Task c" });
-    expect(areaWords("work", [], [], today, now)).toEqual({ facts: [{ text: "Nothing Open" }], next: null });
+    expect(areaWords("work", [tk("c", null)], [], today, now)).toMatchObject({ facts: [{ text: "1 Open" }], next: "Task c", late: 0, due: 0 });
+    expect(areaWords("work", [], [], today, now)).toMatchObject({ facts: [{ text: "Nothing Open" }], next: null, late: 0, due: 0 });
   });
 });

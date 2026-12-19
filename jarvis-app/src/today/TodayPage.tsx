@@ -244,6 +244,8 @@ export default function TodayPage({
   tasks,
   briefLife,
   briefHealth,
+  briefMoney,
+  onOpenMoney,
   onOpenHealth,
   doneToday,
   verifiedWork,
@@ -394,6 +396,9 @@ export default function TodayPage({
   /** Health in words (remodel stage 6): today/healthBrief. A tap opens Health, where the numbers live. */
   briefHealth?: { id: string; title: string; facts: string[] }[];
   onOpenHealth?: () => void;
+  /** Money in words (the remodel's finish, audit item 21): today/moneyBrief. A tap opens Money. */
+  briefMoney?: { id: string; title: string; facts: string[] }[];
+  onOpenMoney?: () => void;
   doneToday?: DoneRow[];
   /** Agent work someone else checked in the last day (the agent layer, Phase 4): proof, one row each. */
   verifiedWork?: { id: string; title: string; facts: string[] }[];
@@ -797,11 +802,14 @@ export default function TodayPage({
   );
   // Health speaks here in words (remodel stage 6, audit item 14); every row opens Health, where the numbers stay.
   const healthRows = briefHealth ?? [];
-  const briefSection = (briefLife && (briefLife.goals.length > 0 || briefLife.projects.length > 0)) || healthRows.length > 0 ? (
+  // Money speaks here too (audit item 21: "Its summaries feed the Briefing"); every row opens Money.
+  const moneyRows = briefMoney ?? [];
+  const briefSection = (briefLife && (briefLife.goals.length > 0 || briefLife.projects.length > 0)) || healthRows.length > 0 || moneyRows.length > 0 ? (
     <>
       {briefLife && briefGroup("Goals", briefLife.goals, onOpenGoal)}
       {briefLife && briefGroup("Projects", briefLife.projects, onOpenProject)}
       {briefGroup("Health", healthRows, onOpenHealth ? () => onOpenHealth() : undefined)}
+      {briefGroup("Money", moneyRows, onOpenMoney ? () => onOpenMoney() : undefined)}
     </>
   ) : null;
 

@@ -27,6 +27,11 @@ import { deriveStatus } from "../connections/connectionStatus";
 import { PAUSED_LABEL } from "../connections/incidentView";
 import { emptyFields } from "./drafts";
 import { CHECK_SEND, SEND_NEEDS_CHECKING } from "./statusHeadline";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 const NOW = new Date("2026-10-03T15:00:00Z");
 const USER = "user-1";
@@ -363,7 +368,8 @@ describe("E21, E22, E28: accounts and states", () => {
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
     const r = rig();
     mount(r);
-    expect(subjects()).toEqual(["m3", "m2", "m1", "m0"]);
+    // The inbox is one tap in now (the remodel's finish, audit item 16): the saved page's door opens it.
+    await waitFor(() => expect(subjects()).toEqual(["m3", "m2", "m1", "m0"]));
     expect(screen.getByText(OFFLINE_LINE)).toBeInTheDocument();
     expect(r.posts).toEqual([]);
     // The one question asked of the database offline is which doors are open; no mail is asked for.

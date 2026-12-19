@@ -15,6 +15,11 @@ import type { EmailAccount, InboxRow, MessageDetail, RpcClient } from "./emailCl
 import { EXTRACTOR_VERSION } from "../substrate/extract";
 import type { Candidate } from "./candidates";
 import { resetToasts } from "../shared/toast";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 // The whole Email tab mounts in each case; a loaded machine (the full suite, several runs at once) needs more than 5 seconds.
 vi.setConfig({ testTimeout: 20000 });

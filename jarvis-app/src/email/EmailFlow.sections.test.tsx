@@ -33,6 +33,11 @@ import { senderOf } from "./format";
 import { SECTION_SLOT, recordMove } from "./sections";
 import { numberCaseViolations } from "../laws/catalogCheck";
 import { resetToasts } from "../shared/toast";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 // Each test mounts the whole home with 24 rows and waits for the list's reading to finish: a second or two on a busy machine,
 // more while the full suite runs in parallel, so the default five seconds is not the honest limit.

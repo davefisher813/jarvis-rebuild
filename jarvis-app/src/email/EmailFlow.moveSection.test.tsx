@@ -20,6 +20,11 @@ import type { EmailAccount, InboxRow, MessageDetail, RpcClient } from "./emailCl
 import { newestFirst } from "./emailClient";
 import { subscribeToast, resetToasts, type ToastState } from "../shared/toast";
 import { NotesProvider } from "../data/NotesProvider";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 const NOW = new Date("2026-10-13T15:00:00Z");
 const USER = "user-1";

@@ -28,8 +28,11 @@ import TodayPage from "./TodayPage";
 import MailNotices, { type MailActResult } from "./MailNotices";
 import ReportFlow, { reportSeen, markReportSeen } from "../review/ReportPage";
 import { monthName as monthTitle } from "../review/report";
-import { useOptionalSeal, useOptionalLedger, useOptionalGym, useOptionalMetrics } from "../data/NotesProvider";
+import { useOptionalSeal, useOptionalLedger, useOptionalGym, useOptionalMetrics, useOptionalTracker } from "../data/NotesProvider";
 import { healthBrief } from "./healthBrief";
+import { moneyBrief } from "./moneyBrief";
+import type { TrackerData } from "../money/tracker";
+import type { ReceiptData } from "../money/ledger/types";
 import type { Workout } from "../gym/types";
 import type { MetricDef, MetricLog } from "../gym/metrics";
 import { ENTITY_MONEY_BILL, type Bill } from "../money/ledger/types";
@@ -749,6 +752,17 @@ export default function TodayFlow({
     ]).then(([workouts, defs, logs]) => { if (on) setHealthData({ workouts, defs, logs }); });
     return () => { on = false; };
   }, [gymRead, metricsRead]);
+  // Money in The Briefing (the remodel's finish, audit item 21): the month's payments, budgets and receipts, read, never written.
+  const trackerRead = useOptionalTracker();
+  const [moneyData, setMoneyData] = useState<{ tracker: Pick<TrackerData, "txs" | "budgets">; receipts: { id: string; data: ReceiptData }[] }>({ tracker: { txs: [], budgets: [] }, receipts: [] });
+  useEffect(() => {
+    let on = true;
+    Promise.all([
+      trackerRead ? trackerRead.load().catch(() => null) : Promise.resolve(null),
+      ledgerSvc ? ledgerSvc.listReceipts().catch(() => []) : Promise.resolve([]),
+    ]).then(([t, receipts]) => { if (on) setMoneyData({ tracker: t ?? { txs: [], budgets: [] }, receipts: receipts as { id: string; data: ReceiptData }[] }); });
+    return () => { on = false; };
+  }, [trackerRead, ledgerSvc]);
   const [sheet, setSheet] = useState<{ mode: "edit"; id: string; initial: TaskDraft } | null>(null);
   const [eventSheet, setEventSheet] = useState<{ id: string; occurrence: string; initial: EventDraft } | null>(null);
   // THE SAME TAP AS AN EVENT (2026-08-28, Dave: "when I click on something in
@@ -4445,6 +4459,7 @@ export default function TodayFlow({
         <Group title="Goals" rows={lifeBrief.goals} open={onGoBigger ? id=>onGoBigger(id) : undefined}/>
         <Group title="Projects" rows={lifeBrief.projects} open={onOpenProject}/>
         <Group title="Health" rows={healthBrief(healthData.workouts,healthData.defs,healthData.logs,today)} open={gymCatId && onOpenEntity ? ()=>onOpenEntity("category",gymCatId) : undefined}/>
+        <Group title="Money" rows={moneyBrief(moneyData.tracker,moneyData.receipts,today)} open={onOpenEntity ? ()=>onOpenEntity("money","") : undefined}/>
       </>}
       away={<>
         <Group title="Checked work" rows={verifiedWork} open={()=>home.visit("aihub")}/>
@@ -4467,6 +4482,8 @@ export default function TodayFlow({
       briefLife={lifeBrief}
       briefHealth={healthBrief(healthData.workouts, healthData.defs, healthData.logs, today)}
       onOpenHealth={gymCatId && onOpenEntity ? () => onOpenEntity("category", gymCatId) : undefined}
+      briefMoney={moneyBrief(moneyData.tracker, moneyData.receipts, today)}
+      onOpenMoney={onOpenEntity ? () => onOpenEntity("money", "") : undefined}
       doneToday={doneToday(taskItems, samples, dayStart, dayEnd)}
       verifiedWork={verifiedWork}
       onOpenAgents={onOpenAgents}

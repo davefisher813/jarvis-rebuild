@@ -26,6 +26,11 @@ import type { EmailAccount, InboxRow, MessageDetail, RpcClient } from "./emailCl
 import { emptyFields, loadLocalDrafts, saveLocalDraft, type DraftFields, type DraftRow } from "./drafts";
 import { subscribeToast, resetToasts, type ToastState } from "../shared/toast";
 import { DRAFT_ONLY, HELD_TITLE, HOLD_FIRST_USE, HOLD_WINDOW, UNDO_SEND, UNDONE_LINE } from "./copy";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 const NOW = new Date("2026-10-03T15:00:00Z");
 const USER = "user-1";

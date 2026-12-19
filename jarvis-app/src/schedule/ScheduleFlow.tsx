@@ -20,6 +20,7 @@ import { weekRowsFor } from "./weekRows";
 import type { Category } from "../categories/types";
 import type { Project } from "../projects/types";
 import type { Goal } from "../life/types";
+import ScheduleCore from "./ScheduleCore";
 import SchedulePage from "./screens/SchedulePage";
 import EventSheet, { type SheetCategory, type EventDraft } from "./screens/EventSheet";
 import DeleteBlockSheet from "../routine/DeleteBlockSheet";
@@ -83,7 +84,7 @@ import { spanLabel } from "../shared/duration";
 // anchor.
 type SheetState = { mode: "new" } | { mode: "edit"; id: string; occurrence: string; initial: EventDraft; source?: import("../shared/provenance").Source } | null;
 
-export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenConsumed, onNavigate, onFocus }: { onEditRoutine?: (blockId?: string) => void; openId?: string; openNonce?: number; onOpenConsumed?: () => void; onNavigate?: (kind: string, id: string) => void; /** The Focus door, for the gap sheet's Focus option (item 7, 2026-10-01). */ onFocus?: () => void } = {}) {
+export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenConsumed, onNavigate, onFocus, core }: { /** The shell opens Schedule as HAiGEN's view (ScheduleCore); the planner is one tap in. */ core?: boolean; onEditRoutine?: (blockId?: string) => void; openId?: string; openNonce?: number; onOpenConsumed?: () => void; onNavigate?: (kind: string, id: string) => void; /** The Focus door, for the gap sheet's Focus option (item 7, 2026-10-01). */ onFocus?: () => void } = {}) {
   // UP-CORE-05 (2026-09-05): one map from a provenance stamp to a route,
   // shared with every other surface that shows the line (shared/openSource).
   const openSourceFor = useMemo(() => (onNavigate ? sourceOpener(onNavigate) : undefined), [onNavigate]);
@@ -209,6 +210,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   // the landing one. Landing on month meant the most-used view was always
   // one extra tap away and the scroll-to-next-event never fired on arrival.
   const [mode, setMode] = useState<"day" | "week" | "month" | "repeats">("day");
+  // THE VIEW FIRST (the remodel's finish): opened by the shell, Schedule reads his day to him; the planner is one tap in.
+  const [planner, setPlanner] = useState(!core);
   const [allEvents, setAllEvents] = useState<EventItem[]>([]);
   const tasksSvc = useTasks();
   const [taskItems, setTaskItems] = useState<TaskItem[]>([]);
@@ -1649,7 +1652,15 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
 
   return (
     <>
+      {!planner ? (
+        <ScheduleCore today={today} dateLong={new Date(today + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+          events={allEvents} nowHHMM={nowHHMM}
+          onOpenEvent={(id, date) => setDetail({ id, occurrence: date })}
+          onOpenPlanner={(date, m) => { setSelected(date); syncView(date); setMode(m); setPlanner(true); }}
+          onNew={() => setSheet({ mode: "new" })} />
+      ) : (
       <SchedulePage
+        onBackToView={core ? () => setPlanner(false) : undefined}
         openSourceFor={openSourceFor}
         notedEvents={notedEvents}
         onNotes={onNavigate ? (e) => void openEventNote(e) : undefined}
@@ -1717,6 +1728,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
         firstMoveMap={firstMoveMap}
         blendMap={blendMap}
       />
+      )}
       {taskSheet && (
         <TaskSheet
           events={sheetEvents(allEvents, today)}

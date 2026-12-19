@@ -1,0 +1,32 @@
+/* THE INSIDE PAGES IN THE STACK'S LANGUAGE (the remodel's finish, 2026-12-19; core/CorePage.tsx). The same type and spacing the
+   stack home draws (styles/quietHome.css): a 10px caps kicker, the page's name in the display face, one lead sentence in the
+   secondary ink, 25px section heads, hairline lines at 44px and up. Palette roles only. */
+.core-page { background: var(--hg-canvas, var(--bg)); color: var(--hg-ink, var(--text)); }
+.core-page .core-hero { padding: var(--s-6) var(--screen-x) var(--s-4); }
+.core-page .core-micro { font-size: 10px; letter-spacing: .17em; text-transform: uppercase; color: var(--hg-secondary); font-weight: 650; }
+.core-page .core-title { font-family: var(--f-display); font-weight: 600; letter-spacing: -.02em; font-size: 34px; line-height: 1.08;
+  margin: var(--s-2h) 0 var(--s-3); color: var(--hg-ink); }
+.core-page .core-lead { font-size: 15px; line-height: 1.55; color: var(--hg-secondary); max-width: 350px; margin: 0; }
+.core-page .core-tools { display: flex; flex-wrap: wrap; gap: var(--s-4); margin-top: var(--s-2); }
+.core-page .core-sect { margin-top: var(--s-6); padding: 0 var(--screen-x); }
+.core-page .core-secthead { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); margin: 0 0 var(--s-2); }
+.core-page .core-h2 { font-family: var(--f-display); font-size: 25px; font-weight: 400; letter-spacing: -.02em; margin: 0; color: var(--hg-ink);
+  display: flex; align-items: center; gap: var(--s-2h); min-width: 0; }
+.core-page .core-h2 > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.core-page .core-h2-marked .hg-edge { height: 24px; }
+.core-page .core-lines { display: flex; flex-direction: column; }
+.core-page .core-line { display: flex; align-items: flex-start; gap: var(--s-2h); width: 100%; min-height: 44px; padding: var(--s-2h) 0;
+  border: 0; border-bottom: 1px solid var(--hg-border); background: none; color: var(--hg-ink); text-align: start; font: inherit; }
+.core-page .core-line:last-child { border-bottom: 0; }
+.core-page button.core-line { cursor: pointer; }
+.core-page .core-line-lead { flex: none; width: 65px; font-size: 12px; color: var(--hg-secondary); padding-top: 2px; }
+.core-page .core-line-body { display: flex; flex-direction: column; gap: var(--s-0h); min-width: 0; }
+.core-page .core-line-title { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.core-page .core-line-facts { display: flex; flex-wrap: wrap; font-size: 12px; color: var(--hg-secondary); }
+.core-page .core-fact + .core-fact::before { content: "\00B7"; padding: 0 var(--s-1h); }
+.core-page .core-tone-late { color: var(--sys-red); }
+.core-page .core-tone-due { color: var(--warn); }
+.core-page .core-tone-good { color: var(--good); }
+.core-page .core-door { min-height: 44px; background: none; border: 0; padding: 0; color: var(--hg-secondary); font: inherit; font-size: 13px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.core-page .core-door:focus-visible, .core-page .core-line:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

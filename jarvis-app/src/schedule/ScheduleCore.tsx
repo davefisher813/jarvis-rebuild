@@ -1,0 +1,58 @@
+import type { EventItem } from "./types";
+import { eventsForDate, fmtTime, addDays } from "./calendar";
+import { CorePage, CoreSection, CoreLine, CoreDoor } from "../core/CorePage";
+import { lineCase } from "../shared/casing";
+
+// SCHEDULE, A VIEW HAiGEN OPENS FOR HIM (Alfred's audit item 15: "A view HAiGEN opens for him. The Today strip is the door,
+// changes go through the approval card, the month grid is for looking."; the remodel's finish, 2026-12-19, on Dave's walk: "the
+// old day planner"). The page reads his day and his week to him: one sentence about today, today's events in time order under
+// their area marks, then the next six days, each a line. A tap opens the event. The planner (Day, Week, Month, drag, Plan My Day)
+// is one tap in, where his own hands edit, and his edits there save directly (settled 2026-12-19).
+
+const clock = (hhmm: string) => { const { time, ap } = fmtTime(hhmm); return `${time} ${ap}`; };
+const weekday = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
+
+export function scheduleLead(events: EventItem[], nowHHMM: string): string {
+  const timed = events.filter((e) => !!e.data.start).sort((a, b) => a.data.start.localeCompare(b.data.start));
+  if (timed.length === 0) return "Nothing is scheduled today. The day is open.";
+  const next = timed.find((e) => e.data.start >= nowHHMM);
+  const count = timed.length === 1 ? "one event" : `${timed.length} events`;
+  return next ? `Today holds ${count}. Next is ${next.data.title} at ${clock(next.data.start)}.` : `Today held ${count}. Nothing else is scheduled.`;
+}
+
+export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew }: {
+  today: string;
+  dateLong: string;
+  events: EventItem[];
+  nowHHMM: string;
+  onOpenEvent: (id: string, date: string) => void;
+  /** The planner, opened on a day in Day, or on the month. */
+  onOpenPlanner: (date: string, mode: "day" | "month") => void;
+  onNew: () => void;
+}) {
+  const day = eventsForDate(events, today).slice().sort((a, b) => (a.data.start ?? "").localeCompare(b.data.start ?? ""));
+  const week = Array.from({ length: 6 }, (_, i) => addDays(today, i + 1));
+  return (
+    <CorePage kicker={dateLong} title="Schedule" lead={scheduleLead(day, nowHHMM)} className="schedule-core"
+      tools={<><CoreDoor onClick={() => onOpenPlanner(today, "day")}>Open the Planner</CoreDoor><CoreDoor onClick={onNew}>Add Event</CoreDoor><CoreDoor onClick={() => onOpenPlanner(today, "month")}>See the Month</CoreDoor></>}>
+      {day.length > 0 && (
+        <CoreSection title="Today">
+          {day.map((e) => (
+            <CoreLine key={e.id} lead={e.data.start ? clock(e.data.start) : "All Day"} title={e.data.title} area={e.data.category ?? null}
+              facts={[e.data.location]} onOpen={() => onOpenEvent(e.id, today)} />
+          ))}
+        </CoreSection>
+      )}
+      <CoreSection title="This Week">
+        {week.map((d) => {
+          const on = eventsForDate(events, d).filter((e) => !!e.data.start).sort((a, b) => a.data.start.localeCompare(b.data.start));
+          const first = on[0];
+          return (
+            <CoreLine key={d} lead={weekday(d)} title={on.length === 0 ? "Open Day" : on.length === 1 ? "One Event" : lineCase(`${on.length} events`)}
+              facts={first ? [`${first.data.title} ${clock(first.data.start)}`] : []} onOpen={() => onOpenPlanner(d, "day")} />
+          );
+        })}
+      </CoreSection>
+    </CorePage>
+  );
+}

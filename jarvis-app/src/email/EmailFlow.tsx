@@ -43,6 +43,7 @@ import { matchesMove, updateJobs } from "./MailJobs";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import PageHeader, { BarAction } from "../shared/PageHeader";
+import { rowDoor } from "../shared/rowDoor";
 import SkeletonRows from "../shared/SkeletonRows";
 import RowActionSheet, { type RowAction } from "../shared/RowActionSheet";
 import { ChevronRight, Mail, PenLine, RotateCcw, Search } from "../shared/icons";
@@ -68,7 +69,7 @@ import {
   TRASHED, UNDO, PUT_BACK, RESTORED, UNSUPPORTED_ACTION, foundLine, type Segment,
   COMPOSE_LABEL, DRAFT_DISCARDED, DRAFT_KEPT, DRAFT_SAVED, DRAFT_SAVED_HERE, NOT_SENT_TITLE, NOW_CONFIRMED, SENT_TITLE, STILL_UNKNOWN, UNKNOWN_TITLE, SENDING_LINE, UNDONE_LINE,
   REVIEW_OPEN, reviewItemsLine, WAITING_TITLE, waitingDeleted,
-  ACCOUNT_PICK_TITLE, ALL_ACCOUNTS_PICK, CANCEL, INBOX_TITLE, MOVE_TO_SECTION, MOVED_BACK, movedToLine, NOTHING_SELECTED, PUT_BACK_SECTION, RECONNECT_FIRST, RETRY_FAILED, SEARCH_PLACEHOLDER, SELECT,
+  ACCOUNT_PICK_TITLE, ALL_ACCOUNTS_PICK, CANCEL, INBOX_TITLE, ALL_MAIL, unreadLine, MOVE_TO_SECTION, MOVED_BACK, movedToLine, NOTHING_SELECTED, PUT_BACK_SECTION, RECONNECT_FIRST, RETRY_FAILED, SEARCH_PLACEHOLDER, SELECT,
   SIGN_IN_FIRST, VIEW_DATE, VIEW_GROUPED, VIEW_LABEL, WHY_SECTION, selectAllLoaded, selectedWord,
   GROUPED_INTRO_SUB, GROUPED_INTRO_TITLE, USE_GROUPED,
 } from "./copy";
@@ -250,6 +251,10 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
   const [syncIssues, setSyncIssues] = useState<Record<string, string>>({});
   const [offline, setOffline] = useState(typeof navigator !== "undefined" && navigator.onLine === false);
   const [segment, setSegment] = useState<Segment>("inbox");
+  // THE INBOX IS BEHIND A DOOR (the remodel's finish, Alfred's audit item 16: "HAiGEN triages into Needs You and While You Were
+  // Away. The full inbox stays reachable; it stops being a place he works."). The Email page is what needs him; the full inbox,
+  // with its search, views, areas and select, opens one tap in, and Back comes to the page. Kept for the visit.
+  const [inboxOpen, setInboxOpen] = useState(false);
   const [needsEmpty, setNeedsEmpty] = useState(true);
   const [needsTick, setNeedsTick] = useState(0);
   const [chip, setChip] = useState<string | null>(null);
@@ -1419,11 +1424,14 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
 
   const fresh = homeFreshness(accounts, now);
   const dateWord = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", timeZone: zone });
-  const homeTitle = INBOX_TITLE;
-  const inbox = client && segment === "inbox";
+  const homeTitle = inboxOpen ? INBOX_TITLE : EMAIL_TITLE;
+  const listOpen = segment === "inbox" && inboxOpen;
+  const inbox = client && listOpen;
+  const unread = accountRows.filter((r) => !r.read).length;
   return (
     <div className={"screen ruled " + pushCls} {...handlers} data-extractor={EXTRACTOR_VERSION}>
       <PageHeader title={homeTitle}
+        {...(inboxOpen ? { back: EMAIL_TITLE, onBack: () => { if (selecting) endSelect(); setInboxOpen(false); } } : {})}
         hero={<div className="email-hero"><div className="eyebrow">{dateWord}</div><div className="pagehead-title">{homeTitle}</div></div>}
         actions={<>
           {/* Compose and Search live on the page beside the list (spec 3.1, the approved visual); Waiting keeps Compose in the bar. */}
@@ -1497,7 +1505,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         <EmptyState copy={NO_CLIENT} onAction={onOpenConnections} />
       )}
       {/* Catching up with nothing cached yet is still loading: never "Nothing in Your Inbox" for a window not yet listed (8.3). */}
-      {client && (pending || (catchingUp && segment === "inbox")) && rows.length === 0 && !error && <SkeletonRows rows={4} />}
+      {client && (pending || (catchingUp && listOpen)) && (listOpen || pending) && rows.length === 0 && !error && <SkeletonRows rows={4} />}
       {/* THE FIRST LOAD FAILED: THE ONE EMPTY STATE WITH ITS ACTION (Dave 2026-10-05, locked: no button in a row; law L7, no dead ends). It was a card
           holding the reason and a full-width Retry row. It is now the same shape every other Email empty state is, with the reason as its sub and Retry
           as the screen's one filled primary (issue 112's open call 5). */}
@@ -1510,27 +1518,41 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
           workplace"). What waits on him from mail leads the page under Needs You, the same rows Today's Needs You draws (paused sends
           and the Waiting follow-ups that are due, today/EmailToday), with the review count beside them; the inbox follows under its
           own head. Nothing waiting, no head: the page is the inbox, as before. */}
-      {client && !selecting && (!needsEmpty || (reviewTotal !== null && reviewTotal > 0)) && (
+      {client && !inboxOpen && (!needsEmpty || (reviewTotal !== null && reviewTotal > 0)) && (
         <div className="sh2 sh2-quiet"><span className="t">Needs You</span></div>
       )}
-      {client && !selecting && (
+      {client && !inboxOpen && (
         <div className="pad-x email-needs"><EmailToday client={offline ? null : client} waiting={waitingSvc} today={todayLocal} refreshKey={needsTick} onEmptyChange={setNeedsEmpty}
           onOpenEmail={(f) => { if (!f) return; if (f.kind === "paused") openPaused(); else if (f.kind === "waiting") { setScreen({ kind: "waiting", id: f.id }); void loadWaiting(); } }} /></div>
       )}
-      {client && segment === "inbox" && reviewTotal !== null && reviewTotal > 0 && (
+      {client && reviewTotal !== null && reviewTotal > 0 && (
         <div className="email-note quiet" data-review-count={reviewTotal}><span>{reviewItemsLine(reviewTotal)}</span><button className="quiet-action" onClick={openReview}>{REVIEW_OPEN}</button></div>
       )}
-      {client && !selecting && (!needsEmpty || (reviewTotal !== null && reviewTotal > 0)) && visible.length > 0 && (
-        <div className="sh2 sh2-quiet"><span className="t">Inbox</span></div>
+      {/* The door to the full inbox: the unread count when there is one, nothing to say and no fact line when there is not. */}
+      {client && !inboxOpen && accounts.length > 0 && (
+        <>
+          <div className="sh2 sh2-quiet"><span className="t">{INBOX_TITLE}</span></div>
+          <div className="pad-x">
+            <div className="card list-card-ruled email-inbox-door">
+              <div className="row" {...rowDoor(() => setInboxOpen(true))}>
+                <div className="row-grow">
+                  <div className="conn-name">{ALL_MAIL}</div>
+                  {unread > 0 && <EmailFacts facts={[{ text: unreadLine(unread) }]} />}
+                </div>
+                <div className="chev"></div>
+              </div>
+            </div>
+          </div>
+        </>
       )}
 
-      {client && segment === "inbox" && !pending && !error && accounts.length === 0 && (
+      {client && !inboxOpen && !pending && !error && accounts.length === 0 && (
         <EmptyState copy={EMPTY_ACCOUNTS} onAction={onOpenConnections} />
       )}
-      {client && segment === "inbox" && !pending && !error && accounts.length > 0 && rows.length === 0 && !catchingUp && (
+      {client && listOpen && !pending && !error && accounts.length > 0 && rows.length === 0 && !catchingUp && (
         <EmptyState copy={EMPTY_INBOX} onAction={() => void load("refresh")} />
       )}
-      {client && segment === "inbox" && rows.length > 0 && chipOn && visible.length === 0 && (
+      {client && listOpen && rows.length > 0 && chipOn && visible.length === 0 && (
         <EmptyState copy={EMPTY_FILTER} onAction={() => setChip(null)} />
       )}
       {inbox && bulkBlocked && <div className="email-note"><span>{bulkBlocked}</span></div>}
@@ -1543,7 +1565,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
           {bulkNote.retry.length > 0 && <button className="quiet-action" disabled={bulkBusy} onClick={() => void runBulk(bulkNote.op, bulkNote.retry)}>{RETRY_FAILED}</button>}
         </div>
       )}
-      {client && segment === "inbox" && visible.length > 0 && (
+      {client && listOpen && visible.length > 0 && (
         <>
           {/* THE ONE-TIME USE GROUPED MAIL EXPLAINER (issue 112, item 17; spec 2.2 and AC01). It sits at the top of the Grouped list
               and nowhere else: never in All by Date, never over an empty or loading inbox (this block needs rows), never while

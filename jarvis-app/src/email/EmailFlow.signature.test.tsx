@@ -16,6 +16,11 @@ import { composeSignatureText, SIGNATURE_DELIM, type SignatureFields, type Signa
 import type { EmailAccount, InboxRow, RpcClient } from "./emailClient";
 import type { DraftFields, DraftRow } from "./drafts";
 import { subscribeToast, resetToasts, type ToastState } from "../shared/toast";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 const NOW = new Date("2026-10-10T15:00:00Z");
 const USER = "user-1";

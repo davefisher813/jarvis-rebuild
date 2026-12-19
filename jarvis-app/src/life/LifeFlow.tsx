@@ -81,7 +81,7 @@ export default function LifeFlow({
   }
   return (
     <>
-      {!covered && !managing && <AreasTab onOpenCategory={onOpenCategory ?? (() => {})} onManage={() => setManaging(true)} />}
+      {!covered && !managing && <AreasTab onOpenCategory={onOpenCategory ?? (() => {})} onManage={() => setManaging(true)} onOpenTask={onOpenEntity ? (id) => onOpenEntity("task", id) : undefined} />}
       {!covered && managing && <CategoriesFlow onBack={() => setManaging(false)} />}
       {taskHost && (
         <TasksFlow host onCover={setCovered} title="Life" openId={taskOpenId} openNonce={taskNonce} onOpenConsumed={onTaskOpened} startId={startOpenId} startNonce={startNonce} onStartConsumed={onStartConsumed} onOpenNote={onOpenNote} onGoEmail={onGoEmail} onOpenEntity={onOpenEntity} onWhatNow={onWhatNow} />

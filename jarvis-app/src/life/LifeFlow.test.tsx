@@ -30,11 +30,12 @@ describe("LifeFlow is Areas", () => {
   it("lands on Areas under a head called Life, with no lens strip", async () => {
     render(<NotesProvider userId="life-areas-1"><Seeded /></NotesProvider>);
     expect(await screen.findByText("Work", {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(document.querySelector(".pagehead-title")).toHaveTextContent("Life");
+    expect(document.querySelector(".core-title")).toHaveTextContent("Life");
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
-    // The card says what HAiGEN sees in the area, not what is filed there.
+    // Each area says what HAiGEN sees in it, not what is filed there (the remodel's finish: a section, never a folder card).
     expect(screen.getByText("1 Due Today")).toBeInTheDocument();
-    expect(screen.getByText("Next: Pay the Deposit")).toBeInTheDocument();
+    expect(screen.getByText("Pay the Deposit")).toBeInTheDocument();
+    expect(screen.getByText("Next Up")).toBeInTheDocument();
   });
 });
 
@@ -71,12 +72,12 @@ describe("a link opens its one record over Areas, and Back comes home", () => {
     it(`a ${kind} link opens its page; Back lands on Areas and the link is spent`, async () => {
       render(<NotesProvider userId={"life-link-" + kind}><Linked kind={kind} /></NotesProvider>);
       await screen.findByText("Link It");
-      expect(await screen.findByText("No Areas Yet", {}, { timeout: 3000 })).toBeInTheDocument();
+      expect(await screen.findByText(/^No areas yet\./, {}, { timeout: 3000 })).toBeInTheDocument();
       fireEvent.click(screen.getByText("Link It"));
       await waitFor(() => expect(document.querySelector(".nav-back")).not.toBeNull(), { timeout: 3000 });
       expect(screen.getAllByText(title).length).toBeGreaterThan(0);
       fireEvent.click(document.querySelector(".nav-back")!);
-      expect(await screen.findByText("No Areas Yet")).toBeInTheDocument();
+      expect(await screen.findByText(/^No areas yet\./)).toBeInTheDocument();
       expect(document.querySelector(".nav-back")).not.toBeInTheDocument();
     });
   }
@@ -96,13 +97,13 @@ describe("a link opens its one record over Areas, and Back comes home", () => {
 
   it("a task link opens its sheet over Areas, with no task list behind it", async () => {
     render(<NotesProvider userId="life-link-task"><Linked kind="task" /></NotesProvider>);
-    await screen.findByText("No Areas Yet", {}, { timeout: 3000 });
+    await screen.findByText(/^No areas yet\./, {}, { timeout: 3000 });
     fireEvent.click(screen.getByText("Link It"));
     await waitFor(() => expect(screen.getByText("Edit Task")).toBeInTheDocument(), { timeout: 3000 });
-    expect(screen.getByText("No Areas Yet")).toBeInTheDocument();
+    expect(screen.getByText(/^No areas yet\./)).toBeInTheDocument();
     expect(document.querySelector(".task-row")).toBeNull();
     fireEvent.click(screen.getByText("Cancel"));
     await waitFor(() => expect(screen.queryByText("Edit Task")).not.toBeInTheDocument());
-    expect(screen.getByText("No Areas Yet")).toBeInTheDocument();
+    expect(screen.getByText(/^No areas yet\./)).toBeInTheDocument();
   });
 });

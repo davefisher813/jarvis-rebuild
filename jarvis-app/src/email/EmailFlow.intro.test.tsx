@@ -16,6 +16,11 @@ import { EMAIL_TITLE, EMPTY_ACCOUNTS, EMPTY_INBOX, GROUPED_INTRO_SUB, GROUPED_IN
 import type { EmailAccount, InboxRow, RpcClient } from "./emailClient";
 import { newestFirst } from "./emailClient";
 import { loadGroupedIntroDone, loadView, saveGroupedIntroDone, saveView } from "./sections";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 const NOW = new Date("2026-10-03T15:00:00Z");
 const USER = "user-1";

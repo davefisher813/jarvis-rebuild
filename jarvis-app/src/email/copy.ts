@@ -482,3 +482,7 @@ export function selectAllLoaded(n: number): string {
 // never invented text. With AI off the body is the person's to write, the cursor already in it.
 export const DRAFTING_REPLY = "Drafting a Reply";
 export const REPLY_NOT_DRAFTED = "Couldn't Draft a Reply";
+
+// THE INBOX DOOR (the remodel's finish, audit item 16): the Email page leads with what needs him; the full inbox is one tap in.
+export const ALL_MAIL = "All Messages";
+export const unreadLine = (n: number): string => `${n} Unread`;

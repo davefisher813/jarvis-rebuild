@@ -15,6 +15,11 @@ import { newestFirst } from "./emailClient";
 import { resetToasts } from "../shared/toast";
 import type { Category } from "../categories/types";
 import type { Person } from "../people/types";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 const NOW = new Date("2026-10-13T15:00:00Z");
 const USER = "user-1";

@@ -14,7 +14,7 @@
 //   - every word the app writes in a fact is Title Case (small words lowercase).
 // Each screen below renders the REAL component through the real markup and runs
 // the same check. The old strings failed it; the fixes pass it.
-import { describe, it, expect, afterEach, beforeAll, afterAll, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, afterAll, vi, beforeEach } from "vitest";
 import { render, cleanup, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import type { RpcClient } from "../substrate/commands/errors";
@@ -719,6 +719,11 @@ describe("The Use Grouped Mail explainer: one grey fact span, Title Case, no dot
 import ContactSheet from "./ContactSheet";
 import type { Resolved } from "./contactResolve";
 import type { Person } from "../people/types";
+import { openInboxOnLoad, stopInboxWatch } from "./inboxDoorKit";
+
+// The inbox is one tap in now (the remodel's finish, audit item 16): open it as Dave does.
+beforeEach(openInboxOnLoad);
+afterEach(stopInboxWatch);
 
 describe("The contact sheet: one grey a row, facts as spans, Title Case, 12-hour time, no pill in a row, its one action in the sheet's own action line", () => {
   const MAYA: Person = { id: "p-maya", data: { name: "Maya Chen", group: "contacts", email: "coach@example.test", categoryIds: ["c1"] } };
