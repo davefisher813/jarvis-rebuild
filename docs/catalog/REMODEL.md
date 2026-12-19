@@ -59,7 +59,7 @@ Alfred walked every page of the live app and made the calls. His audit is the ba
 1. **One door.** Focus, Smart Paste (typed) and Search fold into the talk bar. LIVE: see the stage log.
 2. **The stack carries Life.** Needs You takes due and late tasks and due reminders, While You Were Away takes done work, the Briefing
    reports goals and projects in words. Then Tasks, Goals, Projects and Reminders fold, and Areas are rebuilt as how HAiGEN shows its work.
-3. **Email triage.** What needs him lands in Needs You, what HAiGEN handled in While You Were Away. Waiting and Notifications fold. The
+3. **Email triage.** LIVE: see the stage log. What needs him lands in Needs You, what HAiGEN handled in While You Were Away. Waiting and Notifications fold. The
    inbox stays reachable and stops being a workplace.
 4. **Notes into the Brain.** Notes move into the Brain as memory, asked through the talk bar. Nothing is deleted.
 5. **Schedule as a view.** Opened from the Today strip; changes through the approval card; the month grid for looking.
@@ -115,3 +115,21 @@ Audit items 6 to 10.
 - Not done: the `TasksPage`, `BiggerPicturePage` and `RemindersFlow` list code is still in the tree, unreachable as a page
   (`RemindersFlow` still serves Today's reminder sheet). It goes when the next catalog is designed. A task with no area, or a goal
   or project with no area, is reachable through The Briefing, a search or a question, not through Areas.
+
+### Stage 3, email triage; Waiting and Notifications fold (2026-12-19)
+
+Audit items 16, 17 and 20.
+- **Needs You on the Email page** (item 16). The page opens on a Needs You head: a waiting record whose follow-up is due or late, and
+  paused sends, the same rows Today's mail band reads (`today/EmailToday.tsx`). The inbox sits under its own Inbox head below it.
+- **Waiting folds in** (item 17). The Inbox/Waiting strip and `email/WaitingList.tsx` are gone. A waiting record opens from a focus
+  (Needs You, Today, a link, a chat answer) into the same record screen it always had, with Resolve, Reopen, Follow Up, Draft Follow-Up
+  and Delete. "What am I waiting on?", "Who owes me", "What's outstanding" are answered by `chat/oneDoor.ts` from the records: the open
+  ones, the earliest follow-up first, each a link to its record.
+- **Notifications folds in** (item 20). The page and its destination are gone (`notifications/NotificationsFlow.tsx` removed); what it
+  listed is Needs You. `notifications/feed.ts` stays for what still reads it.
+- Laws and pins moved with the audit's words: the Waiting tests open records through the focus, the notifications clock law keeps its
+  feed half, the emptyState, savedLaw and swipeSlot rosters dropped the removed screen, the More page tones test dropped Notifications.
+- Not done: While You Were Away does not yet show what HAiGEN handled in mail. Nothing records that today, and it is not invented. The
+  inbox is still on the Email page under its head; it moves behind a door with stage 7's map. Resolved waiting records are reached only
+  through a link or a search now, not a list. Offline, the Email Needs You band asks nothing and stays empty.
+
