@@ -3,6 +3,14 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## Quiet-5: every page wears the palette, not the old glass (Dave, 2026-12-18/19)
+
+"I want to make sure ... all the pages in the app align styling-wise." The palette layer (`styles/palettes.css`, generated) sets the
+neutral tokens; `styles/haigen-kit.css`, imported LAST, retires the old glass skin (sheens, rims, drop shadows on bars, capsules and
+tiles) and draws pick a, the Tinted header, on `.pagehead`. A new surface reads palette roles (`--hg-*` or the kit tokens they feed);
+a literal gradient or sheen on a control comes back as the old Jarvis look on every palette. Record: `docs/catalog/P1-BUILD-STATE.md`,
+"Quiet-5". Ten of the twelve final picks still have no screen; see that section.
+
 ## The Colour Key sweep closed (2026-10-30)
 
 The sweep that made the 2026-09-22 rulings (§AK one grey, §AL the capsule, §AM the Colour Key) hold on every screen is closed:

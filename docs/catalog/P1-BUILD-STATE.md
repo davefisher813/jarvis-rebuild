@@ -105,6 +105,44 @@ Alfred's pictures to Dave; nothing in it is built.
 | 6 | Every law pin that held an old value now holds the ruled one, with his quote beside it; dark red washes lowered for the flat card | done | 75e95382 |
 | 7 | Ruling 10 (inset focus ring where a clipper would cut it), ruling 11 (TV Guide Scroll option), neutral capsule washes, ink on the action fill, remaining pins, audits, this file, CLAUDE.md | done | this push |
 
+## Quiet-5: the whole app on Dave's final picks (2026-12-19)
+
+Dave's question (to Astra, 2026-12-18, unanswered there): "do we need to modify the other selections ... I want to make sure ... all the
+pages in the app align styling-wise ... what I'm seeing right now in the app is just the old Jarvis styling still."
+
+**Answer: no earlier pick needs revisiting.** Carbon is the Dec 17 Mono system; the four palettes add surface and text tones on the same
+roles. The reason the app still looked old: Home (Quiet Conversation) drew its own flat look, but every other page wore the old Jarvis
+glass SKIN, which sat on top of the tokens and never read them, so recolouring the tokens could not reach it.
+
+What landed (branch, then main):
+- **Palette layer** (`styles/palettes.css`, generated from `src/appearance/palettes.ts`, from Dave's export `HAiGEN-Final-Picks.json`):
+  Champagne default, Sage, Carbon, Glacier, light and dark. Settings > Appearance picker, synced with the account, first-paint script.
+- **Kit layer** (`styles/haigen-kit.css`, imported LAST, scoped `html[data-theme][data-palette]`): retires the glass skin everywhere:
+  no sheen gradients, inset rims or drop-shadow filters on the tab bar, talk bar, capsules, buttons or icon tiles; the tab bar is a
+  card with one hairline; the talk bar on every page is Home's composer (card, hairline, action mic); sheets get the ink scrim, a flat
+  card and a hairline handle; the header search well is the quiet fill. Tokens the palette did not reach (`--on-light-red`,
+  `--role-done`, `--fam-shared*`, the rims, `--card-lift`, `--scrim`) are pointed at the roles.
+- **Pick a, Client pages B, Tinted header** ("Use each theme's quiet button color on the title block. Use 16px corners and 16px
+  padding"): drawn once on the kit's page header (`.pagehead`, shared/PageHeader.tsx), so every page using the kit header has it.
+  The old red signature stroke under the large title retires with it.
+- **Measured**: a crawl of Home, the menu and all twelve menu destinations at 390 in Champagne light and dark lists every painted
+  colour that is not a palette role. Before: 81 (light) / 83 (dark). After: only meaning colours remain: area/category hues on icon
+  tiles, dots and schedule bars ("Existing module colors stay available inside each module", pick b's context), status late/due/estimate
+  words, the done ring, and the scrim. Renders of Home, Life and Email in all four palettes x both modes read as one system.
+- Tests: law suite 67 files / 1200 tests pass (palette contrast included); full suite and typecheck: see the merge commit.
+
+Not done yet, and named so nobody thinks otherwise:
+- **Ten of the twelve final picks have no screen to land on yet**: b Edge marks on mixed lists (the Whole Day rows already carry a 3px
+  bar; the 10px uppercase label is not built), c the workspace line at the composer, d Labeled rows for two matches, e Next action for
+  multi-step requests, f Draft preview on return, g Quoted evidence under answers, h By freedom on See permissions, i the Hold card for
+  an unconfirmed result, j Decision first in the morning report. k Set by Set and l the rest Progress strip restyle the existing workout
+  screens and are not built either. Next in order: the AI-core surfaces (c, d, e, f, g, h, i, j), then the workout pair.
+- Inner pages still have the four-tab bar while Home uses the menu (M058 "One conversation > Open menu > Choose area"). The bar is
+  restyled, not removed: removing it is a navigation change, and #110 accepted the bar. Dave's call.
+- Category hues are the old system colours (blue, pink, green, teal, purple...), not the palette's Training/Foundation/Personal/Signal.
+  Kept per pick b's context; mapping user areas onto four role colours would need Dave's word.
+- The earlier Mono retone on this branch (stash "mono retone") is superseded by the palette layer and was not applied.
+
 ## Dave's twelve rulings, 2026-12-17 (the P1 wrap-up page): what landed
 
 Relayed by Alfred. Each row says what was built and which law pin moved with it. His words are in the comment beside each pin.

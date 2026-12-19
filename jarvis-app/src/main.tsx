@@ -42,6 +42,7 @@ import "./styles/glass-light.css";
 import "./styles/glass-dark.css";
 import "./styles/quietHome.css";
 import "./styles/palettes.css"; // after every sheet that sets a neutral token: the palette is the last word on neutrals (quiet-5, 2026-12-18)
+import "./styles/haigen-kit.css"; // last: retires the old glass skin and draws the tinted header on every page (quiet-5, 2026-12-18)
 
 initMonitoring();
 // A sheet is fixed to the layout viewport, and iOS moves the VISIBLE one when

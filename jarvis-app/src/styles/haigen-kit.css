@@ -1,0 +1,99 @@
+/* THE HAiGEN KIT LAYER (Dave 2026-12-18, final picks edition quiet-5: "I want to make sure, you know, all the pages in the app align
+   styling-wise and everything ... what I'm seeing right now in the app is just the old Jarvis styling still").
+
+   Imported last, after palettes.css. The palette layer recoloured every neutral TOKEN; this layer retires the old Jarvis SKIN that sat on
+   top of the tokens and never read them: the liquid-glass sheens (white top-light gradients, inset rims, drop-shadow filters) on the tab
+   bar, the talk bar, every capsule and every icon tile, the blue-cast sheet scrim and handle, and the gradient sheet card. With them gone
+   every page draws in the same flat language as Home (Quiet Conversation): canvas, card, one quiet fill, one hairline, one action.
+
+   Scoped to html[data-theme][data-palette] so it outranks the glass files' html[data-theme="..."] selectors without !important, and so a
+   page with no palette (none ships) would fall back to the old skin rather than to nothing.
+
+   Dave's pick (surfaces, B, "Tinted header"): "Use each theme's quiet button color on the title block. Use 16px corners and 16px padding."
+   It is drawn once, on the kit's one page header (.pagehead, shared/PageHeader.tsx), so every page that uses the kit header has it. */
+
+html[data-theme][data-palette] {
+  --on-light-red: var(--hg-action);
+  --role-done: var(--hg-ink);
+  --fam-shared: var(--hg-ink);
+  --fam-shared-wash: var(--hg-quiet);
+  --rim-card: var(--hg-card);
+  --card-rim: linear-gradient(var(--hg-border), var(--hg-border));
+  --dock-rim: linear-gradient(var(--hg-border), var(--hg-border));
+  --card-lift: none;
+  --rim-bottom: transparent;
+  --shadow-card: none;
+  --scrim: color-mix(in srgb, var(--hg-ink) 26%, transparent);
+}
+html[data-theme="dark"][data-palette] { --scrim: rgba(0, 0, 0, 0.5); }
+
+/* 1. No sheen anywhere: every capsule, button and tile is one flat fill. */
+html[data-theme][data-palette] :is(
+  .row-ico, .notice-disc, .proj-icon, .area-tile, .nav-tile, [class*="nav-tile-"],
+  .tab-bar, .tab-bar .tab, .voice-bar, .voice-search, .voice-mic, .convo-send,
+  .btn, .btn-sm, .see-all, .pill-action, .pill-act, .hdr-opts, .hdr-add, .dd, .ticker-toggle, .quiet-action, .promo-pill,
+  .sched-badge-btn, .sched-join, .note-conn-add, .h-add, .tasks-focus, .mode-go, .sheet-bar-save, .bench-act, .back-pill, .row-act,
+  .stat-tile, .seg, .seg button, .segmented, .segmented button
+) {
+  background-image: none;
+  filter: none;
+}
+
+/* Icon tiles keep their area hue (module colours stay inside each module), lose the bevel. */
+html[data-theme][data-palette] :is(.row-ico, .notice-disc, .proj-icon, .area-tile)[class*="cat-bg-"],
+html[data-theme][data-palette] :is(.row-ico, .notice-disc)[class*="nav-tile-"] { box-shadow: none; }
+
+/* Quiet capsules: the theme's quiet button colour, no rim, no lift. */
+html[data-theme][data-palette] :is(.see-all.pill-action, .pill-act:not(.pill-go), .hdr-opts, .hdr-add, .dd, .ticker-toggle, .quiet-action,
+  .promo-pill, .sched-badge-btn, .sched-join, .note-conn-add, .h-add, .tasks-focus, .btn-secondary,
+  .btn-sm:not(.btn-primary):not(.btn-danger):not(.btn-secondary), .back-pill) {
+  background-color: var(--hg-quiet);
+  color: var(--hg-ink);
+  box-shadow: none;
+}
+html[data-theme][data-palette] .back-pill::before { background: var(--hg-quiet); box-shadow: none; }
+
+/* Filled actions: the theme's action colour, flat. */
+html[data-theme][data-palette] :is(.btn-primary, .convo-send, .voice-mic, .mode-go, .sheet-bar-save:not(.dim), .bench-act.prim) {
+  background-color: var(--accent-fill);
+  color: var(--on-accent-fill);
+  box-shadow: none;
+}
+
+/* 2. The tab bar: a card on the canvas with one hairline, the picked tab on the quiet fill. Geometry is the accepted bar's (#110). */
+html[data-theme][data-palette] .tab-bar {
+  background: var(--hg-card);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px var(--hg-border);
+}
+html[data-theme][data-palette] .tab-bar .tab.active { background: var(--hg-quiet); box-shadow: none; }
+
+/* 3. The talk bar on every screen is Home's composer: card, one hairline, the action mic. Search and capture beside it match. */
+html[data-theme][data-palette] :is(.voice-bar, .voice-search) {
+  background: var(--hg-card);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px var(--hg-border);
+  color: var(--hg-ink);
+}
+html[data-theme][data-palette] .voice-bar::after { content: none; }
+
+/* 4. Sheets: the ink scrim, a flat card, a hairline handle. */
+html[data-theme][data-palette] .sheet-scrim { background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html[data-theme][data-palette] .sheet-scrim > .card { background: var(--hg-card); background-image: none; box-shadow: var(--shadow-float); }
+html[data-theme][data-palette] .sheet-handle { background: var(--hg-border); box-shadow: none; }
+
+/* 5. Pick B, Tinted header: the page's title block on the quiet fill, 16px corners, 16px padding. The old red signature stroke under
+   the large title retires with it (the block is the signature now). */
+html[data-theme][data-palette] .pagehead > .pagehead-title,
+html[data-theme][data-palette] .pagehead > .pagehead-row {
+  margin: var(--s-2) var(--screen-x) var(--s-4);
+  padding: 16px;
+  border-radius: var(--r-card); /* 16px, Dave 2026-12-17 */
+  background: var(--hg-quiet);
+}
+html[data-theme][data-palette] .pagehead > .pagehead-row > .pagehead-titlebox > .pagehead-title { padding: 0; }
+html[data-theme][data-palette] .pagehead > .pagehead-row { padding-right: 16px; }
+html[data-theme][data-palette] .pagehead-title::after { content: none; }
+
+/* The header search field was a cool grey of its own: the quiet fill like every other field well. */
+html[data-theme][data-palette] .hdr-search { background: var(--hg-quiet); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
