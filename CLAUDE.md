@@ -269,7 +269,10 @@ These SUPERSEDE the matching 2026-10-05 locks below (warm neutrals, brand red). 
 - H3 action colour, Mono (his catalog pick, tone:action): #101010 in light, #FFFFFF in dark, and `--on-accent-fill` is the opposite ink on a fill. Every
   token kept its NAME (`--tint*`, `--accent*`, `--on-light-red`, the laws read names) and took the Mono value. The red that is left is the system red:
   late, destructive, an error, and the red category. capsuleLaw, colourKey, warmPalette, browserWalk and laws.test record it with his words.
-- Focus ring: the teal of his photo, light #1D8B7C; outside the control everywhere except where a clipping container would cut it, where it is drawn
+- Focus ring (AMENDED 2026-12-20, superseding the teal; Dave: "No teal glow anywhere that's not a brand color." "ITS NOT TEAL. USE AN APP COLOR. And I
+  don't want a strong glow at all."): `--focus-ring` is the palette's own Action (`--hg-action`), 2px solid, with only a faint 12% wash inside and no
+  outer glow; teal is not a brand colour in any of his apps. It still traces the field's whole shape (never a rectangle inside a rounded field) and is
+  outside the control everywhere except where a clipping container would cut it, where it is drawn
   inset (`jarvis-design-system.css`, "INSET WHERE THE RING WOULD BE CUT"; a new clipping strip belongs on that list, the FOCUS=1 audit names it).
 - The dark red washes went down (`--red-tint` 7%, `--late-wash` 6%) because the flat #202020 card is lighter than the old #201C19 and the late red on its
   own wash fell under 4.5:1. Not his ruling, a consequence of it; warmPalette holds the numbers.

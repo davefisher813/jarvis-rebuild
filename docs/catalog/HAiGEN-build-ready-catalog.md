@@ -614,7 +614,7 @@ Alfred relayed Dave's answers on 2026-12-17. Dave delegated the six items: "For 
 - **G1 · Focus ring (Feedback and accessibility)** (`fine:43`) · phase P1
   - Export: The export has no pick. The record is Open. Dave's only note in the export is "I hate these".
   - Ruling: Dave sent a photo of a dark-mode text field with a bright teal glowing outline and said: "And THIS is how things should be outlined", "And I want that for all my apps", "Not that other shit that looks awful."
-  - Build: Build the teal glowing outline in Appendix H.1 as the focus ring. It replaces the current dark `--focus-ring` and applies in every one of Dave's apps, not only HAiGEN. The earlier build default (keep the current token) is superseded.
+  - Build: Build the teal glowing outline in Appendix H.1 as the focus ring. It replaces the current dark `--focus-ring` and applies in every one of Dave's apps, not only HAiGEN. The earlier build default (keep the current token) is superseded. **SUPERSEDED 2026-12-20 (Dave): "No teal glow anywhere that's not a brand color." "ITS NOT TEAL. USE AN APP COLOR. And I don't want a strong glow at all." The ring is the palette's own Action colour, 2px, a faint wash inside, no outer glow, still tracing the field's whole shape.**
 - **G2 · AI Context and Memory Assembly (group review4:Assistant)** (`scope:ai.context-assembly`) · phase P7
   - Export: Picked `Redesign with notes`. The notes field in the export is empty.
   - Ruling: Keep existing behavior.
@@ -742,7 +742,7 @@ Build:
 - Contrast review in both modes before release. The export requires it.
 
 Rulings applied at this phase (1.4):
-- G1 focus ring: build the teal glowing outline (Appendix H.1). It replaces the current kit `--focus-ring`.
+- G1 focus ring: build the teal glowing outline (Appendix H.1). It replaces the current kit `--focus-ring`. **SUPERSEDED 2026-12-20 (Dave): "No teal glow anywhere that's not a brand color." "ITS NOT TEAL. USE AN APP COLOR. And I don't want a strong glow at all." The ring is the palette's own Action colour, 2px, a faint wash inside, no outer glow, still tracing the field's whole shape.**
 - G4 density: define both Comfortable and Compact tokens now (Appendix H.2).
 
 Holds at this phase (1.5). Build the rest. Apply nothing for these until Alfred clears them:
@@ -1700,7 +1700,7 @@ How to read a policy:
 | fine:40 | Press feedback | `Tint for 100 ms` |  | P2 |
 | fine:41 | Haptics | `On confirmed actions only` |  | P2 |
 | fine:42 | Sound | `Off by default` |  | P2 |
-| fine:43 | Focus ring | **NO PICK IN EXPORT. RULED 2026-12-17: teal glowing outline (H.1)** | Dave's note: "I hate these". Ruled Dec 17 (G1): teal glowing outline, all apps. Appendix H.1. | P1 |
+| fine:43 | Focus ring | **NO PICK IN EXPORT. RULED 2026-12-17: teal glowing outline (H.1)** | Dave's note: "I hate these". Ruled Dec 17 (G1): teal glowing outline, all apps. Appendix H.1. **SUPERSEDED 2026-12-20 (Dave): "No teal glow anywhere that's not a brand color." "ITS NOT TEAL. USE AN APP COLOR. And I don't want a strong glow at all." The ring is the palette's own Action colour, 2px, a faint wash inside, no outer glow, still tracing the field's whole shape.** | P1 |
 | fine:44 | Non-color status | `Icon + plain text` | Works with the color hierarchy rules (3.10). | P2 |
 | fine:45 | Screen reader feedback | `Announce saved totals once` |  | P2 |
 | fine:46 | Large text fallback | `Stack labels above values` | Works with fine:4. | P2 |
@@ -2195,7 +2195,7 @@ Phase: P1 to P3, checked in P9
   - fine:40 Press feedback: `Tint for 100 ms`.
   - fine:41 Haptics: `On confirmed actions only`.
   - fine:42 Sound: `Off by default`.
-  - fine:43 Focus ring: **no pick (Open)**. Dave's note: "I hate these". Ruled 2026-12-17 (G1): teal glowing outline, Appendix H.1.
+  - fine:43 Focus ring: **no pick (Open)**. Dave's note: "I hate these". Ruled 2026-12-17 (G1): teal glowing outline, Appendix H.1. **SUPERSEDED 2026-12-20 (Dave): "No teal glow anywhere that's not a brand color." "ITS NOT TEAL. USE AN APP COLOR. And I don't want a strong glow at all." The ring is the palette's own Action colour, 2px, a faint wash inside, no outer glow, still tracing the field's whole shape.**
   - fine:44 Non-color status: `Icon + plain text`.
   - fine:45 Screen reader feedback: `Announce saved totals once`.
   - fine:46 Large text fallback: `Stack labels above values`.
@@ -3509,6 +3509,24 @@ Astra recommended an option for each of the 112 masters. Dave's pick equals the 
 Build values for the rulings in 1.4. MEASURED = taken from the pixels of Dave's photo. DERIVED = worked out here, not a Dave pick. DAVE = Dave's own words.
 
 ## H.1 Focus ring (G1)
+
+**AMENDED 2026-12-20, SUPERSEDING THIS SECTION'S TEAL (Dave):** "No teal glow anywhere that's not a brand color." On the focus card: "ITS NOT TEAL. USE AN APP COLOR. And I don't want a strong glow at all." Teal is not a brand colour in any of Dave's apps. The build now, for every app:
+
+| Property | Value |
+|---|---|
+| Ring colour | The app's own brand colour from the palette in use (in HAiGEN, the palette's Action, `--hg-action`). |
+| Ring width | 2 pt solid. |
+| Glow | Faint only: a 12% wash of the ring colour just inside. No outer glow. |
+| Shape | Traces the field's whole shape (a pill's whole perimeter, a box's box). Never a rectangle inside a rounded field. |
+| Contrast | Action is held at 3 : 1 on canvas, card and quiet button in every palette (`palettes.test.ts`). |
+
+```css
+--focus-ring: var(--hg-action, var(--accent));
+--focus-glow-in: color-mix(in srgb, var(--focus-ring) 12%, transparent);
+/* no --focus-glow-out */
+```
+
+The text below is the history of 2026-12-17.
 
 Dave's words: "And THIS is how things should be outlined", "And I want that for all my apps", "Not that other shit that looks awful." The photo is a dark-mode screenshot of a text field ("Or write your own") with a bright teal outline.
 

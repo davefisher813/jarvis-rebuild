@@ -550,14 +550,12 @@
   --check-fill: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0));
   --check-hi: rgba(255,255,255,0.1); --check-hi-blur: 0px;
   --progress-track: rgba(255,255,255,0.08);
-  /* THE FOCUS RING, DARK (Dave 2026-12-17, ruling G1, spec Appendix H.1). Measured from his photo of a dark text field: a
-     solid teal ring, a soft glow just inside it, a very faint one just outside. The ring is #2FD3BD, measured on the
-     live grounds: 9.30:1 on the page, 9.00 on a card, 7.86 on a sheet and 6.84 on the raised step. Dark used to carry no
-     ring at all. The three tokens are the whole spec, so every one of
-     his apps can copy the same lines; the rule that wears them is THE FOCUS RING at the foot of this file. */
-  --focus-ring: #2FD3BD;
-  --focus-glow-in: rgba(47,211,189,0.35);
-  --focus-glow-out: rgba(47,211,189,0.18);
+  /* THE FOCUS RING (Dave 2026-12-20, superseding the teal of 2026-12-17): "No teal glow anywhere that's not a brand color." "ITS NOT
+     TEAL. USE AN APP COLOR. And I don't want a strong glow at all." The ring is the palette's own Action colour (--hg-action, the
+     brand colour of the palette in use; --accent before a palette is set), and the only glow is a faint 12% wash just inside it.
+     palettes.test.ts holds Action at 3:1 on every ground of every palette. The rule that wears it is THE FOCUS RING at the foot of this file. */
+  --focus-ring: var(--hg-action, var(--accent));
+  --focus-glow-in: color-mix(in srgb, var(--focus-ring) 12%, transparent);
   /* HAiGEN P1, THE COLOUR ROLES THE LIVE APP HAD NO NAME FOR, AND THE FAMILIES (catalog 3.7 "Colors", 3.10; Dave's picks, 2026-12-17).
      ADDITIVE: no existing token moved. Nothing reads these yet; P2 and later components do. Contrast measured on this theme's live
      grounds (page, card, raised): every ink 5.7:1 or better, every status ink on its wash 6.1:1 or better.
@@ -641,14 +639,9 @@
   --chrome-bg: #FFFFFF; /* white: tab bar, top bars, sheets, modals, menus (Dave 2026-10-05) */
   --chrome-hairline: rgba(80,55,30,0.08);
   --ctl-outline: #7A7068;
-  /* THE FOCUS RING, LIGHT (Dave 2026-12-17, G1). The same hue as dark, darkened so it reads on white: #1D8B7C measures, on
-     the live grounds, 4.17:1 on white (a card, the chrome), 3.87 on the cream page, 3.61 on the well and 3.33 on the raised
-     step, all over the 3:1 non-text bar (WCAG 1.4.11). The dark ring colour on white would only reach 1.88:1, so it
-     cannot be reused here. DERIVED, not measured: Dave only photographed dark. It replaces the old
-     near-black #1F1A16. */
-  --focus-ring: #1D8B7C;
-  --focus-glow-in: rgba(29,139,124,0.35);
-  --focus-glow-out: rgba(29,139,124,0.18);
+  /* THE FOCUS RING, LIGHT: the same tokens as dark (Dave 2026-12-20): the palette's Action colour, a faint wash inside, no outer glow. */
+  --focus-ring: var(--hg-action, var(--accent));
+  --focus-glow-in: color-mix(in srgb, var(--focus-ring) 12%, transparent);
   /* HAiGEN P1, THE COLOUR ROLES THE LIVE APP HAD NO NAME FOR, AND THE FAMILIES (catalog 3.7 "Colors", 3.10; Dave's picks, 2026-12-17).
      ADDITIVE: no existing token moved. Nothing reads these yet; P2 and later components do. Contrast measured on this theme's live
      grounds (page, card, raised): every ink 5.7:1 or better, every status ink on its wash 6.1:1 or better.
@@ -1017,7 +1010,7 @@ html[data-theme="light"], html[data-theme="light"] body { background-color: var(
    focused field with a hint in it read as already filled. --tx-quiet is the catalog's one quieter ink (dark 62% cream,
    light the secondary grey), and it clears 4.5:1 on the field in both. */
 .input::placeholder { color: var(--tx-quiet); }
-/* No second focus indicator (G1, Dave 2026-12-17: the teal ring is the only one; "Not that other shit"). The red 2px focus border that
+/* No second focus indicator (G1, Dave 2026-12-17: the ring is the only one; "Not that other shit"; its colour is the palette Action since 2026-12-20). The red 2px focus border that
    lived here sat inside the ring. The ring is drawn by THE FOCUS RING block at the foot of this file. */
 .input.error { border-color: var(--sys-red); border-width: 2px; padding: 0 calc(var(--s-3) - 1px); }
 .input.disabled { background: var(--press-1); color: var(--tx-2); pointer-events: none; }
@@ -1490,18 +1483,16 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
 }
 
 /* ============================================================
-   THE FOCUS RING (Dave 2026-12-17, ruling G1; spec: docs/catalog/HAiGEN-build-ready-catalog.md Appendix H.1).
-   His photo of a dark text field with a teal outline: "And THIS is how things should be outlined ... I want that for
-   all my apps ... Not that other shit that looks awful." One look, every focusable control on keyboard focus and every
-   text field while it is focused: a 2px solid teal ring, a soft glow just inside it, a faint one 1px outside.
+   THE FOCUS RING (Dave 2026-12-17, ruling G1; AMENDED 2026-12-20, superseding the teal).
+   His words of 20 December: "No teal glow anywhere that's not a brand color." "ITS NOT TEAL. USE AN APP COLOR. And I don't
+   want a strong glow at all." One look, every focusable control on keyboard focus and every text field while it is focused:
+   a 2px solid ring in the palette's own Action colour and a faint 12% wash just inside it. No outer glow.
 
    TWO RULES, ON PURPOSE. The ring is an outline, so it can never lose to a control's own box-shadow (the glass buttons,
    the capsules and the cards each draw one at a higher specificity, and a ring made of box-shadow would have vanished
    from every one of them). The glows are a box-shadow at the lowest specificity there is, in the first stylesheet the
    app loads: it fills in where nothing else paints a shadow and never replaces one a control already has ("add the focus
-   shadows to it, do not replace it", H.1). The outer glow is drawn as a 1px ring at 18% (0 0 0 3px, under the 2px
-   outline), not as a blurred shadow: it is the same band the photo shows, and it is the form the one-shadow law in
-   laws/warmPalette admits.
+   shadows to it, do not replace it", H.1). The outer glow band is gone (2026-12-20: "I don't want a strong glow at all").
 
    [tabindex="-1"] is left out: it is focused by code (a sheet taking focus on open), is not in the tab order, and a ring
    round a whole sheet is not a control showing where the keyboard is. A document's own writing surfaces are
@@ -1514,7 +1505,7 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
 }
 :where(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
 :where(input, textarea, select):focus {
-  box-shadow: inset 0 0 3px 1px var(--focus-glow-in), 0 0 0 3px var(--focus-glow-out);
+  box-shadow: inset 0 0 3px 1px var(--focus-glow-in);
 }
 /* Forced colours (Windows high contrast and the like): the system draws its own focus colour and removes shadows, so the
    ring takes the system's Highlight and the glow steps out of the way. */
@@ -1535,7 +1526,7 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
 /* INSET WHERE THE RING WOULD BE CUT (Dave 2026-12-17, ruling 10: "inset ring only where the ring would be cut, outside everywhere else").
    The ring is 2px outside the control, so a control that sits flush inside something that clips (overflow hidden or auto) loses that
    band, and the outer glow with it. In those places, and only those, the same ring is drawn 2px INSIDE the control's own edge
-   (outline-offset -2px) and the glow keeps only its inner half. Same teal, same width, same glow: the one look, never a second one.
+   (outline-offset -2px) and the glow keeps only its inner half. Same colour, same width, same faint wash: the one look, never a second one.
    Three kinds of place, found by the keyboard sweep (tools/visual-audit.mjs, FOCUS=1, which reads an inset ring as reaching 0 outside):
      1. a control inside a strip or shell that clips its children
         .msg-chips .hdr-controls .hmenu .chip-row .segmented .sched-strip .task-swipe .notice-swipe .swipe-row .bp-grid
@@ -1558,9 +1549,9 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
   box-shadow: inset 0 0 3px 1px var(--focus-glow-in);
 }
 
-/* THE RING TRACES THE FIELD'S OWN SHAPE (Dave, 2026-12-19, with his photo of the talk bar: a teal box inside the pill). "The focus
+/* THE RING TRACES THE FIELD'S OWN SHAPE (Dave, 2026-12-19, with his photo of the talk bar: a box drawn inside the pill). "The focus
    outline follows the field's own shape. On a pill it traces the pill's whole perimeter. On a box it traces the box. It never draws a
-   rectangle inside a rounded field." Bright teal glow, as already ruled. An outline follows its element's border-radius, so the ring is
+   rectangle inside a rounded field." The colour is the palette's Action and the glow faint (2026-12-20). An outline follows its element's border-radius, so the ring is
    put on the element that IS the field's shape, and the bare input inside it draws nothing. Two kinds:
      1. A FRAME round a bare input: the frame has the fill, the border and the radius, the input has none. The talk bar (.quietHome
         .compose), the voice bar (.voice-bar, its words are a button), the search bar, the Life header's search, a workout set's box
@@ -1574,7 +1565,7 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
 :is(.search-bar, .quietHome .compose, .hdr-search, .voice-bar, .se-field):has(:is(input, textarea, select):focus, .voice-field:focus-visible) {
   outline: 2px solid var(--focus-ring) !important;
   outline-offset: 0 !important;
-  box-shadow: inset 0 0 3px 1px var(--focus-glow-in), 0 0 0 3px var(--focus-glow-out);
+  box-shadow: inset 0 0 3px 1px var(--focus-glow-in);
 }
 .row:has(:is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus) {
   outline: 2px solid var(--focus-ring) !important;

@@ -6,7 +6,7 @@
 //   COPIED   every --hg-* role value.
 //   DERIVED  the structure grey (--tx-4), the switch-off grey, the press and skeleton alphas, and the translucent chrome. Each is a mix
 //            of two copied roles, computed here, and src/appearance/palettes.test.ts holds the bars they must clear.
-// What a palette does NOT touch: the focus ring (teal, Dave 2026-12-17, the same in every palette), the status colors (good, warn, bad
+// What a palette does NOT touch: the focus ring (it READS the palette's Action through --focus-ring in jarvis-design-system.css, Dave 2026-12-20; a palette never writes it), the status colors (good, warn, bad
 // and their washes, which colourKey.test.ts pins), the hl-* highlights and the six family colors.
 import { PALETTES, PALETTE_IDS, type PaletteId, type PaletteMode } from "../src/appearance/palettes";
 
