@@ -50,8 +50,8 @@ or another agent, never its own; quiet answers `rang:false` with a `cursor` the 
 The key door (Dave, 2026-12-20, "Set it up so they're all wired in"): migration 0079 `connection_key_set`, signed in, owner only. The key is made on
 his device (`hub/agentKey.ts`), only its hash is sent, it is shown once (Connect With a Key / Replace Its Key on the assistant's page) and never
 stored or logged; capabilities fixed to read_context + propose, his tiers govern. Proof: `tests/keydoor.sh`. Names are optional (Dave: "Many users
-won't name their agents"): Add Assistant is a pick of what it is, blank name = the kind's name, never a question. Regular chats are part-time
-connections (no doorbell while idle, rhythm None). How each kind holds its key: `docs/catalog/AGENT-WIRING.md`; a plain claude.ai chat cannot yet.
+won't name their agents"): Add Assistant is a pick of what it is, blank name = the kind's name, never a question. The two wired in are Dot (ChatGPT's agent)
+and Duet (Claude's agent), Alfred's correction of 2026-12-20; regular chats stay part-time (no doorbell while idle, rhythm None). How each kind holds its key: `docs/catalog/AGENT-WIRING.md`; a plain claude.ai chat cannot yet.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 

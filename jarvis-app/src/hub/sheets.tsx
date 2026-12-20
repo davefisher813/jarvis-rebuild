@@ -13,19 +13,22 @@ import { showToast } from "../shared/toast";
 // Dave's ruling, 20 December 2026: "Many users won't name their agents." Adding one is picking what it is; the name is optional
 // decoration, never a setup step. Left blank, the assistant is called what it is.
 export const ASSISTANT_KINDS = [
+  // The agents (Alfred's correction, 2026-12-20: "Dot is ChatGPT's agent, Duet is Claude's agent"). Their default names are what they are.
+  { key: "duet", name: "Duet" },
+  { key: "dot", name: "Dot" },
   { key: "claude", name: "Claude" },
   { key: "chatgpt", name: "ChatGPT" },
   { key: "gemini", name: "Gemini" },
   { key: "other", name: "Assistant" },
 ] as const;
-const KIND_LABEL: Record<string, string> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", other: "Something Else" };
+const KIND_LABEL: Record<string, string> = { duet: "Duet, Claude's Agent", dot: "Dot, ChatGPT's Agent", claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", other: "Something Else" };
 
 export function AddAssistantSheet({ onSave, onCancel, busy = false }: { onSave: (name: string) => void; onCancel: () => void; busy?: boolean }) {
-  const [kind, setKind] = useState<string>("claude");
+  const [kind, setKind] = useState<string>("duet");
   const [name, setName] = useState("");
   const fallback = ASSISTANT_KINDS.find((k) => k.key === kind)?.name ?? "Assistant";
   return (
-    <FormSheet title="Add Assistant" onCancel={onCancel} saveLabel={busy ? "Adding…" : "Add"} saveDisabled={busy} dirty={kind !== "claude"}
+    <FormSheet title="Add Assistant" onCancel={onCancel} saveLabel={busy ? "Adding…" : "Add"} saveDisabled={busy} dirty={kind !== "duet"}
       onSave={() => { if (!busy) onSave(name.trim() || fallback); }}>
       <Group label="What It Is">
         <div role="radiogroup" aria-label="What it is">

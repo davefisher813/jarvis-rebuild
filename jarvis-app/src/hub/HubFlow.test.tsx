@@ -113,10 +113,11 @@ describe("H1 Agents", () => {
     render(<HubFlow onBack={() => {}} client={client} />);
     await screen.findByText("Claude");
     fireEvent.click(screen.getByText("Add Assistant"));
-    fireEvent.click(screen.getByRole("radio", { name: "ChatGPT" }));
+    expect(screen.getByRole("radio", { name: "Duet, Claude's Agent" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: "Dot, ChatGPT's Agent" }));
     expect(sheetSave()).not.toBeDisabled();
     fireEvent.click(sheetSave());
-    await waitFor(() => expect(calls.find((c) => c.fn === "connection_add_manual")?.args).toEqual({ p_display_name: "ChatGPT" }));
+    await waitFor(() => expect(calls.find((c) => c.fn === "connection_add_manual")?.args).toEqual({ p_display_name: "Dot" }));
   });
 
   it("no assistant: the empty state carries Add Assistant and says JARVIS still works", async () => {
