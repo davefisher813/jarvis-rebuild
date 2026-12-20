@@ -8,7 +8,7 @@ Dave selected A and B in the private catalog (r3.p1 and r3.p2). Existing grants 
 
 ## Boundaries
 
-The built-in set readers accept supported exercise phrases. Try “I just did deadlift, 225 pounds for 8 reps” from the dock, or “90 for 8” on the current training exercise. The active program supplies the unit. Unclear or conflicting units must be resolved before saving. The session’s Log by Voice opens its existing read-back sheet directly. Recording depends on device and microphone availability. This update does not add general-purpose multi-exercise transcription, a background replay worker or new third-party write tools.
+The built-in set readers accept supported exercise phrases. Try “I just did deadlift, 225 pounds for 8 reps” from the dock, or “90 for 8” on the current training exercise. The active program supplies the unit. Unclear or conflicting units must be resolved before saving. The session’s Speak Set opens its existing read-back sheet directly. Recording depends on device and microphone availability. This update does not add general-purpose multi-exercise transcription, a background replay worker or new third-party write tools.
 
 ## Checks
 

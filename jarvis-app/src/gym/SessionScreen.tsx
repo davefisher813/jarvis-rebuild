@@ -1131,7 +1131,7 @@ export default function SessionScreen({
 
       {/* Music Tier 1 (addendum item 5): the gym context's remembered link. */}
       <div className="pad-x chip-row">
-        {showNow && !cond && <button type="button" className="pill-act" aria-haspopup="dialog" onClick={() => setVoiceOpen(true)}>Log by Voice</button>}
+        {showNow && !cond && <button type="button" className="pill-act" aria-haspopup="dialog" onClick={() => setVoiceOpen(true)}>Speak Set</button>}
         <MusicChip context="gym" />
       </div>
 

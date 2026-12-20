@@ -476,7 +476,7 @@ describe("log by voice, as a test (the Logging Standard, addendum 5; Alfred's ru
     const onLog = vi.fn();
     const onSetLogged = vi.fn();
     renderScreen({ onLog, onSetLogged });
-    fireEvent.click(screen.getByRole("button", { name: "Log by Voice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Speak Set" }));
     const field = screen.getByLabelText("Say or Type the Set");
     expect(field, "the cursor is in it, so the keyboard's mic is one tap").toHaveFocus();
     fireEvent.change(field, { target: { value: "yes" } });
