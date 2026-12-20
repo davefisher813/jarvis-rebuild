@@ -16,14 +16,14 @@ import { newSetId, duplicateEntry } from "../gym/strip";
 import { formatSet } from "../gym/measures";
 import { composeLibrary, type LibraryEntry } from "../gym/library";
 import { STARTER_EXERCISES } from "../gym/starterLibrary";
-import { decisionWords, inboxTitle, asksHandled } from "../chat/handled";
+import { understand } from "../chat/understand";
 import { readQuestion } from "./intent";
 import { useDictation, spokenInto } from "../shared/useDictation";
 import { DICTATION_HINT } from "../shared/Dictate";
 import RecordingCard from "./RecordingCard";
 import SaySheet from "./SaySheet";
 import { chipsFor, countCapture } from "./examples";
-import { readSpokenSet, type SpokenSet } from "./spokenSet";
+import { readSpokenSet, reportedLift, type SpokenSet } from "./spokenSet";
 import { logSpokenSet, type SetLogged } from "./logSpokenSet";
 import type { SetEntry } from "../gym/types";
 import { pasteSeenAge, readRecentCaptures, dropCapture, type RecentCapture } from "../paste/captureLog";
@@ -212,13 +212,12 @@ function fmtRecent(ts: number): string {
   return shortDateFromMs(ts);
 }
 
-// Smart Paste (addendum item 1). Type or paste; JARVIS saves INSTANTLY,
-// deterministic rules first, AI only for what they could not read. The
-// receipt carries refile chips and undo; correction is post-action, never a
-// confirm gate. Recent Captures shows the last ten so a mis-capture from
-// earlier is one tap away.
-function toConversation(text: string) {
-  return readQuestion(text) || (flagOn("chat_tools_v1") && (inboxTitle(text) !== null || decisionWords(text) !== null || asksHandled(text)));
+// The shared dock sends the full line to Chat. A deliberate, fully
+// specified workout log retains its dedicated Log Set confirmation.
+function toConversation(text: string, set: SpokenSet | null) {
+  if (readQuestion(text)) return true;
+  if (!flagOn("chat_tools_v1")) return false;
+  return !set || understand(text).handoff || (!reportedLift(text, set) && !/^log (?:a |one )?set[.,: ]/i.test(text));
 }
 
 export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "today", listen = false }: {
@@ -336,12 +335,12 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   const intent = useMemo((): { kind: "question" } | { kind: "set"; set: SpokenSet } | null => {
     const t = typed.trim();
     if (!t) return null;
-    if (onAsk && toConversation(t)) return { kind: "question" };
     const set = gym ? readSpokenSet(t, lifts.names) : null;
+    if (onAsk && toConversation(t, set)) return { kind: "question" };
     return set ? { kind: "set", set } : null;
   }, [typed, onAsk, gym, lifts.names]);
   const liveLine = phase !== "input" ? []
-    : intent?.kind === "question" ? [<span className="fact" key="q">Question for HAiGEN</span>]
+    : intent?.kind === "question" ? [<span className="fact" key="q">{readQuestion(typed) ? "Question for HAiGEN" : "Talk to HAiGEN"}</span>]
     : intent?.kind === "set" ? [<span className="fact" key="set">Set <b>{setWords(intent.set, intent.set.name)}</b></span>]
     : live ? liveFacts(live) : [];
   // UP-CORE-01 (2026-09-05): the bounded lists the capture matches people and
@@ -421,18 +420,16 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     const t = text.trim();
     if (!t || phase === "saving") return;
     setError("");
-    if (logToSession(t)) return;
-    // A QUESTION GOES TO CHAT, A SET GOES TO TRAINING (the speech box, 2026-10-31). Neither is a record for the lanes below:
-    // both were saved as Notes in the 2026-10-28 test. The tap that got here is the confirm (voice never saves on its own).
-    // Read from the words as they stand at the tap, not the deferred live read.
-    const spokenSet = gym && !(onAsk && toConversation(t)) ? readSpokenSet(t, lifts.names) : null;
-    if (onAsk && toConversation(t)) {
+    // Re-read at the tap. Do not file a partial transcript or a prefix.
+    const spokenSet = gym ? readSpokenSet(t, lifts.names) : null;
+    if (onAsk && toConversation(t, spokenSet)) {
       CAPTURE_DRAFT.clear();
       setTextState("");
       countCapture();
       onAsk(t);
       return;
     }
+    if (logToSession(t)) return;
     if (spokenSet) {
       setPhase("saving");
       const got: { done: SetLogged | null } = { done: null };
@@ -913,15 +910,6 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
                   setSaved([]); onClose();
                   if (kept > 0) showToast({ message: savedToastText(kept === 1 ? "Saved" : `Saved ${kept} items`, heldText(undefined, kept), pending()) });
                 }}>Done</button>
-              )}
-              {flagOn("chat_tools_v1") && onAsk && text.trim() && intent?.kind !== "question" && dupAge === null && (
-                <button type="button" className="btn btn-secondary btn-block" disabled={phase === "saving"} onClick={() => {
-                  const request = text.trim();
-                  CAPTURE_DRAFT.clear();
-                  setTextState("");
-                  countCapture();
-                  onAsk(request);
-                }}>Ask HAiGEN</button>
               )}
               {saved.length === 0 && (
                 <button className="btn btn-secondary btn-block" onClick={() => { CAPTURE_DRAFT.clear(); setTextState(""); onClose(); }} disabled={phase === "saving"}>Cancel</button>

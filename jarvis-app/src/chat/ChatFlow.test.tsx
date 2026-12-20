@@ -16,7 +16,8 @@ Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {}
 // MessageDraftSheet directly and never gathered a voice before this fix.
 // available: true is all that branch reads off ai; nothing else on this
 // path calls complete().
-vi.mock("../ai/useAI", () => ({ useAI: () => ({ available: true } as unknown as AIService) }));
+const ai = vi.hoisted(() => ({ available: false }));
+vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
 const draftProps: { voice?: string }[] = [];
 vi.mock("../people/MessageDraftSheet", () => ({
   default: (props: { voice?: string }) => { draftProps.push(props); return null; },
@@ -67,7 +68,7 @@ async function approveCaptureIfEnabled(facts: number) {
   fireEvent.click(screen.getByRole("button", { name: "Approve" }));
 }
 
-beforeEach(() => { showToast.mockReset(); strandsRef = null; tasksRef = null; chatRef = null; });
+beforeEach(() => { ai.available = false; showToast.mockReset(); strandsRef = null; tasksRef = null; chatRef = null; });
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe("ChatFlow capture undo (S4-Q23)", () => {
@@ -144,6 +145,9 @@ describe("ChatFlow reschedule (SHELL-F-07)", () => {
       const want = iso(t);
       expect(want).not.toBe(today);
       sendText("move dentist to tomorrow");
+      const move = await screen.findByRole("button", { name: "Move Task" });
+      expect((await tasksRef!.task(id))?.due).toBeFalsy();
+      fireEvent.click(move);
       await waitFor(() => expect(screen.getByText("Moved to tomorrow: Dentist")).toBeInTheDocument());
       expect((await tasksRef!.task(id))?.due).toBe(want);
     } finally {
@@ -218,7 +222,8 @@ describe("UP-MIND-02: tap what Chat cites", () => {
     renderChat("u-chat-refs", (kind, id) => opened.push(kind + ":" + id));
     await waitFor(() => expect(tasksRef).toBeTruthy());
     const t = await tasksRef!.createTask("Call the plumber");
-    sendText("Complete the plumber");
+    sendText("Complete call the plumber");
+    fireEvent.click(await screen.findByRole("button", { name: "Mark Done" }));
     await waitFor(() => expect(screen.getByText("Done: Call the plumber")).toBeInTheDocument());
     const chip = await screen.findByRole("button", { name: "Call the plumber" });
     fireEvent.click(chip);
@@ -229,7 +234,8 @@ describe("UP-MIND-02: tap what Chat cites", () => {
     renderChat("u-chat-norefs");
     await waitFor(() => expect(tasksRef).toBeTruthy());
     await tasksRef!.createTask("Call the plumber");
-    sendText("Complete the plumber");
+    sendText("Complete call the plumber");
+    fireEvent.click(await screen.findByRole("button", { name: "Mark Done" }));
     await waitFor(() => expect(screen.getByText("Done: Call the plumber")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Call the plumber" })).toBeNull();
   });
@@ -275,6 +281,7 @@ describe("UP-MIND-04: the AI path carries the conversation", () => {
 // never did, so a text drafted from Chat sounded like nobody.
 describe("ChatFlow: drafting a text gathers a real voice first (UP-MIND-01 class)", () => {
   it("passes MessageDraftSheet a non-empty voice, not the missing prop it used to get", async () => {
+    ai.available = true;
     draftProps.length = 0;
     let peopleRef: ReturnType<typeof usePeople> | null = null;
     function Grab() { peopleRef = usePeople(); return null; }
