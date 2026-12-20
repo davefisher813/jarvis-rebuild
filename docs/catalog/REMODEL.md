@@ -57,7 +57,7 @@ Alfred walked every page of the live app and made the calls. His audit is the ba
 ## Stages (each lands live, on its own, in this order)
 
 1. **One door.** Focus, Smart Paste (typed) and Search fold into the talk bar. LIVE: see the stage log.
-2. **The stack carries Life.** Needs You takes due and late tasks and due reminders, While You Were Away takes done work, the Briefing
+2. **The stack carries Life.** LIVE: see the stage log. Needs You takes due and late tasks and due reminders, While You Were Away takes done work, the Briefing
    reports goals and projects in words. Then Tasks, Goals, Projects and Reminders fold, and Areas are rebuilt as how HAiGEN shows its work.
 3. **Email triage.** LIVE: see the stage log. What needs him lands in Needs You, what HAiGEN handled in While You Were Away. Waiting and Notifications fold. The
    inbox stays reachable and stops being a workplace.
@@ -197,3 +197,47 @@ goes (the tab bar goes), Email Sections goes (HAiGEN files email). Backup and Ad
 - Not done: the tab bar's stylesheet rules (`.tab-bar` in components.css and the glass files) and the CSS laws that pin them are left
   in place, dead; removing them is a cleanup pass. The profile's saved `tabs` field is untouched (data untouched); nothing reads it.
 
+
+### The finish: the inside pages, for real (2026-12-19 to 20)
+
+Dave walked the live app after stage 7: "Doesn't look much different to me." Alfred: Life was the old areas page with the coloured
+folder cards, Schedule the old day planner, Settings the old list, Health the old workout page; "The inside pages get the remodel for
+real: they serve the AI core and fold into the stack the way the audit called them ... Not the old pages repainted." Every inside page
+now opens the way the stack does (`core/CorePage.tsx`, `styles/corePage.css`): a small caps kicker, the page's name, one sentence of
+what HAiGEN sees, then section heads and plain lines; no folder cards, no boxed lists, no capsule rows.
+
+Page by page against the audit:
+
+| # | Page | Call | What it is now |
+|---|------|------|----------------|
+| 1, 2 | Home, The Briefing | STAYS | As built. The Briefing gains a Money group (item 21): spent this month, left of the budget, any category over its limit. |
+| 3, 4, 25 | Focus, Smart Paste, Search | FOLDED | Stage 1: the talk bar answers them. |
+| 5 | Menu sheet | REBUILT | Stage 7: Full Day, Life, Schedule, Brain, Email, Money, Settings. |
+| 6 | Areas (Life) | REBUILT | "Your Areas / Life" and a sentence of what is late or due across them; each area a section with its edge mark, its state in a line and its next task as a line that opens the task; Open goes to the area. No folder cards. |
+| 7 to 10 | Goals, Projects, Reminders, Tasks | FOLDED | Stage 2: Needs You, The Briefing, While You Were Away; a record opens over Life. |
+| 11 | Health home | STAYS (the job) | "Your Health / Health" and its sentence; Ready to Train with the one filled Start and quiet doors under it (Log a New Workout, Change Workout, Quick Log on the head); This Week in words with the seven day bars; Your Training (Program, History, Exercises, Customize) as lines; Recent Workouts and Your Progress as lines with See All and Log Something on their heads. Every one of Dave's Health rulings holds; only the form changed. |
+| 12, 13 | Program, workout history | STAYS | Unchanged inside (Set by Set, the rest strip). |
+| 14 | Insights, All Data | REBUILT | Stage 6 put them in the Briefing in words; the Health, Insights and All Data switch is three quiet doors now, the numbers one tap inside. |
+| 15 | Schedule | REBUILT | Opens on a view, not the planner: the date, "Schedule", a sentence of the day, Today's events as timed lines, This Week as six day lines; Open the Planner, Add Event and See the Month are doors. The planner is one tap inside. |
+| 16 | Email inbox | REBUILT | Opens on what needs him (Needs You), what HAiGEN did, and the review line; the full inbox is one door ("All Messages", unread count). |
+| 17, 20 | Email Waiting, Notifications | FOLDED | Stage 3. |
+| 18 | Notes | FOLDED | Stage 4: in the Brain, asked at the talk bar. |
+| 19 | More | REBUILT | Stage 7: gone; Settings is its root. |
+| 21 | Money | STAYS | "Your Money / Money" and a sentence of the month; This Month lines; Accounts (empty, with Add an Account and Add a Bill on its head), Where It Went (the Tracker as a line), and its own sections in the stack's form. Summaries feed the Briefing. |
+| 22, 24 | Chat, AI Hub | STAYS | Unchanged. |
+| 23 | Brain | STAYS | "HAiGEN's Memory / Brain", what it is for in a sentence, its rooms as plain lines. |
+| 26 | Settings | REBUILT | "Your Rules / Settings", search, and four groups of plain lines (You; How It Looks and Learns; HAiGEN; The App), each line naming what it holds. |
+
+The area pages (every area, Health included) and Money draw their remaining sections (Projects, Coming Up, Up Next, Done This Week,
+Notes, Accounts, Bills, Receipts) with the stack's head and quiet door and no card box: a scoped rule in `styles/corePage.css`, prefixed
+like `haigen-kit.css`'s own rules because that sheet is imported last. Their rows inside are the app's existing rows.
+
+Laws moved, each with these words beside it: emptyState (Life's and Health's empty lines), unifiedHeader (Life leaves the page chassis),
+laws.test (the nav lists are the stack's plain lines; `email/inboxDoorKit.ts` is a test helper), healthSkin, workoutBoard, gymShelf,
+areaPageStyles, typeLaw, the casing law's class list. Dead Health card CSS (the stats box, the doors card, the Ready to Train head) is removed.
+
+Not done, said plainly:
+- The rows inside the area sections and inside Money (task rows, bill rows, the Money total) are the app's existing rows, not rebuilt.
+- The Program, workout and Insights screens inside Health keep their own look (STAYS; the audit kept them as the module's tools).
+- The local build shows Email's older list when `email_intake_v1` is off; live has it on, so the remodeled Email is what Dave sees.
+- The tab bar's dead stylesheet rules (stage 7's note) are still in place.
