@@ -607,7 +607,9 @@ const musclesCard = breakdown.total === 0 ? null : (
   return (
     <>
       <HealthNav view={view} onView={onView} />
-      <div className="nav-large">See What Is Changing</div>
+      <div className="core-hero"><h1 className="core-title">See What Is Changing</h1>
+        {section==="overview" && headline && <p className="core-lead">{headline.lift.name} · {headline.reps} Reps · {headline.from.w} → {headline.to.w} {headline.lift.unit??"lb"} · All History</p>}
+      </div>
       {rangeChips}
       <div className="pad-x">
         <div className="segmented" role="tablist" aria-label="Insights sections">

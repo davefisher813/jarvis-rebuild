@@ -4452,7 +4452,7 @@ export default function TodayFlow({
   return (
     <>
     <RowChipWordsContext.Provider value={rowChipWords}>
-    {home ? <QuietHome key={userId} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
+    {home ? <QuietHome openNote={onOpenNote} key={userId} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
       needs={limit=><Needs owner={userId} limit={limit} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={onOpenTask} hub={()=>home.visit("aihub")} more={home.full}/>}
       briefing={<>
         {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}>{moneyTiming.title} · {moneyTiming.sub}</button>}

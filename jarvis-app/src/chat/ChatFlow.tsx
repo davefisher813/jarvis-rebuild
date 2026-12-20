@@ -198,6 +198,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   const toolsOn = chatToolsOn();
 
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
+  const [showExamples, setShowExamples] = useState(false);
   const [draft, setDraft] = useState("");
   // f · Returning to drafts, C, Draft preview (Dave's final picks, 2026-12-18): "Show 2 lines of text and one Resume action. Open the
   // full editor on tap." Unsent words are parked on this device for this person; coming back shows them as a preview, never sends them.
@@ -1379,6 +1380,29 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     return "unknown";
   };
 
+  const [contextRows,setContextRows]=useState<{id:string;kind:string;label:string;date:string;done?:boolean;rule?:boolean}[]>([]);
+  const query=(draft||parked||"").trim().toLowerCase();
+  useEffect(()=>{
+    if(!query||!onOpen)return;
+    let alive=true;
+    const refresh=async()=>{
+      const [decisions,tasks,items]=await Promise.all([decisionsSvc?.list()??[],tasksSvc.listTasks(),notes.listNotes()]);
+      if(!alive)return;
+      setContextRows([
+        ...decisions.map(d=>({id:d.id,kind:"decision",label:d.data.decision,date:d.data.updatedAt,rule:!!d.data.ruleStrandId})),
+        ...tasks.map(t=>({id:t.id,kind:"task",label:t.data.text,date:t.data.due??"",done:t.data.done})),
+        ...items.map(n=>({id:n.id,kind:"note",label:typeof n.data.title==="string"?n.data.title:"",date:typeof n.serverTime==="number"&&Number.isFinite(new Date(n.serverTime).valueOf())?new Date(n.serverTime).toISOString().slice(0,10):""}))
+      ].filter(r=>r.label.toLowerCase().includes(query)||query.split(/\s+/).some(w=>w.length>3&&r.label.toLowerCase().includes(w)))
+       .sort((a,b)=>b.date.localeCompare(a.date)));
+    };
+    setContextRows([]);
+    const timer=setTimeout(()=>void refresh().catch(()=>{}),200);
+    const sync=()=>{setContextRows([]);void refresh().catch(()=>{})};
+    window.addEventListener("focus",sync);
+    return ()=>{alive=false;clearTimeout(timer);window.removeEventListener("focus",sync)};
+  },[owner,query,decisionsSvc,tasksSvc,notes,onOpen]);
+  const lastDone=contextRows.find(r=>r.done);
+  const nextOpen=contextRows.find(r=>r.done===false);
   const refsOf = (m: ChatMessage) => (m.data.role === "jarvis" ? m.data.provenance?.refs ?? [] : []);
 
   const provLine = (m: ChatMessage): string | null => {
@@ -1528,6 +1552,8 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             <button type="button" className="chip" onClick={() => setEmailDraft(null)}>Discard</button>
           </div>
         )}
+        {parked && !draft && lastDone && <div>Completed · {lastDone.label}</div>}
+        {parked && !draft && nextOpen && <div>Next · {nextOpen.label}</div>}
         {parked && !draft && <DraftPreview text={parked}
           onResume={() => { setDraft(parked); setParked(null); requestAnimationFrame(() => inputRef.current?.focus()); }}
           onDiscard={() => { setParked(null); parkDraft(owner, null); }} />}
@@ -1563,6 +1589,22 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         toolsOn ? "Lookups · Your Areas, Schedule, Email and Saved Facts" : "Lookups · Off for This Build",
         "Changes · A Card Waits for Your Tap Unless You Made It Free",
       ]} />
+      {query && contextRows.length>0 && onOpen && <details key={query} className="pad-x">
+        <summary>Related Records · {contextRows.length}</summary>
+        <p>{todayISO()} · {contextRows[0]?.label}</p>
+        {nextOpen && <p>Next · {nextOpen.label}</p>}
+        {contextRows.slice(0,contextRows.filter(r=>r.kind==="decision").length>=2?2:3).map(r=>
+          <button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}>{r.rule?"Direct Rule · ":""}{r.date} · {r.label}</button>)}
+        {contextRows.length>2&&<details><summary>All Sources</summary>{contextRows.map(r=><button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}>{r.date} · {r.label}</button>)}</details>}
+        {contextRows.filter(r=>r.kind==="decision").length>=2&&<><p>Existing decisions stay in place until you change them.</p><button className="chip" onClick={()=>inputRef.current?.focus()}>Answer</button></>}
+      </details>}
+      {showExamples && !draft && !parked && msgs.length > 0 && (
+        <div className="core-tools draft-examples">
+          {["What’s on today?", "What’s late?", "Find my notes about "].map(text =>
+            <button key={text} type="button" className="core-door" onMouseDown={e=>e.preventDefault()}
+              onClick={()=>{setDraft(text);inputRef.current?.focus();}}>{text}</button>)}
+        </div>
+      )}
       <div className="chat-inputbar">
         {/* UP-PLAT-08 (2026-09-06): the attach button. One picker, the
             phone's own sheet (camera, library, Files), same seam Money and
@@ -1586,6 +1628,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         <input
           ref={inputRef}
           className="input"
+          onFocus={()=>setShowExamples(true)}
           placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Ask, Tell or Paste"}
           value={draft}
           onChange={(e) => { spokenBase.current = null; setDraft(e.target.value); }}

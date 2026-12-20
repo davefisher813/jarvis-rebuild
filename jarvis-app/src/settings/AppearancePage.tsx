@@ -1,3 +1,4 @@
+import { accents, readAccent, signatures, swatches } from "../appearance/accents";
 import { useEffect, useState } from "react";
 import { readSystemTextScale } from "../appearance/textZoom";
 import { useAppearance, type Appearance, type TextSize, type Theme } from "../appearance/AppearanceProvider";
@@ -17,7 +18,7 @@ const SIZE_OPTIONS = [
 ];
 
 export default function AppearancePage({ onBack, also }: { onBack: () => void; also?: { label: string; onOpen: () => void }[] }) {
-  const { appearance, setTheme, setTextSize, setPalette } = useAppearance();
+  const { appearance, setTheme, setTextSize, setPalette, applyAppearance } = useAppearance();
   const settings = useSettings();
 
   // UP-PLAT-10 (2026-09-06): both choices follow the ACCOUNT now, through
@@ -63,6 +64,12 @@ export default function AppearancePage({ onBack, also }: { onBack: () => void; a
             and a dark, so Theme above still decides which. */}
         <Menu label="Palette" value={appearance.palette} options={PALETTE_IDS.map((id) => ({ value: id, label: PALETTE_LABELS[id] }))}
           onPick={(v) => { setPalette(v as PaletteId); save({ palette: v as PaletteId }); }} />
+        <Menu label="Secondary Colors" value={readAccent(appearance.accents)}
+          options={accents.map(id => ({ value: id, label: id === "signature" ? signatures[appearance.palette] : id[0]!.toUpperCase() + id.slice(1) }))}
+          onPick={value => { const patch = { accents: readAccent(value) }; applyAppearance(patch); save(patch); }} />
+        <div className="palette-strip" aria-hidden="true">
+          {swatches(appearance.palette, appearance.theme, readAccent(appearance.accents)).map((color,i) => <span key={i} style={{"--sample": color} as React.CSSProperties} />)}
+        </div>
         <Menu label="Text Size" meta={phoneScale !== null ? "Default Follows Your Phone" : undefined} value={appearance.textSize} options={SIZE_OPTIONS}
           onPick={(v) => { setTextSize(v as TextSize); save({ textSize: v as TextSize }); }} />
       </Card>

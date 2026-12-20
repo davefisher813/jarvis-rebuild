@@ -7,6 +7,28 @@
 // writes and keeps everything readable.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { activityFeed, type FeedRow } from "../substrate/commands/receipts";
+
+function RecentWork({client,refresh,open}:{client:RpcClient;refresh:number;open:(id:string)=>void}){
+  const [rows,setRows]=useState<FeedRow[]>([]);
+  useEffect(()=>{
+    let active=true;
+    setRows([]);
+    void activityFeed(client,"global",{limit:100}).then(result=>{
+      if(!active||!result.ok)return;
+      const seen=new Set<string>();
+      setRows(result.value.rows.filter(row=>{
+        if(seen.has(row.action_id))return false;
+        seen.add(row.action_id);
+        return !row.erased&&!row.reversal_action_id&&row.state==="confirmed"&&
+          (row.assurance==="verified_jarvis"||row.assurance==="provider_ack");
+      }).slice(0,3));
+    }).catch(()=>{});
+    return ()=>{active=false};
+  },[client,refresh]);
+  return rows.length?<div className="pad-x"><h2>Checked Work</h2>{rows.map(r=>
+    <button key={r.action_id} className="hg-line" onClick={()=>open(r.action_id)}>{r.exact_verb} · {r.actor_display} · {new Date(r.occurred_at).toLocaleDateString()}</button>)}</div>:null;
+}
 import PageHeader from "../shared/PageHeader";
 import SkeletonRows from "../shared/SkeletonRows";
 import { usePushDepth } from "../shared/pushNav";
@@ -335,9 +357,10 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
       )}
 
       {overview && client && tab === "agents" && (
+        <><RecentWork client={client} refresh={refreshKey} open={actionId=>setScreen({kind:"receipt",actionId})}/>
         <AgentsTab connections={overview.connections} aiOn={aiOn} adminOff={adminOff} canToggle={!!profile} onToggleAI={() => void toggleAI()}
           onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} onOpenRequest={openRequest} onOpenWork={openWork}
-          hub={hub} onOpenRoom={() => { if (hub) setScreen({ kind: "room" }); else showToast({ message: ROOM_WORDS.closed }); }} />
+          hub={hub} onOpenRoom={() => { if (hub) setScreen({ kind: "room" }); else showToast({ message: ROOM_WORDS.closed }); }} /></>
       )}
       {overview && client && tab === "review" && (
         <ReviewTab client={client} overview={overview} projectId={projectId} onPickProject={setProjectId} segment={segment} onSegment={setSegment} offline={offline} taskOptions={taskOptions}

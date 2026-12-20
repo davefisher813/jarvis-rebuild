@@ -1,6 +1,4 @@
-// HAiGEN palettes. Source: Dave's final picks export (edition "quiet-5", 2026-12-18, code BCABACCACABC), appearance.themes.
-// Twelve roles per palette and mode, in this order. Champagne is the default. The four palettes apply to every page in both modes.
-// Nothing here is derived: every hex below is copied from the export. Anything derived lives in tools/paletteCss.ts and says so.
+// Champagne Reserve approved by Dave, December 20, 2026. Other base themes retain quiet-5.
 export const PALETTE_IDS = ["champagne", "sage", "carbon", "glacier"] as const;
 export type PaletteId = (typeof PALETTE_IDS)[number];
 export const DEFAULT_PALETTE: PaletteId = "champagne";
@@ -15,8 +13,8 @@ const row = (v: readonly string[]): PaletteMode =>
 
 export const PALETTES: Record<PaletteId, { light: PaletteMode; dark: PaletteMode }> = {
   champagne: {
-    light: row(["F7F4EE", "FFFDF9", "211F1A", "635F57", "DDD8CC", "201F1B", "FFFDF9", "EFEAE0", "347D72", "506B9D", "AD6075", "805D20"]),
-    dark: row(["100F0E", "1E1C19", "F6F1E7", "C4BEB1", "3A362F", "F0E0C0", "241F16", "312E28", "70CBB9", "9FBCEE", "E2A0AF", "DDB976"]),
+    light: row(["F8F5EE", "FFFEFA", "251F1A", "655D53", "DDD5C6", "29231F", "FFFAF0", "F0EADF", "096953", "3854A0", "943C61", "805616"]),
+    dark: row(["141210", "211E1A", "FBF5E9", "CAC1B3", "423B32", "F2DBB0", "282117", "302B25", "74D8AF", "A9BDFF", "F2A0BA", "E7C17F"]),
   },
   sage: {
     light: row(["F8F7F3", "FEFDFA", "232520", "646861", "DEDFD9", "697960", "FFFFFF", "EFEFE9", "496D52", "485F8B", "875D38", "697960"]),

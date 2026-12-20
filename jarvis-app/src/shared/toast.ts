@@ -11,7 +11,7 @@
 // hand edit, lands on the same answer.
 import { onScreenChange } from "./screenChange";
 
-export interface ToastState { operationId?: string; message: string; actionLabel?: string; onAction?: () => void }
+export interface ToastState { error?: boolean; operationId?: string; message: string; actionLabel?: string; onAction?: () => void }
 type Sub = (t: ToastState | null) => void;
 
 let current: ToastState | null = null;
@@ -48,11 +48,11 @@ let held: { t: ToastState; deadline: number; at: number }[] = [];
 // two places that read the pair: an action is a label AND something to run.
 const hasAction = (t: ToastState | null): boolean => !!t?.actionLabel && !!t?.onAction;
 
-// HOW LONG A TOAST LIVES. A plain receipt is five seconds. A toast that carries an action (an Undo) is the app's whole answer
+// HOW LONG A TOAST LIVES. A plain receipt is six seconds. A toast that carries an action (an Undo) is the app's whole answer
 // to "reversible without a confirm", so its window is the longer one the Brain's filings already use (ai/brainMemory UNDO_MS,
 // 8 seconds; toast.test.ts holds the two equal): the Logging Standard asks for at least five seconds in which the Undo is genuinely usable, and the live audit of
 // 2026-10-19 could not tap the Transaction Added Undo in three tries inside five. A caller that names its own time keeps it.
-export const TOAST_MS = 5000;
+export const TOAST_MS = 6000;
 export const UNDO_TOAST_MS = 8000;
 
 export function showToast(t: ToastState, ms = hasAction(t) ? UNDO_TOAST_MS : TOAST_MS): void {
@@ -64,12 +64,13 @@ export function showToast(t: ToastState, ms = hasAction(t) ? UNDO_TOAST_MS : TOA
     held.push({ t: current, deadline: shownAt + shownMs, at: shownAt });
     if (held.length > HELD_MAX) held = held.slice(-HELD_MAX);
   }
+  if (!hasAction(t) && /^(?:couldn[’']t|cannot|failed|unable to|error\b)/i.test(t.message)) t = {...t,error:true};
   current = t;
   shownAt = Date.now();
   shownMs = ms;
   subs.forEach((s) => s(current));
   if (timer) clearTimeout(timer);
-  timer = setTimeout(hideToast, ms);
+  timer = t.error ? undefined : setTimeout(hideToast, ms);
 }
 /** A reversal from Handled retires its matching banner, never an unrelated Undo. */
 export function retireOperation(id: string): void {

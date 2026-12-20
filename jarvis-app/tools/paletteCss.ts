@@ -105,5 +105,28 @@ export function buildPaletteCss(): string {
    Dave's final picks, edition quiet-5, 2026-12-18. Default palette is Champagne (set on <html data-palette>). */`;
   const blocks: string[] = [];
   for (const id of PALETTE_IDS) for (const mode of ["light", "dark"] as const) blocks.push(modeBlock(id, mode));
-  return [head, ...blocks, CLASS_PATCHES].join("\n\n") + "\n";
+  return [head, ...blocks, CLASS_PATCHES, accentCss()].join("\n\n") + "\n";
+}
+
+import { accents, accentRoles, swatches } from "../src/appearance/accents";
+
+// A swatch retains its catalog hue. Text and small glyphs have a separate contrast-safe variant.
+export function accentCss(): string {
+  const rules: string[] = [];
+  for (const id of PALETTE_IDS) for (const mode of ["light","dark"] as const) {
+    for (const family of accents) {
+      const m = PALETTES[id][mode];
+      const values = swatches(id, mode, family);
+      rules.push(`html[data-theme="${mode}"][data-palette="${id}"][data-accents="${family}"] {`);
+      accentRoles.forEach((role,i) => {
+        const raw = values[i]!;
+        const grounds = [m.Canvas, m.Card, m["Quiet button"]];
+        let ink = raw;
+        for (let n=1; n<=20 && grounds.some(g => contrast(ink,g)<4.5); n++) ink=mix(raw,m.Ink,n/20);
+        rules.push(`  --tone-${role}: ${raw}; --tone-${role}-ink: ${ink};`);
+      });
+      rules.push("  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);","}");
+    }
+  }
+  return rules.join("\n") + "\n";
 }

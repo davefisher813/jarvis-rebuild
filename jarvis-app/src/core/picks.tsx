@@ -148,6 +148,10 @@ export function DecisionFirst({ decision, changes, more }: {
 
 /** The kit's sheet shell (the same scrim, card, handle and Done bar as shared/OptionsSheet), holding a pick instead of option rows. */
 export function CoreSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }): ReactNode {
+  useEffect(() => {
+    const row = document.activeElement;
+    return () => { if (row instanceof HTMLElement && row.isConnected) row.focus({preventScroll:true}); };
+  }, []);
   return createPortal(<div className="sheet-scrim" onClick={onClose}>
     <div className="card" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
       <div className="sheet-handle" />

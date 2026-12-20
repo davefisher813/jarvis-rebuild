@@ -43,6 +43,8 @@ export function isHealthSurface(f: string): boolean {
 
 // The state words, G5. Closed: a new one is a ruling, added here on purpose.
 export const STATE_WORDS = [
+  // Dave, haigen.system.20261220.1 #7. Proposed and booked times both carry text labels.
+  "BOOKED",
   "FIXED", "FOCUS", "PROTECTED", "FLEXIBLE", "PROPOSED", "LIVE", "COMPLETED",
   "KNOWN", "LEARNED", "WATCHING", "NEEDS CONFIRMATION", "FADING", "RULE",
   // 2026-09-16, when the gym's rows came onto the house anatomy (Dave: "it's
@@ -305,7 +307,7 @@ describe("ASTRA law 9: chat auto-capture is user-only and never makes a rule", (
 // G5: the state words are a closed set. A literal inside a .fact.st is one
 // of them or the law fails; a dynamic word comes through stateWord.ts when
 // that lands (Push B) and is checked there.
-describe("ASTRA law 5: a state word is one of the thirteen", () => {
+describe("ASTRA law 5: a state word is in the approved set", () => {
   it("every literal .fact.st is in the closed set", () => {
     const bad: string[] = [];
     for (const f of COMPONENTS) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import { useChat, useTasks, useUserId } from "../data/NotesProvider";
+import { useOptionalNotes, useChat, useTasks, useUserId } from "../data/NotesProvider";
 import { chatToolsOn, storeFor } from "../chat/tools/useChatTools";
 import { cardLines } from "../chat/tools/proposals";
 import { recordRows, undoRecord } from "../chat/record";
@@ -27,7 +27,8 @@ export interface HomeDoors {
   focus: () => void;
 }
 
-export default function QuietHome({ doors, name, date, now, time, events, search, event, problem, needs, briefing, away }: {
+export default function QuietHome({ openNote, doors, name, date, now, time, events, search, event, problem, needs, briefing, away }: {
+  openNote?: (id: string) => void;
   needs?: (limit:number)=>ReactNode; briefing?:ReactNode; away?:ReactNode;
   doors: HomeDoors; name?: string | null; date: string; now: Date; time: string; events: EventItem[];
   search?: () => void; profile?: () => void; event: (id: string) => void; problem?: ReactNode;
@@ -38,6 +39,18 @@ export default function QuietHome({ doors, name, date, now, time, events, search
   const store = owner ? storeFor(owner) : null;
   const enabled = chatToolsOn() && !!store;
   const [panel, setPanel] = useState<"menu" | "tools" | "brief" | null>(null);
+  const notes = useOptionalNotes();
+  const [pins,setPins] = useState<{id:string;title:string}[]>([]);
+  useEffect(() => {
+    let current = true;
+    if (panel === "menu" && notes && openNote) {
+      void notes.listNotes().then(items => {
+        if (current) setPins(items.filter(item => item.data.pinned).slice(0,3)
+          .map(item => ({id:item.id,title:String(item.data.title || "Pinned Note")})));
+      }).catch(() => { if (current) setPins([]); });
+    }
+    return () => { current = false; };
+  }, [notes, panel, openNote]);
   const [history, setHistory] = useState<ChatMessage[] | null>(null);
   const [error, failed] = useState(false);
   const [all, expand] = useState(false);
@@ -111,7 +124,7 @@ export default function QuietHome({ doors, name, date, now, time, events, search
       <section className="sect"><h2>Needs You</h2>
       {visible.length ? visible.map((item,index) => <section className="sect" key={item.id}>
         <div className="secthead"><span className="micro">Decision</span><span className="detail">{index === 0 && waiting.length > 1 && waiting.length + " Waiting"}</span></div>
-        <div className="approval">{cardLines(item.content).map((s,i) => <div key={i} className={i === 0 ? "micro" : i === 1 ? "merchant" : "detail"}>{s}</div>)}
+        <div className={index===0?"approval":"secondary-decision"}>{cardLines(item.content).map((s,i) => <div key={i} className={i === 0 ? "micro" : i === 1 ? "merchant" : "detail"}>{s}</div>)}
           <div className="note">Nothing changes until you approve in the conversation.</div>
           <div className="actions"><button className="action main" onClick={openChat}>Review</button>
             <button className="action" onClick={() => defer(ids => [...ids, item.id])}>Not now</button></div>
@@ -119,7 +132,7 @@ export default function QuietHome({ doors, name, date, now, time, events, search
       </section>) : waiting.length > 0 && <button className="quietbtn" onClick={() => defer([])}>Show Waiting Decisions</button>}
       {needs?.(3-visible.length)}
       </section>
-      <section className="sect"><h2>The Briefing</h2>
+      <section className="sect system-brief"><h2>The Briefing</h2>
       <div className="context"><b>Coming up: </b>{next ? <button onClick={() => event(upcoming[0]!.id)}>{next.title} at {clock(next.start)}.{leave && " Leave by " + clock(leave) + "."}</button> : "No more scheduled events today."}</div>
       {briefing}
       </section>
@@ -150,9 +163,11 @@ export default function QuietHome({ doors, name, date, now, time, events, search
         more={<button className="hg-steps-toggle" onClick={() => { close(); doors.full(); }}>See Full Day</button>} />
     </CoreSheet>}
     {panel === "menu" && <OptionsSheet title="Your space" onClose={close} rows={[
-      {key:"day",label:"Full Day",onClick:()=>{close();doors.full();}},
-      ...menuDestinations().map(d=>({key:d.key,label:d.label,onClick:()=>doors.visit(d.key)})),
-      {key:"more",label:"Settings",onClick:()=>doors.visit("more")},
+
+      ...menuDestinations().map(d=>({key:d.key,label:d.label,onClick:()=>{close();doors.visit(d.key);}})),
+      {key:"aihub",label:"AI Hub",onClick:()=>{close();doors.visit("aihub");}},
+      {key:"more",label:"Settings",onClick:()=>{close();doors.visit("more");}},
+      ...pins.map(p=>({key:"pin-"+p.id,label:p.title,onClick:()=>{close();openNote?.(p.id);}})),
     ]} />}
     {panel === "tools" && (enabled ? <ToolPanel store={store} close={close} agents={() => doors.visit("aihub")} history={()=>{
       close(); expand(true); document.getElementById("handled")?.scrollIntoView?.();

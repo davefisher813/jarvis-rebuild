@@ -44,7 +44,9 @@ export const TEXT_SCALE: Record<TextSize, number> = {
 // data-palette; styles/palettes.css (generated, tools/gen-palettes.mjs) restyles every neutral token. Champagne is the default.
 export type { PaletteId };
 
+import { readAccent, type Accent } from "./accents";
 export interface Appearance {
+  accents?: Accent;
   theme: Theme;
   textSize: TextSize;
   palette: PaletteId;
@@ -96,6 +98,7 @@ function readInitial(): Appearance {
             : DEFAULT_APPEARANCE.theme,
         textSize: readSize(parsed.textSize),
         palette: readPalette(parsed.palette),
+        ...(parsed.accents ? { accents: readAccent(parsed.accents) } : {}),
       };
     }
   } catch {
@@ -122,6 +125,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.dataset.theme = appearance.theme;
     root.dataset.palette = appearance.palette;
+    root.dataset.accents = readAccent(appearance.accents);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PALETTES[appearance.palette][appearance.theme].Canvas);
     // Both, on purpose: the custom property is what every font-size in the
     // stylesheets multiplies by (styles/jarvis-design-system.css), and the
@@ -145,6 +149,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     setTextSize: (textSize) => setAppearance((a) => ({ ...a, textSize })),
     setPalette: (palette) => setAppearance((a) => ({ ...a, palette })),
     applyAppearance: (patch) => setAppearance((a) => ({
+      ...a,
+      ...(patch.accents === undefined ? {} : { accents: readAccent(patch.accents) }),
       theme: patch.theme ?? a.theme,
       textSize: patch.textSize ?? a.textSize,
       palette: patch.palette === undefined ? a.palette : readPalette(patch.palette),

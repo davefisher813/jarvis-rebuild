@@ -1,3 +1,5 @@
+import TrainingDesk from "./TrainingDesk";
+import { useUserId } from "../data/NotesProvider";
 import { NAME_FIELD } from "../shared/nameField";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -810,6 +812,8 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   startSameAsLast?: boolean;
   startBackdate?: boolean;
 }) {
+  const owner=useUserId();
+  const [desk,setDesk]=useState(false);
   const svc = useGym();
   const ai = useAI();
   const schedule = useOptionalSchedule();
@@ -4062,6 +4066,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     );
   }
 
+  if (desk && owner) return <TrainingDesk key={owner} owner={owner} back={()=>setDesk(false)} />;
   return (
     <>
       <div className="screen ruled health-ruled">
@@ -4071,6 +4076,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
           {program && <button className="nav-action-text" onClick={() => openProgramSheet(program)}>Edit</button>}
         </div>
 
+        {owner && <div className="pad-x"><button className="btn btn-secondary" onClick={()=>setDesk(true)}>Coach and Client</button></div>}
         {/* GYM-F-14 (2026-09-05): a session parked with Back used to be
             invisible until the next refresh dragged the athlete back into it.
             It is one tap away instead, and says what is in it. */}

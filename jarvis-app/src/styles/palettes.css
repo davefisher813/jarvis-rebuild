@@ -3,17 +3,17 @@
 
 /* champagne light */
 html[data-theme="light"][data-palette="champagne"] {
-  --hg-canvas: #F7F4EE; --hg-card: #FFFDF9; --hg-ink: #211F1A; --hg-secondary: #635F57; --hg-border: #DDD8CC;
-  --hg-action: #201F1B; --hg-on-action: #FFFDF9; --hg-quiet: #EFEAE0;
-  --hg-training: #347D72; --hg-foundation: #506B9D; --hg-personal: #AD6075; --hg-signal: #805D20;
-  --hg-structure: #88847D; --hg-link: var(--hg-action); --hg-signal-text: var(--hg-signal);
+  --hg-canvas: #F8F5EE; --hg-card: #FFFEFA; --hg-ink: #251F1A; --hg-secondary: #655D53; --hg-border: #DDD5C6;
+  --hg-action: #29231F; --hg-on-action: #FFFAF0; --hg-quiet: #F0EADF;
+  --hg-training: #096953; --hg-foundation: #3854A0; --hg-personal: #943C61; --hg-signal: #805616;
+  --hg-structure: #8A837A; --hg-link: var(--hg-action); --hg-signal-text: var(--hg-signal);
   --bg: var(--hg-canvas); --surface-1: var(--hg-card); --surface-2: var(--hg-card); --surface-3: var(--hg-quiet); --well: var(--hg-quiet);
-  --chrome-bg: var(--hg-canvas); --chrome-hairline: var(--hg-border); --nav-bg: rgba(247,244,238,0.9); --glass-bg: rgba(255,253,249,0.78);
+  --chrome-bg: var(--hg-canvas); --chrome-hairline: var(--hg-border); --nav-bg: rgba(248,245,238,0.9); --glass-bg: rgba(255,254,250,0.78);
   --capsule-fill: var(--hg-quiet); --card-bd: transparent; --field-bd: var(--hg-border); --divider: var(--hg-border); --progress-track: var(--hg-border);
   --tx-1: var(--hg-ink); --tx-2: var(--hg-secondary); --tx-3: var(--hg-secondary); --tx-4: var(--hg-structure); --tx-quiet: var(--hg-secondary);
-  --sys-gray: var(--hg-secondary); --ctl-outline: var(--hg-structure); --check-bd: var(--hg-structure); --switch-off: #ADAAA3;
-  --press-1: rgba(33,31,26,0.05); --press-3: rgba(33,31,26,0.08); --press-5: rgba(33,31,26,0.13);
-  --skel: rgba(33,31,26,0.06); --skel-shim: rgba(33,31,26,0.12); --kicker-rule: rgba(33,31,26,0.2);
+  --sys-gray: var(--hg-secondary); --ctl-outline: var(--hg-structure); --check-bd: var(--hg-structure); --switch-off: #AFA9A1;
+  --press-1: rgba(37,31,26,0.05); --press-3: rgba(37,31,26,0.08); --press-5: rgba(37,31,26,0.13);
+  --skel: rgba(37,31,26,0.06); --skel-shim: rgba(37,31,26,0.12); --kicker-rule: rgba(37,31,26,0.2);
   --chip-fill: var(--hg-quiet); --chip-ring: var(--hg-border); --chip-hi: transparent;
   --check-fill: var(--hg-card); --check-hi: transparent; --sel-bg: var(--hg-ink); --sel-fg: var(--hg-canvas);
   --accent: var(--hg-action); --accent-fill: var(--hg-action); --accent-glyph: var(--hg-action); --accent-grad: linear-gradient(180deg, var(--hg-action), var(--hg-action));
@@ -24,17 +24,17 @@ html[data-theme="light"][data-palette="champagne"] {
 
 /* champagne dark */
 html[data-theme="dark"][data-palette="champagne"] {
-  --hg-canvas: #100F0E; --hg-card: #1E1C19; --hg-ink: #F6F1E7; --hg-secondary: #C4BEB1; --hg-border: #3A362F;
-  --hg-action: #F0E0C0; --hg-on-action: #241F16; --hg-quiet: #312E28;
-  --hg-training: #70CBB9; --hg-foundation: #9FBCEE; --hg-personal: #E2A0AF; --hg-signal: #DDB976;
-  --hg-structure: #7C7870; --hg-link: var(--hg-action); --hg-signal-text: var(--hg-signal);
+  --hg-canvas: #141210; --hg-card: #211E1A; --hg-ink: #FBF5E9; --hg-secondary: #CAC1B3; --hg-border: #423B32;
+  --hg-action: #F2DBB0; --hg-on-action: #282117; --hg-quiet: #302B25;
+  --hg-training: #74D8AF; --hg-foundation: #A9BDFF; --hg-personal: #F2A0BA; --hg-signal: #E7C17F;
+  --hg-structure: #817B72; --hg-link: var(--hg-action); --hg-signal-text: var(--hg-signal);
   --bg: var(--hg-canvas); --surface-1: var(--hg-card); --surface-2: var(--hg-card); --surface-3: var(--hg-quiet); --well: var(--hg-quiet);
-  --chrome-bg: var(--hg-card); --chrome-hairline: var(--hg-border); --nav-bg: rgba(16,15,14,0.78); --glass-bg: rgba(30,28,25,0.92);
+  --chrome-bg: var(--hg-card); --chrome-hairline: var(--hg-border); --nav-bg: rgba(20,18,16,0.78); --glass-bg: rgba(33,30,26,0.92);
   --capsule-fill: var(--hg-quiet); --card-bd: transparent; --field-bd: var(--hg-border); --divider: var(--hg-border); --progress-track: var(--hg-border);
   --tx-1: var(--hg-ink); --tx-2: var(--hg-secondary); --tx-3: var(--hg-secondary); --tx-4: var(--hg-structure); --tx-quiet: var(--hg-secondary);
-  --sys-gray: var(--hg-secondary); --ctl-outline: var(--hg-structure); --check-bd: var(--hg-structure); --switch-off: #6A6760;
-  --press-1: rgba(246,241,231,0.04); --press-3: rgba(246,241,231,0.06); --press-5: rgba(246,241,231,0.14);
-  --skel: rgba(246,241,231,0.06); --skel-shim: rgba(246,241,231,0.12); --kicker-rule: rgba(246,241,231,0.2);
+  --sys-gray: var(--hg-secondary); --ctl-outline: var(--hg-structure); --check-bd: var(--hg-structure); --switch-off: #6F6A62;
+  --press-1: rgba(251,245,233,0.04); --press-3: rgba(251,245,233,0.06); --press-5: rgba(251,245,233,0.14);
+  --skel: rgba(251,245,233,0.06); --skel-shim: rgba(251,245,233,0.12); --kicker-rule: rgba(251,245,233,0.2);
   --chip-fill: var(--hg-quiet); --chip-ring: var(--hg-border); --chip-hi: transparent;
   --check-fill: var(--hg-card); --check-hi: transparent; --sel-bg: var(--hg-ink); --sel-fg: var(--hg-canvas);
   --accent: var(--hg-action); --accent-fill: var(--hg-action); --accent-glyph: var(--hg-action); --accent-grad: linear-gradient(180deg, var(--hg-action), var(--hg-action));
@@ -183,5 +183,327 @@ html[data-theme="light"][data-palette] .pill-act:not(.pill-go) {
   background-image: none;
   background-color: var(--hg-quiet);
   box-shadow: inset 0 0 0 1px var(--hg-border);
+}
+
+
+html[data-theme="light"][data-palette="champagne"][data-accents="signature"] {
+  --tone-training: #096953; --tone-training-ink: #096953;
+  --tone-intelligence: #3854A0; --tone-intelligence-ink: #3854A0;
+  --tone-attention: #9F421D; --tone-attention-ink: #9F421D;
+  --tone-creative: #755094; --tone-creative-ink: #755094;
+  --tone-finance: #05677B; --tone-finance-ink: #05677B;
+  --tone-achievement: #895A0B; --tone-achievement-ink: #895A0B;
+  --tone-critical: #B02744; --tone-critical-ink: #B02744;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="champagne"][data-accents="botanical"] {
+  --tone-training: #568574; --tone-training-ink: #4C7162;
+  --tone-intelligence: #647FA5; --tone-intelligence-ink: #546782;
+  --tone-attention: #B87359; --tone-attention-ink: #8C5A46;
+  --tone-creative: #8978A5; --tone-creative-ink: #706282;
+  --tone-finance: #377D80; --tone-finance-ink: #346F71;
+  --tone-achievement: #A87720; --tone-achievement-ink: #87611F;
+  --tone-critical: #B0404B; --tone-critical-ink: #B0404B;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="champagne"][data-accents="riviera"] {
+  --tone-training: #07927C; --tone-training-ink: #0F7564;
+  --tone-intelligence: #3C69CA; --tone-intelligence-ink: #3B65C1;
+  --tone-attention: #DC6A42; --tone-attention-ink: #9C5034;
+  --tone-creative: #9A56B0; --tone-creative-ink: #8E51A1;
+  --tone-finance: #04799A; --tone-finance-ink: #07708D;
+  --tone-achievement: #B68318; --tone-achievement-ink: #836019;
+  --tone-critical: #C33553; --tone-critical-ink: #BB3450;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="champagne"][data-accents="orchard"] {
+  --tone-training: #7C8A3D; --tone-training-ink: #666F34;
+  --tone-intelligence: #615AAD; --tone-intelligence-ink: #615AAD;
+  --tone-attention: #BB6433; --tone-attention-ink: #9D562E;
+  --tone-creative: #B04F7D; --tone-creative-ink: #A24A73;
+  --tone-finance: #2A756D; --tone-finance-ink: #2A756D;
+  --tone-achievement: #A37B30; --tone-achievement-ink: #84642B;
+  --tone-critical: #B13939; --tone-critical-ink: #B13939;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="champagne"][data-accents="signature"] {
+  --tone-training: #74D8AF; --tone-training-ink: #74D8AF;
+  --tone-intelligence: #A9BDFF; --tone-intelligence-ink: #A9BDFF;
+  --tone-attention: #FFB390; --tone-attention-ink: #FFB390;
+  --tone-creative: #CEB0FA; --tone-creative-ink: #CEB0FA;
+  --tone-finance: #7CD6E9; --tone-finance-ink: #7CD6E9;
+  --tone-achievement: #F3CB76; --tone-achievement-ink: #F3CB76;
+  --tone-critical: #FF91A4; --tone-critical-ink: #FF91A4;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="champagne"][data-accents="botanical"] {
+  --tone-training: #87C5A7; --tone-training-ink: #87C5A7;
+  --tone-intelligence: #9EBDED; --tone-intelligence-ink: #9EBDED;
+  --tone-attention: #EBA78A; --tone-attention-ink: #EBA78A;
+  --tone-creative: #BDA6DF; --tone-creative-ink: #BDA6DF;
+  --tone-finance: #75C9C7; --tone-finance-ink: #75C9C7;
+  --tone-achievement: #EAC87B; --tone-achievement-ink: #EAC87B;
+  --tone-critical: #FF9399; --tone-critical-ink: #FF9399;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="champagne"][data-accents="riviera"] {
+  --tone-training: #55DAC0; --tone-training-ink: #55DAC0;
+  --tone-intelligence: #88ACFE; --tone-intelligence-ink: #88ACFE;
+  --tone-attention: #FDA479; --tone-attention-ink: #FDA479;
+  --tone-creative: #DC97F3; --tone-creative-ink: #DC97F3;
+  --tone-finance: #61D2EE; --tone-finance-ink: #61D2EE;
+  --tone-achievement: #F1C561; --tone-achievement-ink: #F1C561;
+  --tone-critical: #FF859F; --tone-critical-ink: #FF859F;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="champagne"][data-accents="orchard"] {
+  --tone-training: #B7C97C; --tone-training-ink: #B7C97C;
+  --tone-intelligence: #AFACFE; --tone-intelligence-ink: #AFACFE;
+  --tone-attention: #FBA379; --tone-attention-ink: #FBA379;
+  --tone-creative: #ED99C1; --tone-creative-ink: #ED99C1;
+  --tone-finance: #73C4B7; --tone-finance-ink: #73C4B7;
+  --tone-achievement: #EACA84; --tone-achievement-ink: #EACA84;
+  --tone-critical: #FF9188; --tone-critical-ink: #FF9188;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="sage"][data-accents="signature"] {
+  --tone-training: #295C42; --tone-training-ink: #295C42;
+  --tone-intelligence: #3D5681; --tone-intelligence-ink: #3D5681;
+  --tone-attention: #95441D; --tone-attention-ink: #95441D;
+  --tone-creative: #79486B; --tone-creative-ink: #79486B;
+  --tone-finance: #0B6061; --tone-finance-ink: #0B6061;
+  --tone-achievement: #775613; --tone-achievement-ink: #775613;
+  --tone-critical: #A02F46; --tone-critical-ink: #A02F46;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="sage"][data-accents="botanical"] {
+  --tone-training: #427959; --tone-training-ink: #407556;
+  --tone-intelligence: #4F7294; --tone-intelligence-ink: #4D6E8E;
+  --tone-attention: #AD6045; --tone-attention-ink: #9F5A41;
+  --tone-creative: #846598; --tone-creative-ink: #7A5F8C;
+  --tone-finance: #237777; --tone-finance-ink: #237777;
+  --tone-achievement: #966819; --tone-achievement-ink: #8B611A;
+  --tone-critical: #AB4047; --tone-critical-ink: #AB4047;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="sage"][data-accents="riviera"] {
+  --tone-training: #098F78; --tone-training-ink: #0E7A66;
+  --tone-intelligence: #3B69C5; --tone-intelligence-ink: #3B69C5;
+  --tone-attention: #D86841; --tone-attention-ink: #A25437;
+  --tone-creative: #9856AE; --tone-creative-ink: #8C51A0;
+  --tone-finance: #057997; --tone-finance-ink: #077591;
+  --tone-achievement: #B28017; --tone-achievement-ink: #87651A;
+  --tone-critical: #C13652; --tone-critical-ink: #C13652;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="sage"][data-accents="orchard"] {
+  --tone-training: #76883D; --tone-training-ink: #616F36;
+  --tone-intelligence: #5E5BAA; --tone-intelligence-ink: #5E5BAA;
+  --tone-attention: #B96333; --tone-attention-ink: #9B572F;
+  --tone-creative: #AC4F7D; --tone-creative-ink: #A54D78;
+  --tone-finance: #28746D; --tone-finance-ink: #28746D;
+  --tone-achievement: #A1782E; --tone-achievement-ink: #88672B;
+  --tone-critical: #B03939; --tone-critical-ink: #B03939;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="sage"][data-accents="signature"] {
+  --tone-training: #A3D6A3; --tone-training-ink: #A3D6A3;
+  --tone-intelligence: #A2C5F2; --tone-intelligence-ink: #A2C5F2;
+  --tone-attention: #FFAD82; --tone-attention-ink: #FFAD82;
+  --tone-creative: #E9AADB; --tone-creative-ink: #E9AADB;
+  --tone-finance: #7CDACB; --tone-finance-ink: #7CDACB;
+  --tone-achievement: #EACA84; --tone-achievement-ink: #EACA84;
+  --tone-critical: #FF91A0; --tone-critical-ink: #FF91A0;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="sage"][data-accents="botanical"] {
+  --tone-training: #93D4A4; --tone-training-ink: #93D4A4;
+  --tone-intelligence: #99BFDF; --tone-intelligence-ink: #99BFDF;
+  --tone-attention: #F7AC87; --tone-attention-ink: #F7AC87;
+  --tone-creative: #C6A5D8; --tone-creative-ink: #C6A5D8;
+  --tone-finance: #76CBC4; --tone-finance-ink: #76CBC4;
+  --tone-achievement: #EBC673; --tone-achievement-ink: #EBC673;
+  --tone-critical: #FF9997; --tone-critical-ink: #FF9997;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="sage"][data-accents="riviera"] {
+  --tone-training: #5ADBBE; --tone-training-ink: #5ADBBE;
+  --tone-intelligence: #89AEFB; --tone-intelligence-ink: #89AEFB;
+  --tone-attention: #FEA57A; --tone-attention-ink: #FEA57A;
+  --tone-creative: #DC98F1; --tone-creative-ink: #DC98F1;
+  --tone-finance: #62D2EB; --tone-finance-ink: #62D2EB;
+  --tone-achievement: #F1C562; --tone-achievement-ink: #F1C562;
+  --tone-critical: #FF879E; --tone-critical-ink: #FF879E;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="sage"][data-accents="orchard"] {
+  --tone-training: #B5CB7E; --tone-training-ink: #B5CB7E;
+  --tone-intelligence: #AEADFB; --tone-intelligence-ink: #AEADFB;
+  --tone-attention: #FBA479; --tone-attention-ink: #FBA479;
+  --tone-creative: #EB9AC2; --tone-creative-ink: #EB9AC2;
+  --tone-finance: #73C5B8; --tone-finance-ink: #73C5B8;
+  --tone-achievement: #EAC982; --tone-achievement-ink: #EAC982;
+  --tone-critical: #FF9289; --tone-critical-ink: #FF9289;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="carbon"][data-accents="signature"] {
+  --tone-training: #006458; --tone-training-ink: #006458;
+  --tone-intelligence: #304DC2; --tone-intelligence-ink: #304DC2;
+  --tone-attention: #A73711; --tone-attention-ink: #A73711;
+  --tone-creative: #7138AD; --tone-creative-ink: #7138AD;
+  --tone-finance: #005E83; --tone-finance-ink: #005E83;
+  --tone-achievement: #805500; --tone-achievement-ink: #805500;
+  --tone-critical: #B01647; --tone-critical-ink: #B01647;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="carbon"][data-accents="botanical"] {
+  --tone-training: #277755; --tone-training-ink: #277755;
+  --tone-intelligence: #3C64C2; --tone-intelligence-ink: #3C64C2;
+  --tone-attention: #C45A36; --tone-attention-ink: #A94F30;
+  --tone-creative: #7649BB; --tone-creative-ink: #7649BB;
+  --tone-finance: #007F89; --tone-finance-ink: #02747D;
+  --tone-achievement: #97620A; --tone-achievement-ink: #905E0A;
+  --tone-critical: #BD344B; --tone-critical-ink: #BD344B;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="carbon"][data-accents="riviera"] {
+  --tone-training: #00937D; --tone-training-ink: #047262;
+  --tone-intelligence: #3867CD; --tone-intelligence-ink: #3663C4;
+  --tone-attention: #DF6940; --tone-attention-ink: #A14E32;
+  --tone-creative: #9B53B1; --tone-creative-ink: #8D4CA1;
+  --tone-finance: #00799C; --tone-finance-ink: #026F8E;
+  --tone-achievement: #B78417; --tone-achievement-ink: #856115;
+  --tone-critical: #C53454; --tone-critical-ink: #BC3251;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="carbon"][data-accents="orchard"] {
+  --tone-training: #7F8A38; --tone-training-ink: #636C2E;
+  --tone-intelligence: #6157AE; --tone-intelligence-ink: #6157AE;
+  --tone-attention: #BB6330; --tone-attention-ink: #99522A;
+  --tone-creative: #B34B79; --tone-creative-ink: #A3456F;
+  --tone-finance: #29746B; --tone-finance-ink: #29746B;
+  --tone-achievement: #A37B31; --tone-achievement-ink: #7E6029;
+  --tone-critical: #B13837; --tone-critical-ink: #B13837;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="carbon"][data-accents="signature"] {
+  --tone-training: #4EE8C3; --tone-training-ink: #4EE8C3;
+  --tone-intelligence: #96B7FF; --tone-intelligence-ink: #96B7FF;
+  --tone-attention: #FF9469; --tone-attention-ink: #FF9469;
+  --tone-creative: #CF92FF; --tone-creative-ink: #CF92FF;
+  --tone-finance: #54DAFF; --tone-finance-ink: #54DAFF;
+  --tone-achievement: #F9CA66; --tone-achievement-ink: #F9CA66;
+  --tone-critical: #FF7797; --tone-critical-ink: #FF7797;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="carbon"][data-accents="botanical"] {
+  --tone-training: #66DB9C; --tone-training-ink: #66DB9C;
+  --tone-intelligence: #90B2FF; --tone-intelligence-ink: #90B2FF;
+  --tone-attention: #FF956F; --tone-attention-ink: #FF956F;
+  --tone-creative: #C1A0FF; --tone-creative-ink: #C1A0FF;
+  --tone-finance: #56D7DC; --tone-finance-ink: #56D7DC;
+  --tone-achievement: #F7C45D; --tone-achievement-ink: #F7C45D;
+  --tone-critical: #FF869F; --tone-critical-ink: #FF869F;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="carbon"][data-accents="riviera"] {
+  --tone-training: #51DCC2; --tone-training-ink: #51DCC2;
+  --tone-intelligence: #86ABFF; --tone-intelligence-ink: #86ABFF;
+  --tone-attention: #FFA478; --tone-attention-ink: #FFA478;
+  --tone-creative: #DF96F5; --tone-creative-ink: #DF96F5;
+  --tone-finance: #5FD3F1; --tone-finance-ink: #5FD3F1;
+  --tone-achievement: #F2C55F; --tone-achievement-ink: #F2C55F;
+  --tone-critical: #FF849F; --tone-critical-ink: #FF849F;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="carbon"][data-accents="orchard"] {
+  --tone-training: #BBC978; --tone-training-ink: #BBC978;
+  --tone-intelligence: #B1AAFF; --tone-intelligence-ink: #B1AAFF;
+  --tone-attention: #FCA377; --tone-attention-ink: #FCA377;
+  --tone-creative: #F198BE; --tone-creative-ink: #F198BE;
+  --tone-finance: #73C4B6; --tone-finance-ink: #73C4B6;
+  --tone-achievement: #EACA85; --tone-achievement-ink: #EACA85;
+  --tone-critical: #FF9187; --tone-critical-ink: #FF9187;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="glacier"][data-accents="signature"] {
+  --tone-training: #005957; --tone-training-ink: #005957;
+  --tone-intelligence: #203F96; --tone-intelligence-ink: #203F96;
+  --tone-attention: #913717; --tone-attention-ink: #913717;
+  --tone-creative: #573D93; --tone-creative-ink: #573D93;
+  --tone-finance: #005078; --tone-finance-ink: #005078;
+  --tone-achievement: #704900; --tone-achievement-ink: #704900;
+  --tone-critical: #99133D; --tone-critical-ink: #99133D;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="glacier"][data-accents="botanical"] {
+  --tone-training: #208270; --tone-training-ink: #1D7367;
+  --tone-intelligence: #3668A8; --tone-intelligence-ink: #3668A8;
+  --tone-attention: #BB614C; --tone-attention-ink: #985447;
+  --tone-creative: #735EAE; --tone-creative-ink: #735EAE;
+  --tone-finance: #127899; --tone-finance-ink: #116F8F;
+  --tone-achievement: #986316; --tone-achievement-ink: #916017;
+  --tone-critical: #B43B61; --tone-critical-ink: #B43B61;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="glacier"][data-accents="riviera"] {
+  --tone-training: #03917C; --tone-training-ink: #05756A;
+  --tone-intelligence: #3867C9; --tone-intelligence-ink: #3663C2;
+  --tone-attention: #DB6841; --tone-attention-ink: #9D523D;
+  --tone-creative: #9754B1; --tone-creative-ink: #894FA4;
+  --tone-finance: #02799C; --tone-finance-ink: #037092;
+  --tone-achievement: #B48117; --tone-achievement-ink: #82641F;
+  --tone-critical: #C33555; --tone-critical-ink: #BA3453;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="light"][data-palette="glacier"][data-accents="orchard"] {
+  --tone-training: #76893E; --tone-training-ink: #5C6F3B;
+  --tone-intelligence: #5D59AD; --tone-intelligence-ink: #5D59AD;
+  --tone-attention: #BB6333; --tone-attention-ink: #985633;
+  --tone-creative: #AD4D7E; --tone-creative-ink: #A54B7A;
+  --tone-finance: #277470; --tone-finance-ink: #277470;
+  --tone-achievement: #A2792E; --tone-achievement-ink: #7D632F;
+  --tone-critical: #B1383B; --tone-critical-ink: #B1383B;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="glacier"][data-accents="signature"] {
+  --tone-training: #56E4D8; --tone-training-ink: #56E4D8;
+  --tone-intelligence: #9CBFFF; --tone-intelligence-ink: #9CBFFF;
+  --tone-attention: #FFA781; --tone-attention-ink: #FFA781;
+  --tone-creative: #C6ACFF; --tone-creative-ink: #C6ACFF;
+  --tone-finance: #6DDCFF; --tone-finance-ink: #6DDCFF;
+  --tone-achievement: #FFD079; --tone-achievement-ink: #FFD079;
+  --tone-critical: #FF92AD; --tone-critical-ink: #FF92AD;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="glacier"][data-accents="botanical"] {
+  --tone-training: #70D7BB; --tone-training-ink: #70D7BB;
+  --tone-intelligence: #86BEFF; --tone-intelligence-ink: #86BEFF;
+  --tone-attention: #FAA88F; --tone-attention-ink: #FAA88F;
+  --tone-creative: #BAA6FF; --tone-creative-ink: #BAA6FF;
+  --tone-finance: #6ED6EE; --tone-finance-ink: #6ED6EE;
+  --tone-achievement: #F2C366; --tone-achievement-ink: #F2C366;
+  --tone-critical: #FF95B1; --tone-critical-ink: #FF95B1;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="glacier"][data-accents="riviera"] {
+  --tone-training: #54DCC1; --tone-training-ink: #54DCC1;
+  --tone-intelligence: #86ADFF; --tone-intelligence-ink: #86ADFF;
+  --tone-attention: #FFA47A; --tone-attention-ink: #FFA47A;
+  --tone-creative: #DB98F6; --tone-creative-ink: #DB98F6;
+  --tone-finance: #61D3F1; --tone-finance-ink: #61D3F1;
+  --tone-achievement: #F2C560; --tone-achievement-ink: #F2C560;
+  --tone-critical: #FF86A1; --tone-critical-ink: #FE8CA6;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
+}
+html[data-theme="dark"][data-palette="glacier"][data-accents="orchard"] {
+  --tone-training: #B4CA7F; --tone-training-ink: #B4CA7F;
+  --tone-intelligence: #ADACFF; --tone-intelligence-ink: #ADACFF;
+  --tone-attention: #FCA479; --tone-attention-ink: #FCA479;
+  --tone-creative: #EC99C5; --tone-creative-ink: #EC99C5;
+  --tone-finance: #73C6BC; --tone-finance-ink: #73C6BC;
+  --tone-achievement: #EBC982; --tone-achievement-ink: #EBC982;
+  --tone-critical: #FF918B; --tone-critical-ink: #FF918B;
+  --hg-training: var(--tone-training-ink); --hg-foundation: var(--tone-intelligence-ink); --hg-personal: var(--tone-creative-ink);
 }
 

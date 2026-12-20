@@ -1,0 +1,484 @@
+{
+  "edition": "haigen.system.20261220.1-color",
+  "source": "private catalog revision 55",
+  "date": "2026-12-20T07:09:38.363Z",
+  "complete": true,
+  "code": "CABCCBBBBABABBBAABABABAABBABABABABAABB",
+  "originalEight": {
+    "answer": "CABCCBBB"
+  },
+  "picks": {
+    "rows": "C",
+    "counts": "A",
+    "bar": "B",
+    "total": "C",
+    "sub": "C",
+    "insights": "B",
+    "planner": "B",
+    "full": "B",
+    "toast": "B",
+    "shortcuts": "A",
+    "step": "B",
+    "band": "A",
+    "compound": "B",
+    "block": "B",
+    "stall": "B",
+    "depth": "A",
+    "menu": "A",
+    "detail": "B",
+    "search": "A",
+    "brief": "B",
+    "resume": "A",
+    "conflict": "B",
+    "hub": "A",
+    "queue": "A",
+    "prep": "B",
+    "build": "B",
+    "import": "A",
+    "publish": "B",
+    "floor": "A",
+    "signup": "B",
+    "start": "A",
+    "entry": "B",
+    "alternate": "A",
+    "lesson": "B",
+    "log": "A",
+    "progress": "A",
+    "share": "B",
+    "expression": "B"
+  },
+  "notes": {
+    "counts": "Smaller scorecsrds",
+    "step": "Is both possible",
+    "stall": "Change 3 picks styling",
+    "depth": "Using briefing section stlyking from b"
+  },
+  "at": 15,
+  "answers": [
+    {
+      "position": 1,
+      "id": "rows",
+      "title": "Section rows",
+      "selected": {
+        "letter": "C",
+        "name": "Bold, no arrows",
+        "spec": "15px / 600. Use a pressed fill for feedback."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 2,
+      "id": "counts",
+      "title": "Area counts",
+      "selected": {
+        "letter": "A",
+        "name": "Count tiles",
+        "spec": "Three equal cells. 8px gap. 22px values above 13px labels."
+      },
+      "adjustment": "Smaller scorecsrds"
+    },
+    {
+      "position": 3,
+      "id": "bar",
+      "title": "Area title",
+      "selected": {
+        "letter": "B",
+        "name": "Big title only",
+        "spec": "Keep the Back label and tools. One 30px title below."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 4,
+      "id": "total",
+      "title": "Money total",
+      "selected": {
+        "letter": "C",
+        "name": "Opening sentence",
+        "spec": "17px opening with a bold amount. Always identify the basis."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 5,
+      "id": "sub",
+      "title": "One level in",
+      "selected": {
+        "letter": "C",
+        "name": "Stack and lines",
+        "spec": "Large name and lead. Use hairlines for rows and reserve fills for the active value."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 6,
+      "id": "insights",
+      "title": "Health insights",
+      "selected": {
+        "letter": "B",
+        "name": "Stack",
+        "spec": "Lead with one factual comparison, then the same bars and the dated records. Show gaps for missing days."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 7,
+      "id": "planner",
+      "title": "Planner frame",
+      "selected": {
+        "letter": "B",
+        "name": "No box",
+        "spec": "On canvas, with a section heading. Proposed and booked times always carry text labels."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 8,
+      "id": "full",
+      "title": "Full Day",
+      "selected": {
+        "letter": "B",
+        "name": "Stack",
+        "spec": "One need, briefing and handled groups with inline tools. Preserve the exact live TV guide and its scroll setting."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 9,
+      "id": "toast",
+      "title": "Feedback over a sheet",
+      "selected": {
+        "letter": "B",
+        "name": "Always above",
+        "spec": "Anchor feedback to the top visible sheet, 8px below its title. Success for 6 seconds. Keep errors until resolved. Transfer unexpired Undo on dismiss."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 10,
+      "id": "shortcuts",
+      "title": "Exact chat commands",
+      "selected": {
+        "letter": "A",
+        "name": "Use the existing freedom",
+        "spec": "Move and complete exact personal inbox matches without an extra tap only under Free. Delete always opens review."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 11,
+      "id": "step",
+      "title": "When to suggest a step",
+      "selected": {
+        "letter": "B",
+        "name": "Two sessions",
+        "spec": "Require two consecutive qualifying logs at the same load and range. A changed plan restarts the comparison."
+      },
+      "adjustment": "Is both possible"
+    },
+    {
+      "position": 12,
+      "id": "band",
+      "title": "Weekly volume reference",
+      "selected": {
+        "letter": "A",
+        "name": "10 to 14",
+        "spec": "Show the coach a 10–14 working-set band per muscle and week. No automatic changes."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 13,
+      "id": "compound",
+      "title": "What counts as compound?",
+      "selected": {
+        "letter": "B",
+        "name": "Library plus override",
+        "spec": "Suggest Compound for multi-joint library lifts. Coach overrides win. Unknown movements stay unclassified. Log the definition version."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 14,
+      "id": "block",
+      "title": "Lighter weeks",
+      "selected": {
+        "letter": "B",
+        "name": "Block outline",
+        "spec": "After five accumulation sessions, mark the next as a proposed lighter session. Coach confirms. A manual flag wins."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 15,
+      "id": "stall",
+      "title": "Second missed target",
+      "selected": {
+        "letter": "B",
+        "name": "Review together",
+        "spec": "Show the two logs and three choices. Repeat, edit target or review range. No preselected change. Skipped sessions never count."
+      },
+      "adjustment": "Change 3 picks styling"
+    },
+    {
+      "position": 16,
+      "id": "depth",
+      "title": "What catches your eye first?",
+      "selected": {
+        "letter": "A",
+        "name": "Single spotlight",
+        "spec": "One dark focus band per page. Use action fill and on-action text, 16px padding and 16px radius. All other groups stay on canvas. Invert the button in the band."
+      },
+      "adjustment": "Using briefing section stlyking from b"
+    },
+    {
+      "position": 17,
+      "id": "menu",
+      "title": "What should the menu put within reach?",
+      "selected": {
+        "letter": "A",
+        "name": "Fixed places",
+        "spec": "Open one sheet. Life, Schedule, Brain, Email, Money, AI Hub, Settings, then up to three pinned records. A destination closes the sheet. No nested menus."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 18,
+      "id": "detail",
+      "title": "What happens when you open a record?",
+      "selected": {
+        "letter": "B",
+        "name": "One reading sheet",
+        "spec": "Open the full record in one sheet at 76% of the viewport. Related records replace its content with a one-tap return. Close always returns to the original row."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 19,
+      "id": "search",
+      "title": "How do you find something without remembering its home?",
+      "selected": {
+        "letter": "A",
+        "name": "Examples on focus",
+        "spec": "On empty focus show three prompts for this workspace. A tap fills a draft. Typing replaces prompts with matches. Never send on a suggestion tap."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 20,
+      "id": "brief",
+      "title": "How should related work come together?",
+      "selected": {
+        "letter": "B",
+        "name": "One working brief",
+        "spec": "On request show one dated sentence, next unresolved fact and up to 3 linked sources. Use stable record IDs. A changed source invalidates the sentence. No copied records."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 21,
+      "id": "resume",
+      "title": "How should HAiGEN resume interrupted work?",
+      "selected": {
+        "letter": "A",
+        "name": "Next unfinished step",
+        "spec": "When returning to the same job, show its last verified result and next step above the saved two-line draft. Resume reads current sources before continuing. Never replay a write."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 22,
+      "id": "conflict",
+      "title": "How should HAiGEN surface a contradiction?",
+      "selected": {
+        "letter": "B",
+        "name": "Compare the evidence",
+        "spec": "Place the two most relevant dated excerpts in source order, newest first. Mark a direct ruling separately. Show consequences, then Answer. More sources expand in place. Never overwrite a ruling."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 23,
+      "id": "hub",
+      "title": "What should the curious see first in AI Hub?",
+      "selected": {
+        "letter": "A",
+        "name": "Outcomes",
+        "spec": "Show the last three verified jobs first, then Waiting For, Room and permissions by freedom. Each job opens its source, owner and receipt. No success without a check."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 24,
+      "id": "queue",
+      "title": "Your coaching day",
+      "selected": {
+        "letter": "A",
+        "name": "Next client first",
+        "spec": "Put the next scheduled session above a stable alphabetical roster. One week line per person. Flag a required decision once."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 25,
+      "id": "prep",
+      "title": "The minute before a session",
+      "selected": {
+        "letter": "B",
+        "name": "Change brief",
+        "spec": "Add one factual change above the same columns. Open its source inline. Hide when there is no comparable signed pair."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 26,
+      "id": "build",
+      "title": "Fastest way to program",
+      "selected": {
+        "letter": "B",
+        "name": "Describe and refine",
+        "spec": "Speak or type the plan. Extract days, blocks, sets, reps and rest into an editable draft. Highlight missing units and ambiguous names. Never invent targets."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 27,
+      "id": "import",
+      "title": "Fix a program sheet",
+      "selected": {
+        "letter": "A",
+        "name": "Resolve as a group",
+        "spec": "Collect identical unresolved labels with matching units. Show affected rows before applying. Review every parsed day before Save Draft."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 28,
+      "id": "publish",
+      "title": "Last check before sending",
+      "selected": {
+        "letter": "B",
+        "name": "Changes first",
+        "spec": "Lead with added, changed and removed items, then the whole week. Show recipient, effective date and Send. Active sessions retain the prior plan."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 29,
+      "id": "floor",
+      "title": "Coach a session in person",
+      "selected": {
+        "letter": "A",
+        "name": "Coach drafts",
+        "spec": "With live-session permission, coach taps or dictates actuals to an unsigned shared draft. Show author per entry. Client reviews and signs. No impersonation."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 30,
+      "id": "signup",
+      "title": "Explain the sharing agreement",
+      "selected": {
+        "letter": "B",
+        "name": "Preview and fields",
+        "spec": "Start with the sample coach screen. Show included and private fields directly beneath it, then consent. The log stays usable privately if declined."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 31,
+      "id": "start",
+      "title": "Arrive at the gym",
+      "selected": {
+        "letter": "A",
+        "name": "Start immediately",
+        "spec": "One Start or Resume button for the next session. Show time, equipment and first movement. Week opens in place."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 32,
+      "id": "entry",
+      "title": "Change a prefilled set",
+      "selected": {
+        "letter": "B",
+        "name": "Nudge or type",
+        "spec": "Put minus and plus beside each value. Step by the smallest configured load and one rep. Tap the value for exact entry. Never log a nudge."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 33,
+      "id": "alternate",
+      "title": "Equipment is taken",
+      "selected": {
+        "letter": "A",
+        "name": "Coach alternatives",
+        "spec": "Show up to three coach-approved substitutes first. Show the original and replacement together. Other choices stay available as actuals."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 34,
+      "id": "lesson",
+      "title": "Learn a movement",
+      "selected": {
+        "letter": "B",
+        "name": "Cue first",
+        "spec": "Show the coach’s one-line cue and a small demo. Tap to enlarge with transcript. Same exercise history and gold best below."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 35,
+      "id": "log",
+      "title": "Finish and sign",
+      "selected": {
+        "letter": "A",
+        "name": "Differences first",
+        "spec": "Above the complete side-by-side set strips, show one linked difference summary. Review, sign and date. Never infer missing work."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 36,
+      "id": "progress",
+      "title": "Read progress",
+      "selected": {
+        "letter": "A",
+        "name": "Lift first",
+        "spec": "Start with the most recent lift and matching rep count, then an eight-week chart. All history and source logs one tap away."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 37,
+      "id": "share",
+      "title": "A reusable training artifact",
+      "selected": {
+        "letter": "B",
+        "name": "Clean template",
+        "spec": "Start with a reusable plan copy without identities, logs, notes, media or dates. Preview before saving privately. Sharing later always needs a named audience and approval."
+      },
+      "adjustment": ""
+    },
+    {
+      "position": 38,
+      "id": "expression",
+      "title": "How much color should HAiGEN use?",
+      "selected": {
+        "letter": "B",
+        "name": "Balanced",
+        "spec": "Add a 12% area tint to the lead and 8% to supporting groups. Keep everyday rows on the canvas."
+      },
+      "adjustment": ""
+    }
+  ],
+  "interpretations": {
+    "counts": "Compact count tiles with 18px values, 12px labels, 8px padding and 6px gaps.",
+    "step": "Two qualifying sessions by default. The coach can select one or two per lift. A suggestion stays editable.",
+    "stall": "Show Repeat, Edit target and Review rep range as separate full-width actions with no preselection.",
+    "depth": "Keep A’s single spotlight and give The Briefing B’s tonal surface. Use 6% ink in light and 8% in dark."
+  },
+  "permissionsGranted": false
+}

@@ -925,7 +925,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       <section className="core-hero">
         <div className="core-micro">Your Money</div>
         <h1 className="core-title">Money</h1>
-        <p className="core-lead">{moneyLead(brief)}</p>
+        <p className="core-lead money-intro">{accounts.length > 0 && <>Your account balance is <strong>{formatMoney(totalBalance(accounts))}</strong>. </>}{moneyLead(brief)}</p>
       </section>
       {brief.length > 0 && (
         <section className="core-sect">

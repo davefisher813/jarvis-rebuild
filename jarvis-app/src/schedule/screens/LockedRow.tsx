@@ -170,6 +170,7 @@ export default function LockedRow({
           )}
           <div className="sched-body">
             <div className="sched-title sched-lock-title">
+              <span className="fact st gray">Booked</span>
               {!holds && <LockGlyph className="ic lock-ic" />}
               <span className="sched-t">{label}</span>
             </div>
