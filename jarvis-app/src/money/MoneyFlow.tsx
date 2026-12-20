@@ -3,7 +3,7 @@ import PageHeader from "../shared/PageHeader";
 import LoadFailed from "../shared/LoadFailed";
 import { moneyBrief, moneyLead } from "../today/moneyBrief";
 import type { BriefRow } from "../today/stackLife";
-import { CoreLine } from "../core/CorePage";
+import { CoreLine, CoreSection, CoreDoor } from "../core/CorePage";
 import { useMoney, useTasks, useProfile, useCategories, useOptionalGoals, useTracker, useOptionalLedger } from "../data/NotesProvider";
 import { effectiveKind } from "../categories/kinds";
 import { ACCOUNT_META, ACCOUNT_KINDS, ENTITY_ACCOUNT, MINUS, formatMoney, kindRestated, listHasCents, totalBalance, isLiability, signedBalance, type Account, type AccountData, type AccountKind } from "./types";
@@ -49,7 +49,6 @@ import RowCtxAction from "../shared/RowCtxAction";
 
 const CHEV = <div className="chev" />;
 const PLUS = <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>;
-const WALLET = <WalletGlyph />;
 const REPEAT = <RepeatGlyph />;
 // HOW MANY FIGURES THE TOTAL BALANCE CAN HAVE AT EACH SIZE (ruled.css, "THE TOTAL IS THE HEADLINE OF ITS OWN CARD"). A figure is the
 // dollar sign, a minus or a digit; the commas and the point are narrow and not counted. Measured in a browser at 390 and 360 wide,
@@ -899,38 +898,23 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // with no accounts yet is precisely where someone arrives to import a
   // month of transactions, and hiding the way in until they have typed a
   // balance would be the wrong way round.
+  // The stack's form (the remodel, Alfred 19 Dec relaying Dave: "The inside pages get the remodel for real"): the Tracker is a line
+  // under its own head, its net the line's state and its words the one grey; a month with nothing tracked says nothing.
   const trackerRow = (
-    <div className="pad-x"><div className="card list-card-ruled">
-      <div className="row money-tracker-row" {...pressable(() => setTracker(true))}>
-        <div className="row-grow">
-          <div className="conn-name">Tracker</div>
-          {/* The net is the row's one key colour, green when more came in
-              than went out and the system red when more went out (over the
-              limit, §AM), ahead of the row's one grey; a month with nothing
-              tracked says nothing. Zero exactly is a number with no state,
-              white. The period is the tracker's own: its dashboard opens on
-              this month, and the fact is kept short so it never ellipsizes
-              beside the door's words at type scale 1.4. */}
-          <div className="facts">
-            {monthNet != null && monthNet > 0 && (
-              <span className="fact good">{lineCase(`${fmtCents(monthNet)} more in`)}</span>
-            )}
-            {/* More out than in is not late and not destructive, so it is not red (2026-10-05, round 2, D4): a number with no
-                state is white, the amount alone, its words the line's one grey. */}
-            {monthNet != null && monthNet < 0 && (
-              <span className="fact"><b>{fmtCents(Math.abs(monthNet))}</b> More Out</span>
-            )}
-            {monthNet === 0 && <span className="fact"><b>Even This Month</b></span>}
-            <span className="fact">Spending, Budgets and Subscriptions</span>
-          </div>
-        </div>
-        {CHEV}
-      </div>
-    </div></div>
+    <CoreSection title="Where It Went">
+      <CoreLine title="Tracker" onOpen={() => setTracker(true)}
+        tone={monthNet != null && monthNet > 0 ? "good" : undefined}
+        facts={[
+          monthNet != null && monthNet > 0 && lineCase(`${fmtCents(monthNet)} more in`),
+          monthNet != null && monthNet < 0 && `${fmtCents(Math.abs(monthNet))} More Out`,
+          monthNet === 0 && "Even This Month",
+          "Spending, Budgets and Subscriptions",
+        ]} />
+    </CoreSection>
   );
 
   return (
-    <div className="screen ruled">
+    <div className="screen ruled money-ruled">
       {/* The bar holds the way back to More and nothing else: Add Account is the Accounts head's capsule and Add Receipt the
           Receipts head's, one door for each action (Dave 2026-10-05, locked: a section-level action lives in its section
           head; round 2: an unlabelled red paperclip floated alone in the bar). */}
@@ -952,9 +936,11 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       {accounts.length === 0 && entries.length === 0 && tagged.length === 0 ? (
         <>
         {loadFailed ? <LoadFailed what="Your Money" onRetry={() => { setLoadFailed(false); void reload(); }} /> : (
-        <div className="empty-state"><div className="empty-icon">{WALLET}</div><div className="empty-title">No Accounts Yet</div>
-          <button className="btn btn-primary" onClick={() => setSheet({ kind: "new" })}>Add an Account</button>
-          <button className="btn btn-secondary" onClick={() => setBillSheet({ kind: "new" })}>Add a Bill</button></div>
+        <CoreSection title="Accounts" action={<span className="core-tools core-head-doors">
+            <CoreDoor onClick={() => setSheet({ kind: "new" })}>Add an Account</CoreDoor>
+            <CoreDoor onClick={() => setBillSheet({ kind: "new" })}>Add a Bill</CoreDoor></span>}>
+          <CoreLine title="No Accounts Yet" facts={["Add One and HAiGEN Works Out What Is Yours"]} />
+        </CoreSection>
         )}
           {trackerRow}
           <MatchesCard />

@@ -31,3 +31,25 @@ button.core-line { cursor: pointer; }
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .core-door:focus-visible, .core-line:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .core-tools .settings-search { flex: 1; }
+/* Health in the stack's form (brain/HealthBody.tsx, insights/HealthNav.tsx). The one filled action stands on the page under its
+   head, the quiet doors beneath it; the view you are on is a door in full ink, not underlined; the week's bars sit under its lines. */
+.core-sect .core-lines .core-act.core-act.h-hero-cta { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-2) 0 0; }
+.core-sect-note { font-size: 12px; color: var(--hg-secondary); white-space: nowrap; }
+.core-bars { padding-top: var(--s-3); }
+.core-views { margin-top: 0; }
+.core-door.core-door-on { color: var(--hg-ink); text-decoration: none; font-weight: 600; }
+/* The area pages' own sections in the stack's form (brain/CategoryDetail.tsx: Projects, Coming Up, Up Next, This Week, Notes, on
+   every area and on Health; and Money's Accounts, Bills, Receipts and the rest, money/MoneyFlow.tsx). The head is the stack's 25px display head with no caps and no dotted rule, its action the stack's
+   quiet underlined door, its count the one grey; the rows sit on the page, not in a box. Prefixed as haigen-kit.css's own rules
+   are, since that sheet is imported last and its :is() list takes its most specific argument. */
+html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled) .sh2 { margin: var(--s-6) var(--screen-x) var(--s-1); padding: 0; align-items: center; gap: var(--s-2); }
+html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled) .sh2::after { content: none; }
+html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled) .sh2 .t { font-family: var(--f-display); font-size: 25px; font-weight: 400; letter-spacing: -.02em;
+  text-transform: none; color: var(--hg-ink); }
+html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled) .sh2 .n { order: 1; color: var(--hg-secondary); font-size: 12px; letter-spacing: 0; }
+html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled) .sh2 .see-all,
+html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled) .sh2 .see-all.pill-action { order: 2; margin: 0 0 0 auto; padding: 0; min-height: 44px; background: none; box-shadow: none;
+  filter: none; color: var(--hg-secondary); font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; text-decoration: underline;
+  text-underline-offset: 3px; }
+html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled) > .pad-x > .card { background: none; box-shadow: none; border-radius: 0; }
+.core-head-doors { margin-top: 0; gap: var(--s-3); }

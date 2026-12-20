@@ -27,7 +27,7 @@ describe("the Health week card", () => {
   it("the hero count is the key's done green, and white at zero", () => {
     expect(block(RULED, ".ruled.health-ruled .h-week-count b")).toMatch(/color: var\(--good\)/);
     expect(block(RULED, ".ruled.health-ruled .h-week-count.zero b")).toMatch(/color: var\(--tx-1\)/);
-    expect(block(RULED, ".ruled.health-ruled .h-stat.lime b")).toMatch(/color: var\(--good\)/);
+    // (.h-stat went with the week card: the week is three lines in words now, the stack's form, the remodel of 19 Dec.)
   });
 
   it("an empty day's mark is readable on the card, not the press wash it vanished into in dark", () => {

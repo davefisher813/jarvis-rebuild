@@ -7,17 +7,14 @@ import { todayDow } from "../gym/pins";
 import { estimateDay } from "../gym/fit";
 import { readGymSettings, rackFrom } from "../gym/settings";
 import ActionSheet from "../gym/ActionSheet";
-import { BarbellGlyph, MoonGlyph, ClockGlyph, PulseGlyph } from "../shared/glyphs";
-import { Timer } from "../shared/icons";
-import { Tile } from "../shared/FormSheet";
 import { lineCase, workoutTitle } from "../shared/casing";
 import { spanLabel } from "../shared/duration";
 import { fmtTime } from "../schedule/calendar";
 import { monthDay } from "../money/bills";
-import { pressable } from "../shared/pressable";
 import { durationOf, hoursLabel, weekdayShort, type PeriodOverview } from "../insights/analytics";
 import type { Finding } from "../insights/findings";
 import HealthNav, { type HealthView } from "../insights/HealthNav";
+import { CoreSection, CoreLine, CoreDoor } from "../core/CorePage";
 
 /** H-12 (Health Push C): the session waiting to be resumed, as the hero. */
 export interface LiveHero { dayName: string; nextExercise: string | null; setNo: number; setTotal: number; logged: number }
@@ -47,8 +44,6 @@ export interface LiveHero { dayName: string; nextExercise: string | null; setNo:
 // for what is logged, sky for what the app estimated, and a measured number
 // with no state in white. Time and sleep used to wear amber and violet for
 // WHAT they were, which the key does not give a colour to.
-
-const CHEV = <div className="chev" />;
 
 // S5-Q29 (2026-09-04): the one-tap loggers, now the rows of Log Something.
 export type HealthLoggerKey = "lightsOut" | "tookIt" | "callIt" | "pointAtIt" | "meal" | "checkin";
@@ -149,270 +144,108 @@ export default function HealthBody({
   );
   const maxMin = Math.max(1, ...overview.days.map((d) => d.activeMin));
   const range = `${monthDay(overview.period.from)} to ${monthDay(overview.period.to)}`;
-  const findGlyph = (f: Finding): ReactNode =>
-    f.open.kind === "sleep" ? <MoonGlyph /> : f.open.kind === "assign" ? <PulseGlyph /> : f.open.kind === "duration" ? <Timer className="ic" /> : f.hue === "lime" ? <BarbellGlyph /> : <ClockGlyph />;
+
+  // THE STACK'S FORM (the remodel, Alfred's order of 19 Dec relaying Dave: "Health is the old workout page ... The inside pages get
+  // the remodel for real"; audit item 11, Health home STAYS as a working tool). The jobs are the board's and Dave's rulings, in their
+  // order: Start first and the one filled action (2026-10-09), the week, the doors right under it (2026-09-14), Recent Workouts, Your
+  // Progress with Log Something on its head. The form is the stack's: section heads and plain lines on the page, no cards.
+  const startLine = live ? null : next ? (
+    <div className="h-hero-cta core-act">
+      <button type="button" className="btn btn-primary btn-launch btn-lg btn-block h-hero-go" onClick={() => onStart(next.day.id)}>
+        <span className="h-hero-go-t">{`Start ${workoutTitle(next.day.name)}`}</span>
+        <span className="facts">
+          <span className="fact">Next in Your Program</span>
+          {when && <span className="fact">{when}</span>}
+          <span className="fact">{lineCase(`${next.day.exercises.length} ${next.day.exercises.length === 1 ? "exercise" : "exercises"}`)}</span>
+          {est > 0 && <span className="fact">{spanLabel(est)}</span>}
+        </span>
+      </button>
+      <div className="core-tools h-hero-acts">
+        <CoreDoor onClick={() => onStart(SCRATCH_DAY_ID)}>Log a New Workout</CoreDoor>
+        <CoreDoor onClick={() => setNextOpen(true)}>Change Workout</CoreDoor>
+      </div>
+    </div>
+  ) : (
+    <div className="h-hero-cta core-act">
+      {/* No glyph: the session's Log button carries none, and the two are one weight. */}
+      <button type="button" className="btn btn-primary btn-launch btn-lg btn-block" onClick={() => onStart(SCRATCH_DAY_ID)}>Start Workout</button>
+      <div className="core-tools h-hero-acts">
+        <CoreDoor onClick={() => setChangeOpen(true)}>Change Workout</CoreDoor>
+      </div>
+    </div>
+  );
+  const trainMin = overview.trainingMin < 60 ? `${overview.trainingMin} Min` : spanLabel(overview.trainingMin);
 
   return (
     <>
       <HealthNav view={view} onView={onView} />
-      {/* NO HERO (Dave's approved board 2026-10-16, screen 6; his 2026-10-17 correction: "Your Week, in View" was huge).
-          The board's hub opens with the top bar and the Ready to Train card. The large title was this page's own
-          (.nav-large is shared, the line was drawn only here), so it is gone rather than shrunk. */}
 
-      {/* START WORKOUT, FIRST (Dave 2026-10-09, items 1 and 2: "Most people
-          don't have programs. Stop assuming a Program on the Health screen";
-          "a prominent Start Workout ... same visual weight as the red Log
-          button ... One tap starts a workout"). The button wears the session
-          Log button's exact classes, and one tap starts an empty workout,
-          program or not; the exercises are added as he goes. A program's next
-          day is a row under it, one tap from its sheet, and only when there is
-          one: no program is the normal case, so nothing here asks for one.
-          While a workout is open the card says so and the button resumes it.
-          The card is the app's plain card in both themes (the mockup's red
-          wash and glow are not built: red is a verb). */}
-      <div className="pad-x h-hero-wrap"><div className="card list-card-ruled h-hero-card">
-        <div className="h-hero-head">
-          <span className="h-eyebrow">{live ? "Workout in Progress" : "Ready to Train"}</span>
-          {/* The section-level actions live on the head, never alone in a card (catalog rule 12). */}
-          {!live && (onSameAsLastTime || onLogPast) && (
-            <button type="button" className="see-all pill-action" onClick={() => setQuickOpen(true)}>Quick Log</button>
-          )}
-        </div>
+      <CoreSection title={live ? "Workout in Progress" : "Ready to Train"}
+        action={!live && (onSameAsLastTime || onLogPast) ? <CoreDoor onClick={() => setQuickOpen(true)}>Quick Log</CoreDoor> : undefined}>
         {live ? (
           <>
-            <div {...pressable(onResume ?? onOpenGym)} className="h-hero">
-              <span className="h-hero-ico"><BarbellGlyph /></span>
-              <div className="h-hero-b">
-                <div className="h-hero-t">{workoutTitle(live.dayName)}</div>
-                <div className="facts h-hero-facts">
-                  {/* The next lift is a plan, not last time: the row's one grey (the colour code, 2026-10-16). */}
-                  {live.nextExercise && <span className="fact">{`Next: ${live.nextExercise}`}</span>}
-                  <span className="fact lime">{lineCase(`${live.logged} logged`)}</span>
-                </div>
-              </div>
-              {CHEV}
-            </div>
-            <div className="h-hero-cta">
+            <CoreLine title={workoutTitle(live.dayName)} onOpen={onResume ?? onOpenGym}
+              facts={[live.nextExercise && `Next: ${live.nextExercise}`, lineCase(`${live.logged} logged`)]} />
+            <div className="h-hero-cta core-act">
               <button type="button" className="btn btn-primary btn-launch btn-lg btn-block" onClick={onResume ?? onOpenGym}>Resume Workout</button>
             </div>
           </>
-        ) : (
-          <>
-            {/* THE START SURFACE IS ONE ACTION (Dave 2026-10-17: "Log It as You
-                Go" and "Up Next" are the same thing; the card, heading plus the
-                Next in Your Program line, IS the one action and must be
-                advertised: full, prominent button treatment, not a quiet
-                subtext line under a heading. People will either do that or
-                log a new one; everything else gets the standard small
-                treatment). With a program, the next day is the red button
-                itself: "Start Leg Day" over its facts in the button's own
-                white, one tap to the day (the same start the next-day sheet's
-                Start calls; the Logging Standard). The heading is not repeated
-                above it: the button says it. Under it, the day page's own
-                small capsules: Log a New Workout (the empty session) and
-                Change Workout (the next-day sheet, which keeps Adjust Time
-                and Change Workout). The board (2026-10-16, screen 6) drew a
-                heading, a grey line and a red Start; Dave's words override the
-                board here. With no program the card is as it was: the heading
-                and Start Workout, which starts an empty workout. */}
-            {next ? (
-              <div className="h-hero-cta">
-                <button type="button" className="btn btn-primary btn-launch btn-lg btn-block h-hero-go" onClick={() => onStart(next.day.id)}>
-                  <span className="h-hero-go-t">{`Start ${workoutTitle(next.day.name)}`}</span>
-                  <span className="facts">
-                    <span className="fact">Next in Your Program</span>
-                    {when && <span className="fact">{when}</span>}
-                    <span className="fact">{lineCase(`${next.day.exercises.length} ${next.day.exercises.length === 1 ? "exercise" : "exercises"}`)}</span>
-                    {est > 0 && <span className="fact">{spanLabel(est)}</span>}
-                  </span>
-                </button>
-                <div className="day-acts h-hero-acts">
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => onStart(SCRATCH_DAY_ID)}>Log a New Workout</button>
-                  <button type="button" className="btn btn-secondary btn-sm h-hero-quiet" onClick={() => setNextOpen(true)}>Change Workout</button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="h-hero h-hero-static">
-                  <div className="h-hero-b"><div className="h-hero-t">Log It as You Go</div></div>
-                </div>
-                <div className="h-hero-cta">
-                  {/* No glyph: the session's Log button carries none, and the two are one weight. */}
-                  <button type="button" className="btn btn-primary btn-launch btn-lg btn-block" onClick={() => onStart(SCRATCH_DAY_ID)}>Start Workout</button>
-                  {/* CHANGE WORKOUT IS ON THE CARD WHETHER OR NOT THERE IS A PROGRAM (2026-10-18, Alfred's live pass: with no program the
-                      card had no Change Workout at all). It is the utility, so it is the quiet one, the whole width of the row under
-                      Start Workout, and it opens the same Change Workout sheet. */}
-                  <div className="day-acts h-hero-acts">
-                    <button type="button" className="btn btn-secondary btn-sm h-hero-quiet" onClick={() => setChangeOpen(true)}>Change Workout</button>
-                  </div>
-                </div>
-              </>
-            )}
-          </>
-        )}
-      </div></div>
+        ) : startLine}
+      </CoreSection>
 
-      {/* THIS WEEK (the board, screen 6): three stats in white with grey labels,
-          then the seven days, a trained day's bar in the done green and a
-          rest day's in the warm grey. One period for every number on the
-          card (the last seven days; the range says which). */}
-      <div className="pad-x"><div className="card h-week-card">
-        <div className="h-week-top">
-          <span className="h-eyebrow">This Week</span>
-          <span className="fact date">{range}</span>
-        </div>
-        <div className="h-stats">
-          <button type="button" className="h-stat" aria-label={`${overview.workouts} workouts, open the workouts`} onClick={() => onOpenRecords({ kind: "workouts" })}>
-            <b>{overview.workouts}</b><span>{overview.workouts === 1 ? "Workout" : "Workouts"}</span>
-          </button>
-          <button type="button" className="h-stat" onClick={() => onOpenRecords({ kind: "sets" })}>
-            <b>{overview.workingSets}</b><span>Working Sets</span>
-          </button>
-          <button type="button" className="h-stat" onClick={() => onOpenRecords({ kind: "workouts" })}>
-            <b>{overview.trainingMin < 60 ? <>{overview.trainingMin}<small> Min</small></> : spanLabel(overview.trainingMin)}</b><span>Training Time</span>
-          </button>
-        </div>
-        <div className="h-bars" role="group" aria-label="Workouts by day">
+      {/* THIS WEEK: the last seven days in words, each line opening the records behind it, then the seven days as bars (a trained
+          day's bar in the done green, a rest day's low), each bar opening that day. */}
+      <CoreSection title="This Week" action={<span className="core-sect-note">{range}</span>}>
+        <CoreLine title={lineCase(`${overview.workouts} ${overview.workouts === 1 ? "workout" : "workouts"}`)} label={`${overview.workouts} workouts, open the workouts`}
+          onOpen={() => onOpenRecords({ kind: "workouts" })} />
+        <CoreLine title={lineCase(`${overview.workingSets} working ${overview.workingSets === 1 ? "set" : "sets"}`)} onOpen={() => onOpenRecords({ kind: "sets" })} />
+        <CoreLine title={trainMin} facts={["Training Time"]} onOpen={() => onOpenRecords({ kind: "workouts" })} />
+        <div className="h-bars core-bars" role="group" aria-label="Workouts by day">
           {overview.days.map((d) => (
             <button type="button" key={d.date} className={"h-bar" + (d.workouts > 0 ? " on" : "") + (d.date === today ? " today" : "")}
               aria-label={`${weekdayShort(d.date)} ${monthDay(d.date)}${d.workouts > 0 ? `, ${d.workouts} ${d.workouts === 1 ? "workout" : "workouts"}` : ""}`}
               onClick={() => onOpenRecords({ kind: "day", date: d.date })}>
-              {/* THE BOARD'S BAR HEIGHTS (screen 6; Dave 2026-10-17: the bars were "at wildly uneven heights"): a trained
-                  day stands 30 to 42px by its minutes, a rest day 10px (the CSS), so the week reads as a level row. */}
               <i style={{ height: d.workouts > 0 ? `${30 + Math.round((d.activeMin / maxMin) * 12)}px` : undefined }} />
               {weekdayShort(d.date).slice(0, 1)}
             </button>
           ))}
         </div>
-      </div></div>
+      </CoreSection>
 
-      {/* THE THREE DOORS, immediately under the week (Dave 2026-09-14: "Add a
-          visible shortcut row near the top of Health, immediately below the
-          weekly overview... Do not bury it"). HealthDoors.test.tsx holds them
-          to that position.
-
-          A COUNT SAYS WHAT IT COUNTS (Dave 2026-09-16, picking "keep your
-          order, take the better rows" off the polish comparison). They used to
-          be three words in a strip with a bare number under each: "24" told
-          you nothing without reading the word above it, and a strip of three
-          buttons is not a shape this app uses anywhere else. They are the
-          app's own rows now -- name, value, chevron -- so they read like every
-          other navigation row on a ruled page, and the count carries its noun
-          through lineCase like every other counted line in the app.
-
-          The polish mockup moved this block BELOW the next workout, under a
-          "Your Health" head. That was declined: on a phone it lands about
-          600px down past two cards, which is the burying the 09-14 note was
-          written against. Position is his; the row treatment is the mockup's. */}
-      {/* THE BOARD'S ORDER (screen 6): Program, History, Exercises; the exercise count is the bare number, by the
-          one count rule (gym/libraryView.shownLibraryCount, the Exercises page's default view). */}
+      {/* THE DOORS, immediately under the week (Dave 2026-09-14: "Do not bury it"), in the board's order: Program, History, Exercises.
+          The exercise count is the Exercises page's own default view (gym/libraryView.shownLibraryCount). */}
       {(onOpenExercises || onOpenHistory || onOpenSettings) && (
-        <div className="pad-x"><div className="card list-card-ruled h-doors">
-          <button type="button" className="h-door" onClick={onOpenGym}>
-            <span className="h-door-k">Program</span>
-            <span className="h-door-n">{lineCase(`${days.length} ${days.length === 1 ? "day" : "days"}`)}</span>
-            {CHEV}
-          </button>
-          {onOpenHistory && (
-            <button type="button" className="h-door" onClick={onOpenHistory}>
-              <span className="h-door-k">History</span>
-              <span className="h-door-n">{lineCase(`${workouts.length} ${workouts.length === 1 ? "workout" : "workouts"}`)}</span>
-              {CHEV}
-            </button>
-          )}
-          {onOpenExercises && (
-            <button type="button" className="h-door" onClick={onOpenExercises}>
-              <span className="h-door-k">Exercises</span>
-              <span className="h-door-n">{exerciseCount}</span>
-              {CHEV}
-            </button>
-          )}
-          {onOpenSettings && (
-            <button type="button" className="h-door" onClick={onOpenSettings}>
-              <span className="h-door-k">Customize</span>
-              {CHEV}
-            </button>
-          )}
-        </div></div>
+        <CoreSection title="Your Training">
+          <CoreLine title="Program" facts={[lineCase(`${days.length} ${days.length === 1 ? "day" : "days"}`)]} onOpen={onOpenGym} />
+          {onOpenHistory && <CoreLine title="History" facts={[lineCase(`${workouts.length} ${workouts.length === 1 ? "workout" : "workouts"}`)]} onOpen={onOpenHistory} />}
+          {onOpenExercises && <CoreLine title="Exercises" facts={[String(exerciseCount)]} onOpen={onOpenExercises} />}
+          {onOpenSettings && <CoreLine title="Customize" onOpen={onOpenSettings} />}
+        </CoreSection>
       )}
 
-      {/* RECENT WORKOUTS (mockup 1, adapted: no photos, no drag handles and
-          no per-row add, which the app does not have and which would be a
-          second red verb). Up to three, newest first; See All is History.
-          Drawn only when there is a workout: a section with nothing to list
-          is not drawn at all. */}
+      {/* RECENT WORKOUTS: up to three, newest first; See All is History. Drawn only when there is a workout. */}
       {onOpenWorkout && recentWorkouts.length > 0 && (
-        <>
-          <div className="sh2 sh2-quiet"><span className="t">Recent Workouts</span>
-            {onOpenHistory && <button type="button" className="see-all pill-action" onClick={onOpenHistory}>See All</button>}</div>
-          <div className="pad-x"><div className="card list-card-ruled">
-            {recentWorkouts.map((w) => {
-              const n = w.data.exercises.filter((e) => !e.skipped && e.sets.some((x) => !x.skipped)).length;
-              const d = durationOf(w.data);
-              return (
-                <div className="row" key={w.id} {...pressable(() => onOpenWorkout(w.id))}>
-                  <Tile tone="lime"><BarbellGlyph /></Tile>
-                  <div className="row-grow">
-                    <div className="conn-name truncate">{workoutTitle(w.data.dayName)}</div>
-                    <div className="facts">
-                      <span className="fact date">{monthDay(w.data.date)}</span>
-                      {/* Lime is what is logged (§AM). */}
-                      {/* A count with no state is the key's white (the board, screen 6: nothing lime on the page). */}
-                      {n > 0 && <span className="fact"><b>{lineCase(`${n} ${n === 1 ? "exercise" : "exercises"}`)}</b></span>}
-                      {/* A length that needs review is not stated as a fact. */}
-                      {!d.flagged && <span className="fact">{spanLabel(d.activeMin)}</span>}
-                    </div>
-                  </div>
-                  {CHEV}
-                </div>
-              );
-            })}
-          </div></div>
-        </>
+        <CoreSection title="Recent Workouts" action={onOpenHistory ? <CoreDoor onClick={onOpenHistory}>See All</CoreDoor> : undefined}>
+          {recentWorkouts.map((w) => {
+            const n = w.data.exercises.filter((e) => !e.skipped && e.sets.some((x) => !x.skipped)).length;
+            const d = durationOf(w.data);
+            return (
+              <CoreLine key={w.id} title={workoutTitle(w.data.dayName)} onOpen={() => onOpenWorkout(w.id)}
+                facts={[monthDay(w.data.date), n > 0 && lineCase(`${n} ${n === 1 ? "exercise" : "exercises"}`), !d.flagged && spanLabel(d.activeMin)]} />
+            );
+          })}
+        </CoreSection>
       )}
 
-      {/* YOUR PROGRESS: up to three findings, each a door to its records. Log Something is the section's own action, so it
-          is the head's capsule (Dave 2026-10-05, locked: a section-level action lives in the head, never in a card). */}
-      <div className="sh2 sh2-quiet"><span className="t">Your Progress</span>
-        <button type="button" className="see-all pill-action" onClick={() => setLogOpen(true)}>Log Something</button></div>
-      <div className="pad-x"><div className="card list-card-ruled">
-        {findings.length === 0 ? (
-          /* An empty state, not a placeholder row (Colour Key, 2026-09-26): a
-             row with nothing to say shows nothing. Its door is Log Something,
-             in the head above it, so it carries no second one. */
-          <div className="empty-state empty-compact">
-            <div className="empty-icon cat-fg-green"><PulseGlyph /></div>
-            <div className="empty-title">Nothing to Read Yet</div>
-            <div className="empty-sub">A logged workout or a night of sleep is enough to start</div>
-          </div>
-        ) : findings.map((f) => (
-          <div {...pressable(() => onOpenFinding(f))} className="task-row p2 h-find" key={f.id}>
-            <span className="h-log-ico" data-hue={f.hue} aria-hidden="true">{findGlyph(f)}</span>
-            <div className="task-title">
-              <span className="task-name">{f.title}</span>
-              {/* ONE SPAN PER FACT (2026-09-16, Dave's Health screenshot:
-                  "· +140 lb at 2 reps since 2026-08-24 · 6 compa…"). The
-                  context was one long string with its own middots in it, so
-                  it could not wrap the way a row of facts does: it either ran
-                  off the end of the row or wrapped and left the separator
-                  leading the new line. components.css draws the separator
-                  between facts; the finding hands over facts now. */}
-              <div className="facts">
-                {/* A reading with no state (the sleep average) is the key's
-                    white, never a hue; the hue stays on the glyph. */}
-                {f.plainValue
-                  ? <span className="fact"><b>{f.value}</b></span>
-                  : <span className={"fact " + f.hue}>{f.value}</span>}
-                {f.context.map((c) => <span className="fact" key={c}>{c}</span>)}
-              </div>
-            </div>
-            {CHEV}
-          </div>
-        ))}
-      </div></div>
-
-      {/* (Insights and All Data are the segmented control at the top of this page; they were also two door rows here, one screen
-          down, which said the same two things twice. Dave 2026-10-05, the round-2 review: redundant navigation.) */}
+      {/* YOUR PROGRESS: up to three findings, each a door to its records. Log Something is the section's own action, on its head. */}
+      <CoreSection title="Your Progress" action={<CoreDoor onClick={() => setLogOpen(true)}>Log Something</CoreDoor>}>
+        {findings.length === 0
+          ? <CoreLine title="Nothing to Read Yet" facts={["A Workout or a Night of Sleep Starts It"]} />
+          : findings.map((f) => (
+            <CoreLine key={f.id} title={f.title} tone={f.hue === "lime" ? "good" : undefined} onOpen={() => onOpenFinding(f)}
+              facts={[f.value, ...f.context]} />
+          ))}
+      </CoreSection>
 
       {sections}
       {more}

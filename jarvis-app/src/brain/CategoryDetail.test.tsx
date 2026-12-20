@@ -401,7 +401,7 @@ describe("CategoryDetail health loggers (S5-Q29)", () => {
     render(<NotesProvider userId="hl1"><SeededHealth /></NotesProvider>);
     await waitFor(() => expect(screen.getByText(LOG_HEAD)).toBeInTheDocument());
     expect(screen.getAllByText("This Week").length).toBeGreaterThan(0); // the board's word for the week card (2026-10-16)
-    expect(screen.getByText("Working Sets")).toBeInTheDocument();
+    expect(screen.getByText(/Working Sets?$/)).toBeInTheDocument(); // the week in words (the stack's form, the remodel, 19 Dec)
     expect(screen.getByText("Training Time")).toBeInTheDocument();
     // WORKOUT FIRST (Dave 2026-10-09): Start Workout leads, with or without a program.
     expect(screen.getByText("Ready to Train")).toBeInTheDocument();
@@ -839,7 +839,7 @@ describe("CategoryDetail health page: no section is drawn twice (2026-09-10)", (
     // CHANGE WORKOUT IS ON THE CARD WITH NO PROGRAM TOO (Dave's standard, Alfred's live pass 2026-10-18): the quiet utility under
     // Start Workout, opening the Change Workout sheet, which always holds an empty workout.
     const change = screen.getByRole("button", { name: "Change Workout" });
-    expect(change).toHaveClass("h-hero-quiet");
+    expect(change).toHaveClass("core-door"); // the stack's quiet door (the remodel, 19 Dec)
     expect(change.closest(".h-hero-cta")).toContainElement(screen.getByRole("button", { name: "Start Workout" }));
     fireEvent.click(change);
     expect(await screen.findByText("Empty Workout")).toBeInTheDocument();
@@ -933,9 +933,10 @@ describe("CategoryDetail See All: one head action form per screen", () => {
     expect(seeAll).toHaveTextContent("See All");
     expect(seeAll).toHaveClass("see-all");
     expect(seeAll).not.toHaveClass("pill-action");
-    // Your Progress carries Log Something, its own section-level action: the capsule (Dave 2026-10-05).
-    expect(headAction("Your Progress")).toHaveTextContent("Log Something");
-    expect(headAction("Your Progress")).toHaveClass("see-all", "pill-action");
+    // Your Progress carries Log Something, its own section-level action, on its head: the stack's quiet door (the remodel, 19 Dec).
+    const progress = [...document.querySelectorAll(".core-secthead")].find((h) => h.querySelector(".core-h2")?.textContent === "Your Progress");
+    expect(progress?.querySelector("button")).toHaveTextContent("Log Something");
+    expect(progress?.querySelector("button")).toHaveClass("core-door");
   });
 
   it("a plain area page's This Week See All keeps the capsule", async () => {

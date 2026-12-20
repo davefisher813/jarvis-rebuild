@@ -44,7 +44,8 @@ describe("Start Workout leads the Health page", () => {
     const btn = screen.getByRole("button", { name: "Start Workout" });
     // The session's Log button is `.btn.btn-primary.btn-launch.btn-lg`: the same weight.
     expect(btn).toHaveClass("btn", "btn-primary", "btn-launch", "btn-lg", "btn-block");
-    expect(container.innerHTML.indexOf("h-hero-card")).toBeLessThan(container.innerHTML.indexOf("h-week-card"));
+    // The stack's form (the remodel, 19 Dec): Start leads the first section, before the week.
+    expect([...container.querySelectorAll(".core-h2")].map((h) => h.textContent).slice(0, 2)).toEqual(["Ready to Train", "This Week"]);
     fireEvent.click(btn);
     expect(onStart).toHaveBeenCalledWith(SCRATCH_DAY_ID);
     // Nothing on the page asks for a program.
@@ -72,10 +73,11 @@ describe("Start Workout leads the Health page", () => {
     fireEvent.click(go);
     expect(onStart).toHaveBeenLastCalledWith("d1");
     // Under it, the standard small capsules: Log a New Workout (the empty session) and Change Workout (the next-day sheet).
-    const acts = container.querySelector(".h-hero-cta .day-acts") as HTMLElement;
-    const small = [...acts.querySelectorAll(".btn")] as HTMLElement[];
+    // The stack's form (the remodel, 19 Dec): the small actions under the one filled button are the stack's quiet doors.
+    const acts = container.querySelector(".h-hero-cta .h-hero-acts") as HTMLElement;
+    const small = [...acts.querySelectorAll("button")] as HTMLElement[];
     expect(small.map((b) => b.textContent)).toEqual(["Log a New Workout", "Change Workout"]);
-    for (const b of small) expect(b).toHaveClass("btn-secondary", "btn-sm");
+    for (const b of small) expect(b).toHaveClass("core-door");
     fireEvent.click(small[0]!);
     expect(onStart).toHaveBeenLastCalledWith(SCRATCH_DAY_ID);
     fireEvent.click(small[1]!);
@@ -110,17 +112,13 @@ describe("Recent Workouts", () => {
   it("lists the three newest, each a door to its workout, with its date, what was logged and how long", () => {
     const onOpenWorkout = vi.fn();
     render(<HealthBody {...base} workouts={four} onOpenWorkout={onOpenWorkout} onOpenHistory={() => {}} />);
-    const head = screen.getByText("Recent Workouts").closest(".sh2") as HTMLElement;
-    const card = head.nextElementSibling as HTMLElement;
-    const rows = [...card.querySelectorAll('.row[role="button"]')] as HTMLElement[];
-    expect(rows.map((r) => r.querySelector(".conn-name")!.textContent)).toEqual(["Push Day", "Workout", "Workout"]);
-    const facts = [...rows[0]!.querySelectorAll(".fact")];
+    // The stack's form (the remodel, 19 Dec): each workout is a plain line, its facts in the one grey, the dot drawn by CSS.
+    const sect = screen.getByText("Recent Workouts").closest(".core-sect") as HTMLElement;
+    const rows = [...sect.querySelectorAll("button.core-line")] as HTMLElement[];
+    expect(rows.map((r) => r.querySelector(".core-line-title")!.textContent)).toEqual(["Push Day", "Workout", "Workout"]);
+    const facts = [...rows[0]!.querySelectorAll(".core-fact")];
     expect(facts.map((f) => f.textContent)).toEqual(["Oct 9", "3 Exercises", "52 Min"]);
-    expect(facts[0]).toHaveClass("date");
-    // The count is the key's white (the board, 2026-10-16: nothing lime on the page), the length the row's one grey.
-    expect(facts[1]).not.toHaveClass("lime");
-    expect(facts[1]!.querySelector("b")).not.toBeNull();
-    expect(facts.filter((f) => f.className === "fact" && !f.querySelector("b"))).toHaveLength(1);
+    for (const f of facts) expect(f.className).toBe("core-fact");
     for (const f of facts) expect(f.textContent).not.toMatch(/[·•]/);
     fireEvent.click(rows[0]!);
     expect(onOpenWorkout).toHaveBeenCalledWith("b");
@@ -129,9 +127,9 @@ describe("Recent Workouts", () => {
   it("See All opens History", () => {
     const onOpenHistory = vi.fn();
     render(<HealthBody {...base} workouts={four} onOpenWorkout={() => {}} onOpenHistory={onOpenHistory} />);
-    const head = screen.getByText("Recent Workouts").closest(".sh2") as HTMLElement;
+    const head = screen.getByText("Recent Workouts").closest(".core-secthead") as HTMLElement;
     const all = within(head).getByRole("button", { name: "See All" });
-    expect(all).toHaveClass("see-all", "pill-action");
+    expect(all).toHaveClass("core-door");
     fireEvent.click(all);
     expect(onOpenHistory).toHaveBeenCalled();
   });
@@ -153,7 +151,7 @@ describe("the Start card's Quick Log", () => {
     const onSame = vi.fn(), onPast = vi.fn();
     render(<HealthBody {...base} onSameAsLastTime={onSame} onLogPast={onPast} />);
     const quick = screen.getByRole("button", { name: "Quick Log" });
-    expect(quick.closest(".h-hero-head"), "on the card's head").not.toBeNull();
+    expect(quick.closest(".core-secthead"), "on the section's head").not.toBeNull();
     fireEvent.click(quick);
     fireEvent.click(screen.getByRole("button", { name: "Same as Last Time" }));
     expect(onSame).toHaveBeenCalledTimes(1);
@@ -188,19 +186,22 @@ describe("the Health hub's board order and colours", () => {
     expect(at(">Next in Your Program<")).toBeLessThan(at(">Log a New Workout<"));
     expect(at(">Log a New Workout<")).toBeLessThan(at(">Change Workout<"));
     expect(at(">Change Workout<")).toBeLessThan(at(">This Week<"));
-    expect(at(">This Week<")).toBeLessThan(at('class="h-bars"'));
-    expect(at('class="h-bars"')).toBeLessThan(at('class="card list-card-ruled h-doors"'));
+    expect(at(">This Week<")).toBeLessThan(at('class="h-bars core-bars"'));
+    expect(at('class="h-bars core-bars"')).toBeLessThan(at(">Your Training<"));
     // The only red on the page is the next day's Start.
     expect([...container.querySelectorAll(".btn-primary")].map((b) => b.querySelector(".h-hero-go-t")!.textContent)).toEqual(["Start Push"]);
-    // Three white stats with grey labels, in the board's order.
-    expect([...container.querySelectorAll(".h-stat span")].map((e) => e.textContent)).toEqual(["Workouts", "Working Sets", "Training Time"]);
-    for (const s of container.querySelectorAll(".h-stat")) expect(s).not.toHaveClass("lime");
+    // The week in words, in the board's order, in the ink (the stack's form, the remodel, 19 Dec).
+    const week = screen.getByText("This Week").closest(".core-sect") as HTMLElement;
+    const titles = [...week.querySelectorAll(".core-line-title")];
+    expect(titles.map((e) => e.textContent)).toEqual(["2 Workouts", expect.stringMatching(/Working Sets?$/), expect.stringMatching(/^\d.*(Min|m)$/)]);
+    for (const t of titles) expect(t.className).toBe("core-line-title");
     // Seven day bars, the trained ones green (.on), labelled by one letter.
     const bars = [...container.querySelectorAll(".h-bar")];
     expect(bars).toHaveLength(7);
     expect(bars.filter((b) => b.classList.contains("on"))).toHaveLength(2);
     for (const b of bars) expect(b.textContent).toMatch(/^[MTWFS]$/);
     // The doors: Program, History, Exercises.
-    expect([...container.querySelectorAll(".h-door-k")].map((e) => e.textContent)).toEqual(["Program", "History", "Exercises"]);
+    const doors = screen.getByText("Your Training").closest(".core-sect") as HTMLElement;
+    expect([...doors.querySelectorAll(".core-line-title")].map((e) => e.textContent)).toEqual(["Program", "History", "Exercises"]);
   });
 });

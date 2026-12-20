@@ -124,7 +124,6 @@ const ACTION_ON_SCREEN: Record<string, string> = {
   // nothing to say (§AK V5.2). It is an in-card empty state now, and its
   // door is Log Something in the actions directly under the card; a second
   // one inside would be the duplicate door this roster exists to refuse.
-  "brain/HealthBody.tsx · Nothing to Read Yet": "Log Something sits under this card, on this screen",
   // ADDED (Dave 2026-10-05, locked: a section's action lives in the section head, and a card holding only an action
   // is not drawn). The empty-day card keeps its own words and loses the Plan My Day capsule that sat inside it; the
   // capsule is the Today head's, one line above, on this screen. (The Email Sections page was the same until

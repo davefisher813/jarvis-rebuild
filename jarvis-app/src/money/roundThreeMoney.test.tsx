@@ -260,9 +260,11 @@ describe("the Tracker row's net is a white number when more went out", () => {
     }
     render(<NotesProvider userId="r3-trk2"><Harness /></NotesProvider>);
     const more = await screen.findByText(/More Out/);
-    expect(more).toHaveClass("fact");
+    // The stack's form (the remodel, 19 Dec): the Tracker is a plain line; its facts are the one grey, never red.
+    expect(more).toHaveClass("core-fact");
     expect(more).not.toHaveClass("red");
-    expect(more.querySelector("b")).toHaveTextContent("$47.12");
+    expect(more).toHaveTextContent("$47.12 More Out");
+    expect(more.closest(".core-line")?.querySelector(".core-line-title")?.className).toBe("core-line-title");
   });
 });
 

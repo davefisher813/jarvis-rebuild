@@ -157,9 +157,10 @@ describe("casing a lift's name never reaches a comparison", () => {
 // ---------------------------------------------------------------------------
 describe("the Last 7 Days card", () => {
   it("labels its count in the same case as the two beside it", () => {
+    // The stack's form (the remodel, 19 Dec): the week is lines in words, every count cased by the one formatter.
     const body = read("brain/HealthBody.tsx");
-    expect(body).toContain('"Workout" : "Workouts"');
-    expect(body).toContain("<span>Working Sets</span>");
+    expect(body).toContain('lineCase(`${overview.workouts} ${overview.workouts === 1 ? "workout" : "workouts"}`)');
+    expect(body).toContain('lineCase(`${overview.workingSets} working ${overview.workingSets === 1 ? "set" : "sets"}`)');
   });
 });
 

@@ -3835,7 +3835,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
    Measured: the head row goes 52 to 58, and three heads cost 18px of page.
    The ::after below still expands the hit past the paint, and now clears 44
    rather than stopping at 42. */
-.sh2 .see-all.pill-action, .plan-head .see-all.pill-action, .xs-grp .see-all.pill-action, .grp > .see-all.pill-action, .grp-acts > .see-all.pill-action, .h-hero-head > .see-all.pill-action {
+.sh2 .see-all.pill-action, .plan-head .see-all.pill-action, .xs-grp .see-all.pill-action, .grp > .see-all.pill-action, .grp-acts > .see-all.pill-action {
   /* THE CAPSULE RECIPE, NOT A GREY BUTTON WITH A DARK LABEL (2026-10-05, the perfect bar; D3). Head capsules were
      --press-3 with --tx-1 ink while Focus, Clear All and Add All to Calendar (.row-act) and Add Task, Reply (.notice-alt)
      were --capsule-fill with the red label, so one screen drew three recipes in light and two in dark. Every capsule is
@@ -3845,10 +3845,10 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
   padding: var(--s-1h) var(--s-3); font-size: var(--t-meta); letter-spacing: normal;
   min-height: 34px; margin: 0; position: relative;
 }
-[data-theme="light"] .sh2 .see-all.pill-action, [data-theme="light"] .plan-head .see-all.pill-action, [data-theme="light"] .xs-grp .see-all.pill-action, [data-theme="light"] .grp > .see-all.pill-action, [data-theme="light"] .grp-acts > .see-all.pill-action, [data-theme="light"] .h-hero-head > .see-all.pill-action {
+[data-theme="light"] .sh2 .see-all.pill-action, [data-theme="light"] .plan-head .see-all.pill-action, [data-theme="light"] .xs-grp .see-all.pill-action, [data-theme="light"] .grp > .see-all.pill-action, [data-theme="light"] .grp-acts > .see-all.pill-action {
   color: var(--on-light-red);
 }
-.sh2 .see-all.pill-action::after, .plan-head .see-all.pill-action::after, .xs-grp .see-all.pill-action::after, .grp > .see-all.pill-action::after, .grp-acts > .see-all.pill-action::after, .h-hero-head > .see-all.pill-action::after { content: ""; position: absolute; inset: -7px 0; }
+.sh2 .see-all.pill-action::after, .plan-head .see-all.pill-action::after, .xs-grp .see-all.pill-action::after, .grp > .see-all.pill-action::after, .grp-acts > .see-all.pill-action::after { content: ""; position: absolute; inset: -7px 0; }
 /* A SHEET GROUP'S LABEL ROW CARRIES ITS ACTION AT THE RIGHT (Dave 2026-10-05, locked; docs/jarvis-unified/ROW-ACTIONS-SPEC.md
    section 2): the group's one capsule, the same one a section head wears, never a row inside the card below it. */
 .grp:has(> .see-all.pill-action), .grp:has(> .grp-acts) { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2h); }

@@ -227,7 +227,8 @@ describe("LAW: the workout board's geometry", () => {
     const hub = read("brain/HealthBody.tsx");
     expect(hub).toContain('className="btn btn-primary btn-launch btn-lg btn-block h-hero-go" onClick={() => onStart(next.day.id)}');
     expect(hub).toContain('<span className="h-hero-go-t">{`Start ${workoutTitle(next.day.name)}`}</span>');
-    expect(hub).toContain('<div className="day-acts h-hero-acts">');
+    // The small actions under it are the stack's quiet doors (the remodel, 19 Dec, Alfred relaying Dave: "Health is the old workout page").
+    expect(hub).toContain('<div className="core-tools h-hero-acts">');
     expect(body(RULED, `${SCOPE} .h-hero-cta .h-hero-go`)).toMatch(/flex-direction:\s*column/);
     const facts = body(RULED, `${SCOPE} .h-hero-go > .facts`);
     expect(facts).toMatch(/color:\s*inherit/);

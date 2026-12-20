@@ -37,6 +37,12 @@ const workouts: Workout[] = [
 ] as unknown as Workout[];
 
 const today = "2026-09-14";
+
+// THE STACK'S FORM (the remodel, 19 Dec, Alfred relaying Dave: "Health is the old workout page"): the doors are the Your Training
+// section's plain lines, each line's name its title and its count its fact. The jobs, the order and the counts are as they were.
+const doorSect = () => [...document.querySelectorAll(".core-sect")].find((s) => s.querySelector(".core-h2")?.textContent === "Your Training");
+const doorLines = () => [...(doorSect()?.querySelectorAll(".core-line") ?? [])];
+const doorCount = (name: string) => doorLines().find((d) => d.querySelector(".core-line-title")?.textContent === name)?.querySelector(".core-line-facts")?.textContent;
 const base = {
   program, workouts, today, isEvening: false, gymEvent: null,
   overview: periodOverview(workouts, null, [], periodFor("7d", today)),
@@ -64,7 +70,7 @@ describe("the Health page's three doors", () => {
     // a word, which reads as nothing once the eye leaves the label; they carry
     // their own noun now, through capAfterNumber like every other counted line
     // in the app, and the singular is real rather than "1 sessions".
-    const counts = Array.from(document.querySelectorAll(".h-door-n")).map((n) => n.textContent);
+    const counts = doorLines().map((n) => n.querySelector(".core-line-facts")?.textContent);
     // One vocabulary (Dave 2026-10-09, item 13): a visit is a Workout.
     // THE BOARD'S ORDER (Dave's approved board 2026-10-16, screen 6): Program, History, Exercises, the exercise count bare.
     expect(counts).toEqual(["2 Days", "1 Workout", "2"]);
@@ -74,7 +80,7 @@ describe("the Health page's three doors", () => {
     const onOpenGym = vi.fn();
     const onOpenHistory = vi.fn();
     render(<HealthBody {...base} onOpenGym={onOpenGym} onOpenExercises={() => {}} onOpenHistory={onOpenHistory} />);
-    const doors = document.querySelectorAll(".h-door");
+    const doors = doorLines();
     fireEvent.click(doors[0]!);
     expect(onOpenGym).toHaveBeenCalledTimes(1);
     fireEvent.click(doors[1]!);
@@ -86,16 +92,15 @@ describe("the Health page's three doors", () => {
     expect(screen.queryByText("Exercises")).toBeNull();
     expect(screen.queryByText("Program")).toBeNull();
     // Insights and All Data are the segmented control at the top, never door rows too (Dave 2026-10-05, round-2 review).
-    expect(document.querySelectorAll(".h-door-k")).toHaveLength(0);
+    expect(doorSect()).toBeUndefined();
   });
 
   it("sits immediately under the week, which sits under the Start card", () => {
     // WORKOUT FIRST (Dave 2026-10-09, items 1 and 2): Start Workout is the
     // first card under the title; the doors still sit straight under the week.
     const { container } = render(<HealthBody {...base} onOpenExercises={() => {}} onOpenHistory={() => {}} />);
-    const html = container.innerHTML;
-    expect(html.indexOf("h-hero-card")).toBeLessThan(html.indexOf("h-week-card"));
-    expect(html.indexOf("h-week-card")).toBeLessThan(html.indexOf("h-doors"));
+    const heads = [...container.querySelectorAll(".core-h2")].map((h) => h.textContent);
+    expect(heads.slice(0, 3)).toEqual(["Ready to Train", "This Week", "Your Training"]);
   });
 });
 
@@ -114,7 +119,7 @@ describe("the Exercises badge counts what the Exercises page lists", () => {
     { key: "ek-step", name: "Step Ups", kind: "weight_reps" },
   ];
   // The Exercises door's bare number (the board, 2026-10-16: "Exercises · 43").
-  const badge = () => [...document.querySelectorAll(".h-door")].find((d) => d.querySelector(".h-door-k")?.textContent === "Exercises")?.querySelector(".h-door-n")?.textContent;
+  const badge = () => doorCount("Exercises");
   let saved: ReturnType<typeof readGymSettings>;
   beforeEach(() => { saved = readGymSettings(); });
   afterEach(() => { writeGymSettings(saved); });
@@ -186,7 +191,7 @@ describe("the Exercises badge counts what the Exercises page lists", () => {
 describe("the Exercises badge is the page's opening list, archived and hidden left out", () => {
   const MADE: CreatedLift[] = [{ key: "ek-test", name: "Test Press", kind: "weight_reps" }];
   // The Exercises door's bare number (the board, 2026-10-16: "Exercises · 43").
-  const badge = () => [...document.querySelectorAll(".h-door")].find((d) => d.querySelector(".h-door-k")?.textContent === "Exercises")?.querySelector(".h-door-n")?.textContent;
+  const badge = () => doorCount("Exercises");
   const BENCH = fallbackKey("Bench Press", "weight_reps");
   let saved: ReturnType<typeof readGymSettings>;
   beforeEach(() => { saved = readGymSettings(); });
@@ -304,7 +309,9 @@ describe("the Health page wears the row-action model (2026-10-05)", () => {
       for (const h of hits) expect(h.closest(".pill-act, .row-act, .btn-sm, .quiet-action, .btn"), label).toBeNull();
     }
     const change = screen.getByText("Change Workout");
-    expect(change.closest(".h-hero-cta .day-acts"), "the Start card's small capsule").not.toBeNull();
+    // The stack's form (the remodel, 19 Dec): the small actions under the one filled button are the stack's quiet doors.
+    expect(change.closest(".h-hero-cta .h-hero-acts"), "the Start section's quiet door").not.toBeNull();
+    expect(change).toHaveClass("core-door");
     expect(container.querySelector(".h-next-acts")).toBeNull();
     // The one filled primary on the screen is the next day's Start.
     expect([...container.querySelectorAll(".btn-primary")].map((b) => b.querySelector(".h-hero-go-t")?.textContent)).toEqual(["Start Pull"]);
@@ -331,22 +338,23 @@ describe("the Health page wears the row-action model (2026-10-05)", () => {
 
   it("Log Something is the Your Progress head's capsule and opens its sheet", () => {
     render(<HealthBody {...withNext} logActions={[{ label: "Bedtime", onPick: () => {} }]} />);
-    const head = screen.getByText("Your Progress").closest(".sh2")!;
+    // The stack's form (the remodel, 19 Dec): the head's action is the stack's quiet door.
+    const head = screen.getByText("Your Progress").closest(".core-secthead")!;
     const btn = within(head as HTMLElement).getByRole("button", { name: "Log Something" });
-    expect(btn).toHaveClass("see-all", "pill-action");
+    expect(btn).toHaveClass("core-door");
     fireEvent.click(btn);
     expect(screen.getByText("Bedtime")).toBeInTheDocument();
   });
 
-  it("Customize is a door row with a chevron, and Insights and All Data are the segments only", () => {
+  it("Customize is a door line, and Insights and All Data are the views at the top only", () => {
     const onOpenSettings = vi.fn();
     render(<HealthBody {...withNext} onOpenSettings={onOpenSettings} />);
-    const door = [...document.querySelectorAll(".h-door")].find((d) => d.querySelector(".h-door-k")?.textContent === "Customize")!;
-    expect(door.querySelector(".chev")).not.toBeNull();
+    const door = doorLines().find((d) => d.querySelector(".core-line-title")?.textContent === "Customize")!;
+    expect(door.tagName).toBe("BUTTON");
     fireEvent.click(door);
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
     // The same two words are not door rows as well as the segmented control above (the round-2 review).
-    const doorLabels = [...document.querySelectorAll(".h-door-k")].map((e) => e.textContent);
+    const doorLabels = doorLines().map((e) => e.querySelector(".core-line-title")?.textContent);
     expect(doorLabels).not.toContain("Insights");
     expect(doorLabels).not.toContain("All Data");
   });
@@ -370,15 +378,19 @@ describe("the Health week card's numbers wear a state only when they have one", 
   it("a busy week's numbers are white too; the trained days wear the green bar", () => {
     const busy = { ...base, overview: { ...base.overview, workouts: 2, workingSets: 14 } };
     render(<HealthBody {...busy} />);
-    for (const s of document.querySelectorAll(".h-stat")) expect(s).not.toHaveClass("lime");
-    expect([...document.querySelectorAll(".h-stat span")].map((e) => e.textContent)).toEqual(["Workouts", "Working Sets", "Training Time"]);
+    // The stack's form (the remodel, 19 Dec): the week is three lines in words, in the ink, never a hue.
+    const week = [...document.querySelectorAll(".core-sect")].find((s) => s.querySelector(".core-h2")?.textContent === "This Week")!;
+    const titles = [...week.querySelectorAll(".core-line-title")];
+    for (const t of titles) expect(t.className).toBe("core-line-title");
+    expect(titles.map((e) => e.textContent)).toEqual(["2 Workouts", "14 Working Sets", expect.stringMatching(/^\d.*(Min|m)$/)]);
     expect(document.querySelectorAll(".h-bar.on").length).toBeGreaterThan(0);
   });
 
-  it("Your Progress with nothing to read is the one empty state, with its glyph", () => {
+  it("Your Progress with nothing to read says so in one plain line, with what starts it", () => {
+    // The stack's form (the remodel, 19 Dec): a section with nothing to read says so in words, under its head and its Log Something.
     render(<HealthBody {...quiet} />);
-    const state = screen.getByText("Nothing to Read Yet").closest(".empty-state") as HTMLElement;
-    expect(state.querySelector(".empty-icon")).not.toBeNull();
+    const line = screen.getByText("Nothing to Read Yet").closest(".core-line") as HTMLElement;
+    expect(line.querySelector(".core-line-facts")?.textContent).toBe("A Workout or a Night of Sleep Starts It");
   });
 
   // AMENDED 2026-10-17 (Dave: the next day IS the red button; its facts are the button's own white, never amber or grey):

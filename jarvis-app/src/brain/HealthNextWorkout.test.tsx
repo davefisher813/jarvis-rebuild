@@ -41,7 +41,7 @@ describe("the Next Workout's exercise count", () => {
 
   it("is the same plain fact on the sheet the Change Workout capsule opens", () => {
     const { container } = render(<HealthBody {...base} />);
-    fireEvent.click([...container.querySelectorAll(".h-hero-cta .day-acts .btn")].find((b) => b.textContent === "Change Workout")!);
+    fireEvent.click([...container.querySelectorAll(".h-hero-cta .h-hero-acts .core-door")].find((b) => b.textContent === "Change Workout")!);
     const facts = [...document.querySelectorAll(".sheet-scrim .facts .fact")];
     const fact = facts.find((f) => /Exercises/.test(f.textContent ?? ""))!;
     expect(fact).toBeTruthy();

@@ -1392,7 +1392,7 @@ describe("LAW: one filled red per screen", () => {
   // of these keys, is final copy; one handed to lineCase is an input and
   // passes, since the formatter cases it.
   it("a sub line, a fact, a receipt or a toast never opens lowercase, anywhere (AMENDED 2026-09-27, casing sweep 3)", () => {
-    const SUB_CLASSES = "fact|facts|conn-meta|r-goal|eyebrow|kicker|receipt|catchup-t|empty-sub|notice-sub|bp-sub|plan-sub|doc-count|h-door-n|h-sync|sched-fact|rem-card-sub|cf-last|cf-corner|cf-slide-t|se-chip|ins-sub|payoff-line|row-status|row-value";
+    const SUB_CLASSES = "fact|facts|conn-meta|r-goal|eyebrow|kicker|receipt|catchup-t|empty-sub|notice-sub|bp-sub|plan-sub|doc-count|h-sync|sched-fact|rem-card-sub|cf-last|cf-corner|cf-slide-t|se-chip|ins-sub|payoff-line|row-status|row-value";
     const SUB_KEYS = "sub|detail|message|tail|stale|line|context|receipt|text|label|note|eyebrow|kicker|why";
     // Plain text after the tag, or a quoted literal inside braces; a bare
     // expression in braces ({when && ...}) is not copy and is not read.

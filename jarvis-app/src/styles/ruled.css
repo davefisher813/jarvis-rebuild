@@ -1022,13 +1022,13 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
    under it, trained days filled, today ringed; the numbers are tiles with
    a sparkline where there is history. Everything else on the page is the
    ruled row. */
-.ruled .h-hero-wrap { padding-top: var(--s-2); }
+
  /* GLASS, LIKE EVERY OTHER CARD (Health R5, Dave's picks 2026-09-12). The
    hero wore a lime rim and a 30px bloom so the section that IS the page read
    as lit. Against the approved harness it reads as the one card in the app
    that glows, which is the tell of a mock rather than the app. It is a plain
    .card now: same 18px radius, same glass, same shadow as everywhere. */
-.ruled .h-hero-card { overflow: hidden; }
+
 /* THE PRIMARY MOVE IN HEALTH IS JARVIS RED (Health R1, 2026-09-12), and that
    includes the hero's Start pill. It had the ramp's lime on the argument that
    "go" is green in every training app; the ruling is that lime is DATA in
@@ -2464,7 +2464,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* The goal bars stay neutral on the training screens (the board, screens 5 and 6): the one green is Done. */
 .ruled.health-ruled .bp-bar-fill { background: var(--tx-4); }
 .ruled.health-ruled .gym-log { margin-bottom: var(--s-4); }
-.ruled.health-ruled .h-stats { margin-top: var(--s-3); }
+
 /* THE DAY'S LOG BLOCK (Dave 2026-10-16, T): Start, then Same as Last Time and
    Log a Past Workout as real secondary buttons, stacked on the grid's step. */
 .ruled.health-ruled .gym-log { display: flex; flex-direction: column; gap: var(--s-2); }
@@ -2723,9 +2723,8 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    circles for the week, stat tiles that read and do not log, and the Logs
    tab's timeline. Every size and colour is one the page already used. */
 .ruled.health-ruled .h-tabs { padding-top: var(--s-2); }
-.ruled.health-ruled .h-hero-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-3h) var(--s-4) 0; }
-.ruled.health-ruled .h-eyebrow { font-size: calc(11px * var(--type-scale)); font-weight: var(--w-bold);
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--tx-2); }
+
+
 .ruled.health-ruled .h-hero-cta { display: flex; flex-direction: column; gap: var(--s-1); padding: 0 var(--s-4) var(--s-3); }
 .ruled.health-ruled .h-less { padding: var(--s-1) 0 var(--s-0h); }
 .ruled.health-ruled .h-less-q { font-size: calc(14px * var(--type-scale)); font-weight: var(--w-semi); margin-bottom: var(--s-2); }
@@ -2771,8 +2770,8 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    real dates, three readings in their hues. The next-workout card's two
    quiet actions under its one filled Start. The findings as rows with their
    glyph on its tint. Tokens and the ramp only. */
-.ruled.health-ruled .h-week-card { padding: var(--s-3h) var(--s-4) var(--s-3); }
-.ruled.health-ruled .h-week-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
+
+
 /* THE WEEK STRIP GETS ITS OWN ROW (2026-09-21, seen on a real render).
    It sat beside the big workout count, so seven weekdays shared about 120px
    of a 358px card -- seventeen a day, where "Wed" needs thirty-four. The
@@ -2806,7 +2805,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled .h-bar i { display: block; width: 100%; max-width: 40px; height: 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--tx-4) 45%, transparent); }
 .ruled.health-ruled .h-bar.on i { background: var(--good-fill); }
 .ruled.health-ruled .h-bar.today { color: var(--tx-1); }
-.ruled.health-ruled .h-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: var(--s-3h); }
+
 /* THE TILES ARE THE SAME HEIGHT WHATEVER THEIR LABELS DO (2026-09-21, seen
    on a render, after a wider third column made it worse rather than better).
    "Sleep Not Logged" cannot fit one caption line in a third of 358px, and
@@ -2816,26 +2815,24 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    past the short ones. Two lines of room for every label reads as a table;
    widening one column just moved the wrap to Training Time. The room is
    counted in the label's own size, the fact size since 2026-09-26. */
-.ruled.health-ruled .h-stat span { min-height: calc(var(--t-sub) * 2.7); }
-.ruled.health-ruled .h-stat { background: none; border: 0; border-left: 0.5px solid var(--divider); padding: var(--s-0h) var(--s-2h); text-align: left;
-  font-family: var(--f); color: var(--tx-1); cursor: pointer; min-width: 0; }
-.ruled.health-ruled .h-stat:first-child { border-left: 0; padding-left: 0; }
+
+
+
 /* 44pt reach on the week stats (2026-10-30, the Colour Key sweep's screen audit): each stat is a tap that measured 41px tall. The
    reach is drawn past the box, as the day pills do, so nothing on the card moves. */
-.ruled.health-ruled .h-stat { position: relative; }
-.ruled.health-ruled .h-stat::after { content: ""; position: absolute; inset: -3px 0; }
-.ruled.health-ruled .h-stat b { display: block; font-size: var(--t-h2); font-weight: var(--w-bold); letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ruled.health-ruled .h-stat b small { font-size: var(--t-caption); font-weight: var(--w-semi); }
+
+
+
+
 /* The unit beside the numeral is a WORD, so it reads the ink twin (2026-09-22):
    "min" in vivid amber on a white card was 2.06:1 in light. */
-.ruled.health-ruled .h-stat.lime b small { color: var(--good); }
-.ruled.health-ruled .h-stat.lime b { color: var(--good); }
+
+
 /* The label under a tile's number is its one fact: the fact size and the
    one grey (§AM F4, 2026-09-26). It was 13px, a third size. */
-.ruled.health-ruled .h-stat span { display: block; font-size: var(--t-sub); color: var(--tx-3); margin-top: var(--s-0h); }
-.ruled.health-ruled .h-find { gap: var(--s-2h); }
-.ruled.health-ruled .h-find .facts + .facts { margin-top: var(--s-0h); }
+
+
+
 
 /* ---------- INSIGHTS AND ALL DATA (the approved Health design, 2026-09-14)
    The period chips with the range beside them, the headline number in its
@@ -2949,7 +2946,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* An empty sleep tile: the dash is the app saying it has nothing, so it wears
    the quiet ink rather than the white a real reading wears. See the note at
    the tile in HealthBody.tsx. */
-.ruled.health-ruled .h-stat b.h-stat-none { color: var(--tx-3); }
+
 
 .ruled .h-doors { padding: 0; overflow: hidden; }
 .ruled .h-door { display: flex; align-items: center; gap: var(--s-2); width: 100%;
@@ -2959,8 +2956,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled .h-door + .h-door::before { content: ""; position: absolute; left: var(--s-4); right: 0; top: 0;
   height: 0.5px; background: var(--divider); }
 .ruled .h-door-k { flex: 1; min-width: 0; color: var(--tx-1); font-size: var(--t-name); font-weight: var(--w-name); letter-spacing: var(--track-name); }
-.ruled .h-door-n { flex-shrink: 0; color: var(--tx-3); font-size: var(--t-sub);
-  font-variant-numeric: tabular-nums; }
+
 
 /* The classification editor's free-text rows: a label that does not shrink
    beside an input that takes the rest. */
@@ -3493,8 +3489,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    both themes. It sat under the light theme alone, so a digit was a
    different width by theme, and light and dark differ in colour only (Dave
    2026-10-04). */
-.rem-time, .fact.date, .t-meta,
-.h-stat b, .h-week-count b, .stat-num { font-variant-numeric: tabular-nums; }
+.rem-time, .fact.date, .t-meta, .h-week-count b, .stat-num  { font-variant-numeric: tabular-nums; }
 
 /* A late state is a real warning, so it wears the warning amber on its wash
    (5.19:1), not the action red on a red tint (3.7:1). */
@@ -3829,7 +3824,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled.wo-screen .list-card-ruled:has(> .reorder-list > .row):not(:has(> .grp)):not(:has(> .row > .row-grow > .eyebrow)),
 .sheet-scrim > .card.wo-sheet .list-card-ruled:has(> .row) { padding: var(--s-1) 0; }
 /* The eyebrow: 11 / 700 / .08em. */
-.ruled.health-ruled.wo-screen .eyebrow, .ruled.health-ruled.wo-screen .h-eyebrow, .sheet-scrim > .card.wo-sheet .eyebrow {
+.ruled.health-ruled.wo-screen .eyebrow, .sheet-scrim > .card.wo-sheet .eyebrow  {
   font-size: calc(11px * var(--type-scale)); font-weight: var(--w-semi); letter-spacing: 0.08em; }
 .ruled.health-ruled.wo-screen .grp .eyebrow::after { content: none; }
 .ruled.health-ruled.wo-screen .card > .grp { padding: var(--s-3h) var(--s-3h) 0; }
@@ -3949,8 +3944,8 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* ---- Screen 6, the Health hub: the eyebrow, "Log It as You Go" at 24 / 800 six under it, the next-day line six under
    that, the red button 14 under that; three 20 / 800 stats over 12 grey labels with no rules between; the week as a 56
    track of bars 6 apart with 5 corners and 10 labels 6 under; the doors as rows. ---- */
-.ruled.health-ruled.wo-screen .h-hero-wrap { padding-top: 0; }
-.ruled.health-ruled.wo-screen .h-hero-head { padding: var(--s-3h) var(--s-3h) 0; }
+
+
 .ruled.health-ruled.wo-screen .h-hero { padding: var(--s-1h) var(--s-3h) 0; }
 .ruled.health-ruled.wo-screen .h-hero-t { font-size: calc(24px * var(--type-scale)); font-weight: var(--w-bold); line-height: 1.15;
   letter-spacing: -0.01em; white-space: normal; }
@@ -3958,11 +3953,11 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled.wo-screen .h-hero-next { padding: var(--s-1h) var(--s-3h) 0; }
 .ruled.health-ruled.wo-screen .h-hero-next .h-hero-facts { line-height: 1.5; }
 .ruled.health-ruled.wo-screen .h-hero-cta { padding: var(--s-3h); gap: var(--s-2); }
-.ruled.health-ruled.wo-screen .h-week-card { padding: var(--s-3h); }
-.ruled.health-ruled.wo-screen .h-stats { margin-top: var(--s-3); gap: var(--s-2h); }
-.ruled.health-ruled.wo-screen .h-stat, .ruled.health-ruled.wo-screen .h-stat:first-child { border-left: 0; padding: 0; }
-.ruled.health-ruled.wo-screen .h-stat b { font-size: calc(20px * var(--type-scale)); font-weight: var(--w-bold); letter-spacing: 0; line-height: 1.3; }
-.ruled.health-ruled.wo-screen .h-stat span { min-height: 0; margin-top: 0; }
+
+
+
+
+
 .ruled.health-ruled.wo-screen .h-bars { margin-top: 16px; height: 56px; gap: var(--s-1h); }
 .ruled.health-ruled.wo-screen .h-bar { gap: var(--s-1h); font-size: calc(10px * var(--type-scale)); font-weight: var(--w-normal); letter-spacing: 0; }
 .ruled.health-ruled.wo-screen .h-bar i { max-width: none; border-radius: var(--r-xs); }
@@ -4043,9 +4038,9 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled.wo-screen .h-hero-cta:has(> .h-hero-acts) { gap: var(--s-3h); }
 .ruled.health-ruled.wo-screen .h-hero-acts { justify-content: stretch; flex-wrap: nowrap; gap: var(--s-2); }
 .ruled.health-ruled.wo-screen .h-hero-acts .btn { flex: 1 1 0; justify-content: center; text-align: center; white-space: nowrap; }
-.ruled.health-ruled.wo-screen .h-hero-acts .h-hero-quiet { color: var(--tx-2); background-color: var(--press-1); }
-.ruled.health-ruled .h-hero-head .h-eyebrow { color: var(--tx-quiet); }
-html[data-theme] .ruled.health-ruled .h-hero-head > .see-all.pill-action { color: var(--tx-1); background-image: none; filter: none; box-shadow: inset 0 0 0 1px var(--tx-4); }
+
+
+
 .ruled.health-ruled.wo-screen .h-hero-go > .facts { color: inherit; font-size: var(--t-sub); line-height: 1.3; justify-content: center;
   flex-wrap: wrap; white-space: normal; overflow: visible; max-width: 100%; margin: 0; }
 .ruled.health-ruled.wo-screen .h-hero-go > .facts > .fact, .ruled.health-ruled.wo-screen .h-hero-go > .facts > .fact + .fact::before {

@@ -67,7 +67,7 @@ describe("THE NAME OF A THING IS ONE TREATMENT", () => {
   const NAMES = [
     "conn-name", "msg-name", "task-title", "rem-card-title",
     "sched-title", "msg-from", "ex-name", "dup-name", "ins-t",
-    "h-door-k", "cr-name",
+    "h-door-k", "cr-name", // h-door-k: the Insights page's All Data door
   ];
 
   // THE ONE DEMOTION, ARGUED RATHER THAN SLIPPED IN. Settings renders every
