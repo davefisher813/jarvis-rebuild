@@ -239,5 +239,5 @@ areaPageStyles, typeLaw, the casing law's class list. Dead Health card CSS (the 
 Not done, said plainly:
 - The rows inside the area sections and inside Money (task rows, bill rows, the Money total) are the app's existing rows, not rebuilt.
 - The Program, workout and Insights screens inside Health keep their own look (STAYS; the audit kept them as the module's tools).
-- The local build shows Email's older list when `email_intake_v1` is off; live has it on, so the remodeled Email is what Dave sees.
+- Email's remodel is in the intake flow (`email/EmailFlow.tsx`). A build with `email_intake_v1` off shows the older list, as the local build does; whether live has it on was not checked from here (it needs his signed-in session). Alfred's walk settles it.
 - The tab bar's dead stylesheet rules (stage 7's note) are still in place.
