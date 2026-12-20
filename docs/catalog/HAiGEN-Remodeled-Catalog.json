@@ -1,0 +1,19 @@
+{
+  "edition": "HAiGEN-remodeled-2026-12-20-r1",
+  "page": "https://claude.ai/artifact/BPxHfYMwHCk9vz1DM86XGv",
+  "drawnFrom": "the remodeled app with demo data, 390 wide, dark, Champagne; A is the app as it is now",
+  "codeOrder": ["rows", "counts", "bar", "total", "sub", "insights", "planner", "full"],
+  "questions": {
+    "rows": {"title": "Rows inside a section (area page)", "A": "as now: bold names, chevrons", "B": "plain lines: regular names, no chevrons", "C": "bold names, no chevrons"},
+    "counts": {"title": "The area's count tiles", "A": "tiles", "B": "none", "C": "one plain line"},
+    "bar": {"title": "The area page's top bar", "A": "bar title and big title", "B": "big title only", "C": "bar title only"},
+    "total": {"title": "Money's total", "A": "big number", "B": "a plain line", "C": "in the opening sentence"},
+    "sub": {"title": "Pages one level in (Settings pages)", "A": "Tinted header and cards (pick a)", "B": "stack opening, cards", "C": "stack opening, plain lines"},
+    "insights": {"title": "Health's Insights", "A": "as now", "B": "stack form"},
+    "planner": {"title": "The Planner", "A": "box", "B": "no box"},
+    "full": {"title": "Full Day", "A": "original day tools (revision 4)", "B": "stack form; TV guide untouched in both"}
+  },
+  "carriedOver": ["Home = Quiet Conversation (revision 4)", "remodel picks CCBBABABC", "AI bundles all B", "P1 twelve rulings", "kit picks a to l", "TV guide frozen, scroll option default on", "approval ruling 2026-12-18; own Schedule edits save directly"],
+  "openNotDrawn": ["five overload spec gaps", "whether chat's move/complete/delete shortcuts ask first", "toast under an open sheet, app-wide"],
+  "answer": null
+}
