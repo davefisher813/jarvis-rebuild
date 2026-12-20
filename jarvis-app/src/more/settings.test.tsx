@@ -42,7 +42,8 @@ describe("Settings", () => {
         </AuthProvider>
       </AppearanceProvider>,
     );
-    const names = [...document.querySelectorAll(".lib-row .lib-name")].map((n) => n.textContent);
+    // The remodel's finish (Dave's walk, Dec 19: "Settings is the old list"): each page is a plain line under a quiet head.
+    const names = [...document.querySelectorAll(".core-line .core-line-title")].map((n) => n.textContent);
     expect(names).toEqual(["Account", "Appearance", "Training", "Connections", "AI Control", "What HAiGEN Learned", "System"]);
     for (const gone of ["More", "Edit Tabs", "Email Sections", "Areas", "Backup", "Advanced"]) expect(names).not.toContain(gone);
     fireEvent.click(screen.getByText("System"));

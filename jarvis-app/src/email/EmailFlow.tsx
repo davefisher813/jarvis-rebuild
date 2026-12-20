@@ -1432,7 +1432,10 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     <div className={"screen ruled " + pushCls} {...handlers} data-extractor={EXTRACTOR_VERSION}>
       <PageHeader title={homeTitle}
         {...(inboxOpen ? { back: EMAIL_TITLE, onBack: () => { if (selecting) endSelect(); setInboxOpen(false); } } : {})}
-        hero={<div className="email-hero"><div className="eyebrow">{dateWord}</div><div className="pagehead-title">{homeTitle}</div></div>}
+        hero={inboxOpen ? <div className="email-hero"><div className="eyebrow">{dateWord}</div><div className="pagehead-title">{homeTitle}</div></div>
+          // THE EMAIL PAGE OPENS IN HAiGEN'S WORDS (the remodel's finish; audit item 16): what needs him, said once.
+          : <section className="core-hero"><div className="core-micro">{dateWord}</div><h1 className="core-title pagehead-title">{homeTitle}</h1>
+            <p className="core-lead">{!client ? "Connect a mailbox and HAiGEN sorts what needs you." : needsEmpty && !(reviewTotal !== null && reviewTotal > 0) ? "Nothing in your mail needs you right now." : "Some of your mail needs you, and it is first below."}</p></section>}
         actions={<>
           {/* Compose and Search live on the page beside the list (spec 3.1, the approved visual); Waiting keeps Compose in the bar. */}
           {/* Refresh needs a mailbox to ask: with no client (the not-set-up state) it did nothing when tapped, the tap sweep's

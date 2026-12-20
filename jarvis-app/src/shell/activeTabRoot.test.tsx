@@ -32,14 +32,14 @@ describe("the way home is a new root", () => {
   it("from a screen inside Brain, the pill goes home, and Brain opens at its root again", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-active-tab-root"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
     await visit("Brain");
-    const door = await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
+    const door = await screen.findByText("What HAiGEN Knows", { selector: ".core-line-title" }, { timeout: 8000 });
     fireEvent.click(door);
-    await waitFor(() => expect(screen.queryByText("What HAiGEN Knows", { selector: ".lib-name" })).toBeNull(), { timeout: 8000 });
+    await waitFor(() => expect(screen.queryByText("What HAiGEN Knows", { selector: ".core-line-title" })).toBeNull(), { timeout: 8000 });
     // The jump came from the stack, and the stack is Home, every time (Alfred's live check, 2026-12-19).
     expect(pill()?.textContent).toBe("Home");
     fireEvent.click(pill()!);
     await visit("Brain");
-    await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
+    await screen.findByText("What HAiGEN Knows", { selector: ".core-line-title" }, { timeout: 8000 });
   }, 40_000);
 
   it("where nothing jumped you, the pill says Home and goes back to the stack", async () => {

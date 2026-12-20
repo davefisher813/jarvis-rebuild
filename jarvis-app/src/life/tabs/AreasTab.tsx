@@ -145,11 +145,11 @@ export default function AreasTab({ onOpenCategory, onManage, onOpenTask }: {
   // tap in (Open). No tiles.
   const all = health ? [health, ...areas] : areas;
   const lateAll = overall.late, dueAll = overall.due;
-  const lead = !loaded ? undefined : total === 0 ? "No areas yet. Add one and HAiGEN files your work into it."
+  const lead = !loaded ? undefined : total === 0 ? "Add an area and HAiGEN files your work into it."
     : lateAll === 0 && dueAll === 0 ? "Across your areas, nothing is late or due today."
       : `Across your areas, ${lateAll === 0 ? "nothing is late" : lateAll === 1 ? "one thing is late" : `${lateAll} things are late`}${dueAll > 0 ? ` and ${dueAll === 1 ? "one is" : `${dueAll} are`} due today` : ""}.`;
   return (
-    <CorePage kicker="Your Areas" title="Life" lead={lead} className="life-core"
+    <CorePage kicker="Your Areas" title="Life" lead={lead}
       tools={loaded ? <><CoreDoor onClick={() => setAdding(true)}>Add Area</CoreDoor>{onManage && <CoreDoor onClick={onManage}>Edit Areas</CoreDoor>}</> : undefined}>
       {failed && !loaded && <LoadFailed what="Your Areas" onRetry={() => { setFailed(false); void reload(); }} />}
       {loaded && all.map((a) => {

@@ -14,10 +14,10 @@ const weekday = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString(
 
 export function scheduleLead(events: EventItem[], nowHHMM: string): string {
   const timed = events.filter((e) => !!e.data.start).sort((a, b) => a.data.start.localeCompare(b.data.start));
-  if (timed.length === 0) return "Nothing is scheduled today. The day is open.";
+  if (timed.length === 0) return "Nothing is scheduled today, so the day is open.";
   const next = timed.find((e) => e.data.start >= nowHHMM);
   const count = timed.length === 1 ? "one event" : `${timed.length} events`;
-  return next ? `Today holds ${count}. Next is ${next.data.title} at ${clock(next.data.start)}.` : `Today held ${count}. Nothing else is scheduled.`;
+  return next ? `Today holds ${count}, and next is ${next.data.title} at ${clock(next.data.start)}.` : `Today held ${count}, and nothing else is scheduled.`;
 }
 
 export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew }: {
@@ -33,7 +33,7 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
   const day = eventsForDate(events, today).slice().sort((a, b) => (a.data.start ?? "").localeCompare(b.data.start ?? ""));
   const week = Array.from({ length: 6 }, (_, i) => addDays(today, i + 1));
   return (
-    <CorePage kicker={dateLong} title="Schedule" lead={scheduleLead(day, nowHHMM)} className="schedule-core"
+    <CorePage kicker={dateLong} title="Schedule" lead={scheduleLead(day, nowHHMM)}
       tools={<><CoreDoor onClick={() => onOpenPlanner(today, "day")}>Open the Planner</CoreDoor><CoreDoor onClick={onNew}>Add Event</CoreDoor><CoreDoor onClick={() => onOpenPlanner(today, "month")}>See the Month</CoreDoor></>}>
       {day.length > 0 && (
         <CoreSection title="Today">

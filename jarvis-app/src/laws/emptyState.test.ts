@@ -165,7 +165,8 @@ const ACTION_ELSEWHERE: Record<string, string> = {
   // AMENDED 2026-09-26 (Colour Key sweep, lead decision #465): the same dead
   // end, renamed. It was bare text with a typed dot gluing a title to a sub,
   // so it had no title to key on; it has one now. Still debt, same reason.
-  "life/tabs/AreasTab.tsx · No Areas Yet": "says 'Add one in Settings > Categories' in words; needs an onOpenCategories prop",
+  // "life/tabs/AreasTab.tsx · No Areas Yet" left the roster with the remodel's finish (2026-12-19): Life is a core page whose lead says
+  // to add an area, with Add Area under it, so it is no longer a dead end.
   "gym/LiftDetailScreen.tsx · No Numbers Yet": "needs the log-a-set door for this exercise",
   "gym/HistoryScreen.tsx · No Numbers Yet": "same door",
   // AMENDED 2026-10-10 (pass-off item 13, one vocabulary): the same dead end, renamed from No Sessions Yet.

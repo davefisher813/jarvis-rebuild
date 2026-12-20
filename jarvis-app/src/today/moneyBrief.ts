@@ -35,3 +35,14 @@ export function moneyBrief(
   for (const r of over) out.push({ id: `money-over-${r.name}`, title: r.name, facts: [lineCase(`${fmtCents(r.overBy)} over its limit`)] });
   return out;
 }
+
+/** The Money page's opening sentence (the remodel's finish): the same numbers as the Briefing's Spending line, said once. */
+export function moneyLead(rows: BriefRow[]): string {
+  const month = rows.find((r) => r.id === "money-month");
+  if (!month) return "Nothing is spent yet this month.";
+  const spent = month.facts[0]!.replace(/ Spent This Month$/, "");
+  const budget = month.facts[1];
+  if (!budget) return `You have spent ${spent} this month.`;
+  return budget.endsWith("Over Budget") ? `You have spent ${spent} this month, ${budget.replace(/ Over Budget$/, "")} over budget.`
+    : `You have spent ${spent} this month, with ${budget.replace(/ Left of /, " left of ")}.`;
+}

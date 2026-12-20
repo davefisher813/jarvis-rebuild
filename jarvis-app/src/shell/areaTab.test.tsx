@@ -30,7 +30,8 @@ describe("an area page reached from Life", () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-area-tab"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
     await visit("Life");
     const area = await waitFor(() => {
-      const el = document.querySelector(".area-card") as HTMLElement | null;
+      // Life is the areas in the stack's words: each area's section carries its Open door.
+      const el = document.querySelector(".core-sect .core-secthead .core-door") as HTMLElement | null;
       if (!el) throw new Error("no area yet");
       return el;
     }, { timeout: 8000 });

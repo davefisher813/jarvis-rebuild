@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import LoadFailed from "../shared/LoadFailed";
+import { moneyBrief, moneyLead } from "../today/moneyBrief";
+import type { BriefRow } from "../today/stackLife";
+import { CoreLine } from "../core/CorePage";
 import { useMoney, useTasks, useProfile, useCategories, useOptionalGoals, useTracker, useOptionalLedger } from "../data/NotesProvider";
 import { effectiveKind } from "../categories/kinds";
 import { ACCOUNT_META, ACCOUNT_KINDS, ENTITY_ACCOUNT, MINUS, formatMoney, kindRestated, listHasCents, totalBalance, isLiability, signedBalance, type Account, type AccountData, type AccountKind } from "./types";
@@ -262,6 +265,8 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // meaning the key colours; null until the tracker has a transaction this
   // month, and the row then says only where it goes.
   const [monthNet, setMonthNet] = useState<number | null>(null);
+  // The month in HAiGEN's words (the remodel's finish, audit item 21): today/moneyBrief, the Briefing's own lines.
+  const [brief, setBrief] = useState<BriefRow[]>([]);
   const [bills, setBills] = useState<TaskItem[]>([]);
   // Bills in the Money ledger (their own entity, never tasks). The list below
   // shows these and the legacy bill tasks together.
@@ -364,6 +369,8 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       ledger ? ledger.listBills().catch(() => null) : Promise.resolve([] as Bill[]),
     ]);
     if (lb) setLedgerBills(lb);
+    const recs = ledger ? await ledger.listReceipts().catch(() => []) : [];
+    setBrief(moneyBrief(trk ?? { txs: [], budgets: [] }, recs, todayISO()));
     setAccounts(accts);
     const txs = trk ? inMonth(trk.txs, thisMonth()) : [];
     setMonthNet(txs.length > 0 ? incomeCents(txs) - spentCents(txs) : null);
@@ -927,7 +934,21 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       {/* The bar holds the way back to More and nothing else: Add Account is the Accounts head's capsule and Add Receipt the
           Receipts head's, one door for each action (Dave 2026-10-05, locked: a section-level action lives in its section
           head; round 2: an unlabelled red paperclip floated alone in the bar). */}
-      <PageHeader title="Money" {...(onBack && !inTabBar ? { back: "More", onBack } : {})} />
+      {onBack && !inTabBar && <PageHeader title="Money" back="More" onBack={onBack} />}
+      {/* MONEY OPENS IN HAiGEN'S WORDS (the remodel's finish, Alfred 2026-12-19, on Dave's walk: the inside pages were the old app
+          repainted; audit item 21: Money is a real module whose summaries feed the Briefing). The month said once, then its lines, each a
+          door to the Tracker; the module below is the working tool the audit kept. */}
+      <section className="core-hero">
+        <div className="core-micro">Your Money</div>
+        <h1 className="core-title">Money</h1>
+        <p className="core-lead">{moneyLead(brief)}</p>
+      </section>
+      {brief.length > 0 && (
+        <section className="core-sect">
+          <div className="core-secthead"><h2 className="core-h2"><span>This Month</span></h2></div>
+          <div className="core-lines">{brief.map((r) => <CoreLine key={r.id} title={r.title} facts={r.facts} onOpen={() => setTracker(true)} />)}</div>
+        </section>
+      )}
       {accounts.length === 0 && entries.length === 0 && tagged.length === 0 ? (
         <>
         {loadFailed ? <LoadFailed what="Your Money" onRetry={() => { setLoadFailed(false); void reload(); }} /> : (

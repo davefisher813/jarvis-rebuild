@@ -464,7 +464,9 @@ describe("the chassis clears the top inset once", () => {
 
   it("every chassis page opens its screen with the bar, so the rule reaches it", () => {
     const PAGES = [
-      "life/tabs/AreasTab.tsx", "tasks/screens/TasksPage.tsx", "tasks/screens/RemindersPage.tsx",
+      // life/tabs/AreasTab.tsx left this list with the remodel's finish (Alfred 2026-12-19, on Dave's walk: "the old areas page"):
+      // Life is a core page (core/CorePage) with no bar, so .screen pays the inset once by itself.
+      "tasks/screens/TasksPage.tsx", "tasks/screens/RemindersPage.tsx",
       "bigger/BiggerPicturePage.tsx", "email/EmailFlow.tsx", "today/TodayPage.tsx",
     ];
     for (const f of PAGES) {

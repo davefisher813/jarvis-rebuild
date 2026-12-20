@@ -43,7 +43,7 @@ describe("a toast does not survive a change of screen", () => {
     await waitFor(() => expect(screen.queryByText("Moved Rent to Tomorrow")).toBeNull());
 
     // A toast raised in the same gesture as the change belongs to the screen being opened.
-    await screen.findByText("What HAiGEN Knows", { selector: ".lib-name" }, { timeout: 8000 });
+    await screen.findByText("What HAiGEN Knows", { selector: ".core-line-title" }, { timeout: 8000 });
     act(() => showToast({ message: "Opened Today" }));
     fireEvent.click(pill()!);
     await act(async () => { await wait(50); });

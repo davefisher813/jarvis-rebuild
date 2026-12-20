@@ -66,7 +66,8 @@ describe("a project opened from an area reached from Life", () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-origin-label"><Seed /><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
     await visit("Life");
     const area = await waitFor(() => {
-      const el = [...document.querySelectorAll(".area-card")].find((a) => /Work/.test(a.textContent ?? "")) as HTMLElement | undefined;
+      const sect = [...document.querySelectorAll(".core-sect")].find((a) => /Work/.test(a.querySelector(".core-h2")?.textContent ?? ""));
+      const el = sect?.querySelector(".core-secthead .core-door") as HTMLElement | undefined;
       if (!el) throw new Error("no Work area yet");
       return el;
     }, { timeout: 8000 });

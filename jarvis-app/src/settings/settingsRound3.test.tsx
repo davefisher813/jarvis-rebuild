@@ -135,16 +135,13 @@ describe("The Edit Tabs glyphs say what the tab is", () => {
   });
 });
 
-describe("The Settings hub: every row is one glyph on the same tile", () => {
-  it("each row's glyph sits on .lib-ico-tile, drawn once in the stylesheet at one size", () => {
+// SUPERSEDED (the remodel's finish, Alfred 2026-12-19 on Dave's walk of the live app: "Settings is the old list"; audit item 26).
+// The icon tiles were the old grouped table's; the page is in the stack's language now: plain lines, no tile, no glyph.
+describe("The Settings hub: plain lines in the stack's language", () => {
+  it("each page is one line with no icon tile", () => {
     const { container } = render(<NotesProvider userId="u-r3-hub"><SettingsPage onNavigate={() => {}} /></NotesProvider>);
-    const icons = [...container.querySelectorAll(".lib-row .lib-ico")];
-    expect(icons.length).toBe(7);
-    for (const i of icons) expect(i, norm(i.parentElement!.querySelector(".lib-name"))).toHaveClass("lib-ico-tile");
-    const tile = rule("components.css", ".lib-row .lib-ico.lib-ico-tile");
-    expect(tile).toMatch(/height:\s*30px/);
-    expect(tile).toMatch(/border-radius:\s*var\(--r-sm\)/);
-    expect(rule("components.css", ".lib-row .lib-ico.lib-ico-tile .ic")).toMatch(/width:\s*20px/);
+    expect(container.querySelectorAll(".core-line").length).toBe(7);
+    expect(container.querySelector(".lib-ico, .lib-ico-tile")).toBeNull();
   });
 });
 

@@ -45,35 +45,28 @@ describe("Settings hub: every row wears its own type's colour, one glyph style, 
   const view = () => render(<AuthProvider><NotesProvider userId="u-sweep-hub"><SettingsPage onNavigate={() => {}} /></NotesProvider></AuthProvider>);
   const tone = (el: Element) => [...el.classList].find((c) => c.startsWith("cat-fg-") || c === "lib-ico-brand");
 
-  it("no row is the flat brand red, and the colours are the types' own", () => {
+  // SUPERSEDED (the remodel's finish, Dave's walk Dec 19: "Settings is the old list"): no tile and no colour per row. What is kept
+  // is that no row borrows a type's colour or the red: a settings line wears the one ink and the one grey.
+  it("no row wears a colour: the lines are the one ink, the facts the one grey", () => {
     const { container } = view();
-    const rows = [...container.querySelectorAll(".lib-row")];
-    // Remodel stage 7, Alfred's audit item 26: the six pages he kept and one System page.
+    const rows = [...container.querySelectorAll(".core-line")];
     expect(rows.length).toBe(7);
-    expect(container.querySelector(".lib-ico-brand"), "the 2026-08-18 all-red wash is superseded").toBeNull();
-    const by = Object.fromEntries(rows.map((r) => [norm(r.querySelector(".lib-name")), tone(r.querySelector(".lib-ico")!)]));
-    expect(by).toMatchObject({ Connections: "cat-fg-blue", "AI Control": "cat-fg-purple", System: "cat-fg-graphite", Account: "cat-fg-graphite" });
-    // A SETTINGS PAGE IS CHROME, NOT AN ENTITY (round 2 review): no row borrows Event's sky or Task's red.
-    expect(by.Training, "Training is not the Task's red").not.toBe("cat-fg-red");
-    // ONE ICON SYSTEM: every row's glyph sits on the same tile.
-    for (const r of rows) expect(r.querySelector(".lib-ico")!.classList.contains("lib-ico-tile"), norm(r.querySelector(".lib-name"))).toBe(true);
-    expect(new Set(Object.values(by)).size).toBeGreaterThan(4);
+    for (const r of rows) expect(r.querySelector("[class*='cat-fg-'], .lib-ico-brand"), norm(r.querySelector(".core-line-title"))).toBeNull();
   });
 
   it("Booking has its own calendar glyph and no destination falls back to the placeholder disc", () => {
     expect(filledSettingsIcon("booking")).not.toBe(FILLED_FALLBACK);
     const { container } = view();
-    for (const r of container.querySelectorAll(".lib-row")) expect(r.querySelector(".lib-ico svg"), norm(r.querySelector(".lib-name"))).not.toBeNull();
     for (const route of ["account", "notifsettings", "appearance", "feedbackstyle", "categories", "training", "booking", "edittabs", "connections", "emailsections", "aicontrol", "learned", "brainsettings", "backup", "advanced", "about"]) {
       expect(filledSettingsIcon(route), route + " has a drawn glyph").not.toBe(FILLED_FALLBACK);
     }
   });
 
-  // Remodel stage 7 (audit item 26): four cards still, Account alone, the two kept personal pages, the three AI pages, System alone.
-  it("the list is four cards, so the groups read apart", () => {
+  // Remodel stage 7 (audit item 26), drawn in the stack's language (the remodel's finish): four quiet heads, Account alone, the two
+  // kept personal pages, the three AI pages, System alone.
+  it("the list is four sections, so the groups read apart", () => {
     const { container } = view();
-    expect(container.querySelectorAll(".nav-card").length).toBe(4);
-    expect([...container.querySelectorAll(".nav-card")].map((c) => c.querySelectorAll(".lib-row").length)).toEqual([1, 2, 3, 1]);
+    expect([...container.querySelectorAll(".core-sect")].map((c) => c.querySelectorAll(".core-line").length)).toEqual([1, 2, 3, 1]);
   });
 });
 

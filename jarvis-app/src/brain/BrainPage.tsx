@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import BrainTop, { type TopMemo } from "./BrainTop";
 import type { CategoryKind } from "../categories/types";
-import PageHeader from "../shared/PageHeader";
 import { filledIcon } from "../shared/filledIcons";
+import { CoreSection, CoreLine } from "../core/CorePage";
 import { pressable } from "../shared/pressable";
 import { flagOn } from "../substrate/flags";
 
@@ -89,14 +89,7 @@ export default function BrainPage({
   // so it wears one of the tones above through .cat-fg-* (light takes the
   // 3:1 glyph twin). Outline glyphs are the inside-a-card state and no longer
   // appear in nav lists.
-  const Row = (r: BrainRow) => (
-    <div {...pressable(() => onOpen(r.key, r.name))} className="lib-row" key={r.key}>
-      <div className={"lib-ico " + r.color}>{r.icon}</div>
-      <div className="lib-name">{r.name}</div>
-      {r.status && <span className="row-status fg-good">{r.status}</span>}
-      <Chev />
-    </div>
-  );
+
 
   // THE HUB IS ONE CARD NOW (Brain onto the rulings, 2026-09-02, minus Your
   // Areas per LIFE_AREAS_TAB_HANDOFF 2026-09-16). The rows keep the library
@@ -104,7 +97,12 @@ export default function BrainPage({
   // ground changed.
   return (
     <div className="screen ruled">
-      <PageHeader title="Brain" />
+      {/* THE BRAIN OPENS AS THE STACK DOES (the remodel's finish; audit item 23: "HAiGEN's memory, open to inspect"). */}
+      <section className="core-hero">
+        <div className="core-micro">HAiGEN's Memory</div>
+        <h1 className="core-title">Brain</h1>
+        <p className="core-lead">What HAiGEN knows about you, open to inspect and correct.</p>
+      </section>
       <BrainTop
         onOpenFact={(id) => (onOpenFact ? onOpenFact(id) : onOpen("knows", "What HAiGEN Knows"))}
         onOpenWatching={(key) => (onOpenWatching ? onOpenWatching(key) : onOpen("knows", "What HAiGEN Knows"))}
@@ -112,8 +110,10 @@ export default function BrainPage({
         memo={memo}
         areas={categories.map((c) => c.name)}
       />
-      {bands > 0 && <div className="sh2 sh2-quiet"><span className="t">Explore</span></div>}
-      <div className="pad-x"><div className="card list-card-ruled nav-card">{NAV_ROWS.map(Row)}</div></div>
+      {/* The remodel's finish (Dave's walk, Dec 19): the old icon table is plain lines under one quiet head, as the stack draws. */}
+      <CoreSection title={bands > 0 ? "Explore" : "Inside"}>
+        {NAV_ROWS.map((r) => <CoreLine key={r.key} title={r.name} facts={[r.status]} onOpen={() => onOpen(r.key, r.name)} />)}
+      </CoreSection>
       <div className="screen-foot" />
     </div>
   );

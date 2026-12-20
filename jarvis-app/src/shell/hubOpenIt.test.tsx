@@ -45,7 +45,7 @@ const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
 async function openHub() {
   render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-hub-open-it"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
   await visit("Brain");
-  fireEvent.click(await screen.findByText("AI Hub", { selector: ".lib-name" }, { timeout: 8000 }));
+  fireEvent.click(await screen.findByText("AI Hub", { selector: ".core-line-title" }, { timeout: 8000 }));
 }
 
 describe("Open It on a Bill or Receipt capture", () => {

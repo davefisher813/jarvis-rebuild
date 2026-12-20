@@ -37,6 +37,9 @@ import BackPill from "../shared/BackPill";
 import { useLeaveVia } from "../shell/navOrigin";
 import { eventLog } from "../events";
 import { completionSamples } from "../events/completions";
+import { areaWords } from "../life/areaWords";
+import { healthBrief } from "../today/healthBrief";
+import { CoreLine } from "../core/CorePage";
 import { todayISO } from "../tasks/grouping";
 import { timeLabelFor, isDone } from "../tasks/reminders";
 import { nextActionOf } from "../bigger/related";
@@ -2086,6 +2089,33 @@ export default function CategoryDetail({
         <div className="nav-title"><span className={"cat-dot cat-bg-" + cat.data.color} /> {cat.data.name}</div>
         <button className="nav-action-text" onClick={() => setSheet({ kind: "edit" })}>Edit</button>
       </div>
+      {/* THE AREA OPENS IN HAiGEN'S WORDS (the remodel's finish, Alfred 2026-12-19, on Dave's walk: "Health is the old workout page";
+          audit items 6, 11 and 14). The stack's opening on every area page: the area's name large and one sentence about what HAiGEN
+          sees there; on Health, the week read to him in words (today/healthBrief, the Briefing's own lines). The working tool below
+          (his program, his week, his lifts) stays as the audit kept it. */}
+      {(() => {
+        const words = areaWords(categoryId, allTasks, samples, today, nowMs);
+        const brief = kind === "health" ? healthBrief(workouts, metricDefs, metricLogs, today) : [];
+        const next = words.next ? `, and next is ${titleCase(words.next)}` : "";
+        const lead = words.late > 0 ? `Here, ${words.late === 1 ? "one thing is" : `${words.late} things are`} late${next}.`
+          : words.due > 0 ? `Here, ${words.due === 1 ? "one thing is" : `${words.due} things are`} due today${next}.`
+            : words.next ? `Nothing is late here${next}.` : kind === "health" && brief.length > 0 ? "Here is your week in words." : "Nothing is waiting here.";
+        return (
+          <>
+            <section className="core-hero">
+              <div className="core-micro">{kind === "health" ? "Your Health" : "Your Area"}</div>
+              <h1 className="core-title">{cat.data.name}</h1>
+              <p className="core-lead">{lead}</p>
+            </section>
+            {brief.length > 0 && (
+              <section className="core-sect">
+                <div className="core-secthead"><h2 className="core-h2"><span>This Week</span></h2></div>
+                <div className="core-lines">{brief.map((r) => <CoreLine key={r.id} title={r.title} facts={r.facts} />)}</div>
+              </section>
+            )}
+          </>
+        );
+      })()}
 
       {prompts[0] && (
         <ContextPromptSheet item={prompts[0]} eyebrow={"Opening " + cat.data.name} onOpenLinked={doorFor(prompts[0].data.reminder?.linkedItem)}

@@ -375,14 +375,14 @@ describe("BrainFlow: the hub is whole the moment a page closes over it", () => {
   it("keeps the band and the Explore head over the nav list across What JARVIS Knows and back, with every row still there", async () => {
     render(<NotesProvider userId="back1"><Seeded /></NotesProvider>);
     await screen.findByText("Shaping HAiGEN Now");
-    const rows = () => [...document.querySelectorAll(".lib-row .lib-name")].map((e) => e.textContent);
+    const rows = () => [...document.querySelectorAll(".core-line .core-line-title")].map((e) => e.textContent);
     const before = rows();
     expect(before).toContain("What HAiGEN Knows");
     expect(screen.getByText("Explore")).toBeInTheDocument();
     // Facts are drawn in Title Case (Alfred: "Brainstorms best at night").
     expect(screen.getByText("Brainstorms Best at Night")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("What HAiGEN Knows", { selector: ".lib-name" }));
+    fireEvent.click(screen.getByText("What HAiGEN Knows", { selector: ".core-line-title" }));
     await screen.findByText("What It Knows");
     fireEvent.click(screen.getByRole("button", { name: "Brain" }));
 

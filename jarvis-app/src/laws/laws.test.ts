@@ -1489,15 +1489,15 @@ describe("LAW: one filled red per screen", () => {
   // never every icon the same brand red, D5): each destination wears its OWN tone through .cat-fg-*, and only JARVIS
   // itself (Chat) keeps the brand red (lib-ico-brand). More and Settings use the filledIcon set; Brain's rows carry a
   // per-row colour; auto-filling stroke icons is the compass-blob bug and stays banned.
-  it("nav lists wear the filled glyph in each destination's own tone", () => {
-    // Remodel stage 7 (audit item 19, "the bucket goes"): More's list, where the per-destination tones lived, is gone. Settings
-    // keeps its filled glyph in each page's own tone.
-    for (const f of ["more/SettingsPage.tsx"]) {
+  // AMENDED (the remodel's finish, Alfred 2026-12-19, on Dave's walk of the live app: "Settings is the old list", the inside pages
+  // were the old app repainted). The last two nav lists, Settings and the Brain, are plain lines in the stack's language
+  // (core/CorePage): one ink, no glyph tile, no tone per row. The filled set stays the one icon package where glyphs are drawn.
+  it("the nav lists are the stack's plain lines, and the filled glyph set stays Phosphor's fill", () => {
+    for (const f of ["more/SettingsPage.tsx", "brain/BrainPage.tsx"]) {
       const src = read(join(SRC, f));
-      expect(src, f).toMatch(/cat-fg-[a-z]+/);
-      expect(src, f).toMatch(/filled(Settings)?Icon\(/);
+      expect(src, f).toMatch(/<CoreLine\b/);
+      expect(src, f).not.toMatch(/lib-ico/);
     }
-    expect(read(join(SRC, "brain/BrainPage.tsx")), "brain/BrainPage.tsx: each row draws its own colour").toMatch(/"lib-ico " \+ r\.color/);
     const filled = read(join(SRC, "shared/filledIcons.tsx"));
     // Quality law (Dave: "make sure all red icons are improved"): the filled
     // set comes from the professionally drawn Phosphor FILL weight; a return
