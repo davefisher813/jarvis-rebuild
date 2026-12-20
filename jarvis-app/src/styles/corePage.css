@@ -52,7 +52,7 @@ html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .mon
 html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled, .brain-ruled) .sh2 .see-all.pill-action { order: 2; margin: 0 0 0 auto; padding: 0; min-height: 44px; background: none; box-shadow: none;
   filter: none; color: var(--hg-secondary); font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; text-decoration: underline;
   text-underline-offset: 3px; }
-html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled, .brain-ruled) > .pad-x > .card { background: none; box-shadow: none; border-radius: 0; }
+html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled, .brain-ruled) > .pad-x .card { background: none; box-shadow: none; border-radius: 0; }
 .core-head-doors { margin-top: 0; gap: var(--s-3); }
 /* Home's Briefing groups are the stack's lines, not cards (Alfred's walk, 19 Dec: "Home's Briefing still uses white cards"). The
    group's caps word stays its head; the lines keep their hairlines. Prefixed past haigen-kit.css, which draws the card. */
