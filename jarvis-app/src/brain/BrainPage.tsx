@@ -96,7 +96,7 @@ export default function BrainPage({
   // anatomy and the filled brand glyph (ICON LAW 2026-08-22); only the
   // ground changed.
   return (
-    <div className="screen ruled">
+    <div className="screen ruled brain-ruled">
       {/* THE BRAIN OPENS AS THE STACK DOES (the remodel's finish; audit item 23: "HAiGEN's memory, open to inspect"). */}
       <section className="core-hero">
         <div className="core-micro">HAiGEN's Memory</div>
