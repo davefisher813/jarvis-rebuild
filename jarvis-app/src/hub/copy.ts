@@ -34,6 +34,14 @@ export const STATUS_WORD: Record<string, string> = {
 export const TRANSPORT_WORD = { manual: "Export and Import", https: "Connected Directly" } as const;
 
 export const REVOKE = "Revoke Access";
+// THE KEY DOOR (0079, Dave 2026-12-20). One door per assistant: make its key here, paste it into the assistant's own secret setting.
+export const KEY_MAKE = "Connect With a Key";
+export const KEY_REPLACE = "Replace Its Key";
+export const KEY_REPLACE_NOTE = "The Old Key Stops Working at Once";
+export const KEY_SHOWN_ONCE = "Shown Once · Paste It Into This Assistant's Own Secret Setting · Never Into a Chat, a Doc or an Email";
+export const KEY_COPY = "Copy Key";
+export const KEY_COPIED = "Key Copied";
+export const KEY_GUIDE = "Then It Checks In and Posts in the Room · The Guide Is AGENT-GUIDE.md";
 export const REVOKE_NOTE = "Revoking Stops Future Access · It Cannot Retrieve Anything Already Copied Outside HAiGEN";
 export const PREVIEW_CONTEXT = "Preview Shared Context";
 export const SHARE_ONCE = "Share Once · 15 Minutes";

@@ -22,7 +22,8 @@ from agent_connection order by created_at;
 
 ## 2. How a key is made
 
-Alfred makes it. The app has no door that makes one. The database keeps only its SHA-256 hash, so a key is shown once and can
+Since migration 0079 (20 December 2026) Dave makes it in the app: AI Hub, the assistant's page, Connect With a Key (AGENT-WIRING.md).
+The route below is Alfred's, from the SQL Editor, and still works. The database keeps only its SHA-256 hash, so a key is shown once and can
 never be read back.
 
 - Form: the prefix `jarvis_agent_` and then at least 32 more characters. Anything else is refused before the database is asked.

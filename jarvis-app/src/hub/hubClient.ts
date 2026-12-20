@@ -377,3 +377,8 @@ export function agentHubSet(client: RpcClient, connectionId: string, rhythm: Rhy
 export function agentWaiting(client: RpcClient, connectionId: string): Promise<CommandResult<AgentWaiting>> {
   return callCommand<AgentWaiting>(client, "agent_waiting", { p_connection: connectionId });
 }
+
+/** Key one of his own assistants (0079). Only the hash goes; the key never leaves this device but in his hands. */
+export function connectWithKey(client: RpcClient, connectionId: string, tokenHash: string): Promise<CommandResult<{ connection_id: string; status: "connected"; auth_epoch: number; display_name: string }>> {
+  return callCommand(client, "connection_key_set", { p_connection: connectionId, p_token_hash: tokenHash });
+}

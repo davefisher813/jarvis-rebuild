@@ -7,20 +7,41 @@ import { FormSheet, Group, FieldRow, TextRow, Note, ErrorLine } from "../shared/
 import { COMMAND_LINES } from "../substrate/commands/errors";
 import { EXPORT_DISCLOSURE } from "../substrate/context/exportImport";
 import HubFacts from "./HubFacts";
-import { IMPORT_LANDS } from "./copy";
+import { IMPORT_LANDS, KEY_COPIED, KEY_COPY, KEY_GUIDE, KEY_REPLACE, KEY_REPLACE_NOTE, KEY_SHOWN_ONCE } from "./copy";
+import { showToast } from "../shared/toast";
+
+// Dave's ruling, 20 December 2026: "Many users won't name their agents." Adding one is picking what it is; the name is optional
+// decoration, never a setup step. Left blank, the assistant is called what it is.
+export const ASSISTANT_KINDS = [
+  { key: "claude", name: "Claude" },
+  { key: "chatgpt", name: "ChatGPT" },
+  { key: "gemini", name: "Gemini" },
+  { key: "other", name: "Assistant" },
+] as const;
+const KIND_LABEL: Record<string, string> = { claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", other: "Something Else" };
 
 export function AddAssistantSheet({ onSave, onCancel, busy = false }: { onSave: (name: string) => void; onCancel: () => void; busy?: boolean }) {
+  const [kind, setKind] = useState<string>("claude");
   const [name, setName] = useState("");
-  const [tried, setTried] = useState(false);
-  const missing = name.trim().length === 0;
+  const fallback = ASSISTANT_KINDS.find((k) => k.key === kind)?.name ?? "Assistant";
   return (
-    <FormSheet title="Add Assistant" onCancel={onCancel} saveLabel={busy ? "Adding…" : "Add"} saveDisabled={missing || busy}
-      onSave={() => { setTried(true); if (!missing && !busy) onSave(name.trim()); }}>
-      <Group label="Name">
-        <FieldRow value={name} onChange={setName} placeholder="Claude, ChatGPT, a Colleague" ariaLabel="Assistant name" error={tried && missing} right={false} />
+    <FormSheet title="Add Assistant" onCancel={onCancel} saveLabel={busy ? "Adding…" : "Add"} saveDisabled={busy} dirty={kind !== "claude"}
+      onSave={() => { if (!busy) onSave(name.trim() || fallback); }}>
+      <Group label="What It Is">
+        <div role="radiogroup" aria-label="What it is">
+          {ASSISTANT_KINDS.map((k) => (
+            <div key={k.key} className="row set-row" role="radio" aria-checked={kind === k.key} tabIndex={0}
+              onClick={() => setKind(k.key)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setKind(k.key); } }}>
+              <div className="row-grow"><div className="conn-name">{KIND_LABEL[k.key]}</div></div>
+              <div className={"radio" + (kind === k.key ? " on" : "")} />
+            </div>
+          ))}
+        </div>
       </Group>
-      <Note>Manual · You Export Context to It and Paste Back What It Suggests · No Token, No Direct Access</Note>
-      {tried && missing && <ErrorLine text={COMMAND_LINES.MISSING_DETAILS} />}
+      <Group label="Name, if You Like">
+        <FieldRow value={name} onChange={setName} placeholder={fallback} ariaLabel="Assistant name" right={false} />
+      </Group>
+      <Note>Starts Manual · Connect With a Key on Its Page to Wire It In</Note>
     </FormSheet>
   );
 }
@@ -64,6 +85,33 @@ export function ConfirmSheet({ title, line, verb, onConfirm, onCancel, busy = fa
   return (
     <FormSheet title={title} onCancel={onCancel} saveLabel={busy ? "Working…" : verb} saveDisabled={busy} onSave={() => { if (!busy) onConfirm(); }}>
       <Note>{line}</Note>
+    </FormSheet>
+  );
+}
+
+// THE KEY, SHOWN ONCE (0079). The key lives only in this sheet's props: closing it lets it go. Nothing here stores or logs it.
+export function KeySheet({ name, agentKey, onDone }: { name: string; agentKey: string; onDone: () => void }) {
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(agentKey); showToast({ message: KEY_COPIED }); } catch { /* the key stays on screen to select by hand */ }
+  };
+  return (
+    <FormSheet title={`Key for ${name}`} onCancel={onDone} onSave={onDone} saveLabel="Done">
+      <Group label="The Key">
+        <div className="row"><div className="row-grow"><div className="conn-name hub-key" data-agent-key>{agentKey}</div></div></div>
+      </Group>
+      {/* The action stands under the card, never in it (Dave 2026-10-05, rule 12). */}
+      <div className="hub-key-acts"><button type="button" className="row-act" onClick={() => void copy()}>{KEY_COPY}</button></div>
+      <Note>{KEY_SHOWN_ONCE}</Note>
+      <Note>{KEY_GUIDE}</Note>
+    </FormSheet>
+  );
+}
+
+export function ReplaceKeySheet({ name, onSave, onCancel, busy = false }: { name: string; onSave: () => void; onCancel: () => void; busy?: boolean }) {
+  return (
+    <FormSheet title={KEY_REPLACE} onCancel={onCancel} onSave={onSave} saveLabel={busy ? "Replacing…" : KEY_REPLACE} saveDisabled={busy}>
+      <Group label="Assistant"><div className="row"><div className="conn-name">{name}</div></div></Group>
+      <Note>{KEY_REPLACE_NOTE}</Note>
     </FormSheet>
   );
 }

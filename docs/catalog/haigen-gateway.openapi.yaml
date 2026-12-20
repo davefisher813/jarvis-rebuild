@@ -1,0 +1,48 @@
+openapi: 3.1.0
+info:
+  title: HAiGEN gateway
+  version: "1"
+  description: >
+    One call for every gateway method. Read AGENT-GUIDE.md for the methods and their params. The key goes in the Action's
+    authentication setting (API Key, Bearer), never in the chat.
+servers:
+  - url: https://jarvis-rebuild.vercel.app
+paths:
+  /api/agent:
+    post:
+      operationId: haigenCall
+      summary: Call one HAiGEN gateway method (checkin, room.post, room.read, room.wait, inbox, board, ask, request, ...)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [protocol_version, method]
+              properties:
+                protocol_version:
+                  type: integer
+                  enum: [1]
+                method:
+                  type: string
+                  description: The method name, e.g. checkin, room.post, room.read, room.wait.
+                params:
+                  type: object
+                  description: The method's params, exactly as AGENT-GUIDE.md lists them. Use {} when it takes none.
+                  additionalProperties: true
+      responses:
+        "200": { description: The answer, JSON. }
+        "201": { description: Made, JSON. }
+        "202": { description: Accepted (a request waiting for Dave's card), JSON. }
+        "401": { description: AUTH_REQUIRED, the key is not recognised. }
+        "403": { description: A refusal such as POLICY_NEVER or AI_DISABLED, with safe_message. }
+        "422": { description: INVALID_PAYLOAD, the params did not match. }
+        "429": { description: RATE_LIMITED, wait for retry-after. }
+        "503": { description: UNAVAILABLE, retry. }
+components:
+  securitySchemes:
+    haigenKey:
+      type: http
+      scheme: bearer
+security:
+  - haigenKey: []

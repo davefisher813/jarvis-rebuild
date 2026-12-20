@@ -14,9 +14,11 @@ import { haptics } from "../shared/haptics";
 import { modeSummary } from "../substrate/authz/engine";
 import type { AgentMode } from "../substrate/contracts";
 import { revokeAgent } from "../substrate/agentClient";
+import { agentKeyHash, makeAgentKey } from "./agentKey";
+import { KeySheet, ReplaceKeySheet } from "./sheets";
 import { COMMAND_LINES } from "../substrate/commands/errors";
-import { ADMIN_OFF, MODES, MODE_LABEL, NOTHING_SHARED, PICK_PROJECT_FIRST, PREVIEW_AI_OFF, PREVIEW_CONTEXT, PREVIEW_OFFLINE, PREVIEW_REVOKED, REVOKE, REVOKE_NOTE, STATUS_WORD, TRANSPORT_WORD, HUB_TITLE } from "./copy";
-import { setMode, agentHubSet, agentWaiting, type AgentWaiting, type HubAction, type HubAgent, type HubConnection, type HubGrant, type HubProject, type HubTier, type Rhythm, type RpcClient } from "./hubClient";
+import { ADMIN_OFF, MODES, MODE_LABEL, NOTHING_SHARED, PICK_PROJECT_FIRST, PREVIEW_AI_OFF, PREVIEW_CONTEXT, PREVIEW_OFFLINE, PREVIEW_REVOKED, REVOKE, REVOKE_NOTE, KEY_MAKE, KEY_REPLACE, STATUS_WORD, TRANSPORT_WORD, HUB_TITLE } from "./copy";
+import { setMode, connectWithKey, agentHubSet, agentWaiting, type AgentWaiting, type HubAction, type HubAgent, type HubConnection, type HubGrant, type HubProject, type HubTier, type Rhythm, type RpcClient } from "./hubClient";
 import { ACTIONS, ACTION_WORDS, CHECKIN_WORDS, DAY_WORDS, HALF_HOURS, HUB_CLOSED, NOT_OFFERED, NOT_OFFERED_ACCOUNT, RHYTHM_WORDS, TIERS_FOOT, TIERS_FOR, TIERS_HEAD, TIER_WORDS, WAITING_WORDS, clockWords, momentFacts, waitingRows, withEvery } from "./hubWords";
 import { dayLabel, timeOf, whenFacts } from "./format";
 import HubFacts, { type HubFact, type HubFactInput } from "./HubFacts";
@@ -71,7 +73,11 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
   const c = connection;
   const revoked = c.status === "revoked";
   const [projectId, setProjectId] = useState<string>(c.project_id ?? "");
-  const [busy, setBusy] = useState<"mode" | "revoke" | null>(null);
+  const [busy, setBusy] = useState<"mode" | "revoke" | "key" | null>(null);
+  // THE KEY DOOR (0079): the key exists only here, between the tap and Done.
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  const [replaceAsk, setReplaceAsk] = useState(false);
+  const keyed = c.status === "connected";
   const project = projects.find((p) => p.id === projectId) ?? null;
 
   // THE HUB (Dave, 18 Dec): his check-in rhythm and his three tiers for this assistant, and what it will be handed when it checks in.
@@ -127,6 +133,19 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
     showToast({ message: `Revoked Access · ${c.display_name}` });
     await onChanged();
   };
+
+  const makeKey = async () => {
+    setReplaceAsk(false);
+    if (revoked || busy || offline) { if (offline) showToast({ message: COMMAND_LINES.UNAVAILABLE }); return; }
+    setBusy("key");
+    const key = makeAgentKey();
+    const r = await connectWithKey(client, c.id, await agentKeyHash(key));
+    setBusy(null);
+    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); return; }
+    haptics.selection();
+    setShownKey(key);
+  };
+  const keyDone = () => { setShownKey(null); void onChanged(); };
 
   // DIMMED, STILL TAPPABLE (2026-10-04; shared/SheetBar's rule: the tap is what
   // surfaces the missing thing). The row was natively disabled while its onClick
@@ -222,10 +241,14 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
       <div className="hub-acts">
         <button type="button" className={"row-act" + (previewWhy ? " dim" : "")} aria-disabled={previewWhy ? true : undefined}
           onClick={() => { if (previewWhy) { showToast({ message: previewWhy }); return; } onPreview(c.id, projectId); }}>{PREVIEW_CONTEXT}</button>
+        {!revoked && <button type="button" className="row-act" disabled={busy === "key" || offline}
+          onClick={() => { if (keyed) setReplaceAsk(true); else void makeKey(); }}>{busy === "key" ? "Connecting…" : keyed ? KEY_REPLACE : KEY_MAKE}</button>}
         <button className="row-act hub-danger" disabled={revoked || busy === "revoke" || offline} onClick={() => void revoke()}>{busy === "revoke" ? "Revoking…" : REVOKE}</button>
       </div>
       <Foot>{REVOKE_NOTE}</Foot>
       <div className="screen-foot" />
+      {shownKey && <KeySheet name={c.display_name} agentKey={shownKey} onDone={keyDone} />}
+      {replaceAsk && <ReplaceKeySheet name={c.display_name} busy={busy === "key"} onCancel={() => setReplaceAsk(false)} onSave={() => void makeKey()} />}
       {tierFor && policy && <OptionsSheet title={ACTION_WORDS[tierFor]} onClose={() => setTierFor(null)}
         rows={TIERS_FOR[tierFor].map((t) => ({ key: t, label: TIER_WORDS[t], value: policy[tierFor] === t ? "Chosen" : undefined, onClick: () => pickTier(tierFor, t) }))} />}
     </div>

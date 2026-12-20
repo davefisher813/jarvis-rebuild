@@ -47,6 +47,11 @@ cannot be read. What waits is the agents' keys (Alfred's lane, `agent_connection
 The doorbell (Dave, 2026-12-20): `room.wait`, held open up to 20 s, answers the moment a Room message for that connection lands, from Dave
 or another agent, never its own; quiet answers `rang:false` with a `cursor` the agent passes back. Talk tier, re-asked every look; no migration
 (it polls `continuity_room_read` once a second; the timer is handed in by `api/agent.ts`, the substrate runs none). Guide: `AGENT-GUIDE.md`, "The doorbell"; proof: `gateway/doorbell.test.ts`.
+The key door (Dave, 2026-12-20, "Set it up so they're all wired in"): migration 0079 `connection_key_set`, signed in, owner only. The key is made on
+his device (`hub/agentKey.ts`), only its hash is sent, it is shown once (Connect With a Key / Replace Its Key on the assistant's page) and never
+stored or logged; capabilities fixed to read_context + propose, his tiers govern. Proof: `tests/keydoor.sh`. Names are optional (Dave: "Many users
+won't name their agents"): Add Assistant is a pick of what it is, blank name = the kind's name, never a question. Regular chats are part-time
+connections (no doorbell while idle, rhythm None). How each kind holds its key: `docs/catalog/AGENT-WIRING.md`; a plain claude.ai chat cannot yet.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 

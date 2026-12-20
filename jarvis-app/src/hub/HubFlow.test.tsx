@@ -108,6 +108,17 @@ describe("H1 Agents", () => {
     await waitFor(() => expect(calls.find((c) => c.fn === "connection_add_manual")?.args).toEqual({ p_display_name: "ChatGPT" }));
   });
 
+  it("naming is optional (Dave, 2026-12-20: \"Many users won't name their agents\"): left blank, it is called what it is", async () => {
+    const { client, calls } = rig();
+    render(<HubFlow onBack={() => {}} client={client} />);
+    await screen.findByText("Claude");
+    fireEvent.click(screen.getByText("Add Assistant"));
+    fireEvent.click(screen.getByRole("radio", { name: "ChatGPT" }));
+    expect(sheetSave()).not.toBeDisabled();
+    fireEvent.click(sheetSave());
+    await waitFor(() => expect(calls.find((c) => c.fn === "connection_add_manual")?.args).toEqual({ p_display_name: "ChatGPT" }));
+  });
+
   it("no assistant: the empty state carries Add Assistant and says JARVIS still works", async () => {
     const { client } = rig({}, { ...overview, connections: [] });
     render(<HubFlow onBack={() => {}} client={client} />);

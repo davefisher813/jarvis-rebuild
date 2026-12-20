@@ -48,6 +48,11 @@
    line: never a plate round them, never a row at the foot of a list. */
 .hub .hub-acts { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-4) var(--s-1); }
 .hub .hub-acts .row-act { margin: 0; }
+/* The key door (0079): the key is one unbroken 56-character word, so it wraps anywhere and selects whole on one tap. */
+html[data-theme] .form-sheet .conn-name.hub-key { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; word-break: break-all;
+  user-select: all; -webkit-user-select: all; font-variant-numeric: tabular-nums; }
+.form-sheet .hub-key-acts { display: flex; justify-content: center; padding: var(--s-2) 0 var(--s-1); }
+.form-sheet .hub-key-acts .row-act { margin: 0; }
 
 /* 2026-10-05: .hub-brief (15px, 500, --tx-2), .hub-note (13px, --tx-2) and
    .hub-head (a 17px semibold head) are gone. A note under a card is the
