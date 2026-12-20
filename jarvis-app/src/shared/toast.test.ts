@@ -21,7 +21,7 @@ beforeEach(() => {
 afterEach(() => { stop(); resetToasts(); vi.useRealTimers(); });
 
 const undo = { message: "Deleted 12 Tasks", actionLabel: "Undo", onAction: () => {} };
-const plain = { message: "Couldn't save. Check your connection and try again." };
+const plain = { message: "Changes saved" };
 
 describe("SHARED-F-09: a plain toast never eats an Undo", () => {
   it("holds a toast with no action behind one that has an action", () => {
@@ -197,7 +197,8 @@ describe("dismissForNavigation: a receipt does not follow you to another screen"
 // The live audit of 2026-10-19: the Transaction Added Undo expired inside five seconds three times running. The standard is an Undo that
 // is available for at least five seconds and genuinely usable, so a toast with an action lives the longer window by default.
 describe("how long a toast lives", () => {
-  it("a plain receipt is five seconds; an Undo is eight, and never less than five", () => {
+  it("a plain receipt is six seconds; an Undo is eight, and never less than five", () => {
+    expect(TOAST_MS).toBe(6000);
     expect(UNDO_TOAST_MS).toBeGreaterThanOrEqual(8000);
     expect(UNDO_TOAST_MS).toBeGreaterThan(TOAST_MS);
     showToast(plain);
@@ -222,4 +223,14 @@ describe("how long a toast lives", () => {
     vi.advanceTimersByTime(3000);
     expect(seen.at(-1)).toBeNull();
   });
+});
+
+it("holds a save error through the receipt window and restores it after Undo",()=>{
+  showToast(undo,5000);
+  showToast({message:"Couldn't save. Check your connection and try again."});
+  expect(seen.at(-1)).toEqual(undo);
+  vi.advanceTimersByTime(5000+TOAST_MS+1);
+  expect(seen.at(-1)).toEqual({message:"Couldn't save. Check your connection and try again.",error:true});
+  hideToast();
+  expect(seen.at(-1)).toBeNull();
 });

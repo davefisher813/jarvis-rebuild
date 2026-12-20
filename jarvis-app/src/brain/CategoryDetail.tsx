@@ -2086,7 +2086,7 @@ export default function CategoryDetail({
     <div className={"screen ruled" + (kind === "health" ? " health-ruled wo-screen" : " area-ruled")}>
       <div className="nav-bar">
         <BackPill label={leave.label} onClick={leave.onBack} />
-        <div className="nav-title"><span className={"cat-dot cat-bg-" + cat.data.color} /> {cat.data.name}</div>
+        <div className="nav-title" aria-hidden="true"><span className={"cat-dot cat-bg-" + cat.data.color} /></div>
         <button className="nav-action-text" onClick={() => setSheet({ kind: "edit" })}>Edit</button>
       </div>
       {/* THE AREA OPENS IN HAiGEN'S WORDS (the remodel's finish, Alfred 2026-12-19, on Dave's walk: "Health is the old workout page";

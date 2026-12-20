@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { subscribeToast, hideToast, type ToastState } from "./toast";
 import { bindMeridiem } from "./casing";
 
@@ -11,8 +12,30 @@ export default function ToastHost() {
   // the first one after a quiet spell (premium feel, 2026-10-10).
   const [arrival, setArrival] = useState(0);
   useEffect(() => subscribeToast((next) => { setT(next); if (next) setArrival((n) => n + 1); }), []);
+  // Keep one subscription and deadline when the top sheet changes.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!t) return;
+    const slot = document.createElement("div");
+    slot.className = "sheet-feedback";
+    function place() {
+      const cards = Array.from(document.querySelectorAll<HTMLElement>(".sheet-scrim > .card, .action-sheet, [role=dialog]"))
+        .filter(el => !el.closest("[hidden], [aria-hidden=true]"));
+      const card = cards.at(-1);
+      if (!card) { slot.remove(); setHost(null); return; }
+      const bar = card.querySelector(":scope > :is(.sheet-bar,.opt-bar,.grp,.sheet-handle:last-child)");
+      if (slot.parentElement !== card) {
+        if (bar) bar.after(slot); else card.prepend(slot);
+      }
+      setHost(slot);
+    }
+    place();
+    const watch = new MutationObserver(place);
+    watch.observe(document.body, {childList:true, subtree:true});
+    return () => { watch.disconnect(); slot.remove(); };
+  }, [t]);
   if (!t) return null;
-  return (
+  const view = (
     <div className="toast-dock">
       <div className="toast" role="status" key={arrival}>
         {/* A TIME IN A TOAST IS NEVER SPLIT FROM ITS AM OR PM (issue 106 V1, Dave 2026-10-13: "8:15 AM must hold one
@@ -23,10 +46,12 @@ export default function ToastHost() {
         {/* Both, never just the label: a capsule with nothing behind it is
             a button that does nothing, which is the one thing this app does
             not ship (audit 2026-09-16). See toast.ts's hasAction. */}
+        {t.error && !t.onAction && <button className="toast-action" onClick={hideToast}>Dismiss</button>}
         {t.actionLabel && t.onAction && (
           <button className="toast-action" onClick={() => { t.onAction!(); hideToast(); }}>{t.actionLabel}</button>
         )}
       </div>
     </div>
   );
+  return host ? createPortal(view, host) : view;
 }

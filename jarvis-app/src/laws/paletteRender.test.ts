@@ -1,3 +1,5 @@
+import {accents,accentRoles,swatches} from "../appearance/accents";
+import {contrast} from "../../tools/paletteCss";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -57,5 +59,27 @@ for (const { id, name, mode, m, declarations } of variants) {
     expect(rendered.titlePadding).toBe("16px");
     expect(rendered.titleRadius).toBe("16px");
     if (mode === "dark" && id === "glacier") expect(rendered.late).toBe("#FF958D");
+  });
+}
+
+for (const {id,mode,m} of variants) for(const family of accents){
+  it([id,mode,family,"renders the focus band, inverse CTA, rest strip and readable inks"].join(" "),async()=>{
+    const result=await page.evaluate(({id,mode,family,roles})=>{
+      const root=document.documentElement;
+      Object.assign(root.dataset,{theme:mode,palette:id,accents:family});
+      const style=getComputedStyle(root);
+      const read=(s:string)=>getComputedStyle(document.querySelector(s)!);
+      return {
+        values:roles.map(r=>style.getPropertyValue("--tone-"+r).trim()),
+        inks:roles.map(r=>style.getPropertyValue("--tone-"+r+"-ink").trim()),
+        pair:[read(".approval").backgroundColor,read(".approval").color,read(".action.main").backgroundColor,read(".action.main").color],
+        rest:read(".rest-bar-fill").backgroundColor
+      };
+    },{id,mode,family,roles:accentRoles});
+    const rgb=(hex:string)=>"rgb("+hex2rgb(hex).join(", ")+")";
+    expect(result.values).toEqual(swatches(id,mode,family));
+    expect(result.pair).toEqual([m.Action,m["On action"],m["On action"],m.Action].map(rgb));
+    expect(result.rest).toBe(rgb(result.inks[0]!));
+    for(const ink of result.inks) for(const bg of [m.Canvas,m.Card,m["Quiet button"]])expect(contrast(ink,bg)).toBeGreaterThanOrEqual(4.5);
   });
 }

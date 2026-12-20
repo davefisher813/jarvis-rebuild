@@ -289,6 +289,7 @@ export default function DayRow({
         <div className="sched-body">
           <div className="sched-title">
             <span className="sched-t">{title}</span>
+            <span className="fact st gray">Booked</span>
             {conflict && (onFixOverlap && !selecting ? (
               <button
                 type="button"

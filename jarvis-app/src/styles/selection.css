@@ -1,0 +1,63 @@
+/* Balanced emphasis. Primary controls and status text keep their own roles. */
+.palette-strip { display:flex; gap:var(--s-1); padding:var(--s-2) var(--s-4); }
+.palette-strip span { flex:1; height:var(--s-4); border-radius:var(--r-xs); }
+html[data-accents] .quietHome .approval {
+  background:var(--hg-action); color:var(--hg-on-action); border:0; padding:16px; border-radius:var(--r-lg);
+}
+html[data-accents] .quietHome .approval :is(.detail,.merchant,.micro,.action) { color:inherit; }
+html[data-accents] .quietHome .approval .action.main {background:var(--hg-on-action); color:var(--hg-action)}
+html[data-accents] .quietHome .system-brief {
+  background:color-mix(in srgb,var(--hg-ink) 6%,var(--hg-canvas)); border-radius:var(--r-lg); padding:16px
+}
+html[data-accents][data-theme="dark"] .quietHome .system-brief {background:color-mix(in srgb,var(--hg-ink) 8%,var(--hg-canvas))}
+html[data-accents] .quietHome .who.ai {color:var(--tone-intelligence-ink)}
+html[data-accents] .quietHome .away {border-inline-start:3px solid var(--tone-intelligence);padding-inline-start:12px}
+html[data-accents] .quietHome .dot {background:var(--tone-attention-ink)}
+html[data-accents] .rest-bar .rest-bar-fill {background:var(--tone-training-ink)}
+html[data-accents] .area-ruled .chev,html[data-accents] .set-card .chev {display:none}
+html[data-accents] .area-ruled .row :is(.conn-name,.task-name) {font-size:var(--t-name);font-weight:var(--w-name)}
+html[data-accents] .area-ruled .row {--t-name:calc(15px * var(--type-scale));--w-name:var(--w-medium)}
+html[data-accents] .area-ruled .row:active {background:var(--press-3)}
+html[data-accents] .area-tiles {gap:var(--s-1h)}
+html[data-accents] .area-tiles .stat-tile {flex:1;padding:8px;min-width:0;min-height:0}
+html[data-accents] .area-tiles .stat-tile .st-n {font-size:18px; font-variant-numeric:tabular-nums}
+html[data-accents] .area-tiles .stat-tile .st-w {font-size:12px}
+html[data-accents] .area-ruled .pagehead-title {font-size:30px}
+html[data-accents] .screen .set-card {background:transparent;border:0;box-shadow:none}
+html[data-accents] .set-card .set-row + .set-row {border-top:1px solid var(--hg-border)}
+html[data-accents] .set-card .row-value {background:var(--hg-quiet);border-radius:var(--r-sm);padding:4px 8px}
+html[data-accents] .money-intro {font-size:17px}
+html[data-accents] .money-intro strong {color:var(--tone-finance-ink)}
+html[data-accents] .money-hero .money-hero-total {font-size:17px;font-weight:600}
+html[data-accents] .core-hero {--role:var(--tone-intelligence);background:linear-gradient(110deg,color-mix(in srgb,var(--role) 12%,var(--hg-canvas)),var(--hg-canvas))}
+html[data-accents] .core-hero:has(.money-intro) {--role:var(--tone-finance)}
+html[data-accents] .core-tools .core-door-on {background:color-mix(in srgb,var(--tone-intelligence) 8%,var(--hg-canvas)); color:var(--hg-ink)}
+.palette-strip span {background:var(--sample)}
+.sheet-feedback {padding-top:8px;position:sticky;top:0;z-index:3}
+.sheet-feedback .toast-dock {transform:none}
+.sheet-scrim>.card:has(>.hg-sheet-body) {max-height:76dvh;overflow:auto;overscroll-behavior:contain}
+html[data-accents] .system-planner .week-rows,html[data-accents] .screen .ins-card {background:transparent;box-shadow:none;border:0}
+html[data-accents] .area-ruled .core-title {font-size:30px}
+.draft-examples {padding:8px var(--screen-x)}
+.training-desk section {padding:var(--s-3);margin-block:var(--s-3);border-radius:var(--r-lg);background:color-mix(in srgb,var(--tone-training) 8%,var(--hg-canvas))}
+.training-desk :is(button,summary,label) {min-height:44px;overflow-wrap:anywhere}
+.training-desk summary {padding-block:var(--s-3);font-weight:var(--w-medium)}
+.training-desk .input {min-width:0;width:100%}
+.training-desk .chip[aria-pressed=true] {background:var(--hg-action);color:var(--hg-on-action)}
+.training-desk :is(progress,video) {width:100%;accent-color:var(--tone-training-ink)}
+.training-desk progress {height:7px}
+.training-pair,.training-step,.training-chart,.training-choices {display:grid;align-items:center;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-2);margin-block:var(--s-2);overflow-wrap:anywhere}
+.training-step {grid-template-columns:auto minmax(0,1fr) auto}
+.training-step .chip {padding:var(--s-2)}
+.training-chart {grid-template-columns:repeat(8,minmax(0,1fr));font-size:var(--t-sub)}
+.training-choices {grid-template-columns:1fr}
+.training-best {color:var(--tone-achievement-ink)}
+.training-alert,.training-desk [role=alert] {color:var(--tone-critical-ink)}
+.training-desk textarea {border-inline-start:3px solid var(--tone-creative)}
+html[data-accents] .quietHome .approval .note {color:inherit}
+html[data-accents] .quietHome .approval .action:not(.main) {background:transparent;border-color:currentColor;color:inherit}
+html[data-accents] .quietHome .secondary-decision {padding-block:var(--s-3);border-block-end:1px solid var(--hg-border)}
+html[data-accents] .quietHome .secondary-decision .action.main {background:var(--hg-quiet);color:var(--hg-ink)}
+html[data-accents] .area-tiles .st-goal .st-n {color:var(--tone-achievement-ink)}
+html[data-accents] .area-tiles .st-warn .st-n {color:var(--tone-attention-ink)}
+html[data-accents] .training-desk section:first-of-type {background:color-mix(in srgb,var(--tone-training) 12%,var(--hg-canvas))}
