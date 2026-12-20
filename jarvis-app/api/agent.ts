@@ -58,6 +58,8 @@ export default async function handler(req: Request): Promise<Response> {
       sha256: sha256Hex,
       ...(contextKey ? { encrypt: (plain: string) => encrypt(plain, contextKey) } : {}),
       correlationId: () => crypto.randomUUID(),
+      // room.wait's pause between looks (the doorbell). The timer lives here, at the edge, never in the substrate.
+      sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
       // The same build string the app reads; record.push is on only when vyzn_sync_v1 is in it.
       flags: parseFlags(process.env.VITE_JARVIS_FLAGS),
     },

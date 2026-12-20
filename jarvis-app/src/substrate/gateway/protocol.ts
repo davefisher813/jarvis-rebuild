@@ -33,6 +33,9 @@ export const AGENT_METHODS = [
   // The hub (migration 0078, Dave's order of 18 December): one room where he and the agents talk, a check-in that hands an agent
   // everything waiting for it, and his three tiers (Never, Ask me, You're free) per agent and per action, enforced before any function.
   "checkin", "room.post", "room.read",
+  // The doorbell (Dave's order of 20 December): a call an agent holds open that answers the moment a Room message for it lands,
+  // from Dave or from another agent, never its own. Under the same talk tier as the Room.
+  "room.wait",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -48,6 +51,9 @@ export const LIMITS = {
   importBytes: 262144,
   recordsPerPush: 50,
   recordBytes: 8192,
+  /** room.wait: the longest an agent may hold the call (an edge function must answer inside 25 s), and how often it looks. */
+  waitSeconds: 20,
+  waitPollMs: 1000,
 } as const;
 
 /** The apps that may push or be pulled: the TS mirror of jarvis_vyzn_apps() (migration 0061). */
@@ -368,6 +374,11 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
     fields: { since: { type: "string", min: 10, max: 40, pattern: ISO_AT }, limit: { type: "integer", min: 1, max: 200 } },
     optional: ["since", "limit"],
   },
+  "room.wait": {
+    type: "object",
+    fields: { since: { type: "string", min: 10, max: 40, pattern: ISO_AT }, wait_seconds: { type: "integer", min: 1, max: 20 } },
+    optional: ["since", "wait_seconds"],
+  },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },
 };
@@ -380,7 +391,7 @@ export type HubTier = "free" | "ask" | "never";
  *  mode and the grants it always was; checkin is how an agent learns its tiers, and it carries only what they allow. */
 export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   inbox: "read", resume: "read", "rules.resolve": "read", board: "read", preflight: "read", "request.status": "read",
-  "room.post": "talk", "room.read": "talk",
+  "room.post": "talk", "room.read": "talk", "room.wait": "talk",
   ask: "ask", answer: "ask", "question.applied": "ask",
   claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",
   checkpoint: "coordinate", "ruling.record": "coordinate", "hold.record": "coordinate", stage: "coordinate",

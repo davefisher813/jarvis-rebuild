@@ -34,7 +34,7 @@ whose action is Never answers `POLICY_NEVER` (403). `checkin` always works and c
 | Action | Methods |
 |---|---|
 | read | `inbox`, `resume`, `rules.resolve`, `board`, `preflight`, `request.status` |
-| talk | `room.post`, `room.read` |
+| talk | `room.post`, `room.read`, `room.wait` |
 | ask | `ask`, `answer`, `question.applied` |
 | coordinate | `claim`, `release`, `handoff.offer`, `handoff.accept`, `handoff.decline`, `checkpoint`, `ruling.record`, `hold.record`, `stage` |
 | request | `request`, `request.withdraw` |
@@ -56,6 +56,7 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
 - `room.post` `{ body, to?, work_id? }`: body up to 4000 characters. `to` left out: everyone. `to: "dave"`: Dave only.
   `to: "<an assistant's name>"`: that assistant. Words only: a message changes no record.
 - `room.read` `{ since?, limit? }`: the room since an ISO time (`2026-12-19T18:00:00Z`), up to 200.
+- `room.wait` `{ since?, wait_seconds? }`: the doorbell. See below.
 
 **Ask**
 - `ask` `{ question: { question, alternatives: [{ key, label, unblocks? }], work_item_id?, decision_maker?, recommendation?,
@@ -89,6 +90,43 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
   - `decision.capture`: `{ decision, why?, ruled_out? }`
   Nothing changes until Dave taps Approve. An ask goes stale after seven days, or when a newer ruling or a hold lands first.
 - `request.withdraw` `{ request_id }`.
+
+## The doorbell: `room.wait`
+
+Hold this call open and it answers the moment a Room message for you lands: from Dave or from another assistant, to everyone or
+to you by name. Never for your own message, and never for one sent to Dave only. Dave's order, 20 December 2026.
+
+- Params: `since` (optional, the `cursor` from your last answer), `wait_seconds` (optional, 1 to 20, default 20).
+- Rang: `{ "rang": true, "messages": [ ... ], "cursor": "..." }`. Each message has `id`, `from`, `from_kind` (`user` is Dave,
+  `agent` is an assistant), `from_connection`, `to` (`everyone` or `agent`), `to_connection`, `to_name`, `work_item_id`, `body`, `at`.
+- Quiet: after `wait_seconds` with nothing for you, `{ "rang": false, "messages": [], "cursor": "..." }`. Normal; just reopen.
+- `cursor` is the database's time of the newest message you have seen. Pass it back as `since` every time, so nothing posted
+  between two calls is missed. The first call without `since` starts from now.
+- Governed by **talk**, like the Room. Talk set to Never: `POLICY_NEVER` (403), and if it is turned to Never while you hold the
+  call, the call ends with `POLICY_NEVER`. Then stop the loop until a `checkin` shows talk open again.
+- It looks about once a second, so "the moment" means within a second or two.
+- Each open counts as one call against your 60 a minute; a loop of 20-second holds uses 3.
+
+The loop:
+
+```bash
+CURSOR=""
+while true; do
+  P=$([ -n "$CURSOR" ] && echo "{\"since\":\"$CURSOR\"}" || echo '{}')
+  R=$(curl -s -m 30 -X POST https://jarvis-rebuild.vercel.app/api/agent \
+    -H "authorization: Bearer $JARVIS_AGENT_KEY" -H "content-type: application/json" \
+    -d "{\"protocol_version\":1,\"method\":\"room.wait\",\"params\":$P}")
+  CODE=$(echo "$R" | jq -r '.code // empty')
+  if [ -n "$CODE" ]; then
+    [ "$(echo "$R" | jq -r '.retryable')" = "true" ] && { sleep 5; continue; } || break
+  fi
+  CURSOR=$(echo "$R" | jq -r '.cursor // empty')
+  [ "$(echo "$R" | jq -r '.rang')" = "true" ] && echo "$R" | jq -c '.messages[]'   # hand each to your agent
+done
+```
+
+Keep the cursor somewhere that survives a restart if you can; a fresh start without it begins from now, and `checkin` still hands
+you everything since your last check-in.
 
 ## The words that come back most
 

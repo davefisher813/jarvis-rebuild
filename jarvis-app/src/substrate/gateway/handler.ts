@@ -39,6 +39,9 @@ export interface GatewayDeps {
   encrypt?: (plain: string) => Promise<string>;
   correlationId: () => string;
   now?: () => Date;
+  /** How room.wait pauses between looks. The edge wrapper (api/agent.ts) hands in the real timer: the substrate itself runs
+   *  nothing on a timer (substrateBoundary law 5). Absent, room.wait answers UNAVAILABLE. The tests pass a fake clock. */
+  sleep?: (ms: number) => Promise<void>;
   /** The build flags this deploy has on. Absent means none: record.push answers UNAVAILABLE. */
   flags?: ReadonlySet<Flag>;
 }
@@ -310,10 +313,50 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
       return answer(await deps.rpc("continuity_room_post", { p_owner: owner, p_connection: conn, p_body: p.body, p_to: p.to ?? null, p_work: p.work_id ?? null }), cid, 201);
     case "room.read":
       return answer(await deps.rpc("continuity_room_read", { p_owner: owner, p_connection: conn, p_since: p.since ?? null, p_limit: p.limit ?? 50 }), cid);
+    case "room.wait":
+      return roomWait(deps, owner, conn, p, cid);
     case "connection.revoke":
       // A person revokes, from JARVIS, signed in as themselves. An agent
       // cannot revoke itself or anyone else through this door.
       return fail("SCOPE_DENIED", cid);
+  }
+}
+
+interface RoomMessage { id: string; from_connection: string | null; at: string }
+
+// THE DOORBELL (Dave, 20 December: "notify every connected agent the moment he posts"; and the same between agents). Held open
+// until a Room message for this connection lands, from Dave or another agent and never its own, or until the wait runs out. Every
+// look is continuity_room_read, so the visibility (to everyone, to it), the talk tier, a revocation and the AI switch are asked
+// again each second: a tier turned to Never while the call is held ends it with POLICY_NEVER. The cursor is the database's own
+// time of the newest message seen, handed back so the reopened call misses nothing posted between two calls.
+async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Record<string, unknown>, cid: string): Promise<GatewayResponse> {
+  const now = () => (deps.now ? deps.now() : new Date()).getTime();
+  const sleep = deps.sleep;
+  if (!sleep) return fail("UNAVAILABLE", cid);
+  const read = async (since: string | null, limit: number): Promise<{ fail?: GatewayResponse; messages?: RoomMessage[] }> => {
+    const r = await deps.rpc("continuity_room_read", { p_owner: owner, p_connection: conn, p_since: since, p_limit: limit });
+    const code = r.error ? "UNAVAILABLE" : errorOf(r.data);
+    if (code) return { fail: fail(code, cid) };
+    return { messages: ((r.data as { messages?: RoomMessage[] } | null)?.messages ?? []) };
+  };
+  let cursor = typeof p.since === "string" ? p.since : null;
+  if (cursor === null) {
+    // No cursor: from now. The newest message the agent can see is the line; nothing before it rings.
+    const first = await read(null, 1);
+    if (first.fail) return first.fail;
+    cursor = first.messages!.at(-1)?.at ?? null;
+  }
+  const deadline = now() + ((p.wait_seconds as number | undefined) ?? LIMITS.waitSeconds) * 1000;
+  for (;;) {
+    const r = await read(cursor, 200);
+    if (r.fail) return r.fail;
+    const seen = r.messages!;
+    const last = seen.at(-1);
+    if (last) cursor = last.at;
+    const ring = seen.filter((m) => m.from_connection !== conn);
+    if (ring.length) return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: ring, cursor } };
+    if (now() + LIMITS.waitPollMs > deadline) return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: false, messages: [], cursor } };
+    await sleep(LIMITS.waitPollMs);
   }
 }
 

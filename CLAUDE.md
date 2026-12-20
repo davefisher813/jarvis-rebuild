@@ -44,6 +44,9 @@ in the hub's SQL. Request is never Free (Ask Me or Never); delete, contact, spen
 (`hub/RoomScreen.tsx`), each assistant's Check-In, What It May Do and Waiting For live on the Hub only; Needs You does not carry a late check-in.
 0078 is applied live and recorded (Alfred, 2026-12-19, `docs/catalog/AGENT-HUB-APPLY.md`). The gateway's tier check fails closed if it
 cannot be read. What waits is the agents' keys (Alfred's lane, `agent_connection_verify`).
+The doorbell (Dave, 2026-12-20): `room.wait`, held open up to 20 s, answers the moment a Room message for that connection lands, from Dave
+or another agent, never its own; quiet answers `rang:false` with a `cursor` the agent passes back. Talk tier, re-asked every look; no migration
+(it polls `continuity_room_read` once a second; the timer is handed in by `api/agent.ts`, the substrate runs none). Guide: `AGENT-GUIDE.md`, "The doorbell"; proof: `gateway/doorbell.test.ts`.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 

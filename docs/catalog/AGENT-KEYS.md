@@ -82,5 +82,8 @@ curl -s -X POST https://jarvis-rebuild.vercel.app/api/agent \
 - `RATE_LIMITED` (429): 60 calls a minute per assistant; wait for `retry-after`.
 - `POLICY_NEVER` (403): Dave set that action to Never for this assistant.
 
+After the first call, an assistant that should hear Dave the moment he posts holds `room.wait` open in a loop (AGENT-GUIDE.md,
+"The doorbell"). Same key, same gateway, no other setup.
+
 Checked from the code seat, 19 December: a call to the live gateway with no key answers 401 `AUTH_REQUIRED`, not 503, so the
 gateway has its database settings. That a real key resolves is proven only by the first call in step 5.
