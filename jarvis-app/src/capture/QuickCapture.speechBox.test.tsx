@@ -115,3 +115,31 @@ it("hands an explicit inbox request from the shared dock to chat without filing 
     expect(await refs.notes!.listNotes()).toHaveLength(0);
   } finally { switches.chat = false; }
 });
+
+it("routes a casual dock line once without a local write", async () => {
+  switches.chat = true;
+  try {
+    const onAsk = vi.fn();
+    mount("casual-dock", {onAsk});
+    await type("I spent 42 on gear");
+    fireEvent.click(await screen.findByText("Ask HAiGEN"));
+    expect(onAsk.mock.calls).toEqual([["I spent 42 on gear"]]);
+    expect(await refs.tasks!.listTasks()).toHaveLength(0);
+    expect(await refs.notes!.listNotes()).toHaveLength(0);
+  } finally { switches.chat = false; }
+});
+
+it("keeps Log Set for a precise workout, handing a compound line to Chat", async () => {
+  switches.chat = true;
+  try {
+    const onAsk = vi.fn();
+    mount("dock-sets", {onAsk});
+    const set = "Log a set. Deadlift, 405 pounds, 5 reps.";
+    await type(set);
+    await screen.findByRole("button", {name: "Log Set"});
+    await type(set + " Then text Alex.");
+    fireEvent.click(await screen.findByRole("button", {name:"Ask HAiGEN"}));
+    expect(onAsk).toHaveBeenCalledWith(set + " Then text Alex.");
+    expect(await refs.gym!.listWorkouts()).toHaveLength(0);
+  } finally { switches.chat = false; }
+});

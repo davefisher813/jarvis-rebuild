@@ -112,8 +112,9 @@ describe("in the chat box", () => {
     renderChat("u-j01-fail");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff", true);
-    expect(await screen.findByText("I couldn't read that without the AI · Nothing was saved")).toBeInTheDocument();
+    await say("summer roster stuff");
+    expect(await screen.findByText("Couldn't reach HAiGEN · Check your connection, then try again")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
   });
 
