@@ -9,7 +9,7 @@ No relaying through Alfred: each agent holds its own key and talks to the gatewa
 field is optional and, left blank, the assistant is called what it is. Nothing in the wiring waits on a name, and nobody is asked
 for one.
 
-## The key door (migration 0079)
+## The key door (migration 0079, applied live by Alfred on 20 December 2026 and verified)
 
 A key is now made in the app, by Dave, on his phone: AI Hub, the assistant's page, **Connect With a Key**. The phone makes the key,
 sends only its hash (`connection_key_set`), and shows the key once with Copy Key. It is never stored, logged or shown again; a lost
