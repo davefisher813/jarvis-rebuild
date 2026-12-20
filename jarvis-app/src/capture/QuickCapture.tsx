@@ -23,7 +23,7 @@ import { DICTATION_HINT } from "../shared/Dictate";
 import RecordingCard from "./RecordingCard";
 import SaySheet from "./SaySheet";
 import { chipsFor, countCapture } from "./examples";
-import { readSpokenSet, type SpokenSet } from "./spokenSet";
+import { readSpokenSet, reportedLift, type SpokenSet } from "./spokenSet";
 import { logSpokenSet, type SetLogged } from "./logSpokenSet";
 import type { SetEntry } from "../gym/types";
 import { pasteSeenAge, readRecentCaptures, dropCapture, type RecentCapture } from "../paste/captureLog";
@@ -217,7 +217,7 @@ function fmtRecent(ts: number): string {
 function toConversation(text: string, set: SpokenSet | null) {
   if (readQuestion(text)) return true;
   if (!flagOn("chat_tools_v1")) return false;
-  return !set || understand(text).handoff || !/^log (?:a |one )?set[.,: ]/i.test(text);
+  return !set || understand(text).handoff || (!reportedLift(text, set) && !/^log (?:a |one )?set[.,: ]/i.test(text));
 }
 
 export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "today", listen = false }: {

@@ -97,3 +97,15 @@ export function readSpokenSet(raw: string, names: readonly string[]): SpokenSet 
 function titleWords(s: string): string {
   return s.split(" ").map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(" ");
 }
+
+// A directly reported lift can be logged from the microphone without a
+// command prefix. Do not turn a plan, comparison or question into a set.
+export function reportedLift(raw: string, set: SpokenSet): boolean {
+  if (!set.r || !set.w || /[?]|\d[.,]\d/.test(raw)) return false;
+  const line = raw.toLowerCase().replace(/[.,!]/g," ").replace(/\s+/g," ").trim()
+    .replace(/^(?:i (?:just )?(?:did|logged)|log|logged) /,"");
+  const name = set.name.toLowerCase();
+  if (!line.startsWith(name+" ")) return false;
+  const detail = line.slice(name.length+1);
+  return /^(?:\d+ sets? (?:of )?)?\d+ ?(?:lb|lbs|pounds?|kg|kgs|kilograms?) (?:for |x |by |times )?\d+(?: reps?)?$/.test(detail);
+}

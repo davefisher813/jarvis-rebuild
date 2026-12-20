@@ -143,3 +143,17 @@ it("keeps Log Set for a precise workout, handing a compound line to Chat", async
     expect(await refs.gym!.listWorkouts()).toHaveLength(0);
   } finally { switches.chat = false; }
 });
+
+it("logs a reported lift from the dock without a command or a form", async () => {
+  switches.chat = true;
+  try {
+    const onAsk = vi.fn();
+    mount("verbal-set", { onAsk });
+    await type("I just did deadlift, 225 pounds for 8 reps.");
+    fireEvent.click(await screen.findByRole("button", {name:"Log Set"}));
+    await waitFor(() => expect(toasts.length).toBeGreaterThan(0));
+    const [log] = await refs.gym!.listWorkouts();
+    expect(log!.data.exercises[0]!.sets[0]).toMatchObject({w:225,r:8,state:"reported"});
+    expect(onAsk).not.toHaveBeenCalled();
+  } finally { switches.chat = false; }
+});

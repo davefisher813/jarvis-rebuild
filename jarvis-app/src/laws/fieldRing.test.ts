@@ -1,6 +1,6 @@
-// THE RING TRACES THE FIELD'S OWN SHAPE (Dave, 2026-12-19, his photo of the talk bar showed a teal box inside the pill):
+// THE RING TRACES THE FIELD'S OWN SHAPE (Dave, 2026-12-19, his photo of the talk bar showed a box drawn inside the pill):
 // "The focus outline follows the field's own shape. On a pill it traces the pill's whole perimeter. On a box it traces the box.
-// It never draws a rectangle inside a rounded field." Bright teal glow, as already ruled.
+// It never draws a rectangle inside a rounded field." Its colour is the palette's Action, the glow faint (Dave 2026-12-20: "ITS NOT TEAL").
 //
 // A bare input (no fill, no border) is drawn inside something else that IS the field's shape. Every one the stylesheets draw must
 // be handed to that shape by the rule in jarvis-design-system.css ("THE RING TRACES THE FIELD'S OWN SHAPE"): a frame (pill or box)

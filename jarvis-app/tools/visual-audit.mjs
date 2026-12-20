@@ -1217,7 +1217,7 @@ async function focusScreen(page, name) {
           return "@page";
         })(),
         vh: window.innerHeight, vw: window.innerWidth,
-        // THE RING TRACES THE FIELD'S OWN SHAPE (Dave, 2026-12-19, with a photo of the talk bar: a teal box inside the pill). A field
+        // THE RING TRACES THE FIELD'S OWN SHAPE (Dave, 2026-12-19, with a photo of the talk bar: a box drawn inside the pill). A field
         // is the shape the eye reads: its own box when it has a fill or a border, else the frame drawn round it (a pill, a box). The
         // ring must sit on that shape, never on a bare input inside it. frame: the field's shape; ring: the element that drew it.
         shape: (() => {

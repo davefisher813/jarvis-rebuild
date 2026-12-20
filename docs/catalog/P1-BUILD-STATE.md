@@ -206,6 +206,8 @@ Relayed by Alfred. Each row says what was built and which law pin moved with it.
 
 ## Step 1 notes (G1 focus ring)
 
+**SUPERSEDED 2026-12-20 (Dave): "No teal glow anywhere that's not a brand color." "ITS NOT TEAL. USE AN APP COLOR. And I don't want a strong glow at all." The ring is the palette's own Action colour, 2px, a faint wash inside, no outer glow, still tracing the field's whole shape.** Tokens now: `--focus-ring: var(--hg-action, var(--accent))`, `--focus-glow-in` 12% of it, `--focus-glow-out` removed. The notes below are the history.
+
 - Tokens: dark `#2FD3BD`, light `#1D8B7C`, plus `--focus-glow-in` (35%) and `--focus-glow-out` (18%), in both theme blocks of
   `jarvis-design-system.css`. The light ring is DERIVED (Dave showed dark only); Alfred shows Dave the light picture.
 - Rule: one block at the foot of `jarvis-design-system.css` (THE FOCUS RING).

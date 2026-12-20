@@ -43,18 +43,29 @@ function Entry({x,save,until,skip}:{x:Lift;save:(name:string,load:number,reps:nu
       <button aria-label={"Increase "+label} className="chip" onClick={()=>set(String(+(+value+by).toFixed(3)))}>+</button>
     </span></label>;
   }
-  const mismatch=x.unit==="kg"?/lb|pound/i.test(said):/kg|kilo/i.test(said);
-  const match=!mismatch&&/^\s*(\d+(?:\.\d+)?)\s*(?:lb|kg|pounds?|kilos?)?\s*(?:x|by|for|times)\s*(\d+)(?: reps?)?\s*$/i.exec(said);
+  const mic=useDictation({onText:(words,final)=>{
+    if(!final)return;
+    const mismatch=x.unit==="kg"?/lb|pound/i.test(words):/kg|kilo/i.test(words);
+    const match=!mismatch&&/^\s*(\d+(?:\.\d+)?)\s*(?:lbs?|kgs?|pounds?|kilos?)?\s*(?:x|×|by|for|times)\s*(\d+)(?: reps?)?[.!]?\s*$/i.exec(words);
+    if(!match){say(mismatch?"Which weight in "+x.unit+"?":"What weight and how many reps?");return}
+    setLoad(match[1]!);
+    setReps(match[2]!);
+    say("");
+  }});
+  const listening=mic.status==="listening";
+  const writing=mic.status==="transcribing";
   return <>
     {left>0&&<div>Rest · {left}s <button className="chip" onClick={skip}>Skip Rest</button><progress max={x.rest} value={left}/></div>}
     <details><summary>Substitute · {name}</summary>
       {x.swaps.split("|").filter(Boolean).slice(0,3).map(n=><button key={n} className="chip" onClick={()=>setName(n)}>{n}</button>)}
       <input className="input" aria-label="Actual lift" value={name} onChange={e=>setName(e.target.value)}/></details>
+    {mic.supported&&<button type="button" className="btn btn-secondary" disabled={writing}
+      onClick={()=>{if(listening)mic.stop();else{say("");mic.start()}}}>
+      {listening?"Stop Listening":writing?"Writing It Down…":"Speak Set"}</button>}
+    {mic.supported&&<p role="status">{mic.error||said||("Say “90 for 8” in "+x.unit+".")}</p>}
+    {said&&<button className="chip" onClick={()=>say("")}>Edit Instead</button>}
     <div className="training-pair">{nudge(x.unit,load,setLoad,x.step)}{nudge("Reps",reps,setReps,1)}</div>
-    <details><summary>Dictate a Set</summary>Say “90 for 8” in {x.unit}.
-      <InputVoice text={said} change={say}/>{match&&<button className="chip" onClick={()=>{setLoad(match[1]!);setReps(match[2]!)}}>Use {match[1]} × {match[2]}</button>}
-    </details>
-    <button className="btn btn-primary" disabled={!name.trim()||!load.trim()||!(+load>=0&&+load<=5000)||!Number.isInteger(+reps)||+reps<1||+reps>999}
+    <button className="btn btn-primary" disabled={listening||writing||!!said||!name.trim()||!load.trim()||!(+load>=0&&+load<=5000)||!Number.isInteger(+reps)||+reps<1||+reps>999}
       onClick={()=>save(name.trim(),+load,+reps)}>Log Set</button></>;
 }
 
