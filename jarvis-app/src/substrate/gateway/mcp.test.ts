@@ -30,7 +30,7 @@ function rig(opts: { tiers?: Record<string, string>; status?: string; unknownKey
       }
       if (fn === "agent_rate_take") return { data: true, error: null };
       if (fn === "agent_hub_tier") return { data: { tier: opts.tiers?.[args.p_action as string] ?? "free" }, error: null };
-      if (fn === "continuity_room_post") return { data: { id: "m1", body: args.p_body }, error: null };
+      if (fn === "continuity_room_post" || fn === "continuity_room_post_seat") return { data: { id: "m1", body: args.p_body }, error: null };
       return { data: { ok: true }, error: null };
     },
     sha256: sha256Hex,
@@ -63,7 +63,12 @@ describe("the MCP door's tools", () => {
     expect(wait.properties.wait_seconds).toEqual({ type: "integer", minimum: 0, maximum: 20 });
     expect(new RegExp(String(wait.properties.since!.pattern)).test("2026-12-21T12:00:00Z")).toBe(true);
     expect((jsonSchemaOf(PARAM_SCHEMAS.request) as { properties: { payload: { anyOf: unknown[] } } }).properties.payload.anyOf).toHaveLength(3);
-    expect(jsonSchemaOf(PARAM_SCHEMAS.checkin)).toEqual({ type: "object", properties: {}, additionalProperties: false });
+    const checkin = jsonSchemaOf(PARAM_SCHEMAS.checkin) as { properties: Record<string, Record<string, unknown>>; required?: string[]; additionalProperties: boolean };
+    expect(Object.keys(checkin.properties)).toEqual(["seat"]);
+    expect(checkin.required ?? []).toEqual([]);
+    expect(checkin.additionalProperties).toBe(false);
+    expect(wait.properties.ack).toMatchObject({ type: "array", maxItems: 200 });
+    expect(post.properties.purpose!.enum).toEqual(["information", "question", "assignment", "decision", "correction", "cancellation"]);
   });
 });
 
@@ -114,13 +119,13 @@ describe("the MCP door's handshake", () => {
 });
 
 describe("a tool call through the MCP door is the gateway call, nothing more", () => {
-  it("room_post reaches continuity_room_post with the owner and connection from the key, exactly as POST /api/agent does", async () => {
+  it("room_post reaches continuity_room_post_seat with the owner and connection from the key, exactly as POST /api/agent does", async () => {
     const viaMcp = rig();
     const out = await handleMcpRequest(mcp(rpc("tools/call", { name: "room_post", arguments: { body: "On it.", to: "Dot" } })), viaMcp.deps);
     const viaApi = rig();
     await handleAgentRequest({ method: "POST", authorization: `Bearer ${TOKEN}`, bodyText: JSON.stringify({ protocol_version: 1, method: "room.post", params: { body: "On it.", to: "Dot" } }) }, viaApi.deps);
     expect(viaMcp.calls).toEqual(viaApi.calls);
-    expect(viaMcp.calls.at(-1)).toEqual({ fn: "continuity_room_post", args: { p_owner: OWNER, p_connection: CONN, p_body: "On it.", p_to: "Dot", p_work: null } });
+    expect(viaMcp.calls.at(-1)).toEqual({ fn: "continuity_room_post_seat", args: { p_owner: OWNER, p_connection: CONN, p_seat: "", p_body: "On it.", p_to: "Dot", p_work: null, p_purpose: "information", p_as_of: null, p_reply_to: null } });
     const result = (out.body as { result: { content: { type: string; text: string }[]; isError: boolean } }).result;
     expect(result.isError).toBe(false);
     expect(JSON.parse(result.content[0]!.text)).toMatchObject({ protocol_version: 1, id: "m1", body: "On it." });

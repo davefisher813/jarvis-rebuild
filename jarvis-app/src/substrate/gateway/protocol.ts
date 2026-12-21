@@ -36,6 +36,9 @@ export const AGENT_METHODS = [
   // The doorbell (Dave's order of 20 December): a call an agent holds open that answers the moment a Room message for it lands,
   // from Dave or from another agent, never its own. Under the same talk tier as the Room.
   "room.wait",
+  // Delivery (migration 0083, Alfred's settled design and Astra's final review, Dec 21): a message is the runtime's only when it says so.
+  // room.ack acknowledges message ids; an unacknowledged message is handed over again 30 seconds later.
+  "room.ack",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -131,6 +134,8 @@ const cursor: Schema = { type: "integer", min: 0, max: Number.MAX_SAFE_INTEGER }
 /** A ruling's or a hold's scope: "remodel", "remodel.stage5". The database holds the same pattern. */
 const scope: Schema = { type: "string", min: 1, max: 64, pattern: /^[a-z0-9][a-z0-9_.-]{0,63}$/ };
 const ISO_AT = /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/;
+/** A seat (0083): one runtime on a connection, by a short plain name, so two runtimes sharing a connection ring each other. */
+const SEAT: Schema = { type: "string", min: 1, max: 40, pattern: /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/ };
 
 /** The params each method accepts, and nothing else. */
 export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
@@ -370,18 +375,27 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
     optional: ["outcome", "evidence_ref"],
   },
   "request.withdraw": { type: "object", fields: { request_id: { type: "string", min: 1, max: 128 } } },
-  checkin: { type: "object", fields: {} },
-  "room.post": { type: "object", fields: { body: text(4000), to: text(120), work_id: uuid }, optional: ["to", "work_id"] },
+  checkin: { type: "object", fields: { seat: SEAT }, optional: ["seat"] },
+  "room.post": {
+    type: "object",
+    fields: {
+      body: text(4000), to: text(120), work_id: uuid, seat: SEAT,
+      purpose: { type: "string", enum: ["information", "question", "assignment", "decision", "correction", "cancellation"] },
+      as_of: { type: "string", min: 10, max: 40, pattern: ISO_AT }, reply_to: uuid,
+    },
+    optional: ["to", "work_id", "seat", "purpose", "as_of", "reply_to"],
+  },
   "room.read": {
     type: "object",
-    fields: { since: { type: "string", min: 10, max: 40, pattern: ISO_AT }, limit: { type: "integer", min: 1, max: 200 } },
-    optional: ["since", "limit"],
+    fields: { since: { type: "string", min: 10, max: 40, pattern: ISO_AT }, limit: { type: "integer", min: 1, max: 200 }, seat: SEAT },
+    optional: ["since", "limit", "seat"],
   },
   "room.wait": {
     type: "object",
-    fields: { since: { type: "string", min: 10, max: 40, pattern: ISO_AT }, wait_seconds: { type: "integer", min: 0, max: 20 } },
-    optional: ["since", "wait_seconds"],
+    fields: { since: { type: "string", min: 10, max: 40, pattern: ISO_AT }, wait_seconds: { type: "integer", min: 0, max: 20 }, seat: SEAT, ack: uuids(200) },
+    optional: ["since", "wait_seconds", "seat", "ack"],
   },
+  "room.ack": { type: "object", fields: { ids: uuids(200), seat: SEAT }, optional: ["seat"] },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },
 };
@@ -394,7 +408,7 @@ export type HubTier = "free" | "ask" | "never";
  *  mode and the grants it always was; checkin is how an agent learns its tiers, and it carries only what they allow. */
 export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   inbox: "read", resume: "read", "rules.resolve": "read", board: "read", preflight: "read", "request.status": "read",
-  "room.post": "talk", "room.read": "talk", "room.wait": "talk",
+  "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk",
   ask: "ask", answer: "ask", "question.applied": "ask",
   claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",
   checkpoint: "coordinate", "ruling.record": "coordinate", "hold.record": "coordinate", stage: "coordinate",

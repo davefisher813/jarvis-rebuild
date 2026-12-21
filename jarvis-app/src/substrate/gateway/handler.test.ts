@@ -116,8 +116,8 @@ describe("the agent gateway handler", () => {
     const { deps, calls } = rig();
     const r = await handleAgentRequest(post({ protocol_version: 1, method: "context.issue", params: { job_id: JOB, manifest_hash: "f".repeat(64) } }), deps);
     expect(r.status).toBe(200);
-    expect(calls.map((c) => c.fn)).toEqual(["agent_resolve_token", "agent_rate_take", "continuity_room_take", "context_issue", "context_snapshot_store"]);
-    expect(calls[4]!.args.p_cipher).toMatch(/^enc:/);
+    expect(calls.map((c) => c.fn)).toEqual(["agent_resolve_token", "agent_rate_take", "continuity_room_deliver", "continuity_room_take", "context_issue", "context_snapshot_store"]);
+    expect(calls[5]!.args.p_cipher).toMatch(/^enc:/);
     const noKey = rig(); delete noKey.deps.encrypt;
     const r2 = await handleAgentRequest(post({ protocol_version: 1, method: "context.issue", params: { job_id: JOB, manifest_hash: "f".repeat(64) } }), noKey.deps);
     expect(r2.status).toBe(503);

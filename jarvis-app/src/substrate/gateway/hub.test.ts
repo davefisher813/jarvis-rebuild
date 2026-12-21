@@ -53,7 +53,7 @@ describe("the hub's methods", () => {
   it("room.post carries the words, who it is to and the work; room.read a time and a limit", async () => {
     const { deps, calls } = rig();
     expect((await handleAgentRequest(post("room.post", { body: "On it.", to: "Astra" }), deps)).status).toBe(201);
-    expect(calls.at(-1)).toEqual({ fn: "continuity_room_post", args: { p_owner: OWNER, p_connection: CONN, p_body: "On it.", p_to: "Astra", p_work: null } });
+    expect(calls.at(-1)).toEqual({ fn: "continuity_room_post_seat", args: { p_owner: OWNER, p_connection: CONN, p_seat: "", p_body: "On it.", p_to: "Astra", p_work: null, p_purpose: "information", p_as_of: null, p_reply_to: null } });
     await handleAgentRequest(post("room.read", { since: "2026-12-19T12:00:00Z" }), deps);
     expect(calls.at(-1)).toEqual({ fn: "continuity_room_read", args: { p_owner: OWNER, p_connection: CONN, p_since: "2026-12-19T12:00:00Z", p_limit: 50 } });
     expect((await handleAgentRequest(post("room.post", { body: "" }), deps)).status).toBe(422);

@@ -162,7 +162,11 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   // touch of any kind takes what reached the Room for it since it last heard, once, and the answer leads with it. The read, the
   // held wait and the check-in hand the Room over themselves. A database without 0080 answers an error here, and the touch goes
   // on exactly as before.
-  const wake = req.quietRoom || HANDS_OVER_ROOM.has(method) ? null : await takeRoom(deps, owner, conn);
+  // Since 0083 the lead is a DELIVERY: handed over, never marked seen; the runtime acknowledges it (room_ack, or the ids passed to its
+  // next room_wait) or it is handed over again 30 seconds later. Without 0083, 0080's take runs exactly as before.
+  const seat = typeof p.seat === "string" ? p.seat : "";
+  const wake = req.quietRoom || NO_LEAD.has(method) ? null
+    : (await deliverRoom(deps, owner, conn, seat)) ?? (HANDS_OVER_ROOM.has(method) ? null : await takeRoom(deps, owner, conn));
   const out = await dispatch(method, p, owner, conn, cid, deps);
   if (!wake || !out.body || typeof out.body !== "object" || Array.isArray(out.body)) return out;
   return { ...out, body: { room: wake, ...(out.body as Record<string, unknown>) } };
@@ -171,7 +175,23 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
 /** The methods that hand the Room over themselves, so the ping never doubles them. */
 const HANDS_OVER_ROOM: ReadonlySet<AgentMethod> = new Set(["room.read", "room.wait", "checkin", "connection.revoke"]);
 
-export interface RoomWake { rang: true; messages: unknown[]; cursor: string }
+export interface RoomWake { rang: true; messages: unknown[]; cursor: string; needs_ack?: true }
+
+/** The methods that never lead with the Room under 0083: the wait hands it over itself, an ack is the answer to it. */
+const NO_LEAD: ReadonlySet<AgentMethod> = new Set(["room.wait", "room.ack", "connection.revoke"]);
+
+/** 0083's delivery for a call that is not a wait: what this seat is owed, handed over now. Null when there is nothing, or no 0083. */
+async function deliverRoom(deps: GatewayDeps, owner: string, conn: string, seat: string): Promise<RoomWake | null> {
+  try {
+    const r = await deps.rpc("continuity_room_deliver", { p_owner: owner, p_connection: conn, p_seat: seat, p_wait_ms: 0, p_ack: null, p_hold: false });
+    const d = r.data as { messages?: unknown } | null;
+    if (r.error || !d || !Array.isArray(d.messages) || !d.messages.length) return null;
+    const last = d.messages.at(-1) as { at?: unknown };
+    return { rang: true, messages: d.messages, cursor: String(last.at ?? ""), needs_ack: true };
+  } catch {
+    return null;
+  }
+}
 
 async function takeRoom(deps: GatewayDeps, owner: string, conn: string): Promise<RoomWake | null> {
   try {
@@ -356,8 +376,21 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       await markSeen(deps, owner, conn, newestAt((r.data as { room?: unknown } | null)?.room));
       return answer(r, cid);
     }
-    case "room.post":
+    case "room.post": {
+      // 0083 first: a seat, a purpose, a time the status was true, a reply. A database without it takes a plain post as before; a post
+      // that needs 0083's facts is refused rather than saved without them.
+      const r = await deps.rpc("continuity_room_post_seat", {
+        p_owner: owner, p_connection: conn, p_seat: p.seat ?? "", p_body: p.body, p_to: p.to ?? null, p_work: p.work_id ?? null,
+        p_purpose: p.purpose ?? "information", p_as_of: p.as_of ?? null, p_reply_to: p.reply_to ?? null,
+      });
+      if (!r.error && r.data && typeof r.data === "object") return answer(r, cid, 201);
+      if (p.seat !== undefined || p.purpose !== undefined || p.as_of !== undefined || p.reply_to !== undefined) return fail("UNAVAILABLE", cid);
       return answer(await deps.rpc("continuity_room_post", { p_owner: owner, p_connection: conn, p_body: p.body, p_to: p.to ?? null, p_work: p.work_id ?? null }), cid, 201);
+    }
+    case "room.ack": {
+      const r = await deps.rpc("continuity_room_ack", { p_owner: owner, p_connection: conn, p_seat: p.seat ?? "", p_ids: p.ids });
+      return r.error ? fail("UNAVAILABLE", cid) : answer(r, cid);
+    }
     case "room.read": {
       const r = await deps.rpc("continuity_room_read", { p_owner: owner, p_connection: conn, p_since: p.since ?? null, p_limit: p.limit ?? 50 });
       await markSeen(deps, owner, conn, newestAt((r.data as { messages?: unknown } | null)?.messages));
@@ -402,6 +435,31 @@ async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Recor
     const list = (r.data as { messages?: unknown } | null)?.messages;
     return Array.isArray(list) ? { messages: list as RoomMessage[] } : null;
   };
+  // 0083: the seat's own delivery records. The first look acknowledges what the runtime passed back and records the wait as presence;
+  // then the database holds the wait in slices. A database without 0083 answers an error on the first look, and the wait below runs.
+  const seat = typeof p.seat === "string" ? p.seat : "";
+  const deliver = (ms: number, ack: unknown) => deps.rpc("continuity_room_deliver", {
+    p_owner: owner, p_connection: conn, p_seat: seat, p_wait_ms: Math.max(0, Math.round(ms)), p_ack: Array.isArray(ack) && ack.length ? ack : null, p_hold: true,
+  });
+  const until = now() + ((p.wait_seconds as number | undefined) ?? LIMITS.waitSeconds) * 1000;
+  let d = await deliver(0, p.ack);
+  const is0083 = (x: { error?: unknown; data?: unknown }) => !x.error && (errorOf(x.data) !== null || Array.isArray((x.data as { messages?: unknown } | null)?.messages));
+  if (is0083(d)) {
+    let acked: unknown = (d.data as { acked?: unknown } | null)?.acked ?? null;
+    for (;;) {
+      const code = errorOf(d.data);
+      if (code) return fail(code, cid);
+      const got = ((d.data as { messages?: RoomMessage[] } | null)?.messages ?? []);
+      const at = (d.data as { answered_at?: unknown } | null)?.answered_at ?? new Date(now()).toISOString();
+      if (got.length) {
+        return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: got, cursor: got.at(-1)!.at, seat, acked, answered_at: at, needs_ack: true } };
+      }
+      const left = until - now();
+      if (left <= 0) return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: false, messages: [], cursor: p.since ?? null, seat, acked } };
+      d = await deliver(Math.min(LIMITS.awaitSliceMs, left), null);
+      if (!is0083(d)) return fail("UNAVAILABLE", cid);
+    }
+  }
   let cursor = typeof p.since === "string" ? p.since : null;
   if (cursor === null) {
     // No cursor: from now. The newest message the agent can see is the line; nothing before it rings.
