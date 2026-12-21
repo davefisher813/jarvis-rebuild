@@ -55,6 +55,14 @@ and Duet (Claude's agent), Alfred's correction of 2026-12-20; regular chats stay
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 
+## The design system is PROPOSED, not signed (Dave, 2026-12-20, via Alfred)
+
+"Do NOT lock in HAiGEN's current design ... Enforcing it now would freeze the wrong thing." The system is designed first and Dave
+signs it: `docs/catalog/HAiGEN-DESIGN-SYSTEM.md` (every page placed, twelve decisions D1 to D12) and its sign-off page, the artifact
+"HAiGEN Design System, for Sign-Off". Until he signs, no kit enforcement runs: no lint that refuses lookalikes, no sweep, no exceptions
+registry, no planted case. After he signs, that order (kit parts only, sweep, exceptions registry, planted case) is built on his picks
+and nothing else.
+
 ## Quiet-5: every page wears the palette, not the old glass (Dave, 2026-12-18/19)
 
 "I want to make sure ... all the pages in the app align styling-wise." The palette layer (`styles/palettes.css`, generated) sets the
