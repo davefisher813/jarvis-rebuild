@@ -489,7 +489,13 @@ async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Recor
       const left = until - now();
       if (left <= 0) return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: false, messages: [], cursor: p.since ?? null, seat, acked } };
       d = await deliver(Math.min(LIMITS.awaitSliceMs, left), null);
-      if (!is0083(d)) return fail("UNAVAILABLE", cid);
+      // One slice the database cut off is not an outage: nothing is lost (the delivery records stay owed), so look again once.
+      // Two in a row is, and says so.
+      if (!is0083(d)) {
+        if (sleep) await sleep(100);
+        d = await deliver(Math.min(LIMITS.awaitSliceMs, Math.max(0, until - now())), null);
+        if (!is0083(d)) return fail("UNAVAILABLE", cid);
+      }
     }
   }
   let cursor = typeof p.since === "string" ? p.since : null;

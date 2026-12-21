@@ -30,7 +30,7 @@ median 37 ms, slowest 56 ms. Gateway: `jarvis-app/src/substrate/gateway/delivery
 
 ## Her timing table against 0083
 
-Holding expiry 25 s: built. Holding heartbeat 10 s: a held wait renews the seat on every slice (8 s). The 5 s unacknowledged
+Holding expiry 25 s: built. Holding heartbeat 10 s: a held wait renews the seat on every slice (3 s since Dec 21; 8 s slices were cut off live). The 5 s unacknowledged
 warning belongs to the watchdog (0084); 0083 replays at 30 s so a dropped answer is never lost meanwhile.
 
 ## Not in 0083 (next, 0084)

@@ -61,8 +61,9 @@ export const LIMITS = {
   waitSeconds: 20,
   waitPollMs: 1000,
   /** The ping (0080): one database-held wait answers within about 50 ms of a post; a held call is cut into slices this long so
-   *  no single statement runs past the database's own timeout. */
-  awaitSliceMs: 8000,
+   *  no single statement runs past the database's own timeout. Live, an 8 s quiet slice was cut off at about 8 s (Dec 21: every
+   *  20 s wait on 0083 answered 503); 3 s slices stay well inside it and still renew Holding (25 s) many times over. */
+  awaitSliceMs: 3000,
 } as const;
 
 /** The apps that may push or be pulled: the TS mirror of jarvis_vyzn_apps() (migration 0061). */

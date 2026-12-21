@@ -68,7 +68,21 @@ describe("the group chat's delivery (0083)", () => {
     const res = await handleAgentRequest(post("room.wait", { wait_seconds: 20 }), deps);
     expect(res.body).toMatchObject({ rang: false, messages: [], seat: "" });
     const slices = calls.filter((c) => c.fn === "continuity_room_deliver" && c.args.p_hold === true).map((c) => c.args.p_wait_ms);
-    expect(slices).toEqual([0, 8000, 8000, 4000]);
+    expect(slices).toEqual([0, 3000, 3000, 3000, 3000, 3000, 3000, 2000]);
+  });
+
+  it("one slice the database cuts off is looked at again; two in a row is UNAVAILABLE", async () => {
+    let n = 0;
+    const flaky = rig();
+    const inner = flaky.deps.rpc;
+    flaky.deps.rpc = async (fn, args) => (fn === "continuity_room_deliver" && (args.p_wait_ms as number) > 0 && n++ === 0)
+      ? { data: null, error: { message: "canceling statement due to statement timeout" } } : inner(fn, args);
+    expect((await handleAgentRequest(post("room.wait", { wait_seconds: 5 }), flaky.deps)).body).toMatchObject({ rang: false });
+    const dead = rig();
+    const inner2 = dead.deps.rpc;
+    dead.deps.rpc = async (fn, args) => (fn === "continuity_room_deliver" && (args.p_wait_ms as number) > 0)
+      ? { data: null, error: { message: "canceling statement due to statement timeout" } } : inner2(fn, args);
+    expect((await handleAgentRequest(post("room.wait", { wait_seconds: 5 }), dead.deps)).status).toBe(503);
   });
 
   it("room.ack acknowledges by id, and anything that is not an id is refused before the database", async () => {
