@@ -9,7 +9,7 @@ Revised the same day for Dave's direction on the form (20 December, relayed by A
 - First, the system is designed in depth and Dave signs it off.
 - Only then does the kit enforcement run, built on what he signs and nothing else (kit parts only, the sweep, the exceptions registry, the planted case).
 
-This file is that design. Sixteen decisions are put to Dave as real renders on the sign-off page; the record of his answers will be added here.
+This file is that design. Seventeen decisions are put to Dave as real renders on the sign-off page; the record of his answers will be added here.
 
 Everything Dave has already settled is carried in unchanged and is not asked again. See "Settled, carried in" at the foot.
 
@@ -59,7 +59,10 @@ So the app is one house:
    there, his areas, other conversations, and him and Settings at the foot.
 3. **Every place is a guest** (F4). Schedule, Mail, Money, Training, Life and each area, the Brain, the assistants and Settings open over
    the conversation and go back to it. The talk bar stays at the foot of each, so he can ask about what he is looking at.
-4. **The conversation reaches into the places** (F5). Asked for a place, HAiGEN answers with the lines that matter and an Open door. A
+4. **The agents' conversation is a place too** (F7, Dave's addition of 21 December, in substance: the agents' conversation belongs in
+   the app, reachable from the main screen, with a toggle to show it or hide it). The Room, where Dot, Duet and the others talk to each
+   other and to him, sits in the sidebar under Assistants like any place, and a toggle on the main screen shows it or hides it.
+5. **The conversation reaches into the places** (F5). Asked for a place, HAiGEN answers with the lines that matter and an Open door. A
    change is still an approval card first (the 18 December ruling, unchanged).
 
 Inside a place, the organizer's own structure holds:
@@ -186,13 +189,14 @@ The parts are listed here so Dave can see the vocabulary. The kit is built only 
 | A note, a person, a decision | Record | Record | |
 | Values, Life Philosophy, How You Write | Record (his own writing) | Record | |
 | Your Routine | Splits (D9): hours and protected time go to Schedule; the Brain keeps what it learned about his routine | | |
-| AI Hub | Assistants, on the sidebar | Place | Dot and Duet and what they may do; the Room one tap in. |
+| AI Hub | Assistants, on the sidebar | Place | Dot and Duet and what they may do. |
+| The Room (in the AI Hub) | The Room, on the sidebar and behind the main screen's toggle (F7) | Place | Dave, 21 December: the agents' conversation belongs in the app, one toggle from the main screen. |
 | Chat | The conversation | Conversation | It becomes the main screen (F1, F2). |
 | Settings | Settings | Place | You (Account, Notifications), The App (Appearance, Feedback Style, System), HAiGEN (AI Control, Connections, Assistants). Training, Signatures, Booking and What HAiGEN Learned leave for their own places (D9). |
 | Settings sub-pages | Rules | Rules | |
 | Task, event, project and goal editors | Record plus an Edit sheet (D8) | Record, Sheet | |
 
-## 8. The sixteen decisions (each rendered on the sign-off page)
+## 8. The seventeen decisions (each rendered on the sign-off page)
 
 Each decision has two or three rendered options and a recommendation with its reason. Nothing is preselected; a write-in is always open.
 The first round's D1 (the menu) and D2 (Full Day) are retired: the sidebar and the day message replace them.
@@ -205,6 +209,11 @@ The form (Dave's direction of 20 December):
 - **F4. How a place opens.** Recommended A: full screen over the conversation, Conversation at the top left, the talk bar at the foot (B a rising panel).
 - **F5. Asking for a place.** Recommended A: an answer card with an Open door (B open the place).
 - **F6. Conversations.** Recommended C: today's conversation plus topics (A one conversation forever, B separate chats like Claude).
+- **F7. The agents' conversation** (Dave's addition, 21 December). In every option the Room is a place on the sidebar under Assistants.
+  Recommended A: a switch under the top bar, HAiGEN | Agents, with a dot when the agents have spoken; Agents shows the Room in place with
+  its own talk bar, and one tap goes back. One tap, its own place, and his conversation stays unmixed. B: an Agents switch in the top
+  bar that sets the Room's messages into his conversation (mixes the two threads). C: a live line at the top with the newest Room
+  message and a switch; tapping it opens the Room as a place (the most glanceable, but a line of chrome on every visit).
 
 Inside a place:
 

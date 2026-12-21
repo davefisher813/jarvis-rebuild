@@ -11,6 +11,11 @@ await theme();
 
 // ---- 1. Harvest real screens (HTML and numbers) ----
 const H = {};
+await p.goto("http://localhost:5199/bench-room.html?theme=" + THEME, { waitUntil: "networkidle" }); await p.waitForTimeout(800);
+H.roomThread = await p.evaluate(() => document.querySelector(".hub-room .chat-thread").outerHTML);
+H.roomBar = await p.evaluate(() => document.querySelector(".hub-room-bar").outerHTML);
+H.roomLast = await p.evaluate(() => { const b = [...document.querySelectorAll(".hub-room-msg.theirs")]; const m = b[b.length - 1]; return { who: (m.children[1]?.textContent || ""), body: m.querySelector(".chat-text").textContent }; });
+await p.goto("http://localhost:5199/", { waitUntil: "networkidle" }); await p.waitForTimeout(1200); await p.getByText("Skip for now").click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(800); await theme();
 H.brand = await p.evaluate(() => document.querySelector(".quietHome .brand img")?.outerHTML || "");
 H.home = await p.evaluate(() => {
   const v = document.querySelector(".quietHome .viewport");
@@ -105,6 +110,20 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .fx-card{border:1px solid var(--hg-border);border-radius:16px;padding:4px 14px;margin-top:8px}
 .fx-card .hd{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--hg-secondary);padding-top:6px}
 .fx-card .core-line{padding-left:0;padding-right:0}
+.fx-seg{padding:2px 16px 8px;background:var(--hg-canvas,var(--bg));position:sticky;top:54px;z-index:5}
+.fx-seg .seg{position:relative}
+.fx-seg .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--hg-signal,var(--hg-action));margin-left:6px;vertical-align:middle}
+.fx-tg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--hg-ink)}
+.fx-tg .switch{transform:scale(.8)}
+.fx-agents{border-left:3px solid var(--hg-border);padding:2px 0 2px 12px;margin:4px 0 14px}
+.fx-agents .hd{font-size:10px;letter-spacing:.17em;text-transform:uppercase;color:var(--hg-secondary);font-weight:650;margin:0 0 6px}
+.fx-agents .chat-thread{padding:0!important;gap:6px}
+.fx-agents .chat-bubble{font-size:14px}
+.fx-agents .day-divide{display:none}
+.fx-strip{display:flex;align-items:center;gap:10px;margin:0 16px 8px;padding:10px 12px;border:1px solid var(--hg-border);border-radius:14px;font-size:13px;color:var(--hg-secondary)}
+.fx-strip b{color:var(--hg-ink);font-weight:600}
+.fx-strip .w{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-strip .n{font-size:11px;font-weight:650;color:var(--hg-ink)}
 .fx-note{position:fixed;left:12px;right:12px;bottom:92px;background:var(--hg-ink);color:var(--hg-canvas,var(--bg));border-radius:12px;padding:10px 14px;font-size:13px;z-index:60}
 `;
 const svg = {
@@ -118,6 +137,7 @@ const svg = {
   money: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12h2"/></svg>',
   gym: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>',
   brain: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V4a3 3 0 0 0-3 0Z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0"/></svg>',
+  chat: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>',
   user: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
   gear: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
 };
@@ -142,7 +162,7 @@ const stage = (fn, arg) => p.evaluate(([src, a, css, svg, H]) => {
     sidebar(kind) {
       const it = (ic, label, cnt, hot, on) => `<div class="it${on ? " on" : ""}"><span class="ic">${ic}</span>${label}${cnt ? `<span class="cnt${hot ? " hot" : ""}">${cnt}</span>` : ""}</div>`;
       const chat = (label, when, on) => `<div class="it chat${on ? " on" : ""}">${label}<span class="when">${when}</span></div>`;
-      const places = it(svg.spark, "Needs You", String(a.count), true) + it(svg.cal, "Schedule", a.sched + " Today") + it(svg.mail, "Mail") + it(svg.money, "Money", "2 Bills") + it(svg.gym, "Training") + it(svg.brain, "Brain") + it(svg.user, "Assistants");
+      const places = it(svg.spark, "Needs You", String(a.count), true) + it(svg.cal, "Schedule", a.sched + " Today") + it(svg.mail, "Mail") + it(svg.money, "Money", "2 Bills") + it(svg.gym, "Training") + it(svg.brain, "Brain") + it(svg.user, "Assistants") + it(svg.chat, "The Room", "1 New");
       const life = '<div class="grp">Your Life</div>' + H.areas.map((x) => `<div class="it"><span class="ic">${x.mark}</span>${x.name}</div>`).join("");
       const foot = `<div class="foot"><span class="av">D</span>You<span class="gear">${svg.gear}</span></div>`;
       const srch = `<div class="srch">${svg.search}Search everything</div>`;
@@ -235,5 +255,29 @@ for (const [opt, kind] of [["A", "days"], ["B", "chats"], ["C", "topics"]]) {
   await stage(() => { const t = K.chatScreen(); t.innerHTML = ""; t.append(K.dayMessage(false)); document.querySelector(".hg-target")?.remove(); K.sidebar(a.kind); }, { ...A, kind });
   await shoot("F6", opt);
 }
+// F7: the agents' conversation (the Room), reachable from the main screen, with its toggle on the main screen
+const dayScreen = async () => { await freshChat(); await stage(() => { const t = K.chatScreen(); t.innerHTML = ""; t.append(K.dayMessage(false)); document.querySelector(".hg-target")?.remove(); }, A); };
+// A: a switch under the top bar, HAiGEN | Agents; Agents shows the Room in place, with the Room's own talk bar
+await dayScreen();
+await stage(() => { document.querySelector(".fx-hdr").after(el('<div class="fx-seg"><div class="segmented"><button class="seg active">HAiGEN</button><button class="seg">Agents<span class="dot"></span></button></div></div>')); }, A);
+await shoot("F7", "A-hidden");
+await dayScreen();
+await stage(() => { document.querySelector(".fx-hdr").after(el('<div class="fx-seg"><div class="segmented"><button class="seg">HAiGEN</button><button class="seg active">Agents</button></div></div>'));
+  const t = document.querySelector(".screen.chat-ruled .chat-thread"); t.replaceWith(el(H.roomThread)); document.querySelector(".chat-inputbar").replaceWith(el(H.roomBar)); document.querySelector(".screen.chat-ruled").classList.add("hub-room"); }, A);
+await shoot("F7", "A-shown");
+// B: a switch in the top bar; on, the agents' words sit in the conversation, set in from his own
+await dayScreen();
+await stage(() => { const h = document.querySelector(".fx-hdr"); h.querySelector(".fx-ib:last-child").replaceWith(el('<span class="fx-tg">Agents<span class="switch" role="switch" aria-checked="true"></span></span>'));
+  const msg = document.querySelector(".fx-msg"); msg.after(el(`<div class="fx-agents"><div class="hd">The Room</div>${H.roomThread}</div>`)); }, A);
+await p.evaluate(() => { const s = [...document.querySelectorAll("*")].filter(e => e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)).sort((a, b) => b.scrollHeight - a.scrollHeight)[0]; const r = document.querySelector(".fx-agents"); if (s && r) s.scrollTop = r.offsetTop - 140; });
+await shoot("F7", "B-shown");
+// C: a live line at the top of the conversation; tap opens the Room as a place over the conversation; the switch hides the line
+await dayScreen();
+await stage(() => { document.querySelector(".fx-hdr").after(el(`<div class="fx-strip"><span class="w"><b>${H.roomLast.who.split("·")[0].replace(/\d{1,2}:\d{2}\s?[AP]M\s*$/,"").trim()}:</b> ${H.roomLast.body}</span><span class="n">1 New</span><span class="switch" role="switch" aria-checked="true" style="transform:scale(.7)"></span></div>`)); }, A);
+await shoot("F7", "C-shown");
+await dayScreen();
+await stage(() => { const scr = document.querySelector(".screen.chat-ruled"); scr.classList.add("hub-room"); document.querySelector(".fx-hdr").replaceWith(K.topbar({ back: true, title: "The Room", count: a.count }));
+  scr.querySelector(".chat-thread").replaceWith(el(H.roomThread)); document.querySelector(".chat-inputbar").replaceWith(el(H.roomBar)); }, A);
+await shoot("F7", "C-opened");
 console.log(shots.join("\n"));
 await b.close();

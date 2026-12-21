@@ -63,7 +63,7 @@ changes an AI makes.
 ## The design system is PROPOSED, not signed (Dave, 2026-12-20, via Alfred)
 
 "Do NOT lock in HAiGEN's current design ... Enforcing it now would freeze the wrong thing." The system is designed first and Dave
-signs it: `docs/catalog/HAiGEN-DESIGN-SYSTEM.md` (every page placed, sixteen decisions: F1 to F6 the form, D3 to D12 inside a place) and its sign-off page, the artifact
+signs it: `docs/catalog/HAiGEN-DESIGN-SYSTEM.md` (every page placed, seventeen decisions: F1 to F7 the form, D3 to D12 inside a place; F7 is the agents' conversation, the Room, as a place with a toggle on the main screen, Dave 2026-12-21) and its sign-off page, the artifact
 "HAiGEN Design System, for Sign-Off". Until he signs, no kit enforcement runs: no lint that refuses lookalikes, no sweep, no exceptions
 registry, no planted case. The form is Dave's (20 Dec, in substance via Alfred): "like a traditional AI app, Claude or ChatGPT, and a life organizer at
 the same time", one main screen (the conversation), a sidebar holding the rest, every place a guest. After he signs, that order (kit parts only, sweep, exceptions registry, planted case) is built on his picks

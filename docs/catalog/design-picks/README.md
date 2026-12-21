@@ -1,6 +1,6 @@
-# HAiGEN design picks F1 to F6, rendered in the real app (21 December 2026)
+# HAiGEN design picks F1 to F7, rendered in the real app (21 December 2026)
 
-Dave picks from pictures, never from words (Alfred, 20 December). These are the options of F1 to F6 from
+Dave picks from pictures, never from words (Alfred, 20 December). These are the options of F1 to F7 from
 `docs/catalog/HAiGEN-DESIGN-SYSTEM.md`, each one a real screen of the app at phone width (390), in the proposed form.
 
 **Nothing about the live app changed.** Every picture was taken from the real app running locally on its demo data, in a browser,
@@ -21,6 +21,10 @@ and staged there for the picture only.
 
 The sample data, counts and names are the demo's, not Dave's.
 
+F7 (Dave's addition of 21 December, the agents' conversation) uses the real Room screen (`hub/RoomScreen.tsx`) with five sample
+messages between Dot, Duet and him, written for the picture: the demo cannot reach the server, so it has no Room of its own. Every
+pick was rendered again in the same run, so each sidebar now shows The Room under Assistants.
+
 Some sidebar entries are labels for things that do not exist yet: the past-day conversations, and in F6 C "A Topic You Started" and
 "Another Topic". The renders do not claim them as real data.
 
@@ -39,6 +43,7 @@ There is one folder per pick. Each folder has:
 | F4 How a place opens | A full screen over the conversation, B a panel rising over the conversation | A |
 | F5 "Show my week" | A HAiGEN answers with a card and Open Schedule, B it opens Schedule | A |
 | F6 Conversations | A one conversation forever, B separate chats like Claude, C today's conversation plus topics | C |
+| F7 The agents' conversation | A a switch under the top bar, HAiGEN or Agents (A-hidden off, A-shown on), B an Agents switch that sets the Room into the conversation, C a live line from the Room with a switch (C-opened: tapped, the Room as a place) | A |
 
 ## What a picture can and cannot show
 
