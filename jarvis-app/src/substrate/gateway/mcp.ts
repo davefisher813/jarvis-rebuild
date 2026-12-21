@@ -172,11 +172,8 @@ const SUB_META = "io.modelcontextprotocol/subscriptionId";
 interface RoomMsg { id: string; from_connection?: string | null; at: string }
 const asEvent = (m: RoomMsg) => ({ eventId: m.id, name: ROOM_EVENT.name, timestamp: m.at, data: m });
 
-// The door's answer is the handover: what it hands the client it acknowledges (0083), so the replay is for a wait nobody answered.
-async function handedOver(messages: RoomMsg[] | undefined, bearer: string, deps: GatewayDeps): Promise<void> {
-  const ids = (messages ?? []).map((m) => m.id).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
-  if (ids.length) await viaGateway("room.ack", { ids: ids.slice(0, 200) }, bearer, deps);
-}
+// Astra's blocker 2: writing an event into a stream or a poll answer does not establish delivery, so the door acknowledges nothing.
+// The assistant acknowledges by id itself (room_ack, or `ack` on room_wait); until it does, 0083 hands the message again.
 
 type Polled = "auth" | { error?: { code: number; message: string }; result?: Record<string, unknown> };
 async function pollRoom(params: Record<string, unknown>, bearer: string, deps: GatewayDeps): Promise<Polled> {
@@ -195,7 +192,6 @@ async function pollRoom(params: Record<string, unknown>, bearer: string, deps: G
   if (authFailed(out)) return "auth";
   if (out.status >= 400) return { error: { code: -32000, message: "The Room is not open to you right now." } };
   const b = out.body as { messages?: RoomMsg[]; cursor?: string | null };
-  await handedOver(b.messages, bearer, deps);
   return { result: { resultType: "complete", events: (b.messages ?? []).map(asEvent), cursor: b.cursor ?? cursor, truncated: false, hasMore: false, nextPollMs: 2000 } };
 }
 
@@ -217,14 +213,13 @@ function streamRoom(id: RpcId, params: Record<string, unknown>, bearer: string, 
     async function* frames(): AsyncGenerator<string> {
       yield note("notifications/events/active", { cursor, truncated: false, heartbeatMs: HEARTBEAT_MS });
       for (const m of firstBody.messages ?? []) yield note("notifications/events/event", { ...asEvent(m), cursor });
-      await handedOver(firstBody.messages, bearer, deps);
       while (now() < until) {
         const wait = Math.max(1, Math.min(STREAM_WAIT_SECONDS, Math.ceil((until - now()) / 1000)));
         const out = await viaGateway("room.wait", { ...(cursor ? { since: cursor } : {}), wait_seconds: wait }, bearer, deps);
         if (out.status >= 400) break;
         const b = out.body as { rang?: boolean; messages?: RoomMsg[]; cursor?: string | null };
         cursor = b.cursor ?? cursor;
-        if (b.rang) { for (const m of b.messages ?? []) yield note("notifications/events/event", { ...asEvent(m), cursor }); await handedOver(b.messages, bearer, deps); }
+        if (b.rang) for (const m of b.messages ?? []) yield note("notifications/events/event", { ...asEvent(m), cursor });
         else yield note("notifications/events/heartbeat", { cursor });
       }
       yield frame({ jsonrpc: "2.0", id, result: { resultType: "complete", _meta: meta } });
