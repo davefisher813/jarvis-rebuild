@@ -478,9 +478,10 @@ describe("the routing", () => {
     expect((await tasksRef!.task(id))!.due).toBe(D0);
   });
 
-  it("the commands the app reads itself still come first: today and tomorrow are done on the spot, with their own Undo", async () => {
+  it("an exact inbox command under Free moves once without calling the model", async () => {
     const id = await setUpPlumber("u-w-det");
-    await ask("Move the plumber to tomorrow");
+    await turnOnInbox();
+    await ask("Move call the plumber to tomorrow");
     expect(await screen.findByText(/^Moved to tomorrow: Call the plumber/)).toBeInTheDocument();
     expect(ai.completeTurn).not.toHaveBeenCalled();
     // Tomorrow is read off the clock: this once asserted "not 2026-10-29", which is itself tomorrow from the evening of 2026-10-27 (UTC) on, and
@@ -647,14 +648,16 @@ describe("a task made from a card says where it came from", () => {
   });
 });
 
-describe("a new thing that happens to open with an edit verb stays a capture", () => {
+describe("a new thing that opens with an edit verb reaches understanding", () => {
   it("'Clear the gutters before Friday' is a task to save, not a request to change one", async () => {
     renderChat("u-g-gutters");
     await waitFor(() => expect(tasksRef).not.toBeNull());
+    ai.completeTurn.mockResolvedValueOnce(asks("create_task", { text: "Clear the gutters" }))
+      .mockResolvedValueOnce(says("Review the task."));
     await ask("Clear the gutters before Friday");
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
-    expect(await screen.findByText(/^Saved: /)).toBeInTheDocument();
-    expect(ai.completeTurn).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Add Task" }));
+    await screen.findByText("Added: Clear the gutters");
+    expect(ai.completeTurn).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -778,6 +781,7 @@ describe("Dave’s December 18 inbox ruling", () => {
   });
   it("allows the legacy completion with an Undo receipt", async () => {
     const id = await setUpPlumber("direct-done");
+    await turnOnInbox();
     await ask("complete call the plumber");
     await screen.findByText("Done: Call the plumber");
     expect((await tasksRef!.task(id))!.done).toBe(true);
@@ -810,4 +814,54 @@ it("reverses an unchanged granted add when the receipt cannot be stored", async 
   await ask("Add a task to my inbox to call Henry");
   await waitFor(() => expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({ message: "Receipt failed · Change reversed" })));
   expect(await tasksRef!.listTasks()).toHaveLength(0);
+});
+
+describe("Conversation catalog • separate approvals, every line", () => {
+  it.each(["Finish the monthly report", "ok, move my training to four", "complete call the plumber and add a task", "Add a task to my inbox to get milk, then text Sam", "I spent 42 on gear", "complete a nonexistent task"])("hands the complete utterance to the dispatcher: %s", async text => {
+    const id = await setUpPlumber("route-" + text.length);
+    ai.completeTurn.mockResolvedValueOnce(says("Which record should I use?"));
+    await ask(text);
+    await screen.findByText("Which record should I use?");
+    expect(ai.completeTurn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(ai.completeTurn.mock.calls[0]![0])).toContain(text);
+    expect((await tasksRef!.task(id))!.done).toBe(false);
+    expect(await tasksRef!.listTasks()).toHaveLength(1);
+  });
+  it("keeps two proposed tasks independently approvable", async () => {
+    renderChat("two-independent");
+    ai.completeTurn.mockResolvedValueOnce(asks("create_task", {text:"Buy milk"}))
+      .mockResolvedValueOnce(asks("create_task", {text:"Get batteries"}, "toolu_02BBBBBB"))
+      .mockResolvedValueOnce(says("Review both tasks."));
+    await ask("Add milk and add batteries");
+    await screen.findByText("Review both tasks.");
+    expect(screen.getAllByRole("button",{name:"Add Task"})).toHaveLength(1);
+    expect(screen.getByText("Get batteries")).toBeInTheDocument();
+    expect(await tasksRef!.listTasks()).toHaveLength(0);
+    fireEvent.click(screen.getAllByRole("button",{name:"Add Task"})[0]!);
+    await waitFor(async()=>expect(await tasksRef!.listTasks()).toHaveLength(1));
+    await screen.findByText("Added: Buy milk");
+    fireEvent.click(await screen.findByRole("button", { name: "Not Now" }));
+    await waitFor(()=>expect(screen.queryByRole("button", { name:"Add Task" })).toBeNull());
+    expect((await tasksRef!.listTasks()).map(t=>t.data.text)).toEqual(["Buy milk"]);
+  });
+});
+
+it("does not spend Free on a partial compound response", async () => {
+  renderChat("partial-free");
+  await turnOnInbox();
+  ai.completeTurn.mockResolvedValueOnce(asks("create_task", { text: "Buy milk" }))
+    .mockResolvedValueOnce(says("I can prepare the task. I cannot send texts."));
+  await ask("Add a task to my inbox to buy milk and text Alex");
+  await screen.findByRole("button", { name: "Add Task" });
+  expect(await tasksRef!.listTasks()).toHaveLength(0);
+});
+
+it("keeps a failed offline handoff intact with no guessed write", async () => {
+  ai.available = false;
+  const id = await setUpPlumber("offline-hand-off");
+  const line = "Complete call the plumber and text Alex";
+  await ask(line);
+  await screen.findByRole("button", { name: "Try Again" });
+  expect((await chatRef!.list()).filter(m => m.data.text === line)).toHaveLength(1);
+  expect((await tasksRef!.task(id))!.done).toBe(false);
 });

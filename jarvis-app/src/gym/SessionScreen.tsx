@@ -480,7 +480,7 @@ export default function SessionScreen({
    *  never touched from here. */
   const [openPlanId, setOpenPlanId] = useState<string | null>(null);
   /** LOG BY VOICE, AS A TEST (2026-10-17, Alfred's ruling on Dave's "Whatever
-   *  is standard"): the More sheet's door to VoiceSetSheet. */
+   *  is standard"): the direct session button to VoiceSetSheet. */
   const [voiceOpen, setVoiceOpen] = useState(false);
   /** START REST BY HAND (2026-10-17, defect J): the More sheet's picks. */
   const [restPickOpen, setRestPickOpen] = useState(false);
@@ -887,10 +887,6 @@ export default function SessionScreen({
     // ever started a timer. One line, four picks, the same deadline the
     // automatic rest writes.
     ...(!cond && restEndsAt == null ? [{ label: "Start Rest", onClick: () => setRestPickOpen(true) }] : []),
-    // LOG BY VOICE (the Logging Standard, addendum 5): a deliberate "Log"
-    // phrase, the set read back, his confirm, then the same receipt and Undo
-    // as the big button. A test beside the button, never in its place.
-    ...(showNow && !cond ? [{ label: "Log by Voice", onClick: () => setVoiceOpen(true) }] : []),
     ...(onAdjustTime ? [{ label: "Adjust Time", onClick: onAdjustTime }] : []),
     ...(onOpenHistory ? [{ label: "Exercise History", onClick: onOpenHistory }] : []),
     { label: "Swap Exercise", onClick: () => setSwapOpen(true) },
@@ -1134,7 +1130,10 @@ export default function SessionScreen({
           not a red line of its own up here. */}
 
       {/* Music Tier 1 (addendum item 5): the gym context's remembered link. */}
-      <div className="pad-x"><MusicChip context="gym" /></div>
+      <div className="pad-x chip-row">
+        {showNow && !cond && <button type="button" className="pill-act" aria-haspopup="dialog" onClick={() => setVoiceOpen(true)}>Speak Set</button>}
+        <MusicChip context="gym" />
+      </div>
 
       {clockOpen && cond && (
         <ConditioningFace

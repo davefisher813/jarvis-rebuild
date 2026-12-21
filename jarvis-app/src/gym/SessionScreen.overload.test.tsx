@@ -472,12 +472,11 @@ describe("the cursor is already there (Dave 2026-10-17, answers 1 and 6)", () =>
 });
 
 describe("log by voice, as a test (the Logging Standard, addendum 5; Alfred's ruling 2026-10-17)", () => {
-  it("More opens it; the phrase is read back; his confirm writes a reported set with the big button's receipt and Undo", () => {
+  it("the session opens it directly; the phrase is read back; his confirm writes a reported set with the big button's receipt and Undo", () => {
     const onLog = vi.fn();
     const onSetLogged = vi.fn();
     renderScreen({ onLog, onSetLogged });
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByRole("button", { name: "Log by Voice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Speak Set" }));
     const field = screen.getByLabelText("Say or Type the Set");
     expect(field, "the cursor is in it, so the keyboard's mic is one tap").toHaveFocus();
     fireEvent.change(field, { target: { value: "yes" } });

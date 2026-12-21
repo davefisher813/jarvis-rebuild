@@ -1,3 +1,4 @@
+import { understand, exactTask } from "./understand";
 import { undoRecord } from "./record";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { refileWith, type Undo } from "./refile";
@@ -486,7 +487,14 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
       await say("jarvis", "That review changed or expired · Nothing changed", { kind: "error" });
       return;
     }
-    if (!card && (cmd.kind === "deleteTask" || !ownInbox(before))) {
+    const limits = tools.store.limits;
+    const version = limits.version;
+    if (cmd.kind !== "deleteTask" && !limits.allows("update_task", version)) {
+      await say("jarvis", "Task changes are off · Nothing changed", { kind: "records" });
+      return;
+    }
+    if (!card && (cmd.kind === "deleteTask" || !ownInbox(before) || !exactTask(cmd.query, before.text) ||
+        !owner || !limits.reserve(version))) {
       setReview({ cmd, target, before, until: Date.now() + 300000, who: owner });
       return;
     }
@@ -722,271 +730,266 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
       try {
         const history = await reload();
 
-        if (toolsOn && asksHandled(text)) {
-          const answer = handled(history, /\btoday\b/i.test(text));
-          logAnswered("records");
-          await say("jarvis", answer.text, { kind: "records", refs: answer.refs });
-          return;
-        }
-        const words = toolsOn ? decisionWords(text) : null;
-        if (words !== null) {
-          if (!words || words.length > 300) {
-            setDraft(text);
-            await say("jarvis", words ? "Use up to 300 characters for the decision" : "What did you decide?", { kind: "records" });
-            return;
-          }
-          lastCapture.current = null;
-          const result = await tools.decision(words);
-          if (result.state !== "proposed") {
-            setDraft(text);
-            await say("jarvis", "Couldn’t prepare the decision · Nothing saved", { kind: "error" });
-          }
-          return;
-        }
-        const title = toolsOn ? inboxTitle(text) : null;
-        if (title !== null) {
-          lastCapture.current = null;
-          if (!title || title.length > 200) {
-            setDraft(text);
-            await say("jarvis", title ? "Use up to 200 characters for the task" : "What should the task say?", { kind: "records" });
-            return;
-          }
-          const version = tools.store.limits.version;
-          const result = await tools.inbox(title);
-          if (result.state === "proposed") await maybeFree(result.proposalId, version);
-          if (result.state !== "proposed") {
-            setDraft(text);
-            await say("jarvis", "Couldn’t prepare the task · Nothing added", { kind: "error" });
-          }
-          return;
-        }
-
-        // A CORRECTION EDITS WHAT WAS JUST CAPTURED (Dave, 2026-10-27: "no, Josh Rudd" was saved as a second task). Read before anything else
-        // can take the line, and never handed to the capture lane: it fixes the item, or says it could not and offers the manual buttons.
-        const prevCapture = lastCapture.current;
-        lastCapture.current = null;
-        const lead = prevCapture && Date.now() - prevCapture.at < 10 * 60_000 ? correctionLead(text) : null;
-        if (prevCapture && lead) {
-          const people = (await peopleSvc.list().catch(() => [])).map((p) => ({ id: p.id, name: p.data.name, ...(p.data.aliases?.length ? { aliases: p.data.aliases } : {}) }));
-          const c = resolveCorrection(lead, people);
-          const got: { fixed: Fixed | null } = { fixed: null };
-          if (toolsOn && !await askFirst("Apply Correction", prevCapture.entity.title + " · " + text)) return;
-          const wrote = await attemptWrite(async () => { got.fixed = await applyCorrection(c, prevCapture.entity, { tasks: tasksSvc, schedule }); });
-          if (!wrote) { lastCapture.current = prevCapture; return; }
-          const f = got.fixed;
-          if (f) {
-            lastCapture.current = { entity: f.entity, at: Date.now() };
-            haptics.confirm();
-            await say("jarvis", f.words, { kind: "action", refs: [{ kind: f.entity.kind, id: f.entity.id, label: f.entity.title }] });
-            showToast({ message: "Fixed", actionLabel: "Undo", onAction: () => void attemptWrite(f.undo) });
-          } else {
-            lastCapture.current = prevCapture;
-            setUnread(text);
-            await say("jarvis", "I couldn't tell what to fix · Nothing was saved", { kind: "records" });
-          }
-          return;
-        }
-
-        // UP-MIND-04: "and tomorrow", "move it to Friday", "where is it".
-        // Rewritten into a whole sentence BEFORE the command parser and the
-        // Q&A shapes see it, so both stay stateless. The user's own words
-        // are what is stored and shown; only the resolution changes.
+        let handoff = toolsOn && understand(text).handoff;
         const asked = rewriteFollowUp(text, prior) ?? text;
+        if (!handoff) {
+          if (toolsOn && asksHandled(text)) {
+            const answer = handled(history, /\btoday\b/i.test(text));
+            logAnswered("records");
+            await say("jarvis", answer.text, { kind: "records", refs: answer.refs });
+            return;
+          }
+          const words = toolsOn ? decisionWords(text) : null;
+          if (words !== null) {
+            if (!words || words.length > 300) {
+              setDraft(text);
+              await say("jarvis", words ? "Use up to 300 characters for the decision" : "What did you decide?", { kind: "records" });
+              return;
+            }
+            lastCapture.current = null;
+            const result = await tools.decision(words);
+            if (result.state !== "proposed") {
+              setDraft(text);
+              await say("jarvis", "Couldn’t prepare the decision · Nothing saved", { kind: "error" });
+            }
+            return;
+          }
+          const title = toolsOn ? inboxTitle(text) : null;
+          if (title !== null) {
+            lastCapture.current = null;
+            if (!title || title.length > 200) {
+              setDraft(text);
+              await say("jarvis", title ? "Use up to 200 characters for the task" : "What should the task say?", { kind: "records" });
+              return;
+            }
+            const version = tools.store.limits.version;
+            const result = await tools.inbox(title);
+            if (result.state === "proposed") await maybeFree(result.proposalId, version);
+            if (result.state !== "proposed") {
+              setDraft(text);
+              await say("jarvis", "Couldn’t prepare the task · Nothing added", { kind: "error" });
+            }
+            return;
+          }
 
-        // C-52 (Astra, 2026-09-12): a decision said out loud. Before the
-        // parsers, because none of them reads "use X instead of Y" as one
-        // and the capture lane would file it without its why or the option
-        // it closed. Deterministic, user turn only (law 9), a receipt with
-        // Undo, nothing sent, nothing made a rule.
-        if (decisionsSvc) {
-          // A failure bubble is not something JARVIS proposed, so a "yes" never resolves against one.
-          const prevJ = [...history].reverse().find((m) => m.data.role === "jarvis" && m.data.provenance?.kind !== "error");
-          const mine = [...history].reverse().find((m) => m.data.role === "user");
-          const cap = detectDecision({ role: "user", text }, prevJ ? { role: "assistant", text: prevJ.data.text } : null);
-          if (cap) {
-            if (toolsOn && !await askFirst("Save Decision", [cap.decision, cap.why, cap.ruledOut].filter(Boolean).join(" · "))) return;
-            let id: string | null = null;
-            const okD = await attemptWrite(async () => {
-              id = await decisionsSvc.create({
-                decision: cap.decision,
-                ...(cap.ruledOut ? { ruledOut: cap.ruledOut } : {}),
-                ...(cap.why ? { why: cap.why } : {}),
-                source: { kind: "chat", ...(mine ? { entityId: mine.id } : {}), at: new Date().toISOString() },
+          // A CORRECTION EDITS WHAT WAS JUST CAPTURED (Dave, 2026-10-27: "no, Josh Rudd" was saved as a second task). Read before anything else
+          // can take the line, and never handed to the capture lane: it fixes the item, or says it could not and offers the manual buttons.
+          const prevCapture = lastCapture.current;
+          lastCapture.current = null;
+          const lead = prevCapture && Date.now() - prevCapture.at < 10 * 60_000 ? correctionLead(text) : null;
+          if (prevCapture && lead) {
+            const people = (await peopleSvc.list().catch(() => [])).map((p) => ({ id: p.id, name: p.data.name, ...(p.data.aliases?.length ? { aliases: p.data.aliases } : {}) }));
+            const c = resolveCorrection(lead, people);
+            const got: { fixed: Fixed | null } = { fixed: null };
+            if (toolsOn && !await askFirst("Apply Correction", prevCapture.entity.title + " · " + text)) return;
+            const wrote = await attemptWrite(async () => { got.fixed = await applyCorrection(c, prevCapture.entity, { tasks: tasksSvc, schedule }); });
+            if (!wrote) { lastCapture.current = prevCapture; return; }
+            const f = got.fixed;
+            if (f) {
+              lastCapture.current = { entity: f.entity, at: Date.now() };
+              haptics.confirm();
+              await say("jarvis", f.words, { kind: "action", refs: [{ kind: f.entity.kind, id: f.entity.id, label: f.entity.title }] });
+              showToast({ message: "Fixed", actionLabel: "Undo", onAction: () => void attemptWrite(f.undo) });
+            } else {
+              lastCapture.current = prevCapture;
+              setUnread(text);
+              await say("jarvis", "I couldn't tell what to fix · Nothing was saved", { kind: "records" });
+            }
+            return;
+          }
+
+
+          // C-52 (Astra, 2026-09-12): a decision said out loud. Before the
+          // parsers, because none of them reads "use X instead of Y" as one
+          // and the capture lane would file it without its why or the option
+          // it closed. Deterministic, user turn only (law 9), a receipt with
+          // Undo, nothing sent, nothing made a rule.
+          if (decisionsSvc) {
+            // A failure bubble is not something JARVIS proposed, so a "yes" never resolves against one.
+            const prevJ = [...history].reverse().find((m) => m.data.role === "jarvis" && m.data.provenance?.kind !== "error");
+            const mine = [...history].reverse().find((m) => m.data.role === "user");
+            const cap = detectDecision({ role: "user", text }, prevJ ? { role: "assistant", text: prevJ.data.text } : null);
+            if (cap) {
+              if (toolsOn && !await askFirst("Save Decision", [cap.decision, cap.why, cap.ruledOut].filter(Boolean).join(" · "))) return;
+              let id: string | null = null;
+              const okD = await attemptWrite(async () => {
+                id = await decisionsSvc.create({
+                  decision: cap.decision,
+                  ...(cap.ruledOut ? { ruledOut: cap.ruledOut } : {}),
+                  ...(cap.why ? { why: cap.why } : {}),
+                  source: { kind: "chat", ...(mine ? { entityId: mine.id } : {}), at: new Date().toISOString() },
+                });
               });
-            });
-            if (okD && id) {
-              const savedId: string = id;
-              logAnswered("capture");
-              await say("jarvis", `Saved decision · ${cap.decision}`, { kind: "action", refs: [{ kind: "decision", id: savedId, label: cap.decision }] });
-              showToast({ message: "Saved decision", actionLabel: "Undo", onAction: () => void attemptWrite(() => decisionsSvc.remove(savedId)) });
+              if (okD && id) {
+                const savedId: string = id;
+                logAnswered("capture");
+                await say("jarvis", `Saved decision · ${cap.decision}`, { kind: "action", refs: [{ kind: "decision", id: savedId, label: cap.decision }] });
+                showToast({ message: "Saved decision", actionLabel: "Undo", onAction: () => void attemptWrite(() => decisionsSvc.remove(savedId)) });
+                return;
+              }
+            }
+          }
+
+          // 1. Commands, before any AI call (cost guard).
+          // SCHEDULE AS A VIEW (remodel stage 5, audit item 15: "changes go through the approval card"). A change to an event is put on
+          // an approval card first; nothing is written until it is approved. A task that matches the same words keeps the old lane.
+          const evChange = readEventChange(asked);
+          if (evChange) {
+            const today = todayISO();
+            const events = (await schedule.listEvents().catch(() => [])).filter((e) => e.data.date >= today);
+            const hit = resolveTarget(events.map((e) => ({ id: e.id, text: e.data.title })), evChange.query);
+            const taskCmd = parseCommand(asked);
+            const taskHit = taskCmd && taskCmd.kind !== "draft" ? resolveTarget((await tasksSvc.listTasks().catch(() => [])).filter((t) => !t.data.done).map((t) => ({ id: t.id, text: t.data.text })), taskCmd.query) : { kind: "none" as const };
+            if (hit.kind !== "none" && taskHit.kind === "none") {
+              logAnswered("action");
+              if (hit.kind === "choose") {
+                await say("jarvis", "Which One? · Say More of Its Name", { kind: "records", refs: hit.options.map((o) => ({ kind: "event", id: o.id, label: o.text })) });
+                return;
+              }
+              const ev = events.find((e) => e.id === hit.target.id)!;
+              const was = { ...ev.data };
+              const ref = [{ kind: "event", id: ev.id, label: was.title }];
+              if (was.recurrence) {
+                await say("jarvis", "It Repeats · Change It on Its Sheet", { kind: "records", refs: ref });
+                return;
+              }
+              if (evChange.kind === "cancel") {
+                const ok = await askFirst(lineCase(`Cancel ${was.title}?`), slotWords(was));
+                if (!ok) { await say("jarvis", "Not Cancelled · Nothing Changed", { kind: "records", refs: ref }); return; }
+                await schedule.deleteEvent(ev.id);
+                await say("jarvis", lineCase(`Cancelled ${was.title}`), { kind: "action" });
+                showToast({ message: lineCase(`Cancelled ${was.title}`), actionLabel: "Undo", onAction: () => { void schedule.recreateFrom(was, ev.id); } });
+                return;
+              }
+              const to = landing(was, evChange.when, today);
+              if (!to) {
+                await say("jarvis", "When To? · Nothing Changed", { kind: "records", refs: ref });
+                return;
+              }
+              const ok = await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} → ${slotWords(to)}`);
+              if (!ok) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
+              const moved = (to.date === was.date || await schedule.moveDay(ev.id, to.date))
+                && (to.start === was.start || await schedule.editTime(ev.id, to.start))
+                && (!to.end || to.end === was.end || await schedule.editEnd(ev.id, to.end));
+              if (!moved) {
+                await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref });
+                return;
+              }
+              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`), { kind: "action", refs: ref });
+              showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
+                if (to.date !== was.date) await schedule.moveDay(ev.id, was.date);
+                if (to.start !== was.start) await schedule.editTime(ev.id, was.start);
+                if (was.end && to.end !== was.end) await schedule.editEnd(ev.id, was.end);
+              })(); } });
               return;
             }
+          }
+          const cmd = parseCommand(asked);
+          // UP-MIND-22: a draft resolves against PEOPLE, not against open
+          // tasks, so it branches before the task chooser below.
+          if (cmd?.kind === "draft") {
+            const all = await peopleSvc.list().catch(() => []);
+            const matches = all.filter((p) => namePatterns(p.data.name).some((re) => re.test(cmd.query)));
+            if (matches.length > 1) {
+              await say("jarvis", "Which one?", { kind: "records", refs: matches.slice(0, 4).map((p) => ({ kind: "person", id: p.id, label: p.data.name })) });
+              setChoice({ command: cmd, options: matches.slice(0, 4).map((p) => { const sub = chipArea(p.data.categoryIds?.[0])?.name ?? p.data.email; return { id: p.id, text: p.data.name, ...(sub ? { sub } : {}) }; }) });
+              return;
+            }
+            if (matches[0]) {
+              await runDraft(cmd, matches[0], text);
+              return;
+            }
+            handoff = true;
+          } else if (cmd) {
+            const open = (await tasksSvc.listTasks()).filter((t) => !t.data.done).map((t) => ({ id: t.id, text: t.data.text }));
+            const res = resolveTarget(open, cmd.query);
+            if (res.kind === "one" && exactTask(cmd.query, res.target.text)) {
+              logAnswered("action");
+              await runCommand(cmd, res.target);
+              return;
+            }
+            handoff = true;
           }
         }
 
-        // 1. Commands, before any AI call (cost guard).
-        // SCHEDULE AS A VIEW (remodel stage 5, audit item 15: "changes go through the approval card"). A change to an event is put on
-        // an approval card first; nothing is written until it is approved. A task that matches the same words keeps the old lane.
-        const evChange = readEventChange(asked);
-        if (evChange) {
-          const today = todayISO();
-          const events = (await schedule.listEvents().catch(() => [])).filter((e) => e.data.date >= today);
-          const hit = resolveTarget(events.map((e) => ({ id: e.id, text: e.data.title })), evChange.query);
-          const taskCmd = parseCommand(asked);
-          const taskHit = taskCmd && taskCmd.kind !== "draft" ? resolveTarget((await tasksSvc.listTasks().catch(() => [])).filter((t) => !t.data.done).map((t) => ({ id: t.id, text: t.data.text })), taskCmd.query) : { kind: "none" as const };
-          if (hit.kind !== "none" && taskHit.kind === "none") {
-            logAnswered("action");
-            if (hit.kind === "choose") {
-              await say("jarvis", "Which One? · Say More of Its Name", { kind: "records", refs: hit.options.map((o) => ({ kind: "event", id: o.id, label: o.text })) });
-              return;
-            }
-            const ev = events.find((e) => e.id === hit.target.id)!;
-            const was = { ...ev.data };
-            const ref = [{ kind: "event", id: ev.id, label: was.title }];
-            if (was.recurrence) {
-              await say("jarvis", "It Repeats · Change It on Its Sheet", { kind: "records", refs: ref });
-              return;
-            }
-            if (evChange.kind === "cancel") {
-              const ok = await askFirst(lineCase(`Cancel ${was.title}?`), slotWords(was));
-              if (!ok) { await say("jarvis", "Not Cancelled · Nothing Changed", { kind: "records", refs: ref }); return; }
-              await schedule.deleteEvent(ev.id);
-              await say("jarvis", lineCase(`Cancelled ${was.title}`), { kind: "action" });
-              showToast({ message: lineCase(`Cancelled ${was.title}`), actionLabel: "Undo", onAction: () => { void schedule.recreateFrom(was, ev.id); } });
-              return;
-            }
-            const to = landing(was, evChange.when, today);
-            if (!to) {
-              await say("jarvis", "When To? · Nothing Changed", { kind: "records", refs: ref });
-              return;
-            }
-            const ok = await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} → ${slotWords(to)}`);
-            if (!ok) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
-            const moved = (to.date === was.date || await schedule.moveDay(ev.id, to.date))
-              && (to.start === was.start || await schedule.editTime(ev.id, to.start))
-              && (!to.end || to.end === was.end || await schedule.editEnd(ev.id, to.end));
-            if (!moved) {
-              await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref });
-              return;
-            }
-            await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`), { kind: "action", refs: ref });
-            showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
-              if (to.date !== was.date) await schedule.moveDay(ev.id, was.date);
-              if (to.start !== was.start) await schedule.editTime(ev.id, was.start);
-              if (was.end && to.end !== was.end) await schedule.editEnd(ev.id, was.end);
-            })(); } });
+        if (!handoff) {
+          // 1a. THE ONE DOOR (remodel stage 1): the Focus and Search sheets folded into the talk bar, read from the records.
+          if (readWhatNow(asked)) {
+            const a = whatNowAnswer(await tasksSvc.listTasks(), todayISO());
+            logAnswered("records");
+            await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+            return;
+          }
+          const list = readTaskList(asked);
+          if (list) {
+            const a = taskListAnswer(list, await tasksSvc.listTasks(), todayISO());
+            logAnswered("records");
+            await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+            return;
+          }
+          if (readWaiting(asked) && waitingStore && waitingUid) {
+            const a = waitingAnswer(await new WaitingService(waitingStore, waitingUid).list().catch(() => []));
+            logAnswered("records");
+            await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+            return;
+          }
+          const bigger = readBigger(asked);
+          if (bigger && goalsSvc && projectsSvc) {
+            const none = () => [] as never[];
+            const [t, g, pr] = await Promise.all([tasksSvc.listTasks().catch(none), goalsSvc.list().catch(none), projectsSvc.list().catch(none)]);
+            const rows = briefLife(g, pr, t, readSamples(), Date.now(), 12);
+            const a = biggerAnswer(bigger, bigger === "goals" ? rows.goals : rows.projects);
+            logAnswered("records");
+            await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+            return;
+          }
+          if (readOpenSchedule(asked)) {
+            const a = openScheduleAnswer();
+            logAnswered("records");
+            await say("jarvis", a.text, { kind: "records", refs: a.refs });
+            return;
+          }
+          const notesAbout = readNotes(asked);
+          if (notesAbout !== null) {
+            // Notes moved into the Brain (remodel stage 4, audit item 18); the talk bar asks for them.
+            const all = (await notes.listNotes().catch(() => [])) as unknown as Array<{ id: string; serverTime?: number; data: { title?: string } }>;
+            const hits = notesAbout ? runSearch(notesAbout, { tasks: [], events: [], notes: all as never[], people: [], projects: [], accounts: [], goals: [], categories: [], decisions: [], strands: [] }).notes.map((h) => all.find((n) => n.id === h.id)!).filter(Boolean) : all;
+            const a = notesAnswer(hits, notesAbout);
+            logAnswered("records");
+            await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+            return;
+          }
+          const findWords = readFind(asked);
+          if (findWords) {
+            const none = () => [] as never[];
+            const [t, e, n, p, pr, g, c, dec, st] = await Promise.all([
+              tasksSvc.listTasks().catch(none), schedule.listEvents().catch(none), notes.listNotes().catch(none), peopleSvc.list().catch(none),
+              projectsSvc ? projectsSvc.list().catch(none) : Promise.resolve([]), goalsSvc ? goalsSvc.list().catch(none) : Promise.resolve([]),
+              catsSvc.list().catch(none), decisionsSvc ? decisionsSvc.list().catch(none) : Promise.resolve([]),
+              strands ? strands.list().catch(none) : Promise.resolve([]),
+            ]);
+            const found = runSearch(findWords, { tasks: t, events: e, notes: n, people: p, projects: pr, accounts: [], goals: g, categories: c, decisions: dec, strands: st }, { links: flagOn("memory_v1") });
+            const a = findAnswer(found, findWords);
+            logAnswered("records");
+            await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
             return;
           }
         }
-        const cmd = parseCommand(asked);
-        // UP-MIND-22: a draft resolves against PEOPLE, not against open
-        // tasks, so it branches before the task chooser below.
-        if (cmd?.kind === "draft") {
-          const all = await peopleSvc.list().catch(() => []);
-          const matches = all.filter((p) => namePatterns(p.data.name).some((re) => re.test(cmd.query)));
-          if (matches.length === 0) {
-            await say("jarvis", `Nobody in Contacts matches "${cmd.query}" · Nothing was written`, { kind: "records" });
-            return;
-          }
-          if (matches.length > 1) {
-            await say("jarvis", "Which one?", { kind: "records", refs: matches.slice(0, 4).map((p) => ({ kind: "person", id: p.id, label: p.data.name })) });
-            setChoice({ command: cmd, options: matches.slice(0, 4).map((p) => { const sub = chipArea(p.data.categoryIds?.[0])?.name ?? p.data.email; return { id: p.id, text: p.data.name, ...(sub ? { sub } : {}) }; }) });
-            return;
-          }
-          await runDraft(cmd, matches[0]!, text);
-          return;
-        }
-        if (cmd) {
-          const open = (await tasksSvc.listTasks()).filter((t) => !t.data.done).map((t) => ({ id: t.id, text: t.data.text }));
-          const res = resolveTarget(open, cmd.query);
-          logAnswered("action");
-          if (res.kind === "one") await runCommand(cmd, res.target);
-          else if (res.kind === "choose") {
-            await say("jarvis", "Which one?", { kind: "records" });
-            setChoice({ command: cmd, options: res.options });
-          } else {
-            await say("jarvis", `Nothing matching "${cmd.query}" · Nothing changed`, { kind: "records" });
-          }
-          return;
-        }
-
-        // 1a. THE ONE DOOR (remodel stage 1): the Focus and Search sheets folded into the talk bar, read from the records.
-        if (readWhatNow(asked)) {
-          const a = whatNowAnswer(await tasksSvc.listTasks(), todayISO());
-          logAnswered("records");
-          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
-          return;
-        }
-        const list = readTaskList(asked);
-        if (list) {
-          const a = taskListAnswer(list, await tasksSvc.listTasks(), todayISO());
-          logAnswered("records");
-          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
-          return;
-        }
-        if (readWaiting(asked) && waitingStore && waitingUid) {
-          const a = waitingAnswer(await new WaitingService(waitingStore, waitingUid).list().catch(() => []));
-          logAnswered("records");
-          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
-          return;
-        }
-        const bigger = readBigger(asked);
-        if (bigger && goalsSvc && projectsSvc) {
-          const none = () => [] as never[];
-          const [t, g, pr] = await Promise.all([tasksSvc.listTasks().catch(none), goalsSvc.list().catch(none), projectsSvc.list().catch(none)]);
-          const rows = briefLife(g, pr, t, readSamples(), Date.now(), 12);
-          const a = biggerAnswer(bigger, bigger === "goals" ? rows.goals : rows.projects);
-          logAnswered("records");
-          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
-          return;
-        }
-        if (readOpenSchedule(asked)) {
-          const a = openScheduleAnswer();
-          logAnswered("records");
-          await say("jarvis", a.text, { kind: "records", refs: a.refs });
-          return;
-        }
-        const notesAbout = readNotes(asked);
-        if (notesAbout !== null) {
-          // Notes moved into the Brain (remodel stage 4, audit item 18); the talk bar asks for them.
-          const all = (await notes.listNotes().catch(() => [])) as unknown as Array<{ id: string; serverTime?: number; data: { title?: string } }>;
-          const hits = notesAbout ? runSearch(notesAbout, { tasks: [], events: [], notes: all as never[], people: [], projects: [], accounts: [], goals: [], categories: [], decisions: [], strands: [] }).notes.map((h) => all.find((n) => n.id === h.id)!).filter(Boolean) : all;
-          const a = notesAnswer(hits, notesAbout);
-          logAnswered("records");
-          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
-          return;
-        }
-        const findWords = readFind(asked);
-        if (findWords) {
-          const none = () => [] as never[];
-          const [t, e, n, p, pr, g, c, dec, st] = await Promise.all([
-            tasksSvc.listTasks().catch(none), schedule.listEvents().catch(none), notes.listNotes().catch(none), peopleSvc.list().catch(none),
-            projectsSvc ? projectsSvc.list().catch(none) : Promise.resolve([]), goalsSvc ? goalsSvc.list().catch(none) : Promise.resolve([]),
-            catsSvc.list().catch(none), decisionsSvc ? decisionsSvc.list().catch(none) : Promise.resolve([]),
-            strands ? strands.list().catch(none) : Promise.resolve([]),
-          ]);
-          const found = runSearch(findWords, { tasks: t, events: e, notes: n, people: p, projects: pr, accounts: [], goals: g, categories: c, decisions: dec, strands: st }, { links: flagOn("memory_v1") });
-          const a = findAnswer(found, findWords);
-          logAnswered("records");
-          await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
-          return;
-        }
-
         // 1b. TALK IS NOT A CAPTURE (J-01). A greeting, a thanks, an acknowledgement, a laugh or a feeling is conversation: it is answered
         // here in words, or goes to the AI lane as a turn, and the capture lane below never sees it. Nothing is written for it.
-        const chatter = readChatter(asked);
+        const chatter = handoff ? null : readChatter(asked);
         if (chatter?.reply) {
           logAnswered("records");
           await say("jarvis", chatter.reply, { kind: "records" });
           return;
         }
 
-        // 2. Deterministic Q&A, still before any AI call.
+        // Read known questions locally. Route every unresolved online turn through the dispatcher.
         // With the tools on, a sentence that opens by changing something that exists ("move the plumber to Friday") is not a new task and
         // is not a question the rules can read: it goes straight to the model, which finds the task and puts the change on a card.
         const editAsk = toolsOn && ai.available && looksLikeEdit(asked);
-        if (looksLikeQuestion(asked) || editAsk || chatter) {
-          const ans = editAsk || chatter ? null : await answerQuestion(asked, await snapshot());
+        if (looksLikeQuestion(asked) || editAsk || chatter || handoff || (toolsOn && ai.available)) {
+          const ans = handoff || editAsk || chatter || !looksLikeQuestion(asked) ? null : await answerQuestion(asked, await snapshot());
           if (ans) {
             // The turn that a follow-up will resolve against next.
             if (!ans.choose) setPrior({ question: asked, ...(ans.provenance.refs ? { refs: ans.provenance.refs } : {}) });
@@ -999,7 +1002,8 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           }
           // 3. Grounded AI for the questions the rules cannot read.
           if (!ai.available) {
-            await say("jarvis", "I can answer that when you're back online", { kind: "records" });
+            if (handoff) setRetryText(text);
+            await say("jarvis", handoff ? "Saved in chat · Try again when connected" : "I can answer that when you're back online", { kind: "records" });
             return;
           }
           try {
@@ -1032,7 +1036,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
               // never true: those sentences come out, and the thread says where the person really stands. A turn that is about changing
               // something is read strictly; one that only read the activity log is reporting earlier work, which is true and is left alone.
               const proposals = turn.outcomes.filter(o => o.state === "proposed");
-              if (proposals.length === 1 && turn.ended === "answered" && (editAsk || asksForChange(text)) &&
+              if (!handoff && proposals.length === 1 && turn.ended === "answered" && (editAsk || asksForChange(text)) &&
                   await maybeFree(proposals[0]!.proposalId, version)) return;
               const cards = tools.tally(turn.outcomes.flatMap((o) => (o.state === "proposed" && o.proposalId ? [o.proposalId] : [])));
               const strict = turn.outcomes.some((o) => (WRITE_TOOL_NAMES as readonly string[]).includes(o.call.name)) || asksForChange(text) || asksForChange(asked);
