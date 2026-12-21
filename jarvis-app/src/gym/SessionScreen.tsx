@@ -1,3 +1,5 @@
+import WorkoutMic from "./WorkoutMic";
+import type { SpokenRow, VoiceLift } from "./spokenWorkout";
 import { useEffect, useRef, useState } from "react";
 import BackPill from "../shared/BackPill";
 import { EQUIPMENT_LABEL, loadCalcFor, loadStyleOf, plateMath, styleSummary, weightLabel, weightStep, type LoadStyle } from "./equipment";
@@ -94,6 +96,8 @@ export default function SessionScreen({
   library,
   onLog,
   onSetLogged,
+  onWorkout,
+  speechLifts,
   onSkip,
   onRemoveExercise,
   onMove,
@@ -147,6 +151,8 @@ export default function SessionScreen({
    *  gap: tap Log, walk to the pair partner, tap Undo, and the restore landed
    *  on whichever exercise the session had moved to. Omitted means the live
    *  index, exactly as before. */
+  speechLifts?: VoiceLift[];
+  onWorkout?: (rows:SpokenRow[])=>boolean;
   onSetLogged: (sets: SetEntry[], at?: number) => void;
   onSkip: () => void;
   /** SWIPE AN EXERCISE OUT OF TODAY (Dave, 2026-10-24): drops list row `i` from this session only, with an Undo from the owner. Absent, the
@@ -481,6 +487,7 @@ export default function SessionScreen({
   const [openPlanId, setOpenPlanId] = useState<string | null>(null);
   /** LOG BY VOICE, AS A TEST (2026-10-17, Alfred's ruling on Dave's "Whatever
    *  is standard"): the direct session button to VoiceSetSheet. */
+  const [heard,hear] = useState<string>();
   const [voiceOpen, setVoiceOpen] = useState(false);
   /** START REST BY HAND (2026-10-17, defect J): the More sheet's picks. */
   const [restPickOpen, setRestPickOpen] = useState(false);
@@ -1014,6 +1021,9 @@ export default function SessionScreen({
     // .wo-screen: the board's geometry (Dave's approved board 2026-10-16; the 2026-10-17 correction "the spacing and
     // format is all messed up"), scoped to the six workout screens in ruled.css.
     <div className="screen ruled health-ruled screen-session wo-screen">
+      {!clockOpen && <WorkoutMic key={current.exerciseId+":"+idx} index={current.skipped?-1:idx} lifts={speechLifts??live.exercises}
+        single={current.skipped?undefined:words=>{hear(/^log\b/i.test(words.trim())?words:"Log "+words);setVoiceOpen(true)}}
+        fallback={current.skipped?undefined:()=>{hear(undefined);setVoiceOpen(true)}} save={onWorkout}/>}
       <div className="nav-bar">
         {/* CANCEL WORKOUT IS AS FAR FROM LOG AS THE SCREEN ALLOWS (Dave
             2026-10-09, pass-off item 12: "Cancel Workout sits right above the
@@ -1131,7 +1141,6 @@ export default function SessionScreen({
 
       {/* Music Tier 1 (addendum item 5): the gym context's remembered link. */}
       <div className="pad-x chip-row">
-        {showNow && !cond && <button type="button" className="pill-act" aria-haspopup="dialog" onClick={() => setVoiceOpen(true)}>Speak Set</button>}
         <MusicChip context="gym" />
       </div>
 
@@ -1538,11 +1547,11 @@ export default function SessionScreen({
         // The sheet closes before it hands the set over, so the receipt's
         // Undo is never painted behind its scrim. The write is the big
         // button's: the set, the rest, the one receipt with Undo.
-        <VoiceSetSheet name={liftTitle(exercise.name)} kind={exercise.kind} unit={exercise.unit} timeUnit={exercise.timeUnit} sided={style.sided}
+        <VoiceSetSheet initialWords={heard} name={liftTitle(exercise.name)} kind={exercise.kind} unit={exercise.unit} timeUnit={exercise.timeUnit} sided={style.sided}
           lastSet={[...logged].reverse().find((x) => !x.warmup)}
           draftScope={{ startedAt: live.startedAt, exerciseId: exercise.id }}
           onClose={() => setVoiceOpen(false)}
-          onLog={(e) => { onLog(e); putDraft(null); if (!e.warmup && !e.drop) startRest(); receiptForLog(e); }} />
+          onLog={(e) => { onLog(e); putDraft(null); if (!cond && !e.warmup && !e.drop) startRest(); receiptForLog(e); }} />
       )}
       {moreOpen && (
         <ActionSheet title={liftTitle(exercise.name)} actions={moreActions} onClose={() => setMoreOpen(false)} />

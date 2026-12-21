@@ -61,3 +61,29 @@ html[data-accents] .quietHome .secondary-decision .action.main {background:var(-
 html[data-accents] .area-tiles .st-goal .st-n {color:var(--tone-achievement-ink)}
 html[data-accents] .area-tiles .st-warn .st-n {color:var(--tone-attention-ink)}
 html[data-accents] .training-desk section:first-of-type {background:color-mix(in srgb,var(--tone-training) 12%,var(--hg-canvas))}
+
+/* Keep the logging action ahead of the navigation throughout the session. */
+.workout-mic {
+  position: sticky;
+  top: 0;
+  z-index: 41;
+  flex-shrink: 0;
+  padding: var(--s-2) var(--s-4);
+  background: var(--hg-canvas);
+  color: var(--hg-ink);
+}
+.workout-mic + .nav-bar { position: static; }
+.workout-readback { max-height: 24dvh; overflow: auto; overscroll-behavior: contain; padding-block: var(--s-2); }
+.clock-speech {
+  position: absolute;
+  top: max(var(--s-2), env(safe-area-inset-top));
+  z-index: 1;
+  background: var(--hg-canvas);
+  color: var(--hg-ink);
+  border-radius: var(--r-lg);
+}
+.clock-speech .workout-mic { border-radius: inherit; padding: 0; }
+.clock-speech + .cf-top { top: calc(max(var(--s-2), env(safe-area-inset-top)) + 56px); }
+@media (orientation: portrait) and (max-height: 740px) {
+  .cond-face .cf-ring { width: min(56vw, 32dvh); height: min(56vw, 32dvh); }
+}

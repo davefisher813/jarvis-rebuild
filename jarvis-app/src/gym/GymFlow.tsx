@@ -1,3 +1,5 @@
+import {STARTER_EXERCISES} from "./starterLibrary";
+import type {SpokenRow,VoiceLift} from "./spokenWorkout";
 import TrainingDesk from "./TrainingDesk";
 import { useUserId } from "../data/NotesProvider";
 import { NAME_FIELD } from "../shared/nameField";
@@ -3053,6 +3055,60 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     // recently one tap away. The first exercise makes it a session like any
     // other. Cancel discards the empty session rather than leaving it behind,
     // and goes back to where Start Workout was tapped.
+    // Preserve session indices, then allow named lifts outside the plan.
+    // A hidden or archived library item also masks its starter counterpart.
+    const speechLifts: VoiceLift[] = [...live.exercises];
+    const reserved = new Set(live.exercises.map(e=>e.name.toLowerCase()));
+    const available = new Map<number,LibraryEntry>();
+    for (const entry of library) {
+      const key = entry.name.toLowerCase();
+      if (reserved.has(key)) continue;
+      reserved.add(key);
+      if (hiddenKeys.includes(entry.key) || classOf(classStore,entry).archived) continue;
+      available.set(speechLifts.length,entry);
+      speechLifts.push(entry);
+    }
+    for (const {name} of STARTER_EXERCISES) {
+      if (!reserved.has(name.toLowerCase())) speechLifts.push({name});
+    }
+    const saveWorkoutSpeech = (rows:SpokenRow[]) => {
+      const start = live.startedAt;
+      const cur = liveRef.current;
+      if (!cur || cur.startedAt !== start || cur.exercises.length !== live.exercises.length) return false;
+      const ids = new Set<string>();
+      const added = new Map<number,number>();
+      const newExercises = new Set<string>();
+      let next = cur;
+      for (const row of rows) {
+        if (row.index >= cur.exercises.length && !added.has(row.index)) {
+          const entry = available.get(row.index);
+          added.set(row.index,next.exercises.length);
+          next = addExerciseMidSession(next,{
+            name:row.name, kind:"weight_reps", unit:row.unit, plan:[],
+            ...(entry?{exerciseKey:entry.exerciseKey,...loadFields(entry)}:{})
+          });
+          newExercises.add(next.exercises.at(-1)!.exerciseId);
+        }
+        const at = added.get(row.index) ?? row.index;
+        const target = next.exercises[at];
+        if (!target || target.skipped || target.name !== row.name || target.kind !== "weight_reps" || (target.unit??"lb") !== row.unit) return false;
+        for (let i=0; i<row.sets; i++) {
+          const id = crypto.randomUUID();
+          ids.add(id);
+          next = logSet(next,at,{id,w:row.load,r:row.reps,state:"reported"});
+        }
+      }
+      update(next);
+      emit({type:"health.logged",props:{kind:"set_logged"}});
+      showToast({message:"Logged "+ids.size+(ids.size===1?" Set":" Sets"),actionLabel:"Undo",onAction:()=>patchLive(l=>{
+        if (l.startedAt!==start) return l;
+        const exercises = l.exercises.map(e=>({...e,sets:e.sets.filter(v=>!ids.has(v.id))}))
+          .filter(e=>!newExercises.has(e.exerciseId)||e.sets.length>0);
+        const same = exercises.findIndex(e=>e.exerciseId===l.exercises[l.idx]?.exerciseId);
+        return {...l,exercises,idx:same<0?Math.max(0,exercises.length-1):same};
+      })});
+      return true;
+    };
     if (live.exercises.length === 0) {
       const addToLive = (draft: Omit<Exercise, "id">) =>
         // ...loadFields (2026-09-17): this path was missing it while the
@@ -3064,6 +3120,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         patchLive((l) => addExerciseMidSession(l, { exerciseKey: draft.exerciseKey, name: draft.name, kind: draft.kind, unit: draft.unit, timeUnit: draft.timeUnit, ...loadFields(draft), plan: draft.sets, cond: draft.cond, restSec: draft.restSec, ramp: draft.ramp, muscleGroup: draft.muscleGroup, note: draft.note }));
       return (
         <EmptyWorkoutScreen
+          speech={{lifts:speechLifts,save:saveWorkoutSpeech}}
           library={library}
           classStore={classStore}
           history={workouts}
@@ -3136,6 +3193,8 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         library={library}
         // Part 3 wave 4 (Dave 14a): one typed count per logged set, nothing
         // about the set itself.
+        speechLifts={speechLifts}
+        onWorkout={saveWorkoutSpeech}
         onLog={(s: SetEntry) => { patchLive((l) => logSet(l, l.idx, s)); emit({ type: "health.logged", props: { kind: "set_logged" } }); }}
         onSetLogged={(sets: SetEntry[], at?: number) => patchLive((l) => setLoggedSets(l, at ?? l.idx, sets))}
         // UNDO ON SKIP AND SWAP (Logging Standard rule 5, 2026-10-17: no

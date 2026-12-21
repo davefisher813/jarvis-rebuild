@@ -1,3 +1,4 @@
+import {spokenWorkout,describeRows} from "../gym/spokenWorkout";
 import { createPortal } from "react-dom";
 import { useState, useRef, useEffect, useMemo, useDeferredValue, type ReactNode } from "react";
 import { X } from "../shared/icons";
@@ -24,7 +25,7 @@ import RecordingCard from "./RecordingCard";
 import SaySheet from "./SaySheet";
 import { chipsFor, countCapture } from "./examples";
 import { readSpokenSet, reportedLift, type SpokenSet } from "./spokenSet";
-import { logSpokenSet, type SetLogged } from "./logSpokenSet";
+import { logWorkoutRows, logSpokenSet, type SetLogged } from "./logSpokenSet";
 import type { SetEntry } from "../gym/types";
 import { pasteSeenAge, readRecentCaptures, dropCapture, type RecentCapture } from "../paste/captureLog";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
@@ -339,7 +340,15 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     if (onAsk && toConversation(t, set)) return { kind: "question" };
     return set ? { kind: "set", set } : null;
   }, [typed, onAsk, gym, lifts.names]);
+  const workout = useMemo(()=>{
+    if(!gym||!/[;,]|\b(and|then|plus)\b|\.\s/i.test(text))return null;
+    const names=new Map(STARTER_NAMES.map(name=>[name.toLowerCase(),{name}]));
+    for(const lift of lifts.library)names.set(lift.name.toLowerCase(),lift);
+    const rows=spokenWorkout(text,[...names.values()]);
+    return rows&&rows.length>1?rows:null;
+  },[gym,lifts.library,text]);
   const liveLine = phase !== "input" ? []
+    : workout ? [<span className="workout-readback" key="workout">{describeRows(workout)}</span>]
     : intent?.kind === "question" ? [<span className="fact" key="q">{readQuestion(typed) ? "Question for HAiGEN" : "Talk to HAiGEN"}</span>]
     : intent?.kind === "set" ? [<span className="fact" key="set">Set <b>{setWords(intent.set, intent.set.name)}</b></span>]
     : live ? liveFacts(live) : [];
@@ -421,6 +430,22 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     if (!t || phase === "saving") return;
     setError("");
     // Re-read at the tap. Do not file a partial transcript or a prefix.
+    if(workout&&gym){
+      setPhase("saving");
+      const saved:{undo:(()=>Promise<void>)|null}={undo:null};
+      const wrote=await attemptWrite(async()=>{saved.undo=await logWorkoutRows(workout,gym,lifts.library,todayISO())});
+      setPhase("input");
+      const undo=saved.undo;
+      if(!wrote)return;
+      if(!undo){setError("No sets logged · Check exercise names and units");return}
+      haptics.confirm();
+      countCapture();
+      CAPTURE_DRAFT.clear();
+      setTextState("");
+      onClose();
+      showToast({message:"Logged "+workout.reduce((n,row)=>n+row.sets,0)+" Sets",actionLabel:"Undo",onAction:()=>{void attemptWrite(undo)}});
+      return;
+    }
     const spokenSet = gym ? readSpokenSet(t, lifts.names) : null;
     if (onAsk && toConversation(t, spokenSet)) {
       CAPTURE_DRAFT.clear();
@@ -897,7 +922,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
               {text.trim() || dupAge !== null || saved.length === 0 ? (
                 dupAge === null ? (
                   <button className="btn btn-primary btn-block" onClick={() => void capture()} disabled={!text.trim() || phase === "saving"}>
-                    {phase === "saving" ? "Saving..." : intent?.kind === "question" ? "Ask HAiGEN" : intent?.kind === "set" ? "Log Set" : "Capture"}
+                    {phase === "saving" ? "Saving..." : workout ? "Log Sets" : intent?.kind === "question" ? "Ask HAiGEN" : intent?.kind === "set" ? "Log Set" : "Capture"}
                   </button>
                 ) : (
                   // B12: the sibling Capture button already disables while

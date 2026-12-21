@@ -40,8 +40,9 @@ import { haptics } from "../shared/haptics";
 // The words survive a kill (rule 8) when the caller names the session and
 // exercise (`draftScope`); the confirm spends them.
 
-export default function VoiceSetSheet({ name, kind, unit, timeUnit, sided, lastSet, draftScope, onLog, onClose }: {
+export default function VoiceSetSheet({ initialWords, name, kind, unit, timeUnit, sided, lastSet, draftScope, onLog, onClose }: {
   /** The exercise he is standing at, as the session names it. */
+  initialWords?: string;
   name: string;
   kind: MeasureKind;
   unit?: string;
@@ -61,7 +62,7 @@ export default function VoiceSetSheet({ name, kind, unit, timeUnit, sided, lastS
   const measure = useMemo(() => ({ kind, ...(unit ? { unit } : {}), ...(timeUnit ? { timeUnit } : {}), ...(sided ? { sided } : {}) }),
     [kind, unit, timeUnit, sided]);
   const draft = draftScope ? voiceDraftStore(draftScope.startedAt, draftScope.exerciseId) : null;
-  const [text, setTextState] = useState(() => draft?.read() ?? "");
+  const [text, setTextState] = useState(() => initialWords ?? draft?.read() ?? "");
   const textRef = useRef(text);
   const held = useRef<string | null>(null);
   const spent = useRef(false);
@@ -127,7 +128,7 @@ export default function VoiceSetSheet({ name, kind, unit, timeUnit, sided, lastS
             aria-label="Say or Type the Set"
             placeholder={voiceExample(kind)}
             value={text}
-            autoFocus
+            autoFocus={!initialWords}
             autoComplete="off"
             enterKeyHint="go"
             onChange={(e) => { held.current = null; setText(e.target.value); }}
