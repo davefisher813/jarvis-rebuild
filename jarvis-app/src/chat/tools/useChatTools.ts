@@ -16,6 +16,7 @@ import { ToolLimits, watchLimits } from "./limits";
 import { approveAndRun, approveRequestAndRun, type RequestVerdict } from "./approval";
 import { agentCard, asked, landed, type AgentCard, type AgentOperation } from "./agentRequests";
 import type { ProposalContent } from "./proposals";
+import { playUndo, undoSpec, type JobUndo } from "./jobUndo";
 
 // THE CHAT'S TOOLS, WIRED TO THE APP'S OWN SERVICES (chat box order, 2026-10-24).
 //
@@ -170,8 +171,18 @@ export function useAgentRequests() {
     return agentCard(operation, payload, now, requestId);
   }, [tasks]);
   /** His Approve: the server's yes first, then the write. */
-  const run = useCallback((decide: () => Promise<RequestVerdict>, content: ProposalContent) =>
-    writes ? approveRequestAndRun(decide, content, writes) : Promise.resolve({ ok: false as const, message: "Couldn’t reach your tasks · Nothing was changed" }), [writes]);
+  const run = useCallback(async (decide: () => Promise<RequestVerdict>, content: ProposalContent) => {
+    if (!writes) return { ok: false as const, message: "Couldn’t reach your tasks · Nothing was changed" };
+    // The task as it was just before, read first, so the Undo written into the record puts back exactly what this change touched.
+    const before = content.kind === "update_task" ? await writes.task(content.taskId) : null;
+    const done = await approveRequestAndRun(decide, content, writes);
+    return done.ok ? { ...done, kept: undoSpec(content, done.refs, before) } : done;
+  }, [writes]);
+  /** A done job's Undo, read back from its record (a refresh, another device). Throws when a step could not be put back. */
+  const undo = useCallback(async (u: JobUndo) => {
+    if (!writes) throw new Error("no writes");
+    await playUndo(u, writes);
+  }, [writes]);
   /** A request approved and never settled: is what it asked for on the record? */
   const check = useCallback(async (operation: AgentOperation, payload: unknown, requestId: string): Promise<"yes" | "no" | "changed" | null> => {
     if (!tasks || !decisions) return null;
@@ -183,5 +194,5 @@ export function useAgentRequests() {
     if (content.kind === "capture_decision") return landed(content, { decisionTexts: (await decisions.list()).map((d) => d.data.decision) });
     return landed(content, { task: await tasks.task(content.taskId) });
   }, [tasks, decisions]);
-  return { ready: !!writes, card, run, check };
+  return { ready: !!writes, card, run, check, undo };
 }

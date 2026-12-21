@@ -2,15 +2,23 @@
 // One thread, the chat's own bubbles: his on the right, each assistant's on the left with its name. He writes to everyone or to one
 // assistant; an assistant reads the room when it checks in and writes back under its "Talk in the Room" tier. Nothing here acts on a
 // record: a message is words, never a change (a change is an assistant's ask, which waits as his card).
+//
+// THE ROOM AS A WORKING SURFACE (Build 1, the merged free-reign list, Dec 21; round 2 as drawn after Duet's five marks). Above the talk:
+// Who Is Here (each assistant's check-in, late in the warn colour), then the jobs as cards. Waiting for You is pinned first, its primary
+// chip filled; Done Today follows, each with who took it, what changed, and Undo only where the record kept what Undo needs. A tap on a
+// waiting card's words opens its full card (F5: the card carries the way to the full page). The cards come from 0082 (room_jobs).
 
 import { useEffect, useRef, useState } from "react";
 import PageHeader from "../shared/PageHeader";
+import { CoreSection } from "../core/CorePage";
 import OptionsSheet from "../shared/OptionsSheet";
 import { showToast } from "../shared/toast";
 import { COMMAND_LINES } from "../substrate/commands/errors";
 import HubFacts from "./HubFacts";
 import { HUB_TITLE } from "./copy";
-import { roomPost, type HubAgent, type RoomMessage, type RpcClient } from "./hubClient";
+import { roomPost, type HubAgent, type RoomMessage, type RpcClient, type WorkRequest } from "./hubClient";
+import { JOB_WORDS, doneCard, doneToday, waitingCard, whoIsHere } from "./jobWords";
+import type { JobUndo } from "../chat/tools/jobUndo";
 import { ROOM_WORDS, bubbleWho, byDay } from "./hubWords";
 import { clock12 } from "../shared/clock";
 
@@ -18,13 +26,25 @@ const SEND = (
   <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
 );
 
-export default function RoomScreen({ client, room, agents, offline, onBack, onChanged }: {
+/** What the Room's job cards act through: the Hub's own request handlers, so a card here and the card on the Hub are one path. */
+export interface RoomJobActions {
+  waiting: readonly WorkRequest[];
+  settled: readonly WorkRequest[];
+  busy: string | null;
+  onApprove: (r: WorkRequest) => void;
+  onDecline: (r: WorkRequest) => void;
+  onOpen: (r: WorkRequest) => void;
+  onUndo: (r: WorkRequest, u: JobUndo) => void;
+}
+
+export default function RoomScreen({ client, room, agents, offline, onBack, onChanged, jobs }: {
   client: RpcClient;
   room: readonly RoomMessage[];
   agents: readonly HubAgent[];
   offline: boolean;
   onBack: () => void;
   onChanged: () => void | Promise<void>;
+  jobs?: RoomJobActions;
 }) {
   const live = agents.filter((a) => a.status !== "revoked");
   const [draft, setDraft] = useState("");
@@ -49,10 +69,66 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
   };
 
   const days = byDay(room);
+  const now = new Date();
+  const who = whoIsHere(live, now);
+  const waiting = (jobs?.waiting ?? []).map((r) => waitingCard(r, now));
+  // Tyrion's follow-up (Dec 21): when something needs him, the decision comes first and the roster follows the jobs.
+  const whoSection = who.length > 0 ? (
+          <CoreSection title={JOB_WORDS.whoHead}>
+            {who.map((w) => (
+              <div key={w.id} className="core-line">
+                <span className="core-line-body">
+                  <span className="core-line-title">{w.name}</span>
+                  <HubFacts facts={[w.state, w.at && { text: w.at, tone: "date" }]} wrap={false} />
+                </span>
+              </div>
+            ))}
+          </CoreSection>
+  ) : null;
+  const done = doneToday(jobs?.settled ?? [], now).map((r) => ({ r, c: doneCard(r, now) }));
   return (
     <div className="screen ruled chat-ruled hub-room">
       <PageHeader title={ROOM_WORDS.title} back={HUB_TITLE} onBack={onBack} />
       <div className="chat-thread">
+        {waiting.length === 0 && whoSection}
+        {waiting.length > 0 && (
+          <div className="hub-room-day hub-jobs">
+            <div className="day-divide">{JOB_WORDS.waitingHead}</div>
+            {waiting.map((c) => (
+              <div key={c.id} className="hub-room-msg theirs hub-job hub-job-needs">
+                <button type="button" className="chat-bubble chat-jarvis hub-job-open" onClick={() => jobs?.onOpen(c.request)}>
+                  <div className="chat-text">{c.lines[0]}</div>
+                  {c.lines[1] && <div className="chat-text">{c.lines[1]}</div>}
+                </button>
+                <HubFacts facts={[{ text: c.who }, c.at && { text: c.at, tone: "date" }]} wrap={false} />
+                <div className="chip-row chat-refs">
+                  <button type="button" className="chip chip-act" disabled={!!jobs?.busy || offline} onClick={() => jobs?.onApprove(c.request)}>{c.act}</button>
+                  <button type="button" className="chip" disabled={!!jobs?.busy || offline} onClick={() => jobs?.onDecline(c.request)}>{JOB_WORDS.notNow}</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {done.length > 0 && (
+          <div className="hub-room-day hub-jobs">
+            <div className="day-divide">{JOB_WORDS.doneHead}</div>
+            {done.map(({ r, c }) => (
+              <div key={c.id} className="hub-room-msg theirs hub-job">
+                <div className="chat-bubble chat-jarvis">
+                  <div className="chat-text">{c.lines[0]}</div>
+                  {c.lines[1] && <div className="chat-text">{c.lines[1]}</div>}
+                </div>
+                <HubFacts facts={[{ text: c.who }, c.state, c.at && { text: c.at, tone: "date" }]} wrap={false} />
+                {c.undo && (
+                  <div className="chip-row chat-refs">
+                    <button type="button" className="chip" disabled={!!jobs?.busy || offline} onClick={() => c.undo && jobs?.onUndo(r, c.undo)}>{JOB_WORDS.undo}</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {waiting.length > 0 && whoSection}
         {days.length === 0 && (
           <div className="empty-state">
             <div className="empty-title">{ROOM_WORDS.empty}</div>

@@ -143,5 +143,17 @@ html[data-theme] .form-sheet .conn-name.hub-key { white-space: normal; overflow:
 .hub-room-line { display: flex; gap: var(--s-2); align-items: center; }
 .hub-room-line .input { flex: 1; min-width: 0; }
 .hub-room-to { align-self: flex-start; min-height: 44px; padding: 0 var(--s-1); background: none; border: 0; color: var(--tint); font: inherit; font-size: var(--t-sub); font-weight: var(--w-semi); }
+/* The Room's job cards (Build 1, round 2 as drawn after Duet's five marks): waiting outranks done, the primary chip is filled in both
+   themes, the facts sit on one line, the chips line up with the bubble's edge, nothing is clipped. Scoped to the Room. */
+.hub-room .hub-job .chip-row { padding: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.hub-room .hub-job + .hub-job { margin-top: var(--s-3); }
+.hub-room .hub-job .chip.chip-act { background: var(--hg-action); color: var(--on-accent-fill); }
+.hub-room .hub-job-needs > .chat-bubble { box-shadow: inset 3px 0 0 var(--hg-action); }
+.hub-room .hub-job-needs > .chat-bubble .chat-text { font-weight: var(--w-semi); }
+.hub-room .hub-job-open { font: inherit; color: inherit; text-align: left; border: 0; cursor: pointer; }
+.hub-room .hub-jobs + .hub-jobs, .hub-room .core-sect + .hub-jobs { margin-top: var(--s-4); }
+/* The roster sits inside the thread, which already carries the side margin: no second one. */
+.hub-room .chat-thread > .core-sect { padding: 0; margin-top: var(--s-4); }
+.hub-room .chat-thread > .core-sect:first-child { margin-top: 0; }
 .hub-room-to:disabled { color: var(--tx-3); }
 body:has(.hub-room) :is(.voice-dock, .return-pill) { visibility: hidden; }

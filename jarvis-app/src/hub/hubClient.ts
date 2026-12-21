@@ -323,8 +323,14 @@ export function decideRequest(client: RpcClient, id: string, decision: "approve"
 }
 
 /** What the app's write did with an approved request: done (with the receipt), failed, or changed (the record moved first). */
-export function settleRequest(client: RpcClient, id: string, outcome: "done" | "failed" | "changed", result?: { receipt: string }, error?: string): Promise<CommandResult<WorkRequest & { replay?: boolean }>> {
+export function settleRequest(client: RpcClient, id: string, outcome: "done" | "failed" | "changed", result?: { receipt: string; undo?: unknown }, error?: string): Promise<CommandResult<WorkRequest & { replay?: boolean }>> {
   return callCommand(client, "request_settle", { p_request: id, p_outcome: outcome, p_result: result ?? null, p_error: error ?? null });
+}
+
+/** The Room's job cards (0082): every request waiting on his card, and every one settled in the last 36 hours, newest first. */
+export interface RoomJobs { waiting: WorkRequest[]; settled: WorkRequest[]; at: string }
+export function roomJobs(client: RpcClient): Promise<CommandResult<RoomJobs>> {
+  return callCommand<RoomJobs>(client, "room_jobs", {});
 }
 
 /** He took a done request back with Undo. */

@@ -4,7 +4,7 @@
 // view of the server's room, not background work (substrateBoundary law 5 names this file and why).
 
 import { useEffect } from "react";
-import { agentHub, type AgentHub, type RpcClient } from "./hubClient";
+import { agentHub, roomJobs, type AgentHub, type RoomJobs, type RpcClient } from "./hubClient";
 
 export const ROOM_POLL_MS = 15_000;
 
@@ -22,13 +22,16 @@ interface LiveClient {
 const canListen = (c: unknown): c is LiveClient =>
   !!c && typeof (c as LiveClient).channel === "function" && typeof (c as LiveClient).removeChannel === "function";
 
-export function useRoomRefresh(client: RpcClient | null, open: boolean, offline: boolean, onHub: (h: AgentHub) => void, everyMs: number = ROOM_POLL_MS): void {
+/** `onJobs`, when given, takes the Room's job cards (0082) read beside the hub on every refresh; a read that fails keeps what is shown. */
+export function useRoomRefresh(client: RpcClient | null, open: boolean, offline: boolean, onHub: (h: AgentHub) => void, everyMs: number = ROOM_POLL_MS,
+  onJobs?: (j: RoomJobs) => void): void {
   useEffect(() => {
     if (!client || !open || offline) return;
     let on = true;
     const refresh = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       void agentHub(client).then((h) => { if (on && h.ok) onHub(h.value); });
+      if (onJobs) void roomJobs(client).then((j) => { if (on && j.ok) onJobs(j.value); });
     };
     const id = setInterval(refresh, everyMs);
     const live = canListen(client) ? (() => {
@@ -48,5 +51,5 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
       on = false; clearInterval(id); document.removeEventListener("visibilitychange", seen);
       if (live && canListen(client)) { try { void client.removeChannel(live); } catch { /* closing is best effort */ } }
     };
-  }, [client, open, offline, onHub, everyMs]);
+  }, [client, open, offline, onHub, everyMs, onJobs]);
 }

@@ -129,7 +129,7 @@ describe("the Room", () => {
     expect(calls.find((c) => c.fn === "room_post")!.args).toEqual({ p_body: "Hold the release until Monday", p_to: null });
 
     fireEvent.click(screen.getByLabelText(ROOM_WORDS.pickTo));
-    fireEvent.click(await screen.findByText("Alfred"));
+    fireEvent.click((await screen.findAllByText("Alfred")).at(-1)!);
     expect(screen.getByText("To Alfred")).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText(ROOM_WORDS.placeholder), { target: { value: "Your turn" } });
     fireEvent.click(screen.getByLabelText("Send"));

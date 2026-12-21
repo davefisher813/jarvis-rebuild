@@ -55,7 +55,8 @@ import RequestSheet from "./RequestSheet";
 import StageSheet from "./StageSheet";
 import RoomScreen from "./RoomScreen";
 import { ROOM_POLL_MS, useRoomRefresh } from "./useRoomRefresh";
-import { agentHub, type AgentHub } from "./hubClient";
+import { agentHub, roomJobs, type AgentHub, type RoomJobs } from "./hubClient";
+import type { JobUndo } from "../chat/tools/jobUndo";
 import { ROOM_WORDS } from "./hubWords";
 import { useAgentRequests } from "../chat/tools/useChatTools";
 import type { AgentCard } from "../chat/tools/agentRequests";
@@ -99,6 +100,8 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   const [refreshKey, setRefreshKey] = useState(0);
   const [work, setWork] = useState<ContinuityOverview | null>(null);
   const [hub, setHub] = useState<AgentHub | null>(null);
+  // The Room's job cards (0082). Without it the Room draws the waiting cards from the overview and no Done Today.
+  const [jobs, setJobs] = useState<RoomJobs | null>(null);
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<WorkQuestion | null>(null);
   const [askError, setAskError] = useState<string | null>(null);
@@ -117,7 +120,8 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     // The agent layer's scoreboard (0074) beside the overview. A deploy without the migration answers an error: the section is
     // simply not drawn, and nothing else on the Hub depends on it.
     // The hub (0078): the room, each assistant's check-in and tiers. Without it the Room says it opens once assistants are connected.
-    const [r, w, h] = await Promise.all([hubOverview(client), continuityOverview(client), agentHub(client)]);
+    const [r, w, h, j] = await Promise.all([hubOverview(client), continuityOverview(client), agentHub(client), roomJobs(client)]);
+    setJobs(j.ok ? j.value : null);
     setWork(w.ok ? w.value : null);
     setHub(h.ok ? h.value : null);
     if (r.ok) {
@@ -131,7 +135,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   useEffect(() => { void load(true); }, [load]);
 
   // The open Room stays current (useRoomRefresh): only while it is on screen, visible and online.
-  useRoomRefresh(client, screen.kind === "room", offline, setHub, roomPollMs);
+  useRoomRefresh(client, screen.kind === "room", offline, setHub, roomPollMs, setJobs);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -210,9 +214,9 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     const target = r.operation === "task.update" ? (r.payload as { task_id?: string })?.task_id ?? null : null;
     void agentReqs.card(r.operation, r.payload, r.id, target).then(setReqCard, () => setReqCard({ ok: false, why: "gone" }));
   };
-  const approveRequest = async (content: ProposalContent) => {
-    if (!client || !req) return;
-    const r = req;
+  const approveRequest = async (content: ProposalContent, given?: WorkRequest) => {
+    const r = given ?? req;
+    if (!client || !r) return;
     setBusy("request");
     let decided = false;
     const done = await agentReqs.run(async () => {
@@ -224,11 +228,12 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     if (!done.ok) {
       if (decided) await settleRequest(client, r.id, "failed", undefined, done.message);
       setBusy(null);
-      setReqError(done.message);
+      if (given) showToast({ message: done.message }); else setReqError(done.message);
       if (decided) await load();
       return;
     }
-    await settleRequest(client, r.id, "done", { receipt: done.receipt });
+    // What Undo needs rides in the record, so a refresh or another device draws the same receipt with the same Undo (0082).
+    await settleRequest(client, r.id, "done", { receipt: done.receipt, ...(done.kept ? { undo: done.kept } : {}) });
     setBusy(null);
     setReq(null);
     showToast({ message: done.toast, actionLabel: "Undo", onAction: () => void (async () => {
@@ -237,16 +242,34 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     })() });
     await load();
   };
-  const declineRequest = async () => {
-    if (!client || !req) return;
+  const declineRequest = async (given?: WorkRequest) => {
+    const r = given ?? req;
+    if (!client || !r) return;
     setBusy("request");
-    const d = await decideRequest(client, req.id, "decline", req.payload_hash);
+    const d = await decideRequest(client, r.id, "decline", r.payload_hash);
     setBusy(null);
-    if (!d.ok) { setReqError(requestRefusal(d.code)); return; }
+    if (!d.ok) { if (given) showToast({ message: requestRefusal(d.code) }); else setReqError(requestRefusal(d.code)); return; }
     setReq(null);
     showToast({ message: "Declined" });
     await load();
   };
+  // THE ROOM'S CARDS act through the same handlers. Its primary chip approves the card exactly as the full card would draw it; a card that
+  // can no longer be approved (the task changed, is gone or done) opens the full card instead, which says why. Undo on a done card plays
+  // back what the record kept, then marks the request undone; a step that could not be put back leaves it done and the toast says so.
+  const roomApprove = async (r: WorkRequest) => {
+    const target = r.operation === "task.update" ? (r.payload as { task_id?: string })?.task_id ?? null : null;
+    const card = await agentReqs.card(r.operation, r.payload, r.id, target).catch(() => null);
+    if (!card || !card.ok) { openRequest(r); return; }
+    await approveRequest(card.content, r);
+  };
+  const roomUndo = async (r: WorkRequest, u: JobUndo) => {
+    if (!client) return;
+    setBusy("undo");
+    if (await attemptWrite(() => agentReqs.undo(u))) { await undoRequest(client, r.id); showToast({ message: "Undone" }); }
+    setBusy(null);
+    await load();
+  };
+
   // Approved and never settled: the page closed between his tap and the write. The record says whether it landed; nothing is run again.
   const checked = useRef(new Set<string>());
   useEffect(() => {
@@ -319,7 +342,11 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
       onBack={() => setScreen({ kind: "root" })} onChanged={changed} onOpenItem={openItem} /></div>;
   }
   if (client && hub && screen.kind === "room") {
-    return <div className={pushCls}><RoomScreen client={client} room={hub.room} agents={hub.agents} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed} /></div>;
+    return <div className={pushCls}><RoomScreen client={client} room={hub.room} agents={hub.agents} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed}
+      jobs={{ waiting: jobs?.waiting ?? work?.requests ?? [], settled: jobs?.settled ?? [], busy,
+        onApprove: (r) => void roomApprove(r), onDecline: (r) => void declineRequest(r), onOpen: openRequest, onUndo: (r, u) => void roomUndo(r, u) }} />
+      {req && <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
+        onApprove={(c) => void approveRequest(c)} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />}</div>;
   }
   if (client && screen.kind === "receipt") {
     return <div className={pushCls}><ReceiptDetail client={client} actionId={screen.actionId} offline={offline} back={HUB_TITLE} onBack={() => setScreen({ kind: "root" })} onChanged={changed} onOpenItem={openItem} /></div>;
