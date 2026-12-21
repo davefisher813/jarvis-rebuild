@@ -1,3 +1,4 @@
+import WorkoutMic from "./WorkoutMic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CondBlock } from "./types";
@@ -149,8 +150,22 @@ export default function ConditioningFace({ name, cond, onFinish, onCancel }: {
   };
 
   const R = 122; const C = 2 * Math.PI * R;
+  const [command,request]=useState("");
   const body = (
     <div className={"cond-face" + (phase === "lead" ? " lead" : "") + (iv?.phase === "rest" ? " rest" : "")} role="dialog" aria-label={`${COND_LABEL[cond.format]} clock`}>
+      <div className="clock-speech">
+        <WorkoutMic lifts={[]} index={0} label={own?"Speak Finish":"Speak Round or Finish"} single={words=>{
+          const action=words.trim().toLowerCase().replace(/[.!]$/,"");
+          request(action==="finish"?"Finish":!own&&action==="round"?"Round":"Try Again");
+        }}/>
+        {command&&<div role="status">
+          {command!=="Try Again"&&phase==="run" ? <button className="chip" onClick={()=>{
+            request("");
+            if(command==="Round")round();else finish(elapsed);
+          }}>Confirm {command}</button> : "Try Again"}
+          <button className="chip" onClick={()=>request("")}>Dismiss</button>
+        </div>}
+      </div>
       <div className="cf-top">
         <button className="cf-cancel" onClick={stop}>{phase === "lead" ? "Cancel" : "Stop"}</button>
         <span className="cf-fmt">{COND_LABEL[cond.format]} · {mmss(cond.capSec)}</span>

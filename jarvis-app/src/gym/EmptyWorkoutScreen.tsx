@@ -1,3 +1,5 @@
+import WorkoutMic from "./WorkoutMic";
+import type {VoiceLift, SpokenRow} from "./spokenWorkout";
 import { useState } from "react";
 import type { Exercise, Workout } from "./types";
 import type { LibraryEntry } from "./library";
@@ -32,7 +34,8 @@ const SUGGESTIONS = 4;
  * Logged", and a control that cannot work is not drawn. The first exercise he
  * adds turns this into the normal session screen.
  */
-export default function EmptyWorkoutScreen({ library, classStore, history, onAddEntry, onAddDraft, onAdopt, onCancel }: {
+export default function EmptyWorkoutScreen({ speech, library, classStore, history, onAddEntry, onAddDraft, onAdopt, onCancel }: {
+  speech?: { lifts:VoiceLift[]; save:(rows:SpokenRow[])=>boolean };
   library: LibraryEntry[];
   classStore: ClassStore;
   history: Workout[];
@@ -60,6 +63,7 @@ export default function EmptyWorkoutScreen({ library, classStore, history, onAdd
 
   return (
     <div className="screen ruled health-ruled screen-session">
+      {speech&&<WorkoutMic {...speech} index={-1} />}
       <div className="nav-bar">
         <button type="button" className="nav-action-text nav-action-quiet" onClick={onCancel}>Cancel</button>
         <div className="nav-title truncate">New Workout</div>
