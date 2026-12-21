@@ -130,8 +130,98 @@ const AUTH_CODES = new Set(["AUTH_REQUIRED", "CONNECTION_REVOKED"]);
 const authFailed = (out: GatewayResponse) => AUTH_CODES.has(String((out.body as { code?: unknown } | null)?.code ?? ""));
 
 /** One gateway call, exactly as the gateway route would make it, with the same bearer. */
-function viaGateway(method: AgentMethod, params: unknown, authorization: string, deps: GatewayDeps): Promise<GatewayResponse> {
-  return handleAgentRequest({ method: "POST", authorization, bodyText: JSON.stringify({ protocol_version: PROTOCOL_VERSION, method, params }) }, deps);
+function viaGateway(method: AgentMethod, params: unknown, authorization: string, deps: GatewayDeps, quietRoom = false): Promise<GatewayResponse> {
+  return handleAgentRequest({ method: "POST", authorization, bodyText: JSON.stringify({ protocol_version: PROTOCOL_VERSION, method, params }), quietRoom }, deps);
+}
+
+/** The Room's pending messages, as the first thing an assistant reads in a tool's answer (THE PING, 0080). */
+interface RoomLine { from?: unknown; to?: unknown; to_name?: unknown; body?: unknown }
+export function roomLead(body: unknown): string | null {
+  const room = (body as { room?: { messages?: RoomLine[] } } | null)?.room;
+  if (!room?.messages?.length) return null;
+  const lines = room.messages.map((m) => `${String(m.from ?? "Someone")}${m.to === "everyone" ? "" : ` to ${String(m.to_name ?? (m.to === "dave" ? "Dave" : "you"))}`}: ${String(m.body ?? "")}`);
+  return `New in the Room before anything else (${lines.length}):\n${lines.join("\n")}`;
+}
+
+// THE PING THROUGH THE PLATFORM (Dave, 20 December: "Like it pings them. So they look."). MCP's events extension
+// (io.modelcontextprotocol/events) is how a client that supports it is told the moment something happens: Claude Code's MCP
+// events read it today; claude.ai's and ChatGPT's connectors do not take a push from a server yet, and there an assistant hears
+// the Room first on its next touch (the gateway's pending wake) or holds room_wait. One event, room.message: a Room message for
+// this assistant, from Dave or another assistant, never its own. Poll and push (an SSE stream of held room.wait calls) are offered;
+// a webhook is not, because it would need a stored address and a signing secret. Every look is the gateway's room.read or
+// room.wait with the same bearer, so the talk tier, a revocation and the AI switch are asked again each time.
+const EVENTS_EXTENSION = "io.modelcontextprotocol/events";
+const SERVER_CAPABILITIES = { tools: { listChanged: false }, extensions: { [EVENTS_EXTENSION]: {} } };
+export const ROOM_EVENT = {
+  name: "room.message",
+  description: "A Room message for you, from Dave or another assistant, the moment it is posted; answer in the Room with room_post.",
+  delivery: ["poll", "push"],
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  payloadSchema: {
+    type: "object",
+    properties: { id: { type: "string" }, from: { type: "string" }, from_kind: { type: "string" }, to: { type: "string" }, body: { type: "string" }, at: { type: "string" } },
+  },
+};
+/** How long one events/stream response stays open before it ends cleanly and the client resumes from its cursor. */
+export const STREAM_SECONDS = 120;
+const STREAM_WAIT_SECONDS = 15;
+const HEARTBEAT_MS = 20000;
+const SUB_META = "io.modelcontextprotocol/subscriptionId";
+
+interface RoomMsg { id: string; from_connection?: string | null; at: string }
+const asEvent = (m: RoomMsg) => ({ eventId: m.id, name: ROOM_EVENT.name, timestamp: m.at, data: m });
+
+type Polled = "auth" | { error?: { code: number; message: string }; result?: Record<string, unknown> };
+async function pollRoom(params: Record<string, unknown>, bearer: string, deps: GatewayDeps): Promise<Polled> {
+  if (params.name !== ROOM_EVENT.name) return { error: { code: -32602, message: "Unknown event." } };
+  const cursor = typeof params.cursor === "string" ? params.cursor : null;
+  if (cursor === null) {
+    // From now: the newest message the assistant can see is the line; nothing before it is delivered.
+    const out = await viaGateway("room.read", { limit: 1 }, bearer, deps);
+    if (authFailed(out)) return "auth";
+    if (out.status >= 400) return { error: { code: -32000, message: "The Room is not open to you right now." } };
+    const last = ((out.body as { messages?: RoomMsg[] }).messages ?? []).at(-1);
+    return { result: { resultType: "complete", events: [], cursor: last?.at ?? new Date(0).toISOString(), truncated: false, hasMore: false, nextPollMs: 2000 } };
+  }
+  // A held wait of no length: the messages for this assistant since the cursor, never its own, and the cursor moved past them.
+  const out = await viaGateway("room.wait", { since: cursor, wait_seconds: 0 }, bearer, deps);
+  if (authFailed(out)) return "auth";
+  if (out.status >= 400) return { error: { code: -32000, message: "The Room is not open to you right now." } };
+  const b = out.body as { messages?: RoomMsg[]; cursor?: string | null };
+  return { result: { resultType: "complete", events: (b.messages ?? []).map(asEvent), cursor: b.cursor ?? cursor, truncated: false, hasMore: false, nextPollMs: 2000 } };
+}
+
+function streamRoom(id: RpcId, params: Record<string, unknown>, bearer: string, deps: GatewayDeps, origin: string): Promise<GatewayResponse> | GatewayResponse {
+  if (params.name !== ROOM_EVENT.name) return { status: 200, body: rpcError(id, -32602, "Unknown event."), headers: CORS };
+  const meta = { [SUB_META]: id };
+  const frame = (msg: unknown) => `event: message\ndata: ${JSON.stringify(msg)}\n\n`;
+  const note = (method: string, p: Record<string, unknown>) => frame({ jsonrpc: "2.0", method, params: { ...p, _meta: meta } });
+  const now = () => (deps.now ? deps.now() : new Date()).getTime();
+  return (async (): Promise<GatewayResponse> => {
+    // The first look answers here, before the stream opens, so a bad key is a 401 the client can act on.
+    let cursor = typeof params.cursor === "string" ? params.cursor : null;
+    const first = await viaGateway("room.wait", { ...(cursor ? { since: cursor } : {}), wait_seconds: 0 }, bearer, deps);
+    if (authFailed(first)) return unauthorized(origin);
+    if (first.status >= 400) return { status: 200, body: rpcError(id, -32000, "The Room is not open to you right now."), headers: CORS };
+    const firstBody = first.body as { messages?: RoomMsg[]; cursor?: string | null };
+    cursor = firstBody.cursor ?? cursor;
+    const until = now() + STREAM_SECONDS * 1000;
+    async function* frames(): AsyncGenerator<string> {
+      yield note("notifications/events/active", { cursor, truncated: false, heartbeatMs: HEARTBEAT_MS });
+      for (const m of firstBody.messages ?? []) yield note("notifications/events/event", { ...asEvent(m), cursor });
+      while (now() < until) {
+        const wait = Math.max(1, Math.min(STREAM_WAIT_SECONDS, Math.ceil((until - now()) / 1000)));
+        const out = await viaGateway("room.wait", { ...(cursor ? { since: cursor } : {}), wait_seconds: wait }, bearer, deps);
+        if (out.status >= 400) break;
+        const b = out.body as { rang?: boolean; messages?: RoomMsg[]; cursor?: string | null };
+        cursor = b.cursor ?? cursor;
+        if (b.rang) for (const m of b.messages ?? []) yield note("notifications/events/event", { ...asEvent(m), cursor });
+        else yield note("notifications/events/heartbeat", { cursor });
+      }
+      yield frame({ jsonrpc: "2.0", id, result: { resultType: "complete", _meta: meta } });
+    }
+    return { status: 200, body: null, stream: frames(), headers: { ...CORS, "content-type": "text/event-stream", "cache-control": "no-cache" } };
+  })();
 }
 
 export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Promise<GatewayResponse> {
@@ -166,12 +256,12 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
     switch (m.method) {
       case "initialize": {
         // The key is asked about once here, so a replaced or revoked key sends the client back through sign-in at once.
-        const probe = await viaGateway("capabilities", {}, bearer, deps);
+        const probe = await viaGateway("capabilities", {}, bearer, deps, true);
         if (authFailed(probe)) return unauthorized(req.origin);
         const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
         answers.push(ok(id, {
           protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
-          capabilities: { tools: { listChanged: false } },
+          capabilities: SERVER_CAPABILITIES,
           serverInfo: SERVER_INFO,
           instructions: INSTRUCTIONS,
         }));
@@ -188,8 +278,26 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         if (!tool) { answers.push(rpcError(id, -32602, "Unknown tool.")); break; }
         const out = await viaGateway(tool.method, params.arguments ?? {}, bearer, deps);
         if (authFailed(out)) return unauthorized(req.origin);
-        answers.push(ok(id, { content: [{ type: "text", text: JSON.stringify(out.body) }], isError: out.status >= 400 }));
+        const lead = roomLead(out.body);
+        answers.push(ok(id, { content: [...(lead ? [{ type: "text", text: lead }] : []), { type: "text", text: JSON.stringify(out.body) }], isError: out.status >= 400 }));
         break;
+      }
+      case "server/discover":
+        answers.push(ok(id, { capabilities: SERVER_CAPABILITIES, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS, supportedVersions: [...MCP_VERSIONS] }));
+        break;
+      case "events/list":
+        answers.push(ok(id, { resultType: "complete", events: [ROOM_EVENT] }));
+        break;
+      case "events/poll": {
+        const polled = await pollRoom(params, bearer, deps);
+        if (polled === "auth") return unauthorized(req.origin);
+        answers.push(polled.error ? rpcError(id, polled.error.code, polled.error.message) : ok(id, polled.result));
+        break;
+      }
+      case "events/stream": {
+        // One subscription per POST, answered as a stream; never inside a batch.
+        if (batch) { answers.push(rpcError(id, -32600, "Stream one subscription per request.")); break; }
+        return streamRoom(id, params, bearer, deps, req.origin);
       }
       case "resources/list": answers.push(ok(id, { resources: [] })); break;
       case "resources/templates/list": answers.push(ok(id, { resourceTemplates: [] })); break;

@@ -54,6 +54,9 @@ export const LIMITS = {
   /** room.wait: the longest an agent may hold the call (an edge function must answer inside 25 s), and how often it looks. */
   waitSeconds: 20,
   waitPollMs: 1000,
+  /** The ping (0080): one database-held wait answers within about 50 ms of a post; a held call is cut into slices this long so
+   *  no single statement runs past the database's own timeout. */
+  awaitSliceMs: 8000,
 } as const;
 
 /** The apps that may push or be pulled: the TS mirror of jarvis_vyzn_apps() (migration 0061). */
@@ -376,7 +379,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
   },
   "room.wait": {
     type: "object",
-    fields: { since: { type: "string", min: 10, max: 40, pattern: ISO_AT }, wait_seconds: { type: "integer", min: 1, max: 20 } },
+    fields: { since: { type: "string", min: 10, max: 40, pattern: ISO_AT }, wait_seconds: { type: "integer", min: 0, max: 20 } },
     optional: ["since", "wait_seconds"],
   },
   "action.status": { type: "object", fields: { action_id: uuid } },

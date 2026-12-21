@@ -50,9 +50,18 @@ export interface GatewayRequest {
   method: string;
   authorization: string | null;
   bodyText: string;
+  /** The MCP door's own probe (initialize asks `capabilities` once to test the key): its body is never shown to the assistant, so
+   *  it must not take the Room's pending messages. Nothing an agent sends can set this. */
+  quietRoom?: boolean;
 }
 
-export interface GatewayResponse { status: number; body: unknown; headers?: Record<string, string> }
+export interface GatewayResponse {
+  status: number;
+  body: unknown;
+  headers?: Record<string, string>;
+  /** A server-sent stream (the MCP door's events/stream only): each string is one whole SSE frame. The edge wrapper writes them as they come. */
+  stream?: AsyncIterable<string>;
+}
 
 const AGENT_TOKEN_PREFIX = "jarvis_agent_";
 
@@ -149,7 +158,42 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   const conn = agent.connection_id;
   const p = params as Record<string, unknown>;
 
-  // 5. The function.
+  // 4d. THE PING, for an assistant that was not holding a wait (Dave, 20 December: "Like it pings them. So they look."). Every
+  // touch of any kind takes what reached the Room for it since it last heard, once, and the answer leads with it. The read, the
+  // held wait and the check-in hand the Room over themselves. A database without 0080 answers an error here, and the touch goes
+  // on exactly as before.
+  const wake = req.quietRoom || HANDS_OVER_ROOM.has(method) ? null : await takeRoom(deps, owner, conn);
+  const out = await dispatch(method, p, owner, conn, cid, deps);
+  if (!wake || !out.body || typeof out.body !== "object" || Array.isArray(out.body)) return out;
+  return { ...out, body: { room: wake, ...(out.body as Record<string, unknown>) } };
+}
+
+/** The methods that hand the Room over themselves, so the ping never doubles them. */
+const HANDS_OVER_ROOM: ReadonlySet<AgentMethod> = new Set(["room.read", "room.wait", "checkin", "connection.revoke"]);
+
+export interface RoomWake { rang: true; messages: unknown[]; cursor: string }
+
+async function takeRoom(deps: GatewayDeps, owner: string, conn: string): Promise<RoomWake | null> {
+  try {
+    const r = await deps.rpc("continuity_room_take", { p_owner: owner, p_connection: conn });
+    const d = r.data as { messages?: unknown; cursor?: unknown } | null;
+    if (r.error || !d || !Array.isArray(d.messages) || !d.messages.length || typeof d.cursor !== "string") return null;
+    return { rang: true, messages: d.messages, cursor: d.cursor };
+  } catch {
+    return null;
+  }
+}
+
+/** Moves this assistant's Room mark when a read, a held wait or a check-in handed messages over itself. Never fails a call. */
+function markSeen(deps: GatewayDeps, owner: string, conn: string, at: unknown): Promise<void> {
+  if (typeof at !== "string") return Promise.resolve();
+  return deps.rpc("continuity_room_seen", { p_owner: owner, p_connection: conn, p_at: at }).then(() => undefined, () => undefined);
+}
+
+const newestAt = (list: unknown): unknown => (Array.isArray(list) ? (list.at(-1) as { at?: unknown } | undefined)?.at : undefined);
+
+// 5. The function.
+async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: string, conn: string, cid: string, deps: GatewayDeps): Promise<GatewayResponse> {
   switch (method) {
     case "capabilities": {
       const r = await deps.rpc("agent_capabilities", { p_owner: owner, p_connection: conn });
@@ -307,12 +351,18 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
       });
       return answer(r, cid, 201);
     }
-    case "checkin":
-      return answer(await deps.rpc("continuity_checkin", { p_owner: owner, p_connection: conn }), cid);
+    case "checkin": {
+      const r = await deps.rpc("continuity_checkin", { p_owner: owner, p_connection: conn });
+      await markSeen(deps, owner, conn, newestAt((r.data as { room?: unknown } | null)?.room));
+      return answer(r, cid);
+    }
     case "room.post":
       return answer(await deps.rpc("continuity_room_post", { p_owner: owner, p_connection: conn, p_body: p.body, p_to: p.to ?? null, p_work: p.work_id ?? null }), cid, 201);
-    case "room.read":
-      return answer(await deps.rpc("continuity_room_read", { p_owner: owner, p_connection: conn, p_since: p.since ?? null, p_limit: p.limit ?? 50 }), cid);
+    case "room.read": {
+      const r = await deps.rpc("continuity_room_read", { p_owner: owner, p_connection: conn, p_since: p.since ?? null, p_limit: p.limit ?? 50 });
+      await markSeen(deps, owner, conn, newestAt((r.data as { messages?: unknown } | null)?.messages));
+      return answer(r, cid);
+    }
     case "room.wait":
       return roomWait(deps, owner, conn, p, cid);
     case "connection.revoke":
@@ -324,11 +374,15 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
 
 interface RoomMessage { id: string; from_connection: string | null; at: string }
 
-// THE DOORBELL (Dave, 20 December: "notify every connected agent the moment he posts"; and the same between agents). Held open
-// until a Room message for this connection lands, from Dave or another agent and never its own, or until the wait runs out. Every
-// look is continuity_room_read, so the visibility (to everyone, to it), the talk tier, a revocation and the AI switch are asked
-// again each second: a tier turned to Never while the call is held ends it with POLICY_NEVER. The cursor is the database's own
-// time of the newest message seen, handed back so the reopened call misses nothing posted between two calls.
+// THE DOORBELL (Dave, 20 December: "notify every connected agent the moment he posts"; and the same between agents), and since 0080
+// THE PING ("Can you make it so agents receive messages immediately. Like it pings them. So they look."). Held open until a Room
+// message for this connection lands, from Dave or another agent and never its own, or until the wait runs out.
+//
+// With 0080 the database holds the wait itself (continuity_room_await): it answers within about 50 ms of the post, in slices of
+// at most eight seconds, and asks the talk tier, a revocation and the AI switch again every second, so a tier turned to Never
+// while the call is held ends it with POLICY_NEVER. A database without 0080 is looked at once a second, as the doorbell always
+// was. The cursor is the database's own time of the newest message seen, handed back so the reopened call misses nothing posted
+// between two calls.
 async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Record<string, unknown>, cid: string): Promise<GatewayResponse> {
   const now = () => (deps.now ? deps.now() : new Date()).getTime();
   const sleep = deps.sleep;
@@ -339,6 +393,15 @@ async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Recor
     if (code) return { fail: fail(code, cid) };
     return { messages: ((r.data as { messages?: RoomMessage[] } | null)?.messages ?? []) };
   };
+  // One slice of the database's own wait. null: this database has no 0080, so the call falls back to looking once a second.
+  const held = async (since: string | null, ms: number): Promise<{ fail?: GatewayResponse; messages?: RoomMessage[] } | null> => {
+    const r = await deps.rpc("continuity_room_await", { p_owner: owner, p_connection: conn, p_since: since, p_wait_ms: Math.max(0, Math.round(ms)) });
+    if (r.error) return null;
+    const code = errorOf(r.data);
+    if (code) return { fail: fail(code, cid) };
+    const list = (r.data as { messages?: unknown } | null)?.messages;
+    return Array.isArray(list) ? { messages: list as RoomMessage[] } : null;
+  };
   let cursor = typeof p.since === "string" ? p.since : null;
   if (cursor === null) {
     // No cursor: from now. The newest message the agent can see is the line; nothing before it rings.
@@ -347,16 +410,23 @@ async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Recor
     cursor = first.messages!.at(-1)?.at ?? null;
   }
   const deadline = now() + ((p.wait_seconds as number | undefined) ?? LIMITS.waitSeconds) * 1000;
+  let databaseWaits = true;
   for (;;) {
-    const r = await read(cursor, 200);
+    let r = databaseWaits ? await held(cursor, Math.min(LIMITS.awaitSliceMs, Math.max(0, deadline - now()))) : null;
+    if (!r) { databaseWaits = false; r = await read(cursor, 200); }
     if (r.fail) return r.fail;
     const seen = r.messages!;
     const last = seen.at(-1);
     if (last) cursor = last.at;
     const ring = seen.filter((m) => m.from_connection !== conn);
-    if (ring.length) return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: ring, cursor } };
-    if (now() + LIMITS.waitPollMs > deadline) return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: false, messages: [], cursor } };
-    await sleep(LIMITS.waitPollMs);
+    if (ring.length) {
+      await markSeen(deps, owner, conn, cursor);
+      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: ring, cursor } };
+    }
+    if (databaseWaits ? now() >= deadline : now() + LIMITS.waitPollMs > deadline) {
+      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: false, messages: [], cursor } };
+    }
+    if (!databaseWaits) await sleep(LIMITS.waitPollMs);
   }
 }
 

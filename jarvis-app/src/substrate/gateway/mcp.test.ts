@@ -60,7 +60,7 @@ describe("the MCP door's tools", () => {
     expect(post.required).toEqual(["body"]);
     expect(post.properties.body).toMatchObject({ type: "string", maxLength: 4000 });
     const wait = jsonSchemaOf(PARAM_SCHEMAS["room.wait"]) as { properties: Record<string, Record<string, unknown>> };
-    expect(wait.properties.wait_seconds).toEqual({ type: "integer", minimum: 1, maximum: 20 });
+    expect(wait.properties.wait_seconds).toEqual({ type: "integer", minimum: 0, maximum: 20 });
     expect(new RegExp(String(wait.properties.since!.pattern)).test("2026-12-21T12:00:00Z")).toBe(true);
     expect((jsonSchemaOf(PARAM_SCHEMAS.request) as { properties: { payload: { anyOf: unknown[] } } }).properties.payload.anyOf).toHaveLength(3);
     expect(jsonSchemaOf(PARAM_SCHEMAS.checkin)).toEqual({ type: "object", properties: {}, additionalProperties: false });
@@ -87,7 +87,7 @@ describe("the MCP door's handshake", () => {
     expect(out.status).toBe(200);
     const r = (out.body as { result: { protocolVersion: string; capabilities: unknown; serverInfo: { name: string } } }).result;
     expect(r.protocolVersion).toBe("2025-06-18");
-    expect(r.capabilities).toEqual({ tools: { listChanged: false } });
+    expect(r.capabilities).toEqual({ tools: { listChanged: false }, extensions: { "io.modelcontextprotocol/events": {} } });
     expect(r.serverInfo.name).toBe("haigen");
     expect(calls.map((c) => c.fn)).toEqual(["agent_resolve_token", "agent_rate_take", "agent_capabilities"]);
     const odd = await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "1999-01-01" })), rig().deps);

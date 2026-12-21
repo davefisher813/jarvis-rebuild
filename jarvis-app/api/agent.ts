@@ -102,6 +102,18 @@ export default async function handler(req: Request): Promise<Response> {
       : await issueCode(bodyText, service, deps, now);
     // The door, the status and the protocol method only. Never a body, a key, a code or a verifier.
     console.log("[agent]", door, done.status);
+    if (done.stream) {
+      // The MCP door's events/stream (THE PING): one SSE frame per Room message, written the moment the held wait answers.
+      const frames = done.stream;
+      const enc = new TextEncoder();
+      const body = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          try { for await (const f of frames) controller.enqueue(enc.encode(f)); } catch { /* the client went away; nothing to say */ }
+          controller.close();
+        },
+      });
+      return new Response(body, { status: done.status, headers: done.headers ?? {} });
+    }
     if (done.body === null) return new Response(null, { status: done.status, headers: done.headers ?? {} });
     return json(done.body, done.status, done.headers ?? {});
   }

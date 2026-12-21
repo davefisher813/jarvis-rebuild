@@ -47,6 +47,11 @@ cannot be read. What waits is the agents' keys (Alfred's lane, `agent_connection
 The doorbell (Dave, 2026-12-20): `room.wait`, held open up to 20 s, answers the moment a Room message for that connection lands, from Dave
 or another agent, never its own; quiet answers `rang:false` with a `cursor` the agent passes back. Talk tier, re-asked every look; no migration
 (it polls `continuity_room_read` once a second; the timer is handed in by `api/agent.ts`, the substrate runs none). Guide: `AGENT-GUIDE.md`, "The doorbell"; proof: `gateway/doorbell.test.ts`.
+The ping (Dave, 2026-12-20: "Like it pings them. So they look."): migration 0080. The database holds `room.wait` (`continuity_room_await`, a 50 ms look
+in a volatile function, slices of 8 s, the tier asked every second), measured 77 ms median from a post landing to the held wait answering (`tests/roomping.sh`).
+Every other touch leads with `room` (`continuity_room_take`, once per message, mark in `agent_room_seen`); `quietRoom` keeps the MCP door's key probe from
+taking it. MCP offers the events extension (`room.message`, poll and push; no webhook). Without 0080 every path falls back to exactly the doorbell above.
+Record: `docs/catalog/AGENT-ROOM-PING.md`.
 The key door (Dave, 2026-12-20, "Set it up so they're all wired in"): migration 0079 `connection_key_set`, signed in, owner only. The key is made on
 his device (`hub/agentKey.ts`), only its hash is sent, it is shown once (Connect With a Key / Replace Its Key on the assistant's page) and never
 stored or logged; capabilities fixed to read_context + propose, his tiers govern. Proof: `tests/keydoor.sh`. 0079 is applied live (Alfred, 2026-12-20, verified). Names are optional (Dave: "Many users
