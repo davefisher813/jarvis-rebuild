@@ -8,6 +8,20 @@ import { agentHub, type AgentHub, type RpcClient } from "./hubClient";
 
 export const ROOM_POLL_MS = 15_000;
 
+/** The four tables the Room is drawn from, published for realtime by 0081. */
+export const ROOM_LIVE_TABLES = ["agent_room_message", "agent_checkin", "work_request", "work_stage"] as const;
+
+/** The live half (0081, Build 1: "the card lands in under a second ... and Dave sees it on his phone"). A client that can open a realtime
+ *  channel (the app's Supabase client; a test's fake cannot) hears a change to any of the Room's tables and reads the hub again at once.
+ *  Realtime authorises each event under the same select policy as the REST read (owner only), and the event is only a signal: the screen
+ *  is still drawn from the hub's own read. Until 0081 is applied the channel hears nothing and the 15-second read carries on. */
+interface LiveClient {
+  channel: (name: string) => { on: (...a: unknown[]) => unknown; subscribe: () => unknown };
+  removeChannel: (c: unknown) => unknown;
+}
+const canListen = (c: unknown): c is LiveClient =>
+  !!c && typeof (c as LiveClient).channel === "function" && typeof (c as LiveClient).removeChannel === "function";
+
 export function useRoomRefresh(client: RpcClient | null, open: boolean, offline: boolean, onHub: (h: AgentHub) => void, everyMs: number = ROOM_POLL_MS): void {
   useEffect(() => {
     if (!client || !open || offline) return;
@@ -17,8 +31,22 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
       void agentHub(client).then((h) => { if (on && h.ok) onHub(h.value); });
     };
     const id = setInterval(refresh, everyMs);
+    const live = canListen(client) ? (() => {
+      try {
+        const ch = client.channel("room-live");
+        for (const table of ROOM_LIVE_TABLES) {
+          // A change is a signal to read the hub again, nothing more (no timer: substrateBoundary allows the 15-second read only).
+          ch.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
+        }
+        ch.subscribe();
+        return ch;
+      } catch { return null; }
+    })() : null;
     const seen = () => { if (document.visibilityState === "visible") refresh(); };
     document.addEventListener("visibilitychange", seen);
-    return () => { on = false; clearInterval(id); document.removeEventListener("visibilitychange", seen); };
+    return () => {
+      on = false; clearInterval(id); document.removeEventListener("visibilitychange", seen);
+      if (live && canListen(client)) { try { void client.removeChannel(live); } catch { /* closing is best effort */ } }
+    };
   }, [client, open, offline, onHub, everyMs]);
 }
