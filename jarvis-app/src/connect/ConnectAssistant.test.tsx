@@ -19,7 +19,7 @@ function rig() {
         { connection_id: "c-duet", display_name: "Duet", status: "connected" },
         { connection_id: "c-old", display_name: "Old", status: "revoked" },
       ], room: [] }, error: null };
-      if (fn === "connection_key_set") return { data: { connection_id: args.p_connection, status: "connected", auth_epoch: 2, display_name: "Duet" }, error: null };
+      if (fn === "connection_key_set") return { data: { connection_id: args?.p_connection, status: "connected", auth_epoch: 2, display_name: "Duet" }, error: null };
       if (fn === "connection_add_manual") return { data: { connection_id: "c-new", status: "manual" }, error: null };
       return { data: null, error: { message: "unknown" } };
     },
