@@ -31,15 +31,16 @@ describe("the Room's job cards in words", () => {
     expect(doneToday(list, now).map((r) => r.id)).toEqual(["a"]);
   });
 
-  it("who is here: late in warn, here only within the half hour, away after, never checked in said plainly, revoked left out", () => {
+  it("who is here: server facts only; a check-in time is never presence", () => {
     const a = (o: Partial<HubAgent>): HubAgent => ({ connection_id: o.display_name!, display_name: "", status: "connected", rhythm: { every: "none" },
       timezone: "", policy: {} as HubAgent["policy"], last_checkin_at: null, next_due_at: null, late: false, waiting: {} as HubAgent["waiting"], ...o });
     const rows = whoIsHere([
-      a({ display_name: "Alfred", last_checkin_at: at(9, 45) }), a({ display_name: "Tyrion", last_checkin_at: at(8, 37) }),
-      a({ display_name: "Duet", late: true, last_checkin_at: at(18, 0, 20) }), a({ display_name: "New" }), a({ display_name: "Gone", status: "revoked" }),
+      a({ display_name: "Alfred", last_checkin_at: at(9, 59) }),
+      a({ display_name: "Tyrion", rhythm: { every: "hour" }, next_due_at: at(10, 30), last_checkin_at: at(9, 30) }),
+      a({ display_name: "Duet", late: true, last_checkin_at: at(18, 0, 20) }), a({ display_name: "Gone", status: "revoked" }),
     ], now);
     expect(rows.map((r) => [r.name, r.state.text, r.state.tone ?? "", r.at])).toEqual([
-      ["Alfred", "Here", "", "9:45 AM"], ["Tyrion", "Away", "", "8:37 AM"], ["Duet", "Late to Check In", "warn", "Yesterday"], ["New", "Not Checked In Yet", "", ""],
+      ["Alfred", "Away", "", ""], ["Tyrion", "Scheduled", "", "Next Check Today 10:30 AM"], ["Duet", "Gone Quiet", "warn", "Yesterday"],
     ]);
   });
 });
