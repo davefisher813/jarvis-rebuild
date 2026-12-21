@@ -60,12 +60,16 @@ steps: `docs/catalog/AGENT-CONNECTOR-DOOR.md`; proof: `tests/mcpdoor.sh`.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 
-## The design system is PROPOSED, not signed (Dave, 2026-12-20, via Alfred)
+## The design system: F1, F2, F4, F5 and F6 are SIGNED; the rest is proposed (Dave, 2026-12-20, via Alfred)
 
 "Do NOT lock in HAiGEN's current design ... Enforcing it now would freeze the wrong thing." The system is designed first and Dave
 signs it: `docs/catalog/HAiGEN-DESIGN-SYSTEM.md` (every page placed, seventeen decisions: F1 to F7 the form, D3 to D12 inside a place; F7 is the agents' conversation, the Room, as a place with a toggle on the main screen, Dave 2026-12-21) and its sign-off page, the artifact
-"HAiGEN Design System, for Sign-Off". Until he signs, no kit enforcement runs: no lint that refuses lookalikes, no sweep, no exceptions
-registry, no planted case. The form is Dave's (20 Dec, in substance via Alfred): "like a traditional AI app, Claude or ChatGPT, and a life organizer at
+"HAiGEN Design System, for Sign-Off". Until he signs a part, no kit enforcement runs for it: no lint that refuses lookalikes, no sweep, no exceptions
+registry, no planted case. SIGNED 2026-12-20 (his page, relayed 2026-12-21): F1 A (the day as HAiGEN's first message), F2 A (HAiGEN writes on the
+page, his words in a bubble), F4 A (a place opens full screen over the conversation), F5 A (an answer card, and his note: the card carries the way to
+the full page), F6 in his words "Can it be like muse? A main chat but can create separate ones if necessary?" (one main conversation carries the day,
+separate chats when he wants one). Enforcement is built on those only. F3 is open (his "Can we combine a/b?", rendered as F3 AB), F7 and D3 to D12
+are open: do not settle them. The form is Dave's (20 Dec, in substance via Alfred): "like a traditional AI app, Claude or ChatGPT, and a life organizer at
 the same time", one main screen (the conversation), a sidebar holding the rest, every place a guest. After he signs, that order (kit parts only, sweep, exceptions registry, planted case) is built on his picks
 and nothing else.
 

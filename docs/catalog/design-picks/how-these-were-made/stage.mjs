@@ -169,6 +169,9 @@ const stage = (fn, arg) => p.evaluate(([src, a, css, svg, H]) => {
       let body;
       if (kind === "map") body = srch + `<div class="scroll">${it(svg.pen, "Today’s Conversation", "", false, true)}<div class="grp">Your Places</div>${places}${life}<div class="grp">Conversations</div>${chat("Earlier Days", "")}</div>` + foot;
       else if (kind === "chats") body = srch + `<div class="newc">${svg.pen}New Conversation</div><div class="icons"><div>${svg.cal}Schedule</div><div>${svg.mail}Mail</div><div>${svg.money}Money</div><div>${svg.spark}Life</div></div><div class="scroll"><div class="grp">Today</div>${chat("Your Day", H.home.date.split(",")[0], true)}${chat("What’s Due Today", "")}${chat("Show My Week", "")}<div class="grp">Earlier</div>${chat("Your Day, Yesterday", "")}<div class="grp">More</div>${it(svg.gym, "Training")}${it(svg.brain, "Brain")}${it(svg.user, "Assistants")}</div>` + foot;
+      // F3 A and B combined (Dave's write-in, 21 Dec: "Can we combine a/b?"), with F6 as he ruled it ("Can it be like muse? A main chat but can
+      // create separate ones if necessary?"): the main conversation on top, New Chat, his separate chats, then A's whole map under them.
+      else if (kind === "both") body = srch + `<div class="scroll">${it(svg.pen, "Main Conversation", "Today", false, true)}${it(svg.pen, "New Chat")}<div class="grp">Your Chats</div>${chat("A Chat You Started", "")}${chat("Another Chat", "")}<div class="grp">Your Places</div>${places}${life}</div>` + foot;
       else if (kind === "tabs") body = srch + `<div class="segwrap"><div class="segmented"><button class="seg active">Places</button><button class="seg">Conversations</button></div></div><div class="scroll"><div class="grp">Your Places</div>${places}${life}</div>` + foot;
       else if (kind === "days") body = srch + `<div class="scroll"><div class="grp">The Conversation</div>${chat("Today", "", true)}${chat("Yesterday", "")}${chat("Two Days Ago", "")}<div class="grp">Your Places</div>${places}</div>` + foot;
       else body = srch + `<div class="scroll">${it(svg.pen, "Today’s Conversation", "", false, true)}${it(svg.pen, "New Topic")}<div class="grp">Topics</div>${chat("A Topic You Started", "")}${chat("Another Topic", "")}<div class="grp">Earlier Days</div>${chat("Yesterday", "")}${chat("Two Days Ago", "")}<div class="grp">Your Places</div>${places}</div>` + foot;
@@ -222,9 +225,9 @@ await stage(() => { K.chatScreen(); }, A);
 await shoot("F2", "B");
 
 // F3: the sidebar over the conversation
-for (const [opt, kind] of [["A", "map"], ["B", "chats"], ["C", "tabs"]]) {
+for (const [opt, kind] of [["A", "map"], ["B", "chats"], ["C", "tabs"], ["AB", "both"], ["AB-more", "both"]]) {
   await freshChat();
-  await stage((k) => { const t = K.chatScreen(); t.innerHTML = ""; t.append(K.dayMessage(false)); document.querySelector(".hg-target")?.remove(); K.sidebar(a.kind); }, { ...A, kind });
+  await stage((k) => { const t = K.chatScreen(); t.innerHTML = ""; t.append(K.dayMessage(false)); document.querySelector(".hg-target")?.remove(); K.sidebar(a.kind); if (a.more) { const sc = document.querySelector(".fx-side .scroll"); sc.scrollTop = sc.scrollHeight; } }, { ...A, kind, more: opt.endsWith("more") });
   await shoot("F3", opt);
 }
 

@@ -1,6 +1,8 @@
 # HAiGEN design system, proposed for Dave's sign-off (21 December 2026)
 
-**Status: PROPOSED, NOT SIGNED.** Nothing in this file is enforced, and nothing in the app has been changed for it.
+**Status: PARTLY SIGNED (Dave, 20 December 2026, read from his sign-off page and relayed by Alfred).** Signed and final: F1 A, F2 A,
+F4 A, F5 A (with his note: the card carries the way to the full page), and F6 as he ruled it in his own words. Open: F3 (a combined A and B
+is rendered for him), F7, and D3 to D12. Kit enforcement is built on the signed parts only. See "Dave's answers" in section 8.
 
 Revised the same day for Dave's direction on the form (20 December, relayed by Alfred), section 2. Dave's ruling of 20 December, relayed by Alfred, set the order:
 
@@ -214,6 +216,18 @@ The form (Dave's direction of 20 December):
   its own talk bar, and one tap goes back. One tap, its own place, and his conversation stays unmixed. B: an Agents switch in the top
   bar that sets the Room's messages into his conversation (mixes the two threads). C: a live line at the top with the newest Room
   message and a switch; tapping it opens the Room as a place (the most glanceable, but a line of chrome on every visit).
+
+Dave's answers (20 December 2026, relayed by Alfred, 21 December):
+
+- **F1: A, signed.** The day arrives as HAiGEN's first message.
+- **F2: A, signed.** HAiGEN writes on the page; his words sit in a bubble.
+- **F4: A, signed.** A place opens full screen over the conversation.
+- **F5: A, signed, with his note:** asking for a place gets an answer card, and the card must carry the option to go to the full page.
+- **F6: settled in his words:** "Can it be like muse? A main chat but can create separate ones if necessary?" One main conversation is home
+  and carries the day; he can start a separate chat when he needs one. None of the three options as drawn; his own.
+- **F3: open.** His write-in: "Can we combine a/b?" Rendered as F3 AB (`design-picks/F3/`): the main conversation and New Chat on top, his
+  separate chats under them (the F6 ruling), then A's whole map (Your Places, Your Life). He signs it off from the picture.
+- **F7 and D3 to D12: open.**
 
 Inside a place:
 

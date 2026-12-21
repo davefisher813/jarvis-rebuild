@@ -35,14 +35,14 @@ There is one folder per pick. Each folder has:
 - `<pick>-side-by-side-dark.jpg` and `<pick>-side-by-side-light.jpg`: every option of the pick next to the others, labelled.
 - `<pick>-<option>-dark.jpg` and `-light.jpg`: each option alone, at full size (780 by 1688).
 
-| Pick | Options | Recommended (reason in the design system) |
+| Pick | Options | Recommended, or Dave's answer |
 |---|---|---|
-| F1 The main screen | A the day arrives as HAiGEN's first message (A-more is the same screen scrolled to The Briefing and While You Were Away), B a quiet start like ChatGPT, C today pinned above the conversation | A |
-| F2 HAiGEN's voice | A HAiGEN writes on the page, B bubbles both sides as today | A |
-| F3 The sidebar | A the map first, B conversations first like Claude, C two tabs | A |
-| F4 How a place opens | A full screen over the conversation, B a panel rising over the conversation | A |
-| F5 "Show my week" | A HAiGEN answers with a card and Open Schedule, B it opens Schedule | A |
-| F6 Conversations | A one conversation forever, B separate chats like Claude, C today's conversation plus topics | C |
+| F1 The main screen | A the day arrives as HAiGEN's first message (A-more is the same screen scrolled to The Briefing and While You Were Away), B a quiet start like ChatGPT, C today pinned above the conversation | Signed: A (Dave, 20 Dec) |
+| F2 HAiGEN's voice | A HAiGEN writes on the page, B bubbles both sides as today | Signed: A (Dave, 20 Dec) |
+| F3 The sidebar | A the map first, B conversations first like Claude, C two tabs, **AB A and B combined** (Dave's write-in "Can we combine a/b?": the main conversation and New Chat on top, his separate chats under them as F6 was ruled, then A's whole map; AB-more is the same sidebar scrolled to Your Life) | Open: Dave signs AB off from the picture |
+| F4 How a place opens | A full screen over the conversation, B a panel rising over the conversation | Signed: A (Dave, 20 Dec) |
+| F5 "Show my week" | A HAiGEN answers with a card and Open Schedule, B it opens Schedule | Signed: A, with his note that the card carries the way to the full page (Dave, 20 Dec) |
+| F6 Conversations | A one conversation forever, B separate chats like Claude, C today's conversation plus topics | Settled by Dave (20 Dec): "Can it be like muse? A main chat but can create separate ones if necessary?" |
 | F7 The agents' conversation | A a switch under the top bar, HAiGEN or Agents (A-hidden off, A-shown on), B an Agents switch that sets the Room into the conversation, C a live line from the Room with a switch (C-opened: tapped, the Room as a place) | A |
 
 ## What a picture can and cannot show
@@ -50,3 +50,5 @@ There is one folder per pick. Each folder has:
 - **F1 A, the TV guide.** It is the real guide, frozen and unchanged, moved into the day message. In a still picture it does not move.
 - **The phone draws differently.** These pictures come from Chromium on Linux, which does not have the iPhone's font fallback, so
   text can wrap a little earlier here than on the phone.
+
+The sidebar labels "A Chat You Started" and "Another Chat" in F3 AB are placeholders for chats he starts, not real data.
