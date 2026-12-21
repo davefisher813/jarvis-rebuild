@@ -1,0 +1,204 @@
+// THE CONNECTOR DOOR (Dave's order through Alfred, 21 December 2026: "the key-paste route for wiring agents into HAiGEN is dead").
+// A chat agent will not take a key pasted into a conversation, and should not. So HAiGEN speaks MCP, the protocol Claude's and
+// ChatGPT's connector settings speak: Dave adds one address in the platform's own settings, signs in to HAiGEN once, picks the
+// assistant, and the key lives in that platform's own credential store, never in a chat.
+//
+// This file is the whole door and it adds no authority. Every tool is one method of the agent gateway, and every call goes
+// through handleAgentRequest with the same bearer: the same token lookup by hash, the same rate bucket, the same strict params,
+// the same authority check, the same ceiling, and Dave's tiers (Never refused before any function runs; talk governs the Room).
+// The existing door (the gateway route itself) is untouched; Alfred's CLI keeps using it.
+//
+// The OAuth half is stateless. A client registers and gets a client id that is its own redirect addresses, signed. The consent
+// page (/connect, in the app, signed in as Dave) makes a fresh key on his device exactly as the Hub does (hub/agentKey.ts) and
+// hands it here once, with the client's PKCE challenge; the code that comes back is that key sealed (AES-GCM, five minutes),
+// and only the client holding the PKCE verifier can open it at the token endpoint. The access token IS the assistant's key.
+// Nothing is stored on the server but the key's hash, which the key door (0079) already keeps. Nothing here logs a body, a key,
+// a code or a verifier.
+
+import type { Schema } from "../schema";
+import { handleAgentRequest, type GatewayDeps, type GatewayResponse } from "./handler";
+import { AGENT_METHODS, PARAM_SCHEMAS, PROTOCOL_VERSION, type AgentMethod } from "./protocol";
+
+export const AGENT_KEY_PREFIX = "jarvis_agent_";
+/** The MCP revisions this door speaks; the newest is answered when a client asks for one it does not know. */
+export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+const SERVER_INFO = { name: "haigen", title: "HAiGEN", version: "1.0.0" };
+const INSTRUCTIONS =
+  "HAiGEN is Dave's life organizer; you are one of his assistants; start with checkin: it hands you everything waiting for you " +
+  "and the tiers Dave set for you; talk in the Room with room_post, read it with room_read, and wait for the next message with " +
+  "room_wait; you never change his things directly: ask with request, and he approves on his phone.";
+
+/** Not offered as tools: revoking is Dave's, from the app; record.push is an app feed, not an assistant's. */
+const NOT_TOOLS: readonly AgentMethod[] = ["connection.revoke", "record.push"];
+
+const SAY: Partial<Record<AgentMethod, string>> = {
+  checkin: "Start here; everything waiting for you (Room messages, questions, answers, handoffs, decided requests, your work) and the tiers Dave set for you.",
+  "room.post": "Post a message in the Room, the conversation Dave and his assistants share; leave `to` out to speak to everyone, or name one assistant or Dave.",
+  "room.read": "Read the Room, newest last; pass `since` (an ISO time) to read only what is newer.",
+  "room.wait": "Wait up to 20 seconds for the next Room message for you, from Dave or another assistant, never your own; answers rang:true with the messages, or rang:false; pass the returned cursor back as `since`.",
+  capabilities: "What this connection may do: its mode and its verified capabilities.",
+  inbox: "Work waiting for you: items assigned to you, newest changes first. `since` is the cursor from your last read.",
+  resume: "The brief for one piece of work: its goal, its state, the rulings in force, what changed since your cursor.",
+  "rules.resolve": "The rulings in force, for a scope or for everything; a ruling of Dave's own outranks any recommendation.",
+  board: "The board: every piece of open work, who holds it and what it waits on.",
+  checkpoint: "Record where a piece of work stands; a new piece names its title and goal; an existing one names the revision you read.",
+  "ruling.record": "Relay a ruling, a recommendation or an inference, with its source; only Dave records his own words as direct.",
+  "hold.record": "Relay a hold on a piece of work (or lift one), with Dave's words.",
+  claim: "Claim a piece of work: a ten-minute lease, renewed by claiming again.",
+  release: "Release a claim you hold.",
+  "handoff.offer": "Offer a piece of work to another assistant, with what changed and what is left; it moves only when they accept.",
+  "handoff.accept": "Accept a handoff: confirm you can open its sources and say your next step.",
+  "handoff.decline": "Decline a handoff, with the reason.",
+  ask: "Ask one decision maker a question, with the alternatives, your recommendation and what waiting costs.",
+  answer: "Answer a question put to you.",
+  "question.applied": "Say an answer you were given has been applied.",
+  preflight: "Before asking for a change: is this operation open to you now, and what would it need?",
+  request: "Ask for one change to Dave's things (a task to add or update, a decision to capture); it waits on his phone as a card; nothing changes until he approves.",
+  "request.status": "Where a request you made stands: waiting, approved and done, declined, or stale.",
+  "request.withdraw": "Withdraw a request you made that is still waiting.",
+  stage: "Record a stage of a piece of work with its evidence, in order; approval is Dave's; nobody verifies their own work.",
+  "context.preview": "Preview what a context package would hold before it is issued.",
+  "context.issue": "Issue a context package for a job, against the manifest hash you previewed.",
+  "proposal.submit": "Submit a proposal (a decision, a constraint change or a capture) for Dave to review.",
+  "draft.submit": "Write an inert email draft; it is never sent by you; it ends in Dave's composer.",
+  "review.link": "A link Dave can open to review one of your proposals.",
+  "action.status": "The state of an action Dave dispatched.",
+};
+
+export interface McpTool { name: string; method: AgentMethod; description: string; inputSchema: Record<string, unknown> }
+
+/** JSON Schema for a gateway schema: the same limits, and no key the gateway would refuse. */
+export function jsonSchemaOf(s: Schema): Record<string, unknown> {
+  switch (s.type) {
+    case "string": return {
+      type: "string",
+      ...(s.min !== undefined ? { minLength: s.min } : {}), ...(s.max !== undefined ? { maxLength: s.max } : {}),
+      ...(s.pattern ? { pattern: s.pattern.source } : {}), ...(s.enum ? { enum: [...s.enum] } : {}),
+    };
+    case "integer": return { type: "integer", ...(s.min !== undefined ? { minimum: s.min } : {}), ...(s.max !== undefined ? { maximum: s.max } : {}) };
+    case "boolean": return { type: "boolean" };
+    case "null": return { type: "null" };
+    case "uuid": return { type: "string", format: "uuid" };
+    case "array": return { type: "array", items: jsonSchemaOf(s.items), ...(s.max !== undefined ? { maxItems: s.max } : {}) };
+    case "object": {
+      const optional = new Set(s.optional ?? []);
+      const required = Object.keys(s.fields).filter((k) => !optional.has(k));
+      return {
+        type: "object",
+        properties: Object.fromEntries(Object.entries(s.fields).map(([k, v]) => [k, jsonSchemaOf(v)])),
+        ...(required.length ? { required } : {}),
+        additionalProperties: false,
+      };
+    }
+    case "union": return { anyOf: s.of.map(jsonSchemaOf) };
+    case "json": return {};
+  }
+}
+
+export const MCP_TOOLS: readonly McpTool[] = AGENT_METHODS.filter((m) => !NOT_TOOLS.includes(m)).map((m) => ({
+  name: m.replace(/\./g, "_"),
+  method: m,
+  description: SAY[m] ?? m,
+  inputSchema: jsonSchemaOf(PARAM_SCHEMAS[m]),
+}));
+const TOOL_BY_NAME = new Map(MCP_TOOLS.map((t) => [t.name, t]));
+
+export interface McpRequest {
+  method: string;
+  authorization: string | null;
+  bodyText: string;
+  /** The public origin, https://host, for the discovery address a 401 names. */
+  origin: string;
+}
+
+type RpcId = string | number | null;
+interface RpcMessage { jsonrpc?: unknown; id?: RpcId; method?: unknown; params?: unknown }
+
+const CORS = { "access-control-allow-origin": "*", "access-control-expose-headers": "www-authenticate, mcp-session-id" };
+const rpcError = (id: RpcId, code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
+const ok = (id: RpcId, result: unknown) => ({ jsonrpc: "2.0", id, result });
+
+export function unauthorized(origin: string): GatewayResponse {
+  return {
+    status: 401,
+    body: { error: "invalid_token", error_description: "Connect HAiGEN in your assistant's connector settings." },
+    headers: { ...CORS, "www-authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"` },
+  };
+}
+
+const AUTH_CODES = new Set(["AUTH_REQUIRED", "CONNECTION_REVOKED"]);
+const authFailed = (out: GatewayResponse) => AUTH_CODES.has(String((out.body as { code?: unknown } | null)?.code ?? ""));
+
+/** One gateway call, exactly as the gateway route would make it, with the same bearer. */
+function viaGateway(method: AgentMethod, params: unknown, authorization: string, deps: GatewayDeps): Promise<GatewayResponse> {
+  return handleAgentRequest({ method: "POST", authorization, bodyText: JSON.stringify({ protocol_version: PROTOCOL_VERSION, method, params }) }, deps);
+}
+
+export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Promise<GatewayResponse> {
+  if (req.method === "OPTIONS") {
+    return { status: 204, body: null, headers: { ...CORS, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "authorization, content-type, mcp-protocol-version, mcp-session-id" } };
+  }
+  // No server-sent stream: every answer comes back on the POST that asked.
+  if (req.method !== "POST") return { status: 405, body: rpcError(null, -32000, "Method not allowed."), headers: { ...CORS, allow: "POST, OPTIONS" } };
+
+  const auth = req.authorization ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!token.startsWith(AGENT_KEY_PREFIX) || token.length < AGENT_KEY_PREFIX.length + 32) return unauthorized(req.origin);
+  const bearer = `Bearer ${token}`;
+
+  let parsed: unknown;
+  try { parsed = JSON.parse(req.bodyText); } catch { return { status: 400, body: rpcError(null, -32700, "Parse error."), headers: CORS }; }
+  const batch = Array.isArray(parsed);
+  const messages = (batch ? parsed : [parsed]) as RpcMessage[];
+  if (!messages.length) return { status: 400, body: rpcError(null, -32600, "Invalid request."), headers: CORS };
+
+  const answers: unknown[] = [];
+  for (const m of messages) {
+    if (!m || typeof m !== "object" || m.jsonrpc !== "2.0" || typeof m.method !== "string") {
+      answers.push(rpcError(null, -32600, "Invalid request."));
+      continue;
+    }
+    const isNote = !("id" in m) || m.id === undefined;
+    const id = (m.id ?? null) as RpcId;
+    const params = (m.params && typeof m.params === "object" ? m.params : {}) as Record<string, unknown>;
+    if (isNote) continue; // notifications/initialized and the like: nothing to answer.
+
+    switch (m.method) {
+      case "initialize": {
+        // The key is asked about once here, so a replaced or revoked key sends the client back through sign-in at once.
+        const probe = await viaGateway("capabilities", {}, bearer, deps);
+        if (authFailed(probe)) return unauthorized(req.origin);
+        const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
+        answers.push(ok(id, {
+          protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: SERVER_INFO,
+          instructions: INSTRUCTIONS,
+        }));
+        break;
+      }
+      case "ping":
+        answers.push(ok(id, {}));
+        break;
+      case "tools/list":
+        answers.push(ok(id, { tools: MCP_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) }));
+        break;
+      case "tools/call": {
+        const tool = typeof params.name === "string" ? TOOL_BY_NAME.get(params.name) : undefined;
+        if (!tool) { answers.push(rpcError(id, -32602, "Unknown tool.")); break; }
+        const out = await viaGateway(tool.method, params.arguments ?? {}, bearer, deps);
+        if (authFailed(out)) return unauthorized(req.origin);
+        answers.push(ok(id, { content: [{ type: "text", text: JSON.stringify(out.body) }], isError: out.status >= 400 }));
+        break;
+      }
+      case "resources/list": answers.push(ok(id, { resources: [] })); break;
+      case "resources/templates/list": answers.push(ok(id, { resourceTemplates: [] })); break;
+      case "prompts/list": answers.push(ok(id, { prompts: [] })); break;
+      default:
+        answers.push(rpcError(id, -32601, "Method not found."));
+    }
+  }
+  if (!answers.length) return { status: 202, body: null, headers: CORS };
+  return { status: 200, body: batch ? answers : answers[0], headers: CORS };
+}
+

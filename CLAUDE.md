@@ -52,6 +52,11 @@ his device (`hub/agentKey.ts`), only its hash is sent, it is shown once (Connect
 stored or logged; capabilities fixed to read_context + propose, his tiers govern. Proof: `tests/keydoor.sh`. 0079 is applied live (Alfred, 2026-12-20, verified). Names are optional (Dave: "Many users
 won't name their agents"): Add Assistant is a pick of what it is, blank name = the kind's name, never a question. The two wired in are Dot (ChatGPT's agent)
 and Duet (Claude's agent), Alfred's correction of 2026-12-20; regular chats stay part-time (no doorbell while idle, rhythm None). How each kind holds its key: `docs/catalog/AGENT-WIRING.md`; a plain claude.ai chat cannot yet.
+The connector door (Dave through Alfred, 2026-12-21: "the key-paste route ... is dead"): HAiGEN speaks MCP at `/mcp` (`substrate/gateway/mcp.ts`,
+`oauth.ts`, branches of `api/agent.ts` via `vercel.json` rewrites; the function budget allows no new route). Every tool is one gateway method through
+`handleAgentRequest` with the same bearer, so no new authority; its sign-in is OAuth with PKCE, stateless, Claude and ChatGPT (and loopback) only, and the
+access token is the assistant's own key, made on Dave's device on `/connect` and set by hash through 0079. `/api/agent` is unchanged. Record and Dave's
+steps: `docs/catalog/AGENT-CONNECTOR-DOOR.md`; proof: `tests/mcpdoor.sh`.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 

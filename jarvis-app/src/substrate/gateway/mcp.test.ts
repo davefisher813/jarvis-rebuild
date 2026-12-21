@@ -1,0 +1,256 @@
+import { describe, it, expect } from "vitest";
+import { handleAgentRequest, type GatewayDeps, type RpcResult } from "./handler";
+import { handleMcpRequest, jsonSchemaOf, MCP_TOOLS } from "./mcp";
+import { AGENT_METHODS, PARAM_SCHEMAS } from "./protocol";
+import {
+  authorizationServerMetadata, clientIdFor, describeRequest, exchange, issueCode, protectedResourceMetadata, readClientId, redirectAllowed, register,
+} from "./oauth";
+import { validate } from "../schema";
+import { sha256Hex } from "../canonical";
+
+// THE CONNECTOR DOOR (Dave's order through Alfred, 21 December 2026). MCP adds no authority: every tool is one gateway method
+// called with the same bearer, so the same lookup, bucket, params, ceiling and tiers. Its sign-in is OAuth with PKCE, stateless,
+// and the access token is the assistant's own key. The real-database proof is jarvis-core/supabase/tests/mcpdoor.sh.
+
+const TOKEN = "jarvis_agent_" + "m".repeat(43);
+const CONN = "50000000-0000-0000-0000-00000000000b";
+const OWNER = "00000000-0000-0000-0000-00000000000b";
+const ORIGIN = "https://haigen.example";
+const SECRET = "service-role-secret-for-tests";
+const now = () => new Date("2026-12-21T12:00:00Z");
+
+function rig(opts: { tiers?: Record<string, string>; status?: string; unknownKey?: boolean } = {}) {
+  const calls: { fn: string; args: Record<string, unknown> }[] = [];
+  const deps: GatewayDeps = {
+    rpc: async (fn, args): Promise<RpcResult> => {
+      calls.push({ fn, args });
+      if (fn === "agent_resolve_token") {
+        if (opts.unknownKey) return { data: null, error: null };
+        return { data: { connection_id: CONN, owner_id: OWNER, status: opts.status ?? "connected", mode: "help_me", verified_capabilities: ["read_context", "propose"], auth_epoch: 1, display_name: "Duet" }, error: null };
+      }
+      if (fn === "agent_rate_take") return { data: true, error: null };
+      if (fn === "agent_hub_tier") return { data: { tier: opts.tiers?.[args.p_action as string] ?? "free" }, error: null };
+      if (fn === "continuity_room_post") return { data: { id: "m1", body: args.p_body }, error: null };
+      return { data: { ok: true }, error: null };
+    },
+    sha256: sha256Hex,
+    correlationId: () => "corr-1",
+  };
+  return { deps, calls };
+}
+const rpc = (method: string, params?: unknown, id: number | null = 1) => JSON.stringify({ jsonrpc: "2.0", ...(id === null ? {} : { id }), method, ...(params === undefined ? {} : { params }) });
+const mcp = (bodyText: string, authorization: string | null = `Bearer ${TOKEN}`, method = "POST") => ({ method, authorization, bodyText, origin: ORIGIN });
+
+describe("the MCP door's tools", () => {
+  it("are the gateway's methods, less revoke and the app feed, with names a platform accepts", () => {
+    const methods = MCP_TOOLS.map((t) => t.method);
+    expect(methods).toEqual(AGENT_METHODS.filter((m) => m !== "connection.revoke" && m !== "record.push"));
+    for (const t of MCP_TOOLS) {
+      expect(t.name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
+      expect(t.description.length).toBeGreaterThan(20);
+      expect(t.inputSchema.type).toBe("object");
+      expect(t.inputSchema.additionalProperties).toBe(false);
+    }
+    expect(MCP_TOOLS.map((t) => t.name)).toEqual(expect.arrayContaining(["checkin", "room_post", "room_read", "room_wait", "request"]));
+    expect(MCP_TOOLS.some((t) => /execute|approve|send|delete|revoke/.test(t.name))).toBe(false);
+  });
+
+  it("describe exactly what the gateway accepts: required, optional, limits, patterns, unions", () => {
+    const post = jsonSchemaOf(PARAM_SCHEMAS["room.post"]) as { properties: Record<string, Record<string, unknown>>; required: string[] };
+    expect(post.required).toEqual(["body"]);
+    expect(post.properties.body).toMatchObject({ type: "string", maxLength: 4000 });
+    const wait = jsonSchemaOf(PARAM_SCHEMAS["room.wait"]) as { properties: Record<string, Record<string, unknown>> };
+    expect(wait.properties.wait_seconds).toEqual({ type: "integer", minimum: 1, maximum: 20 });
+    expect(new RegExp(String(wait.properties.since!.pattern)).test("2026-12-21T12:00:00Z")).toBe(true);
+    expect((jsonSchemaOf(PARAM_SCHEMAS.request) as { properties: { payload: { anyOf: unknown[] } } }).properties.payload.anyOf).toHaveLength(3);
+    expect(jsonSchemaOf(PARAM_SCHEMAS.checkin)).toEqual({ type: "object", properties: {}, additionalProperties: false });
+  });
+});
+
+describe("the MCP door's handshake", () => {
+  it("answers no key, or a key that is not a HAiGEN key, with 401 and where to sign in", async () => {
+    for (const auth of [null, "Bearer nope", "Basic abc"]) {
+      const out = await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "2025-06-18" }), auth), rig().deps);
+      expect(out.status).toBe(401);
+      expect(out.headers?.["www-authenticate"]).toBe(`Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource"`);
+    }
+  });
+
+  it("asks about the key at initialize, so a replaced or revoked key goes back through sign-in", async () => {
+    expect((await handleMcpRequest(mcp(rpc("initialize", {})), rig({ unknownKey: true }).deps)).status).toBe(401);
+    expect((await handleMcpRequest(mcp(rpc("initialize", {})), rig({ status: "revoked" }).deps)).status).toBe(401);
+  });
+
+  it("initializes with the version asked for when it speaks it, the newest otherwise, and tools only", async () => {
+    const { deps, calls } = rig();
+    const out = await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude" } })), deps);
+    expect(out.status).toBe(200);
+    const r = (out.body as { result: { protocolVersion: string; capabilities: unknown; serverInfo: { name: string } } }).result;
+    expect(r.protocolVersion).toBe("2025-06-18");
+    expect(r.capabilities).toEqual({ tools: { listChanged: false } });
+    expect(r.serverInfo.name).toBe("haigen");
+    expect(calls.map((c) => c.fn)).toEqual(["agent_resolve_token", "agent_rate_take", "agent_capabilities"]);
+    const odd = await handleMcpRequest(mcp(rpc("initialize", { protocolVersion: "1999-01-01" })), rig().deps);
+    expect((odd.body as { result: { protocolVersion: string } }).result.protocolVersion).toBe("2025-11-25");
+  });
+
+  it("takes a notification with 202 and no body, pings, lists tools, and refuses what it does not know", async () => {
+    const { deps } = rig();
+    const note = await handleMcpRequest(mcp(rpc("notifications/initialized", undefined, null)), deps);
+    expect(note.status).toBe(202);
+    expect(note.body).toBeNull();
+    expect((await handleMcpRequest(mcp(rpc("ping")), deps)).body).toEqual({ jsonrpc: "2.0", id: 1, result: {} });
+    const list = (await handleMcpRequest(mcp(rpc("tools/list")), deps)).body as { result: { tools: { name: string }[] } };
+    expect(list.result.tools).toHaveLength(MCP_TOOLS.length);
+    expect(((await handleMcpRequest(mcp(rpc("sampling/createMessage")), deps)).body as { error: { code: number } }).error.code).toBe(-32601);
+    expect(((await handleMcpRequest(mcp("{not json"), deps)).body as { error: { code: number } }).error.code).toBe(-32700);
+    expect((await handleMcpRequest(mcp("", `Bearer ${TOKEN}`, "GET"), deps)).status).toBe(405);
+  });
+
+  it("answers a batch as a batch", async () => {
+    const out = await handleMcpRequest(mcp(`[${rpc("ping", undefined, 1)},${rpc("tools/list", undefined, 2)}]`), rig().deps);
+    expect((out.body as { id: number }[]).map((a) => a.id)).toEqual([1, 2]);
+  });
+});
+
+describe("a tool call through the MCP door is the gateway call, nothing more", () => {
+  it("room_post reaches continuity_room_post with the owner and connection from the key, exactly as POST /api/agent does", async () => {
+    const viaMcp = rig();
+    const out = await handleMcpRequest(mcp(rpc("tools/call", { name: "room_post", arguments: { body: "On it.", to: "Dot" } })), viaMcp.deps);
+    const viaApi = rig();
+    await handleAgentRequest({ method: "POST", authorization: `Bearer ${TOKEN}`, bodyText: JSON.stringify({ protocol_version: 1, method: "room.post", params: { body: "On it.", to: "Dot" } }) }, viaApi.deps);
+    expect(viaMcp.calls).toEqual(viaApi.calls);
+    expect(viaMcp.calls.at(-1)).toEqual({ fn: "continuity_room_post", args: { p_owner: OWNER, p_connection: CONN, p_body: "On it.", p_to: "Dot", p_work: null } });
+    const result = (out.body as { result: { content: { type: string; text: string }[]; isError: boolean } }).result;
+    expect(result.isError).toBe(false);
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({ protocol_version: 1, id: "m1", body: "On it." });
+  });
+
+  it("checkin reaches continuity_checkin", async () => {
+    const { deps, calls } = rig();
+    await handleMcpRequest(mcp(rpc("tools/call", { name: "checkin", arguments: {} })), deps);
+    expect(calls.at(-1)).toEqual({ fn: "continuity_checkin", args: { p_owner: OWNER, p_connection: CONN } });
+  });
+
+  it("Dave's Never holds: talk set to Never refuses room_post before any function runs", async () => {
+    const { deps, calls } = rig({ tiers: { talk: "never" } });
+    const out = await handleMcpRequest(mcp(rpc("tools/call", { name: "room_post", arguments: { body: "Hello" } })), deps);
+    const result = (out.body as { result: { content: { text: string }[]; isError: boolean } }).result;
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0]!.text).code).toBe("POLICY_NEVER");
+    expect(calls.map((c) => c.fn)).not.toContain("continuity_room_post");
+  });
+
+  it("the gateway's strict params hold: an extra key, an owner smuggled in, a wrong tool", async () => {
+    const { deps, calls } = rig();
+    for (const args of [{ body: "x", owner_id: OWNER }, { body: "" }, {}]) {
+      const out = await handleMcpRequest(mcp(rpc("tools/call", { name: "room_post", arguments: args })), deps);
+      expect((out.body as { result: { isError: boolean } }).result.isError).toBe(true);
+    }
+    expect(calls.map((c) => c.fn)).not.toContain("continuity_room_post");
+    expect(((await handleMcpRequest(mcp(rpc("tools/call", { name: "connection_revoke", arguments: {} })), deps)).body as { error: { code: number } }).error.code).toBe(-32602);
+  });
+
+  it("a key revoked mid-session answers 401, so the platform signs in again", async () => {
+    expect((await handleMcpRequest(mcp(rpc("tools/call", { name: "checkin", arguments: {} })), rig({ status: "revoked" }).deps)).status).toBe(401);
+  });
+});
+
+describe("the connector sign-in (OAuth, PKCE, stateless)", () => {
+  const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
+  const verifier = "v".repeat(20) + "-._~" + "w".repeat(30);
+  const challenge = async () => {
+    const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    return btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  };
+
+  it("publishes where to sign in", () => {
+    expect(protectedResourceMetadata(ORIGIN).body).toMatchObject({ resource: `${ORIGIN}/mcp`, authorization_servers: [ORIGIN] });
+    expect(authorizationServerMetadata(ORIGIN).body).toMatchObject({
+      issuer: ORIGIN, authorization_endpoint: `${ORIGIN}/connect`, token_endpoint: `${ORIGIN}/oauth/token`,
+      registration_endpoint: `${ORIGIN}/oauth/register`, code_challenge_methods_supported: ["S256"],
+    });
+  });
+
+  it("registers Claude, ChatGPT and a loopback address only", async () => {
+    for (const ok of [CLAUDE, "https://claude.com/api/mcp/auth_callback", "https://chatgpt.com/connector_platform_oauth_redirect", "http://localhost:33418/callback", "http://127.0.0.1:5000/cb"]) expect(redirectAllowed(ok)).toBe(true);
+    for (const no of ["https://evil.example/cb", "http://claude.ai/cb", "https://claude.ai.evil.example/cb", "https://claude.ai:8443/cb", "javascript:alert(1)", "https://claude.ai/cb#x"]) expect(redirectAllowed(no)).toBe(false);
+    expect((await register(JSON.stringify({ redirect_uris: ["https://evil.example/cb"] }), SECRET, now)).status).toBe(400);
+    const r = await register(JSON.stringify({ redirect_uris: [CLAUDE], client_name: "Claude" }), SECRET, now);
+    expect(r.status).toBe(201);
+    const id = (r.body as { client_id: string }).client_id;
+    expect(await readClientId(SECRET, id)).toEqual({ r: [CLAUDE], n: "Claude" });
+    expect(await readClientId("another-secret", id)).toBeNull();
+    expect(await readClientId(SECRET, id.slice(0, -1) + (id.endsWith("A") ? "B" : "A"))).toBeNull();
+  });
+
+  it("the consent page is told who is asking, and a forged return address is refused", async () => {
+    const id = await clientIdFor(SECRET, { r: [CLAUDE], n: "Claude" });
+    expect((await describeRequest(JSON.stringify({ client_id: id, redirect_uri: CLAUDE }), SECRET)).body).toEqual({ client_name: "Claude", redirect_host: "claude.ai" });
+    expect((await describeRequest(JSON.stringify({ client_id: id, redirect_uri: "https://chatgpt.com/x" }), SECRET)).status).toBe(400);
+  });
+
+  it("end to end: register, consent with a live key, exchange with the verifier, and the token is the key", async () => {
+    const { deps, calls } = rig();
+    const reg = await register(JSON.stringify({ redirect_uris: [CLAUDE] }), SECRET, now);
+    const client_id = (reg.body as { client_id: string }).client_id;
+    const code_challenge = await challenge();
+    const issued = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s-1", code_challenge, code_challenge_method: "S256", key: TOKEN }), SECRET, deps, now);
+    expect(issued.status).toBe(200);
+    expect(calls).toEqual([{ fn: "agent_resolve_token", args: { p_token_hash: await sha256Hex(TOKEN) } }]);
+    const back = new URL((issued.body as { redirect: string }).redirect);
+    expect(back.origin + back.pathname).toBe(CLAUDE);
+    expect(back.searchParams.get("state")).toBe("s-1");
+    const code = back.searchParams.get("code")!;
+    expect(code).not.toContain(TOKEN.slice(13)); // sealed, never the key in the clear
+
+    const form = (over: Record<string, string>) => new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: CLAUDE, client_id, code_verifier: verifier, ...over }).toString();
+    const tok = await exchange(form({}), "application/x-www-form-urlencoded", null, SECRET, now);
+    expect(tok.status).toBe(200);
+    expect(tok.body).toEqual({ access_token: TOKEN, token_type: "Bearer", scope: "haigen" });
+    expect(tok.headers?.["cache-control"]).toBe("no-store");
+
+    // The key it hands back opens the MCP door.
+    const init = await handleMcpRequest(mcp(rpc("initialize", {}), `Bearer ${(tok.body as { access_token: string }).access_token}`), rig().deps);
+    expect(init.status).toBe(200);
+
+    expect((await exchange(form({ code_verifier: "x".repeat(50) }), "application/x-www-form-urlencoded", null, SECRET, now)).status).toBe(400);
+    expect((await exchange(form({ redirect_uri: "https://chatgpt.com/x" }), "application/x-www-form-urlencoded", null, SECRET, now)).status).toBe(400);
+    expect((await exchange(form({ client_id: "hgc_other.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }), "application/x-www-form-urlencoded", null, SECRET, now)).status).toBe(400);
+    expect((await exchange(form({ code: code.slice(0, -2) + "AA" }), "application/x-www-form-urlencoded", null, SECRET, now)).status).toBe(400);
+    const later = () => new Date(now().getTime() + 6 * 60 * 1000);
+    expect((await exchange(form({}), "application/x-www-form-urlencoded", null, SECRET, later)).body).toMatchObject({ error: "invalid_grant" });
+    expect((await exchange(form({}), "application/x-www-form-urlencoded", null, "another-secret", now)).status).toBe(400);
+  });
+
+  it("no code for a key that is not live, nor without PKCE; Not Now goes back with access_denied", async () => {
+    const client_id = await clientIdFor(SECRET, { r: [CLAUDE], n: "" });
+    const code_challenge = await challenge();
+    const base = { client_id, redirect_uri: CLAUDE, state: "s", code_challenge, code_challenge_method: "S256" };
+    expect((await issueCode(JSON.stringify({ ...base, key: TOKEN }), SECRET, rig({ unknownKey: true }).deps, now)).status).toBe(400);
+    expect((await issueCode(JSON.stringify({ ...base, key: TOKEN }), SECRET, rig({ status: "revoked" }).deps, now)).status).toBe(400);
+    expect((await issueCode(JSON.stringify({ ...base, code_challenge: "short", key: TOKEN }), SECRET, rig().deps, now)).status).toBe(400);
+    expect((await issueCode(JSON.stringify({ ...base, code_challenge_method: "plain", key: TOKEN }), SECRET, rig().deps, now)).status).toBe(400);
+    expect((await issueCode(JSON.stringify({ ...base, redirect_uri: "https://evil.example/cb", key: TOKEN }), SECRET, rig().deps, now)).status).toBe(400);
+    const denied = await issueCode(JSON.stringify({ ...base, deny: true }), SECRET, rig().deps, now);
+    const u = new URL((denied.body as { redirect: string }).redirect);
+    expect(u.searchParams.get("error")).toBe("access_denied");
+    expect(u.searchParams.get("code")).toBeNull();
+  });
+
+  it("a client that registered with a secret must present the right one if it presents one", async () => {
+    const reg = await register(JSON.stringify({ redirect_uris: [CLAUDE], token_endpoint_auth_method: "client_secret_basic" }), SECRET, now);
+    const { client_id, client_secret } = reg.body as { client_id: string; client_secret: string };
+    expect(client_secret).toMatch(/^hgs_/);
+    const issued = await issueCode(JSON.stringify({ client_id, redirect_uri: CLAUDE, state: "s", code_challenge: await challenge(), key: TOKEN }), SECRET, rig().deps, now);
+    const code = new URL((issued.body as { redirect: string }).redirect).searchParams.get("code")!;
+    const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: CLAUDE, code_verifier: verifier }).toString();
+    expect((await exchange(body, "application/x-www-form-urlencoded", "Basic " + btoa(`${client_id}:${client_secret}`), SECRET, now)).status).toBe(200);
+    expect((await exchange(body, "application/x-www-form-urlencoded", "Basic " + btoa(`${client_id}:wrong`), SECRET, now)).status).toBe(401);
+  });
+
+  it("the tool schemas validate what the gateway validates", () => {
+    const t = MCP_TOOLS.find((x) => x.name === "room_post")!;
+    expect(validate({ body: "hi" }, PARAM_SCHEMAS[t.method]).ok).toBe(true);
+  });
+});

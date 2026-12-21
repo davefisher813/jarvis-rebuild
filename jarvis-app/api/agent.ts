@@ -16,6 +16,27 @@ import { handleAgentRequest, type RpcResult } from "../src/substrate/gateway/han
 // throws under Node and would take every agent method down at cold start (PHASE0-DESIGN.md refutation 2.1).
 import { parseFlags } from "../src/substrate/flagList";
 import { encrypt } from "./_google";
+// THE CONNECTOR DOOR (21 December 2026): MCP and its sign-in, branches of this route (the function budget allows no new file).
+// vercel.json rewrites /mcp, /oauth/* and the two /.well-known documents here with ?door=. With no door, this route is exactly
+// the agent gateway it always was.
+import { handleMcpRequest } from "../src/substrate/gateway/mcp";
+import { authorizationServerMetadata, describeRequest, exchange, issueCode, protectedResourceMetadata, register } from "../src/substrate/gateway/oauth";
+
+const DOORS = ["mcp", "prm", "asm", "register", "token", "code", "describe"] as const;
+type Door = (typeof DOORS)[number];
+function doorOf(url: URL): Door | null {
+  const asked = url.searchParams.get("door");
+  if (asked && (DOORS as readonly string[]).includes(asked)) return asked as Door;
+  const p = url.pathname.replace(/\/+$/, "");
+  if (p === "/mcp") return "mcp";
+  if (p.startsWith("/.well-known/oauth-protected-resource")) return "prm";
+  if (p.startsWith("/.well-known/oauth-authorization-server")) return "asm";
+  if (p === "/oauth/register") return "register";
+  if (p === "/oauth/token") return "token";
+  if (p === "/oauth/code") return "code";
+  if (p === "/oauth/describe") return "describe";
+  return null;
+}
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -51,18 +72,43 @@ export default async function handler(req: Request): Promise<Response> {
     }
   };
 
+  const deps = {
+    rpc,
+    sha256: sha256Hex,
+    ...(contextKey ? { encrypt: (plain: string) => encrypt(plain, contextKey) } : {}),
+    correlationId: () => crypto.randomUUID(),
+    // room.wait's pause between looks (the doorbell). The timer lives here, at the edge, never in the substrate.
+    sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+    // The same build string the app reads; record.push is on only when vyzn_sync_v1 is in it.
+    flags: parseFlags(process.env.VITE_JARVIS_FLAGS),
+  };
+
+  const url = new URL(req.url);
+  const door = doorOf(url);
+  if (door) {
+    const host = req.headers.get("x-forwarded-host") || url.host;
+    const origin = `https://${host}`;
+    const now = () => new Date();
+    const bodyText = req.method === "POST" ? await req.text() : "";
+    const done = door === "mcp"
+      ? await handleMcpRequest({ method: req.method, authorization: req.headers.get("authorization"), bodyText, origin }, deps)
+      : door === "prm" ? protectedResourceMetadata(origin)
+      : door === "asm" ? authorizationServerMetadata(origin)
+      : req.method === "OPTIONS" ? { status: 204, body: null, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "authorization, content-type" } }
+      : req.method !== "POST" ? { status: 405, body: { error: "invalid_request" }, headers: { allow: "POST" } }
+      : door === "register" ? await register(bodyText, service, now)
+      : door === "token" ? await exchange(bodyText, req.headers.get("content-type") ?? "", req.headers.get("authorization"), service, now)
+      : door === "describe" ? await describeRequest(bodyText, service)
+      : await issueCode(bodyText, service, deps, now);
+    // The door, the status and the protocol method only. Never a body, a key, a code or a verifier.
+    console.log("[agent]", door, done.status);
+    if (done.body === null) return new Response(null, { status: done.status, headers: done.headers ?? {} });
+    return json(done.body, done.status, done.headers ?? {});
+  }
+
   const out = await handleAgentRequest(
     { method: req.method, authorization: req.headers.get("authorization"), bodyText: req.method === "POST" ? await req.text() : "" },
-    {
-      rpc,
-      sha256: sha256Hex,
-      ...(contextKey ? { encrypt: (plain: string) => encrypt(plain, contextKey) } : {}),
-      correlationId: () => crypto.randomUUID(),
-      // room.wait's pause between looks (the doorbell). The timer lives here, at the edge, never in the substrate.
-      sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
-      // The same build string the app reads; record.push is on only when vyzn_sync_v1 is in it.
-      flags: parseFlags(process.env.VITE_JARVIS_FLAGS),
-    },
+    deps,
   );
   // Observability, minimal: the status, the code and the correlation id.
   // Never the body, a title, an address or a token.

@@ -1,5 +1,14 @@
 {
   "rewrites": [
+    { "source": "/mcp", "destination": "/api/agent?door=mcp" },
+    { "source": "/.well-known/oauth-protected-resource", "destination": "/api/agent?door=prm" },
+    { "source": "/.well-known/oauth-protected-resource/:rest*", "destination": "/api/agent?door=prm" },
+    { "source": "/.well-known/oauth-authorization-server", "destination": "/api/agent?door=asm" },
+    { "source": "/.well-known/oauth-authorization-server/:rest*", "destination": "/api/agent?door=asm" },
+    { "source": "/oauth/register", "destination": "/api/agent?door=register" },
+    { "source": "/oauth/token", "destination": "/api/agent?door=token" },
+    { "source": "/oauth/code", "destination": "/api/agent?door=code" },
+    { "source": "/oauth/describe", "destination": "/api/agent?door=describe" },
     {
       "source": "/((?!api/).*)",
       "destination": "/index.html"

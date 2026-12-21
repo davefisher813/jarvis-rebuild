@@ -57,3 +57,6 @@ html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .mon
 /* Home's Briefing groups are the stack's lines, not cards (Alfred's walk, 19 Dec: "Home's Briefing still uses white cards"). The
    group's caps word stays its head; the lines keep their hairlines. Prefixed past haigen-kit.css, which draws the card. */
 html[data-theme][data-palette] .quietHome .hg-group { margin-block: var(--s-3) 0; padding: 0; border-radius: 0; background: none; }
+
+/* The connector door's consent page (connect/ConnectAssistant.tsx): Allow above Not Now, under the assistants. */
+.connect-acts { display: grid; gap: 16px; padding-top: 24px; }

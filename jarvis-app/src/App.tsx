@@ -14,12 +14,14 @@ import { useSheetEscape } from "./shared/useSheetEscape";
 import { useLayerFocus } from "./shared/useLayerFocus";
 import { useFocusReveal } from "./shared/useFocusReveal";
 import { bookingSlugOf, cancelIdOf } from "./booking/publicRoute";
+import { isConnectPath, rememberConnect, takePendingConnect } from "./connect/connectRoute";
 
 // Onboarding is a one-time surface; keep it out of the startup bundle that
 // every returning user pays for.
 const OnboardingFlow = lazyWithRecovery(() => import("./onboarding/OnboardingFlow"));
 const PublicBookingPage = lazyWithRecovery(() => import("./booking/PublicBookingPage"));
 const PublicCancelPage = lazyWithRecovery(() => import("./booking/PublicCancelPage"));
+const ConnectAssistant = lazyWithRecovery(() => import("./connect/ConnectAssistant"));
 
 // First-run gate (inside the provider so it can read the profile): show the
 // conversational onboarding until there is an onboarded profile, then the app.
@@ -140,7 +142,22 @@ export default function App() {
   // before the session check because a recovery landing HAS a session.
   if (recovery) return <SetNewPassword />;
 
-  if (!session) return <SignIn />;
+  // THE CONNECTOR DOOR'S CONSENT PAGE (21 December 2026). Claude or ChatGPT sends Dave to /connect from its connector settings; he
+  // signs in if he must, picks the assistant, and goes back. Above the app, signed in, and nothing else of the app is drawn.
+  const connecting = typeof window !== "undefined" && isConnectPath(window.location.pathname);
+  if (!session) {
+    if (connecting) rememberConnect(window.location.href);
+    return <SignIn />;
+  }
+  if (connecting) {
+    return <Suspense fallback={null}><ConnectAssistant /></Suspense>;
+  }
+  // A sign-in that left /connect (Apple's redirect, an email link) lands here: go back to it, once.
+  const resume = typeof window === "undefined" ? null : takePendingConnect(window.location.origin);
+  if (resume) {
+    window.location.replace(resume);
+    return null;
+  }
 
   return (
     <NotesProvider userId={session.user.id} accessToken={session.access_token}>
