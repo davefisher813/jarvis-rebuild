@@ -3071,7 +3071,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     for (const {name} of STARTER_EXERCISES) {
       if (!reserved.has(name.toLowerCase())) speechLifts.push({name});
     }
-    const saveWorkoutSpeech = (rows:SpokenRow[]) => {
+    const appendSpokenSets = (rows:SpokenRow[]) => {
       const start = live.startedAt;
       const cur = liveRef.current;
       if (!cur || cur.startedAt !== start || cur.exercises.length !== live.exercises.length) return false;
@@ -3120,7 +3120,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         patchLive((l) => addExerciseMidSession(l, { exerciseKey: draft.exerciseKey, name: draft.name, kind: draft.kind, unit: draft.unit, timeUnit: draft.timeUnit, ...loadFields(draft), plan: draft.sets, cond: draft.cond, restSec: draft.restSec, ramp: draft.ramp, muscleGroup: draft.muscleGroup, note: draft.note }));
       return (
         <EmptyWorkoutScreen
-          speech={{lifts:speechLifts,save:saveWorkoutSpeech}}
+          speech={{lifts:speechLifts,save:appendSpokenSets}}
           library={library}
           classStore={classStore}
           history={workouts}
@@ -3194,7 +3194,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         // Part 3 wave 4 (Dave 14a): one typed count per logged set, nothing
         // about the set itself.
         speechLifts={speechLifts}
-        onWorkout={saveWorkoutSpeech}
+        onWorkout={appendSpokenSets}
         onLog={(s: SetEntry) => { patchLive((l) => logSet(l, l.idx, s)); emit({ type: "health.logged", props: { kind: "set_logged" } }); }}
         onSetLogged={(sets: SetEntry[], at?: number) => patchLive((l) => setLoggedSets(l, at ?? l.idx, sets))}
         // UNDO ON SKIP AND SWAP (Logging Standard rule 5, 2026-10-17: no
