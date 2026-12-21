@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
+import { arrivalLines } from "../hub/roomTiming";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import { useBackup, useChat, useSettings } from "../data/NotesProvider";
 import { runBackupExport } from "../backup/runExport";
@@ -46,7 +47,8 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
     window.visualViewport?.addEventListener("resize", measure);
     return () => { window.removeEventListener("resize", measure); window.visualViewport?.removeEventListener("resize", measure); };
   }, [measure, askLatest]);
-  const lines = readoutLines(reading, stamp, latest);
+  // The Room's live timings sit with the device's own readout, so Copy carries them (hub/roomTiming).
+  const lines = [...readoutLines(reading, stamp, latest), ...arrivalLines()];
   const toggleOutline = () => {
     const root = document.documentElement;
     if (root.hasAttribute(OUTLINE_ATTR)) root.removeAttribute(OUTLINE_ATTR); else root.setAttribute(OUTLINE_ATTR, "");

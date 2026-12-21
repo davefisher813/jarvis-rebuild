@@ -4,6 +4,7 @@
 // view of the server's room, not background work (substrateBoundary law 5 names this file and why).
 
 import { useEffect } from "react";
+import { commitOf, recordArrival, type ArrivalKind } from "./roomTiming";
 import { agentHub, roomJobs, type AgentHub, type RoomJobs, type RpcClient } from "./hubClient";
 
 export const ROOM_POLL_MS = 15_000;
@@ -28,18 +29,27 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
   useEffect(() => {
     if (!client || !open || offline) return;
     let on = true;
-    const refresh = () => {
+    // `timed`: a live event's commit time and kind, so the gap from the database's commit to this screen's paint is measured (roomTiming).
+    const refresh = (timed?: { at: number; kind: ArrivalKind }) => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      void agentHub(client).then((h) => { if (on && h.ok) onHub(h.value); });
-      if (onJobs) void roomJobs(client).then((j) => { if (on && j.ok) onJobs(j.value); });
+      const painted = () => {
+        if (timed && typeof requestAnimationFrame === "function") requestAnimationFrame(() => requestAnimationFrame(() => recordArrival(timed.kind, Date.now() - timed.at)));
+      };
+      void agentHub(client).then((h) => { if (on && h.ok) { onHub(h.value); if (timed?.kind === "message") painted(); } });
+      if (onJobs) void roomJobs(client).then((j) => { if (on && j.ok) { onJobs(j.value); if (timed?.kind === "job") painted(); } });
+      else if (timed?.kind === "job") painted();
     };
-    const id = setInterval(refresh, everyMs);
+    const id = setInterval(() => refresh(), everyMs);
     const live = canListen(client) ? (() => {
       try {
         const ch = client.channel("room-live");
         for (const table of ROOM_LIVE_TABLES) {
           // A change is a signal to read the hub again, nothing more (no timer: substrateBoundary allows the 15-second read only).
-          ch.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
+          ch.on("postgres_changes", { event: "*", schema: "public", table }, (payload: unknown) => {
+            const at = (payload as { eventType?: string } | null)?.eventType === "INSERT" ? commitOf(payload) : null;
+            const kind: ArrivalKind | null = table === "agent_room_message" ? "message" : table === "work_request" ? "job" : null;
+            refresh(at !== null && kind ? { at, kind } : undefined);
+          });
         }
         ch.subscribe();
         return ch;
