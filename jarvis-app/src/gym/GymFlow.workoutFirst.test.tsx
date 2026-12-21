@@ -224,3 +224,16 @@ describe("the Program Suggestion, on the third similar workout", () => {
     expect(screen.queryByText("Looks Like a Push Day")).toBeNull();
   });
 });
+
+it("puts speech first on an empty workout and records the reviewed lifts together",async()=>{
+  await mount(async()=>{});
+  const speak=await screen.findByRole("button",{name:"Speak Set"}, {timeout:4000});
+  expect(document.querySelector(".screen-session button")).toBe(speak);
+  fireEvent.click(speak);
+  fireEvent.change(screen.getByLabelText("Dictate With Keyboard"),{target:{value:"Bench press 135 for 8 then deadlift 225 for 5"}});
+  fireEvent.click(screen.getByText("Review"));
+  expect(readLive()?.exercises).toHaveLength(0);
+  fireEvent.click(screen.getByText("Log Sets"));
+  expect(readLive()?.exercises.map(e=>[e.name,e.sets[0]?.w,e.sets[0]?.r])).toEqual([["Bench Press",135,8],["Deadlift",225,5]]);
+  expect(document.querySelector(".screen-session button")).toHaveAccessibleName("Speak Set");
+});

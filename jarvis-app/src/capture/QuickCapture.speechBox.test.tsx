@@ -157,3 +157,18 @@ it("logs a reported lift from the dock without a command or a form", async () =>
     expect(onAsk).not.toHaveBeenCalled();
   } finally { switches.chat = false; }
 });
+
+it("reviews a whole workout, logs together and undoes together",async()=>{
+  const onAsk=vi.fn();
+  mount("spoken-workout-batch",{onAsk});
+  await type("I did bench press 135 for 8 and then deadlift 225 for 5");
+  const confirm=await screen.findByRole("button",{name:"Log Sets"});
+  expect(await refs.gym!.listWorkouts()).toHaveLength(0);
+  fireEvent.click(confirm);
+  await waitFor(()=>expect(toasts.at(-1)?.message).toBe("Logged 2 Sets"));
+  const [workout]=await refs.gym!.listWorkouts();
+  expect(workout!.data.exercises.map(x=>x.sets[0]!.w)).toEqual([135,225]);
+  expect(onAsk).not.toHaveBeenCalled();
+  toasts.at(-1)!.onAction!();
+  await waitFor(async()=>expect(await refs.gym!.listWorkouts()).toHaveLength(0));
+});

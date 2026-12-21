@@ -1,10 +1,12 @@
+import WorkoutMic from "./WorkoutMic";
+import {spokenWorkout} from "./spokenWorkout";
 import { useState,useEffect,useRef } from "react";
 import { useDictation,spokenInto } from "../shared/useDictation";
 import BackPill from "../shared/BackPill";
 import { todayISO } from "../tasks/grouping";
 import { classify,definition,library,parsePlan,publicCopy,readPackage,ready,trend,type Lift,type Plan,type Session } from "./coaching";
 
-type Book={source?:string;held?:Session[];plans:Plan[];logs:Session[];live?:Session;coaching?:boolean;draft?:Plan;copies:ReturnType<typeof publicCopy>[];count:number;rest?:number};
+type Book={source?:string;held?:Session[];plans:Plan[];logs:Session[];live?:Session;coaching?:boolean;draft?:Plan;copies:ReturnType<typeof publicCopy>[];count:number;undoBatch?:number;rest?:number};
 const fresh=():Book=>({plans:[],logs:[],copies:[],count:2});
 const id=()=>crypto.randomUUID();
 const blank=():Plan=>({id:id(),coach:"",client:"",date:todayISO(),lifts:[],lighter:false});
@@ -31,7 +33,7 @@ function InputVoice({text,change}:{text:string;change:(s:string)=>void}){
     {mic.supported&&<button className="chip" disabled={mic.status==="transcribing"} onClick={()=>mic.status==="listening"?mic.stop():mic.start()}>{mic.status==="listening"?"Stop Listening":"Speak"}</button>}
     {mic.error&&<p role="alert">{mic.error}</p>}</>;
 }
-function Entry({x,save,until,skip}:{x:Lift;save:(name:string,load:number,reps:number)=>void;until:number;skip:()=>void}){
+function Entry({x,save,until,skip,heard,busy}:{heard:{words:string}|null;busy:boolean;x:Lift;save:(name:string,load:number,reps:number)=>void;until:number;skip:()=>void}){
   const [name,setName]=useState(x.name),[load,setLoad]=useState(String(x.load)),[reps,setReps]=useState(String(x.low)),[said,say]=useState("");
   const [now,tick]=useState(Date.now);
   const left=Math.max(0,Math.ceil((until-now)/1000));
@@ -43,29 +45,23 @@ function Entry({x,save,until,skip}:{x:Lift;save:(name:string,load:number,reps:nu
       <button aria-label={"Increase "+label} className="chip" onClick={()=>set(String(+(+value+by).toFixed(3)))}>+</button>
     </span></label>;
   }
-  const mic=useDictation({onText:(words,final)=>{
-    if(!final)return;
-    const mismatch=x.unit==="kg"?/lb|pound/i.test(words):/kg|kilo/i.test(words);
-    const match=!mismatch&&/^\s*(\d+(?:\.\d+)?)\s*(?:lbs?|kgs?|pounds?|kilos?)?\s*(?:x|×|by|for|times)\s*(\d+)(?: reps?)?[.!]?\s*$/i.exec(words);
-    if(!match){say(mismatch?"Which weight in "+x.unit+"?":"What weight and how many reps?");return}
-    setLoad(match[1]!);
-    setReps(match[2]!);
+  useEffect(()=>{
+    if(!heard)return;
+    const row=spokenWorkout(heard.words,[{name,unit:x.unit}],0)?.[0];
+    if(!row){say("What weight in "+x.unit+" and how many reps?");return}
+    setLoad(String(row.load));
+    setReps(String(row.reps));
     say("");
-  }});
-  const listening=mic.status==="listening";
-  const writing=mic.status==="transcribing";
+  },[heard,x.unit]);
   return <>
     {left>0&&<div>Rest · {left}s <button className="chip" onClick={skip}>Skip Rest</button><progress max={x.rest} value={left}/></div>}
     <details><summary>Substitute · {name}</summary>
       {x.swaps.split("|").filter(Boolean).slice(0,3).map(n=><button key={n} className="chip" onClick={()=>setName(n)}>{n}</button>)}
       <input className="input" aria-label="Actual lift" value={name} onChange={e=>setName(e.target.value)}/></details>
-    {mic.supported&&<button type="button" className="btn btn-secondary" disabled={writing}
-      onClick={()=>{if(listening)mic.stop();else{say("");mic.start()}}}>
-      {listening?"Stop Listening":writing?"Writing It Down…":"Speak Set"}</button>}
-    {mic.supported&&<p role="status">{mic.error||said||("Say “90 for 8” in "+x.unit+".")}</p>}
+    {said&&<p role="status">{said}</p>}
     {said&&<button className="chip" onClick={()=>say("")}>Edit Instead</button>}
     <div className="training-pair">{nudge(x.unit,load,setLoad,x.step)}{nudge("Reps",reps,setReps,1)}</div>
-    <button className="btn btn-primary" disabled={listening||writing||!!said||!name.trim()||!load.trim()||!(+load>=0&&+load<=5000)||!Number.isInteger(+reps)||+reps<1||+reps>999}
+    <button className="btn btn-primary" disabled={busy||!!said||!name.trim()||!load.trim()||!(+load>=0&&+load<=5000)||!Number.isInteger(+reps)||+reps<1||+reps>999}
       onClick={()=>save(name.trim(),+load,+reps)}>Log Set</button></>;
 }
 
@@ -103,8 +99,8 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
   function edit(patch:Partial<Plan>){if(draft)update({draft:{...draft,...patch}})}
   function start(){
     if(!p||!current||live)return;
-    if(update({coaching:coach,live:{plan:p,id:id(),actual:[],day:current,time:"",signed:""},rest:0})){
-      setFloor(coach);pick(p.lifts.findIndex(x=>x.day===current));go("session");
+    if(update({coaching:coach,undoBatch:1,live:{plan:p,id:id(),actual:[],day:current,time:"",signed:""},rest:0})){
+      setFloor(coach);pick(p.lifts.findIndex(x=>x.day===current));hear(null);go("session");
     }
   }
   function accept(){
@@ -144,10 +140,19 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
   const points=recent&&unit?history(recent.name,unit,recent.reps):[];
   const volume=new Map<string,number>();
   for(const x of p?.lifts??[]) if(x.muscle)volume.set(x.muscle,(volume.get(x.muscle)??0)+x.sets);
+  const [heard,hear]=useState<{words:string}|null>(null);
+  const [busy,hold]=useState(false);
   const active=live?.plan.lifts[which];
   const logged=live?.actual.filter(v=>v.index===which).length??0;
   const roster=(t:Plan)=><button className="hg-line" key={t.id} onClick={()=>{select(t.id);setDay("")}}>{t.client} · {t.date} · {new Set(book.logs.filter(l=>l.plan.id===t.id).map(l=>l.day)).size}/{days(t).length} days</button>;
   return <div className="screen ruled training-desk">
+    {live&&page==="session"&&active&&<WorkoutMic key={live.id+":"+which} index={which}
+      lifts={live.plan.lifts.map(x=>({name:x.name,unit:x.unit,skipped:x.day!==live.day}))}
+      onBusy={hold} single={words=>hear({words})}
+      save={rows=>{
+        const added=rows.flatMap(({sets,index,name,load,reps})=>Array.from({length:sets},()=>({index,name,load,reps,author:floor?live.plan.coach:live.plan.client})));
+        return update({undoBatch:added.length,live:{...live,actual:[...live.actual,...added]},rest:Date.now()+live.plan.lifts[added.at(-1)!.index]!.rest*1000});
+      }}/> }
     <div className="nav-bar"><BackPill label={coach||page==="client"?"Training":"Overview"} onClick={()=>{if(coach||page==="client")back();else go(page==="edit"||page==="preview"||floor?"coach":"client")}}/></div>
     <div className="pad-x">
     <h1 className="core-title">{coach?"Coach":page==="client"?"My Training":page==="edit"?"Build a Week":page==="preview"?"Review Week":page==="sign"?"Asked & Done":live?.day}</h1>
@@ -167,7 +172,7 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
         <p>{incoming.plan.date} · Check the sender. Files are self-reported.</p>
         {incoming.session?<Strip s={incoming.session}/>:incoming.plan.lifts.map((l,i)=><p key={i}>{l.day} · {l.name} · {target(l)}</p>)}
         <button className="btn btn-secondary" onClick={accept}>Keep on This Device</button><button className="chip" onClick={()=>receive(undefined)}>Decline</button></section>}
-      {live&&<button className="btn btn-secondary" onClick={()=>{setFloor(!!book.coaching);pick(live.plan.lifts.findIndex(x=>x.day===live.day));go("session")}}>Resume {live.day} · {live.plan.client}</button>}
+      {live&&<button className="btn btn-secondary" onClick={()=>{setFloor(!!book.coaching);pick(live.plan.lifts.findIndex(x=>x.day===live.day));hear(null);go("session")}}>Resume {live.day} · {live.plan.client}</button>}
       {coach?<>{book.held?.map(h=><button className="hg-line" key={h.id} onClick={()=>ask({plan:h.plan,session:h})}>Awaiting Signature · {h.plan.client} · {h.day}</button>)}
         {first&&<section>Next · {roster(first)}</section>}{plans.map(roster)}
         <button className="btn btn-secondary" onClick={()=>{if(draft||update({draft:blank()}))go("edit")}}>{draft?"Resume Draft":"New Plan"}</button>
@@ -251,19 +256,21 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
       <button className="btn btn-secondary" onClick={()=>{if(update({plans:[draft,...plans.filter(t=>!same(t,draft))],draft:undefined})){select(draft.id);setDay("");go("coach");ask({plan:draft})}}}>Save and Review Sharing</button>
     </>}
     {live&&page==="session"&&active&&<>
-      {live.plan.lifts.map((x,i)=>x.day===live.day&&<button className="chip" key={i} onClick={()=>{pick(i);describe("")}}>{x.name} · {live.actual.filter(v=>v.index===i).length}/{x.sets}</button>)}
-      <h2>{active.name} · {target(active)}</h2><p>Logged · {logged} of {active.sets}</p><p>{active.cue}</p>
+      <h2>{active.name} · {target(active)}</h2>
+      <Entry heard={heard} busy={busy} key={which} x={active} until={book.rest??0} skip={()=>update({rest:0})} save={(name,load,reps)=>update({undoBatch:1,live:{...live,actual:[...live.actual,{index:which,name,load,reps,author:floor?live.plan.coach:live.plan.client}]},rest:Date.now()+active.rest*1000})}/>
+      {live.plan.lifts.map((x,i)=>x.day===live.day&&<button className="chip" key={i} onClick={()=>{hear(null);pick(i);describe("")}}>{x.name} · {live.actual.filter(v=>v.index===i).length}/{x.sets}</button>)}
+      <p>Logged · {logged} of {active.sets}</p><p>{active.cue}</p>
       {active.demo.startsWith("https://")&&<button className="chip" onClick={()=>describe(transcript?"":active.demo)}>{transcript?"Close Demo":"View Demo"}</button>}
       {transcript===active.demo&&transcript&&<><video controls preload="none" src={active.demo}/><p>{active.cue}</p></>}
       <details><summary>Technique and History</summary>
         {history(active.name,active.unit).length>0&&<strong className="training-best">Best · {Math.max(...history(active.name,active.unit).map(({a})=>a.load))} {active.unit}</strong>}
         {history(active.name,active.unit).map(({a,l},i)=><p key={i}>{l.time.slice(0,10)} · {a.load} {active.unit} × {a.reps}</p>)}</details>
-      <Entry key={which} x={active} until={book.rest??0} skip={()=>update({rest:0})} save={(name,load,reps)=>update({live:{...live,actual:[...live.actual,{index:which,name,load,reps,author:floor?live.plan.coach:live.plan.client}]},rest:Date.now()+active.rest*1000})}/>
-      {live.actual.length>0&&<button className="chip" onClick={()=>update({live:{...live,actual:live.actual.slice(0,-1)},rest:0})}>Undo Last Set</button>}
+
+      {live.actual.length>0&&<button className="chip" onClick={()=>update({undoBatch:1,live:{...live,actual:live.actual.slice(0,-(book.undoBatch||1))},rest:0})}>{(book.undoBatch??1)>1?"Undo Last Sets":"Undo Last Set"}</button>}
       <button className="btn btn-secondary" onClick={()=>go("sign")}>Review Session</button>
     </>}
     {page==="sign"&&live&&<>
-      <Strip s={live}/><button className="chip" onClick={()=>go("session")}>Keep Logging</button>
+      <Strip s={live}/><button className="chip" onClick={()=>{hear(null);go("session")}}>Keep Logging</button>
       {floor?<button className="btn btn-secondary" onClick={()=>ask({plan:live.plan,session:live})}>Send Unsigned Draft</button>:
         <button className="btn btn-secondary" onClick={()=>{
           if(book.coaching)return;

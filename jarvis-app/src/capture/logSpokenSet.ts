@@ -87,3 +87,53 @@ export async function logSpokenSet(s: SpokenSet, opts: { gym: GymService | null;
   if (!id) return null;
   return { where: "quick", name, undo: async () => { await gym.removeWorkout(id); } };
 }
+
+// One reviewed workout goes to one destination in one write. Never split a
+// report across the live workout and history, or undo unrelated later sets.
+export async function logWorkoutRows(rows: import("../gym/spokenWorkout").SpokenRow[], gym:GymService, library:LibraryEntry[], today:string) {
+  const live=readLive();
+  const ids=new Set<string>();
+  const additions=rows.map(row=>{
+    const sets=entries({...row,known:true,w:row.load,r:row.reps,unit:row.unit==="kg"?"kg":"lb"});
+    sets.forEach(s=>ids.add(s.id));
+    return {row,sets};
+  });
+  const withoutAdded=(exercises:WorkoutExercise[])=>exercises.map(e=>({...e,sets:e.sets.filter(s=>!ids.has(s.id))}));
+  if(live&&isStillActive(live,today)){
+    let next=live;
+    for(const {row,sets} of additions){
+      const matches=live.exercises.flatMap((e,i)=>!e.skipped&&same(e.name,row.name)&&e.kind==="weight_reps"&&(e.unit??"lb")===row.unit?[i]:[]);
+      if(matches.length!==1)return null;
+      for(const set of sets)next=logSet(next,matches[0]!,set);
+    }
+    writeLive(next);
+    return async()=>{
+      const cur=readLive();
+      if(cur?.startedAt===live.startedAt)writeLive({...cur,exercises:withoutAdded(cur.exercises)});
+    };
+  }
+  const prior=(await gym.listWorkouts()).find(w=>w.data.dayId===QUICK_LOG_DAY&&w.data.date===today);
+  const exercises=[...(prior?.data.exercises??[])];
+  for(const {row,sets} of additions){
+    const i=exercises.findIndex(e=>same(e.name,row.name));
+    const old=exercises[i];
+    if(old){
+      if(old.kind!=="weight_reps"||(old.unit??"lb")!==row.unit)return null;
+      exercises[i]={...old,sets:[...old.sets,...sets]};
+    }else{
+      const lib=library.find(e=>same(e.name,row.name));
+      exercises.push({exerciseId:lib?.exerciseKey??lib?.key??fallbackKey(row.name,"weight_reps"),
+        ...(lib?.exerciseKey?{exerciseKey:lib.exerciseKey}:{}),kind:"weight_reps",name:row.name,unit:row.unit,sets});
+    }
+  }
+  const now=Date.now();
+  const id=prior?prior.id:await gym.saveWorkout({programId:"",dayId:QUICK_LOG_DAY,dayName:"Quick Log",date:today,startedAt:now,endedAt:now,exercises});
+  if(!id||prior&&!await gym.updateWorkout(id,{exercises,endedAt:now}))return null;
+  return async()=>{
+    const current=(await gym.listWorkouts()).find(w=>w.id===id);
+    if(!current)return;
+    const keep=withoutAdded(current.data.exercises).filter(e=>e.sets.length||prior?.data.exercises.some(old=>old.exerciseId===e.exerciseId));
+    if(!prior&&!keep.length)await gym.removeWorkout(id);
+    else await gym.updateWorkout(id,{exercises:keep,...(prior&&current.data.endedAt===now?{endedAt:prior.data.endedAt}:{})});
+  };
+}
