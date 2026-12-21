@@ -421,7 +421,9 @@ async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Recor
     const ring = seen.filter((m) => m.from_connection !== conn);
     if (ring.length) {
       await markSeen(deps, owner, conn, cursor);
-      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: ring, cursor } };
+      // The proof's first number, from the record (Alfred's settled design: "sender to agent received", judged on the record's own times):
+      // the gateway's clock when it answered, beside each message's own saved time.
+      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: ring, cursor, answered_at: new Date(now()).toISOString() } };
     }
     if (databaseWaits ? now() >= deadline : now() + LIMITS.waitPollMs > deadline) {
       return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: false, messages: [], cursor } };
