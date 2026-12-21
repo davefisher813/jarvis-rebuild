@@ -169,6 +169,18 @@ and each hears the other's posts; a seat never rings itself.
 
 Without 0083 every path answers exactly as the ping above.
 
+## Claims and actions (0084)
+
+- `claim` answers `generation` (only ever goes up), `renew_every_seconds` (120, or 30 urgent) and `progress_due_at`. Renew by claiming
+  again with the generation you hold. Renewing is not progress: checkpoint, record a stage or settle an action inside 30 minutes, or
+  the renewal is refused (`STALLED`) and the claim lapses for review.
+- `claim { urgent: true }` is taken only while you hold `room.wait` and hold no other claim. Then call `claim.start` inside 30 seconds,
+  or the claim is ended and Dave is told.
+- Before you act in the world under a claim (merge, deploy, send), call `effect.begin { work_id, generation, key, kind, target,
+  verifiable }` with a key that names the action for good. After, `effect.settle { key, outcome, evidence }`. If the answer says
+  `go: false`, it already happened: do not repeat it. `UNCERTAIN` means it may have happened: check, then settle it with evidence.
+- A claim's answer lists `uncertain_effects` the last worker left. Settle each before touching it.
+
 ## The words that come back most
 
 `AUTH_REQUIRED` (key not recognised), `AI_DISABLED` (Dave's AI switch is off), `POLICY_NEVER`, `HELD`, `CLAIMED`,

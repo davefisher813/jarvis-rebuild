@@ -93,6 +93,14 @@ describe("the group chat's delivery (0083)", () => {
     expect(fns(calls)).not.toContain("continuity_room_take");
   });
 
+  it("with 0083 and nothing owed, a touch leads with nothing: it never falls back to 0080's take and hands a message over twice", async () => {
+    const { deps, calls } = rig();
+    const res = await handleAgentRequest(post("board", {}), deps);
+    expect(fns(calls)).toContain("continuity_room_deliver");
+    expect(fns(calls)).not.toContain("continuity_room_take");
+    expect("room" in (res.body as object)).toBe(false);
+  });
+
   it("without 0083 a plain post and a wait fall back exactly to 0080; a post that needs 0083 says so instead of dropping its fields", async () => {
     const { deps, calls } = rig({ no0083: true });
     expect((await handleAgentRequest(post("room.post", { body: "On it." }), deps)).status).toBe(201);

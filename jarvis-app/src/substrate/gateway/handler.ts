@@ -166,7 +166,7 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   // next room_wait) or it is handed over again 30 seconds later. Without 0083, 0080's take runs exactly as before.
   const seat = typeof p.seat === "string" ? p.seat : "";
   const wake = req.quietRoom || NO_LEAD.has(method) ? null
-    : (await deliverRoom(deps, owner, conn, seat)) ?? (HANDS_OVER_ROOM.has(method) ? null : await takeRoom(deps, owner, conn));
+    : await leadRoom(deps, owner, conn, seat, method);
   const out = await dispatch(method, p, owner, conn, cid, deps);
   if (!wake || !out.body || typeof out.body !== "object" || Array.isArray(out.body)) return out;
   return { ...out, body: { room: wake, ...(out.body as Record<string, unknown>) } };
@@ -180,16 +180,26 @@ export interface RoomWake { rang: true; messages: unknown[]; cursor: string; nee
 /** The methods that never lead with the Room under 0083: the wait hands it over itself, an ack is the answer to it. */
 const NO_LEAD: ReadonlySet<AgentMethod> = new Set(["room.wait", "room.ack", "connection.revoke"]);
 
-/** 0083's delivery for a call that is not a wait: what this seat is owed, handed over now. Null when there is nothing, or no 0083. */
-async function deliverRoom(deps: GatewayDeps, owner: string, conn: string, seat: string): Promise<RoomWake | null> {
+/** The lead: 0083's delivery when the database has it, and 0080's take only when it does not. A 0083 database with nothing owed
+ *  leads with nothing; falling through to the take there would hand the same message over twice. */
+async function leadRoom(deps: GatewayDeps, owner: string, conn: string, seat: string, method: AgentMethod): Promise<RoomWake | null> {
+  const d = await deliverRoom(deps, owner, conn, seat);
+  if (d !== undefined) return d;
+  return HANDS_OVER_ROOM.has(method) ? null : takeRoom(deps, owner, conn);
+}
+
+/** 0083's delivery for a call that is not a wait: what this seat is owed, handed over now. Null when nothing is owed; undefined
+ *  when the database has no 0083. */
+async function deliverRoom(deps: GatewayDeps, owner: string, conn: string, seat: string): Promise<RoomWake | null | undefined> {
   try {
     const r = await deps.rpc("continuity_room_deliver", { p_owner: owner, p_connection: conn, p_seat: seat, p_wait_ms: 0, p_ack: null, p_hold: false });
     const d = r.data as { messages?: unknown } | null;
-    if (r.error || !d || !Array.isArray(d.messages) || !d.messages.length) return null;
+    if (r.error || !d || !Array.isArray(d.messages)) return undefined;
+    if (!d.messages.length) return null;
     const last = d.messages.at(-1) as { at?: unknown };
     return { rang: true, messages: d.messages, cursor: String(last.at ?? ""), needs_ack: true };
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -307,7 +317,29 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
     }
     // Phase 2 (migration 0075): coordination. Same questions asked again in SQL; the owner comes from the token.
     case "claim": {
-      const r = await deps.rpc("continuity_claim", { p_owner: owner, p_connection: conn, p_work: p.work_id, p_expected_version: p.expected_version });
+      // 0084: a seat and urgency go to the claim that knows them; a plain claim stays 0075's call, which 0084 runs under the same rules.
+      if (p.seat === undefined && p.urgent === undefined) {
+        const r = await deps.rpc("continuity_claim", { p_owner: owner, p_connection: conn, p_work: p.work_id, p_expected_version: p.expected_version });
+        return answer(r, cid);
+      }
+      const r = await deps.rpc("continuity_claim_v2", {
+        p_owner: owner, p_connection: conn, p_work: p.work_id, p_expected_version: p.expected_version, p_seat: p.seat ?? "", p_urgent: p.urgent ?? false,
+      });
+      return answer(r, cid);
+    }
+    case "claim.start": {
+      const r = await deps.rpc("continuity_claim_start", { p_owner: owner, p_connection: conn, p_work: p.work_id, p_generation: p.generation });
+      return answer(r, cid);
+    }
+    case "effect.begin": {
+      const r = await deps.rpc("continuity_effect_begin", {
+        p_owner: owner, p_connection: conn, p_work: p.work_id, p_generation: p.generation, p_key: p.key, p_kind: p.kind,
+        p_target: p.target ?? null, p_verifiable: p.verifiable ?? true,
+      });
+      return answer(r, cid, 201);
+    }
+    case "effect.settle": {
+      const r = await deps.rpc("continuity_effect_settle", { p_owner: owner, p_connection: conn, p_key: p.key, p_outcome: p.outcome, p_evidence: p.evidence ?? null });
       return answer(r, cid);
     }
     case "release": {

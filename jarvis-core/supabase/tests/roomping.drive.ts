@@ -138,8 +138,18 @@ async function main() {
     say("stream_first", active.method);
     let committed = 0n;
     const posting = pause(1500).then(async () => { await davePosts("Through the stream."); committed = process.hrtime.bigint(); });
-    const ev = JSON.parse((await it.next()).value.replace(/^event: message\ndata: /, "")) as { method: string; params: { data: { body: string }; _meta: Record<string, unknown> } };
+    // With 0083 the stream first hands over what this seat is owed and has not acknowledged (nothing is lost across a restart),
+    // then the new post. Read past what was owed; the time is the new post's.
+    type Ev = { method: string; params: { data: { body: string }; _meta: Record<string, unknown> } };
+    const owed: string[] = [];
+    let ev: Ev;
+    for (;;) {
+      ev = JSON.parse((await it.next()).value.replace(/^event: message\ndata: /, "")) as Ev;
+      if (ev.method !== "notifications/events/event" || ev.params.data.body === "Through the stream.") break;
+      owed.push(ev.params.data.body);
+    }
     const got = process.hrtime.bigint();
+    say("stream_owed_first", owed.length);
     await posting;
     say("stream_event", ev.method);
     say("stream_body", ev.params.data.body);

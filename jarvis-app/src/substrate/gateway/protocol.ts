@@ -39,6 +39,9 @@ export const AGENT_METHODS = [
   // Delivery (migration 0083, Alfred's settled design and Astra's final review, Dec 21): a message is the runtime's only when it says so.
   // room.ack acknowledges message ids; an unacknowledged message is handed over again 30 seconds later.
   "room.ack",
+  // Claims, actions and the watchdog (migration 0084, Astra's blockers 1, 3, 4, 5 and 8). An urgent claim's start is acknowledged inside
+  // 30 seconds; every action an agent takes in the world under a claim is written first under a permanent key, then settled.
+  "claim.start", "effect.begin", "effect.settle",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -82,6 +85,9 @@ export const ERROR_CODES = [
   "STAGE_SKIPPED", "APPROVAL_REQUIRED", "SELF_VERIFY", "NOT_VERIFIED",
   // 0078: an action the owner set to Never for this assistant.
   "POLICY_NEVER",
+  // 0084: a claim a newer generation took over, a claim that lapsed for no real progress, an action that may already have happened,
+  // urgent work offered to a seat with no live wait, and to one already at capacity.
+  "CLAIM_SUPERSEDED", "STALLED", "UNCERTAIN", "NOT_HOLDING", "BUSY",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -113,6 +119,11 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   SELF_VERIFY: { status: 403, safe_message: "Work can't be verified by the one who made it.", retryable: false },
   NOT_VERIFIED: { status: 409, safe_message: "This work isn't verified yet.", retryable: false },
   POLICY_NEVER: { status: 403, safe_message: "The owner set this to Never for this assistant.", retryable: false },
+  CLAIM_SUPERSEDED: { status: 409, safe_message: "Someone else holds this work now under a newer claim. Your writes are refused; resume it first.", retryable: false },
+  STALLED: { status: 409, safe_message: "No real progress in 30 minutes, so the claim lapsed for review. Checkpoint what is true, then claim again.", retryable: false },
+  UNCERTAIN: { status: 409, safe_message: "This action may already have happened. Check, then settle it with evidence before doing it again.", retryable: false },
+  NOT_HOLDING: { status: 409, safe_message: "Urgent work goes only to an assistant holding a live wait. Hold room_wait, then claim.", retryable: true },
+  BUSY: { status: 409, safe_message: "You are at capacity. Finish or release a claim before taking urgent work.", retryable: true },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -275,7 +286,29 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
       },
     },
   },
-  claim: { type: "object", fields: { work_id: uuid, expected_version: { type: "integer", min: 0, max: 2147483647 } } },
+  claim: {
+    type: "object",
+    fields: { work_id: uuid, expected_version: { type: "integer", min: 0, max: 2147483647 }, seat: SEAT, urgent: { type: "boolean" } },
+    optional: ["seat", "urgent"],
+  },
+  "claim.start": { type: "object", fields: { work_id: uuid, generation: { type: "integer", min: 1, max: 2147483647 } } },
+  "effect.begin": {
+    type: "object",
+    fields: {
+      work_id: uuid, generation: { type: "integer", min: 1, max: 2147483647 },
+      key: { type: "string", min: 1, max: 200, pattern: /^[A-Za-z0-9][A-Za-z0-9:._/-]{0,199}$/ },
+      kind: text(80), target: text(500), verifiable: { type: "boolean" },
+    },
+    optional: ["target", "verifiable"],
+  },
+  "effect.settle": {
+    type: "object",
+    fields: {
+      key: { type: "string", min: 1, max: 200, pattern: /^[A-Za-z0-9][A-Za-z0-9:._/-]{0,199}$/ },
+      outcome: { type: "string", enum: ["done", "failed", "uncertain"] }, evidence: text(1000),
+    },
+    optional: ["evidence"],
+  },
   release: { type: "object", fields: { work_id: uuid, version: { type: "integer", min: 1, max: 2147483647 } } },
   "handoff.offer": {
     type: "object",
@@ -411,6 +444,7 @@ export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk",
   ask: "ask", answer: "ask", "question.applied": "ask",
   claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",
+  "claim.start": "coordinate", "effect.begin": "coordinate", "effect.settle": "coordinate",
   checkpoint: "coordinate", "ruling.record": "coordinate", "hold.record": "coordinate", stage: "coordinate",
   request: "request", "request.withdraw": "request",
 };

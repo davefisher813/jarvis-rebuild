@@ -62,6 +62,12 @@ The connector door (Dave through Alfred, 2026-12-21: "the key-paste route ... is
 `handleAgentRequest` with the same bearer, so no new authority; its sign-in is OAuth with PKCE, stateless, Claude and ChatGPT (and loopback) only, and the
 access token is the assistant's own key, made on Dave's device on `/connect` and set by hash through 0079. `/api/agent` is unchanged. Record and Dave's
 steps: `docs/catalog/AGENT-CONNECTOR-DOOR.md`; proof: `tests/mcpdoor.sh`.
+The group chat's delivery and the claims (Alfred's settled design and Astra's final review, 2026-12-21): 0083 saves one delivery record per
+seat before a message rings; nothing is received until the runtime acks its id (no door acks for it, the MCP stream included), and with
+0083 present the lead never falls back to 0080's take (that handed messages twice). 0084: claim leases from her table, renewal is not
+progress (30 minutes or STALLED), urgent only to a Holding seat under capacity with a 30 s start ack, actions under a permanent key in
+work_effect (the ledger grants nothing), one flag per incident, a 5 s watchdog with its own heartbeat. Records:
+`docs/catalog/AGENT-ROOM-DELIVERY.md`, `docs/catalog/AGENT-WORK-RELIABILITY.md`; proofs `tests/roomdelivery.sh`, `tests/workreliability.sh`.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 
