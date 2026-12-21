@@ -2,14 +2,14 @@
 
 **Status: PROPOSED, NOT SIGNED.** Nothing in this file is enforced, and nothing in the app has been changed for it.
 
-Dave's ruling of 20 December, relayed by Alfred, set the order:
+Revised the same day for Dave's direction on the form (20 December, relayed by Alfred), section 2. Dave's ruling of 20 December, relayed by Alfred, set the order:
 
 - The selections covered looks.
 - The structure underneath has never been designed as a system: the hierarchy, how pages are sectioned and categorized, and the logic of the whole app.
 - First, the system is designed in depth and Dave signs it off.
 - Only then does the kit enforcement run, built on what he signs and nothing else (kit parts only, the sweep, the exceptions registry, the planted case).
 
-This file is that design. Twelve decisions are put to Dave as real renders on the sign-off page; the record of his answers will be added here.
+This file is that design. Sixteen decisions are put to Dave as real renders on the sign-off page; the record of his answers will be added here.
 
 Everything Dave has already settled is carried in unchanged and is not asked again. See "Settled, carried in" at the foot.
 
@@ -28,6 +28,7 @@ Everything Dave has already settled is carried in unchanged and is not asked aga
 | Numbers | 3 | Stat bubbles (Full Day: 6 Events, 5 Due). Stat boxes (an area page: 3 Done, 3 Events). Words in a sentence (Life: "nothing is late and 5 are due today"). |
 | A page's own action | 4 | Words under the head (Add Area, Edit Areas). A word on a section head (Add Account). A plus in the top bar (Decisions). A capsule in the head box (Email's Add). |
 | Home | 2 | Home (the quiet conversation and the stack) and Full Day carry the same Needs You and Briefing, in two different looks. |
+| The AI | 1 page of many | Chat is one page behind the talk bar. Dave: it feels like the old Jarvis with a new skin, the AI worn as a coat. |
 
 The categories mix two axes:
 
@@ -42,17 +43,31 @@ The hierarchy runs four deep in places (Settings, Connections, Email Signatures,
 
 ---
 
-## 2. The one idea
+## 2. The one idea: conversation first, the sidebar as the one map
 
-HAiGEN is a conversation with a memory. Dave talks to it from anywhere; it tells him what needs him, what it did and what is next. Everything else is where his hands work, or where he looks inside it.
+Dave's direction (20 December, via Alfred, in substance): HAiGEN should feel like a traditional AI app, Claude or ChatGPT, and a life
+organizer at the same time, the two merged. Right now it feels like the old Jarvis with a new skin; this pass has to kill that feeling.
+His form: one main screen, the conversation, and a sidebar that slides out holding pretty much the rest of the app, so the whole thing
+feels like one screen and nobody digs. Not identical to theirs: the best version of that form for this app.
 
-So the app has five kinds of place, and every page is exactly one of them:
+So the app is one house:
 
-1. **Home.** What HAiGEN tells him: Needs You, The Briefing, Today, While You Were Away. The talk bar sits on every page.
-2. **His life, by Area.** Life and each area's page: everything of one area, of every kind, in one place.
-3. **The tools, by kind.** Where his hands work on one kind of thing: Schedule (time), Email (mail), Money, Training (the gym). Each one owns its own data, its own views and its own settings.
-4. **The Brain.** What HAiGEN knows. His memory, his self-portrait, and what it learned, open to read and correct.
-5. **Settings.** The rules of the whole app, and the assistants and what they may do.
+1. **The conversation is home** (F1, F2, F6). It opens on the day: HAiGEN's first message of the day carries Needs You (with the
+   approval cards), Your Day (the TV guide, moved unchanged), and While You Were Away. He talks under it by typing or voice. HAiGEN's
+   answers are written on the page and their lists are real lines; his words sit in a bubble.
+2. **The sidebar is the one map** (F3). It replaces the menu sheet. Search, today's conversation, every place with what is waiting
+   there, his areas, other conversations, and him and Settings at the foot.
+3. **Every place is a guest** (F4). Schedule, Mail, Money, Training, Life and each area, the Brain, the assistants and Settings open over
+   the conversation and go back to it. The talk bar stays at the foot of each, so he can ask about what he is looking at.
+4. **The conversation reaches into the places** (F5). Asked for a place, HAiGEN answers with the lines that matter and an Open door. A
+   change is still an approval card first (the 18 December ruling, unchanged).
+
+Inside a place, the organizer's own structure holds:
+
+- **His life, by Area.** Life and each area's page: everything of one area, of every kind.
+- **The tools, by kind.** Schedule (time), Mail, Money, Training (the gym). Each owns its data, its views and its settings.
+- **The Brain.** What HAiGEN knows, open to read and correct.
+- **Settings.** The rules of the whole app, and the assistants and what they may do.
 
 ## 3. The two axes of categorization
 
@@ -69,35 +84,37 @@ The rules:
 
 1. **A tool page is sorted by attention and time.** Needs You, then Now and Coming Up, then the rest behind a door, then the tool's own setup at the foot. It is never sorted by Area; the edge mark shows the Area on each line.
 2. **An Area page is sorted by kind.** Due, Projects, Goals, Coming Up, Done This Week. It is never sorted by tool.
-3. **Home is sorted by attention only.** That is Dave's picks (Risk First, Group by Job).
+3. **The day message is sorted by attention only.** That is Dave's picks (Risk First, Group by Job).
 4. **The Brain is sorted by what HAiGEN holds.** Memory, About You, What It Learned.
 5. **Settings is sorted by scope.** You, the app, the assistants.
 
 One clash goes to Dave (D11): Health is both an area and a tool. The proposal is to name the tool Training, after its job, so the area keeps the word Health.
 
-## 4. Hierarchy: three levels and a sheet
+## 4. Hierarchy: the conversation, a place over it, and a sheet
 
 | Level | What | Reached by |
 |---|---|---|
-| 0 | Home | Opening the app, the Home pill on every page |
-| 1 | A place: Life, Schedule, Email, Money, Training, Brain, Settings | The menu |
-| 2 | One record (a task, an event, a message, a person, a note, a workout), an area page, or a full view (the month, the inbox's The Rest, the notes list) | A line on a level 1 page |
+| 0 | The conversation | Opening the app; Conversation at the top left of every place |
+| 1 | A place: Schedule, Mail, Money, Training, Life, an area, the Brain, Assistants, Settings | The sidebar, or an Open door in an answer |
+| 2 | One record (a task, an event, a message, a person, a note, a workout) or a full view (the month, the inbox's The Rest, all notes) | A line in a place or in an answer |
 | Sheet | Edit, create, confirm, choose | An action; a sheet never opens a page |
 
 A page under a page under a page is not allowed. Today's four-deep paths each get a home:
 
-- Email Signatures belongs to Email.
+- Email Signatures belongs to Mail.
 - Booking belongs to Schedule.
 - Gym Training belongs to Training.
 - A project opens from its area page. A task opens from a project as a record (level 2 replaced, not stacked), and the top back says which page it returns to.
 
-Back stays as ruled (Alfred, 19 December): the top pill goes back one step to the page it names, and the bottom pill goes Home, on every page.
+Back (F4 A, if signed): the top left of a place says Conversation and returns to it; inside a place it names the page it returns to. The talk bar takes the foot of every page, so the bottom Home pill goes. This supersedes the two return pills (Alfred, 19 December) only when Dave signs F4.
 
 ## 5. The page types and their anatomy
 
 Every page is built from one of six page types. A page type fixes the order of what is on it; the page fills it in.
 
-**Home** (settled, Quiet Conversation): greeting, Needs You (top three, See All), The Briefing, Today, While You Were Away, the talk bar.
+**Conversation** (F1, F2): the top bar (the sidebar button wearing the Needs You count, HAiGEN, new conversation), the day message (greeting and one sentence, Needs You, Your Day, While You Were Away), the thread, the talk bar.
+
+**Sidebar** (F3): search, today's conversation, Your Places with what is waiting in each, Your Life (each area by its edge mark), Conversations, and him and Settings at the foot.
 
 **Place** (a tool, Life, the Brain, Settings' first page):
 
@@ -144,15 +161,16 @@ The parts are listed here so Dave can see the vocabulary. The kit is built only 
 | Capsule | The one primary action of a page or sheet (settled, §AL) | |
 | Empty line | A place or section with nothing in it says so in one line | Icon, title, two lines and a button |
 | Sheet, Field line | Editing and creating | The grouped-table editor with coloured tiles |
-| Talk bar, return pills, approval card | Settled | |
+| Top bar, sidebar, HAiGEN's plain voice | New with the form (F1 to F4) | The menu sheet, the return pills, the grey answer bubble |
+| Talk bar, approval card | Settled | |
 
 ## 7. Every page: where it sits and why
 
 | Page today | Becomes | Type | Why it sits there |
 |---|---|---|---|
-| Home | Home | Home | Settled (Quiet Conversation). |
-| Full Day | D2 | | Repeats Home's Needs You and Briefing in the old look. The TV guide stays exactly as frozen in every option. |
-| Menu sheet | The menu, D1 | Sheet | |
+| Home | The conversation | Conversation | Dave's form (F1). The stack's parts become the day message. |
+| Full Day | Folds into the day message and Schedule | | It repeated Home in the old look. The TV guide moves into the day message exactly as frozen. |
+| Menu sheet | The sidebar (F3) | Sidebar | The one map. |
 | Life | Life | Place | His life by area. Sorted by area because Life is the one place that is. |
 | An area page | Area | Area | One area, every kind. The same five sections for every area. |
 | Health (area) | Area page for Health, with Training's summary in Coming Up | Area | D11 |
@@ -168,18 +186,28 @@ The parts are listed here so Dave can see the vocabulary. The kit is built only 
 | A note, a person, a decision | Record | Record | |
 | Values, Life Philosophy, How You Write | Record (his own writing) | Record | |
 | Your Routine | Splits (D9): hours and protected time go to Schedule; the Brain keeps what it learned about his routine | | |
-| AI Hub | Settings, Assistants (D1) | Place inside Settings | The assistants are rules about who may do what: scope, Settings. The Room stays one tap in. |
-| Chat | Chat | (Conversation) | The talk bar opens it. Not on the menu (settled, stage 7). |
+| AI Hub | Assistants, on the sidebar | Place | Dot and Duet and what they may do; the Room one tap in. |
+| Chat | The conversation | Conversation | It becomes the main screen (F1, F2). |
 | Settings | Settings | Place | You (Account, Notifications), The App (Appearance, Feedback Style, System), HAiGEN (AI Control, Connections, Assistants). Training, Signatures, Booking and What HAiGEN Learned leave for their own places (D9). |
 | Settings sub-pages | Rules | Rules | |
 | Task, event, project and goal editors | Record plus an Edit sheet (D8) | Record, Sheet | |
 
-## 8. The twelve decisions (each rendered on the sign-off page)
+## 8. The sixteen decisions (each rendered on the sign-off page)
 
 Each decision has two or three rendered options and a recommendation with its reason. Nothing is preselected; a write-in is always open.
+The first round's D1 (the menu) and D2 (Full Day) are retired: the sidebar and the day message replace them.
 
-- **D1. The map.** What is on the menu.
-- **D2. Full Day.** Keep it, rebuild it in the system, or fold it into Home.
+The form (Dave's direction of 20 December):
+
+- **F1. The main screen.** Recommended A: the day arrives as HAiGEN's first message (B a quiet start like ChatGPT, C today pinned above the thread).
+- **F2. HAiGEN's voice.** Recommended A: written on the page like the AI apps, his words in a bubble (B bubbles both sides, as today).
+- **F3. The sidebar.** Recommended A: the map first, then conversations (B conversations first like Claude, C two tabs).
+- **F4. How a place opens.** Recommended A: full screen over the conversation, Conversation at the top left, the talk bar at the foot (B a rising panel).
+- **F5. Asking for a place.** Recommended A: an answer card with an Open door (B open the place).
+- **F6. Conversations.** Recommended C: today's conversation plus topics (A one conversation forever, B separate chats like Claude).
+
+Inside a place:
+
 - **D3. The page head**, on every page.
 - **D4. The section head**, one look.
 - **D5. The line**: plain, with a kind icon, or cards.
@@ -202,10 +230,10 @@ Each decision has two or three rendered options and a recommendation with its re
 ## Settled, carried in (not asked)
 
 - The four palettes and their Action colours, Poppins, the scale (margin 22, row 56.5, action 56, radius 16, title 30), the focus ring in the palette's own colour (20 December).
-- Home as Quiet Conversation; the stack's order; the eight AI bundles (all B) and their 35 settings; the approval ruling of 18 December.
+- The stack's order (now the day message's); the eight AI bundles (all B) and their 35 settings; the approval ruling of 18 December.
 - The TV guide, frozen, and its amendments.
 - The row actions of 5 October: swipe, long press, the check on the row, contextual surfacing.
 - The Colour Key: one grey per row, colour only for meaning, Title Case, 12-hour times, 44pt taps, no action alone in a box.
 - The capsule (§AL), the area edge mark and label (pick b), the AI-core picks b to j, Set by Set and the rest strip (k, l).
-- The back pills (Alfred, 19 December: the top back to its page, the bottom Home on every page).
+- The back pills (Alfred, 19 December) stand until F4 is signed.
 - Linked pickers follow the Area; a name in the words never picks a person; the speech box.
