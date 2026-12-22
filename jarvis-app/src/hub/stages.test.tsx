@@ -135,3 +135,8 @@ describe("he stops a job (0085)", () => {
     expect(screen.queryByText(/Stop/)).toBeNull();
   });
 });
+
+it("a blank stage from the server is no stage, not a crash (found live, 22 December)", () => {
+  render(<WorkSection work={{ items: [item()], questions: [], holds: [], rulings: [], stages: { w1: [null, null] } } as unknown as ContinuityOverview} onOpenWork={() => {}} />);
+  expect(screen.getByText("The Agenda Page")).toBeInTheDocument();
+});

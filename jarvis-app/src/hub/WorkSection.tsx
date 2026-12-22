@@ -69,7 +69,7 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpe
   const questions = work.questions ?? [];
   // An item that waits on one of his questions is drawn once, as the question.
   const asked = new Set(questions.flatMap((q) => [q.work_item_id, ...q.blocked_work]).filter((x): x is string => !!x));
-  const tracksOf = (w: WorkItem): TrackState[] => work.stages?.[w.id] ?? [];
+  const tracksOf = (w: WorkItem): TrackState[] => (work.stages?.[w.id] ?? []).filter((t): t is TrackState => t != null); // a blank from the server is no track (live, 22 Dec)
   // A track waiting on his approval is his, whoever owns the next step otherwise.
   const his = (w: WorkItem) => isYours(w) || tracksOf(w).some(waitsOnHim);
   const yours = work.items.filter((w) => his(w) && !(w.status === "waiting" && asked.has(w.id)));

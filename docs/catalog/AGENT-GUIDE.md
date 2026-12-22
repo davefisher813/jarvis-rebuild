@@ -196,3 +196,4 @@ carries its own `safe_message`.
   write to Dave; that always goes through. An acknowledgment never needs an acknowledgment.
 - Every `checkin` now carries `receipt`: how to acknowledge what it handed you.
 - `effect.begin` answering `go: false` means do not do it. If it was begun and did not happen, settle it `failed` first, then begin again.
+- `status: done` answers `NOT_VERIFIED` without proof (0086): attach a readable artifact, finish the track, or settle an action with evidence.

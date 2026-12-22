@@ -16,6 +16,8 @@ export const ROOM_WORDS = {
   toYou: "To You",
   pickTo: "Send To",
   everyone: "Everyone",
+  gone: "Not Sent · Choose Who It Is For",
+  chooseTo: "Choose Who It Is For",
   sent: "Sent",
 } as const;
 

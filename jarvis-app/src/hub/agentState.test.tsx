@@ -53,6 +53,21 @@ describe("the Room draws it", () => {
     fireEvent.click(screen.getByText("Got It"));
     expect(onFlag.mock.calls).toEqual([["1", "didNot"], ["2", "seen"]]);
   });
+  it("a private message never falls back to Everyone when its assistant is gone (Astra's test 9)", () => {
+    const sent: unknown[] = [];
+    const client = { rpc: async (fn: string, a: unknown) => { sent.push([fn, a]); return { data: {}, error: null }; } } as unknown as RpcClient;
+    const props = { client, room: [], offline: false, onBack: () => {}, onChanged: () => {} };
+    const { rerender } = render(<RoomScreen {...props} agents={[agent("a", "Dot")]} />);
+    fireEvent.click(screen.getByText("To Everyone"));
+    fireEvent.click(screen.getAllByText("Dot").at(-1)!);
+    const box = screen.getByPlaceholderText("Message Your Assistants");
+    fireEvent.change(box, { target: { value: "just for you" } });
+    rerender(<RoomScreen {...props} agents={[agent("a", "Dot", { status: "revoked" })]} />);
+    expect(screen.queryByText("To Everyone")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Send"));
+    expect(sent).toEqual([]);
+    expect(box).toHaveValue("just for you");
+  });
   it("says it is not current only when it is not", () => {
     room({ fresh: { behind: false, live: true, readAt: Date.now() } });
     expect(screen.queryByRole("status")).toBeNull();

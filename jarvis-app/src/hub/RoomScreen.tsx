@@ -60,6 +60,8 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const toAgent = live.find((a) => a.connection_id === to) ?? null;
+  // A private message never falls back to Everyone (Astra, blocker 6): whoever it was for is gone, so it is not sent, and his words stay.
+  const toGone = to !== null && !toAgent;
 
   useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [room.length]);
 
@@ -67,6 +69,7 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
     const body = draft.trim();
     if (!body || busy) return;
     if (offline) { showToast({ message: COMMAND_LINES.UNAVAILABLE }); return; }
+    if (toGone) { showToast({ message: ROOM_WORDS.gone }); setPicking(true); return; }
     setBusy(true);
     const r = await roomPost(client, body, toAgent ? toAgent.connection_id : null);
     setBusy(false);
@@ -188,8 +191,8 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
             ? [{ text: STATE_WORDS.notCurrent, tone: "warn" }, fresh.readAt !== null && { text: STATE_WORDS.lastRead(clock12(new Date(fresh.readAt))) }]
             : [{ text: STATE_WORDS.slow }]} /></div>
         )}
-        <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0}>
-          {toAgent ? ROOM_WORDS.to(toAgent.display_name) : ROOM_WORDS.toEveryone}
+        <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0 && !toGone}>
+          {toAgent ? ROOM_WORDS.to(toAgent.display_name) : toGone ? ROOM_WORDS.chooseTo : ROOM_WORDS.toEveryone}
         </button>
         <div className="hub-room-line">
           <input className="input" placeholder={ROOM_WORDS.placeholder} value={draft} maxLength={4000}

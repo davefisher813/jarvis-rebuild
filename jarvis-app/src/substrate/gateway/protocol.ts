@@ -122,7 +122,7 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   STAGE_SKIPPED: { status: 409, safe_message: "The stage before this one isn't reached yet.", retryable: false },
   APPROVAL_REQUIRED: { status: 403, safe_message: "Approval is the owner's. Cite a ruling in force or ask.", retryable: false },
   SELF_VERIFY: { status: 403, safe_message: "Work can't be verified by the one who made it.", retryable: false },
-  NOT_VERIFIED: { status: 409, safe_message: "This work isn't verified yet.", retryable: false },
+  NOT_VERIFIED: { status: 409, safe_message: "This work isn't verified yet. Done needs its proof: record an artifact, or finish its track.", retryable: false },
   POLICY_NEVER: { status: 403, safe_message: "The owner set this to Never for this assistant.", retryable: false },
   CLAIM_SUPERSEDED: { status: 409, safe_message: "Someone else holds this work now under a newer claim. Your writes are refused; resume it first.", retryable: false },
   STALLED: { status: 409, safe_message: "No real progress in 30 minutes, so the claim lapsed for review. Checkpoint what is true, then claim again.", retryable: false },
