@@ -37,8 +37,9 @@ Phase 4 is built (`docs/catalog/AGENT-LAYER-PHASE4.md`), the last of Astra's fou
 `stage_record` for his own hands. Two tracks (work: approved to verified; calendar: proposed to read back), in order, approval only his or
 cited from his ruling, nobody verifies their own work, done refused until verified, a failure stays up in the warn colour. Seen in the
 four places only: While You Were Away as proof (`today/verifiedWork.ts`), the Hub row and its sheet (`hub/StageSheet.tsx`), the earned
-line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). 0077 was recorded as applied live (2026-12-19), but the live functions are NOT this file's
-(Alfred, 2026-12-22): do not replace or call a 0077 function by name until `jarvis-core/supabase/tests/live_compare.sql` has been run live and settled.
+line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). The live database was found to hold a different stage tracking under
+0077's names (compared 2026-12-21: other stages, other arguments; since 0084 its table cannot take a row). 0088 puts 0077 back whole, keeping any old row
+in `work_stage_before_0088`; until Alfred has applied it, record no stage on a live job. Proof, against the live text itself: `tests/stagerepair.sh`.
 The hub is built (`docs/catalog/AGENT-HUB.md`, Dave's order of 18 Dec): migration 0078 (agent_room_message, agent_checkin), three methods
 (`checkin`, `room.post`, `room.read`), and his three tiers per assistant per action enforced at the gateway (step 4c, `POLICY_NEVER`) and again
 in the hub's SQL. Request is never Free (Ask Me or Never); delete, contact, spending and calendar are not offered to an assistant at all. The Room

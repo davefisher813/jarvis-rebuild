@@ -62,3 +62,15 @@ Evidence is shown in Title Case, but an identifier in it (a commit, a file name,
   lane), then mints agent tokens. Until then the Hub shows no stages, While You Were Away shows no proof, and the gateway's `stage`
   answers unavailable.
 - With this phase, Astra's four steps are built. Nothing in the agent layer widens Dave's 18 December grant or turns on remote writers.
+
+## The live repair (0088, 22 December 2026)
+
+The live comparison showed the live database had another version of this: stages named setup, data, code, integrate, run and verify, functions
+with other arguments, and none of the approval or self-verify rules. The app and the gateway call the version above, so every stage call failed
+live. `0088_stage_repair.sql` replaces it with this one in a single transaction. It drops the old table only if it is empty; otherwise it is kept
+as `work_stage_before_0088`, readable by nobody signed in. If it finds something it does not recognise it stops with nothing changed.
+
+Also in that comparison: thirteen functions differ only in comments and one only in line breaks. `email_account` has five live-only columns, and
+there are seven live-only email and cron functions. 0088 touches none of these.
+
+Status: built and proved locally (`tests/stagerepair.sh`). Not applied live.
