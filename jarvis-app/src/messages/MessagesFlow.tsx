@@ -4758,7 +4758,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           // stated and never for mere unreadness. It sits centred in the
           // same slot a face would, so a list that mixes people and machines
           // shares one text edge (the Custom Ink / GitHub stagger).
-          <span className={"mrail" + (lead.railTone === "warn" ? " due" : "")} aria-label={r.unread ? "unread" : undefined}></span>
+          <><KindGlyph kind="mail" /><span className={"mrail" + (lead.railTone === "warn" ? " due" : "")} aria-label={r.unread ? "unread" : undefined}></span></>
         ) : (
           // 8A: a person gets a face. Warm, stable per sender, and big
           // enough that your eyes triage the list before your brain reads.
@@ -5499,7 +5499,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                         askKindOf that picked the verb. */}
                     {(() => { const also = needsYou.some((r) => r.id === w.threadId); return (
                     <div className="row" {...pressable(() => (also ? void openThread(w.threadId) : d.alternates.length > 0 ? setMore({ row: w, d }) : void startNudge(w)))}>
-                      <span className={railClass(false, railToneForWaiting(d.tone))}></span>
+                      <KindGlyph kind="mail" /><span className={railClass(false, railToneForWaiting(d.tone))}></span>
                       <div className="row-grow">
                         <div className="msg-line">
                           <span className="conn-name truncate">{nudging === w.threadId ? "Drafting…" : d.primary.label}</span>
@@ -5559,7 +5559,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                         onLetGo={() => dropRow(w.threadId)}
                       >
                       <div className="row" {...pressable(() => (d.alternates.length > 0 ? setMore({ row: w, d }) : dropRow(w.threadId)))}>
-                        <span className="msg-rail"></span>
+                        <KindGlyph kind="mail" />
                         <div className="row-grow">
                           <div className="msg-line">
                             <span className="conn-name truncate">{d.primary.label}</span>

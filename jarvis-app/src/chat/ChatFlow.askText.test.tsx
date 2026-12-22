@@ -2,9 +2,10 @@
 // A QUESTION FROM THE SPEECH BOX IS ASKED IN CHAT (2026-10-31). "What is on my schedule tomorrow?" was saved as a Note in the
 // 2026-10-28 test. The box hands it to Chat, which asks it as his turn and answers it; nothing is filed.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, waitFor } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useChat, useNotes, useTasks } from "../data/NotesProvider";
+import HomeTalk from "../today/HomeTalk";
 import ChatFlow from "./ChatFlow";
 import type { AIService } from "../ai/AIService";
 import type { ChatService } from "./ChatService";
@@ -32,5 +33,28 @@ describe("ChatFlow: a question from the speech box", () => {
     expect(mine).toHaveLength(1);
     expect(await refs.notes!.listNotes()).toHaveLength(0);
     expect(await refs.tasks!.listTasks()).toHaveLength(0);
+  });
+
+  it("pasted on the home box, an event is shown before it is saved, and its lines are kept", async () => {
+    const send = vi.fn();
+    const home = render(<HomeTalk send={send} mic={() => {}} />);
+    const box = home.getByLabelText("Say something to HAiGEN");
+    fireEvent.paste(box, { clipboardData: { getData: () => "Dinner with Marco tomorrow at 7pm" } });
+    fireEvent.change(box, { target: { value: "Dinner with Marco tomorrow at 7pm" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(send).toHaveBeenCalledWith("Dinner with Marco tomorrow at 7pm");
+    home.unmount();
+    const chat = render(<NotesProvider userId="u-home-paste"><Grab /><ChatFlow askText={send.mock.calls[0]![0] as string} askTextNonce={2} /></NotesProvider>);
+    expect(await chat.findByRole("group", { name: "Approval Required" })).toBeInTheDocument();
+  });
+  it("the home box keeps a list on its own lines", () => {
+    const send = vi.fn();
+    const home = render(<HomeTalk send={send} mic={() => {}} />);
+    const box = home.getByLabelText("Say something to HAiGEN");
+    fireEvent.change(box, { target: { value: "Milk\nEggs" } });
+    fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(send).toHaveBeenCalledWith("Milk\nEggs");
   });
 });

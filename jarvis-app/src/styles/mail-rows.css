@@ -32,6 +32,8 @@
 .mface.mface[class*="cat-bg-"] { background: var(--press-5); color: var(--tx-1); }
 /* A machine's mark: the 3px rail, quiet by default, warn when the sender
    stated a deadline. Never lit for unreadness (8A). */
+/* A machine's mail leads with the mail icon (D5 B); the rail beside it is lit only for a deadline. */
+.mlead > .core-line-glyph + .mrail { margin-left: var(--s-1); }
 .mrail { width: 3px; height: 26px; border-radius: var(--r-xxs); background: var(--tx-4); }
 .mrail.due { background: var(--warn-fill); }
 

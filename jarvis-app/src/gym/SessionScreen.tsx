@@ -968,16 +968,16 @@ export default function SessionScreen({
             {because && <span className="fact est">{because}</span>}
             {suggestion.expect && <span className="fact est">{suggestion.expect}</span>}
             {revertTo && (
-              <button type="button" className="set-last-act se-sugg-act" aria-label={`Use ${lineCase(formatSet(exercise, revertTo))}, without the step`}
+              <button type="button" className="set-last-act" aria-label={`Use ${lineCase(formatSet(exercise, revertTo))}, without the step`}
                 onClick={(e) => { e.stopPropagation(); putDraft({ ...fieldsOf(revertTo), warm: false }); }}><span className="act">{`Use ${lineCase(formatSet(exercise, revertTo))}`}</span></button>
             )}
           </>
         : <span className="fact est">{`Suggested ${lineCase(formatSet(exercise, suggestion.next))}`}</span>}
       {suggests && (
-        <button type="button" className="set-last-act se-sugg-act" aria-label={`Use ${lineCase(formatSet(exercise, suggestion.next))}, the suggested set`}
+        <button type="button" className="set-last-act" aria-label={`Use ${lineCase(formatSet(exercise, suggestion.next))}, the suggested set`}
           onClick={(e) => { e.stopPropagation(); putDraft({ ...fieldsOf({ id: "", ...suggestion.next }), warm: false }); }}><span className="act">Use</span></button>
       )}
-      <button type="button" className="set-last-act se-sugg-act" aria-expanded={whyOpen} onClick={(e) => { e.stopPropagation(); setWhyOpen((o) => !o); }}><span className="act">{whyOpen ? "Hide Why" : "Why"}</span></button>
+      <button type="button" className="set-last-act" aria-expanded={whyOpen} onClick={(e) => { e.stopPropagation(); setWhyOpen((o) => !o); }}><span className="act">{whyOpen ? "Hide Why" : "Why"}</span></button>
       {whyOpen && suggestion.basis && (
         // THE REASON, BEHIND WHY (section 10): his own last sets, what they
         // meant against the range, the step, and the reps to expect.
@@ -997,7 +997,7 @@ export default function SessionScreen({
           <div className="ins-row"><span className="ins-k">Increment</span><span className="ins-sub">{suggestion.basis.increment}</span></div>
           <div className="ins-row"><span className="ins-k">Marks</span><span className="ins-sub">{suggestion.basis.marks}</span></div>
           {/* THE RULE ITSELF (brief section 7): the same words every session, one tap away from the reason. */}
-          <button type="button" className="set-last-act se-sugg-act" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); setHowOpen(true); }}><span className="act">How Suggestions Work</span></button>
+          <button type="button" className="set-last-act" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); setHowOpen(true); }}><span className="act">How Suggestions Work</span></button>
         </div>
       )}
     </>

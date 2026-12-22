@@ -52,6 +52,8 @@ describe("planted pages the gate must refuse", () => {
   });
   it("D5: a line with no icon, drawn by hand, by the kit, from a list or on one line of code", () => {
     const no = (w: string) => [`d5 a line with no icon for its kind: ${w}`];
+    // A shape the gate has never seen is refused, not taken for an icon (it was, until a planted page showed it).
+    expect(off('<div className="row"><span className="new-text">Milk</span></div>')).toEqual(no('<span className="new-text">Milk</span>'));
     expect(off(`<div className="row" key={p.id}><div className="row-grow"><div className="conn-name">Rex</div></div></div>`)).toEqual(no("Rex"));
     expect(off(`<button className={"row" + (on ? " on" : "")}><div className="conn-name">Rex</div></button>`)).toEqual(no("Rex"));
     expect(off(`<CoreLine mark={null} title="Rex" />`)).toEqual(no("Rex"));

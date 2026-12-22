@@ -30,7 +30,9 @@ const inner = (n) => (ts.isJsxElement(n) ? n.children.map((c) => c.getText()).jo
 
 const HEAD = /^(PageHeader|LargeTitleNav|CorePage|PageHero)$/;
 const SHEET = /^(FormSheet|CoreSheet|SheetShell|Group)$/;
-const TEXT = /^(row-grow|conn-name|row-stack|conn-meta|chip-row|xs-label|dup-name|task-title|task-name|lib-stack|skipped-t|core-line-title)$/;
+// What counts as an icon, a check (the pick numbers in Plan My Day and Fit to Time included) or a portrait. Only these do: a shape the gate has never seen is refused, not waved through.
+const MARK_TAG = /^(KindGlyph|RowMark|Tile|CoreGlyph|RowIcon|RowStar|EntityStar)$/;
+const MARK_CLS = /^(ic|core-line-glyph|task-check-tap|task-check|cat-dot|proj-icon|sec-ico|row-ico|lib-ico|row-glyph|av|sel-box|cb|h-log-ico|mt-dot|sched-bar|ob-swatch|sig-pic|email-today-ic|lead-ink|mlead|p3-num|fit-no)$/;
 const ROW = /^(row|task-row|offer-row|hg-line|p3-row|lib-row|rem-row|skipped-row|core-line)$/;
 const ROW_TAG = /^(MoneyRow|GymSwipeRow)$/;
 const NAME = /^(task-name|skipped-t|conn-name|dup-name|conn-meta|money-amt|dec-old|xs-label|hub-text)$/;
@@ -62,9 +64,9 @@ export function read(name, code) {
       if (ROW.test(c[0] ?? "") || ROW_TAG.test(t)) {
         const kids = []; const w = (x) => { if (isEl(x)) { if (cls(x).includes("row-press")) ts.forEachChild(x, w); else kids.push(x); return; } ts.forEachChild(x, w); };
         if (ts.isJsxElement(n)) n.children.forEach(w);
-        const first = kids[0] && cls(kids[0]);
-        // A mark is a drawn part ahead of the words. A bare span or div is words.
-        const marked = kids.length > 0 && !first.some((x) => TEXT.test(x)) && (!!attr(kids[0], "className") || /^[A-Z]/.test(tag(kids[0])));
+        // Some shapes wrap their first part in another line (a swipe, a disclosure): the mark is the first part inside it.
+        let lead = kids[0]; while (lead && ts.isJsxElement(lead) && ROW.test(cls(lead)[0] ?? "")) lead = find(lead, () => true);
+        const marked = !!lead && (MARK_TAG.test(tag(lead)) || cls(lead).some((x) => MARK_CLS.test(x)));
         // A setting inside a sheet or a form is no thing. The same shape drawn from a list still has to be named: a list can be his.
         const control = !attr(n, "key") && !!find(n, (x) => CTRL_TAG.test(tag(x)) || cls(x).some((y) => CTRL_CLS.test(y)));
         const label = find(n, (x) => cls(x).some((y) => NAME.test(y)));

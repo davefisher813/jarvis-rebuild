@@ -92,7 +92,7 @@ export default function DemoMail({ onConnect }: { onConnect?: () => void }) {
     <div className="row mrow" role="button" tabIndex={0} key={r.from} onClick={demoTap}>
       <span className="mlead">
         {lead.kind === "rail"
-          ? <span className={"mrail" + (lead.railTone === "warn" ? " due" : "")}></span>
+          ? <><KindGlyph kind="mail" /><span className={"mrail" + (lead.railTone === "warn" ? " due" : "")}></span></>
           : <span className={"mface cat-bg-" + lead.face} aria-hidden="true">{lead.initial}</span>}
       </span>
       <div className="ms">
@@ -186,7 +186,7 @@ export default function DemoMail({ onConnect }: { onConnect?: () => void }) {
           const d = decide(w.sub, "", w.days);
           return (
           <div className="row" role="button" tabIndex={0} key={w.to} onClick={demoTap}>
-            <span className={railClass(false, railToneForWaiting(d.tone))}></span>
+            <KindGlyph kind="mail" /><span className={railClass(false, railToneForWaiting(d.tone))}></span>
             <div className="row-grow">
               <div className="msg-line">
                 <span className="conn-name truncate">{d.primary.label}</span>

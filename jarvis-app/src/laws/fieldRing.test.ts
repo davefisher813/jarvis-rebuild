@@ -14,7 +14,7 @@ const cssFiles = (dir: string): string[] => readdirSync(dir).flatMap((f) => { co
 
 // What each bare input's shape is. The key is the selector the stylesheets draw it with.
 const PLACED: Record<string, string> = {
-  ".quietHome .compose input": "frame: .quietHome .compose (the talk bar's pill)",
+  ".quietHome .compose textarea": "frame: .quietHome .compose (the talk bar's pill)",
   ".search-bar input": "frame: .search-bar",
   ".hdr-search-in": "frame: .hdr-search (Life header search)",
   ".voice-field": "frame: .voice-bar (the voice bar's pill; its words are a button)",

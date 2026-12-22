@@ -22,7 +22,7 @@ Dave signed three design picks in the app. This is how the app is held to them. 
 
 - a screen that opens without its name large and one sentence, screen by screen, not file by file
 - a section in small capitals, with its own look, or drawn outside the kit
-- a line with no icon for its kind, whatever shape draws it
+- a line with no icon for its kind, and only a known icon, check or portrait counts: a shape it has never seen is refused
 - a kit that does not match the orders, an order with no whole ruling, and a reason in the registry whose line is gone
 
 It runs first in `npm run build`, so a page off the picks cannot deploy, and in `laws/signedLook.test.ts` with pages planted against each pick.
@@ -34,12 +34,12 @@ It runs first in `npm run build`, so a page off the picks cannot deploy, and in 
 | | Count |
 | --- | --- |
 | Lines in the app | 804 |
-| Lead with an icon, a check or a portrait | 531 |
-| Settings and form fields | 72 |
-| Buttons and choices | 66 |
+| Lead with an icon, a check or a portrait | 502 |
+| Settings and form fields | 83 |
+| Buttons and choices | 78 |
 | Labels with a value | 67 |
-| Empty, loading and error lines | 48 |
-| Shared shapes the others are drawn with | 15 |
+| Empty, loading and error lines | 50 |
+| Shared shapes the others are drawn with | 19 |
 | Dave's own earlier word (Full Day, the day card, the Tracker's dot) | 5 |
 
 Five kinds of screen keep their own head: Full Day, writing screens, screens in use, pages other people see, error and admin screens.
@@ -52,6 +52,8 @@ Design Picks (Schedule, or Settings, System) says In the App beside each choice 
 
 - The count of 135 lines without an icon, reported 22 December, was too low: that check read one way of drawing a line. Read as code there were 246, then 32 more in other shapes. Most turned out to be buttons, labels and messages; the rest were his things, and the home day, Money accounts and Notes were among the ones it missed.
 - A note row carries the note icon now. His ruling of 31 October (no mark on a note row) was about the area's capsule and is older than D5 B; the capsule is still on the section head only.
+
+- The gate's first version waved through a line whose first part it did not recognise. A page planted before landing showed it. Turned round, it found 23 lines: Waiting mail and the Missed Reminders row had no icon and got one, the rest were buttons, messages and wrapped parts, now named.
 
 ## What the gate cannot see
 

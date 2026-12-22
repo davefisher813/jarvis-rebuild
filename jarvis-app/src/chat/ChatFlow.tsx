@@ -43,6 +43,7 @@ import ProposalCards from "./tools/ProposalCards";
 import { ChooseRows, DraftPreview, NextAction, TargetLine, type HoldVerdict } from "../core/picks";
 import { chipArea } from "../shared/CatChipLine";
 import { cardLines } from "./tools/proposals";
+import { cleanPaste, takePasted } from "./pastedWords";
 import { parkedDraft, parkDraft } from "./parkedDraft";
 import { subjectOf, type Proposal } from "./tools/proposals";
 import { asksForChange, looksLikeEdit, notDoneLine, screenClaims } from "./tools/turnWords";
@@ -605,6 +606,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     askedText.current = key;
     onAskTextConsumed?.();
     pendingAsk.current = askText;
+    pastedWords.current = takePasted();
     setDraft(askText);
 
   }, [askText, askTextNonce]);
@@ -1703,7 +1705,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Ask, Tell or Paste"}
           value={draft}
           onChange={(e) => { spokenBase.current = null; setDraft(e.target.value); }}
-          onPaste={(e) => { pastedWords.current = e.clipboardData.getData("text").replace(/\r\n?/g, "\n").trim() || null; }}
+          onPaste={(e) => { pastedWords.current = cleanPaste(e.clipboardData.getData("text")); }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
         />
         {/* BROWSER-F-12 (2026-09-05): disabled on an empty box, not just

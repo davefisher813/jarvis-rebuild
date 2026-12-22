@@ -50,10 +50,10 @@
 .quietHome .away button{background:transparent;color:var(--muted);border:0;text-decoration:underline;font-size:11px;padding:0}
 .quietHome .aispeek{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);border-top:1px solid var(--line);margin-top:var(--home-space-34);padding-top:var(--home-space-18);font-size:12px;line-height:1.5;color:var(--sub)}
 .quietHome .aispeek button{white-space:nowrap;background:none;border:0;color:var(--hg-link);font-size:12px}
-.quietHome .compose{height:54px;border:1px solid var(--line);border-radius:var(--r-home-talk);background:var(--card);display:flex;align-items:center;gap:var(--home-space-9);padding:var(--s-1h) var(--home-space-7) var(--s-1h) var(--home-space-17)}
-.quietHome .compose input{border:0;outline:0;background:transparent;min-width:0;width:100%;flex:1;color:var(--ink);font-size:13px}
-.quietHome .compose input::placeholder{color:var(--muted)}
-.quietHome .compose button{height:39px;width:39px;background:var(--accent);border:0;border-radius:50%;color:var(--accentText)}
+.quietHome .compose{min-height:54px;border:1px solid var(--line);border-radius:var(--r-home-talk);background:var(--card);display:flex;align-items:center;gap:var(--home-space-9);padding:var(--s-1h) var(--home-space-7) var(--s-1h) var(--home-space-17)}
+.quietHome .compose textarea{resize:none;font-family:inherit;line-height:1.4;padding:0;border:0;outline:0;background:transparent;min-width:0;width:100%;flex:1;color:var(--ink);font-size:13px}
+.quietHome .compose textarea::placeholder{color:var(--muted)}
+.quietHome .compose button{flex-shrink:0;height:39px;width:39px;background:var(--accent);border:0;border-radius:50%;color:var(--accentText)}
 
 .quietHome .viewport {max-width:430px;margin:auto;padding:calc(var(--s-3) + env(safe-area-inset-top)) var(--home-space-25) var(--home-space-30)}
 .quietHome .round,.quietHome .compose button {display:inline-grid;place-items:center}
@@ -67,7 +67,7 @@
 .quietHome .aispeek button {min-height:44px}
 .quietHome.inputbar {flex:none;z-index:3;padding:var(--s-2) var(--home-space-18) calc(var(--home-space-16) + env(safe-area-inset-bottom));margin:0}
 .quietHome .compose {max-width:394px;margin:auto}
-.quietHome .compose input {font-size:16px}
+.quietHome .compose textarea {font-size:16px}
 @media(max-width:420px) {
  .quietHome .viewport {padding-inline:var(--home-space-22)}
  .quietHome h1 {font-size:38px}

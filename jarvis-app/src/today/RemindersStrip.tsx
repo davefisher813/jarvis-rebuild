@@ -12,6 +12,7 @@ import { fmtTime } from "../schedule/calendar";
 import { catColor, catName } from "../shared/categories";
 import { titleCase } from "../shared/casing";
 import HeadMore from "../shared/HeadMore";
+import { KindGlyph, kindOf } from "../shared/anatomy";
 
 /** How close a reminder is when its moment has come: inside this many minutes of the clock. */
 const DUE_NOW_MIN = 10;
@@ -320,6 +321,7 @@ export default function RemindersStrip({
             {/* SAY WHAT IT IS AND WHAT THE TAP DOES (2026-10-01, live audit: "1
                 Missed" with a bare chevron gave no clear path to review it).
                 The count names the thing, and "Review" names the door. */}
+            <KindGlyph kind={kindOf("reminder")} />
             <span className="rem-missed-n">{`${missed.length} Missed ${missed.length === 1 ? "Reminder" : "Reminders"}`}</span>
             <span className="rem-missed-go">Review</span>
             <div className="chev" />

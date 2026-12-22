@@ -237,7 +237,7 @@ finishes first (the model's too), the card (`chat/capturePlan.ts`) names each th
 readings. The old card repeated his words and what was made was decided after he approved. One plain inbox task goes under his live free grant, with
 its five-a-grant limit, receipt and Undo; with no grant it asks, and nothing that carries more (an area, a repeat, a time, a person) is ever free.
 His own typed event, and his own move of one, save at once with a receipt and Undo ("Save Events Right Away", 2026-12-22;
-`savesRightAway`); pasted words, a guessed reading and every cancel still ask. The calendar card is locked: if the event changed or went while the card waited, approving changes nothing. The chat box is a textarea that keeps line breaks (Enter sends). Leaving Chat with a card up saves nothing and parks his words, and resumed words always ask, because whether they were pasted is no longer known.
+`savesRightAway`); pasted words, a guessed reading and every cancel still ask. The calendar card is locked: if the event changed or went while the card waited, approving changes nothing. The chat box and the home box are textareas that keep line breaks (Enter sends), and words pasted on Home stay marked as pasted in Chat (`chat/pastedWords.ts`), so they ask first. Leaving Chat with a card up saves nothing and parks his words, and resumed words always ask, because whether they were pasted is no longer known.
 An Undo of a move or a cancel is said in the thread.
 
 ## The speech box (Alfred's order on Dave's game plan, 2026-10-31; spec: JARVIS-The-Record, Oct 28, in Dave's Drive)
