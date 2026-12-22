@@ -388,7 +388,7 @@ export function agentWaiting(client: RpcClient, connectionId: string): Promise<C
 // all read this and nothing else. A database without it answers an error and each surface draws as it did before.
 export type SeatState = "holding" | "scheduled" | "away" | "gone_quiet" | "unreachable";
 export interface SeatLine { connection_id: string; name: string; seat: string; state: SeatState; occupied: boolean; available: boolean; unacknowledged?: number; next_due_at?: string | null; last_wait_at?: string | null }
-export type FlagKind = "unacknowledged" | "stalled" | "urgent_start_missed" | "uncertain_effect" | "urgent_unclaimed";
+export type FlagKind = "unacknowledged" | "stalled" | "urgent_start_missed" | "uncertain_effect" | "urgent_unclaimed" | "knock_no_answer";
 export interface AgentFlag {
   id: string; kind: FlagKind; subject: string; work_id: string | null; who: string | null; detail: string | null; raised_at: string;
   acknowledged_at: string | null; work_title?: string | null; action?: string | null; target?: string | null;

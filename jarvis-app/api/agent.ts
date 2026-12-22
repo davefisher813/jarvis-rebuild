@@ -22,6 +22,9 @@ import { encrypt } from "./_google";
 import { handleMcpRequest } from "../src/substrate/gateway/mcp";
 import { authorizationServerMetadata, describeRequest, exchange, issueCode, protectedResourceMetadata, register } from "../src/substrate/gateway/oauth";
 
+// THE KNOCK (0087): the scheduled worker behind this route, reached by header, with the clock's own secret and never an assistant's key.
+import { KNOCK_WORKER, runKnocks } from "./_knockWorker";
+
 const DOORS = ["mcp", "prm", "asm", "register", "token", "code", "describe"] as const;
 type Door = (typeof DOORS)[number];
 function doorOf(url: URL): Door | null {
@@ -71,6 +74,14 @@ export default async function handler(req: Request): Promise<Response> {
       return { data: null, error: { code: "network" } };
     }
   };
+
+  if (req.headers.get("x-jarvis-worker") === KNOCK_WORKER) {
+    if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const auth = req.headers.get("authorization") ?? "";
+    const out = await runKnocks(auth.startsWith("Bearer ") ? auth.slice(7) : "", { rpc, fetch, claudeToken: process.env.JARVIS_KNOCK_CLAUDE_TOKEN || "" });
+    console.log("[knock]", out.status, JSON.stringify(out.body));
+    return json(out.body, out.status);
+  }
 
   const deps = {
     rpc,

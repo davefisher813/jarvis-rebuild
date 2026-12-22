@@ -77,6 +77,10 @@ Room drops an older read and says Not Current by the message bar. `agent_flag` r
 refuses the whole channel. Record: `docs/catalog/AGENT-ONE-STATE.md`; proof: `tests/onestate.sh`.
 0086 (22 Dec, from the live run; applied live the same day, Alfred, and rerun live): an assistant's done needs proof (a readable artifact, a finished track, or an action settled with evidence); words
 are not proof. It wraps whatever checkpoint is live and replaces no 0077 function. Regenerate the compare query with `tests/live_compare.sh`. What passed live and what is only local: `docs/catalog/AGENT-LIVE-TESTS.md`.
+0087 (Dave, 2026-12-22, through Alfred: the wake system is ON): the knock. A message nobody on an assistant's connection confirms in 20 s starts that assistant's
+own on-call session (`api/_knockWorker.ts`, a branch of `api/agent.ts`; the clock is `ops/knock_cron.sql`). Two limits stand: a woken session has zero new
+authority and nothing a knock carries is Dave's approval; knocks are counted by root message (Dave 3, an assistant 1, 24 a day). An unclear answer is never
+asked again. Accepted is not arrived. Record: `docs/catalog/AGENT-KNOCK.md`; proof: `tests/knock.sh`. Dave the same night: the design picks are signed IN THE APP.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 

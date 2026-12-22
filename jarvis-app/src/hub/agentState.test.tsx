@@ -20,6 +20,11 @@ const flag = (o: Partial<AgentFlag>): AgentFlag => ({ id: "f", kind: "stalled", 
 const state = (o: Partial<RoomState> = {}): RoomState => ({ at: new Date().toISOString(), seats: [], flags: [], watchdog: { last_tick_at: null, overdue: false }, ...o });
 
 describe("the one state in words", () => {
+  it("says an assistant could not be woken, in his words", () => {
+    const st = { seats: [], flags: [flag({ id: "9", kind: "knock_no_answer", who: "Claude" })], watchdog: { overdue: false } } as never;
+    expect(flagLines(st)[0]).toMatchObject({ lines: ["Claude Could Not Be Woken", "A Message Is Waiting"], act: "ack" });
+  });
+
   it("here means a live wait; busy, unconfirmed and unreachable are different things", () => {
     const agents = [agent("a", "Dot"), agent("b", "Duet"), agent("c", "Alfred"), agent("d", "Claude"), agent("e", "Late One", { late: true })];
     const s = state({

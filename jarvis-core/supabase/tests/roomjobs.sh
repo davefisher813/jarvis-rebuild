@@ -19,7 +19,7 @@ CA=50000000-0000-0000-0000-00000000000a; CB=50000000-0000-0000-0000-00000000000b
 
 echo "-- the database: stub, every migration through 0081, fixtures, then 0082"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0082*|0083*|0084*|0085*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0082*|0083*|0084*|0085*|0087*|009*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 q -f "$here/../migrations/0082_room_jobs.sql" >/dev/null
 

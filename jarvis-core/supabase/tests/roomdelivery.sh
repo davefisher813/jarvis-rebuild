@@ -23,7 +23,7 @@ under() { if [ -n "$3" ] && [ "$3" -le "$2" ]; then echo "ok   $1 ($3 ms)"; else
 
 echo "-- the database: stub, every migration through 0082, fixtures, then 0083"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0083*|0084*|0085*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0083*|0084*|0085*|0087*|009*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 A=00000000-0000-0000-0000-00000000000a
 q -c "update auth.users set raw_app_meta_data = raw_app_meta_data || '{\"ai_allowed\":true}' where id = '$A'" >/dev/null
