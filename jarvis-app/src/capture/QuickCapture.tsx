@@ -1,3 +1,4 @@
+import { KindGlyph, kindOf } from "../shared/anatomy";
 import {spokenWorkout,describeRows} from "../gym/spokenWorkout";
 import { createPortal } from "react-dom";
 import { useState, useRef, useEffect, useMemo, useDeferredValue, type ReactNode } from "react";
@@ -769,6 +770,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
                       {/* The whole row is the door (Redo), as on every row with a control. */}
                       <div className="row" role="button" tabIndex={0} onClick={() => void onRedo(s)}
                         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void onRedo(s); } }}>
+                        <KindGlyph kind={kindOf(s.kind)} />
                         <div className="row-stack">
                           <div className="conn-name">{s.title}</div>
                           <div className="facts"><span className="fact">Removed</span></div>
@@ -790,6 +792,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
                     {/* C-49: a fact's receipt opens the strand to correct it. */}
                     <div className="row" role={s.kind === "fact" && onOpen ? "button" : undefined} tabIndex={s.kind === "fact" && onOpen ? 0 : undefined}
                       onClick={s.kind === "fact" && onOpen ? () => { onOpen("fact", s.id); onClose(); } : undefined}>
+                      <KindGlyph kind={kindOf(s.kind)} />
                       <div className="row-stack">
                         <div className="conn-name">{s.title}</div>
                         {/* A read with nothing past what the chips below say
@@ -881,6 +884,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
                       // yet) leaves the row exactly as inert as it was.
                       onClick={onOpen ? () => { onOpen(r.kind, r.id); onClose(); } : undefined}
                     >
+                      <KindGlyph kind={kindOf(r.kind)} />
                       <div className="row-stack">
                         <div className="conn-name truncate">{r.title}</div>
                         {/* The kind is the row's one grey. When it was

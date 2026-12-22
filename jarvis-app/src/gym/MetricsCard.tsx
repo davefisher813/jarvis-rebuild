@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -175,6 +176,7 @@ export function AddMetricSheet({ defs, onEnablePreset, onToggleHidden, onCreateC
                 return (
                   // The row flips its switch; off only hides, never deletes (Dave 2026-09-15: "I want all rows clickable").
                   <div className="row" key={p.key} onClick={() => (d ? onToggleHidden(d) : onEnablePreset(p))}>
+                    <KindGlyph kind="health" />
                     <div className="row-grow"><div className="conn-name">{p.name}</div><div className="conn-meta">{METRIC_TYPE_LABEL[p.type]}</div></div>
                     <div className={"switch" + (on ? "" : " off")} role="switch" aria-checked={on} tabIndex={0}
                       onClick={own(() => (d ? onToggleHidden(d) : onEnablePreset(p)))}
@@ -191,6 +193,7 @@ export function AddMetricSheet({ defs, onEnablePreset, onToggleHidden, onCreateC
                 {custom.map((d) => (
                   // Same row, same switch, same hide-never-delete.
                   <div className="row" key={d.id} onClick={() => onToggleHidden(d)}>
+                    <KindGlyph kind="health" />
                     <div className="row-grow"><div className="conn-name">{d.data.name}</div><div className="conn-meta">{METRIC_TYPE_LABEL[d.data.type]}</div></div>
                     <div className={"switch" + (d.data.hidden ? " off" : "")} role="switch" aria-checked={!d.data.hidden} tabIndex={0}
                       onClick={own(() => onToggleHidden(d))} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onToggleHidden(d); }} />

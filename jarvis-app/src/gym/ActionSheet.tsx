@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -145,6 +146,7 @@ export function PickSheet({ title, items, multi, initial, allowEmpty, minPick, c
           <div className="sheet-list"><div className="list-flat">
             {shown.map((it) => (
               <div className="row" role="button" tabIndex={0} key={it.id} onClick={() => toggle(it.id)}>
+            <KindGlyph kind="gym" />
                 <div className="row-grow">
                   <div className="conn-name truncate">{it.label}</div>
                   {it.sub && <div className="conn-meta">{it.sub}</div>}

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNotes, useFileStore, useTasks, useOptionalGym, useStore, useMoney, useLedger, usePeople, useGoals, useProjects } from "../../data/NotesProvider";
@@ -622,7 +623,7 @@ export default function PageScreen({ noteId, backLabel = "Notes", onBack, onOpen
             {[...page.originals!].reverse().map((o) => {
               const iso = new Date(o.at).toISOString().slice(0, 10);
               return (
-                <Row key={o.at} label={<U>{o.name}</U>} chev
+                <Row key={o.at} lead={<KindGlyph kind="file" />} label={<U>{o.name}</U>} chev
                   onClick={() => (!o.used && (page.kind === "team" || (def && def.view !== "scoreboard" && def.view !== "standings")) ? void bringIn(o) : setSheet({ k: "original", o }))}
                   meta={<><span className="fact date">{monthDay(iso)}</span>{!o.used && <span className="fact warn">Not Brought In Yet</span>}</>} />
               );

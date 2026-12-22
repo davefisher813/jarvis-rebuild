@@ -5,6 +5,7 @@
 // the export file; the read receipt is written by the function. Cancel
 // shares nothing. Paste what came back imports proposals into Mentioned.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import { showToast } from "../shared/toast";
@@ -154,7 +155,7 @@ export default function ContextPreview({ client, connection, projectId, projectT
 
       <div className="sh2 sh2-quiet"><span className="t">What Would Be Shared</span></div>
       <div className="pad-x"><div className="card list-card-ruled">
-        <div className="row"><div className="row-grow"><div className="conn-name">{projectTitle}</div><HubFacts facts={[!restates(preview?.purpose, projectTitle) && { text: preview!.purpose }]} /></div></div>
+        <div className="row"><KindGlyph kind="project" /><div className="row-grow"><div className="conn-name">{projectTitle}</div><HubFacts facts={[!restates(preview?.purpose, projectTitle) && { text: preview!.purpose }]} /></div></div>
         {preview && (
           <>
             <div className="row"><div className="row-grow"><div className="conn-name">{recordsLine(preview.record_count)}</div><HubFacts facts={recordsFacts(preview.content_bytes)} /></div></div>

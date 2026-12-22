@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { createPortal } from "react-dom";
 import { useState } from "react";
 import type { Person } from "./types";
@@ -102,6 +103,7 @@ export default function CallPrepSheet({
         <div className="grp"><div className="eyebrow">Call Prep</div></div>
         <div className="pad-x sheet-form">
           <div className="row">
+            <KindGlyph kind="person" />
             <div className="row-stack">
               <div className="conn-name">{name}</div>
               {lastCalled && <div className="conn-meta">{lineCase("You called " + lastCalled)}</div>}
@@ -120,7 +122,7 @@ export default function CallPrepSheet({
             <div className="row"><div className="row-stack"><div className="eyebrow">Notes</div><div className="conn-meta">{notes}</div></div></div>
           )}
           {linkedNotes.length > 0 && (
-            <div className="row"><div className="row-stack">
+            <div className="row"><KindGlyph kind="note" /><div className="row-stack">
               <div className="eyebrow">Linked Notes</div>
               {/* One line, the way every section above says its value: three
                   stacked lines were three greys under one kicker (§AK). */}

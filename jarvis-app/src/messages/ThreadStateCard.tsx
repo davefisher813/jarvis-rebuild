@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useState } from "react";
 import { THREAD_STATE_LABEL, type Brief } from "./brief";
 import EvidenceChip from "./EvidenceChip";
@@ -110,6 +111,7 @@ export default function ThreadStateCard({
           opens the capture sheet rather than filing it. */}
       {brief?.decision && onRemember && (
         <div className="row msg-stands-act" {...rowDoor(() => { haptics.selection(); onRemember(brief.decision!); })}>
+          <KindGlyph kind="decision" />
           <div className="row-grow">
             <div className="conn-name">Worth Remembering?</div>
             <div className="conn-meta">{brief.decision}</div>

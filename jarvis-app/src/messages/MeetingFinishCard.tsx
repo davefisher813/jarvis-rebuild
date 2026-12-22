@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ScheduleService } from "../schedule/ScheduleService";
 import type { EventDraft } from "../schedule/screens/EventSheet";
@@ -284,6 +285,7 @@ export default function MeetingFinishCard({
             : null;
           return (
             <div className="row msg-stands-act" key={c.id} {...(door ? rowDoor(() => { haptics.selection(); door(); }) : {})}>
+              <KindGlyph kind="event" />
               <div className="row-grow">
                 <div className="conn-name">{titleCase(c.title)}</div>
                 <Facts facts={factsFor(o)} />

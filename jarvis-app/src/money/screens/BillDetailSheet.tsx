@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { useEffect, useState } from "react";
 import { FormSheet, Group, Row, Note, DeleteRow } from "../../shared/FormSheet";
 import Provenance from "../../shared/ProvenanceLine";
@@ -124,7 +125,7 @@ export default function BillDetailSheet({ bill, today, onClose, onEdit, onMarkPa
             the word "to" in the grey, the values in white). Each change is
             now ONE white fact, so who did it is the row's only grey. */}
         {history.map((h, i) => (
-          <Row key={i} label={h.what} meta={<><span className="fact">{h.who}</span>{h.when && <span className="fact date">{h.when}</span>}</>}>
+          <Row key={i} lead={<KindGlyph kind="money" />} label={h.what} meta={<><span className="fact">{h.who}</span>{h.when && <span className="fact date">{h.when}</span>}</>}>
             {h.changes.length > 0 && (
               <div className="bill-changes">
                 {h.changes.map((c) => (

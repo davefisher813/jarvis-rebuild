@@ -1,3 +1,4 @@
+import { KindGlyph, RowMark } from "../../shared/anatomy";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PageHeader from "../../shared/PageHeader";
 import { useOptionalLedger, useTracker } from "../../data/NotesProvider";
@@ -397,6 +398,7 @@ function Dashboard({ month, onMonth, txs, receipts, data, onSaved }: {
           <div className="pad-x"><div className="card list-card-ruled">
             {merchants.map(([name, cents]) => (
               <div className="row" key={name}>
+                <KindGlyph kind="money" />
                 {/* A merchant's name wraps to a second line before it truncates (Dave 2026-09-26; the row has the room). */}
                 <div className="row-grow"><div className="conn-name truncate">{titleCase(name)}</div></div>
                 <div className="mt-amt">{fmtCents(cents)}</div>
@@ -1049,6 +1051,7 @@ function Subscriptions({ data, onSaved }: { data: TrackerData; onSaved: () => Pr
                 { label: "Delete", destructive: true, onPick: () => void removeOne(s) },
               ]}
               onOpen={() => setSheet(s)}>
+              <RowMark kind="money" />
               <div className="task-title">
                 <span className="task-name">{titleCase(s.data.merchantName)}</span>
                 {/* A cancelled one says so in the quiet grey chip, a fill and

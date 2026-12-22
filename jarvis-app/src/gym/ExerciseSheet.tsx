@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { NAME_FIELD } from "../shared/nameField";
 import { lineCase, liftTitle } from "../shared/casing";
 import { minutesLabel } from "../shared/duration";
@@ -424,6 +425,7 @@ export default function ExerciseSheet({ mode, initial, library, history, onSave,
               <div className="row xs-row" role="button" tabIndex={0} key={s.key}
                 onMouseDown={() => pickSuggestion(s)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickSuggestion(s); } }}>
+                <KindGlyph kind="gym" />
                 <div className="row-grow">
                   <div className="conn-name truncate">{s.name}</div>
                   <div className="conn-meta">{MEASURE_LABEL[s.kind]}</div>

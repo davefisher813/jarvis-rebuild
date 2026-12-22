@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useEffect, useRef, useState } from "react";
 import { onPressKey } from "../../shared/pressable";
@@ -341,6 +342,7 @@ export default function ScheduleUploadFlow({
               <div className="row" key={r.key} role="button" tabIndex={0} aria-label={"Fix " + r.title}
                 onClick={() => setFixIdx(i)}
                 onKeyDown={(e) => { if (e.target === e.currentTarget) onPressKey(() => setFixIdx(i))(e); }}>
+                <KindGlyph kind="event" />
                 <div className="row-grow">
                   <div className={"conn-name truncate" + (r.skip ? " upload-row-skipped" : "")}>{titleCase(r.title)}</div>
                   {/* This screen exists to check the times it read, so every

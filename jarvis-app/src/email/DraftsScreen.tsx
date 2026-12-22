@@ -89,8 +89,9 @@ export default function DraftsScreen({ client, userId, offline, onBack, onCompos
       )}
       {nothing && <EmptyState copy={EMPTY_DRAFTS} onAction={onCompose} />}
       {lists && (drafts.length > 0 || local.length > 0) && (
+        <>
+        <div className="sh2 sh2-quiet"><span className="t">{DRAFTS_TITLE}</span></div>
         <div className="pad-x">
-          <div className="eyebrow email-eyebrow">{DRAFTS_TITLE}</div>
           <div className="card list-card-ruled">
             {local.map((l) => (
               <div className="row" key={l.key} {...rowDoor(() => onOpenLocal(l))}>
@@ -117,10 +118,12 @@ export default function DraftsScreen({ client, userId, offline, onBack, onCompos
             })}
           </div>
         </div>
+        </>
       )}
       {lists && sent.length > 0 && (
+        <>
+        <div className="sh2 sh2-quiet"><span className="t">{SENT_FOLDER}</span></div>
         <div className="pad-x">
-          <div className="eyebrow email-eyebrow">{SENT_FOLDER}</div>
           <div className="card list-card-ruled">
             {sent.map((d) => (
               <div className="row" key={d.id} {...rowDoor(() => onOpenSent(d))}>
@@ -133,6 +136,7 @@ export default function DraftsScreen({ client, userId, offline, onBack, onCompos
             ))}
           </div>
         </div>
+        </>
       )}
       {lists && !nothing && <div className="pad-x"><ListFloor /></div>}
       <div className="screen-foot" />

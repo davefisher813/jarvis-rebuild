@@ -1,3 +1,4 @@
+import { KindGlyph, kindOf } from "../shared/anatomy";
 import { understand, exactTask } from "./understand";
 import { undoRecord } from "./record";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -205,7 +206,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   // f · Returning to drafts, C, Draft preview (Dave's final picks, 2026-12-18): "Show 2 lines of text and one Resume action. Open the
   // full editor on tap." Unsent words are parked on this device for this person; coming back shows them as a preview, never sends them.
   const [parked, setParked] = useState<string | null>(() => parkedDraft(owner));
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => { if (draft.trim()) parkDraft(owner, draft); else if (parked === null) parkDraft(owner, null); }, [draft, owner, parked]);
   // THE SPEECH BOX (2026-10-27): Speak records, the server writes the words down, and they land in THIS box as a draft. Nothing is sent
   // by speaking; Send is the person's own tap (Logging Standard rule 10).
@@ -213,7 +214,13 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   const dictation = useDictation({ onText: (words, final) => setDraft((cur) => spokenInto(spokenBase, cur, words, final)) });
   const [approval, setApproval] = useState<{ title: string; preview: string; answer: (accept: boolean) => void } | null>(null);
   const approvalStop = useRef<(() => void) | null>(null);
-  useEffect(() => () => { approvalStop.current?.(); }, [owner]);
+  // A card still waiting when he leaves Chat saves nothing, and his words go back where unsent words wait (22 December 2026: the card was
+  // simply gone). Unsent words he had already started are never written over.
+  const sending = useRef<string | null>(null);
+  useEffect(() => () => {
+    if (approvalStop.current && sending.current && !parkedDraft(owner)) parkDraft(owner, sending.current);
+    approvalStop.current?.();
+  }, [owner]);
   const askFirst = (title: string, preview: string) => new Promise<boolean>(resolve => {
     approvalStop.current?.();
     let ended = false;
@@ -726,6 +733,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     if (!text || busy) return;
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;
+    sending.current = text;
     setBusy(true);
     setRetryText(null);
     setUnread(null);
@@ -873,7 +881,10 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
                 if (!await asShown(ev.id, was, ref)) return;
                 await schedule.deleteEvent(ev.id);
                 await say("jarvis", lineCase(`Cancelled ${was.title}`), { kind: "action" });
-                showToast({ message: lineCase(`Cancelled ${was.title}`), actionLabel: "Undo", onAction: () => { void schedule.recreateFrom(was, ev.id); } });
+                showToast({ message: lineCase(`Cancelled ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
+                  const back = await attemptWrite(async () => { if (!await schedule.recreateFrom(was, ev.id)) throw new Error("not restored"); });
+                  if (back) await say("jarvis", lineCase(`Undone, ${was.title} Is Back`), { kind: "records", refs: ref });
+                })(); } });
                 return;
               }
               const to = landing(was, evChange.when, today);
@@ -894,9 +905,14 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
               }
               await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`), { kind: "action", refs: ref });
               showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
-                if (to.date !== was.date) await schedule.moveDay(ev.id, was.date);
-                if (to.start !== was.start) await schedule.editTime(ev.id, was.start);
-                if (was.end && to.end !== was.end) await schedule.editEnd(ev.id, was.end);
+                const back = await attemptWrite(async () => {
+                  const ok = (to.date === was.date || await schedule.moveDay(ev.id, was.date))
+                    && (to.start === was.start || await schedule.editTime(ev.id, was.start))
+                    && (!was.end || to.end === was.end || await schedule.editEnd(ev.id, was.end));
+                  if (!ok) throw new Error("not restored");
+                });
+                // The thread says so too: the receipt above it still reads Moved (22 December 2026).
+                if (back) await say("jarvis", lineCase(`Undone, ${was.title} Is Back to ${slotWords(was)}`), { kind: "records", refs: ref });
               })(); } });
               return;
             }
@@ -1432,6 +1448,8 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   };
 
   const [contextRows,setContextRows]=useState<{id:string;kind:string;label:string;date:string;done?:boolean;rule?:boolean}[]>([]);
+  // The box grows with what is in it, up to about six lines.
+  useEffect(() => { const b = inputRef.current; if (!b) return; b.style.height = "auto"; if (b.scrollHeight > b.clientHeight) b.style.height = `${Math.min(b.scrollHeight + 2, 160)}px`; }, [draft]);
   const query=(draft||parked||"").trim().toLowerCase();
   useEffect(()=>{
     if(!query||!onOpen)return;
@@ -1606,7 +1624,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         {parked && !draft && lastDone && <div>Completed · {lastDone.label}</div>}
         {parked && !draft && nextOpen && <div>Next · {nextOpen.label}</div>}
         {parked && !draft && <DraftPreview text={parked}
-          onResume={() => { setDraft(parked); setParked(null); requestAnimationFrame(() => inputRef.current?.focus()); }}
+          onResume={() => { /* Whether they were pasted is not known any more, so what they save is shown first. */ pastedWords.current = parked.trim(); setDraft(parked); setParked(null); requestAnimationFrame(() => inputRef.current?.focus()); }}
           onDiscard={() => { setParked(null); parkDraft(owner, null); }} />}
         <div ref={endRef} />
       </div>
@@ -1645,8 +1663,8 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         <p>{todayISO()} · {contextRows[0]?.label}</p>
         {nextOpen && <p>Next · {nextOpen.label}</p>}
         {contextRows.slice(0,contextRows.filter(r=>r.kind==="decision").length>=2?2:3).map(r=>
-          <button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}>{r.rule?"Direct Rule · ":""}{r.date} · {r.label}</button>)}
-        {contextRows.length>2&&<details><summary>All Sources</summary>{contextRows.map(r=><button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}>{r.date} · {r.label}</button>)}</details>}
+          <button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.rule?"Direct Rule · ":""}{r.date} · {r.label}</button>)}
+        {contextRows.length>2&&<details><summary>All Sources</summary>{contextRows.map(r=><button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.date} · {r.label}</button>)}</details>}
         {contextRows.filter(r=>r.kind==="decision").length>=2&&<><p>Existing decisions stay in place until you change them.</p><button className="chip" onClick={()=>inputRef.current?.focus()}>Answer</button></>}
       </details>}
       {showExamples && !draft && !parked && msgs.length > 0 && (
@@ -1676,15 +1694,17 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             onClick={() => { haptics.selection(); if (dictation.status === "listening") dictation.stop(); else dictation.start(); }}
           >{MIC}</button>
         )}
-        <input
+        <textarea
           ref={inputRef}
-          className="input"
+          rows={1}
+          enterKeyHint="send"
+          className="input chat-box"
           onFocus={()=>setShowExamples(true)}
           placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Ask, Tell or Paste"}
           value={draft}
           onChange={(e) => { spokenBase.current = null; setDraft(e.target.value); }}
-          onPaste={(e) => { pastedWords.current = e.clipboardData.getData("text").replace(/[\r\n]+/g, "").trim() || null; }}
-          onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
+          onPaste={(e) => { pastedWords.current = e.clipboardData.getData("text").replace(/\r\n?/g, "\n").trim() || null; }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
         />
         {/* BROWSER-F-12 (2026-09-05): disabled on an empty box, not just
             inert. send() has always returned early on blank text, but the

@@ -93,7 +93,8 @@ changes an AI makes.
 name large and one sentence (`PageHero`, `PageHeader`'s required `lead`), names sections in large plain words, and lists things as plain lines
 with a small kind icon, on the page and not in a box. They supersede the tinted header, the boxed list and the bold row name on a page. The gate is
 `laws/signedLook.test.ts`; a screen off the system is named with a reason in `core/exceptions.ts` (`SETTLED` is Dave's word, `NOT_MOVED` is debt) or
-the build fails. A new page writes its own true sentence. Design Picks is on the Schedule page as well as in System. Text below that calls D3 to D5 open is history.
+the build fails. The orders live in `core/orders.ts` (his rulings, by id) and the kit reads its look from them; the gate is `tools/catalog-gate.mjs`, run first by `npm run build`; every line of his
+things leads with `KindGlyph` or `RowMark`, note rows and the home day included, and a line that is no thing is named one by one in `NOT_A_THING`. State: `docs/catalog/CATALOG-STATE.md`. A new page writes its own true sentence. Design Picks is on the Schedule page as well as in System. Text below that calls D3 to D5 open is history.
 
 "Do NOT lock in HAiGEN's current design ... Enforcing it now would freeze the wrong thing." The system is designed first and Dave
 signs it: `docs/catalog/HAiGEN-DESIGN-SYSTEM.md` (every page placed, seventeen decisions: F1 to F7 the form, D3 to D12 inside a place; F7 is the agents' conversation, the Room, as a place with a toggle on the main screen, Dave 2026-12-21) and its sign-off page, the artifact
@@ -236,8 +237,8 @@ finishes first (the model's too), the card (`chat/capturePlan.ts`) names each th
 readings. The old card repeated his words and what was made was decided after he approved. One plain inbox task goes under his live free grant, with
 its five-a-grant limit, receipt and Undo; with no grant it asks, and nothing that carries more (an area, a repeat, a time, a person) is ever free.
 His own typed event, and his own move of one, save at once with a receipt and Undo ("Save Events Right Away", 2026-12-22;
-`savesRightAway`); pasted words, a guessed reading and every cancel still ask. The calendar card is locked: if the event changed or went while the card waited, approving changes nothing. Still open: the calendar card is
-lost when he leaves Chat, and the chat box is one line, so a pasted list loses its line breaks.
+`savesRightAway`); pasted words, a guessed reading and every cancel still ask. The calendar card is locked: if the event changed or went while the card waited, approving changes nothing. The chat box is a textarea that keeps line breaks (Enter sends). Leaving Chat with a card up saves nothing and parks his words, and resumed words always ask, because whether they were pasted is no longer known.
+An Undo of a move or a cancel is said in the thread.
 
 ## The speech box (Alfred's order on Dave's game plan, 2026-10-31; spec: JARVIS-The-Record, Oct 28, in Dave's Drive)
 

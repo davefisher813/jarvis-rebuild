@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { liftTitle } from "../shared/casing";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -102,6 +103,7 @@ export default function LibraryPickSheet({
       <div className="row" role="button" tabIndex={0} key={entry.key}
         aria-pressed={multi ? isPicked(entry.key) : undefined}
         onClick={() => (multi ? toggle(entry) : onPick(resolve([entry])[0]!))}>
+        <KindGlyph kind="gym" />
         <div className="row-grow">
           <div className="conn-name truncate">{liftTitle(entry.name)}</div>
           {/* ONLY WHEN IT IS NEWS (2026-09-16, the polish handoff: "drop

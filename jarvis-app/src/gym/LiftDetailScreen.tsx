@@ -301,8 +301,8 @@ export default function LiftDetailScreen({
             </div>
           </div></div>
 
+          <div className="sh2 sh2-quiet"><span className="t">Progress</span></div>
           <div className="pad-x"><div className="card pad lift-progress">
-            <div className="eyebrow">Progress</div>
             {sessions.length < 2 ? (
               // A line needs two points; until then the card says when the chart starts.
               <div className="facts"><span className="fact">Trend Starts at Workout 2</span></div>
@@ -354,8 +354,8 @@ export default function LiftDetailScreen({
             )}
           </div></div>
 
+          <div className="sh2 sh2-quiet"><span className="t">Weekly Work</span></div>
           <div className="pad-x"><div className="card pad">
-            <div className="eyebrow">Weekly Work</div>
             <Bars vals={setBars} now />
             <div className="lift-bar-labels" aria-hidden="true">
               {setBars.map((_, i) => <span key={i}>{i === setBars.length - 1 ? "Now" : `W${i + 1}`}</span>)}
@@ -384,6 +384,7 @@ export default function LiftDetailScreen({
               return (
                 <div className="row" role="button" tabIndex={0} aria-label="Edit Goal" onClick={onSetGoal}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSetGoal(); } }}>
+                  <KindGlyph kind="goal" />
                   <div className="row-grow">
                     <div className="conn-name">{goal.data.title}</div>
                     {wr
@@ -399,15 +400,18 @@ export default function LiftDetailScreen({
             })() : (
               // §7: the action is the row, and the type is picked inside the sheet it opens.
               <div className="row" role="button" tabIndex={0} onClick={onSetGoal}>
+                <KindGlyph kind="goal" />
                 <div className="row-grow"><div className="conn-name">Set Goal</div></div>
                 {CHEV}
               </div>
             )}
             <div className="row">
+              <KindGlyph kind="gym" />
               <div className="row-grow"><div className="conn-name">Milestone</div><div className="facts"><span className="fact">First Workout</span><span className="fact date">{shortDate(sessions[0]!.date)}</span></div></div>
             </div>
             {best && bestShown && (
               <div className="row">
+                <KindGlyph kind="gym" />
                 <div className="row-grow">
                   <div className="conn-name">Milestone{celebrate && <span className="se-pr">PR</span>}</div>
                   <div className="facts"><span className="fact">{setLine(bestShown)}</span><span className="fact date">{shortDate(best.date)}</span></div>
@@ -432,6 +436,7 @@ export default function LiftDetailScreen({
                 {lane && (
                   // The row opens the logs, same as its pill (Dave 2026-09-15: "I want all rows clickable").
                   <div className="row" {...(onOpenLogs ? rowDoor(onOpenLogs) : {})}>
+                    <KindGlyph kind="insight" />
                     <div className="row-grow">
                       {/* One grey line, not two (§AK): an empty lane says so
                           in the caption itself. */}
@@ -459,6 +464,7 @@ export default function LiftDetailScreen({
               {/* Plain card (2026-10-16): amber means warm-up on a workout screen, and the stalled value is a number with no state. */}
               <div className="pad-x"><div className="card list-card-ruled">
                 <div className="row">
+                  <KindGlyph kind="insight" />
                   <div className="row-grow">
                     <div className="conn-name">{lineCase(`${plateau.flatSessions} workouts with no new best`)}</div>
                     {/* §AM (2026-09-26): three facts, the separator drawn by
@@ -590,6 +596,7 @@ export default function LiftDetailScreen({
                   <>
                     {contribOpen && contributions.map((v, i) => (
                       <div className="row" key={v.name + v.date + i}>
+                        <KindGlyph kind="gym" />
                         <div className="row-grow">
                           <div className="conn-name">{v.name}</div>
                           {/* §AM (2026-09-26), the same reading the Brain
@@ -643,7 +650,7 @@ export default function LiftDetailScreen({
                   </div></div>
                 )}
                 {note && (
-                  <div className="row"><div className="row-grow">
+                  <div className="row"><KindGlyph kind="note" /><div className="row-grow">
                     <div className="conn-name">Note</div>
                     <div className="conn-meta">{note}</div>
                   </div></div>

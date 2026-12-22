@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useMemo, useState, type ReactNode } from "react";
 import { Head, Card, Row, Foot, Menu } from "../../settings/kit";
@@ -117,7 +118,7 @@ function FirstImport({ page, body, map, columns, reported, notes, onApply }: {
           <Head label="Check These" count={unsure.length} />
           <Card>
             {unsure.map((u) => (
-              <Row key={u.index + u.key} label={<U>{recordName(page, u.r) || `Row ${u.index + 2}`}</U>} onClick={() => setFixing({ index: u.index, key: u.key })} chev
+              <Row key={u.index + u.key} lead={<KindGlyph kind="note" />} label={<U>{recordName(page, u.r) || `Row ${u.index + 2}`}</U>} onClick={() => setFixing({ index: u.index, key: u.key })} chev
                 meta={<><span className="fact warn">{u.why}</span>{(u.r.v[u.key] ?? "") && <span className="fact"><U>{u.r.v[u.key]}</U></span>}</>} />
             ))}
           </Card>
@@ -129,7 +130,7 @@ function FirstImport({ page, body, map, columns, reported, notes, onApply }: {
           {records.slice(0, MAX_PREVIEW).map((r, i) => {
             const num = (r.v.number ?? "").trim();
             const pos = (r.v.position ?? "").trim();
-            return <Row key={i} label={<U>{recordName(page, r) || `Row ${i + 2}`}</U>}
+            return <Row key={i} lead={<KindGlyph kind="note" />} label={<U>{recordName(page, r) || `Row ${i + 2}`}</U>}
               meta={num || pos ? <>{num && <span className="fact"><b><U>#{num}</U></b></span>}{pos && <span className="fact"><U>{pos}</U></span>}</> : undefined} />;
           })}
         </Card>

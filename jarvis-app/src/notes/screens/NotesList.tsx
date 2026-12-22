@@ -1,3 +1,4 @@
+import { RowMark } from "../../shared/anatomy";
 import { Fragment, useState, type ReactNode, useEffect } from "react";
 import PageHeader, { BarAction, BarText } from "../../shared/PageHeader";
 import LifeHeader, { OptionsButton, type HeaderView } from "../../shared/LifeHeader";
@@ -465,7 +466,7 @@ export default function NotesList({
               onClick={(e) => { e.stopPropagation(); sel.toggle(n.id); }}
             >{picked && <Check className="ic" />}</button>
           </div>
-        ) : null}
+        ) : <RowMark kind="note" />}
         <div className="task-title">
           {/* HIS TITLE, SHOWN IN TITLE CASE (Dave 2026-09-26, the pass-off:
               typed titles are shown in Title Case everywhere and stored
@@ -482,7 +483,7 @@ export default function NotesList({
               nothing after it. It gives up whole words to fit (WordFit). Tags and what HAiGEN found are not on the row. */}
           {/* ONE ROW GRAMMAR ON EVERY ROW (Dave 2026-10-18, Notes screen order item 5): a note with nothing written says so in
               the preview's slot, so the rhythm never breaks. */}
-          {/* NO MARK ON THE ROW (Punch 12, Dave 2026-10-31: the capsule once per area, on the head, "is the whole point").
+          {/* NO AREA MARK ON THE ROW (its kind icon leads it since D5 B, signed 22 December 2026) (Punch 12, Dave 2026-10-31: the capsule once per area, on the head, "is the whole point").
               The chip that led this line is gone; the section's head names the area once. Line two is the preview alone. */}
           <div className="r-k note-sub">
             {second

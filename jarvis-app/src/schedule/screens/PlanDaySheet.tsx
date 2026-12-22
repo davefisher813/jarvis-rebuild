@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import type { EventItem } from "../types";
@@ -693,6 +694,7 @@ export default function PlanDaySheet({
           {(ranges.focus.length > 0 || ranges.hard.length > 0 || ranges.soft.length > 0) && (
             <div className="card">
               <div className="row" role="button" tabIndex={0} onClick={() => setExpandRoutine((v) => !v)}>
+                <KindGlyph kind="event" />
                 <div className="row-stack">
                   <div className="conn-name">
                     {ranges.focus[0]
@@ -726,18 +728,21 @@ export default function PlanDaySheet({
                 <>
                   {ranges.focus.map((b) => (
                     <div className="row" key={"f" + b.s}>
+                      <KindGlyph kind="event" />
                       <div className="row-stack"><div className="conn-name">{b.label}</div><div className="facts"><span className="fact st">Focus</span></div></div>
                       <span className="urgency urgency-muted">{label(fromMin(b.s))}–{label(fromMin(b.e))}</span>
                     </div>
                   ))}
                   {ranges.hard.map((b) => (
                     <div className="row" key={"h" + b.s}>
+                      <KindGlyph kind="event" />
                       <div className="row-stack"><div className="conn-name">{b.label}</div><div className="facts"><span className="fact st">Protected</span></div></div>
                       <span className="urgency urgency-muted">{label(fromMin(b.s))}–{label(fromMin(b.e))}</span>
                     </div>
                   ))}
                   {ranges.soft.map((b) => (
                     <div className="row" key={"s" + b.s}>
+                      <KindGlyph kind="event" />
                       <div className="row-stack"><div className="conn-name">{b.label}</div><div className="facts"><span className="fact st">Flexible</span></div></div>
                       <span className="urgency urgency-muted">{label(fromMin(b.s))}–{label(fromMin(b.e))}</span>
                     </div>

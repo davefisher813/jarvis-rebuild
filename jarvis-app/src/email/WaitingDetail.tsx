@@ -7,6 +7,7 @@
 // Follow-Up, which opens the composer to a real address from the thread or
 // asks which one, never a guess. Every write is one record and one receipt.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import RowActionSheet from "../shared/RowActionSheet";
@@ -161,14 +162,14 @@ export default function WaitingDetail({ client, item, own, today, zone, offline,
         </div></div>
       )}
 
+      <div className="sh2 sh2-quiet"><span className="t">{TRACKED_FROM}</span></div>
       <div className="pad-x"><div className="card list-card-ruled">
-        <div className="eyebrow email-eyebrow">{TRACKED_FROM}</div>
         {evidence && <div className="email-quote">{evidence.excerpt}</div>}
         {unavailable && <div className="email-note quiet" data-source="unavailable"><span>{ORIGINAL_UNAVAILABLE}</span></div>}
         {evidence?.availability === "deleted" && <div className="email-note quiet"><span>{SOURCE_DELETED}</span></div>}
         {evidence?.availability === "disconnected" && <div className="email-note quiet"><span>{SOURCE_DISCONNECTED}</span></div>}
-        {source && !source.deleted && <div className="row" {...rowDoor(() => onOpenMessage(source.id))}><div className="row-grow"><div className="conn-name">{SOURCE_MESSAGE}</div></div><div className="chev"></div></div>}
-        {d.threadId && d.account && <div className="row" {...rowDoor(() => openExternal(link.href))}><div className="row-grow"><div className="conn-name">{link.exact ? OPEN_GMAIL_EXACT : OPEN_GMAIL_GENERIC}</div></div><div className="chev"></div></div>}
+        {source && !source.deleted && <div className="row" {...rowDoor(() => onOpenMessage(source.id))}><KindGlyph kind="mail" /><div className="row-grow"><div className="conn-name">{SOURCE_MESSAGE}</div></div><div className="chev"></div></div>}
+        {d.threadId && d.account && <div className="row" {...rowDoor(() => openExternal(link.href))}><KindGlyph kind="mail" /><div className="row-grow"><div className="conn-name">{link.exact ? OPEN_GMAIL_EXACT : OPEN_GMAIL_GENERIC}</div></div><div className="chev"></div></div>}
       </div></div>
 
       {d.status === "open" && noting && (

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import tile from "../shared/haigen-tile.png";
 import { useEffect, useRef, useState } from "react";
 import { useProfile, useCategories, usePeople, useRoutine, useTasks, useOptionalStrands, useUserId } from "../data/NotesProvider";
@@ -431,7 +432,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
           <div className="ob-brand ob-brand-lg"><img src={tile} alt="" width={42} height={39} /> HAiGEN</div>
           <div className="ob-card-title ob-tagline-1">Your personal operating system</div>
           <div className="ob-sub">Tell HAiGEN what you need</div>
-          <div className="grp"><div className="eyebrow">Three Steps</div></div>
+          <div className="sh2 sh2-quiet"><span className="t">Three Steps</span></div>
           {/* §AM: the step numbers mean nothing but order, so their tiles are
               the neutral one (no brand red, category yellow or done green on
               a step nobody can tap or has finished). Each step's length is
@@ -646,6 +647,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
             // CLEAN ROW (Dave 2026-10-05, locked): the Add Task capsule is gone from the row; the row is the door and
             // says so with the add glyph, which is not a control of its own.
             <div className="row" key={r.key} aria-label={"Add Task: " + r.title} {...pressable(() => void addFound(r.taskText, r.due))}>
+              <KindGlyph kind="task" />
               <div className="row-grow">
                 <div className="conn-name truncate">{r.title}</div>
                 {/* The sender's own sentence, quoted, never a rewrite. */}
@@ -749,7 +751,7 @@ function PayoffScreen({ name, briefLabel, seeds, taskTitle, slotLine, saving, on
       <div className="ob-body">
         <div className="ob-card-title">{name ? `You\u2019re set, ${name}.` : "You\u2019re set."}</div>
         <div className="ob-sub">Here’s your day, already moving.</div>
-        <div className="grp"><div className="eyebrow">Today</div></div>
+        <div className="sh2 sh2-quiet"><span className="t">Today</span></div>
         <div className="pad-x"><div className="card">
           {briefLabel && (
             <div className="row"><div className="row-grow"><div className="conn-name">Morning Brief</div></div><span className="row-status fact date">{briefLabel}</span></div>

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import type { ReactNode } from "react";
 import { Head, Card, Row, Foot, Menu } from "../../settings/kit";
 import Stepper from "../../shared/Stepper";
@@ -80,7 +81,7 @@ export function TeamView({ page, lineups, onOpen, onAdd, onMakeLineup, onOpenLin
             const pos = (r.v.position ?? "").trim();
             const flag = flagFact(page, r);
             return (
-              <Row key={r.id} label={<U>{recordName(page, r) || "Unnamed Player"}</U>} onClick={() => onOpen(r.id)} chev
+              <Row key={r.id} lead={<KindGlyph kind="person" />} label={<U>{recordName(page, r) || "Unnamed Player"}</U>} onClick={() => onOpen(r.id)} chev
                 meta={num || pos || flag ? <>
                   {num && <span className="fact"><b><U>#{num}</U></b></span>}
                   {pos && <span className="fact"><U>{pos}</U></span>}
@@ -106,7 +107,7 @@ export function TeamView({ page, lineups, onOpen, onAdd, onMakeLineup, onOpenLin
           {lineups.length > 0 && (
             <Card>
               {lineups.map((l) => (
-                <Row key={l.id} label={<U>{l.title}</U>} onClick={() => onOpenLineup(l.id)} chev
+                <Row key={l.id} lead={<KindGlyph kind="note" />} label={<U>{l.title}</U>} onClick={() => onOpenLineup(l.id)} chev
                   meta={l.date ? <span className="fact date">{monthDay(l.date)}</span> : undefined} />
               ))}
             </Card>
@@ -193,7 +194,7 @@ export function OutreachView({ page, onOpen, onAdd, onFields, onKind }: {
             const tone = known ? STATUS_TONE[status] ?? "" : "";
             const hasMeta = (who && org) || status || /^\d{4}-\d{2}-\d{2}$/.test(last);
             return (
-              <Row key={r.id} label={<U>{who || org || "Unnamed Contact"}</U>} onClick={() => onOpen(r.id)} chev
+              <Row key={r.id} lead={<KindGlyph kind="person" />} label={<U>{who || org || "Unnamed Contact"}</U>} onClick={() => onOpen(r.id)} chev
                 meta={hasMeta ? <>
                   {who && org && <span className="fact"><U>{org}</U></span>}
                   {/* An app status word wears its meaning's colour (a close with nothing left to do is plain); a typed one is drawn as typed. */}
@@ -242,7 +243,7 @@ export function ScorecardView({ page, onHole, onPlayer, onAddPlayer, onCourse, o
         {page.records.map((r) => {
           const t = golfTotals(page, r);
           return (
-            <Row key={r.id} label={<U>{(r.v.name ?? "").trim() || "Player"}</U>} onClick={() => onPlayer(r.id)} chev
+            <Row key={r.id} lead={<KindGlyph kind="person" />} label={<U>{(r.v.name ?? "").trim() || "Player"}</U>} onClick={() => onPlayer(r.id)} chev
               meta={t.played ? <>
                 <span className="fact">{t.thru >= g.holes ? "Final" : `Thru ${t.thru}`}</span>
                 <span className="fact"><b>{t.total}</b></span>
@@ -309,7 +310,7 @@ export function ReadOnlyRecords({ page }: { page: PageData }) {
       <Card>
         {page.records.map((r) => {
           const t = golfTotals(page, r);
-          return <Row key={r.id} label={<U>{(r.v.name ?? "").trim() || "Player"}</U>}
+          return <Row key={r.id} lead={<KindGlyph kind="person" />} label={<U>{(r.v.name ?? "").trim() || "Player"}</U>}
             meta={t.played ? <><span className="fact">{t.thru >= page.golf!.holes ? "Final" : `Thru ${t.thru}`}</span><span className="fact"><b>{t.total}</b></span><span className="fact"><b>{toParLabel(t.toPar)}</b></span></> : undefined} />;
         })}
       </Card>
@@ -320,7 +321,7 @@ export function ReadOnlyRecords({ page }: { page: PageData }) {
     <Card>
       {page.records.map((r) => {
         const vals = shown.map((f) => (r.v[f.key] ?? "").trim()).filter(Boolean);
-        return <Row key={r.id} label={<U>{recordName(page, r) || "Unnamed"}</U>}
+        return <Row key={r.id} lead={<KindGlyph kind="note" />} label={<U>{recordName(page, r) || "Unnamed"}</U>}
           meta={vals.length ? <>{vals.map((v, i) => i === 0 ? <span key={i} className="fact"><U>{v}</U></span> : <span key={i} className="fact"><b><U>{v}</U></b></span>)}</> : undefined} />;
       })}
     </Card>

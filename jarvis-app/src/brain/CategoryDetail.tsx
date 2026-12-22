@@ -31,7 +31,7 @@ import { repetitionsLine } from "../tasks/automaticity";
 import { effectiveKind } from "../categories/kinds";
 import { weekReceipt, afterHoursLine, uniqueCompletions, type WeekEvent } from "../categories/receipts";
 import { categoryRecord, type RecordEntry } from "../categories/record";
-import { DayDivide, kindMark } from "../shared/anatomy";
+import { DayDivide, kindMark, RowMark } from "../shared/anatomy";
 import { Plus } from "../shared/icons";
 import BackPill from "../shared/BackPill";
 import { useLeaveVia } from "../shell/navOrigin";
@@ -2030,7 +2030,7 @@ export default function CategoryDetail({
                   <div className="pad-x"><div className="card list-card-ruled">
                     {repeats.map((t) => (
                       <div className="task-row p2" key={t.id}>
-                        <div className="task-title">
+                        <RowMark kind="task" /><div className="task-title">
                           <span className="task-name">{titleCase(t.data.text)}</span>
                           <div className="r-k"><span className="r-goal r-cat">{repetitionsLine(t.data.doneCount)}</span></div>
                         </div>
@@ -2068,7 +2068,7 @@ export default function CategoryDetail({
                   <div className="pad-x"><div className="card list-card-ruled">
                     {notes.map((n) => (
                       <div {...pressable(() => onOpenNote?.(n.id))} className="task-row p2" key={n.id}>
-                        <div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
+                        <RowMark kind="note" /><div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
                         {CHEV}
                       </div>
                     ))}
@@ -2329,7 +2329,7 @@ export default function CategoryDetail({
           <div className="pad-x"><div className="card list-card-ruled">
             {repeats.map((t) => (
               <div className="task-row p2" key={t.id}>
-                <div className="task-title">
+                <RowMark kind="task" /><div className="task-title">
                   <span className="task-name">{titleCase(t.data.text)}</span>
                   <div className="r-k"><span className="r-goal r-cat">{repetitionsLine(t.data.doneCount)}</span></div>
                 </div>
@@ -2450,7 +2450,7 @@ export default function CategoryDetail({
           <div className="pad-x"><div className="card list-card-ruled">
             {notes.map((n) => (
               <div {...pressable(() => onOpenNote?.(n.id))} className="task-row p2 note-row" key={n.id}>
-                <div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
+                <RowMark kind="note" /><div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
                 {CHEV}
               </div>
             ))}

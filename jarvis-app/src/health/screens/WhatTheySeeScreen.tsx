@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import type { ConsentGrant, LightsOutEntry, AteBeforeEntry, TookItEntry, CallItEntry, PointAtItEntry } from "../types";
 import { HEALTH_CATEGORIES, HEALTH_CATEGORY_LABEL, sharedView } from "../shareLine";
@@ -60,7 +61,7 @@ export default function WhatTheySeeScreen({
               <div className="pad-x"><div className="card list-card-ruled">
                 {visibleSleep.length === 0 ? <div className="row"><div className="row-grow"><div className="conn-name">Nothing Logged Yet</div></div></div> :
                   visibleSleep.map((e) => (
-                    <div className="row" key={e.id}><div className="row-grow"><div className="conn-name">{when(e.data.at)}</div></div></div>
+                    <div className="row" key={e.id}><KindGlyph kind="health" /><div className="row-grow"><div className="conn-name">{when(e.data.at)}</div></div></div>
                   ))}
               </div></div>
             </>
@@ -73,7 +74,7 @@ export default function WhatTheySeeScreen({
                   visibleFuel.map((m, i) => (
                     // The date is said once (§AK): as the title when there is
                     // no event, else under it, a neutral date in small caps (§AM F5).
-                    <div className="row" key={i}><div className="row-grow"><div className="conn-name">{m.eventTitle ?? weekdayShortDate(m.date)}</div>{m.eventTitle && <div className="facts"><span className="fact date">{shortDate(m.date)}</span></div>}</div>
+                    <div className="row" key={i}><KindGlyph kind="health" /><div className="row-grow"><div className="conn-name">{m.eventTitle ?? weekdayShortDate(m.date)}</div>{m.eventTitle && <div className="facts"><span className="fact date">{shortDate(m.date)}</span></div>}</div>
                       <span className={"pill " + (m.ate ? "pill-good" : "")}>{m.ate ? "Ate" : "Did Not Eat"}</span></div>
                   ))}
               </div></div>
@@ -85,7 +86,7 @@ export default function WhatTheySeeScreen({
               <div className="pad-x"><div className="card list-card-ruled">
                 {visibleMed.length === 0 ? <div className="row"><div className="row-grow"><div className="conn-name">Nothing Logged Yet</div></div></div> :
                   visibleMed.map((m, i) => (
-                    <div className="row" key={i}><div className="row-grow"><div className="conn-name">{when(m.at)}</div></div></div>
+                    <div className="row" key={i}><KindGlyph kind="health" /><div className="row-grow"><div className="conn-name">{when(m.at)}</div></div></div>
                   ))}
               </div></div>
             </>
@@ -96,7 +97,7 @@ export default function WhatTheySeeScreen({
               <div className="pad-x"><div className="card list-card-ruled">
                 {visibleLoad.length === 0 ? <div className="row"><div className="row-grow"><div className="conn-name">Nothing Logged Yet</div></div></div> :
                   visibleLoad.map((p, i) => (
-                    <div className="row" key={i}><div className="row-grow"><div className="conn-name">{shortDateFromMs(p.at)}</div></div><span className="pill">{p.rpe}/10</span></div>
+                    <div className="row" key={i}><KindGlyph kind="health" /><div className="row-grow"><div className="conn-name">{shortDateFromMs(p.at)}</div></div><span className="pill">{p.rpe}/10</span></div>
                   ))}
               </div></div>
             </>
@@ -107,7 +108,7 @@ export default function WhatTheySeeScreen({
               <div className="pad-x"><div className="card list-card-ruled">
                 {visibleBody.length === 0 ? <div className="row"><div className="row-grow"><div className="conn-name">Nothing Logged Yet</div></div></div> :
                   visibleBody.map((e) => (
-                    <div className="row" key={e.id}><div className="row-grow"><div className="conn-name">{shortDateFromMs(e.data.at)}</div><div className="bp-sub">{lineCase(e.data.side)}</div></div></div>
+                    <div className="row" key={e.id}><KindGlyph kind="health" /><div className="row-grow"><div className="conn-name">{shortDateFromMs(e.data.at)}</div><div className="bp-sub">{lineCase(e.data.side)}</div></div></div>
                   ))}
               </div></div>
             </>

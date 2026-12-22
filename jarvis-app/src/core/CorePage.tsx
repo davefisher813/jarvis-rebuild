@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { EdgeMark, EdgeLabel } from "./picks";
+import { ordered } from "./orders";
 
 // THE INSIDE PAGES SPEAK THE STACK'S LANGUAGE (the remodel's finish, Alfred 2026-12-19, 6:43 PM, on Dave's walk of the live app:
 // "Doesn't look much different to me." The home was the new stack and the inside pages were the old app wearing the palette.)
@@ -11,9 +12,9 @@ import { EdgeMark, EdgeLabel } from "./picks";
 // THE LOOKS ON THE TABLE (Build Two, Alfred's ruling of 22 December 2026: the catalog lives in the app, "the options can be the real
 // parts running on his real phone"). These three parts can draw every
 // option of D3, D4 and D5. Dave signed all three in the app on 22 December 2026: D3 A, Large Name and a Sentence; D4 A, Large Words;
-// D5 B, Line With a Small Icon. LOOK_NOW is those picks, and only the Design Picks page provides any other look.
+// D5 B, Line With a Small Icon. LOOK_NOW is read from those signed orders (core/orders.ts), and only the Design Picks page provides any other look.
 export interface CoreLook { head: "A" | "B" | "C"; sect: "A" | "B"; line: "A" | "B" | "C" }
-export const LOOK_NOW: CoreLook = { head: "A", sect: "A", line: "B" };
+export const LOOK_NOW: CoreLook = { head: ordered("head"), sect: ordered("sect") as CoreLook["sect"], line: ordered("line") };
 export const CoreLookContext = createContext<CoreLook>(LOOK_NOW);
 /** What kind of thing a line is: its type's hue (cat-*) and its glyph (D5 B). */
 export interface CoreMark { hue: string; glyph: ReactNode }

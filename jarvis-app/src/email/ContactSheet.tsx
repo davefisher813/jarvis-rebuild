@@ -16,6 +16,7 @@
 // for this contact, Add to Contacts. Rows are plain doors with no pill inside; the action sits in the sheet's own action line.
 // Everything is drawn from existing primitives, so light and dark differ in colour only.
 
+import { KindGlyph } from "../shared/anatomy";
 import { createPortal } from "react-dom";
 import { titleCase } from "../shared/casing";
 import { rowDoor } from "../shared/rowDoor";
@@ -89,6 +90,7 @@ export default function ContactSheet({ target, resolved, categories, recent, lab
               <div className="card list-card-ruled">
                 {resolved.people.map((p) => (
                   <div className="row" key={p.id} {...(onOpenContact ? rowDoor(() => go(p.id)) : {})}>
+                    <KindGlyph kind="person" />
                     <div className="row-grow">
                       <div className="conn-name truncate">{p.data.name}</div>
                       <EmailFacts facts={groupFacts(p, categories)} />
@@ -108,6 +110,7 @@ export default function ContactSheet({ target, resolved, categories, recent, lab
                   const mailbox = labels[r.account];
                   return (
                     <div className="row" key={r.id} {...rowDoor(() => { onClose(); onOpenMessage(r); })}>
+                      <KindGlyph kind="mail" />
                       <div className="row-grow">
                         <div className="conn-name truncate">{r.subject.trim() || NO_SUBJECT}</div>
                         {/* The mailbox, when there is more than one, is the small-caps label the inbox row wears (Waiting draws it the same way). */}

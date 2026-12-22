@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { useRef, useState } from "react";
 import EntityStar, { useRemember } from "../../shared/EntityStar";
 import { useRowMenu } from "../../shared/useRowMenu";
@@ -202,6 +203,7 @@ export default function PeopleListPage({
               the button rather than answering a stray tap on the words. There
               is nothing else here to open. */}
           <div className="row">
+            <KindGlyph kind="person" />
             <div className="row-grow">
               <div className="conn-name">
                 {lineCase(duplicateNotes === 1

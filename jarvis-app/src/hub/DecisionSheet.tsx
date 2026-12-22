@@ -5,6 +5,7 @@
 // with both values side by side, and the two ways out are Edit and Replace.
 // Save shows the exact project and effect; there is no second confirmation.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useState } from "react";
 import { FormSheet, Group, FieldRow, TextRow, Note, ErrorLine, Row } from "../shared/FormSheet";
 import { pressable } from "../shared/pressable";
@@ -74,7 +75,7 @@ export default function DecisionSheet({ mode, initial, projectTitle, sourceLine,
     <FormSheet title={title} onCancel={onCancel} saveLabel={busy ? "Saving…" : verb} saveDisabled={busy} dirty={d.dependencies.length > 0}
       onSave={() => { setTried(true); if (!incomplete && !busy) onSave(d); }}>
       <Group label="Project">
-        <div className="row"><div className="row-grow"><div className="conn-name">{projectTitle}</div><div className="conn-meta">{mode === "replace" ? REPLACE_LINE : "Saved as a Decision You Can Replace or Withdraw Later"}</div></div></div>
+        <div className="row"><KindGlyph kind="project" /><div className="row-grow"><div className="conn-name">{projectTitle}</div><div className="conn-meta">{mode === "replace" ? REPLACE_LINE : "Saved as a Decision You Can Replace or Withdraw Later"}</div></div></div>
       </Group>
       <Group label="Decision">
         <FieldRow value={d.title} onChange={(v) => set("title", v)} placeholder="A Short Name" ariaLabel="Decision title" error={tried && missing.title} right={false} />

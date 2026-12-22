@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { lineCase, liftTitle, workoutTitle } from "../shared/casing";
 import { useState } from "react";
 import MarkdownField from "../shared/MarkdownField";
@@ -150,6 +151,7 @@ export default function ReceiptSheet({ dayName, receipt, workouts, exercises, on
                   const n = doneCount(workouts, name);
                   return (
                     <div className="row" key={name}>
+                      <KindGlyph kind="gym" />
                       <div className="row-grow">
                         <div className="conn-name truncate">{name}</div>
                         {/* Row meta is quiet sentence case (gym reformat
@@ -180,6 +182,7 @@ export default function ReceiptSheet({ dayName, receipt, workouts, exercises, on
                     // at its edge says so; once taken, the quiet Done state replaces it. No goal page is reachable from
                     // inside the finish, and closing a goal stays here, which is the receipt for taking it.
                     <div className="row" key={g.id} {...(canClose ? { ...pressable(close), "aria-label": "Mark Done: " + g.title } : {})}>
+                      <KindGlyph kind="goal" />
                       <div className="row-grow">
                         <div className="conn-name truncate">{g.title}</div>
                         <div className="conn-meta">{g.line}</div>
@@ -223,6 +226,7 @@ export default function ReceiptSheet({ dayName, receipt, workouts, exercises, on
               <div className="card">
                 {receipt.prs.map((p) => (
                   <div className="row" key={p.name}>
+                    <KindGlyph kind="gym" />
                     <div className="row-grow">
                       <div className="conn-name truncate">{liftTitle(p.name)}</div>
                       {/* §AM (2026-09-26): two facts, the separator drawn by

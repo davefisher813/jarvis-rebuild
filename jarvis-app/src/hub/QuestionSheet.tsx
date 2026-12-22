@@ -3,6 +3,7 @@
 // shows exactly that and takes one tap on an alternative and Answer. Opening it is the evidence it was seen; a deadline passing
 // never answers it (it says so, in the key's warn colour).
 
+import { KindGlyph } from "../shared/anatomy";
 import { useState } from "react";
 import { FormSheet, Group, Row, Note, TextRow, ErrorLine } from "../shared/FormSheet";
 import { Check } from "../shared/icons";
@@ -36,6 +37,7 @@ export default function QuestionSheet({ question: q, onAnswer, onCancel, busy = 
       saveDisabled={!picked || busy} dirty={!!picked} onSave={() => { if (picked && !busy) onAnswer(picked, words); }}>
       <Group>
         <div className="row" data-question={q.id}>
+          <KindGlyph kind="assistant" />
           <div className="row-grow">
             {/* The actual question is the payload: in full, never cut (Alfred 5). */}
             <div className="conn-name work-q">{titleCase(q.question)}</div>

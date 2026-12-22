@@ -42,16 +42,16 @@ button.core-line { cursor: pointer; }
    Large plain words with no caps and no dotted rule, the count in the one grey, the action the stack's quiet underlined door. A head
    inside a card or a sheet is a label, not a section, and keeps its own size. Prefixed as haigen-kit.css's own rules are, since that
    sheet is imported last. */
-html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) { margin: var(--s-6) var(--screen-x) var(--s-1); padding: 0; align-items: center; gap: var(--s-2); }
-html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2)::after { content: none; }
-html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .t { font-family: var(--f-display); font-size: calc(25px * var(--type-scale)); font-weight: 400; letter-spacing: -.02em;
+html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) { margin: var(--s-6) var(--screen-x) var(--s-1); padding: 0; align-items: center; gap: var(--s-2); }
+html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2)::after { content: none; }
+html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .t { font-family: var(--f-display); font-size: calc(25px * var(--type-scale)); font-weight: 400; letter-spacing: -.02em;
   text-transform: none; color: var(--hg-ink); }
-html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .n { order: 1; color: var(--hg-secondary); font-size: 12px; letter-spacing: 0; }
-html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .see-all, html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .see-all.pill-action:not(.pill-danger, .pill-armed) { order: 2; margin: 0 0 0 auto; padding: 0; min-height: 44px; background: none; box-shadow: none;
+html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .n { order: 1; color: var(--hg-secondary); font-size: 12px; letter-spacing: 0; }
+html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .see-all, html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .see-all.pill-action:not(.pill-danger, .pill-armed) { order: 2; margin: 0 0 0 auto; padding: 0; min-height: 44px; background: none; box-shadow: none;
   filter: none; color: var(--hg-secondary); font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; text-decoration: underline;
   text-underline-offset: 3px; }
-html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .sec-left { margin-left: auto; gap: var(--s-4); }
-html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .sec-left .see-all { margin-left: 0; }
+html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .sec-left { margin-left: auto; gap: var(--s-4); }
+html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .sec-left .see-all { margin-left: 0; }
 /* THE LINE (D5 B, Line With a Small Icon: "a plain line with a small icon for what kind of thing it is"). A list stands on the page, not
    in a box: its rows keep their hairlines and start on the page's own margin. The frozen TV guide keeps its card (core/exceptions.ts). */
 html[data-theme][data-palette] .screen.ruled .pad-x .card.list-card-ruled:not(:has(.sched-ticker), .sheet-scrim *) { background: none; box-shadow: none; border-radius: 0; }

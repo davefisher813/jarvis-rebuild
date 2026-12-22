@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal, FileText, Image, Check, Plus, X, Trash2, Archive, Tag, Link2, ListChecks, Copy, Share, Search, AlignLeft, ArrowUp, ArrowDown, Clock, Brain, CalendarDays } from "../../shared/icons";
@@ -181,6 +182,7 @@ function VersionsSheet({ versions, onRestore, onClose }: { versions: NoteVersion
             <div className="list-card-ruled">
               {rows.map((v) => (
                 <div className="row" key={v.at} role="button" tabIndex={0} onClick={() => setOpen(v)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(v); } }}>
+                  <KindGlyph kind="note" />
                   <div className="row-grow">
                     <div className="conn-name">{versionWhen(v.at)}</div>
                     <div className="facts"><span className="fact">{lineCase(`${docWordCount(v.doc)} ${docWordCount(v.doc) === 1 ? "word" : "words"}`)}</span></div>

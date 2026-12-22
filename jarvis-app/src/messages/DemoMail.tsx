@@ -4,6 +4,7 @@
 // Rows toast instead of opening; the moment a real account connects,
 // MessagesFlow renders live data and this component never mounts.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import { HeadAdd } from "../shared/LifeHeader";
@@ -209,6 +210,7 @@ export default function DemoMail({ onConnect }: { onConnect?: () => void }) {
       <div className="pad-x msg-fold">
         <div className="card">
           <div className="row" role="button" tabIndex={0} onClick={demoTap}>
+            <KindGlyph kind="mail" />
             <div className="row-grow">
               <div className="conn-name">The Rest</div>
               {/* No line under it (§AM R1): a line that is the same on every

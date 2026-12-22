@@ -226,6 +226,7 @@ export function DuplicatesSheet({ pairs, sideOf, onReview, onKeepSeparate, onClo
                       { label: "Keep Separate", onPick: () => onKeepSeparate(id) },
                     ]}>
                     <div className="row dup-row" {...rowDoor(() => onReview(d))}>
+                      <KindGlyph kind="gym" />
                       <div className="row-grow">
                         <div className="dup-name">{liftTitle(d.fold.name)}</div>
                         <div className="dup-name">{liftTitle(d.keep.name)}</div>
@@ -263,6 +264,7 @@ export function DuplicateBar({ count, onOpen }: { count: number; onOpen: () => v
   return (
     <div className="pad-x"><div className="card list-card-ruled">
       <div className="row" {...pressable(onOpen)}>
+        <KindGlyph kind="gym" />
         <div className="row-grow">
           <div className="conn-name">Possible Duplicates</div>
           <div className="facts"><span className="fact amber">{lineCase(`${count} ${count === 1 ? "pair" : "pairs"}`)}</span></div>

@@ -181,8 +181,8 @@ export default function SignIn() {
     <div className="screen signin">
       <div className="signin-body">
         <div className="app-icon"><img src={tile} alt="" width={66} height={62} /></div>
-        <h1 className="signin-title">Welcome to HAiGEN</h1>
-        <p className="signin-tag">Your day, handled.</p>
+        <h1 className="core-title">Welcome to HAiGEN</h1>
+        <p className="core-lead">Your day, handled.</p>
 
         <div className="signin-actions">
           {/* Apple first, per the domain spec for this slice, but only when the

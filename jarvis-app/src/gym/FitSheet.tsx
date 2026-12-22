@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { lineCase, liftTitle, workoutTitle } from "../shared/casing";
 import { spanLabel } from "../shared/duration";
 import { useState } from "react";
@@ -167,6 +168,7 @@ export default function FitSheet({ day, history, rack, defaultBudgetMin, onStart
               return (
                 // The whole lever row flips its switch (Dave 2026-09-15: "I want all rows clickable").
                 <div className="row fit-lever" key={o.key} onClick={() => toggle(o.key)}>
+                  <KindGlyph kind="gym" />
                   <div className="row-grow">
                     <div className="conn-name truncate">{f.name}</div>
                     <div className="conn-meta">

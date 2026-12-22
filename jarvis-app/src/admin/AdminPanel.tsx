@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { Fragment, useEffect, useState } from "react";
 import { ShieldAlert } from "../shared/icons";
 import { formatUSD } from "../ai/tokenLog";
@@ -192,6 +193,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           <div className="pad-x"><div className="card">
             {usage.spend.map((s) => (
               <div className="row" key={s.id}>
+                <KindGlyph kind="money" />
                 <div className="row-grow">
                   <div className="conn-name">{s.email}</div>
                   {/* §AM: the call count is the row's one grey. A cost is a
@@ -267,6 +269,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
             const { build, from } = f.meta;
             return (
               <div className="row" key={f.id}>
+                <KindGlyph kind="note" />
                 <div className="row-grow">
                   <div className="conn-name adm-feedback">{f.text}</div>
                   {/* §AK/§AM: one grey on the line. The build number is a
@@ -313,6 +316,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
         <div className="pad-x"><div className="card">
           {errors.slice(0, ERROR_TOP).map((g) => (
             <div className="row" key={g.fingerprint}>
+              <KindGlyph kind="insight" />
               <div className="row-grow">
                 <div className="conn-name adm-feedback">{g.name}{g.message ? ": " + g.message : ""}</div>
                 <div className="facts">
@@ -349,6 +353,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           </div></div>
           {connections.rows.map((c) => (
             <div className="row" key={c.email}>
+              <KindGlyph kind="mail" />
               <div className="row-grow">
                 <div className="conn-name adm-feedback">{c.email}</div>
                 <div className="facts">
@@ -371,6 +376,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           {users.map((u) => (
             <Fragment key={u.id}>
             <div className="row" {...pressable(() => setOpenUser(u.id))}>
+              <KindGlyph kind="person" />
               <div className="row-grow">
                 <div className="conn-name">{u.email}{u.role === "admin" && <span className="adm-role">admin</span>}</div>
                 {/* §AK/§AM: the plan is the row's one grey. The join date and

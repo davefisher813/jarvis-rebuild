@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import type { AgeRuleFact } from "../ageRule";
 import BackPill from "../../shared/BackPill";
@@ -23,6 +24,7 @@ export default function AgeRuleScreen({ facts, onProtectAGap, onBack, backLabel 
       <div className="pad-x"><div className="card list-card-ruled">
         {facts.map((f, i) => (
           <div className="row" key={i}>
+            <KindGlyph kind="health" />
             <div className="row-grow">
               <div className="conn-name">{f.label}</div>
               <div className="bp-sub">Source: {f.source}</div>

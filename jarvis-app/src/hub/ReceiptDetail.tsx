@@ -4,6 +4,7 @@
 // destination opened live, Copy receipt without anything private, and
 // Delete receipt, which is a tombstone and never an undo.
 
+import { KindGlyph, kindOf } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import { showToast } from "../shared/toast";
@@ -167,7 +168,7 @@ export default function ReceiptDetail({ client, actionId, offline, back, onBack,
               <div className="sh2 sh2-quiet"><span className="t">Evidence</span></div>
               <div className="pad-x"><div className="card list-card-ruled">
                 {d.evidence.map((e) => (
-                  <div className="row" key={e.id}><div className="row-grow">
+                  <div className="row" key={e.id}><KindGlyph kind={kindOf(e.type)} /><div className="row-grow">
                     <div className="hub-text">{e.excerpt}</div>
                     <HubFacts facts={[{ text: e.type === "email" ? "From an Email" : e.type === "import" ? "From an Import" : "Entered by You" }, e.availability === "deleted" && { text: "Source Removed, Excerpt Kept", tone: "warn" }, e.availability === "disconnected" && { text: "Mailbox Disconnected, Excerpt Kept", tone: "warn" }]} />
                   </div></div>
@@ -192,7 +193,7 @@ export default function ReceiptDetail({ client, actionId, offline, back, onBack,
           <div className="sh2 sh2-quiet"><span className="t">History</span></div>
           <div className="pad-x"><div className="card list-card-ruled">
             {d.receipts.map((r) => (
-              <div className="row" key={r.receipt_id}><div className="row-grow">
+              <div className="row" key={r.receipt_id}><KindGlyph kind="assistant" /><div className="row-grow">
                 <div className="conn-name">{humanTimes(r.exact_verb)}</div>
                 <HubFacts facts={historyFacts(r)} />
               </div></div>

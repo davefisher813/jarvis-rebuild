@@ -458,6 +458,7 @@ const musclesCard = breakdown.total === 0 ? null : (
           <div className="sh2 sh2-quiet"><span className="t">Exercise</span></div>
           <div className="pad-x"><div className="card list-card-ruled">
             <div {...pressable(() => setPicking("strength"))} className="row" aria-label="Choose exercise">
+              <KindGlyph kind="gym" />
               <div className="row-grow"><div className="conn-name">{lift ? lift.name : "Choose an Exercise"}</div></div>
               {lifts.length > 1 && <span className="row-value">{lineCase(`${lifts.length} logged`)}</span>}
               {CHEV}

@@ -1,3 +1,4 @@
+import { KindGlyph, type RowKind } from "../shared/anatomy";
 import MailJobs from "../email/MailJobs";
 import { useEffect, useState } from "react";
 import { supabase } from "../auth/supabaseClient";
@@ -72,11 +73,11 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
   const due=tasks.filter(t=>!t.data.done && !t.data.bill);
   const room=Math.max(0,limit-questions.length-looks.length);
   return <>
-    {looks.slice(0,limit).map(l=><button className="hg-line" key={l.id} onClick={()=>{fail("");look(l);}}>{l.lines[0]}{l.lines[1] && <span className="detail">{l.lines[1]}</span>}</button>)}
+    {looks.slice(0,limit).map(l=><button className="hg-line" key={l.id} onClick={()=>{fail("");look(l);}}><KindGlyph kind="assistant" /><span className="hg-line-words">{l.lines[0]}{l.lines[1] && <span className="detail">{l.lines[1]}</span>}</span></button>)}
     {looks.length>limit && <button className="quietbtn" onClick={hub}>{STATE_WORDS.all}</button>}
-    {questions.slice(0,Math.max(0,limit-looks.length)).map(q=><button className="hg-line" key={q.id} onClick={()=>{fail("");ask(q);void questionSeen(client,q.id);}}>{q.question}</button>)}
+    {questions.slice(0,Math.max(0,limit-looks.length)).map(q=><button className="hg-line" key={q.id} onClick={()=>{fail("");ask(q);void questionSeen(client,q.id);}}><KindGlyph kind="decision" /><span className="hg-line-words">{q.question}</span></button>)}
     {questions.length>Math.max(0,limit-looks.length) && <button className="quietbtn" onClick={hub}>All Questions</button>}
-    {due.slice(0,room).map(t=><button className="hg-line" key={t.id} onClick={()=>open(t.id)}>{t.data.text}</button>)}
+    {due.slice(0,room).map(t=><button className="hg-line" key={t.id} onClick={()=>open(t.id)}><KindGlyph kind="task" /><span className="hg-line-words">{t.data.text}</span></button>)}
     {due.length>room && <button className="quietbtn" onClick={more}>All Tasks</button>}
     {!due.length && !questions.length && !looks.length && limit===3 && <div className="detail">Nothing waiting.</div>}
     {looking && <OptionsSheet title={looking.lines[0]} onClose={()=>look(null)} rows={[
@@ -89,11 +90,11 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
   </>;
 }
 
-export function Group({title,rows,open}:{title:string;rows:BriefRow[];open?:(id:string)=>void}) {
+export function Group({title,kind,rows,open}:{title:string;kind:RowKind;rows:BriefRow[];open?:(id:string)=>void}) {
   if(!rows.length) return null;
   return <div className="hg-group"><div className="micro">{title}</div>
-    {rows.map(r=><button key={r.id} className="hg-line" disabled={!open} onClick={()=>open?.(r.id)}>{r.title}
-      {r.facts.map((f,i)=><span className="detail" key={i}>{f}</span>)}</button>)}</div>;
+    {rows.map(r=><button key={r.id} className="hg-line" disabled={!open} onClick={()=>open?.(r.id)}><KindGlyph kind={kind} /><span className="hg-line-words">{r.title}
+      {r.facts.map((f,i)=><span className="detail" key={i}>{f}</span>)}</span></button>)}</div>;
 }
 
 export function Away({owner,done,open}:{owner:string;done:DoneRow[];open:(id:string)=>void}) {
@@ -102,9 +103,9 @@ export function Away({owner,done,open}:{owner:string;done:DoneRow[];open:(id:str
   return <>
     <MailJobs owner={owner}/>
     {!!mail.length && <details className="hg-group"><summary>Mail · {mail.length} Moved</summary>
-      {mail.map(m=><div className="hg-line" key={m.id}><span>{m.subject || m.from || "Message"} · {SECTION_NAME[m.key]}</span>
+      {mail.map(m=><div className="hg-line" key={m.id}><KindGlyph kind="mail" /><span>{m.subject || m.from || "Message"} · {SECTION_NAME[m.key]}</span>
         <button className="quietbtn" onClick={()=>{fail(!reverseReceipt(owner,m));set(moveReceipts(owner));}}>Undo</button></div>)}</details>}
     {error && <div role="status">Move changed or expired · Check Email</div>}
-    <Group title="Completed today" open={open} rows={done.map(d=>({id:d.id,title:d.text,facts:d.next?[(d.count && d.count>1 ? d.count+" Times · ":"")+"Next "+d.next]:[]}))}/>
+    <Group title="Completed today" kind="task" open={open} rows={done.map(d=>({id:d.id,title:d.text,facts:d.next?[(d.count && d.count>1 ? d.count+" Times · ":"")+"Next "+d.next]:[]}))}/>
   </>;
 }

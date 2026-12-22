@@ -28,10 +28,6 @@
 /* G3.  FND-032 (screen edge = --s-5 = 18px) + SAF-003 (landscape safe insets).
    .screen handles vertical safe areas only; this adds the horizontal inset.
    Screens compose: .screen (safe-area container) > .screen-pad (content inset). */
-.screen-pad {
-  padding-left: calc(var(--s-5) + var(--safe-left));
-  padding-right: calc(var(--s-5) + var(--safe-right));
-}
 
 /* G5.  BDG-003 tier/category pills. Design system color pills cover most
    category colors (pill-red=elite, pill-teal=orgB, pill-pink=family,
@@ -112,18 +108,8 @@
   min-width:var(--tap-min); min-height:var(--tap-min); flex-shrink:0; background:0; border:0; }
 .row-x .ic { width:20px; height:20px; }
 /* Media: photo grid of square thumbnails */
-.photo-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--s-1); }
-.photo-tile { position:relative; aspect-ratio:1/1; background:var(--surface-3);
-  display:flex; align-items:center; justify-content:center; color:var(--tx-2); overflow:hidden; }
-.photo-tile .ic { width:28px; height:28px; }
-.photo-tile.sel { outline:2px solid var(--tint); outline-offset:-2px; }
-.photo-check { position:absolute; bottom:var(--s-1h); right:var(--s-1h); width:20px; height:20px;
-  border-radius:var(--r-circle); background:var(--tint); color:var(--on-accent-fill); display:flex; align-items:center; justify-content:center; }
-.photo-check .ic { width:13px; height:13px; }
 /* Media: full-screen photo viewer (lightbox), theme-invariant black */
 .photo-viewer { position:absolute; inset:0; background:#000; display:flex; flex-direction:column; }
-.pv-stage { flex:1; display:flex; align-items:center; justify-content:center; color:#fff; opacity:0.45; }
-.pv-stage .ic { width:56px; height:56px; }
 
 /* v2.1b additions (still canonical-derived, tokens only) */
 /* optional glyph inside the canonical empty-icon (v2 leaves it blank; this is additive) */
@@ -131,7 +117,6 @@
 .empty-icon .ic { width:24px; height:24px; }
 /* leading row glyph color: action rows tint, neutral rows muted */
 .lead-tint { color: var(--tint); flex-shrink:0; }
-.lead-muted { color: var(--tx-3); flex-shrink:0; }
 /* document body (note read/compose surface); no canonical equivalent */
 .doc { padding: var(--s-4) var(--s-5); }
 .doc > * + * { margin-top: var(--s-3); }
@@ -149,7 +134,7 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
 
 /* v2.2 GATE color: category tile glyph size + file-type color glyphs (Files-app convention) */
 .proj-icon .ic { width: 16px; height: 16px; }
-.fg-good{color:var(--good);flex-shrink:0} .fg-warn{color:var(--warn);flex-shrink:0}
+.fg-good{color:var(--good);flex-shrink:0}
 
 /* ============================================================
    v2.3  R3: Maps / Notifications / Money / Charts.
@@ -160,16 +145,9 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
    = currentColor. Tokens only.
    ============================================================ */
 .chart { display:block; width:100%; height:auto; }
-.grid-line { stroke: var(--divider); stroke-width: 1; }
-.bar-track { fill: var(--press-3); }
 .fg-tint { color: var(--tint); flex-shrink:0; }
 .ring { width: 72px; height: 72px; flex-shrink:0; }
-.bar-cell { flex:1; }
-.map-stage { position:relative; height:220px; background:var(--surface-3); overflow:hidden; }
-.map-svg { position:absolute; inset:0; width:100%; height:100%; }
 .hero-num { font-size:var(--t-display); font-weight:var(--w-bold); line-height:1; letter-spacing:var(--track-display); font-feature-settings:"tnum"; }
-.delta-up { color: var(--good); font-weight: var(--w-semi); }
-.delta-down { color: var(--red); font-weight: var(--w-semi); }
 
 /* ============================================================
    v2.4  R4: Projects + detail/settings screens. Settings rows compose
@@ -181,7 +159,6 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
 .profile-name { font-size: var(--t-h2); font-weight: var(--w-semi); }
 .app-icon { display:grid; place-items:center; overflow:hidden; width:64px; height:60px; border-radius:var(--r-lg); margin:0 auto var(--s-3); }
 .app-icon img { max-width:none; margin:-1px; }
-.destructive-row { justify-content:center; color:var(--red); font-weight:var(--w-semi); }
 .swatch { width:24px; height:24px; border-radius:var(--r-circle); flex-shrink:0; }
 .detail-head { padding: 0 var(--s-5) var(--s-2); }
 
@@ -193,19 +170,14 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
    chips (reuse .chip), conversation bubbles, capture bar (reuse G8
    .voice-bar). Tokens only.
    ============================================================ */
-.voice-screen { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--s-5); padding:var(--s-9) var(--s-5); min-height:100%; text-align:center; }
 .voice-orb { width:120px; height:120px; border-radius:var(--r-circle); background:var(--accent-fill); color: var(--on-accent-fill); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
 .voice-orb .ic { width:46px; height:46px; }
 .voice-orb.listening { box-shadow: 0 0 0 8px var(--red-tint), 0 0 0 20px var(--press-3); }
-.voice-prompt { font-size:var(--t-h2); font-weight:var(--w-semi); }
-.voice-transcript { font-size:var(--t-h2); font-weight:var(--w-medium); line-height:var(--lh-snug); }
 .chip-wrap { display:flex; flex-wrap:wrap; gap:var(--s-2); justify-content:center; }
 .convo { display:flex; flex-direction:column; gap:var(--s-3); padding:var(--s-4) var(--s-5); }
 .bubble { padding:var(--s-3) var(--s-3h); border-radius:var(--r-lg); font-size:var(--t-body); max-width:82%; line-height:var(--lh-relaxed); }
 .bubble-user { background:var(--accent-fill); color: var(--on-accent-fill); align-self:flex-end; border-bottom-right-radius:var(--r-xs); }
 .bubble-ai { background:var(--surface-3); color:var(--tx-1); align-self:flex-start; border-bottom-left-radius:var(--r-xs); }
-.convo-actions { display:flex; gap:var(--s-2); padding:var(--s-4) var(--s-5); }
-.convo-actions .btn { flex:1; }
 
 /* ============================================================
    v2.6  NOTES UPGRADE (Phase 1): the block model. The R2 Notes
@@ -218,29 +190,17 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
    ============================================================ */
 /* dot + label inline group (note kicker, connection values); the
    colored cat-dot carries category color, text stays grey (R4 rule) */
-.inline-dot { display:inline-flex; align-items:center; gap:var(--s-1h); }
 /* in-note sub-heading block (note title stays .t-h2) */
 .block-h { font-size:var(--t-h3); font-weight:var(--w-semi); }
 /* bulleted / numbered list blocks */
-.note-list { margin:0; padding-left:var(--s-5); }
-.note-list li { font-size:var(--t-body); line-height:var(--lh-relaxed); }
 /* checklist block line: canonical .cb + label, 44pt line */
-.check-line { display:flex; align-items:center; gap:var(--s-2h); min-height:var(--tap-min); }
-.check-line span { font-size:var(--t-body); }
 /* The words own the rest of the line (2026-09-12): an empty item was a
    zero-width span, so its cue stacked and its tap target was nothing. */
-.check-line > [contenteditable] { flex:1; min-width:0; }
-.check-line.done span { text-decoration:line-through; color:var(--tx-2); }
-.check-line .cb .ic { width:13px; height:13px; }
 /* light table block (rows, columns, simple sums) */
 /* add-block affordance at the end of a note */
-.add-block { display:flex; align-items:center; gap:var(--s-2); color:var(--tint); font-size:var(--t-h3); font-weight:var(--w-semi); padding:var(--s-3) 0; min-height:var(--tap-min); background:0; border:0; font-family:var(--f); width:100%; }
-.add-block .ic { width:18px; height:18px; }
 /* "Add item" row inside a checklist: quieter than Add block, aligned to items */
 /* empty-note cue so a blank note is inviting, not a void */
 /* block row: content plus a quiet options button revealed on the right */
-.block-row { position:relative; display:flex; align-items:flex-start; gap:var(--s-2); }
-.block-body { flex:1; min-width:0; }
 .block-menu-btn { flex-shrink:0; background:0; border:0; color:var(--tx-2); padding:var(--s-1h); min-width:var(--tap-min); min-height:var(--tap-min); display:flex; align-items:center; justify-content:center; }
 .block-menu-btn .ic { width:18px; height:18px; }
 .block-menu-scrim { position:fixed; inset:0; z-index:40; }
@@ -309,41 +269,13 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
    rgba shade over the category hue (same technique as the DS card
    gradient), not an invented category color. Tokens only.
    ============================================================ */
-.albumart { position:relative; width:52px; height:52px; border-radius:var(--r-md); overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:#fff;
-  background-image: linear-gradient(150deg, rgba(255,255,255,0.22), rgba(0,0,0,0.30)); }
-.albumart .ic { width:22px; height:22px; }
-.albumart-lg { width:236px; height:236px; border-radius:var(--r-lg); margin:0 auto; box-shadow:var(--shadow-float); }
-.albumart-lg .ic { width:52px; height:52px; }
-.albumart-lg::after { content:''; position:absolute; inset:0; background:linear-gradient(0deg, rgba(0,0,0,0.45), transparent 48%); }
-.albumart-title { position:absolute; left:var(--s-3h); right:var(--s-3h); bottom:var(--s-3); z-index:1; text-align:left; font-size:var(--t-h1); font-weight:var(--w-bold); color:#fff; line-height:var(--lh-snug); letter-spacing:-0.02em; }
 /* Now Playing - Apple Music layout */
-.np-head { display:flex; align-items:flex-start; gap:var(--s-3); padding:var(--s-5) var(--s-5) var(--s-2); }
-.np-head .msg-body { min-width:0; }
-.np-track { font-size:var(--t-h2); font-weight:var(--w-bold); line-height:var(--lh-snug); }
-.np-more { width:30px; height:30px; border-radius:var(--r-circle); background:var(--press-3); color:var(--tx-1); display:flex; align-items:center; justify-content:center; flex-shrink:0; border:0; }
-.np-more .ic { width:17px; height:17px; }
-.xport { display:flex; align-items:center; justify-content:center; gap:var(--s-8); padding:var(--s-3) 0 var(--s-2); }
-.xport button { background:0; border:0; color:var(--tx-1); display:flex; align-items:center; justify-content:center; min-width:var(--tap-min); min-height:var(--tap-min); font-family:var(--f); }
-.xport .ic { width:30px; height:30px; }
-.xport .play { color: var(--accent-tx); }
-.xport .play .ic { width:50px; height:50px; }
 .volume { display:flex; align-items:center; gap:var(--s-2); padding:var(--s-1) var(--s-5) var(--s-2); color:var(--tx-2); }
 .volume .ic { width:16px; height:16px; flex-shrink:0; }
 .volume .vol-bar { flex:1; }
-.np-tools { display:flex; align-items:center; justify-content:space-around; padding:var(--s-2) var(--s-7) var(--s-2); color:var(--tint); }
-.np-tools .ic { width:21px; height:21px; }
 /* mix kicker (centered JARVIS context above the player) */
-.np-context { text-align:center; padding:var(--s-2) var(--s-5) 0; }
-.np-context .inline-dot { justify-content:center; }
 /* Lock-In */
-.lockin { text-align:center; padding:var(--s-7) var(--s-5) var(--s-4); }
-.lockin .inline-dot { justify-content:center; }
-.lockin .hero-num { display:block; margin-top:var(--s-2); }
-.np-meta { text-align:center; padding:var(--s-3) var(--s-5) var(--s-2); }
-.np-tools button { background:0; border:0; color:inherit; display:flex; align-items:center; justify-content:center; min-width:var(--tap-min); min-height:var(--tap-min); }
 /* custom-cover upload affordance on a large album-art box (service art is the default; tap to set your own image) */
-.albumart-edit { position:absolute; right:var(--s-2); bottom:var(--s-2); z-index:2; width:34px; height:34px; border-radius:var(--r-circle); background:var(--scrim); color:#fff; display:flex; align-items:center; justify-content:center; border:0; }
-.albumart-edit .ic { width:17px; height:17px; }
 /* light cards: solid white (gate: "solid white + shadow in light, glass in dark"); the DS glass-bg is translucent and reads grey on the light background */
 /* (the light card is the flat --card-fill now, set once on .card; Dave 2026-12-17, ruling 7) */
 
@@ -365,9 +297,5 @@ body:has(.app-scroll .sheet-scrim) :is(.voice-dock, .return-pill) { visibility: 
 /* 44pt list rows, 12pt vertical (iOS single-line cell), 16pt leading */
 .row, .task-row, .conn-row, .msg-row, .sched-row, .suggestion-row, .lifemap-row { padding: var(--s-3) var(--s-4); min-height: var(--tap-min); }
 /* keep the player / voice / convo blocks on the 16pt margin too */
-.np, .np-meta, .np-context, .np-head, .volume, .np-tools, .convo, .convo-actions, .lockin, .voice-screen { padding-left: var(--s-4); padding-right: var(--s-4); }
+.np, .volume, .convo { padding-left: var(--s-4); padding-right: var(--s-4); }
 /* type-ahead completion chips under the search bar */
-.search-chips { display:flex; gap:var(--s-2); padding:var(--s-2) var(--screen-x) 0; overflow-x:auto; -webkit-overflow-scrolling:touch; }
-.search-chips::-webkit-scrollbar { display:none; }
-.search-chip { flex-shrink:0; background:var(--surface-3); border:0; color:var(--tx-1); font-family:var(--f); font-size:var(--t-body); padding:var(--s-1h) var(--s-3); border-radius:var(--r-pill); min-height:var(--tap-min); }
-.search-chip:active { background:var(--press-3); }

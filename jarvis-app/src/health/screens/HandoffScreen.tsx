@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import type { HandoffItem } from "../handoff";
 import BackPill from "../../shared/BackPill";
@@ -37,7 +38,7 @@ export default function HandoffScreen({ items, onOpenSeasonFeed, onOpenLocker, o
       ) : (
         <div className="pad-x"><div className="card list-card-ruled">
           {items.map((item, i) => (
-            <div className="row" key={i}><div className="row-grow"><div className="conn-name">{item.line}</div></div></div>
+            <div className="row" key={i}><KindGlyph kind="health" /><div className="row-grow"><div className="conn-name">{item.line}</div></div></div>
           ))}
         </div></div>
       )}

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import type { ReactNode } from "react";
 import { Head, Card, Row, Foot, Menu } from "../../settings/kit";
 import Stepper from "../../shared/Stepper";
@@ -103,7 +104,7 @@ export function SheetView({ page, onOpen, onAdd, onToggle, onSections, onFields,
     const done = check ? (r.v[check.key] ?? "") === "1" : false;
     return (
       <Row key={r.id} label={<U>{name}</U>} onClick={() => onOpen(r.id)} chev
-        lead={check && onToggle ? <RowCheck on={done} label={(done ? "Mark Not Done: " : "Mark Done: ") + name} onToggle={() => onToggle(r.id, check.key)} /> : undefined}
+        lead={check && onToggle ? <RowCheck on={done} label={(done ? "Mark Not Done: " : "Mark Done: ") + name} onToggle={() => onToggle(r.id, check.key)} /> : <KindGlyph kind="note" />}
         meta={rowFacts(page, r, t ? <span className="fact date">{t}</span> : null)} />
     );
   };
@@ -171,7 +172,7 @@ export function PitchingView({ page, today, onOpen, onAdd, onLimit }: {
           <Head label="Who Can Pitch" count={statuses.filter((s) => s.availableNow).length + " of " + statuses.length} />
           <Card>
             {statuses.map((s) => (
-              <Row key={s.name} label={<U>{s.name}</U>} onClick={s.last ? () => onOpen(s.last!.id) : undefined} chev={!!s.last}
+              <Row key={s.name} lead={<KindGlyph kind="person" />} label={<U>{s.name}</U>} onClick={s.last ? () => onOpen(s.last!.id) : undefined} chev={!!s.last}
                 meta={<>{status(s)}{s.last && <span className="fact"><b>{s.pitchesLast}</b> Pitches Last</span>}<span className="fact"><b>{s.total}</b> Total</span></>} />
             ))}
           </Card>
@@ -184,7 +185,7 @@ export function PitchingView({ page, today, onOpen, onAdd, onLimit }: {
             const p = num(r.v.pitches);
             const over = p !== null && p > limit;
             return (
-              <Row key={r.id} label={<U>{(r.v.name ?? "").trim() || "Unnamed Pitcher"}</U>} onClick={() => onOpen(r.id)} chev
+              <Row key={r.id} lead={<KindGlyph kind="person" />} label={<U>{(r.v.name ?? "").trim() || "Unnamed Pitcher"}</U>} onClick={() => onOpen(r.id)} chev
                 meta={<>
                   {ISO.test(r.v.date ?? "") && <span className="fact date">{monthDay(r.v.date!)}</span>}
                   {p !== null && <span className="fact"><b>{p}</b> Pitches</span>}
@@ -236,7 +237,7 @@ export function StandingsView({ page, onTeam, onAddTeam, onGame, onAddGame }: {
           <Head label="Games" count={games.length} />
           <Card>
             {games.map((g) => (
-              <Row key={g.id} label={<U>{name(g.a)} {g.sa}, {name(g.b)} {g.sb}</U>} onClick={() => onGame(g.id)} chev
+              <Row key={g.id} lead={<KindGlyph kind="event" />} label={<U>{name(g.a)} {g.sa}, {name(g.b)} {g.sb}</U>} onClick={() => onGame(g.id)} chev
                 meta={ISO.test(g.date) ? <span className="fact date">{monthDay(g.date)}</span> : undefined} />
             ))}
           </Card>
@@ -303,7 +304,7 @@ export function ScoreboardView({ page, onScore, onSide, onAddSide, onSport, onDa
       <Head label="Score" action={{ label: cta, onClick: onScore }} />
       <Card>
         {standing.map((s) => (
-          <Row key={s.id} label={<U>{s.name}</U>} onClick={() => onSide(s.id)} chev
+          <Row key={s.id} lead={<KindGlyph kind="person" />} label={<U>{s.name}</U>} onClick={() => onSide(s.id)} chev
             value={<span className="fact"><b>{big(s)}</b>{bigLabel ? " " + bigLabel : ""}</span>}
             meta={sideLine(page, s, s.id)} />
         ))}
@@ -467,7 +468,7 @@ export function TrainingLogView({ page, workouts, onOpen, onAdd }: { page: PageD
       <Head label="From Health" count={workouts ? workouts.length : undefined} />
       {workouts && workouts.length > 0
         ? <Card>{workouts.slice(0, 12).map((w) => (
-            <Row key={w.id} label={<U>{w.name}</U>}
+            <Row key={w.id} lead={<KindGlyph kind="gym" />} label={<U>{w.name}</U>}
               meta={<>{ISO.test(w.date) && <span className="fact date">{monthDay(w.date)}</span>}{w.minutes !== null && <span className="fact"><b>{w.minutes}</b> Min</span>}<span className="fact">{w.exercises} {w.exercises === 1 ? "Exercise" : "Exercises"}</span></>} />
           ))}</Card>
         : <Foot>{workouts ? "No Workouts Logged Yet; They Appear Here From Health" : "Workouts Appear Here From Health"}</Foot>}
@@ -475,7 +476,7 @@ export function TrainingLogView({ page, workouts, onOpen, onAdd }: { page: PageD
       {notes.length > 0 && (
         <Card>
           {notes.map((r) => (
-            <Row key={r.id} label={<U>{(r.v.note ?? "").trim() || "Note"}</U>} onClick={() => onOpen(r.id)} chev
+            <Row key={r.id} lead={<KindGlyph kind="note" />} label={<U>{(r.v.note ?? "").trim() || "Note"}</U>} onClick={() => onOpen(r.id)} chev
               meta={rowFacts(page, r)} />
           ))}
         </Card>
@@ -551,7 +552,7 @@ export function DebtView({ page, debts, plan, linkedAsOf, canFromMoney, onOpen, 
               const st = stepOf.get(id);
               const asOf = linkedAsOf.get(id);
               return (
-                <Row key={id} label={<U>{d.name}</U>} onClick={() => onOpen(id)} chev
+                <Row key={id} lead={<KindGlyph kind="money" />} label={<U>{d.name}</U>} onClick={() => onOpen(id)} chev
                   meta={<>
                     <span className="fact"><b>{formatMoney(d.balance, { cents: d.balance % 1 !== 0 })}</b></span>
                     {d.apr > 0 && <span className="fact"><b>{d.apr}</b>% APR</span>}
@@ -588,7 +589,7 @@ export function BizLedgerView({ page, rows, category, year, onFilter }: { page: 
         <Card>
           {rows.map((r) => (
             // row-tap: a row read from Money opens nothing here; a correction is made in Money and shows here next time
-            <Row key={r.id} label={<U>{r.vendor || "Unnamed"}</U>}
+            <Row key={r.id} lead={<KindGlyph kind="money" />} label={<U>{r.vendor || "Unnamed"}</U>}
               meta={<><span className="fact date">{monthDay(r.date)}</span><span className="fact"><b>{formatMoney(r.cents / 100, { cents: r.cents % 100 !== 0 })}</b></span><span className="fact">{r.from}</span></>} />
           ))}
         </Card>
@@ -625,7 +626,7 @@ export function BracketView({ page, rounds, champion, format, onEntrant, onAddEn
               const ready = !!m.a && !!m.b && !m.bye;
               const label = m.bye ? <><U>{name(m.a ?? m.b)}</U> Has a Bye</> : <><U>{m.a ? name(m.a) : "To Be Decided"}</U> vs <U>{m.b ? name(m.b) : "To Be Decided"}</U></>;
               return (
-                <Row key={m.id} label={label} onClick={ready ? () => onMatch(m.id) : undefined} chev={ready}
+                <Row key={m.id} lead={<KindGlyph kind="event" />} label={label} onClick={ready ? () => onMatch(m.id) : undefined} chev={ready}
                   meta={m.winner && !m.bye ? <span className="fact good">{name(m.winner)} Won</span> : ready ? <span className="fact warn">Pick a Winner</span> : undefined} />
               );
             })}
@@ -674,7 +675,7 @@ export function DraftView({ page, onOpen, onAdd, onTeams, onOrder }: { page: Pag
               const slot = teams.length >= 2 ? draftSlot(i, teams.length, snake) : null;
               const pos = (record.v.pos ?? "").trim();
               return (
-                <Row key={record.id} lead={slot ? <div className="row-ico nav-tile-graphite"><b>{slot.overall}</b></div> : undefined} label={<U>{(record.v.player ?? "").trim() || "Pick"}</U>} onClick={() => onOpen(record.id)} chev
+                <Row key={record.id} lead={slot ? <div className="row-ico nav-tile-graphite"><b>{slot.overall}</b></div> : <KindGlyph kind="person" />} label={<U>{(record.v.player ?? "").trim() || "Pick"}</U>} onClick={() => onOpen(record.id)} chev
                   meta={<>{slot && <span className="fact"><U>{teams[slot.team]!}</U></span>}{pos && <span className="fact"><U>{pos}</U></span>}</>} />
               );
             })}
@@ -684,7 +685,7 @@ export function DraftView({ page, onOpen, onAdd, onTeams, onOrder }: { page: Pag
       {rosters.some((x) => x.picks.length > 0) && rosters.filter((x) => x.picks.length > 0).map((x) => (
         <div key={x.manager}>
           <Head label={x.manager} count={x.picks.length} />
-          <Card>{x.picks.map(({ record, slot }) => <Row key={record.id} label={<U>{(record.v.player ?? "").trim() || "Pick"}</U>} onClick={() => onOpen(record.id)} chev meta={<><span className="fact">Round {slot.round}</span>{(record.v.pos ?? "").trim() && <span className="fact"><U>{record.v.pos!.trim()}</U></span>}</>} />)}</Card>
+          <Card>{x.picks.map(({ record, slot }) => <Row key={record.id} lead={<KindGlyph kind="person" />} label={<U>{(record.v.player ?? "").trim() || "Pick"}</U>} onClick={() => onOpen(record.id)} chev meta={<><span className="fact">Round {slot.round}</span>{(record.v.pos ?? "").trim() && <span className="fact"><U>{record.v.pos!.trim()}</U></span>}</>} />)}</Card>
         </div>
       ))}
       {teams.length < 2 && <Foot>Name the Teams, in Draft Order, Separated by Commas; the Board Works Out Who Picks Next</Foot>}
@@ -714,7 +715,7 @@ export function PokerView({ page, rows, payments, blinds, onOpen, onAdd, onField
       {n > 0 && (
         <Card>
           {rows.map((r) => (
-            <Row key={r.id} label={<U>{r.name}</U>} onClick={() => onOpen(r.id)} chev
+            <Row key={r.id} lead={<KindGlyph kind="person" />} label={<U>{r.name}</U>} onClick={() => onOpen(r.id)} chev
               meta={<>
                 {r.inCents > 0 && <span className="fact">In <b>{dollars(r.inCents)}</b></span>}
                 {r.outCents > 0 && <span className="fact">Out <b>{dollars(r.outCents)}</b></span>}
@@ -744,7 +745,7 @@ export function PokerView({ page, rows, payments, blinds, onOpen, onAdd, onField
       {gap === 0 && payments.length > 0 && (
         <>
           <Head label="Settle Up" count={payments.length} />
-          <Card>{payments.map((p, i) => <Row key={i} label={<><U>{p.from}</U> Pays <U>{p.to}</U></>} value={dollars(p.cents)} />)}</Card>
+          <Card>{payments.map((p, i) => <Row key={i} lead={<KindGlyph kind="money" />} label={<><U>{p.from}</U> Pays <U>{p.to}</U></>} value={dollars(p.cents)} />)}</Card>
         </>
       )}
       {n === 1 && <Foot>Add the Players, Then Their Buy-Ins and Cash-Outs; Who Owes Whom Works Itself Out</Foot>}

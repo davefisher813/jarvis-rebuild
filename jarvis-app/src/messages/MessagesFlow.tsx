@@ -1,4 +1,4 @@
-import { KindGlyph } from "../shared/anatomy";
+import { KindGlyph, kindOf } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useRef, useState, Suspense, useMemo } from "react";
 import { lazyWithRecovery } from "../shell/chunkRecovery";
@@ -3590,6 +3590,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             // 2026-10-05 (Dave, locked: clean rows, no pills): tap opens the rule's sheet (turn it off or on, see the mail it
             // governs, remove it). Its scope chips are a choice, not a command, so they stay on the row.
             <div className={"row rule-row" + (rule.enabled ? "" : " rule-off")} key={sender} {...rowDoor(() => setRuleSheet(sender))}>
+              <KindGlyph kind="person" />
               <div className="row-grow">
                 <div className="line-between">
                   {/* The rule's storage key is an address. The row underneath
@@ -3697,7 +3698,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           <Switch label="Auto-Reply During Focus Blocks" meta={AUTO_REPLY_EXPLAINER} on={autoReplyOn} onToggle={flipAutoReply} />
           {vips.length === 0 && (
             <div className="row"><div className="row-grow">
-              <div className="conn-meta">Nobody is a VIP yet, so nothing would send. Mark someone from their thread.</div>
+              <div className="conn-meta">Nobody Is a VIP Yet, Mark Someone from Their Thread</div>
             </div></div>
           )}
         </Card>
@@ -4018,6 +4019,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             // Row tap attaches, the same as the pill; nothing is sent
             // (Dave 2026-09-15: "I want all rows clickable").
             <div className="card"><div className="row" {...rowDoor(() => void attachHinted())}>
+              <KindGlyph kind="file" />
               <div className="row-grow">
                 <div className="conn-name">You Have That File</div>
                 <div className="conn-meta">{attachingHint ? "Attaching…" : suggestLine(attachHint)}</div>
@@ -4028,6 +4030,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           {draft.attachment && (
             // Row tap opens its sheet (Open, Remove): no pill on the row (Dave 2026-10-05, locked).
             <div className="card"><div className="row" {...rowDoor(() => setAttachSheet(true))}>
+              <KindGlyph kind="file" />
               <div className="row-grow">
                 <div className="conn-name">Attached</div>
                 <div className="conn-meta">{draft.attachment.filename}</div>
@@ -4395,6 +4398,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                   </div></div>
                 ) : handTargets.map((t) => (
                   <div className="row" {...pressable(() => void handOffTo(thread, t))} key={t.email}>
+                    <KindGlyph kind="person" />
                     <div className="row-grow">
                       <div className="line-between">
                         <span className="conn-name">{t.name}</span>
@@ -4601,6 +4605,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             const openIt = () => (file ? setOfferSheet(true) : void addIt());
             return (
               <div className="pad-x"><div className="card"><div className="row" {...rowDoor(openIt)}>
+                <KindGlyph kind={kindOf(offer.kind)} />
                 <div className="row-grow">
                   <div className="conn-name">{offer.title}</div>
                   <div className="conn-meta">{attachBusy ? "Adding…" : offer.sub}</div>
@@ -5593,6 +5598,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             <div className="pad-x msg-fold">
               <div className="card">
                 <div className="row" {...pressable(() => { setRestOpen(!restOpen); setPicked(null); })}>
+                  <KindGlyph kind="mail" />
                   <div className="row-grow">
                     <div className="conn-name">The Rest</div>
                     {/* No line under it (§AK R1): a line that is the same on

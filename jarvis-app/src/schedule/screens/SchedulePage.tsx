@@ -1,3 +1,4 @@
+import { RowMark } from "../../shared/anatomy";
 import { minutesLabel } from "../../shared/duration";
 import CalendarReview from "./CalendarReview";
 import React, { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
@@ -958,6 +959,7 @@ export default function SchedulePage({
         <div className="ruled month-repeats">
         <div className="pad-x"><div className="card list-card-ruled">
           <div className="task-row p2" {...pressable(() => onMode?.("repeats"))}>
+            <RowMark kind="event" />
             <div className="task-title"><span className="task-name">Repeats</span>
               {/* No placeholder line (§AK): with nothing standing the row
                   says nothing under its name, and the view it opens says the

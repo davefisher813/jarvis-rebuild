@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { createPortal } from "react-dom";
 import { Switch } from "../settings/kit";
 import { useState } from "react";
@@ -149,6 +150,7 @@ export default function WindowsSheet({
                   aria-label={"Edit window " + (i + 1)}
                   onClick={() => open(i)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(i); } }}>
+                  <KindGlyph kind="event" />
                   <div className="row-grow">
                     <div className="conn-name">{minLabel(w.startMin) + " · " + lenLabel(w.minutes)}</div>
                   </div>

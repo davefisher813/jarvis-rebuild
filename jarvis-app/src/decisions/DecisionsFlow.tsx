@@ -1,4 +1,4 @@
-import { KindGlyph } from "../shared/anatomy";
+import { KindGlyph, kindOf } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import FiledRows from "../brain/manual/FiledRows";
@@ -337,6 +337,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
               <div className="pad-x"><div className="card">
                 {onOpenSource && d.source.entityId && SOURCE_ROUTE[d.source.kind] ? (
                   <div {...pressable(() => onOpenSource(SOURCE_ROUTE[d.source!.kind]!, d.source!.entityId!))} className="row">
+                    <KindGlyph kind={kindOf(d.source.kind)} />
                     <div className="row-grow">
                       <div className="conn-name">{SOURCE_LABEL[d.source.kind]}</div>
                       <div className="facts"><span className="fact date">{srcAt}</span></div>
@@ -344,7 +345,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
                     <Chev />
                   </div>
                 ) : (
-                  <div className="row"><div className="row-grow">
+                  <div className="row"><KindGlyph kind={kindOf(d.source.kind)} /><div className="row-grow">
                     <div className="conn-name">{SOURCE_LABEL[d.source.kind]}</div>
                     <div className="facts"><span className="fact date">{srcAt}</span></div>
                   </div></div>
@@ -498,6 +499,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
               <div className="sh2 sh2-quiet"><span className="t">Replaces</span></div>
               <div className="pad-x"><div className="card">
                 <div {...pressable(() => goRecord(older.id))} className="row">
+                  <KindGlyph kind="decision" />
                   {/* THE OLD CALL IS STRUCK THROUGH IN FULL INK, AND SAYS WHAT IT IS (Dave 2026-10-05, the review: near-grey
                       strikethrough with a caps date and a lone chevron, no word that it was the one replaced). The strike is the
                       treatment; Replaced is the line's one grey. */}
@@ -516,6 +518,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
               <div className="sh2 sh2-quiet"><span className="t">Replaced By</span></div>
               <div className="pad-x"><div className="card">
                 <div {...pressable(() => goRecord(newer.id))} className="row">
+                  <KindGlyph kind="decision" />
                   <div className="row-stack">
                     <div className="conn-name">{titleCase(newer.data.decision)}</div>
                   </div>

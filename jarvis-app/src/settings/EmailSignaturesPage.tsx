@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useState } from "react";
 import SkeletonRows from "../shared/SkeletonRows";
 import { Mail } from "../shared/icons";
@@ -78,7 +79,7 @@ export default function EmailSignaturesPage({ onBack, onOpenConnections, client:
           <Head label={MAILBOXES} count={accounts.length} />
           <Card>
             {accounts.map((a) => (
-              <Row key={a.id} label={a.address} meta={signaturePreview(a.signature_text) || NO_SIGNATURE} chev onClick={() => setEditing(a)} />
+              <Row key={a.id} lead={<KindGlyph kind="mail" />} label={a.address} meta={signaturePreview(a.signature_text) || NO_SIGNATURE} chev onClick={() => setEditing(a)} />
             ))}
           </Card>
           <Foot>{SIGNATURES_FOOT}</Foot>

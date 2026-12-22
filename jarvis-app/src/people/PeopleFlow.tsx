@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePeople, useNotes, useCategories, useTasks, useSchedule, useHealth, useOptionalProjects, useOptionalDecisions, useOptionalGoals } from "../data/NotesProvider";
 import { loadMailSnapshot } from "../messages/home";
@@ -712,6 +713,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
                     const known = describe(c);
                     return (
                       <button className="row" key={c.id} onClick={() => answerReview(reviewAt, c.id)}>
+                        <KindGlyph kind="person" />
                         <div className="row-grow">
                           <div className="conn-name">{c.data.name}</div>
                           {known && <div className="conn-meta">{known}</div>}

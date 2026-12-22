@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { Head, Card, Row, Foot } from "../../settings/kit";
@@ -58,7 +59,7 @@ export function SnapshotsScreen({ page, onBack, onRestore }: { page: PageData; o
             {list.map((s) => {
               const w = when(s.at);
               return (
-                <Row key={s.at} label={SNAPSHOT_WHY[s.why]} onClick={() => setOpen(s)} chev
+                <Row key={s.at} lead={<KindGlyph kind="note" />} label={SNAPSHOT_WHY[s.why]} onClick={() => setOpen(s)} chev
                   meta={<><span className="fact date">{w.day}</span><span className="fact date">{w.clock}</span><span className="fact">{s.records.length === 1 ? "1 Row" : `${s.records.length} Rows`}</span></>} />
               );
             })}

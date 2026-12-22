@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import WorkoutMic from "./WorkoutMic";
 import type {VoiceLift, SpokenRow} from "./spokenWorkout";
 import { useState } from "react";
@@ -91,6 +92,7 @@ export default function EmptyWorkoutScreen({ speech, library, classStore, histor
               const name = liftTitle(entry.name);
               return (
                 <div className="row" key={entry.key} {...pressable(() => onAddEntry(entry))}>
+                  <KindGlyph kind="gym" />
                   <div className="row-grow">
                     <div className="conn-name truncate">{name}</div>
                     {(muscle || c.equipment) && (

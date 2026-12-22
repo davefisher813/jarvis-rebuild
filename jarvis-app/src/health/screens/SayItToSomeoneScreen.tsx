@@ -101,6 +101,7 @@ export default function SayItToSomeoneScreen({
         )}
         {crisisLine && (
           <a className="row" href={telHref(crisisLine.number)}>
+            <KindGlyph kind="person" />
             <div className="row-grow"><div className="conn-name">{crisisLine.label}</div><div className="bp-sub">Always here, day or night</div></div>
           </a>
         )}

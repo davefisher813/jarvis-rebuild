@@ -82,7 +82,7 @@ export default function FreshStartFlow({ onClose, onDone }: { onClose: () => voi
         <PageHero className="hero-under-bar" title="Fresh Start" lead="Clear what slipped, and begin from today." />
         <button className="nav-action-text" data-layer-close onClick={onClose}>Cancel</button>
       </div>
-      <div className="sub-bar"><div className="eyebrow">A Day You Can Still Win</div></div>
+      <div className="sh2 sh2-quiet"><span className="t">A Day You Can Still Win</span></div>
       {loaded && (
         <>
           <div className="pad-x"><div className="card list-card-ruled">

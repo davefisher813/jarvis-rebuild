@@ -22,7 +22,7 @@ import { kindMark } from "../shared/anatomy";
 import { NOT_MOVED } from "../core/exceptions";
 import { filledSettingsIcon } from "../shared/filledIcons";
 import { shortDateFromMs } from "../shared/dateFormat";
-import { PICKS, draftKey, lookWith, orderFor, orderWords, readDraft, scopeOf, signedKey, sourceRef, writeDraft, type OptionKey, type Pick, type SeenOn } from "./catalog";
+import { PICKS, builtFrom, draftKey, lookWith, orderFor, orderWords, readDraft, scopeOf, signedKey, sourceRef, writeDraft, type OptionKey, type Pick, type SeenOn } from "./catalog";
 
 export const PICK_WORDS = {
   title: "Design Picks",
@@ -37,7 +37,9 @@ export const PICK_WORDS = {
   now: "How It Looks Now",
   ours: "Our Pick",
   notYet: "Not Signed Yet, Saved Where You Left Off",
-  after: "Signed, and the App Wears It",
+  built: "In the App",
+  unbuilt: "Signed, Not Built Yet",
+  after: "Signed",
 } as const;
 
 const build = () => (typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev");
@@ -75,7 +77,7 @@ export default function DesignPicksPage({ onBack, back = "System", client: given
             const o = orderFor(p, rulings);
             const key = signedKey(p, rulings);
             return <CoreLine key={p.id} mark={LOOK_MARK} title={p.title} onOpen={() => setOpen(p.id)}
-              facts={!o && read === "ok" && draftStore(draftKey(p)).read() ? ["Started, Not Signed"] : o ? [signedOn(o), key ? p.options.find((x) => x.key === key)?.name : PICK_WORDS.own] : [read === "failed" ? PICK_WORDS.unread : read === "ok" ? PICK_WORDS.yours : null]} />;
+              facts={!o && read === "ok" && draftStore(draftKey(p)).read() ? ["Started, Not Signed"] : o ? [signedOn(o), key ? p.options.find((x) => x.key === key)?.name : PICK_WORDS.own, builtFrom(p, rulings) ? PICK_WORDS.built : PICK_WORDS.unbuilt] : [read === "failed" ? PICK_WORDS.unread : read === "ok" ? PICK_WORDS.yours : null]} />;
           })}
         </CoreSection>
         <CoreSection title="Pages Moved Over">

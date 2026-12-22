@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { Group } from "../../shared/FormSheet";
 import { lineCase } from "../../shared/casing";
 import { fmtDay } from "../tracker";
@@ -15,6 +16,7 @@ export default function HistoryList({ history }: { history: HistoryEntry[] | und
     <Group label="History">
       {lines.map((l) => (
         <div className="row xs-row" key={l.key}>
+          <KindGlyph kind="money" />
           <div className="row-grow">
             <div className="conn-name">{lineCase(l.what)}</div>
             {/* ONE GREY, AND NOTHING CLIPPED (2026-10-05, visual catalog gate,

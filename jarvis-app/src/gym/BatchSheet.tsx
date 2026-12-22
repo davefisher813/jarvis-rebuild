@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import SheetBar from "../shared/SheetBar";
@@ -102,6 +103,7 @@ export default function BatchSheet({ rows, store, onSave, onCancel }: {
               <div className="pad-x"><div className="card list-card-ruled">
                 {plan.changes.map((ch) => (
                   <div className="row" key={ch.key}>
+                    <KindGlyph kind="gym" />
                     <div className="row-grow">
                       <div className="conn-name">{liftTitle(ch.name)}</div>
                       <div className="facts">

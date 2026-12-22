@@ -69,7 +69,7 @@ export default function AccountsScreen({ accounts, views, statuses, client, user
           {onOpenDrafts && (
             <div className="pad-x">
               <div className="card list-card-ruled email-drafts-door">
-                <div className="row" {...rowDoor(onOpenDrafts)}><div className="row-grow"><div className="conn-name">{DRAFTS_AND_SENT}</div></div><div className="chev"></div></div>
+                <div className="row" {...rowDoor(onOpenDrafts)}><KindGlyph kind="mail" /><div className="row-grow"><div className="conn-name">{DRAFTS_AND_SENT}</div></div><div className="chev"></div></div>
               </div>
             </div>
           )}

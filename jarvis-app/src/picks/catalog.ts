@@ -6,6 +6,7 @@
 // questions only. A recommendation here is not a ruling and nothing in the app reads it as one.
 
 import { LOOK_NOW, type CoreLook } from "../core/CorePage";
+import { ORDERS } from "../core/orders";
 import type { Ruling } from "../hub/hubClient";
 
 export type OptionKey = "A" | "B" | "C";
@@ -71,6 +72,12 @@ export function signedKey(p: Pick, rulings: readonly Ruling[]): OptionKey | null
   const m = /^design-picks:d\d+:([ABC])@/.exec(orderFor(p, rulings)?.source_ref ?? "");
   const key = m?.[1] as OptionKey | undefined;
   return key && p.options.some((o) => o.key === key) ? key : null;
+}
+
+/** Does the app draw what he signed? Yes when this very order is the one the kit is built from, or it took the option already worn. */
+export function builtFrom(p: Pick, rulings: readonly Ruling[]): boolean {
+  const o = orderFor(p, rulings), k = signedKey(p, rulings);
+  return !!o && (ORDERS.some((x) => x.rulingId === o.id) || (k !== null && !/\n/.test(o.words) && k === LOOK_NOW[p.part]));
 }
 
 /** What will be recorded, exactly as he is shown it before he signs. His typed words come first and are never changed. */

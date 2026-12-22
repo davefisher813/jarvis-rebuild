@@ -75,4 +75,41 @@ describe("a change asked at the talk bar (settled 2026-12-22: his own move is do
     expect(await screen.findByText(/Not Cancelled/)).toBeInTheDocument();
     expect(await sched!.event(id)).not.toBeNull();
   });
+
+  it("Undo is said in the thread, so the receipt above it is not the last word", async () => {
+    const today = todayISO();
+    showToast.mockClear();
+    render(<NotesProvider userId="ev-undo-said"><Grab /><ChatFlow /></NotesProvider>);
+    await waitFor(() => expect(sched).not.toBeNull());
+    const id = (await sched!.createEvent("Dinner with Marco", { date: today, start: "19:00", end: "20:30" }))!;
+    send("Move dinner with Marco to 8pm");
+    await screen.findByText(`Moved Dinner with Marco, Now ${slotWords({ date: today, start: "20:00" })}`);
+    await waitFor(() => expect(showToast).toHaveBeenCalled());
+    (showToast.mock.calls.at(-1)![0] as { onAction: () => void }).onAction();
+    expect(await screen.findByText(`Undone, Dinner with Marco Is Back to ${slotWords({ date: today, start: "19:00" })}`)).toBeInTheDocument();
+    expect((await sched!.event(id))!.start).toBe("19:00");
+  });
+
+  it("leaving Chat with a card up saves nothing, and his words are waiting when he comes back", async () => {
+    const today = todayISO();
+    const view = render(<NotesProvider userId="ev-leave"><Grab /><ChatFlow /></NotesProvider>);
+    await waitFor(() => expect(sched).not.toBeNull());
+    const id = (await sched!.createEvent("Dinner with Marco", { date: today, start: "19:00" }))!;
+    send("Cancel dinner with Marco");
+    await screen.findByRole("group", { name: "Approval Required" });
+    view.unmount();
+    render(<NotesProvider userId="ev-leave"><Grab /><ChatFlow /></NotesProvider>);
+    expect((await screen.findAllByText(/Cancel dinner with Marco/)).length).toBeGreaterThan(0);
+    expect(await import("./parkedDraft").then((m) => m.parkedDraft("ev-leave"))).toBe("Cancel dinner with Marco");
+    if (await sched!.event(id)) expect((await sched!.event(id))!.start).toBe("19:00");
+  });
+
+  it("the box keeps a list on its own lines", async () => {
+    render(<NotesProvider userId="ev-lines"><Grab /><ChatFlow /></NotesProvider>);
+    const box = screen.getByPlaceholderText("Ask, Tell or Paste") as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "Milk\nEggs" } });
+    expect(box.value).toBe("Milk\nEggs");
+    fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+    expect(box.value).toBe("Milk\nEggs");
+  });
 });

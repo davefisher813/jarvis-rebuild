@@ -1,3 +1,4 @@
+import { RowMark } from "../../shared/anatomy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOptionalLedger } from "../../data/NotesProvider";
 import { attemptWrite } from "../../shared/guard";
@@ -116,6 +117,7 @@ export default function MatchesCard({ onChanged }: { onChanged?: () => void }) {
             complete={{ label: "Link", run: () => void link(v) }}
             menu={[]}
             onOpen={() => setMenu(v)}>
+              <RowMark kind="money" />
             <div className="task-title">
               <span className="task-name">{lineCase(v.headline)}</span>
               <Side label={v.record.label} amount={v.record.amount} day={v.record.day} />

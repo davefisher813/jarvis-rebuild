@@ -3,6 +3,7 @@
 // one that is his to give (his approval, or his own check that it works), the sheet takes his words and saves it. Nothing else here
 // is a control: the stages are the agents' to record, and verification is never the maker's own word (the database holds that).
 
+import { KindGlyph } from "../shared/anatomy";
 import { useState } from "react";
 import { FormSheet, Group, Row, TextRow, DeleteRow, ErrorLine, Note } from "../shared/FormSheet";
 import { titleCase } from "../shared/casing";
@@ -48,6 +49,7 @@ export default function StageSheet({ work, tracks, busy = false, error, onGive, 
       onSave={() => { if (!mine) { onCancel(); return; } if (can && mine.s) onGive(mine.t.track, mine.s, words.trim()); }}>
       <Group>
         <div className="row" data-work={work.id}>
+          <KindGlyph kind="assistant" />
           <div className="row-grow"><div className="conn-name work-q">{titleCase(work.title)}</div></div>
         </div>
       </Group>

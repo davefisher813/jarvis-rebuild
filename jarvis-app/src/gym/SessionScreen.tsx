@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import WorkoutMic from "./WorkoutMic";
 import type { SpokenRow, VoiceLift } from "./spokenWorkout";
 import { useEffect, useRef, useState } from "react";
@@ -1343,6 +1344,7 @@ export default function SessionScreen({
             const done = !!live.warmDone?.includes(b.id);
             return (
               <div className="row" role="button" tabIndex={0} key={b.id} onClick={() => toggleBlock("warm", b.id)}>
+                <KindGlyph kind="gym" />
                 <div className="row-grow">
                   <div className="conn-name">{b.name}</div>
                   {b.amount && <div className="conn-meta">{b.amount}</div>}
@@ -1386,6 +1388,7 @@ export default function SessionScreen({
             const done = !!live.coolDone?.includes(b.id);
             return (
               <div className="row" role="button" tabIndex={0} key={b.id} onClick={() => toggleBlock("cool", b.id)}>
+                <KindGlyph kind="gym" />
                 <div className="row-grow">
                   <div className="conn-name">{b.name}</div>
                   {b.amount && <div className="conn-meta">{b.amount}</div>}
@@ -1412,6 +1415,7 @@ export default function SessionScreen({
             onDelete={onRemoveExercise && live.exercises.length > 1 ? () => onRemoveExercise(i) : undefined} deleteLabel="Remove"
             menu={onRemoveExercise && live.exercises.length > 1 ? [{ label: "Remove From This Workout", destructive: true, onPick: () => onRemoveExercise(i) }] : []}>
           <div className={"row" + (labels.has(e.exerciseId) ? " se-grp" : "")} role="button" tabIndex={0} onClick={() => onMove(i)}>
+            <KindGlyph kind="gym" />
             <div className="row-grow">
               <div className="conn-name truncate">{liftTitle(e.name)}</div>
               {/* THREE STATES, THREE COLOURS, NO SENTENCE (Dave 2026-09-10:

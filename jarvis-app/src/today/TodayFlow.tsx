@@ -199,7 +199,7 @@ import { supabase } from "../auth/supabaseClient";
 import type { WindowClient } from "../brain/window";
 import { readDraft, writeDraft, draftDay, draftIsStale, reflowDay, slippedPlanEvents, plannedTaskIds, acceptInto, seedFrom, editDraft, liveBlocks, type DayDraft } from "../dayloop/dayLoop";
 import { madeBy } from "../shared/provenance";
-import { RowIcon } from "../shared/anatomy";
+import { RowIcon, KindGlyph } from "../shared/anatomy";
 import { effectiveLevel } from "../ai/aiGate";
 import { getAIControl } from "../ai/levelStore";
 import { Suspense } from "react";
@@ -4455,14 +4455,14 @@ export default function TodayFlow({
     {home ? <QuietHome openNote={onOpenNote} key={userId} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
       needs={limit=><Needs owner={userId} limit={limit} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={onOpenTask} hub={()=>home.visit("aihub")} more={home.full}/>}
       briefing={<>
-        {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}>{moneyTiming.title} · {moneyTiming.sub}</button>}
-        <Group title="Goals" rows={lifeBrief.goals} open={onGoBigger ? id=>onGoBigger(id) : undefined}/>
-        <Group title="Projects" rows={lifeBrief.projects} open={onOpenProject}/>
-        <Group title="Health" rows={healthBrief(healthData.workouts,healthData.defs,healthData.logs,today)} open={gymCatId && onOpenEntity ? ()=>onOpenEntity("category",gymCatId) : undefined}/>
-        <Group title="Money" rows={moneyBrief(moneyData.tracker,moneyData.receipts,today)} open={onOpenEntity ? ()=>onOpenEntity("money","") : undefined}/>
+        {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}><KindGlyph kind="money" /><span className="hg-line-words">{moneyTiming.title} · {moneyTiming.sub}</span></button>}
+        <Group title="Goals" kind="goal" rows={lifeBrief.goals} open={onGoBigger ? id=>onGoBigger(id) : undefined}/>
+        <Group title="Projects" kind="project" rows={lifeBrief.projects} open={onOpenProject}/>
+        <Group title="Health" kind="health" rows={healthBrief(healthData.workouts,healthData.defs,healthData.logs,today)} open={gymCatId && onOpenEntity ? ()=>onOpenEntity("category",gymCatId) : undefined}/>
+        <Group title="Money" kind="money" rows={moneyBrief(moneyData.tracker,moneyData.receipts,today)} open={onOpenEntity ? ()=>onOpenEntity("money","") : undefined}/>
       </>}
       away={<>
-        <Group title="Checked work" rows={verifiedWork} open={()=>home.visit("aihub")}/>
+        <Group title="Checked work" kind="assistant" rows={verifiedWork} open={()=>home.visit("aihub")}/>
         <Away owner={userId} done={doneToday(taskItems,samples,dayStart,dayEnd)} open={onOpenTask}/>
       </>}
       events={todayEvents} search={onSearch} profile={onProfile} event={onOpenEvent}

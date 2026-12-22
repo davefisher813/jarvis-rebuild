@@ -78,6 +78,9 @@ describe("NotesList", () => {
     const rows = [...container.querySelectorAll(".note-row")];
     expect(rows).toHaveLength(6);
     for (const r of rows) {
+      // Each row leads with the note icon since D5 B (Dave, 22 December 2026: every list row of his things gets one); the area's mark still never rides it.
+      expect(r.querySelectorAll(".core-line-glyph")).toHaveLength(1);
+      r.querySelector(".core-line-glyph")!.remove();
       expect(r.querySelector(".cat-chip, .cat-chip-dot, .cat-dot, .gm-slot, [class*='cat-bg-'], [class*='cat-fg-']"), r.textContent!).toBeNull();
     }
   });

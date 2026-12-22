@@ -6,6 +6,7 @@
 // an empty state only after an empty answer, an offline banner that disables
 // writes and keeps everything readable.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { activityFeed, type FeedRow } from "../substrate/commands/receipts";
 
@@ -26,8 +27,8 @@ function RecentWork({client,refresh,open}:{client:RpcClient;refresh:number;open:
     }).catch(()=>{});
     return ()=>{active=false};
   },[client,refresh]);
-  return rows.length?<div className="pad-x"><h2>Checked Work</h2>{rows.map(r=>
-    <button key={r.action_id} className="hg-line" onClick={()=>open(r.action_id)}>{r.exact_verb} · {r.actor_display} · {new Date(r.occurred_at).toLocaleDateString()}</button>)}</div>:null;
+  return rows.length?<><div className="sh2 sh2-quiet"><span className="t">Checked Work</span></div><div className="pad-x">{rows.map(r=>
+    <button key={r.action_id} className="hg-line" onClick={()=>open(r.action_id)}><KindGlyph kind="assistant" />{r.exact_verb} · {r.actor_display} · {new Date(r.occurred_at).toLocaleDateString()}</button>)}</div></>:null;
 }
 import PageHeader from "../shared/PageHeader";
 import SkeletonRows from "../shared/SkeletonRows";

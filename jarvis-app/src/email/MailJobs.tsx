@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { supabase } from "../auth/supabaseClient";
@@ -51,6 +52,7 @@ function Item({id,job,owner,refresh}:{id:string;job:Job;owner:string;refresh:()=
   }
   useEffect(()=>{void check(false);},[id,job,owner,session]);
   return <div className="hg-line">
+    <KindGlyph kind="mail" />
     {item ? <><span>{item.subject || item.from_address}</span><button className="quietbtn" disabled={busy} onClick={()=>void check(true)}>Undo</button></> :
       <button className="quietbtn" disabled={busy || !session} onClick={()=>void check(false)}>{error || "Show Message"}</button>}
   </div>;

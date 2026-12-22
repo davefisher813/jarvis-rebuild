@@ -107,6 +107,7 @@ const STATE_CLASS: Record<ReadinessState, string> = {
 function Row({ label, why, slot, tone = "" }: { label: string; why: string; slot?: string; tone?: string }) {
   return (
     <div className="row rdy-row">
+      <KindGlyph kind="insight" />
       <div className="row-grow">
         <div className="conn-name">{label}</div>
         <div className="rdy-why">{why}</div>
@@ -119,6 +120,7 @@ function Row({ label, why, slot, tone = "" }: { label: string; why: string; slot
 function DetectorRow({ r }: { r: Readiness }) {
   return (
     <div className="row rdy-row">
+      <KindGlyph kind="insight" />
       <div className="row-grow">
         <div className="conn-name">{r.label}</div>
         {r.detail && <div className="rdy-why">{r.detail}</div>}

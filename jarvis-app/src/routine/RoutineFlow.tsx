@@ -348,6 +348,7 @@ export default function RoutineFlow({ onBack, focusId, onFocusConsumed }: { onBa
         {sortedBlocks.map((b) => (
           <Row
             key={b.id}
+            lead={<KindGlyph kind="event" />}
             label={titleCase(b.label)}
             meta={
               <>

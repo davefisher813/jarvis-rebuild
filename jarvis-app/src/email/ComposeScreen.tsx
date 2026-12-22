@@ -15,6 +15,7 @@
 // to the background) writes the words to this device at once and brings a draft the server ALREADY HAS up to date; it never creates one, and
 // it does nothing for a draft that was discarded or handed to the review (`stopped`). Do not turn that into a create: see `put`.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import PageHeader from "../shared/PageHeader";
 import RowActionSheet from "../shared/RowActionSheet";
@@ -623,6 +624,7 @@ export default function ComposeScreen({ client, userId, accounts, offline, fileS
           // 2026-10-05 (Dave, locked: clean rows, no pills): the row is a door. Tap opens its sheet, and Remove is in it,
           // so a stray tap on the row removes nothing and no control sits inside the row.
           <div className="row" key={r.storage_id} {...rowDoor(() => setRemoving(r))} aria-label={`${r.filename} · ${sizeLine(r.size_bytes)}`}>
+            <KindGlyph kind="file" />
             <div className="row-grow">
               <div className="conn-name truncate">{r.filename}</div>
               {/* A white size is the row's only fact. The file type repeated the extension. */}
@@ -632,7 +634,7 @@ export default function ComposeScreen({ client, userId, accounts, offline, fileS
           </div>
         ))}
         {uploading.map((n) => (
-          <div className="row" key={"up-" + n}><div className="row-grow"><div className="conn-name truncate">{n}</div><div className="facts"><span className="fact">{UPLOADING}</span></div></div></div>
+          <div className="row" key={"up-" + n}><KindGlyph kind="file" /><div className="row-grow"><div className="conn-name truncate">{n}</div><div className="facts"><span className="fact">{UPLOADING}</span></div></div></div>
         ))}
         {fileStore ? (
           <div className="row" {...rowDoor(() => fileInput.current?.click())}><Tile tone="blue"><Paperclip className="ic" /></Tile><div className="conn-name">{ATTACH}</div><div className="chev"></div></div>

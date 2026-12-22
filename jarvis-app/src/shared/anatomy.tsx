@@ -24,7 +24,7 @@ import { CoreGlyph } from "../core/CorePage";
 import type { ReactNode } from "react";
 import { filledIcon, filledSettingsIcon } from "./filledIcons";
 
-export type RowKind = "task" | "event" | "note" | "money" | "person" | "project" | "goal" | "gym" | "insight" | "mail" | "decision" | "assistant" | "health";
+export type RowKind = "task" | "event" | "note" | "money" | "person" | "project" | "goal" | "gym" | "insight" | "mail" | "decision" | "assistant" | "health" | "file";
 
 const TILE: Record<RowKind, string> = {
   // TASK IS RED everywhere a type mark is drawn (2026-10-05, D5: the sheets' own Tile for a task is red, and the Still Open rows on a
@@ -42,6 +42,7 @@ const TILE: Record<RowKind, string> = {
   decision: "nav-tile-purple",
   assistant: "nav-tile-indigo",
   health: "nav-tile-orange",
+  file: "nav-tile-graphite",
 };
 
 const svg = (children: ReactNode) => (
@@ -64,6 +65,7 @@ const ICON: Record<RowKind, ReactNode> = {
   decision: svg(<><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></>),
   // The Brain's own AI Hub mark, so an assistant wears one mark in every list.
   assistant: filledIcon("aihub"),
+  file: svg(<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" />),
   health: svg(<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z" />),
 };
 
@@ -89,6 +91,8 @@ const FG: Record<RowKind, string> = {
   assistant: "cat-fg-indigo",
   // A health log (sleep, a meal, a dose) wears training's own orange: one colour for the body.
   health: "cat-fg-orange",
+  // A file's kind is no meaning the Colour Key has (§AM): the neutral ink.
+  file: "cat-fg-graphite",
 };
 
 export function RowGlyph({ kind }: { kind: RowKind }) {
@@ -102,6 +106,17 @@ export function kindMark(kind: RowKind): { hue: string; glyph: ReactNode } {
 
 /** The small kind icon that leads a hand-drawn row (D5 B, signed 22 December 2026): the same mark CoreLine draws. */
 export function KindGlyph({ kind }: { kind: RowKind }) { return <CoreGlyph mark={kindMark(kind)} />; }
+
+/** The same icon in the column a ruled row keeps for its check, so a list of both lines up. */
+export function RowMark({ kind }: { kind: RowKind }) { return <div className="task-check-tap"><KindGlyph kind={kind} /></div>; }
+
+/** A record's stored kind (a capture, a search answer, a decision's source, an evidence excerpt) as the kind its icon draws. */
+const STORED: Record<string, RowKind> = {
+  task: "task", reminder: "task", waiting: "mail", email: "mail", event: "event", schedule: "event", calendar: "event", note: "note", import: "note",
+  bill: "money", expense: "money", account: "money", person: "person", project: "project", goal: "goal", decision: "decision", manual: "decision",
+  chat: "assistant", fact: "insight", category: "project", file: "file",
+};
+export function kindOf(stored: string): RowKind { return STORED[stored.toLowerCase()] ?? "note"; }
 
 export function DayDivide({ label }: { label: string }) {
   return <div className="day-divide">{label}</div>;

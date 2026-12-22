@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { MUSCLE_GROUPS, MUSCLE_LABEL, type MuscleGroup } from "../gym/muscles";
@@ -66,6 +67,7 @@ export default function AssignMusclesSheet({ untagged, current, onSave, onClose 
           {untagged.map((u) => (
             <div className="field" key={keyOf(u)}>
               <div className="row">
+                <KindGlyph kind="gym" />
                 <div className="row-grow"><div className="conn-name">{u.name}</div></div>
                 <div className="facts"><span className="fact lime">{`${u.sets} ${u.sets === 1 ? "Set" : "Sets"}`}</span></div>
               </div>

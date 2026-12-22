@@ -2,6 +2,7 @@
 // assistant, a reason for a withdrawal, a pasted conversation, and one
 // confirmation for the single destructive verb (deleting a receipt).
 
+import { KindGlyph } from "../shared/anatomy";
 import { useState } from "react";
 import { FormSheet, Group, FieldRow, TextRow, Note, ErrorLine } from "../shared/FormSheet";
 import { COMMAND_LINES } from "../substrate/commands/errors";
@@ -56,7 +57,7 @@ export function WithdrawSheet({ title, onSave, onCancel, busy = false }: { title
   return (
     <FormSheet title="Withdraw Decision" onCancel={onCancel} saveLabel={busy ? "Withdrawing…" : "Withdraw Decision"} saveDisabled={missing || busy}
       onSave={() => { setTried(true); if (!missing && !busy) onSave(reason.trim()); }}>
-      <Group label="Decision"><div className="row"><div className="conn-name">{title}</div></div></Group>
+      <Group label="Decision"><div className="row"><KindGlyph kind="decision" /><div className="conn-name">{title}</div></div></Group>
       <Group label="Why">
         <TextRow value={reason} onChange={setReason} placeholder="What Changed" ariaLabel="Reason for withdrawing" />
       </Group>
@@ -73,7 +74,7 @@ export function ImportSheet({ projectTitle, onSave, onCancel, busy = false, erro
     <FormSheet title="Paste a Conversation" onCancel={onCancel} saveLabel={busy ? "Importing…" : "Import"} saveDisabled={empty || busy}
       onSave={() => { if (!empty && !busy) onSave(text); }}>
       <Group label="Into">
-        <div className="row"><div className="row-grow"><div className="conn-name">{projectTitle}</div><HubFacts facts={[{ text: IMPORT_LANDS }]} /></div></div>
+        <div className="row"><KindGlyph kind="project" /><div className="row-grow"><div className="conn-name">{projectTitle}</div><HubFacts facts={[{ text: IMPORT_LANDS }]} /></div></div>
       </Group>
       <Group label="The Words">
         <TextRow value={text} onChange={setText} placeholder="A HAiGEN Context Response or the Conversation Itself" ariaLabel="Pasted conversation" rows={8} />
@@ -113,7 +114,7 @@ export function KeySheet({ name, agentKey, onDone }: { name: string; agentKey: s
 export function ReplaceKeySheet({ name, onSave, onCancel, busy = false }: { name: string; onSave: () => void; onCancel: () => void; busy?: boolean }) {
   return (
     <FormSheet title={KEY_REPLACE} onCancel={onCancel} onSave={onSave} saveLabel={busy ? "Replacing…" : KEY_REPLACE} saveDisabled={busy}>
-      <Group label="Assistant"><div className="row"><div className="conn-name">{name}</div></div></Group>
+      <Group label="Assistant"><div className="row"><KindGlyph kind="assistant" /><div className="conn-name">{name}</div></div></Group>
       <Note>{KEY_REPLACE_NOTE}</Note>
     </FormSheet>
   );

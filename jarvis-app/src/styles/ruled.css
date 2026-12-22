@@ -655,16 +655,11 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
 /* Two pills sharing a row's trailing slot (Your Lifts, Dave's ask 2026-09-12:
    "the list of exercises there's a goal option" -- Goal sits beside Edit,
    not in place of it). */
-.ruled .lib-row-acts { display: flex; gap: var(--s-1h); }
 
 /* SAME LIFT, TWO NAMES (2026-09-14). One proposal per block, each with its
    own divider, so three of them read as three separate decisions rather than
    one wall. The two buttons sit on one line: the destructive-ish one (a merge
    rewrites history) is the secondary, and dismissing is the quiet tertiary. */
-.ruled .lib-dupe { padding: var(--s-2h) 0; border-bottom: 0.5px solid var(--divider); }
-.ruled .lib-dupe:last-child { border-bottom: none; padding-bottom: 0; }
-.ruled .lib-dupe .btn-row { display: flex; gap: var(--s-2); margin-top: var(--s-2); }
-.ruled .lib-dupe .btn-row .btn { flex: 1; margin: 0; padding: var(--s-2h) var(--s-2h); font-size: var(--t-caption); min-width: 0; }
 /* A STATE WORD IS COLOURED SMALL CAPS, NEVER A PILL, ON EVERY PAGE (Dave 2026-10-05, D10: no filled capsule inside a row; the
    review: ON TRACK was a green pill on Work and bare lime text on Health, one component drawn two ways). It rides the right
    edge of the goal's meter line in the key's green or amber and nothing else: no fill, no padding, no radius. */
@@ -778,7 +773,6 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
    Each is a dropdown (shared/HeadMenu). The old .list-head, .gb and
    .gb-open are retired with the chips. */
 .ruled .dd-line { display: flex; align-items: center; gap: var(--s-2); padding: 14px var(--s-4) 6px; }
-.ruled .dd-line .dd-sp { flex: 1; }
 /* The capsule itself lives in components.css (.dd): it is a shared primitive now. */
 /* Group heads: dot and caps, the same head the Goals view wears. */
 /* Group heads: dot and caps, the same head the Goals view wears. */
@@ -1206,7 +1200,6 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
 /* An absence is the one thing on the tile that is not a reading, so it keeps
    the quiet grey and shrinks back to label size (R2 names it the one --tx-4
    survivor in Health). */
-.ruled .ht-spark { position: absolute; right: 10px; bottom: 10px; width: 64px; height: 22px; color: var(--hl-blue); }
 
 /* ---------- THE LOG GRID'S HUES: BY MEANING (Health R4 / H-04, Dave's picks
    2026-09-12) ---------------------------------------------------------------
@@ -1238,7 +1231,6 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
 /* R2: no opacity on anything in Health that carries text. The label was
    dimmed to 0.9 to sit under its number; it sits under its number because it
    is 13px against 34px, which is the hierarchy doing the work. */
-.ruled .h-tile[data-hue] .ht-spark { color: var(--h-hue); }
 /* An empty tile does not shout: Log it stays on the grey ramp, so a lit tile
    means something was actually logged. */
 /* The class form stays for the insight dot and chip, which take the same pair
@@ -1248,7 +1240,6 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
 .ruled .hue-hl-lime   { --h-hue: var(--hl-lime);   --h-tint: var(--hl-lime-tint);   --h-ink: var(--hl-lime-ink); }
 .ruled .hue-hl-violet { --h-hue: var(--hl-violet); --h-tint: var(--hl-violet-tint); --h-ink: var(--hl-violet-ink); }
 .ruled .hue-hl-amber  { --h-hue: var(--hl-amber);  --h-tint: var(--hl-amber-tint);  --h-ink: var(--hl-amber-ink); }
-.ruled .hue-hl-blue   { --h-hue: var(--hl-blue);   --h-tint: var(--hl-blue-tint);   --h-ink: var(--hl-blue-ink); }
 /* The add-a-metric tile is a door, not a reading, so it wears the dashed
    outline every empty create surface in the app wears and no hue at all. */
 .ruled .h-tile-add { box-shadow: inset 0 0 0 1px var(--rim-card); }
@@ -1517,20 +1508,17 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.notes-list .note-group-head { align-items: center; }
 /* THE AREA LIBRARY (Punch 12, Dave 2026-10-31: Direction B, the Capsule mark). Each section's head is the page's quiet
    section head (.sh2: the dotted leader, the count at the right) with the area's unified chip where its words go, the
-   area's one mark on the page. The rows under it carry no mark, and their words start where the area's NAME starts
-   inside the chip, not at the chip's edge: the head and the card share the page margin (--s-4), so the row's own inset
-   is the chip's padding, its dot and the gap after it (.cat-chip, .cat-chip-dot), less the card's 1px rim, which the
-   chip (drawn with inset shadows) does not have. Measured at 390 in both themes: name and title on one x. The hairline
-   between two rows starts at the same edge. Geometry only, so light and dark are the same; the chip keeps its colours. */
-.ruled.notes-list { --note-indent: calc(var(--s-3) + 8px + var(--s-1h) - 1px); }
+   area's one mark on the page. A row leads with the note icon (below) and never repeats the area. */
 .ruled.notes-list .note-area-head { align-items: center; }
 .ruled.notes-list .note-area-head > .cat-chip { order: 0; }
-.ruled.notes-list .note-card .note-row { padding-left: var(--note-indent); }
+/* The note icon leads the row since D5 B (22 December 2026), in the column a task row keeps for its check. */
+.ruled.notes-list .note-card .note-row { padding-left: 0; }
+.ruled.notes-list .note-card .note-row > .task-check-tap { width: 24px; margin: 0; }
 /* THE CARD'S INSIDE SPACING IS THE LIFE CARD'S (Dave 2026-10-31, his Life screen picture as the reference). Measured at 390: a Life
    task row (title over its chip) is 64px, 8px above and below its words; a note row (title over a shorter preview) came to 59px, so
    the Notes card read cramped beside it. A note row is the task row's height, its two lines centred in it as every row's are. */
 .ruled.notes-list .note-card .note-row { min-height: 64px; }
-.ruled.notes-list .note-card > .task-swipe + .task-swipe::before { left: var(--note-indent); }
+.ruled.notes-list .note-card > .task-swipe + .task-swipe::before { left: 30px; }
 .ruled .note-row .gm-slot .ic { width: 20px; height: 20px; }
 /* A file's row (a receipt on Money): the type glyph in the check column,
    the name, the date and size under it, the trash at the right. */
@@ -1547,7 +1535,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    at 16 on one screen): the title token and the title weight, so a nav list and a fact list share one type scale. */
 .ruled .nav-card > .lib-row .lib-name { font-size: var(--t-name); font-weight: var(--w-name); letter-spacing: var(--track-name); }
 .ruled .nav-card > .lib-row + .lib-row::before { left: calc(var(--s-4) + 30px + var(--s-3h)); }
-.ruled .nav-card-gap { margin-top: var(--s-5); }
 
 /* ---------- THE BRAIN, ROUND 1B (Dave 2026-10-05: "Everything should look PERFECT"). The review's fixes for the people, the
    decisions, the Brain's own documents and the report, written once and read together. ---------- */
@@ -1705,7 +1692,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* A validation line under the settings row it is about (Email Sections,
    2026-09-29): the row's own inset, close under the field, in the red
    .input-error already carries. */
-.ruled .set-card > .set-err { padding: 0 var(--s-4) var(--s-2); margin-top: 0; }
 .ruled .set-card > .row-act { margin: var(--s-1) auto; }
 .ruled .set-card > .row-act:disabled { opacity: 0.4; }
 /* THE SAME QUESTION browserWalk.test.ts ALREADY ASKED (2026-09-22). A bare
@@ -1768,7 +1754,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.chat-ruled .chat-jarvis { background: var(--press-3); }
 /* Search (2026-09-02): every result list is a card, every head the quiet
    caps head, same as the screens the results open. */
-.search-overlay.ruled .search-results > .sh2 + .pad-x > .list-card-ruled { margin-bottom: var(--s-1); }
 /* The decision banner on a project or goal keeps the one left edge. */
 .ruled .pad-x > .promo-card { margin-left: 0; margin-right: 0; }
 
@@ -1985,7 +1970,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    standard primary already presses correctly, and R2 bans opacity on anything
    in Health that carries text. */
 .ruled.health-ruled .btn-primary { background: var(--accent-fill); color: var(--on-accent-fill); }
-.ruled.health-ruled .btn-danger, .ruled.health-ruled .btn-destructive { background: var(--red); color: #fff; }
+.ruled.health-ruled .btn-danger { background: var(--red); color: #fff; }
 
 /* Section heads wore cyan here until 2026-09-25, on their count and on their
    action capsule (Program, Reorder, History, Add, Superset). Cyan means now,
@@ -2006,8 +1991,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* A chart's own baseline (its currentColor) is the quiet ink: the strokes
    carry their own tokens, and teal and lime each mean one thing now
    (2026-10-16). */
-.ruled.health-ruled .row-sparkline, .ruled.health-ruled .lift-chart,
-.ruled.health-ruled .ht-spark, .ruled.health-ruled .lift-bars { color: var(--tx-3); }
+.ruled.health-ruled .row-sparkline, .ruled.health-ruled .lift-chart, .ruled.health-ruled .lift-bars { color: var(--tx-3); }
 
 /* The barbell tile, wherever it appears. */
 .ruled.health-ruled .h-hero-ico { background: var(--hl-lime-tint); color: var(--hl-lime-ink); }
@@ -2555,17 +2539,9 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled .h-tile { padding: var(--s-3) var(--s-3) var(--s-3); min-height: 104px; border-radius: var(--r-lg); }
 .ruled.health-ruled .h-tile[data-hue] { background-image: none; box-shadow: inset 0 0.5px 0 var(--rim-card); }
 [data-theme="light"] .ruled.health-ruled .h-tile[data-hue] { box-shadow: var(--shadow-card); }
-.ruled.health-ruled .ht-top { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
-.ruled.health-ruled .ht-ico { width: 28px; height: 28px; border-radius: var(--r-sm); flex-shrink: 0;
-  display: inline-flex; align-items: center; justify-content: center; background: var(--h-tint); color: var(--h-hue); }
-.ruled.health-ruled .ht-ico .ic { width: 16px; height: 16px; }
-.ruled.health-ruled .ht-plus { width: 26px; height: 26px; border-radius: var(--r-circle); flex-shrink: 0;
-  display: inline-flex; align-items: center; justify-content: center; background: var(--h-hue); color: var(--on-fill-dark); }
-.ruled.health-ruled .ht-plus .ic { width: 15px; height: 15px; stroke-width: 2.6; }
 /* Add a Metric is a door, not a reading: a dashed edge and the app's verb red. */
 .ruled.health-ruled .h-tile-add { background: transparent; box-shadow: none; border: 1.5px dashed var(--tx-4);
   -webkit-backdrop-filter: none; backdrop-filter: none; }
-.ruled.health-ruled .h-tile-add .ht-ico { background: var(--press-3); color: var(--tx-1); }
 
 /* ---------- QUICK LOG, COMPACT (Dave 2026-09-14) -------------------------
    "the quick log feature is taking up way too much space on the health home
@@ -2584,11 +2560,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled .h-tiles-c { gap: var(--s-2); }
 .ruled.health-ruled .h-tiles-c .h-tile { min-height: 0; padding: var(--s-2h) var(--s-2h) var(--s-2h) var(--s-3); border-radius: var(--r-md);
   display: flex; align-items: center; gap: var(--s-2h); }
-.ruled.health-ruled .h-tiles-c .ht-top { flex: 1; min-width: 0; gap: var(--s-2); }
-.ruled.health-ruled .h-tiles-c .ht-ico { width: 24px; height: 24px; border-radius: var(--r-sm); }
-.ruled.health-ruled .h-tiles-c .ht-ico .ic { width: 14px; height: 14px; }
-.ruled.health-ruled .h-tiles-c .ht-plus { width: 22px; height: 22px; }
-.ruled.health-ruled .h-tiles-c .ht-plus .ic { width: 13px; height: 13px; }
 /* The value sits at the end of the row, not under the name. */
 /* An empty tile says nothing at all rather than shouting "Log it": the + IS
    the invitation, and it is already right there. */
@@ -2753,11 +2724,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    pass-off; was 36). It sits beside two 44px fields on the one row that logs
    a set, and the ladder has no rung under 44 for a button with no expanded
    hit area. */
-.ruled.health-ruled .se-tick { margin-left: auto; width: 44px; height: 44px; border-radius: var(--r-circle); border: 0; flex-shrink: 0;
-  display: inline-flex; align-items: center; justify-content: center; background: var(--hl-lime); color: var(--on-fill-dark); cursor: pointer; }
-.ruled.health-ruled .se-tick .ic { width: 18px; height: 18px; stroke-width: 2.6; }
-.ruled.health-ruled .se-meter { height: 4px; border-radius: var(--r-pill); background: var(--press-3); overflow: hidden; margin: var(--s-2) 0 var(--s-0h); }
-.ruled.health-ruled .se-meter span { display: block; height: 100%; border-radius: var(--r-pill); background: var(--hl-lime); }
 
 /* ---------- THE HEALTH LANDING PAGE, TO THE APPROVED DESIGN (2026-09-14) ---
    The week as one card: the range, the count at 44px in lime, seven bars on
@@ -2972,9 +2938,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    one line. This is the plan under it: name on the left, the numbers drawn up
    for it on the right, and the exercise the session is sitting on marked.
    Numbers align, so six rows read as a list rather than as prose. */
-.lg-plan { margin-top: var(--s-2); }
-.lg-row { display: flex; align-items: baseline; gap: var(--s-2); padding: var(--s-1) 0; }
-.lg-row + .lg-row { border-top: 0.5px solid var(--divider); }
 /* Where he is. Not red: red is a verb on this page, never a position. */
 
 /* AREAS TAB (LIFE_AREAS_TAB_HANDOFF, 2026-09-16; corrected TWICE the same
@@ -3408,7 +3371,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    shrink: the shared facts rule lets every fact shrink a little, and a
    0.2px shrink on a 220px fact is enough for an ellipsis. The number is
    short by construction and the door's words after it give way. */
-.ruled .money-tracker-row .facts > .fact:first-child { flex-shrink: 0; }
 
 /* ==========================================================================
    THE APPROVED LIGHT PALETTE, APPLIED (Dave 2026-09-29). Light only; every

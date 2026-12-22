@@ -5,7 +5,7 @@
   "description": "JARVIS app shell. Imports the verified jarvis-core engine as its data layer.",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node tools/catalog-gate.mjs && vite build",
     "gen:palettes": "node --experimental-strip-types --import ./tools/ts-register.mjs tools/gen-palettes.mjs",
     "build:legal": "node --experimental-strip-types tools/build-legal.mjs",
     "typecheck": "tsc --noEmit",

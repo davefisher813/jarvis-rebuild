@@ -1,4 +1,4 @@
-import { kindMark } from "../../shared/anatomy";
+import { kindMark, KindGlyph, kindOf } from "../../shared/anatomy";
 import { useOptionalGoals, useOptionalProjects } from "../../data/NotesProvider";
 import { CoreSheet } from "../../core/picks";
 import { useCallback, useEffect, useState } from "react";
@@ -171,6 +171,7 @@ export default function AreasTab({ onOpenCategory, onManage, onOpenTask }: {
         {message && <p role="status">{message}</p>}
         {!unfiled.length && <p>All items have an area.</p>}
         {unfiled.map(item => <label key={item.kind+item.id} className="row">
+          <KindGlyph kind={kindOf(item.kind)} />
           <span className="row-grow">{item.label}<span className="sub"> · {item.kind}</span></span>
           <select className="chip" value="" disabled={busy} onChange={e=>void assign(item,e.target.value)}>
             <option value="">Assign area</option>

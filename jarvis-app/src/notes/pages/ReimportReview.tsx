@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { useMemo, useState, type ReactNode } from "react";
 import { Head, Card, Row, Foot, Menu } from "../../settings/kit";
 import { type PageData, labelOf, recordName } from "./pageModel";
@@ -47,7 +48,7 @@ export default function Reimport({ page, body, map, columns, reported, notes, on
           <Head label="Changed" count={changes.changed.length} />
           <Card>
             {changes.changed.map((c) => (
-              <Row key={c.id} label={<U>{c.name || "Unnamed"}</U>}
+              <Row key={c.id} lead={<KindGlyph kind="note" />} label={<U>{c.name || "Unnamed"}</U>}
                 meta={<>{c.fields.slice(0, 2).map((f) => <span key={f.key} className="fact">{f.label} <b><U>{f.to || "Empty"}</U></b></span>)}</>} />
             ))}
           </Card>
@@ -56,13 +57,13 @@ export default function Reimport({ page, body, map, columns, reported, notes, on
       {changes.added.length > 0 && (
         <>
           <Head label="New" count={changes.added.length} />
-          <Card>{changes.added.map((r) => <Row key={r.id} label={<U>{recordName(page, r) || "Unnamed"}</U>} meta={r.flags ? <span className="fact warn">Check {labelOf(page, Object.keys(r.flags)[0]!)}</span> : undefined} />)}</Card>
+          <Card>{changes.added.map((r) => <Row key={r.id} lead={<KindGlyph kind="note" />} label={<U>{recordName(page, r) || "Unnamed"}</U>} meta={r.flags ? <span className="fact warn">Check {labelOf(page, Object.keys(r.flags)[0]!)}</span> : undefined} />)}</Card>
         </>
       )}
       {changes.removed.length > 0 && (
         <>
           <Head label="Removed in the File" count={changes.removed.length} />
-          <Card>{changes.removed.map((r) => <Row key={r.id} label={<U>{r.name || "Unnamed"}</U>} />)}</Card>
+          <Card>{changes.removed.map((r) => <Row key={r.id} lead={<KindGlyph kind="note" />} label={<U>{r.name || "Unnamed"}</U>} />)}</Card>
         </>
       )}
       {changes.keptLocal.length > 0 && (
@@ -70,7 +71,7 @@ export default function Reimport({ page, body, map, columns, reported, notes, on
           <Head label="Your Edits, Kept" count={changes.keptLocal.length} />
           <Card>
             {changes.keptLocal.map((c) => (
-              <Row key={c.id} label={<U>{c.name || "Unnamed"}</U>}
+              <Row key={c.id} lead={<KindGlyph kind="note" />} label={<U>{c.name || "Unnamed"}</U>}
                 meta={<>{c.fields.slice(0, 2).map((f) => <span key={f.key} className="fact">{f.label} <b><U>{f.to || "Empty"}</U></b></span>)}</>} />
             ))}
           </Card>

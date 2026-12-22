@@ -3,6 +3,7 @@
 // after), who asked, for which work, and why. Approve makes it through the chat's own executor, with the record and Undo; Decline stands
 // by itself under the card. A request the record has moved past says so in words and cannot be approved (Astra: a stale approval never runs).
 
+import { KindGlyph } from "../shared/anatomy";
 import { FormSheet, Group, Row, Note, ErrorLine } from "../shared/FormSheet";
 import { titleCase } from "../shared/casing";
 import { cardLines, confirmLabel, type ProposalContent } from "../chat/tools/proposals";
@@ -50,6 +51,7 @@ export default function RequestSheet({ request: r, card, busy = false, error, on
       saveDisabled={!can} dirty={false} onSave={() => { if (can && content) onApprove(content); }}>
       <Group>
         <div className="row" data-request={r.id}>
+          <KindGlyph kind="assistant" />
           <div className="row-grow">
             {/* What will change is the payload: in full, never cut. The first card line is the chat's question; the subject follows it. */}
             <div className="conn-name work-q">{lines[1] ? titleCase(lines[1]) : card ? REQUEST_WORDS.title : REQUEST_WORDS.loading}</div>

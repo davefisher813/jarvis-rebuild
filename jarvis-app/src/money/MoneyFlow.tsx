@@ -1,4 +1,4 @@
-import { kindMark } from "../shared/anatomy";
+import { kindMark, RowMark } from "../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import LoadFailed from "../shared/LoadFailed";
@@ -828,7 +828,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       <MoneyRow key={a.id} name={title} onDelete={() => void removeAccount(a.id, a.data)}
         menu={[{ label: "Edit", onPick: open }, { label: "Delete", destructive: true, onPick: () => void removeAccount(a.id, a.data) }]}
         onOpen={open}>
-        <div className="task-title">
+        <RowMark kind="money" /><div className="task-title">
           <span className="task-name">{title}</span>
           {/* THE KIND RIDES A DOT (2026-09-26, the pass-off: "a kind dot per
               account"). ACCOUNT_META has carried a colour slot per kind since
@@ -999,7 +999,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
                     <MoneyRow key={e.id} name={titleCase(e.name)} onDelete={() => void removeEnvelope(e)} deleteLabel="Remove"
                       menu={[{ label: "Edit", onPick: () => setEnvSheet({ kind: "edit", id: e.id }) }, { label: "Remove", destructive: true, onPick: () => void removeEnvelope(e) }]}
                       onOpen={() => setEnvSheet({ kind: "edit", id: e.id })}>
-                      <div className="task-title"><span className="task-name">{titleCase(e.name)}</span></div>
+                      <RowMark kind="money" /><div className="task-title"><span className="task-name">{titleCase(e.name)}</span></div>
                       <span className="money-amt">{formatMoney(e.amount)}</span>
                     </MoneyRow>
                   ))}
@@ -1067,7 +1067,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
                 verb={{ label: "Not Now", icon: <Clock className="ic" />, run: notNowSuggestion }}
                 menu={[]}
                 onOpen={() => setOfferOpen(true)}>
-                <div className="task-title">
+                <RowMark kind="money" /><div className="task-title">
                   <span className="task-name">Make It Monthly?</span>
                   <div className="r-k"><div className="facts">
                     <span className="fact"><b>{titleCase(suggestion.vendor) + ", " + billAmount({ amountCents: suggestion.amountCents, currency: suggestionCurrency })}</b></span>

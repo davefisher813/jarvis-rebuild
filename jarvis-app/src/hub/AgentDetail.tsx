@@ -213,7 +213,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
         <div className="pad-x"><div className="card list-card-ruled">
           {rows.length === 0 && <div className="row"><div className="conn-name">{WAITING_WORDS.none}</div></div>}
           {rows.map((r) => (
-            <div className="row" key={r.key}><div className="row-grow">
+            <div className="row" key={r.key}><KindGlyph kind="assistant" /><div className="row-grow">
               <div className="conn-name">{r.title}</div>
               <HubFacts facts={[{ text: r.fact }]} />
             </div></div>

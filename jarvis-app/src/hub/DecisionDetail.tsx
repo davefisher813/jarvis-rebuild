@@ -3,7 +3,7 @@
 // immutable history. Replace and Withdraw are distinct verbs with distinct
 // effects; a changed dependency is a review to do, never a rewrite done.
 
-import { KindGlyph } from "../shared/anatomy";
+import { KindGlyph, kindOf } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import { pressable } from "../shared/pressable";
@@ -138,7 +138,7 @@ export default function DecisionDetail({ client, itemId, overview, offline, task
             <>
               <div className="sh2 sh2-quiet"><span className="t">Ruled Out</span></div>
               <div className="pad-x"><div className="card list-card-ruled">
-                {shown.alternatives.map((a) => <div className="row" key={a}><div className="conn-name">{titleCase(a)}</div></div>)}
+                {shown.alternatives.map((a) => <div className="row" key={a}><KindGlyph kind="decision" /><div className="conn-name">{titleCase(a)}</div></div>)}
               </div></div>
             </>
           )}
@@ -179,7 +179,7 @@ export default function DecisionDetail({ client, itemId, overview, offline, task
           <div className="pad-x"><div className="card list-card-ruled">
             <div className="row"><div className="row-grow"><div className="conn-name">{typeof h.data.source === "object" && h.data.source && (h.data.source as { kind?: string }).kind === "chat" ? "Project Conversation" : ENTERED_BY_YOU}</div>
               {h.evidence.length > 0 && <HubFacts facts={[{ text: h.evidence.length === 1 ? "1 Evidence Excerpt" : `${h.evidence.length} Evidence Excerpts` }]} />}</div></div>
-            {h.evidence.map((e) => <div className="row" key={e.id}><div className="row-grow"><div className="hub-text">{e.excerpt}</div><HubFacts facts={[{ text: e.type === "email" ? "Email" : e.type === "import" ? "Import" : "Entered" }, e.availability !== "available" && { text: "Source No Longer Available", tone: "warn" }]} /></div></div>)}
+            {h.evidence.map((e) => <div className="row" key={e.id}><KindGlyph kind={kindOf(e.type)} /><div className="row-grow"><div className="hub-text">{e.excerpt}</div><HubFacts facts={[{ text: e.type === "email" ? "Email" : e.type === "import" ? "Import" : "Entered" }, e.availability !== "available" && { text: "Source No Longer Available", tone: "warn" }]} /></div></div>)}
           </div></div>
 
           <div className="sh2 sh2-quiet"><span className="t">History</span></div>

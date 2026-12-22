@@ -1,3 +1,4 @@
+import { KindGlyph, kindOf } from "../shared/anatomy";
 import { HoldCard, QuotedEvidence, type HoldVerdict } from "../core/picks";
 import { useRef, useState } from "react";
 import EntityStar from "../shared/EntityStar";
@@ -173,7 +174,7 @@ export function FoundGroups({ hits, open }: { hits: Found[]; open: (kind: string
       <button type="button" className="chip" key={k} aria-pressed={k === active} onClick={() => { setActive(k); setAll(false); }}>
         {kindWord(k)}{items.length === 1 ? "" : "s"} · {items.length}
       </button>)}</div>
-    {rows.slice(0, all ? undefined : 3).map(r => <button type="button" className="row" key={r.kind + r.id} onClick={() => open(r.kind,r.id)}>{r.label}</button>)}
+    {rows.slice(0, all ? undefined : 3).map(r => <button type="button" className="row" key={r.kind + r.id} onClick={() => open(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.label}</button>)}
     {rows.length > 3 && <button type="button" className="see-all" onClick={() => setAll(!all)}>{all ? "Show Less" : "Show All " + rows.length}</button>}
   </div>;
 }

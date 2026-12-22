@@ -699,6 +699,7 @@ function BlockList({ title, blocks, minutes, onEdit, tone = "warm" }: {
       </div>
       {blocks?.map((b) => (
         <div className="row" key={b.id}>
+          <KindGlyph kind="gym" />
           <div className="row-grow">
             <div className="conn-name">{b.name}</div>
           </div>
@@ -4035,6 +4036,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
             <div className="sh2 sh2-quiet"><span className="t">Schedule</span></div>
             <div className="pad-x"><div className="card list-card-ruled">
               <div className="row" role="button" tabIndex={0} onClick={() => setPicker({ kind: "pinDays", weekId: activeWeek.id, day: openDay })}>
+                <KindGlyph kind="gym" />
                 <div className="row-grow">
                   <div className="conn-name">Pinned Days</div>
                   <div className="conn-meta">{openDay.pinDays?.length ? pinLabel(openDay.pinDays) : "Rotation decides"}</div>
@@ -4152,6 +4154,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         {parkedLive && (
           <div className="pad-x"><div className="card list-card-ruled">
             <div className="row" role="button" tabIndex={0} onClick={() => enterSession(readLive() ?? parkedLive)}>
+              <KindGlyph kind="gym" />
               <div className="row-grow">
                 <div className="conn-name truncate">Resume {workoutTitle(parkedLive.dayName)}</div>
                 {/* A count once there is one; before the first set the row

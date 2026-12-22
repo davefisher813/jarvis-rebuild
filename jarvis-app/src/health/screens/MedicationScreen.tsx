@@ -1,3 +1,4 @@
+import { RowMark } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import type { MedDefEntry } from "../types";
@@ -55,6 +56,7 @@ export default function MedicationScreen({
         ) : (
           <div className="card list-card-ruled">
             <div {...pressable(onLogDose)} className="task-row p2">
+              <RowMark kind="health" />
               <div className="task-title">
                 <span className="task-name">Log a Dose</span>
                 {/* Before the first dose there is nothing to say, so the row
@@ -68,6 +70,7 @@ export default function MedicationScreen({
       </div>
       <div className="pad-x"><div className="card list-card-ruled">
         <div {...pressable(() => setSheet({ kind: "add" }))} className="task-row p2">
+          <RowMark kind="health" />
           <div className="task-title"><span className="task-name">Add a Medication</span></div>
           {chev}
         </div>
@@ -79,6 +82,7 @@ export default function MedicationScreen({
           <div className="pad-x"><div className="card list-card-ruled">
             {tracks.map((r) => (
               <div {...pressable(() => onOpenTrack(r.key))} className="task-row p2" key={r.key}>
+                <RowMark kind="health" />
                 <div className="task-title">
                   <span className="task-name">{r.label}</span>
                   <div className="r-k"><span className="r-goal r-cat">{r.sub}</span></div>

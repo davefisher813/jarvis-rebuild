@@ -169,7 +169,6 @@ body.writing .screen-editor { padding-bottom: max(140px, var(--doc-kbar-clear, 0
 .screen-editor .doc-write { padding-bottom: max(120px, var(--doc-kbar-clear, 0px), calc(var(--doc-kbar-h, 64px) + var(--s-6))); }
 
 /* The word count and the attachments keep their old rows. */
-.doc-attach-head { margin-top: var(--s-3); }
 
 /* Light theme: the same tokens carry it; only the checkmark ink is fixed. */
 [data-theme="light"] .doc-pm ul[data-type="taskList"] > li > label input:checked::after { border-color: #fff; }
