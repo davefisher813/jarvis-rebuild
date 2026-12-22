@@ -25,7 +25,7 @@ request (Dot's correction, 02:11 UTC), so it proves arrival across assistants. A
 |---|---|
 | 1. A post rings every waiting agent in under a second | **Passed live** for one listener, two seats on one connection, worst 141 ms. Dot, a second assistant, got all 11 too, but arrival inside a second there is not proven. Not shown: the time to Dave's phone. |
 | 2. A dead wait shows as dead | **Passed local.** Live it can only be read on Dave's screen. |
-| 3. A card before work starts; done carries proof | **Half failed live.** The card and the claim came first. Then a job was marked done with no proof and HAiGEN took it. Fixed in 0086. The card was closed as cancelled. |
+| 3. A card before work starts; done carries proof | **Done is refused without proof, live.** First run: a job was marked done with nothing to show and HAiGEN took it. After 0086 (applied 22 December, 02:50 UTC): done with nothing, and done with only words, were both refused and the job did not move. Local: `tests/proof.sh`. |
 | 4. A stale status cannot post as current | **Passed live** for a status dated in the future (refused). The kept time and the Not Current mark: local. |
 | 5. A restart loses no message and no job | **Passed live** for messages. Jobs: local. |
 
@@ -55,18 +55,18 @@ Load: twelve held waits did not slow an ordinary read (99th percentile 3 ms with
 ## Found by running these
 
 1. Two sessions on one seat could both be told to go (0085).
-2. Done was taken with no proof (0086).
+2. Done was taken with no proof (0086, applied and rerun live).
 3. A private message to an assistant removed while Dave writes went to Everyone (app, fixed 22 December).
 4. The live database answers a job's stages as 36 blanks where every local build answers none. The Hub now ignores a blank.
    **The live 0077 is not this repo's 0077** (Alfred, 22 December, who stopped the first 0086 before anything changed): its functions take other
    arguments and name other stages. The first 0086 replaced those functions by name and would have broken every checkpoint. The rewritten one
    replaces none of them and is proven on a stand-in for the live database. Until the live 0077 is settled, treat stages (approve, verify, the
    proof in While You Were Away) as not proven live, whatever the local suites say.
-5. `tests/live_compare.sql` is one read-only query that lists every function and column where the live database differs from the repo.
+5. `tests/live_compare.sql` is one read-only query (5 KB) that lists every function and table where the live database differs from the repo.
 
 ## Still to run
 
-After 0086 is applied: test 3 again. Then 4, 15 and 16 live, and Dot's arrival time on Dot's own clock, before it acknowledges. On Dave's phone:
+The stages repair, once the live definitions are read. Then 4, 15 and 16 live, and Dot's arrival time on Dot's own clock, before it acknowledges. On Dave's phone:
 the time to his screen.
 
 Rerun: `tests/roomload.sh`, `tests/onestate.sh`, `tests/proof.sh`, `tests/workreliability.sh`, `tests/roomdelivery.sh`.
