@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import {STARTER_EXERCISES} from "./starterLibrary";
 import type {SpokenRow,VoiceLift} from "./spokenWorkout";
@@ -387,6 +388,7 @@ function WorkoutMetaSheet({ initialName, initialDate, onSave, onCancel }: {
 function LiftsRow({ count, onOpen }: { count: number; onOpen: () => void }) {
   return (
     <div {...pressable(onOpen)} className="row">
+      <KindGlyph kind="gym" />
       <div className="row-grow">
         <div className="conn-name">Your Exercises</div>
       </div>
@@ -415,6 +417,7 @@ function DayRow({ day, onOpen, onPin, onMenu, doneWord, current = false }: { day
   const hold = useLongPress({ onLongPress: onMenu });
   return (
     <div className="row-grow row-press" role="button" tabIndex={0} onClick={onOpen} {...hold}>
+      <KindGlyph kind="gym" />
       <div className="row-grow">
         <div className="conn-name truncate">{workoutTitle(day.name)}</div>
         {/* KILL THE GREY SUBTEXT (Dave 2026-09-10). "6 exercises" under every
@@ -531,6 +534,7 @@ function ExerciseRow({ exercise, pairLabel, last, onOpen, onMenu }: {
   const plan = planChip(exercise);
   return (
     <div className="row-grow row-press" role="button" tabIndex={0} onClick={onOpen} {...hold}>
+      <KindGlyph kind="gym" />
       <div className="row-grow">
         {/* THE PREVIEW IS THE SPEC (2026-09-01), RECOLOURED BY THE KEY
             (§AM, 2026-09-25): the pairing tag wears Health's violet, the ink
@@ -598,6 +602,7 @@ function ProgramRow({ program, active, onSwitch, onMenu }: { program: Program; a
   const hold = useLongPress({ onLongPress: onMenu });
   return (
     <div className="row-grow row-press" role="button" tabIndex={0} onClick={onSwitch} {...hold}>
+      <KindGlyph kind="gym" />
       <div className="row-grow">
         <div className="conn-name truncate">{workoutTitle(program.data.name)}</div>
         {program.data.archived && !active && <div className="conn-meta">Archived</div>}
@@ -4216,6 +4221,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
             {/* ONE SHELF, TWO DOORS (Dave 2026-09-17). See LiftsRow. */}
             <div className="pad-x"><div className="card list-card-ruled">
               <div className="row" role="button" tabIndex={0} onClick={() => setSwitcherOpen(true)}>
+                <KindGlyph kind="gym" />
                 <div className="row-grow">
                   <div className="conn-name truncate">All Programs</div>
                   {(programs.length > 1 || program.data.inSeason) && (
@@ -4298,6 +4304,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
                 <div className="pad-x"><div className="card list-card-ruled">
                   {weeks.map((w) => (
                     <div className="row" role="button" tabIndex={0} key={w.id} onClick={() => setOpenWeekId(w.id)}>
+                      <KindGlyph kind="gym" />
                       <div className="row-grow">
                         <div className="conn-name truncate">{w.label}</div>
                         {/* ONE FACT, THE ROW'S ONE GREY (Dave 2026-10-05): Back-Off was a pill on the name. A lighter week is a plan, so it stays neutral. */}
@@ -4404,6 +4411,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
                   <SwipeDelete key={w.id} label={w.data.dayName} onDelete={() => void removeWorkoutNow(w.id, w.data.dayName)}
                     menu={[{ label: "Open", onPick: () => { setViewWorkout(w); setWorkoutDraft(w.data.exercises); } }]}>
                     <div className="row" role="button" tabIndex={0} onClick={() => { setViewWorkout(w); setWorkoutDraft(w.data.exercises); }}>
+                      <KindGlyph kind="gym" />
                       <div className="row-grow">
                         <div className="conn-name truncate">{workoutTitle(w.data.dayName)}</div>
                         {/* Partial work is stated as the fact it is: never a
@@ -4480,6 +4488,7 @@ function ProgramRowStatic({ program, onMenu }: { program: Program; onMenu: () =>
     // The row opens the same menu its trailing button does (Dave 2026-09-15:
     // "I want all rows clickable").
     <div className="row" {...hold} {...rowDoor(onMenu)}>
+      <KindGlyph kind="gym" />
       <div className="row-grow"><div className="conn-name truncate">{program.data.name}</div></div>
       <RowMenuButton onMenu={onMenu} what={program.data.name} />
     </div>

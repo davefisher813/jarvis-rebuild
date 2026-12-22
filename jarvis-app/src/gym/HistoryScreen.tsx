@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useMemo, useState } from "react";
 import type { Workout, MeasureKind } from "./types";
@@ -184,6 +185,7 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
                 {!week && (
                   <div className="row" role="button" tabIndex={0} aria-expanded={open} onClick={() => toggleMonth(g.label)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleMonth(g.label); } }}>
+                    <KindGlyph kind="gym" />
                     <div className="row-grow"><div className="conn-name">{lineCase(`${g.rows.length} ${g.rows.length === 1 ? "workout" : "workouts"}`)}</div></div>
                     {CHEV}
                   </div>
@@ -192,6 +194,7 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
                   <div className="row" role="button" tabIndex={0} key={r.workout.id} aria-label={"Open " + workoutTitle(r.workout.data.dayName) + " " + monthDay(r.date)}
                     onClick={() => onOpenWorkout?.(r.workout)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpenWorkout?.(r.workout); } }}>
+                    <KindGlyph kind="gym" />
                     <div className="row-grow">
                       {/* ONE ROW SHAPE (the board): a green check (done), the name, a gold PR mark where a record fell,
                           then the date and the set count in the one grey, the length white on the right, the chevron. */}
@@ -232,6 +235,7 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
           {rows.map((r) => (
             <div className="row" role="button" tabIndex={0} key={(r.exerciseKey ?? r.name) + r.kind}
               onClick={() => onOpenLift({ name: r.name, exerciseKey: r.exerciseKey, kind: r.kind, unit: r.unit, timeUnit: r.timeUnit })}>
+              <KindGlyph kind="gym" />
               <div className="row-grow">
                 <div className="conn-name truncate">{liftTitle(r.name)}</div>
                 {/* Row meta is quiet sentence case app-wide (gym

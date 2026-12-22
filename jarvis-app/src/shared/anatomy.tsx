@@ -20,6 +20,7 @@
 // of those is the real shape, rather than keeping a fourth version nobody
 // reached for.
 
+import { CoreGlyph } from "../core/CorePage";
 import type { ReactNode } from "react";
 import { filledIcon, filledSettingsIcon } from "./filledIcons";
 
@@ -94,6 +95,9 @@ export function RowGlyph({ kind }: { kind: RowKind }) {
 export function kindMark(kind: RowKind): { hue: string; glyph: ReactNode } {
   return { hue: FG[kind].slice("cat-fg-".length), glyph: ICON[kind] };
 }
+
+/** The small kind icon that leads a hand-drawn row (D5 B, signed 22 December 2026): the same mark CoreLine draws. */
+export function KindGlyph({ kind }: { kind: RowKind }) { return <CoreGlyph mark={kindMark(kind)} />; }
 
 export function DayDivide({ label }: { label: string }) {
   return <div className="day-divide">{label}</div>;

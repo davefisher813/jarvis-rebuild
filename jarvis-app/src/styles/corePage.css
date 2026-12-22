@@ -108,3 +108,5 @@ html[data-theme][data-palette] .quietHome .hg-group { margin-block: var(--s-3) 0
 /* Under a pushed screen's own bar the hero needs no room for the notch: the bar holds it. */
 .core-hero.hero-under-bar { padding: var(--s-3) var(--screen-x) var(--s-4); }
 .core-hero.hero-under-bar + .pad-x, .pagehead + .pad-x { margin-top: var(--s-3); }
+/* The workout screens keep their 16 gutter while a set is being logged; one that opens with the page head stands on the head's own margin. */
+.ruled.health-ruled.wo-screen:has(> .core-hero) .pad-x { padding-inline: var(--screen-x); }

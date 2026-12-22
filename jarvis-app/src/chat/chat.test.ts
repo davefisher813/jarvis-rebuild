@@ -34,7 +34,7 @@ const snap = (over: Partial<AnswerSnapshot> = {}): AnswerSnapshot => ({
 describe("chat deterministic Q&A", () => {
   it("answers what's today with counts from records", async () => {
     const a = await answerQuestion("What's today?", snap());
-    expect(a?.text).toBe("2 Events · 1 Task Due");
+    expect(a?.text).toBe("2 Events · 1 Task Due\nStandup · 10 AM\nDinner with Marco · 7 PM");
     expect(a?.provenance.kind).toBe("records");
   });
 
@@ -330,7 +330,11 @@ describe("chat follow-ups", () => {
       events: [{ id: "e9", title: "Dentist", date: "2026-08-16", start: "14:30" }],
       tasks: [],
     })))!;
-    expect(a.text).toBe("1 Event · 0 Tasks Due");
+    expect(a.text).toBe("1 Event · 0 Tasks Due\nDentist · 2:30 PM");
+    const busy = (await answerQuestion("what's on tomorrow", snap({ tasks: [],
+      events: Array.from({ length: 8 }, (_, i) => ({ id: "b" + i, title: "Block " + i, date: "2026-08-16", start: `1${i}:00` })) })))!;
+    expect(busy.text.split("\n")).toHaveLength(8);
+    expect(busy.text.endsWith("\n2 More")).toBe(true);
     expect(a.provenance.refs?.[0]?.id).toBe("e9");
   });
 

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { NAME_FIELD } from "../shared/nameField";
 import { useMemo, useRef, useState } from "react";
@@ -291,6 +292,7 @@ export default function LibraryPage({
         {...rowDoor(selecting
           ? () => setPicked(on ? picked.filter((k) => k !== r.key) : [...picked, r.key])
           : () => onOpen(own(r)))}>
+        <KindGlyph kind="gym" />
         <div className="row-grow">
           {/* The name wraps rather than clipping. */}
           <div className="ex-name">{liftTitle(r.name)}</div>

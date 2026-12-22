@@ -26,8 +26,6 @@ export const NOT_MOVED: NotMoved[] = [
     files: ["booking/PublicBookingPage.tsx", "booking/PublicCancelPage.tsx"] },
   { name: "Error and Admin Screens", short: "Not Everyday Pages", why: "Loading, crash, celebration and admin screens.",
     files: ["shared/Payoff.tsx", "shared/SkeletonScreen.tsx", "monitoring/ErrorBoundary.tsx", "admin/AdminPanel.tsx"] },
-  { name: "Some Older Lists", short: "No Small Icon Yet", why: "Lists drawn by hand before the line part (training days, recent workouts, Readiness) stand on the page as lines, without the icon.",
-    files: [] },
 ];
 /** Frames that only hold a page, which brings its own head. */
 export const FRAMES = ["more/MoreFlow.tsx", "settings/kit.tsx", "health/HealthFlow.tsx"];

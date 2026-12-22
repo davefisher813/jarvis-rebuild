@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStrands } from "../../data/NotesProvider";
 import { useAI } from "../../ai/useAI";
@@ -404,6 +405,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
                   {/* The head already says Watching, and the chip said it first, so the row says only the count: the word on every
                       row was the third time on one screen (Dave 2026-10-05, the review). */}
                   <div {...pressable(() => setReadyKey(r.key))} id={"rdy-" + r.key} className={"row strand-row" + (r.key === focusReadinessKey ? " rdy-row-focus" : "")}>
+                    <KindGlyph kind="insight" />
                     <div className="row-grow">
                       <div className="conn-name">{r.label}</div>
                       <div className="facts"><span className="fact">{watchingCount(r)}</span></div>
@@ -489,6 +491,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
               <RowShell key={s.id} verb={fading ? { label: "Still True", run: () => void confirmRow(s) } : undefined}>
                 <div {...pressable(openRow(s))} className={"row strand-row" + (s.data.status === "paused" ? " paused" : "")}>
                   <RowStar on={!!s.data.link} />
+                  <KindGlyph kind="insight" />
                   <div className="row-grow">
                     <div className="conn-name">{words}</div>
                     <div className="facts">

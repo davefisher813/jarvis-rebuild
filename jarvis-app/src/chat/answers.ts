@@ -292,6 +292,15 @@ async function answerAboutPerson(q: string, snap: AnswerSnapshot, pinned?: SnapP
 //
 // `pinned` is the person the user picked out of the chooser, so a repeat of
 // the same question answers rather than asking again.
+/** A day's answer names what is on it (22 December 2026: "What's on tomorrow?" said "1 Event" and never which one): the counts, then one
+ *  line per event in time order. Six at most, and what is left out is counted. */
+function dayAnswer(evs: AnswerSnapshot["events"], due: number): string {
+  const first = lineCase(`${evs.length} ${evs.length === 1 ? "event" : "events"} · ${due} ${due === 1 ? "task" : "tasks"} due`);
+  const inOrder = [...evs].sort((a, b) => a.start.localeCompare(b.start));
+  const more = inOrder.length - 6;
+  return [first, ...inOrder.slice(0, 6).map((e) => `${e.title} · ${fmt12(e.start)}`), ...(more > 0 ? [`${more} More`] : [])].join("\n");
+}
+
 export async function answerQuestion(
   raw: string,
   snap: AnswerSnapshot,
@@ -307,7 +316,7 @@ export async function answerQuestion(
     const evs = snap.events.filter((e) => e.date === snap.today);
     const due = snap.tasks.filter((t) => !t.done && t.due === snap.today);
     return {
-      text: lineCase(`${evs.length} ${evs.length === 1 ? "event" : "events"} · ${due.length} ${due.length === 1 ? "task" : "tasks"} due`),
+      text: dayAnswer(evs, due.length),
       provenance: { kind: "records" },
     };
   }
@@ -320,7 +329,7 @@ export async function answerQuestion(
     const evs = snap.events.filter((e) => e.date === tmr);
     const due = snap.tasks.filter((t) => !t.done && t.due === tmr);
     return {
-      text: lineCase(`${evs.length} ${evs.length === 1 ? "event" : "events"} · ${due.length} ${due.length === 1 ? "task" : "tasks"} due`),
+      text: dayAnswer(evs, due.length),
       provenance: { kind: "records", refs: evs.slice(0, 4).map((e) => ({ kind: "event", id: e.id, label: e.title })) },
     };
   }

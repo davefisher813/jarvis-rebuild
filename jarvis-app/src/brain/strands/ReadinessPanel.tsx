@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { useEffect, useState } from "react";
 import { supabase } from "../../auth/supabaseClient";
 import { useOptionalPeople } from "../../data/NotesProvider";
@@ -153,6 +154,7 @@ function WordRow({ r, focused = false, onTell, onOpen }: { r: Readiness; focused
     // width, the state word and the count as its facts line, a chevron because every row opens its sheet.
     <RowShell verb={onTell ? { label: "Tell HAiGEN", run: onTell } : undefined}>
       <div id={"rdy-" + r.key} className={"row strand-row" + (focused ? " rdy-row-focus" : "")} {...(door ? pressable(door) : {})}>
+        <KindGlyph kind="insight" />
         <div className="row-grow">
           <div className="conn-name">{r.label}</div>
           <div className="facts">
