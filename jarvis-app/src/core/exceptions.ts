@@ -15,7 +15,7 @@ export const SETTLED: Settled[] = [
 
 export interface NotMoved { name: string; short: string; why: string; files: string[] }
 export const NOT_MOVED: NotMoved[] = [
-  { name: "Full Day", short: "The TV Guide Stays as It Is", why: "Dave's exception, by this name (Alfred, 22 December 2026): the TV guide and its card are frozen, so the page is not held to the picks. Its head and lists wear them anyway.",
+  { name: "Full Day", short: "The TV Guide Stays as It Is", why: "Dave's exception, by this name (Alfred, 22 December 2026): the TV guide and its card are frozen, so the page is not held to the picks, though its head and lists wear them.",
     files: ["today/TodayPage.tsx"] },
   { name: "Writing Screens", short: "Your Words Come First", why: "A note, a page or a message being written: its own title or first field is the head, and the keyboard is up.",
     files: ["notes/screens/NoteEditor.tsx", "notes/pages/PageScreen.tsx", "messages/MessagesFlow.tsx", "messages/DemoMail.tsx"] },

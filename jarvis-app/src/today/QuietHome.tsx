@@ -140,7 +140,7 @@ export default function QuietHome({ openNote, doors, name, date, now, time, even
       </section>) : waiting.length > 0 && <HomeDoor kind="decision" onClick={() => defer([])}>Show Waiting Decisions</HomeDoor>}
       {needs?.(3-visible.length)}
       </section>
-      <section className="sect system-brief"><h2>The Briefing</h2>
+      <section className="sect"><h2>The Briefing</h2>
       {next ? <button className="hg-line" onClick={() => event(upcoming[0]!.id)}><KindGlyph kind="event" /><span className="hg-line-words">{next.title}<span className="detail"><span className="core-fact">Coming Up at {clock(next.start)}</span>{leave && <span className="core-fact">Leave by {clock(leave)}</span>}</span></span></button>
         : <div className="hg-line"><KindGlyph kind="event" /><span className="hg-line-words">No More Events Today</span></div>}
       {briefing}

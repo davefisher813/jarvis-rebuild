@@ -68,7 +68,7 @@ describe("planted pages the gate must refuse", () => {
   // "All Tasks" and Schedule's links had no icon. The gate reads code, not the stylesheets, so these are held here.
   it("D5: Home and Email hold no box around plain lines, and a loose link leads with an icon", () => {
     const src = (f: string) => readFileSync(join(process.cwd(), "src", f), "utf8");
-    expect(src("styles/selection.css") + src("styles/quietHome.css") + src("styles/haigen-kit.css")).not.toMatch(/\.system-brief\s*\{/);
+    expect(src("styles/selection.css") + src("styles/quietHome.css") + src("styles/haigen-kit.css")).not.toMatch(/\.system-brief\s*\{|\.quietHome \.sect\s*\{[^}]*background/);
     expect(src("styles/corePage.css")).toMatch(/\.email-note\.quiet:has\(> \.core-line-glyph\) \{ background: none; border: 0;/);
     // What is left as bare words on Home sits in a section's head, or is the Undo at the end of its line.
     const loose = (src("today/QuietHome.tsx") + src("today/Remodel.tsx")).split("\n").filter((l) => /className="quietbtn"/.test(l) && !/secthead|>Undo</.test(l));

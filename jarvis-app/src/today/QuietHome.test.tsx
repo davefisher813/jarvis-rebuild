@@ -23,7 +23,10 @@ it("shows the current account's next event and the expanded decision stack, and 
   await store.open("capture_decision",{kind:"capture_decision",decision:"Choose a venue"});
   render(<NotesProvider userId="quiet-a"><QuietHome {...props}/></NotesProvider>);
   expect(screen.getByRole("heading",{name:"Good morning, Dave."})).toBeTruthy();
-  expect(screen.getByText(/Dentist at 11:00 AM. Leave by 10:35 AM/)).toBeTruthy();
+  // The Briefing is plain lines on the page (Alfred, 22 December 2026): the event is the line, its times are the facts under it.
+  const coming = screen.getByText("Coming Up at 11:00 AM").closest("button");
+  expect(coming?.textContent).toContain("Dentist");
+  expect(coming?.textContent).toContain("Leave by 10:35 AM");
   expect(screen.getByText("Choose a venue")).toBeTruthy();
   expect(screen.getAllByText("Review")).toHaveLength(2);
   fireEvent.click(screen.getAllByText("Review")[0]!);
