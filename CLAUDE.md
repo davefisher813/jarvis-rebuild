@@ -545,3 +545,6 @@ the most sense", "Whatever is standard") and Alfred ruled. Do not reopen.
   a `ref` that enters the transaction fingerprint. Never dedupe or delete a
   fee by vendor, amount and date; the Aug 26 fee for the Ally payment has
   no posted day because the bank gave none.
+- **A workout note never reaches the AI** (traced 2026-12-22): not the session's, a lift's or a program's. The AI gets the day's name, dates,
+  minutes and counts. `laws/workoutNotes.test.tsx` runs marked notes through every path and holds the roster of files that read workouts. The
+  two ways his words do go are ones he chooses: a program he uploads or pastes, and what he types or says to Chat.
