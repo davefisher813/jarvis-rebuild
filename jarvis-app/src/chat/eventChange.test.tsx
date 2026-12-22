@@ -47,18 +47,15 @@ const send = (text: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 
-describe("a change asked at the talk bar goes through the approval card", () => {
-  it("puts the exact move on a card, writes nothing until Approve, then moves it with a receipt and an Undo that puts it back", async () => {
+describe("a change asked at the talk bar (settled 2026-12-22: his own move is done at once, a cancel is a card)", () => {
+  it("a move in his own words is done at once, with a receipt and an Undo that puts it back", async () => {
     const today = todayISO();
     render(<NotesProvider userId="ev-move"><Grab /><ChatFlow /></NotesProvider>);
     await waitFor(() => expect(sched).not.toBeNull());
     const id = (await sched!.createEvent("Dinner with Marco", { date: today, start: "19:00", end: "20:30" }))!;
     send("Move dinner with Marco to 8pm");
-    const card = await screen.findByRole("group", { name: "Approval Required" });
-    expect(card).toHaveTextContent("Move Dinner with Marco?");
-    expect(card).toHaveTextContent(`${slotWords({ date: today, start: "19:00" })} → ${slotWords({ date: today, start: "20:00" })}`);
-    expect((await sched!.event(id))!.start).toBe("19:00");
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText(`Moved Dinner with Marco, Now ${slotWords({ date: today, start: "20:00" })}`)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     await waitFor(async () => expect((await sched!.event(id))!.start).toBe("20:00"));
     expect((await sched!.event(id))!.end).toBe("21:30");
     const toast = showToast.mock.calls.map((c) => c[0] as { message: string; onAction?: () => void }).find((t) => t.message.startsWith("Moved"))!;

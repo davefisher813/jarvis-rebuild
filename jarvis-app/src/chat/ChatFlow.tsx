@@ -56,7 +56,7 @@ import { parseCommand, resolveTarget, type ChatCommand, type CommandTarget } fro
 import { readEventChange, landing, slotWords } from "./eventChange";
 import { lineCase } from "../shared/casing";
 import { smartPasteSave, undoSaved, type PlannedSave } from "../paste/smartPaste";
-import { planCard, plainInboxTask } from "./capturePlan";
+import { planCard, plainInboxTask, planLines, savesRightAway } from "./capturePlan";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast } from "../shared/toast";
 import type { ChatMessage } from "./ChatService";
@@ -719,9 +719,13 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
 
   // `retryOf` is Try Again (2026-10-24): the words of a turn that already sits in the thread, answered again. It stores no second copy of
   // them and leaves whatever is in the box alone.
+  // The words last pasted into the box. A line that holds them is not taken as his own command to save or move.
+  const pastedWords = useRef<string | null>(null);
   const send = async (retryOf?: string) => {
     const text = retryOf ?? draft.trim();
     if (!text || busy) return;
+    const pasted = !!pastedWords.current && text.includes(pastedWords.current);
+    if (!pasted) pastedWords.current = null;
     setBusy(true);
     setRetryText(null);
     setUnread(null);
@@ -841,8 +845,8 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           }
 
           // 1. Commands, before any AI call (cost guard).
-          // SCHEDULE AS A VIEW (remodel stage 5, audit item 15: "changes go through the approval card"). A change to an event is put on
-          // an approval card first; nothing is written until it is approved. A task that matches the same words keeps the old lane.
+          // SCHEDULE AS A VIEW (remodel stage 5, audit item 15). A cancel is put on an approval card first and nothing is written until it is
+          // approved; a move in his own words is done at once with an Undo (settled 2026-12-22, over the card this lane had). A task that matches the same words keeps the old lane.
           const evChange = readEventChange(asked);
           if (evChange) {
             const today = todayISO();
@@ -877,7 +881,8 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
                 await say("jarvis", "When To? · Nothing Changed", { kind: "records", refs: ref });
                 return;
               }
-              const ok = await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} → ${slotWords(to)}`);
+              // His own move is done at once, with a receipt and an Undo (settled 2026-12-22, relayed by Alfred).
+              const ok = !pasted || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} → ${slotWords(to)}`);
               if (!ok) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
               if (!await asShown(ev.id, was, ref)) return;
               const moved = (to.date === was.date || await schedule.moveDay(ev.id, to.date))
@@ -1113,6 +1118,8 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         // READ FIRST, THEN ASK, THEN SAVE (2026-12-22). The card is drawn from exactly what will be saved. One plain task for his own inbox
         // does not ask while his free grant is on: it goes the way "add X to my inbox" goes, with the same limit, receipt and Undo.
         let settledAs: "free" | "declined" | null = null;
+        // His own words save an event at once (Dave, 2026-12-22). Pasted words may be somebody else's, so they are shown.
+        let receipt: string | null = null;
         const confirm = async (plan: PlannedSave[]) => {
           const plain = tools.store.limits.remaining ? plainInboxTask(plan) : null;
           if (plain) {
@@ -1127,7 +1134,9 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             }
           }
           const all = await peopleSvc.list().catch(() => []);
-          const card = planCard(plan, { area: (id) => cats.find((c) => c.id === id)?.data.name, person: (id) => all.find((x) => x.id === id)?.data.name });
+          const names = { area: (id: string) => cats.find((c) => c.id === id)?.data.name, person: (id: string) => all.find((x) => x.id === id)?.data.name };
+          if (!pasted && savesRightAway(plan)) { receipt = planLines(plan, names); return true; }
+          const card = planCard(plan, names);
           const yes = await askFirst(card.title, card.preview);
           if (!yes) settledAs = "declined";
           return yes;
@@ -1178,8 +1187,8 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           saved.length === 1
             // A fact is not "saved" the way a task is: it was remembered. The
             // receipt says which, because the two land in different places.
-            ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : `Saved: ${first.title}`)
-            : `Saved ${saved.length} items`,
+            ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : `Saved: ${receipt ?? first.title}`)
+            : `Saved ${saved.length} items` + (receipt ? "\n\n" + receipt : ""),
           { kind: "action", refs: saved.map((s) => ({ kind: s.kind, id: s.id, label: s.title })) },
         );
         // J-01: some lines of a paste were read and some could not be; the ones that could not were not saved, and the thread says so.
@@ -1211,6 +1220,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
                   peopleSvc,
                 });
               }
+              if (receipt && liveOwner.current === owner) await say("jarvis", "Undone · Nothing Is Saved", { kind: "records" });
             });
           },
         });
@@ -1673,6 +1683,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Ask, Tell or Paste"}
           value={draft}
           onChange={(e) => { spokenBase.current = null; setDraft(e.target.value); }}
+          onPaste={(e) => { pastedWords.current = e.clipboardData.getData("text").replace(/[\r\n]+/g, "").trim() || null; }}
           onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
         />
         {/* BROWSER-F-12 (2026-09-05): disabled on an empty box, not just

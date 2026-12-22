@@ -81,7 +81,11 @@ export interface SavedEntity {
 }
 
 /** One thing a capture would write. `result` is what a task, event, note, bill or expense is saved from, its area and times filled in. */
-export interface PlannedSave { kind: SavedEntity["kind"]; title: string; rule?: boolean; result?: CaptureResult; known?: boolean }
+export interface PlannedSave {
+  kind: SavedEntity["kind"]; title: string; rule?: boolean; result?: CaptureResult; known?: boolean;
+  /** The reading was a guess: the model was torn or could not be read, or an event's day or time was filled in rather than said. */
+  unsure?: boolean;
+}
 
 export interface PasteDeps {
   // Where a bill goes. Optional like every lane: absent, a bill is refused out
@@ -322,7 +326,7 @@ export async function smartPasteSave(text: string, deps: PasteDeps, saved: Saved
   }
 }
 
-interface Reading { result: CaptureResult; ruleRead: boolean; kept: string[] }
+interface Reading { result: CaptureResult; ruleRead: boolean; kept: string[]; unsure?: boolean }
 
 /** What one line reads as. null: nothing is to be saved for it (it was handed back unread, or he backed out of the question). */
 async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Promise<Reading | null> {
@@ -333,6 +337,7 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
   // Phase 0.5: the rule fields that survived onto a reading that is not
   // the rule's own (keepRuleLinks), so the stamp still names them.
   let kept: string[] = [];
+  let unsure = false;
   if (e.kind === "fact") {
     // The lane is closed (no strand store). Read it the way this pipeline
     // read it before Quick Add existed: a short line with no date is a
@@ -358,6 +363,7 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
     let keepRule = false;
     if (answer.kind === "parsed") {
       const r = answer.result;
+      unsure = r.confidence === "low";
       if (deps.askKind && r.confidence === "low" && r.alternative) {
         const canEvent = !!(r.date && r.start);
         const swap = (k: "task" | "event" | "note", other: "task" | "event" | "note") => (k === "event" && !canEvent ? (other === "task" ? "note" : "task") : k);
@@ -392,6 +398,7 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
       // The AI ran and still could not read it: honest note fallback,
       // paste kept verbatim. Never a guessed schedule.
       result = { kind: "note", title: e.title, notes: e.body ?? e.title };
+      unsure = true;
       ruleRead = false;
       if (loop) ({ result, inferred: kept } = keepRuleLinks(result, e));
     } else {
@@ -405,7 +412,7 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
   // and over whatever the model answered (rule 3, 2026-10-17).
   if (e.category) result = { ...result, category: e.category };
   else result = await categoryFromRule(result, e.raw, deps);
-  return { result, ruleRead, kept };
+  return { result, ruleRead, kept, unsure };
 }
 
 const cardsNamed = async (name: string, people: Pick<PeopleService, "list">) => (await people.list().catch(() => []))
@@ -489,12 +496,13 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
       if (lane) { plan.push(lane); continue; }
       const reading = await readEntity(e, deps, loop);
       if (!reading) continue;
+      const unsure = reading.unsure || (reading.result.kind === "event" && !(reading.result.date && reading.result.start));
       reading.result = await settled(reading.result, deps);
       readings.set(e, reading);
       const r = reading.result;
       const kind = r.bill ? "bill" : r.expense ? "expense" : r.kind;
       // Money refuses out loud when it is not here; there is nothing to approve.
-      if (!(kind === "bill" && !deps.ledger) && !(kind === "expense" && !deps.tracker)) plan.push({ kind, title: r.title, result: r });
+      if (!(kind === "bill" && !deps.ledger) && !(kind === "expense" && !deps.tracker)) plan.push({ kind, title: r.title, result: r, ...(unsure ? { unsure } : {}) });
     }
     if (plan.length && !await deps.confirm(plan)) return saved;
   }

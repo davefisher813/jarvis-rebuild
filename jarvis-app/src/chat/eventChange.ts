@@ -1,8 +1,7 @@
 // SCHEDULE AS A VIEW (remodel stage 5, Alfred's audit 2026-12-19, item 15: "A view HAiGEN opens for him. The Today strip is the door,
 // changes go through the approval card, the month grid is for looking."). A change to an event asked at the talk bar ("move dinner
 // with Marco to 8pm", "push the dentist to Thursday", "cancel lunch with Sam") is read here, and the thread puts the exact change on
-// an approval card before anything is written (the approval ruling of 2026-12-18: calendar changes always ask first). Approved, it is
-// written with a receipt and an Undo. A repeating event is not changed from here: one occurrence or the whole rule is a choice the
+// an approval card when it is a cancel. A move in his own words is done at once (settled 2026-12-22), with a receipt and an Undo. A repeating event is not changed from here: one occurrence or the whole rule is a choice the
 // event's own sheet makes.
 import { readWhen } from "../messages/meetingRead";
 import { addMinutes, fmtTime, minutesBetween, shiftFitsDay } from "../schedule/calendar";

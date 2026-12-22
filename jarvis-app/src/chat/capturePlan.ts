@@ -52,6 +52,17 @@ function facts(p: PlannedSave, names: PlanNames): string[] {
   return out;
 }
 
+/** What his own words save at once, with a receipt and an Undo (Dave, 2026-12-22: "Save Events Right Away"): events, and only
+ *  events. A reading that was a guess is not his words yet, so it is shown first. */
+export function savesRightAway(plan: PlannedSave[]): boolean {
+  return plan.length > 0 && plan.every((p) => !p.unsure && p.kind === "event");
+}
+
+/** The receipt's own lines, from the same reading: the title, then the day, the time, the area. */
+export function planLines(plan: PlannedSave[], names: PlanNames): string {
+  return plan.map((p) => [p.title, ...facts(p, names)].join("\n")).join("\n\n");
+}
+
 /** The card: its question, and under it the content, one line each. */
 export function planCard(plan: PlannedSave[], names: PlanNames): { title: string; preview: string } {
   if (plan.length === 1) {

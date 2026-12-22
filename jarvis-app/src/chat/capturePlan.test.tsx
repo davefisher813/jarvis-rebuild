@@ -6,11 +6,13 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useTasks, useSchedule, useNotes, useCategories } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
-import { planCard, plainInboxTask } from "./capturePlan";
+import { planCard, plainInboxTask, savesRightAway } from "./capturePlan";
+import { smartPasteSave, type PlannedSave } from "../paste/smartPaste";
 import { slotWords } from "./eventChange";
 import { storeFor } from "./tools/useChatTools";
 import { addDays, todayISO } from "../schedule/calendar";
 import type { AIService } from "../ai/AIService";
+import type { AIContext } from "../ai/context";
 
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 const ai = vi.hoisted(() => ({ available: false, complete: vi.fn(), completeTurn: vi.fn() }));
@@ -33,16 +35,22 @@ const say = async (text: string) => {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
+const paste = async (text: string) => {
+  fireEvent.paste(await screen.findByPlaceholderText("Ask, Tell or Paste"), { clipboardData: { getData: () => text } });
+  await say(text);
+};
+const undo = async () => { await toast.show.mock.calls.map((c) => c[0] as { actionLabel?: string; onAction?: () => unknown }).filter((x) => x.actionLabel === "Undo").at(-1)!.onAction!(); };
 const card = () => screen.findByRole("group", { name: "Approval Required" });
+const emptyCtx = { categories: [], events: [], tasks: [], notes: [] } as unknown as AIContext;
 const free = (user: string) => { expect(storeFor(user).limits.grantInbox(true)).toBe(true); };
 
 beforeEach(() => { up = false; ai.available = false; ai.complete.mockReset(); ai.completeTurn.mockReset(); toast.show.mockReset(); localStorage.clear(); });
 
 describe("the card", () => {
-  it("an event shows its day and time, and nothing is on the calendar until Approve", async () => {
+  it("pasted words are not his own: the event is shown, and nothing is on the calendar until Approve", async () => {
     await open("cp-event");
     const day = addDays(todayISO(), 1);
-    await say("Dinner with Marco tomorrow at 7pm");
+    await paste("Dinner with Marco tomorrow at 7pm");
     const c = await card();
     expect(c).toHaveTextContent("Add to Your Calendar?");
     expect(c).toHaveTextContent(slotWords({ date: day, start: "19:00" }));
@@ -55,7 +63,7 @@ describe("the card", () => {
 
   it("Not Now saves nothing, and says so", async () => {
     await open("cp-no");
-    await say("Dinner with Marco tomorrow at 7pm");
+    await paste("Dinner with Marco tomorrow at 7pm");
     await card();
     fireEvent.click(screen.getByRole("button", { name: "Not Now" }));
     expect(await screen.findByText("Left It Alone · Nothing Was Saved")).toBeInTheDocument();
@@ -93,11 +101,11 @@ describe("free means it does not ask", () => {
     await waitFor(async () => expect(await tasks.listTasks()).toHaveLength(0));
   });
 
-  it("the grant never covers an event or a reminder", async () => {
+  it("the grant never covers a pasted event or reminder", async () => {
     await open("cp-never");
     free("cp-never");
     for (const line of ["Dinner with Marco tomorrow at 7pm", "Remind me to take my vitamins at 9pm"]) {
-      await say(line);
+      await paste(line);
       await card();
       fireEvent.click(screen.getByRole("button", { name: "Not Now" }));
       await waitFor(() => expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull());
@@ -114,13 +122,48 @@ describe("free means it does not ask", () => {
   });
 });
 
+describe("his own words save at once (Dave, 2026-12-22: \"Save Events Right Away\")", () => {
+  it("an event is on the calendar with no card, the receipt says its day and time, and Undo takes it off", async () => {
+    await open("cp-own");
+    const day = addDays(todayISO(), 1);
+    await say("Dinner with Marco tomorrow at 7pm");
+    const line = await screen.findByText(/^Saved: /);
+    expect(line).toHaveTextContent(slotWords({ date: day, start: "19:00" }));
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
+    expect((await sched.listEvents()).map((e) => [e.data.date, e.data.start])).toEqual([[day, "19:00"]]);
+    await undo();
+    expect(await sched.listEvents()).toHaveLength(0);
+    expect(await screen.findByText("Undone · Nothing Is Saved")).toBeInTheDocument();
+  });
+  it("a reminder and a note he types still ask: the ruling is events", async () => {
+    await open("cp-own2");
+    for (const line of ["Remind me to take my vitamins at 9pm", "Note to self the gym closes early in January"]) {
+      await say(line);
+      await card();
+      fireEvent.click(screen.getByRole("button", { name: "Not Now" }));
+      await waitFor(() => expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull());
+    }
+    expect([(await tasks.listTasks()).length, (await notes.listNotes()).length]).toEqual([0, 0]);
+  });
+  it("a reading the AI was torn on is shown first, and so is an event with no time said", async () => {
+    await open("cp-torn");
+    ai.available = true;
+    const plans: PlannedSave[][] = [];
+    for (const extra of [{ start: "19:00", confidence: "low", alternative: "task" }, {}, { start: "19:00", confidence: "high" }]) {
+      ai.complete.mockResolvedValue(JSON.stringify({ kind: "event", title: "Marco Thing", date: addDays(todayISO(), 1), ...extra }));
+      await smartPasteSave("the marco thing with the guys from work maybe", { ai: ai as unknown as AIService, gather: async () => emptyCtx, tasks, schedule: sched, notes, categories: [], today: todayISO(), confirm: async (p) => { plans.push(p); return false; } });
+    }
+    expect(plans.map(savesRightAway)).toEqual([false, false, true]);
+  });
+});
+
 describe("the calendar card is locked to what it showed", () => {
   for (const [verb, line] of [["move", "Move dinner with Marco to 8pm"], ["cancel", "Cancel dinner with Marco"]] as const) {
     it(`a ${verb} approved after the event changed elsewhere changes nothing`, async () => {
       await open("cp-lock-" + verb);
       const today = todayISO();
       const id = (await sched.createEvent("Dinner with Marco", { date: today, start: "19:00", end: "20:30" }))!;
-      await say(line);
+      await paste(line);
       await card();
       await sched.moveDay(id, addDays(today, 2));
       fireEvent.click(screen.getByRole("button", { name: "Approve" }));

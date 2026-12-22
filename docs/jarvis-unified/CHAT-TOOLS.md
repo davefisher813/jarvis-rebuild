@@ -113,8 +113,10 @@ A line that is not a question, a command or a tool request is a capture. It is r
 
 - One plain task for his own inbox, with the free grant on: added at once, with a receipt and Undo, and counted against the grant.
 - The same task with no grant: a card, "Add Task?", with the task and its due day.
-- Anything else, always a card, naming what it is: the event's day and time, the reminder's time and repeat, the area, the amount.
+- An event he typed himself: on the calendar at once, no card (Dave, 2026-12-22, "Save Events Right Away"). The receipt says the day, the time and
+  the area, and Undo takes it off. Words he pasted, or a reading that was a guess (`PlannedSave.unsure`), go on a card.
+- Anything else, always a card, naming what it is: a pasted event's day and time, the reminder's time and repeat, the area, the amount.
 - Not Now saves nothing and says so. A line that cannot be read says so without asking first.
 
-A move or cancel approved on the calendar card is checked against the event as the card showed it. If it changed since, nothing is written.
+A move he types is done at once with an Undo; a cancel, or a pasted move, asks first. A move or cancel approved on the calendar card is checked against the event as the card showed it. If it changed since, nothing is written.
 Proof: `src/chat/capturePlan.test.tsx`.
