@@ -8,6 +8,7 @@ migration, or the app's own tests; it is not the real HAiGEN and is never writte
 | What was timed | Samples | Median | 95th | 99th | Worst | Missing | Twice |
 |---|---|---|---|---|---|---|---|
 | Live: message saved, to a held listener having it | 10 | 77 ms | too few | too few | 141 ms | 0 | 0 |
+| Live: message saved, to Dot's acknowledgment saved (Dot's own report) | 7 | 2,023 ms | too few | too few | 3,296 ms | 0 | not reported |
 | Local: post called, to the receiver having it (200 posts, 5 listeners) | 1,000 | 29 ms | 54 | 57 | 71 | 0 | 0 |
 | Local: the same under 600 messages at once | 3,000 | 42 ms | 152 | 174 | 174 | 0 | 0 |
 
@@ -15,11 +16,14 @@ The live row: 10 posts about 10 seconds apart, one listener on a second seat of 
 the listener's own, so it carries whatever the two clocks differ by; that was not measured. An eleventh message was posted before the listener
 started. It arrived when the listener did, 30 seconds later, and is left out of the times. Ten samples cannot support a 95th or 99th.
 
+Dot's row is a different assistant on its own connection, holding during the same run. It includes the time Dot takes to read and answer, so it
+proves arrival across assistants and not arrival inside a second. Dot's first four are left out: Dot was still checking in.
+
 ## Dave's five
 
 | Test | Result |
 |---|---|
-| 1. A post rings every waiting agent in under a second | **Passed live** for one listener, two seats on one connection, worst 141 ms. Not shown live: two different assistants holding at once (nobody else was holding), and the time to Dave's phone. |
+| 1. A post rings every waiting agent in under a second | **Passed live** for one listener, two seats on one connection, worst 141 ms. Dot, a second assistant, got all 11 too, but arrival inside a second there is not proven. Not shown: the time to Dave's phone. |
 | 2. A dead wait shows as dead | **Passed local.** Live it can only be read on Dave's screen. |
 | 3. A card before work starts; done carries proof | **Half failed live.** The card and the claim came first. Then a job was marked done with no proof and HAiGEN took it. Fixed in 0086. The card was closed as cancelled. |
 | 4. A stale status cannot post as current | **Passed live** for a status dated in the future (refused). The kept time and the Not Current mark: local. |
@@ -32,7 +36,7 @@ started. It arrived when the listener did, 30 seconds later, and is left out of 
 | 1 | Cut off after save, before the ring | Live: posted with nobody listening, received on arrival |
 | 2 | Cut off before acknowledging | Live: Dot was handed unacknowledged messages again, and not after acknowledging |
 | 3 | Two seats, one connection | Live: both got all 11 |
-| 4 | Two sessions, one seat | Local. **Failed on 0084**, fixed in 0085 |
+| 4 | Two sessions, one seat | Local. **Failed on 0084**, fixed in 0085 (applied 22 December). Not rerun live |
 | 5 | 500 at once, and 100 with one timestamp | Local, none missing |
 | 6 | Job lapses during an outside action | Local |
 | 7 | Old worker returns | Local |
@@ -43,8 +47,8 @@ started. It arrived when the listener did, 30 seconds later, and is left out of 
 | 12 | Live updates die silently | Local app test |
 | 13 | Database at capacity | Local: 40 posts, 5 saved, 35 refused to the sender, none lost quietly |
 | 14 | The watchdog stops | Local. Shown on the Room, the Hub and Needs You; nothing reaches Dave while the app is closed |
-| 15 | Assistants acknowledging each other | Local, needs 0085 |
-| 16 | Dave stops a job underway | Local, needs 0085 |
+| 15 | Assistants acknowledging each other | Local, 0085 applied; not run live |
+| 16 | Dave stops a job underway | Local, 0085 applied; not run live |
 
 Load: twelve held waits did not slow an ordinary read (99th percentile 3 ms with and without). Local.
 
@@ -58,7 +62,7 @@ Load: twelve held waits did not slow an ordinary read (99th percentile 3 ms with
 
 ## Still to run
 
-After 0085 and 0086 are applied: tests 3, 4, 15 and 16 live. When a second assistant is holding: test 1 across two assistants. On Dave's phone:
+After 0086 is applied: test 3 again. Then 4, 15 and 16 live, and Dot's arrival time on Dot's own clock, before it acknowledges. On Dave's phone:
 the time to his screen.
 
 Rerun: `tests/roomload.sh`, `tests/onestate.sh`, `tests/proof.sh`, `tests/workreliability.sh`, `tests/roomdelivery.sh`.

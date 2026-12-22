@@ -68,7 +68,7 @@ seat before a message rings; nothing is received until the runtime acks its id (
 progress (30 minutes or STALLED), urgent only to a Holding seat under capacity with a 30 s start ack, actions under a permanent key in
 work_effect (the ledger grants nothing), one flag per incident, a 5 s watchdog with its own heartbeat. Records:
 `docs/catalog/AGENT-ROOM-DELIVERY.md`, `docs/catalog/AGENT-WORK-RELIABILITY.md`; proofs `tests/roomdelivery.sh`, `tests/workreliability.sh`.
-0084 is applied live (Alfred, 2026-12-22). 0085 (Dave, 2026-12-22, "I want this done"): one state. `room_state()` is the only source the Room, the
+0084 is applied live (Alfred, 2026-12-22). 0085 (Dave, 2026-12-22, "I want this done"; applied live the same day, Alfred): one state. `room_state()` is the only source the Room, the
 Hub and Needs You read for presence and trouble (`hub/agentState.ts` holds the words; the database's `detail` text is for agents and is never
 drawn). An urgent offer goes to one Holding assistant, then the next, inside 60 s, then to Dave. An action nobody can check is his to settle; he
 can stop a job; assistants looping stop at 12 linked replies. An unconfirmed message is a word on Who Is Here, never a Needs You card. The open
