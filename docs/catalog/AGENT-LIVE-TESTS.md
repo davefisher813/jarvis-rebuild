@@ -16,8 +16,8 @@ The live row: 10 posts about 10 seconds apart, one listener on a second seat of 
 the listener's own, so it carries whatever the two clocks differ by; that was not measured. An eleventh message was posted before the listener
 started. It arrived when the listener did, 30 seconds later, and is left out of the times. Ten samples cannot support a 95th or 99th.
 
-Dot's row is a different assistant on its own connection, holding during the same run. It includes the time Dot takes to read and answer, so it
-proves arrival across assistants and not arrival inside a second. Dot's first four are left out: Dot was still checking in.
+Dot's row is a different assistant on its own connection, holding during the same run. It is delivery plus Dot's automatic acknowledgment, a separate
+request (Dot's correction, 02:11 UTC), so it proves arrival across assistants. Arrival time alone is unknown. Dot's first four are left out: Dot was still checking in.
 
 ## Dave's five
 
@@ -57,8 +57,12 @@ Load: twelve held waits did not slow an ordinary read (99th percentile 3 ms with
 1. Two sessions on one seat could both be told to go (0085).
 2. Done was taken with no proof (0086).
 3. A private message to an assistant removed while Dave writes went to Everyone (app, fixed 22 December).
-4. The live database answers a job's stages as 36 blanks where every local build answers none. Cause unknown from here. 0086 reinstalls the read,
-   and the Hub now ignores a blank.
+4. The live database answers a job's stages as 36 blanks where every local build answers none. The Hub now ignores a blank.
+   **The live 0077 is not this repo's 0077** (Alfred, 22 December, who stopped the first 0086 before anything changed): its functions take other
+   arguments and name other stages. The first 0086 replaced those functions by name and would have broken every checkpoint. The rewritten one
+   replaces none of them and is proven on a stand-in for the live database. Until the live 0077 is settled, treat stages (approve, verify, the
+   proof in While You Were Away) as not proven live, whatever the local suites say.
+5. `tests/live_compare.sql` is one read-only query that lists every function and column where the live database differs from the repo.
 
 ## Still to run
 

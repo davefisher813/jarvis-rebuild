@@ -1,56 +1,35 @@
--- 0086: DONE CARRIES PROOF, AND THE STAGES READ PUT BACK (Dave's five live tests, 21 December 2026: "done carries proof"). PREPARED. NOT APPLIED.
--- Needs 0077. Independent of 0085.
+-- 0086: DONE CARRIES PROOF (Dave's five live tests, 21 December 2026: "done carries proof"). PREPARED. NOT APPLIED.
+-- Needs 0074. Uses 0084's action ledger when it is there.
 --
--- Two things the live run found on 22 December:
---   1. An assistant could mark a job done with nothing to show for it. 0077 asks for proof only once a track is begun. Now done needs one of:
---      a readable artifact on the job (this update's or an earlier one), a finished track, or an action settled done with its evidence.
---      Words alone are not proof. The refusal is NOT_VERIFIED, needs: proof.
---   2. The live database answered a job's stages as thirty six blanks where every local build answers none. The cause is not known from the
---      repo. jarvis_track_json is put back word for word, and jarvis_stages_json now returns only real tracks, so a blank cannot pass.
---      It mattered twice: 0077's refusal reads the same list, and so does the Hub.
+-- The live run found that an assistant could mark a job done with nothing to show for it. Now done needs one of: a readable artifact on the
+-- job (this update's or an earlier one), a finished track, or an action settled done with its evidence. Words alone are not proof. The
+-- refusal is NOT_VERIFIED, needs: proof.
+--
+-- Rewritten on 22 December. The first version replaced 0077's functions by name, and Alfred's check before applying found that the live 0077
+-- functions are not the ones in this repo. So this one assumes nothing about them: whatever checkpoint is in force is set aside whole as
+-- jarvis_checkpoint_0085 and still answers every call that passes the proof check. No 0077 function is replaced. The stages read is not
+-- repaired here; that waits for the live definitions (tests/live_compare.sh).
 --
 -- Rollback: supabase/rollback/0086_done_carries_proof_down.sql. Proof: supabase/tests/proof.sh.
 
-create or replace function jarvis_track_json(p_work uuid, p_track text)
-returns jsonb
-language plpgsql
-stable
-set search_path = public
-as $$
-declare ord text[] := jarvis_stage_order(p_track); st text; l record; reached text; at timestamptz; failed jsonb; stages jsonb := '[]'::jsonb;
+-- Stop before changing anything if the parts this reads are not here.
+do $$
+declare missing text;
 begin
-  if not exists (select 1 from work_stage where work_item_id = p_work and track = p_track) then return null; end if;
-  foreach st in array ord loop
-    select * into l from jarvis_stage_latest(p_work, p_track) x where x.stage = st;
-    if not found then exit; end if;
-    stages := stages || jsonb_build_object('stage', st, 'outcome', l.outcome, 'evidence', l.evidence, 'evidence_ref', l.evidence_ref,
-                                           'by', l.actor_display, 'at', l.created_at);
-    if l.outcome = 'failed' then
-      failed := jsonb_build_object('stage', st, 'evidence', l.evidence, 'by', l.actor_display, 'at', l.created_at);
-      exit;
+  select string_agg(n.t || '.' || n.c, ', ') into missing
+    from (values ('work_item','id'), ('work_item','owner_id'), ('work_item','revision'), ('work_hold','work_item_id'), ('work_hold','lifted_at'),
+                 ('work_checkpoint','work_item_id'), ('work_checkpoint','owner_id'), ('work_checkpoint','artifact_ids'),
+                 ('work_artifact','id'), ('work_artifact','owner_id'), ('work_artifact','access')) n(t, c)
+   where not exists (select 1 from information_schema.columns i where i.table_schema = 'public' and i.table_name = n.t and i.column_name = n.c);
+  if missing is not null then raise exception '0086 stopped, nothing changed. Missing here: %', missing; end if;
+  if to_regprocedure('public.jarvis_checkpoint_0085(uuid,uuid,uuid,integer,jsonb)') is null then
+    if to_regprocedure('public.continuity_checkpoint(uuid,uuid,uuid,integer,jsonb)') is null then
+      raise exception '0086 stopped, nothing changed. continuity_checkpoint(uuid,uuid,uuid,integer,jsonb) is not here';
     end if;
-    reached := st; at := l.created_at;
-  end loop;
-  return jsonb_build_object('track', p_track, 'reached', reached, 'reached_at', at, 'last', ord[array_length(ord, 1)],
-    'complete', reached = ord[array_length(ord, 1)], 'failed', failed, 'stages', stages);
-end;
-$$;
-
-create or replace function jarvis_stages_json(p_work uuid)
-returns jsonb
-language plpgsql
-stable
-set search_path = public
-as $$
-declare tracks jsonb := '[]'::jsonb; one jsonb; name text;
-begin
-  foreach name in array array['software', 'schedule'] loop
-    one := jarvis_track_json(p_work, name);
-    if jsonb_typeof(one) = 'object' then tracks := tracks || jsonb_build_array(one); end if;
-  end loop;
-  return tracks;
-end;
-$$;
+    alter function public.continuity_checkpoint(uuid, uuid, uuid, integer, jsonb) rename to jarvis_checkpoint_0085;
+  end if;
+end $$;
+revoke all on function jarvis_checkpoint_0085(uuid, uuid, uuid, integer, jsonb) from public, anon, authenticated, service_role;
 
 -- Apart, because the action ledger is 0084's: without it, no action is proof.
 create or replace function jarvis_effect_proved(p_owner uuid, p_work uuid)
@@ -65,6 +44,22 @@ begin
 end;
 $$;
 
+-- A finished track, read only through this repo's own 0077 signature. Where that function is not here, no track is proof.
+create or replace function jarvis_track_proved(p_work uuid)
+returns boolean
+language plpgsql
+stable
+set search_path = public
+as $$
+declare tracks jsonb;
+begin
+  if to_regprocedure('public.jarvis_stages_json(uuid)') is null then return false; end if;
+  execute 'select jarvis_stages_json($1)' into tracks using p_work;
+  if jsonb_typeof(tracks) is distinct from 'array' then return false; end if;
+  return exists (select 1 from jsonb_array_elements(tracks) t where t->'complete' = 'true'::jsonb);
+end;
+$$;
+
 create or replace function jarvis_proof_missing(p_owner uuid, p_work uuid, p_update jsonb)
 returns boolean
 language sql
@@ -76,7 +71,7 @@ as $$
              where coalesce(a->>'access', 'readable') = 'readable' and coalesce(a->>'location', '') <> '')
     or exists (select 1 from work_checkpoint c join work_artifact r on r.id = any(c.artifact_ids)
                 where c.work_item_id = p_work and c.owner_id = p_owner and r.owner_id = p_owner and r.access = 'readable')
-    or exists (select 1 from jsonb_array_elements(jarvis_stages_json(p_work)) t where (t->>'complete')::boolean)
+    or coalesce(jarvis_track_proved(p_work), false)
     or coalesce(jarvis_effect_proved(p_owner, p_work), false));
 $$;
 
@@ -86,29 +81,19 @@ language plpgsql
 security definer
 set search_path = public
 as $$
-declare t jsonb;
 begin
-  if p_work is not null and p_update->>'status' = 'done' then
-    for t in select x from jsonb_array_elements(jarvis_stages_json(p_work)) x loop
-      if not (t->>'complete')::boolean then
-        return jsonb_build_object('error', 'NOT_VERIFIED', 'track', t->>'track', 'needs', t->>'last', 'reached', t->'reached');
-      end if;
-    end loop;
+  -- An argument about held, stale or missing work is answered by the checkpoint itself, as before.
+  if p_update->>'status' = 'done' and jarvis_proof_missing(p_owner, p_work, p_update)
+     and (p_work is null or exists (select 1 from work_item w where w.id = p_work and w.owner_id = p_owner and w.revision = p_expected_revision
+                                      and not exists (select 1 from work_hold h where h.work_item_id = w.id and h.lifted_at is null))) then
+    return jsonb_build_object('error', 'NOT_VERIFIED', 'needs', 'proof');
   end if;
-  -- An argument about held, stale or missing work is answered first, by the checkpoint itself, as before.
-  if p_update->>'status' = 'done' and jarvis_proof_missing(p_owner, p_work, p_update) then
-    if p_work is null or exists (select 1 from work_item w where w.id = p_work and w.owner_id = p_owner and w.revision = p_expected_revision
-                                   and not exists (select 1 from work_hold h where h.work_item_id = w.id and h.lifted_at is null)) then
-      return jsonb_build_object('error', 'NOT_VERIFIED', 'needs', 'proof');
-    end if;
-  end if;
-  return jarvis_checkpoint_0075(p_owner, p_connection, p_work, p_expected_revision, p_update);
+  return jarvis_checkpoint_0085(p_owner, p_connection, p_work, p_expected_revision, p_update);
 end;
 $$;
 
-revoke all on function jarvis_stages_json(uuid) from public, anon, authenticated;
-revoke all on function jarvis_track_json(uuid, text) from public, anon, authenticated;
 revoke all on function jarvis_proof_missing(uuid, uuid, jsonb) from public, anon, authenticated;
+revoke all on function jarvis_track_proved(uuid) from public, anon, authenticated;
 revoke all on function jarvis_effect_proved(uuid, uuid) from public, anon, authenticated;
 revoke all on function continuity_checkpoint(uuid, uuid, uuid, integer, jsonb) from public, anon, authenticated;
 grant execute on function continuity_checkpoint(uuid, uuid, uuid, integer, jsonb) to service_role;

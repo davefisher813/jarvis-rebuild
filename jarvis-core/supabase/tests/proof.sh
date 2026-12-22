@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real-Postgres proof for 0086: done carries proof, and the stages read never hands over a blank. Nothing here touches a real project.
+# Real-Postgres proof for 0086: done carries proof, on this repo's 0077 and on a live one that differs. Nothing here touches a real project.
 # Usage: eval "$(./local_pg.sh start)"; ./proof.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -42,12 +42,29 @@ W4=$(new "Stages"); check "a job with no track has no stages, and no blanks" "[]
 q -c "insert into work_stage (owner_id, work_item_id, track, stage, outcome, evidence, recorded_by_kind, actor_display) values ('$A','$W4','software','approved','reached','Dave said yes','user','Dave')"
 check "a track begun reads as one track" "1|software|approved" "$(q -c "select jsonb_array_length(s) || '|' || (s->0->>'track') || '|' || (s->0->>'reached') from (select jarvis_stages_json('$W4') s) x")"
 check "and unfinished it still refuses done, even with an artifact" NOT_VERIFIED "$(done_ $W4 '{"status":"done","artifacts":[{"kind":"doc","title":"R","location":"docs/y.md"}]}')"
-q -c "create or replace function jarvis_track_json(p_work uuid, p_track text) returns jsonb language sql as 'select ''null''::jsonb'"
-check "even a broken track read cannot hand over a blank" "[]" "$(q -c "select jarvis_stages_json('$W4')")"
-q -f "$here/../migrations/0086_done_carries_proof.sql" >/dev/null
 check "the browser cannot call it" 42501 "$(psql -qAt -d $DB -v VERBOSITY=sqlstate -c "set role authenticated" -c "select continuity_checkpoint('$A','$CL',null,null,'{}')" 2>&1 | grep -o 42501 || true)"
 q -f "$here/../rollback/0086_done_carries_proof_down.sql" >/dev/null
 W5=$(new "After"); check "rolled back, 0077 answers as it did" "" "$(done_ $W5)"
 q -f "$here/../migrations/0086_done_carries_proof.sql" >/dev/null
 W6=$(new "Again"); check "and it applies again" NOT_VERIFIED "$(done_ $W6)"
+# The live database's 0077 is not this repo's (Alfred, 22 December). Stand in for it: no jarvis_stages_json(uuid), thirty six blanks, and a
+# checkpoint that reaches the older one by another name. 0086 must hold there, and must leave those functions as it found them.
+q -f "$here/../rollback/0086_done_carries_proof_down.sql" >/dev/null
+q -c "drop function jarvis_stages_json(uuid)" -c "drop function jarvis_track_json(uuid, text)" \
+  -c "create function jarvis_stages_json(p_owner uuid, p_work uuid, p_track text) returns jsonb language sql stable as 'select jsonb_agg(null::text) from generate_series(1,36)'" \
+  -c "alter function jarvis_checkpoint_0075(uuid,uuid,uuid,integer,jsonb) rename to jarvis_checkpoint_0076" \
+  -c "create or replace function continuity_checkpoint(p_owner uuid, p_connection uuid, p_work uuid, p_expected_revision integer, p_update jsonb) returns jsonb language sql security definer set search_path = public as 'select jarvis_checkpoint_0076(p_owner, p_connection, p_work, p_expected_revision, p_update)'"
+W7=$(new "Drifted before"); check "on a drifted database, done with nothing is taken before 0086" "" "$(done_ $W7)"
+before=$(q -c "select md5(string_agg(pg_get_functiondef(p.oid), '' order by p.oid)) from pg_proc p where p.proname in ('jarvis_stages_json','jarvis_checkpoint_0076','jarvis_stage_order','jarvis_stage_latest')")
+q -f "$here/../migrations/0086_done_carries_proof.sql" >/dev/null; q -f "$here/../migrations/0086_done_carries_proof.sql" >/dev/null
+W8=$(new "Drifted")
+check "after it, refused there too" NOT_VERIFIED "$(done_ $W8)"
+check "an ordinary checkpoint works there" "" "$(done_ $W8 '{"status":"in_progress","verified_fact":"Started"}')"
+check "and with an artifact, done" "" "$(done_ $W8 '{"status":"done","artifacts":[{"kind":"commit","title":"m","location":"https://example.test/a"}]}')"
+check "the drifted functions are untouched" "$before" "$(q -c "select md5(string_agg(pg_get_functiondef(p.oid), '' order by p.oid)) from pg_proc p where p.proname in ('jarvis_stages_json','jarvis_checkpoint_0076','jarvis_stage_order','jarvis_stage_latest')")"
+q -f "$here/../rollback/0086_done_carries_proof_down.sql" >/dev/null
+W9=$(new "Drifted after"); check "rolled back there, the live checkpoint answers as it did" "" "$(done_ $W9)"
+q -c "alter table work_artifact rename column access to access_x"
+check "a missing part stops it" 1 "$(psql -qAt -d $DB -v ON_ERROR_STOP=1 -f "$here/../migrations/0086_done_carries_proof.sql" 2>&1 | grep -c '0086 stopped, nothing changed. Missing here: work_artifact.access')"
+check "with nothing changed" "" "$(q -c "select to_regprocedure('jarvis_checkpoint_0085(uuid,uuid,uuid,integer,jsonb)')")"
 [ $fail = 0 ] && echo "ALL OK" || { echo FAILURES; exit 1; }

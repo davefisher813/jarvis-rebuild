@@ -37,7 +37,8 @@ Phase 4 is built (`docs/catalog/AGENT-LAYER-PHASE4.md`), the last of Astra's fou
 `stage_record` for his own hands. Two tracks (work: approved to verified; calendar: proposed to read back), in order, approval only his or
 cited from his ruling, nobody verifies their own work, done refused until verified, a failure stays up in the warn colour. Seen in the
 four places only: While You Were Away as proof (`today/verifiedWork.ts`), the Hub row and its sheet (`hub/StageSheet.tsx`), the earned
-line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). 0077 is applied live (2026-12-19).
+line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). 0077 was recorded as applied live (2026-12-19), but the live functions are NOT this file's
+(Alfred, 2026-12-22): do not replace or call a 0077 function by name until `jarvis-core/supabase/tests/live_compare.sql` has been run live and settled.
 The hub is built (`docs/catalog/AGENT-HUB.md`, Dave's order of 18 Dec): migration 0078 (agent_room_message, agent_checkin), three methods
 (`checkin`, `room.post`, `room.read`), and his three tiers per assistant per action enforced at the gateway (step 4c, `POLICY_NEVER`) and again
 in the hub's SQL. Request is never Free (Ask Me or Never); delete, contact, spending and calendar are not offered to an assistant at all. The Room
@@ -75,7 +76,7 @@ can stop a job; assistants looping stop at 12 linked replies. An unconfirmed mes
 Room drops an older read and says Not Current by the message bar. `agent_flag` rides its own realtime channel, because an unpublished table
 refuses the whole channel. Record: `docs/catalog/AGENT-ONE-STATE.md`; proof: `tests/onestate.sh`.
 0086 (22 Dec, from the live run): an assistant's done needs proof (a readable artifact, a finished track, or an action settled with evidence); words
-are not proof. What passed live and what is only local: `docs/catalog/AGENT-LIVE-TESTS.md`.
+are not proof. It wraps whatever checkpoint is live and replaces no 0077 function. Regenerate the compare query with `tests/live_compare.sh`. What passed live and what is only local: `docs/catalog/AGENT-LIVE-TESTS.md`.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 
