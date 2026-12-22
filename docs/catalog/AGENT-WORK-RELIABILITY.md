@@ -26,7 +26,7 @@ The action ledger grants nothing. Dave's approval rules govern every effect, and
 the shared read, idempotency and uncertainty, superseded writes, revocation mid-work, the 5 second warning, Dave's acknowledgment,
 the doors, rollback and forward again). Gateway: `jarvis-app/src/substrate/gateway/reliability.test.ts`.
 
-## Not in 0084, said plainly
+## Not in 0084, said plainly (the first two landed in 0085, `AGENT-ONE-STATE.md`)
 
 - The 60 second urgent offer routed to another Holding agent.
 - The Needs You card and the Room and Hub drawn from `room_state()` (the next step, on one state).

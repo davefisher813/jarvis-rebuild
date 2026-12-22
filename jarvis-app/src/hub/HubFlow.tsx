@@ -54,8 +54,8 @@ import QuestionSheet from "./QuestionSheet";
 import RequestSheet from "./RequestSheet";
 import StageSheet from "./StageSheet";
 import RoomScreen from "./RoomScreen";
-import { ROOM_POLL_MS, useRoomRefresh } from "./useRoomRefresh";
-import { agentHub, roomJobs, type AgentHub, type RoomJobs } from "./hubClient";
+import { ROOM_POLL_MS, useRoomRefresh, type RoomFreshness } from "./useRoomRefresh";
+import { ackFlag, agentHub, cancelWork, roomJobs, roomState, settleFlag, type AgentHub, type RoomJobs, type RoomState } from "./hubClient";
 import type { JobUndo } from "../chat/tools/jobUndo";
 import { ROOM_WORDS } from "./hubWords";
 import { useAgentRequests } from "../chat/tools/useChatTools";
@@ -102,6 +102,9 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   const [hub, setHub] = useState<AgentHub | null>(null);
   // The Room's job cards (0082). Without it the Room draws the waiting cards from the overview and no Done Today.
   const [jobs, setJobs] = useState<RoomJobs | null>(null);
+  // The one state (0084, 0085): who is here and what needs a look. Without it the Room and the Hub draw as they did before.
+  const [state, setState] = useState<RoomState | null>(null);
+  const [fresh, setFresh] = useState<RoomFreshness | null>(null);
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<WorkQuestion | null>(null);
   const [askError, setAskError] = useState<string | null>(null);
@@ -120,7 +123,8 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     // The agent layer's scoreboard (0074) beside the overview. A deploy without the migration answers an error: the section is
     // simply not drawn, and nothing else on the Hub depends on it.
     // The hub (0078): the room, each assistant's check-in and tiers. Without it the Room says it opens once assistants are connected.
-    const [r, w, h, j] = await Promise.all([hubOverview(client), continuityOverview(client), agentHub(client), roomJobs(client)]);
+    const [r, w, h, j, s] = await Promise.all([hubOverview(client), continuityOverview(client), agentHub(client), roomJobs(client), roomState(client)]);
+    setState(s.ok ? s.value : null);
     setJobs(j.ok ? j.value : null);
     setWork(w.ok ? w.value : null);
     setHub(h.ok ? h.value : null);
@@ -135,7 +139,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   useEffect(() => { void load(true); }, [load]);
 
   // The open Room stays current (useRoomRefresh): only while it is on screen, visible and online.
-  useRoomRefresh(client, screen.kind === "room", offline, setHub, roomPollMs, setJobs);
+  useRoomRefresh(client, screen.kind === "room", offline, setHub, roomPollMs, setJobs, setState, setFresh);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -298,6 +302,26 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     await load();
   };
 
+  // WHAT NEEDS A LOOK (0084, 0085). His word settles an action nobody could check; the rest he has seen, and each stays until its cause is gone.
+  const flagAct = async (id: string, act: "happened" | "didNot" | "seen") => {
+    if (!client) return;
+    setBusy("flag");
+    const r = act === "seen" ? await ackFlag(client, id) : await settleFlag(client, id, act === "happened");
+    setBusy(null);
+    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); return; }
+    await load();
+  };
+  const stopWork = async () => {
+    if (!client || !proof) return;
+    setBusy("stop");
+    const r = await cancelWork(client, proof.work.id);
+    setBusy(null);
+    if (!r.ok) { setProofError(COMMAND_LINES[r.code]); return; }
+    setProof(null);
+    showToast({ message: "Job Stopped" });
+    await load();
+  };
+
   const add = async (name: string) => {
     if (!client) return;
     setBusy("add");
@@ -343,6 +367,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   }
   if (client && hub && screen.kind === "room") {
     return <div className={pushCls}><RoomScreen client={client} room={hub.room} agents={hub.agents} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed}
+      state={state} fresh={fresh} onFlag={(id, act) => void flagAct(id, act)}
       jobs={{ waiting: jobs?.waiting ?? work?.requests ?? [], settled: jobs?.settled ?? [], busy,
         onApprove: (r) => void roomApprove(r), onDecline: (r) => void declineRequest(r), onOpen: openRequest, onUndo: (r, u) => void roomUndo(r, u) }} />
       {req && <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
@@ -387,7 +412,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
         <><RecentWork client={client} refresh={refreshKey} open={actionId=>setScreen({kind:"receipt",actionId})}/>
         <AgentsTab connections={overview.connections} aiOn={aiOn} adminOff={adminOff} canToggle={!!profile} onToggleAI={() => void toggleAI()}
           onOpenAgent={(id) => setScreen({ kind: "agent", id })} onAdd={() => setAdding(true)} onSweep={() => void sweep()} sweeping={sweeping} work={work} onOpenQuestion={openQuestion} onOpenRequest={openRequest} onOpenWork={openWork}
-          hub={hub} onOpenRoom={() => { if (hub) setScreen({ kind: "room" }); else showToast({ message: ROOM_WORDS.closed }); }} /></>
+          hub={hub} state={state} onOpenRoom={() => { if (hub) setScreen({ kind: "room" }); else showToast({ message: ROOM_WORDS.closed }); }} /></>
       )}
       {overview && client && tab === "review" && (
         <ReviewTab client={client} overview={overview} projectId={projectId} onPickProject={setProjectId} segment={segment} onSegment={setSegment} offline={offline} taskOptions={taskOptions}
@@ -401,7 +426,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
       {asking && <QuestionSheet question={asking} busy={busy === "answer"} error={askError} onAnswer={(k, w) => void answer(k, w)} onCancel={() => setAsking(null)} />}
       {req && <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
         onApprove={(c) => void approveRequest(c)} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />}
-      {proof && <StageSheet work={proof.work} tracks={proof.tracks} busy={busy === "stage"} error={proofError}
+      {proof && <StageSheet work={proof.work} tracks={proof.tracks} busy={busy === "stage" || busy === "stop"} error={proofError} onStop={() => void stopWork()}
         onGive={(t, st, w) => void giveStage(t, st, w)} onCancel={() => setProof(null)} />}
       {adding && <AddAssistantSheet busy={busy === "add"} onSave={(n) => void add(n)} onCancel={() => setAdding(false)} />}
     </div>

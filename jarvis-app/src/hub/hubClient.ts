@@ -384,6 +384,32 @@ export function agentWaiting(client: RpcClient, connectionId: string): Promise<C
   return callCommand<AgentWaiting>(client, "agent_waiting", { p_connection: connectionId });
 }
 
+// THE ONE STATE (0084, 0085): who is here, what needs a look, and whether the watchdog itself still runs. The Room, the Hub and Needs You
+// all read this and nothing else. A database without it answers an error and each surface draws as it did before.
+export type SeatState = "holding" | "scheduled" | "away" | "gone_quiet" | "unreachable";
+export interface SeatLine { connection_id: string; name: string; seat: string; state: SeatState; occupied: boolean; available: boolean; unacknowledged?: number; next_due_at?: string | null; last_wait_at?: string | null }
+export type FlagKind = "unacknowledged" | "stalled" | "urgent_start_missed" | "uncertain_effect" | "urgent_unclaimed";
+export interface AgentFlag {
+  id: string; kind: FlagKind; subject: string; work_id: string | null; who: string | null; detail: string | null; raised_at: string;
+  acknowledged_at: string | null; work_title?: string | null; action?: string | null; target?: string | null;
+}
+export interface RoomState { at: string; seats: SeatLine[]; flags: AgentFlag[]; watchdog: { last_tick_at: string | null; overdue: boolean } }
+export function roomState(client: RpcClient): Promise<CommandResult<RoomState>> {
+  return callCommand<RoomState>(client, "room_state", {});
+}
+/** He has seen it: repeats go quiet, the flag stays until its cause is gone. */
+export function ackFlag(client: RpcClient, id: string): Promise<CommandResult<{ id: string; acknowledged: true }>> {
+  return callCommand(client, "room_flag_ack", { p_flag: id });
+}
+/** His word on an action nobody could check: it happened, or it did not. */
+export function settleFlag(client: RpcClient, id: string, happened: boolean): Promise<CommandResult<{ id: string; state: "done" | "failed" }>> {
+  return callCommand(client, "room_flag_settle", { p_flag: id, p_happened: happened });
+}
+/** He stops a job. What is done stays recorded. */
+export function cancelWork(client: RpcClient, id: string): Promise<CommandResult<{ work_id: string; status: "cancelled"; replay?: boolean }>> {
+  return callCommand(client, "work_cancel", { p_work: id });
+}
+
 /** Key one of his own assistants (0079). Only the hash goes; the key never leaves this device but in his hands. */
 export function connectWithKey(client: RpcClient, connectionId: string, tokenHash: string): Promise<CommandResult<{ connection_id: string; status: "connected"; auth_epoch: number; display_name: string }>> {
   return callCommand(client, "connection_key_set", { p_connection: connectionId, p_token_hash: tokenHash });

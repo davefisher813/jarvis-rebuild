@@ -5,19 +5,24 @@
 
 import { useEffect } from "react";
 import { commitOf, recordArrival, type ArrivalKind } from "./roomTiming";
-import { agentHub, roomJobs, type AgentHub, type RoomJobs, type RpcClient } from "./hubClient";
+import { agentHub, roomJobs, roomState, type AgentHub, type RoomJobs, type RoomState, type RpcClient } from "./hubClient";
 
 export const ROOM_POLL_MS = 15_000;
 
 /** The four tables the Room is drawn from, published for realtime by 0081. */
 export const ROOM_LIVE_TABLES = ["agent_room_message", "agent_checkin", "work_request", "work_stage"] as const;
 
+/** Whether the Room on screen can be trusted as current (Astra: "a visible freshness indicator whenever the Room cannot establish that it is
+ *  current"). `behind`: the last read failed, or none has come back for two and a half polls. `live`: the realtime channel is up; without it
+ *  the poll still carries the Room, a few seconds slower. */
+export interface RoomFreshness { behind: boolean; live: boolean; readAt: number | null }
+
 /** The live half (0081, Build 1: "the card lands in under a second ... and Dave sees it on his phone"). A client that can open a realtime
  *  channel (the app's Supabase client; a test's fake cannot) hears a change to any of the Room's tables and reads the hub again at once.
  *  Realtime authorises each event under the same select policy as the REST read (owner only), and the event is only a signal: the screen
  *  is still drawn from the hub's own read. Until 0081 is applied the channel hears nothing and the 15-second read carries on. */
 interface LiveClient {
-  channel: (name: string) => { on: (...a: unknown[]) => unknown; subscribe: () => unknown };
+  channel: (name: string) => { on: (...a: unknown[]) => unknown; subscribe: (cb?: (status: string) => void) => unknown };
   removeChannel: (c: unknown) => unknown;
 }
 const canListen = (c: unknown): c is LiveClient =>
@@ -25,21 +30,45 @@ const canListen = (c: unknown): c is LiveClient =>
 
 /** `onJobs`, when given, takes the Room's job cards (0082) read beside the hub on every refresh; a read that fails keeps what is shown. */
 export function useRoomRefresh(client: RpcClient | null, open: boolean, offline: boolean, onHub: (h: AgentHub) => void, everyMs: number = ROOM_POLL_MS,
-  onJobs?: (j: RoomJobs) => void): void {
+  onJobs?: (j: RoomJobs) => void, onState?: (s: RoomState) => void, onFresh?: (f: RoomFreshness) => void): void {
   useEffect(() => {
     if (!client || !open || offline) return;
     let on = true;
+    // Reads can overlap, and an older one can come back last. Each read carries its number; one older than what is drawn is dropped.
+    let asked = 0;
+    const drawn = { hub: 0, jobs: 0, state: 0 };
+    const newer = (what: "jobs" | "state", n: number) => { if (n < drawn[what]) return false; drawn[what] = n; return true; };
+    const fresh: RoomFreshness = { behind: false, live: true, readAt: Date.now() };
+    onFresh?.({ ...fresh });
+    const tell = (f: Partial<RoomFreshness>) => {
+      if (!on || !onFresh) return;
+      const was = fresh.behind + ":" + fresh.live;
+      Object.assign(fresh, f);
+      if (fresh.behind + ":" + fresh.live !== was) onFresh({ ...fresh });
+    };
     // `timed`: a live event's commit time and kind, so the gap from the database's commit to this screen's paint is measured (roomTiming).
     const refresh = (timed?: { at: number; kind: ArrivalKind }) => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const n = ++asked;
       const painted = () => {
         if (timed && typeof requestAnimationFrame === "function") requestAnimationFrame(() => requestAnimationFrame(() => recordArrival(timed.kind, Date.now() - timed.at)));
       };
-      void agentHub(client).then((h) => { if (on && h.ok) { onHub(h.value); if (timed?.kind === "message") painted(); } });
-      if (onJobs) void roomJobs(client).then((j) => { if (on && j.ok) { onJobs(j.value); if (timed?.kind === "job") painted(); } });
+      void agentHub(client).then((h) => {
+        if (!on || n < drawn.hub) return;
+        if (!h.ok) { tell({ behind: true }); return; }
+        drawn.hub = n;
+        tell({ behind: false, readAt: Date.now() });
+        onHub(h.value); if (timed?.kind === "message") painted();
+      });
+      if (onState) void roomState(client).then((r) => { if (on && r.ok && newer("state", n)) onState(r.value); });
+      if (onJobs) void roomJobs(client).then((j) => { if (on && j.ok && newer("jobs", n)) { onJobs(j.value); if (timed?.kind === "job") painted(); } });
       else if (timed?.kind === "job") painted();
     };
-    const id = setInterval(() => refresh(), everyMs);
+    const id = setInterval(() => {
+      // A read that never comes back is as bad as one that fails.
+      if (document.visibilityState !== "hidden" && fresh.readAt !== null && Date.now() - fresh.readAt > everyMs * 2.5) tell({ behind: true });
+      refresh();
+    }, everyMs);
     const live = canListen(client) ? (() => {
       try {
         const ch = client.channel("room-live");
@@ -51,6 +80,20 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
             refresh(at !== null && kind ? { at, kind } : undefined);
           });
         }
+        // A channel that drops says so; the poll carries the Room until the client joins again, and one read then catches up.
+        let up = false;
+        ch.subscribe((status) => {
+          if (status === "SUBSCRIBED") { if (!fresh.live) refresh(); up = true; tell({ live: true }); }
+          else if (up || status === "CHANNEL_ERROR" || status === "TIMED_OUT") tell({ live: false });
+        });
+        return ch;
+      } catch { return null; }
+    })() : null;
+    // The flags have their own channel: before 0085 the table is not published, and a refused channel must not take the Room's down.
+    const flags = canListen(client) && onState ? (() => {
+      try {
+        const ch = client.channel("room-flags");
+        ch.on("postgres_changes", { event: "*", schema: "public", table: "agent_flag" }, () => refresh());
         ch.subscribe();
         return ch;
       } catch { return null; }
@@ -59,7 +102,7 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
     document.addEventListener("visibilitychange", seen);
     return () => {
       on = false; clearInterval(id); document.removeEventListener("visibilitychange", seen);
-      if (live && canListen(client)) { try { void client.removeChannel(live); } catch { /* closing is best effort */ } }
+      for (const ch of [live, flags]) if (ch && canListen(client)) { try { void client.removeChannel(ch); } catch { /* closing is best effort */ } }
     };
-  }, [client, open, offline, onHub, everyMs, onJobs]);
+  }, [client, open, offline, onHub, everyMs, onJobs, onState, onFresh]);
 }

@@ -1,8 +1,10 @@
 import MailJobs from "../email/MailJobs";
 import { useEffect, useState } from "react";
 import { supabase } from "../auth/supabaseClient";
-import { answerQuestion, questionSeen, type WorkQuestion, type RpcClient } from "../hub/hubClient";
+import { ackFlag, answerQuestion, questionSeen, roomState, settleFlag, type RoomState, type WorkQuestion, type RpcClient } from "../hub/hubClient";
 import QuestionSheet from "../hub/QuestionSheet";
+import { STATE_WORDS, flagLines, needsHim, type FlagLine } from "../hub/agentState";
+import OptionsSheet from "../shared/OptionsSheet";
 import { moveReceipts, reverseReceipt, SECTION_NAME } from "../email/sections";
 import { dayGap, isRealDate } from "../money/ledger/dates";
 import { isPaid } from "../money/ledger/status";
@@ -24,6 +26,8 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
 
 export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void}) {
   const [questions,set]=useState<WorkQuestion[]>([]);
+  const [state,setState]=useState<RoomState|null>(null);
+  const [looking,look]=useState<FlagLine|null>(null);
   const [asking,ask]=useState<WorkQuestion|null>(null);
   const [busy,wait]=useState(false);
   const [error,fail]=useState("");
@@ -38,8 +42,12 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
         .eq("owner_id",owner).ilike("decision_maker","dave").in("status",["queued","delivered","seen"]).order("deadline",{nullsFirst:false}).order("created_at").limit(4);
       if(live && data) set(data.map(q=>({...q,overdue:!!q.deadline && Date.parse(q.deadline)<Date.now()})) as WorkQuestion[]);
     }
+    // The one state (0084, 0085): what went wrong with a job and needs his eye. Read when the page opens and when it comes back into view.
+    const looks=()=>{ if(document.visibilityState!=="hidden") void roomState(supabase as unknown as RpcClient).then(r=>{if(live && r.ok) setState(r.value);},()=>{}); };
     void load().catch(()=>{});
-    return ()=>{live=false;};
+    looks();
+    document.addEventListener("visibilitychange",looks);
+    return ()=>{live=false;document.removeEventListener("visibilitychange",looks);};
   },[owner]);
   async function answer(k:string,w:string) {
     if(!asking || busy) return;
@@ -51,14 +59,32 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
     } catch { fail("Couldn’t verify your answer · Check AI Hub"); }
     finally { wait(false); }
   }
+  async function settle(id:string,act:"happened"|"didNot"|"seen") {
+    if(busy) return;
+    wait(true);
+    const r=await (act==="seen" ? ackFlag(client,id) : settleFlag(client,id,act==="happened"));
+    wait(false);
+    if(!r.ok) { fail("Couldn’t save that · Check AI Hub"); return; }
+    fail(""); look(null);
+    setState(s=>s && {...s,flags:s.flags.filter(f=>f.id!==id)});
+  }
+  const looks=needsHim(flagLines(state));
   const due=tasks.filter(t=>!t.data.done && !t.data.bill);
-  const room=Math.max(0,limit-questions.length);
+  const room=Math.max(0,limit-questions.length-looks.length);
   return <>
-    {questions.slice(0,limit).map(q=><button className="hg-line" key={q.id} onClick={()=>{fail("");ask(q);void questionSeen(client,q.id);}}>{q.question}</button>)}
-    {questions.length>limit && <button className="quietbtn" onClick={hub}>All Questions</button>}
+    {looks.slice(0,limit).map(l=><button className="hg-line" key={l.id} onClick={()=>{fail("");look(l);}}>{l.lines[0]}{l.lines[1] && <span className="detail">{l.lines[1]}</span>}</button>)}
+    {looks.length>limit && <button className="quietbtn" onClick={hub}>{STATE_WORDS.all}</button>}
+    {questions.slice(0,Math.max(0,limit-looks.length)).map(q=><button className="hg-line" key={q.id} onClick={()=>{fail("");ask(q);void questionSeen(client,q.id);}}>{q.question}</button>)}
+    {questions.length>Math.max(0,limit-looks.length) && <button className="quietbtn" onClick={hub}>All Questions</button>}
     {due.slice(0,room).map(t=><button className="hg-line" key={t.id} onClick={()=>open(t.id)}>{t.data.text}</button>)}
     {due.length>room && <button className="quietbtn" onClick={more}>All Tasks</button>}
-    {!due.length && !questions.length && limit===3 && <div className="detail">Nothing waiting.</div>}
+    {!due.length && !questions.length && !looks.length && limit===3 && <div className="detail">Nothing waiting.</div>}
+    {looking && <OptionsSheet title={looking.lines[0]} onClose={()=>look(null)} rows={[
+      ...(looking.act==="settle" ? [{key:"yes",label:STATE_WORDS.happened,onClick:()=>void settle(looking.id,"happened")},{key:"no",label:STATE_WORDS.didNot,onClick:()=>void settle(looking.id,"didNot")}]
+        : looking.act==="ack" ? [{key:"seen",label:STATE_WORDS.gotIt,onClick:()=>void settle(looking.id,"seen")}] : []),
+      {key:"hub",label:STATE_WORDS.open,onClick:()=>{look(null);hub();}},
+    ]} />}
+    {error && !asking && <div role="status">{error}</div>}
     {asking && <QuestionSheet question={asking} busy={busy} error={error} onAnswer={(k,w)=>void answer(k,w)} onCancel={()=>ask(null)} />}
   </>;
 }

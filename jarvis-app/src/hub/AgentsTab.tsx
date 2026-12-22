@@ -11,7 +11,8 @@ import type { HubConnection } from "./hubClient";
 import HubFacts from "./HubFacts";
 import { whenFacts } from "./format";
 import WorkSection from "./WorkSection";
-import type { AgentHub, ContinuityOverview, TrackState, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
+import type { AgentHub, ContinuityOverview, RoomState, TrackState, WorkItem, WorkQuestion, WorkRequest } from "./hubClient";
+import { lookFact } from "./agentState";
 import { CHECKIN_WORDS, ROOM_WORDS, lastWords, momentFacts } from "./hubWords";
 
 // 2026-10-05 (catalog gate, R1 and R3): an assistant's row is its name, ONE
@@ -26,7 +27,7 @@ const STATUS_TONE: Record<string, string> = { connected: " fg-good", expired: " 
 
 const Chev = () => <div className="chev" />;
 
-export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onToggleAI, onOpenAgent, onAdd, onSweep, sweeping, work = null, onOpenQuestion, onOpenRequest, onOpenWork, hub = null, onOpenRoom }: {
+export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onToggleAI, onOpenAgent, onAdd, onSweep, sweeping, work = null, onOpenQuestion, onOpenRequest, onOpenWork, hub = null, state = null, onOpenRoom }: {
   connections: HubConnection[];
   aiOn: boolean;
   adminOff: boolean;
@@ -46,13 +47,16 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
   onOpenWork?: (w: WorkItem, tracks: TrackState[]) => void;
   /** The hub (0078): the room and each assistant's check-in. Null: the room says it opens once assistants are connected. */
   hub?: AgentHub | null;
+  /** The one state (0084, 0085): the Room's row says when something in it needs a look. */
+  state?: RoomState | null;
   onOpenRoom?: () => void;
 }) {
   const live = connections.filter((c) => c.status !== "revoked");
   const gone = connections.filter((c) => c.status === "revoked");
   const sayLocked = () => onToggleAI();
   const last = hub?.room.at(-1) ?? null;
-  const roomFacts = !hub ? [{ text: ROOM_WORDS.closed }] : last
+  const look = lookFact(state);
+  const roomFacts = look ? [look] : !hub ? [{ text: ROOM_WORDS.closed }] : last
     ? [{ text: lastWords(last) }, { text: momentFacts(last.at).join(" "), tone: "date" as const }] : [];
   const agentOf = (id: string) => hub?.agents.find((a) => a.connection_id === id) ?? null;
   return (

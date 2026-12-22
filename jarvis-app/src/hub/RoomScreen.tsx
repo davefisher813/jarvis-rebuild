@@ -16,11 +16,13 @@ import { showToast } from "../shared/toast";
 import { COMMAND_LINES } from "../substrate/commands/errors";
 import HubFacts from "./HubFacts";
 import { HUB_TITLE } from "./copy";
-import { roomPost, type HubAgent, type RoomMessage, type RpcClient, type WorkRequest } from "./hubClient";
-import { JOB_WORDS, doneCard, doneToday, waitingCard, whoIsHere } from "./jobWords";
+import { roomPost, type HubAgent, type RoomMessage, type RoomState, type RpcClient, type WorkRequest } from "./hubClient";
+import { JOB_WORDS, doneCard, doneToday, waitingCard } from "./jobWords";
 import type { JobUndo } from "../chat/tools/jobUndo";
 import { ROOM_WORDS, bubbleWho, byDay } from "./hubWords";
 import { clock12 } from "../shared/clock";
+import { STATE_WORDS, flagLines, whoLines } from "./agentState";
+import type { RoomFreshness } from "./useRoomRefresh";
 
 const SEND = (
   <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
@@ -37,7 +39,7 @@ export interface RoomJobActions {
   onUndo: (r: WorkRequest, u: JobUndo) => void;
 }
 
-export default function RoomScreen({ client, room, agents, offline, onBack, onChanged, jobs }: {
+export default function RoomScreen({ client, room, agents, offline, onBack, onChanged, jobs, state = null, fresh = null, onFlag }: {
   client: RpcClient;
   room: readonly RoomMessage[];
   agents: readonly HubAgent[];
@@ -45,6 +47,11 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
   onBack: () => void;
   onChanged: () => void | Promise<void>;
   jobs?: RoomJobActions;
+  /** The one state: presence and what needs a look. */
+  state?: RoomState | null;
+  /** Whether what is drawn is current; said only when it cannot be shown to be. */
+  fresh?: RoomFreshness | null;
+  onFlag?: (id: string, act: "happened" | "didNot" | "seen") => void;
 }) {
   const live = agents.filter((a) => a.status !== "revoked");
   const [draft, setDraft] = useState("");
@@ -70,7 +77,8 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
 
   const days = byDay(room);
   const now = new Date();
-  const who = whoIsHere(live, now);
+  const who = whoLines(live, state, now);
+  const flags = flagLines(state, now);
   const waiting = (jobs?.waiting ?? []).map((r) => waitingCard(r, now));
   // Tyrion's follow-up (Dec 21): when something needs him, the decision comes first and the roster follows the jobs.
   const whoSection = who.length > 0 ? (
@@ -90,6 +98,28 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
     <div className="screen ruled chat-ruled hub-room">
       <PageHeader title={ROOM_WORDS.title} back={HUB_TITLE} onBack={onBack} />
       <div className="chat-thread">
+        {flags.length > 0 && (
+          <div className="hub-room-day hub-jobs">
+            <div className="day-divide">{STATE_WORDS.head}</div>
+            {flags.map((f) => (
+              <div key={f.id} className="hub-room-msg theirs hub-job" data-flag={f.id}>
+                <div className="chat-bubble chat-jarvis">
+                  <div className="chat-text">{f.lines[0]}</div>
+                  {f.lines[1] && <div className="chat-text">{f.lines[1]}</div>}
+                </div>
+                <HubFacts facts={[f.at && { text: f.at, tone: "date" }]} wrap={false} />
+                {onFlag && f.act !== "none" && (
+                  <div className="chip-row chat-refs">
+                    {f.act === "settle" ? <>
+                      <button type="button" className="chip" disabled={!!jobs?.busy || offline} onClick={() => onFlag(f.id, "happened")}>{STATE_WORDS.happened}</button>
+                      <button type="button" className="chip" disabled={!!jobs?.busy || offline} onClick={() => onFlag(f.id, "didNot")}>{STATE_WORDS.didNot}</button>
+                    </> : <button type="button" className="chip" disabled={!!jobs?.busy || offline} onClick={() => onFlag(f.id, "seen")}>{STATE_WORDS.gotIt}</button>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         {waiting.length === 0 && whoSection}
         {waiting.length > 0 && (
           <div className="hub-room-day hub-jobs">
@@ -153,6 +183,11 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
         <div ref={end} />
       </div>
       <div className="chat-inputbar hub-room-bar">
+        {fresh && (fresh.behind || !fresh.live) && (
+          <div role="status"><HubFacts wrap={false} facts={fresh.behind
+            ? [{ text: STATE_WORDS.notCurrent, tone: "warn" }, fresh.readAt !== null && { text: STATE_WORDS.lastRead(clock12(new Date(fresh.readAt))) }]
+            : [{ text: STATE_WORDS.slow }]} /></div>
+        )}
         <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0}>
           {toAgent ? ROOM_WORDS.to(toAgent.display_name) : ROOM_WORDS.toEveryone}
         </button>

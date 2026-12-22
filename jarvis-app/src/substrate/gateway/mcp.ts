@@ -38,6 +38,7 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   "room.wait": "Wait up to 20 seconds for the next Room message for you, from Dave or another assistant, never your own; answers rang:true with the messages, or rang:false; pass the returned cursor back as `since`, and the ids you were handed as `ack` (or call room_ack), or they are handed to you again in 30 seconds.",
   "room.ack": "Acknowledge the Room messages you were handed, by id; a message you were handed and did not acknowledge is handed to you again in 30 seconds.",
   "claim.start": "Say you have started an urgent claim; an urgent claim not started inside 30 seconds is ended and Dave is told.",
+  "offer.urgent": "Offer urgent work once; one assistant holding a live wait is handed it, then the next, and Dave is told if nobody takes it in 60 seconds.",
   "effect.begin": "Before you act in the world under a claim, write the action with a permanent key; the same key again tells you whether it already happened, so it never runs twice blindly.",
   "effect.settle": "Say what happened to an action you began: done, failed or uncertain; settling an uncertain one needs evidence.",
   capabilities: "What this connection may do: its mode and its verified capabilities.",

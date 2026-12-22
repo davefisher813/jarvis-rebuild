@@ -62,7 +62,7 @@ function rulingFacts(r: Ruling) {
 
 export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpenWork }: {
   work: ContinuityOverview | null; onOpenQuestion?: (q: WorkQuestion) => void; onOpenRequest?: (r: WorkRequest) => void;
-  /** A piece of work with a track opens to its proof (Phase 4). */
+  /** A piece of work opens to its proof (Phase 4), where he can also stop it (0085). */
   onOpenWork?: (w: WorkItem, tracks: TrackState[]) => void;
 }) {
   if (!work) return null;
@@ -85,7 +85,7 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpe
   const workRow = (w: WorkItem, mine: boolean) => {
     const tracks = tracksOf(w);
     const failed = tracks.find((t) => t.failed)?.failed ?? null;
-    const opens = onOpenWork && tracks.length > 0;
+    const opens = onOpenWork;
     return (
       <div className="row" key={w.id} data-work={w.id} {...(opens ? pressable(() => onOpenWork(w, tracks)) : {})}>
         <div className="row-grow">

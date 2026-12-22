@@ -4,7 +4,7 @@
 // is a control: the stages are the agents' to record, and verification is never the maker's own word (the database holds that).
 
 import { useState } from "react";
-import { FormSheet, Group, Row, TextRow, ErrorLine, Note } from "../shared/FormSheet";
+import { FormSheet, Group, Row, TextRow, DeleteRow, ErrorLine, Note } from "../shared/FormSheet";
 import { titleCase } from "../shared/casing";
 import HubFacts from "./HubFacts";
 import { whenFacts } from "./format";
@@ -24,15 +24,22 @@ export const STAGE_SHEET_WORDS = {
   },
   close: "Done",
   saving: "Saving…",
+  stop: "Stop This Job",
+  stopSure: "Tap Again to Stop It",
+  stopping: "Stopping…",
+  stopNote: "What Is Already Done Stays Recorded",
 } as const;
 
-export default function StageSheet({ work, tracks, busy = false, error, onGive, onCancel }: {
+export default function StageSheet({ work, tracks, busy = false, error, onGive, onStop, onCancel }: {
   work: WorkItem; tracks: TrackState[]; busy?: boolean; error?: string | null;
-  onGive: (track: TrackState["track"], stage: "approved" | "verified" | "read_back", words: string) => void; onCancel: () => void;
+  onGive: (track: TrackState["track"], stage: "approved" | "verified" | "read_back", words: string) => void;
+  /** He stops the job (0085). Asked twice, because it ends an assistant's work. Absent on work that is finished. */
+  onStop?: () => void; onCancel: () => void;
 }) {
   // The one stage he can give, on the first track that has one.
   const mine = tracks.map((t) => ({ t, s: hisStage(t) })).find((x) => x.s !== null) ?? null;
   const [words, setWords] = useState("");
+  const [sure, setSure] = useState(false);
   const can = !!mine && words.trim().length > 0 && !busy;
   return (
     <FormSheet title={STAGE_SHEET_WORDS.title} onCancel={onCancel}
@@ -64,6 +71,13 @@ export default function StageSheet({ work, tracks, busy = false, error, onGive, 
         </Group>
       )}
       {work.goal && <Note>{titleCase(work.goal)}</Note>}
+      {onStop && work.status !== "done" && work.status !== "cancelled" && (
+        <Group className="xs-actions">
+          <DeleteRow label={busy ? STAGE_SHEET_WORDS.stopping : sure ? STAGE_SHEET_WORDS.stopSure : STAGE_SHEET_WORDS.stop}
+            onClick={() => { if (busy) return; if (sure) onStop(); else setSure(true); }} />
+        </Group>
+      )}
+      {sure && <Note>{STAGE_SHEET_WORDS.stopNote}</Note>}
       {error && <ErrorLine text={error} />}
     </FormSheet>
   );

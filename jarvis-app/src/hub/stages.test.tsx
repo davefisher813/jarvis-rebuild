@@ -8,6 +8,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import "@testing-library/jest-dom";
 import WorkSection, { WORK_WORDS } from "./WorkSection";
 import HubFlow from "./HubFlow";
+import StageSheet from "./StageSheet";
 import { NotesProvider } from "../data/NotesProvider";
 import { nextStage, hisStage, trackFact, waitsOnHim } from "./stages";
 import type { ContinuityOverview, HubOverview, RpcClient, StageRecord, TrackState, VerifiedWork, WorkItem } from "./hubClient";
@@ -119,5 +120,18 @@ describe("proof keeps its evidence exact", () => {
     expect(proofCase("commit 8def165 on main")).toBe("Commit 8def165 on Main");
     expect(proofCase("version.json shows 8def165")).toBe("version.json Shows 8def165");
     expect(proofCase("opened it on my phone")).toBe("Opened It on My Phone");
+  });
+});
+
+describe("he stops a job (0085)", () => {
+  it("asks twice, and finished work has no such door", () => {
+    let stopped = 0;
+    const { rerender } = render(<StageSheet work={item()} tracks={[]} onGive={() => {}} onStop={() => { stopped++; }} onCancel={() => {}} />);
+    fireEvent.click(screen.getByText("Stop This Job"));
+    expect(stopped).toBe(0);
+    fireEvent.click(screen.getByText("Tap Again to Stop It"));
+    expect(stopped).toBe(1);
+    rerender(<StageSheet work={item({ status: "done" })} tracks={[]} onGive={() => {}} onStop={() => {}} onCancel={() => {}} />);
+    expect(screen.queryByText(/Stop/)).toBeNull();
   });
 });

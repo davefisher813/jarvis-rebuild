@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import RoomScreen from "./RoomScreen";
+import { flagLines, lookFact, needsHim, whoLines } from "./agentState";
+import { useRoomRefresh, type RoomFreshness } from "./useRoomRefresh";
+import type { AgentFlag, AgentHub, HubAgent, RoomState, RpcClient, SeatLine } from "./hubClient";
+
+// ONE STATE (0084, 0085): the Room, the Hub and Needs You say the same thing, a presence is only ever a live wait the server saw, and a
+// Room that cannot show it is current says so (Astra's live tests 11 and 12, at the screen).
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+const agent = (id: string, name: string, o: Partial<HubAgent> = {}) => ({
+  connection_id: id, display_name: name, status: "connected", rhythm: { every: "none" }, timezone: "UTC", policy: {}, last_checkin_at: null,
+  next_due_at: null, late: false, waiting: { room: 0, questions: 0, answers: 0, handoffs: 0, requests: 0, work: 0 }, ...o,
+}) as HubAgent;
+const seat = (id: string, state: SeatLine["state"], o: Partial<SeatLine> = {}): SeatLine => ({ connection_id: id, name: id, seat: "", state, occupied: false, available: false, ...o });
+const flag = (o: Partial<AgentFlag>): AgentFlag => ({ id: "f", kind: "stalled", subject: "w", work_id: "w", who: "Dot", detail: "raw text for agents", raised_at: new Date().toISOString(), acknowledged_at: null, work_title: "Ship It", ...o });
+const state = (o: Partial<RoomState> = {}): RoomState => ({ at: new Date().toISOString(), seats: [], flags: [], watchdog: { last_tick_at: null, overdue: false }, ...o });
+
+describe("the one state in words", () => {
+  it("here means a live wait; busy, unconfirmed and unreachable are different things", () => {
+    const agents = [agent("a", "Dot"), agent("b", "Duet"), agent("c", "Alfred"), agent("d", "Claude"), agent("e", "Late One", { late: true })];
+    const s = state({
+      seats: [seat("a", "away"), seat("a", "holding", { seat: "P2" }), seat("b", "holding", { occupied: true }), seat("c", "unreachable"), seat("d", "holding"), seat("e", "gone_quiet")],
+      flags: [flag({ kind: "unacknowledged", subject: "d/" })],
+    });
+    expect(whoLines(agents, s).map((w) => w.state.text)).toEqual(["Here Now", "Here, on a Job", "Can’t Be Reached", "Here, Message Not Confirmed", "Gone Quiet"]);
+    expect(whoLines(agents, null)[0]!.state.text).toBe("Away");
+  });
+
+  it("each flag says what went wrong and which job, never the database's own text", () => {
+    const lines = flagLines(state({ flags: [
+      flag({ id: "1", kind: "uncertain_effect", action: "email.send", target: "client" }), flag({ id: "2", kind: "urgent_unclaimed" }),
+      flag({ id: "3", acknowledged_at: new Date().toISOString() }), flag({ id: "4", kind: "unacknowledged" }),
+    ], watchdog: { last_tick_at: null, overdue: true } }));
+    expect(lines.map((l) => l.lines[0])).toEqual(["Problem Checks Have Stopped", "An Email May Have Been Sent", "Nobody Took an Urgent Job", "Dot Stopped Making Progress"]);
+    expect(lines.map((l) => l.act)).toEqual(["none", "settle", "ack", "none"]);
+    expect(JSON.stringify(lines)).not.toContain("raw text");
+    expect(needsHim(lines).map((l) => l.id)).toEqual(["watchdog", "1", "2"]);
+    expect(lookFact(state())).toBeNull();
+    expect(lookFact(state({ flags: [flag({})] }))).toEqual({ text: "1 Needs a Look", tone: "warn" });
+  });
+});
+
+describe("the Room draws it", () => {
+  const room = (p: Partial<Parameters<typeof RoomScreen>[0]>) => render(<RoomScreen client={{} as RpcClient} room={[]} agents={[]} offline={false} onBack={() => {}} onChanged={() => {}} {...p} />);
+  it("his word settles what nobody can check; anything else he has seen", () => {
+    const onFlag = vi.fn();
+    room({ onFlag, state: state({ flags: [flag({ id: "1", kind: "uncertain_effect", action: "email.send" }), flag({ id: "2" })] }) });
+    fireEvent.click(screen.getByText("It Did Not"));
+    fireEvent.click(screen.getByText("Got It"));
+    expect(onFlag.mock.calls).toEqual([["1", "didNot"], ["2", "seen"]]);
+  });
+  it("says it is not current only when it is not", () => {
+    room({ fresh: { behind: false, live: true, readAt: Date.now() } });
+    expect(screen.queryByRole("status")).toBeNull();
+    cleanup();
+    room({ fresh: { behind: true, live: true, readAt: Date.now() } });
+    expect(screen.getByRole("status")).toHaveTextContent("Not Current");
+  });
+});
+
+describe("the open Room's reads", () => {
+  function Probe({ client, onHub, onFresh }: { client: RpcClient; onHub: (h: AgentHub) => void; onFresh: (f: RoomFreshness) => void }) {
+    useRoomRefresh(client, true, false, onHub, 1000, undefined, undefined, onFresh);
+    return null;
+  }
+  it("an older read that comes back last never replaces a newer one", async () => {
+    vi.useFakeTimers();
+    const waiting: ((v: unknown) => void)[] = [];
+    const got: string[] = [];
+    render(<Probe client={{ rpc: () => new Promise((r) => { waiting.push(r as (v: unknown) => void); }) } as unknown as RpcClient}
+      onHub={(h) => got.push(h.room[0]!.id)} onFresh={() => {}} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    const hub = (id: string) => ({ data: { agents: [], room: [{ id }] }, error: null });
+    await act(async () => { waiting[1]!(hub("new")); await vi.advanceTimersByTimeAsync(0); waiting[0]!(hub("old")); await vi.advanceTimersByTimeAsync(0); });
+    expect(got).toEqual(["new"]);
+  });
+  it("a read that never returns is said out loud, a dropped channel too, and both clear when they recover", async () => {
+    vi.useFakeTimers();
+    let answer = false, status: (s: string) => void = () => {};
+    const marks: string[] = [];
+    const ch = { on: () => ch, subscribe: (cb?: (s: string) => void) => { if (cb) status = cb; return ch; } };
+    const client = { rpc: () => answer ? Promise.resolve({ data: { agents: [], room: [] }, error: null }) : new Promise(() => {}), channel: () => ch, removeChannel: () => {} } as unknown as RpcClient;
+    render(<Probe client={client} onHub={() => {}} onFresh={(f) => marks.push((f.behind ? "behind" : "current") + (f.live ? "" : ",slow"))} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(marks.at(-1)).toBe("behind");
+    answer = true;
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(marks.at(-1)).toBe("current");
+    await act(async () => { status("SUBSCRIBED"); status("CHANNEL_ERROR"); });
+    expect(marks.at(-1)).toBe("current,slow");
+    await act(async () => { status("SUBSCRIBED"); await vi.advanceTimersByTimeAsync(0); });
+    expect(marks.at(-1)).toBe("current");
+  });
+});

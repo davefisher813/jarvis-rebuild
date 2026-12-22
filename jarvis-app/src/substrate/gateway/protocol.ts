@@ -42,6 +42,8 @@ export const AGENT_METHODS = [
   // Claims, actions and the watchdog (migration 0084, Astra's blockers 1, 3, 4, 5 and 8). An urgent claim's start is acknowledged inside
   // 30 seconds; every action an agent takes in the world under a claim is written first under a permanent key, then settled.
   "claim.start", "effect.begin", "effect.settle",
+  // Urgent work offered once (0085): the database hands it to one Holding assistant, then the next, inside 60 seconds.
+  "offer.urgent",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -89,6 +91,8 @@ export const ERROR_CODES = [
   // 0084: a claim a newer generation took over, a claim that lapsed for no real progress, an action that may already have happened,
   // urgent work offered to a seat with no live wait, and to one already at capacity.
   "CLAIM_SUPERSEDED", "STALLED", "UNCERTAIN", "NOT_HOLDING", "BUSY",
+  // 0085: a job Dave stopped, and assistants answering each other past the turn budget.
+  "WORK_CANCELLED", "TURN_BUDGET",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -125,6 +129,8 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   UNCERTAIN: { status: 409, safe_message: "This action may already have happened. Check, then settle it with evidence before doing it again.", retryable: false },
   NOT_HOLDING: { status: 409, safe_message: "Urgent work goes only to an assistant holding a live wait. Hold room_wait, then claim.", retryable: true },
   BUSY: { status: 409, safe_message: "You are at capacity. Finish or release a claim before taking urgent work.", retryable: true },
+  WORK_CANCELLED: { status: 409, safe_message: "This job was cancelled. Stop here; what is already done stays recorded.", retryable: false },
+  TURN_BUDGET: { status: 409, safe_message: "Assistants have gone back and forth too long without the owner. Stop, or write to Dave.", retryable: false },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -292,6 +298,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
     fields: { work_id: uuid, expected_version: { type: "integer", min: 0, max: 2147483647 }, seat: SEAT, urgent: { type: "boolean" } },
     optional: ["seat", "urgent"],
   },
+  "offer.urgent": { type: "object", fields: { work_id: uuid, reason: text(500) } },
   "claim.start": { type: "object", fields: { work_id: uuid, generation: { type: "integer", min: 1, max: 2147483647 } } },
   "effect.begin": {
     type: "object",
@@ -445,7 +452,7 @@ export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk",
   ask: "ask", answer: "ask", "question.applied": "ask",
   claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",
-  "claim.start": "coordinate", "effect.begin": "coordinate", "effect.settle": "coordinate",
+  "claim.start": "coordinate", "effect.begin": "coordinate", "effect.settle": "coordinate", "offer.urgent": "coordinate",
   checkpoint: "coordinate", "ruling.record": "coordinate", "hold.record": "coordinate", stage: "coordinate",
   request: "request", "request.withdraw": "request",
 };

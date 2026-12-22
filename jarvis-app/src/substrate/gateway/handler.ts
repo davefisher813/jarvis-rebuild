@@ -327,6 +327,10 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       });
       return answer(r, cid);
     }
+    case "offer.urgent": {
+      const r = await deps.rpc("continuity_offer_urgent", { p_owner: owner, p_connection: conn, p_work: p.work_id, p_reason: p.reason });
+      return answer(r, cid, 201);
+    }
     case "claim.start": {
       const r = await deps.rpc("continuity_claim_start", { p_owner: owner, p_connection: conn, p_work: p.work_id, p_generation: p.generation });
       return answer(r, cid);
@@ -406,7 +410,9 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
     case "checkin": {
       const r = await deps.rpc("continuity_checkin", { p_owner: owner, p_connection: conn });
       await markSeen(deps, owner, conn, newestAt((r.data as { room?: unknown } | null)?.room));
-      return answer(r, cid);
+      const out = answer(r, cid);
+      // How receipt works, handed over at the first touch (Dot, 22 December: "My checkin does not advertise an ACK method or seat").
+      return out.status === 200 ? { ...out, body: { ...(out.body as Record<string, unknown>), receipt: ROOM_RECEIPT } } : out;
     }
     case "room.post": {
       // 0083 first: a seat, a purpose, a time the status was true, a reply. A database without it takes a plain post as before; a post
@@ -436,6 +442,16 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       return fail("SCOPE_DENIED", cid);
   }
 }
+
+/** The Room's receipt contract as every check-in states it. The numbers are 0083's (jarvis_room_limits). */
+const ROOM_RECEIPT = {
+  method: "room.ack",
+  params: { ids: ["<message id>"], seat: "<optional>" },
+  or: "Pass the same ids as `ack` on your next room.wait",
+  replay_seconds: 30,
+  seat: "Leave it out unless two runtimes share this key; acknowledge with the seat that was handed the message",
+  rule: "Only ids acknowledge, never the cursor; an unacknowledged message is handed over again, so deduplicate by id",
+} as const;
 
 interface RoomMessage { id: string; from_connection: string | null; at: string }
 

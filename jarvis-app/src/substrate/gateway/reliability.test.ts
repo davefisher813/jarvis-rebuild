@@ -65,6 +65,25 @@ describe("0084 at the gateway", () => {
     expect((await handleAgentRequest(post("effect.settle", { key: "k", outcome: "maybe" }), deps)).status).toBe(422);
   });
 
+  it("0085: urgent work is offered once under Coordinate, and its refusals are plain", async () => {
+    const { deps, calls } = rig();
+    expect(ACTION_OF["offer.urgent"]).toBe("coordinate");
+    expect((await handleAgentRequest(post("offer.urgent", { work_id: WORK, reason: "Dave is waiting" }), deps)).status).toBe(201);
+    expect(last(calls, "continuity_offer_urgent")).toEqual({ p_owner: OWNER, p_connection: CONN, p_work: WORK, p_reason: "Dave is waiting" });
+    expect((await handleAgentRequest(post("offer.urgent", { work_id: WORK }), deps)).status).toBe(422);
+    for (const code of ["WORK_CANCELLED", "TURN_BUDGET"] as const) {
+      const r = rig({ continuity_offer_urgent: { error: code } });
+      expect((await handleAgentRequest(post("offer.urgent", { work_id: WORK, reason: "x" }), r.deps)).body).toMatchObject({ code });
+    }
+  });
+
+  it("a check-in says how to acknowledge what it hands over; a refused one says nothing more", async () => {
+    const ok = await handleAgentRequest(post("checkin"), rig({ continuity_checkin: { room: [] } }).deps);
+    expect(ok.body).toMatchObject({ receipt: { method: "room.ack", replay_seconds: 30 } });
+    const no = await handleAgentRequest(post("checkin"), rig({ continuity_checkin: { error: "AI_DISABLED" } }).deps);
+    expect(no.body).not.toHaveProperty("receipt");
+  });
+
   it("her refusals come back as 409s in plain words", async () => {
     for (const code of ["CLAIM_SUPERSEDED", "STALLED", "UNCERTAIN", "NOT_HOLDING", "BUSY"] as const) {
       const { deps } = rig({ continuity_claim_v2: { error: code } });

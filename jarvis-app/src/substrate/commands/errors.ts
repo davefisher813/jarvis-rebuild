@@ -59,6 +59,8 @@ export const COMMAND_LINES: Record<CommandErrorCode, string> = {
   UNCERTAIN: "It May Have Happened · Check Before Repeating",
   NOT_HOLDING: "Urgent Needs a Live Wait · Hold the Room",
   BUSY: "At Capacity · Finish a Claim First",
+  WORK_CANCELLED: "This Job Was Cancelled",
+  TURN_BUDGET: "Assistants Went Back and Forth Too Long",
   MISSING_DETAILS: "Add the Highlighted Details Before Saving",
   MODULE_UNAVAILABLE: "Not Ready Yet · Your Details Are Still Here",
   DESTINATION_CHANGED: "This Item Changed · Open It to Review",
