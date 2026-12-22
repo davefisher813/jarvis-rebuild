@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+// THE CARD SHOWS WHAT WILL BE SAVED (2026-12-22, the pop-up design). Read first, then ask, then save; and one plain task for his own inbox
+// does not ask while his free grant is on (the approval ruling, 2026-12-18).
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { NotesProvider, useTasks, useSchedule, useNotes, useCategories } from "../data/NotesProvider";
+import ChatFlow from "./ChatFlow";
+import { planCard, plainInboxTask } from "./capturePlan";
+import { slotWords } from "./eventChange";
+import { storeFor } from "./tools/useChatTools";
+import { addDays, todayISO } from "../schedule/calendar";
+import type { AIService } from "../ai/AIService";
+
+Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
+const ai = vi.hoisted(() => ({ available: false, complete: vi.fn(), completeTurn: vi.fn() }));
+vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
+const toast = vi.hoisted(() => ({ show: vi.fn() }));
+vi.mock("../shared/toast", () => ({ showToast: (o: unknown) => toast.show(o) }));
+vi.mock("../substrate/flags", async (orig) => {
+  const real = await orig<typeof import("../substrate/flags")>();
+  return { ...real, flagOn: (f: Parameters<typeof real.flagOn>[0]) => f === "chat_tools_v1" || real.flagOn(f) };
+});
+
+let tasks: ReturnType<typeof useTasks>, sched: ReturnType<typeof useSchedule>, notes: ReturnType<typeof useNotes>, cats: ReturnType<typeof useCategories>;
+let up = false;
+function Grab() { tasks = useTasks(); sched = useSchedule(); notes = useNotes(); cats = useCategories(); up = true; return null; }
+const open = async (user: string) => {
+  render(<NotesProvider userId={user}><Grab /><ChatFlow /></NotesProvider>);
+  await waitFor(() => expect(up).toBe(true));
+};
+const say = async (text: string) => {
+  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+};
+const card = () => screen.findByRole("group", { name: "Approval Required" });
+const free = (user: string) => { expect(storeFor(user).limits.grantInbox(true)).toBe(true); };
+
+beforeEach(() => { up = false; ai.available = false; ai.complete.mockReset(); ai.completeTurn.mockReset(); toast.show.mockReset(); localStorage.clear(); });
+
+describe("the card", () => {
+  it("an event shows its day and time, and nothing is on the calendar until Approve", async () => {
+    await open("cp-event");
+    const day = addDays(todayISO(), 1);
+    await say("Dinner with Marco tomorrow at 7pm");
+    const c = await card();
+    expect(c).toHaveTextContent("Add to Your Calendar?");
+    expect(c).toHaveTextContent(slotWords({ date: day, start: "19:00" }));
+    expect(await sched.listEvents()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await screen.findByText(/^Saved: /);
+    const made = (await sched.listEvents())[0]!.data;
+    expect([made.date, made.start]).toEqual([day, "19:00"]);
+  });
+
+  it("Not Now saves nothing, and says so", async () => {
+    await open("cp-no");
+    await say("Dinner with Marco tomorrow at 7pm");
+    await card();
+    fireEvent.click(screen.getByRole("button", { name: "Not Now" }));
+    expect(await screen.findByText("Left It Alone · Nothing Was Saved")).toBeInTheDocument();
+    expect(await sched.listEvents()).toHaveLength(0);
+    expect(await tasks.listTasks()).toHaveLength(0);
+  });
+
+  it("the area history would file it under is on the card, and is the one saved", async () => {
+    await open("cp-area");
+    const work = (await cats.create("Work", "blue"))!;
+    for (const t of ["Call the Plumber Back", "Pay the Plumber"]) await tasks.createTask(t, { category: work });
+    free("cp-area");
+    await say("Call the plumber back");
+    expect(await card()).toHaveTextContent("Work");
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await screen.findByText(/^Saved: /);
+    const all = await tasks.listTasks();
+    expect(all).toHaveLength(3);
+    expect(new Set(all.map((t) => t.data.category)).size).toBe(1);
+  });
+});
+
+describe("free means it does not ask", () => {
+  it("one plain task is added with a receipt and Undo, and no card", async () => {
+    await open("cp-free");
+    free("cp-free");
+    await say("Call the plumber back");
+    expect(await screen.findByText(/^Added: Call the Plumber Back/)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull();
+    expect(await tasks.listTasks()).toHaveLength(1);
+    expect(storeFor("cp-free").limits.remaining).toBe(4);
+    const t = toast.show.mock.calls.map((c) => c[0] as { actionLabel?: string; onAction?: () => Promise<void> }).find((x) => x.actionLabel === "Undo")!;
+    await t.onAction!();
+    await waitFor(async () => expect(await tasks.listTasks()).toHaveLength(0));
+  });
+
+  it("the grant never covers an event or a reminder", async () => {
+    await open("cp-never");
+    free("cp-never");
+    for (const line of ["Dinner with Marco tomorrow at 7pm", "Remind me to take my vitamins at 9pm"]) {
+      await say(line);
+      await card();
+      fireEvent.click(screen.getByRole("button", { name: "Not Now" }));
+      await waitFor(() => expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull());
+    }
+    expect(storeFor("cp-never").limits.remaining).toBe(5);
+    expect([(await tasks.listTasks()).length, (await sched.listEvents()).length, (await notes.listNotes()).length]).toEqual([0, 0, 0]);
+  });
+
+  it("without the grant the same task asks", async () => {
+    await open("cp-ask");
+    await say("Call the plumber back");
+    expect(await card()).toHaveTextContent("Add Task?");
+    expect(await tasks.listTasks()).toHaveLength(0);
+  });
+});
+
+describe("the calendar card is locked to what it showed", () => {
+  for (const [verb, line] of [["move", "Move dinner with Marco to 8pm"], ["cancel", "Cancel dinner with Marco"]] as const) {
+    it(`a ${verb} approved after the event changed elsewhere changes nothing`, async () => {
+      await open("cp-lock-" + verb);
+      const today = todayISO();
+      const id = (await sched.createEvent("Dinner with Marco", { date: today, start: "19:00", end: "20:30" }))!;
+      await say(line);
+      await card();
+      await sched.moveDay(id, addDays(today, 2));
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+      expect(await screen.findByText("That Event Changed Since the Card · Nothing Was Changed")).toBeInTheDocument();
+      const now = (await sched.event(id))!;
+      expect([now.date, now.start]).toEqual([addDays(today, 2), "19:00"]);
+    });
+  }
+});
+
+describe("in words", () => {
+  const names = { area: () => "Work", person: () => undefined };
+  it("says when a reminder rings and how often", () => {
+    const c = planCard([{ kind: "task", title: "Take My Vitamins", result: { kind: "task", title: "Take My Vitamins", reminder: { time: "21:00" } } }], names);
+    expect(c).toEqual({ title: "Add Reminder?", preview: "Take My Vitamins\n9:00 PM\nEvery Day" });
+  });
+  it("several things are one card that names every one", () => {
+    const task = { kind: "task" as const, title: "Buy Milk" };
+    const event = { kind: "event" as const, title: "Dinner", date: "2026-12-24", start: "19:00", end: "20:00" };
+    const plan = [{ kind: "task" as const, title: "Buy Milk", result: task }, { kind: "event" as const, title: "Dinner", result: event }];
+    expect(planCard(plan, names)).toEqual({ title: "Save 2 Items?", preview: "Task: Buy Milk\n\nEvent: Dinner\nThu, Dec 24, 7:00 PM to 8:00 PM" });
+    expect(plainInboxTask(plan)).toBeNull();
+  });
+  it("anything carried with a task makes it more than a plain inbox add", () => {
+    const base = { kind: "task" as const, title: "Call Sam" };
+    expect(plainInboxTask([{ kind: "task", title: "Call Sam", result: base }])).toEqual({ text: "Call Sam" });
+    for (const extra of [{ category: "c" }, { recurrence: "daily" as const }, { notes: "x" }, { personId: "p" }, { projectId: "p" }, { estimateMin: 5 }, { reminder: { time: "09:00" } }])
+      expect(plainInboxTask([{ kind: "task", title: "Call Sam", result: { ...base, ...extra } }])).toBeNull();
+  });
+});

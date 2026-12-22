@@ -106,3 +106,15 @@ With the tools on and the AI available, a sentence that opens with a verb that c
 - **Editing a card** before approving it: not built. The person says what to change and a new card replaces the old one.
 - **Streaming, Stop, Retry, Regenerate**, rolling summaries, the byte-budgeted five-tier context, voice: later phases.
 - **PDFs in chat:** wait on Doc AI landing on main.
+
+## The capture card (2026-12-22)
+
+A line that is not a question, a command or a tool request is a capture. It is read in full first, then shown, then saved from the same reading.
+
+- One plain task for his own inbox, with the free grant on: added at once, with a receipt and Undo, and counted against the grant.
+- The same task with no grant: a card, "Add Task?", with the task and its due day.
+- Anything else, always a card, naming what it is: the event's day and time, the reminder's time and repeat, the area, the amount.
+- Not Now saves nothing and says so. A line that cannot be read says so without asking first.
+
+A move or cancel approved on the calendar card is checked against the event as the card showed it. If it changed since, nothing is written.
+Proof: `src/chat/capturePlan.test.tsx`.

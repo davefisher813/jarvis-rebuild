@@ -24,7 +24,7 @@ async function say(text: string, capture = false) {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   if (capture && flagOn("chat_tools_v1")) {
-    expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Review Capture");
+    expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Add Task?");
     expect(await taskCount()).toBe(0);
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
   }
@@ -100,7 +100,7 @@ describe("in the chat box", () => {
     renderChat("u-j01-off");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff", true);
+    await say("summer roster stuff");
     expect(await screen.findByText("I couldn't read that without the AI · Nothing was saved")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
     expect(screen.queryByText(/^Saved: /)).toBeNull();
@@ -123,7 +123,7 @@ describe("in the chat box", () => {
     renderChat("u-j01-manual-task");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff", true);
+    await say("summer roster stuff");
     fireEvent.click(await screen.findByRole("button", { name: "Save as Task" }));
     expect(await screen.findByText("Saved: Summer Roster Stuff")).toBeInTheDocument();
     expect(await taskCount()).toBe(before + 1);
@@ -135,7 +135,7 @@ describe("in the chat box", () => {
     renderChat("u-j01-manual-note");
     await waitFor(() => expect(notesRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff", true);
+    await say("summer roster stuff");
     fireEvent.click(await screen.findByRole("button", { name: "Save as Note" }));
     expect(await screen.findByText("Saved: Summer Roster Stuff")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);

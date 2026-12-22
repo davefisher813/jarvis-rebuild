@@ -6,7 +6,7 @@
 // (locked principle 1, minimum taps).
 
 import type { AIService } from "../ai/AIService";
-import { captureSystemPrompt, parseCapture, applyCapture, billRecurrenceOf, CAPTURE_SCHEMA, type CaptureResult } from "../ai/capture";
+import { captureSystemPrompt, parseCapture, applyCapture, areaFor, billRecurrenceOf, CAPTURE_SCHEMA, type CaptureResult } from "../ai/capture";
 import type { AIContext } from "../ai/context";
 import type { TasksService } from "../tasks/TasksService";
 import type { ScheduleService } from "../schedule/ScheduleService";
@@ -80,6 +80,9 @@ export interface SavedEntity {
   raw?: string;
 }
 
+/** One thing a capture would write. `result` is what a task, event, note, bill or expense is saved from, its area and times filled in. */
+export interface PlannedSave { kind: SavedEntity["kind"]; title: string; rule?: boolean; result?: CaptureResult; known?: boolean }
+
 export interface PasteDeps {
   // Where a bill goes. Optional like every lane: absent, a bill is refused out
   // loud (onBillNote) and is never made a task instead.
@@ -99,6 +102,9 @@ export interface PasteDeps {
   // two big buttons and answers with his pick, or null when he backs out (nothing is saved). Absent, the model's first choice
   // stands, as it always did.
   askKind?: (line: string, choices: readonly ["task" | "event" | "note", "task" | "event" | "note"]) => Promise<"task" | "event" | "note" | null>;
+  // SHOWN BEFORE IT IS SAVED (Chat, 2026-12-22). Given exactly what this capture would write, after every read (the model's included) and
+  // before any write. False saves nothing. Absent, a capture saves as it always did.
+  confirm?: (plan: PlannedSave[]) => Promise<boolean>;
   gather: () => Promise<AIContext>;
   tasks: TasksService;
   schedule: ScheduleService;
@@ -316,6 +322,114 @@ export async function smartPasteSave(text: string, deps: PasteDeps, saved: Saved
   }
 }
 
+interface Reading { result: CaptureResult; ruleRead: boolean; kept: string[] }
+
+/** What one line reads as. null: nothing is to be saved for it (it was handed back unread, or he backed out of the question). */
+async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Promise<Reading | null> {
+  let result: CaptureResult;
+  // Whether the reading that lands is the deterministic layer's own, so
+  // its inferred fields are facts about the row (pasteStamp above).
+  let ruleRead = true;
+  // Phase 0.5: the rule fields that survived onto a reading that is not
+  // the rule's own (keepRuleLinks), so the stamp still names them.
+  let kept: string[] = [];
+  if (e.kind === "fact") {
+    // The lane is closed (no strand store). Read it the way this pipeline
+    // read it before Quick Add existed: a short line with no date is a
+    // task, reversible with one chip.
+    result = { kind: "task", title: titleCase(e.title) };
+  } else if (e.kind === "decision" || e.kind === "person") {
+    // The lane is closed (no store, or an ambiguous name). Read the line
+    // the way this pipeline read it before these lanes existed.
+    result = { kind: "task", title: titleCase(e.title) };
+  } else if (e.confident) {
+    result = toCaptureResult(e, e.kind);
+  } else {
+    // PLUMB-F-05 (2026-09-05): the model used to be handed e.title, which
+    // has already been Title Cased and had its date words cut out, so it was
+    // asked to improve "Accounts" when the person wrote "separate 2
+    // accounts". It gets the line as pasted; that is the only version of it
+    // that still holds every word.
+    const answer = await aiImprove(e.body ?? e.raw, deps);
+    // J-01: no model answer exists and the surface does not want a guess saved. Nothing is written, and the caller says so.
+    if (answer.kind === "refused" && deps.onUnread) { deps.onUnread(e.raw); return null; }
+    // A CLOSE CALL IS ASKED (2026-10-31). An event is offered only when a day and a time were read, because an event
+    // with no time would be a guessed schedule; otherwise the choice is between the kinds that need none.
+    let keepRule = false;
+    if (answer.kind === "parsed") {
+      const r = answer.result;
+      if (deps.askKind && r.confidence === "low" && r.alternative) {
+        const canEvent = !!(r.date && r.start);
+        const swap = (k: "task" | "event" | "note", other: "task" | "event" | "note") => (k === "event" && !canEvent ? (other === "task" ? "note" : "task") : k);
+        const first = swap(r.kind, r.alternative);
+        const second = swap(r.alternative, first);
+        if (first !== second) {
+          const pick = await deps.askKind(e.raw, [first, second]);
+          if (pick === null) return null;
+          r.kind = pick;
+        }
+      }
+      delete r.confidence;
+      delete r.alternative;
+    } else if (answer.kind === "unreadable" && deps.askKind) {
+      // The model answered and could not be read: ask rather than file a Note by default. Task keeps the rule's read.
+      const pick = await deps.askKind(e.raw, ["task", "note"]);
+      if (pick === null) return null;
+      keepRule = pick === "task";
+    }
+    // Behind memory_v1 (D11): only a model that answered and could not be
+    // read makes the note; a refused or unreachable AI leaves the
+    // deterministic reading standing, personId and all. Flag off, today's
+    // branch byte for byte: any miss with a configured backend is the note.
+    const noteInstead = !keepRule && (flagOn("memory_v1") ? answer.kind === "unreadable" : answer.kind !== "parsed" && deps.ai.available);
+    if (answer.kind === "parsed") {
+      result = answer.result;
+      ruleRead = false;
+      // Phase 0.5: the model reads the kind and the words; the rule's
+      // person and project match is not its to drop.
+      if (loop) ({ result, inferred: kept } = keepRuleLinks(result, e));
+    } else if (noteInstead) {
+      // The AI ran and still could not read it: honest note fallback,
+      // paste kept verbatim. Never a guessed schedule.
+      result = { kind: "note", title: e.title, notes: e.body ?? e.title };
+      ruleRead = false;
+      if (loop) ({ result, inferred: kept } = keepRuleLinks(result, e));
+    } else {
+      // No model answer exists: the deterministic guess stands (a short
+      // text saved as a task is the cheapest honest read, and it is
+      // reversible with one chip).
+      result = toCaptureResult(e, e.kind);
+    }
+  }
+  // An area he TYPED (#Work) is stated, so it stands over a learned rule
+  // and over whatever the model answered (rule 3, 2026-10-17).
+  if (e.category) result = { ...result, category: e.category };
+  else result = await categoryFromRule(result, e.raw, deps);
+  return { result, ruleRead, kept };
+}
+
+const cardsNamed = async (name: string, people: Pick<PeopleService, "list">) => (await people.list().catch(() => []))
+  .filter((p) => p.data.name.toLowerCase() === name.toLowerCase() || p.data.name.toLowerCase().startsWith(name.toLowerCase() + " "));
+
+/** The lanes that do not go through a reading: a fact, a decision, a person's card. The same tests the writes below make. */
+async function laneOf(e: ParsedEntity, deps: PasteDeps): Promise<PlannedSave | null> {
+  if (e.kind === "fact" && deps.strands) return { kind: "fact", title: e.title };
+  if (e.kind === "decision" && deps.decisions) return { kind: "decision", title: e.title };
+  if (e.kind === "person" && e.person && deps.peopleSvc) {
+    const hits = await cardsNamed(e.person.name, deps.peopleSvc);
+    if (hits.length <= 1) return { kind: "person", title: personReceipt(e.person), known: hits.length === 1 };
+  }
+  return null;
+}
+
+/** The parts the save would otherwise fill in on its own (the area, an event's day and time), filled in now so they can be shown. */
+async function settled(r: CaptureResult, deps: PasteDeps): Promise<CaptureResult> {
+  if (r.bill || r.expense) return r;
+  const { category: _asked, ...rest } = r;
+  const area = await areaFor(r, deps, deps.categories);
+  return { ...rest, ...(area ? { category: area } : {}), ...(r.kind === "event" ? { date: r.date ?? deps.today, start: r.start ?? "09:00" } : {}) };
+}
+
 async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[]): Promise<SavedEntity[]> {
   // C-49 (Astra, 2026-09-12): a stated destination beats a guessed one.
   // "Remember ...", "Never ..." / "Always ...", "Decision: ..." and
@@ -324,6 +438,7 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
   // reads, exactly as every other lane here.
   const pre = readPrefix(text);
   if (pre && pre.kind === "remember" && deps.strands) {
+    if (deps.confirm && !await deps.confirm([{ kind: "fact", title: pre.text }])) return saved;
     const id = await deps.strands.add(pre.text, pre.category, deps.today, "influence", pre.type);
     if (id) {
       const s: SavedEntity = { id, kind: "fact", title: pre.text, factCategory: pre.category, factType: pre.type, raw: text.trim() };
@@ -335,6 +450,7 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
     return saved;
   }
   if (pre && pre.kind === "rule" && deps.strands) {
+    if (deps.confirm && !await deps.confirm([{ kind: "fact", title: pre.text, rule: true }])) return saved;
     const id = await deps.strands.add(pre.text, pre.category, deps.today, "rule");
     if (id) {
       const s: SavedEntity = { id, kind: "fact", title: pre.text, factCategory: pre.category, rule: true, raw: text.trim() };
@@ -346,6 +462,7 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
     return saved;
   }
   if (pre && pre.kind === "decision" && deps.decisions) {
+    if (deps.confirm && !await deps.confirm([{ kind: "decision", title: pre.decision }])) return saved;
     const id = await deps.decisions.create({ decision: pre.decision, ...(pre.ruledOut ? { ruledOut: pre.ruledOut } : {}), source: { kind: "manual", at: new Date().toISOString() } });
     if (id) {
       const s: SavedEntity = { id, kind: "decision", title: pre.decision, raw: text.trim() };
@@ -363,6 +480,24 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
     // "Remind me tomorrow morning" means his morning (the speech box, 2026-10-31).
     morning: morningTime(),
   });
+  // Read everything, show it, and only then write it, from the same readings that were shown.
+  const readings = deps.confirm ? new Map<ParsedEntity, Reading>() : null;
+  if (readings && deps.confirm) {
+    const plan: PlannedSave[] = [];
+    for (const e of entities) {
+      const lane = await laneOf(e, deps);
+      if (lane) { plan.push(lane); continue; }
+      const reading = await readEntity(e, deps, loop);
+      if (!reading) continue;
+      reading.result = await settled(reading.result, deps);
+      readings.set(e, reading);
+      const r = reading.result;
+      const kind = r.bill ? "bill" : r.expense ? "expense" : r.kind;
+      // Money refuses out loud when it is not here; there is nothing to approve.
+      if (!(kind === "bill" && !deps.ledger) && !(kind === "expense" && !deps.tracker)) plan.push({ kind, title: r.title, result: r });
+    }
+    if (plan.length && !await deps.confirm(plan)) return saved;
+  }
   for (const e of entities) {
     // QUICK ADD (handoff 5.0). A standing fact about the user goes straight
     // into the genome as a told-rank strand: no AI call (a model never gets
@@ -407,9 +542,7 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
     // right, which is better than the wrong person's card being edited.
     if (e.kind === "person" && e.person && deps.peopleSvc) {
       const line = e.person;
-      const all = await deps.peopleSvc.list().catch(() => []);
-      const hits = all.filter((p) => p.data.name.toLowerCase() === line.name.toLowerCase()
-        || p.data.name.toLowerCase().startsWith(line.name.toLowerCase() + " "));
+      const hits = await cardsNamed(line.name, deps.peopleSvc);
       if (hits.length <= 1) {
         const before = hits[0];
         // 2026-09-11: a note is ADDED to the card, never swapped in: "Mike
@@ -436,85 +569,9 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
         }
       }
     }
-    let result: CaptureResult;
-    // Whether the reading that lands is the deterministic layer's own, so
-    // its inferred fields are facts about the row (pasteStamp above).
-    let ruleRead = true;
-    // Phase 0.5: the rule fields that survived onto a reading that is not
-    // the rule's own (keepRuleLinks), so the stamp still names them.
-    let kept: string[] = [];
-    if (e.kind === "fact") {
-      // The lane is closed (no strand store). Read it the way this pipeline
-      // read it before Quick Add existed: a short line with no date is a
-      // task, reversible with one chip.
-      result = { kind: "task", title: titleCase(e.title) };
-    } else if (e.kind === "decision" || e.kind === "person") {
-      // The lane is closed (no store, or an ambiguous name). Read the line
-      // the way this pipeline read it before these lanes existed.
-      result = { kind: "task", title: titleCase(e.title) };
-    } else if (e.confident) {
-      result = toCaptureResult(e, e.kind);
-    } else {
-      // PLUMB-F-05 (2026-09-05): the model used to be handed e.title, which
-      // has already been Title Cased and had its date words cut out, so it was
-      // asked to improve "Accounts" when the person wrote "separate 2
-      // accounts". It gets the line as pasted; that is the only version of it
-      // that still holds every word.
-      const answer = await aiImprove(e.body ?? e.raw, deps);
-      // J-01: no model answer exists and the surface does not want a guess saved. Nothing is written, and the caller says so.
-      if (answer.kind === "refused" && deps.onUnread) { deps.onUnread(e.raw); continue; }
-      // A CLOSE CALL IS ASKED (2026-10-31). An event is offered only when a day and a time were read, because an event
-      // with no time would be a guessed schedule; otherwise the choice is between the kinds that need none.
-      let keepRule = false;
-      if (answer.kind === "parsed") {
-        const r = answer.result;
-        if (deps.askKind && r.confidence === "low" && r.alternative) {
-          const canEvent = !!(r.date && r.start);
-          const swap = (k: "task" | "event" | "note", other: "task" | "event" | "note") => (k === "event" && !canEvent ? (other === "task" ? "note" : "task") : k);
-          const first = swap(r.kind, r.alternative);
-          const second = swap(r.alternative, first);
-          if (first !== second) {
-            const pick = await deps.askKind(e.raw, [first, second]);
-            if (pick === null) continue;
-            r.kind = pick;
-          }
-        }
-        delete r.confidence;
-        delete r.alternative;
-      } else if (answer.kind === "unreadable" && deps.askKind) {
-        // The model answered and could not be read: ask rather than file a Note by default. Task keeps the rule's read.
-        const pick = await deps.askKind(e.raw, ["task", "note"]);
-        if (pick === null) continue;
-        keepRule = pick === "task";
-      }
-      // Behind memory_v1 (D11): only a model that answered and could not be
-      // read makes the note; a refused or unreachable AI leaves the
-      // deterministic reading standing, personId and all. Flag off, today's
-      // branch byte for byte: any miss with a configured backend is the note.
-      const noteInstead = !keepRule && (flagOn("memory_v1") ? answer.kind === "unreadable" : answer.kind !== "parsed" && deps.ai.available);
-      if (answer.kind === "parsed") {
-        result = answer.result;
-        ruleRead = false;
-        // Phase 0.5: the model reads the kind and the words; the rule's
-        // person and project match is not its to drop.
-        if (loop) ({ result, inferred: kept } = keepRuleLinks(result, e));
-      } else if (noteInstead) {
-        // The AI ran and still could not read it: honest note fallback,
-        // paste kept verbatim. Never a guessed schedule.
-        result = { kind: "note", title: e.title, notes: e.body ?? e.title };
-        ruleRead = false;
-        if (loop) ({ result, inferred: kept } = keepRuleLinks(result, e));
-      } else {
-        // No model answer exists: the deterministic guess stands (a short
-        // text saved as a task is the cheapest honest read, and it is
-        // reversible with one chip).
-        result = toCaptureResult(e, e.kind);
-      }
-    }
-    // An area he TYPED (#Work) is stated, so it stands over a learned rule
-    // and over whatever the model answered (rule 3, 2026-10-17).
-    if (e.category) result = { ...result, category: e.category };
-    else result = await categoryFromRule(result, e.raw, deps);
+    const reading = readings ? readings.get(e) : await readEntity(e, deps, loop);
+    if (!reading) continue;
+    const { result, ruleRead, kept } = reading;
     const billFor = [
       deps.people?.find((p) => p.id === result.personId)?.name,
       deps.projects?.find((p) => p.id === result.projectId)?.title,

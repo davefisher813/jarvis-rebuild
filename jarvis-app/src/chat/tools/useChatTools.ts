@@ -147,9 +147,9 @@ export function useChatTools(ai: AIService) {
   /** Where this turn's cards stand NOW (still waiting, already made), for the line the thread writes when the turn ends. */
   const tally = useCallback((ids: readonly string[]) => store.tally(ids), [store]);
 
-  const inbox = (text: string) => proposeInboxTask(text, {
+  const inbox = (text: string, due?: string) => proposeInboxTask(text, {
     impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
-  });
+  }, due);
 
   const decision = (words: string) => proposeDecision(words, {
     impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },

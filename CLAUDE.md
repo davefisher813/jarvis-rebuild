@@ -225,6 +225,13 @@ ends in the composer. "Move X to today or tomorrow", "complete X" and "delete ta
 receipt and Undo (addendum item 23, the Uncertainty Protocol, built before the tools); the model is reached for the rest. Whether those three
 should also ask first is Dave's call, not made here.
 
+**A line Chat captures is read, shown, then saved** (2026-12-22, the pop-up design's first build). `smartPasteSave` takes `confirm`: every read
+finishes first (the model's too), the card (`chat/capturePlan.ts`) names each thing as it will be saved, and only then is it written, from those same
+readings. The old card repeated his words and what was made was decided after he approved. One plain inbox task goes under his live free grant, with
+its five-a-grant limit, receipt and Undo; with no grant it asks, and nothing that carries more (an area, a repeat, a time, a person) is ever free.
+The calendar card is locked: if the event changed or went while the card waited, approving changes nothing. Still open: the calendar card is
+lost when he leaves Chat, and the chat box is one line, so a pasted list loses its line breaks.
+
 ## The speech box (Alfred's order on Dave's game plan, 2026-10-31; spec: JARVIS-The-Record, Oct 28, in Dave's Drive)
 
 The Oct 28 live test filed both workout sets and both questions as Notes, a reminder on the wrong day repeating daily, and Dave's

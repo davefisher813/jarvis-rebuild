@@ -44,7 +44,7 @@ async function captureInChat(userId: string, line = "Need to follow up with Mike
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: line } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   if (flagOn("chat_tools_v1")) {
-    expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Review Capture");
+    expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Add Task?");
     expect(await tasksRef!.listTasks()).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
   }

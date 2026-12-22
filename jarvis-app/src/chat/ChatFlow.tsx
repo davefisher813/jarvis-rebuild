@@ -55,7 +55,8 @@ import { loadMailSnapshot } from "../messages/home";
 import { parseCommand, resolveTarget, type ChatCommand, type CommandTarget } from "./commands";
 import { readEventChange, landing, slotWords } from "./eventChange";
 import { lineCase } from "../shared/casing";
-import { smartPasteSave, undoSaved } from "../paste/smartPaste";
+import { smartPasteSave, undoSaved, type PlannedSave } from "../paste/smartPaste";
+import { planCard, plainInboxTask } from "./capturePlan";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast } from "../shared/toast";
 import type { ChatMessage } from "./ChatService";
@@ -229,6 +230,14 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     approvalStop.current = () => answer(false);
     setApproval({ title, preview, answer });
   });
+  // THE CALENDAR CARD IS LOCKED TO WHAT IT SHOWED (2026-12-22), as the task cards are: a card can wait five minutes, and the event may
+  // have been moved or removed meanwhile (his other device, the Schedule). Then his yes was to something else, and nothing is changed.
+  const asShown = async (id: string, was: EventItem["data"], refs: { kind: string; id: string; label: string }[]) => {
+    const now = await schedule.event(id);
+    if (now && await hashPayload(1, now as unknown as Json) === await hashPayload(1, was as unknown as Json)) return true;
+    await say("jarvis", now ? "That Event Changed Since the Card · Nothing Was Changed" : "That Event Is Gone · Nothing Was Changed", { kind: "records", ...(now ? { refs } : {}) });
+    return false;
+  };
   const [busy, setBusy] = useState(false);
   // 2026-10-24: the words of a turn that failed in a way asking again can fix (the provider was busy, the connection dropped). Set only
   // then: a failure that retrying cannot fix (out of credit, AI turned off) leaves nothing to tap, because there is nothing to retry.
@@ -612,11 +621,11 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     if (!p || p.state !== "open" || !tools.store.allowed(p)) return false;
     const t = p.content.kind === "update_task" ? await tasksSvc.task(p.content.taskId) : null;
     if (!eligible(p.content, t) || liveOwner.current !== owner || version !== tools.store.limits.version) return false;
-    await finishAction(p, version);
-    return true;
+    return await finishAction(p, version) ?? true;
   };
 
-  const finishAction = async (p: Proposal, version?: number) => {
+  /** The task it made or changed, when it did. */
+  const finishAction = async (p: Proposal, version?: number): Promise<{ id: string; label: string } | undefined> => {
     let r: Awaited<ReturnType<typeof tools.approve>>;
     try {
       r = version === undefined ? await tools.approve(p.id, p.hash) : await tools.delegated(p.id, p.hash, version);
@@ -668,6 +677,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         }
       } });
       if (version === undefined) await say("jarvis", receipt, { kind: "action", refs: r.refs, operation: { ...operation, state: "saved" } });
+      return taskRef ? { id: taskRef.id, label: taskRef.label } : undefined;
     } catch {
       showToast({ message: "Check the record · Receipt unavailable" });
     } finally {
@@ -856,6 +866,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
               if (evChange.kind === "cancel") {
                 const ok = await askFirst(lineCase(`Cancel ${was.title}?`), slotWords(was));
                 if (!ok) { await say("jarvis", "Not Cancelled · Nothing Changed", { kind: "records", refs: ref }); return; }
+                if (!await asShown(ev.id, was, ref)) return;
                 await schedule.deleteEvent(ev.id);
                 await say("jarvis", lineCase(`Cancelled ${was.title}`), { kind: "action" });
                 showToast({ message: lineCase(`Cancelled ${was.title}`), actionLabel: "Undo", onAction: () => { void schedule.recreateFrom(was, ev.id); } });
@@ -868,6 +879,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
               }
               const ok = await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} → ${slotWords(to)}`);
               if (!ok) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
+              if (!await asShown(ev.id, was, ref)) return;
               const moved = (to.date === was.date || await schedule.moveDay(ev.id, to.date))
                 && (to.start === was.start || await schedule.editTime(ev.id, to.start))
                 && (!to.end || to.end === was.end || await schedule.editEnd(ev.id, to.end));
@@ -1090,8 +1102,6 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           await say("jarvis", "I couldn't read that without the AI · Nothing was saved", { kind: "records" });
           return;
         }
-        // In tool-enabled Chat the free grant never authorizes a fallback capture.
-        if (toolsOn && !await askFirst("Review Capture", text)) return;
         // 4. Everything else is a capture: the Smart Paste pipeline, verbatim.
         const cats = await catsSvc.list().catch(() => []);
         // Phase 0.5 (behind memory_v1): Chat matches the same contacts Quick
@@ -1100,6 +1110,28 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         let saved: Awaited<ReturnType<typeof smartPasteSave>> = [];
         let refusedFact = false;
         const unreadLines: string[] = [];
+        // READ FIRST, THEN ASK, THEN SAVE (2026-12-22). The card is drawn from exactly what will be saved. One plain task for his own inbox
+        // does not ask while his free grant is on: it goes the way "add X to my inbox" goes, with the same limit, receipt and Undo.
+        let settledAs: "free" | "declined" | null = null;
+        const confirm = async (plan: PlannedSave[]) => {
+          const plain = tools.store.limits.remaining ? plainInboxTask(plan) : null;
+          if (plain) {
+            const version = tools.store.limits.version;
+            const p = await tools.inbox(plain.text, plain.due);
+            if (p.state === "proposed") {
+              const made = await maybeFree(p.proposalId, version);
+              if (typeof made === "object") lastCapture.current = { entity: { id: made.id, kind: "task", title: made.label, ...(plain.due ? { date: plain.due } : {}), raw: text }, at: Date.now() };
+              // Not made free (the grant ended just now): its own card is up, and it is the one he answers.
+              settledAs = "free";
+              return false;
+            }
+          }
+          const all = await peopleSvc.list().catch(() => []);
+          const card = planCard(plan, { area: (id) => cats.find((c) => c.id === id)?.data.name, person: (id) => all.find((x) => x.id === id)?.data.name });
+          const yes = await askFirst(card.title, card.preview);
+          if (!yes) settledAs = "declined";
+          return yes;
+        };
         const ok = await attemptWrite(async () => {
           // The genome rides along (Quick Add, handoff 5.0): "I never work out
           // on Sundays" typed into chat is a fact about the person, and the one
@@ -1116,9 +1148,14 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             onFactRefused: () => { refusedFact = true; },
             // J-01: where the rules cannot read a line and the AI cannot be asked, nothing is saved (it used to become a task).
             onUnread: (l) => { unreadLines.push(l); },
+            ...(toolsOn ? { confirm } : {}),
           });
         });
-        if (!ok) return;
+        if (!ok || settledAs === "free") return;
+        if (settledAs === "declined") {
+          if (liveOwner.current === owner) await say("jarvis", "Left It Alone · Nothing Was Saved", { kind: "records" });
+          return;
+        }
         if (saved.length === 0 && unreadLines.length > 0) {
           // THE BRAIN CANNOT RUN: SAY SO, AND OFFER THE MANUAL PATH. Try Again where a second try can work, and for one line the two
           // chips that let the person say what it is.

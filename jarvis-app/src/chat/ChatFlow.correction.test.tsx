@@ -32,7 +32,7 @@ function Seed({ children, withRudd = true }: { children: React.ReactNode; withRu
   return ready ? <>{children}</> : null;
 }
 
-const say = async (line: string, review = "Review Capture") => {
+const say = async (line: string, review = "Add Task?") => {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: line } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   if (review && flagOn("chat_tools_v1")) {
@@ -100,7 +100,7 @@ describe("Chat: a correction right after a capture edits it", () => {
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
     await say("hello", "");
     await waitFor(() => expect(screen.getAllByText(/./).length).toBeGreaterThan(0));
-    await say("no, Josh Rudd");
+    await say("no, Josh Rudd", "");
     // Nothing recent to fix: it is read like any other line and no existing task is edited.
     await waitFor(async () => expect((await rows()).filter((t) => t.data.personId).length).toBe(0));
   });

@@ -242,6 +242,33 @@ export interface Applied {
   note?: string;
 }
 
+// The area a capture lands in: what was chosen, else what history teaches. Its own function so the chat's card can show the area
+// before anything is saved (2026-12-22), and the save uses the very one that was shown.
+export async function areaFor(r: CaptureResult, svc: Pick<ApplyServices, "schedule" | "tasks">, categories: Category[]): Promise<string | undefined> {
+  // SHELL-F-06 (2026-09-05): the AI path fills `category` with a NAME (the
+  // prompt asks for one), a learned rule fills it with an ID (rules key on
+  // ids so a renamed area keeps its rule). This matched by name only, so a
+  // rule announced itself, lit the receipt chip, and the stored task still
+  // had no category. Either convention resolves here.
+  const want = r.category?.toLowerCase();
+  let catId = want
+    ? categories.find((c) => c.id === r.category || c.data.name.toLowerCase() === want)?.id
+    : undefined;
+  // Memory layer (Session 3): when nothing chose a category, learn one from
+  // history (exact-title match, then shared significant words across past
+  // events and tasks). A default at creation, never a silent edit later.
+  if (!catId && r.kind !== "note") {
+    try {
+      const [events, tasks] = await Promise.all([svc.schedule.listEvents(), svc.tasks.listTasks()]);
+      const learned = suggestCategory(events, tasks.map((t) => ({ text: t.data.text, category: t.data.category })), r.title);
+      if (learned && categories.some((c) => c.id === learned)) catId = learned;
+    } catch {
+      /* memory is best-effort; capture must never fail because of it */
+    }
+  }
+  return catId;
+}
+
 export async function applyCapture(
   r: CaptureResult,
   svc: ApplyServices,
@@ -281,27 +308,7 @@ export async function applyCapture(
     if (filed.status === "added") return { id: filed.id, kind: "bill" };
     return { id: null, kind: "bill", note: noteFor(filed, svc.ledger).message };
   }
-  // SHELL-F-06 (2026-09-05): the AI path fills `category` with a NAME (the
-  // prompt asks for one), a learned rule fills it with an ID (rules key on
-  // ids so a renamed area keeps its rule). This matched by name only, so a
-  // rule announced itself, lit the receipt chip, and the stored task still
-  // had no category. Either convention resolves here.
-  const want = r.category?.toLowerCase();
-  let catId = want
-    ? categories.find((c) => c.id === r.category || c.data.name.toLowerCase() === want)?.id
-    : undefined;
-  // Memory layer (Session 3): when nothing chose a category, learn one from
-  // history (exact-title match, then shared significant words across past
-  // events and tasks). A default at creation, never a silent edit later.
-  if (!catId && r.kind !== "note") {
-    try {
-      const [events, tasks] = await Promise.all([svc.schedule.listEvents(), svc.tasks.listTasks()]);
-      const learned = suggestCategory(events, tasks.map((t) => ({ text: t.data.text, category: t.data.category })), r.title);
-      if (learned && categories.some((c) => c.id === learned)) catId = learned;
-    } catch {
-      /* memory is best-effort; capture must never fail because of it */
-    }
-  }
+  const catId = await areaFor(r, svc, categories);
   let id: string | null = null;
   if (r.kind === "event") {
     // UP-CORE-01: a repeating event ("practice every Tuesday at 5") keeps its

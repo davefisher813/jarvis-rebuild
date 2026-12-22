@@ -34,8 +34,8 @@ export interface TurnResult {
 }
 
 /** Explicit user requests use the same validation and proposal store as model calls. */
-export function proposeInboxTask(text: string, deps: TurnDeps["dispatch"]) {
-  return dispatch({ id: "local_inbox", name: "create_task", input: { text } }, { ...deps, budget: newBudget() });
+export function proposeInboxTask(text: string, deps: TurnDeps["dispatch"], due?: string) {
+  return dispatch({ id: "local_inbox", name: "create_task", input: { text, ...(due ? { due } : {}) } }, { ...deps, budget: newBudget() });
 }
 
 export function proposeDecision(decision: string, deps: TurnDeps["dispatch"]) {

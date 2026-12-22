@@ -62,7 +62,7 @@ const sendText = (text: string) => {
 async function approveCaptureIfEnabled(facts: number) {
   if (!flagOn("chat_tools_v1")) return;
   const card = await screen.findByRole("group", { name: "Approval Required" });
-  expect(card).toHaveTextContent("Review Capture");
+  expect(card).toHaveTextContent(/Remember This\?|Add Task\?/);
   expect(await tasksRef!.listTasks()).toHaveLength(0);
   expect(await strandsRef!.list()).toHaveLength(facts);
   fireEvent.click(screen.getByRole("button", { name: "Approve" }));
