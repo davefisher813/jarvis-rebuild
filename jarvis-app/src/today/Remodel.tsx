@@ -1,6 +1,6 @@
 import { KindGlyph, type RowKind } from "../shared/anatomy";
 import MailJobs from "../email/MailJobs";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "../auth/supabaseClient";
 import { ackFlag, answerQuestion, questionSeen, roomState, settleFlag, type RoomState, type WorkQuestion, type RpcClient } from "../hub/hubClient";
 import QuestionSheet from "../hub/QuestionSheet";
@@ -74,11 +74,11 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
   const room=Math.max(0,limit-questions.length-looks.length);
   return <>
     {looks.slice(0,limit).map(l=><button className="hg-line" key={l.id} onClick={()=>{fail("");look(l);}}><KindGlyph kind="assistant" /><span className="hg-line-words">{l.lines[0]}{l.lines[1] && <span className="detail">{l.lines[1]}</span>}</span></button>)}
-    {looks.length>limit && <button className="quietbtn" onClick={hub}>{STATE_WORDS.all}</button>}
+    {looks.length>limit && <HomeDoor kind="assistant" onClick={hub}>{STATE_WORDS.all}</HomeDoor>}
     {questions.slice(0,Math.max(0,limit-looks.length)).map(q=><button className="hg-line" key={q.id} onClick={()=>{fail("");ask(q);void questionSeen(client,q.id);}}><KindGlyph kind="decision" /><span className="hg-line-words">{q.question}</span></button>)}
-    {questions.length>Math.max(0,limit-looks.length) && <button className="quietbtn" onClick={hub}>All Questions</button>}
+    {questions.length>Math.max(0,limit-looks.length) && <HomeDoor kind="decision" onClick={hub}>All Questions</HomeDoor>}
     {due.slice(0,room).map(t=><button className="hg-line" key={t.id} onClick={()=>open(t.id)}><KindGlyph kind="task" /><span className="hg-line-words">{t.data.text}</span></button>)}
-    {due.length>room && <button className="quietbtn" onClick={more}>All Tasks</button>}
+    {due.length>room && <HomeDoor kind="task" onClick={more}>All Tasks</HomeDoor>}
     {!due.length && !questions.length && !looks.length && limit===3 && <div className="detail">Nothing waiting.</div>}
     {looking && <OptionsSheet title={looking.lines[0]} onClose={()=>look(null)} rows={[
       ...(looking.act==="settle" ? [{key:"yes",icon:"check" as const,label:STATE_WORDS.happened,onClick:()=>void settle(looking.id,"happened")},{key:"no",icon:"cancel" as const,label:STATE_WORDS.didNot,onClick:()=>void settle(looking.id,"didNot")}]
@@ -88,6 +88,11 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
     {error && !asking && <div role="status">{error}</div>}
     {asking && <QuestionSheet question={asking} busy={busy} error={error} onAnswer={(k,w)=>void answer(k,w)} onCancel={()=>ask(null)} />}
   </>;
+}
+
+/** A way to the rest of a list: one more line of it, with the list's own icon (Alfred, 22 December 2026: "Home's 'All Tasks' line has no icon"). */
+export function HomeDoor({kind,onClick,children}:{kind:RowKind;onClick:()=>void;children:ReactNode}) {
+  return <button className="hg-line hg-line-door" onClick={onClick}><KindGlyph kind={kind} /><span className="hg-line-words">{children}</span></button>;
 }
 
 export function Group({title,kind,rows,open}:{title:string;kind:RowKind;rows:BriefRow[];open?:(id:string)=>void}) {

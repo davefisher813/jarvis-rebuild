@@ -122,6 +122,6 @@ export function CoreLine({ title, facts, lead, tone, onOpen, label, area, mark }
 }
 
 /** A quiet page or section door: underlined words, the stack's own "See full day". */
-export function CoreDoor({ children, onClick }: { children: ReactNode; onClick: () => void }) {
-  return <button type="button" className="core-door" onClick={onClick}>{children}</button>;
+export function CoreDoor({ children, onClick, mark }: { children: ReactNode; onClick: () => void; /** With an icon it reads as a small line, and the underline goes. */ mark?: CoreMark }) {
+  return <button type="button" className={"core-door" + (mark ? " core-door-marked" : "")} onClick={onClick}>{mark && <CoreGlyph mark={mark} />}{children}</button>;
 }

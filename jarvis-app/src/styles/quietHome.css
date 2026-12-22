@@ -20,8 +20,6 @@
 .quietHome .lead{font-size:15px;line-height:1.55;color:var(--sub);max-width:350px;margin:0}
 .quietHome .proof{margin:var(--home-space-17) 0 0;display:flex;align-items:center;gap:var(--s-2);color:var(--muted);font-size:11px}
 .quietHome .dot{width:5px;height:5px;border-radius:50%;background:var(--hg-signal)}
-.quietHome .context{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:var(--s-3h) 0;font-size:12px;color:var(--sub);line-height:1.5}
-.quietHome .context b{color:var(--ink);font-weight:600}
 .quietHome .chat{padding:var(--home-space-29) 0 var(--s-1)}
 .quietHome .msg{display:grid;grid-template-columns:47px 1fr;gap:var(--s-2h);margin:0 0 var(--home-space-17);font-size:13px;line-height:1.55}
 .quietHome .who{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.04em;padding-top:var(--home-space-3)}

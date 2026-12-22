@@ -73,3 +73,14 @@ The named icons for lines about the app itself are `shared/lineIcons.tsx`. A not
 ## What the gate cannot see
 
 It reads code, not pixels. A line inside a frame it does not know (`ROW`, `ROW_TAG` in the tool) is still for the eye: a new shape goes on that list. On this date 32 pages were also opened in a browser and every drawn line measured for an icon at its left.
+
+## Alfred's evening check, 22 December 2026 (build 118f1be)
+
+| What was seen | Why the gate passed it | Now |
+|---|---|---|
+| Full Day listed as moved | It wears the signed head, so its exception was retired | Back in `NOT_MOVED` by name, first of five, with its icon. The page itself and the TV guide did not change |
+| The Briefing in a grey box | The box was in `selection.css`; the gate reads code | No fill, no padding. Coming Up is a line with the event icon |
+| Email's review line and "Didn't Refresh" in boxes | Same: the quiet note took the card's fill | A quiet note that leads with an icon is a line on the page. The amber connection rows are alarms and keep theirs |
+| "All Tasks" and Schedule's links with no icon | A bare text button was not a line | Home's loose links are `HomeDoor` lines; Schedule's four `CoreDoor`s take a `mark` |
+
+These are held in `laws/signedLook.test.ts`. That file's first law also has a minute on CI, where it ran out of the default five seconds.

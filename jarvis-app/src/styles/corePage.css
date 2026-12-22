@@ -148,3 +148,15 @@ html[data-theme] .screen.ruled .stream-grouped .stream-card :is(.notice-card-row
 .ruled .set-card > .set-row > .row-grow:has(~ .row-value) { min-width: min-content; }
 .ruled .set-card > .set-row > .row-grow:has(~ .row-value) .conn-name { overflow-wrap: break-word; }
 .ruled .set-card > .set-row > .row-value { min-width: 0; }
+/* A door with an icon is a small line: the icon, then its words, no underline. Two to a row on a phone. */
+.core-door.core-door-marked { display: inline-flex; align-items: center; gap: var(--s-2); text-decoration: none; color: var(--hg-ink); font-size: 14px; }
+.core-door-marked > .core-line-glyph { margin-top: 0; }
+.core-tools:has(> .core-door-marked) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s-4); }
+/* A quiet note that leads with an icon is a line on the page, not a card (D5 B; Alfred, 22 December 2026: "Plain lines with icons, per D5"). The
+   amber connection rows are alarms and keep their fill. */
+html[data-theme] .email-note.quiet:has(> .core-line-glyph) { background: none; border: 0; border-radius: 0; box-shadow: none;
+  margin: 0 var(--screen-x); padding: var(--s-3) 0; min-height: 44px; font-size: 15px; color: var(--hg-ink); position: relative; }
+html[data-theme] .email-note.quiet:has(> .core-line-glyph) + .email-note.quiet:has(> .core-line-glyph)::before { content: ""; position: absolute; top: 0; left: calc(20px + var(--s-3)); right: 0; height: 1px; background: var(--hg-border); }
+html[data-theme] .email-note.quiet:has(> .core-line-glyph) .quiet-action.quiet-action.quiet-action { background: none; border: 0; box-shadow: none; padding-inline: 0; }
+/* The way to the rest of a list on Home stands a step quieter than the things above it. */
+.quietHome .hg-line-door > .hg-line-words { color: var(--hg-secondary); }

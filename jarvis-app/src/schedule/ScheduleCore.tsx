@@ -1,3 +1,4 @@
+import { lineMark } from "../shared/lineIcons";
 import type { EventItem } from "./types";
 import { eventsForDate, fmtTime, addDays } from "./calendar";
 import { CorePage, CoreSection, CoreLine, CoreDoor } from "../core/CorePage";
@@ -37,7 +38,7 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
   const week = Array.from({ length: 6 }, (_, i) => addDays(today, i + 1));
   return (
     <CorePage kicker={dateLong} title="Schedule" lead={scheduleLead(day, nowHHMM)}
-      tools={<><CoreDoor onClick={() => onOpenPlanner(today, "day")}>Open the Planner</CoreDoor><CoreDoor onClick={onNew}>Add Event</CoreDoor><CoreDoor onClick={() => onOpenPlanner(today, "month")}>See the Month</CoreDoor>{onDesignPicks && <CoreDoor onClick={onDesignPicks}>Design Picks</CoreDoor>}</>}>
+      tools={<><CoreDoor mark={lineMark("booking")} onClick={() => onOpenPlanner(today, "day")}>Open the Planner</CoreDoor><CoreDoor mark={lineMark("add")} onClick={onNew}>Add Event</CoreDoor><CoreDoor mark={lineMark("calendar")} onClick={() => onOpenPlanner(today, "month")}>See the Month</CoreDoor>{onDesignPicks && <CoreDoor mark={lineMark("palette")} onClick={onDesignPicks}>Design Picks</CoreDoor>}</>}>
       {day.length > 0 && (
         <CoreSection title="Today">
           {day.map((e) => (

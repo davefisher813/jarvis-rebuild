@@ -28,7 +28,8 @@ describe("the signed picks are orders, and the app is built from them", () => {
   });
   it("every page is on them, or named with its reason", async () => {
     expect((await gate()).bad).toEqual([]);
-  });
+    // It reads every component in the app as code: seconds here, more on CI's shared machine, where the default 5 s ran out (Dot, 22 December 2026).
+  }, 60_000);
   it("every excused screen exists and has a reason", () => {
     for (const n of [...reg.NOT_MOVED.flatMap((x) => x.files), ...reg.FRAMES]) expect(existsSync(join(process.cwd(), "src", n)), n).toBe(true);
     for (const n of [...reg.NOT_MOVED.map((x) => x.why), ...reg.SETTLED.map((x) => x.rests), ...Object.values(reg.NOT_A_THING_WHY)]) expect(n.length).toBeGreaterThan(10);
@@ -62,6 +63,19 @@ describe("planted pages the gate must refuse", () => {
     for (const t of ["Row", "Switch", "Menu", "DangerRow"]) expect(page(`<${t} label="Rex" />`), t).toEqual(no("Rex"));
     expect(page(`<Row icon="tag" label="Rex" />`)).toEqual([]);
     expect(off(`<div className="email-note"><span>Sync Stopped</span></div>`, none, "email/EmailFlow.tsx")).toEqual(no("<span>Sync Stopped</span>"));
+  });
+  // Alfred's evening check, 22 December 2026: The Briefing, Email's review line and its "Didn't Refresh" lines still sat in boxes, and Home's
+  // "All Tasks" and Schedule's links had no icon. The gate reads code, not the stylesheets, so these are held here.
+  it("D5: Home and Email hold no box around plain lines, and a loose link leads with an icon", () => {
+    const src = (f: string) => readFileSync(join(process.cwd(), "src", f), "utf8");
+    expect(src("styles/selection.css") + src("styles/quietHome.css") + src("styles/haigen-kit.css")).not.toMatch(/\.system-brief\s*\{/);
+    expect(src("styles/corePage.css")).toMatch(/\.email-note\.quiet:has\(> \.core-line-glyph\) \{ background: none; border: 0;/);
+    // What is left as bare words on Home sits in a section's head, or is the Undo at the end of its line.
+    const loose = (src("today/QuietHome.tsx") + src("today/Remodel.tsx")).split("\n").filter((l) => /className="quietbtn"/.test(l) && !/secthead|>Undo</.test(l));
+    expect(loose).toEqual([]);
+    const tools = src("schedule/ScheduleCore.tsx").match(/<CoreDoor [^>]*/g) ?? [];
+    expect(tools).toHaveLength(4);
+    for (const t of tools) expect(t).toContain("mark={lineMark(");
   });
   it("D5: a line with no icon, drawn by hand, by the kit, from a list or on one line of code", () => {
     const no = (w: string) => [`d5 a line with no icon for its kind: ${w}`];

@@ -6,10 +6,6 @@ html[data-accents] .quietHome .approval {
 }
 html[data-accents] .quietHome .approval :is(.detail,.merchant,.micro,.action) { color:inherit; }
 html[data-accents] .quietHome .approval .action.main {background:var(--hg-on-action); color:var(--hg-action)}
-html[data-accents] .quietHome .system-brief {
-  background:color-mix(in srgb,var(--hg-ink) 6%,var(--hg-canvas)); border-radius:var(--r-lg); padding:16px
-}
-html[data-accents][data-theme="dark"] .quietHome .system-brief {background:color-mix(in srgb,var(--hg-ink) 8%,var(--hg-canvas))}
 html[data-accents] .quietHome .who.ai {color:var(--tone-intelligence-ink)}
 html[data-accents] .quietHome .away {border-inline-start:3px solid var(--tone-intelligence);padding-inline-start:12px}
 html[data-accents] .quietHome .dot {background:var(--tone-attention-ink)}

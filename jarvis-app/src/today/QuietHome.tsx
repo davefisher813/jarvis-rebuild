@@ -1,4 +1,5 @@
-import { kindMark } from "../shared/anatomy";
+import { HomeDoor } from "./Remodel";
+import { KindGlyph, kindMark } from "../shared/anatomy";
 import { filledIcon } from "../shared/filledIcons";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { useOptionalNotes, useChat, useTasks, useUserId } from "../data/NotesProvider";
@@ -136,11 +137,12 @@ export default function QuietHome({ openNote, doors, name, date, now, time, even
           <div className="actions"><button className="action main" onClick={openChat}>Review</button>
             <button className="action" onClick={() => defer(ids => [...ids, item.id])}>Not now</button></div>
         </div>
-      </section>) : waiting.length > 0 && <button className="quietbtn" onClick={() => defer([])}>Show Waiting Decisions</button>}
+      </section>) : waiting.length > 0 && <HomeDoor kind="decision" onClick={() => defer([])}>Show Waiting Decisions</HomeDoor>}
       {needs?.(3-visible.length)}
       </section>
       <section className="sect system-brief"><h2>The Briefing</h2>
-      <div className="context"><b>Coming up: </b>{next ? <button onClick={() => event(upcoming[0]!.id)}>{next.title} at {clock(next.start)}.{leave && " Leave by " + clock(leave) + "."}</button> : "No more scheduled events today."}</div>
+      {next ? <button className="hg-line" onClick={() => event(upcoming[0]!.id)}><KindGlyph kind="event" /><span className="hg-line-words">{next.title}<span className="detail"><span className="core-fact">Coming Up at {clock(next.start)}</span>{leave && <span className="core-fact">Leave by {clock(leave)}</span>}</span></span></button>
+        : <div className="hg-line"><KindGlyph kind="event" /><span className="hg-line-words">No More Events Today</span></div>}
       {briefing}
       </section>
       <section className="sect">
@@ -148,7 +150,7 @@ export default function QuietHome({ openNote, doors, name, date, now, time, even
         <ul className="agenda hg-marked">{upcoming.slice(0,3).map(({id,data}) => <li key={id}><span className="time">{clock(data.start)}</span>
           <EdgeMark category={data.category} />
           <button onClick={() => event(id)}><EdgeLabel category={data.category} />{data.title}{data.location && <span className="hint">{data.location}</span>}</button></li>)}</ul>
-        {!upcoming.length && <button className="quietbtn" onClick={() => doors.visit("schedule")}>Open Schedule</button>}
+        {!upcoming.length && <HomeDoor kind="event" onClick={() => doors.visit("schedule")}>Open Schedule</HomeDoor>}
       </section>
       <section className="sect" id="handled">
         <div className="secthead"><h2>While You Were Away</h2>{records.length > 1 && <button className="quietbtn" onClick={() => expand(!all)}>{all ? "Show less" : "View all " + records.length}</button>}</div>

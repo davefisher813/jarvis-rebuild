@@ -9,6 +9,7 @@ import { join } from "node:path";
 import DesignPicksPage, { PICK_WORDS } from "./DesignPicksPage";
 import { PICKS, lookWith, orderFor, orderWords, signedKey, sourceRef } from "./catalog";
 import { CoreLine, CorePage, CoreSection, LOOK_NOW } from "../core/CorePage";
+import { NOT_MOVED } from "../core/exceptions";
 import { NotesProvider } from "../data/NotesProvider";
 import type { Ruling } from "../hub/hubClient";
 
@@ -117,6 +118,9 @@ describe("design picks", () => {
     await screen.findAllByText(PICK_WORDS.yours);
     const names = ["Full Day", "Writing Screens", "Screens in Use", "Pages Other People See", "Error and Admin Screens"];
     for (const n of names) expect(screen.getByText(n, { selector: ".core-line-title" }).closest(".core-line")!.querySelector(".core-line-glyph svg"), n).not.toBeNull();
+    // Dave's ruling, by Alfred the same evening: Full Day is an exception by that name, so it stands with the pages that are not held to the picks.
+    expect(NOT_MOVED.map((n) => n.name)).toEqual(names);
+    expect(screen.queryByText("Now on Your Signed Picks")).toBeNull();
   });
 
   it("every option has its frozen picture", () => {
