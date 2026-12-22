@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { LOCKER_DOC_KINDS, LOCKER_DOC_LABEL, currentDocs, expiringDocs } from "../locker";
 import type { LockerDocEntry, LockerDocKind } from "../types";
@@ -36,13 +37,9 @@ export default function LockerScreen({
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">The Locker</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">Every Document in One Place</div>
-        <div className="bp-sub">Storage and expiry only, nothing read or judged.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="The Locker" lead="Storage and expiry only, nothing read or judged." />
 
       {expiring.length > 0 && (
         <>

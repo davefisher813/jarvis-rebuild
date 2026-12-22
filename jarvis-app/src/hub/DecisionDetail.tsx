@@ -110,7 +110,7 @@ export default function DecisionDetail({ client, itemId, overview, offline, task
   const title = shown?.title ?? "Decision";
   return (
     <div className="screen ruled hub">
-      <PageHeader title="Decision" back="AI Hub" onBack={onBack} />
+      <PageHeader title="Decision" lead="A choice your assistants work from until you change it." back="AI Hub" onBack={onBack} />
       {!h && !error && <Foot>Loading…</Foot>}
       {error && (
         <>

@@ -25,7 +25,7 @@ export default function PausedScreen({ paused, failure, onBack, onRetry, onOpen 
   const drafts = paused?.drafts ?? [];
   return (
     <div className="screen ruled">
-      <PageHeader title={PAUSED_TITLE} back={EMAIL_TITLE} onBack={onBack} />
+      <PageHeader title={PAUSED_TITLE} lead="These have not gone out, and nothing sends on its own." back={EMAIL_TITLE} onBack={onBack} />
       {!paused && !failure && <SkeletonRows rows={2} />}
       {failure && (
         <div className="pad-x"><div className="card list-card-ruled">

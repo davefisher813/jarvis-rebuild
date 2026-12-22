@@ -192,7 +192,7 @@ export default function AIControlPage({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="AI Control" back="Settings" onBack={onBack} />
+      <LargeTitleNav title="AI Control" lead="How much the AI does, and what it may spend." back="Settings" onBack={onBack} />
       <Card>
         {/* THE MASTER SWITCH SAYS WHAT IT IS (2026-10-05, the round 2 review: a card holding one word, "AI", and a toggle, with no line and no
             relation to the level under it). The row's grey line is the one thing it has to say, and the admin's block replaces it because that

@@ -1567,7 +1567,7 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
   content: ""; position: absolute; top: 50%; left: 50%; width: var(--tap-min); height: var(--tap-min); transform: translate(-50%, -50%); }
 
 /* A PERSON'S PAGE: titles break evenly, so a wrapped title never leaves one word alone (the review: "Invoice", "Field"). */
-.person-ruled .task-name, .person-ruled .person-name { text-wrap: balance; }
+.person-ruled .task-name { text-wrap: balance; }
 
 /* THE PERSON SHEET'S COLOUR GRID: six by four, the first being no colour at all, each a 34px disc on a 44px reach, the picked one
    ringed in ink with its check (the review: 34px swatches with no selection and two stragglers on a fourth row). */
@@ -1579,13 +1579,9 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    outcome). The recorded day is a caption under the decision; the replaced call is struck through in full ink; the outcome's
    control stands on its own with its day under it; Notes starts at two lines and shows its cue in italics, so it never reads as
    a saved note. */
-.dec-recorded { margin-top: var(--s-2); }
 /* THE CALL IS THE LARGE TITLE (the round 2 review: the biggest type said "Decision"). A sentence, so one rung under a
-   one-word title's 34 (--t-title, 26), balanced across its lines so no word is left alone, in the field's own ink; the day it
-   was recorded is its caption, on the title's own left edge. */
-.pagehead-title.dec-hero { font-size: var(--t-title); line-height: var(--lh-snug); text-wrap: balance; }
+   one-word title's until 22 December 2026, when the signed page head (corePage.css) took it over; the field keeps its own ink. */
 .dec-hero .dec-main { font-size: inherit; font-weight: inherit; line-height: inherit; color: var(--tx-1); }
-.pagehead > .dec-recorded { margin-top: 0; padding: 0 var(--s-4) var(--s-3); }
 .dec-ask { margin: 0 0 var(--s-2); }
 .dec-marked { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap-min); padding: 0 var(--s-1); }
 /* Notes starts at ONE line, a card the height of the Because card above it (the round 2 review: "a tall empty slab"), and grows as he writes. */
@@ -1758,7 +1754,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* The person page (2026-09-02): the quiet heads over the grouped cards; the
    open things with them wear the nudge row (the type glyph in the check
    column); the notes wear the note row. */
-.ruled.person-ruled .person-hero { padding-bottom: var(--s-2); }
 .ruled.person-ruled .person-notes .note-body { padding: var(--s-3) var(--s-4); }
 /* A fact's value is the fact line (§AM F4, 2026-09-25): 14px at its weight.
    The base value is 15px semibold, and this only greyed it, which drew the
@@ -2435,7 +2430,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled .conn-name .se-pr { margin-left: var(--s-1h); vertical-align: 2px; }
 /* Screen 5, the exercise page: the big name, the best and the estimate side by
    side, the axis under the line, the week labels under the bars, the goal row. */
-.ruled.health-ruled .lift-title { font-size: var(--t-h1); font-weight: var(--w-bold); letter-spacing: var(--track-h1); line-height: 1.15; color: var(--tx-1); padding: var(--s-1) 0 var(--s-2); overflow-wrap: anywhere; }
 .ruled.health-ruled .lift-cells { display: flex; justify-content: space-between; gap: var(--s-3); }
 .ruled.health-ruled .lift-cell { min-width: 0; }
 .ruled.health-ruled .lift-cell-r { text-align: right; }
@@ -3722,9 +3716,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* A TIME IS A WELL TOO, AT ITS OWN WIDTH (Dave 2026-10-05, the review: Your Routine's times were text plus a clock glyph, and only the glyph said they
    could be tapped). The value sits in the same quiet well a typed name does, no wider than the time it holds, centred in it. */
 .ruled .set-field.set-field-well.set-field-time { flex: 0 0 auto; max-width: none; width: auto; text-align: center; font-variant-numeric: tabular-nums; }
-/* The shrunk title keeps the standard title's line box (34px at 1.3), so its rule sits where every other page's does (2026-10-05, the round 2 review:
-   the underline stood 5px higher than on Booking and AI Control). */
-.pagehead-title.pagehead-title-fit { font-size: calc(30px * var(--type-scale)); line-height: calc(44.2px * var(--type-scale)); }
 /* THE SHEET BAR KEEPS ITS TITLE CENTRED: Cancel and the filled Save take the same width, so a pill on one side does not push the title off the middle. */
 .sheet-bar-cancel, .sheet-bar-save { min-width: calc(var(--s-10) + var(--s-9)); }
 /* A strip of a picker (a colour family) is a row without a tile, so its hairline starts where its label does, not 20px in. */
@@ -3936,8 +3927,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled.wo-screen .se-pr { font-size: calc(10.5px * var(--type-scale)); font-weight: var(--w-bold); letter-spacing: 0.06em;
   padding: var(--s-0h) var(--s-1h); border-radius: var(--r-xs); }
 /* ---- Screen 5, the exercise page: the name 24 / 800, the bar labels 10 and 6 under the bars. ---- */
-.ruled.health-ruled.wo-screen .lift-title { font-size: calc(24px * var(--type-scale)); font-weight: var(--w-bold); line-height: 1.15;
-  letter-spacing: -0.01em; padding: var(--s-1) 0 0; }
 .ruled.health-ruled.wo-screen .lift-progress .lift-chart { margin-top: var(--s-2h); }
 .ruled.health-ruled.wo-screen .lift-bar-labels { gap: var(--s-1h); margin-top: var(--s-1h); }
 .ruled.health-ruled.wo-screen .lift-bar-labels span { font-size: calc(10px * var(--type-scale)); font-weight: var(--w-normal); letter-spacing: 0; }

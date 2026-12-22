@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import type { RefillState } from "../refillRunway";
 import { needsRefillCall, refillOffer, REFILL_CALL_WITHIN_DAYS, REFILL_CALL_WITHIN_DOSES } from "../refillRunway";
@@ -38,8 +39,9 @@ export default function RefillRunwayScreen({
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Refill Runway</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="Refill Runway" lead="How long this fill lasts at the doses you log." />
 
       <div className="pad-x"><div className="card pad">
         {state.hasFill ? (

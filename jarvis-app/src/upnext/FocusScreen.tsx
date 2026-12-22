@@ -140,7 +140,7 @@ export default function FocusScreen({
           is the pushed-page chrome without the page's gutter or its stroke: the shared PageHeader is the one header, so the
           title sits on the 20px column with the signature stroke under it, the bar is the page's own colour, and Close is
           the bar's trailing word at the same inset as every other bar action. */}
-      <PageHeader title="Focus" actions={<button className="nav-action-text" data-layer-close onClick={onClose}>Close</button>} />
+      <PageHeader title="Focus" lead="One thing at a time, with the rest out of sight." actions={<button className="nav-action-text" data-layer-close onClick={onClose}>Close</button>} />
 
       {/* ONE LINE: the two ways to work, and the music. It was two rows,
           because Music was a chip in a wrapping chip row. */}

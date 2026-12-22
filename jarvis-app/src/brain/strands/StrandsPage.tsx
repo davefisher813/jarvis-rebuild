@@ -342,7 +342,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
 
   return (
     <div className="screen ruled">
-      <PageHeader title="What HAiGEN Knows" back="Brain" onBack={onBack} />
+      <PageHeader title="What HAiGEN Knows" lead="Everything HAiGEN remembers about you, yours to change." back="Brain" onBack={onBack} />
 
       {/* PICK 29 (Dave 2026-08-22): the Noticed offer moved here off Today.
           It renders NOTHING most days, exactly as it did before, so this adds

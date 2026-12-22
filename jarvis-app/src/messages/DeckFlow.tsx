@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AIService } from "../ai/AIService";
 import type { GoogleApi } from "../connections/google/api";
@@ -500,9 +501,10 @@ export default function DeckFlow({ ai, apiFor, threads, queueSend, limitMs, onDo
       <div className="screen ruled" key="deck-resume">
         <div className="nav-bar">
           <BackPill label="Email" onClick={() => { done.current = true; onPark(0); }} />
-          <span className="nav-title">The Sweep</span>
+          <span className="nav-title" />
           <span className="nav-action" />
         </div>
+        <PageHero className="hero-under-bar" title="The Sweep" lead="Your mail, one decision at a time." />
         <div className="pad-x sweep-hold">
           <div className="card pad deck-card sweep-card">
             <div className="sweep-kicker-row"><span className="eyebrow">{"Parked \u00b7 " + (parked.idx + 1) + " of " + parked.hand.length}</span></div>

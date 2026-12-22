@@ -10,7 +10,7 @@ import { readiness, watchingCount, type Readiness } from "./readiness";
 // THE BRAIN REVIEW OF 2026-10-05 (Dave: "Everything should look PERFECT. He opens the app and finds nothing."). Each test names the
 // defect it holds and fails without the change. jsdom draws no stylesheet, so a rule is checked from the CSS text.
 
-const CSS = ["jarvis-design-system.css", "components.css", "ruled.css", "editor.css"]
+const CSS = ["jarvis-design-system.css", "components.css", "ruled.css", "editor.css", "corePage.css"]
   .map((f) => readFileSync(join(process.cwd(), "src/styles", f), "utf8")).join("\n");
 const BARE = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 /** Every declaration block whose selector list contains `sel`, in source order (the last wins). */
@@ -165,7 +165,7 @@ describe("round 2: the Brain's stylesheet", () => {
   });
 
   it("a decision's title and its row's name balance across their lines, so no word is left alone", () => {
-    expect(last(".pagehead-title.dec-hero")).toMatch(/text-wrap:\s*balance/);
+    expect(last(".core-title")).toMatch(/text-wrap:\s*balance/);
     expect(last(".dec-name")).toMatch(/text-wrap:\s*balance/);
   });
 

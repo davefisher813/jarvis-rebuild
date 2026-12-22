@@ -200,8 +200,6 @@
 .email-coverage .card { margin-top: var(--s-1); }
 /* ---- The mail home (Email v1 spec 3.1, 11; the approved inbox visual 2026-10-08) ----
    The date over the title, on the title's own left edge (the Reminders hero's shape). */
-.email-hero { display: flex; flex-direction: column; gap: var(--s-0h); }
-.email-hero > .eyebrow { padding: 0 var(--s-4); }
 /* The account picker on the left, the one status on the right; they wrap rather than squeeze at 320. */
 .email-acct-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--s-3); padding: 0 var(--s-4) var(--s-2); }
 .email-acct-line .email-fresh { width: auto; padding: 0; flex: 0 1 auto; min-width: 0; }

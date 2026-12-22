@@ -43,6 +43,7 @@ import { matchesMove, updateJobs } from "./MailJobs";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import PageHeader, { BarAction } from "../shared/PageHeader";
+import { PageHero } from "../core/CorePage";
 import { rowDoor } from "../shared/rowDoor";
 import SkeletonRows from "../shared/SkeletonRows";
 import RowActionSheet, { type RowAction } from "../shared/RowActionSheet";
@@ -1350,7 +1351,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
   if (screen.kind === "waiting" && client) {
     const it = waitingItems.find((w) => w.id === screen.id);
     if (!it) {
-      return <div className={pushCls}><div className="screen ruled"><PageHeader title={WAITING_TITLE} back={EMAIL_TITLE} onBack={() => setScreen({ kind: "root" })} /><SkeletonRows rows={2} /><div className="screen-foot" /></div></div>;
+      return <div className={pushCls}><div className="screen ruled"><PageHeader title={WAITING_TITLE} lead="Someone owes you an answer on this one." back={EMAIL_TITLE} onBack={() => setScreen({ kind: "root" })} /><SkeletonRows rows={2} /><div className="screen-foot" /></div></div>;
     }
     return <div className={pushCls}>
       <WaitingDetail client={client} item={it} own={accounts.map((a) => a.address)} today={todayLocal} zone={zone} offline={offline} latest={it.data.threadId ? waitingLatest[it.data.threadId] : undefined}
@@ -1432,10 +1433,9 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     <div className={"screen ruled " + pushCls} {...handlers} data-extractor={EXTRACTOR_VERSION}>
       <PageHeader title={homeTitle}
         {...(inboxOpen ? { back: EMAIL_TITLE, onBack: () => { if (selecting) endSelect(); setInboxOpen(false); } } : {})}
-        hero={inboxOpen ? <div className="email-hero"><div className="eyebrow">{dateWord}</div><div className="pagehead-title">{homeTitle}</div></div>
+        hero={inboxOpen ? <PageHero kicker={dateWord} title={homeTitle} lead="Everything that came in, newest first." />
           // THE EMAIL PAGE OPENS IN HAiGEN'S WORDS (the remodel's finish; audit item 16): what needs him, said once.
-          : <section className="core-hero"><div className="core-micro">{dateWord}</div><h1 className="core-title pagehead-title">{homeTitle}</h1>
-            <p className="core-lead">{!client ? "Connect a mailbox and HAiGEN sorts what needs you." : needsEmpty && !(reviewTotal !== null && reviewTotal > 0) ? "Nothing in your mail needs you right now." : "Some of your mail needs you, and it is first below."}</p></section>}
+          : <PageHero kicker={dateWord} title={homeTitle} lead={!client ? "Connect a mailbox and HAiGEN sorts what needs you." : needsEmpty && !(reviewTotal !== null && reviewTotal > 0) ? "Nothing in your mail needs you right now." : "Some of your mail needs you, and it is first below."} />}
         actions={<>
           {/* Compose and Search live on the page beside the list (spec 3.1, the approved visual); Waiting keeps Compose in the bar. */}
           {/* Refresh needs a mailbox to ask: with no client (the not-set-up state) it did nothing when tapped, the tap sweep's

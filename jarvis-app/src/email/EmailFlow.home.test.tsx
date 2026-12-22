@@ -115,8 +115,8 @@ describe("the grouped home (spec 3.1, 3.2)", () => {
     const other = [...document.querySelectorAll(".sh2")].find((h) => h.textContent!.startsWith("Other"))!;
     expect(other.querySelector(".email-sec-name")).toBeNull();
     // The header: date over the title, the account picker, the search field, the arrangement, Select and Compose.
-    expect(document.querySelector(".email-hero .eyebrow")).toHaveTextContent("Saturday, October 3");
-    expect(document.querySelector(".email-hero .pagehead-title")).toHaveTextContent("Inbox");
+    expect(document.querySelector(".core-hero .core-micro")).toHaveTextContent("Saturday, October 3");
+    expect(document.querySelector(".core-hero .core-title")).toHaveTextContent("Inbox");
     expect(screen.getByRole("tab", { name: "Grouped" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: "Select" })).toBeInTheDocument();
     expect(document.querySelector(".email-fab")).toHaveAttribute("aria-label", "Compose");

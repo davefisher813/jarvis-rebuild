@@ -286,6 +286,7 @@ export default function RoutineFlow({ onBack, focusId, onFocusConsumed }: { onBa
     <div className="screen ruled">
       <PageHeader
         title="Your Routine"
+        lead="The shape of a normal day, so plans land where they fit."
         back="Brain"
         onBack={onBack}
         actions={<button className="nav-action-text" onClick={() => void save()} disabled={!dirty || !loaded}>{loaded && !dirty ? "Saved" : "Save"}</button>}

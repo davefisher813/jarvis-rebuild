@@ -140,7 +140,7 @@ export default function PeopleListPage({
     <div className="screen ruled people-ruled">
       {/* ONE TITLE STYLE ACROSS BRAIN (Dave 2026-10-05, the review: Contacts centred its title in the bar while Decisions and
           The Long Story set a large left one). */}
-      <PageHeader title="Contacts" back="Brain" onBack={onBack} />
+      <PageHeader title="Contacts" lead="The people in your life, and what is open with each." back="Brain" onBack={onBack} />
 
       {onImportFile && (
         <input

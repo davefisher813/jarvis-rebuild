@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import HealthNav, { type HealthView } from "./HealthNav";
 import { CATEGORIES, CATEGORY_LABEL, filterRecords, groupByDay, type DataCategory, type DataRecord, type RecordFilter } from "./records";
@@ -72,7 +73,7 @@ export default function AllDataPage({ view, onView, records, filter, onFilter, t
   return (
     <>
       <HealthNav view={view} onView={onView} />
-      <div className="nav-large">All Data</div>
+      <PageHero className="hero-under-bar" title="All Data" lead="Every number HAiGEN keeps about your health." />
       <div className="pad-x">
         <input className="input" type="search" aria-label="Search records" placeholder="Search" value={filter.query} onChange={(e) => onFilter({ ...filter, query: e.target.value })} />
       </div>

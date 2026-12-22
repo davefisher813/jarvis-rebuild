@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { ateBeforeCountLine, type AteBeforeMark } from "../timelines";
 import { pressable } from "../../shared/pressable";
 import BackPill from "../../shared/BackPill";
@@ -30,13 +31,9 @@ export default function AteBeforeScreen({
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Ate Before</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">Did You Eat First</div>
-        <div className="bp-sub">Yes or no. Nothing about what, how much, or whether it was good.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="Ate Before" lead="Yes or no, and nothing about what, how much, or whether it was good." />
 
       {open.length === 0 ? (
         <div className="empty-state">

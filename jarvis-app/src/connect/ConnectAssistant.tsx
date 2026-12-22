@@ -1,3 +1,4 @@
+import { kindMark } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import { CoreLine, CorePage, CoreSection } from "../core/CorePage";
 import { supabase } from "../auth/supabaseClient";
@@ -98,15 +99,15 @@ export default function ConnectAssistant({ client: given, search, go }: {
     <CorePage kicker="Connect" title={`Connect ${who}`}
       lead={`Pick the assistant ${who} will be · It gets a new key, and its old one stops working`}>
       <CoreSection title="Which Assistant">
-        {agents === null && <CoreLine title="Loading" />}
+        {agents === null && <CoreLine mark={null} title="Loading" />}
         {agents?.map((a) => (
-          <CoreLine key={a.connection_id} title={a.display_name} facts={[picked === a.connection_id ? "Picked" : null]}
+          <CoreLine key={a.connection_id} mark={kindMark("assistant")} title={a.display_name} facts={[picked === a.connection_id ? "Picked" : null]}
             onOpen={() => setPicked(a.connection_id)} label={`Pick ${a.display_name}`} />
         ))}
         {agents !== null && (
-          <CoreLine title={`A New Assistant, ${who}`} facts={[picked === "new" ? "Picked" : null]} onOpen={() => setPicked("new")} label="Pick a new assistant" />
+          <CoreLine mark={kindMark("assistant")} title={`A New Assistant, ${who}`} facts={[picked === "new" ? "Picked" : null]} onOpen={() => setPicked("new")} label="Pick a new assistant" />
         )}
-        {problem && <CoreLine title={problem} tone="late" />}
+        {problem && <CoreLine mark={null} title={problem} tone="late" />}
       </CoreSection>
       <div className="pad-x connect-acts">
         <button type="button" className="btn btn-primary btn-block" disabled={!picked || busy || !platform} onClick={() => void allow()}>

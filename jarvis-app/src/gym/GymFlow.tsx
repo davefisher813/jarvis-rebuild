@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import {STARTER_EXERCISES} from "./starterLibrary";
 import type {SpokenRow,VoiceLift} from "./spokenWorkout";
 import TrainingDesk from "./TrainingDesk";
@@ -2772,11 +2773,12 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
       <div className="screen ruled health-ruled">
         <div className="nav-bar">
           <BackPill label={workoutFromOutside ? backLabel : historyOpen ? "History" : homeLabel} onClick={closeWorkout} />
-          <div className="nav-title">{workoutTitle(w.data.dayName)}</div>
+          <div className="nav-title" />
           {/* The name and the date are what history is read by, and a session
               logged from memory the next morning gets both wrong. */}
           <button className="nav-action-text" onClick={() => setWorkoutMetaOpen(true)}>Edit</button>
         </div>
+        <PageHero className="hero-under-bar" title={workoutTitle(w.data.dayName)} lead="What you did, set by set." />
         {/* Meta, not a kicker: inside .grp a bare eyebrow inherits the
             accent-chrome kicker red, and this line is information (RED IS A
             VERB). Quiet sentence-case meta like every other date line. */}
@@ -3920,9 +3922,10 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
           <div className="screen ruled health-ruled wo-screen">
             <div className="nav-bar">
               <BackPill label={multiWeek && openWeekId ? activeWeek.label : homeLabel} onClick={() => setOpenDayId(null)} />
-              <div className="nav-title truncate">{openDay.name}</div>
+              <div className="nav-title" />
               <button className="nav-action-text" onClick={() => setSheet({ kind: "day", weekId: activeWeek.id, dayId: openDay.id })}>Edit</button>
             </div>
+            <PageHero className="hero-under-bar" title={openDay.name} lead="What this day asks of you, in order." />
             {/* THE BLOCKS (D3-C): what readies the body rather than one
                 lift. A checklist with its own minutes, skippable as a unit,
                 and those minutes count toward what D5 fits against. */}
@@ -4064,9 +4067,10 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         <div className="screen ruled health-ruled">
           <div className="nav-bar">
             <BackPill label={homeLabel} onClick={() => setOpenWeekId(null)} />
-            <div className="nav-title truncate">{activeWeek.label}</div>
+            <div className="nav-title" />
             <button className="nav-action-text" onClick={() => openWeekSheet(activeWeek.id)}>Edit</button>
           </div>
+          <PageHero className="hero-under-bar" title={activeWeek.label} lead="The days in this week of your program." />
           {activeWeek.backOff && (
             <div className="pad-x"><span className="pill pill-subdued">Back-Off Week</span></div>
           )}
@@ -4131,9 +4135,10 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
       <div className="screen ruled health-ruled">
         <div className="nav-bar">
           <BackPill label={backLabel} onClick={onBack} />
-          <div className="nav-title truncate">{homeLabel}</div>
+          <div className="nav-title" />
           {program && <button className="nav-action-text" onClick={() => openProgramSheet(program)}>Edit</button>}
         </div>
+        <PageHero className="hero-under-bar" title={homeLabel} lead="Your program, and the next day to train." />
 
         {owner && <div className="pad-x"><button className="btn btn-secondary" onClick={()=>setDesk(true)}>Coach and Client</button></div>}
         {/* GYM-F-14 (2026-09-05): a session parked with Back used to be

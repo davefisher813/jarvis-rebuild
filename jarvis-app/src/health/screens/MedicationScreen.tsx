@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import type { MedDefEntry } from "../types";
 import type { DoseRow } from "../meds";
@@ -43,9 +44,9 @@ export default function MedicationScreen({
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">{title}</div>
+        <div className="nav-title" />
       </div>
-      <div className="nav-large">Medication</div>
+      <PageHero className="hero-under-bar" title={title} lead="What you take, and when you took it." />
       <div className="sh2 sh2-quiet"><span className="t">Today</span></div>
       <div className="pad-x">
         {meds.length > 0 ? (

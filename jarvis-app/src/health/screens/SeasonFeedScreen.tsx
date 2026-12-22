@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useRef, useState } from "react";
 import type { AIService } from "../../ai/AIService";
 import { buildVisionMessage } from "../../ai/AIService";
@@ -59,8 +60,9 @@ export default function SeasonFeedScreen({ ai, onCommit, onBack, backLabel = "He
       <div className="screen ruled health-ruled">
         <div className="nav-bar">
           <BackPill label="The Season Feed" onClick={() => setDraft(null)} />
-          <div className="nav-title truncate">{draft.org}</div>
+          <div className="nav-title" />
         </div>
+        <PageHero className="hero-under-bar" title={draft.org} lead="The games and practices that were found, ready to check." />
         <div className="pad-x"><div className="card pad">
           <div className="conn-name">What I Read</div>
           <div className="bp-sub">Fix Anything Later</div>
@@ -98,12 +100,9 @@ export default function SeasonFeedScreen({ ai, onCommit, onBack, backLabel = "He
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">The Season Feed</div>
+        <div className="nav-title" />
       </div>
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">Read a Team Schedule</div>
-        <div className="bp-sub">A screenshot or a pasted message, turned into real calendar events.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="The Season Feed" lead="A screenshot or a pasted message, turned into real calendar events." />
       <div className="pad-x">
         <input ref={fileRef} className="visually-hidden-input" type="file" accept="image/*"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />

@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { draftStore } from "../../shared/draftStore";
 import type { MealEntry } from "../types";
@@ -48,8 +49,9 @@ export default function MealScreen({ today, recent = [], onLog, onUndo, onBack, 
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Meal</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="Meal" lead="What you ate, in your own words." />
       <div className="pad-x"><div className="card pad">
         <div className="p3-q">What You Ate</div>
         <div className="field">

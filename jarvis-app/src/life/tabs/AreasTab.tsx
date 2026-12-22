@@ -1,3 +1,4 @@
+import { kindMark } from "../../shared/anatomy";
 import { useOptionalGoals, useOptionalProjects } from "../../data/NotesProvider";
 import { CoreSheet } from "../../core/picks";
 import { useCallback, useEffect, useState } from "react";
@@ -156,14 +157,14 @@ export default function AreasTab({ onOpenCategory, onManage, onOpenTask }: {
         const [first, ...rest] = a.words.facts;
         return (
           <CoreSection key={a.id} title={a.name} area={a.id} action={<CoreDoor onClick={() => onOpenCategory(a.id)}>Open</CoreDoor>}>
-            {first && <CoreLine title={first.text} tone={first.tone === "red" ? "late" : first.tone === "warn" ? "due" : undefined} facts={rest.map((f) => f.text)} onOpen={() => onOpenCategory(a.id)} />}
-            {a.words.next && <CoreLine title={titleCase(a.words.next)} facts={["Next Up"]} onOpen={a.words.nextId && onOpenTask ? () => onOpenTask(a.words.nextId!) : undefined} />}
+            {first && <CoreLine mark={kindMark("task")} title={first.text} tone={first.tone === "red" ? "late" : first.tone === "warn" ? "due" : undefined} facts={rest.map((f) => f.text)} onOpen={() => onOpenCategory(a.id)} />}
+            {a.words.next && <CoreLine mark={kindMark("task")} title={titleCase(a.words.next)} facts={["Next Up"]} onOpen={a.words.nextId && onOpenTask ? () => onOpenTask(a.words.nextId!) : undefined} />}
           </CoreSection>
         );
       })}
       {unfiled.length > 0 && (
         <CoreSection title="Without an Area">
-          <CoreLine title={unfiled.length === 1 ? "One Item" : `${unfiled.length} Items`} facts={["Choose Their Areas"]} onOpen={() => { setBrowsing(true); setMessage(""); }} />
+          <CoreLine mark={kindMark("task")} title={unfiled.length === 1 ? "One Item" : `${unfiled.length} Items`} facts={["Choose Their Areas"]} onOpen={() => { setBrowsing(true); setMessage(""); }} />
         </CoreSection>
       )}
       {browsing && <CoreSheet title="Without an Area" onClose={() => setBrowsing(false)}>

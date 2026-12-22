@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { Head, Card, Row, Foot } from "../../settings/kit";
 import { Check } from "../../shared/icons";
@@ -32,7 +33,7 @@ export function SnapshotsScreen({ page, onBack, onRestore }: { page: PageData; o
           <span className="nav-title"></span>
           <span></span>
         </div>
-        <div className="nav-large">{w.day}</div>
+        <PageHero className="hero-under-bar" title={w.day} lead="This page as it was that day." />
         <Head label={SNAPSHOT_WHY[open.why]} action={{ label: "Restore", onClick: () => { onRestore(open.at); setOpen(null); } }} />
         {view.records.length > 0 ? <ReadOnlyRecords page={view} /> : <Foot>No Rows Then</Foot>}
         <Foot>Read Only; Restore Keeps Today&rsquo;s Page as a Snapshot First</Foot>
@@ -47,7 +48,7 @@ export function SnapshotsScreen({ page, onBack, onRestore }: { page: PageData; o
         <span className="nav-title"></span>
         <span></span>
       </div>
-      <div className="nav-large">Snapshots</div>
+      <PageHero className="hero-under-bar" title="Snapshots" lead="Earlier copies of this page, ready to bring back." />
       {list.length === 0 ? (
         <Foot>A Snapshot Is Kept at Every Import and Export, and When You Save One</Foot>
       ) : (
@@ -86,7 +87,7 @@ export function LineupBuilder({ team, teamTitle, onMake, onCancel }: {
         <span className="nav-title"></span>
         <span></span>
       </div>
-      <div className="nav-large">New Lineup</div>
+      <PageHero className="hero-under-bar" title="New Lineup" lead="Tap players in the order they bat." />
       <Foot>Tap Players in Batting Order</Foot>
       <Head label={teamTitle} count={team.records.length} action={picks.length < team.records.length ? { label: "Everyone", onClick: () => setPicks((p) => [...p, ...team.records.map((r) => r.id).filter((id) => !p.includes(id))]) } : undefined} />
       <Card>

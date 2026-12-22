@@ -114,7 +114,7 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
   };
   return (
     <Wrap embedded={embedded}>
-      {!embedded && <LargeTitleNav title="Advanced" back="Settings" onBack={onBack} />}
+      {!embedded && <LargeTitleNav title="Advanced" lead="The tools for when something looks wrong." back="Settings" onBack={onBack} />}
       <Head label="This Device" actions={[
         { label: "Copy", onClick: copyReadout },
         { label: "Measure", onClick: () => { measure(); askLatest(); } },

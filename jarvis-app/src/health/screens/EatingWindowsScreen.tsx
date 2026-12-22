@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import type { EatingWindowOffer } from "../eatingWindows";
 import { pressable } from "../../shared/pressable";
 import { spanLabel } from "../../shared/duration";
@@ -17,13 +18,9 @@ export default function EatingWindowsScreen({ offers, onTakeOffer, onBack, backL
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Eating Windows</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">Where the Day Leaves No Room</div>
-        <div className="bp-sub">A schedule gap, nothing about what or how much.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="Eating Windows" lead="A schedule gap, nothing about what or how much." />
 
       {offers.length === 0 ? (
         <div className="empty-state">

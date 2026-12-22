@@ -1,4 +1,5 @@
 // Matches locked frame #51 "Create Tasks". Stays green by design: the tasks
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { catColor } from "../../shared/categories";
 import { Head, Card } from "../../settings/kit";
@@ -50,7 +51,7 @@ export default function CreateTasks({
         <span className="nav-title"></span>
         <span></span>
       </div>
-      <div className="nav-large">Create Tasks</div>
+      <PageHero className="hero-under-bar" title="Create Tasks" lead="Turn this note's checklist into tasks you can finish." />
 
       <div className="detail-head">
         {/* One sentence, no typed dot (§AM F3); an unfiled note has no

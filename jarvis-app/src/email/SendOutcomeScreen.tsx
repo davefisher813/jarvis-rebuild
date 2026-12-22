@@ -37,7 +37,7 @@ export default function SendOutcomeScreen({ draft, offline, checking, checkLine,
   const why = outcome === "failed" ? draft.action_verb && /^Not Sent/.test(draft.action_verb) ? draft.action_verb : draft.error_code ? lineFor({ code: isKnown(draft.error_code) ? draft.error_code : "UNAVAILABLE" }) : null : null;
   return (
     <div className="screen ruled email-outcome">
-      <PageHeader title={title} back={EMAIL_TITLE} onBack={onBack} />
+      <PageHeader title={title} lead={outcome === "sent" ? "Your message is on its way." : outcome === "failed" ? "Your words are safe, and nothing went out." : outcome === "unknown" ? "Gmail never said whether this went out." : "Handing it to Gmail now."} back={EMAIL_TITLE} onBack={onBack} />
       <div className="pad-x"><div className={"card email-review-card email-outcome-" + outcome}>
         <div className="email-card-value">{draft.subject.trim() || NO_SUBJECT}</div>
         <dl className="email-review-facts">

@@ -534,6 +534,7 @@ export default function NotesList({
           bar, search under the title. */}
       <PageHeader
         title="Notes"
+        lead="Everything you wrote down, by area, date or subject."
         actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : undefined}
         headActions={sel.active ? undefined : <OptionsButton onClick={() => setOptsOpen(true)} label="Notes Options" />}
       >

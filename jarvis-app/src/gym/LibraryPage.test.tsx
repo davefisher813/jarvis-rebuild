@@ -29,7 +29,7 @@ const base = {
 describe("LibraryPage: the row's anatomy", () => {
   it("is titled Exercises and badges the real count", () => {
     render(<LibraryPage {...base} rows={[row(), row({ key: "sq", name: "Squat" })]} />);
-    expect(screen.getByText("Exercises")).toHaveClass("nav-title");
+    expect(screen.getByText("Exercises")).toHaveClass("core-title");
     expect(screen.getByText("2")).toBeInTheDocument();
   });
 

@@ -102,7 +102,7 @@ export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: 
   const tmpl = p?.template ? p.template[0]!.toUpperCase() + p.template.slice(1) : "Personal";
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Account" back="Settings" onBack={onBack} />
+      <LargeTitleNav title="Account" lead="Who you are here, and how you sign in." back="Settings" onBack={onBack} />
       <div className="pad-x"><div className="card list-card-ruled set-card account-hero">
         <button type="button" className="account-av" aria-haspopup="dialog"
           aria-label={photo ? "Change profile photo" : "Add profile photo"} onClick={() => setPhotoSheet(true)}>

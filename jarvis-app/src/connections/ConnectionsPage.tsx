@@ -213,7 +213,7 @@ export default function ConnectionsPage({
           to a screen he had not opened. */}
       {/* THE SAME HEADER AS EVERY OTHER SETTINGS PAGE (2026-10-05, Dave "everything should look perfect": this page drew its own
           nav-bar and nav-large, a taller bar in a different shade with no title rule). The back label stays where he came from. */}
-      <PageHeader title="Connections" back={leave.label} onBack={leave.onBack} />
+      <PageHeader title="Connections" lead="The accounts HAiGEN can read from." back={leave.label} onBack={leave.onBack} />
 
       {/* THE ACCOUNTS HEAD HOLDS THE SECTION'S ACTIONS (Dave 2026-10-05, locked: a section-level action lives in the
           head, never at the foot of a list): Add Account, and Reconnect All once every account has signed out. With no

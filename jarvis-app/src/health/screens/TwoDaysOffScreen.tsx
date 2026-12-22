@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import type { RestDayOffer } from "../twoDaysOff";
 import { weekdayLongDate } from "../../shared/dateFormat";
 import BackPill from "../../shared/BackPill";
@@ -15,8 +16,9 @@ export default function TwoDaysOffScreen({ offer, onPlaceRestDay, onBack, backLa
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Two Days Off</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="Two Days Off" lead="How many days off this week really held." />
 
       <div className="pad-x"><div className="card pad">
         <div className="p3-q">{offer.restDaysNow} Rest Day{offer.restDaysNow === 1 ? "" : "s"} This Week</div>

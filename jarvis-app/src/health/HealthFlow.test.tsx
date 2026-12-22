@@ -77,7 +77,7 @@ describe("HealthFlow: Point at It hands off to a human, not to exit", () => {
   it("Still There? routes to Say It to Someone, never straight out of the module", async () => {
     const store = new Store(new InMemoryAdapter());
     render(<HealthFlow store={store} ownerId="u1" initialScreen="pointAtIt" onExit={() => {}} />);
-    await waitFor(() => expect(screen.getByText("Where Is It")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Where It Hurts")).toBeInTheDocument());
     // Not the assertion this test is about, but a body-map tap uses a real
     // click's own clientX/clientY, which jsdom always reports as 0 -- so
     // this test only exercises navigation, covered directly below instead.

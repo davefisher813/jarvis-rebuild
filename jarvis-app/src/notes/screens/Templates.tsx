@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useEffect, useRef, useState } from "react";
 import { AlignLeft, CalendarDays, ListTodo, Table, FileText, ListOrdered, Target, User, Send, ListChecks, Dumbbell, Wallet, DollarSign, Home, Gauge, Timer, Flame, Lightbulb, Clock, Mail, Brain, FolderKanban, Zap, Sparkles, PersonStanding, Tag } from "../../shared/icons";
 import type { TemplateKey } from "../types";
@@ -118,7 +119,7 @@ export default function Templates({
         <span className="nav-title"></span>
         <span></span>
       </div>
-      <div className="nav-large">New Note</div>
+      <PageHero className="hero-under-bar" title="New Note" lead="Start blank, or from a page already laid out." />
 
       {/* V4: templates are a content list, the Library form. Bare colored
           glyphs, flat rows, one mini-caps label. */}

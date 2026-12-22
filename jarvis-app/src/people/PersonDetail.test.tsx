@@ -416,8 +416,8 @@ describe("a person with no chosen colour still wears their own (round 2)", () =>
 
   it("the hero's avatar carries it", () => {
     const { container } = render(<PersonDetail person={{ id: "p9", data: { name: "Sam Okafor", group: "contacts" } }} onEdit={() => {}} onBack={() => {}} />);
-    expect(container.querySelector(".person-hero .av")!.className).toMatch(/cat-fg-/);
-    expect(container.querySelector(".person-hero .av")!.className).not.toContain("av-neutral");
+    expect(container.querySelector(".core-hero .av")!.className).toMatch(/cat-fg-/);
+    expect(container.querySelector(".core-hero .av")!.className).not.toContain("av-neutral");
   });
 
   it("the contact rows' avatar starts at the card's own inset, and its hairline at the name's edge", () => {

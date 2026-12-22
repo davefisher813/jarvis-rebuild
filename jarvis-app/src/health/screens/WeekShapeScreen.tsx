@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import type { WeekShape } from "../weekShape";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import BackPill from "../../shared/BackPill";
@@ -16,12 +17,12 @@ export default function WeekShapeScreen({ shape, onOpenTwoDaysOff, onBack, backL
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Week Shape</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="Week Shape" lead="The week as it actually ran, day by day." />
 
       <div className="pad-x"><div className="card pad">
         <div className="p3-q">{shape.totalSessions} {shape.totalSessions === 1 ? "Session" : "Sessions"}, {shape.totalHours} {shape.totalHours === 1 ? "Hour" : "Hours"}</div>
-        <div className="bp-sub">The week as it actually ran, day by day.</div>
       </div></div>
 
       <div className="pad-x"><div className="card list-card-ruled">

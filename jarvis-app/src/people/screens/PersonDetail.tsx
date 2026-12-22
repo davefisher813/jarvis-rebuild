@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import type { Person } from "../types";
 import { personInitials, softAvatarClass } from "../types";
@@ -219,15 +220,16 @@ export default function PersonDetail({
         onBack={onBack}
         actions={<BarAction label="Edit" onClick={onEdit}>{EDIT}</BarAction>}
         hero={
-          <div className="person-hero">
-            <div className={"av av-72 " + softAvatarClass(color, name)}><span>{personInitials(name)}</span></div>
-            <div className="person-name">{name}</div>
-            {/* C-59: the label facts. The relationship WAS the one coloured
+          // D3 A, signed 22 December 2026: the name large, what they are to him under it, their portrait beside it.
+          <PageHero title={name}
+            acts={<div className={"av av-72 " + softAvatarClass(color, name)}><span>{personInitials(name)}</span></div>}
+            lead={
+            /* C-59: the label facts. The relationship WAS the one coloured
                 fact, in sky, until that class went with the blue subtext; it had
                 been drawing plain grey ever since. It keeps the plain grey on
                 purpose now: every area beside it carries a dot, which is a mark
-                under §AK, so the relationship is the line's one grey. */}
-            {(relationship || categoryColors.length > 0) && (
+                under §AK, so the relationship is the line's one grey. */
+            relationship || categoryColors.length > 0 ? (
               <div className="facts person-facts">
                 {/* NOT THE SAME WORD TWICE (Dave 2026-09-16, photographed:
                     "Family · Family"). The handoff bans duplicated relationship
@@ -255,8 +257,7 @@ export default function PersonDetail({
                   </span>
                 ))}
               </div>
-            )}
-          </div>
+            ) : "How to reach them, and what is open with them."} />
         }
       />
       {/* Reach them (2026-08-10): the email and phone this card has stored

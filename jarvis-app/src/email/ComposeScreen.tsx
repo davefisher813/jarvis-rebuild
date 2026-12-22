@@ -563,7 +563,7 @@ export default function ComposeScreen({ client, userId, accounts, offline, fileS
 
   return (
     <div className="screen ruled email-compose">
-      <PageHeader title={title} back={EMAIL_TITLE} onBack={() => void close()} />
+      <PageHeader title={title} lead="You see it once more before it goes." back={EMAIL_TITLE} onBack={() => void close()} />
       {/* 2026-10-05: the name alone. "Reply · Name" said "Reply" again under a page already titled Reply. */}
       {start.replyingTo && <div className="email-note quiet"><EmailFacts wrap facts={[{ text: start.replyingTo }]} /></div>}
       <div className="pad-x"><div className="card xs-group xs">

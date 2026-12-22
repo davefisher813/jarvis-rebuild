@@ -129,7 +129,7 @@ export default function SearchScreen({ client, token, accounts, labels, offline,
 
   return (
     <div className="screen ruled">
-      <PageHeader title={SEARCH_LABEL} back={EMAIL_TITLE} onBack={onBack}>
+      <PageHeader title={SEARCH_LABEL} lead="Find a message by who sent it or what it said." back={EMAIL_TITLE} onBack={onBack}>
         <div className="pad-x">
           <input className="msg-input msg-search" placeholder={SEARCH_PLACEHOLDER} value={draft} autoFocus enterKeyHint="search"
             aria-label={SEARCH_PLACEHOLDER}

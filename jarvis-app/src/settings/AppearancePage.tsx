@@ -51,7 +51,7 @@ export default function AppearancePage({ onBack, also }: { onBack: () => void; a
 
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Appearance" back="Settings" onBack={onBack} />
+      <LargeTitleNav title="Appearance" lead="The colors, the text size, and what moves." back="Settings" onBack={onBack} />
       {/* ONE HEAD, ONE CARD (Dave 2026-10-05, "say it once"): Theme and Text Size were two heads over two rows that said
           the same two words again. */}
       <Head label="Display" />

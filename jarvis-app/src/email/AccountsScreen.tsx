@@ -60,7 +60,7 @@ export default function AccountsScreen({ accounts, views, statuses, client, user
   const statusOf = (a: EmailAccount) => statuses?.find((s) => s.email.toLowerCase() === a.address.toLowerCase());
   return (
     <div className="screen ruled">
-      <PageHeader title={ACCOUNTS_TITLE} back={EMAIL_TITLE} onBack={onBack} />
+      <PageHeader title={ACCOUNTS_TITLE} lead="The mailboxes HAiGEN sorts for you." back={EMAIL_TITLE} onBack={onBack} />
       {accounts.length === 0 ? (
         <EmptyState copy={EMPTY_ACCOUNTS} onAction={onOpenConnections} />
       ) : (

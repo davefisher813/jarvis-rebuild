@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useRef, type MouseEvent, type RefObject } from "react";
 import type { DoctorReport, ReportKind } from "../doctorReport";
 import { shortDate } from "../../shared/dateFormat";
@@ -59,8 +60,9 @@ export default function DoctorReportScreen({ report, range, onRange, custom, onC
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Take This to the Doctor</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="Take This to the Doctor" lead="Your own log, ready to hand over." />
 
       <div className="pad-x"><div className="card pad">
         <div className="p3-q">The Family's Own Log</div>

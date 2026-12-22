@@ -159,7 +159,7 @@ export default function BiggerPicturePage({
   if (loading) {
     return (
       <div className="screen">
-        <PageHeader title={title} />
+        <PageHeader title={title} lead={lens === "projects" ? "Work with a finish line." : "What the work is for."} />
         {segments}
         {loadFailed ? <LoadFailed what={lens === "projects" ? "Your Projects" : "Your Goals"} onRetry={() => onRetryLoad?.()} /> : <SkeletonRows />}
       </div>
@@ -176,7 +176,7 @@ export default function BiggerPicturePage({
     // Goals lens that says "add a project" is the wrong door.
     return (
       <div className="screen">
-        <PageHeader title={title} />
+        <PageHeader title={title} lead={lens === "projects" ? "Work with a finish line." : "What the work is for."} />
         {segments}
         <div className="empty-state">
           <div className="empty-icon">{projectsLens ? FOLDER : TARGET}</div>
@@ -461,7 +461,7 @@ export default function BiggerPicturePage({
           lens had a search field or a visible Add before this: the handoff
           names that directly -- "Projects and Goals lack the same obvious
           creation/search affordances as Reminders". */}
-      <PageHeader title={title} headActions={<OptionsButton onClick={() => setOptsOpen(true)} label={projectsLens ? "Projects Options" : "Goals Options"} />}>
+      <PageHeader title={title} lead={lens === "projects" ? "Work with a finish line." : "What the work is for."} headActions={<OptionsButton onClick={() => setOptsOpen(true)} label={projectsLens ? "Projects Options" : "Goals Options"} />}>
         <LifeHeader
           query={q}
           onQuery={setQ}

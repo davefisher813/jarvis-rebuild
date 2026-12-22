@@ -126,7 +126,7 @@ export default function ReceiptDetail({ client, actionId, offline, back, onBack,
 
   return (
     <div className="screen ruled hub">
-      <PageHeader title="Receipt" back={back} onBack={onBack} />
+      <PageHeader title="Receipt" lead="What was done, who did it, and what changed." back={back} onBack={onBack} />
       {!d && !error && <Foot>Loading…</Foot>}
       {error && (
         <>

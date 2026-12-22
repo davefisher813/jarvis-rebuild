@@ -196,8 +196,7 @@ describe("LAW: the workout board's geometry", () => {
     expect(body(RULED, `${SHEET} .chip`)).toMatch(/padding:\s*7px 11px/);
   });
 
-  it("the exercise page: the name 24 / 800, History's length 14 / 700, the PR mark 10.5", () => {
-    expect(body(RULED, `${SCOPE} .lift-title`)).toMatch(/font-size:\s*calc\(24px \* var\(--type-scale\)\)/);
+  it("the exercise page (its name is the signed page head now, D3 A, 22 December 2026): History's length 14 / 700, the PR mark 10.5", () => {
     expect(body(RULED, `${SCOPE} .row-value > .fact > b`)).toMatch(/font-size:\s*calc\(14px \* var\(--type-scale\)\)/);
     expect(body(RULED, `${SCOPE} .se-pr`)).toMatch(/font-size:\s*calc\(10\.5px \* var\(--type-scale\)\)/);
   });

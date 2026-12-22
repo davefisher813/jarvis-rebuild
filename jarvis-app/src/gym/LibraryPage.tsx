@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { NAME_FIELD } from "../shared/nameField";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -356,7 +357,7 @@ export default function LibraryPage({
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Exercises</div>
+        <div className="nav-title" />
         {/* §7: "30 Exercises, each with its history" was a sentence doing a
             badge's job. This is the badge.
             AND IT IS NOT RED (2026-09-16, the polish handoff: "library count
@@ -373,6 +374,7 @@ export default function LibraryPage({
             rule (brain/HealthDoors.test.tsx). */}
         <span className="nav-action nav-count">{openingCount}</span>
       </div>
+      <PageHero className="hero-under-bar" title="Exercises" lead="Every exercise you can log, yours first." />
 
       {rows.length === 0 && !stock?.rows.length ? (
         <div className="empty-state">

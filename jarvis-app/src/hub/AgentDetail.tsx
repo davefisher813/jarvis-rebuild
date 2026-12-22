@@ -156,7 +156,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
 
   return (
     <div className="screen ruled hub">
-      <PageHeader title={c.display_name} back={HUB_TITLE} onBack={onBack} />
+      <PageHeader title={c.display_name} lead="What this assistant can see and do is set by you." back={HUB_TITLE} onBack={onBack} />
 
       <div className="sh2 sh2-quiet"><span className="t">Status</span></div>
       <div className="pad-x"><div className="card list-card-ruled">

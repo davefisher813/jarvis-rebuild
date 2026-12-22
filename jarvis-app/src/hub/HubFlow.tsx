@@ -379,7 +379,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
 
   return (
     <div className={"screen ruled hub " + pushCls}>
-      <PageHeader title={HUB_TITLE} back="Brain" onBack={onBack}>
+      <PageHeader title={HUB_TITLE} lead="Your assistants, what they need from you, and what they did." back="Brain" onBack={onBack}>
         <div className="pad-x">
           <div className="segmented" role="tablist" aria-label="AI Hub">
             {TABS.map((t) => (

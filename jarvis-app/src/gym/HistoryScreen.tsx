@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useMemo, useState } from "react";
 import type { Workout, MeasureKind } from "./types";
 import { exerciseHistory, trendLine, doneCount, sessionGroups } from "./history";
@@ -141,11 +142,12 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
     <div className="screen ruled health-ruled wo-screen screen-history">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">History</div>
+        <div className="nav-title" />
         {(onSameAsLastTime || onLogPast) && (
           <button type="button" className="nav-action-text" onClick={() => setLogOpen(true)}>Log</button>
         )}
       </div>
+      <PageHero className="hero-under-bar" title="History" lead="Every workout you logged, by exercise or by day." />
       {logOpen && (
         <ActionSheet
           title="Log a Workout"

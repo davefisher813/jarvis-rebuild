@@ -191,7 +191,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
   };
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Notifications" back="Settings" onBack={onBack} />
+      <LargeTitleNav title="Notifications" lead="When HAiGEN may interrupt you." back="Settings" onBack={onBack} />
       {!native && (
         <>
           <Head label="This Phone" />

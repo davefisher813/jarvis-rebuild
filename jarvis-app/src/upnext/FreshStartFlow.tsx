@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useState } from "react";
 import { useTasks } from "../data/NotesProvider";
 import type { TaskItem } from "../tasks/TasksService";
@@ -77,7 +78,7 @@ export default function FreshStartFlow({ onClose, onDone }: { onClose: () => voi
   return (
     <div className="search-overlay ruled">
       <div className="nav-bar">
-        <div className="nav-large">Fresh Start</div>
+        <PageHero className="hero-under-bar" title="Fresh Start" lead="Clear what slipped, and begin from today." />
         <button className="nav-action-text" data-layer-close onClick={onClose}>Cancel</button>
       </div>
       <div className="sub-bar"><div className="eyebrow">A Day You Can Still Win</div></div>

@@ -1,3 +1,4 @@
+import DesignPicksPage from "../picks/DesignPicksPage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sourceOpener } from "../shared/openSource";
 import { rowSource } from "../shared/provenance";
@@ -212,6 +213,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   const [mode, setMode] = useState<"day" | "week" | "month" | "repeats">("day");
   // THE VIEW FIRST (the remodel's finish): opened by the shell, Schedule reads his day to him; the planner is one tap in.
   const [planner, setPlanner] = useState(!core);
+  const [picksOpen, setPicksOpen] = useState(false);
   const [allEvents, setAllEvents] = useState<EventItem[]>([]);
   const tasksSvc = useTasks();
   const [taskItems, setTaskItems] = useState<TaskItem[]>([]);
@@ -1650,6 +1652,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     }
   }
 
+  if (picksOpen) return <DesignPicksPage back="Schedule" onBack={() => setPicksOpen(false)} />;
+
   return (
     <>
       {!planner ? (
@@ -1657,7 +1661,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           events={allEvents} nowHHMM={nowHHMM}
           onOpenEvent={(id, date) => setDetail({ id, occurrence: date })}
           onOpenPlanner={(date, m) => { setSelected(date); syncView(date); setMode(m); setPlanner(true); }}
-          onNew={() => setSheet({ mode: "new" })} />
+          onNew={() => setSheet({ mode: "new" })} onDesignPicks={() => setPicksOpen(true)} />
       ) : (
       <SchedulePage
         onBackToView={core ? () => setPlanner(false) : undefined}

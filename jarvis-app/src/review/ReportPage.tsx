@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useState } from "react";
 import BackPill from "../shared/BackPill";
 import { useCategories, useGoals, useProjects, useGym, useTasks, useRules, useOptionalSeal, useSchedule, useOptionalPeople, useOptionalDecisions } from "../data/NotesProvider";
@@ -138,7 +139,7 @@ export function ReportScreen({ report, capped, onCap, onOpenTask, onDropTask, on
     <div className="screen ruled">
       {/* ONE WAY OUT, NAMED (Dave 2026-10-05, the review: "an unlabelled red chevron on the left and a red Done on the
           right, two ways to leave"). The same large-title header every Brain page wears, with the page it returns to. */}
-      <PageHeader title={report.monthName} back={backLabel} onBack={onBack} />
+      <PageHeader title={report.monthName} lead="What you finished, where your time went, and what changed." back={backLabel} onBack={onBack} />
 
       {/* HERO: the month's one number, then its named wins. */}
       <div className="pad-x rep-hero">
@@ -564,9 +565,10 @@ export default function ReportFlow({ onBack, backLabel, onOpenTask, month, live,
       <div className="screen">
         <div className="nav-bar">
           <BackPill label={backLabel} onClick={onBack} />
-          <div className="nav-title">Your Month</div>
+          <div className="nav-title" />
           <span className="nav-action"></span>
         </div>
+        <PageHero className="hero-under-bar" title="Your Month" lead="Each month closes with a report of what you did." />
         <div className="empty-state">
           <div className="empty-icon">{TARGET}</div>
           <div className="empty-title">No Month Sealed Yet</div>

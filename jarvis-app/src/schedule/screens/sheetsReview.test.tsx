@@ -179,10 +179,11 @@ describe("the event page", () => {
   const page = (e: EventItem, props: Partial<Parameters<typeof EventDetailPage>[0]> = {}) =>
     render(<EventDetailPage backLabel="Schedule" event={e} onBack={() => {}} onEdit={() => {}} {...props} />);
 
-  it("title, day and time share one column, on one facts line, with no page-title stroke", () => {
+  it("the name is the page head, day and time share one column, on one facts line, with no page-title stroke", () => {
     page(ev());
     const text = document.querySelector(".ev-head > .ev-text")!;
-    expect(text.querySelector(".ev-title")!.textContent).toBe("Morning Standup");
+    expect(document.querySelector(".core-hero .core-title")!.textContent).toBe("Morning Standup");
+    expect(text.textContent).not.toContain("Morning Standup");
     expect(document.querySelector(".pagehead-title")).toBeNull();
     expect(document.querySelectorAll(".ev-text .facts").length).toBe(1);
     const facts = Array.from(document.querySelectorAll(".ev-text .facts .fact")).map((n) => n.textContent);

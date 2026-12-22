@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import FiledRows from "../brain/manual/FiledRows";
 import { useDecisions, useProjects, useGoals, useCategories, useOptionalStrands } from "../data/NotesProvider";
@@ -295,16 +296,13 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
             // balanced so no word is left alone, with the day it was recorded as its caption.
             hero={
               <>
-                <div className="pagehead-title dec-hero">
-                  <InlineEdit
+                <PageHero className="dec-hero" title={<InlineEdit
                     className="dec-main"
                     value={d.decision}
                     display={titleCase}
                     focused={editing}
                     onSave={(v) => { if (v && v !== d.decision) void patch(record.id, { decision: v }); }}
-                  />
-                </div>
-                <div className="facts dec-recorded"><span className="fact date">Recorded {fmtShort(d.createdAt)}</span></div>
+                  />} lead={`You decided this on ${fmtShort(d.createdAt)}.`} />
               </>
             }
           />
@@ -611,6 +609,7 @@ function ListScreen({ live, loading, loadFailed, onRetryLoad, projCat, onBack, o
     <div className="screen ruled">
       <PageHeader
         title="Decisions"
+        lead="What you decided, and why."
         back="Brain"
         onBack={onBack}
         actions={<BarAction label="Add" onClick={onAdd}>{PLUS}</BarAction>}

@@ -364,13 +364,13 @@ describe("Decisions record page follows the catalog", () => {
   it("the call is the large title, with its day as the caption, and the bar keeps the small word", async () => {
     const { container } = render(<NotesProvider userId="u-dec-r2-hero"><OneRecord extra={base}><DecisionsFlow onBack={() => {}} /></OneRecord></NotesProvider>);
     await openRecord(container, "Build a Six-Month Runway");
-    const hero = container.querySelector(".pagehead .pagehead-title.dec-hero")!;
+    const hero = container.querySelector(".pagehead .dec-hero .core-title")!;
     expect(hero.textContent).toBe("Build a Six-Month Runway Before the Hire");
     // Not the generic word in the big slot, and no second Decided card repeating the call.
-    expect(container.querySelector(".pagehead-title:not(.dec-hero)")).toBeNull();
+    expect(container.querySelectorAll(".core-title")).toHaveLength(1);
     expect(screen.queryByText("Decided", { selector: ".sh2 .t" })).toBeNull();
     expect(container.querySelector(".pagebar-title")!.textContent).toBe("Decision");
-    expect(container.querySelector(".pagehead .dec-recorded .fact.date")!.textContent).toMatch(/^Recorded /);
+    expect(container.querySelector(".pagehead .core-lead")!.textContent).toMatch(/^You decided this on /);
   });
 
   it("an outcome nobody has picked asks its question, and the question goes once one is", async () => {

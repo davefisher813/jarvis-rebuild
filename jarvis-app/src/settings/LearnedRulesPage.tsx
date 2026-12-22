@@ -59,8 +59,7 @@ export default function LearnedRulesPage({ onBack, also }: { onBack: () => void;
     <div className="screen ruled">
       {/* ONE LINE, NOT TWO (2026-10-05, the review: the title wrapped to "What JARVIS / Learned" and made this the one Settings page with a title
           twice the height). The name stays what the app calls it everywhere; the display title steps down one size so all of it fits the line. */}
-      <PageHeader title="What HAiGEN Learned" back="Settings" onBack={onBack}
-        hero={<div className="pagehead-title pagehead-title-fit">What HAiGEN Learned</div>} />
+      <PageHeader title="What HAiGEN Learned" lead="The habits HAiGEN picked up from your own corrections." back="Settings" onBack={onBack} />
       {/* THE SAME EMPTY SCREEN AS CONNECTIONS AND EMAIL SECTIONS (D9, the round 2 review: three whole-screen empties, three heights): the head the rules
           will live under, then the app's one bare empty state. There is no capsule because nothing here is added by hand. */}
       {loaded && rules.length === 0 && <Head label="Rules" />}

@@ -1,3 +1,4 @@
+import { kindMark } from "../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import LoadFailed from "../shared/LoadFailed";
@@ -902,7 +903,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // under its own head, its net the line's state and its words the one grey; a month with nothing tracked says nothing.
   const trackerRow = (
     <CoreSection title="Where It Went">
-      <CoreLine title="Tracker" onOpen={() => setTracker(true)}
+      <CoreLine mark={kindMark("money")} title="Tracker" onOpen={() => setTracker(true)}
         tone={monthNet != null && monthNet > 0 ? "good" : undefined}
         facts={[
           monthNet != null && monthNet > 0 && lineCase(`${fmtCents(monthNet)} more in`),
@@ -918,7 +919,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       {/* The bar holds the way back to More and nothing else: Add Account is the Accounts head's capsule and Add Receipt the
           Receipts head's, one door for each action (Dave 2026-10-05, locked: a section-level action lives in its section
           head; round 2: an unlabelled red paperclip floated alone in the bar). */}
-      {onBack && !inTabBar && <PageHeader title="Money" back="More" onBack={onBack} />}
+      {onBack && !inTabBar && <PageHeader title="Money" hero={<></>} back="More" onBack={onBack} />}
       {/* MONEY OPENS IN HAiGEN'S WORDS (the remodel's finish, Alfred 2026-12-19, on Dave's walk: the inside pages were the old app
           repainted; audit item 21: Money is a real module whose summaries feed the Briefing). The month said once, then its lines, each a
           door to the Tracker; the module below is the working tool the audit kept. */}
@@ -930,7 +931,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       {brief.length > 0 && (
         <section className="core-sect">
           <div className="core-secthead"><h2 className="core-h2"><span>This Month</span></h2></div>
-          <div className="core-lines">{brief.map((r) => <CoreLine key={r.id} title={r.title} facts={r.facts} onOpen={() => setTracker(true)} />)}</div>
+          <div className="core-lines">{brief.map((r) => <CoreLine key={r.id} mark={kindMark("money")} title={r.title} facts={r.facts} onOpen={() => setTracker(true)} />)}</div>
         </section>
       )}
       {accounts.length === 0 && entries.length === 0 && tagged.length === 0 ? (
@@ -939,7 +940,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         <CoreSection title="Accounts" action={<span className="core-tools core-head-doors">
             <CoreDoor onClick={() => setSheet({ kind: "new" })}>Add an Account</CoreDoor>
             <CoreDoor onClick={() => setBillSheet({ kind: "new" })}>Add a Bill</CoreDoor></span>}>
-          <CoreLine title="No Accounts Yet" facts={["Add One and HAiGEN Works Out What Is Yours"]} />
+          <CoreLine mark={null} title="No Accounts Yet" facts={["Add One and HAiGEN Works Out What Is Yours"]} />
         </CoreSection>
         )}
           {trackerRow}

@@ -10,10 +10,10 @@ import { Card, Row } from "./kit";
 export default function SystemPage({ onBack, onLearningLab, onAbout, onDesignPicks }: { onBack: () => void; onLearningLab: () => void; onAbout: () => void; onDesignPicks: () => void }) {
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="System" back="Settings" onBack={onBack} />
-      <div className="sh2 sh2-quiet"><span className="t">Backup</span></div>
+      <LargeTitleNav title="System" lead="Your backup, the advanced tools, and what you are running." back="Settings" onBack={onBack} />
+      <div className="core-micro sys-group" role="heading" aria-level={2}>Backup</div>
       <BackupPage onBack={onBack} embedded />
-      <div className="sh2 sh2-quiet"><span className="t">Advanced</span></div>
+      <div className="core-micro sys-group" role="heading" aria-level={2}>Advanced</div>
       <AdvancedPage onBack={onBack} onLearningLab={onLearningLab} embedded />
       <div className="sh2 sh2-quiet"><span className="t">Design</span></div>
       <div className="set-gap"><Card>

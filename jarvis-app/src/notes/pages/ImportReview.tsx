@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useMemo, useState, type ReactNode } from "react";
 import { Head, Card, Row, Foot, Menu } from "../../settings/kit";
 import { FormSheet, Group, FieldRow, Row as SheetRow, Note } from "../../shared/FormSheet";
@@ -73,7 +74,7 @@ export default function ImportReview({ page, sourceName, rows, notes, mode, onAp
         <span className="nav-title"></span>
         <span></span>
       </div>
-      <div className="nav-large">{mode === "import" ? "Bring In Rows" : "Review Changes"}</div>
+      <PageHero className="hero-under-bar" title={mode === "import" ? "Bring In Rows" : "Review Changes"} lead="Look over each row before it is saved." />
       <Foot><U>{sourceName}</U></Foot>
       {mode === "import"
         ? <FirstImport page={page} body={body} map={map} columns={columns} reported={reported} notes={notes} onApply={onApply} />

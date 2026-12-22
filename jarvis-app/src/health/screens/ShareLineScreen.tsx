@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import type { ConsentGrant, HealthCategoryId } from "../types";
 import { pressable } from "../../shared/pressable";
 import { HEALTH_CATEGORIES, HEALTH_CATEGORY_LABEL, HEALTH_CATEGORY_DESC, KID_ROOM_CATEGORIES, KID_ROOM_LABEL, DEFAULT_GRANTED } from "../shareLine";
@@ -31,13 +32,9 @@ export default function ShareLineScreen({
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">The Share Line</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">What Crosses to Your Parent</div>
-        <div className="bp-sub">Off by default. Turn on only what you want them to see, one category at a time. Turn it back off whenever you want, no explanation needed.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="The Share Line" lead="Nothing crosses to your parent until you turn it on, and you can turn it off any time." />
 
       <div className="sh2 sh2-quiet"><span className="t">Areas</span></div>
       <div className="pad-x"><div className="card list-card-ruled">

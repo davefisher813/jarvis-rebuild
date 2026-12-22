@@ -21,8 +21,9 @@
 // reached for.
 
 import type { ReactNode } from "react";
+import { filledIcon, filledSettingsIcon } from "./filledIcons";
 
-export type RowKind = "task" | "event" | "note" | "money" | "person" | "project" | "goal" | "gym" | "insight" | "mail" | "decision";
+export type RowKind = "task" | "event" | "note" | "money" | "person" | "project" | "goal" | "gym" | "insight" | "mail" | "decision" | "assistant";
 
 const TILE: Record<RowKind, string> = {
   // TASK IS RED everywhere a type mark is drawn (2026-10-05, D5: the sheets' own Tile for a task is red, and the Still Open rows on a
@@ -38,6 +39,7 @@ const TILE: Record<RowKind, string> = {
   insight: "nav-tile-purple",
   mail: "nav-tile-teal",
   decision: "nav-tile-purple",
+  assistant: "nav-tile-indigo",
 };
 
 const svg = (children: ReactNode) => (
@@ -52,11 +54,14 @@ const ICON: Record<RowKind, ReactNode> = {
   person: svg(<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>),
   project: svg(<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />),
   goal: svg(<><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>),
-  gym: svg(<path d="M6.5 6.5h11v11h-11zM2 12h2m16 0h2M12 2v2m0 16v2" />),
+  // THE BARBELL SETTINGS WEARS (22 December 2026): with the small icon on every line, the old drawn box read as a target, not training.
+  gym: filledSettingsIcon("training"),
   insight: svg(<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />),
   mail: svg(<><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></>),
   // A fork with one path taken: the Decision Record type mark.
   decision: svg(<><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></>),
+  // The Brain's own AI Hub mark, so an assistant wears one mark in every list.
+  assistant: filledIcon("aihub"),
 };
 
 export function RowIcon({ kind }: { kind: RowKind }) {
@@ -78,6 +83,7 @@ const FG: Record<RowKind, string> = {
   insight: "cat-fg-purple",
   mail: "cat-fg-teal",
   decision: "cat-fg-purple",
+  assistant: "cat-fg-indigo",
 };
 
 export function RowGlyph({ kind }: { kind: RowKind }) {

@@ -126,7 +126,7 @@ export default function WaitingDetail({ client, item, own, today, zone, offline,
 
   return (
     <div className="screen ruled email-waiting">
-      <PageHeader title={WAITING_TITLE} back={EMAIL_TITLE} onBack={onBack} />
+      <PageHeader title={WAITING_TITLE} lead="Someone owes you an answer on this one." back={EMAIL_TITLE} onBack={onBack} />
       <div className="pad-x"><div className="card email-waiting-card">
         {/* 2026-10-05: what the card states is a key/value table (small-caps label, the value in white), not three
             grey lines joined by middle dots. The badges are fills with caps, and the follow-up one wears its key

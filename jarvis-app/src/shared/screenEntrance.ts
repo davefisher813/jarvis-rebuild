@@ -40,7 +40,7 @@ export function motionReduced(doc: Document = document): boolean {
 
 /** The screen's name for this purpose: its title if it shows one, else its classes. */
 export function screenKey(tab: string, screen: Element): string {
-  const title = screen.querySelector(".pagebar-title, .pagehead-title")?.textContent?.trim();
+  const title = screen.querySelector(".pagebar-title, .core-title, .pagehead-title")?.textContent?.trim();
   return tab + "|" + (title || screen.className);
 }
 

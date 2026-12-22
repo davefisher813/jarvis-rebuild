@@ -59,7 +59,7 @@ export default function FeedbackStylePage({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Feedback Style" back="Settings" onBack={onBack} />
+      <LargeTitleNav title="Feedback Style" lead="How HAiGEN talks to you." back="Settings" onBack={onBack} />
 
       <Head label="Celebration" />
       <Card>

@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import type { LightsOutEntry } from "../types";
 import { clockOf } from "../meds";
@@ -69,13 +70,9 @@ export default function LightsOutScreen({ last, onLog, onEditTime, onLogSleep, r
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Sleep</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">One Tap, One Time</div>
-        <div className="bp-sub">Heading to bed? Marks the night's end. Nothing is scored, and nothing is compared to last night.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="Sleep" lead="One tap marks the night's end, and nothing is scored or compared." />
 
       <div className="pad-x">
         {justTapped ? (

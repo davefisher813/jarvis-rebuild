@@ -377,8 +377,8 @@ describe("About, Feedback and Legal", () => {
     expect(norm(note)).toContain(MIDDOT);
   });
 
-  it("the Last Updated line is Title Case", () => {
+  it("the page says when it was last updated, in its one sentence (D3 A, 22 December 2026)", () => {
     const { container } = render(<LegalScreen title="Terms" updated="September 5, 2026" onBack={() => {}}><p>Body.</p></LegalScreen>);
-    expect(norm(container.querySelector(".legal-updated")!)).toBe("Last Updated September 5, 2026");
+    expect(norm(container.querySelector(".core-lead")!)).toBe("Last updated September 5, 2026.");
   });
 });

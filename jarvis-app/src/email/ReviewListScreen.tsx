@@ -27,7 +27,7 @@ export default function ReviewListScreen({ rows, loading, labels, now, onBack, o
 }) {
   return (
     <div className="screen ruled">
-      <PageHeader title={REVIEW_LIST_TITLE} back={EMAIL_TITLE} onBack={onBack} />
+      <PageHeader title={REVIEW_LIST_TITLE} lead="What HAiGEN found in your mail, waiting for your yes or no." back={EMAIL_TITLE} onBack={onBack} />
       {loading && !rows && <SkeletonRows rows={3} />}
       {rows && rows.length === 0 && <EmptyState copy={EMPTY_REVIEW} onAction={onBack} />}
       {rows && rows.length > 0 && <InboxList groups={dayGroups(rows, now)} labels={labels} now={now} atEnd onOpen={onOpen} renderBelow={renderBelow} onContact={onContact} />}

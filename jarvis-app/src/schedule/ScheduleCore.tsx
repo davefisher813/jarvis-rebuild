@@ -21,7 +21,7 @@ export function scheduleLead(events: EventItem[], nowHHMM: string): string {
   return next ? `Today holds ${count}, and next is ${next.data.title} at ${clock(next.data.start)}.` : `Today held ${count}, and nothing else is scheduled.`;
 }
 
-export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew }: {
+export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew, onDesignPicks }: {
   today: string;
   dateLong: string;
   events: EventItem[];
@@ -30,12 +30,14 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
   /** The planner, opened on a day in Day, or on the month. */
   onOpenPlanner: (date: string, mode: "day" | "month") => void;
   onNew: () => void;
+  /** Design Picks, two taps from the menu (Alfred for Dave, 22 December 2026: "somewhere Dave can reach in one or two taps"). */
+  onDesignPicks?: () => void;
 }) {
   const day = eventsForDate(events, today).slice().sort((a, b) => (a.data.start ?? "").localeCompare(b.data.start ?? ""));
   const week = Array.from({ length: 6 }, (_, i) => addDays(today, i + 1));
   return (
     <CorePage kicker={dateLong} title="Schedule" lead={scheduleLead(day, nowHHMM)}
-      tools={<><CoreDoor onClick={() => onOpenPlanner(today, "day")}>Open the Planner</CoreDoor><CoreDoor onClick={onNew}>Add Event</CoreDoor><CoreDoor onClick={() => onOpenPlanner(today, "month")}>See the Month</CoreDoor></>}>
+      tools={<><CoreDoor onClick={() => onOpenPlanner(today, "day")}>Open the Planner</CoreDoor><CoreDoor onClick={onNew}>Add Event</CoreDoor><CoreDoor onClick={() => onOpenPlanner(today, "month")}>See the Month</CoreDoor>{onDesignPicks && <CoreDoor onClick={onDesignPicks}>Design Picks</CoreDoor>}</>}>
       {day.length > 0 && (
         <CoreSection title="Today">
           {day.map((e) => (

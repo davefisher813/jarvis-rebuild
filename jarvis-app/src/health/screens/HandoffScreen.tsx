@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import type { HandoffItem } from "../handoff";
 import BackPill from "../../shared/BackPill";
 
@@ -24,13 +25,9 @@ export default function HandoffScreen({ items, onOpenSeasonFeed, onOpenLocker, o
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">The Handoff</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">Logistics Only</div>
-        <div className="bp-sub">Rides, forms, fees, refills. No body data crosses here, ever.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="The Handoff" lead="Rides, forms, fees and refills, and never any body data." />
 
       {items.length === 0 ? (
         <div className="empty-state">

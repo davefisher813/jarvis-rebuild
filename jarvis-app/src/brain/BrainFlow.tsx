@@ -260,7 +260,7 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
     if (catsLoaded) return null;
     return catsFailed ? (
       <div className="screen">
-        <PageHeader title="Brain" back="Brain" onBack={() => closeToHub()} />
+        <PageHeader title="Brain" lead="What HAiGEN knows, in one place." back="Brain" onBack={() => closeToHub()} />
         <LoadFailed what="Your Areas" onRetry={() => { setCatsFailed(false); void loadCats(); }} />
       </div>
     ) : <div className="screen" />;

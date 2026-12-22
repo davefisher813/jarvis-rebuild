@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { BAG_ITEMS, allChecked } from "../bag";
 import type { BagItemState } from "../types";
 import { pressable } from "../../shared/pressable";
@@ -23,8 +24,9 @@ export default function TheBagScreen({
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">The Bag</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="The Bag" lead="Everything to pack, checked off one at a time or all at once." />
 
       <div className="pad-x"><div className="card pad">
         <div className="p3-q truncate">{eventTitle}</div>

@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import type { CallItPoint } from "../timelines";
 import { shortDateFromMs } from "../../shared/dateFormat";
@@ -36,8 +37,9 @@ export default function CallItScreen({ durationMin, history, onLog, onBack, back
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">How Hard It Was</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="How Hard It Was" lead="One number for how hard it felt." />
 
       <div className="pad-x"><div className="card pad">
         <div className="p3-q">How Hard Was That</div>

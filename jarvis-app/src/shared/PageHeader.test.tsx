@@ -18,7 +18,7 @@ function Shell() {
   return (
     <div className="app-shell">
       <div className="app-scroll" style={{ overflowY: "auto" }}>
-        <PageHeader title="Today" />
+        <PageHeader title="Today" lead="What matters today." />
       </div>
     </div>
   );
@@ -64,7 +64,7 @@ describe("SHARED-F-01: the page bar glass follows the box that actually scrolls"
   // The fallback has to survive: a page whose document really is the scroller
   // (the preview harness, a test) still gets its glass.
   it("falls back to window when nothing above the probe scrolls", () => {
-    const { container } = render(<PageHeader title="Today" />);
+    const { container } = render(<PageHeader title="Today" lead="What matters today." />);
     const bar = container.querySelector(".pagebar")!;
     const spy = Object.getOwnPropertyDescriptor(window, "scrollY");
     Object.defineProperty(window, "scrollY", { value: 200, configurable: true });

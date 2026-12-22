@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import type { NightBeforeOffer } from "../nightBefore";
 import { clock12 } from "../../shared/clock";
 import BackPill from "../../shared/BackPill";
@@ -19,8 +20,9 @@ export default function NightBeforeScreen({ offer, onAddWindDown, onBack, backLa
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">The Night Before</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="The Night Before" lead="Tomorrow's first commitment, and when to wind down for it." />
 
       {offer ? (
         <>

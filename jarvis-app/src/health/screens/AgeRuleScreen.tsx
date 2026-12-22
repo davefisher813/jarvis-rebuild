@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import type { AgeRuleFact } from "../ageRule";
 import BackPill from "../../shared/BackPill";
 
@@ -15,13 +16,9 @@ export default function AgeRuleScreen({ facts, onProtectAGap, onBack, backLabel 
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">The Age Rule</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">What NATA's Guideline Says</div>
-        <div className="bp-sub">A fact once a season, never a verdict.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="The Age Rule" lead="A fact once a season, never a verdict." />
 
       <div className="pad-x"><div className="card list-card-ruled">
         {facts.map((f, i) => (

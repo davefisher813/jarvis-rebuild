@@ -147,7 +147,7 @@ export default function TriageScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="screen ruled">
-      <PageHeader title="Sort Your Contacts" back="Brain" onBack={onBack} />
+      <PageHeader title="Sort Your Contacts" lead="Say who each person is, one at a time." back="Brain" onBack={onBack} />
 
       {!current ? (
         <div className="empty-state empty-compact">

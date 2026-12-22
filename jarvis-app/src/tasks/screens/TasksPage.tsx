@@ -996,6 +996,7 @@ export default function TasksPage({
           because the way out is the one control that must never move. */}
       <PageHeader
         title={title}
+        lead={overwhelmed ? "One thing at a time." : "Everything you said you would do."}
         actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : undefined}
         // THE SECONDARY TOOLS, IN ONE PLACE (handoff rule 7). Select, Upload
         // a Syllabus, Area and Group were two glyphs in the bar and three

@@ -43,8 +43,8 @@ describe("BiggerPictureFlow: the note field on the project page", () => {
     const head = [...document.querySelectorAll(".sh2")].find((h) => h.querySelector(".t")?.textContent === "Linked Notes")!;
     expect(head.querySelector(".n")!.textContent).toBe("1");
     expect(head.querySelector("button")).toBeNull();
-    // Still the project page: its nav title and its hero, no note editor.
-    expect(document.querySelector(".nav-title")!.textContent).toBe("Project");
+    // Still the project page: its own name large at the top (D3 A, signed 22 December 2026), no note editor.
+    expect(document.querySelector(".core-hero .core-title")!.textContent).toBe("Kitchen Remodel");
     expect(screen.getByText("Kitchen Remodel")).toBeInTheDocument();
     // The record: one note, his words as the title, connected to this project with the same link the capsule made.
     const linked = await ref!.notes.notesLinkedTo(ref!.id);

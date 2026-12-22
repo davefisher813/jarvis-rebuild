@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import type { ThirdPracticeOffer } from "../thirdPractice";
 import { pressable } from "../../shared/pressable";
 import { weekdayShortDate } from "../../shared/dateFormat";
@@ -18,13 +19,9 @@ export default function ThirdPracticeScreen({ offers, onProtectGap, onBack, back
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">The Third Practice</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">Days with More Than One Team</div>
-        <div className="bp-sub">Stated once, no color, no repeat nag.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="The Third Practice" lead="Stated once, no color, no repeat nag." />
 
       {offers.length === 0 ? (
         <div className="empty-state">

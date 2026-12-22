@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useEffect, useState } from "react";
 import { telHref, smsHref, hasTrustedAdult, crisisLineFor, regionOf, type CrisisLine } from "../trustedAdult";
 import { pressable } from "../../shared/pressable";
@@ -70,13 +71,9 @@ export default function SayItToSomeoneScreen({
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Say It to Someone</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">Reach a Human Now</div>
-        <div className="bp-sub">One tap, no questions first.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="Say It to Someone" lead="One tap, no questions first." />
 
       {/* UP-ATH-05: what is about to be sent, in full, before anything is
           sent. The athlete reads their own message and can decide not to. */}

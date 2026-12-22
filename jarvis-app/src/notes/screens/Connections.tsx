@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { Tag, CalendarDays, ListChecks, ListTodo, FolderKanban, User, Target, Link2 as LinkIcon } from "../../shared/icons";
 import { catColor } from "../../shared/categories";
@@ -64,7 +65,7 @@ export default function Connections({
         <span className="nav-title"></span>
         <span></span>
       </div>
-      <div className="nav-large">Connections</div>
+      <PageHero className="hero-under-bar" title="Connections" lead="Everything this note is tied to." />
 
       {/* THE ADD IS THE HEAD'S (Dave 2026-10-05, locked): Add Link was a row at the foot of the card. A link comes off by
           its swipe, not by an X on the row. */}

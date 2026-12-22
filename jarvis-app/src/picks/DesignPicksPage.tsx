@@ -19,6 +19,8 @@ import { draftStore } from "../shared/draftStore";
 import { usePushDepth } from "../shared/pushNav";
 import { showToast } from "../shared/toast";
 import { kindMark } from "../shared/anatomy";
+import { NOT_MOVED } from "../core/exceptions";
+import { filledSettingsIcon } from "../shared/filledIcons";
 import { shortDateFromMs } from "../shared/dateFormat";
 import { PICKS, draftKey, lookWith, orderFor, orderWords, readDraft, scopeOf, signedKey, sourceRef, writeDraft, type OptionKey, type Pick, type SeenOn } from "./catalog";
 
@@ -35,16 +37,18 @@ export const PICK_WORDS = {
   now: "How It Looks Now",
   ours: "Our Pick",
   notYet: "Not Signed Yet, Saved Where You Left Off",
-  after: "Signed, Pages Change as They’re Moved Over",
+  after: "Signed, and the App Wears It",
 } as const;
 
 const build = () => (typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev");
 const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const signedOn = (r: Ruling) => `${PICK_WORDS.signed} ${shortDateFromMs(Date.parse(r.ruled_at))}`;
 const nothing = () => {};
+/** A design choice wears Appearance's own mark, as Settings draws it. */
+const LOOK_MARK = { hue: "purple", glyph: filledSettingsIcon("appearance") };
 const COUNT: Record<number, string> = { 2: "Two", 3: "Three" };
 
-export default function DesignPicksPage({ onBack, client: given }: { onBack: () => void; client?: RpcClient | null }) {
+export default function DesignPicksPage({ onBack, back = "System", client: given }: { onBack: () => void; back?: string; client?: RpcClient | null }) {
   const client: RpcClient | null = given === undefined ? supabase : given;
   const [rulings, setRulings] = useState<Ruling[]>([]);
   const [read, setRead] = useState<"reading" | "ok" | "failed">("reading");
@@ -62,7 +66,7 @@ export default function DesignPicksPage({ onBack, client: given }: { onBack: () 
   const left = PICKS.filter((p) => !orderFor(p, rulings)).length;
   return (
     <div className={pushCls}>
-      <PageHeader title={PICK_WORDS.title} back="System" onBack={onBack} hero={<></>} />
+      <PageHeader title={PICK_WORDS.title} back={back} onBack={onBack} hero={<></>} />
       <CorePage kicker="How HAiGEN Looks" title={PICK_WORDS.title}
         lead={read === "failed" ? "What you already signed can't be read right now, so signing is off." : left === 0 ? "You have signed all of these." : `${left === 1 ? "One choice is" : COUNT[left] + " choices are"} yours to make, and each one is shown on your own pages.`}
         tools={read === "failed" && client ? <CoreDoor onClick={() => void load()}>Try Again</CoreDoor> : undefined}>
@@ -70,12 +74,13 @@ export default function DesignPicksPage({ onBack, client: given }: { onBack: () 
           {PICKS.map((p) => {
             const o = orderFor(p, rulings);
             const key = signedKey(p, rulings);
-            return <CoreLine key={p.id} title={p.title} onOpen={() => setOpen(p.id)}
+            return <CoreLine key={p.id} mark={LOOK_MARK} title={p.title} onOpen={() => setOpen(p.id)}
               facts={!o && read === "ok" && draftStore(draftKey(p)).read() ? ["Started, Not Signed"] : o ? [signedOn(o), key ? p.options.find((x) => x.key === key)?.name : PICK_WORDS.own] : [read === "failed" ? PICK_WORDS.unread : read === "ok" ? PICK_WORDS.yours : null]} />;
           })}
         </CoreSection>
         <CoreSection title="Pages Moved Over">
-          <CoreLine title="None Yet" facts={["Signing Comes First, Then the Pages You Use Most"]} />
+          <CoreLine mark={LOOK_MARK} title="Every Page but These" facts={["Your Three Signed Picks"]} />
+          {NOT_MOVED.map((n) => <CoreLine key={n.name} mark={null} title={n.name} facts={[n.short]} />)}
         </CoreSection>
       </CorePage>
     </div>
@@ -177,9 +182,9 @@ function PickScreen({ pick, rulings, canSign, client, onBack, onSigned }: {
         <CoreDoor onClick={() => setPage(next)}>{SEEN[next]}</CoreDoor>
       </div>
       <CoreSection title={PICK_WORDS.ours}>
-        <CoreLine title={`${ours.key}, ${ours.name}`} facts={[pick.why]} />
-        <CoreLine title="The Catch" facts={[ours.tradeoff]} />
-        <CoreLine title={`Used on About ${pick.usedOn} Screens`} />
+        <CoreLine mark={null} title={`${ours.key}, ${ours.name}`} facts={[pick.why]} />
+        <CoreLine mark={null} title="The Catch" facts={[ours.tradeoff]} />
+        <CoreLine mark={null} title={`Used on About ${pick.usedOn} Screens`} />
       </CoreSection>
       <CoreSection title={PICK_WORDS.own}>
         <textarea className="msg-textarea pk-own" rows={3} maxLength={1500} value={typed} placeholder={PICK_WORDS.ownHint} aria-label={PICK_WORDS.own}

@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNotes, useFileStore, useTasks, useOptionalGym, useStore, useMoney, useLedger, usePeople, useGoals, useProjects } from "../../data/NotesProvider";
 import type { Account } from "../../money/types";
@@ -441,7 +442,7 @@ export default function PageScreen({ noteId, backLabel = "Notes", onBack, onOpen
             <button className="nav-action" onClick={undo} disabled={!canUndo} aria-label="Undo"><Undo2 className="ic" /></button>
           </div>
         </div>
-        <div className="nav-large">{title}</div>
+        <PageHero className="hero-under-bar" title={title} lead="Tap a score to change it." />
         <ScoreEntry page={page} at={at} onSet={(id, key, v) => void commit(/^p\d+$/.test(key) ? setPeriodScore(noteRef.current!.page, id, Number(key.slice(1)), v) : setCell(noteRef.current!.page, id, key, v))} />
         <div className="pad-x exp-acts">
           {!single && (at < last || sc.mode === "countdown")
@@ -467,7 +468,7 @@ export default function PageScreen({ noteId, backLabel = "Notes", onBack, onOpen
             <button className="nav-action" onClick={undo} disabled={!canUndo} aria-label="Undo"><Undo2 className="ic" /></button>
           </div>
         </div>
-        <div className="nav-large">Hole {hole}</div>
+        <PageHero className="hero-under-bar" title={`Hole ${hole}`} lead="Everyone's strokes on this hole." />
         <HoleEntry page={page} hole={hole}
           onScore={(id, n) => void commit(setScore(noteRef.current!.page, id, hole, n))}
           onPar={(p) => void commit(setPar(noteRef.current!.page, hole, p))}

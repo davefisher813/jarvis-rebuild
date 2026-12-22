@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import BackPill from "./BackPill";
+import { PageHero } from "../core/CorePage";
 
 // THE LIBRARY CHASSIS (Design 2, approved 2026-08-18). One header system for
 // every page: a sticky bar that is transparent at rest and condenses into
@@ -106,14 +107,16 @@ export function useCondensed(): [(el: HTMLDivElement | null) => void, boolean, b
   return [attach, on, scrolled];
 }
 
-export default function PageHeader({ title, back, onBack, actions, headActions, hero, children }: {
+// THE PAGE HEAD (D3 A, signed by Dave in the app, 22 December 2026: "Large Name and a Sentence: A page opens with its name large and one
+// sentence about what matters there"). A page either says its sentence or draws its own hero; the type refuses one that does neither.
+type Opening = { lead: ReactNode; hero?: undefined } | { lead?: undefined; hero: ReactNode };
+
+export default function PageHeader({ title, back, onBack, actions, headActions, hero, lead, children }: Opening & {
   title: string;
   back?: string;
   onBack?: () => void;
   // Bar-resident controls (circular accent buttons, filters). Never floating.
   actions?: ReactNode;
-  // Replaces the default large title block (Today's greeting hero).
-  hero?: ReactNode;
   // Rendered under the large title: search, chips.
   children?: ReactNode;
   /** BESIDE THE LARGE TITLE (2026-09-17, the Unified Headers mockups). The
@@ -134,18 +137,12 @@ export default function PageHeader({ title, back, onBack, actions, headActions, 
         </div>
       </div>
       <div className="pagehead">
-        {/* headActions rides beside whatever the title block IS -- the plain
-            large title, or a page's own hero. Reminders' standalone page has
-            a hero (the date over its name), and dropping its options control
-            because of that would leave one of the five pages without one. */}
-        {headActions
-          ? (
-            <div className="pagehead-row">
-              <div className="pagehead-titlebox">{hero ?? <div className="pagehead-title">{title}</div>}</div>
-              <div className="pagehead-acts">{headActions}</div>
-            </div>
-          )
-          : (hero ?? <div className="pagehead-title">{title}</div>)}
+        {hero === undefined
+          ? <PageHero title={title} lead={lead} acts={headActions} />
+          // A page's own hero (a person, a decision, Email's date) keeps its options control beside it.
+          : headActions
+            ? <div className="pagehead-row"><div className="pagehead-titlebox">{hero}</div><div className="pagehead-acts">{headActions}</div></div>
+            : hero}
         <div ref={probe} />
         {children}
       </div>

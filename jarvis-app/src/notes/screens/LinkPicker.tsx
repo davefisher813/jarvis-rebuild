@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState, type ReactNode } from "react";
 import { CalendarDays, ListChecks, FolderKanban, User, Target, Search, FileText } from "../../shared/icons";
 import { Head, Card } from "../../settings/kit";
@@ -84,7 +85,7 @@ export default function LinkPicker({
         <span className="nav-title"></span>
         <span></span>
       </div>
-      <div className="nav-large">Add Link</div>
+      <PageHero className="hero-under-bar" title="Add Link" lead="Pick what this note belongs to." />
 
       {!empty && (
         <div className="sub-bar">

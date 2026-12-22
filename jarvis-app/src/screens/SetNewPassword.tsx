@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { dismissSplash } from "../shared/splash";
@@ -40,8 +41,9 @@ export default function SetNewPassword() {
   return (
     <div className="screen signin">
       <div className="nav-bar">
-        <div className="nav-title">Set a New Password</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="Set a New Password" lead="Pick one you have not used here before." />
       <div className="pad-x sheet-form">
         <div className="field">
           <div className="input-label">New Password</div>

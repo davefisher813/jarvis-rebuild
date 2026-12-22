@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useRef, useState, type MouseEvent } from "react";
 import type { StillTherePattern, StillThereSummaryRow } from "../timelines";
 import { pressable } from "../../shared/pressable";
@@ -89,13 +90,9 @@ export default function PointAtItScreen({ patterns, summaries = [], onLog, onDet
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Where It Hurts</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">Where Is It</div>
-        <div className="bp-sub">Tap the spot. That's the whole log, no name for it, no scale.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="Where It Hurts" lead="Tap the spot, and that's the whole log, with no name for it and no scale." />
 
       {/* Health Push D (H-46): the list beside the map. A named region logs
           the same shape as a tap (its own coordinate on the same map), so

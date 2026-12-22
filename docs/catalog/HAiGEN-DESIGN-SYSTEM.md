@@ -2,7 +2,7 @@
 
 **Status: PARTLY SIGNED (Dave, 20 December 2026, read from his sign-off page and relayed by Alfred).** Signed and final: F1 A, F2 A,
 F4 A, F5 A (with his note: the card carries the way to the full page), and F6 as he ruled it in his own words. Open: F3 (a combined A and B
-is rendered for him), F7, and D3 to D12. Kit enforcement is built on the signed parts only. See "Dave's answers" in section 8.
+is rendered for him), F7, and D6 to D12 (D3 A, D4 A and D5 B were signed in the app on 22 December 2026). Kit enforcement is built on the signed parts only. See "Dave's answers" in section 8.
 
 Revised the same day for Dave's direction on the form (20 December, relayed by Alfred), section 2. Dave's ruling of 20 December, relayed by Alfred, set the order:
 
@@ -227,7 +227,10 @@ Dave's answers (20 December 2026, relayed by Alfred, 21 December):
   and carries the day; he can start a separate chat when he needs one. None of the three options as drawn; his own.
 - **F3: open.** His write-in: "Can we combine a/b?" Rendered as F3 AB (`design-picks/F3/`): the main conversation and New Chat on top, his
   separate chats under them (the F6 ruling), then A's whole map (Your Places, Your Life). He signs it off from the picture.
-- **F7 and D3 to D12: open.**
+- **D3: A, signed in the app, 22 December 2026.** Large Name and a Sentence.
+- **D4: A, signed in the app, 22 December 2026.** Large Words.
+- **D5: B, signed in the app, 22 December 2026.** Line With a Small Icon (our pick was A; he chose B).
+- **F7 and D6 to D12: open.**
 
 Inside a place:
 
@@ -249,6 +252,14 @@ Inside a place:
 3. The exceptions registry lists every one of Dave's settled departures, with the pick or rule it rests on. The sweep and the gate leave each exactly as it is.
 4. The gate refuses a screen built from hand-made parts, its own sizes or colours, or outside the kit. A planted off-system screen proves it and ships with the work.
 5. From then on, Dave picks, it goes in, and whatever does not align aligns by the system.
+
+### Done for D3, D4 and D5 (22 December 2026)
+
+- **The kit.** `core/CorePage.tsx` holds the three parts (`PageHero`, `CoreSection`, `CoreLine`); `shared/PageHeader.tsx` opens with the same hero; `styles/corePage.css` gives every page's section heads and lists the signed look. A page cannot be built without its sentence, nor a `CoreLine` without deciding its icon: the types refuse it.
+- **The pages.** Every page but the ones in the registry's `NOT_MOVED`, which Design Picks also lists to Dave under Pages Moved Over.
+- **The registry.** `core/exceptions.ts`: `SETTLED` is Dave's earlier word, kept; `NOT_MOVED` is debt with a reason, not a ruling.
+- **The gate.** `laws/signedLook.test.ts` refuses a screen off the parts, with planted pages it must refuse; `laws/paletteRender.test.ts` measures the three looks in a real browser on every palette.
+- **What the gate does not see.** An older list row (`.row`, `.task-row`) stands on the page as a line, but one with no icon is not refused. Settings rows, dropdowns and switches are controls and carry none.
 
 ## Settled, carried in (not asked)
 

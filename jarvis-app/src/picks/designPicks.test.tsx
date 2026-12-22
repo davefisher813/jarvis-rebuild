@@ -142,16 +142,17 @@ describe("design picks", () => {
     }
   });
 
-  it("no page outside Design Picks wears an option, signed or not", () => {
+  it("every page wears what he signed on 22 December 2026 (A, A, B), and only Design Picks may draw another option", () => {
     const { container } = render(<CorePage title="Life" kicker="K" lead="L"><CoreSection title="S"><CoreLine title="T" mark={{ hue: "red", glyph: <i /> }} onOpen={() => {}} /></CoreSection></CorePage>);
-    expect(LOOK_NOW).toEqual({ head: "A", sect: "A", line: "A" });
+    expect(LOOK_NOW).toEqual({ head: "A", sect: "A", line: "B" });
+    expect(container.querySelector(".core-line-glyph")).toBeTruthy();
     expect(container.querySelector(".core-hero")).toBeTruthy();
-    expect(container.querySelector(".core-line-glyph, .row-ico, .chev, .core-lines-card, .core-sect-caps, .pagehead, .core-namebar")).toBeNull();
+    expect(container.querySelector(".row-ico, .chev, .core-lines-card, .core-sect-caps, .pagehead, .core-namebar")).toBeNull();
     expect(files().filter((f) => /CoreLookContext\.Provider/.test(read(f))).map((f) => f.replace(SRC + "/", ""))).toEqual(["picks/DesignPicksPage.tsx"]);
   });
 
   it("says about how many screens use each part, counted from the code", () => {
-    const real = { d3: /<CorePage|<PageHeader|<LargeTitleNav/, d4: /className="sh2|<CoreSection|<SectionHead/, d5: /<CoreLine|<Row\b/ } as Record<string, RegExp>;
+    const real = { d3: /<CorePage|<PageHeader|<LargeTitleNav|<PageHero/, d4: /className="sh2|<CoreSection|<SectionHead/, d5: /<CoreLine|<Row\b/ } as Record<string, RegExp>;
     for (const p of PICKS) {
       const n = files().filter((f) => real[p.id]!.test(read(f))).length;
       expect(Math.abs(n - p.usedOn) / n, `${p.id}: the card says ${p.usedOn}, the code says ${n}`).toBeLessThan(0.1);

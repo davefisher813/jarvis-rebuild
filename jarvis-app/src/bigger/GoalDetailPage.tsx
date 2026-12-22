@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent } from "react";
 import { onPressKey } from "../shared/pressable";
 import type { Goal } from "../life/types";
@@ -215,9 +216,10 @@ export default function GoalDetailPage({
     <div className="screen ruled proj-ruled goal-ruled">
       <div className="nav-bar">
         <BackPill label={leave.label} onClick={leave.onBack} />
-        <div className="nav-title">Goal</div>
+        <div className="nav-title" />
         <button className="nav-action-text" onClick={onEdit}>Edit</button>
       </div>
+      <PageHero className="hero-under-bar" title={titleCase(goal.data.title)} lead="How far along it is, and what moves it." />
 
       <div className="pad-x"><div className="card list-card-ruled proj-detail-hero">
         {/* C-35: on a dollar goal the ring shows the dollar measure, and the
@@ -234,7 +236,6 @@ export default function GoalDetailPage({
           : <div className={"proj-icon " + goalTone(goal.data.tags).replace("cat-fg-", "cat-bg-")}>{TARGET}</div>}
         {/* proj-detail-title, not nav-large: goal titles run long and the
             34px screen-title size wraps them badly */}
-        <div className="proj-detail-title">{titleCase(goal.data.title)}</div>
         {/* PICK 15: HEALTH IS DERIVED, NEVER TYPED. GoalData.state has said
             "on_track" since the day each goal was made and nothing has ever
             updated it. This reads the same evidence the rest of the page

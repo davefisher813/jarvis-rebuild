@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useMemo, useState } from "react";
 import { readHealthSettings } from "../health/settings";
 import type { Workout, MeasureKind } from "./types";
@@ -251,9 +252,10 @@ export default function LiftDetailScreen({
     <div className="screen ruled health-ruled wo-screen">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">{liftTitle(name)}</div>
+        <div className="nav-title" />
         <span className="nav-action"></span>
       </div>
+      <PageHero className="hero-under-bar" title={liftTitle(name)} lead="Your best, your progress and what comes next." />
 
       {sessions.length === 0 ? (
         <div className="empty-state">
@@ -276,7 +278,6 @@ export default function LiftDetailScreen({
               and the milestones in one card. Best and max agree everywhere:
               the best is prs.bestBefore, the same read the PR mark and the
               milestone row use. */}
-          <div className="pad-x"><div className="lift-title">{liftTitle(name)}</div></div>
           <div className="pad-x"><div className="card pad lift-top">
             <div className="lift-cells">
               <div className="lift-cell">

@@ -40,12 +40,13 @@ describe("BrainPage", () => {
 
   // SUPERSEDED (the remodel's finish, Alfred 2026-12-19, on Dave's walk: the inside pages were the old app repainted). The Brain's
   // icon table is plain lines in the stack's language: the one ink, no glyph tile, no tone per row, no inline size.
-  it("every destination is one plain line with no glyph and no colour; no category discs", () => {
+  it("every destination is one plain line with its kind’s small icon (D5 B, signed 22 December 2026); no category discs", () => {
     const { container } = render(<BrainPage onOpen={() => {}} categories={CATS} />);
     const lines = [...container.querySelectorAll(".core-line .core-line-title")] as HTMLElement[];
     expect(lines.length).toBe(9); // Notes joined (stage 4)
     expect(container.querySelector(".lib-ico, .lib-disc")).toBeNull();
-    expect(container.querySelector(".core-line [class*='cat-fg-']")).toBeNull();
+    expect(container.querySelectorAll(".core-line .core-line-glyph").length).toBe(9);
+    expect(container.querySelector(".core-line-title[class*='cat-fg-'], .core-line-title [class*='cat-fg-']")).toBeNull();
     expect(lines.every((n) => n.getAttribute("style") === null)).toBe(true);
   });
 

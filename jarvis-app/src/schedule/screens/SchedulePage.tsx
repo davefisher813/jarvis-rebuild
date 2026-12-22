@@ -495,7 +495,7 @@ export default function SchedulePage({
 
   return (
     <div className="screen ruled system-planner">
-      <PageHeader title={onBackToView ? "Planner" : "Schedule"} {...(onBackToView ? { back: "Schedule", onBack: onBackToView } : {})} actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : <>
+      <PageHeader title={onBackToView ? "Planner" : "Schedule"} lead="Your day, week and month, ready to rearrange." {...(onBackToView ? { back: "Schedule", onBack: onBackToView } : {})} actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : <>
         {/* Select only appears in Day mode: a month grid has no rows to tick,
             and offering it there would be a control that does nothing. */}
         {onDeleteMany && mode === "day" && dayIds.length > 0 && <BarText label="Select" onClick={() => sel.enter()} />}

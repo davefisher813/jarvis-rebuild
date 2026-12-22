@@ -68,7 +68,7 @@ export default function HealthSettingsPage({ onBack, onEnableWater, doors = [], 
   };
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Health Settings" back="Health" onBack={onBack} />
+      <LargeTitleNav title="Health Settings" lead="What Health tracks for you." back="Health" onBack={onBack} />
       <Head label="Shortcuts" />
       {/* 2026-10-04: Log Something always lists Bedtime, Meal, Check In, Session
           Effort, Discomfort and Medication, so a chip for any of them changed

@@ -87,7 +87,13 @@ direct ruling (`ruling_publish`, scope `design.d3`). Only his own direct ruling 
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 
-## The design system: F1, F2, F4, F5 and F6 are SIGNED; the rest is proposed (Dave, 2026-12-20, via Alfred)
+## The design system: F1, F2, F4, F5, F6, D3, D4 and D5 are SIGNED; the rest is proposed (Dave, 2026-12-20, via Alfred)
+
+**D3 A, D4 A, D5 B: signed by Dave in the app, 2026-12-22, direct rulings (`design.d3`, `design.d4`, `design.d5`).** Every page opens with its
+name large and one sentence (`PageHero`, `PageHeader`'s required `lead`), names sections in large plain words, and lists things as plain lines
+with a small kind icon, on the page and not in a box. They supersede the tinted header, the boxed list and the bold row name on a page. The gate is
+`laws/signedLook.test.ts`; a screen off the system is named with a reason in `core/exceptions.ts` (`SETTLED` is Dave's word, `NOT_MOVED` is debt) or
+the build fails. A new page writes its own true sentence. Design Picks is on the Schedule page as well as in System. Text below that calls D3 to D5 open is history.
 
 "Do NOT lock in HAiGEN's current design ... Enforcing it now would freeze the wrong thing." The system is designed first and Dave
 signs it: `docs/catalog/HAiGEN-DESIGN-SYSTEM.md` (every page placed, seventeen decisions: F1 to F7 the form, D3 to D12 inside a place; F7 is the agents' conversation, the Room, as a place with a toggle on the main screen, Dave 2026-12-21) and its sign-off page, the artifact

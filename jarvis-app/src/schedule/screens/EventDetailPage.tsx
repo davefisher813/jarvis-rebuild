@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import { titleCase } from "../../shared/casing";
 import type { EventItem } from "../types";
@@ -103,9 +104,10 @@ export default function EventDetailPage({
     <div className="screen ruled">
       <div className="nav-bar">
         <BackPill label={leave.label} onClick={leave.onBack} />
-        <div className="nav-title">Event</div>
+        <div className="nav-title" />
         <button className="nav-action-text" onClick={onEdit}>Edit</button>
       </div>
+      <PageHero className="hero-under-bar" title={titleCase(e.title)} lead="When it is, and what goes with it." />
 
       {/* The event itself: its own glyph in its own category colour, the
           title, and the two facts every event has. Location only when it has
@@ -116,7 +118,6 @@ export default function EventDetailPage({
                 (dark on sky in light), where a type tile is white on its hue in both themes. */}
           <div className="row-ico nav-tile-sky"><CalendarDays className="ic" /></div>
           <div className="ev-text">
-            <div className="ev-title">{titleCase(e.title)}</div>
             <div className="facts">
               <span className="fact date">{when.day}</span>
               <span className="fact date">{startT.time}{"\u00a0"}{startT.ap}</span>

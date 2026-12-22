@@ -8,9 +8,10 @@
 // chip filled; Done Today follows, each with who took it, what changed, and Undo only where the record kept what Undo needs. A tap on a
 // waiting card's words opens its full card (F5: the card carries the way to the full page). The cards come from 0082 (room_jobs).
 
+import { kindMark } from "../shared/anatomy";
 import { useEffect, useRef, useState } from "react";
 import PageHeader from "../shared/PageHeader";
-import { CoreSection } from "../core/CorePage";
+import { CoreGlyph, CoreSection } from "../core/CorePage";
 import OptionsSheet from "../shared/OptionsSheet";
 import { showToast } from "../shared/toast";
 import { COMMAND_LINES } from "../substrate/commands/errors";
@@ -88,6 +89,7 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
           <CoreSection title={JOB_WORDS.whoHead}>
             {who.map((w) => (
               <div key={w.id} className="core-line">
+                <CoreGlyph mark={kindMark("assistant")} />
                 <span className="core-line-body">
                   <span className="core-line-title">{w.name}</span>
                   <HubFacts facts={[w.state, w.at && { text: w.at, tone: "date" }]} wrap={false} />
@@ -99,7 +101,7 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
   const done = doneToday(jobs?.settled ?? [], now).map((r) => ({ r, c: doneCard(r, now) }));
   return (
     <div className="screen ruled chat-ruled hub-room">
-      <PageHeader title={ROOM_WORDS.title} back={HUB_TITLE} onBack={onBack} />
+      <PageHeader title={ROOM_WORDS.title} lead="You and your assistants, all in one conversation." back={HUB_TITLE} onBack={onBack} />
       <div className="chat-thread">
         {flags.length > 0 && (
           <div className="hub-room-day hub-jobs">

@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useEffect, useRef, useState } from "react";
 import { onPressKey } from "../../shared/pressable";
 import BackPill from "../../shared/BackPill";
@@ -320,8 +321,9 @@ export default function ScheduleUploadFlow({
         <div className="screen ruled">
           <div className="nav-bar">
             <BackPill label={backLabel} onClick={onCancel} />
-            <div className="nav-title truncate">Review the Schedule</div>
+            <div className="nav-title" />
           </div>
+          <PageHero className="hero-under-bar" title="Review the Schedule" lead="What was read from your schedule, ready to check." />
           {thumb && (
             <div className="pad-x"><div className="card list-card-ruled pad row">
               <img className="upload-thumb" src={thumb} alt="Uploaded schedule" />

@@ -77,7 +77,7 @@ describe("DemoMail vs the real Email flow: the anatomy stays one thing", () => {
     await screen.findByRole("button", { name: /^Sweep, About \d+ Min$/ });
     await screen.findByRole("tab", { name: /Waiting On/ });
 
-    expect(document.querySelector(".pagehead-title")).toHaveTextContent("Email");
+    expect(document.querySelector(".core-title")).toHaveTextContent("Email");
     // EM1 (2026-09-12): For You opens on the outcome switch; search lives
     // on the All view.
     expect(screen.queryByPlaceholderText("Search All Mail")).toBeNull();
@@ -97,7 +97,7 @@ describe("DemoMail vs the real Email flow: the anatomy stays one thing", () => {
     render(wrap(<MessagesFlow ai={noAI} configured={false} demoMail />));
     await screen.findByRole("button", { name: /^Sweep, About \d+ Min$/ });
 
-    expect(document.querySelector(".pagehead-title")).toHaveTextContent("Email");
+    expect(document.querySelector(".core-title")).toHaveTextContent("Email");
     expect(screen.queryByPlaceholderText("Search All Mail")).toBeNull();
     expect(screen.getByText("For You")).toBeInTheDocument();
     expect(screen.getByText("All")).toBeInTheDocument();

@@ -59,7 +59,7 @@ export default function SendReviewScreen({ review, offline, now, sending, failur
   const again = expired || !!refusedForGood;
   return (
     <div className="screen ruled email-review">
-      <PageHeader title={REVIEW_TITLE} back={COMPOSE_TITLE} onBack={onEdit} />
+      <PageHeader title={REVIEW_TITLE} lead="Read it once more, and nothing goes until you say so." back={COMPOSE_TITLE} onBack={onEdit} />
       <div className="pad-x">
         <div className="card email-review-card">
           <div><span className="email-badge">{NOT_SENT_YET}</span></div>

@@ -73,7 +73,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
   };
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Profile" back="Account" onBack={onBack} />
+      <LargeTitleNav title="Profile" lead="What HAiGEN calls you, and the basics it works from." back="Account" onBack={onBack} />
       <Head label="You" />
       <Card>
         <div className="row set-row" onClick={focusField}>

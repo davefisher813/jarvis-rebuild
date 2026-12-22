@@ -87,7 +87,7 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
 
   return (
     <Wrap embedded={embedded}>
-      {!embedded && <LargeTitleNav title="Backup" back="Settings" onBack={onBack} />}
+      {!embedded && <LargeTitleNav title="Backup" lead="A copy of everything you own." back="Settings" onBack={onBack} />}
       <Head label="Your Data" />
       <Card>
         {/* §AM F5 (2026-09-26): the stamp is a neutral date on a row, so it

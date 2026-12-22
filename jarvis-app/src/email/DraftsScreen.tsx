@@ -78,7 +78,7 @@ export default function DraftsScreen({ client, userId, offline, onBack, onCompos
 
   return (
     <div className="screen ruled email-drafts">
-      <PageHeader title={DRAFTS_TITLE} back={ACCOUNTS_TITLE} onBack={onBack} />
+      <PageHeader title={DRAFTS_TITLE} lead="Messages you started and have not sent." back={ACCOUNTS_TITLE} onBack={onBack} />
       {!lists && !error && <SkeletonRows rows={3} />}
       {error && (
         <div className="pad-x"><div className="card list-card-ruled">

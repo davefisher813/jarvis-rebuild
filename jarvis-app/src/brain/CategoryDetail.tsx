@@ -31,7 +31,7 @@ import { repetitionsLine } from "../tasks/automaticity";
 import { effectiveKind } from "../categories/kinds";
 import { weekReceipt, afterHoursLine, uniqueCompletions, type WeekEvent } from "../categories/receipts";
 import { categoryRecord, type RecordEntry } from "../categories/record";
-import { DayDivide } from "../shared/anatomy";
+import { DayDivide, kindMark } from "../shared/anatomy";
 import { Plus } from "../shared/icons";
 import BackPill from "../shared/BackPill";
 import { useLeaveVia } from "../shell/navOrigin";
@@ -2110,7 +2110,7 @@ export default function CategoryDetail({
             {brief.length > 0 && (
               <section className="core-sect">
                 <div className="core-secthead"><h2 className="core-h2"><span>This Week</span></h2></div>
-                <div className="core-lines">{brief.map((r) => <CoreLine key={r.id} title={r.title} facts={r.facts} />)}</div>
+                <div className="core-lines">{brief.map((r) => <CoreLine key={r.id} mark={kindMark("gym")} title={r.title} facts={r.facts} />)}</div>
               </section>
             )}
           </>

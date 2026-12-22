@@ -126,7 +126,7 @@ export default function DemoMail({ onConnect }: { onConnect?: () => void }) {
 
   return (
     <div className="screen ruled">
-      <PageHeader title="Email" headActions={<HeadAdd label="New Message" onClick={() => setComposing(true)} />} />
+      <PageHeader title="Email" lead="What came in, and who it came from." headActions={<HeadAdd label="New Message" onClick={() => setComposing(true)} />} />
       {/* EM1 (2026-09-12): the first screen opens on the view chips and the
           outcome switch. 2026-10-04: the chips select. All is the flat list
           of the inbox threads the demo has (search is not drawn); Drafts has

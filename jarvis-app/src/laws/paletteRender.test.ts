@@ -16,13 +16,15 @@ beforeAll(async () => {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.setContent(`<main class="screen ruled">
-    <div class="pagehead"><h1 class="pagehead-title">Client</h1></div>
+    <div class="pagehead"><section class="core-hero"><h1 class="core-title">Client</h1><p class="core-lead">Yours.</p></section></div>
+    <div class="sh2"><span class="t">Section</span></div>
     <div class="card"><button class="btn btn-primary">Review</button><button class="btn btn-secondary">Cancel</button></div>
     <div class="voice-bar"><button class="voice-mic">Speak</button></div>
     <div class="quietHome"><div class="approval"><button class="action main">Review</button></div><span class="who ai">HAiGEN</span></div>
     <span class="rest-bar"><span class="rest-bar-fill">Rest</span></span>
     <span class="sbs-cell is-changed">6</span>
     <div class="tab-bar"><button class="tab active">Today</button></div>
+    <div class="pad-x"><div class="card list-card-ruled" id="list"><div class="row">Line</div></div></div>
     <div class="sheet-scrim"><div class="card">Sheet</div></div>
   </main>`);
   for (const sheet of sheets) await page.addStyleTag({ content: read("src/" + sheet) });
@@ -33,7 +35,7 @@ afterAll(async () => { await browser?.close(); });
 for (const { id, name, mode, m, declarations } of variants) {
   it(name + " renders the approved roles across shared surfaces", async () => {
     const checks: Record<string, string[]> = {
-      body: [m.Canvas, m.Ink], ".pagehead-title": [m["Quiet button"]],
+      body: [m.Canvas, m.Ink], 
       ".card": [m.Card], ".sheet-scrim > .card": [m.Card], ".tab-bar": [m.Card],
       ".btn-primary": [m.Action, m["On action"]], ".btn-secondary": [m["Quiet button"], m.Ink],
       ".quietHome": [m.Canvas,m.Ink], ".approval": [m.Card], ".action.main": [m.Action,m["On action"]],
@@ -46,8 +48,9 @@ for (const { id, name, mode, m, declarations } of variants) {
       const read = (s: string) => getComputedStyle(document.querySelector(s)!);
       return {
         pairs: selectors.map(s => [read(s).backgroundColor,read(s).color]),
-        signal: read(".who.ai").color, titlePadding: read(".pagehead-title").paddingLeft,
-        titleRadius: read(".pagehead-title").borderRadius,
+        signal: read(".who.ai").color, titleInk: read(".core-title").color, heroLeft: read(".core-hero").paddingLeft,
+        sect: [read(".sh2 .t").fontSize, read(".sh2 .t").textTransform, read(".sh2 .t").fontWeight],
+        list: [read("#list").backgroundColor, read("#list").boxShadow, read("#list .row").paddingLeft],
         late: read("body").getPropertyValue("--sys-red-on-sheet").trim(),
       };
     }, {id,mode,selectors:Object.keys(checks)});
@@ -56,8 +59,12 @@ for (const { id, name, mode, m, declarations } of variants) {
       expect.soft(rendered.pairs[i]?.slice(0,values.length), selector).toEqual(values.map(rgb));
     });
     expect(rendered.signal).toBe(rgb(declarations["--hg-signal-text"] === "var(--hg-ink)" ? m.Ink : m.Signal));
-    expect(rendered.titlePadding).toBe("16px");
-    expect(rendered.titleRadius).toBe("16px");
+    // The three picks Dave signed on 22 December 2026, measured: D3 A the name on the page's own margin with no box, D4 A large plain
+    // words, D5 B a list that stands on the page. They replace pick B, the tinted header (18 December), which this law held before.
+    expect(rendered.titleInk).toBe(rgb(m.Ink));
+    expect(rendered.heroLeft).toBe("22px");
+    expect(rendered.sect).toEqual(["25px", "none", "400"]);
+    expect(rendered.list).toEqual(["rgba(0, 0, 0, 0)", "none", "0px"]);
     if (mode === "dark" && id === "glacier") expect(rendered.late).toBe("#FF958D");
   });
 }

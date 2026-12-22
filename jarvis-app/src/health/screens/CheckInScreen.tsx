@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { draftStore } from "../../shared/draftStore";
 import type { CheckInEntry, CheckInEnergy, CheckInMood } from "../types";
@@ -53,8 +54,9 @@ export default function CheckInScreen({ today, onLog, onUndo, onBack, backLabel 
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">Check In</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="Check In" lead="How you are feeling, in a tap or two." />
       <div className="pad-x"><div className="card pad">
         <div className="p3-q">How Are You Feeling?</div>
         {chips("Energy", ENERGY_WORDS, energy, setEnergy)}

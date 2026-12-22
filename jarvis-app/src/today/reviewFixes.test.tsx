@@ -142,7 +142,7 @@ describe("Focus: the page's own header, one control row, a quiet count (D3, D8)"
   it("uses the shared page header (the 20px title with its stroke), not a hand-built bar, and Close is the bar's word", () => {
     const onClose = vi.fn();
     const { container } = render(<FocusScreen {...props} onClose={onClose} />);
-    expect(container.querySelector(".pagehead-title")).toHaveTextContent("Focus");
+    expect(container.querySelector(".core-title")).toHaveTextContent("Focus");
     expect(container.querySelector(".nav-bar, .nav-large"), "no off-grid nav-large title").toBeNull();
     fireEvent.click(screen.getByText("Close"));
     expect(onClose).toHaveBeenCalled();

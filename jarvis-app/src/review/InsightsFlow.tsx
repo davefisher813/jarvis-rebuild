@@ -173,7 +173,7 @@ export default function InsightsFlow({ onBack, onOpenTask, onOpenEntity, onOpenM
     return (
       <div className={pushCls} key="d-story">
       <div className="screen ruled">
-        <PageHeader title="The Long Story" back="Insights" onBack={() => setScreen(null)} />
+        <PageHeader title="The Long Story" lead="Everything you achieved, kept by month." back="Insights" onBack={() => setScreen(null)} />
         {story.length === 0 ? (
           <div className="empty-state">
             <div className="empty-icon"><SunriseGlyph /></div>
@@ -216,7 +216,7 @@ export default function InsightsFlow({ onBack, onOpenTask, onOpenEntity, onOpenM
   return (
     <div className={pushCls} key="base">
       <div className="screen ruled">
-        <PageHeader title="Insights" back="Brain" onBack={onBack} />
+        <PageHeader title="Insights" lead="What your weeks and months are showing." back="Brain" onBack={onBack} />
 
         {/* THIS WEEK (C-64): three tiles, where the hours went, five lines,
             and the One Change. Rendered only when the week has something to

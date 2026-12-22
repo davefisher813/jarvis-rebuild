@@ -47,11 +47,14 @@ describe("Settings hub: every row wears its own type's colour, one glyph style, 
 
   // SUPERSEDED (the remodel's finish, Dave's walk Dec 19: "Settings is the old list"): no tile and no colour per row. What is kept
   // is that no row borrows a type's colour or the red: a settings line wears the one ink and the one grey.
-  it("no row wears a colour: the lines are the one ink, the facts the one grey", () => {
+  it("each line has its kind’s small icon (D5 B, signed 22 December 2026), and no words wear a colour: the one ink, the facts the one grey", () => {
     const { container } = view();
     const rows = [...container.querySelectorAll(".core-line")];
     expect(rows.length).toBe(7);
-    for (const r of rows) expect(r.querySelector("[class*='cat-fg-'], .lib-ico-brand"), norm(r.querySelector(".core-line-title"))).toBeNull();
+    for (const r of rows) {
+      expect(r.querySelectorAll(".core-line-glyph").length, norm(r.querySelector(".core-line-title"))).toBe(1);
+      expect(r.querySelector(".core-line-title[class*='cat-fg-'], .core-line-title [class*='cat-fg-'], .core-line-facts [class*='cat-fg-'], .lib-ico-brand"), norm(r.querySelector(".core-line-title"))).toBeNull();
+    }
   });
 
   it("Booking has its own calendar glyph and no destination falls back to the placeholder disc", () => {
@@ -280,11 +283,10 @@ describe("Empty states are crafted (D9): a glyph in its type's colour, a title, 
     expect(norm(container.querySelector(".empty-sub"))).toBe("A Rule Lands Here After You Correct HAiGEN Twice");
   });
 
-  it("What JARVIS Learned: the long page title steps down to fit one line, and breaks evenly if it still wraps", () => {
+  it("What JARVIS Learned: the long page name breaks evenly when it wraps", () => {
     const { container } = render(<NotesProvider userId="u-sweep-learned2"><LearnedRulesPage onBack={() => {}} /></NotesProvider>);
-    expect(container.querySelector(".pagehead-title")).toHaveClass("pagehead-title-fit");
-    expect(rule(".pagehead-title.pagehead-title-fit")).toMatch(/font-size:\s*calc\(30px/);
-    expect(rule(".pagehead-title")).toMatch(/text-wrap:\s*balance/);
+    expect(container.querySelector(".core-title")).toHaveTextContent("What HAiGEN Learned");
+    expect(readFileSync("src/styles/corePage.css", "utf8").match(/^\.core-title \{[^}]*\}/m)![0]).toMatch(/text-wrap:\s*balance/);
   });
 
 
@@ -316,7 +318,7 @@ describe("Empty states are crafted (D9): a glyph in its type's colour, a title, 
       <NotesProvider userId="u-sweep-conn2"><GoogleSessionProvider requestToken={async () => "tok"} makeApi={() => ({}) as never}><ConnectionsPage configured={false} /></GoogleSessionProvider></NotesProvider>,
     );
     expect(container.querySelector(".pagebar")).not.toBeNull();
-    expect(container.querySelector(".pagehead-title")!.textContent).toBe("Connections");
+    expect(container.querySelector(".core-title")!.textContent).toBe("Connections");
     expect(container.querySelector(".nav-bar, .nav-large"), "the page's own header is gone").toBeNull();
   });
 });

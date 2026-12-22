@@ -5,7 +5,7 @@
 .core-hero { padding: var(--s-6) var(--screen-x) var(--s-4); }
 .core-micro { font-size: 10px; letter-spacing: .17em; text-transform: uppercase; color: var(--hg-secondary); font-weight: 650; }
 .core-title { font-family: var(--f-display); font-weight: 600; letter-spacing: -.02em; font-size: 34px; line-height: 1.08;
-  margin: var(--s-2h) 0 var(--s-3); color: var(--hg-ink); }
+  margin: var(--s-2h) 0 var(--s-3); color: var(--hg-ink); text-wrap: balance; }
 .core-lead { font-size: 15px; line-height: 1.55; color: var(--hg-secondary); max-width: 350px; margin: 0; }
 .core-tools { display: flex; flex-wrap: wrap; gap: var(--s-4); margin-top: var(--s-2); }
 .core-sect { margin-top: var(--s-6); padding: 0 var(--screen-x); }
@@ -38,21 +38,35 @@ button.core-line { cursor: pointer; }
 .core-bars { padding-top: var(--s-3); }
 .core-views { margin-top: 0; }
 .core-door.core-door-on { color: var(--hg-ink); text-decoration: none; font-weight: 600; }
-/* The area pages' own sections in the stack's form (brain/CategoryDetail.tsx: Projects, Coming Up, Up Next, This Week, Notes, on
-   every area and on Health; and Money's Accounts, Bills, Receipts and the rest, money/MoneyFlow.tsx; and the Brain's Shaping HAiGEN Now and
-   Needs You, brain/BrainTop.tsx, Alfred's walk of 19 Dec: "Brain still groups its top items in two white boxes"). The head is the stack's 25px display head with no caps and no dotted rule, its action the stack's
-   quiet underlined door, its count the one grey; the rows sit on the page, not in a box. Prefixed as haigen-kit.css's own rules
-   are, since that sheet is imported last and its :is() list takes its most specific argument. */
-html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled, .brain-ruled) .sh2 { margin: var(--s-6) var(--screen-x) var(--s-1); padding: 0; align-items: center; gap: var(--s-2); }
-html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled, .brain-ruled) .sh2::after { content: none; }
-html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled, .brain-ruled) .sh2 .t { font-family: var(--f-display); font-size: 25px; font-weight: 400; letter-spacing: -.02em;
+/* THE SECTION HEAD, EVERY PAGE (D4 A, Large Words, signed by Dave in the app 22 December 2026: "A section is named in large plain words").
+   Large plain words with no caps and no dotted rule, the count in the one grey, the action the stack's quiet underlined door. A head
+   inside a card or a sheet is a label, not a section, and keeps its own size. Prefixed as haigen-kit.css's own rules are, since that
+   sheet is imported last. */
+html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) { margin: var(--s-6) var(--screen-x) var(--s-1); padding: 0; align-items: center; gap: var(--s-2); }
+html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2)::after { content: none; }
+html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .t { font-family: var(--f-display); font-size: calc(25px * var(--type-scale)); font-weight: 400; letter-spacing: -.02em;
   text-transform: none; color: var(--hg-ink); }
-html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled, .brain-ruled) .sh2 .n { order: 1; color: var(--hg-secondary); font-size: 12px; letter-spacing: 0; }
-html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled, .brain-ruled) .sh2 .see-all,
-html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled, .brain-ruled) .sh2 .see-all.pill-action { order: 2; margin: 0 0 0 auto; padding: 0; min-height: 44px; background: none; box-shadow: none;
+html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .n { order: 1; color: var(--hg-secondary); font-size: 12px; letter-spacing: 0; }
+html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .see-all, html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .see-all.pill-action:not(.pill-danger, .pill-armed) { order: 2; margin: 0 0 0 auto; padding: 0; min-height: 44px; background: none; box-shadow: none;
   filter: none; color: var(--hg-secondary); font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; text-decoration: underline;
   text-underline-offset: 3px; }
+html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .sec-left { margin-left: auto; gap: var(--s-4); }
+html[data-theme][data-palette] .screen .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .sec-left .see-all { margin-left: 0; }
+/* THE LINE (D5 B, Line With a Small Icon: "a plain line with a small icon for what kind of thing it is"). A list stands on the page, not
+   in a box: its rows keep their hairlines and start on the page's own margin. The frozen TV guide keeps its card (core/exceptions.ts). */
+html[data-theme][data-palette] .screen.ruled .pad-x .card.list-card-ruled:not(:has(.sched-ticker), .sheet-scrim *) { background: none; box-shadow: none; border-radius: 0; }
 html[data-theme][data-palette] .screen.ruled:is(.area-ruled, .health-ruled, .money-ruled, .brain-ruled) > .pad-x .card { background: none; box-shadow: none; border-radius: 0; }
+/* ITS ROWS STAND ON THE PAGE'S MARGIN, under the head that names them, in the line's own plain weight (the picture he signed). */
+.screen.ruled .pad-x .card.list-card-ruled:not(:has(.sched-ticker), .sheet-scrim *) { --w-name: var(--w-regular); padding-left: 0; padding-right: 0; }
+.screen.ruled .pad-x .card.list-card-ruled:not(:has(.sched-ticker), .sheet-scrim *) :is(.row, .task-row, .rem-row, .sched-row, .receipt-line, .money-hero, .palette-strip) { padding-left: 0; padding-right: 0; }
+/* The turned chevron and a dropdown's arrow paint past their own boxes, so the edge leaves them room. */
+.screen.ruled .pad-x .card.list-card-ruled:not(:has(.sched-ticker), .sheet-scrim *) .chev { margin-right: var(--s-1); }
+.screen.ruled .pad-x .card.list-card-ruled:not(:has(.sched-ticker), .sheet-scrim *) .dd-value { margin-right: var(--s-2); }
+/* A row that has slid is opaque over its actions, in the page's own ground now that no card is under it. */
+.screen.ruled .pad-x .card.list-card-ruled:not(:has(.sched-ticker), .sheet-scrim *) [style*="translateX"]:not([style*="translateX(0px)"]) { background-color: var(--bg); }
+.core-namerow { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.core-namerow > .core-title { min-width: 0; overflow-wrap: anywhere; }
+.core-namerow > .pagehead-acts { flex: none; display: flex; align-items: center; gap: var(--s-2); }
 .core-head-doors { margin-top: 0; gap: var(--s-3); }
 /* Home's Briefing groups are the stack's lines, not cards (Alfred's walk, 19 Dec: "Home's Briefing still uses white cards"). The
    group's caps word stays its head; the lines keep their hairlines. Prefixed past haigen-kit.css, which draws the card. */
@@ -89,3 +103,8 @@ html[data-theme][data-palette] .quietHome .hg-group { margin-block: var(--s-3) 0
 .pk-own { width: 100%; font-family: inherit; }
 .pk-sign { margin-top: var(--s-6); display: grid; gap: var(--s-2); }
 .pk-words { white-space: pre-line; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+/* System holds two folded pages: each is named in the small kicker over its own sections, so no large head stands empty over another. */
+.sys-group { margin: var(--s-6) var(--screen-x) calc(-1 * var(--s-4)); }
+/* Under a pushed screen's own bar the hero needs no room for the notch: the bar holds it. */
+.core-hero.hero-under-bar { padding: var(--s-3) var(--screen-x) var(--s-4); }
+.core-hero.hero-under-bar + .pad-x, .pagehead + .pad-x { margin-top: var(--s-3); }

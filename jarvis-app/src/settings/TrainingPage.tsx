@@ -176,7 +176,7 @@ export function SuggestionSettings() {
 export default function TrainingPage({ onBack }: { onBack: () => void }) {
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Training" back="Settings" onBack={onBack} />
+      <LargeTitleNav title="Training" lead="How your workouts are planned and logged." back="Settings" onBack={onBack} />
       <Head label="In the Gym" />
       <RackSettings withShowLast />
       <SuggestionSettings />

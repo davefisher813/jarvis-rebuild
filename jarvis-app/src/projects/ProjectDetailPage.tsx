@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as RKeyboardEvent } from "react";
 import RuledSwipe from "../shared/RuledSwipe";
 import RowCtxAction from "../shared/RowCtxAction";
@@ -195,10 +196,10 @@ export default function ProjectDetailPage({
 
   return (
     <div className="screen ruled proj-ruled">
-      <div className="nav-bar"><BackPill label={leave.label} onClick={leave.onBack} /><div className="nav-title">Project</div><button className="nav-action-text" onClick={onEdit}>Edit</button></div>
+      <div className="nav-bar"><BackPill label={leave.label} onClick={leave.onBack} /><div className="nav-title" /><button className="nav-action-text" onClick={onEdit}>Edit</button></div>
+      <PageHero className="hero-under-bar" title={titleCase(data.title)} lead="What is done, what is next, and what it belongs to." />
       <div className="pad-x"><div className="card list-card-ruled proj-detail-hero">
         <div className={"proj-icon cat-bg-" + (hasCat ? catColor(data.category!) : "graphite")}>{initialOf(tag || data.title)}</div>
-        <div className="proj-detail-title">{titleCase(data.title)}</div>
         <span className={"lm-qual lm-" + m.cls}>{m.label}</span>
         {/* Progress is the one number a project owes you, and it was nowhere
             on this page. A count, not a percentage: "5 of 9" is a fact you

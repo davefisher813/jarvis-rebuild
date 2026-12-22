@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import { useRef, useState, type ReactNode } from "react";
 import type { LinkedItem } from "../../notes/types";
 import { PAGE_TABS, type PageTab, type PageSection, type PageRow, whenWords, dateWord as dateWordFor, describeRepeat, repeatRuleOf, scheduleKindOf } from "../reminders";
@@ -380,9 +381,9 @@ export default function RemindersPage({
   return (
     <div className="screen ruled rem-page">
       {chrome.segments
-        ? <PageHeader title="Life" headActions={opts}>{header}</PageHeader>
+        ? <PageHeader title="Life" lead="What HAiGEN will nudge you about." headActions={opts}>{header}</PageHeader>
         : <PageHeader title="Reminders" back={chrome.back} onBack={chrome.onBack} headActions={opts}
-            hero={<div className="rem-hero"><div className="eyebrow">{dateWord}</div><div className="pagehead-title">Reminders</div></div>}>{header}</PageHeader>}
+            hero={<PageHero kicker={dateWord} title="Reminders" lead="What HAiGEN will nudge you about, and when." />}>{header}</PageHeader>}
 
       {shownSections.length === 0 && loadFailed && <LoadFailed what="Your Reminders" onRetry={() => onRetryLoad?.()} />}
       {shownSections.length === 0 && !loadFailed && (

@@ -112,7 +112,7 @@ export default function BrainPage({
       />
       {/* The remodel's finish (Dave's walk, Dec 19): the old icon table is plain lines under one quiet head, as the stack draws. */}
       <CoreSection title={bands > 0 ? "Explore" : "Inside"}>
-        {NAV_ROWS.map((r) => <CoreLine key={r.key} title={r.name} facts={[r.status]} onOpen={() => onOpen(r.key, r.name)} />)}
+        {NAV_ROWS.map((r) => <CoreLine key={r.key} mark={{ hue: r.color.slice("cat-fg-".length), glyph: r.icon }} title={r.name} facts={[r.status]} onOpen={() => onOpen(r.key, r.name)} />)}
       </CoreSection>
       <div className="screen-foot" />
     </div>

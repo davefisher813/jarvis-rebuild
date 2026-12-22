@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useRef, useState, Suspense, useMemo } from "react";
 import { lazyWithRecovery } from "../shell/chunkRecovery";
 import PageHeader from "../shared/PageHeader";
@@ -3408,8 +3409,9 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
       <div className={"screen ruled " + pushCls} key="ledger">
         <div className="nav-bar">
           <BackPill label="Email" onClick={() => { setLedger(null); setView("list"); }} />
-          <span className="nav-title">Still Open</span>
+          <span className="nav-title" />
         </div>
+        <PageHero className="hero-under-bar" title="Still Open" lead="What you promised, and what you are waiting on." />
         {l.total === 0 ? (
           <div className="pad-x"><div className="card list-card-ruled"><div className="empty-state empty-compact">
             {/* Calm, not an apology. An empty ledger is the good outcome. */}
@@ -3457,9 +3459,10 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
       <div className={"screen ruled " + pushCls} key="purge">
         <div className="nav-bar">
           <BackPill label="Email" onClick={() => { scanCtl.current?.abort(); setPurgePicks(null); setView("list"); }} />
-          <span className="nav-title">Clean Out</span>
+          <span className="nav-title" />
           <button className="nav-action" onClick={() => setPurgePicks(new Set())}>None</button>
         </div>
+        <PageHero className="hero-under-bar" title="Clean Out" lead="Pick the senders to clear, all at once." />
         {checking ? (
           /* PARTIAL NEVER SPEAKS FOR THE ACCOUNT (2026-09-29). Until the walk
              has reached the end of the cursor there is no sender list, only
@@ -3571,7 +3574,8 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
     return (
       <div className={"screen ruled " + pushCls} key="rules">
         <div className="nav-bar"><BackPill label="Email" onClick={() => setView("list")} />
-          <span className="nav-title">Standing Rules</span><span className="nav-action"></span></div>
+          <span className="nav-title" /><span className="nav-action"></span></div>
+        <PageHero className="hero-under-bar" title="Standing Rules" lead="What HAiGEN does with mail before you see it." />
         {/* §AK R1: a section with nothing in it shows nothing. The
             "Nothing filed yet." row was a placeholder that stated nothing. */}
         {filed.length > 0 && (<>
@@ -3756,7 +3760,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
     const vipRows = rows.filter((r) => r.unread && isVip(r.fromEmail, vips)).slice(0, 3);
     return (
       <div className="screen ruled">
-        <PageHeader title="Email" />
+        <PageHeader title="Email" lead="What came in, and who it came from." />
         {/* 1B: THE DOOR. It used to be a card in a stack of cards, which is
             the wrong shape for the idea: a curtain that looks like one more
             row is a curtain you scroll past. Sealed means the screen is the
@@ -3853,7 +3857,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
     }
     return (
       <div className={"screen ruled " + pushCls} key="connect">
-        <PageHeader title="Email" />
+        <PageHeader title="Email" lead="What came in, and who it came from." />
         {/* Catalog V3.1: the empty state carries its action. Directions to a
             button somewhere else are illegal; the button is here. */}
         <div className="pad-x"><div className="card list-card-ruled"><div className="empty-state">
@@ -4784,7 +4788,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
     <div className={"screen ruled " + pushCls} key="list">
       {/* THE COMPOSE DOOR IS THE HEAD'S ONE CAPSULE, NOT A 32px CIRCLE IN THE BAR (Dave 2026-10-05): the same HeadAdd every
           Life page and Notes draw, beside the large title where their options control sits. Its accessible name stays "New Message". */}
-      <PageHeader title="Email" headActions={<HeadAdd label="New Message" onClick={startCompose} />} />
+      <PageHeader title="Email" lead="What came in, and who it came from." headActions={<HeadAdd label="New Message" onClick={startCompose} />} />
       {/* The hold(s). It is the whole point of undo-send that this is loud,
           reachable, and honest about what is happening: a held or scheduled
           message has NOT gone yet, and Undo puts him back in the composer

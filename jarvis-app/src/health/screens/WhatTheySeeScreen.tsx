@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import type { ConsentGrant, LightsOutEntry, AteBeforeEntry, TookItEntry, CallItEntry, PointAtItEntry } from "../types";
 import { HEALTH_CATEGORIES, HEALTH_CATEGORY_LABEL, sharedView } from "../shareLine";
 import { ateBeforeMarks, tookItTimeline, callItHistory } from "../timelines";
@@ -42,13 +43,9 @@ export default function WhatTheySeeScreen({
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">What They See</div>
+        <div className="nav-title" />
       </div>
-
-      <div className="pad-x"><div className="card pad">
-        <div className="p3-q">Your Parent's Whole View</div>
-        <div className="bp-sub">This is the exact screen they get. Nothing hidden from you, nothing extra for them.</div>
-      </div></div>
+      <PageHero className="hero-under-bar" title="What They See" lead="This is the exact screen your parent gets, with nothing hidden from you." />
 
       {grantedCats.length === 0 ? (
         <div className="empty-state">

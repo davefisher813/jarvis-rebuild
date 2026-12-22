@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { AIService } from "../ai/AIService";
@@ -86,8 +87,9 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
         <div className="screen ruled health-ruled">
           <div className="nav-bar">
             <BackPill label="Upload a Program" onClick={() => setDraft(null)} />
-            <div className="nav-title truncate">{draft.name}</div>
+            <div className="nav-title" />
           </div>
+          <PageHero className="hero-under-bar" title={draft.name} lead="What was read from your program, ready to check." />
           {/* Derived and conditional: this line changes what the user does
               (check before saving), so the NUDGE earns its place -- but it
               names the job, not the gesture (Dave 2026-08-22: no directions

@@ -325,12 +325,12 @@ describe("LiftDetailScreen: the board's order and colours", () => {
     const { container } = render(<LiftDetailScreen {...base} name="Lat Pull Down" workouts={ws} />);
     const html = container.innerHTML;
     const at = (needle: string) => { const i = html.indexOf(needle); expect(i, needle).toBeGreaterThan(-1); return i; };
-    expect(at('class="lift-title"')).toBeLessThan(at('class="card pad lift-top"'));
+    expect(at('class="core-title"')).toBeLessThan(at('class="card pad lift-top"'));
     expect(at('class="card pad lift-top"')).toBeLessThan(at(">Progress<"));
     expect(at(">Progress<")).toBeLessThan(at(">Weekly Work<"));
     expect(at(">Weekly Work<")).toBeLessThan(at('class="card list-card-ruled lift-goals"'));
     // Dave's own name, cased, never renamed.
-    expect(screen.getByText("Lat Pull Down", { selector: ".lift-title" })).toBeInTheDocument();
+    expect(screen.getByText("Lat Pull Down", { selector: ".core-title" })).toBeInTheDocument();
     // Best equals the milestone's figure: one read (prs.bestBefore) on both.
     expect(screen.getByText("360 Lb × 3", { selector: ".lift-big-best" })).toBeInTheDocument();
     expect(screen.getByText("360 Lb × 3", { selector: ".lift-goals .fact" })).toBeInTheDocument();

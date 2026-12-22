@@ -112,11 +112,6 @@ describe("What JARVIS Learned: the same empty screen as Connections and Email Se
     expect(box.previousElementSibling!.classList.contains("sh2"), "right under its head").toBe(true);
   });
 
-  it("the shrunk title keeps the standard title's line box so its rule sits where every other page's does", () => {
-    const body = rule("ruled.css", ".pagehead-title.pagehead-title-fit");
-    expect(body).toMatch(/font-size:\s*calc\(30px/);
-    expect(body).toMatch(/line-height:\s*calc\(44\.2px/);
-  });
 });
 
 describe("Empty states lead with their title", () => {

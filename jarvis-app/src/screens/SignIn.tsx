@@ -1,3 +1,4 @@
+import { PageHero } from "../core/CorePage";
 import { useEffect, useState } from "react";
 import tile from "../shared/haigen-tile.png";
 import { Mail } from "../shared/icons";
@@ -126,8 +127,9 @@ export default function SignIn() {
       <div className="screen signin">
         <div className="nav-bar">
           <BackPill label="Welcome" onClick={() => { setView("choose"); setError(""); }} />
-          <div className="nav-title">{mode === "signup" ? "Create Account" : "Sign In"}</div>
+          <div className="nav-title" />
         </div>
+        <PageHero className="hero-under-bar" title={mode === "signup" ? "Create Account" : "Sign In"} lead="Your email is all it takes." />
         <div className="pad-x sheet-form">
           <div className="field">
             <div className="input-label">Email</div>

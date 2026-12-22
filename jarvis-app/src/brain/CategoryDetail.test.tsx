@@ -435,7 +435,7 @@ describe("CategoryDetail health loggers (S5-Q29)", () => {
     await waitFor(() => expect(screen.getByText(LOG_HEAD)).toBeInTheDocument());
     fireEvent.click(screen.getByText("Log Something"));
     fireEvent.click(screen.getByText("Bedtime"));
-    await waitFor(() => expect(screen.getByText("One Tap, One Time")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("One tap marks the night's end, and nothing is scored or compared.")).toBeInTheDocument());
     // Inside the screen the verb is the point: the button is what you press
     // when the night is over.
     fireEvent.click(screen.getByText("Lights Out", { selector: "button" }));
@@ -877,7 +877,7 @@ describe("CategoryDetail health page: Push C", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Health" }));
     fireEvent.click(screen.getByText("Log Something"));
     fireEvent.click(screen.getByText("Bedtime"));
-    await waitFor(() => expect(screen.getByText("One Tap, One Time")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("One tap marks the night's end, and nothing is scored or compared.")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Lights Out", { selector: "button" }));
     await waitFor(() => expect(screen.getByText("Good night.")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Done"));

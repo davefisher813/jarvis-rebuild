@@ -149,7 +149,7 @@ export default function ContextPreview({ client, connection, projectId, projectT
   const over = preview?.omitted_counts.over_limit ?? 0;
   return (
     <div className="screen ruled hub">
-      <PageHeader title="Shared Context" back={connection?.display_name ?? "AI Hub"} onBack={onBack} />
+      <PageHeader title="Shared Context" lead="Exactly what would be shared, before anything is." back={connection?.display_name ?? "AI Hub"} onBack={onBack} />
       <Foot>{CANCEL_SHARES_NOTHING}</Foot>
 
       <div className="sh2 sh2-quiet"><span className="t">What Would Be Shared</span></div>

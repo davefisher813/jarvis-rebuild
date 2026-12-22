@@ -24,7 +24,7 @@ export default function HeldSendScreen({ held, subject, from, recipients, onUndo
     : [{ text: NOT_SENT_YET, tone: "warn" as const }, ...(held.phase === "held" ? [{ text: `${held.seconds}s`, strong: true }] : label ? [{ text: label }] : [])];
   return (
     <div className="screen ruled email-outcome">
-      <PageHeader title={HELD_TITLE} back={EMAIL_TITLE} onBack={onBack} />
+      <PageHeader title={HELD_TITLE} lead="There is still time to change your mind." back={EMAIL_TITLE} onBack={onBack} />
       <div className="pad-x"><div className="card email-review-card">
         <div className="email-card-value">{subject.trim() || NO_SUBJECT}</div>
         <dl className="email-review-facts">

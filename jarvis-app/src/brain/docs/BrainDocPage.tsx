@@ -202,6 +202,7 @@ export default function BrainDocPage({ topic, onBack }: { topic: string; onBack:
     <div className="screen ruled">
       <PageHeader
         title={meta?.title ?? "Note"}
+        lead="Kept in your own words, and read when it matters."
         back="Brain"
         onBack={onBack}
       />

@@ -1,3 +1,4 @@
+import { PageHero } from "../../core/CorePage";
 import type { MedWindowDay, MedWindowMarkKind } from "../medWindow";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import { clockOf } from "../meds";
@@ -29,8 +30,9 @@ export default function MedWindowScreen({ days, hasFood = true, onOpenDoctorRepo
     <div className="screen ruled health-ruled">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
-        <div className="nav-title">The Med Window</div>
+        <div className="nav-title" />
       </div>
+      <PageHero className="hero-under-bar" title="The Med Window" lead="What you logged around each dose, side by side." />
 
       <div className="pad-x"><div className="card pad">
         <div className="p3-q">{hasFood ? "Four Facts a Day" : "Three Facts a Day"}</div>

@@ -9,12 +9,13 @@ import { EdgeMark, EdgeLabel } from "./picks";
 // a workout) stay one tap in, where the hands are. Palette roles only (styles/corePage.css), so all four palettes and both modes.
 
 // THE LOOKS ON THE TABLE (Build Two, Alfred's ruling of 22 December 2026: the catalog lives in the app, "the options can be the real
-// parts running on his real phone"). D3 the page head, D4 the section head and D5 the line are open until Dave signs them, so these three
-// parts can draw every option of each. Nothing outside the Design Picks page provides a look: absent, every page draws what it always has.
+// parts running on his real phone"). These three parts can draw every
+// option of D3, D4 and D5. Dave signed all three in the app on 22 December 2026: D3 A, Large Name and a Sentence; D4 A, Large Words;
+// D5 B, Line With a Small Icon. LOOK_NOW is those picks, and only the Design Picks page provides any other look.
 export interface CoreLook { head: "A" | "B" | "C"; sect: "A" | "B"; line: "A" | "B" | "C" }
-export const LOOK_NOW: CoreLook = { head: "A", sect: "A", line: "A" };
+export const LOOK_NOW: CoreLook = { head: "A", sect: "A", line: "B" };
 export const CoreLookContext = createContext<CoreLook>(LOOK_NOW);
-/** What kind of thing a line is, for the options that draw it: its type's hue (cat-*) and its glyph. Unused while the line is plain. */
+/** What kind of thing a line is: its type's hue (cat-*) and its glyph (D5 B). */
 export interface CoreMark { hue: string; glyph: ReactNode }
 
 export function CorePage({ kicker, title, lead, tools, children, className }: {
@@ -40,15 +41,31 @@ export function CorePage({ kicker, title, lead, tools, children, className }: {
   );
   return (
     <div className={"screen core-page" + (className ? " " + className : "")}>
-      <section className="core-hero">
-        {kicker && <div className="core-micro">{kicker}</div>}
-        <h1 className="core-title">{title}</h1>
-        {lead && <p className="core-lead">{lead}</p>}
-        {tools && <div className="core-tools">{tools}</div>}
-      </section>
+      <PageHero title={title} lead={lead}{...(kicker ? { kicker } : {})}>{tools && <div className="core-tools">{tools}</div>}</PageHero>
       {children}
       <div className="screen-foot" />
     </div>
+  );
+}
+
+/** HOW EVERY PAGE OPENS (D3 A, signed 22 December 2026): its name large and one sentence about what matters there. The page header
+ *  (shared/PageHeader.tsx) and every pushed screen under a nav-bar draw this same part. */
+export function PageHero({ kicker, title, lead, acts, children, className = "" }: {
+  kicker?: string; title: ReactNode;
+  /** The one sentence. Required, so no page opens without deciding it. */
+  lead: ReactNode;
+  /** The page's own controls, beside its name (Options, Add). */
+  acts?: ReactNode; children?: ReactNode; className?: string;
+}) {
+  return (
+    <section className={"core-hero" + (className ? " " + className : "")}>
+      {kicker && <div className="core-micro">{kicker}</div>}
+      {acts
+        ? <div className="core-namerow"><h1 className="core-title">{title}</h1><div className="pagehead-acts">{acts}</div></div>
+        : <h1 className="core-title">{title}</h1>}
+      {lead && <p className="core-lead">{lead}</p>}
+      {children}
+    </section>
   );
 }
 
@@ -65,6 +82,11 @@ export function CoreSection({ title, area, action, children }: { title: string; 
   );
 }
 
+/** The line's small icon, on its own for a line whose facts need more than words (the Room's Who Is Here). */
+export function CoreGlyph({ mark }: { mark: CoreMark }) {
+  return <span className={"core-line-glyph cat-fg-" + mark.hue} aria-hidden="true">{mark.glyph}</span>;
+}
+
 /** One line: its words, the facts under them in the one grey, a time or a word on the left when it has one. A line with nowhere to
  *  go is text, never a dead button. */
 export function CoreLine({ title, facts, lead, tone, onOpen, label, area, mark }: {
@@ -76,12 +98,13 @@ export function CoreLine({ title, facts, lead, tone, onOpen, label, area, mark }
   tone?: "late" | "due" | "good";
   onOpen?: () => void;
   label?: string;
-  mark?: CoreMark;
+  /** Every line says its kind (D5 B, signed). null only for a line that is no thing at all: a state said in words ("Loading"). */
+  mark: CoreMark | null;
 }) {
   const { line } = useContext(CoreLookContext);
   const shown = (facts ?? []).filter((f): f is string => !!f);
   const body = <>
-    {mark && line === "B" && <span className={"core-line-glyph cat-fg-" + mark.hue} aria-hidden="true">{mark.glyph}</span>}
+    {mark && line === "B" && <CoreGlyph mark={mark} />}
     {mark && line === "C" && <span className={"row-ico nav-tile-" + mark.hue} aria-hidden="true">{mark.glyph}</span>}
     {lead && <span className="core-line-lead">{lead}</span>}
     {area !== undefined && <EdgeMark category={area} />}

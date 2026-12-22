@@ -1,3 +1,4 @@
+import { kindMark } from "../shared/anatomy";
 import { useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Program, Workout } from "../gym/types";
@@ -184,7 +185,7 @@ export default function HealthBody({
         action={!live && (onSameAsLastTime || onLogPast) ? <CoreDoor onClick={() => setQuickOpen(true)}>Quick Log</CoreDoor> : undefined}>
         {live ? (
           <>
-            <CoreLine title={workoutTitle(live.dayName)} onOpen={onResume ?? onOpenGym}
+            <CoreLine mark={kindMark("gym")} title={workoutTitle(live.dayName)} onOpen={onResume ?? onOpenGym}
               facts={[live.nextExercise && `Next: ${live.nextExercise}`, lineCase(`${live.logged} logged`)]} />
             <div className="h-hero-cta core-act">
               <button type="button" className="btn btn-primary btn-launch btn-lg btn-block" onClick={onResume ?? onOpenGym}>Resume Workout</button>
@@ -196,10 +197,10 @@ export default function HealthBody({
       {/* THIS WEEK: the last seven days in words, each line opening the records behind it, then the seven days as bars (a trained
           day's bar in the done green, a rest day's low), each bar opening that day. */}
       <CoreSection title="This Week" action={<span className="core-sect-note">{range}</span>}>
-        <CoreLine title={lineCase(`${overview.workouts} ${overview.workouts === 1 ? "workout" : "workouts"}`)} label={`${overview.workouts} workouts, open the workouts`}
+        <CoreLine mark={kindMark("gym")} title={lineCase(`${overview.workouts} ${overview.workouts === 1 ? "workout" : "workouts"}`)} label={`${overview.workouts} workouts, open the workouts`}
           onOpen={() => onOpenRecords({ kind: "workouts" })} />
-        <CoreLine title={lineCase(`${overview.workingSets} working ${overview.workingSets === 1 ? "set" : "sets"}`)} onOpen={() => onOpenRecords({ kind: "sets" })} />
-        <CoreLine title={trainMin} facts={["Training Time"]} onOpen={() => onOpenRecords({ kind: "workouts" })} />
+        <CoreLine mark={kindMark("gym")} title={lineCase(`${overview.workingSets} working ${overview.workingSets === 1 ? "set" : "sets"}`)} onOpen={() => onOpenRecords({ kind: "sets" })} />
+        <CoreLine mark={kindMark("gym")} title={trainMin} facts={["Training Time"]} onOpen={() => onOpenRecords({ kind: "workouts" })} />
         <div className="h-bars core-bars" role="group" aria-label="Workouts by day">
           {overview.days.map((d) => (
             <button type="button" key={d.date} className={"h-bar" + (d.workouts > 0 ? " on" : "") + (d.date === today ? " today" : "")}
@@ -216,10 +217,10 @@ export default function HealthBody({
           The exercise count is the Exercises page's own default view (gym/libraryView.shownLibraryCount). */}
       {(onOpenExercises || onOpenHistory || onOpenSettings) && (
         <CoreSection title="Your Training">
-          <CoreLine title="Program" facts={[lineCase(`${days.length} ${days.length === 1 ? "day" : "days"}`)]} onOpen={onOpenGym} />
-          {onOpenHistory && <CoreLine title="History" facts={[lineCase(`${workouts.length} ${workouts.length === 1 ? "workout" : "workouts"}`)]} onOpen={onOpenHistory} />}
-          {onOpenExercises && <CoreLine title="Exercises" facts={[String(exerciseCount)]} onOpen={onOpenExercises} />}
-          {onOpenSettings && <CoreLine title="Customize" onOpen={onOpenSettings} />}
+          <CoreLine mark={kindMark("gym")} title="Program" facts={[lineCase(`${days.length} ${days.length === 1 ? "day" : "days"}`)]} onOpen={onOpenGym} />
+          {onOpenHistory && <CoreLine mark={kindMark("gym")} title="History" facts={[lineCase(`${workouts.length} ${workouts.length === 1 ? "workout" : "workouts"}`)]} onOpen={onOpenHistory} />}
+          {onOpenExercises && <CoreLine mark={kindMark("gym")} title="Exercises" facts={[String(exerciseCount)]} onOpen={onOpenExercises} />}
+          {onOpenSettings && <CoreLine mark={kindMark("gym")} title="Customize" onOpen={onOpenSettings} />}
         </CoreSection>
       )}
 
@@ -230,7 +231,7 @@ export default function HealthBody({
             const n = w.data.exercises.filter((e) => !e.skipped && e.sets.some((x) => !x.skipped)).length;
             const d = durationOf(w.data);
             return (
-              <CoreLine key={w.id} title={workoutTitle(w.data.dayName)} onOpen={() => onOpenWorkout(w.id)}
+              <CoreLine key={w.id} mark={kindMark("gym")} title={workoutTitle(w.data.dayName)} onOpen={() => onOpenWorkout(w.id)}
                 facts={[monthDay(w.data.date), n > 0 && lineCase(`${n} ${n === 1 ? "exercise" : "exercises"}`), !d.flagged && spanLabel(d.activeMin)]} />
             );
           })}
@@ -240,9 +241,9 @@ export default function HealthBody({
       {/* YOUR PROGRESS: up to three findings, each a door to its records. Log Something is the section's own action, on its head. */}
       <CoreSection title="Your Progress" action={<CoreDoor onClick={() => setLogOpen(true)}>Log Something</CoreDoor>}>
         {findings.length === 0
-          ? <CoreLine title="Nothing to Read Yet" facts={["A Workout or a Night of Sleep Starts It"]} />
+          ? <CoreLine mark={null} title="Nothing to Read Yet" facts={["A Workout or a Night of Sleep Starts It"]} />
           : findings.map((f) => (
-            <CoreLine key={f.id} title={f.title} tone={f.hue === "lime" ? "good" : undefined} onOpen={() => onOpenFinding(f)}
+            <CoreLine key={f.id} mark={kindMark("insight")} title={f.title} tone={f.hue === "lime" ? "good" : undefined} onOpen={() => onOpenFinding(f)}
               facts={[f.value, ...f.context]} />
           ))}
       </CoreSection>
