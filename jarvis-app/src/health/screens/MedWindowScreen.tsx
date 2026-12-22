@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import type { MedWindowDay, MedWindowMarkKind } from "../medWindow";
 import { weekdayShortDate } from "../../shared/dateFormat";
@@ -56,6 +57,7 @@ export default function MedWindowScreen({ days, hasFood = true, onOpenDoctorRepo
             <div className="pad-x"><div className="card list-card-ruled">
               {day.marks.map((m, i) => (
                 <div className="row" key={i}>
+                  <KindGlyph kind="health" />
                   <div className="row-grow">
                     <div className="conn-name">{MARK_LABEL[m.kind]}</div>
                     {/* The time is a neutral time, small caps (§AM F5), and

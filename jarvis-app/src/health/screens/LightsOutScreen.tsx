@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import type { LightsOutEntry } from "../types";
@@ -92,6 +93,7 @@ export default function LightsOutScreen({ last, onLog, onEditTime, onLogSleep, r
           <div className="pad-x"><div className="card list-card-ruled">
             {/* Row tap (Dave 2026-09-15): the last night's row opens Edit Time. */}
             <div className="row" {...(canEdit && !editing ? pressable(beginEdit) : {})}>
+              <KindGlyph kind="health" />
               <div className="row-grow">
                 <div className="conn-name">{weekdayShortDateFromMs(last.data.at)}</div>
                 {/* A bedtime is a neutral time, small caps (§AM F5). Violet
@@ -147,6 +149,7 @@ export default function LightsOutScreen({ last, onLog, onEditTime, onLogSleep, r
               <div className="pad-x"><div className="card list-card-ruled">
                 {recentSleep.map((r) => (
                   <div className="row" key={r.date}>
+                    <KindGlyph kind="health" />
                     <div className="row-grow">
                       <div className="conn-name">{shortDate(r.date)}</div>
                       <div className="facts"><span className="fact"><b>{hoursLabel(r.hours)}</b></span></div>

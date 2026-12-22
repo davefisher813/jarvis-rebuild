@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { sameLocalDay, clockOf, type DoseRow } from "../meds";
 import { shortDateFromMs } from "../../shared/dateFormat";
 import { useState } from "react";
@@ -31,6 +32,7 @@ export default function DoseTimeline({ doses, now = Date.now(), limit = 14, onUn
             <RowShell key={d.id} verb={undoable ? { label: "Undo", run: () => onUndo!(d) } : undefined}>
               {/* A tap opens what the row holds: a receipt shown whole, and Undo when it can be undone. */}
               <div className="row" role="button" tabIndex={0} onClick={() => { if (undoable) setOpen(d); }} onKeyDown={(e) => { if (undoable && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(d); } }}>
+                <KindGlyph kind="health" />
                 <div className="row-grow">
                   <div className="conn-name">{d.name}</div>
                   <div className="facts">

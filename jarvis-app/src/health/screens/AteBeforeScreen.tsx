@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { ateBeforeCountLine, type AteBeforeMark } from "../timelines";
 import { pressable } from "../../shared/pressable";
@@ -46,6 +47,7 @@ export default function AteBeforeScreen({
             // Row tap (Dave 2026-09-15, "I want all rows clickable"): the row
             // answers with its primary choice, Yes. No stays on its own button.
             <div className="row" key={c.eventId} {...pressable(() => onMark(c, true))}>
+              <KindGlyph kind="event" />
               <div className="row-grow"><div className="conn-name truncate">{c.eventTitle}</div></div>
               <div className="ate-before-answer">
                 <button className="btn btn-secondary" onClick={(ev) => { ev.stopPropagation(); onMark(c, false); }}>No</button>

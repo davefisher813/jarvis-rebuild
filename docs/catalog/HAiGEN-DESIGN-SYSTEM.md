@@ -259,7 +259,8 @@ Inside a place:
 - **The pages.** Every page but the ones in the registry's `NOT_MOVED`, which Design Picks also lists to Dave under Pages Moved Over.
 - **The registry.** `core/exceptions.ts`: `SETTLED` is Dave's earlier word, kept; `NOT_MOVED` is debt with a reason, not a ruling.
 - **The gate.** `laws/signedLook.test.ts` refuses a screen off the parts, with planted pages it must refuse; `laws/paletteRender.test.ts` measures the three looks in a real browser on every palette.
-- **What the gate does not see.** An older list row (`.row`, `.task-row`) stands on the page as a line, but one with no icon is not refused. Settings rows, dropdowns and switches are controls and carry none.
+- **The icon is counted.** `NO_ICON` in the registry holds how many hand-drawn rows in each file still have none (135 on 22 December 2026, mostly controls, label-and-value pairs and rows inside a sheet). The gate refuses one more, with a planted case. It reads `.row` drawn straight into its words; a row built some other way is still for the eye.
+- **NOT_MOVED is not signed.** Dave has not ruled on those screens; they are pending his word.
 
 ## Settled, carried in (not asked)
 

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import type { WeekShape } from "../weekShape";
 import { weekdayShortDate } from "../../shared/dateFormat";
@@ -28,6 +29,7 @@ export default function WeekShapeScreen({ shape, onOpenTwoDaysOff, onBack, backL
       <div className="pad-x"><div className="card list-card-ruled">
         {shape.days.map((d) => (
           <div className="row" key={d.date}>
+            <KindGlyph kind="event" />
             <div className="row-grow"><div className="conn-name">{weekdayShortDate(d.date)}</div></div>
             {/* Two counts with no state, so each is a white number (§AM) in
                 its own fact, and the stylesheet draws the dot between them

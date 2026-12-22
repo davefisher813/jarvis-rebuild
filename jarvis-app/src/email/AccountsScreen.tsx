@@ -4,6 +4,7 @@
 // and the one place connecting happens: Settings, Connections, where the
 // sign-in has always lived (api/google.ts). Nothing here holds a token.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import ListFloor from "../shared/ListFloor";
@@ -96,6 +97,7 @@ export default function AccountsScreen({ accounts, views, statuses, client, user
                 ];
                 return (
                   <div className="row" key={a.id} {...rowDoor(onOpenConnections)}>
+                    <KindGlyph kind="mail" />
                     <div className="row-grow">
                       <div className="conn-name truncate">{a.address}</div>
                       <EmailFacts wrap facts={line} />

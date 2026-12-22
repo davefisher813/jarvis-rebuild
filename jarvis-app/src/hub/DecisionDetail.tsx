@@ -3,6 +3,7 @@
 // immutable history. Replace and Withdraw are distinct verbs with distinct
 // effects; a changed dependency is a review to do, never a rewrite done.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import { pressable } from "../shared/pressable";
@@ -163,6 +164,7 @@ export default function DecisionDetail({ client, itemId, overview, offline, task
               const door = onOpenItem && kind && d.status !== "missing" ? pressable(() => onOpenItem(kind, d.item_id)) : {};
               return (
                 <div {...door} className="row" key={d.id}>
+                  <KindGlyph kind="decision" />
                   <div className="row-grow">
                     <div className="conn-name">{titleCase(d.title || "A Record")}</div>
                     <HubFacts facts={dependencyFacts(d.kind, d.entity_type)} />

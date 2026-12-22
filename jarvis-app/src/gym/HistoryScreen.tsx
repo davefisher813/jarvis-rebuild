@@ -263,6 +263,7 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
           <div className="pad-x"><div className="card list-card-ruled">
             {doneRows.map((d) => (
               <div className="row" key={d.key}>
+                <KindGlyph kind="gym" />
                 <div className="row-grow">
                   <div className="conn-name truncate">{liftTitle(d.name)}</div>
                   <div className="facts"><span className="fact lime">{d.n > 1 ? lineCase(`${d.n} times`) : "Done"}</span></div>

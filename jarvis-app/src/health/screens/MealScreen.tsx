@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { draftStore } from "../../shared/draftStore";
@@ -84,6 +85,7 @@ export default function MealScreen({ today, recent = [], onLog, onUndo, onBack, 
               // sheet: Log Again (it fills the field above, as it always did) and Undo.
               <RowShell key={m.id} verb={onUndo && !m.pending ? { label: "Undo", run: () => onUndo(m) } : undefined}>
                 <div className="row" {...pressable(() => setOpen(m))}>
+                  <KindGlyph kind="health" />
                   <div className="row-grow">
                     <div className="conn-name">{titleCase(m.data.text)}</div>
                     {/* The meal's time is a neutral time, small caps (§AM F5); amber

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -105,6 +106,7 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
               <div className="pad-x"><div className="card list-card-ruled">
                 {day.exercises.map((e, ei) => (
                   <div className="row" role="button" tabIndex={0} key={e.id} onClick={() => setFix({ dayIdx: di, exIdx: ei })}>
+                    <KindGlyph kind="gym" />
                     <div className="row-grow">
                       <div className="conn-name truncate">{e.name}</div>
                       {/* Two facts, the separator drawn by CSS (§AM F2/F3,

@@ -3,6 +3,7 @@
 // dependency raised. The feed is the server's global scope: no provisional
 // Email row ever reaches it, only the count and a door into Email.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import { pressable } from "../shared/pressable";
 import { Foot } from "../settings/kit";
@@ -81,6 +82,7 @@ export default function ActivityTab({ client, overview, refreshKey, filter, onFi
               const itemId = text(s, "decision_item_id");
               return (
                 <div {...pressable(() => onOpenDecision(itemId))} className="row" key={s.id}>
+                  <KindGlyph kind="assistant" />
                   <div className="row-grow">
                     <div className="conn-name">{`${text(s, "item_title") || "A Record"} ${text(s, "change") === "missing" ? "Was Removed" : "Changed"}`}</div>
                     <HubFacts facts={[text(s, "decision_title") && { text: `Affects ${text(s, "decision_title")}` }]} />
@@ -115,6 +117,7 @@ export default function ActivityTab({ client, overview, refreshKey, filter, onFi
           <div className="pad-x"><div className="card list-card-ruled">
             {g.rows.map((r) => (
               <div {...pressable(() => onOpenReceipt(r.action_id))} className="row" key={r.receipt_id}>
+                <KindGlyph kind="assistant" />
                 <div className="row-grow">
                   <div className="conn-name">{r.exact_verb}</div>
                   <HubFacts facts={[{ text: r.actor_display }, { text: timeOf(r.occurred_at), tone: "date" }, r.assurance === "reported_external" && { text: "Not Verified", tone: "warn" }]} />
@@ -130,6 +133,7 @@ export default function ActivityTab({ client, overview, refreshKey, filter, onFi
       {emailLine && onOpenEmail && (
         <div className="pad-x"><div className="card list-card-ruled">
           <div {...pressable(onOpenEmail)} className="row">
+            <KindGlyph kind="mail" />
             <div className="row-grow"><div className="conn-name">{emailLine}</div></div>
             <Chev />
           </div>

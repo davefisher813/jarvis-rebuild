@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import type { ThirdPracticeOffer } from "../thirdPractice";
 import { pressable } from "../../shared/pressable";
@@ -35,6 +36,7 @@ export default function ThirdPracticeScreen({ offers, onProtectGap, onBack, back
             // always did) and so does its swipe-left; the capsule that repeated it is gone.
             <RowShell key={i} verb={{ label: "Protect a Gap", run: () => onProtectGap(o) }}>
               <div className="row" {...pressable(() => onProtectGap(o))}>
+                <KindGlyph kind="event" />
                 <div className="row-grow">
                   <div className="conn-name">{weekdayShortDate(o.fact.date)}</div>
                   {/* The teams are one list, so one grey run joined by commas:

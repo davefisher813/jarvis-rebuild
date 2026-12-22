@@ -8,6 +8,7 @@
 // bar in a later phase, never through a form here. Phase 2 (0075): a question routed to him leads Waiting on You, and a tap opens
 // it to answer (QuestionSheet).
 
+import { KindGlyph } from "../shared/anatomy";
 import HubFacts from "./HubFacts";
 import { Foot } from "../settings/kit";
 import { pressable } from "../shared/pressable";
@@ -88,6 +89,7 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpe
     const opens = onOpenWork;
     return (
       <div className="row" key={w.id} data-work={w.id} {...(opens ? pressable(() => onOpenWork(w, tracks)) : {})}>
+        <KindGlyph kind="assistant" />
         <div className="row-grow">
           <div className="conn-name">{titleCase(w.title)}</div>
           {/* What waits on him wraps in full: the actual question is the payload, never cut to an ellipsis (Alfred 5). */}
@@ -103,6 +105,7 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpe
   };
   const questionRow = (q: WorkQuestion) => (
     <div className="row" key={q.id} data-question={q.id} {...(onOpenQuestion ? pressable(() => onOpenQuestion(q)) : {})}>
+      <KindGlyph kind="assistant" />
       <div className="row-grow">
         <div className="conn-name work-q">{titleCase(q.question)}</div>
         <HubFacts facts={[q.overdue ? { text: WORK_WORDS.overdue, tone: "warn" } : null, { text: WORK_WORDS.asked(q.asked_by) }]} />
@@ -113,6 +116,7 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpe
   // An agent's request waits on his card (Phase 3): the change in its own words, what it is, who asked; a stale one says why, in warn.
   const requestRow = (r: WorkRequest) => (
     <div className="row" key={r.id} data-request={r.id} {...(onOpenRequest ? pressable(() => onOpenRequest(r)) : {})}>
+      <KindGlyph kind="assistant" />
       <div className="row-grow">
         <div className="conn-name work-q">{titleCase(requestSubject(r))}</div>
         <HubFacts facts={[r.stale_reason ? { text: REQUEST_WORDS.stale[r.stale_reason], tone: "warn" } : { text: WORK_WORDS.op[r.operation] }, { text: WORK_WORDS.asked(r.agent) }]} />
@@ -127,6 +131,7 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpe
       {block(WORK_WORDS.inHand, inHand.map((w) => workRow(w, false)), "inhand")}
       {block(WORK_WORDS.holds, work.holds.map((h) => (
         <div className="row" key={h.id}>
+          <KindGlyph kind="decision" />
           <div className="row-grow">
             <div className="conn-name">{titleCase(h.words)}</div>
             <HubFacts facts={[{ text: titleCase(h.work_title ?? h.scope ?? "") }]} wrap={false} />
@@ -135,6 +140,7 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpe
       )), "holds")}
       {block(WORK_WORDS.rulings, rulings.map((r) => (
         <div className="row" key={r.id}>
+          <KindGlyph kind="decision" />
           <div className="row-grow">
             <div className="conn-name">{titleCase(r.title)}</div>
             <HubFacts facts={rulingFacts(r)} wrap={false} />

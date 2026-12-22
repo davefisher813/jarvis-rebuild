@@ -24,7 +24,7 @@ import { CoreGlyph } from "../core/CorePage";
 import type { ReactNode } from "react";
 import { filledIcon, filledSettingsIcon } from "./filledIcons";
 
-export type RowKind = "task" | "event" | "note" | "money" | "person" | "project" | "goal" | "gym" | "insight" | "mail" | "decision" | "assistant";
+export type RowKind = "task" | "event" | "note" | "money" | "person" | "project" | "goal" | "gym" | "insight" | "mail" | "decision" | "assistant" | "health";
 
 const TILE: Record<RowKind, string> = {
   // TASK IS RED everywhere a type mark is drawn (2026-10-05, D5: the sheets' own Tile for a task is red, and the Still Open rows on a
@@ -41,6 +41,7 @@ const TILE: Record<RowKind, string> = {
   mail: "nav-tile-teal",
   decision: "nav-tile-purple",
   assistant: "nav-tile-indigo",
+  health: "nav-tile-orange",
 };
 
 const svg = (children: ReactNode) => (
@@ -63,6 +64,7 @@ const ICON: Record<RowKind, ReactNode> = {
   decision: svg(<><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></>),
   // The Brain's own AI Hub mark, so an assistant wears one mark in every list.
   assistant: filledIcon("aihub"),
+  health: svg(<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z" />),
 };
 
 export function RowIcon({ kind }: { kind: RowKind }) {
@@ -85,6 +87,8 @@ const FG: Record<RowKind, string> = {
   mail: "cat-fg-teal",
   decision: "cat-fg-purple",
   assistant: "cat-fg-indigo",
+  // A health log (sleep, a meal, a dose) wears training's own orange: one colour for the body.
+  health: "cat-fg-orange",
 };
 
 export function RowGlyph({ kind }: { kind: RowKind }) {

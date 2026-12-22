@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useRef, useState } from "react";
 import { pressable } from "../shared/pressable";
@@ -213,6 +214,7 @@ export default function SyllabusUploadFlow({
             // Row tap (Dave 2026-09-15, "I want all rows clickable"): nothing has
             // saved yet, so the row keeps or skips its item, as Skip does.
             <div className="row" key={r.key} {...pressable(() => toggleSkip(i))}>
+              <KindGlyph kind="event" />
               <div className="row-grow">
                 <div className={"conn-name truncate" + (r.skip ? " upload-row-skipped" : "")}>{r.title}</div>
                 {/* The read, as facts (§AM): the date in small caps, a missing

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { matchesMove, updateJobs } from "./MailJobs";
 // THE EMAIL TAB, REDESIGNED IN PLACE (docs/jarvis-unified, slices 05 and 06;
 // IMPLEMENTATION-SPEC.md 08 E01 to E11, E20 to E25, E28, E29; 09 M1, M2, M3,
@@ -1538,6 +1539,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
           <div className="pad-x">
             <div className="card list-card-ruled email-inbox-door">
               <div className="row" {...rowDoor(() => setInboxOpen(true))}>
+                <KindGlyph kind="mail" />
                 <div className="row-grow">
                   <div className="conn-name">{ALL_MAIL}</div>
                   {unread > 0 && <EmailFacts facts={[{ text: unreadLine(unread) }]} />}

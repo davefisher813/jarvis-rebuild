@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useRef, useState, Suspense, useMemo } from "react";
 import { lazyWithRecovery } from "../shell/chunkRecovery";
@@ -3376,6 +3377,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
         <div className="pad-x"><div className="card list-card-ruled">
           {rows2.map((r) => (
             <div className="row" key={title + ":" + r.key} {...rowDoor(() => setLedgerRow(r))}>
+              <KindGlyph kind="mail" />
               <div className="row-grow">
                 <div className="conn-name truncate">{r.who || r.what}</div>
                 {/* The row's age and the subject are two facts, and .facts
@@ -3634,6 +3636,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                 return (
                   // Row tap shows what they still send; Block stays button-only.
                   <div className="row" key={r.sender} {...rowDoor(() => showFrom([r.sender]))}>
+                    <KindGlyph kind="mail" />
                     <div className="row-grow">
                       <div className="conn-name truncate">{nameFor(names, r.sender, prettyHandle(r.sender.split("@")[0] ?? "") ?? r.sender)}</div>
                       {/* When he asked, then whether it worked, as two facts
@@ -3709,6 +3712,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             return (
               // An email row opens its thread; Unmute stays on its button.
               <div className="row" key={id} {...rowDoor(() => setMutedSheet(id))}>
+                <KindGlyph kind="mail" />
                 <div className="row-grow"><div className="conn-name truncate">{r ? r.subject : "A thread"}</div></div>
                 <div className="chev" />
               </div>
@@ -3806,6 +3810,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           <div className="pad-x"><div className="card list-card-ruled">
             {vipRows.map((r) => (
               <div className="row" {...pressable(() => { openAnyway(); void openThread(r.id); })} key={r.id}>
+                <KindGlyph kind="mail" />
                 <div className="row-grow">
                   <div className="conn-name truncate">{displayName(r.from)}</div>
                   {/* VIP is the mail row's own star, a MARK, so the subject
@@ -4874,6 +4879,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             <div className="row"><div className="row-grow"><div className="conn-meta">{saidEmpty("")}</div></div></div>
           ) : said.map((h, i) => (
             <div className="row" {...pressable(() => void openThread(h.threadId))} key={h.threadId + i}>
+              <KindGlyph kind="mail" />
               <div className="row-grow">
                 <div className="conn-name">&ldquo;{h.quote}&rdquo;</div>
                 {/* A neutral date is small caps (§AM R8), and .facts draws
@@ -5030,6 +5036,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           <div><div className="list-flat">
             {drafts.map((d) => (
               <div className="row" {...pressable(() => void openDraft(d.id, d.account))} key={d.id}>
+                <KindGlyph kind="mail" />
                 <div className="row-grow">
                   {/* The raw To header used to sit here: "Marcus Delaney
                       <marcus@northlake.org>", and the whole comma-joined
@@ -5237,6 +5244,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
               </div>
               {amnestyOpen && rows.filter((r) => set.ids.includes(r.id)).map((r) => (
                 <div className="row" key={r.id} {...pressable(() => void openThread(r.id))}>
+                  <KindGlyph kind="mail" />
                   <div className="row-grow">
                     <div className="conn-name truncate" data-sentence>{r.subject}</div>
                     <div className="conn-meta truncate">{displayName(r.from)}</div>
@@ -5645,6 +5653,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                           {groups.map((g) => (
                             <div key={g.key}>
                               <div className="row" {...pressable(() => setNoiseGroups((s) => ({ ...s, [g.key]: !s[g.key] })))}>
+                                <KindGlyph kind="mail" />
                                 <div className="row-grow">
                                   <div className="conn-name">{g.from}</div>
                                   <div className="conn-meta msg-gist">{collapseLine(g)}</div>

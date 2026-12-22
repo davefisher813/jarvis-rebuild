@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { createPortal } from "react-dom";
 import SheetBar from "../shared/SheetBar";
 import { pressable } from "../shared/pressable";
@@ -144,6 +145,7 @@ export function MergeReviewSheet({ state, onSwap, onTake, onMerge, onCancel }: {
                     // which answer the merged exercise keeps, the lime fact says which, and nothing is written until
                     // Merge.
                     <div className="row" key={k.field} {...(pending ? {} : rowDoor(() => onTake(k.field)))}>
+                      <KindGlyph kind="gym" />
                       <div className="row-grow">
                         <div className="conn-name">{k.label}</div>
                         <div className="facts">

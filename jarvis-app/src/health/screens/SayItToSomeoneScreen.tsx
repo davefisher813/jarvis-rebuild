@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useEffect, useState } from "react";
 import { telHref, smsHref, hasTrustedAdult, crisisLineFor, regionOf, type CrisisLine } from "../trustedAdult";
@@ -89,6 +90,7 @@ export default function SayItToSomeoneScreen({
       <div className="pad-x"><div className="card list-card-ruled">
         {hasTrustedAdult(name, phone) && !editing ? (
           <a className="row" href={handOff ? smsHref(phone, handOff) : telHref(phone)}>
+            <KindGlyph kind="person" />
             <div className="row-grow">
               <div className="conn-name">{handOff ? "Send This to " + name : name}</div>
               <div className="bp-sub">Your chosen person</div>
@@ -118,6 +120,7 @@ export default function SayItToSomeoneScreen({
             <div className="pad-x"><div className="card list-card-ruled">
               {people.map((p) => (
                 <div className="row" key={p.id} {...pressable(() => { onSetTrustedAdult(p.name, p.phone, p.id); setEditing(false); })}>
+                  <KindGlyph kind="person" />
                   <div className="row-grow"><div className="conn-name">{p.name}</div><div className="bp-sub">{p.phone}</div></div>
                 </div>
               ))}

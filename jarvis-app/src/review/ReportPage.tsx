@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useState } from "react";
 import BackPill from "../shared/BackPill";
@@ -283,6 +284,7 @@ export function ReportScreen({ report, capped, onCap, onOpenTask, onDropTask, on
                 return (
                   <RowShell key={w.id} verb={answers[0] ? { label: answers[0].label, run: answers[0].onPick } : undefined}>
                     <div {...pressable(() => setReceipts({ title: w.title, lines: w.receipts, answers }))} className="row">
+                      <KindGlyph kind="insight" />
                       <div className="row-grow">
                         <div className="rep-title">{w.title}</div>
                         {w.sub && <Facts facts={w.sub} />}
@@ -306,6 +308,7 @@ export function ReportScreen({ report, capped, onCap, onOpenTask, onDropTask, on
           <div className="pad-x"><div className="card list-card-ruled">
             {report.patterns.map((p) => (
               <div {...pressable(() => setReceipts({ title: p.title, lines: p.receipts }))} className="row" key={p.id}>
+                <KindGlyph kind="insight" />
                 <div className="row-grow">
                   <div className="rep-title">{p.title}</div>
                   {p.sub && <Facts facts={p.sub} />}
@@ -333,6 +336,7 @@ export function ReportScreen({ report, capped, onCap, onOpenTask, onDropTask, on
               return (
                 <RowShell key={c.id} verb={answers[0] ? { label: answers[0].label, run: answers[0].onPick } : undefined}>
                   <div {...pressable(() => setReceipts({ title: c.title, lines: c.receipts, answers }))} className="row">
+                    <KindGlyph kind="insight" />
                     <div className="row-grow">
                       <div className="rep-title">{c.title}</div>
                       {c.facts.length > 0 && <Facts facts={c.facts} />}
@@ -355,6 +359,7 @@ export function ReportScreen({ report, capped, onCap, onOpenTask, onDropTask, on
           <div className="card list-card-ruled">
             {[report.learned, report.did].map((b, i) => b && (
               <div {...pressable(() => setReceipts({ title: b.title, lines: b.receipts }))} className="row" key={i}>
+                <KindGlyph kind="insight" />
                 <div className="row-grow">
                   <div className="rep-title">{b.title}</div>
                   {b.sub && <Facts facts={b.sub} />}

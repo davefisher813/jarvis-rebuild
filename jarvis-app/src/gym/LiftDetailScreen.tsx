@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useMemo, useState } from "react";
 import { readHealthSettings } from "../health/settings";
@@ -665,6 +666,7 @@ export default function LiftDetailScreen({
               // GYM-F-30 (2026-09-05): keyed by the workout, not the date --
               // two sessions can land on one day.
               <div className="row" key={s.workoutId}>
+                <KindGlyph kind="gym" />
                 <div className="row-grow">
                   <div className="conn-name">{setLine(shownTop(s))}</div>
                   <div className="conn-meta">{agoPhrase(s.date, todayIso)}</div>

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useRef, type MouseEvent, type RefObject } from "react";
 import type { DoctorReport, ReportKind } from "../doctorReport";
@@ -115,6 +116,7 @@ export default function DoctorReportScreen({ report, range, onRange, custom, onC
         <div className="pad-x"><div className="card list-card-ruled">
           {report.rows.map((r, i) => (
             <div className="row" key={i}>
+              <KindGlyph kind="health" />
               <div className="row-grow">
                 <div className="conn-name">{r.label}</div>
                 {/* The day and the clock are neutral dates: one facts line in

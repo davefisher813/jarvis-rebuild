@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useState } from "react";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import { Head, Card, Switch, Foot, DangerRow } from "./kit";
@@ -253,6 +254,7 @@ export default function BookingPage({
       <Card>
         {daysOff.length > 0 ? daysOff.map((d) => (
           <div className="row" key={d} {...pressable(() => setActingDay(d))}>
+            <KindGlyph kind="event" />
             <div className="row-grow">
               <div className="conn-name">{dayOffLabel(d)}</div>
             </div>
@@ -279,6 +281,7 @@ export default function BookingPage({
                 if (!m) return null;
                 return (
                   <div className="row" key={b.id} {...pressable(() => setActing(b))}>
+                    <KindGlyph kind="event" />
                     <div className="row-grow">
                       <div className="conn-name">{m.title}</div>
                       <div className="conn-meta"><When b={b} /></div>

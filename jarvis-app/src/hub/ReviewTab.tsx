@@ -5,6 +5,7 @@
 // note that no constraint query returns; the person can move an item either
 // way. Email suggestions appear only as a count and a door into Email.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useMemo, useState } from "react";
 import { pressable } from "../shared/pressable";
 import { showToast } from "../shared/toast";
@@ -185,6 +186,7 @@ export default function ReviewTab({ client, overview, projectId, onPickProject, 
           <div className="pad-x"><div className="card list-card-ruled">
             {decided.map((d) => (
               <div {...pressable(() => onOpenDecision(d.item_id))} className="row" key={d.item_id}>
+                <KindGlyph kind="decision" />
                 <div className="row-grow">
                   <div className="conn-name">{d.title}</div>
                   <HubFacts facts={[d.version > 1 && { text: `Version ${d.version}`, strong: true }, ...whenFacts(d.committed_at), { text: lineCase(d.statement) }]} />
@@ -203,6 +205,7 @@ export default function ReviewTab({ client, overview, projectId, onPickProject, 
           <div className="pad-x"><div className="card list-card-ruled">
             {notes.map((n) => (
               <div className="row" key={n.id}>
+                <KindGlyph kind="note" />
                 <div className="row-grow">
                   <div className="conn-name">{n.text}</div>
                   <HubFacts facts={[{ text: "Exploration" }, ...(n.created_at ? whenFacts(n.created_at) : [])]} />
@@ -216,6 +219,7 @@ export default function ReviewTab({ client, overview, projectId, onPickProject, 
       {emailLine && onOpenEmail && (
         <div className="pad-x"><div className="card list-card-ruled">
           <div {...pressable(onOpenEmail)} className="row">
+            <KindGlyph kind="mail" />
             <div className="row-grow"><div className="conn-name">{emailLine}</div></div>
             <Chev />
           </div>

@@ -4,6 +4,7 @@
 // the answer is the capability summary, never a new grant. Revoke is one
 // tap, immediate, server side, and says what it cannot do.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import OptionsSheet from "../shared/OptionsSheet";
 import { ByFreedom, type FreedomRow } from "../core/picks";
@@ -227,6 +228,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
         {c.grants.length === 0 && <div className="row"><div className="conn-name">{NOTHING_SHARED}</div></div>}
         {c.grants.map((g) => (
           <div className="row" key={g.grant_id}>
+            <KindGlyph kind="assistant" />
             <div className="row-grow">
               <div className="conn-name">{g.project_title ?? "Selected Records"}</div>
               <HubFacts facts={grantFacts(g)} />

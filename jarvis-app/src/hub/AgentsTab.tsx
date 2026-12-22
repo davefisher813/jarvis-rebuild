@@ -4,6 +4,7 @@
 // assistant (export and import); a Connect button that cannot connect is a
 // false sign, so there is none.
 
+import { KindGlyph } from "../shared/anatomy";
 import { Card, Foot, Switch } from "../settings/kit";
 import { pressable } from "../shared/pressable";
 import { ADMIN_OFF, AI_OFF, AI_OFF_STILL_WORKS, BRIEF, EMPTY_AGENTS, MODE_LABEL, STATUS_WORD, SWEEP_ROW } from "./copy";
@@ -71,6 +72,7 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
           word in it; before the hub is live it says when it opens. */}
       {onOpenRoom && <div className="pad-x"><div className="card list-card-ruled">
         <div {...pressable(onOpenRoom)} className="row">
+          <KindGlyph kind="assistant" />
           <div className="row-grow">
             <div className="conn-name">{ROOM_WORDS.row}</div>
             <HubFacts facts={roomFacts} />
@@ -96,6 +98,7 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
           <div className="pad-x"><div className="card list-card-ruled">
             {live.map((c) => (
               <div {...pressable(() => onOpenAgent(c.id))} className="row" key={c.id}>
+                <KindGlyph kind="assistant" />
                 <div className="row-grow">
                   <div className="conn-name">{c.display_name}</div>
                   {/* A missed check-in beside its mode, in the warn colour (Astra: a consequential failure is always surfaced). On time says
@@ -116,6 +119,7 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
           <div className="pad-x"><div className="card list-card-ruled">
             {gone.map((c) => (
               <div {...pressable(() => onOpenAgent(c.id))} className="row" key={c.id}>
+                <KindGlyph kind="assistant" />
                 <div className="row-grow">
                   <div className="conn-name">{c.display_name}</div>
                   <HubFacts facts={c.revoked_at ? whenFacts(c.revoked_at) : []} />

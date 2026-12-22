@@ -3,6 +3,7 @@
 // closed, a mailbox that needed reconnecting), read from the server (paused_sends, migration 0068). Each row opens
 // that draft exactly as it stands; from there it is reviewed and approved on its own, with its own 30-second hold.
 // There is no Send All here, and nothing on this screen sends.
+import { KindGlyph } from "../shared/anatomy";
 import PageHeader from "../shared/PageHeader";
 import SkeletonRows from "../shared/SkeletonRows";
 import ListFloor from "../shared/ListFloor";
@@ -40,6 +41,7 @@ export default function PausedScreen({ paused, failure, onBack, onRetry, onOpen 
             {drafts.map((d) => (
               // One fact line: why it stopped (amber, it needs you), when, and to whom (the one grey, last).
               <div className="row" key={d.id} data-paused={d.id} {...rowDoor(() => onOpen(d))}>
+                <KindGlyph kind="mail" />
                 <div className="row-grow">
                   <div className="conn-name truncate">{d.subject.trim() || NO_SUBJECT}</div>
                   <EmailFacts wrap facts={[{ text: PAUSED_REASON[d.paused_reason] ?? PAUSED_DEFAULT, tone: "warn" }, ...whenFacts(d.updated_at), ...(d.to_addresses.length ? [{ text: d.to_addresses.length === 1 ? d.to_addresses[0]! : `${d.to_addresses[0]} and ${d.to_addresses.length - 1} More` }] : [])]} />

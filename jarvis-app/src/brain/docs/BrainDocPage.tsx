@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Compass, PenNib, Flag, ShieldCheck } from "../../shared/glyphs";
 import { useBrainDocs, useOptionalStrands, useOptionalRules } from "../../data/NotesProvider";
@@ -280,6 +281,7 @@ export default function BrainDocPage({ topic, onBack }: { topic: string; onBack:
                     // law asks for.
                     <RowShell key={"ask:" + p.rule.id} verb={{ label: "That's Right", run: () => void confirmProposal(p) }}>
                       <div {...pressable(() => setAsking(p))} className="row strand-row">
+                        <KindGlyph kind="insight" />
                         <div className="row-grow">
                           <div className="conn-name">{lineCase(p.text)}</div>
                           <div className="facts"><span className="fact st warn">Needs Confirmation</span><span className="fact">{lineCase(`${p.edits} edits`)}</span></div>
@@ -319,6 +321,7 @@ export default function BrainDocPage({ topic, onBack }: { topic: string; onBack:
               // CSS), Remove is the swipe-left, and what the line promises, and Remove again, are on the sheet a tap opens.
               <RowShell key={l.kind + l.match} verb={{ label: "Remove", run: () => removeLine(i) }}>
                 <div {...pressable(() => setLineOpen(i))} className="row">
+                  <KindGlyph kind="insight" />
                   <div className="row-grow">
                     <div className="conn-name">{l.match}</div>
                     <div className="facts"><span className="fact">{HARD_LINE_LABEL[l.kind]}</span></div>

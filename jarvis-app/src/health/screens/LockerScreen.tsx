@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { LOCKER_DOC_KINDS, LOCKER_DOC_LABEL, currentDocs, expiringDocs } from "../locker";
@@ -49,6 +50,7 @@ export default function LockerScreen({
               <div className="row" key={e.doc.id} {...pressable(() => openDoc(e.doc.data.kind, e.doc.data.expiresAt))}>
                 {/* A lapsed document is late (red, §AM); one inside the window
                     needs you soon (the Health amber). Not the row's grey. */}
+                <KindGlyph kind="note" />
                 <div className="row-grow">
                   <div className="conn-name">{LOCKER_DOC_LABEL[e.doc.data.kind]}</div>
                   <div className="facts"><span className={"fact " + (e.daysUntil < 0 ? "red" : "amber")}>{e.daysUntil < 0 ? "Lapsed" : e.daysUntil + " Days Left"}</span></div>
@@ -70,6 +72,7 @@ export default function LockerScreen({
             // so Remove on it deleted nothing while looking like it had. It comes back the moment the write lands.
             <RowShell key={d.id} verb={d.pending ? undefined : { label: "Remove", run: () => onRemove(d.id), destructive: true }}>
               <div className="row" {...pressable(() => setOnFile(d))}>
+                <KindGlyph kind="note" />
                 <div className="row-grow">
                   <div className="conn-name">{LOCKER_DOC_LABEL[d.data.kind]}</div>
                   {/* The date itself is neutral, small caps (§AM F5). What it
@@ -100,6 +103,7 @@ export default function LockerScreen({
           <div className="pad-x"><div className="card list-card-ruled">
             {missing.map((k) => (
               <div className="row" {...pressable(() => setAddingKind(k))} key={k}>
+                <KindGlyph kind="note" />
                 <div className="row-grow"><div className="conn-name">{LOCKER_DOC_LABEL[k]}</div></div>
               </div>
             ))}

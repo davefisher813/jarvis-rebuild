@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import type { CallItPoint } from "../timelines";
@@ -80,6 +81,7 @@ export default function CallItScreen({ durationMin, history, onLog, onBack, back
           <div className="pad-x"><div className="card list-card-ruled">
             {recent.map((p, i) => (
               <div className="row" key={i}>
+                <KindGlyph kind="gym" />
                 <div className="row-grow"><div className="conn-name">{shortDateFromMs(p.at)}</div></div>
                 <span className="pill">{p.rpe}/10</span>
               </div>

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import FiledRows from "../brain/manual/FiledRows";
@@ -374,6 +375,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
                     words (Title Case, stored as typed); while editing, its one quiet verb is Remove, as text. */}
                 {(d.ruledOut ?? []).map((r) => (
                   <div key={r} className="row">
+                    <KindGlyph kind="decision" />
                     <div className="row-grow"><div className="conn-name">{titleCase(r)}</div></div>
                     <RowCtxAction when={editing} label="Remove" ariaLabel={"Remove " + titleCase(r)} onAct={() => void patch(record.id, { ruledOut: (d.ruledOut ?? []).filter((x) => x !== r) })} />
                   </div>
@@ -433,6 +435,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
                   const slot = linkAreaSlot(l, (id) => projCats[id]);
                   return (
                     <div className="row" key={l.id}>
+                      <KindGlyph kind="decision" />
                       <div className="row-grow">
                         <div className="conn-name dec-name">{titleCase(l.label)}</div>
                         <div className="facts">

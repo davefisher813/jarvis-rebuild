@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { draftStore } from "../../shared/draftStore";
@@ -80,6 +81,7 @@ export default function CheckInScreen({ today, onLog, onUndo, onBack, backLabel 
                 // not a capsule on the row. A check in still on its way to the store has no real id, so it has neither.
                 <RowShell key={c.id} verb={undoable ? { label: "Undo", run: () => onUndo!(c) } : undefined}>
                   <div className="row" role="button" tabIndex={0} onClick={() => { if (undoable) setOpen(c); }} onKeyDown={(e) => { if (undoable && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(c); } }}>
+                    <KindGlyph kind="health" />
                     <div className="row-grow">
                       <div className="conn-name">{checkInLine(c.data) ?? "Check In"}</div>
                       {/* A check in logged earlier is a neutral time, small caps

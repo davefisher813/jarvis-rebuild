@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "../shared/glyphs";
 import { useRoutine, useOptionalStrands } from "../data/NotesProvider";
@@ -371,6 +372,7 @@ export default function RoutineFlow({ onBack, focusId, onFocusConsumed }: { onBa
               // has no strand sheet, so the row does its pill's verb, which
               // carries its own Undo.
               <div className="row" key={s.id} {...pressable(() => void updateRoutine(s))}>
+                <KindGlyph kind="insight" />
                 <div className="row-grow">
                   <div className="conn-name">{titleCase(s.data.text)}</div>
                   {/* Every rhythm here was watched (the list is filtered to

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Workout } from "../gym/types";
 import type { MetricDef, MetricLog } from "../gym/metrics";
@@ -505,6 +506,7 @@ const musclesCard = breakdown.total === 0 ? null : (
                 <div className="pad-x"><div className="card list-card-ruled">
                   {table.map((r) => (
                     <div {...pressable(() => onOpenWorkout(r.workoutId))} className="row" key={r.workoutId}>
+                      <KindGlyph kind="gym" />
                       <div className="row-grow">
                         <div className="conn-name">{monthDay(r.date)}</div>
                         {/* The count is the fact; the sets are a table behind
@@ -583,6 +585,7 @@ const musclesCard = breakdown.total === 0 ? null : (
         <div className="pad-x"><div className="card list-card-ruled">
           {restRows.map((r) => (
             <div {...pressable(() => onOpenAllData(r.category, period))} className="row" key={r.key}>
+              <KindGlyph kind="insight" />
               <div className="row-grow">
                 <div className="conn-name">{r.title}</div>
                 {r.value && (

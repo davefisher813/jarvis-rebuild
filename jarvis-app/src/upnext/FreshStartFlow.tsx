@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useState } from "react";
 import { useTasks } from "../data/NotesProvider";
@@ -88,6 +89,7 @@ export default function FreshStartFlow({ onClose, onDone }: { onClose: () => voi
             {keep.map((t, i) => row(t, i === 0 ? "First, When You're Ready" : "Still Today"))}
             {move.length > 0 && (
               <div className="row">
+                <KindGlyph kind="task" />
                 <div className="row-grow">
                   <div className="conn-name fresh-faded">{lineCase(`${move.length} moved to tomorrow`)}</div>
                 </div>

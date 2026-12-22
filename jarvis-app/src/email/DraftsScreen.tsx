@@ -6,6 +6,7 @@
 // newest first, each with its state. Sent means Gmail accepted it, and the
 // row says so. Nothing here sends.
 
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import ListFloor from "../shared/ListFloor";
@@ -93,6 +94,7 @@ export default function DraftsScreen({ client, userId, offline, onBack, onCompos
           <div className="card list-card-ruled">
             {local.map((l) => (
               <div className="row" key={l.key} {...rowDoor(() => onOpenLocal(l))}>
+                <KindGlyph kind="mail" />
                 <div className="row-grow">
                   <div className="conn-name truncate">{l.fields.subject.trim() || NO_SUBJECT}</div>
                   <EmailFacts wrap facts={lineOf({ text: THIS_DEVICE, tone: "warn" }, l.saved_at, l.fields.to_addresses)} />
@@ -102,6 +104,7 @@ export default function DraftsScreen({ client, userId, offline, onBack, onCompos
             {drafts.map((d) => {
               const row = (
                 <div className="row" key={d.id} {...rowDoor(() => onOpenDraft(d))}>
+                  <KindGlyph kind="mail" />
                   <div className="row-grow">
                     <div className="conn-name truncate">{d.subject.trim() || NO_SUBJECT}</div>
                     <EmailFacts wrap facts={lineOf(stateFact(d), d.saved_at, d.to_addresses)} />
@@ -121,6 +124,7 @@ export default function DraftsScreen({ client, userId, offline, onBack, onCompos
           <div className="card list-card-ruled">
             {sent.map((d) => (
               <div className="row" key={d.id} {...rowDoor(() => onOpenSent(d))}>
+                <KindGlyph kind="mail" />
                 <div className="row-grow">
                   <div className="conn-name truncate">{d.subject.trim() || NO_SUBJECT}</div>
                   <EmailFacts wrap facts={lineOf(stateFact(d), d.updated_at, d.to_addresses)} />

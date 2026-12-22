@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { rowDoor } from "../../shared/rowDoor";
 import { useState } from "react";
 import type { MedDefEntry } from "../types";
@@ -76,6 +77,7 @@ function MedRow({ med, last, now, onTook, onOpen }: {
   return (
     <RowShell verb={{ label: "Took It", run: onTook }} onRight={onTook} rightLabel="Took It">
       <div className="row" {...rowDoor(onOpen)}>
+        <KindGlyph kind="health" />
         <div className="row-grow">
           <div className="conn-name">{med.data.name}</div>
           <div className="facts">

@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import type { EatingWindowOffer } from "../eatingWindows";
 import { pressable } from "../../shared/pressable";
@@ -34,6 +35,7 @@ export default function EatingWindowsScreen({ offers, onTakeOffer, onBack, backL
             // did) and so does its swipe-left; the capsule that repeated it is gone.
             <RowShell key={i} verb={{ label: "Pack It", run: () => onTakeOffer(o) }}>
               <div className="row" {...pressable(() => onTakeOffer(o))}>
+                <KindGlyph kind="health" />
                 <div className="row-grow">
                   <div className="conn-name">{o.line}</div>
                   <div className="bp-sub">{spanLabel(o.gap.minutes)}</div>

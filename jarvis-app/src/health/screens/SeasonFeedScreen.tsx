@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useRef, useState } from "react";
 import type { AIService } from "../../ai/AIService";
@@ -70,6 +71,7 @@ export default function SeasonFeedScreen({ ai, onCommit, onBack, backLabel = "He
         <div className="pad-x"><div className="card list-card-ruled">
           {draft.events.map((e, i) => (
             <div className="row" key={i}>
+              <KindGlyph kind="event" />
               <div className="row-grow">
                 <div className="conn-name truncate">{e.title}</div>
                 {/* A neutral date and a neutral time, each small caps (§AM

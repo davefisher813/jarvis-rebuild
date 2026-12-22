@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useRef, useState, type MouseEvent } from "react";
 import type { StillTherePattern, StillThereSummaryRow } from "../timelines";
@@ -181,6 +182,7 @@ export default function PointAtItScreen({ patterns, summaries = [], onLog, onDet
               const dates = summaries[i] ?? [];
               return (
                 <div className="row" key={i}>
+                  <KindGlyph kind="health" />
                   <div className="row-grow">
                     <div className="conn-name">{p.region ?? "Same Spot"}, {p.sessions} Sessions</div>
                     {/* 2026-10-05 (the catalog gate): "Over 9 Days", the number rule behind a number mid-phrase. */}

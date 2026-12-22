@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import type { Person } from "../types";
@@ -426,6 +427,7 @@ export default function PersonDetail({
               // Row tap (Dave 2026-09-15): a promise has no task yet, so the row
               // does its pill's verb, Add Task.
               <div className="row" key={"promise:" + p.threadId} {...(onAddTask ? pressable(() => setSheet({ kind: "promise", p })) : {})}>
+                <KindGlyph kind="task" />
                 <div className="row-grow">
                   <div className="conn-name">{p.text}</div>
                   <div className="facts"><span className="fact">You Promised</span>{p.due && <span className={"fact " + dueTone(p.due, todayISO())}>{whenText(p.due, todayISO())}</span>}</div>
@@ -469,6 +471,7 @@ export default function PersonDetail({
           <div className="pad-x"><div className="card list-card-ruled">
             {projects.map((p) => (
               <div className="row" key={p.id} {...(onOpenProject ? pressable(() => onOpenProject(p.id)) : {})}>
+                <KindGlyph kind="project" />
                 <div className="row-grow">
                   <div className="conn-name">{p.title}</div>
                   {/* The house project row's next move: NEXT in the key's
@@ -489,6 +492,7 @@ export default function PersonDetail({
           <div className="pad-x"><div className="card list-card-ruled">
             {decided.map((d) => (
               <div className="row" key={d.id} {...(onOpenDecision ? pressable(() => onOpenDecision(d.id)) : {})}>
+                <KindGlyph kind="decision" />
                 <div className="row-grow">
                   <div className="conn-name">{d.decision}</div>
                   <div className="facts"><span className="fact date">{shortDate(d.createdAt)}</span></div>
@@ -512,6 +516,7 @@ export default function PersonDetail({
           <div className="pad-x"><div className="card list-card-ruled">
             {goals.map((g) => (
               <div className="row" key={g.id} {...(onOpenGoal ? pressable(() => onOpenGoal(g.id)) : {})}>
+                <KindGlyph kind="person" />
                 <div className="row-grow">
                   <div className="conn-name">{g.title}</div>
                   <div className="conn-meta">Through {g.via}</div>
