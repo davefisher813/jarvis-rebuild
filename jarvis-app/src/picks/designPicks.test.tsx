@@ -112,6 +112,13 @@ describe("design picks", () => {
     expect(document.querySelectorAll(".pk-page .core-line-glyph")).toHaveLength(5);
   });
 
+  it("Pages Moved Over names Full Day on its own line, and every line there has its icon", async () => {
+    show(fake().client);
+    await screen.findAllByText(PICK_WORDS.yours);
+    const names = ["Full Day", "Writing Screens", "Screens in Use", "Pages Other People See", "Error and Admin Screens"];
+    for (const n of names) expect(screen.getByText(n, { selector: ".core-line-title" }).closest(".core-line")!.querySelector(".core-line-glyph svg"), n).not.toBeNull();
+  });
+
   it("every option has its frozen picture", () => {
     const img = readdirSync(join(process.cwd(), "../docs/catalog/picks/d3-d5/img"));
     for (const p of PICKS) for (const o of p.options) expect(img).toContain(`${p.id}-${o.key.toLowerCase()}-schedule-dark.jpg`);

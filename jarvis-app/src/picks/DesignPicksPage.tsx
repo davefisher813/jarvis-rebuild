@@ -84,6 +84,8 @@ export default function DesignPicksPage({ onBack, back = "System", client: given
           })}
         </CoreSection>
         <CoreSection title="Pages Moved Over">
+          {/* Full Day keeps its own line by name (Alfred, 22 December 2026), above the pages that have not moved, because it has. */}
+          <CoreLine mark={lineMark("calendar")} title="Full Day" facts={["Now on Your Signed Picks"]} />
           <CoreLine mark={LOOK_MARK} title="Every Page but These" facts={["Your Three Signed Picks"]} />
           {NOT_MOVED.map((n) => <CoreLine key={n.name} mark={lineMark(EXCEPTION_ICON[n.name] ?? "info")} title={n.name} facts={[n.short]} />)}
         </CoreSection>

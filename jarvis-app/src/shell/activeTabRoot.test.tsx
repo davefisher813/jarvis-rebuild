@@ -50,4 +50,15 @@ describe("the way home is a new root", () => {
     expect(await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 })).toBeInTheDocument();
     expect(pill()).toBeNull();
   }, 40_000);
+
+  // Alfred, 22 December 2026: "Add a Tasks entry to the main menu, with its own small icon like the others, opening the same All Tasks view."
+  it("Tasks is on the menu with its icon and opens Full Day", async () => {
+    render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-menu-tasks"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 }));
+    const rows = await waitFor(() => { const r = [...document.querySelectorAll(".sheet-scrim .row")]; expect(r.length).toBeGreaterThan(6); return r; }, { timeout: 8000 });
+    expect(rows[0]!.querySelector(".conn-name")).toHaveTextContent("Tasks");
+    for (const r of rows) expect(r.querySelector(".core-line-glyph svg"), r.textContent ?? "").not.toBeNull();
+    fireEvent.click(rows[0]!.querySelector(".conn-name")!);
+    expect(await screen.findByRole("heading", { level: 1, name: "Full Day" }, { timeout: 8000 })).toBeInTheDocument();
+  }, 40_000);
 });

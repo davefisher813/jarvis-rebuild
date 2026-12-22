@@ -31,7 +31,7 @@ export interface HomeDoors {
 
 /** The menu's icons (D5 B; Alfred's live check, 22 December 2026: "The main menu lines ... have no icons"): each place's own glyph, in the
  *  colour its things wear everywhere else. */
-const MENU_HUE: Record<string, string> = { life: "blue", schedule: "sky", brain: "purple", messages: "teal", money: "green" };
+const MENU_HUE: Record<string, string> = { tasks: "red", life: "blue", schedule: "sky", brain: "purple", messages: "teal", money: "green" };
 const menuMark = (key: string) => ({ hue: MENU_HUE[key] ?? "graphite", glyph: filledIcon(key) });
 
 export default function QuietHome({ openNote, doors, name, date, now, time, events, search, event, problem, needs, briefing, away }: {
@@ -170,7 +170,8 @@ export default function QuietHome({ openNote, doors, name, date, now, time, even
         more={<button className="hg-steps-toggle" onClick={() => { close(); doors.full(); }}>See Full Day</button>} />
     </CoreSheet>}
     {panel === "menu" && <OptionsSheet title="Your space" onClose={close} rows={[
-
+      // Tasks opens Full Day, the view "All Tasks" opens (Alfred, 22 December 2026: "Add a Tasks entry to the main menu").
+      {key:"tasks",icon:menuMark("tasks"),label:"Tasks",onClick:()=>{close();doors.full();}},
       ...menuDestinations().map(d=>({key:d.key,icon:menuMark(d.key),label:d.label,onClick:()=>{close();doors.visit(d.key);}})),
       {key:"aihub",icon:"ai",label:"AI Hub",onClick:()=>{close();doors.visit("aihub");}},
       {key:"more",icon:"gear",label:"Settings",onClick:()=>{close();doors.visit("more");}},
