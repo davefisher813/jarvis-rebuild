@@ -25,7 +25,7 @@ request (Dot's correction, 02:11 UTC), so it proves arrival across assistants. A
 |---|---|
 | 1. A post rings every waiting agent in under a second | **Passed live** for one listener, two seats on one connection, worst 141 ms. Dot, a second assistant, got all 11 too, but arrival inside a second there is not proven. Not shown: the time to Dave's phone. |
 | 2. A dead wait shows as dead | **Passed local.** Live it can only be read on Dave's screen. |
-| 3. A card before work starts; done carries proof | **Done is refused without proof, live.** First run: a job was marked done with nothing to show and HAiGEN took it. After 0086 (applied 22 December, 02:50 UTC): done with nothing, and done with only words, were both refused and the job did not move. Local: `tests/proof.sh`. |
+| 3. A card before work starts; done carries proof | **Passed live** on the second run. First run: a job was marked done with nothing to show and HAiGEN took it. After 0086 (applied 22 December, 02:50 UTC): done with nothing, and done with only words, were both refused and the job did not move; done with this report attached was taken. Local: `tests/proof.sh`. |
 | 4. A stale status cannot post as current | **Passed live** for a status dated in the future (refused). The kept time and the Not Current mark: local. |
 | 5. A restart loses no message and no job | **Passed live** for messages. Jobs: local. |
 
