@@ -7,7 +7,7 @@ import { Card, Row } from "./kit";
 // sections, in this order: Backup (your data, account sync), Advanced (this device, the switches, the danger rows), About.
 // Alfred's live check (2026-12-19) found the page drawn as one long run with neither word on it; each folded page now sits
 // under its own name. The two pages' own code draws their sections, embedded, so nothing they do changed.
-export default function SystemPage({ onBack, onLearningLab, onAbout }: { onBack: () => void; onLearningLab: () => void; onAbout: () => void }) {
+export default function SystemPage({ onBack, onLearningLab, onAbout, onDesignPicks }: { onBack: () => void; onLearningLab: () => void; onAbout: () => void; onDesignPicks: () => void }) {
   return (
     <div className="screen ruled">
       <LargeTitleNav title="System" back="Settings" onBack={onBack} />
@@ -15,6 +15,10 @@ export default function SystemPage({ onBack, onLearningLab, onAbout }: { onBack:
       <BackupPage onBack={onBack} embedded />
       <div className="sh2 sh2-quiet"><span className="t">Advanced</span></div>
       <AdvancedPage onBack={onBack} onLearningLab={onLearningLab} embedded />
+      <div className="sh2 sh2-quiet"><span className="t">Design</span></div>
+      <div className="set-gap"><Card>
+        <Row label="Design Picks" onClick={onDesignPicks} chev />
+      </Card></div>
       <div className="sh2 sh2-quiet"><span className="t">About</span></div>
       <div className="set-gap"><Card>
         <Row label="About HAiGEN" onClick={onAbout} chev />

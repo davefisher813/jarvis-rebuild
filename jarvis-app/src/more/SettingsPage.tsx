@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { MoreRoute } from "./routes";
 import { CorePage, CoreSection, CoreLine } from "../core/CorePage";
+import { filledSettingsIcon } from "../shared/filledIcons";
 import { useProfile } from "../data/NotesProvider";
 
 const svg = (children: ReactNode) => (
@@ -32,8 +33,12 @@ const ITEMS: Item[] = [
 const LIVES_IN: { label: string; route: MoreRoute }[] = [
   { label: "Notifications", route: "notifsettings" }, { label: "Feedback Style", route: "feedbackstyle" },
   { label: "Email Signatures", route: "emailsignatures" }, { label: "Booking", route: "booking" }, { label: "Brain", route: "brainsettings" },
-  { label: "Backup", route: "system" }, { label: "Advanced", route: "system" }, { label: "About", route: "about" },
+  { label: "Backup", route: "system" }, { label: "Advanced", route: "system" }, { label: "Design Picks", route: "designpicks" }, { label: "About", route: "about" },
 ];
+/** Each page's hue, for the line options that draw one (Design Picks, D5). */
+const HUE: Partial<Record<MoreRoute, string>> = {
+  account: "blue", appearance: "purple", training: "orange", connections: "teal", aicontrol: "indigo", learned: "yellow",
+};
 const GROUPS = [0, 1, 2, 3];
 
 
@@ -47,7 +52,7 @@ function useOptionalProfile() {
 /** What each page holds now (remodel stage 7: what survived moved to its real home), said under its name. */
 const HOLDS: Partial<Record<MoreRoute, string[]>> = {
   account: ["Notifications"], appearance: ["Feedback Style"], connections: ["Email Signatures", "Booking"],
-  learned: ["Brain"], system: ["Backup", "Advanced", "About"],
+  learned: ["Brain"], system: ["Backup", "Advanced", "Design Picks", "About"],
 };
 const GROUP_TITLE = ["You", "How It Looks and Learns", "HAiGEN", "The App"];
 
@@ -74,7 +79,7 @@ export default function SettingsPage({ onNavigate }: { onNavigate: (r: MoreRoute
       {groups.map((g) => (
         <CoreSection key={g.title} title={g.title}>
           {g.items.map((i) => (
-            <CoreLine key={i.label} title={i.label} onOpen={() => onNavigate(i.route)}
+            <CoreLine key={i.label} mark={{ hue: HUE[i.route] ?? "graphite", glyph: filledSettingsIcon(i.route === "system" ? "advanced" : i.route) }} title={i.label} onOpen={() => onNavigate(i.route)}
               facts={[...(i.route === "account" && who ? [who] : []), ...(ql ? [] : HOLDS[i.route] ?? [])]} />
           ))}
         </CoreSection>

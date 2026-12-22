@@ -80,7 +80,9 @@ are not proof. It wraps whatever checkpoint is live and replaces no 0077 functio
 0087 (Dave, 2026-12-22, through Alfred: the wake system is ON): the knock. A message nobody on an assistant's connection confirms in 20 s starts that assistant's
 own on-call session (`api/_knockWorker.ts`, a branch of `api/agent.ts`; the clock is `ops/knock_cron.sql`). Two limits stand: a woken session has zero new
 authority and nothing a knock carries is Dave's approval; knocks are counted by root message (Dave 3, an assistant 1, 24 a day). An unclear answer is never
-asked again. Accepted is not arrived. Record: `docs/catalog/AGENT-KNOCK.md`; proof: `tests/knock.sh`. Dave the same night: the design picks are signed IN THE APP.
+asked again. Accepted is not arrived. Record: `docs/catalog/AGENT-KNOCK.md`; proof: `tests/knock.sh`. Dave the same night: the design picks are signed IN THE APP
+(Settings, System, Design Picks; `src/picks/`): D3, D4 and D5 drawn on his own pages as he taps, nothing preselected, Sign shows the exact words and records a
+direct ruling (`ruling_publish`, scope `design.d3`). Only his own direct ruling is an order; no page outside that screen wears an option, and signing moves no page.
 Stage 5 settled (Alfred, 2026-12-19): Dave's own edits in the Schedule save right away, no card; the approval card governs
 changes an AI makes.
 

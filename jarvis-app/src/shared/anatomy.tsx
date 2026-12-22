@@ -84,6 +84,11 @@ export function RowGlyph({ kind }: { kind: RowKind }) {
   return <div className={"row-glyph " + FG[kind]}>{ICON[kind]}</div>;
 }
 
+/** The same type mark, handed to a part that draws it its own way (core/CorePage.tsx, the line's options): the hue and the glyph. */
+export function kindMark(kind: RowKind): { hue: string; glyph: ReactNode } {
+  return { hue: FG[kind].slice("cat-fg-".length), glyph: ICON[kind] };
+}
+
 export function DayDivide({ label }: { label: string }) {
   return <div className="day-divide">{label}</div>;
 }

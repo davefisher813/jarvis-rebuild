@@ -145,7 +145,7 @@ describe("Every Settings sub-page is Title Case, in both builds", () => {
   }
   const pages: [string, React.ReactElement][] = [
     ["Settings", <SettingsPage onNavigate={noop} />],
-    ["System", <SystemPage onBack={noop} onLearningLab={noop} onAbout={noop} />],
+    ["System", <SystemPage onBack={noop} onLearningLab={noop} onAbout={noop} onDesignPicks={noop} />],
     ["Appearance", <AppearancePage onBack={noop} />],
     ["Data and Privacy", <PrivacyPage onBack={noop} />],
     ["Terms", <TermsPage onBack={noop} />],

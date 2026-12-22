@@ -60,3 +60,32 @@ html[data-theme][data-palette] .quietHome .hg-group { margin-block: var(--s-3) 0
 
 /* The connector door's consent page (connect/ConnectAssistant.tsx): Allow above Not Now, under the assistants. */
 .connect-acts { display: grid; gap: 16px; padding-top: 24px; }
+
+/* DESIGN PICKS (picks/DesignPicksPage.tsx, core/CorePage.tsx CoreLook): the options of D3, D4 and D5 he has not signed yet, drawn by the
+   real parts. Nothing outside that page draws them. */
+.core-namebar { min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; color: var(--hg-ink); }
+.core-tools-under { margin: 0; padding: 0 var(--screen-x); }
+.core-sect-caps .core-h2 { font-family: inherit; font-size: 11px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; color: var(--hg-secondary); }
+.core-line-glyph { flex: none; width: 20px; height: 20px; margin-top: 1px; display: inline-flex; }
+.core-line-glyph .ic { width: 20px; height: 20px; }
+.core-lines-card { background: var(--hg-card); border-radius: var(--r-card); padding: 0 var(--s-4); }
+.core-lines-card .core-line { align-items: center; min-height: var(--row-h); }
+.core-lines-card .core-line-body { flex: 1; }
+.core-lines-card .core-line-title { font-weight: 600; }
+.core-lines-card .chev { margin-right: var(--s-1); }
+.pk-screen { padding-top: 0; }
+.pk-hero { padding-top: var(--s-4); }
+.pk-bar { position: sticky; top: calc(44px + var(--safe-top)); z-index: 1; padding: var(--s-2) var(--screen-x); background: var(--hg-canvas, var(--bg)); }
+.pk-bar .segmented { width: 100%; margin: 0; }
+.pk-bar .seg { min-height: 44px; flex: 1; }
+.pk-shown { display: flex; flex-direction: column; justify-content: center; min-height: 48px; padding-top: var(--s-2); }
+.pk-name { font-size: 15px; color: var(--hg-ink); }
+.pk-note { font-size: 12px; line-height: 1.5; color: var(--hg-secondary); margin: 0; }
+.pk-page { max-height: 520px; overflow: hidden; border-block: 1px solid var(--hg-border); }
+.pk-page.pk-whole { max-height: none; }
+.pk-page .screen-foot { display: none; }
+.pk-page .screen { min-height: 0; padding-bottom: var(--s-6); }
+.pk-doors { padding: 0 var(--screen-x); margin-top: var(--s-1); }
+.pk-own { width: 100%; font-family: inherit; }
+.pk-sign { margin-top: var(--s-6); display: grid; gap: var(--s-2); }
+.pk-words { white-space: pre-line; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }

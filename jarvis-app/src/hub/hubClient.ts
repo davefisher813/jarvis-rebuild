@@ -307,6 +307,12 @@ export function continuityOverview(client: RpcClient): Promise<CommandResult<Con
   return callCommand<ContinuityOverview>(client, "continuity_overview", {});
 }
 
+/** HIS OWN RULING (0074, ruling_publish): recorded as direct because the database takes the author from his sign-in, and no assistant's
+ *  key can reach the function. A ruling is never edited: a new one names the one it replaces, and both stay on record. */
+export function publishRuling(client: RpcClient, ruling: { scope: string; title: string; words: string; source_ref: string; supersedes_id?: string; replaces_part?: string }): Promise<CommandResult<{ ruling_id: string; supersedes_id: string | null }>> {
+  return callCommand(client, "ruling_publish", { p_ruling: ruling });
+}
+
 /** He opened the question: the one evidence that it was seen. */
 export function questionSeen(client: RpcClient, id: string): Promise<CommandResult<{ question_id: string; marked: boolean }>> {
   return callCommand(client, "question_seen", { p_question: id });

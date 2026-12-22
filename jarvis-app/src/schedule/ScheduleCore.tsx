@@ -1,6 +1,7 @@
 import type { EventItem } from "./types";
 import { eventsForDate, fmtTime, addDays } from "./calendar";
 import { CorePage, CoreSection, CoreLine, CoreDoor } from "../core/CorePage";
+import { kindMark } from "../shared/anatomy";
 import { lineCase } from "../shared/casing";
 
 // SCHEDULE, A VIEW HAiGEN OPENS FOR HIM (Alfred's audit item 15: "A view HAiGEN opens for him. The Today strip is the door,
@@ -38,7 +39,7 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
       {day.length > 0 && (
         <CoreSection title="Today">
           {day.map((e) => (
-            <CoreLine key={e.id} lead={e.data.start ? clock(e.data.start) : "All Day"} title={e.data.title} area={e.data.category ?? null}
+            <CoreLine key={e.id} mark={kindMark("event")} lead={e.data.start ? clock(e.data.start) : "All Day"} title={e.data.title} area={e.data.category ?? null}
               facts={[e.data.location]} onOpen={() => onOpenEvent(e.id, today)} />
           ))}
         </CoreSection>
@@ -48,7 +49,7 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
           const on = eventsForDate(events, d).filter((e) => !!e.data.start).sort((a, b) => a.data.start.localeCompare(b.data.start));
           const first = on[0];
           return (
-            <CoreLine key={d} lead={weekday(d)} title={on.length === 0 ? "Open Day" : on.length === 1 ? "One Event" : lineCase(`${on.length} events`)}
+            <CoreLine key={d} mark={kindMark("event")} lead={weekday(d)} title={on.length === 0 ? "Open Day" : on.length === 1 ? "One Event" : lineCase(`${on.length} events`)}
               facts={first ? [`${first.data.title} ${clock(first.data.start)}`] : []} onOpen={() => onOpenPlanner(d, "day")} />
           );
         })}
