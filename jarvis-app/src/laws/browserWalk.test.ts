@@ -1372,7 +1372,7 @@ describe("OUTSIDE-BOX: text that escapes its box is a finding, not a blind spot"
     // DOM with the same selector its pointer handler uses.
     const kit = read("settings/kit.tsx");
     expect(kit, "the kit's Row writes its forwarding into the DOM").toMatch(/data-forwards=\{forward \? forwardTo : undefined\}/);
-    expect(kit, "and the Menu row forwards to its dropdown").toMatch(/<Row label=\{label\} meta=\{meta\} forwardTo="\.dd">/);
+    expect(kit, "and the Menu row forwards to its dropdown").toMatch(/<Row label=\{label\} meta=\{meta\} forwardTo="\.dd" icon=\{icon\}>/); // the line's icon joined it 2026-12-22 (D5 B, signed by Dave)
   });
 
   it("a form row's value can shrink, and the row wraps before it loses a word", () => {
