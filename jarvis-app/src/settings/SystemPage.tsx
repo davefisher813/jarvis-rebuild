@@ -17,11 +17,11 @@ export default function SystemPage({ onBack, onLearningLab, onAbout, onDesignPic
       <AdvancedPage onBack={onBack} onLearningLab={onLearningLab} embedded />
       <div className="sh2 sh2-quiet"><span className="t">Design</span></div>
       <div className="set-gap"><Card>
-        <Row label="Design Picks" onClick={onDesignPicks} chev />
+        <Row icon="palette" label="Design Picks" onClick={onDesignPicks} chev />
       </Card></div>
       <div className="sh2 sh2-quiet"><span className="t">About</span></div>
       <div className="set-gap"><Card>
-        <Row label="About HAiGEN" onClick={onAbout} chev />
+        <Row icon="info" label="About HAiGEN" onClick={onAbout} chev />
       </Card></div>
       <div className="screen-foot" />
     </div>

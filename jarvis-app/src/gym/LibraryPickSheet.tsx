@@ -127,7 +127,7 @@ export default function LibraryPickSheet({
             fact a row of this sheet carries; a starter says nothing, which
             is what the catalog is until it is picked. */}
         {!r.starter && !entry.favorite && !meta && <div className="row-value"><span className="fact">Yours</span></div>}
-        {multi && <div className={"task-check" + (isPicked(entry.key) ? " done" : "")} />}
+        {multi && <><div className={"task-check" + (isPicked(entry.key) ? " done" : "")} /><KindGlyph kind="gym" /></>}
       </div>
     );
   };

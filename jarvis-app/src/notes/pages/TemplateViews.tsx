@@ -118,7 +118,7 @@ export function SheetView({ page, onOpen, onAdd, onToggle, onSections, onFields,
       )}
       {d?.note && <Foot>{d.note}</Foot>}
       {onConfirmAll && n > 0 && unconfirmedCount(page, todayLocalISO()) > 0 && (
-        <Card><Row label="Confirm Everything Is Still True" meta={<span className="fact warn">{unconfirmedCount(page, todayLocalISO())} To Confirm</span>} onClick={onConfirmAll} chev /></Card>
+        <Card><Row icon="check" label="Confirm Everything Is Still True" meta={<span className="fact warn">{unconfirmedCount(page, todayLocalISO())} To Confirm</span>} onClick={onConfirmAll} chev /></Card>
       )}
       {belowHead}
       {groups.map((g) => (
@@ -197,7 +197,7 @@ export function PitchingView({ page, today, onOpen, onAdd, onLimit }: {
         </Card>
       )}
       <Head label="Rules" />
-      <Card><Row label="Daily Limit" value={String(limit)} onClick={onLimit} chev /></Card>
+      <Card><Row icon="gauge" label="Daily Limit" value={String(limit)} onClick={onLimit} chev /></Card>
       <Foot>Rest Days Follow From the Pitches Thrown: 21, 36, 51 and 66 Each Add a Day</Foot>
     </>
   );
@@ -217,7 +217,7 @@ export function StandingsView({ page, onTeam, onAddTeam, onGame, onAddGame }: {
       <Head label="Standings" action={page.records.length >= 2 ? { label: "Record a Game", onClick: onAddGame } : undefined} />
       {/* With no teams yet, the table's columns stand where the rows will: what each team's line will say. */}
       {rows.length === 0 && (
-        <Card><Row label="Team" meta={<><span className="fact">Won-Lost</span><span className="fact">Points</span><span className="fact">For-Against</span></>} /></Card>
+        <Card><Row icon="everyone" label="Team" meta={<><span className="fact">Won-Lost</span><span className="fact">Points</span><span className="fact">For-Against</span></>} /></Card>
       )}
       {rows.length > 0 && (
         <Card>
@@ -311,11 +311,11 @@ export function ScoreboardView({ page, onScore, onSide, onAddSide, onSport, onDa
       </Card>
       <Head label="Game" action={{ label: "Add a Side", onClick: onAddSide }} />
       <Card>
-        <Menu label="Sport" value={sc.sport} word={sportName(page)}
+        <Menu icon="flag" label="Sport" value={sc.sport} word={sportName(page)}
           options={SPORT_GROUPS.flatMap((g) => SPORTS.filter((s) => s.group === g).map((s) => ({ value: s.key, label: s.name })))}
           onPick={onSport} />
-        <Row label="Date" value={sc.date ? monthDay(sc.date) : ""} onClick={onDate} chev />
-        {sc.mode === "periods" && <Row label={"Add a " + sc.unit} value={String(sc.periods)} onClick={onAddPeriod} chev />}
+        <Row icon="calendar" label="Date" value={sc.date ? monthDay(sc.date) : ""} onClick={onDate} chev />
+        {sc.mode === "periods" && <Row icon="add" label={"Add a " + sc.unit} value={String(sc.periods)} onClick={onAddPeriod} chev />}
       </Card>
       {rules && <Foot>{rules}</Foot>}
     </>
@@ -350,7 +350,7 @@ export function ScoreEntry({ page, at, onSet }: { page: PageData; at: number; on
                   const v = num(r.v[bKey(at, roll)]);
                   const left = pinsLeft(r, at, roll);
                   return (
-                    <Row key={roll} plain label={"Roll " + (i + 1)} meta={v === 10 && roll === "a" ? <span className="fact good">Strike</span> : v !== null && roll === "b" && aVal !== null && aVal + v === 10 ? <span className="fact good">Spare</span> : undefined}>
+                    <Row icon="chart" key={roll} plain label={"Roll " + (i + 1)} meta={v === 10 && roll === "a" ? <span className="fact good">Strike</span> : v !== null && roll === "b" && aVal !== null && aVal + v === 10 ? <span className="fact good">Spare</span> : undefined}>
                       <Stepper value={v ?? 0} step={1} min={0} max={left} label={`Roll ${i + 1} for ${sideName(r)}`} onChange={(x) => onSet(r.id, bKey(at, roll), x)} />
                     </Row>
                   );
@@ -370,7 +370,7 @@ export function ScoreEntry({ page, at, onSet }: { page: PageData; at: number; on
           const cur = turns.find((t) => t.n === at);
           const left = dartsLeft(page, r);
           return (
-            <Row key={r.id} plain label={<U>{sideName(r)}</U>}
+            <Row icon="account" key={r.id} plain label={<U>{sideName(r)}</U>}
               meta={<><span className="fact"><b>{cur ? cur.remaining : left}</b> Left</span>{cur?.bust && <span className="fact warn">Bust, Does Not Count</span>}{left === 0 && <span className="fact good">Checked Out</span>}</>}>
               <Stepper value={num(r.v[dKey(at)]) ?? 0} step={1} min={0} max={180} label={`Thrown for ${sideName(r)}`} onChange={(x) => onSet(r.id, dKey(at), x)} />
             </Row>
@@ -389,7 +389,7 @@ export function ScoreEntry({ page, at, onSet }: { page: PageData; at: number; on
           const t = diceTotals(r);
           const v = num(r.v[box.key]);
           return (
-            <Row key={r.id} plain label={<U>{sideName(r)}</U>}
+            <Row icon="account" key={r.id} plain label={<U>{sideName(r)}</U>}
               meta={facts(
                 t.filled > 0 && <span key="t" className="fact"><b>{t.total}</b> Total</span>,
                 v === 0 && <span key="s" className="fact">Scratched</span>,
@@ -418,10 +418,10 @@ export function ScoreEntry({ page, at, onSet }: { page: PageData; at: number; on
             <div key={r.id}>
               <Head label={sideName(r)} count={total === null ? undefined : `${total} Pts`} />
               <Card>
-                <Row plain label="Points This Round">
+                <Row icon="chart" plain label="Points This Round">
                   <Stepper value={num(r.v[key]) ?? 0} step={step} min={min} max={max} label={`${sc.unit} ${at} Points for ${sideName(r)}`} onChange={(x) => onSet(r.id, key, x)} />
                 </Row>
-                <Row plain label="Phases Done" meta={ph >= PHASES ? <span className="fact good">All 10 Phases</span> : undefined}>
+                <Row icon="check" plain label="Phases Done" meta={ph >= PHASES ? <span className="fact good">All 10 Phases</span> : undefined}>
                   <Stepper value={ph} step={1} min={0} max={PHASES} label={`Phases Done for ${sideName(r)}`} onChange={(x) => onSet(r.id, PHASE_KEY, x)} />
                 </Row>
               </Card>
@@ -436,7 +436,7 @@ export function ScoreEntry({ page, at, onSet }: { page: PageData; at: number; on
       {page.records.map((r) => {
         const total = standing(page, r);
         return (
-          <Row key={r.id} plain label={<U>{sideName(r)}</U>}
+          <Row icon="account" key={r.id} plain label={<U>{sideName(r)}</U>}
             meta={sc.mode === "periods" && total !== null ? <span className="fact"><b>{total}</b> Total</span> : tgt && (num(r.v[key]) ?? 0) >= tgt ? <span className="fact good">Reached {tgt.toLocaleString("en-US")}</span> : undefined}>
             <Stepper value={num(r.v[key]) ?? 0} step={step} min={min} max={max} label={`${sc.unit} ${sc.mode === "target" ? "" : at} for ${sideName(r)}`.replace("  ", " ")} onChange={(x) => onSet(r.id, key, x)} />
           </Row>
@@ -537,9 +537,9 @@ export function DebtView({ page, debts, plan, linkedAsOf, canFromMoney, onOpen, 
       <Head label={n === 0 ? "Debts" : n === 1 ? "1 Debt" : `${n} Debts`} count={owed > 0 ? formatMoney(owed, { cents: owed % 1 !== 0 }) : undefined} action={{ label: "Add Debt", onClick: onAdd }} />
       <Foot>Balances Come From Money; Only the Rate and the Minimum Are Kept Here</Foot>
       <Card>
-        {canFromMoney && <Row label="Add From Money" meta={<span className="fact">Cards and Debts You Already Track</span>} onClick={onFromMoney} chev />}
-        <Row label="Pay First" value={debtMethodWord(page.meta?.method)} onClick={onMethod} chev />
-        <Row label="Extra Each Month" value={extra > 0 ? formatMoney(extra, { cents: extra % 1 !== 0 }) : "None"} onClick={onExtra} chev />
+        {canFromMoney && <Row icon="money" label="Add From Money" meta={<span className="fact">Cards and Debts You Already Track</span>} onClick={onFromMoney} chev />}
+        <Row icon="money" label="Pay First" value={debtMethodWord(page.meta?.method)} onClick={onMethod} chev />
+        <Row icon="money" label="Extra Each Month" value={extra > 0 ? formatMoney(extra, { cents: extra % 1 !== 0 }) : "None"} onClick={onExtra} chev />
       </Card>
       {rows.length > 0 && (
         <>
@@ -582,8 +582,8 @@ export function BizLedgerView({ page, rows, category, year, onFilter }: { page: 
       {d?.note && <Foot>{d.note}</Foot>}
       {/* The page's two settings, always drawn: they are what the page IS, a filter over Money. */}
       <Card>
-        <Row label="Category" value={<U>{category}</U>} onClick={onFilter} chev />
-        <Row label="Year" value={year === null ? "Every Year" : String(year)} onClick={onFilter} chev />
+        <Row icon="tag" label="Category" value={<U>{category}</U>} onClick={onFilter} chev />
+        <Row icon="calendar" label="Year" value={year === null ? "Every Year" : String(year)} onClick={onFilter} chev />
       </Card>
       {rows.length > 0 ? (
         <Card>
@@ -616,8 +616,8 @@ export function BracketView({ page, rounds, champion, format, onEntrant, onAddEn
   return (
     <>
       <Head label={n === 0 ? "Entrants" : n === 1 ? "1 Entrant" : `${n} Entrants`} action={{ label: "Add Entrant", onClick: onAddEntrant }} />
-      <Card><Row label="Format" value={format === "pool" ? "Round Robin" : "Single Elimination"} onClick={onFormat} chev /></Card>
-      {champion && <Card><Row label={<U>{name(champion)}</U>} meta={<span className="fact good">Champion</span>} /></Card>}
+      <Card><Row icon="layout" label="Format" value={format === "pool" ? "Round Robin" : "Single Elimination"} onClick={onFormat} chev /></Card>
+      {champion && <Card><Row icon="celebrate" label={<U>{name(champion)}</U>} meta={<span className="fact good">Champion</span>} /></Card>}
       {format === "single" && rounds.map((round, r) => (
         <div key={r}>
           <Head label={roundName(r, rounds.length)} count={round.filter((m) => m.winner).length + " of " + round.length} />
@@ -661,11 +661,11 @@ export function DraftView({ page, onOpen, onAdd, onTeams, onOrder }: { page: Pag
     <>
       <Head label={n === 0 ? "Picks" : n === 1 ? "1 Pick" : `${n} Picks`} action={{ label: "Add Pick", onClick: onAdd }} />
       <Card>
-        <Row label="Teams" value={teams.length ? `${teams.length} Teams` : "Not Set"} onClick={onTeams} chev />
-        <Row label="Order" value={snake ? "Snake" : "Straight"} onClick={onOrder} chev />
+        <Row icon="everyone" label="Teams" value={teams.length ? `${teams.length} Teams` : "Not Set"} onClick={onTeams} chev />
+        <Row icon="select" label="Order" value={snake ? "Snake" : "Straight"} onClick={onOrder} chev />
       </Card>
       {clock && (
-        <Card><Row label={<><U>{clock.manager}</U> Is on the Clock</>} meta={<><span className="fact warn">Round {clock.round}</span><span className="fact">Pick {clock.pick}</span><span className="fact">Overall {clock.overall}</span></>} /></Card>
+        <Card><Row icon="timer" label={<><U>{clock.manager}</U> Is on the Clock</>} meta={<><span className="fact warn">Round {clock.round}</span><span className="fact">Pick {clock.pick}</span><span className="fact">Overall {clock.overall}</span></>} /></Card>
       )}
       {[...rounds.entries()].map(([r, picks]) => (
         <div key={r}>

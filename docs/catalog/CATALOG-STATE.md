@@ -33,16 +33,16 @@ It runs first in `npm run build`, so a page off the picks cannot deploy, and in 
 
 | | Count |
 | --- | --- |
-| Lines in the app | 804 |
-| Lead with an icon, a check or a portrait | 502 |
-| Settings and form fields | 83 |
-| Buttons and choices | 78 |
-| Labels with a value | 67 |
+| Lines in the app | 948 |
+| Lead with an icon or a portrait (a check has its icon beside it) | 673 |
+| Form fields | 72 |
+| Buttons and choices | 76 |
+| Labels with a value | 58 |
 | Empty, loading and error lines | 50 |
-| Shared shapes the others are drawn with | 19 |
-| Dave's own earlier word (Full Day, the day card, the Tracker's dot) | 5 |
+| Shared shapes the others are drawn with | 16 |
+| Dave's own earlier word (the day card, the Tracker's dot) | 3 |
 
-Five kinds of screen keep their own head: Full Day, writing screens, screens in use, pages other people see, error and admin screens.
+Four kinds of screen keep their own head: writing screens, screens in use, pages other people see, error and admin screens.
 
 ## 5. What he sees
 
@@ -54,6 +54,21 @@ Design Picks (Schedule, or Settings, System) says In the App beside each choice 
 - A note row carries the note icon now. His ruling of 31 October (no mark on a note row) was about the area's capsule and is older than D5 B; the capsule is still on the section head only.
 
 - The gate's first version waved through a line whose first part it did not recognise. A page planted before landing showed it. Turned round, it found 23 lines: Waiting mail and the Missed Reminders row had no icon and got one, the rest were buttons, messages and wrapped parts, now named.
+
+## Alfred's live check, 22 December 2026 (build e745907)
+
+Six misses the last report had called done. What was wrong, and why the gate passed it:
+
+| Found live | Why it passed | Now |
+| --- | --- | --- |
+| System and other settings lines, no icon | The gate only read a settings line when it came from a list | Every kit line (`Row`, `Switch`, `Menu`, `DangerRow`) needs an icon |
+| Design Picks' exceptions, no icon | They were named in the registry as facts | Each has its own icon; the names are gone |
+| Email's sync warnings and review line, no icon | A note banner was not on the gate's list; the demo mail never draws one | On the list, with the connection banner and the problem row |
+| Money's tagged tasks, a check and nothing else | A check counted as an icon | A check needs the thing's icon beside it, everywhere |
+| The menu and every options sheet, no icon | Option rows were named as a shared shape | The option row's type requires an icon |
+| Full Day on the old design | Named as not moved | The signed head and sentence, plain lines, small icons. The TV guide and its card are untouched and its hash did not change |
+
+The named icons for lines about the app itself are `shared/lineIcons.tsx`. A notice's 30px colour tile is the 20px icon now. A long value beside an icon had squeezed System's Height Units to one letter a line; the label keeps its words now and the value wraps.
 
 ## What the gate cannot see
 

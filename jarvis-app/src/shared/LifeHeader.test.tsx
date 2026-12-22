@@ -173,8 +173,8 @@ describe("the options sheet", () => {
   it("holds a setting with its answer, and an action without one", () => {
     const pick = vi.fn(); const close = vi.fn();
     render(<OptionsSheet title="Notes Options" onClose={close} rows={[
-      { key: "area", label: "Area", value: "All Areas", onClick: pick },
-      { key: "del", label: "Recently Deleted", count: 3, onClick: pick },
+      { key: "area", icon: "tag", label: "Area", value: "All Areas", onClick: pick },
+      { key: "del", icon: "trash", label: "Recently Deleted", count: 3, onClick: pick },
     ]} />);
     expect(screen.getByText("Area")).toBeInTheDocument();
     expect(screen.getByText("All Areas")).toBeInTheDocument();
@@ -190,7 +190,7 @@ describe("the options sheet", () => {
   // chevron and does not pretend to be tappable.
   it("gives a relocated control its slot and no chevron", () => {
     const { container } = render(<OptionsSheet title="Tasks Options" onClose={() => {}} rows={[
-      { key: "group", label: "Group", right: <span data-testid="menu">By Area</span> },
+      { key: "group", icon: "layout", label: "Group", right: <span data-testid="menu">By Area</span> },
     ]} />);
     void container;
     expect(screen.getByTestId("menu")).toBeInTheDocument();

@@ -3504,6 +3504,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                   <span className={"cb" + (picks.has(p.email) ? " on" : "")} aria-label={picks.has(p.email) ? "Picked" : "Not picked"}>
                     {picks.has(p.email) ? "\u2713" : ""}
                   </span>
+                  <KindGlyph kind="person" />
                   <div className="row-grow">
                     <div className="conn-name">{p.name}</div>
                     {/* The safety line is on the ROW that is unsafe, not in a
@@ -3695,7 +3696,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
         <Head label="Heads-Down Auto-Reply" />
         <Card>
           {/* A switch is state, not a command (Dave 2026-10-05): the row flips it and no pill sits on the row. */}
-          <Switch label="Auto-Reply During Focus Blocks" meta={AUTO_REPLY_EXPLAINER} on={autoReplyOn} onToggle={flipAutoReply} />
+          <Switch icon="mail" label="Auto-Reply During Focus Blocks" meta={AUTO_REPLY_EXPLAINER} on={autoReplyOn} onToggle={flipAutoReply} />
           {vips.length === 0 && (
             <div className="row"><div className="row-grow">
               <div className="conn-meta">Nobody Is a VIP Yet, Mark Someone from Their Thread</div>
@@ -4291,7 +4292,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                     // navigates on the way.
                     <div className="row" key={t.id} {...rowDoor(() => onOpenTask?.(t.id))}>
                       {tasks ? (
-                        <div className="task-check-tap" role="checkbox" aria-checked={!!t.data.done}
+                        <><div className="task-check-tap" role="checkbox" aria-checked={!!t.data.done}
                           aria-label={t.data.done ? `Mark ${t.data.text} not done` : `Mark ${t.data.text} done`}
                           onClick={() => void (async () => {
                             const ok = await attemptWrite(() => tasks.toggleDone(t.id));
@@ -4300,7 +4301,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                             setThreadTasks(ts.filter((x) => x.data.fromThread === thread.id));
                           })()}>
                           <div className={"task-check" + (t.data.done ? " on" : "")} />
-                        </div>
+                        </div><KindGlyph kind="task" /></>
                       ) : (
                         <span className="row-ico cat-bg-red" aria-hidden="true"><ListChecks className="ic" /></span>
                       )}

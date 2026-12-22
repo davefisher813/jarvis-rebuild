@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useRef, useState, type ReactNode } from "react";
 import type { LinkedItem } from "../../notes/types";
@@ -204,7 +205,7 @@ export default function RemindersPage({
   const dateWord = new Date(`${today}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
 
   const ring = (it: PageRow) => (
-    <div
+    <><div
       className={"cb" + (it.done ? " on" : "") + (burstId === it.id ? " just-checked" : "")}
       role="button" tabIndex={0}
       aria-label={it.done ? "Undo " + it.text : "Mark " + it.text + " done"}
@@ -213,7 +214,7 @@ export default function RemindersPage({
     >
       {it.done && <Check className="ic" />}
       <Burst show={burstId === it.id} />
-    </div>
+    </div><KindGlyph kind="task" /></>
   );
 
   const card = (it: PageRow, sectionLabel: string) => {
@@ -420,7 +421,7 @@ export default function RemindersPage({
           options sheet all five pages share (handoff rule 7). */}
       {optsOpen && (
         <OptionsSheet title="Reminders Options" rows={[
-          { key: "settings", label: "Reminder Settings", onClick: () => { setOptsOpen(false); onSettings(); } },
+          { key: "settings", icon: "bell", label: "Reminder Settings", onClick: () => { setOptsOpen(false); onSettings(); } },
         ]} onClose={() => setOptsOpen(false)} />
       )}
     </div>

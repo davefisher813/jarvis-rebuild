@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as RKeyboardEvent } from "react";
 import RuledSwipe from "../shared/RuledSwipe";
@@ -349,6 +350,7 @@ export default function ProjectDetailPage({
                   >
                     <div className={"task-check " + (hasCat ? "cat-bd-" + catColor(data.category!) : "cat-bd-graphite")} />
                   </div>
+                  <KindGlyph kind="task" />
                   <div className="task-title">
                     <span className="task-name">{titleCase(t.text)}</span>
                     {/* §AM R8 (2026-09-26): a due or late step says so in its
@@ -389,6 +391,7 @@ export default function ProjectDetailPage({
                         onClick={(e) => { e.stopPropagation(); haptics.selection(); onToggleStep?.(t.id); }}>
                         <div className="task-check done" />
                       </div>
+                      <KindGlyph kind="task" />
                       <div className="task-title"><span className="task-name">{titleCase(t.text)}</span></div>
                     </RuledSwipe>
                   ))}
@@ -439,7 +442,7 @@ export default function ProjectDetailPage({
             )}
             {linkedNotes.map((n) => (
               <div className="task-row p2 note-row" role={onOpenNote ? "button" : undefined} tabIndex={onOpenNote ? 0 : undefined} key={n.id} onClick={onOpenNote ? () => onOpenNote(n.id) : undefined}>
-                <div className="task-check-tap gm-slot"><span className={"cat-dot cat-bg-" + (n.category ? catColor(n.category) : "graphite")} /></div>
+                <KindGlyph kind="note" />
                 <div className="task-title"><span className="task-name">{titleCase(n.title)}</span></div>
                 {onOpenNote && <div className="chev"></div>}
               </div>
@@ -460,7 +463,7 @@ export default function ProjectDetailPage({
             {linkedThreads.map((t) => (
               <div className="task-row p2 note-row" role={onOpenThread ? "button" : undefined} tabIndex={onOpenThread ? 0 : undefined} key={t.threadId}
                 onClick={onOpenThread ? () => onOpenThread(t.threadId) : undefined}>
-                <div className="task-check-tap gm-slot"><span className={"cat-dot cat-bg-" + (data.category ? catColor(data.category) : "graphite")} /></div>
+                <KindGlyph kind="mail" />
                 <div className="task-title">
                   <span className="task-name">{t.subject || "Conversation"}</span>
                   {t.from && <span className="task-meta">{t.from}</span>}

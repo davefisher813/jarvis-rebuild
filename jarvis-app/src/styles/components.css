@@ -266,18 +266,6 @@ button.voice-mic::after { content: ""; position: absolute; inset: -8px; }
 
 /* Today header: date kicker + Today title + avatar (realistic mockup). */
 .today-head { display: flex; align-items: center; justify-content: space-between; padding: var(--s-3) var(--s-4) var(--s-2); }
-/* THE GREETING STEPS UP, 34 TO 38 (Dave 2026-10-13, issue 108 S1: "scale up the existing header elements in their current
-   places and colors"). A size and nothing else: the face (the display list in jarvis-design-system.css), the 700 weight,
-   the -0.03em tracking the two glass sheets set, the kerning and the Newsreader word (.greet-when, below) are untouched.
-   .today-title is drawn on Today and nowhere else, so every other screen title keeps --t-h1. At 38 the longest greeting,
-   "Good Afternoon,", still keeps its first line in the 274px column beside the ring at 390 wide, with about 10px to spare;
-   40 does not fit and takes three lines. On a narrower phone that same line breaks after "Good" (375) or runs to three
-   lines (360), and at 1.4x text it is three lines either way.
-   THE STEP FADES AS THE TEXT SCALE RISES. 24 per step plus 14 is 38 at 1.0, 42.8 at 1.2 and 47.6 at 1.4, and the floor is the
-   old 34 per step: the two meet at 1.4, the largest Larger Text, where the old size already fills the column. A flat 38 per
-   step there pushed a long first name into the ring that had cleared it before ("Alexandra" at 1.4x, 390 wide: 36px clear
-   before, 1px over after; 31px over at 360). It still grows with the text scale like every size, and is never under the old size. */
-.today-title { font-size: max(calc(34px * var(--type-scale)), calc(24px * var(--type-scale) + 14px)); font-weight: var(--w-semi); letter-spacing: -0.4px; }
 /* Section header gains a colored icon tile + left group (realistic mockup). */
 .sec-head { align-items: center; }
 .sec-head .sec-left { display: flex; align-items: center; gap: var(--s-2h); }
@@ -3193,23 +3181,12 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
 .sched-row + .sched-row::before { left: calc(var(--s-4) + 48px + var(--s-3)); }
 .lib-row + .lib-row::before { left: calc(var(--s-4) + 30px + var(--s-3h)); }
 
-/* YELLOW HAS TO BE A FILL, NOT AN INK (Dave 2026-08-25: "I want this color in
-   the light version closer to yellow").
-   Measured: #FFCC00 on the light page is 1.6:1, against a 3:1 bar for a
-   glyph, so a real yellow STROKE is not legible. Holding 3:1 at a yellow hue
-   forces #AD8200, which is the olive he rejected in August. The colour can
-   only read as itself when it is the fill and the mark on it is dark, which
-   is exactly what the numbered circles in onboarding already do.
-   Applied to every notice tone rather than to orange alone: one disc in a
-   column of bare strokes reads as a rendering fault, and every other colour
-   gets the same legibility back. --on-fill-dark is already held to 4.5:1 on
-   every category fill by a law test. */
-.notice-disc { width: 30px; height: 30px; border-radius: var(--r-circle);
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.notice-disc .ic { width: 17px; height: 17px; }
-/* ONE TILE SHAPE FOR EVERY NOTICE (round 3 review: a circle in an offer card beside rounded squares in the rows around it).
-   A notice's type icon is the same 30px rounded square wherever its card is drawn. */
-.notice-card .notice-disc { border-radius: var(--r-sm); }
+/* A NOTICE'S ICON IS THE LINE'S SMALL ICON (D5 B, signed by Dave 22 December 2026: "a plain line with a small icon for what kind of
+   thing it is"): the 20px glyph every other line leads with, in its tone, and no tile behind it. */
+.notice-disc { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.notice-disc .ic { width: 20px; height: 20px; }
+/* The empty glyph a card's action lines open with is the same width, so the action starts at the title's edge. */
+.notice-card .row-glyph, .notice-stack > .row-glyph { width: 20px; }
 
 /* Bare colored glyph column (replaces the tile on library surfaces). */
 .row-glyph { width: 30px; display: flex; justify-content: center; flex-shrink: 0; }
@@ -4174,30 +4151,10 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
 .stream-grouped .notice-card-row.notice-card-solo .conn-name {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   white-space: normal; overflow: hidden; text-overflow: clip; }
-/* One icon COLUMN for the whole group: the 30px disc rides centered in the
-   same 44px slot the task check-tap owns, so every fact starts at the same
-   x whether its row is a task or a notice. */
-.stream-grouped .notice-vrow .notice-disc, .stream-grouped .notice-card-asrow .notice-disc { margin: 0 var(--s-2); }
-/* ...and the dealt task's check rides the SAME slot the discs below it do (2026-10-05, the review: "title x 97 against 99"):
-   a 30px disc between two 8px margins is a 46px slot, and the check's 44 left the first row's words 2px short of every
-   other row's. Centre to centre and edge to edge, one column. */
-.stream-grouped .hl .task-check-tap { width: calc(30px + 2 * var(--s-2)); }
-/* TASK OR NOTICE, BY SHAPE (Dave 2026-08-26, task-vs-notice catalog: "Option
-   1 works"). The dealt task's check is a circle everywhere the app shows
-   one; the notice disc was ALSO a circle, so in a stream that mixes both
-   there was nothing to read pre-attentively -- the words had to do it.
-   Shape splits them at a glance instead. Scoped to .stream-grouped only:
-   every other notice-disc elsewhere in the app keeps its familiar circle.
-   2026-10-05: the Ready to Send band is a grouped card of rows too, and its
-   mail rows (a card drawn as a row, .notice-card-asrow) wear the same
-   squircle Your Move's rows do, so the two bands one scroll apart share one
-   tile (the review: circles here, rounded squares there). */
-.stream-grouped .notice-vrow .notice-disc, .stream-grouped .notice-card-asrow .notice-disc { border-radius: var(--r-sm); }
-/* AND A ROW THAT HAS OPENED INTO ITS CARD (a tapped notice with a foot, e.g. Student Template Ships First with its decision) keeps the
-   tile: the same 30px rounded square in the same 46px slot, so its title does not slide 16px left of the rows above and below it
-   (round 3 review: "a circle off the icon column"). The empty glyph its verb and outcome lines open with takes the same margin. */
-.stream-grouped .notice-card:not(.notice-card-row) > .row > .notice-disc { margin: 0 var(--s-2); border-radius: var(--r-sm); }
-.stream-grouped .notice-card:not(.notice-card-row) > .row.hl-verbs > .row-glyph { margin: 0 var(--s-2); }
+/* One icon COLUMN for the whole group: a notice's 20px icon rides centred in the same 44px slot a task's check owns. */
+.stream-grouped .notice-vrow .notice-disc, .stream-grouped .notice-card-asrow .notice-disc { margin: 0 var(--s-3); }
+.stream-grouped .notice-card:not(.notice-card-row) > .row > .notice-disc { margin: 0 var(--s-3); }
+.stream-grouped .notice-card:not(.notice-card-row) > .row.hl-verbs > .row-glyph { margin: 0 var(--s-3); }
 /* Inset hairlines between rows, to the shared text edge, like every other
    grouped list in the app. Receipts live under the card, quiet as ever. */
 .stream-card > .pad-x { position: relative; }
@@ -6656,13 +6613,6 @@ span.row-star { cursor: default; }
 .strand-notices { display: flex; flex-direction: column; gap: var(--s-2); padding-top: var(--s-4); }
 .strand-notices:empty { display: none; }
 .strand-notices .notice-card .conn-name { text-wrap: balance; }
-/* A SOFT DISC, NOT A SOLID ONE (round 2 review: "a flat saturated #FFD60A disc, the loudest object on the screen, louder than
-   the brand-red action"). The notice's own tone as an 18% wash with the glyph in the tone itself (light takes the 3:1 twin),
-   so the bulb says what the card is and the capsule stays the one loud thing. */
-.strand-notices .notice-disc.cat-bg-yellow { background-color: color-mix(in srgb, var(--cat-yellow) 18%, transparent); color: var(--cat-yellow); }
-[data-theme="light"] .strand-notices .notice-disc.cat-bg-yellow { color: var(--cat-ic-yellow); }
-.strand-notices .notice-disc.cat-bg-slate { background-color: color-mix(in srgb, var(--cat-slate) 18%, transparent); color: var(--cat-slate); }
-[data-theme="light"] .strand-notices .notice-disc.cat-bg-slate { color: var(--cat-ic-slate); }
 .strand-notices .receipt-line, .strand-notices .receipt-line .rl-t { white-space: normal; overflow: visible; }
 .strand-notices + .strand-filters { margin-top: var(--s-4); }
 .rdy-receipt { padding-bottom: var(--s-2h); }
@@ -7743,7 +7693,6 @@ html[data-motion="reduce"] .fb-fill { transition: none; }
 
 /* THE GREETING'S ONE SERIF (Dave 2026-10-11, visual catalog, Greeting). "Good" stays the sans at its weight; the time of
    day is Newsreader italic 500, at the same size and on the same line. */
-.today-title .greet-when { font-family: 'Newsreader', Georgia, serif; font-style: italic; font-weight: var(--w-regular); }
 
 /* THE FIRST OPEN (Dave 2026-10-11, visual catalog, Motion: "Use New"). On the first open of a screen in a launch its
    cards rise 4px and fade in over 220ms, 40ms apart in document order, the stagger capped so the last starts by 200ms.
@@ -7795,8 +7744,3 @@ html[data-motion="reduce"] .card.card-enter { animation: none; }
 /* The day's task list inside Needs You (remodel stage 2, Alfred's audit item 10): the same grouped card as the stream, named so the
    stream's own fold and tests can tell it apart. */
 .needs-tasks { display: block; }
-/* The Briefing's goal and project rows and While You Were Away's done rows (remodel stage 2) have no 44px slot before their words,
-   so the stream card's hairline, inset to that slot, starts at their own text edge instead: measured at 390, a plain row's words
-   sit 21px in and a row led by the 22px check sits 55px in. */
-.stream-card.brief-card > .pad-x + .pad-x::before { left: 21px; }
-.stream-card.done-card > .pad-x + .pad-x::before { left: 55px; }

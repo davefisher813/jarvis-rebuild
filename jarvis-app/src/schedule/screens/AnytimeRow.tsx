@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { useState, type PointerEvent as RPointerEvent } from "react";
 import { onPressKey } from "../../shared/pressable";
 import type { TaskItem } from "../../tasks/TasksService";
@@ -184,6 +185,7 @@ function AnytimeItem({ it, parent, today, onToggle, onSchedule, onDelete, onOpen
         >
           <div className="task-check" />
         </div>
+        <KindGlyph kind="task" />
         <div className="task-title">
           <span className="task-name">{title}</span>
           <div className="r-k">

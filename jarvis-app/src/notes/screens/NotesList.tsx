@@ -683,11 +683,11 @@ export default function NotesList({
           // to run: the bulk Delete there used to re-delete notes that were
           // already deleted, report success, and Undo put them back in Notes.
           ...(onDeleteMany && shown.length > 0 && (!inDeleted || onDeleteManyForever) ? [{
-            key: "select", label: "Select Notes",
+            key: "select", label: "Select Notes", icon: "select",
             onClick: () => { setOptsOpen(false); sel.enter(); },
           }] : []),
           ...(onAddFile || onImportTable ? [{
-            key: "file", label: uploading ? "Uploading" : "Import or Attach",
+            key: "file", label: uploading ? "Uploading" : "Import or Attach", icon: "attach",
             onClick: () => { setOptsOpen(false); if (!uploading) setImportOpen(true); },
           }] : []),
         ] as OptionRow[])} onClose={() => setOptsOpen(false)} />

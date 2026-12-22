@@ -662,11 +662,11 @@ export default function BiggerPicturePage({
             ? {
                 // The value is ONE grey run, so its two answers are a comma
                 // list, not a middle dot baked into the string (R6, 2026-10-05).
-                key: "all", label: "Show Everything",
+                key: "all", label: "Show Everything", icon: "full",
                 value: [(projectsLens ? PROJECT_VIEWS : GOAL_VIEWS).find((v) => v.key === view)?.label, areaOnly ? sections.find((c) => c.id === areaOnly)?.name ?? null : null].filter(Boolean).join(", "),
                 onClick: () => { setOptsOpen(false); setView("all"); setAreaOnly(null); showToast({ message: "Showing Everything" }); },
               }
-            : { key: "all", label: "Showing Everything", value: "All Statuses, All Areas" },
+            : { key: "all", label: "Showing Everything", icon: "check", value: "All Statuses, All Areas" },
         ]} onClose={() => setOptsOpen(false)} />
       )}
     </div>

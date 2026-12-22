@@ -1,4 +1,4 @@
-import { kindMark, RowMark } from "../shared/anatomy";
+import { kindMark, RowMark, KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import LoadFailed from "../shared/LoadFailed";
@@ -715,10 +715,10 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
             {info.autopay ? (
               <div className="task-check-tap"><span className="gm-slot cat-fg-graphite">{REPEAT}</span></div>
             ) : (
-              <div className="task-check-tap" role="checkbox" aria-checked={paid} aria-label={paid ? "Paid" : "Mark paid"}
+              <><div className="task-check-tap" role="checkbox" aria-checked={paid} aria-label={paid ? "Paid" : "Mark paid"}
                 onClick={(e) => { e.stopPropagation(); void markPaid(b); }}>
                 <div className={"task-check" + (paid ? " done" : "")} />
-              </div>
+              </div><KindGlyph kind="money" /></>
             )}
             <div className="task-title">
               <span className="task-name">{title}</span>
@@ -776,10 +776,10 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         {d.autopay ? (
           <div className="task-check-tap"><span className="gm-slot cat-fg-graphite">{REPEAT}</span></div>
         ) : (
-          <div className="task-check-tap" role="checkbox" aria-checked={paid} aria-label={paid ? "Paid" : "Mark paid"}
+          <><div className="task-check-tap" role="checkbox" aria-checked={paid} aria-label={paid ? "Paid" : "Mark paid"}
             onClick={(e) => { e.stopPropagation(); if (paid) setDetailId(bill.id); else ledgerPay.request(bill); }}>
             <div className={"task-check" + (paid ? " done" : "")} />
-          </div>
+          </div><KindGlyph kind="money" /></>
         )}
         <div className="task-title">
           <span className="task-name">{title}</span>

@@ -63,42 +63,42 @@ export default function FeedbackStylePage({ onBack }: { onBack: () => void }) {
 
       <Head label="Celebration" />
       <Card>
-        <Menu label="Celebration" value={prefs.celebration} options={CELEBRATION}
+        <Menu icon="celebrate" label="Celebration" value={prefs.celebration} options={CELEBRATION}
           onPick={(v) => save({ celebration: v as Celebration })} />
       </Card>
       <Foot>Gentle is a checkmark and one short pulse, and Off keeps only the plain line saying what changed</Foot>
 
       <Head label="Motion" />
       <Card>
-        <Menu label="Motion" value={prefs.motion} options={MOTION}
+        <Menu icon="motion" label="Motion" value={prefs.motion} options={MOTION}
           onPick={(v) => save({ motion: v as MotionPref })} />
       </Card>
       <Foot>{"Follow System uses your phone\u2019s Reduce Motion, and Reduced removes every pulse"}</Foot>
 
       <Head label="Sound and Touch" />
       <Card>
-        <Switch label="Completion Sound" meta="One Short Quiet Tone" on={prefs.sound}
+        <Switch icon="sound" label="Completion Sound" meta="One Short Quiet Tone" on={prefs.sound}
           onToggle={() => save({ sound: !prefs.sound })} />
         {/* THE WORD, NOT A GLYPH (2026-10-05, the review: a lone red speaker, outline in one theme and filled in the other, read as a
             status light). "Play" in the key colour is the row's one verb, the same text action a row's moment shows (RowCtxAction); the
             row is plain because the control inside it is the real target. */}
-        <Row label="Hear It" plain onClick={() => { previewTone(); }}>
+        <Row icon="play" label="Hear It" plain onClick={() => { previewTone(); }}>
           <RowCtxAction when label="Play" ariaLabel="Hear It" onAct={() => { previewTone(); }} />
         </Row>
-        <Switch label="Haptics" on={prefs.haptics}
+        <Switch icon="vibrate" label="Haptics" on={prefs.haptics}
           onToggle={() => save({ haptics: !prefs.haptics })} />
       </Card>
       <Foot>Both start off, and neither is ever the only way you find out something was saved</Foot>
 
       <Head label="Words" />
       <Card>
-        <Menu label="Encouragement" value={prefs.encouragement} options={WORDS}
+        <Menu icon="words" label="Encouragement" value={prefs.encouragement} options={WORDS}
           onPick={(v) => save({ encouragement: v as Encouragement })} />
       </Card>
 
       <Head label="Today" />
       <Card>
-        <Switch label="Quiet Today" meta="No Pulse, Sound or Tap Until Midnight" on={quiet}
+        <Switch icon="quiet" label="Quiet Today" meta="No Pulse, Sound or Tap Until Midnight" on={quiet}
           onToggle={() => setQuiet(!quiet)} />
       </Card>
       <Foot>Reminders and your progress stay exactly as they are.</Foot>

@@ -46,11 +46,13 @@ describe("FeedbackStylePage follows the catalog", () => {
     }
   });
 
-  it("Hear It is a clean row that plays on tap, with the word Play in the key colour, no glyph and no capsule (Dave 2026-10-05: no pills in a row; the review: a lone speaker read as a status light)", () => {
+  it("Hear It is a clean row that plays on tap, with the word Play in the key colour, never a glyph as its value and no capsule (Dave 2026-10-05: no pills in a row; the review: a lone speaker read as a status light)", () => {
     const { container } = page();
     const hear = [...container.querySelectorAll(".row")].find((r) => r.querySelector(".conn-name")?.textContent === "Hear It")!;
     expect(hear.querySelector(".pill-act, .row-act, .btn-sm, .quiet-action")).toBeNull();
-    expect(hear.querySelector("svg"), "no icon-only value").toBeNull();
+    // MOVED 2026-12-22: the line leads with its small icon (D5 B, signed by Dave; Alfred: "Every line gets its small icon"). The value is still a word.
+    expect(hear.querySelectorAll("svg"), "its own icon, and no icon-only value").toHaveLength(1);
+    expect(hear.firstElementChild!.querySelector("svg")).not.toBeNull();
     const play = hear.querySelector<HTMLButtonElement>("button.row-ctx");
     expect(play?.textContent, "the row's one verb is a word").toBe("Play");
     expect(capsulesInCards(container)).toEqual([]);

@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { StripGlyph } from "../shared/lineIcons";
 import { pressable } from "../shared/pressable";
 
 // TODAY'S PROBLEM ROW (issue 106 V2, approved by Dave 2026-10-13: "a recoverable problem on Today is ONE slim amber row below
@@ -58,6 +59,7 @@ export default function ProblemRow({ problems }: { problems: Problem[] }) {
   const open = p.onOpen ?? (act ? () => void go() : undefined);
   return (
     <div className="conn-strip conn-strip-today" role="alert" data-problem={p.key}>
+      <StripGlyph name="warning" />
       <span className="conn-strip-text" {...(open ? pressable(open) : {})}>
         {parts.map((t, i) => <span key={i} className="conn-strip-part"><Words text={t} /></span>)}
       </span>

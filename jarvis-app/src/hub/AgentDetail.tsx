@@ -4,6 +4,7 @@
 // the answer is the capability summary, never a new grant. Revoke is one
 // tap, immediate, server side, and says what it cannot do.
 
+import type { LineIcon } from "../shared/lineIcons";
 import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import OptionsSheet from "../shared/OptionsSheet";
@@ -53,6 +54,8 @@ export function grantFacts(g: Pick<HubGrant, "record_count" | "fields" | "expire
 
 /** The device's own time zone, for a rhythm said in his clock. */
 const zone = (): string => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
+
+const TIER_ICON: Record<HubTier, LineIcon> = { free: "check", ask: "hand", never: "off" };
 
 export default function AgentDetail({ client, connection, projects, aiAllowed, adminOff, offline, onBack, onChanged, onPreview, hubAgent = null, hubOpen = false }: {
   client: RpcClient;
@@ -164,7 +167,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
         <div className="row"><div className="row-grow"><div className="conn-name">{STATUS_WORD[c.status] ?? c.status}</div>
           <HubFacts facts={statusFacts(c)} /></div></div>
         {/* row-tap: the row forwards to its own menu, which is the control */}
-        <Menu label="Project" meta="One Project, No Access to Your Whole Life" value={projectId} word={project?.title ?? "None"} ariaLabel="Project"
+        <Menu icon="project" label="Project" meta="One Project, No Access to Your Whole Life" value={projectId} word={project?.title ?? "None"} ariaLabel="Project"
           options={projects.map((p) => ({ value: p.id, label: p.title }))} onPick={(k) => setProjectId(k)} off={revoked} />
       </div></div>
 
@@ -193,13 +196,13 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
               hubAgent.late ? { text: CHECKIN_WORDS.late, tone: "warn" } : hubAgent.next_due_at && { text: CHECKIN_WORDS.next(momentFacts(hubAgent.next_due_at).join(" ")), tone: "date" },
             ]} />
           </div></div>
-          <Menu label={CHECKIN_WORDS.rhythm} value={rhythm.every} word={RHYTHM_WORDS[rhythm.every]} off={offline}
+          <Menu icon="sync" label={CHECKIN_WORDS.rhythm} value={rhythm.every} word={RHYTHM_WORDS[rhythm.every]} off={offline}
             options={(Object.keys(RHYTHM_WORDS) as Rhythm["every"][]).map((k) => ({ value: k, label: RHYTHM_WORDS[k] }))}
             onPick={(k) => void saveHub(withEvery(rhythm, k as Rhythm["every"]), policy)} />
-          {rhythm.every === "week" && <Menu label={CHECKIN_WORDS.day} value={String(rhythm.day)} word={DAY_WORDS[rhythm.day]} off={offline}
+          {rhythm.every === "week" && <Menu icon="calendar" label={CHECKIN_WORDS.day} value={String(rhythm.day)} word={DAY_WORDS[rhythm.day]} off={offline}
             options={DAY_WORDS.map((d, i) => ({ value: String(i), label: d }))}
             onPick={(k) => void saveHub({ ...rhythm, day: Number(k) }, policy)} />}
-          {(rhythm.every === "day" || rhythm.every === "week") && <Menu label={CHECKIN_WORDS.clock} value={rhythm.at} word={clockWords(rhythm.at)} off={offline}
+          {(rhythm.every === "day" || rhythm.every === "week") && <Menu icon="clock" label={CHECKIN_WORDS.clock} value={rhythm.at} word={clockWords(rhythm.at)} off={offline}
             options={HALF_HOURS.map((h) => ({ value: h, label: clockWords(h) }))}
             onPick={(k) => void saveHub({ ...rhythm, at: k }, policy)} />}
         </div></div>
@@ -252,7 +255,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
       {shownKey && <KeySheet name={c.display_name} agentKey={shownKey} onDone={keyDone} />}
       {replaceAsk && <ReplaceKeySheet name={c.display_name} busy={busy === "key"} onCancel={() => setReplaceAsk(false)} onSave={() => void makeKey()} />}
       {tierFor && policy && <OptionsSheet title={ACTION_WORDS[tierFor]} onClose={() => setTierFor(null)}
-        rows={TIERS_FOR[tierFor].map((t) => ({ key: t, label: TIER_WORDS[t], value: policy[tierFor] === t ? "Chosen" : undefined, onClick: () => pickTier(tierFor, t) }))} />}
+        rows={TIERS_FOR[tierFor].map((t) => ({ key: t, icon: TIER_ICON[t], label: TIER_WORDS[t], value: policy[tierFor] === t ? "Chosen" : undefined, onClick: () => pickTier(tierFor, t) }))} />}
     </div>
   );
 }

@@ -393,7 +393,7 @@ export default function NoticeCard({
         tabIndex={rowDoor ? 0 : undefined}
         onClick={rowTap}
       >
-        <div className={"row-glyph notice-disc " + (tone ?? DEFAULT_TONE).replace("cat-fg-", "cat-bg-")}>{icon}</div>
+        <div className={"row-glyph notice-disc " + (tone ?? DEFAULT_TONE)}>{icon}</div>
         <div className="row-grow vrow-line">
           <span className="conn-name vrow-fact" ref={(el) => { factRef.current = el; }}>{title}</span>
           {/* A SPACE BETWEEN THE TWO LINES (live audit, 2026-10-19: "First Meaningful Line for the Preview check.Second Line of the Body."). The title and its
@@ -424,7 +424,7 @@ export default function NoticeCard({
           tabIndex={cardDoor ? 0 : undefined}
           onClick={cardDoor}
         >
-          <div className={"row-glyph notice-disc " + (tone ?? DEFAULT_TONE).replace("cat-fg-", "cat-bg-")}>{icon}</div>
+          <div className={"row-glyph notice-disc " + (tone ?? DEFAULT_TONE)}>{icon}</div>
           <div className="row-grow">
             {/* Same refs the verb row uses: the latch above is one law and
                 it measures whichever form is on screen. */}

@@ -1,6 +1,8 @@
 import type React from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { CoreGlyph, type CoreMark } from "../core/CorePage";
+import { lineMark, type LineIcon } from "./lineIcons";
 
 // THE PLACE SECONDARY TOOLS LIVE (Dave 2026-09-17, Unified Headers handoff,
 // rule 7: "The title options button opens a sheet for Area, Sort, Group and
@@ -18,6 +20,8 @@ import { createPortal } from "react-dom";
 export interface OptionRow {
   key: string;
   label: string;
+  /** The line's small icon (D5 B), and there is always one: a name from shared/lineIcons, or a kind's own mark (kindMark). */
+  icon: LineIcon | CoreMark;
   /** The current answer, on the right: "All areas", "Last edited". Absent on
    *  a row that opens a screen rather than holding a setting. */
   value?: string;
@@ -55,6 +59,7 @@ export default function OptionsSheet({ title, rows, onClose }: {
               role: "button", tabIndex: 0, onClick: r.onClick,
               onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onClick!(); } },
             } : {})}>
+              <CoreGlyph mark={typeof r.icon === "string" ? lineMark(r.icon) : r.icon} />
               <div className="row-grow"><div className="conn-name">{r.label}</div></div>
               {r.value && <span className="opt-val">{r.value}</span>}
               {/* A count is a number with no state, so it is white (§AM) on

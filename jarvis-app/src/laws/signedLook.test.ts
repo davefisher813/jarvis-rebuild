@@ -50,6 +50,19 @@ describe("planted pages the gate must refuse", () => {
     expect(off(`<div className="grp"><div className="eyebrow">Dogs</div></div>`)).toEqual(["d4 a section named in small capitals: Dogs"]);
     expect(off(`<div className="sh2" style={{ fontSize: 11 }}>Dogs</div>`)).toEqual(["d4 a section head with its own look"]);
   });
+  // Alfred's live check, 22 December 2026: "The three "Also Tagged Money" task lines have only plain round checkboxes, no icons" and "none of
+  // its list lines have icons". The gate had passed both.
+  it("D5: a check is not an icon, and neither a settings line nor a warning card goes without one", () => {
+    const no = (w: string) => [`d5 a line with no icon for its kind: ${w}`];
+    const check = `<div className="task-check-tap" role="checkbox"><div className="task-check" /></div>`;
+    expect(off(`<div className="task-row">${check}<span className="task-name">Milk</span></div>`)).toEqual(no("Milk"));
+    expect(off(`<div className="task-row">${check}<KindGlyph kind="task" /><span className="task-name">Milk</span></div>`)).toEqual([]);
+    expect(off(`<div className="row" key={t.id}><button className="cb">{on && <Check className="ic" />}</button><div className="conn-name">Milk</div></div>`)).toEqual(no("Milk"));
+    const page = (code: string) => (refuse("settings/PetsPage.tsx", `import { Row } from "./kit"; const X = () => <>${code}</>;`, none) as { pick: string; what: string }[]).map((b) => `${b.pick} ${b.what}`);
+    for (const t of ["Row", "Switch", "Menu", "DangerRow"]) expect(page(`<${t} label="Rex" />`), t).toEqual(no("Rex"));
+    expect(page(`<Row icon="tag" label="Rex" />`)).toEqual([]);
+    expect(off(`<div className="email-note"><span>Sync Stopped</span></div>`, none, "email/EmailFlow.tsx")).toEqual(no("<span>Sync Stopped</span>"));
+  });
   it("D5: a line with no icon, drawn by hand, by the kit, from a list or on one line of code", () => {
     const no = (w: string) => [`d5 a line with no icon for its kind: ${w}`];
     // A shape the gate has never seen is refused, not taken for an icon (it was, until a planted page showed it).

@@ -52,7 +52,7 @@ export function CorePage({ kicker, title, lead, tools, children, className }: {
 /** HOW EVERY PAGE OPENS (D3 A, signed 22 December 2026): its name large and one sentence about what matters there. The page header
  *  (shared/PageHeader.tsx) and every pushed screen under a nav-bar draw this same part. */
 export function PageHero({ kicker, title, lead, acts, children, className = "" }: {
-  kicker?: string; title: ReactNode;
+  kicker?: ReactNode; title: ReactNode;
   /** The one sentence. Required, so no page opens without deciding it. */
   lead: ReactNode;
   /** The page's own controls, beside its name (Options, Add). */

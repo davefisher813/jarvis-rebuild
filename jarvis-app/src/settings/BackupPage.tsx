@@ -92,18 +92,18 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
       <Card>
         {/* §AM F5 (2026-09-26): the stamp is a neutral date on a row, so it
             is small caps; the fallback is one fact, with no dot typed in. */}
-        <Row label="Export All Data" meta={lastExport ? <span className="fact date">{`Last Exported ${lastExport}`}</span> : "Everything in One JSON File"} onClick={onExport} disabled={busy} chev />
+        <Row icon="export" label="Export All Data" meta={lastExport ? <span className="fact date">{`Last Exported ${lastExport}`}</span> : "Everything in One JSON File"} onClick={onExport} disabled={busy} chev />
         {/* CATALOG PASS (2026-10-05, Dave "I am sick of this"): "Adds from a backup
             file" under Import from File and "Sends what is waiting" under Retry
             Now only said what the row's own name says, so they are gone; every
             grey line left is Title Case. */}
-        <Row label="Import from File" onClick={onPickFile} disabled={busy} chev />
+        <Row icon="download" label="Import from File" onClick={onPickFile} disabled={busy} chev />
       </Card>
       {pending && (
         <div className="set-gap"><Card>
-          <Row label={pending.label} meta="Identical Items Skipped" />
-          <Row label={busy ? "Importing..." : "Import"} onClick={() => void runImport()} disabled={busy} className="set-act" />
-          <Row label="Cancel" onClick={() => setPending(null)} disabled={busy} className="set-quiet" />
+          <Row icon="file" label={pending.label} meta="Identical Items Skipped" />
+          <Row icon="download" label={busy ? "Importing..." : "Import"} onClick={() => void runImport()} disabled={busy} className="set-act" />
+          <Row icon="cancel" label="Cancel" onClick={() => setPending(null)} disabled={busy} className="set-quiet" />
         </Card></div>
       )}
       {/* Catalog V3.1: the import receipt is a card row, not floating text. */}
@@ -125,7 +125,7 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
             grey at most. The line only shows with sync on: without a backend
             the Store is in memory, and "Last synced" under "Off" named a
             sync that never left the phone. */}
-        <Row
+        <Row icon="cloud"
           label="iCloud / Account Sync"
           value={backendConfigured ? <span className="fact good">On</span> : "Off"}
           meta={backendConfigured && sync ? syncFacts(sync).map((f) => <span key={f.text} className={f.tone ? "fact " + f.tone : "fact"}>{f.text}</span>) : undefined}
@@ -133,26 +133,26 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
         {/* Retry only exists when there is something to retry: a button that
             can do nothing is a promise the screen cannot keep. */}
         {sync && sync.queued > 0 && (
-          <Row
+          <Row icon="sync"
             label={retrying ? "Sending..." : "Retry Now"}
             disabled={retrying}
             className="set-act"
             onClick={() => void onRetry()}
           />
         )}
-        <Row
+        <Row icon="database"
           label={backendConfigured ? "Data Lives in Your Account" : "Data Lives on This Device"}
           meta="Export Keeps Your Own Copy"
         />
-        <Row label="Import Adds, Never Removes" meta="Duplicates Skipped, Nothing Overwritten" />
+        <Row icon="add" label="Import Adds, Never Removes" meta="Duplicates Skipped, Nothing Overwritten" />
         {/* PLUMB-F-12 (2026-09-05): a restore used to bring every record back
             with its links pointing at ids from the old account, and the
             receipt said nothing about it. Links survive now, so the row says
             so, and it says the one thing that still does not travel: the
             bundle is JSON, so a photo or receipt's bytes stay in the storage
             of the account they were uploaded to. */}
-        <Row label="Links Come Back with the Records" meta="Photos and Files Stay in the Old Account" />
-        <Row label="Sync Follows Your Account" meta="Turns on with a Synced Sign-In" />
+        <Row icon="link" label="Links Come Back with the Records" meta="Photos and Files Stay in the Old Account" />
+        <Row icon="account" label="Sync Follows Your Account" meta="Turns on with a Synced Sign-In" />
       </Card>
       <input ref={fileRef} className="visually-hidden-input" type="file" accept="application/json,.json" onChange={onFile} />
       {!embedded && <div className="screen-foot" />}

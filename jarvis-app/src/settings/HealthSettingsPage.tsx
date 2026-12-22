@@ -1,3 +1,5 @@
+import { LineGlyph } from "../shared/lineIcons";
+import { KindGlyph } from "../shared/anatomy";
 import { useState } from "react";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import { Head, Card, Switch, Row, Menu, Foot, focusField } from "./kit";
@@ -91,10 +93,11 @@ export default function HealthSettingsPage({ onBack, onEnableWater, doors = [], 
         <>
           <Head label="Reminders" />
           <Card>
-            <Switch label="Workout Reminder" meta={workoutReminder ? "Every Day, on Your Reminders" : "One Reminder, at a Time You Choose"} on={!!workoutReminder}
+            <Switch icon="bell" label="Workout Reminder" meta={workoutReminder ? "Every Day, on Your Reminders" : "One Reminder, at a Time You Choose"} on={!!workoutReminder}
               onToggle={() => onWorkoutReminder(workoutReminder ? null : "17:30")} />
             {workoutReminder && (
               <div className="row set-row" onClick={focusField}>
+                <LineGlyph name="clock" />
                 <div className="conn-name">Reminder Time</div>
                 <input className="set-field" type="time" aria-label="Reminder time" value={reminderClock}
                   onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) onWorkoutReminder(e.target.value); }} />
@@ -105,16 +108,16 @@ export default function HealthSettingsPage({ onBack, onEnableWater, doors = [], 
       )}
       <Head label="Workout" />
       <Card>
-        <Switch label="Rest Timer Sound" meta="Three Notes When the Rest Is Over" on={s.restSound} onToggle={() => set({ restSound: !s.restSound })} />
+        <Switch icon="sound" label="Rest Timer Sound" meta="Three Notes When the Rest Is Over" on={s.restSound} onToggle={() => set({ restSound: !s.restSound })} />
         {/* A lock-screen alert is the native app's own; the web build never
             schedules one, so there the switch would change nothing (2026-10-04). */}
-        {Capacitor.isNativePlatform() && <Switch label="Rest Notification" meta="A Buzz on the Lock Screen When the Rest Is Over" on={s.restNotify} onToggle={() => set({ restNotify: !s.restNotify })} />}
-        <Switch label="Last Time on Every Set" meta="Last Workout Beside Each Set, with Tap-to-Match" on={showLast} onToggle={toggleShowLast} />
-        <Switch label="Celebrations" meta="The PR Mark, and New Best on the Receipt" on={s.celebrations} onToggle={() => set({ celebrations: !s.celebrations })} />
-        <Switch label="Suggest Programs" meta="When the Same Workout Keeps Repeating, Offer to Save It as a Program" on={suggestPrograms} onToggle={toggleSuggestPrograms} />
+        {Capacitor.isNativePlatform() && <Switch icon="bell" label="Rest Notification" meta="A Buzz on the Lock Screen When the Rest Is Over" on={s.restNotify} onToggle={() => set({ restNotify: !s.restNotify })} />}
+        <Switch icon="history" label="Last Time on Every Set" meta="Last Workout Beside Each Set, with Tap-to-Match" on={showLast} onToggle={toggleShowLast} />
+        <Switch icon="celebrate" label="Celebrations" meta="The PR Mark, and New Best on the Receipt" on={s.celebrations} onToggle={() => set({ celebrations: !s.celebrations })} />
+        <Switch icon="idea" label="Suggest Programs" meta="When the Same Workout Keeps Repeating, Offer to Save It as a Program" on={suggestPrograms} onToggle={toggleSuggestPrograms} />
         {/* Part 3 wave 5: the progression engine's mode, easy to change. Two
             modes since 2026-10-04: Program did what Manual does. */}
-        <Menu label="Progression" meta={s.progression === "assisted" ? "A Next Target from Your Completed Sets, with Its Basis on Tap" : "No Suggestions"}
+        <Menu icon="trend" label="Progression" meta={s.progression === "assisted" ? "A Next Target from Your Completed Sets, with Its Basis on Tap" : "No Suggestions"}
           value={s.progression} ariaLabel="Progression"
           options={[{ value: "assisted", label: "Assisted" }, { value: "manual", label: "Manual" }]}
           onPick={(v) => set({ progression: v === "manual" ? "manual" : "assisted" })} />
@@ -122,18 +125,20 @@ export default function HealthSettingsPage({ onBack, onEnableWater, doors = [], 
       <Head label="Weekly Sets" />
       <Card>
         <div className="row set-row" onClick={focusField}>
+          <LineGlyph name="chart" />
           <div className="conn-name">Low</div>
           <input className="set-field" type="number" inputMode="numeric" aria-label="Weekly sets low" value={lowIn}
             onChange={(e) => { setLowIn(e.target.value); commitBand(Number(e.target.value), Number(highIn)); }}
             onBlur={() => setLowIn(String((readHealthSettings().volumeBand ?? HARD_SET_RANGE).low))} />
         </div>
         <div className="row set-row" onClick={focusField}>
+          <LineGlyph name="chart" />
           <div className="conn-name">High</div>
           <input className="set-field" type="number" inputMode="numeric" aria-label="Weekly sets high" value={highIn}
             onChange={(e) => { setHighIn(e.target.value); commitBand(Number(lowIn), Number(e.target.value)); }}
             onBlur={() => setHighIn(String((readHealthSettings().volumeBand ?? HARD_SET_RANGE).high))} />
         </div>
-        {s.volumeBand && <Row label="Use the Studied Range" meta={`${HARD_SET_RANGE.low} to ${HARD_SET_RANGE.high} Working Sets per Muscle per Week`} onClick={useStudied} />}
+        {s.volumeBand && <Row icon="read" label="Use the Studied Range" meta={`${HARD_SET_RANGE.low} to ${HARD_SET_RANGE.high} Working Sets per Muscle per Week`} onClick={useStudied} />}
       </Card>
       <div className="pad-x"><div className="input-hint">{s.volumeBand ? "Your band, the one Weekly Volume compares against" : `The studied range, ${HARD_SET_RANGE.source}`}</div></div>
       <Head label="Rack" />
@@ -143,7 +148,7 @@ export default function HealthSettingsPage({ onBack, onEnableWater, doors = [], 
           <Head label={g} />
           <Card>
             {doors.filter((d) => d.group === g).map((d) => (
-              <Row key={d.key} label={d.label} meta={d.sub} onClick={() => onOpenDoor(d.key)} />
+              <Row key={d.key} lead={<KindGlyph kind="health" />} label={d.label} meta={d.sub} onClick={() => onOpenDoor(d.key)} />
             ))}
           </Card>
         </div>

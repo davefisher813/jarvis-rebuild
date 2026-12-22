@@ -87,7 +87,7 @@ export default function BrainSettingsPage({ onBack }: { onBack: () => void }) {
 
       <Head label="Your Data" />
       <Card>
-        <Row label="Export My Brain" meta="Every Filed Row, as JSON" chev
+        <Row icon="export" label="Export My Brain" meta="Every Filed Row, as JSON" chev
           onClick={() => void doExport()} />
       </Card>
 

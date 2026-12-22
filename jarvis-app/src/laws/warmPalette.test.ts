@@ -212,7 +212,7 @@ describe("one radius language, an 8pt grid with air, one shadow, one display fac
     expect(fd).toMatch(/^"Poppins", ui-rounded, "SF Pro Rounded", /);
     expect(fd).toMatch(/system-ui, sans-serif$/);
     expect(tok(rootBlock, "--f")).toBe('"Poppins", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif');
-    for (const cls of [".pagehead-title", ".today-title", ".nav-large", ".hero-num", ".money-hero-total"]) {
+    for (const cls of [".pagehead-title", ".nav-large", ".hero-num", ".money-hero-total"]) {
       expect(DS, cls + " wears the display face").toContain(cls);
     }
     expect(DS).toMatch(/font-family: var\(--f-display\);/);
@@ -234,7 +234,7 @@ describe("motion: springy press feedback, entries, and Reduce Motion removes eve
     expect(strip(read("components.css"))).toMatch(/\.sheet-scrim > \.card \{ animation: sheetIn var\(--dur-enter\) var\(--ease-out\); \}/);
   });
 
-  const craft = DS.slice(DS.indexOf(".pagehead-title, .today-title"));
+  const craft = DS.slice(DS.indexOf(".pagehead-title, .nav-large"));
   const pressStart = craft.indexOf("@media (prefers-reduced-motion: no-preference)");
 
   it("the press feedback reaches the capsule family, the checkbox, the tab and the tappable row", () => {

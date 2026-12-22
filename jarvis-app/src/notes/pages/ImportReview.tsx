@@ -59,7 +59,7 @@ export default function ImportReview({ page, sourceName, rows, notes, mode, onAp
       <Head label="Columns" count={header.length} />
       <Card>
         {map.map((m) => (
-          <Menu key={m.col} label={m.header || `Column ${m.col + 1}`} meta={sample(m.col) ? <U>{sample(m.col)}</U> : undefined}
+          <Menu icon="layout" key={m.col} label={m.header || `Column ${m.col + 1}`} meta={sample(m.col) ? <U>{sample(m.col)}</U> : undefined}
             value={m.target} options={options} onPick={(v) => setTarget(m.col, v)} ariaLabel={"Bring in " + (m.header || "column") + " as"} />
         ))}
       </Card>

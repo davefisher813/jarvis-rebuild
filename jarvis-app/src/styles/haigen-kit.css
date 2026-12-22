@@ -29,7 +29,7 @@ html[data-theme="dark"][data-palette] { --scrim: rgba(0, 0, 0, 0.5); }
 
 /* 1. No sheen anywhere: every capsule, button and tile is one flat fill. */
 html[data-theme][data-palette] :is(
-  .row-ico, .notice-disc, .proj-icon, .area-tile, .nav-tile, [class*="nav-tile-"],
+  .row-ico, .proj-icon, .area-tile, .nav-tile, [class*="nav-tile-"],
   .tab-bar, .tab-bar .tab, .voice-bar, .voice-search, .voice-mic, .convo-send,
   .btn, .btn-sm, .see-all, .pill-action, .pill-act, .hdr-opts, .hdr-add, .dd, .ticker-toggle, .quiet-action, .promo-pill,
   .sched-badge-btn, .sched-join, .note-conn-add, .h-add, .tasks-focus, .mode-go, .sheet-bar-save, .bench-act, .back-pill, .row-act,
@@ -40,8 +40,8 @@ html[data-theme][data-palette] :is(
 }
 
 /* Icon tiles keep their area hue (module colours stay inside each module), lose the bevel. */
-html[data-theme][data-palette] :is(.row-ico, .notice-disc, .proj-icon, .area-tile)[class*="cat-bg-"],
-html[data-theme][data-palette] :is(.row-ico, .notice-disc)[class*="nav-tile-"] { box-shadow: none; }
+html[data-theme][data-palette] :is(.row-ico, .proj-icon, .area-tile)[class*="cat-bg-"],
+html[data-theme][data-palette] .row-ico[class*="nav-tile-"] { box-shadow: none; }
 
 /* Quiet capsules: the theme's quiet button colour, no rim, no lift. */
 html[data-theme][data-palette] :is(.see-all.pill-action, .pill-act:not(.pill-go), .hdr-opts, .hdr-add, .dd, .ticker-toggle, .quiet-action,

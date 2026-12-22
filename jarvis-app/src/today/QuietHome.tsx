@@ -1,3 +1,5 @@
+import { kindMark } from "../shared/anatomy";
+import { filledIcon } from "../shared/filledIcons";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { useOptionalNotes, useChat, useTasks, useUserId } from "../data/NotesProvider";
 import { chatToolsOn, storeFor } from "../chat/tools/useChatTools";
@@ -26,6 +28,11 @@ export interface HomeDoors {
   visit: (key: string) => void;
   focus: () => void;
 }
+
+/** The menu's icons (D5 B; Alfred's live check, 22 December 2026: "The main menu lines ... have no icons"): each place's own glyph, in the
+ *  colour its things wear everywhere else. */
+const MENU_HUE: Record<string, string> = { life: "blue", schedule: "sky", brain: "purple", messages: "teal", money: "green" };
+const menuMark = (key: string) => ({ hue: MENU_HUE[key] ?? "graphite", glyph: filledIcon(key) });
 
 export default function QuietHome({ openNote, doors, name, date, now, time, events, search, event, problem, needs, briefing, away }: {
   openNote?: (id: string) => void;
@@ -164,16 +171,16 @@ export default function QuietHome({ openNote, doors, name, date, now, time, even
     </CoreSheet>}
     {panel === "menu" && <OptionsSheet title="Your space" onClose={close} rows={[
 
-      ...menuDestinations().map(d=>({key:d.key,label:d.label,onClick:()=>{close();doors.visit(d.key);}})),
-      {key:"aihub",label:"AI Hub",onClick:()=>{close();doors.visit("aihub");}},
-      {key:"more",label:"Settings",onClick:()=>{close();doors.visit("more");}},
-      ...pins.map(p=>({key:"pin-"+p.id,label:p.title,onClick:()=>{close();openNote?.(p.id);}})),
+      ...menuDestinations().map(d=>({key:d.key,icon:menuMark(d.key),label:d.label,onClick:()=>{close();doors.visit(d.key);}})),
+      {key:"aihub",icon:"ai",label:"AI Hub",onClick:()=>{close();doors.visit("aihub");}},
+      {key:"more",icon:"gear",label:"Settings",onClick:()=>{close();doors.visit("more");}},
+      ...pins.map(p=>({key:"pin-"+p.id,icon:kindMark("note"),label:p.title,onClick:()=>{close();openNote?.(p.id);}})),
     ]} />}
     {panel === "tools" && (enabled ? <ToolPanel store={store} close={close} agents={() => doors.visit("aihub")} history={()=>{
       close(); expand(true); document.getElementById("handled")?.scrollIntoView?.();
     }} /> : <OptionsSheet title="Permissions" onClose={close} rows={[
-      {key:"off",label:"Chat tools are off for this build."},
-      {key:"settings",label:"Connected AIs",onClick:()=>doors.visit("aihub")},
+      {key:"off",icon:"off",label:"Chat tools are off for this build."},
+      {key:"settings",icon:"ai",label:"Connected AIs",onClick:()=>doors.visit("aihub")},
     ]} />)}
   </div>;
 }

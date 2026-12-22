@@ -763,6 +763,7 @@ function PayoffScreen({ name, briefLabel, seeds, taskTitle, slotLine, saving, on
           {taskTitle && (
             <div className="row">
               <span className="task-check" aria-hidden="true" />
+              <KindGlyph kind="task" />
               <div className="row-grow"><div className="conn-name">{taskTitle}</div><div className="conn-meta">Your top priority</div></div>
             </div>
           )}

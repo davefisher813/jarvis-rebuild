@@ -110,3 +110,41 @@ html[data-theme][data-palette] .quietHome .hg-group { margin-block: var(--s-3) 0
 .core-hero.hero-under-bar + .pad-x, .pagehead + .pad-x { margin-top: var(--s-3); }
 /* The workout screens keep their 16 gutter while a set is being logged; one that opens with the page head stands on the head's own margin. */
 .ruled.health-ruled.wo-screen:has(> .core-hero) .pad-x { padding-inline: var(--screen-x); }
+
+/* A CHECK, THEN WHAT IT IS (Alfred's live check, 22 December 2026: "only plain round checkboxes, no icons"). A line that can be ticked keeps its
+   check in the 44px tap and wears its kind's icon beside it. The check's own box already holds the room, so the two stand close and the
+   title starts one step after the icon, everywhere. */
+:is(.task-check-tap[role="checkbox"], .task-check-tap[role="button"]) + .core-line-glyph { align-self: center; margin-top: 0; margin-left: calc(-1 * var(--s-2h)); }
+.cb + .core-line-glyph { align-self: center; margin-top: 0; }
+/* An icon at the head of a centred row sits on the row's middle. */
+.row > .core-line-glyph, .set-row > .core-line-glyph, .email-note > .core-line-glyph, .conn-strip > .core-line-glyph { align-self: center; margin-top: 0; }
+/* On a filled strip or an armed line the icon is the words' own ink. */
+.conn-strip .core-line-glyph.core-line-glyph.core-line-glyph, .conn-banner .core-line-glyph.core-line-glyph.core-line-glyph, .row-signout .core-line-glyph.core-line-glyph.core-line-glyph,
+.email-note:not(.quiet) .core-line-glyph.core-line-glyph.core-line-glyph { color: inherit; }
+.conn-banner-title { display: flex; align-items: center; gap: var(--s-2h); }
+.email-note > .core-line-glyph + span { flex: 1 1 auto; }
+/* FULL DAY'S LISTS STAND ON THE PAGE (D5 B; Alfred, the same check: "That view comes under the signed design like every other page"). The day card
+   and the frozen guide in it keep theirs. */
+html[data-theme][data-palette] .screen.ruled .stream-grouped > .stream-card { background: none; border: 0; box-shadow: none; border-radius: 0; }
+.screen.ruled .stream-grouped > .stream-card { --w-name: var(--w-regular); }
+html[data-theme] .screen.ruled .stream-grouped .stream-card :is(.notice-card-row, .notice-card, .task-row) { background: transparent; box-shadow: none; }
+html[data-theme] .screen.ruled .stream-grouped .stream-card :is(.notice-card-row, .notice-card, .task-row, .rem-row)[style*="translateX"]:not([style*="translateX(0px)"]) { background-color: var(--bg); }
+/* Each hairline starts at the words of the line under it: after the icon alone, after the 44px slot, or after a check and its icon. */
+.screen.ruled .stream-grouped .stream-card > .pad-x + .pad-x::before, .screen.ruled .stream-grouped .stream-card > .task-row + .pad-x::before { left: calc(44px + var(--s-3)); }
+.screen.ruled .stream-grouped .stream-card > .pad-x + .pad-x:has(> .row > .task-check.done)::before { left: calc(44px + 22px); }
+.screen.ruled .stream-grouped.needs-tasks .stream-card > .pad-x + .pad-x::before { left: calc(44px + 30px); }
+.screen.ruled .stream-grouped .stream-card.brief-card > .pad-x + .pad-x::before { left: calc(20px + var(--s-3)); }
+.screen.ruled .pad-x .list-card-ruled .sched-row.sched-row-bare + .sched-row.sched-row-bare::before { left: calc(20px + var(--s-3)); }
+.screen.ruled .pad-x .card.list-card-ruled > .task-swipe + .task-swipe:not(:has(.task-check-tap[role] + .core-line-glyph)):not(.sheet-scrim *)::before { left: calc(44px + var(--s-2h)); }
+.screen.ruled .stream-grouped .stream-card :is(.row, .task-row, .receipt-line, .notice-stack) { padding-left: 0; padding-right: 0; }
+.screen.ruled .stream-grouped .stream-card .chev { margin-right: var(--s-1); }
+.screen.ruled .today-hero .core-lead { margin-bottom: var(--s-2h); }
+.screen.ruled .swipe-tip { margin-top: var(--s-4); }
+.screen.ruled .stream-grouped .hl .row { gap: var(--s-2h); }
+.screen.ruled .money-hero-card > .money-hero + .task-swipe.task-swipe::before { left: 0; }
+.screen.ruled .pad-x .card.list-card-ruled > .task-swipe:has(> .rem-row) + .rem-row.rem-row::before { left: calc(20px + var(--s-3)); }
+/* A setting's words never give way to its value: beside the icon a long value ("Large 844 · Small 664 · Dynamic 844") left Height Units one letter
+   wide. The label keeps its longest word and the value wraps. */
+.ruled .set-card > .set-row > .row-grow:has(~ .row-value) { min-width: min-content; }
+.ruled .set-card > .set-row > .row-grow:has(~ .row-value) .conn-name { overflow-wrap: break-word; }
+.ruled .set-card > .set-row > .row-value { min-width: 0; }

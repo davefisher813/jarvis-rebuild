@@ -199,7 +199,7 @@ import { supabase } from "../auth/supabaseClient";
 import type { WindowClient } from "../brain/window";
 import { readDraft, writeDraft, draftDay, draftIsStale, reflowDay, slippedPlanEvents, plannedTaskIds, acceptInto, seedFrom, editDraft, liveBlocks, type DayDraft } from "../dayloop/dayLoop";
 import { madeBy } from "../shared/provenance";
-import { RowIcon, KindGlyph } from "../shared/anatomy";
+import { KindGlyph } from "../shared/anatomy";
 import { effectiveLevel } from "../ai/aiGate";
 import { getAIControl } from "../ai/levelStore";
 import { Suspense } from "react";
@@ -2751,10 +2751,10 @@ export default function TodayFlow({
   );
   const nowSection = !evening && (
     <>
-      <div className="pad-x"><div className="card">
+      <div className="pad-x"><div className="card list-card-ruled">
         {liveNow ? (
           <div className="row" {...rowDoor(() => onRestoreSpot?.("gym", gymCatId ?? ""))}>
-            <RowIcon kind="gym" />
+            <KindGlyph kind="gym" />
             <div className="row-stack">
               <div className="conn-name truncate">In: {liveNow.dayName}</div>
               {/* THE LIFT YOU ARE ON IS ON THE LINE (2026-09-21). liveCard
@@ -2827,7 +2827,7 @@ export default function TodayFlow({
             // is the open window, and filling it is its one verb, so the
             // whole line opens the same picker the pill does.
             <div className="row" {...rowDoor(() => setGapSheetOpen(true))}>
-              <RowIcon kind="event" />
+              <KindGlyph kind="event" />
               <div className="row-stack">
                 <div className="conn-name truncate">{shortSpan(nowCtx.gapMin)} Open</div>
                 {/* §AM F5 (2026-09-26): when the window ends is a neutral
@@ -2879,7 +2879,7 @@ export default function TodayFlow({
           // ROW-TAP (Dave 2026-09-15: "I want all rows clickable"): inside
           // an event the row opens that event; otherwise it opens the picker.
           <div className="row" {...rowDoor(() => { if (insideEvent) onOpenEvent(insideEvent.id); else setUpNextOpen(true); })}>
-            <RowIcon kind="event" />
+            <KindGlyph kind="event" />
             {/* THE PRODUCER SAYS THE TWO HALVES (Dave 2026-09-11: "title case
                 isn't being applied in the subtext in the now pill. 'until'
                 should be capitalized"). This used to find the split itself
@@ -2938,7 +2938,7 @@ export default function TodayFlow({
             {/* A PERSON, NOT AN EVENT (Dave 2026-10-05, the review: "a person avatar or initials tile instead of the event
                 icon"). The row is about the person he is about to meet, so it wears the person's tile, the same one the
                 People rows wear. */}
-            <RowIcon kind="person" />
+            <KindGlyph kind="person" />
             <div className="row-stack">
               {/* THE NAME IS THE TITLE; THE FACTS GO UNDER IT (§AK, §AM,
                   2026-09-26). meetingPrep used to join the name, the count
@@ -3054,11 +3054,11 @@ export default function TodayFlow({
           {draftMoreOpen && (
             // NO PILL ON THE ROW (Dave 2026-10-05, locked): Add is the swipe, and the row is a task, so its tap opens
             // the task (ROW-TAP, Dave 2026-09-15).
-            <div className="pad-x"><div className="card">
+            <div className="pad-x"><div className="card list-card-ruled">
               {dayDraft.anytime.map((a) => (
                 <SwipeShell key={a.id} actions={[{ label: "Add", run: () => applyEdit({ add: a.id }) }]}>
                   <div className="row" {...rowDoor(() => void onOpenTask(a.id))}>
-                    <RowIcon kind="task" />
+                    <KindGlyph kind="task" />
                     <div className="row-grow"><div className="conn-name truncate">{titleCase(a.text)}</div></div>
                   </div>
                 </SwipeShell>

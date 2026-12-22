@@ -65,7 +65,7 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
       <Foot>{BRIEF}</Foot>
       {/* Card carries its own .pad-x: wrapping it again put the card 16px in from every other card on the screen. */}
       <Card>
-        <Switch label="AI" meta={adminOff ? ADMIN_OFF : aiOn ? undefined : AI_OFF} on={aiOn} onToggle={onToggleAI} ariaLabel="AI on or off" locked={adminOff || !canToggle} onLocked={sayLocked} />
+        <Switch icon="ai" label="AI" meta={adminOff ? ADMIN_OFF : aiOn ? undefined : AI_OFF} on={aiOn} onToggle={onToggleAI} ariaLabel="AI on or off" locked={adminOff || !canToggle} onLocked={sayLocked} />
       </Card>
 
       {/* THE ROOM (Dave, 18 Dec: "One chat room inside the app where Dave and the agents talk to each other"). Its row says the last

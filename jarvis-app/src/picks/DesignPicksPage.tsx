@@ -21,6 +21,7 @@ import { showToast } from "../shared/toast";
 import { kindMark } from "../shared/anatomy";
 import { NOT_MOVED } from "../core/exceptions";
 import { filledSettingsIcon } from "../shared/filledIcons";
+import { lineMark, type LineIcon } from "../shared/lineIcons";
 import { shortDateFromMs } from "../shared/dateFormat";
 import { PICKS, builtFrom, draftKey, lookWith, orderFor, orderWords, readDraft, scopeOf, signedKey, sourceRef, writeDraft, type OptionKey, type Pick, type SeenOn } from "./catalog";
 
@@ -48,6 +49,8 @@ const signedOn = (r: Ruling) => `${PICK_WORDS.signed} ${shortDateFromMs(Date.par
 const nothing = () => {};
 /** A design choice wears Appearance's own mark, as Settings draws it. */
 const LOOK_MARK = { hue: "purple", glyph: filledSettingsIcon("appearance") };
+// Each kind of screen that has not moved wears its own icon (Alfred's live check, 22 December 2026: "They get icons too").
+const EXCEPTION_ICON: Record<string, LineIcon> = { "Writing Screens": "edit", "Screens in Use": "timer", "Pages Other People See": "globe", "Error and Admin Screens": "wrench" };
 const COUNT: Record<number, string> = { 2: "Two", 3: "Three" };
 
 export default function DesignPicksPage({ onBack, back = "System", client: given }: { onBack: () => void; back?: string; client?: RpcClient | null }) {
@@ -82,7 +85,7 @@ export default function DesignPicksPage({ onBack, back = "System", client: given
         </CoreSection>
         <CoreSection title="Pages Moved Over">
           <CoreLine mark={LOOK_MARK} title="Every Page but These" facts={["Your Three Signed Picks"]} />
-          {NOT_MOVED.map((n) => <CoreLine key={n.name} mark={null} title={n.name} facts={[n.short]} />)}
+          {NOT_MOVED.map((n) => <CoreLine key={n.name} mark={lineMark(EXCEPTION_ICON[n.name] ?? "info")} title={n.name} facts={[n.short]} />)}
         </CoreSection>
       </CorePage>
     </div>
@@ -184,9 +187,9 @@ function PickScreen({ pick, rulings, canSign, client, onBack, onSigned }: {
         <CoreDoor onClick={() => setPage(next)}>{SEEN[next]}</CoreDoor>
       </div>
       <CoreSection title={PICK_WORDS.ours}>
-        <CoreLine mark={null} title={`${ours.key}, ${ours.name}`} facts={[pick.why]} />
-        <CoreLine mark={null} title="The Catch" facts={[ours.tradeoff]} />
-        <CoreLine mark={null} title={`Used on About ${pick.usedOn} Screens`} />
+        <CoreLine mark={LOOK_MARK} title={`${ours.key}, ${ours.name}`} facts={[pick.why]} />
+        <CoreLine mark={lineMark("info")} title="The Catch" facts={[ours.tradeoff]} />
+        <CoreLine mark={lineMark("layers")} title={`Used on About ${pick.usedOn} Screens`} />
       </CoreSection>
       <CoreSection title={PICK_WORDS.own}>
         <textarea className="msg-textarea pk-own" rows={3} maxLength={1500} value={typed} placeholder={PICK_WORDS.ownHint} aria-label={PICK_WORDS.own}

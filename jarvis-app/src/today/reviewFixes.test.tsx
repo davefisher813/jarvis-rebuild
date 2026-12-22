@@ -355,9 +355,10 @@ describe("the stylesheet holds the review's visual fixes", () => {
     expect(c).toMatch(/\.row-act \{ justify-content: center; gap: var\(--s-2\);/);
   });
 
-  it("the dealt task's check rides the same 46px slot as the discs under it, and the mail rows wear the squircle", () => {
-    expect(c).toMatch(/\.stream-grouped \.hl \.task-check-tap \{ width: calc\(30px \+ 2 \* var\(--s-2\)\); \}/);
-    expect(c).toMatch(/\.stream-grouped \.notice-vrow \.notice-disc, \.stream-grouped \.notice-card-asrow \.notice-disc \{ border-radius: var\(--r-sm\); \}/);
+  // MOVED: the slot was 46px for a 30px tile. D5 B, signed by Dave 22 December 2026: "a small icon for what kind of thing it is".
+  it("a notice's 20px icon rides centred in the 44px slot the dealt task's check owns", () => {
+    expect(c).toMatch(/\.stream-grouped \.notice-vrow \.notice-disc, \.stream-grouped \.notice-card-asrow \.notice-disc \{ margin: 0 var\(--s-3\); \}/);
+    expect(c).not.toMatch(/\.stream-grouped \.hl \.task-check-tap/);
   });
 
   it("a notice row's grey line wraps to two lines and then ends; titles balance instead of orphaning a word", () => {

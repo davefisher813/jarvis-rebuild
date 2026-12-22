@@ -23,6 +23,8 @@ setCategoryRegistry([
 const ev = (id: string, start: string, cat = "orgB"): EventItem => ({ id, data: { title: id, date: "2026-05-20", start, category: cat } });
 const tk = (id: string, due: string | null, cat = "orgB", done = false): TaskItem => ({ id, data: { text: id, category: cat, done, due } });
 
+/** The person icon on a birthday row, in the Contacts colour. */
+const PERSON = (c: ParentNode) => c.querySelector(".core-line-glyph.cat-fg-teal");
 const base = {
   greeting: "Good Morning",
   dateLong: "Wednesday, May 20",
@@ -41,10 +43,9 @@ const base = {
 describe("TodayPage", () => {
   it("renders greeting, date, and the summary with overdue in red", () => {
     const { container } = render(<TodayPage {...base} />);
-    // AMENDED (Dave 2026-10-11, visual catalog, Greeting): "Good" in the sans, the time of day in Newsreader italic.
-    const title = document.querySelector(".today-title")!;
-    expect(title).toHaveTextContent("Good Morning");
-    expect(title.querySelector(".greet-when")).toHaveTextContent("Morning");
+    // MOVED 2026-12-22 (D3 A signed by Dave; Alfred: "That view comes under the signed design like every other page"): the name, then the sentence.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Full Day");
+    expect(document.querySelector(".core-lead")).toHaveTextContent("Good morning. Here is everything on today, start to finish.");
     expect(screen.getByText("Wednesday, May 20")).toBeInTheDocument();
     // SPEC MOVED AGAIN (ruled 2026-09-01, superseding Catalog V3.1): the
     // workload line is stat TILES, number big with the word small beneath.
@@ -305,8 +306,8 @@ describe("TodayPage", () => {
     expect(screen.getByText("Mike Torres")).toBeInTheDocument();
     expect(screen.getByText("Turns a Year Older Today")).toBeInTheDocument();
     // SPEC MOVED (Library phase 2, 2026-08-18): section heads are the bold
-    // sh2 form; the birthday avatar keeps people-pink (never red).
-    expect(container.querySelector(".av.cat-bg-pink")).toBeTruthy();
+    // sh2 form; the person wears the Contacts icon's own colour (never red). MOVED 2026-12-22 (D5 B, signed by Dave): the small person icon, not a tile.
+    expect(PERSON(container)).toBeTruthy();
     // THE STACK (Dave 2026-12-18): Needs You on top, then The Briefing, which holds the day and the birthdays, then While You Were Away.
     const heads = [...container.querySelectorAll(".sh2 .t")].map((e) => e.textContent);
     expect(heads.indexOf("Needs You")).toBeLessThan(heads.indexOf("The Briefing"));
@@ -331,9 +332,9 @@ describe("TodayPage", () => {
       <TodayPage {...base} birthdays={[{ id: "p1", name: "Marco Diaz", phone: "+15551234567" }]}
         onTextPerson={onText} onCallPerson={onCall} />,
     );
-    expect(container.querySelector(".av.cat-bg-pink")!.closest(".row")!.querySelectorAll(".pill-act").length, "no capsule on the birthday row").toBe(0);
+    expect(PERSON(container)!.closest(".row")!.querySelectorAll(".pill-act").length, "no capsule on the birthday row").toBe(0);
     // Scoped to the birthday row: the day's late task rides Needs You above it with its own quiet word (remodel stage 2).
-    fireEvent.click(container.querySelector(".av.cat-bg-pink")!.closest(".row")!.querySelector(".row-ctx") as HTMLElement);
+    fireEvent.click(PERSON(container)!.closest(".row")!.querySelector(".row-ctx") as HTMLElement);
     expect(onText).toHaveBeenCalledWith("p1");
     onText.mockClear();
     // And the same verb is the first button in the swipe tray.

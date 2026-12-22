@@ -1,4 +1,5 @@
 import { KindGlyph } from "../shared/anatomy";
+import { LineGlyph } from "../shared/lineIcons";
 import { matchesMove, updateJobs } from "./MailJobs";
 // THE EMAIL TAB, REDESIGNED IN PLACE (docs/jarvis-unified, slices 05 and 06;
 // IMPLEMENTATION-SPEC.md 08 E01 to E11, E20 to E25, E28, E29; 09 M1, M2, M3,
@@ -1491,19 +1492,20 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
       </PageHeader>
 
       <div className={"email-pull" + (armed || refreshing ? " on" : "")} aria-hidden="true">{refreshing ? REFRESHING : PULL_HINT}</div>
-      {offline && <div className="email-note quiet"><span>{OFFLINE_LINE}</span></div>}
+      {offline && <div className="email-note quiet"><LineGlyph name="cloud" /><span>{OFFLINE_LINE}</span></div>}
       <ConnectionBanner models={banners} notes={recovery} onReconnect={(email) => void reconnect.start(email)} busyEmail={reconnect.busy} outcome={reconnect.outcome} checking={reconnect.checking} onOutcomeAction={reconnect.act} {...(client && somethingPaused ? { onViewPaused: openPaused } : {})} onAcknowledge={incidents.acknowledge} onSeen={incidents.seen} />
       {/* Reconnect is one tap, the same path as the banner's (useReconnect), never a detour through Connections. */}
       {headlineShown && headline.tier === "auth" && headline.action?.kind === "reconnect" ? (
-        <div className="email-note" data-headline="auth"><span>{REAUTH_LINE}</span><button className="quiet-action" onClick={() => runHeadline(headline.action!)} disabled={reconnect.busy !== null}>{RECONNECT}</button></div>
+        <div className="email-note" data-headline="auth"><LineGlyph name="warning" /><span>{REAUTH_LINE}</span><button className="quiet-action" onClick={() => runHeadline(headline.action!)} disabled={reconnect.busy !== null}>{RECONNECT}</button></div>
       ) : headlineShown && (
         <div className={"email-note" + (headline.action ? "" : " quiet")} data-headline={headline.tier}>
+          <LineGlyph name={headline.action ? "warning" : "sync"} />
           <EmailFacts facts={headline.facts} />
           {headline.action && <button className="quiet-action" onClick={() => runHeadline(headline.action!)}>{headlineLabel(headline.action)}</button>}
         </div>
       )}
-      {issueLines.map((l) => <div className="email-note quiet" key={l}><span>{l}</span></div>)}
-      {error && rows.length > 0 && <div className="email-note quiet"><span>{REFRESH_FAILED}</span><button className="quiet-action" onClick={() => void load("refresh")}>{RETRY}</button></div>}
+      {issueLines.map((l) => <div className="email-note quiet" key={l}><LineGlyph name="warning" /><span>{l}</span></div>)}
+      {error && rows.length > 0 && <div className="email-note quiet"><LineGlyph name="warning" /><span>{REFRESH_FAILED}</span><button className="quiet-action" onClick={() => void load("refresh")}>{RETRY}</button></div>}
 
       {!client && (
         <EmptyState copy={NO_CLIENT} onAction={onOpenConnections} />
@@ -1530,7 +1532,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
           onOpenEmail={(f) => { if (!f) return; if (f.kind === "paused") openPaused(); else if (f.kind === "waiting") { setScreen({ kind: "waiting", id: f.id }); void loadWaiting(); } }} /></div>
       )}
       {client && reviewTotal !== null && reviewTotal > 0 && (
-        <div className="email-note quiet" data-review-count={reviewTotal}><span>{reviewItemsLine(reviewTotal)}</span><button className="quiet-action" onClick={openReview}>{REVIEW_OPEN}</button></div>
+        <div className="email-note quiet" data-review-count={reviewTotal}><KindGlyph kind="mail" /><span>{reviewItemsLine(reviewTotal)}</span><button className="quiet-action" onClick={openReview}>{REVIEW_OPEN}</button></div>
       )}
       {/* The door to the full inbox: the unread count when there is one, nothing to say and no fact line when there is not. */}
       {client && !inboxOpen && accounts.length > 0 && (
@@ -1560,9 +1562,10 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
       {client && listOpen && rows.length > 0 && chipOn && visible.length === 0 && (
         <EmptyState copy={EMPTY_FILTER} onAction={() => setChip(null)} />
       )}
-      {inbox && bulkBlocked && <div className="email-note"><span>{bulkBlocked}</span></div>}
+      {inbox && bulkBlocked && <div className="email-note"><LineGlyph name="warning" /><span>{bulkBlocked}</span></div>}
       {inbox && bulkNote && (
         <div className="email-note email-bulk-note">
+          <LineGlyph name="warning" />
           <div className="email-bulk-lines">
             <EmailFacts facts={[...(bulkNote.done ? [{ text: doneLine(bulkNote.op, bulkNote.done), tone: "good" as const }] : []), { text: attentionLine(bulkNote.attention.length), tone: "warn" as const }]} />
             {reasonsOf(bulkNote.attention).map(([why, n]) => <EmailFacts key={why} facts={[{ text: String(n), strong: true }, { text: why }]} />)}

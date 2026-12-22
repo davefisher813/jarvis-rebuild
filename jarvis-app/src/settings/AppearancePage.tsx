@@ -1,3 +1,5 @@
+import type { LineIcon } from "../shared/lineIcons";
+import { KindGlyph } from "../shared/anatomy";
 import { accents, readAccent, signatures, swatches } from "../appearance/accents";
 import { useEffect, useState } from "react";
 import { readSystemTextScale } from "../appearance/textZoom";
@@ -17,7 +19,7 @@ const SIZE_OPTIONS = [
   { value: "largest", label: "Largest" },
 ];
 
-export default function AppearancePage({ onBack, also }: { onBack: () => void; also?: { label: string; onOpen: () => void }[] }) {
+export default function AppearancePage({ onBack, also }: { onBack: () => void; also?: { label: string; icon: LineIcon; onOpen: () => void }[] }) {
   const { appearance, setTheme, setTextSize, setPalette, applyAppearance } = useAppearance();
   const settings = useSettings();
 
@@ -56,26 +58,26 @@ export default function AppearancePage({ onBack, also }: { onBack: () => void; a
           the same two words again. */}
       <Head label="Display" />
       <Card>
-        <Menu label="Theme" value={appearance.theme} options={[{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }]}
+        <Menu icon="morning" label="Theme" value={appearance.theme} options={[{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }]}
           onPick={(v) => { setTheme(v as Theme); save({ theme: v as Theme }); }} />
         {/* NO LINE THAT CONTRADICTS THE VALUE (2026-10-05, the round 2 review: "Larger Text Everywhere" under a value of "Default"). The
             row has nothing true to add until the phone's own size is wired, and the Preview below already shows what the choice does. */}
         {/* THE PALETTE (Dave 2026-12-18, final picks): Champagne is the default; Sage, Carbon and Glacier are the alternates. Each has a light
             and a dark, so Theme above still decides which. */}
-        <Menu label="Palette" value={appearance.palette} options={PALETTE_IDS.map((id) => ({ value: id, label: PALETTE_LABELS[id] }))}
+        <Menu icon="palette" label="Palette" value={appearance.palette} options={PALETTE_IDS.map((id) => ({ value: id, label: PALETTE_LABELS[id] }))}
           onPick={(v) => { setPalette(v as PaletteId); save({ palette: v as PaletteId }); }} />
-        <Menu label="Secondary Colors" value={readAccent(appearance.accents)}
+        <Menu icon="water" label="Secondary Colors" value={readAccent(appearance.accents)}
           options={accents.map(id => ({ value: id, label: id === "signature" ? signatures[appearance.palette] : id[0]!.toUpperCase() + id.slice(1) }))}
           onPick={value => { const patch = { accents: readAccent(value) }; applyAppearance(patch); save(patch); }} />
         <div className="palette-strip" aria-hidden="true">
           {swatches(appearance.palette, appearance.theme, readAccent(appearance.accents)).map((color,i) => <span key={i} style={{"--sample": color} as React.CSSProperties} />)}
         </div>
-        <Menu label="Text Size" meta={phoneScale !== null ? "Default Follows Your Phone" : undefined} value={appearance.textSize} options={SIZE_OPTIONS}
+        <Menu icon="text" label="Text Size" meta={phoneScale !== null ? "Default Follows Your Phone" : undefined} value={appearance.textSize} options={SIZE_OPTIONS}
           onPick={(v) => { setTextSize(v as TextSize); save({ textSize: v as TextSize }); }} />
       </Card>
       <Head label="Today" />
       <Card>
-        <Switch label="TV Guide Scroll" on={tvScroll} onToggle={() => { const next = !tvScroll; setTvScroll(next); writeTvGuideScroll(next); }} />
+        <Switch label="TV Guide Scroll" icon="tv" on={tvScroll} onToggle={() => { const next = !tvScroll; setTvScroll(next); writeTvGuideScroll(next); }} />
       </Card>
       {/* THE CHOICE, SHOWN (2026-10-05, Dave "he opens the app and finds nothing": two rows on a blank page said nothing about
           what either did). The sample is a real row on the real tokens, so it is drawn at whatever the Text Size menu says and in
@@ -87,6 +89,7 @@ export default function AppearancePage({ onBack, also }: { onBack: () => void; a
       <Card className="set-preview">
         <div className="task-row" aria-hidden="true">
           <div className="task-check-tap"><div className="task-check" /></div>
+          <KindGlyph kind="task" />
           <div className="task-title">
             <span className="task-name">Pick Up the Dry Cleaning</span>
             <div className="facts"><span className="fact warn">Today</span><span className="fact date">4:30 PM</span></div>

@@ -1,3 +1,4 @@
+import { LineGlyph } from "../shared/lineIcons";
 import { useState } from "react";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import { readGymSettings, writeGymSettings, overloadTargetsOf, type GymSettings, type OverloadTargets } from "../gym/settings";
@@ -95,13 +96,14 @@ export function RackSettings({ withShowLast = false }: { withShowLast?: boolean 
     <>
       <Card>
         {withShowLast && (
-          <Switch label="Last Time on Every Set" meta="Last Workout Beside Each Set, with Tap-to-Match" on={settings.showLast}
+          <Switch icon="history" label="Last Time on Every Set" meta="Last Workout Beside Each Set, with Tap-to-Match" on={settings.showLast}
             onToggle={() => set({ showLast: !settings.showLast })} />
         )}
         {/* Row tap (Dave 2026-09-15, "I want all rows clickable"): the row flips between the two units; each half still
             picks its own. TWO SEGMENTS, NOT A SCROLLING CHIP STRIP (2026-10-05): the strip clipped its right edge, so Kg
             drew as a sliced pill. A segmented control is whole by construction and sits at the row's right. */}
         <div className="row set-row" onClick={() => switchUnit(rackUnit === "lb" ? "kg" : "lb")}>
+          <LineGlyph name="gauge" />
           <div className="conn-name">Rack Unit</div>
           <div className="segmented set-seg" role="group" aria-label="Rack Unit">
             {(["lb", "kg"] as const).map((u) => (
@@ -111,6 +113,7 @@ export function RackSettings({ withShowLast = false }: { withShowLast?: boolean 
           </div>
         </div>
         <div className="row set-row" onClick={focusField}>
+          <LineGlyph name="barbell" />
           <div className="conn-name">Bar Weight</div>
           <input className="set-field set-field-unit" type="number" inputMode="decimal" aria-label="Bar Weight" value={barInput}
             onChange={(e) => {
@@ -163,9 +166,9 @@ export function SuggestionSettings() {
     <>
       <Head label="Suggestions" />
       <Card>
-        <Menu label="Step the Weight When" value={targets} ariaLabel="Step the Weight When" word={OVERLOAD_TARGET_WORDS[targets]}
+        <Menu icon="trend" label="Step the Weight When" value={targets} ariaLabel="Step the Weight When" word={OVERLOAD_TARGET_WORDS[targets]}
           options={(["all", "perSet"] as const).map((v) => ({ value: v, label: OVERLOAD_TARGET_WORDS[v] }))} onPick={pick} />
-        <Row label="How Suggestions Work" onClick={() => setHowOpen(true)} chev />
+        <Row icon="question" label="How Suggestions Work" onClick={() => setHowOpen(true)} chev />
       </Card>
       <Foot>Each Set on Its Own waits for twelve sessions of a lift</Foot>
       {howOpen && <HowSuggestionsSheet onClose={() => setHowOpen(false)} />}

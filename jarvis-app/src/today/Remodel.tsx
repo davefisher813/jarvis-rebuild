@@ -81,9 +81,9 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
     {due.length>room && <button className="quietbtn" onClick={more}>All Tasks</button>}
     {!due.length && !questions.length && !looks.length && limit===3 && <div className="detail">Nothing waiting.</div>}
     {looking && <OptionsSheet title={looking.lines[0]} onClose={()=>look(null)} rows={[
-      ...(looking.act==="settle" ? [{key:"yes",label:STATE_WORDS.happened,onClick:()=>void settle(looking.id,"happened")},{key:"no",label:STATE_WORDS.didNot,onClick:()=>void settle(looking.id,"didNot")}]
-        : looking.act==="ack" ? [{key:"seen",label:STATE_WORDS.gotIt,onClick:()=>void settle(looking.id,"seen")}] : []),
-      {key:"hub",label:STATE_WORDS.open,onClick:()=>{look(null);hub();}},
+      ...(looking.act==="settle" ? [{key:"yes",icon:"check" as const,label:STATE_WORDS.happened,onClick:()=>void settle(looking.id,"happened")},{key:"no",icon:"cancel" as const,label:STATE_WORDS.didNot,onClick:()=>void settle(looking.id,"didNot")}]
+        : looking.act==="ack" ? [{key:"seen",icon:"check" as const,label:STATE_WORDS.gotIt,onClick:()=>void settle(looking.id,"seen")}] : []),
+      {key:"hub",icon:"ai",label:STATE_WORDS.open,onClick:()=>{look(null);hub();}},
     ]} />}
     {error && !asking && <div role="status">{error}</div>}
     {asking && <QuestionSheet question={asking} busy={busy} error={error} onAnswer={(k,w)=>void answer(k,w)} onCancel={()=>ask(null)} />}

@@ -600,7 +600,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
               {/* S4-Q24: rules are only ever user-stated, so this toggle is
                   the one and only place strength can change. Off is an
                   ordinary fact, exactly what every strand has always been. */}
-              <Switch
+              <Switch icon="lock"
                 label="Make It a Rule"
                 meta="A rule binds the plan; an ordinary fact only biases it."
                 on={rule}

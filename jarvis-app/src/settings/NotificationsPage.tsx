@@ -198,9 +198,9 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
           <Card>
             {/* A locked switch says why, on the row and again on a tap (audit
                 2026-09-29: it stayed off and nothing said so). */}
-            <Switch label="Alerts on This Phone" meta={web === null ? "Checking" : webMeta(web)} on={web === "on"} locked={web === null || webBusy || switchLocked(web)} onToggle={toggleWeb} ariaLabel="Alerts on This Phone"
+            <Switch icon="device" label="Alerts on This Phone" meta={web === null ? "Checking" : webMeta(web)} on={web === "on"} locked={web === null || webBusy || switchLocked(web)} onToggle={toggleWeb} ariaLabel="Alerts on This Phone"
               onLocked={() => { if (web !== null && switchLocked(web)) showToast({ message: reasonFor(web) }); }} />
-            {web === "on" && <Row label={webTesting ? "Sending" : "Send a Test Alert"} meta="Arrives in a Few Seconds" onClick={() => void sendWebTest()} disabled={webTesting} chev />}
+            {web === "on" && <Row icon="send" label={webTesting ? "Sending" : "Send a Test Alert"} meta="Arrives in a Few Seconds" onClick={() => void sendWebTest()} disabled={webTesting} chev />}
           </Card>
           {webNote(web) && <Foot>{webNote(web)}</Foot>}
         </>
@@ -214,22 +214,22 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
             rest timer exist only as lock-screen alerts, and only the phone
             app schedules those: the web build has nothing for them to do, so
             it does not show them. A locked tap says why. */}
-        <Switch label="Overdue and Due Tasks" meta="On the Notifications Tab Only" on={prefs.overdue} onToggle={() => set({ overdue: !prefs.overdue })} />
+        <Switch icon="task" label="Overdue and Due Tasks" meta="On the Notifications Tab Only" on={prefs.overdue} onToggle={() => set({ overdue: !prefs.overdue })} />
         {/* The lock-screen alert is scheduled only by the phone app; on the web the switch shapes the in-app screen (2026-10-12). */}
-        <Switch label="Today's Events" meta={native ? "Lock-Screen Alert 15 Min Before" : "On the Notifications Tab Only"} on={prefs.events} onToggle={() => set({ events: !prefs.events })} />
-        {native && <Switch label="Daily Check-Ins" meta="Morning and Night Prompts" on={prefs.checkins} locked={denied} onLocked={sayDenied} onToggle={() => set({ checkins: !prefs.checkins })} />}
-        <Switch label="Goal and Life-Area Nudges" meta="When a Goal Falls Behind" on={prefs.goals} onToggle={() => set({ goals: !prefs.goals })} />
+        <Switch icon="calendar" label="Today's Events" meta={native ? "Lock-Screen Alert 15 Min Before" : "On the Notifications Tab Only"} on={prefs.events} onToggle={() => set({ events: !prefs.events })} />
+        {native && <Switch icon="morning" label="Daily Check-Ins" meta="Morning and Night Prompts" on={prefs.checkins} locked={denied} onLocked={sayDenied} onToggle={() => set({ checkins: !prefs.checkins })} />}
+        <Switch icon="goal" label="Goal and Life-Area Nudges" meta="When a Goal Falls Behind" on={prefs.goals} onToggle={() => set({ goals: !prefs.goals })} />
         {/* UP-ATH-03 (2026-09-06): the rest timer's buzz between sets. The
             only alert on this page the athlete asked for by starting the
             thing that schedules it, which is why it is last and why it is
             on by default. */}
-        {native && <Switch label="Rest Timer" meta="A Buzz When the Rest Is Over" on={restNotify} locked={denied} onLocked={sayDenied} onToggle={() => { const next = !restNotify; updateHealthSettings({ restNotify: next }); setRestNotify(next); if (next) void requestNotificationPermission().then(() => readPerm()); }} />}
+        {native && <Switch icon="timer" label="Rest Timer" meta="A Buzz When the Rest Is Over" on={restNotify} locked={denied} onLocked={sayDenied} onToggle={() => { const next = !restNotify; updateHealthSettings({ restNotify: next }); setRestNotify(next); if (next) void requestNotificationPermission().then(() => readPerm()); }} />}
       </Card>
       {/* EMAIL (2026-10-12, Email v1 spec 10, L5): the server reads both switches at dispatch. Off by default for previews. */}
       <Head label="Email" />
       <Card>
-        <Switch label={EMAIL_ALERTS} meta={emailAlertsMeta(native)} on={prefs.emailAlerts} onToggle={() => void set({ emailAlerts: !prefs.emailAlerts })} />
-        <Switch label={SHOW_PREVIEWS} meta={PREVIEWS_META} on={prefs.emailPreviews} locked={!prefs.emailAlerts}
+        <Switch icon="mail" label={EMAIL_ALERTS} meta={emailAlertsMeta(native)} on={prefs.emailAlerts} onToggle={() => void set({ emailAlerts: !prefs.emailAlerts })} />
+        <Switch icon="eye" label={SHOW_PREVIEWS} meta={PREVIEWS_META} on={prefs.emailPreviews} locked={!prefs.emailAlerts}
           onLocked={() => showToast({ message: "Turn on Email Alerts First" })} onToggle={() => void set({ emailPreviews: !prefs.emailPreviews })} />
       </Card>
       {emailLine ? <div className="pad-x"><div className="input-error" role="alert">{emailLine}</div></div> : <Foot>{emailFoot(native)}</Foot>}
@@ -248,10 +248,10 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
       <Card>
         {/* THE TITLE SAYS WHAT IT IS, AND THE ROW HAS NO SECOND LINE (2026-10-05, the round 2 review: "Morning" over "For Tomorrow Morning" said the same
             two words twice). The name is the whole of it. */}
-        <Menu label="Tomorrow Morning" value={morning} word={morningWord(morning)} ariaLabel="Morning time"
+        <Menu icon="morning" label="Tomorrow Morning" value={morning} word={morningWord(morning)} ariaLabel="Morning time"
           options={["06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00"].map((v) => ({ value: v, label: morningWord(v) }))}
           onPick={(v) => { setMorning(v); setMorningTime(v); }} />
-        {native && <Row label={testing ? "Sending" : "Send a Test Reminder"} meta={denied ? "Off in iOS Settings" : `Arrives in ${TEST_REMINDER_DELAY_S} Seconds`} onClick={() => void sendTest()} disabled={denied || testing} chev />}
+        {native && <Row icon="send" label={testing ? "Sending" : "Send a Test Reminder"} meta={denied ? "Off in iOS Settings" : `Arrives in ${TEST_REMINDER_DELAY_S} Seconds`} onClick={() => void sendTest()} disabled={denied || testing} chev />}
       </Card>
       {/* On the web the note under the Alerts row (webNote) already says everything, so there is no second foot here. */}
       {native && (

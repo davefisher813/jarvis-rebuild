@@ -1,3 +1,4 @@
+import { LineGlyph, type LineIcon } from "../shared/lineIcons";
 import { useEffect, useState } from "react";
 import { useProfile, useAccessToken } from "../data/NotesProvider";
 import LargeTitleNav from "../shared/LargeTitleNav";
@@ -37,6 +38,7 @@ const PIN_LABEL: Record<AIPinKey, string> = {
   messageDrafts: "Message Drafts",
   estimates: "Estimates",
 };
+const PIN_ICON: Record<AIPinKey, LineIcon> = { emailDrafts: "mail", morningPlan: "morning", pasteFallback: "file", messageDrafts: "chat", estimates: "timer" };
 // PLUMB-F-13 (2026-09-05): was a second hand-typed copy of the same five
 // names. The screen offers exactly the pins the gate declares, and no more.
 const PIN_KEYS: readonly AIPinKey[] = AI_PIN_KEYS;
@@ -197,13 +199,14 @@ export default function AIControlPage({ onBack }: { onBack: () => void }) {
         {/* THE MASTER SWITCH SAYS WHAT IT IS (2026-10-05, the round 2 review: a card holding one word, "AI", and a toggle, with no line and no
             relation to the level under it). The row's grey line is the one thing it has to say, and the admin's block replaces it because that
             is the news; the note under the card says how the switch and the level relate. */}
-        <Switch label="AI Features" meta={adminOff ? "Turned Off by Admin" : "Turn Every AI Feature On or Off"} on={aiOn} onToggle={toggleAI} ariaLabel="AI on or off" locked={adminOff} onLocked={sayAdminOff} />
+        <Switch icon="ai" label="AI Features" meta={adminOff ? "Turned Off by Admin" : "Turn Every AI Feature On or Off"} on={aiOn} onToggle={toggleAI} ariaLabel="AI on or off" locked={adminOff} onLocked={sayAdminOff} />
       </Card>
       <Foot>The level below sets how much AI does while this is on</Foot>
       <Head label="AI Level" />
       <Card>
         {AI_LEVELS.map((l) => (
           <div key={l} className="row set-row" role="radio" aria-checked={ctrl.level === l} tabIndex={0} onClick={() => setLevel(l)}>
+            <LineGlyph name="gauge" />
             <div className="row-grow">
               <div className="conn-name">{LEVEL_LABEL[l]}</div>
               <div className="conn-meta">{LEVEL_SUB[l]}</div>
@@ -215,7 +218,7 @@ export default function AIControlPage({ onBack }: { onBack: () => void }) {
       <Head label="Per-Feature" />
       <Card>
         {PIN_KEYS.map((k) => (
-          <Menu key={k} label={PIN_LABEL[k]} value={ctrl.pins?.[k] ?? "match"} options={PIN_OPTIONS} onPick={(v) => setPin(k, v)} />
+          <Menu key={k} icon={PIN_ICON[k]} label={PIN_LABEL[k]} value={ctrl.pins?.[k] ?? "match"} options={PIN_OPTIONS} onPick={(v) => setPin(k, v)} />
         ))}
       </Card>
       {/* The spending limit (Dave, 2026-09-28, $5 default). Since the date it
@@ -226,18 +229,19 @@ export default function AIControlPage({ onBack }: { onBack: () => void }) {
         <>
           <Head label="AI Spending Limit" />
           <Card>
-            <Row label={`${formatMicro(budget.remainingMicrousd)} Remaining of ${formatLimit(budget.limitMicrousd)}`}
+            <Row icon="money" label={`${formatMicro(budget.remainingMicrousd)} Remaining of ${formatLimit(budget.limitMicrousd)}`}
               // A neutral date on a row is a small-caps date fact (§AM F5; 2026-10-05).
               meta={<span className="fact date">{`Since ${new Date(budget.periodStart).toLocaleDateString([], { month: "short", day: "numeric" })}`}</span>} />
             {budget.heldMicrousd > 0 && (
-              <Row label="Pending" value={`${formatMicro(budget.heldMicrousd, "up")} Held`} className="set-sub" />
+              <Row icon="clock" label="Pending" value={`${formatMicro(budget.heldMicrousd, "up")} Held`} className="set-sub" />
             )}
             <div className="row set-row" onClick={focusField}>
+              <LineGlyph name="money" />
               <div className="conn-name">Limit in Dollars</div>
               <input className="set-field" type="text" inputMode="decimal" aria-label="Limit in dollars" value={limitText}
                 onChange={(e) => setLimitText(e.target.value)} />
             </div>
-            <Row label={saving ? "Saving" : "Save Limit"} onClick={dirty && !saving ? () => { void saveLimit(); } : undefined}
+            <Row icon="check" label={saving ? "Saving" : "Save Limit"} onClick={dirty && !saving ? () => { void saveLimit(); } : undefined}
               disabled={!dirty || saving} className="set-act" />
           </Card>
           <div className="pad-x"><div className="input-hint">
@@ -251,14 +255,14 @@ export default function AIControlPage({ onBack }: { onBack: () => void }) {
         <>
         <Head label="What Ran" />
         <Card>
-          <Row label="AI Calls Today" value={callsValue} onClick={calls.length ? () => setShowCalls(!showCalls) : undefined} />
+          <Row icon="chart" label="AI Calls Today" value={callsValue} onClick={calls.length ? () => setShowCalls(!showCalls) : undefined} />
           {/* UP-PLAT-04: the tokens row only exists when there are tokens. No
               row of zeros for an account that ran nothing, and no dollar figure
               for a model the price table does not know: the tokens are the
               fact, the cost is an estimate, and neither is invented. */}
-          {tokenRow && <Row label="Tokens Today" value={tokenRow} className="set-sub" />}
+          {tokenRow && <Row icon="tokens" label="Tokens Today" value={tokenRow} className="set-sub" />}
           {showCalls && calls.map((c, i) => (
-            <Row key={i} label={kindLabel(c.kind)} value={<span className="fact date">{clock12(c.at)}</span>} className="set-sub" />
+            <Row key={i} icon="ai" label={kindLabel(c.kind)} value={<span className="fact date">{clock12(c.at)}</span>} className="set-sub" />
           ))}
         </Card>
         </>

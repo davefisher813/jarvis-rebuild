@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { PageHero } from "../core/CorePage";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent } from "react";
 import { onPressKey } from "../shared/pressable";
@@ -324,6 +325,7 @@ export default function GoalDetailPage({
                     onClick={(e) => { e.stopPropagation(); tick(next.id, true); }}>
                     <div className="task-check" />
                   </div>
+                  <KindGlyph kind="goal" />
                   <div className="task-title">
                     {/* The head above says it is next; a grey "Up Next"
                         under the name said it twice (§AK, 2026-09-26). */}
@@ -360,6 +362,7 @@ export default function GoalDetailPage({
                 >
                   <div className={"task-check" + (m.done ? " done" : "")} />
                 </div>
+                <KindGlyph kind="goal" />
                 <div className="task-title">
                   <span className="task-name">{titleCase(m.text)}</span>
                   {m.done && <div className="r-k"><span className="r-goal fact good">Done {monthDay(m.done)}</span></div>}

@@ -66,15 +66,12 @@ html[data-theme="dark"] .dring b { font-variant-numeric: tabular-nums; }
    nav rows) keep their fill and gain a lit top: a white 22% to clear overlay, a 1px top highlight, a 2px foot, and a
    small shadow in the tile's own colour at 35% (--tile-shadow, named by each fill class). Small, never a glow. */
 html[data-theme="dark"] .row-ico[class*="cat-bg-"],
-html[data-theme="dark"] .row-ico[class*="nav-tile-"],
-html[data-theme="dark"] .notice-disc[class*="cat-bg-"],
-html[data-theme="dark"] .notice-disc[class*="nav-tile-"] {
+html[data-theme="dark"] .row-ico[class*="nav-tile-"] {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.15), 0 6px 14px -8px var(--tile-shadow, transparent);
 }
 html[data-theme="dark"] .dring > div { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.10); }
 
-html[data-theme="dark"] .today-title { letter-spacing: -0.03em; }
 
 /* THE DOCK and THE TAB BAR stay where they are: lit, not moved. */
 html[data-theme="dark"] .voice-bar,
@@ -115,7 +112,6 @@ html[data-theme="dark"] .sheet-handle { background: rgba(255, 255, 255, 0.30); b
    6 the big title is set with optical kerning */
 html[data-theme="dark"] .app-shell::before { background: var(--ground); }
 html[data-theme="dark"] .app-shell::after { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .7 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); background-size: 180px 180px; }
-html[data-theme="dark"] .today-title { text-rendering: optimizeLegibility; font-kerning: normal; }
 
 /* THE BUTTONS, ONE FINISH PER FAMILY (Dave 2026-10-05: "make sure it's uniform
    everywhere ... we can't be missing anything ... no bugs, no conflicts").

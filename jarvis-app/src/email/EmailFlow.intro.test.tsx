@@ -111,7 +111,7 @@ describe("the first visit to Grouped (spec 2.2, AC01)", () => {
     expect(card.querySelector("button.notice-x")).toHaveAttribute("aria-label", "Dismiss");
     expect(card.querySelector(".notice-dismiss")).toBeNull();
     // It is Email's card: its type icon wears Email teal, never flat ink.
-    expect(card.querySelector(".notice-disc")).toHaveClass("cat-bg-teal");
+    expect(card.querySelector(".notice-disc")).toHaveClass("cat-fg-teal");
     // The list under it is the five sections, unchanged, every message once.
     expect(heads()).toEqual(SECTIONS);
     expect(rowEls()).toHaveLength(5);

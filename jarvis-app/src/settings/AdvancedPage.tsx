@@ -1,3 +1,4 @@
+import type { LineIcon } from "../shared/lineIcons";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { arrivalLines } from "../hub/roomTiming";
 import LargeTitleNav from "../shared/LargeTitleNav";
@@ -23,6 +24,11 @@ import { runningBundle } from "../shared/buildCheck";
 const CAPTURE_LABEL: Record<CaptureKind, string> = {
   bill: "Bills to Money", receipt: "Receipts to Money", task: "Tasks", event: "Schedule", waiting: "Waiting",
 };
+const CAPTURE_ICON: Record<CaptureKind, LineIcon> = { bill: "money", receipt: "receipt", task: "task", event: "calendar", waiting: "mail" };
+// What each line of This Device is about (shared/deviceCheck.ts, readoutLines). Every line that is a measurement wears the ruler.
+const DEVICE_ICON: Record<string, LineIcon> = { "Running Build": "build", "Latest Build": "latest", "This Copy": "check", "Opened From": "globe", "Installed": "device",
+  "Full Height Rule": "full", "Update Worker": "sync", "iOS": "apple", "Window": "window", "Visible Area": "eye", "Screen": "screen", "Shell": "layers", "Scroll Area": "layers",
+  "Page Bar": "layers", "Tab Bar": "layers", "Room Post to Screen": "chat", "Job to Screen": "chat" };
 
 // THE LAYER OUTLINES (issue 110, 2026-10-18). One switch draws a hairline round the shell, the scroll area, the page bar and
 // the tab bar (styles/components.css, html[data-outline-layers]), so a screenshot of Life or any other page shows where each
@@ -121,23 +127,23 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
       ]} />
       <Card>
         {lines.map((l) => (
-          <Row key={l.label} label={l.label} value={<>{l.parts.map((p, i) => <Fragment key={i}>{i > 0 ? " " : ""}<span className="fact">{p}</span></Fragment>)}</>} />
+          <Row key={l.label} icon={DEVICE_ICON[l.label] ?? "ruler"} label={l.label} value={<>{l.parts.map((p, i) => <Fragment key={i}>{i > 0 ? " " : ""}<span className="fact">{p}</span></Fragment>)}</>} />
         ))}
-        <Switch label="Outline the Layers"
+        <Switch icon="layers" label="Outline the Layers"
           meta="Shell Red, Scroll Green, Page Bar Blue"
           on={outline}
           onToggle={toggleOutline} />
       </Card>
       <Head label="Projects and Goals" />
       <Card>
-        <Switch label="Clear Done Automatically"
+        <Switch icon="check" label="Clear Done Automatically"
           meta="Off, a Finished Project or Goal Waits for You to Close It"
           on={doneClearing === "auto"}
           onToggle={() => setClearing(doneClearing === "auto" ? "ask" : "auto")} />
       </Card>
       <Head label="Tasks From Email" />
       <Card>
-        <Switch label="Add to Your Task List"
+        <Switch icon="task" label="Add to Your Task List"
           meta="Off, They Wait Under From Email in Tasks"
           on={emailHome === "list"}
           onToggle={() => setEmailHome(emailHome === "list" ? "email" : "list")} />
@@ -146,35 +152,35 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
           here from What HAiGEN Knows, which now says one word per row. */}
       <Head label="Brain" />
       <Card>
-        <Row label="Learning Lab" chev onClick={onLearningLab} />
+        <Row icon="lab" label="Learning Lab" chev onClick={onLearningLab} />
       </Card>
       {flags.length > 0 && (<>
       <Head label="Unified Substrate" />
       <Card>
-        <Row label="Database" value={!readiness ? "Checking" : readiness.migration === "applied" ? "Migration 0044 Applied" : readiness.migration === "missing" ? "Migration 0044 Not Applied" : "Couldn't Check"} />
-        {CAPTURE_KINDS.map((k) => <Row key={k} label={CAPTURE_LABEL[k]} value={readiness?.kinds[k].state === "ready" ? "Ready" : "Not Ready"} />)}
+        <Row icon="database" label="Database" value={!readiness ? "Checking" : readiness.migration === "applied" ? "Migration 0044 Applied" : readiness.migration === "missing" ? "Migration 0044 Not Applied" : "Couldn't Check"} />
+        {CAPTURE_KINDS.map((k) => <Row key={k} icon={CAPTURE_ICON[k]} label={CAPTURE_LABEL[k]} value={readiness?.kinds[k].state === "ready" ? "Ready" : "Not Ready"} />)}
         {/* The flags are a list, so they wrap on the row's own line: as a value they squeezed the label to one letter a line (Alfred's
             live check, 2026-12-19). */}
-        <Row label="Flags" meta={flagLabels.length ? flagLabels.join(", ") : undefined} value={flagLabels.length ? undefined : "None"} />
+        <Row icon="flag" label="Flags" meta={flagLabels.length ? flagLabels.join(", ") : undefined} value={flagLabels.length ? undefined : "None"} />
       </Card>
       </>)}
       <Head label="Data" />
       <Card>
-        {!embedded && <Row label="Export Data" value={exporting ? "Exporting" : "JSON"} onClick={() => void exportNow()} disabled={exporting} />}
+        {!embedded && <Row icon="export" label="Export Data" value={exporting ? "Exporting" : "JSON"} onClick={() => void exportNow()} disabled={exporting} />}
         {/* Which commit this build came from. Exists so "is my phone on the
             new build?" is a ten-second look instead of a debugging session:
             that question has now been guessed at twice and guessed wrong. */}
-        <Row label="Build" value={typeof __BUILD_ID__ === "string" ? <><span className="fact">{__BUILD_ID__}</span>{" "}<span className="fact date">{__BUILD_DATE__}</span></> : "dev"} />
+        <Row icon="build" label="Build" value={typeof __BUILD_ID__ === "string" ? <><span className="fact">{__BUILD_ID__}</span>{" "}<span className="fact date">{__BUILD_DATE__}</span></> : "dev"} />
       </Card>
       <div className="set-gap"><Card>
         {!chatArmed
-          ? <DangerRow label="Delete Chat History" onClick={() => setChatArmed(true)} disabled={chatBusy} />
-          : <DangerRow label="Tap Again to Confirm" onClick={() => void deleteChat()} />}
+          ? <DangerRow icon="trash" label="Delete Chat History" onClick={() => setChatArmed(true)} disabled={chatBusy} />
+          : <DangerRow icon="trash" label="Tap Again to Confirm" onClick={() => void deleteChat()} />}
       </Card></div>
       <div className="set-gap"><Card>
         {!confirm
-          ? <DangerRow label="Clear Local Data" onClick={() => setConfirm(true)} />
-          : <DangerRow label="Tap Again to Confirm" onClick={() => { clearLocalData(); location.reload(); }} />}
+          ? <DangerRow icon="trash" label="Clear Local Data" onClick={() => setConfirm(true)} />
+          : <DangerRow icon="trash" label="Tap Again to Confirm" onClick={() => { clearLocalData(); location.reload(); }} />}
       </Card></div>
       <Foot><span className="slip-warn">This device only · No undo</span></Foot>
       {!embedded && <div className="screen-foot" />}

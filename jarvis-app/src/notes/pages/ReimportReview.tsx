@@ -30,7 +30,7 @@ export default function Reimport({ page, body, map, columns, reported, notes, on
           <Head label="Changed on Both Sides" count={changes.conflicts.length} />
           <Card>
             {changes.conflicts.map((c) => (
-              <Menu key={conflictKey(c)} label={c.name || "Unnamed"}
+              <Menu icon="account" key={conflictKey(c)} label={c.name || "Unnamed"}
                 meta={c.key === "@removed"
                   ? <span className="fact warn">Removed in the File, Edited Here</span>
                   : <span className="fact warn">{c.label}</span>}

@@ -162,7 +162,7 @@ export default function WindowsSheet({
 
           {/* E-14: the mirror is a choice, made here, off by default. */}
           {/* A switch is state, not a command (Dave 2026-10-05): the whole row flips it and no pill sits on the row. */}
-          <Switch label="Same on Every Device" meta={mirrorDraft ? "On" : "Off"} on={mirrorDraft} onToggle={() => setMirrorDraft((v) => !v)} />
+          <Switch icon="sync" label="Same on Every Device" meta={mirrorDraft ? "On" : "Off"} on={mirrorDraft} onToggle={() => setMirrorDraft((v) => !v)} />
         </div>
         <div className="pad-x sheet-actions">
           <button className="btn btn-primary btn-block" disabled={editing !== null} onClick={() => onSave({ ...draft, on: true }, mirrorDraft)}>

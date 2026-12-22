@@ -1,3 +1,4 @@
+import { KindGlyph } from "../shared/anatomy";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { TaskItem } from "../tasks/TasksService";
@@ -66,6 +67,7 @@ export default function DaySheet({ tasks, today, onToggle, onTomorrow, onOpen, o
                     <div className="task-check-tap" role="checkbox" aria-checked={false} aria-label="Mark done" onClick={own(() => onToggle(t.id))}>
                       <div className="task-check" />
                     </div>
+                    <KindGlyph kind="task" />
                     <div className="row-grow">
                       <div className="conn-name">{titleCase(t.data.text)}</div>
                       {where(t)}
@@ -85,6 +87,7 @@ export default function DaySheet({ tasks, today, onToggle, onTomorrow, onOpen, o
                     <div className="task-check-tap" role="checkbox" aria-checked={true} aria-label="Mark not done" onClick={own(() => onToggle(t.id))}>
                       <div className="task-check done" />
                     </div>
+                    <KindGlyph kind="task" />
                     <div className="row-grow">
                       <div className="conn-name pick-done">{titleCase(t.data.text)}</div>
                       {where(t)}

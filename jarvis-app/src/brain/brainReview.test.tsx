@@ -143,9 +143,9 @@ describe("round 2: the Brain's stylesheet", () => {
     expect(last(".notice-stack > .notice-x")).toMatch(/margin-right:\s*calc\(-1 \* var\(--s-2\)\)/);
   });
 
-  it("the suggestion's disc is a soft wash of its tone, not a solid fill that outshouts the action", () => {
-    expect(last(".strand-notices .notice-disc.cat-bg-yellow")).toMatch(/background-color:\s*color-mix\(in srgb, var\(--cat-yellow\) 18%, transparent\)/);
-    expect(last('[data-theme="light"] .strand-notices .notice-disc.cat-bg-yellow')).toMatch(/color:\s*var\(--cat-ic-yellow\)/);
+  // MOVED: it was a soft wash of its tone behind the bulb. D5 B, signed by Dave 22 December 2026: "a small icon for what kind of thing it is".
+  it("the suggestion's icon has no disc behind it, so it never outshouts the action", () => {
+    expect(last(".notice-disc")).not.toMatch(/background/);
   });
 
   it("the filter row fades a little wider than the shared one, so a cut chip reads as 'more this way'", () => {

@@ -749,7 +749,7 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
 .ruled .list-card-ruled > .pad-x { padding: 0; }
 .ruled .list-card-ruled > .pad-x .notice-swipe { border-radius: 0; }
 .ruled .list-card-ruled .notice-card { min-height: var(--row-h); }
-.ruled .list-card-ruled .notice-card .notice-disc { margin: 0 var(--s-2); border-radius: var(--r-sm); }
+.ruled .list-card-ruled .notice-card .notice-disc { margin: 0 var(--s-3); }
 .ruled .list-card-ruled .notice-card .conn-name { font-size: var(--t-name); font-weight: var(--w-name); letter-spacing: var(--track-name); }
 .ruled .list-card-ruled > .pad-x + .task-swipe { position: relative; }
 .ruled .list-card-ruled > .pad-x + .task-swipe::before {

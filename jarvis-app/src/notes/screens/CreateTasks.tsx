@@ -1,4 +1,5 @@
 // Matches locked frame #51 "Create Tasks". Stays green by design: the tasks
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { catColor } from "../../shared/categories";
@@ -66,6 +67,7 @@ export default function CreateTasks({
         {items.map((it, i) => (
           <div className="task-row" key={i}>
             <div className={"task-check cat-bd-" + catColor(category)}></div>
+            <KindGlyph kind="task" />
             <div className="task-title">{it.text}</div>
             <span className={"urgency urgency-" + it.urgency}>{it.due}</span>
           </div>

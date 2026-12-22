@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import CalendarReview from "./CalendarReview";
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
@@ -859,6 +860,7 @@ export default function EventSheet({
                     >
                       <div className={"task-check " + (t.done ? "done" : "cat-bd-" + catColor(t.category))} />
                     </div>
+                    <KindGlyph kind="task" />
                     <div className="conn-name truncate">{titleCase(t.text)}</div>
                     <RowCtxAction when label="Detach" ariaLabel={"Detach " + t.text} onAct={() => setTaskIds((ids) => ids.filter((x) => x !== t.id))} />
                   </div>

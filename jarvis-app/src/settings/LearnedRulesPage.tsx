@@ -1,3 +1,4 @@
+import type { LineIcon } from "../shared/lineIcons";
 import { useCallback, useEffect, useState } from "react";
 import { useRules, useCategories } from "../data/NotesProvider";
 import PageHeader from "../shared/PageHeader";
@@ -14,7 +15,7 @@ import { lineCase, titleCase } from "../shared/casing";
 // every other kind, which keeps the sentence this page already had.
 import { tuningLine } from "../rules/tuning";
 
-export default function LearnedRulesPage({ onBack, also }: { onBack: () => void; also?: { label: string; onOpen: () => void }[] }) {
+export default function LearnedRulesPage({ onBack, also }: { onBack: () => void; also?: { label: string; icon: LineIcon; onOpen: () => void }[] }) {
   const svc = useRules();
   const catsSvc = useCategories();
   const [rules, setRules] = useState<LearnedRule[]>([]);
@@ -90,7 +91,7 @@ export default function LearnedRulesPage({ onBack, also }: { onBack: () => void;
               // CLEAN ROW, SWIPE TO DELETE (Dave 2026-10-05, locked: no pill in a row). The Delete that was a capsule on
               // the row is the swipe's one tray button now; Undo in the toast is unchanged.
               <SwipeDelete key={r.id} label={name} enabled={removing === null} onDelete={() => void remove(r)}>
-                <Row label={name}
+                <Row icon="idea" label={name}
                   meta={lineCase(r.data.evidence[r.data.evidence.length - 1]?.replace(/\s*\u00b7\s*/g, ", ") ?? "") || undefined} />
               </SwipeDelete>
               );

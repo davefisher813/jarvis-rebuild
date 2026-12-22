@@ -30,6 +30,7 @@
 // (SwipeShell below). The swipe laws are rostered by file, and one shell for
 // every Today row is one place the gesture is wired, the teaching peek runs and
 // a right swipe teaches the tip, instead of five copies of it.
+import { KindGlyph } from "../shared/anatomy";
 import { Check } from "../shared/icons";
 import { titleCase } from "../shared/casing";
 import { useSwipe } from "../shared/useSwipe";
@@ -242,10 +243,10 @@ export default function MoveHeadliner({
               so the words line up with the rows below on a page that mounts
               this without a toggle, which is what the running block does. */}
           {tick ? (
-            <div className="task-check-tap" role="checkbox" aria-checked={ticked} aria-label="Mark done" onClick={(e) => { e.stopPropagation(); tick(); }}>
+            <><div className="task-check-tap" role="checkbox" aria-checked={ticked} aria-label="Mark done" onClick={(e) => { e.stopPropagation(); tick(); }}>
               <div className={"task-check" + (ticked ? " done" : "")} />
               <Burst show={bursting} />
-            </div>
+            </div><KindGlyph kind="task" /></>
           ) : (
             <div className="task-check-tap" />
           )}

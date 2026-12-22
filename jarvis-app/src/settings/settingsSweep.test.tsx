@@ -121,7 +121,7 @@ describe("Head and DangerRow: a destructive capsule and its armed step", () => {
   });
 
   it("DangerRow takes the armed class", () => {
-    render(<DangerRow label="Tap Again" onClick={() => {}} armed />);
+    render(<DangerRow icon="trash" label="Tap Again" onClick={() => {}} armed />);
     expect(screen.getByRole("button", { name: "Tap Again" })).toHaveClass("armed");
   });
 });

@@ -141,6 +141,7 @@ function MissedSheet({ missed, onTick, onAskAgain, onClose }: {
                 onClick={() => onTick(r.id)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTick(r.id); } }}>
                 <div className="cb" aria-hidden="true" />
+                <KindGlyph kind="task" />
                 <span className="rem-time">{fmtTime(r.time).time}{"\u00a0"}<span className="ampm">{fmtTime(r.time).ap}</span></span>
                 <div className="row-grow">
                   <div className="rem-name"><span className="rem-name-t">{titleCase(r.text)}</span></div>
@@ -241,7 +242,7 @@ export default function RemindersStrip({
           <HeadMore label="Reminder Actions" actions={[{ label: "Add All to Calendar", onPick: onAddAllToCalendar }]} />
         )}
       </div>
-      {hasRows && <div className="pad-x"><div className="card">
+      {hasRows && <div className="pad-x"><div className="card list-card-ruled">
         {items.map((r) => (
           <ReminderRow key={r.id} r={r} bursting={burstId === r.id}
             onTickRow={() => { if (!r.done) celebrate(r.id); onTick?.(r.id, !r.done); }}
@@ -257,6 +258,7 @@ export default function RemindersStrip({
               {r.done && <Check className="ic" />}
               <Burst show={burstId === r.id} />
             </div>
+            <KindGlyph kind="task" />
             {/* A missed reminder marks its TIME in the key's red (§AM,
                 2026-09-25), not the whole row: it needs to be findable, not
                 accusatory. Never a count. */}

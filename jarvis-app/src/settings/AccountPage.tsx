@@ -1,3 +1,4 @@
+import type { LineIcon } from "../shared/lineIcons";
 import { useEffect, useRef, useState } from "react";
 import { useProfile } from "../data/NotesProvider";
 import { useAuth } from "../auth/AuthProvider";
@@ -12,7 +13,7 @@ import { avatarFromFile, announceAvatar } from "../profile/avatarPhoto";
 import ChangePasswordSheet from "./ChangePasswordSheet";
 import { Camera } from "../shared/icons";
 
-export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: { onBack: () => void; onEditProfile?: () => void; onSignOut?: () => void; also?: { label: string; onOpen: () => void }[] }) {
+export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: { onBack: () => void; onEditProfile?: () => void; onSignOut?: () => void; also?: { label: string; icon: LineIcon; onOpen: () => void }[] }) {
   const svc = useProfile();
   const { deleteAccount } = useAuth();
   const [p, setP] = useState<ProfileData | null>(null);
@@ -119,9 +120,9 @@ export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: 
       </div></div>
       {/* No "Account" head here (2026-10-05): it repeated the page title directly above it. */}
       <div className="set-gap"><Card>
-        {onEditProfile && <Row label="Edit Profile" onClick={onEditProfile} chev />}
-        {backendConfigured && <Row label="Change Password" onClick={() => setPasswordSheet(true)} chev />}
-        <Row label="Template" value={tmpl} />
+        {onEditProfile && <Row icon="edit" label="Edit Profile" onClick={onEditProfile} chev />}
+        {backendConfigured && <Row icon="key" label="Change Password" onClick={() => setPasswordSheet(true)} chev />}
+        <Row icon="layout" label="Template" value={tmpl} />
         {/* B4 (2026-09-04): "Active" was a literal string, true only by
             coincidence when a real account exists. This page also renders in
             the no-backend local/demo build (App.tsx), where there is no
@@ -129,11 +130,11 @@ export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: 
             BackupPage uses. */}
         {/* 2026-10-05: an account that is active is on track, so the key draws
             it green (the way Backup draws sync On); Local is a plain fact. */}
-        <Row label="Status" value={backendConfigured ? <span className="fact good">Active</span> : "Local"} />
+        <Row icon="check" label="Status" value={backendConfigured ? <span className="fact good">Active</span> : "Local"} />
         {/* THE ARMED STEP LOOKS ARMED, AND THE ROW NEVER CHANGES HEIGHT (2026-10-05, the round 2 review: this row reserved a second line it
             was not drawing, so it stood 67px among 48px siblings with its title floating mid-row). The reassurance is now the row's
             own grey line, there before the first tap and after it, so nothing grows when the row arms; the title takes the confirm amber. */}
-        <Row label={redoArmed ? "Tap Again to Redo Setup" : "Redo Setup"} meta="Your Data Stays" chev
+        <Row icon="redo" label={redoArmed ? "Tap Again to Redo Setup" : "Redo Setup"} meta="Your Data Stays" chev
           className={redoArmed ? "set-armed" : undefined}
           onClick={async () => {
             if (!redoArmed) { setRedoArmed(true); return; }
@@ -147,7 +148,7 @@ export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: 
       </Card></div>
       {onSignOut && (
         <div className="set-gap"><Card>
-          <DangerRow
+          <DangerRow icon="signout"
             label={signOutArmed ? "Tap Again to Sign Out" : "Sign Out"} armed={signOutArmed}
             onClick={() => { if (!signOutArmed) { setSignOutArmed(true); return; } onSignOut(); }}
           />
@@ -156,7 +157,7 @@ export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: 
       {backendConfigured && (
         <div className="set-gap">
           <Card>
-            <DangerRow
+            <DangerRow icon="trash"
               label={deleteBusy ? "Deleting..." : deleteArmed ? "Tap Again to Delete Account" : "Delete Account"} armed={deleteArmed}
               onClick={() => void runDelete()}
               disabled={deleteBusy}

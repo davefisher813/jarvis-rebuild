@@ -81,16 +81,16 @@ export default function MoreFlow({
 
   const screen = (() => {
   if (route === "profile") return <ProfilePage onBack={() => setRoute("account")} />;
-  if (route === "appearance") return <AppearancePage onBack={home} also={[{ label: "Feedback Style", onOpen: () => setRoute("feedbackstyle") }]} />;
+  if (route === "appearance") return <AppearancePage onBack={home} also={[{ label: "Feedback Style", icon: "check", onOpen: () => setRoute("feedbackstyle") }]} />;
   if (route === "feedbackstyle") return <FeedbackStylePage onBack={() => setRoute("appearance")} />;
   if (route === "training") return <TrainingPage onBack={home} />;
   if (route === "booking") return <BookingPage onBack={() => setRoute("connections")} />;
-  if (route === "connections") return <ConnectionsPage onBack={home} also={[{ label: "Email Signatures", onOpen: () => setRoute("emailsignatures") }, { label: "Booking", onOpen: () => setRoute("booking") }]} />;
-  if (route === "account") return <AccountPage onBack={home} onEditProfile={() => setRoute("profile")} onSignOut={onSignOut} also={[{ label: "Notifications", onOpen: () => setRoute("notifsettings") }]} />;
+  if (route === "connections") return <ConnectionsPage onBack={home} also={[{ label: "Email Signatures", icon: "signature", onOpen: () => setRoute("emailsignatures") }, { label: "Booking", icon: "booking", onOpen: () => setRoute("booking") }]} />;
+  if (route === "account") return <AccountPage onBack={home} onEditProfile={() => setRoute("profile")} onSignOut={onSignOut} also={[{ label: "Notifications", icon: "bell", onOpen: () => setRoute("notifsettings") }]} />;
   if (route === "notifsettings") return <NotificationsPage onBack={() => setRoute("account")} />;
   if (route === "aicontrol") return <AIControlPage onBack={home} />;
   if (route === "emailsignatures") return <EmailSignaturesPage onBack={() => setRoute("connections")} onOpenConnections={() => setRoute("connections")} />;
-  if (route === "learned") return <LearnedRulesPage onBack={home} also={[{ label: "Brain", onOpen: () => setRoute("brainsettings") }]} />;
+  if (route === "learned") return <LearnedRulesPage onBack={home} also={[{ label: "Brain", icon: "brain", onOpen: () => setRoute("brainsettings") }]} />;
   if (route === "brainsettings") return <BrainSettingsPage onBack={() => setRoute("learned")} />;
   if (route === "about") return <AboutPage onBack={() => setRoute("system")} onTerms={() => setRoute("terms")} onPrivacy={() => setRoute("privacy")} onSupport={() => setRoute("support")} onSecret={() => setRoute("admin")} />;
   if (route === "admin") return <Suspense fallback={<div className="screen" />}><AdminPanel isAdmin={canAdmin} probe={backendConfigured ? adminProbe.state : "yes"} onRecheck={adminProbe.recheck} source={adminSource} onBack={() => setRoute("system")} /></Suspense>;

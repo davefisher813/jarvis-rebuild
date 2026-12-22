@@ -1,3 +1,4 @@
+import type { LineIcon } from "../shared/lineIcons";
 import { AlsoHere } from "../settings/kit";
 import { useEffect, useRef, useState } from "react";
 import { useSchedule, useProfile } from "../data/NotesProvider";
@@ -38,7 +39,7 @@ export default function ConnectionsPage({
   onBack?: () => void;
   configured?: boolean;
   /** Remodel stage 7: the settings that live inside Connections now (Email Signatures, Booking). */
-  also?: { label: string; onOpen: () => void }[];
+  also?: { label: string; icon: LineIcon; onOpen: () => void }[];
 }) {
   const g = useGoogle();
   // THE PROVEN STATUS (Foundation Fix Spec 1): what each account's connection is, from a real refresh and a named read, not from a stored token.

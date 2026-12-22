@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
 import { useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import { titleCase } from "../../shared/casing";
@@ -190,6 +191,7 @@ export default function EventDetailPage({
               >
                 <div className={"task-check" + (s.done ? " done" : "")} />
               </div>
+              <KindGlyph kind="task" />
               <div className="row-grow">
                 <div className={"conn-name" + (s.done ? " pick-done" : "")}>{s.text}</div>
               </div>

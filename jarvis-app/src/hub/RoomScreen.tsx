@@ -203,8 +203,8 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
         </div>
       </div>
       {picking && <OptionsSheet title={ROOM_WORDS.pickTo} onClose={() => setPicking(false)} rows={[
-        { key: "everyone", label: ROOM_WORDS.everyone, value: to === null ? "Chosen" : undefined, onClick: () => { setTo(null); setPicking(false); } },
-        ...live.map((a) => ({ key: a.connection_id, label: a.display_name, value: to === a.connection_id ? "Chosen" : undefined, onClick: () => { setTo(a.connection_id); setPicking(false); } })),
+        { key: "everyone", icon: "everyone", label: ROOM_WORDS.everyone, value: to === null ? "Chosen" : undefined, onClick: () => { setTo(null); setPicking(false); } },
+        ...live.map((a) => ({ key: a.connection_id, icon: "ai" as const, label: a.display_name, value: to === a.connection_id ? "Chosen" : undefined, onClick: () => { setTo(a.connection_id); setPicking(false); } })),
       ]} />}
     </div>
   );

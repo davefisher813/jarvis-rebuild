@@ -30,6 +30,8 @@ export const FILLED: Record<string, ReactNode> = {
 
   // ---- More rows (destination keys) ----
   today: <House {...P} />,
+  // Life holds the areas and nothing else (life/areaWords.ts).
+  life: <SquaresFour {...P} />,
   tasks: <CheckSquare {...P} />,
   schedule: <CalendarBlank {...P} />,
   brain: <Brain {...P} />,
@@ -81,3 +83,13 @@ export function filledIcon(key: string): ReactNode {
 export function filledSettingsIcon(route: string): ReactNode {
   return FILLED_SETTINGS[route] ?? FILLED_FALLBACK;
 }
+
+// The named line icons (lineIcons.tsx) reach the package through this door too.
+export {
+  AppleLogo, AppWindow, ArrowCounterClockwise, ArrowsClockwise, ArrowsOut, Barbell, Bed, BellSimple, BellSlash, BookOpen, Brain, Briefcase,
+  Browser, CalendarBlank, CalendarCheck, CaretCircleLeft, ChartBar, ChatCircle, ChatCircleText, CheckCircle, CheckSquare, ClockCounterClockwise,
+  Clock, Cloud, Coins, Confetti, CurrencyDollar, Database, DeviceMobile, DownloadSimple, Drop, EnvelopeSimple, Export, Eye, FileText, Flag,
+  Flask, Folder, Gauge, Gear, Globe, HandPalm, Info, Key, Layout, Lifebuoy, Lightbulb, LinkSimple, ListChecks, LockKey, MagnifyingGlass, Monitor, Moon,
+  Package, Palette, Paperclip, PaperPlaneTilt, PencilSimple, PersonSimpleRun, PlayCircle, PlusCircle, Prohibit, Question, Receipt, Robot,
+  RocketLaunch, Ruler, ShieldCheck, SignOut, Signature, SpeakerHigh, Stack, Sun, Tag, Target, Television, TextAa, Timer, Trash, TrendUp, UserCircle,
+  UsersThree, Vibrate, Warning, Wrench, XCircle } from "@phosphor-icons/react";

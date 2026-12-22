@@ -40,8 +40,10 @@ describe("a stacked offer is one clean block, aligned to its own text", () => {
     expect(body).toMatch(/gap:\s*var\(--s-3\)/);
   });
 
-  it("wears the one 30px rounded-square tile, never a circle", () => {
-    expect(rule(css(), ".notice-card .notice-disc")).toMatch(/border-radius:\s*var\(--r-sm\)/);
+  // MOVED: it was one 30px rounded tile. D5 B, signed by Dave 22 December 2026: "a small icon for what kind of thing it is".
+  it("wears the line's 20px icon, with no tile behind it", () => {
+    expect(rule(css(), ".notice-disc")).toMatch(/width: 20px; height: 20px/);
+    expect(rule(css(), ".notice-disc")).not.toMatch(/border-radius|background/);
   });
 });
 
@@ -67,7 +69,7 @@ describe("the revisit decision's outcome row", () => {
   it("keeps its segments at 44px inside the card's padding, in the one tile column", () => {
     expect(rule(css(), ".notice-foot-ask .segmented .seg")).toMatch(/min-height:\s*var\(--tap-min\)/);
     expect(rule(css(), ".notice-foot-ask")).toMatch(/padding-right:\s*var\(--s-4\)/);
-    expect(css()).toMatch(/\.stream-grouped \.notice-card:not\(\.notice-card-row\) > \.row > \.notice-disc \{ margin: 0 var\(--s-2\); border-radius: var\(--r-sm\); \}/);
+    expect(css()).toMatch(/\.stream-grouped \.notice-card:not\(\.notice-card-row\) > \.row > \.notice-disc \{ margin: 0 var\(--s-3\); \}/);
   });
 });
 

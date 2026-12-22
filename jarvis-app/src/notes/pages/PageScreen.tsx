@@ -528,7 +528,7 @@ export default function PageScreen({ noteId, backLabel = "Notes", onBack, onOpen
           onOpenTeam={team ? () => onOpenNote(team.id) : undefined}
           onDate={() => setSheet({ k: "date" })} />
       )}
-      {page.kind === "lineup" && teamGone && <Card><Row label="Team Sheet Deleted; This Lineup Keeps Its Names" /></Card>}
+      {page.kind === "lineup" && teamGone && <Card><Row icon="info" label="Team Sheet Deleted; This Lineup Keeps Its Names" /></Card>}
       {page.kind === "scorecard" && g && (
         <ScorecardView page={page} onHole={() => { setHole(nextHole(page)); setView("hole"); }}
           onPlayer={(id) => setSheet({ k: "record", id })} onAddPlayer={() => setSheet({ k: "record", id: null })}
@@ -589,13 +589,13 @@ export default function PageScreen({ noteId, backLabel = "Notes", onBack, onOpen
         <SheetView page={page} onOpen={(id) => setSheet({ k: "record", id })} onAdd={addRow} onFields={openFields} onSuggest={suggestField}
           timeOf={sessionClock(page)}
           onSections={(page.sections ?? []).length > 0 ? () => setSheet({ k: "sections" }) : undefined}
-          belowHead={<Card><Row label="Start Time" value={(page.meta?.start ?? "") ? bindMeridiem(clock12(page.meta!.start!) || page.meta!.start!) : "Not Set"} onClick={() => setSheet({ k: "start" })} chev /></Card>} />
+          belowHead={<Card><Row icon="clock" label="Start Time" value={(page.meta?.start ?? "") ? bindMeridiem(clock12(page.meta!.start!) || page.meta!.start!) : "Not Set"} onClick={() => setSheet({ k: "start" })} chev /></Card>} />
       )}
       {def?.view === "trainingplan" && (
         <SheetView page={page} onOpen={(id) => setSheet({ k: "record", id })} onAdd={addRow} onFields={openFields} onSuggest={suggestField}
           onToggle={(id, key) => void commit(setValues(noteRef.current!.page, id, { [key]: noteRef.current!.page.records.find((r) => r.id === id)?.v[key] === "1" ? "" : "1" }))}
           onSections={(page.sections ?? []).length > 0 ? () => setSheet({ k: "sections" }) : undefined}
-          belowHead={programs.length > 0 ? <Card><Row label="Start From a Program" onClick={() => setSheet({ k: "program" })} chev /></Card> : undefined} />
+          belowHead={programs.length > 0 ? <Card><Row icon="barbell" label="Start From a Program" onClick={() => setSheet({ k: "program" })} chev /></Card> : undefined} />
       )}
       {def?.view === "profile" && <ProfileView page={page} onEdit={(id) => setSheet({ k: "record", id })} />}
       {def?.view === "pitching" && (

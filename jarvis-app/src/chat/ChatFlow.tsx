@@ -1498,11 +1498,11 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
       {toolsOn && panel === "tools" && <ToolPanel store={tools.store} history={() => setPanel("history")} close={() => setPanel(null)} />}
       {toolsOn && panel === "history" && <OptionsSheet title="Recent Receipts" onClose={() => setPanel(null)}
         rows={[
-          ...handled(msgs, false).text.split("\n").map((label, i) => ({ key: String(i), label })),
+          ...handled(msgs, false).text.split("\n").map((label, i) => ({ key: String(i), icon: "check" as const, label })),
           ...msgs.filter(m => m.data.provenance?.inverse && Date.now() - Date.parse(m.data.ts) < 7 * 86400000 &&
             !msgs.some(a => a.data.provenance?.operation?.state === "undone" && a.data.provenance.operation.id === m.data.provenance?.operation?.id))
-            .reverse().map(m => ({ key: "undo" + m.id, label: "Undo · " + m.data.text, onClick: () => void reverseReceipt(m) })),
-          ...msgs.filter(m => m.data.reads?.length).slice(-5).reverse().map(m => ({ key: m.id, label: "Read · " + m.data.reads!.join(", ").replaceAll("_", " "), value: new Date(m.data.ts).toLocaleDateString() })),
+            .reverse().map(m => ({ key: "undo" + m.id, icon: "redo" as const, label: "Undo · " + m.data.text, onClick: () => void reverseReceipt(m) })),
+          ...msgs.filter(m => m.data.reads?.length).slice(-5).reverse().map(m => ({ key: m.id, icon: "read" as const, label: "Read · " + m.data.reads!.join(", ").replaceAll("_", " "), value: new Date(m.data.ts).toLocaleDateString() })),
         ]} />}
       <PageHeader title="Chat" headActions={toolsOn && <button type="button" className="nav-action-text" onClick={() => setPanel("tools")}>Chat Tools</button>} hero={<div className="pagehead-title">HAiGEN</div>} />
       <div className="chat-thread">

@@ -51,7 +51,6 @@ const propsOf = (body: string) => body.split(";").map((d) => d.trim()).filter(Bo
 const valueOf = (body: string, prop: string) => new RegExp("(?:^|;)\\s*" + prop + ":\\s*([^;]+)").exec(body)?.[1]?.trim();
 
 // The five new rules, by selector. Each one is size and room only.
-const GREETING = ".today-title";
 const CHIP_NUMBER = ".ruled .today-hero .stat-tile .st-n";
 const CHIP_BOX = ".ruled .today-hero .stat-tile";
 const RING = ".today-hero .dring";
@@ -60,30 +59,6 @@ const RING_NUMBER = ".today-hero .dring b";
 const HERO_ROW = ".today-hero .today-hero-row";
 
 describe("S1: the Today header steps up, and only its size moves", () => {
-  it("the greeting is 38, up from 34 (--t-h1), and its rule writes only the size, the weight and the tracking it always had", () => {
-    const body = rule(COMPONENTS, GREETING);
-    expect(valueOf(body, "font-size")).toBe("max(calc(34px * var(--type-scale)), calc(24px * var(--type-scale) + 14px))");
-    expect(valueOf(body, "font-weight")).toBe("var(--w-semi)");
-    expect(valueOf(body, "letter-spacing")).toBe("-0.4px");
-    expect(propsOf(body)).toEqual(["font-size", "font-weight", "letter-spacing"]);
-  });
-
-  it("the step fades out as Larger Text rises: 38 at 1.0, a little over the old size at 1.2, exactly the old 34 x scale at 1.4, and never under it", () => {
-    // At 1.4 the old size already fills the column beside the ring: a flat 38 x scale pushed a 9-letter first name into the ring there
-    // ("Alexandra" at 390 wide), where the old size cleared it. So the formula has to land ON the old size by 1.4, not past it.
-    const m = /^max\(calc\((\d+)px \* var\(--type-scale\)\), calc\((\d+)px \* var\(--type-scale\) \+ (\d+)px\)\)$/.exec(valueOf(rule(COMPONENTS, GREETING), "font-size")!);
-    expect(m, "the greeting size is max(old size per step, new size per step plus a floor)").not.toBeNull();
-    const [old, perStep, plus] = m!.slice(1).map(Number) as [number, number, number];
-    expect(old, "the floor is the old 34 per step, written in the rule itself (it was --t-h1 until Dave's 2026-12-17 ruling 5, \"Catalog 30\", took the token to 30; the greeting stays at its own 38 and 34 by his Oct 13 order)").toBe(34);
-    expect(DESIGN).toMatch(/--t-h1:\s*calc\(30px \* var\(--type-scale\)\)/);
-    const size = (s: number) => Math.max(old * s, perStep * s + plus);
-    expect(size(1)).toBe(38);
-    expect(size(1.2)).toBeCloseTo(42.8, 9);
-    expect(size(1.2)).toBeGreaterThan(34 * 1.2);
-    expect(size(1.4)).toBeCloseTo(34 * 1.4, 9);
-    for (const s of [1, 1.05, 1.1, 1.2, 1.3, 1.4, 1.6, 2]) expect(size(s), `never under the old size at ${s}x`).toBeGreaterThanOrEqual(34 * s - 1e-9);
-  });
-
   it("the chip numbers go up one ramp step, 20 to --t-title (30, Dave 2026-12-17 ruling 5, \"Catalog 30\"; it was 26), scoped to the Today header, and that rule writes nothing but the size", () => {
     const body = rule(RULED, CHIP_NUMBER);
     expect(propsOf(body)).toEqual(["font-size"]);
@@ -140,22 +115,10 @@ describe("S1: the Today header steps up, and only its size moves", () => {
       const props = propsOf(rule(css, sel));
       for (const bad of FORBIDDEN) expect(props, `${sel} must not write ${bad}`).not.toContain(bad);
     }
-    // The greeting's rule is the one that already existed, so it may keep its weight and tracking, and still writes no colour.
-    const greeting = propsOf(rule(COMPONENTS, GREETING));
-    for (const bad of ["font-family", "font-style", "text-transform", "color", "background"]) expect(greeting).not.toContain(bad);
   });
 });
 
 describe("S1: what the new rules sit on is untouched", () => {
-  it("the greeting keeps its display face, the glass sheets keep its tracking and kerning, and the serif word keeps its face, slant and weight", () => {
-    expect(DESIGN).toMatch(/\.pagehead-title, \.today-title, [^{]*\{\s*font-family: var\(--f-display\);\s*\}/);
-    for (const [css, theme] of [[GLASS_DARK, "dark"], [GLASS_LIGHT, "light"]] as const) {
-      expect(css, `${theme} tracking`).toMatch(new RegExp(`html\\[data-theme="${theme}"\\] \\.today-title \\{ letter-spacing: -0\\.03em; \\}`));
-      expect(css, `${theme} kerning`).toMatch(new RegExp(`html\\[data-theme="${theme}"\\] \\.today-title \\{ text-rendering: optimizeLegibility; font-kerning: normal; \\}`));
-    }
-    expect(rule(COMPONENTS, ".today-title .greet-when")).toBe("font-family: 'Newsreader', Georgia, serif; font-style: italic; font-weight: var(--w-regular);");
-  });
-
   it("the base chip rules keep the old numbers: 20 for a number, 11 caps for its word, and the padding every other tile has", () => {
     const n = rule(RULED, ".ruled .stat-tile .st-n");
     expect(n).toMatch(/font-size: var\(--t-h2\)/);
@@ -217,10 +180,10 @@ const base = {
 };
 
 describe("S1: the scoped selectors reach the right elements on the real page", () => {
-  it("in the morning the greeting, the four chip numbers and the ring are all inside the hero, and the ring is the row's second child", () => {
+  it("in the morning the page's name, the four chip numbers and the ring are all inside the hero, and the ring is the row's second child", () => {
     const { container } = render(<TodayPage {...base} daypart="morning" />);
     const hero = container.querySelector(".today-hero")!;
-    expect(hero.querySelector(".today-hero-row > :first-child .today-title")).not.toBeNull();
+    expect(hero.querySelector("h1.core-title")).toHaveTextContent("Full Day");
     expect(hero.querySelectorAll(".today-summary .stat-tile .st-n")).toHaveLength(4);
     const row = hero.querySelector(".today-hero-row")!;
     expect(row.children).toHaveLength(2);
@@ -243,8 +206,12 @@ describe("S1: the scoped selectors reach the right elements on the real page", (
     expect(rings[0]!.closest(".card")).not.toBeNull();
   });
 
-  it("the greeting is the one .today-title on the page, so the larger size reaches no other screen title", () => {
+  // MOVED 2026-12-22: the greeting was the page's title at 38 (Dave 2026-10-13, S1). Dave signed D3 A ("Every page opens the same way: its name
+  // large at the top and one sentence"), and Alfred's live check that day put this page under it, so the greeting is in the sentence.
+  it("the page opens with its name and one sentence, and the old greeting title is gone", () => {
     const { container } = render(<TodayPage {...base} daypart="morning" />);
-    expect(container.querySelectorAll(".today-title")).toHaveLength(1);
+    expect(container.querySelector(".core-lead")).toHaveTextContent("Good afternoon, Dave. Here is everything on today, start to finish.");
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+    expect(COMPONENTS).not.toContain(".today-title");
   });
 });

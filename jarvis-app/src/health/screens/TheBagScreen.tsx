@@ -1,3 +1,4 @@
+import { LineGlyph } from "../../shared/lineIcons";
 import { PageHero } from "../../core/CorePage";
 import { BAG_ITEMS, allChecked } from "../bag";
 import type { BagItemState } from "../types";
@@ -40,6 +41,7 @@ export default function TheBagScreen({
           return (
             <div className="row" {...pressable(() => onToggle(def.key))} key={def.key}>
               <div className={"cb" + (checked ? " on" : "")} aria-hidden="true" />
+              <LineGlyph name="build" />
               <div className="row-grow"><div className="conn-name">{def.label}</div></div>
             </div>
           );

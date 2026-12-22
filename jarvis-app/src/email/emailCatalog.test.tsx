@@ -694,11 +694,11 @@ describe("The Use Grouped Mail explainer: one grey fact span, Title Case, no dot
     const { container } = await mountHome();
     const card = container.querySelector(".email-intro .notice-card") as HTMLElement;
     const disc = card.querySelector(".notice-disc") as HTMLElement;
-    expect(disc).toHaveClass("cat-bg-teal");
+    expect(disc).toHaveClass("cat-fg-teal");
     expect(disc.querySelector("svg")).not.toBeNull();
     // No inline colour anywhere in it, and no colour class but the one tone.
     expect(card.querySelector("[style*='color'], [style*='background']")).toBeNull();
-    expect([...card.querySelectorAll("[class*='cat-']")].map((e) => [...e.classList].filter((c) => /^cat-/.test(c)))).toEqual([["cat-bg-teal"]]);
+    expect([...card.querySelectorAll("[class*='cat-']")].map((e) => [...e.classList].filter((c) => /^cat-/.test(c)))).toEqual([["cat-fg-teal"]]);
   });
 
   it("the three new strings are Title Case with no dot, dash or sentence in them, and the title stays short enough for two lines at 1.4x", () => {

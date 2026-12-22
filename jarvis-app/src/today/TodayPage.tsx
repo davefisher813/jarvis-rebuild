@@ -1,3 +1,4 @@
+import { KindGlyph, type RowKind } from "../shared/anatomy";
 import tile from "../shared/haigen-tile.png";
 import type { ReactNode } from "react";
 import { highFirst, isHigh, PriorityFlag } from "../tasks/priority";
@@ -38,7 +39,9 @@ import { CheckCircleGlyph, GiftGlyph, SunriseGlyph, SweepGlyph } from "../shared
 import CatChipLine, { chipArea } from "../shared/CatChipLine";
 import { categoriesOf } from "../tasks/categories";
 import StepCount, { StepProgress, stepsOf } from "../shared/StepCount";
-import GreetingWords from "./GreetingWords";
+import { PageHero } from "../core/CorePage";
+import { LineGlyph } from "../shared/lineIcons";
+import { fullDaySentence } from "./greeting";
 import type { ParentLine } from "../life/parent";
 import { originLabel } from "../tasks/origin";
 import { useAvatarPhoto } from "../profile/avatarPhoto";
@@ -138,6 +141,7 @@ function TaskRow({ t, u, parent, today, burstSize = "small", onToggle, onOpen }:
         <div className={"task-check" + (done ? " done" : "")} />
         <Burst show={bursting} size={burstSize} />
       </div>
+      <KindGlyph kind="task" />
       <div className="task-title">
         {/* THE COUNT IS ON THE TITLE LINE (Dave 2026-10-09, the pass-off, item 16): "1 of 5" beside the name it counts
             (TRACE-02, 2026-09-07), not in the trailing slot. */}
@@ -211,6 +215,7 @@ function SchedRow({ ev, onOpen }: { ev: EventItem; onOpen?: () => void }) {
       {/* THE AREA IS A DOT, ONCE (Dave 2026-10-05, D4: "area colour only on a dot"). These rows wore Dave's category bar
           (2026-08-19) AND the dot on the line under the title, the one colour drawn twice. The dot carries the name, so it
           stays and the bar goes. */}
+      <KindGlyph kind="event" />
       <div className="sched-time">{t.time}{"\u00a0"}<span className="ampm">{t.ap}</span></div>
       <div className="sched-body">
         {/* THE TITLE WRAPS TO TWO LINES BEFORE IT ENDS (Dave 2026-09-26, 2026-09-27): its own span is what the ruled row
@@ -621,7 +626,7 @@ export default function TodayPage({
                 <SwipeShell actions={verbs} menuTitle={name}>
                   {/* ROW-TAP (Dave 2026-09-15: "I want all rows clickable"). */}
                   <div className="row" {...(door ? rowDoor(door) : {})}>
-                    <div className="av av-32 cat-bg-pink">{b.name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</div>
+                    <KindGlyph kind="person" />
                     <div className="row-grow">
                       <div className="conn-name truncate">{name}</div>
                       {/* A sub under a title is never caps (see InsightsFlow). */}
@@ -784,9 +789,10 @@ export default function TodayPage({
 
   // THE BRIEFING NAMES WHAT HE IS WORKING TOWARD (remodel stage 2, Alfred's audit items 7 and 8: Goals and Projects fold in). Up to
   // three of each, in words: the title and how much of it is done, from the tasks. A tap opens the goal or the project.
-  const briefRows = (rows: { id: string; title: string; facts: string[] }[], open: ((id: string) => void) | undefined) => rows.map((r) => (
+  const briefRows = (rows: { id: string; title: string; facts: string[] }[], open: ((id: string) => void) | undefined, kind: RowKind) => rows.map((r) => (
     <div className="pad-x" key={r.id}>
       <div className="row" {...(open ? rowDoor(() => open(r.id)) : {})}>
+        <KindGlyph kind={kind} />
         <div className="row-grow">
           <div className="conn-name truncate">{titleCase(r.title)}</div>
           <Facts facts={r.facts.map((text) => ({ text }))} />
@@ -794,10 +800,10 @@ export default function TodayPage({
       </div>
     </div>
   ));
-  const briefGroup = (head: string, rows: { id: string; title: string; facts: string[] }[], open: ((id: string) => void) | undefined) => rows.length > 0 && (
+  const briefGroup = (head: string, rows: { id: string; title: string; facts: string[] }[], open: ((id: string) => void) | undefined, kind: RowKind) => rows.length > 0 && (
     <>
       <div className="sh2 sh2-quiet"><span className="t">{head}</span></div>
-      <div className="heads-up-stream stream-grouped"><div className="card stream-card brief-card">{briefRows(rows, open)}</div></div>
+      <div className="heads-up-stream stream-grouped"><div className="card stream-card brief-card">{briefRows(rows, open, kind)}</div></div>
     </>
   );
   // Health speaks here in words (remodel stage 6, audit item 14); every row opens Health, where the numbers stay.
@@ -806,10 +812,10 @@ export default function TodayPage({
   const moneyRows = briefMoney ?? [];
   const briefSection = (briefLife && (briefLife.goals.length > 0 || briefLife.projects.length > 0)) || healthRows.length > 0 || moneyRows.length > 0 ? (
     <>
-      {briefLife && briefGroup("Goals", briefLife.goals, onOpenGoal)}
-      {briefLife && briefGroup("Projects", briefLife.projects, onOpenProject)}
-      {briefGroup("Health", healthRows, onOpenHealth ? () => onOpenHealth() : undefined)}
-      {briefGroup("Money", moneyRows, onOpenMoney ? () => onOpenMoney() : undefined)}
+      {briefLife && briefGroup("Goals", briefLife.goals, onOpenGoal, "goal")}
+      {briefLife && briefGroup("Projects", briefLife.projects, onOpenProject, "project")}
+      {briefGroup("Health", healthRows, onOpenHealth ? () => onOpenHealth() : undefined, "health")}
+      {briefGroup("Money", moneyRows, onOpenMoney ? () => onOpenMoney() : undefined, "money")}
     </>
   ) : null;
 
@@ -820,11 +826,12 @@ export default function TodayPage({
   const doneShown = doneOpen ? doneList : doneList.slice(0, DONE_SHOWN);
   const doneSection = doneList.length > 0 ? (
     <div className="heads-up-stream stream-grouped">
-      <div className="card stream-card done-card">
+      <div className="card stream-card">
         {doneShown.map((d) => (
           <div className="pad-x" key={d.id}>
             <div className="row" {...(onOpenTask ? rowDoor(() => onOpenTask(d.id)) : {})}>
               <div className="task-check done" aria-hidden="true" />
+              <KindGlyph kind="task" />
               <div className="row-grow"><div className="conn-name truncate">{titleCase(d.text)}</div>{d.next && <div className="sub">Done{(d.count ?? 0)>1 ? " × "+d.count : ""} · Next {d.next}</div>}</div>
             </div>
           </div>
@@ -844,7 +851,7 @@ export default function TodayPage({
   const proofList = verifiedWork ?? [];
   const proofSection = proofList.length > 0 ? (
     <div className="heads-up-stream stream-grouped" data-proof>
-      <div className="card stream-card brief-card">{briefRows(proofList, onOpenAgents ? () => onOpenAgents() : undefined)}</div>
+      <div className="card stream-card brief-card">{briefRows(proofList, onOpenAgents ? () => onOpenAgents() : undefined, "task")}</div>
     </div>
   ) : null;
 
@@ -869,7 +876,7 @@ export default function TodayPage({
           edge because the rows sat on the page, outside any card). In the card a hairline ends at the card's edge, the same
           place Your Move's and Reminders' do, in both themes. */}
       <div className="pad-x">
-        <div className="card">
+        <div className="card list-card-ruled">
           {tomorrowEvents.map((ev) => (
             <SchedRow ev={ev} key={ev.id} onOpen={onOpenEvent ? () => onOpenEvent(ev.id) : undefined} />
           ))}
@@ -877,6 +884,7 @@ export default function TodayPage({
               this one quiet heads-up row (roadmap v2 dailies weaving). */}
           {tomorrowTasks.map((t) => (
             <div className="sched-row sched-row-bare" key={t.id} {...(onOpenTask ? rowDoor(() => onOpenTask(t.id)) : {})}>
+              <KindGlyph kind="task" />
               <div className="sched-time" />
               <div className="sched-body">
                 <div className="sched-title"><span className="sched-t">{titleCase(t.data.text)}</span></div>
@@ -974,40 +982,22 @@ export default function TodayPage({
         ) : <div className="today-av" aria-hidden="true" />}
       </div>
       </div>
-      <div className={"today-hero" + (daypart === "morning" ? " hero-morning" : daypart === "evening" ? " hero-evening" : "")}>
+      {/* FULL DAY OPENS LIKE EVERY OTHER PAGE (D3 A, signed by Dave 22 December 2026; Alfred's live check the same day: "That view comes under the
+          signed design like every other page"): the date, the page's name large, one true sentence. The greeting is in the sentence, because
+          Home already opens on it. The counts, the weather and the ring stand under it as they were; in the evening the facts line is the door
+          to the day's sheet (Dave 2026-10-06) and the ring lives in How Today Went (C-23). Offline is one quiet word beside the date
+          (UP-PLAT-05): it says only what is true and offers nothing, because the queue drains itself. */}
+      <PageHero className="today-hero" title="Full Day" lead={fullDaySentence(greeting, { evening: evening ? evening.openCount : null, clear: summary.events + summary.due + summary.overdue === 0 })}
+        kicker={<><span className="core-fact">{dateLong}</span>{sync && !sync.online && <span className="core-fact">Offline</span>}</>}>
         <div className="today-hero-row">
           <div>
-            {/* UP-PLAT-05 (2026-09-06): one quiet word when the Store is
-                offline. Today is the screen he is on when a write is held,
-                and until now nothing anywhere said so: the whole app looked
-                identical whether or not anything had left the phone. It says
-                only what is true and offers nothing, because the queue is
-                already draining itself; Settings, Backup is where the count
-                and the Retry live.
-                §AM (2026-09-26): two facts, so the dot between them is drawn
-                by the stylesheet in the separator's ink, never typed into the
-                kicker in the date's. */}
-            <div className="eyebrow">
-              {sync && !sync.online
-                ? <><span className="fact">{dateLong}</span><span className="fact">Offline</span></>
-                : dateLong}
-            </div>
-            {/* THE GREETING'S ONE SERIF (Dave 2026-10-11, visual catalog): "Good" in the sans, the time of day in
-                Newsreader italic (.greet-when), same size, same line. */}
-            <div className="today-title"><GreetingWords greeting={greeting} /></div>
-            {/* THE EVENING'S HEADER IS THE DOOR TOO (Dave 2026-10-06, on the live build: the header said "8 Done Today" as plain text
-                and a tap did nothing). In the evening the ring is gone from the hero (it lives inside How Today Went), so this
-                line is what he sees and what he taps: it opens the same sheet of the day the ring does. */}
             <div className="today-summary" {...(evening && onOpenRing ? { ...pressable(onOpenRing), "aria-label": "Open today’s tasks" } : {})}>{evening ? <Facts facts={eveningFacts(evening, movedLine)} /> : parts}</div>
-            {/* Weather Fact (addendum item 4): the morning line. Threshold-
-                gated; a mild day renders nothing here. */}
+            {/* Weather Fact (addendum item 4): the morning line. Threshold-gated; a mild day renders nothing here. */}
             <MorningWeatherLine todayIso={localISODate()} />
           </div>
-          {/* C-23 (Astra, 2026-09-12): in the evening the ring lives inside
-              How Today Went below and nowhere else, so the hero copy goes. */}
           {ring && !evening && <DayRing done={ring.done} total={ring.total} onOpen={onOpenRing} />}
         </div>
-      </div>
+      </PageHero>
       <div ref={condProbe} />
 
       {/* WHAT IS WRONG, IN ONE ROW (issue 106 V2). Under the greeting and above everything the day holds; it is not a member of
@@ -1193,12 +1183,14 @@ export default function TodayPage({
           <div className="sh2 sh2-quiet"><span className="t">How Today Went</span></div>
           <div className="pad-x"><div className="card list-card-ruled">
             <div className="row">
+              <LineGlyph name="calendar" />
               <div className="row-grow"><div className="conn-name">{todayPlanLine(plan)}</div></div>
               <DayRing done={plan.done} total={plan.total} />
             </div>
             {plan.picks.map((p) => (
               <div className="row" key={p.id}>
                 <div className={"task-check" + (p.done ? " done" : "")} aria-hidden="true" />
+                <KindGlyph kind="task" />
                 <div className="row-grow"><div className={"conn-name" + (p.done ? " pick-done" : "")}>{titleCase(p.text)}</div></div>
               </div>
             ))}
@@ -1210,13 +1202,16 @@ export default function TodayPage({
       {evening && weekly && (
         <>
           <div className="sh2 sh2-quiet"><span className="t">Your Week</span></div>
-          <div className="pad-x"><div className="card">
-            <div className="week-recap">
+          <div className="pad-x"><div className="card list-card-ruled">
+            <div className="week-recap row">
+              <LineGlyph name="chart" />
+              <div className="row-grow">
               <div className="t-body">
                 <b>{weekly.things > 0 ? lineCase(`${weekly.things} ${weekly.things === 1 ? "thing" : "things"} done`) : "A Quiet Week"}</b>
                 {weekly.events > 0 ? lineCase(` across ${weekly.events} ${weekly.events === 1 ? "event" : "events"} this week`) : " This Week"}
               </div>
               {weekly.bestDay && <div className="t-meta">{weekly.bestDay} was your biggest day.</div>}
+              </div>
             </div>
           </div></div>
         </>

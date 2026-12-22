@@ -1,3 +1,4 @@
+import { LineGlyph } from "../shared/lineIcons";
 import { useEffect, useRef, useState } from "react";
 import { useProfile, useCategories } from "../data/NotesProvider";
 import type { TemplateKey } from "../categories/defaults";
@@ -77,11 +78,12 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
       <Head label="You" />
       <Card>
         <div className="row set-row" onClick={focusField}>
+          <LineGlyph name="account" />
           <div className="conn-name">Name</div>
           <input className="set-field set-field-well" aria-label="Name" placeholder="Your Name" value={name}
             onChange={(e) => { setName(e.target.value); setSaved(false); }} />
         </div>
-        <Menu label="Template" value={template} options={TEMPLATE_OPTIONS} onPick={(v) => void pickTemplate(v as TemplateKey)} />
+        <Menu icon="layout" label="Template" value={template} options={TEMPLATE_OPTIONS} onPick={(v) => void pickTemplate(v as TemplateKey)} />
       </Card>
       {/* THE SCREEN'S ONE FILLED PRIMARY, BELOW THE CARD (Dave 2026-10-05, locked: no capsule row inside a card). Lit
           only when there is something to save. */}

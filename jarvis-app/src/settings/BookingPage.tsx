@@ -1,3 +1,4 @@
+import { LineGlyph } from "../shared/lineIcons";
 import { KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useState } from "react";
 import LargeTitleNav from "../shared/LargeTitleNav";
@@ -192,7 +193,7 @@ export default function BookingPage({
       <LargeTitleNav title="Booking" lead="When other people can book time with you." back="Settings" onBack={onBack} />
       <Head label="Your Times" />
       <Card>
-        <Switch label="Available for Booking" meta={s.available ? lineCase(`${s.days.length} ${s.days.length === 1 ? "day" : "days"} a week`) : "Nobody Can Book You"} on={s.available} onToggle={() => set({ available: !s.available })} />
+        <Switch icon="booking" label="Available for Booking" meta={s.available ? lineCase(`${s.days.length} ${s.days.length === 1 ? "day" : "days"} a week`) : "Nobody Can Book You"} on={s.available} onToggle={() => set({ available: !s.available })} />
         <div className="row set-row">
           {/* SEVEN EQUAL COLUMNS, NOT A SCROLLING STRIP (2026-10-05): the strip clipped and faded its seventh chip, so Saturday
               and Sunday, both off, drew as two different states. A grid shows all seven whole, every one the same off style.
@@ -225,6 +226,7 @@ export default function BookingPage({
         {link ? (
           <>
             <div className="row set-row" {...pressable(() => copyOrShow(linkUrl(link.slug), "Link Copied"))}>
+              <LineGlyph name="link" />
               <div className="row-grow">
                 <div className="conn-name">{linkUrl(link.slug)}</div>
                 {/* A link an older build published as named_contacts is still
@@ -233,7 +235,7 @@ export default function BookingPage({
                 <div className="conn-meta">{link.visibility === "named_contacts" ? "Closed to Everyone, Republish to Open It" : link.days > 0 ? lineCase(`Open ${link.days} ${link.days === 1 ? "day" : "days"} a week, tap to copy`) : "No Hours Set, Nobody Can Book"}</div>
               </div>
             </div>
-            <DangerRow label="Take the Link Down" onClick={() => void takeDown()} disabled={busy} />
+            <DangerRow icon="trash" label="Take the Link Down" onClick={() => void takeDown()} disabled={busy} />
           </>
         ) : (
           <div className="empty-state empty-compact">

@@ -365,6 +365,7 @@ export default function PersonDetail({
                 onClick={(ev) => { ev.stopPropagation(); onTogglePoint?.(pt.id); }}>
                 <div className={"task-check" + (pt.discussed ? " on" : "")} />
               </div>
+              <KindGlyph kind="note" />
               <div className="row-grow"><div className="conn-name">{titleCase(pt.text)}</div></div>
             </div>
           ))}
@@ -533,7 +534,7 @@ export default function PersonDetail({
           <div className="pad-x"><div className="card list-card-ruled">
             {linkedNotes.map((n) => (
               <div className="task-row p2 note-row" role={onOpenNote ? "button" : undefined} tabIndex={onOpenNote ? 0 : undefined} key={n.id} onClick={onOpenNote ? () => onOpenNote(n.id) : undefined}>
-                <div className="task-check-tap gm-slot"><span className={"cat-dot cat-bg-" + (n.category ? catColor(n.category) : "graphite")} /></div>
+                <KindGlyph kind="note" />
                 <div className="task-title"><span className="task-name">{n.title}</span></div>
                 {onOpenNote && <div className="chev"></div>}
               </div>

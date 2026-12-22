@@ -2,7 +2,7 @@
 // against the kit). It reads every component in src as real code, not as text, and refuses a page that does not wear his signed picks:
 //   D3 A  a screen that opens without the kit's own head, or a small title in the bar
 //   D4 A  a section named in small capitals or given its own look
-//   D5 B  a line that says no kind, unless core/exceptions.ts names it as no thing at all (a control, a label and value, a message)
+//   D5 B  a line that says no kind (a check is not a kind: a line that can be ticked wears its icon beside the check), unless core/exceptions.ts names it as no thing at all (a control, a label and value, a message)
 // and an order the kit does not draw. It runs in `npm run build`, so a page off the system cannot deploy, and in laws/signedLook.test.ts
 // with planted pages it must refuse. `node tools/catalog-gate.mjs --report` prints the counts for each pick.
 import ts from "typescript";
@@ -31,8 +31,13 @@ const inner = (n) => (ts.isJsxElement(n) ? n.children.map((c) => c.getText()).jo
 const HEAD = /^(PageHeader|LargeTitleNav|CorePage|PageHero)$/;
 const SHEET = /^(FormSheet|CoreSheet|SheetShell|Group)$/;
 // What counts as an icon, a check (the pick numbers in Plan My Day and Fit to Time included) or a portrait. Only these do: a shape the gate has never seen is refused, not waved through.
-const MARK_TAG = /^(KindGlyph|RowMark|Tile|CoreGlyph|RowIcon|RowStar|EntityStar)$/;
+const MARK_TAG = /^(KindGlyph|LineGlyph|StripGlyph|RowMark|Tile|CoreGlyph|RowIcon|RowStar|EntityStar)$/;
 const MARK_CLS = /^(ic|core-line-glyph|task-check-tap|task-check|cat-dot|proj-icon|sec-ico|row-ico|lib-ico|row-glyph|av|sel-box|cb|h-log-ico|mt-dot|sched-bar|ob-swatch|sig-pic|email-today-ic|lead-ink|mlead|p3-num|fit-no)$/;
+// WIDENED 22 December 2026, Alfred's live check: a check alone passed as an icon ("only plain round checkboxes, no icons"), and a settings line
+// drawn by the kit was never read ("none of its list lines have icons"). Both are refused now.
+const CHECK_CLS = /^(task-check-tap|task-check|cb)$/;
+const KIT_ROW = /^(Row|Switch|Menu|DangerRow)$/;
+const NOTE = /^(email-note|conn-strip|conn-banner-title)$/;
 const ROW = /^(row|task-row|offer-row|hg-line|p3-row|lib-row|rem-row|skipped-row|core-line)$/;
 const ROW_TAG = /^(MoneyRow|GymSwipeRow)$/;
 const NAME = /^(task-name|skipped-t|conn-name|dup-name|conn-meta|money-amt|dec-old|xs-label|hub-text)$/;
@@ -45,6 +50,7 @@ const LIST_PART = /^(Row|SheetRow)$/;
 export function read(name, code) {
   const sf = ts.createSourceFile(name, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const at = (n) => sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
+  const kit = /from "(\.\.\/settings|\.)\/kit"/.test(code) || /from "\.\.\/\.\.\/settings\/kit"/.test(code);
   const out = { screens: [], heads: [], lines: [], off: [] };
   const visit = (n, sheet) => {
     if (isEl(n)) {
@@ -66,7 +72,10 @@ export function read(name, code) {
         if (ts.isJsxElement(n)) n.children.forEach(w);
         // Some shapes wrap their first part in another line (a swipe, a disclosure): the mark is the first part inside it.
         let lead = kids[0]; while (lead && ts.isJsxElement(lead) && ROW.test(cls(lead)[0] ?? "")) lead = find(lead, () => true);
-        const marked = !!lead && (MARK_TAG.test(tag(lead)) || cls(lead).some((x) => MARK_CLS.test(x)));
+        const isMark = (x) => !!x && (MARK_TAG.test(tag(x)) || (cls(x).some((y) => MARK_CLS.test(y)) && !cls(x).some((y) => CHECK_CLS.test(y))));
+        const checked = !!lead && cls(lead).some((x) => CHECK_CLS.test(x));
+        // A check that holds the thing's own icon (a portrait, a picked glyph) says the kind itself; any other check needs one beside it.
+        const marked = isMark(lead) || (checked && (isMark(kids[1]) || (isMark(kids[2]) && CHECK_CLS.test(cls(kids[1])[0] ?? "")) || !!find(lead, (x) => MARK_TAG.test(tag(x)) || cls(x).includes("av") || (cls(x).includes("ic") && tag(x) !== "Check") || cls(x).includes("gm-slot") || /Glyph$|^ProjectPie$/.test(tag(x)))));
         // A setting inside a sheet or a form is no thing. The same shape drawn from a list still has to be named: a list can be his.
         const control = !attr(n, "key") && !!find(n, (x) => CTRL_TAG.test(tag(x)) || cls(x).some((y) => CTRL_CLS.test(y)));
         const label = find(n, (x) => cls(x).some((y) => NAME.test(y)));
@@ -74,6 +83,11 @@ export function read(name, code) {
       } else if (t === "CoreLine") {
         const m = attr(n, "mark");
         out.lines.push({ at: at(n), marked: !!m && m.initializer?.getText() !== "{null}", words: attr(n, "title")?.initializer?.getText().replace(/^"|"$/g, "") ?? "" });
+      } else if (NOTE.test(c[0] ?? "") && /^(email\/(EmailFlow|ConnectionBanner)|today\/ProblemRow)\.tsx$/.test(name)) {
+        out.lines.push({ at: at(n), marked: !!find(n, (x) => MARK_TAG.test(tag(x))), words: inner(n) });
+      } else if (KIT_ROW.test(t) && kit) {
+        const l = attr(n, "label")?.initializer?.getText().replace(/\s+/g, " ").replace(/^"|"$/g, "") ?? inner(n);
+        out.lines.push({ at: at(n), marked: !!(attr(n, "icon") || attr(n, "lead")), words: l.slice(0, 70) });
       } else if (LIST_PART.test(t) && attr(n, "key")) {
         const l = attr(n, "label")?.initializer?.getText().replace(/\s+/g, " ").replace(/^"|"$/g, "") ?? inner(n);
         out.lines.push({ at: at(n), marked: !!(attr(n, "lead") || attr(n, "glyph")), control: !!attr(n, "plain"), words: l.slice(0, 70) });

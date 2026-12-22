@@ -395,7 +395,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
                 again right under the row that already names it, and "On" beside a
                 switch that says on. A row with nothing to say shows nothing; the
                 switch's own name still carries the email for a screen reader. */}
-            <Switch label="AI Allowed" on={u.aiAllowed} onToggle={() => void toggleAi(u)} ariaLabel={`AI allowed for ${u.email}`} />
+            <Switch icon="ai" label="AI Allowed" on={u.aiAllowed} onToggle={() => void toggleAi(u)} ariaLabel={`AI allowed for ${u.email}`} />
             </Fragment>
           ))}
         </div></div>

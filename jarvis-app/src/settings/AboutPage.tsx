@@ -35,9 +35,9 @@ export default function AboutPage({ onBack, onTerms, onPrivacy, onSupport, onSec
       </div></div>
       <Head label="Legal" />
       <Card>
-        <Row label="Terms of Service" onClick={onTerms} chev />
-        <Row label="Privacy Policy" onClick={onPrivacy} chev />
-        <Row label="Support" onClick={onSupport} chev />
+        <Row icon="file" label="Terms of Service" onClick={onTerms} chev />
+        <Row icon="privacy" label="Privacy Policy" onClick={onPrivacy} chev />
+        <Row icon="help" label="Support" onClick={onSupport} chev />
       </Card>
       <div className="screen-foot" />
     </div>

@@ -1,6 +1,7 @@
 import { useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import HeadMenu, { type MenuOption } from "../shared/HeadMenu";
 import { haptics } from "../shared/haptics";
+import { LineGlyph, type LineIcon } from "../shared/lineIcons";
 
 // THE SETTINGS KIT (the Settings sub-pages onto the rulings, 2026-09-02).
 // The hub is already three cards; every page under it wears the same
@@ -24,9 +25,9 @@ export function Wrap({ embedded, children }: { embedded?: boolean; children: Rea
 
 /** A page's doors to the settings that live inside it now (remodel stage 7, Alfred's audit item 19: "What survives moves to its
  *  real home"). One card at the foot, a chevron row each. */
-export function AlsoHere({ rows }: { rows?: { label: string; onOpen: () => void }[] }) {
+export function AlsoHere({ rows }: { rows?: { label: string; icon: LineIcon; onOpen: () => void }[] }) {
   if (!rows || rows.length === 0) return null;
-  return <div className="set-gap"><Card>{rows.map((r) => <Row key={r.label} label={r.label} onClick={r.onOpen} chev />)}</Card></div>;
+  return <div className="set-gap"><Card>{rows.map((r) => <Row key={r.label} icon={r.icon} label={r.label} onClick={r.onOpen} chev />)}</Card></div>;
 }
 
 export function Head({ label, count, action, actions }: {
@@ -50,7 +51,9 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 }
 
 /** A row: the words at the left, whatever sits at the right. */
-export function Row({ label, meta, metaId, value, onClick, forwardTo, chev = false, children, className = "", disabled = false, plain = false, lead }: {
+export function Row({ label, meta, metaId, value, onClick, forwardTo, chev = false, children, className = "", disabled = false, plain = false, lead, icon }: {
+  /** The line's small icon (D5 B), by name. The gate refuses a settings line with neither this nor a `lead`. */
+  icon?: LineIcon;
   label: ReactNode; meta?: ReactNode; value?: ReactNode; onClick?: () => void;
   /** A leading tile (the destination's own glyph on Edit Tabs), so the same thing wears the same mark in every list. */
   lead?: ReactNode;
@@ -102,7 +105,7 @@ export function Row({ label, meta, metaId, value, onClick, forwardTo, chev = fal
   return (
     <div ref={box} className={"row set-row " + className} role={semantic ? "button" : undefined} tabIndex={semantic ? 0 : undefined} aria-disabled={disabled || undefined}
       data-forwards={forward ? forwardTo : undefined} onClick={tap ?? forward} onKeyDown={key}>
-      {lead}
+      {lead ?? (icon && <LineGlyph name={icon} />)}
       <div className="row-grow"><div className="conn-name">{label}</div>{meta && <div className="conn-meta" id={metaId}>{meta}</div>}</div>
       {value !== undefined && <span className="row-value">{value}</span>}
       {children}
@@ -114,7 +117,8 @@ export function Row({ label, meta, metaId, value, onClick, forwardTo, chev = fal
 /** A row with the switch at the right. The whole row flips it (Dave
  *  2026-09-15, "I want all rows clickable"); a locked switch takes no tap
  *  from the row either. */
-export function Switch({ label, meta, on, onToggle, ariaLabel, locked = false, onLocked, lead }: {
+export function Switch({ label, meta, on, onToggle, ariaLabel, locked = false, onLocked, lead, icon }: {
+  icon?: LineIcon;
   label: string; meta?: ReactNode; on: boolean; onToggle: () => void; ariaLabel?: string; locked?: boolean; lead?: ReactNode;
   /** A locked switch answers a tap with nothing unless it is given a reason
    *  to say (audit 2026-09-29: Edit Tabs at its cap and Alerts without OS
@@ -123,7 +127,7 @@ export function Switch({ label, meta, on, onToggle, ariaLabel, locked = false, o
 }) {
   const metaId = useId();
   return (
-    <Row label={label} meta={meta} metaId={metaId} plain lead={lead} onClick={locked ? onLocked : onToggle}>
+    <Row label={label} meta={meta} metaId={metaId} plain lead={lead} icon={icon} onClick={locked ? onLocked : onToggle}>
       <div className={"switch" + (on ? "" : " off") + (locked ? " switch-locked" : "")} role="switch" aria-checked={on} aria-disabled={locked || undefined} aria-label={ariaLabel ?? label} aria-describedby={meta ? metaId : undefined} tabIndex={0}
         onClick={(e) => { e.stopPropagation(); if (!locked) { haptics.selection(); onToggle(); } else onLocked?.(); }}
         onKeyDown={(e) => {
@@ -146,11 +150,12 @@ export function focusField(e: MouseEvent<HTMLElement>) {
 /** A row whose value opens the dropdown. The whole row is the door to it
  *  (Dave 2026-09-15, "I want all rows clickable"; the catalog's "a control
  *  a row forwards to is as big as the row"). */
-export function Menu({ label, meta, value, options, onPick, ariaLabel, word, off = false }: {
+export function Menu({ label, meta, value, options, onPick, ariaLabel, word, off = false, icon }: {
+  icon?: LineIcon;
   label: string; meta?: ReactNode; value: string; options: MenuOption[]; onPick: (v: string) => void; ariaLabel?: string; word?: string; off?: boolean;
 }) {
   return (
-    <Row label={label} meta={meta} forwardTo=".dd">
+    <Row label={label} meta={meta} forwardTo=".dd" icon={icon}>
       <HeadMenu variant="value" ariaLabel={ariaLabel ?? label} value={value} label={word} off={off} options={options} onPick={onPick} />
     </Row>
   );
@@ -158,8 +163,8 @@ export function Menu({ label, meta, value, options, onPick, ariaLabel, word, off
 
 /** The destructive row, in the system red, centred. `armed` is the confirm step after the first tap: solid red with white ink,
  *  so it never looks like the row it was a moment ago. */
-export function DangerRow({ label, onClick, disabled = false, armed = false }: { label: string; onClick: () => void; disabled?: boolean; armed?: boolean }) {
-  return <button type="button" className={"row row-signout set-row" + (armed ? " armed" : "")} onClick={onClick} disabled={disabled}>{label}</button>;
+export function DangerRow({ label, onClick, disabled = false, armed = false, icon }: { icon: LineIcon; label: string; onClick: () => void; disabled?: boolean; armed?: boolean }) {
+  return <button type="button" className={"row row-signout set-row" + (armed ? " armed" : "")} onClick={onClick} disabled={disabled}><LineGlyph name={icon} />{label}</button>;
 }
 
 /** The quiet line under a card. */

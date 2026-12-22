@@ -1,3 +1,4 @@
+import { LineGlyph, type LineIcon } from "../shared/lineIcons";
 import { useState } from "react";
 import OptionsSheet from "../shared/OptionsSheet";
 import { READ_TOOL_NAMES, WRITE_TOOL_NAMES, TOOL_NAMES, type ToolName } from "./tools/registry";
@@ -11,6 +12,11 @@ const labels: Record<ToolName, string> = {
   create_task: "Add Tasks", update_task: "Change Tasks", capture_decision: "Record Decisions",
 };
 
+const ICON: Record<ToolName, LineIcon> = {
+  search_items: "search", read_document: "file", get_schedule: "calendar", search_email: "mail", recall_facts: "brain", get_activity: "history",
+  create_task: "add", update_task: "task", capture_decision: "flag",
+};
+
 export default function ToolPanel({ store, history, close, agents }: {
   agents?: () => void; store: ProposalStore; history: () => void; close: () => void;
 }) {
@@ -21,36 +27,36 @@ export default function ToolPanel({ store, history, close, agents }: {
   const version = limits.version;
   const allowed = (name: ToolName) => limits.allows(name, version);
   if (grant) return <OptionsSheet title="My Task Inbox" onClose={close} rows={[
-    { key: "scope", label: "HAiGEN on this browser · Add, move or complete my own inbox tasks" },
-    { key: "others", label: "Everything else still needs approval" },
-    { key: "time", label: "Up to five changes in 30 days · Review again to renew" },
-    { key: "allow", label: "You’re Free", onClick: () => {
+    { key: "scope", icon: "task", label: "HAiGEN on this browser · Add, move or complete my own inbox tasks" },
+    { key: "others", icon: "hand", label: "Everything else still needs approval" },
+    { key: "time", icon: "clock", label: "Up to five changes in 30 days · Review again to renew" },
+    { key: "allow", icon: "check", label: "You’re Free", onClick: () => {
       if (limits.grantInbox(true)) store.invalidate();
       else showToast({ message: "Couldn’t save tool settings" });
       setGrant(false);
     } },
-    { key: "revoke", label: "Ask Me", onClick: () => {
+    { key: "revoke", icon: "hand", label: "Ask Me", onClick: () => {
       if (limits.grantInbox(false)) store.invalidate();
       else showToast({ message: "Couldn’t save tool settings" });
       setGrant(false);
     } },
   ]} />;
   if (target) return <OptionsSheet title={target.block ? "Turn Off Tools" : "Restore Tool"} onClose={close} rows={[
-    { key: "scope", label: "This browser only · Commands and model context unchanged" },
-    { key: "impact", label: "Pending cards close · Started work may finish" },
-    { key: "confirm", label: target.block ? "Turn Off" : "Restore Standard Access", onClick: () => {
+    { key: "scope", icon: "browser", label: "This browser only · Commands and model context unchanged" },
+    { key: "impact", icon: "info", label: "Pending cards close · Started work may finish" },
+    { key: "confirm", icon: target.block ? "off" : "check", label: target.block ? "Turn Off" : "Restore Standard Access", onClick: () => {
       if (limits.restrict(target.keys, target.block)) store.invalidate();
       else showToast({ message: "Couldn’t save tool settings" });
       setTarget(null);
     } },
-    { key: "cancel", label: "Cancel", onClick: () => setTarget(null) },
+    { key: "cancel", icon: "cancel", label: "Cancel", onClick: () => setTarget(null) },
   ]} />;
   if (group) return <OptionsSheet title={group === "reads" ? "Lookups" : "Changes"} onClose={close} rows={[
     ...(group === "reads" ? READ_TOOL_NAMES : WRITE_TOOL_NAMES).map(k => ({
-      key: k, label: labels[k], value: allowed(k) ? (group === "reads" ? "On" : "Ask me") : "Off",
+      key: k, icon: ICON[k], label: labels[k], value: allowed(k) ? (group === "reads" ? "On" : "Ask me") : "Off",
       onClick: () => setTarget({ keys: [k], block: allowed(k) }),
     })),
-    { key: "back", label: "Back", onClick: () => setGroup(null) },
+    { key: "back", icon: "back", label: "Back", onClick: () => setGroup(null) },
   ]} />;
   // h · Permissions, A, By freedom (Dave's final picks, 2026-12-18): "Show Free first, then Ask me and Never. Expand the exact account
   // and actions in each." Every row is a fact this panel already holds, sorted by what can happen without a tap. The four "always the
@@ -68,16 +74,17 @@ export default function ToolPanel({ store, history, close, agents }: {
     { key: "Any Calendar Change", account: "Always the approval card", action: "Propose Calendar Changes", freedom: "ask" },
   ];
   const more = [
-    ...(agents ? [{ key: "agents", label: "Connected AIs", onClick: agents }] : []),
-    { key: "inbox", label: "My Task Inbox", value: !allowed("create_task") && !allowed("update_task") ? "Off" : limits.remaining ? "Free · " + limits.remaining + " Left" : "Ask me", onClick: () => setGrant(true) },
-    { key: "history", label: "Recent Receipts", onClick: history },
-    { key: "stop", label: "Turn Off All Nine Tools", onClick: () => setTarget({ keys: TOOL_NAMES, block: true }) },
+    ...(agents ? [{ key: "agents", icon: "ai" as const, label: "Connected AIs", onClick: agents }] : []),
+    { key: "inbox", icon: "task" as const, label: "My Task Inbox", value: !allowed("create_task") && !allowed("update_task") ? "Off" : limits.remaining ? "Free · " + limits.remaining + " Left" : "Ask me", onClick: () => setGrant(true) },
+    { key: "history", icon: "history" as const, label: "Recent Receipts", onClick: history },
+    { key: "stop", icon: "off" as const, label: "Turn Off All Nine Tools", onClick: () => setTarget({ keys: TOOL_NAMES, block: true }) },
   ];
   return <CoreSheet title={agents ? "Permissions" : "Chat Tools"} onClose={close}>
     <ByFreedom rows={freedom} empty={{ free: "Nothing Runs Without Your Tap", ask: "Nothing Waits for Your Approval", never: "Nothing Is Turned Off" }} />
     <div className="card list-card-ruled hg-freedom-more">
       {more.map((r) => <div key={r.key} className="row" role="button" tabIndex={0} onClick={r.onClick}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onClick(); } }}>
+        <LineGlyph name={r.icon} />
         <div className="row-grow"><div className="conn-name">{r.label}</div></div>
         {"value" in r && r.value && <span className="opt-val">{r.value}</span>}<div className="chev" />
       </div>)}

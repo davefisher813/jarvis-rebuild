@@ -31,7 +31,7 @@ import { repetitionsLine } from "../tasks/automaticity";
 import { effectiveKind } from "../categories/kinds";
 import { weekReceipt, afterHoursLine, uniqueCompletions, type WeekEvent } from "../categories/receipts";
 import { categoryRecord, type RecordEntry } from "../categories/record";
-import { DayDivide, kindMark, RowMark } from "../shared/anatomy";
+import { DayDivide, kindMark, RowMark, KindGlyph } from "../shared/anatomy";
 import { Plus } from "../shared/icons";
 import BackPill from "../shared/BackPill";
 import { useLeaveVia } from "../shell/navOrigin";
@@ -2055,6 +2055,7 @@ export default function CategoryDetail({
                     {shownGroups.flatMap((g) => g.rows.map((r) => (
                       <div className="task-row p2 completed" key={r.key}>
                         <div className="task-check-tap"><div className="task-check done" /></div>
+                        <KindGlyph kind="task" />
                         <div className="task-title"><span className="task-name">{titleCase(r.text)}</span></div>
                         <span className="h-when">{g.day}</span>
                       </div>
@@ -2310,6 +2311,7 @@ export default function CategoryDetail({
                   {g.rows.map((r) => (
                     <div className="task-row p2 completed" key={r.key}>
                       <div className="task-check-tap"><div className="task-check done" /></div>
+                      <KindGlyph kind="task" />
                       <div className="task-title"><span className="task-name">{titleCase(r.text)}</span></div>
                     </div>
                   ))}

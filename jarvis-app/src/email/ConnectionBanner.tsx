@@ -15,6 +15,7 @@
 // loop that cannot help.
 
 import { useState } from "react";
+import { LineGlyph, StripGlyph } from "../shared/lineIcons";
 import { pressable } from "../shared/pressable";
 import { openExternal } from "../messages/openExternal";
 import { OPEN_GMAIL_LABEL, PAUSED_LABEL, RECONNECT_LABEL, gmailUrlFor, type BannerModel, type RecoveryNote } from "../connections/incidentView";
@@ -54,6 +55,7 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
         if (compact) {
           return (
             <div className="conn-strip" role="alert" key={m.incidentId} data-incident={m.incidentId}>
+              <StripGlyph name="warning" />
               <span className="conn-strip-text" {...pressable(() => setExpanded((e) => ({ ...e, [m.incidentId]: true })))}>{m.title} · {m.address}</span>
               {m.reconnect && <button className="conn-strip-act" disabled={busyEmail !== null} onClick={() => onReconnect(m.email)}>{reconnectLabel(m.email)}</button>}
             </div>
@@ -61,7 +63,7 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
         }
         return (
           <div className="conn-banner" role="alert" key={m.incidentId} data-incident={m.incidentId} onClick={() => onAcknowledge(m.incidentId)}>
-            <div className="conn-banner-title">{m.title}</div>
+            <div className="conn-banner-title"><StripGlyph name="warning" />{m.title}</div>
             <div className="conn-banner-addr">{m.address}</div>
             <div className="conn-banner-line">{m.lines[0]}</div>
             <div className="conn-banner-line">{m.lines[1]}</div>
@@ -74,9 +76,10 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
           </div>
         );
       })}
-      {checking && <div className="email-note quiet" role="status"><span>{CHECKING_LINE}</span></div>}
+      {checking && <div className="email-note quiet" role="status"><LineGlyph name="sync" /><span>{CHECKING_LINE}</span></div>}
       {outcome && (
         <div className="email-note conn-outcome" role="status" data-status={outcome.status}>
+          <LineGlyph name="warning" />
           <div className="conn-outcome-body">
             <div className="conn-outcome-title">{outcome.copy.title}</div>
             {outcome.copy.lines.map((l) => <div key={l}>{l}</div>)}
@@ -88,6 +91,7 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
       )}
       {notes.map((n) => (
         <div className="email-note quiet" role="status" key={n.incidentId} data-incident={n.incidentId}>
+          <LineGlyph name="check" />
           <span>{n.title} · {n.detail}</span>
           {n.state === "caught_up" && <button className="quiet-action" onClick={() => onSeen(n.incidentId)}>Done</button>}
         </div>

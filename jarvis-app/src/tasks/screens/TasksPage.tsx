@@ -1,3 +1,4 @@
+import { KindGlyph } from "../../shared/anatomy";
 import React, { useEffect, useRef, useState } from "react";
 import { highFirst, isHigh, PriorityFlag } from "../priority";
 import EntityStar, { useRemember } from "../../shared/EntityStar";
@@ -462,7 +463,7 @@ export function TaskRow({
             {picked && <Check className="ic" />}
           </button>
         ) : (
-          <div
+          <><div
             className="task-check-tap"
             onClick={(e) => { e.stopPropagation(); tapCheck(); }}
             role="checkbox"
@@ -475,7 +476,7 @@ export function TaskRow({
                 instead of a state change. */}
             <div className={"task-check" + (shownDone ? " done" : "")} />
             <Burst show={burst} size={burstSize} />
-          </div>
+          </div><KindGlyph kind="task" /></>
         )}
         <div className="task-title">
           {/* THE TAP OPENS THE SHEET. RENAME IS A LINE IN THE LONG-PRESS MENU
@@ -764,6 +765,7 @@ export function MomentumRow({
         >
           <div className="task-check" />
         </div>
+        <KindGlyph kind="task" />
         <div className="task-title">
           <span className="task-name">{title}</span>
           <div className="r-k r-k-one">
@@ -1229,15 +1231,15 @@ export default function TasksPage({
           // the What Now sheet, which Focus replaced; it is a mode of THIS
           // list, not of that screen, so it belongs to this list's options.
           ...(onJustThisOne && !overwhelmed && counts.all > 1 ? [{
-            key: "one", label: OVERWHELM_ENTER,
+            key: "one", label: OVERWHELM_ENTER, icon: "goal",
             onClick: () => { setOptsOpen(false); onJustThisOne(); },
           }] : []),
           ...(onDeleteMany && shown.length > 0 ? [{
-            key: "select", label: "Select Tasks",
+            key: "select", icon: "select", label: "Select Tasks",
             onClick: () => { setOptsOpen(false); sel.enter(); },
           }] : []),
           ...(onUpload ? [{
-            key: "upload", label: "Upload a Syllabus",
+            key: "upload", icon: "attach", label: "Upload a Syllabus",
             onClick: () => { setOptsOpen(false); onUpload(); },
           }] : []),
         ] as OptionRow[])} onClose={() => setOptsOpen(false)} />

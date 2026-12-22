@@ -41,13 +41,13 @@ export function StarterCard({ page, onFields, onSuggest }: { page: PageData; onF
     <>
       <Head label="Starts With" action={onFields ? { label: "Edit Fields", onClick: onFields } : undefined} />
       <Card>
-        <Row label={fields.length === 1 ? "1 Field" : `${fields.length} Fields`} onClick={onFields} chev={!!onFields}
+        <Row icon="text" label={fields.length === 1 ? "1 Field" : `${fields.length} Fields`} onClick={onFields} chev={!!onFields}
           meta={<>{fields.map((f) => <span key={f.key} className="fact"><U>{f.label}</U></span>)}</>} />
       </Card>
       {suggested.length > 0 && (
         <>
           <Head label="Suggested" count={suggested.length} />
-          <Card>{suggested.map((f) => <Row key={f.key} label={f.label} value="Add" onClick={() => onSuggest!(f.key)} />)}</Card>
+          <Card>{suggested.map((f) => <Row icon="add" key={f.key} label={f.label} value="Add" onClick={() => onSuggest!(f.key)} />)}</Card>
         </>
       )}
     </>
@@ -95,7 +95,7 @@ export function TeamView({ page, lineups, onOpen, onAdd, onMakeLineup, onOpenLin
         <>
           <Head label="Team" />
           <Card>
-            <Menu label="Sport" value={sport?.key ?? ""} word={sport?.name ?? "Any Sport"}
+            <Menu icon="flag" label="Sport" value={sport?.key ?? ""} word={sport?.name ?? "Any Sport"}
               options={[{ value: "", label: "Any Sport" }, ...TEAM_SPORTS.map((s) => ({ value: s.key, label: s.name }))]} onPick={onSport} />
           </Card>
           <Foot>Pick the Sport and Position Offers Its Spots; a Position Already Typed Stays</Foot>
@@ -136,9 +136,9 @@ export function LineupView({ page, changes, onOpen, onAdd, onRefresh, onOpenTeam
     <>
       <Card>
         {onOpenTeam
-          ? <Row label="Team Sheet" value={<U>{l.teamTitle || "Team"}</U>} onClick={onOpenTeam} chev />
-          : <Row label="Team Sheet" value={<U>{l.teamTitle || "Team"}</U>} />}
-        <Row label="Date" value={l.date ? monthDay(l.date) : ""} onClick={onDate} chev />
+          ? <Row icon="everyone" label="Team Sheet" value={<U>{l.teamTitle || "Team"}</U>} onClick={onOpenTeam} chev />
+          : <Row icon="everyone" label="Team Sheet" value={<U>{l.teamTitle || "Team"}</U>} />}
+        <Row icon="calendar" label="Date" value={l.date ? monthDay(l.date) : ""} onClick={onDate} chev />
       </Card>
       <Head label="Batting Order" count={n} action={onAdd ? { label: "Add Player", onClick: onAdd } : undefined} />
       {n > 0 && (
@@ -209,7 +209,7 @@ export function OutreachView({ page, onOpen, onAdd, onFields, onKind }: {
         <>
           <Head label="Tracker" />
           <Card>
-            <Menu label="Kind" value={kind.key} word={kind.name} options={OUTREACH_KINDS.map((k) => ({ value: k.key, label: k.name }))} onPick={onKind} />
+            <Menu icon="tag" label="Kind" value={kind.key} word={kind.name} options={OUTREACH_KINDS.map((k) => ({ value: k.key, label: k.name }))} onPick={onKind} />
           </Card>
           <Foot>A Kind Renames the Fields and the Status Words; Every Value Stays</Foot>
         </>
@@ -254,9 +254,9 @@ export function ScorecardView({ page, onHole, onPlayer, onAddPlayer, onCourse, o
       </Card>
       <Head label="Round" action={{ label: "Add Player", onClick: onAddPlayer }} />
       <Card>
-        <Row label="Course" value={g.course ? <U>{g.course}</U> : undefined} onClick={onCourse} chev />
-        <Menu label="Holes" value={String(g.holes)} options={[{ value: "9", label: "9 Holes" }, { value: "18", label: "18 Holes" }]} onPick={(v) => onHoles(v === "9" ? 9 : 18)} />
-        <Row label="Date" value={g.date ? monthDay(g.date) : ""} onClick={onDate} chev />
+        <Row icon="flag" label="Course" value={g.course ? <U>{g.course}</U> : undefined} onClick={onCourse} chev />
+        <Menu icon="flag" label="Holes" value={String(g.holes)} options={[{ value: "9", label: "9 Holes" }, { value: "18", label: "18 Holes" }]} onPick={(v) => onHoles(v === "9" ? 9 : 18)} />
+        <Row icon="calendar" label="Date" value={g.date ? monthDay(g.date) : ""} onClick={onDate} chev />
       </Card>
     </>
   );
@@ -277,7 +277,7 @@ export function HoleEntry({ page, hole, onScore, onPar, onFillPar }: {
   return (
     <>
       <Card>
-        <Row label="Par" plain>
+        <Row icon="flag" label="Par" plain>
           <Stepper value={par} step={1} min={3} max={6} label={`Par for Hole ${hole}`} onChange={onPar} />
         </Row>
       </Card>
@@ -287,7 +287,7 @@ export function HoleEntry({ page, hole, onScore, onPar, onFillPar }: {
           const s = scoreOf(r, hole);
           const t = golfTotals(page, r);
           return (
-            <Row key={r.id} plain label={<U>{(r.v.name ?? "").trim() || "Player"}</U>}
+            <Row icon="account" key={r.id} plain label={<U>{(r.v.name ?? "").trim() || "Player"}</U>}
               meta={s !== null || t.played ? <>
                 {s !== null && <span className="fact">{holeWord(s, par)}</span>}
                 {t.played > 0 && <span className="fact"><b>{t.total}</b></span>}
