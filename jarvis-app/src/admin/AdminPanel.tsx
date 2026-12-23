@@ -263,7 +263,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           <div className="empty-sub">This Deploy Has No Feedback Endpoint Yet</div>
         </div></div></div>
       ) : feedback.length === 0 ? (
-        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">Nothing Sent Yet</div></div></div></div>
+        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">Nothing Sent Yet</div><div className="empty-sub">What People Send From Support Shows Here</div></div></div></div>
       ) : (
         <div className="pad-x"><div className="card">
           {feedback.map((f) => {
@@ -315,7 +315,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           <div className="empty-sub">This deploy has no errors endpoint yet</div>
         </div></div></div>
       ) : errors.length === 0 ? (
-        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">No Crashes Yet</div></div></div></div>
+        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">No Crashes Yet</div><div className="empty-sub">A Crash Shows Here With Its Platform and Date</div></div></div></div>
       ) : (
         <div className="pad-x"><div className="card">
           {errors.slice(0, ERROR_TOP).map((g) => (
@@ -374,7 +374,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
 
       <Head label="Users" count={users.length || undefined} />
       {!source.available ? serverNote : users.length === 0 ? (
-        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">No Users Yet</div></div></div></div>
+        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">No Users Yet</div><div className="empty-sub">Each Account Shows Here Once It Signs Up</div></div></div></div>
       ) : (
         <div className="pad-x"><div className="card">
           {users.map((u) => (

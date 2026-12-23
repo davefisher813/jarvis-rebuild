@@ -9,7 +9,7 @@ import { showToast } from "../shared/toast";
 
 type SheetState = { kind: "closed" } | { kind: "new" } | { kind: "edit"; id: string };
 
-export default function CategoriesFlow({ onBack }: { onBack: () => void }) {
+export default function CategoriesFlow({ onBack, back }: { onBack: () => void; /** The page it was opened from, when that is not Life. */ back?: string }) {
   const categories = useCategories();
   const tasks = useTasks();
   const schedule = useSchedule();
@@ -90,6 +90,7 @@ export default function CategoriesFlow({ onBack }: { onBack: () => void }) {
         onEdit={(id) => setSheet({ kind: "edit", id })}
         onAdd={() => setSheet({ kind: "new" })}
         onBack={onBack}
+        back={back}
         // SHELL-F-11: a reorder that fails used to leave the dragged order on
         // screen until the next visit. Guarded, and the false sends the list
         // back to the order that is actually stored.

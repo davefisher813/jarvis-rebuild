@@ -60,6 +60,8 @@ export interface ProfileData {
   checkin?: Record<string, { one?: string; mood?: string; skip?: string[] }>;
   calendar: boolean;
   onboarded: boolean;
+  /** Redo Setup asked for the whole walk, not the first run's two questions (M094). Written false once walked. */
+  redoSetup?: boolean;
   // SHELL-F-15 (2026-09-05): "this account has been through the areas step."
   // Having no categories used to stand in for "first run", and it cannot tell
   // a fresh account from one where the person deliberately removed every

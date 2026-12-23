@@ -9,11 +9,13 @@ import { CategoriesService } from "../categories/CategoriesService";
 import OnboardingFlow from "./OnboardingFlow";
 import * as notifications from "../shared/notifications";
 
-function setup() {
+// The whole walk is Redo Setup's now; a first run is a name and one question (M094). "Dave, 22 December 2026: where a pick and the current
+// app disagree, the pick wins."
+function setup(props: { full?: boolean; only?: string } = { full: true }) {
   const onFinish = vi.fn();
   render(
     <NotesProvider userId="u1">
-      <OnboardingFlow onFinish={onFinish} />
+      <OnboardingFlow {...props} onFinish={onFinish} />
     </NotesProvider>,
   );
   return onFinish;
@@ -452,5 +454,43 @@ describe("finish seeds before it marks the account onboarded", () => {
     expect(save.mock.calls.some(([patch]) => (patch as { onboarded?: boolean }).onboarded === true)).toBe(true);
     create.mockRestore();
     save.mockRestore();
+  });
+});
+
+describe("M094: name, one question, home", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it("a first run is done after the second answer, with the areas in place", async () => {
+    const save = vi.spyOn(ProfileService.prototype, "save");
+    const create = vi.spyOn(CategoriesService.prototype, "create");
+    const onFinish = setup({});
+    fireEvent.change(screen.getByPlaceholderText("Your name"), { target: { value: "Alex" } });
+    fireEvent.click(screen.getByLabelText("Send"));
+    fireEvent.click(screen.getByText("Student"));
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls.map((c) => c[0])).toContain("School");
+    expect(save.mock.calls[0]![0]).toMatchObject({ name: "Alex", template: "student", onboarded: true, areasSeeded: true });
+  });
+
+  it("a save that fails brings the last question back", async () => {
+    vi.spyOn(ProfileService.prototype, "save").mockRejectedValueOnce(new Error("network"));
+    const onFinish = setup({});
+    fireEvent.change(screen.getByPlaceholderText("Your name"), { target: { value: "Alex" } });
+    fireEvent.click(screen.getByLabelText("Send"));
+    fireEvent.click(screen.getByText("Personal"));
+    await screen.findByText("Student");
+    expect(onFinish).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Personal"));
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+  });
+
+  it("one step opened by name saves its own answer and touches nothing else on the account", async () => {
+    vi.spyOn(notifications, "requestNotificationPermission").mockResolvedValue(true);
+    const save = vi.spyOn(ProfileService.prototype, "save");
+    const create = vi.spyOn(CategoriesService.prototype, "create");
+    const onFinish = setup({ only: "time" });
+    fireEvent.click(screen.getByText("7:00 AM"));
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0]![0]).toEqual({ briefTime: "07:00" });
+    expect(create).not.toHaveBeenCalled();
   });
 });

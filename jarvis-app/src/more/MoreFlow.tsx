@@ -23,6 +23,9 @@ import BrainSettingsPage from "../settings/BrainSettingsPage";
 import EmailSignaturesPage from "../settings/EmailSignaturesPage";
 import LearningLabPage from "../settings/LearningLabPage";
 import DesignPicksPage from "../picks/DesignPicksPage";
+import CategoriesFlow from "../categories/CategoriesFlow";
+import SetupStepsPage from "../settings/SetupStepsPage";
+import TourPage from "../settings/TourPage";
 import SystemPage from "../settings/SystemPage";
 // Admin is a hidden owner-only surface; its chunk loads on first open.
 const AdminPanel = lazyWithRecovery(() => import("../admin/AdminPanel"));
@@ -73,7 +76,7 @@ export default function MoreFlow({
   const DEPTH: Record<string, number> = {
     hub: 0, settings: 0,
     appearance: 1, connections: 1, account: 1, aicontrol: 1, learned: 1, training: 1, system: 1,
-    notifsettings: 2, about: 2, advanced: 1, backup: 1, booking: 2, emailsignatures: 2, feedbackstyle: 2, brainsettings: 2, learninglab: 2, designpicks: 2,
+    notifsettings: 2, about: 2, advanced: 1, backup: 1, booking: 2, emailsignatures: 2, feedbackstyle: 2, brainsettings: 2, learninglab: 2, designpicks: 2, setupsteps: 2, categories: 3, tour: 2,
     profile: 2, terms: 3, privacy: 3, support: 3, admin: 3,
   };
   const pushCls = usePushDepth(DEPTH[route] ?? 1);
@@ -86,7 +89,10 @@ export default function MoreFlow({
   if (route === "training") return <TrainingPage onBack={home} />;
   if (route === "booking") return <BookingPage onBack={() => setRoute("connections")} />;
   if (route === "connections") return <ConnectionsPage onBack={home} also={[{ label: "Email Signatures", icon: "signature", onOpen: () => setRoute("emailsignatures") }, { label: "Booking", icon: "booking", onOpen: () => setRoute("booking") }]} />;
-  if (route === "account") return <AccountPage onBack={home} onEditProfile={() => setRoute("profile")} onSignOut={onSignOut} also={[{ label: "Notifications", icon: "bell", onOpen: () => setRoute("notifsettings") }]} />;
+  if (route === "account") return <AccountPage onBack={home} onEditProfile={() => setRoute("profile")} onSignOut={onSignOut} also={[{ label: "Notifications", icon: "bell", onOpen: () => setRoute("notifsettings") }, { label: "Setup Questions", icon: "wrench", onOpen: () => setRoute("setupsteps") }, { label: "Tour of HAiGEN", icon: "flag", onOpen: () => setRoute("tour") }]} />;
+  if (route === "setupsteps") return <SetupStepsPage onBack={() => setRoute("account")} onOpen={setRoute} />;
+  if (route === "categories") return <CategoriesFlow back="Setup Questions" onBack={() => setRoute("setupsteps")} />;
+  if (route === "tour") return <TourPage onBack={() => setRoute("account")} />;
   if (route === "notifsettings") return <NotificationsPage onBack={() => setRoute("account")} />;
   if (route === "aicontrol") return <AIControlPage onBack={home} />;
   if (route === "emailsignatures") return <EmailSignaturesPage onBack={() => setRoute("connections")} onOpenConnections={() => setRoute("connections")} />;

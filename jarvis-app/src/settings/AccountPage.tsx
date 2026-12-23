@@ -158,7 +158,7 @@ export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: 
             // SHELL-F-14 (2026-09-05): this write had no catch, so a failed
             // save reloaded the app straight back into the same screen with
             // nothing to explain why intake had not started.
-            const ok = await attemptWrite(() => svc.save({ onboarded: false }));
+            const ok = await attemptWrite(() => svc.save({ onboarded: false, redoSetup: true }));
             if (!ok) return;
             window.location.reload();
           }} />
