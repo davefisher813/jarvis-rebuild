@@ -864,7 +864,7 @@ html.ios-top .sheet-scrim > .card { max-height: min(calc(0.9 * var(--vv-h, 100dv
    inside .app-scroll's stacking layer (1), under the toast dock (2), which is what keeps a toast and its Undo above it. It lives
    in what can be seen, as a sheet does (shared/viewport.ts writes --vv-top and --vv-h): with the keyboard up for the music link
    field, Close is still in the visible band. With no keyboard the band is the whole screen, so it is top 0 and the full height. */
-.focus-screen { --safe-top: var(--top-clear); position: fixed; top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100dvh); overflow-y: auto; overscroll-behavior: contain; }
+.focus-screen { position: fixed; top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100dvh); overflow-y: auto; overscroll-behavior: contain; --safe-top: var(--top-clear); }
 /* The three bars step aside the way a sheet's scrim moves them (uniformity.css, body:has(.sheet-scrim)): hidden, not removed, so
    .app-scroll keeps its height and Today is exactly where it was when this closes. */
 body:has(.focus-screen) :is(.shell-bar, .chat-dock) { visibility: hidden; }
