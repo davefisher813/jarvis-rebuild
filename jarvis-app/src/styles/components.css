@@ -744,7 +744,7 @@ html.overlay-open { overflow: hidden; }
 /* M055: the list being checked, said over the list that stays up. No height of its own, so no row moves under a finger. */
 .refresh-line { position: relative; z-index: 1; height: 0; display: flex; justify-content: center; pointer-events: none; }
 .refresh-line > span { flex: none; height: 24px; line-height: 24px; padding: 0 var(--s-3); border-radius: var(--r-pill); background: var(--bg); color: var(--tx-3); font-size: var(--t-sub); }
-.draft-note { font-style: normal; font-variant-numeric: tabular-nums; }
+.draft-note { font-variant-numeric: tabular-nums; }
 .rec-check-open { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; font-family: var(--f); color: inherit; text-align: left; }
 /* A SHEET'S OWN LIST IS ITS SCROLLER (2026-09-16, Dave: "the modal doesn't
    scroll. Can't get out of it. Freezes the whole app").
