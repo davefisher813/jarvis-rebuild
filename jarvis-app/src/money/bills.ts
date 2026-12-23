@@ -189,3 +189,6 @@ export function paydayLine(
     sub: lineCase(`${formatMoney(p.amount)} coming in, ${formatMoney(out)} of bills out`),
   };
 }
+
+/** A pay link as an address a tap can open: "coned.com" is a site, not a page of this app. */
+export const payHref = (url: string): string => (/^https?:\/\//i.test(url) ? url : "https://" + url);

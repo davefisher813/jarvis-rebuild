@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOptionalFiles, useFileStore, useOptionalLedger, useTracker } from "../../data/NotesProvider";
 import { useAI } from "../../ai/useAI";
 import { attemptWrite } from "../../shared/guard";
+import { useDeleteAsk } from "../../shared/useDeleteAsk";
 import { showToast } from "../../shared/toast";
 import MoneyRow from "../MoneyRow";
 import { lineCase, titleCase } from "../../shared/casing";
@@ -78,7 +79,7 @@ export default function ReceiptsSection() {
   }, [fileStore, files]);
   const openFile = (f: UserFile) => {
     const url = urls[f.id];
-    if (!url) { showToast({ message: "Couldn't Open That File · Try Again in a Moment" }); return; }
+    if (!url) { showToast({ error: true, message: "Couldn't Open That File · Try Again in a Moment" }); return; }
     window.open(url, "_blank", "noopener");
   };
 
@@ -98,15 +99,15 @@ export default function ReceiptsSection() {
       if (a.kind === "new") file = a.file;
       else {
         const url = urls[a.id];
-        if (!url) { showToast({ message: "Couldn't Open That File · Try Again in a Moment" }); return null; }
+        if (!url) { showToast({ error: true, message: "Couldn't Open That File · Try Again in a Moment" }); return null; }
         const blob = await (await fetch(url)).blob();
         file = new File([blob], a.name, { type: a.mime || blob.type });
       }
       const read = await readReceiptFile(ai, file);
-      if (!read) { showToast({ message: "Couldn't Read That · Try a Clearer Photo" }); return null; }
+      if (!read) { showToast({ error: true, message: "Couldn't Read That · Try a Clearer Photo" }); return null; }
       return draftFromRead(read);
     } catch {
-      showToast({ message: "Couldn't Read That Receipt · Try Again" });
+      showToast({ error: true, message: "Couldn't Read That Receipt · Try Again" });
       return null;
     }
   };
@@ -145,7 +146,7 @@ export default function ReceiptsSection() {
         await filesSvc.update(fileId, { path: stored.path, name: stored.name, mime: stored.mime, bytes: stored.bytes });
       } catch (e) {
         await takeBack();
-        showToast({ message: e instanceof Error && e.message ? e.message : "Couldn't Upload That File" });
+        showToast({ error: true, message: e instanceof Error && e.message ? e.message : "Couldn't Upload That File" });
         return false;
       }
     }
@@ -193,6 +194,9 @@ export default function ReceiptsSection() {
     });
   };
 
+  const asking = useDeleteAsk();
+  const askRecord = (r: Receipt) => asking.ask({ name: r.data.vendor, verb: "Delete Receipt", run: () => void removeRecord(r) });
+  const askLegacy = (f: UserFile) => asking.ask({ name: f.data.name, verb: "Remove File", run: () => void removeLegacy(f) });
   const removeRecord = async (r: Receipt) => {
     if (!ledger) return;
     let snap: Receipt | null = null;
@@ -258,8 +262,8 @@ export default function ReceiptsSection() {
               return (
                 // A receipt's tap is its sheet (every action); the swipe and the menu are Delete, with its Undo.
                 <MoneyRow key={r.id} name={titleCase(r.data.vendor)} className="file-row"
-                  onDelete={() => void removeRecord(r)}
-                  menu={[{ label: "Open", onPick: openIt }, { label: "Delete", destructive: true, onPick: () => void removeRecord(r) }]}
+                  onDelete={() => askRecord(r)}
+                  menu={[{ label: "Open", onPick: openIt }, { label: "Delete", destructive: true, onPick: () => askRecord(r) }]}
                   onOpen={openIt}>
                   {/* A receipt is MONEY, so its glyph wears Money's green, the picture's or the document's glyph in the
                       type's one tone (Dave 2026-10-05, rule 13: a type icon carries its type's colour; it was blue and the
@@ -302,11 +306,11 @@ export default function ReceiptsSection() {
               return (
                 <MoneyRow key={r.id} name={r.data.name} className="file-row"
                   verb={canRead ? { label: reading === r.id ? "Reading" : "Read It", icon: <Sparkles className="ic" />, run: read } : null}
-                  onDelete={() => void removeLegacy(r)} deleteLabel="Remove"
+                  onDelete={() => askLegacy(r)} deleteLabel="Remove"
                   menu={[
                     { label: "Open", onPick: () => openFile(r) },
                     ...(canRead ? [{ label: "Read It", onPick: read }] : []),
-                    { label: "Remove", destructive: true, onPick: () => void removeLegacy(r) },
+                    { label: "Remove", destructive: true, onPick: () => askLegacy(r) },
                   ]}
                   onOpen={() => openFile(r)}>
                   {/* The type is the glyph's colour: Money's green, the one tone for a receipt's picture or document. */}
@@ -346,10 +350,11 @@ export default function ReceiptsSection() {
           attachmentUrl={attachedFile ? urls[attachedFile.id] ?? null : null}
           onSave={(c) => saveEdit(open, c)}
           onUnmatch={() => void unmatch(open)}
-          onDelete={() => void removeRecord(open)}
+          onDelete={() => askRecord(open)}
           onCancel={() => setSheet(null)}
         />
       )}
+      {asking.sheet}
     </>
   );
 }

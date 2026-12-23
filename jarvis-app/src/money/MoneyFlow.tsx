@@ -45,21 +45,13 @@ import { Calendar, FolderKanban, Clock, Check as CheckGlyph } from "../shared/ic
 import { FormSheet, Group, FieldRow, MenuRow, DeleteRow, ErrorLine } from "../shared/FormSheet";
 import { pressable } from "../shared/pressable";
 import MoneyRow, { type RowVerb } from "./MoneyRow";
+import { useDeleteAsk } from "../shared/useDeleteAsk";
 import RowActionSheet, { type RowAction } from "../shared/RowActionSheet";
 import RowCtxAction from "../shared/RowCtxAction";
 
 const CHEV = <div className="chev" />;
 const PLUS = <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>;
 const REPEAT = <RepeatGlyph />;
-// HOW MANY FIGURES THE TOTAL BALANCE CAN HAVE AT EACH SIZE (ruled.css, "THE TOTAL IS THE HEADLINE OF ITS OWN CARD"). A figure is the
-// dollar sign, a minus or a digit; the commas and the point are narrow and not counted. Measured in a browser at 390 and 360 wide,
-// in the widest fallback face the audit renders in (DejaVu Sans Bold): eight figures fit the card's column at the full headline
-// size (12vw), and a ninth does not (forced to it, "-$12,345.67" wraps its minus onto a line of its own and "$123,456.78" runs
-// 10px out of the column at 390 and 16px at 360). So nine take a smaller step (10.5vw) and ten or more keep the figure's old size,
-// which is all a seven-figure total leaves room for. SF is narrower than that face, but its margin on a phone could not be
-// measured here, and a clipped balance costs more than a smaller one: raise these only after measuring the real face on a phone.
-const HEADLINE_TOTAL_FIGURES = 8;
-const MID_TOTAL_FIGURES = 9;
 
 // THE BILL'S CHIP (ruled 2026-09-01, "Bill rows: amount right, urgency
 // chip"; built 2026-09-02 with the Notes and Money port). The same distance
@@ -455,6 +447,10 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // Delete an account with the way back (Toast + Undo, 2026-08-09: Money was the only surface where a delete just made
   // the thing vanish). The row's swipe, the menu and the sheet all land here. HMN-F-09: "Account deleted" is a claim, so
   // it waits for the write.
+  const asking = useDeleteAsk();
+  const askAccount = (id: string, data: AccountData | undefined) => asking.ask({ name: data?.name ?? "", verb: "Delete Account", run: () => void removeAccount(id, data) });
+  const askLedgerBill = (b: Bill, after?: () => void) => asking.ask({ name: b.data.vendor, verb: "Delete Bill", run: () => void deleteLedgerBill(b).then((gone) => { if (gone) after?.(); }) });
+  const askBill = (b: TaskItem, after?: () => void) => asking.ask({ name: b.data.text, verb: "Delete Bill", run: () => void deleteBill(b).then((gone) => { if (gone) after?.(); }) });
   const removeAccount = async (id: string, data: AccountData | undefined): Promise<boolean> => {
     const gone = data ? { ...data } : null;
     if (!(await attemptWrite(() => svc.remove(id)))) return false;
@@ -576,16 +572,11 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     await reload();
   };
 
-  // The same delete the bill sheet performs, reachable from the row's swipe
-  // (Dave 2026-09-20: "should be able to delete always"). Written once here
-  // and once in the sheet's onDelete rather than shared, because the sheet
-  // also has to close itself and only after the write lands (HMN-F-09); what
-  // both owe the user is identical and is the part that matters: a snapshot
-  // taken BEFORE the write, so Undo restores the bill's recurrence and
-  // amount, not just its name.
-  const deleteBill = async (b: TaskItem) => {
+  // A legacy bill's delete (its row, its menu and its sheet), with a snapshot taken BEFORE the write, so Undo restores the bill's
+  // recurrence and amount, not just its name.
+  const deleteBill = async (b: TaskItem): Promise<boolean> => {
     const gone = { ...b.data };
-    if (!(await attemptWrite(() => tasksSvc.deleteTask(b.id)))) return;
+    if (!(await attemptWrite(() => tasksSvc.deleteTask(b.id)))) return false;
     await reload();
     showToast({
       message: "Bill Deleted",
@@ -597,6 +588,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
         await reload();
       },
     });
+    return true;
   };
 
   const entries = mergedBills(ledgerBills, bills, today);
@@ -676,8 +668,9 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // there is nothing for a gesture or a word to claim), and a paid bill has nothing to mark.
   const payVerb = (run: () => void): RowVerb => ({ label: "Mark Paid", icon: <CheckGlyph className="ic" />, run });
   const dueNow = (chip: { cls: string; text: string } | null) => !!chip && (chip.cls === "u-late" || /\btoday$/i.test(chip.text));
-  const payLinkAction = (url: string | undefined): RowAction[] =>
-    url ? [{ label: "Pay", onPick: () => { window.open(/^https?:\/\//i.test(url) ? url : "https://" + url, "_blank", "noopener,noreferrer"); } }] : [];
+  // PAY OPENS THE BILL FIRST (M073 "Due dates > Bill details > Open bank", fine:89 "Review details then open bank"; Dave, 22 December 2026:
+  // "Where a pick and the current app disagree, the pick wins."). The bank's own page is one tap further, on the bill's sheet.
+  const payLinkAction = (url: string | undefined, details: () => void): RowAction[] => (url ? [{ label: "Pay", onPick: details }] : []);
 
   // A legacy bill row: a task with data.bill, exactly as it has always drawn.
   const legacyRow = (b: TaskItem) => {
@@ -704,12 +697,12 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
           <MoneyRow key={b.id} name={title}
             verb={canPay ? payVerb(pay) : null}
             complete={canPay ? { label: "Paid", run: pay } : null}
-            onDelete={() => void deleteBill(b)}
+            onDelete={() => askBill(b)}
             menu={[
               ...(canPay ? [{ label: "Mark Paid", onPick: pay }] : []),
-              ...(canPay ? payLinkAction(info.payUrl) : []),
+              ...(canPay ? payLinkAction(info.payUrl, open) : []),
               { label: "Edit", onPick: open },
-              { label: "Delete", destructive: true, onPick: () => void deleteBill(b) },
+              { label: "Delete", destructive: true, onPick: () => askBill(b) },
             ]}
             onOpen={open}>
             {info.autopay ? (
@@ -764,13 +757,13 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       <MoneyRow key={bill.id} name={title}
         verb={canPay ? payVerb(pay) : null}
         complete={canPay ? { label: "Paid", run: pay } : null}
-        onDelete={() => void deleteLedgerBill(bill)}
+        onDelete={() => askLedgerBill(bill)}
         menu={[
           ...(canPay ? [{ label: "Mark Paid", onPick: pay }] : []),
-          ...(canPay ? payLinkAction(d.payUrl) : []),
+          ...(canPay ? payLinkAction(d.payUrl, open) : []),
           ...(d.paidAt ? [{ label: "Remove Paid State", onPick: () => void removePaidState(bill) }] : []),
           { label: "Edit", onPick: () => setBillSheet({ kind: "editLedger", id: bill.id }) },
-          { label: "Delete", destructive: true, onPick: () => void deleteLedgerBill(bill) },
+          { label: "Delete", destructive: true, onPick: () => askLedgerBill(bill) },
         ]}
         onOpen={open}>
         {d.autopay ? (
@@ -825,8 +818,8 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     const open = () => setSheet({ kind: "edit", id: a.id });
     const title = titleCase(a.data.name);
     return (
-      <MoneyRow key={a.id} name={title} onDelete={() => void removeAccount(a.id, a.data)}
-        menu={[{ label: "Edit", onPick: open }, { label: "Delete", destructive: true, onPick: () => void removeAccount(a.id, a.data) }]}
+      <MoneyRow key={a.id} name={title} onDelete={() => askAccount(a.id, a.data)}
+        menu={[{ label: "Edit", onPick: open }, { label: "Delete", destructive: true, onPick: () => askAccount(a.id, a.data) }]}
         onOpen={open}>
         <RowMark kind="money" /><div className="task-title">
           <span className="task-name">{title}</span>
@@ -853,40 +846,18 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // head, as New Event and Schedule sit on Tonight's, never as a row at the foot of a card.
   const addAccountCapsule = <button className="see-all pill-action" onClick={() => setSheet({ kind: "new" })}>Add Account</button>;
 
-  // THE TOP OF MONEY (Notes and Money catalog, 2026-09-02). Which shape
-  // leads the page is the catalog's third pick; the constant is the switch.
-  //   "hero-accts": the balance card holds its accounts (recommended)
-  //   "bills-lead": bills first, the balance as one line under the title
-  //   "before":     the old order on the ruled cards, accounts last
   // THE TRACKER (PASSOFF 2026-09-19). Its own screen rather than a section
   // in this scroll: it is four tabs over a month of transactions, which is a
   // place you go rather than something you glance at on the way past. This
   // page keeps every section it already had.
   const [tracker, setTracker] = useState(false);
-  const MONEY_TOP = "hero-accts" as "hero-accts" | "bills-lead" | "before";
-  // Self-reported and it says so, then the day it was entered, as a date
-  // (§AM F5), with the dot between them drawn by .facts rather than baked
-  // into the words (F3).
-  // THE COUNT IS NOT SAID AGAIN (2026-10-05, the perfect bar). "4" sat on the head, "4 Accounts" sat on this card and the
-  // four rows sat under it: one number, three times. The head keeps the count every section head wears; the card says
-  // what the total IS and when it was entered, and the rows are their own count. It is a wrapping .conn-meta of facts,
-  // not a .facts row: one line on a hero card, not a list row, so at type scale 1.4 it takes a second line rather than
-  // cutting both ends, and the CSS still draws the dots.
+  // Self-reported and it says so, then the day it was entered, as a date (§AM F5). One wrapping line of facts, the dot drawn by the CSS.
   const balanceFacts = (
-    <div className="money-hero-label conn-meta">
+    <div className="pad-x"><div className="conn-meta">
       <span className="fact">As You Last Entered It</span>
       {balanceAsOf && <span className="fact date">{monthDay(balanceAsOf)}</span>}
-    </div>
+    </div></div>
   );
-
-  // THE TOTAL'S SIZE (issue #108 S2, Dave 2026-10-13: "raise the Total Balance figure to headline size inside the same card").
-  // ruled.css draws it at 12vw, which keeps a total of up to eight figures inside the card's column. A longer one would run out of
-  // the card at that size, so it is tagged: nine figures ("$123,456.78", "-$12,345.67") take the mid step, ten or more
-  // ("$1,234,567.89") keep the figure's old size. The headline size never runs a total out of the card.
-  const totalText = formatMoney(totalBalance(accounts), { cents: acctCents });
-  const totalFigures = totalText.replace(/[.,]/g, "").length;
-  const totalSize = totalFigures > MID_TOTAL_FIGURES ? " money-hero-total-long"
-    : totalFigures > HEADLINE_TOTAL_FIGURES ? " money-hero-total-mid" : "";
 
   const receiptsSection = <ReceiptsSection />;
 
@@ -926,7 +897,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       <section className="core-hero">
         <div className="core-micro">Your Money</div>
         <h1 className="core-title">Money</h1>
-        <p className="core-lead money-intro">{accounts.length > 0 && <>Your account balance is <strong>{formatMoney(totalBalance(accounts))}</strong>. </>}{moneyLead(brief)}</p>
+        <p className="core-lead money-intro">{accounts.length > 0 && <>Your account balance is <strong>{formatMoney(totalBalance(accounts), { cents: acctCents })}</strong>. </>}{moneyLead(brief)}</p>
       </section>
       {brief.length > 0 && (
         <section className="core-sect">
@@ -1013,34 +984,11 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
             </>
           )}
 
-          {/* THE BALANCE AND ITS PARTS, ONE CARD (the recommended shape): the
-              total big, then the accounts it is made of as rows under it. */}
-          {MONEY_TOP === "hero-accts" && (
-            <div className="sh2 sh2-quiet"><span className="t">Accounts</span>{accounts.length > 0 && <span className="n">{accounts.length}</span>}{addAccountCapsule}</div>
-          )}
-          {MONEY_TOP === "hero-accts" && accounts.length > 0 && (
-            <div className="pad-x"><div className="card list-card-ruled money-hero-card">
-              <div className="money-hero">
-                <div className="money-hero-label">Total Balance</div>
-                <div className={"money-hero-total" + totalSize}>{totalText}</div>
-                {/* Self-reported and it says so: the app has no live feed.
-                    The accounts are the rows right under it, so it does not
-                    count them as well. */}
-                {balanceFacts}
-              </div>
-              {accounts.map(accountRow)}
-            </div></div>
-          )}
-          {MONEY_TOP === "bills-lead" && accounts.length > 0 && (
-            <div className="money-line"><b>{formatMoney(totalBalance(accounts))}</b> across {accounts.length} {accounts.length === 1 ? "account" : "accounts"}, as you last entered it{balanceAsOf && <> <span className="fact date">{monthDay(balanceAsOf)}</span></>}</div>
-          )}
-          {MONEY_TOP === "before" && accounts.length > 0 && (
-            <div className="pad-x"><div className="card list-card-ruled money-hero">
-              <div className="money-hero-label">Total Balance</div>
-              <div className="money-hero-total">{formatMoney(totalBalance(accounts))}</div>
-              {balanceFacts}
-            </div></div>
-          )}
+          {/* THE TOTAL IS SAID ONCE, IN THE OPENING SENTENCE (total C, "17px opening with a bold amount"; Dave, 22 December 2026: "Where a
+              pick and the current app disagree, the pick wins."), so the accounts are their rows and the day they were entered. */}
+          <div className="sh2 sh2-quiet"><span className="t">Accounts</span>{accounts.length > 0 && <span className="n">{accounts.length}</span>}{addAccountCapsule}</div>
+          {accounts.length > 0 && balanceFacts}
+          {accounts.length > 0 && <div className="pad-x"><div className="card list-card-ruled money-hero-card">{accounts.map(accountRow)}</div></div>}
 
           {trackerRow}
 
@@ -1168,18 +1116,12 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
 
           {receiptsSection}
 
-          {MONEY_TOP !== "hero-accts" && (
-            <>
-              <div className="sh2 sh2-quiet"><span className="t">Accounts</span><span className="n">{accounts.length}</span>{addAccountCapsule}</div>
-              {accounts.length > 0 && <div className="pad-x"><div className="card list-card-ruled">{accounts.map(accountRow)}</div></div>}
-            </>
-          )}
           <div className="screen-foot" />
         </>
       )}
       {sheet.kind !== "closed" && (
         <AccountSheet mode={sheet.kind === "new" ? "new" : "edit"} initial={editing?.data} onSave={save}
-          onDelete={sheet.kind === "edit" ? () => void removeAccount(sheet.id, editing?.data) : undefined}
+          onDelete={sheet.kind === "edit" ? () => askAccount(sheet.id, editing?.data) : undefined}
           onCancel={() => setSheet({ kind: "closed" })} />
       )}
       {envSheet && (
@@ -1232,28 +1174,9 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
           onSave={saveBill}
           onMarkPaid={billSheet.kind === "edit" && editingBill && !editingBill.data.bill?.autopay && billSubline(editingBill, today).state !== "paid"
             ? () => { setBillSheet({ kind: "closed" }); void markPaid(editingBill); } : undefined}
-          onDelete={billSheet.kind === "editLedger" ? async () => {
-            // A ledger bill's Delete takes the sheet with it only once the
-            // delete has landed, and Undo is restoreBill.
-            if (editingLedger && (await deleteLedgerBill(editingLedger))) setBillSheet({ kind: "closed" });
-          } : billSheet.kind === "edit" ? async () => {
-            const gone = editingBill ? { ...editingBill.data } : null;
-            const id = billSheet.id;
-            // HMN-F-09: the sheet used to close before the write, so a failed
-            // delete took the bill sheet away and left the bill. It closes
-            // after, and only when the delete actually happened.
-            if (!(await attemptWrite(() => tasksSvc.deleteTask(id)))) return;
-            setBillSheet({ kind: "closed" });
-            await reload();
-            showToast({
-              message: "Bill Deleted",
-              actionLabel: "Undo",
-              onAction: async () => {
-                if (gone) await attemptWrite(() => tasksSvc.recreateFrom(gone));
-                await reload();
-              },
-            });
-          } : undefined}
+          // The sheet goes with the bill only once the delete has landed.
+          onDelete={editingLedger ? () => askLedgerBill(editingLedger, () => setBillSheet({ kind: "closed" }))
+            : editingBill ? () => askBill(editingBill, () => setBillSheet({ kind: "closed" })) : undefined}
           onCancel={() => setBillSheet({ kind: "closed" })} />
       )}
       {detailBill && (
@@ -1262,9 +1185,10 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
           onEdit={() => setBillSheet({ kind: "editLedger", id: detailBill.id })}
           onMarkPaid={() => ledgerPay.request(detailBill)}
           onRemovePaid={() => void removePaidState(detailBill)}
-          onDelete={() => void deleteLedgerBill(detailBill)} />
+          onDelete={() => askLedgerBill(detailBill)} />
       )}
       {ledgerPay.sheet}
+      {asking.sheet}
       {paydayOpen && (
         <PaydaySheet initial={payday}
           onSave={async (p) => {

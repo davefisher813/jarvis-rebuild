@@ -3,6 +3,7 @@ import { useSwipe } from "../shared/useSwipe";
 import { useRowMenu } from "../shared/useRowMenu";
 import type { RowAction } from "../shared/RowActionSheet";
 import { rowDoor } from "../shared/rowDoor";
+import RowMenuButton from "../shared/RowMenuButton";
 import { Check, Trash2 } from "../shared/icons";
 
 // THE ONE SWIPEABLE ROW OF MONEY (Dave 2026-10-05, locked; docs/jarvis-unified/ROW-ACTIONS-SPEC.md). Money's bills,
@@ -12,7 +13,7 @@ import { Check, Trash2 } from "../shared/icons";
 //   tap          the row's door (its sheet holds every action)
 //   swipe left   the row's ONE quickest verb (`verb`), then a quieter second (`verb2`), then Delete, from the edge
 //   swipe right  Complete (`complete`): fires the action and snaps back; absent for a row with nothing to complete
-//   long press   the context menu (`menu`), every action again, never the only way to anything essential
+//   long press   the context menu (`menu`), every action again; the row's menu button opens the same one (M024)
 //   the check    stays on the row as a child (state, not a command)
 //
 // No pill sits on the row. This is the second swipe surface of the app that composes the shared controller: the
@@ -94,6 +95,9 @@ export default function MoneyRow({
         onClick={(e) => { if (open) { swipe.closeThen(); return; } door.onClick(e); }}
       >
         {children}
+        {/* THE SWIPES ARE SHORTCUTS AND THE MENU IS IN SIGHT (M024 "Label and overflow menu", fine:34 "Optional shortcuts with visible menu"; Dave,
+            22 December 2026: "Where a pick and the current app disagree, the pick wins."). The same menu a long press opens. */}
+        {menu.length > 0 && <RowMenuButton what={name} onMenu={rowMenu.open} />}
       </div>
       {sheet}
     </div>

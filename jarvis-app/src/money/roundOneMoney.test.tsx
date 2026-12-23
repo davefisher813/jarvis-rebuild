@@ -52,18 +52,18 @@ function SeededAccounts() {
 describe("the Accounts card says each thing once", () => {
   it("the hero card does not count the accounts again: the head says 4, the rows are the four", async () => {
     render(<NotesProvider userId="r1-count"><SeededAccounts /></NotesProvider>);
-    await screen.findByText("Total Balance");
+    await screen.findByText("As You Last Entered It");
     const card = document.querySelector(".money-hero-card") as HTMLElement;
     expect(card.textContent).not.toMatch(/\b4 Accounts\b/);
-    expect(card.querySelectorAll(".money-hero .fact")).toHaveLength(1);
-    expect(card.querySelector(".money-hero .fact")).toHaveTextContent("As You Last Entered It");
+    // Total C ("Dave, 22 December 2026: where a pick and the current app disagree, the pick wins."): the total left the card for the opening sentence.
+    expect(card.querySelector(".money-hero, .money-hero-total")).toBeNull();
     // The head keeps the count every section head wears.
     expect(document.querySelector(".sh2 .n")).toHaveTextContent("4");
   });
 
   it("a row whose kind only restates its name shows no second line; a kind that adds something stays", async () => {
     render(<NotesProvider userId="r1-kind"><SeededAccounts /></NotesProvider>);
-    await screen.findByText("Total Balance");
+    await screen.findByText("As You Last Entered It");
     const row = (name: string) => screen.getByText(name, { selector: ".task-name" }).closest(".task-row") as HTMLElement;
     // "Savings" under "Savings" and "Credit" under "Credit Card" said the title again.
     expect(row("Savings").querySelector(".r-k")).toBeNull();

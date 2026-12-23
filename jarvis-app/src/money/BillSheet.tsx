@@ -4,7 +4,7 @@ import type { Recurrence, BillInfo } from "../notes/types";
 import { FormSheet, Group, FieldRow, TextRow, MenuRow, SwitchRow, DeleteRow, ErrorLine, Note, Row } from "../shared/FormSheet";
 import { Calendar, Link2 } from "../shared/icons";
 import { DollarGlyph, RepeatGlyph, WalletGlyph } from "../shared/glyphs";
-import { monthDay } from "./bills";
+import { monthDay, payHref } from "./bills";
 import { parseCents } from "./ledger/cents";
 import { cleanCurrency } from "./ledger/validate";
 import { DEFAULT_CURRENCY } from "./ledger/types";
@@ -151,7 +151,11 @@ export default function BillSheet({ mode, initial, paidOn, ledger = false, onSav
         </Group>
       )}
       {mode === "edit" && onMarkPaid && (
-        <Group className="xs-actions"><Row onClick={onMarkPaid} chev label="Mark Paid" /></Group>
+        <Group className="xs-actions">
+          <Row onClick={onMarkPaid} chev label="Mark Paid" />
+          {/* The bank's page, one tap past the bill's details (M073, fine:89). */}
+          {!ledger && initial?.bill.payUrl && <a className="row xs-row bill-pay" href={payHref(initial.bill.payUrl)} target="_blank" rel="noopener noreferrer">Open Pay Link</a>}
+        </Group>
       )}
       {mode === "edit" && onDelete && (
         <Group className="xs-actions"><DeleteRow label="Delete Bill" onClick={onDelete} /></Group>

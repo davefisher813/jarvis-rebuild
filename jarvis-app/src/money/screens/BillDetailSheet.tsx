@@ -8,7 +8,7 @@ import { Calendar, Link2 } from "../../shared/icons";
 import { DollarGlyph, RepeatGlyph, WalletGlyph, CheckCircleGlyph } from "../../shared/glyphs";
 import { useOptionalLedger } from "../../data/NotesProvider";
 import { lineCase, titleCase } from "../../shared/casing";
-import { monthDay } from "../bills";
+import { monthDay, payHref } from "../bills";
 import { billAmount, evidenceLine, historyLines, ledgerChip, ledgerStatusWord } from "../billView";
 import { isPaid } from "../ledger/status";
 import { ENTITY_MONEY_BILL, type Bill } from "../ledger/types";
@@ -97,7 +97,7 @@ export default function BillDetailSheet({ bill, today, onClose, onEdit, onMarkPa
         {d.notes && <Row label="Notes"><span className="bill-val bill-notes">{d.notes}</span></Row>}
         {d.payUrl && !paid && (
           <Row tone="indigo" glyph={<Link2 className="ic" />} label="Pay Link">
-            <a className="bill-pay bill-val" href={d.payUrl} target="_blank" rel="noopener noreferrer">Pay</a>
+            <a className="bill-pay bill-val" href={payHref(d.payUrl)} target="_blank" rel="noopener noreferrer">Pay</a>
           </Row>
         )}
       </Group>

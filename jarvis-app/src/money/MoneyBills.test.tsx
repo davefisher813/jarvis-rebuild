@@ -347,6 +347,10 @@ describe("the bill's page", () => {
     fireEvent.click(await screen.findByText("Water"));
     const before = (await ledgerRef!.listBills())[0]!;
     fireEvent.click(await screen.findByText("Delete Bill"));
+    // M050 ("Dave, 22 December 2026: where a pick and the current app disagree, the pick wins."): it asks first, by name, and nothing has gone yet.
+    expect(await screen.findByText("Delete “Water”")).toBeInTheDocument();
+    expect(await ledgerRef!.listBills()).toHaveLength(1);
+    fireEvent.click(document.querySelector(".action-sheet .destructive")!);
     await waitFor(() => expect(seen).toContain("Bill Deleted"));
     expect(await ledgerRef!.listBills()).toEqual([]);
     await waitFor(() => expect(screen.queryByText("Water")).toBeNull());
@@ -364,6 +368,7 @@ describe("the bill's page", () => {
     mount("mb-swipe-del", async (l) => { await add(l, { vendor: "Water", amount: 40 }); });
     await screen.findByText("Water");
     fireEvent.click(screen.getByLabelText("Delete Water"));
+    fireEvent.click(document.querySelector(".action-sheet .destructive")!); // M050: the one confirm
     await waitFor(() => expect(screen.queryByText("Water")).toBeNull());
     undo!();
     await screen.findByText("Water");
@@ -552,6 +557,8 @@ describe("legacy bill tasks keep working exactly as before", () => {
     mount("mb-legacy-del", async (_l, t) => { await legacyBill(t, "Rent", { due: day(4), bill: { amount: 1850, autopay: true } }); });
     await screen.findByText("Rent");
     fireEvent.click(screen.getByLabelText("Delete Rent"));
+    // M050: it asks first (Dave, 22 December 2026).
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Bill" }));
     await waitFor(() => expect(screen.queryByText("Rent")).toBeNull());
     undo!();
     await screen.findByText("Rent");

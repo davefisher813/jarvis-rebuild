@@ -43,7 +43,7 @@ export default function ReceiptDetailSheet({ receipt, linked, categories, attach
     void onSave({ vendor, amount, transactionDate: date, category }).then((ok) => { if (!ok) setSaving(false); }, () => setSaving(false));
   };
   const open = () => {
-    if (!attachmentUrl) { showToast({ message: "Couldn't Open That File · Try Again in a Moment" }); return; }
+    if (!attachmentUrl) { showToast({ error: true, message: "Couldn't Open That File · Try Again in a Moment" }); return; }
     window.open(attachmentUrl, "_blank", "noopener");
   };
   // A category the record already has stays pickable even if no other record uses it.

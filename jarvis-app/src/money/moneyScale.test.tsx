@@ -42,35 +42,11 @@ function rule(css: string, selector: string): string | null {
 }
 const propsOf = (body: string) => body.split(";").map((d) => d.trim()).filter(Boolean).map((d) => d.split(":")[0]!.trim());
 
-const FIGURE = ".ruled .money-hero-card .money-hero-total";
-const FIGURE_MID = ".ruled .money-hero-card .money-hero-total.money-hero-total-mid";
-const FIGURE_LONG = ".ruled .money-hero-card .money-hero-total.money-hero-total-long";
 const BALANCE = ".ruled .money-hero-card .task-row .money-amt";
 
-describe("S2: the Total Balance is the headline of its own card, and only its size moves", () => {
-  it("the figure is 12vw, capped at the display token, never under its old 34, and the rule writes nothing but the size", () => {
-    const body = rule(RULED, FIGURE);
-    expect(body, "a headline rule scoped to the hero card").not.toBeNull();
-    expect(body).toMatch(/^font-size: max\(calc\(34px \* var\(--type-scale\)\), min\(var\(--t-display\), 12vw\)\);?$/);
-    // No family, weight, tracking, colour or numeral width here: the face, the weight, the -0.02em tracking and the tabular
-    // figures are the base rule's and the design system's lists, so no letterform moves.
-    expect(propsOf(body!)).toEqual(["font-size"]);
-  });
-
-  it("nine figures take 10.5vw, on the same cap and floor, and that rule writes nothing but the size", () => {
-    const body = rule(RULED, FIGURE_MID);
-    expect(body, "the mid step has its rule").not.toBeNull();
-    expect(body).toMatch(/^font-size: max\(calc\(34px \* var\(--type-scale\)\), min\(var\(--t-display\), 10\.5vw\)\);?$/);
-    expect(propsOf(body!)).toEqual(["font-size"]);
-  });
-
-  it("ten or more figures keep the old size, and that rule writes nothing but the size", () => {
-    const body = rule(RULED, FIGURE_LONG);
-    expect(body, "the long tier has its rule").not.toBeNull();
-    expect(body).toMatch(/^font-size: calc\(34px \* var\(--type-scale\)\);?$/);
-    expect(propsOf(body!)).toEqual(["font-size"]);
-  });
-
+// AMENDED ("Dave, 22 December 2026: where a pick and the current app disagree, the pick wins." total C): the total is said once, bold, in Money's opening
+// sentence, so the headline figure and its three sizes left the card. What S2 did to the account balances stands.
+describe("S2: the account balances sit one step up the ramp", () => {
   it("the account balances go one step up the ramp (15 to 17, --t-h3), scoped to the hero card, writing nothing but the size", () => {
     const body = rule(RULED, BALANCE);
     expect(body, "a balance rule scoped to the hero card").not.toBeNull();
@@ -123,42 +99,7 @@ type Acct = [name: string, balance: number, kind: AccountKind];
 const seedAccounts = (accts: Acct[]) => async ({ money }: Svc) => {
   for (const [name, balance, kind] of accts) await money.create({ name, balance, kind });
 };
-const totalFigure = () => document.querySelector(".money-hero-card .money-hero-total") as HTMLElement;
-
-// A figure is the dollar sign, a minus or a digit; the commas and the point are narrow and not counted. Eight fit at the full
-// headline size (12vw) in the widest face the audit renders in; a ninth does not, so nine take the mid step (10.5vw) and ten or
-// more keep the figure's old size.
-type Tier = "headline" | "mid" | "old";
-const TOTALS: { name: string; accts: Acct[]; text: string; tier: Tier }[] = [
-  { name: "seven figures", text: "$1,284.56", tier: "headline",
-    accts: [["Checking", 1904.31, "cash"], ["Savings", 5200, "savings"], ["Credit Card", 5819.75, "credit"]] },
-  { name: "eight figures", text: "$54,330.45", tier: "headline",
-    accts: [["Brokerage", 32540.75, "investment"], ["Checking", 4800, "cash"], ["Savings", 18230, "savings"], ["Credit Card", 1240.3, "credit"]] },
-  { name: "eight figures, negative (the minus is one)", text: MINUS + "$1,234.56", tier: "headline",
-    accts: [["Checking", 1000, "cash"], ["Credit Card", 2234.56, "credit"]] },
-  { name: "eight figures, whole dollars", text: "$1,234,567", tier: "headline",
-    accts: [["Brokerage", 1200000, "investment"], ["Checking", 34567, "cash"]] },
-  { name: "nine figures", text: "$123,456.78", tier: "mid",
-    accts: [["Brokerage", 100000, "investment"], ["Savings", 25000, "savings"], ["Credit Card", 1543.22, "credit"]] },
-  { name: "nine figures, negative", text: MINUS + "$12,345.67", tier: "mid",
-    accts: [["Brokerage", 4500, "investment"], ["Checking", 1154.33, "cash"], ["Credit Card", 18000, "credit"]] },
-  { name: "ten figures", text: "$1,234,567.89", tier: "old",
-    accts: [["Brokerage", 1200000, "investment"], ["Checking", 24567.89, "cash"], ["Savings", 12000, "savings"], ["Credit Card", 2000, "credit"]] },
-  { name: "ten figures, negative", text: MINUS + "$123,456.78", tier: "old",
-    accts: [["Brokerage", 10000, "investment"], ["Checking", 1000, "cash"], ["Credit Card", 134456.78, "credit"]] },
-];
-
-describe("S2: a total that would run out of the card takes a smaller step", () => {
-  it.each(TOTALS)("$name is drawn at the $tier size", async ({ name, accts, text, tier }) => {
-    mount("s2-tier-" + name.replace(/\W+/g, "-"), seedAccounts(accts));
-    await screen.findByText("Total Balance");
-    expect(totalFigure().textContent).toBe(text);
-    expect(totalFigure().classList.contains("money-hero-total-mid"), "mid step").toBe(tier === "mid");
-    expect(totalFigure().classList.contains("money-hero-total-long"), "old size").toBe(tier === "old");
-  });
-});
-
-describe("S2: the new rules reach the Total Balance and the account balances, and nothing else on the page", () => {
+describe("the balance rule reaches the account balances, and nothing else on the page", () => {
   const day = (n: number) => addDays(todayISO(), n);
   const seedPage = async (svc: Svc) => {
     await seedAccounts([["Brokerage", 32540.75, "investment"], ["Checking", 4800, "cash"], ["Savings", 18230, "savings"], ["Credit Card", 1240.3, "credit"]])(svc);
@@ -168,23 +109,17 @@ describe("S2: the new rules reach the Total Balance and the account balances, an
     if (!r.ok) throw new Error(r.errors.join());
   };
 
-  it("the figure rule reaches the Total Balance only: Yours Until is a .money-hero-total outside the card and keeps its size", async () => {
-    mount("s2-reach-figure", seedPage);
-    await screen.findByText("Total Balance");
-    const figures = [...document.querySelectorAll<HTMLElement>(".money-hero-total")];
-    expect(figures.length, "Yours Until and the Total Balance both draw a .money-hero-total").toBe(2);
-    const reachedFigures = document.querySelectorAll(FIGURE);
-    expect(reachedFigures).toHaveLength(1);
-    expect(reachedFigures[0]).toBe(totalFigure());
-    const yours = figures.find((f) => f !== totalFigure())!;
-    expect(yours.closest(".money-hero-card")).toBeNull();
-    expect(yours.classList.contains("money-hero-total-mid")).toBe(false);
-    expect(yours.classList.contains("money-hero-total-long")).toBe(false);
+  it("total C: the opening sentence carries the total, bold and once, and no card repeats it", async () => {
+    mount("s2-total-c", seedPage);
+    await screen.findByText("As You Last Entered It");
+    expect(document.querySelector(".core-lead strong")).toHaveTextContent("$54,330.45");
+    expect(screen.getAllByText("$54,330.45")).toHaveLength(1);
+    expect(document.querySelectorAll(".money-hero-card .money-hero-total")).toHaveLength(0);
   });
 
   it("the balance rule reaches the four account balances, in their order, and not a bill, a set-aside or the paid line", async () => {
     mount("s2-reach-balance", seedPage);
-    await screen.findByText("Total Balance");
+    await screen.findByText("As You Last Entered It");
     await screen.findByText("Rent", { selector: ".task-name" });
     const reached = [...document.querySelectorAll(BALANCE)].map((e) => e.textContent);
     expect(reached).toEqual(["$32,540.75", "$4,800.00", MINUS + "$1,240.30", "$18,230.00"]);
@@ -195,15 +130,16 @@ describe("S2: the new rules reach the Total Balance and the account balances, an
     }
   });
 
-  it("the account rows keep their order and each balance is the last thing in its row, which is what right-aligns it", async () => {
+  it("the account rows keep their order and each balance is the last thing before the row's menu, which is what right-aligns it", async () => {
     mount("s2-rows", seedPage);
-    await screen.findByText("Total Balance");
+    await screen.findByText("As You Last Entered It");
     const rows = [...document.querySelectorAll<HTMLElement>(".money-hero-card .task-row")];
     expect(rows.map((r) => r.querySelector(".task-name")?.textContent)).toEqual(["Brokerage", "Checking", "Credit Card", "Savings"]);
     for (const r of rows) {
       const amt = r.querySelector(":scope > .money-amt");
       expect(amt, r.textContent ?? "").not.toBeNull();
-      expect(r.lastElementChild).toBe(amt);
+      expect(amt!.nextElementSibling).toHaveClass("row-menu-btn");
+      expect(r.lastElementChild).toBe(amt!.nextElementSibling);
     }
   });
 });
