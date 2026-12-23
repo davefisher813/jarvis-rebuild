@@ -24,6 +24,11 @@ describe("booking settings", () => {
     s.write("jarvis.booking.settings.v1", JSON.stringify({ days: [1, 9, 1], durationMin: 20, who: "aliens", visibility: "loud" }));
     expect(readBookingSettings(s)).toEqual({ ...DEFAULT_BOOKING_SETTINGS, days: [1] });
   });
+  it("keeps a gap it offers and reads any other as none (fine:80)", () => {
+    const s = mem();
+    s.write("jarvis.booking.settings.v1", JSON.stringify({ bufferBeforeMin: 10, bufferAfterMin: 17 }));
+    expect(readBookingSettings(s)).toMatchObject({ bufferBeforeMin: 10, bufferAfterMin: 0 });
+  });
   it("reads the defaults off broken storage", () => {
     const s = mem();
     s.write("jarvis.booking.settings.v1", "{nope");

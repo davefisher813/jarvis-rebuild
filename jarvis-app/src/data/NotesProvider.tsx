@@ -32,6 +32,7 @@ import { wireOfflineSync } from "./offlineSync";
 import { wireResumeRefresh } from "./resumeRefresh";
 import { wireRealtime } from "./realtimeSync";
 import { SettingsService } from "./SettingsService";
+import { withTrash, type TrashService } from "./trash";
 import { emit } from "../events";
 
 // One store per session, shared by Notes, Tasks, and Schedule, so cross-feature
@@ -94,6 +95,7 @@ const StoreContext = createContext<Store | null>(null);
 // item. Null in a harness with no provider, same shape as every other
 // optional service here.
 const SettingsContext = createContext<SettingsService | null>(null);
+const TrashContext = createContext<TrashService | null>(null);
 
 export function NotesProvider({
   userId,
@@ -110,10 +112,12 @@ export function NotesProvider({
   store?: Store;
   children: ReactNode;
 }) {
-  const { store, notes, tasks, schedule, categories, profile, people, brainDocs, areas, goals, projects, money, tracker, ledger, backup, routine, gym, metrics, health, rules, chat, decisions, brainMemory, strands, seal, files, fileStore } = useMemo(() => {
+  const { store, trash, notes, tasks, schedule, categories, profile, people, brainDocs, areas, goals, projects, money, tracker, ledger, backup, routine, gym, metrics, health, rules, chat, decisions, brainMemory, strands, seal, files, fileStore } = useMemo(() => {
     const store = givenStore ?? makeStore(accessToken, userId);
     return {
       store,
+      // Before any service holds the store: what they delete leaves a copy (M050).
+      trash: withTrash(store, accessToken ? supabase : null, userId),
       files: new FilesService(store, userId, (e) => emit(e)),
       // The bytes: Supabase Storage when signed in, the demo's shelf otherwise.
       fileStore: supabase && accessToken ? new SupabaseFileStore(supabase, userId) : new MemoryFileStore(userId),
@@ -167,6 +171,7 @@ export function NotesProvider({
     <TokenContext.Provider value={accessToken}>
     <StoreContext.Provider value={store}>
     <SettingsContext.Provider value={settings}>
+    <TrashContext.Provider value={trash}>
     <NotesContext.Provider value={notes}>
       <TasksContext.Provider value={tasks}>
         <ScheduleContext.Provider value={schedule}>
@@ -214,6 +219,7 @@ export function NotesProvider({
         </ScheduleContext.Provider>
       </TasksContext.Provider>
     </NotesContext.Provider>
+    </TrashContext.Provider>
     </SettingsContext.Provider>
     </StoreContext.Provider>
     </TokenContext.Provider>
@@ -455,6 +461,12 @@ export function useUserId(): string | null {
 // throwing.
 export function useStore(): Store | null {
   return useContext(StoreContext);
+}
+
+export function useTrash(): TrashService {
+  const s = useContext(TrashContext);
+  if (!s) throw new Error("useTrash must be used inside NotesProvider");
+  return s;
 }
 
 export function useSettings(): SettingsService | null {

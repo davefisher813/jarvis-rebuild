@@ -70,4 +70,12 @@ describe("PUT /api/booking-link", () => {
     expect(wrote("booking_links")).toMatchObject({ visibility: "link_only" });
     expect(wrote("booking_permissions")).toMatchObject({ mode: "open_link" });
   });
+
+  it("writes the gap round a meeting on the service, and leaves it alone when an older build does not name one (fine:80)", async () => {
+    await put({ bufferBeforeMin: 10, bufferAfterMin: 15 });
+    expect(wrote("bookable_types")).toMatchObject({ buffer_before_min: 10, buffer_after_min: 15 });
+    calls.length = 0;
+    await put({ bufferBeforeMin: undefined, bufferAfterMin: undefined });
+    expect(wrote("bookable_types")).not.toHaveProperty("buffer_before_min");
+  });
 });
