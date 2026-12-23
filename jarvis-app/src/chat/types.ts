@@ -32,7 +32,7 @@ export interface ChatProvenance {
 export interface AnswerCard {
   title: string;
   door: { kind: string; id: string; label: string };
-  rows: { kind: string; id: string; label: string; time?: string; area?: string; sub?: string }[];
+  rows: { kind: string; id: string; label: string; when?: string; area?: string; sub?: string }[];
 }
 
 export interface HoldExpect {
@@ -51,6 +51,8 @@ export interface ChatMessageData {
   text: string;
   reads?: string[];
   ts: string; // ISO
+  /** The bare record of a change whose chat was deleted (R1). It is never drawn in a conversation. */
+  receipt?: true;
   /** The separate chat this belongs to (F6). Absent: the main conversation. */
   chat?: string;
   provenance?: ChatProvenance;

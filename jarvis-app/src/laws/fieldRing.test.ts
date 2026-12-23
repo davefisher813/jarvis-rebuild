@@ -17,7 +17,7 @@ const PLACED: Record<string, string> = {
   ".quietHome .compose textarea": "frame: .quietHome .compose (the talk bar's pill)",
   ".search-bar input": "frame: .search-bar",
   ".hdr-search-in": "frame: .hdr-search (Life header search)",
-  ".voice-field": "frame: .voice-bar (the voice bar's pill; its words are a button)",
+  ".side-search input": "frame: .side-search (the sidebar's search; the talk bar went 2026-12-22)",
   ".xs .xs-input": "row: .row holding an .xs-input",
   ".sheet-form .xs-input": "row: .row holding an .xs-input",
   ".email-compose .xs-input": "row: .row holding an .xs-input",
@@ -48,11 +48,11 @@ describe("LAW: the focus ring traces the field's own shape (Dave, 2026-12-19)", 
 
   it("the rule puts the ring on the frames and the rows, and takes it off the input inside", () => {
     const css = readFileSync(join(SRC, "styles/jarvis-design-system.css"), "utf8");
-    const frames = css.match(/:is\(([^)]*)\):has\(:is\(input, textarea, select\):focus, \.voice-field:focus-visible\) \{/);
+    const frames = css.match(/:is\(([^)]*)\):has\(:is\(input, textarea, select\):focus\) \{/);
     expect(frames, "the frame rule").toBeTruthy();
-    for (const f of [".search-bar", ".quietHome .compose", ".hdr-search", ".voice-bar", ".se-field"]) expect(frames![1]).toContain(f);
+    for (const f of [".search-bar", ".quietHome .compose", ".hdr-search", ".side-search", ".se-field"]) expect(frames![1]).toContain(f);
     expect(css).toMatch(/\.row:has\(:is\(\.xs-input, \.xs-pick-in, \.set-field:not\(\.set-field-well\):not\(\.input\)\):focus\) \{\s*outline: 2px solid var\(--focus-ring\) !important;\s*outline-offset: -2px !important;/);
     expect(css).toMatch(/\.card > \.row:first-child:has\([^{]*\{ border-top-left-radius: var\(--r-card\); border-top-right-radius: var\(--r-card\); \}/);
-    expect(css).toMatch(/html :is\([^)]*\) :is\(input, textarea, select, \.voice-field\):focus,\s*html \.row [^{]*:focus \{\s*outline: none !important;/);
+    expect(css).toMatch(/html :is\([^)]*\) :is\(input, textarea, select\):focus,\s*html \.row [^{]*:focus \{\s*outline: none !important;/);
   });
 });

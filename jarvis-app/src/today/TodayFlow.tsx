@@ -4461,18 +4461,19 @@ export default function TodayFlow({
         return d && liveNow && liveGym?.doorEventId === e.id ? { ...d, onResume: () => onRestoreSpot?.("gym", gymCatId ?? "") } : d;
   };
   const moneyTiming = timing(ledgerBills,taskItems,today);
+  // Today's one next action, in the words of the message: the first of what is due, in Needs You's own order.
+  const first = todaysTasks(taskItems,today,emailAsNormal).find((t) => !t.data.done && !t.data.bill);
   const lifeBrief = briefLife(goalList, projList, taskItems, samples, Date.now());
   return (
     <>
     <RowChipWordsContext.Provider value={rowChipWords}>
-    {home ? <QuietHome key={userId} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
+    {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => onOpenTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
       needs={limit=><Needs owner={userId} limit={limit} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={onOpenTask} hub={()=>home.visit("aihub")} more={home.full}/>}
       briefing={<>
         {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}><KindGlyph kind="money" /><span className="hg-line-words">{moneyTiming.title} · {moneyTiming.sub}</span></button>}
         <Group title="Goals" kind="goal" rows={lifeBrief.goals} open={onGoBigger ? id=>onGoBigger(id) : undefined}/>
         <Group title="Projects" kind="project" rows={lifeBrief.projects} open={onOpenProject}/>
         <Group title="Health" kind="health" rows={healthBrief(healthData.workouts,healthData.defs,healthData.logs,today)} open={gymCatId && onOpenEntity ? ()=>onOpenEntity("category",gymCatId) : undefined}/>
-        <Group title="Money" kind="money" rows={moneyBrief(moneyData.tracker,moneyData.receipts,today)} open={onOpenEntity ? ()=>onOpenEntity("money","") : undefined}/>
       </>}
       away={<>
         <Group title="Checked work" kind="assistant" rows={verifiedWork} open={()=>home.visit("aihub")}/>

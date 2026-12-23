@@ -36,6 +36,8 @@ export class ToolLimits {
     this.refresh();
     return Date.now() < this.until ? Math.max(0, 5 - this.count) : 0;
   }
+  /** When the free inbox grant ends; 0 with none live. */
+  get ends() { this.refresh(); return Date.now() < this.until ? this.until : 0; }
   grantInbox(on: boolean) {
     this.refresh();
     return this.save(this.disabled, on ? Date.now() + 30 * 86400000 : 0, 0);

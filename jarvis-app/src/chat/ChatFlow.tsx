@@ -5,7 +5,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from "react-dom";
 import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
-import { Mic, Sparkles } from "../shared/icons";
+import { Mic, Sparkles, Volume2, X as XClose } from "../shared/icons";
+import { bus } from "../events";
+import { recordRows } from "./record";
+import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
 import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer, readWaiting, waitingAnswer, readNotes, notesAnswer, readOpenSchedule, openScheduleAnswer } from "./oneDoor";
 import { WaitingService } from "../substrate/waiting/WaitingService";
@@ -49,6 +52,14 @@ import { parkedDraft, parkDraft } from "./parkedDraft";
 import { fmtTime } from "../schedule/calendar";
 import { CoreDoor } from "../core/CorePage";
 import { lineMark } from "../shared/lineIcons";
+
+// The one line before the first microphone prompt (M053), kept on this device.
+const MIC_KEY = "jarvis.mic.explained.v1";
+const micKnown = () => { try { return localStorage.getItem(MIC_KEY) === "1"; } catch { return true; } };
+const knowMic = () => { try { localStorage.setItem(MIC_KEY, "1"); } catch { /* it is explained again next time */ } };
+
+/** What is said today in the main conversation, or everything in a separate chat. */
+const shownOf = (msgs: ChatMessage[], today: boolean) => { if (!today) return msgs; const d = new Date(); d.setHours(0, 0, 0, 0); return msgs.filter((m) => Date.parse(m.data.ts) >= d.getTime()); };
 
 const clockWords = (t: string) => { const { time, ap } = fmtTime(t); return time + " " + ap; };
 import { subjectOf, type Proposal } from "./tools/proposals";
@@ -210,6 +221,9 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
 
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [past, setPast] = useState(false);
+  const [micAsk, setMicAsk] = useState(false);
+  const [reading, setReading] = useState(false);
+  useEffect(() => () => stopSpeaking(), []);
   const [deleting, setDeleting] = useState(false);
   const [showExamples, setShowExamples] = useState(false);
   const [draft, setDraft] = useState("");
@@ -1501,9 +1515,15 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     const timer=setTimeout(()=>void refresh().catch(()=>{}),200);
     const sync=()=>{setContextRows([]);void refresh().catch(()=>{})};
     window.addEventListener("focus",sync);
-    return ()=>{alive=false;clearTimeout(timer);window.removeEventListener("focus",sync)};
+    const unsub=bus.subscribe(()=>{void refresh().catch(()=>{});});
+    return ()=>{alive=false;clearTimeout(timer);unsub();window.removeEventListener("focus",sync)};
   },[owner,query,decisionsSvc,tasksSvc,notes,onOpen]);
-  const lastDone=contextRows.find(r=>r.done);
+  const lastAnswer = [...shownOf(msgs, !!day)].reverse().find((m) => m.data.role === "jarvis" && m.data.text.trim())?.data.text;
+  // resume A: what was completed is the last receipt, never a task whose words happen to match.
+  const lastDone = recordRows(msgs).find((r) => r.m.data.provenance?.operation?.state === "saved");
+  // conflict B: two of his decisions are put side by side only when both are about the same words he is typing, two of them at least.
+  const heavy = [...new Set(query.split(/\W+/).filter((w) => w.length > 3))];
+  const clashing = contextRows.filter((r) => r.kind === "decision" && heavy.filter((w) => r.label.toLowerCase().includes(w)).length >= 2);
   const nextOpen=contextRows.find(r=>r.done===false);
   const refsOf = (m: ChatMessage) => (m.data.role === "jarvis" ? m.data.provenance?.refs ?? [] : []);
 
@@ -1564,6 +1584,13 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           {toolsOn && <CoreDoor mark={lineMark("ai")} onClick={() => setPanel("tools")}>Chat Tools</CoreDoor>}
           {msgs.length > 0 && onDeleteThread && <CoreDoor mark={lineMark("trash")} onClick={() => setDeleting(true)}>Delete This Chat</CoreDoor>}
         </div>}
+      {/* M053: the microphone is explained before the phone asks for it, once. */}
+      {micAsk && <OptionsSheet title="Talk Instead of Typing" onClose={() => setMicAsk(false)} rows={[
+        { key: "why", icon: "sound", label: "Your Phone Will Ask to Use the Microphone" },
+        { key: "what", icon: "text", label: "Your Words Land in This Box to Check First" },
+        { key: "go", icon: "check", label: "Start Talking", onClick: () => { knowMic(); setMicAsk(false); dictation.start(); } },
+        { key: "no", icon: "cancel", label: "Not Now", onClick: () => setMicAsk(false) },
+      ]} />}
       {deleting && onDeleteThread && <OptionsSheet title="Delete This Chat?" onClose={() => setDeleting(false)} rows={[
         { key: "delete", icon: "trash", label: "Delete Every Message in It", onClick: () => { setDeleting(false); onDeleteThread(); } },
         { key: "keep", icon: "back", label: "Keep It", onClick: () => setDeleting(false) },
@@ -1676,7 +1703,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             <button type="button" className="chip" onClick={() => setEmailDraft(null)}>Discard</button>
           </div>
         )}
-        {parked && !draft && lastDone && <div>Completed · {lastDone.label}</div>}
+        {parked && !draft && lastDone && <div>Completed · {lastDone.text}</div>}
         {parked && !draft && nextOpen && <div>Next · {nextOpen.label}</div>}
         {parked && !draft && <DraftPreview text={parked}
           onResume={() => { /* Whether they were pasted is not known any more, so what they save is shown first. */ pastedWords.current = parked.trim(); setDraft(parked); setParked(null); requestAnimationFrame(() => inputRef.current?.focus()); }}
@@ -1716,12 +1743,11 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
       ]} />
       {query && contextRows.length>0 && onOpen && <details key={query} className="pad-x">
         <summary>Related Records · {contextRows.length}</summary>
-        <p>{todayISO()} · {contextRows[0]?.label}</p>
         {nextOpen && <p>Next · {nextOpen.label}</p>}
-        {contextRows.slice(0,contextRows.filter(r=>r.kind==="decision").length>=2?2:3).map(r=>
+        {contextRows.slice(0,clashing.length>=2?2:3).map(r=>
           <button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.rule?"Direct Rule · ":""}{r.date} · {r.label}</button>)}
         {contextRows.length>2&&<details><summary>All Sources</summary>{contextRows.map(r=><button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.date} · {r.label}</button>)}</details>}
-        {contextRows.filter(r=>r.kind==="decision").length>=2&&<><p>Existing decisions stay in place until you change them.</p><button className="chip" onClick={()=>inputRef.current?.focus()}>Answer</button></>}
+        {clashing.length>=2&&<><p>Existing decisions stay in place until you change them.</p><button className="chip" onClick={()=>inputRef.current?.focus()}>Answer</button></>}
       </details>}
       {showExamples && !draft && !parked && (msgs.length > 0 || !!day) && (
         <div className="core-tools draft-examples">
@@ -1759,6 +1785,11 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey || !onPhone())) { e.preventDefault(); void send(); } }}
         />
+        {/* M035: the speak icon beside the voice icon. It reads HAiGEN's last answer aloud, and is there only when there is one to read. */}
+        {canSpeak() && lastAnswer && draft.trim() === "" && dictation.status === "idle" && (
+          <button type="button" className="chat-attach chat-speak" aria-label={reading ? "Stop Reading" : "Read the Answer Aloud"} aria-pressed={reading}
+            onClick={() => { if (reading) { stopSpeaking(); setReading(false); } else { setReading(true); speak(lastAnswer, () => setReading(false)); } }}>{reading ? <XClose className="ic" /> : <Volume2 className="ic" />}</button>
+        )}
         {/* One button, as on the talk bar: the mic while the box is empty (or he is speaking), the arrow once there are words. */}
         {dictation.supported && (draft.trim() === "" || dictation.status === "listening" || dictation.status === "transcribing") ? (
           <button
@@ -1766,7 +1797,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
             aria-pressed={dictation.status === "listening"}
             disabled={busy || dictation.status === "transcribing"}
-            onClick={() => { haptics.selection(); if (dictation.status === "listening") dictation.stop(); else dictation.start(); }}
+            onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (micKnown()) dictation.start(); else setMicAsk(true); }}
           ><Mic size={18} /></button>
         ) : (
           <button type="button" key="send" className="chat-send" aria-label="Send" onClick={() => void send()} disabled={busy || draft.trim() === ""}>↑</button>

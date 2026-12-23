@@ -867,7 +867,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       <div id="select-bar-host" />
       {/* THE BOX (Dave, 2026-12-22: "The small talk bar at the bottom of the old pages is not his design and it goes."). The conversation's
           own box stands here, pinned, and nowhere else. ChatFlow draws it, because its words are Chat's. */}
-      <div id="chat-dock-host" />
+      <div id="chat-dock-host" hidden={active !== "chat"} />
       {side && <Sidebar doors={sideDoors} waiting={waiting} {...(active === "chat" ? { thread } : { here: active })} onClose={closeSide} />}
       {/* Each overlay wears its own boundary (audit 2026-09-29): they mount
           outside the tab boundary above, so a failed chunk or a render crash

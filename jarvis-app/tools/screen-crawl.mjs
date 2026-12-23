@@ -262,9 +262,8 @@ const SEEDS = [
   // classes), so the first version of this seed captured the Right Now sheet
   // and labelled it "Search". Address each by its aria-label instead.
   { label: "Search (from Today header)", nav: async (p) => { try { await p.click(".today-search", { timeout: 3000 }); await p.waitForTimeout(900); return true; } catch { return false; } } },
-  { label: "Search (from capture bar)", nav: async (p) => { try { await p.click('[aria-label="Search everything"]', { timeout: 3000 }); await p.waitForTimeout(900); return true; } catch { return false; } } },
-  { label: "What Now (the bolt)", nav: async (p) => { try { await p.click('[aria-label="What should I do now"]', { timeout: 3000 }); await p.waitForTimeout(900); return true; } catch { return false; } } },
-  { label: "Capture bar (tap to capture)", nav: async (p) => { try { await p.click(".voice-cap, .voice-bar .voice-hint, .voice-bar", { timeout: 3000 }); await p.waitForTimeout(900); return true; } catch { return false; } } },
+  // The sidebar holds every place and the search over them (2026-12-22); the talk bar is gone.
+  { label: "Sidebar", nav: async (p) => { try { await p.click('.shell-btn[aria-haspopup="dialog"]', { timeout: 3000 }); await p.waitForTimeout(900); return true; } catch { return false; } } },
 ];
 
 for (const seed of SEEDS) {

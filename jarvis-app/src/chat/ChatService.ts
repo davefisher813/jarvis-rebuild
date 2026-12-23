@@ -43,6 +43,7 @@ export class ChatService {
     const items = await this.store.listForUser(this.ownerId, ENTITY_CHAT);
     return items
       .map((i) => ({ id: i.id, data: i.data as unknown as ChatMessageData }))
+      .filter((m) => !m.data.receipt)
       .filter((m) => this.thread === undefined || (m.data.chat ?? null) === this.thread)
       .sort((a, b) => a.data.ts.localeCompare(b.data.ts));
   }
@@ -62,11 +63,35 @@ export class ChatService {
     }).sort((a, b) => b.last.localeCompare(a.last));
   }
 
+  /** What is kept of a change once its chat is gone (R1): what was done, to which thing, when, and how it ended. */
+  async receipts(): Promise<ChatMessage[]> {
+    const items = await this.store.listForUser(this.ownerId, ENTITY_CHAT);
+    return items.map((i) => ({ id: i.id, data: i.data as unknown as ChatMessageData })).filter((m) => !!m.data.receipt);
+  }
+
+  // R1, "Keep minimal receipts" (Dave's picks, in the build 2026-12-22): the words go, and so does the way back; the record that a change was
+  // made stays. The receipt is written before the message it stands for is deleted, so a failure between the two never loses the record.
+  private async drop(rows: { id: string; data: unknown }[]) {
+    const last = new Map<string, string>();
+    for (const i of rows) {
+      const d = i.data as ChatMessageData, op = d.provenance?.kind === "action" ? d.provenance.operation : undefined;
+      if (op && !d.receipt) last.set(op.id, op.state === "undone" ? "undone" : last.get(op.id) ?? i.id);
+    }
+    for (const i of rows) {
+      const d = i.data as ChatMessageData, op = d.provenance?.operation;
+      if (op && last.get(op.id) === i.id) {
+        const text = op.tool === "create_task" ? "Task Added" : op.tool === "update_task" ? "Task Changed" : "Change Saved";
+        await this.store.create(this.ownerId, ENTITY_CHAT, { role: "jarvis", receipt: true, text, ts: d.ts, provenance: { kind: "action", operation: op } } as unknown as ItemData);
+      }
+      await this.store.delete(this.ownerId, i.id);
+    }
+    this.listeners.forEach(fn => fn());
+  }
+
   /** Deletes one separate chat, every message in it. The main conversation is never deleted here. */
   async deleteThread(id: string): Promise<void> {
     const items = await this.store.listForUser(this.ownerId, ENTITY_CHAT);
-    for (const i of items) if ((i.data as unknown as ChatMessageData).chat === id) await this.store.delete(this.ownerId, i.id);
-    this.listeners.forEach(fn => fn());
+    await this.drop(items.filter((i) => (i.data as unknown as ChatMessageData).chat === id));
   }
 
   async recordReads(messageId: string, reads: string[]) {
@@ -83,11 +108,10 @@ export class ChatService {
     return id;
   }
 
-  // The Settings button. Hard deletes, every row.
+  // The Settings button. Hard deletes, every word; what was changed keeps its bare receipt.
   async clearAll(): Promise<number> {
-    const items = await this.store.listForUser(this.ownerId, ENTITY_CHAT);
-    for (const i of items) await this.store.delete(this.ownerId, i.id);
-    this.listeners.forEach(fn => fn());
+    const items = (await this.store.listForUser(this.ownerId, ENTITY_CHAT)).filter((i) => !(i.data as unknown as ChatMessageData).receipt);
+    await this.drop(items);
     return items.length;
   }
 }

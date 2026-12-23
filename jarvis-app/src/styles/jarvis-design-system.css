@@ -144,7 +144,7 @@
   --screen-x: 22px;          /* the screen margin. Dave 2026-12-17, ruling 1, "Catalog 22" (M006 pick was 16; visual:4 builds 22). Was 20 (--s-4). Read by
                                 the rules that set the screen's edge (.pad-x, .sh2, .today-hero, ...); a card's own inset stays --card-pad. */
   --card-pad: var(--s-4);    /* a card's inset, 20 */
-  --section-gap: var(--s-8); /* between sections, 32 */
+  --section-gap: var(--s-5); /* between sections, 20: M016 and visual:5 (Dave, 2026-12-22, "the pick wins"; it was 32) */
   /* Trailing room at the end of a screen. The capture bar and tab bar are
      static siblings of the scroll area, NOT overlays, so a screen does not
      need to reserve their height. Measured 2026-08-02: at 120px every screen
@@ -164,7 +164,7 @@
   /* Dave 2026-10-11, visual catalog: the task check's softer square, and the active tab's chip. */
   --r-check: 9px; --r-tab: 26px; --r-dock: 32px;
 
-  --tap-min: 44px;
+  --tap-min: 48px; /* fine:18, "At least 48 x 48 pt" (Dave, 2026-12-22; it was 44). The drawing keeps its size; the tap grows. */
   /* DAVE'S RULINGS 2 AND 3 (2026-12-17). Row height: "Render 56.5", the two-line row in his workout render, measured 56.5 pt; the catalog's 62 and his
      own M007 pick of 54 both lose. It is a FLOOR, as the catalog's density table says ("row heights stay minimums, so scaled text reflows"): a list
      row is never shorter than this, and a row whose content is taller keeps its content. Action height: "Catalog 56" (M009). */
@@ -187,8 +187,9 @@
      bounce at all. */
   --press-scale: 0.97;
   --ease-press: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --dur-press: 160ms;
-  --dur-enter: 260ms;
+  --dur-press: 100ms; /* fine:40, "Tint for 100 ms" */
+  --dur-enter: 160ms; /* M017, 160 for everything but a page's own entrance (fine:39, 180) */
+  --dur-page: 180ms;
   /* THE MOTION VOCABULARY (Dave 2026-10-09, "as high end of a feel as
      possible", never childish; the bar is Apple, Linear, Arc and Things 3).
      Every moment in the app takes its time and its curve from here, and none
@@ -984,7 +985,7 @@ html[data-theme="light"], html[data-theme="light"] body { background-color: var(
    label), so a .btn that forgets its variant can never render as naked
    words. Five did -- the Tasks overwhelm door (now "Just This One") and
    every sheet's quiet sibling. */
-.btn { display: inline-flex; align-items: center; justify-content: center; font-family: var(--f); font-size: var(--t-h3); font-weight: var(--w-semi); min-height: var(--action-h); padding: var(--s-2) var(--s-6); border-radius: var(--r-pill); border: 0; letter-spacing: var(--track-default); min-width: var(--tap-min); cursor: pointer;
+.btn { display: inline-flex; align-items: center; justify-content: center; font-family: var(--f); font-size: var(--t-h3); font-weight: var(--w-semi); min-height: var(--action-h); padding: var(--s-2) var(--s-6); border-radius: var(--r-card); border: 0; letter-spacing: var(--track-default); min-width: var(--tap-min); cursor: pointer;
   background: var(--press-3); color: var(--tint); }
 /* Primary is the flat brand fill, full stop. The OLED glow it wore from
    2026-07-29 to 2026-08-22 is gone (Dave: "get rid of the glow effect") --
@@ -1079,7 +1080,7 @@ button:disabled, .btn:disabled { opacity: 0.38; cursor: default; }
    only icons this touches are the ones that had no size at all, which were
    already broken. flex-shrink because an icon beside text must never be
    squeezed into a sliver, which is the same failure in the other axis. */
-.ic { width: 20px; height: 20px; flex-shrink: 0; }
+.ic { width: 22px; height: 22px; flex-shrink: 0; }
 /* Buttons carry a slightly smaller glyph with a gap, which is what
    `.btn-danger .ic` used to say for exactly one kind of button. */
 .btn .ic { width: 18px; height: 18px; margin-right: var(--s-1h); }
@@ -1243,7 +1244,7 @@ button:disabled, .btn:disabled { opacity: 0.38; cursor: default; }
 .brain-quote { font-size: var(--t-body); line-height: var(--lh-relaxed); margin-bottom: var(--s-2); }
 
 /* STATES */
-.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: var(--s-3); min-height: 65vh; padding: var(--s-6) var(--s-5); }
+.empty-state { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: start; gap: var(--s-3); min-height: 65vh; padding: var(--s-6) var(--s-5); }
 .empty-icon { width: 56px; height: 56px; border-radius: var(--r-lg); background: var(--press-3); }
 /* THE TITLE LEADS (2026-10-05, the round 2 review: title and line shared one grey, so the title was told apart by weight alone): ink, with the one grey under it. */
 .empty-title { font-size: var(--t-h3); font-weight: var(--w-semi); color: var(--tx-1); }
@@ -1268,7 +1269,7 @@ button:disabled, .btn:disabled { opacity: 0.38; cursor: default; }
 /* MODAL / SHEET / ACTION SHEET */
 .modal { background: var(--surface-2); border-radius: var(--r-xl); padding: var(--s-5); box-shadow: var(--shadow-float); }
 .sheet-handle { width: 36px; height: 5px; background: var(--tx-4); border-radius: var(--r-pill); margin: var(--s-2) auto var(--s-4); }
-.action-sheet button { display: block; width: 100%; text-align: center; padding: var(--s-3); background: 0; border: 0; font-size: var(--t-h3); color: var(--tint); font-family: var(--f); }
+.action-sheet button { display: block; width: 100%; text-align: start; padding: var(--s-3) var(--s-4); background: 0; border: 0; font-size: var(--t-h3); color: var(--tint); font-family: var(--f); }
 .action-sheet button + button { border-top: 0.5px solid var(--divider); }
 .action-sheet button.destructive { color: var(--red); }
 .action-sheet button.cancel { font-weight: var(--w-semi); }
@@ -1520,7 +1521,7 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
    A field with its own fill and radius (.input, the set wells, the exercise search) keeps the ring on itself; it already traces its shape.
    tools/visual-audit.mjs FOCUS=1 reports any field whose ring is not on its shape ("ring-shape"); laws/fieldRing.test.ts holds every
    bare input the stylesheets draw to one of the two lists. A new framed field belongs in the first list. */
-:is(.search-bar, .quietHome .compose, .hdr-search, .voice-bar, .se-field):has(:is(input, textarea, select):focus, .voice-field:focus-visible) {
+:is(.search-bar, .quietHome .compose, .hdr-search, .side-search, .se-field):has(:is(input, textarea, select):focus) {
   outline: 2px solid var(--focus-ring) !important;
   outline-offset: 0 !important;
   box-shadow: inset 0 0 3px 1px var(--focus-glow-in);
@@ -1532,13 +1533,13 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
 }
 .card > .row:first-child:has(:is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus) { border-top-left-radius: var(--r-card); border-top-right-radius: var(--r-card); }
 .card > .row:last-child:has(:is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus) { border-bottom-left-radius: var(--r-card); border-bottom-right-radius: var(--r-card); }
-html :is(.search-bar, .quietHome .compose, .hdr-search, .voice-bar, .se-field) :is(input, textarea, select, .voice-field):focus,
+html :is(.search-bar, .quietHome .compose, .hdr-search, .side-search, .se-field) :is(input, textarea, select):focus,
 html .row :is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus {
   outline: none !important;
   box-shadow: none;
 }
 @media (forced-colors: active) {
-  :is(.search-bar, .quietHome .compose, .hdr-search, .voice-bar, .se-field):has(:is(input, textarea, select):focus, .voice-field:focus-visible), .row:has(:is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus) { outline-color: Highlight !important; box-shadow: none; }
+  :is(.search-bar, .quietHome .compose, .hdr-search, .side-search, .se-field):has(:is(input, textarea, select):focus), .row:has(:is(.xs-input, .xs-pick-in, .set-field:not(.set-field-well):not(.input)):focus) { outline-color: Highlight !important; box-shadow: none; }
 }
 
 

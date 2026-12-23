@@ -982,7 +982,9 @@ describe("LAW: one filled red per screen", () => {
       // (The Tasks list's door to Focus left this list on 2026-10-05: it is a quiet capsule in the head now, no longer a fill.)
       ".bench-act.prim", ".chip.chip-on",
       // Small round controls whose whole body is the control.
-      ".ob-check-row", ".convo-send", ".voice-mic", ".voice-orb",
+      ".ob-check-row", ".convo-send",
+      // The count on the menu: how many things wait for him, on the button that opens them (F1 A as pictured, in the build 2026-12-22).
+      ".shell-count",
       ".sel-box.on", ".sched-row.past .sel-box.on",
       // Identity marks, not actions: an avatar and the user's own chat
       // bubble. Neither competes for "the thing to tap" because neither is
@@ -4970,18 +4972,20 @@ describe("LAW: a tab's crash is its own, never the shell's", () => {
   });
 
   // Remodel stage 7: the tab bar is gone (audit item 26); the way home (the return pill) is the chrome that must outlive a crash.
-  it("VoiceBar and the way home sit outside that boundary, so a crashed page can't take them down", () => {
+  // Dave, 2026-12-22: "The app opens on one huge chat screen. That screen is the app. Everything else ... lives in the pop-out sidebar and opens from there. ... The small talk bar at the bottom of the old pages is not his design and it goes."
+  it("the top bar, with the way back and the sidebar's door, sits outside that boundary, so a crashed page can't take it down", () => {
     const shell = read(join(SRC, "shell/AppShell.tsx"));
     const boundaryOpen = shell.indexOf('<ErrorBoundary key={active + ":" + rootNonce}>');
     const boundaryClose = shell.indexOf("</ErrorBoundary>");
     expect(boundaryOpen, "the boundary must exist").toBeGreaterThan(-1);
     expect(boundaryClose, "and close").toBeGreaterThan(boundaryOpen);
-    const voiceBar = shell.indexOf("<VoiceBar ");
+    const bar = shell.indexOf("<TopBar ");
     const pill = shell.indexOf("<ReturnPill ");
-    expect(voiceBar, "VoiceBar renders").toBeGreaterThan(-1);
+    expect(bar, "the bar renders").toBeGreaterThan(-1);
+    expect(shell.indexOf("<Sidebar ") > boundaryClose, "the sidebar too").toBe(true);
     expect(pill, "the return pill renders").toBeGreaterThan(-1);
-    expect(voiceBar > boundaryClose, "VoiceBar is a sibling after the boundary closes, not inside it").toBe(true);
-    expect(pill > boundaryClose, "the return pill is a sibling after the boundary closes, not inside it").toBe(true);
+    expect(bar < boundaryOpen, "the bar is a sibling before the boundary opens, not inside it").toBe(true);
+    expect(pill < boundaryOpen, "the way back is in the bar, not inside it").toBe(true);
   });
 
   it("the root boundary in main.tsx still stands, for crashes before the shell exists", () => {
@@ -5964,11 +5968,12 @@ describe("a sheet's Cancel and Save stay where a thumb can reach them (2026-09-0
     expect(CSS).toMatch(/\.sheet-scrim\s*\{[^{}]*height:\s*var\(--vv-h,\s*100dvh\)/);
   });
 
-  it("and so is the 92 percent cap, which is still 92 percent", () => {
+  // AMENDED (Dave 2026-12-22, "ALL of his picks go into the build"; fine:25, sheet height 90%): 92 was the number before he picked one.
+  it("and so is the cap, which is his 90 percent", () => {
     // BROWSER-F-15 ruled 92, and the UI contract says that value stands. It is
     // 92 percent of what can be seen now, not of a viewport hidden behind a
     // keyboard: this law fails if anyone trims it to buy room.
-    expect(CSS).toMatch(/\.sheet-scrim\s*>\s*\.card\s*\{[^{}]*max-height:\s*calc\(0\.92\s*\*\s*var\(--vv-h,\s*100dvh\)\)/);
+    expect(CSS).toMatch(/\.sheet-scrim\s*>\s*\.card\s*\{[^{}]*max-height:\s*calc\(0\.9\s*\*\s*var\(--vv-h,\s*100dvh\)\)/);
   });
 
   it("something writes the two properties the scrim reads", () => {

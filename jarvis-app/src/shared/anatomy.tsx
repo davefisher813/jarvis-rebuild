@@ -76,23 +76,25 @@ export function RowIcon({ kind }: { kind: RowKind }) {
 // Library form (Design 2, approved 2026-08-18): the same type icon as a BARE
 // colored glyph, no tile behind it. Same color system, more air. List
 // surfaces use this; the tile survives on stat-adjacent and banner surfaces.
+// THE FAMILIES (palette:hierarchy, "Balanced", catalog 3.10; Dave, 2026-12-22: "Where a pick and the current app disagree, the pick wins."). A
+// kind wears the colour of the family it belongs to, so the six colours mean six things. It wore one hue per kind (the Colour Key, 5 October).
 const FG: Record<RowKind, string> = {
-  task: "cat-fg-red",
-  event: "cat-fg-sky",
-  note: "cat-fg-yellow",
-  money: "cat-fg-green",
-  person: "cat-fg-teal",
-  project: "cat-fg-indigo",
-  goal: "cat-fg-purple",
-  gym: "cat-fg-orange",
-  insight: "cat-fg-purple",
-  mail: "cat-fg-teal",
-  decision: "cat-fg-purple",
-  assistant: "cat-fg-indigo",
+  task: "cat-fg-fam-work",
+  event: "cat-fg-fam-time",
+  note: "cat-fg-fam-work",
+  money: "cat-fg-fam-money",
+  person: "cat-fg-fam-people",
+  project: "cat-fg-fam-work",
+  goal: "cat-fg-fam-work",
+  gym: "cat-fg-fam-training",
+  insight: "cat-fg-fam-shared",
+  mail: "cat-fg-fam-people",
+  decision: "cat-fg-fam-work",
+  assistant: "cat-fg-fam-people",
   // A health log (sleep, a meal, a dose) wears training's own orange: one colour for the body.
-  health: "cat-fg-orange",
+  health: "cat-fg-fam-training",
   // A file's kind is no meaning the Colour Key has (§AM): the neutral ink.
-  file: "cat-fg-graphite",
+  file: "cat-fg-fam-shared",
 };
 
 export function RowGlyph({ kind }: { kind: RowKind }) {

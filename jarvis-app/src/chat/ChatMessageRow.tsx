@@ -118,7 +118,7 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
       {onOpen && card && <div className="answer-card">
         <div className="answer-card-head"><span>{card.title}</span><button type="button" className="answer-door" onClick={() => onOpen(card.door.kind, card.door.id)}>{card.door.label}</button></div>
         {card.rows.map((r) => <button type="button" className="answer-row" key={r.kind + r.id} onClick={() => onOpen(r.kind, r.id)}>
-          <span className="answer-time">{r.time}</span><EdgeMark category={r.area} />
+          <span className="answer-time">{r.when}</span><EdgeMark category={r.area} />
           <span className="answer-words"><EdgeLabel category={r.area} />{r.label}{r.sub && <span className="answer-sub">{r.sub}</span>}</span></button>)}
       </div>}
       {onOpen && grouped && <FoundGroups hits={refs} open={onOpen} />}

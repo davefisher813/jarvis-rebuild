@@ -103,33 +103,11 @@ describe("D3: one glyph set in both themes", () => {
   });
 });
 
-describe("D6: the dock is one line, fades the page into itself and its round buttons are one object", () => {
-  it("fades the page with a page-colour gradient above the bar, behind the bar and under the toast and pill", () => {
-    const b = joined(".voice-dock::before");
-    // AMENDED (Dave 2026-10-11, visual catalog, Bottom Capsule and Tab Bar: "Content fades out behind the Add Anything
-    // capsule instead of stopping at it", a 170px fade from transparent to the ground). The ramp runs from the dock's
-    // foot up about 170px, clear at the top to the ground's own foot colour at the bottom.
-    expect(b).toMatch(/bottom:\s*0;/);
-    expect(b).toMatch(/height:\s*170px/);
-    expect(b).toMatch(/linear-gradient\(180deg, transparent 0%,[^;]*var\(--ground-foot, var\(--bg\)\) 100%\)/);
-    expect(b).toMatch(/pointer-events:\s*none/);
-    expect(b).toMatch(/z-index:\s*-1/);
+// D6 held the talk bar (.voice-dock). Dave, 2026-12-22: "The app opens on one huge chat screen. That screen is the app. Everything else ... lives in the pop-out sidebar and opens from there. ... The small talk bar at the bottom of the old pages is not his design and it goes."
+describe("the talk bar is gone, stylesheet and all", () => {
+  it("nothing styles it", () => {
+    expect(ALL.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/\.voice-(dock|bar|search|hint|field|mic|orb)\b/);
     expect(joined(".toast-dock")).toMatch(/z-index:\s*2/);
-    expect(joined(".return-pill")).toMatch(/z-index:\s*2/);
-  });
-
-  it("the bar never wraps and the hint has no margin pushing it to the far edge", () => {
-    expect(joined(".voice-bar")).toMatch(/flex-wrap:\s*nowrap/);
-    expect(joined(".voice-hint")).not.toMatch(/margin-left:\s*auto/);
-    expect(ALL).not.toMatch(/\[data-theme="light"\] \.voice-hint/);
-    expect(ALL).not.toMatch(/\.voice-now/);
-  });
-
-  it("the two round buttons are the same size as the bar's height and share one ink", () => {
-    const b = joined(".voice-search");
-    expect(b).toMatch(/width:\s*56px/);
-    expect(b).toMatch(/color:\s*var\(--tx-2\)/);
-    expect(joined(".voice-bar")).toMatch(/min-height:\s*56px/);
   });
 });
 

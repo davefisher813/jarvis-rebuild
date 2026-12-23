@@ -16,25 +16,25 @@ import { CoreGlyph, type CoreMark } from "../core/CorePage";
 const P = { weight: "fill" as const, className: "ic" };
 const set = <K extends string>(m: Record<K, [ReactNode, string?]>) => m;
 const ICONS = set({
-  account: [<UserCircle {...P} />, "blue"], add: [<PlusCircle {...P} />], ai: [<Robot {...P} />, "indigo"], apple: [<AppleLogo {...P} />], attach: [<Paperclip {...P} />],
-  back: [<CaretCircleLeft {...P} />], barbell: [<Barbell {...P} />, "orange"], bell: [<BellSimple {...P} />], booking: [<CalendarCheck {...P} />, "sky"], brain: [<Brain {...P} />, "purple"],
-  browser: [<Browser {...P} />], build: [<Package {...P} />], calendar: [<CalendarBlank {...P} />, "sky"], cancel: [<XCircle {...P} />], celebrate: [<Confetti {...P} />],
+  account: [<UserCircle {...P} />, "fam-shared"], add: [<PlusCircle {...P} />], ai: [<Robot {...P} />, "fam-people"], apple: [<AppleLogo {...P} />], attach: [<Paperclip {...P} />],
+  back: [<CaretCircleLeft {...P} />], barbell: [<Barbell {...P} />, "fam-training"], bell: [<BellSimple {...P} />], booking: [<CalendarCheck {...P} />, "fam-time"], brain: [<Brain {...P} />, "fam-shared"],
+  browser: [<Browser {...P} />], build: [<Package {...P} />], calendar: [<CalendarBlank {...P} />, "fam-time"], cancel: [<XCircle {...P} />], celebrate: [<Confetti {...P} />],
   chart: [<ChartBar {...P} />], chat: [<ChatCircle {...P} />], check: [<CheckCircle {...P} />], clock: [<Clock {...P} />], cloud: [<Cloud {...P} />], database: [<Database {...P} />],
   device: [<DeviceMobile {...P} />], download: [<DownloadSimple {...P} />], edit: [<PencilSimple {...P} />], everyone: [<UsersThree {...P} />], export: [<Export {...P} />], eye: [<Eye {...P} />],
-  file: [<FileText {...P} />], flag: [<Flag {...P} />], full: [<ArrowsOut {...P} />], gauge: [<Gauge {...P} />], gear: [<Gear {...P} />], globe: [<Globe {...P} />], goal: [<Target {...P} />, "purple"],
-  hand: [<HandPalm {...P} />], help: [<Lifebuoy {...P} />], history: [<ClockCounterClockwise {...P} />], idea: [<Lightbulb {...P} />, "yellow"], info: [<Info {...P} />], key: [<Key {...P} />],
-  lab: [<Flask {...P} />], latest: [<RocketLaunch {...P} />], layers: [<Stack {...P} />], layout: [<Layout {...P} />], link: [<LinkSimple {...P} />], lock: [<LockKey {...P} />], mail: [<EnvelopeSimple {...P} />, "teal"],
-  money: [<CurrencyDollar {...P} />, "green"], morning: [<Sun {...P} />], motion: [<PersonSimpleRun {...P} />], night: [<Moon {...P} />], off: [<Prohibit {...P} />], palette: [<Palette {...P} />, "purple"],
-  play: [<PlayCircle {...P} />], privacy: [<ShieldCheck {...P} />], project: [<Folder {...P} />, "indigo"], question: [<Question {...P} />], quiet: [<BellSlash {...P} />], read: [<BookOpen {...P} />],
-  receipt: [<Receipt {...P} />, "green"], redo: [<ArrowCounterClockwise {...P} />], ruler: [<Ruler {...P} />], screen: [<Monitor {...P} />], search: [<MagnifyingGlass {...P} />], select: [<ListChecks {...P} />],
-  send: [<PaperPlaneTilt {...P} />], signature: [<Signature {...P} />, "teal"], signout: [<SignOut {...P} />], sleep: [<Bed {...P} />], sound: [<SpeakerHigh {...P} />], sync: [<ArrowsClockwise {...P} />],
-  tag: [<Tag {...P} />], task: [<CheckSquare {...P} />, "red"], text: [<TextAa {...P} />], timer: [<Timer {...P} />], tokens: [<Coins {...P} />], trash: [<Trash {...P} />, "red"], trend: [<TrendUp {...P} />],
+  file: [<FileText {...P} />], flag: [<Flag {...P} />], full: [<ArrowsOut {...P} />], gauge: [<Gauge {...P} />], gear: [<Gear {...P} />], globe: [<Globe {...P} />], goal: [<Target {...P} />, "fam-shared"],
+  hand: [<HandPalm {...P} />], help: [<Lifebuoy {...P} />], history: [<ClockCounterClockwise {...P} />], idea: [<Lightbulb {...P} />, "fam-work"], info: [<Info {...P} />], key: [<Key {...P} />],
+  lab: [<Flask {...P} />], latest: [<RocketLaunch {...P} />], layers: [<Stack {...P} />], layout: [<Layout {...P} />], link: [<LinkSimple {...P} />], lock: [<LockKey {...P} />], mail: [<EnvelopeSimple {...P} />, "fam-people"],
+  money: [<CurrencyDollar {...P} />, "fam-money"], morning: [<Sun {...P} />], motion: [<PersonSimpleRun {...P} />], night: [<Moon {...P} />], off: [<Prohibit {...P} />], palette: [<Palette {...P} />, "fam-shared"],
+  play: [<PlayCircle {...P} />], privacy: [<ShieldCheck {...P} />], project: [<Folder {...P} />, "fam-people"], question: [<Question {...P} />], quiet: [<BellSlash {...P} />], read: [<BookOpen {...P} />],
+  receipt: [<Receipt {...P} />, "fam-money"], redo: [<ArrowCounterClockwise {...P} />], ruler: [<Ruler {...P} />], screen: [<Monitor {...P} />], search: [<MagnifyingGlass {...P} />], select: [<ListChecks {...P} />],
+  send: [<PaperPlaneTilt {...P} />], signature: [<Signature {...P} />, "fam-people"], signout: [<SignOut {...P} />], sleep: [<Bed {...P} />], sound: [<SpeakerHigh {...P} />], sync: [<ArrowsClockwise {...P} />],
+  tag: [<Tag {...P} />], task: [<CheckSquare {...P} />, "fam-work"], text: [<TextAa {...P} />], timer: [<Timer {...P} />], tokens: [<Coins {...P} />], trash: [<Trash {...P} />, "fam-work"], trend: [<TrendUp {...P} />],
   tv: [<Television {...P} />], vibrate: [<Vibrate {...P} />], warning: [<Warning {...P} />], water: [<Drop {...P} />], window: [<AppWindow {...P} />], words: [<ChatCircleText {...P} />], work: [<Briefcase {...P} />], wrench: [<Wrench {...P} />],
 });
 export type LineIcon = keyof typeof ICONS;
 
 /** The icon and its colour, for a part that draws the mark itself (CoreLine). */
-export function lineMark(name: LineIcon): CoreMark { const [glyph, hue] = ICONS[name]; return { glyph, hue: hue ?? "graphite" }; }
+export function lineMark(name: LineIcon): CoreMark { const [glyph, hue] = ICONS[name]; return { glyph, hue: hue ?? "fam-shared" }; }
 /** The icon at the head of a line. */
 export function LineGlyph({ name }: { name: LineIcon }) { return <CoreGlyph mark={lineMark(name)} />; }
 /** The same icon in the line's own ink, for a strip whose one colour is its own (the amber connection rows name no other). */

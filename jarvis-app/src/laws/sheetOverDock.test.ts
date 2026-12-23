@@ -11,15 +11,13 @@ import { join } from "node:path";
 const css = readFileSync(join(__dirname, "..", "styles", "uniformity.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("a sheet inside the page hides the dock", () => {
-  it("hides the whole dock and the return pill under a scrim in the scroller", () => {
-    const m = /body:has\(\.app-scroll \.sheet-scrim\)\s*:is\(([^)]*)\)\s*\{([^}]*)\}/.exec(css);
+  it("hides the conversation's box (the talk bar went 2026-12-22, and the way back is in the top bar) under a scrim in the scroller", () => {
+    const m = /body:has\(\.app-scroll \.sheet-scrim\)\s*(\.chat-dock)\s*\{([^}]*)\}/.exec(css);
     expect(m, "the rule exists").not.toBeNull();
-    expect(m![1]).toMatch(/\.voice-dock/);
-    expect(m![1]).toMatch(/\.return-pill/);
     expect(m![2]).toMatch(/visibility:\s*hidden/);
     expect(m![2], "hidden, never removed: the page keeps its height").not.toMatch(/display:\s*none/);
   });
-  it("keeps the older rule for the Add Anything pill and the tab bar", () => {
-    expect(css).toMatch(/body:has\(\.sheet-scrim\) \.voice-bar[^{]*\.tab-bar[^{]*\{\s*visibility:\s*hidden/);
+  it("keeps the older rule for the tab bar", () => {
+    expect(css).toMatch(/body:has\(\.sheet-scrim\) \.tab-bar[^{]*\{\s*visibility:\s*hidden/);
   });
 });

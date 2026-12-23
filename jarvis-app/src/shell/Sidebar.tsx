@@ -17,6 +17,19 @@ import { effectiveKind } from "../categories/kinds";
 // every place with what is waiting in it, his life by area, what HAiGEN remembers, and every setting by name. One tap each, nothing folded.
 // The box at the top finds any of these lines as he types, and searches everything he has for the words.
 
+// HIS OWN SIDEBAR (fine:3, "Hide unused optional modules"; fine:7, "One editable shortcut"), on this device. A hidden line is out of the list
+// and still found by the search box, so nothing can be lost behind it.
+const PREFS = "jarvis.sidebar.v1";
+interface SidePrefs { hidden: string[]; shortcut: string | null }
+function readPrefs(): SidePrefs {
+  try {
+    const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}") as Partial<SidePrefs>;
+    return { hidden: Array.isArray(v.hidden) ? v.hidden.filter((k): k is string => typeof k === "string") : [], shortcut: typeof v.shortcut === "string" ? v.shortcut : null };
+  } catch { return { hidden: [], shortcut: null }; }
+}
+/** Never hidden: the conversation, what needs him, and the settings that undo a mistake. */
+const FIXED = new Set(["main", "new", "needs"]);
+
 /** What a line opens. The shell holds the doors; the sidebar only names them. */
 export interface SideDoors {
   main: () => void;
@@ -38,7 +51,7 @@ interface Line { key: string; label: string; mark?: CoreMark; edge?: string; fac
 interface Section { title?: string; lines: Line[] }
 
 const place = (key: string, hue: string): CoreMark => ({ hue, glyph: filledIcon(key) });
-const setting = (route: MoreRoute): CoreMark => ({ hue: "graphite", glyph: filledSettingsIcon(route) });
+const setting = (route: MoreRoute): CoreMark => ({ hue: "fam-shared", glyph: filledSettingsIcon(route) });
 
 const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark }[] = [
   { label: "Account", route: "account" }, { label: "Profile", route: "profile", mark: lineMark("account") }, { label: "Notifications", route: "notifsettings" },
@@ -66,6 +79,9 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
   const [pins, setPins] = useState<{ id: string; title: string }[]>([]);
   const [who, setWho] = useState("");
   const [facts, setFacts] = useState<{ due?: string; events?: string; bills?: string }>({});
+  const [prefs, setPrefs] = useState(readPrefs);
+  const [arranging, setArranging] = useState(false);
+  const save = (next: SidePrefs) => { setPrefs(next); try { localStorage.setItem(PREFS, JSON.stringify(next)); } catch { /* it holds for this visit */ } };
   const panel = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -112,13 +128,13 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
     { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
     { title: "Your Places", lines: [
       { key: "needs", label: "Needs You", mark: kindMark("decision"), fact: waiting ? String(waiting) : undefined, open: go(doors.needs) },
-      { key: "today", label: "Full Day and Tasks", mark: place("tasks", "red"), fact: facts.due, on: at("today"), open: go(() => doors.place("today")) },
-      { key: "schedule", label: "Schedule", mark: place("schedule", "sky"), fact: facts.events, on: at("schedule"), open: go(() => doors.place("schedule")) },
-      { key: "messages", label: "Email", mark: place("messages", "teal"), on: at("messages"), open: go(() => doors.place("messages")) },
-      { key: "money", label: "Money", mark: place("money", "green"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
+      { key: "today", label: "Full Day and Tasks", mark: place("tasks", "fam-work"), fact: facts.due, on: at("today"), open: go(() => doors.place("today")) },
+      { key: "schedule", label: "Schedule", mark: place("schedule", "fam-time"), fact: facts.events, on: at("schedule"), open: go(() => doors.place("schedule")) },
+      { key: "messages", label: "Email", mark: place("messages", "fam-people"), on: at("messages"), open: go(() => doors.place("messages")) },
+      { key: "money", label: "Money", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
       { key: "reminders", label: "Reminders", mark: lineMark("bell"), open: go(doors.reminders) },
       ...(health ? [{ key: "training", label: "Training", mark: kindMark("gym"), open: go(() => doors.training(health.id)) }] : []),
-      { key: "brain", label: "Brain", mark: place("brain", "purple"), on: at("brain"), open: go(() => doors.place("brain")) },
+      { key: "brain", label: "Brain", mark: place("brain", "fam-shared"), on: at("brain"), open: go(() => doors.place("brain")) },
       { key: "aihub", label: "Assistants", mark: kindMark("assistant"), open: go(() => doors.brain("aihub")) },
       { key: "room", label: "The Room", mark: lineMark("everyone"), open: go(() => doors.brain("room")) },
       { key: "capture", label: "Quick Capture", mark: lineMark("add"), open: go(doors.capture) },
@@ -126,7 +142,7 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
     { title: "Pinned", lines: pins.map((p) => ({ key: "pin-" + p.id, label: p.title, mark: kindMark("note"), open: go(() => doors.note(p.id)) })) },
     { title: "Your Life", lines: [
       ...areas.map((a) => ({ key: "area-" + a.id, label: a.name, edge: a.id, open: go(() => doors.area(a.id)) })),
-      { key: "life", label: "All Areas", mark: place("life", "blue"), on: at("life"), open: go(() => doors.place("life")) },
+      { key: "life", label: "All Areas", mark: place("life", "fam-shared"), on: at("life"), open: go(() => doors.place("life")) },
       { key: "goals", label: "Goals", mark: kindMark("goal"), open: go(() => doors.ask("How are my goals?")) },
       { key: "projects", label: "Projects", mark: kindMark("project"), open: go(() => doors.ask("How are my projects?")) },
       { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.ask("What am I waiting on?")) },
@@ -136,20 +152,22 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
       { key: "contacts", label: "Contacts", mark: kindMark("person"), open: go(() => doors.brain("contacts")) },
       { key: "decisions", label: "Decisions", mark: kindMark("decision"), open: go(() => doors.brain("decisions")) },
       { key: "knows", label: "What HAiGEN Knows", mark: kindMark("insight"), open: go(() => doors.brain("knows")) },
-      { key: "routine", label: "Your Routine", mark: place("routine", "graphite"), open: go(() => doors.brain("routine")) },
-      { key: "month", label: "Your Month", mark: place("month", "graphite"), open: go(() => doors.brain("month")) },
-      { key: "philosophy", label: "Philosophy", mark: place("philosophy", "graphite"), open: go(() => doors.brain("philosophy")) },
-      { key: "writing", label: "Your Writing", mark: place("writing", "graphite"), open: go(() => doors.brain("writing")) },
-      { key: "values", label: "Values", mark: place("values", "graphite"), open: go(() => doors.brain("values")) },
+      { key: "routine", label: "Your Routine", mark: place("routine", "fam-time"), open: go(() => doors.brain("routine")) },
+      { key: "month", label: "Your Month", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")) },
+      { key: "philosophy", label: "Philosophy", mark: place("philosophy", "fam-shared"), open: go(() => doors.brain("philosophy")) },
+      { key: "writing", label: "Your Writing", mark: place("writing", "fam-shared"), open: go(() => doors.brain("writing")) },
+      { key: "values", label: "Values", mark: place("values", "fam-shared"), open: go(() => doors.brain("values")) },
     ] },
     { title: "Settings", lines: SETTINGS.map((s) => ({ key: "set-" + s.route, label: s.label, mark: s.mark ?? setting(s.route), open: go(() => doors.setting(s.route)) })) },
   ];
+  const movable = sections.flatMap((s) => (s.title && s.title !== "Settings" && s.title !== "Your Chats" && s.title !== "Pinned" ? s.lines : [])).filter((l) => !FIXED.has(l.key));
+  const quick = movable.find((l) => l.key === prefs.shortcut);
   const words = q.trim().toLowerCase();
   const found = words ? sections.flatMap((s) => s.lines).filter((l) => l.label.toLowerCase().includes(words)) : [];
   const search = () => { if (q.trim()) go(() => doors.ask("Search for " + q.trim()))(); };
   const drawn: Section[] = words
     ? [{ lines: [{ key: "search", label: `Search Everything for “${q.trim()}”`, mark: lineMark("search"), open: search }, ...found] }]
-    : sections.filter((s) => s.lines.length > 0);
+    : sections.map((s, i) => ({ ...s, lines: [...s.lines.filter((l) => !prefs.hidden.includes(l.key)), ...(i === 0 && quick ? [{ ...quick, key: "quick", on: false, fact: "Shortcut" }] : [])] })).filter((s) => s.lines.length > 0);
 
   const line = (l: Line): ReactNode => (
     <button type="button" key={l.key} className={"side-line" + (l.on ? " side-on" : "")} {...(l.on ? { "aria-current": "page" as const } : {})} onClick={l.open}>
@@ -164,13 +182,26 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
       <div className="side" role="dialog" aria-modal="true" aria-label="Everything in HAiGEN" tabIndex={-1} ref={panel} onClick={(e) => e.stopPropagation()}>
         <form className="side-search" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
           <MagnifyingGlass className="ic" />
-          <input aria-label="Search Everything" placeholder="Search everything" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} />
         </form>
         <div className="side-scroll">
-          {drawn.map((s, i) => <section key={s.title ?? i} className="side-sect" {...(s.title ? { "aria-label": s.title } : {})}>
+          {arranging && <section className="side-sect" aria-label="Arrange the Sidebar">
+            <div className="side-head">Show, Hide or Pick One Shortcut</div>
+            {movable.map((l) => {
+              const off = prefs.hidden.includes(l.key), star = prefs.shortcut === l.key;
+              return <div key={l.key} className="side-line side-arrange">
+                {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
+                <span className="side-words">{l.label}</span>
+                <button type="button" className="side-pick" aria-pressed={star} aria-label={`${l.label} as the Shortcut`} onClick={() => save({ ...prefs, shortcut: star ? null : l.key })}>{star ? "Shortcut" : "Make Shortcut"}</button>
+                <button type="button" className="side-pick" aria-pressed={!off} aria-label={`${l.label} in the Sidebar`} onClick={() => save({ ...prefs, hidden: off ? prefs.hidden.filter((k) => k !== l.key) : [...prefs.hidden, l.key] })}>{off ? "Hidden" : "Shown"}</button>
+              </div>;
+            })}
+          </section>}
+          {!arranging && drawn.map((s, i) => <section key={s.title ?? i} className="side-sect" {...(s.title ? { "aria-label": s.title } : {})}>
             {s.title && <div className="side-head">{s.title}</div>}
             {s.lines.map(line)}
           </section>)}
+          {!words && <button type="button" className="side-line side-quiet" onClick={() => setArranging(!arranging)}><CoreGlyph mark={lineMark(arranging ? "check" : "edit")} /><span className="side-words">{arranging ? "Done Arranging" : "Arrange the Sidebar"}</span></button>}
         </div>
         <div className="side-foot">
           <button type="button" className="side-line" onClick={go(() => doors.setting("account"))}><span className="side-face" aria-hidden="true">{(who || "You").slice(0, 1).toUpperCase()}</span><span className="side-words">{who || "You"}</span></button>

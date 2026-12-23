@@ -24,7 +24,7 @@ const ev = (id: string, start: string, cat = "orgB"): EventItem => ({ id, data: 
 const tk = (id: string, due: string | null, cat = "orgB", done = false): TaskItem => ({ id, data: { text: id, category: cat, done, due } });
 
 /** The person icon on a birthday row, in the Contacts colour. */
-const PERSON = (c: ParentNode) => c.querySelector(".core-line-glyph.cat-fg-teal");
+const PERSON = (c: ParentNode) => c.querySelector(".core-line-glyph.cat-fg-fam-people");
 const base = {
   greeting: "Good Morning",
   dateLong: "Wednesday, May 20",

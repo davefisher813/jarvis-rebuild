@@ -2,7 +2,7 @@
 // same measurement, once with the OS setting off and once with it on.
 import { chromium } from "playwright";
 const b = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
-const SAMPLES = [".voice-hint", ".tab", ".conn-meta", ".bp-sub", ".sched-cat"];
+const SAMPLES = [".side-fact", ".tab", ".conn-meta", ".bp-sub", ".sched-cat"];
 for (const theme of ["light","dark"]) {
   for (const contrast of ["no-preference","more"]) {
     const ctx = await b.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2, contrast });

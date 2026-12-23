@@ -370,7 +370,8 @@ describe("HEALTH law 5: the shell hides its chrome while a session is live", () 
     const shell = read(join(SRC, "shell/AppShell.tsx"));
     expect(shell, "the shell must read the store").toMatch(/const sessionOpen = useSessionOpen\(\)/);
     expect(shell, "and hide the chrome on it").toMatch(/const showChrome = [^;]*!sessionOpen/);
-    expect(shell, "the dock follows the chrome").toMatch(/const showCapture = showChrome && /);
+    // Dave, 2026-12-22: "The app opens on one huge chat screen. That screen is the app. Everything else ... lives in the pop-out sidebar and opens from there. ... The small talk bar at the bottom of the old pages is not his design and it goes."
+    expect(shell, "the one bar follows the chrome").toMatch(/\{showChrome && <TopBar /);
   });
   it("the gym says so on enter and takes it back on park, finish or unmount", () => {
     const gym = read(join(SRC, "gym/GymFlow.tsx"));

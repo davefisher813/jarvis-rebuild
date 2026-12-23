@@ -15,11 +15,12 @@ import { showToast, resetToasts, TOAST_NAV_GRACE_MS } from "../shared/toast";
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
 
-// Remodel stage 7 (Alfred's audit item 26: "the tab bar goes"): the stack's menu sheet is the map, the return pill the way home.
+// Dave, 2026-12-22: "Everything else, every page and list and setting, lives in the pop-out sidebar and opens from there." The sidebar is
+// the map; the way back to the conversation is at the top left of every place.
 const visit = async (label: string) => {
-  fireEvent.click(await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 }));
   const row = await waitFor(() => {
-    const el = [...document.querySelectorAll(".sheet-scrim .row .conn-name")].find((n) => n.textContent === label) as HTMLElement | undefined;
+    const el = [...document.querySelectorAll(".side-line .side-words")].find((n) => n.textContent === label) as HTMLElement | undefined;
     if (!el) throw new Error("no menu row " + label);
     return el;
   }, { timeout: 8000 });
@@ -33,7 +34,7 @@ afterEach(() => resetToasts());
 describe("a toast does not survive a change of screen", () => {
   it("is gone after a change of screen, but not if it was raised with the change", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-toast-nav"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
-    await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 });
+    await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 });
 
     // A receipt from Today, seen for a while, then the person goes to Brain.
     act(() => showToast({ message: "Moved Rent to Tomorrow", actionLabel: "Undo", onAction: () => {} }));

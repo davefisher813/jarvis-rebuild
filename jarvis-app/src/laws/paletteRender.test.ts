@@ -19,7 +19,7 @@ beforeAll(async () => {
     <div class="pagehead"><section class="core-hero"><h1 class="core-title">Client</h1><p class="core-lead">Yours.</p></section></div>
     <div class="sh2"><span class="t">Section</span></div>
     <div class="card"><button class="btn btn-primary">Review</button><button class="btn btn-secondary">Cancel</button></div>
-    <div class="voice-bar"><button class="voice-mic">Speak</button></div>
+    <button class="convo-send">Send</button>
     <div class="quietHome"><div class="approval"><button class="action main">Review</button></div><span class="who ai">HAiGEN</span></div>
     <span class="rest-bar"><span class="rest-bar-fill">Rest</span></span>
     <span class="sbs-cell is-changed">6</span>
@@ -39,7 +39,7 @@ for (const { id, name, mode, m, declarations } of variants) {
       ".card": [m.Card], ".sheet-scrim > .card": [m.Card], ".tab-bar": [m.Card],
       ".btn-primary": [m.Action, m["On action"]], ".btn-secondary": [m["Quiet button"], m.Ink],
       ".quietHome": [m.Canvas,m.Ink], ".approval": [m.Card], ".action.main": [m.Action,m["On action"]],
-      ".voice-bar": [m.Card], ".voice-mic": [m.Action,m["On action"]],
+      ".convo-send": [m.Action,m["On action"]],
       ".rest-bar-fill": [m.Action], ".sbs-cell.is-changed": [m.Action,m["On action"]],
     };
     const rendered = await page.evaluate(({id,mode,selectors}) => {

@@ -80,6 +80,7 @@ const NO_UNDO: Record<string, string> = {
   // erasure behind its own confirm sheet. The words are gone for good and a
   // tombstone stays; the action it recorded is NOT undone, and the toast says
   // so in its own words. There is nothing to bring back.
+  "shell/AppShell.tsx · Chat Deleted": "a separate chat (F6), behind its own confirm; what was done in it stays on record, and nothing it changed is changed back",
   "hub/ReceiptDetail.tsx · Receipt Deleted · The Action Stands": "an erasure behind its own confirm; the words go for good, the action stands, and the toast says so",
 };
 

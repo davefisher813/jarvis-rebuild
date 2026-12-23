@@ -104,14 +104,8 @@ html[data-theme="light"] .dring > div { box-shadow: inset 0 1px 3px rgba(var(--g
 
 /* THE DOCK and THE TAB BAR: white glass and a lit edge. The tab bar floats as a capsule. The active tab sits on a
    lifted white chip with no red glow (Dave 2026-10-11, visual catalog); the chip is THE ACTIVE TAB above, its shape is components.css. */
-html[data-theme="light"] .voice-bar,
-html[data-theme="light"] .voice-search {
-  background: var(--gl-chrome);
-  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.98), inset -1px -1px 0 rgba(120, 130, 170, 0.14), inset 0 -6px 10px -8px rgba(var(--gl-ink), 0.10), 0 2px 3px rgba(var(--gl-ink), 0.05), 0 12px 22px -8px rgba(var(--gl-ink), 0.18);
-}
-/* The Add Anything capsule's edge is the card's lit rim now (components.css, THE CARD RIM; Dave 2026-10-11, visual
-   catalog), so it keeps only the shadow beneath. */
-html[data-theme="light"] .voice-bar { box-shadow: 0 2px 3px rgba(var(--gl-ink), 0.05), 0 12px 22px -8px rgba(var(--gl-ink), 0.18); }
+
+
 html[data-theme="light"] .tab-bar {
   position: relative; z-index: 5;
   margin: 0 14px calc(var(--tab-clear) - 6px); padding: 6px;
@@ -177,7 +171,6 @@ html[data-theme="light"] .mode-hero .mode-go,
 html[data-theme="light"] .hdr-controls .tasks-focus,
 html[data-theme="light"] .convo-send,
 html[data-theme="light"] .ruled .h-hero .pill-act,
-html[data-theme="light"] .voice-mic,
 html[data-theme="light"] .sheet-bar-save:not(.dim),
 html[data-theme="light"] .bench-act.prim {
   background-color: var(--accent-fill);
@@ -192,7 +185,6 @@ html[data-theme="light"] .plan-cta:not(.plan-cta-ghost),
 html[data-theme="light"] .mode-hero .mode-go,
 html[data-theme="light"] .hdr-controls .tasks-focus,
 html[data-theme="light"] .convo-send,
-html[data-theme="light"] .voice-mic,
 html[data-theme="light"] .sheet-bar-save:not(.dim),
 html[data-theme="light"] .bench-act.prim {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 10px -6px rgba(var(--shadow-warm-rgb), 0.35);
@@ -275,8 +267,6 @@ html[data-theme="light"] .hdr-add,
 html[data-theme="light"] .quiet-action,
 html[data-theme="light"] .ticker-toggle,
 html[data-theme="light"] .dd,
-html[data-theme="light"] .voice-bar,
-html[data-theme="light"] .voice-search,
 html[data-theme="light"] .tab { transition: transform 140ms var(--ease-out), filter 140ms var(--ease-out); }
 html[data-theme="light"] .btn-primary:active,
 html[data-theme="light"] .ruled .card .pill-act.pill-go:active,
@@ -302,8 +292,6 @@ html[data-theme="light"] .hdr-add:active,
 html[data-theme="light"] .quiet-action:active,
 html[data-theme="light"] .ticker-toggle:active,
 html[data-theme="light"] .dd:active,
-html[data-theme="light"] .voice-bar:active,
-html[data-theme="light"] .voice-search:active,
 html[data-theme="light"] .tab:active { transform: scale(0.965); }
 html[data-theme="light"] .btn-primary:active,
 html[data-theme="light"] .ruled .card .pill-act.pill-go:active,
@@ -354,8 +342,6 @@ html[data-theme="light"] .hdr-add,
 html[data-theme="light"] .quiet-action,
 html[data-theme="light"] .ticker-toggle,
 html[data-theme="light"] .dd,
-html[data-theme="light"] .voice-bar,
-html[data-theme="light"] .voice-search,
 html[data-theme="light"] .tab { transition: none; }
 html[data-theme="light"] .btn-primary:active,
 html[data-theme="light"] .ruled .card .pill-act.pill-go:active,
@@ -381,8 +367,6 @@ html[data-theme="light"] .hdr-add:active,
 html[data-theme="light"] .quiet-action:active,
 html[data-theme="light"] .ticker-toggle:active,
 html[data-theme="light"] .dd:active,
-html[data-theme="light"] .voice-bar:active,
-html[data-theme="light"] .voice-search:active,
 html[data-theme="light"] .tab:active { transform: none; }
 }
 

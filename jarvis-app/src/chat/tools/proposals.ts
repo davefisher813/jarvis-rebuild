@@ -254,12 +254,12 @@ export function cardLines(c: ProposalContent, now: Date = new Date()): string[] 
       const lines = ["Change this task?", plain(c.title)];
       const ch = c.change;
       if (ch.done) lines.push(c.rollsTo ? `Tick it off for today (repeats, next due ${dayLabel(c.rollsTo, now)})` : "Mark it done");
-      if (ch.text !== undefined) lines.push(`New words: ${ch.text}`);
+      if (ch.text !== undefined) lines.push(`New words: ${ch.text}`, `Old words: ${plain(c.basis.text)}`);
       if (ch.due !== undefined) {
         const was = c.basis.due ? ` (was ${dayLabel(c.basis.due, now)})` : "";
         lines.push(ch.due === null ? `Clear the due date${was}` : `Due ${dayLabel(ch.due, now)}${was}`);
       }
-      if (ch.priority !== undefined) lines.push(ch.priority === null ? "Clear the priority" : `${titleCase(ch.priority)} Priority`);
+      if (ch.priority !== undefined) lines.push((ch.priority === null ? "Clear the priority" : `${titleCase(ch.priority)} Priority`) + ` (was ${c.basis.priority ? titleCase(c.basis.priority) : "None"})`);
       return lines;
     }
     case "capture_decision":

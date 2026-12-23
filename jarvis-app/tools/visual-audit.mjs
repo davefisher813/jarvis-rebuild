@@ -95,7 +95,7 @@ const AUDIT = () => {
       const cs = getComputedStyle(e);
       if (cs.position !== "fixed" && cs.position !== "absolute") continue;
       if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.2) continue;
-      if (e.closest(".tab-bar, .voice-dock")) continue;
+      if (e.closest(".tab-bar, .chat-dock, .shell-bar")) continue;
       // The fixed .app-shell holds the tab bar and the page itself; taking it
       // as the modal measured the page UNDER an open overlay (2026-10-30: the
       // select bar beneath Plan My Day, a dimmed Delete). See layerOf.
@@ -292,7 +292,7 @@ const AUDIT = () => {
       // every screen a toast could appear on, which is noise with no fix
       // behind it. Whether the toast is reachable is the under-bar check's
       // question, and it answers it.
-      const CHROME = ".voice-dock, .tab-bar, .pagebar, .nav-bar, .sheet-scrim, .toast-dock";
+      const CHROME = ".chat-dock, .shell-bar, .tab-bar, .pagebar, .nav-bar, .sheet-scrim, .toast-dock";
       if (!!a.closest(CHROME) !== !!c.closest(CHROME)) continue;
       if (inFixed(a) || inFixed(c)) continue;
       const ra = clipped(a), rc = clipped(c);
@@ -1499,7 +1499,7 @@ const layerOf = (page) => page.evaluate((sel) => {
     const r = e.getBoundingClientRect();
     if (r.width * r.height < area * 0.33) continue;
     if (r.top > window.innerHeight * 0.8) continue;        // a docked bar, not a layer
-    if (e.closest(".tab-bar, .voice-dock")) continue;      // permanent chrome
+    if (e.closest(".tab-bar, .chat-dock, .shell-bar")) continue;      // permanent chrome
     // THE SHELL IS NOT A LAYER (2026-10-30). .app-shell is fixed to the
     // viewport once past onboarding, so it covered the whole screen and was
     // reported as an open layer before every tab ("a layer would not close"),

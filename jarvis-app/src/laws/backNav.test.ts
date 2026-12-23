@@ -47,6 +47,10 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+// THE SIDEBAR IS A ROOT (Dave, 2026-12-22: "The app opens on one huge chat screen. That screen is the app. Everything else ... lives in the pop-out sidebar and opens from there. ... The small talk bar at the bottom of the old pages is not his design and it goes."). A line in it is a new root move, as the tab bar's tap was: the origin is cleared and the way back is
+// the conversation, so its doors are exempt here and held by "a line in the sidebar is a root move" below.
+const SIDE = SHELL.slice(SHELL.indexOf("const newChat ="), SHELL.indexOf("return (", SHELL.indexOf("const newChat =")));
+
 describe("a cross-tab jump remembers where it came from", () => {
   // The shell is the only thing that can change tabs, so this is the whole
   // surface: every setActive that is not the tab bar, the boot default or the
@@ -73,6 +77,7 @@ describe("a cross-tab jump remembers where it came from", () => {
       // opens on the stack; both are roots, not jumps.
       if (/setActive\(o\.key\)|const goLife =/.test(line)) continue;
       if (GOHOME.includes(line) || BOOT.includes(line)) continue;
+      if (SIDE.includes(line.trim())) continue;
       if (JUMPED.includes(line) || TAPPED.includes(line)) continue;
       if (!/jump\(/.test(line)) loose.push(line.trim().slice(0, 90));
     }
@@ -85,6 +90,11 @@ describe("a cross-tab jump remembers where it came from", () => {
     expect(SHELL).not.toMatch(/<TabBar/);
     expect(GOHOME).toMatch(/setOrigin\(null\)/);
     expect(GOHOME).toMatch(/clearAllRef\.current\(\)/);
+  });
+
+  it("a line in the sidebar is a root move: every door clears the origin", () => {
+    expect(SIDE).toMatch(/const open = \(run: \(\) => void\) => \{ clearAllRef\.current\(\); setOrigin\(null\);/);
+    for (const line of SIDE.split("\n").filter((l) => /setActive\(/.test(l) && !/^\s*\/\//.test(l))) expect(line, "through open(), or it clears the origin itself").toMatch(/open\(|setOrigin\(null\)|jump\(/);
   });
 
   // Going back must leave the tab you return to as a tab, not as a tab with
@@ -129,9 +139,10 @@ describe("closing a modal never strands you", () => {
     // Remodel stage 7: with the tab bar gone, the same pill says Home where nothing jumped you. Alfred's live check (2026-12-19):
     // "Every page gets the bottom back pill." A claim no longer stands it down; the pill says Home while the page's own top
     // control offers the way back to the origin.
-    expect(pill, "a claim turns it into Home").toMatch(/if \(nav\.claimed\) return home \? <BackPill className="return-pill" label="Home"/);
+    // Dave, 2026-12-22: "The app opens on one huge chat screen. That screen is the app. Everything else ... lives in the pop-out sidebar and opens from there. ... The small talk bar at the bottom of the old pages is not his design and it goes."
+    expect(pill, "a claim turns it into the way back to the conversation").toMatch(/if \(nav\.claimed\) return home \? <BackPill className="return-pill" label="Conversation"/);
     expect(pill, "the origin first").toMatch(/if \(nav\.origin\) return <BackPill/);
-    expect(SHELL, "the shell mounts it once, outside every flow").toMatch(/<ReturnPill home=\{home \? undefined : goHome\} \/>/);
+    expect(SHELL, "the shell mounts it once, outside every flow").toMatch(/back: <ReturnPill home=\{goHome\} \/>/);
   });
 
   // TWO BACKS OFFERING THE SAME WAY IS THE DRIFT THIS WHOLE PASS IS ABOUT. A page

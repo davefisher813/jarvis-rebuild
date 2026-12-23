@@ -114,15 +114,6 @@ describe("a sender's initial has no colour of its own", () => {
   });
 });
 
-describe("floating chrome keeps its distance from the dock", () => {
-  it("the return pill's painted capsule stands at least 8px above the capture bar", () => {
-    const pill = rule(css(), ".return-pill");
-    expect(pill).toMatch(/margin-bottom:\s*var\(--s-1\)/);
-    // 5px of the 44px box is unpainted on the bottom, plus 4px of margin: 9px clear.
-    expect(rule(css(), ".back-pill::before")).toMatch(/inset:\s*5px 0/);
-  });
-});
-
 describe("a row expands into its card without losing its tile", () => {
   it("a notice with a foot opens in place and keeps one disc", () => {
     const { container, getByText } = render(

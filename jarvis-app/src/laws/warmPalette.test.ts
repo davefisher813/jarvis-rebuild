@@ -171,12 +171,12 @@ describe("one radius language, an 8pt grid with air, one shadow, one display fac
     expect(strip(read("ruled.css"))).toMatch(/\.ruled \.card \{[^}]*border-radius: var\(--r-card\)/);
   });
 
-  it("the grid: 8, 12, 20 (card padding), 24, 32 (section gap); the screen margin is 22 (ruling 1, \"Catalog 22\": it was 20)", () => {
+  it("the grid: 8, 12, 20 (card padding), 20 (section gap); the screen margin is 22 (ruling 1, \"Catalog 22\": it was 20)", () => {
     expect([tok(rootBlock, "--s-2"), tok(rootBlock, "--s-3"), tok(rootBlock, "--s-4"), tok(rootBlock, "--s-7"), tok(rootBlock, "--s-8")])
       .toEqual(["8px", "12px", "20px", "24px", "32px"]);
     expect(tok(rootBlock, "--screen-x")).toBe("22px");
     expect(tok(rootBlock, "--card-pad")).toBe("var(--s-4)");
-    expect(tok(rootBlock, "--section-gap")).toBe("var(--s-8)");
+    expect(tok(rootBlock, "--section-gap")).toBe("var(--s-5)"); // M016 and M112, his picks in the build (2026-12-22): 20, it was 32
   });
 
   it("ONE shadow recipe: warm, y 8, blur 24, for what floats; a card at rest has none", () => {
@@ -224,13 +224,13 @@ describe("one radius language, an 8pt grid with air, one shadow, one display fac
 });
 
 describe("motion: springy press feedback, entries, and Reduce Motion removes every transform", () => {
-  it("the tokens: .97 on a spring over 100 to 200 ms, entries 200 to 300 ms ease-out", () => {
+  it("the tokens: .97 on a spring over 100 to 200 ms, entries 160 ms ease-out", () => {
     expect(tok(rootBlock, "--press-scale")).toBe("0.97");
     expect(tok(rootBlock, "--ease-press")).toBe("cubic-bezier(0.34, 1.56, 0.64, 1)");
     const press = parseInt(tok(rootBlock, "--dur-press"), 10);
     const enter = parseInt(tok(rootBlock, "--dur-enter"), 10);
     expect(press).toBeGreaterThanOrEqual(100); expect(press).toBeLessThanOrEqual(200);
-    expect(enter).toBeGreaterThanOrEqual(200); expect(enter).toBeLessThanOrEqual(300);
+    expect(enter, "M017, his pick: 160 (2026-12-22; it was 200 to 300)").toBe(160);
     expect(strip(read("components.css"))).toMatch(/\.sheet-scrim > \.card \{ animation: sheetIn var\(--dur-enter\) var\(--ease-out\); \}/);
   });
 

@@ -73,7 +73,7 @@ describe("S1: the Today header steps up, and only its size moves", () => {
     expect(valueOf(body, "min-width")).toBe("var(--tap-min)");
     expect(propsOf(body).sort()).toEqual(["min-width", "padding-left", "padding-right"]);
     expect(DESIGN).toMatch(/--s-2h:\s*10px/);
-    expect(DESIGN).toMatch(/--tap-min:\s*44px/);
+    expect(DESIGN).toMatch(/--tap-min:\s*48px/); // fine:18, his pick: 48 (2026-12-22; it was 44);
   });
 
   it("the day ring is 72 with a 58 disc and a 20 number (--t-h2), all times the text scale, scoped to the Today header, writing only sizes", () => {

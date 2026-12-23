@@ -13,11 +13,12 @@ import AppShell from "./AppShell";
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
 
-// Remodel stage 7 (Alfred's audit item 26: "the tab bar goes"): the stack's menu sheet is the map, the return pill the way home.
+// Dave, 2026-12-22: "Everything else, every page and list and setting, lives in the pop-out sidebar and opens from there." The sidebar is
+// the map; the way back to the conversation is at the top left of every place.
 const visit = async (label: string) => {
-  fireEvent.click(await screen.findByRole("button", { name: "Menu" }, { timeout: 8000 }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 }));
   const row = await waitFor(() => {
-    const el = [...document.querySelectorAll(".sheet-scrim .row .conn-name")].find((n) => n.textContent === label) as HTMLElement | undefined;
+    const el = [...document.querySelectorAll(".side-line .side-words")].find((n) => n.textContent === label) as HTMLElement | undefined;
     if (!el) throw new Error("no menu row " + label);
     return el;
   }, { timeout: 8000 });
@@ -28,7 +29,7 @@ const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
 describe("an area page reached from Life", () => {
   it("keeps Life as the way back", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-area-tab"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
-    await visit("Life");
+    await visit("All Areas");
     const area = await waitFor(() => {
       // Life is the areas in the stack's words: each area's section carries its Open door.
       const el = document.querySelector(".core-sect .core-secthead .core-door") as HTMLElement | null;

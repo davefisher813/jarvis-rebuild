@@ -876,19 +876,12 @@ describe("BROWSER-F-09: quiet is not the same word as finished", () => {
 describe("BROWSER-F-12: Chat has one input, and the shell keeps a way home", () => {
   const shell = () => readFileSync(join(SRC, "shell/AppShell.tsx"), "utf8");
 
-  it("the capture dock steps aside on Chat, the way it does in the note editor", () => {
-    const src = shell();
-    expect(src, "the capture flag exists").toMatch(/const showCapture\s*=/);
-    expect(src, "and Chat is what it excludes").toMatch(/showCapture[^;]*active !== "chat"/);
-  });
-
-  // Remodel stage 7, Alfred's audit item 26: "Edit Tabs goes (the tab bar goes)". What this guarded (a way off every page that the
-  // dock's own rule could not hide) is the return pill now: it says Home where nothing jumped you, Chat included.
-  it("the tab bar is gone, and the way home does not follow the capture dock", () => {
+  // Dave, 2026-12-22: "The app opens on one huge chat screen. That screen is the app. Everything else ... lives in the pop-out sidebar and opens from there. ... The small talk bar at the bottom of the old pages is not his design and it goes."
+  it("there is one box, the conversation's own, and no page carries a second", () => {
     const src = shell().replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "");
-    expect(src).not.toContain("<TabBar");
-    expect(src).toMatch(/<ReturnPill home=\{home \? undefined : goHome\} \/>/);
-    expect(src.slice(src.indexOf("{showCapture &&"), src.indexOf("{showCapture &&") + 200)).not.toContain("ReturnPill");
+    expect(src).not.toMatch(/<VoiceBar|<TabBar/);
+    expect(src.match(/id="chat-dock-host"/g)).toHaveLength(1);
+    expect(src, "every place but the conversation has the way back").toMatch(/active === "chat" \? \{ onNew: newChat \} : \{ back: <ReturnPill home=\{goHome\} \/>/);
   });
 });
 
@@ -1203,24 +1196,6 @@ describe("DYNAMIC-TYPE-1.4: the app's own words survive the largest text size", 
     expect(ruleBody(css(), ".notice-card .vrow-sub > .facts > .fact")).toMatch(/flex-shrink:\s*0/);
   });
 
-  it("the capture bar is ONE line that never wraps and never loses a character", () => {
-    // AMENDED 2026-10-05 (Dave, the perfect bar). The ninth finding (2026-09-21) was a hint that wrapped to two lines and
-    // painted past the pill's edge at Dynamic Type 1.4; the answer then was a pill that wrapped, which at 390 became a
-    // 72px pill with the name top-left and "Add anything" dropped to the bottom right. The row is the disc and ONE
-    // Title Case placeholder now (no wordmark beside the disc), so there is nothing to wrap: it fits the width it has at
-    // 1.4 (about 140 of 170px), and it keeps its words rather than ellipsizing.
-    const u = read("styles/uniformity.css");
-    const bar = ruleBody(u, ".voice-bar")!;
-    expect(bar, "one line").toMatch(/flex-wrap:\s*nowrap/);
-    expect(bar, "56px, the height of the round buttons beside it").toMatch(/min-height:\s*56px/);
-    expect(u, "the wordmark beside the disc is gone").not.toMatch(/\.voice-name/);
-    const hint = ruleBody(u, ".voice-hint")!;
-    expect(hint, "it does not clip").not.toMatch(/text-overflow:\s*ellipsis/);
-    expect(hint, "and does not break mid-sentence").toMatch(/white-space:\s*nowrap/);
-    expect(hint, "and it is not pushed to the far edge").not.toMatch(/margin-left:\s*auto/);
-    expect(hint).toMatch(/min-width:\s*0/);
-  });
-
   it("the scale the auditor tops out at is the scale the app clamps to", () => {
     // If MAX_TYPE_SCALE ever moves, the matrix is measuring the wrong ceiling.
     expect(read("appearance/textZoom.ts")).toMatch(/MAX_TYPE_SCALE\s*=\s*1\.4/);
@@ -1507,12 +1482,14 @@ describe("SCROLL RESET: a screen does not inherit the last one's position", () =
     const shell = read("shell/AppShell.tsx");
     expect(shell, "the scroller is held, not queried for by class").toMatch(/const scroller = useRef<HTMLDivElement>\(null\)/);
     expect(shell).toMatch(/<div className="app-scroll" ref=\{scroller\}>/);
-    expect(shell).toMatch(/scroller\.current\?\.scrollTo\(\{ top: 0/);
+    // 2026-12-22 (M051, his pick, "scroll position kept per place"): the top of a screen seen for the first time, his own place on a return.
+    expect(shell).toMatch(/kept\.current\[spot\]/);
+    expect(shell).toMatch(/box\.scrollTo\?\.\(\{ top: want/);
     // 2026-09-29: rootNonce joined the list (a second tap on the open tab pops to its root, scrolled to the top).
     // The two screen changes this component can see. A live session is one of
     // them because the gym sits four components below the shell and swaps the
     // whole surface without the tab ever changing.
-    expect(shell).toMatch(/\}, \[active, sessionOpen, rootNonce\]\);/);
+    expect(shell).toMatch(/\}, \[active, spot, sessionOpen, rootNonce\]\);/);
   });
 
   it("does not animate a move the person did not make", () => {

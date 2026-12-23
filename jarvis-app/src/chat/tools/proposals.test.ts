@@ -278,8 +278,8 @@ describe("what the card says", () => {
       basis: { text: "Call the plumber", due: null, done: false, priority: null },
       change: { due: "2026-11-02", priority: "low", text: "Call the plumber about the leak" },
     };
-    expect(cardLines(undated)).toEqual(["Change this task?", "Call the plumber", "New words: Call the plumber about the leak", "Due Mon, Nov 2", "Low Priority"]);
-    expect(cardLines({ ...moveTask, change: { priority: null } })).toContain("Clear the priority");
+    expect(cardLines(undated)).toEqual(["Change this task?", "Call the plumber", "New words: Call the plumber about the leak", "Old words: Call the plumber", "Due Mon, Nov 2", "Low Priority (was None)"]); // C1, his pick: every change with what it was
+    expect(cardLines({ ...moveTask, change: { priority: null } })).toContain("Clear the priority (was None)");
   });
 
   it("a decision: the words, the reason and what it was chosen over", () => {

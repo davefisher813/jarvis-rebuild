@@ -156,4 +156,3 @@ html[data-theme] .form-sheet .conn-name.hub-key { white-space: normal; overflow:
 .hub-room .chat-thread > .core-sect { padding: 0; margin-top: var(--s-4); }
 .hub-room .chat-thread > .core-sect:first-child { margin-top: 0; }
 .hub-room-to:disabled { color: var(--tx-3); }
-body:has(.hub-room) :is(.voice-dock, .return-pill) { visibility: hidden; }

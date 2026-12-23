@@ -95,7 +95,7 @@ const AUDIT = () => {
       const cs = getComputedStyle(e);
       if (cs.position !== "fixed" && cs.position !== "absolute") continue;
       if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.2) continue;
-      if (e.closest(".tab-bar, .voice-dock")) continue;
+      if (e.closest(".tab-bar, .chat-dock, .shell-bar")) continue;
       const r = e.getBoundingClientRect();
       if (r.width * r.height < area * 0.33) continue;
       if (r.top > window.innerHeight * 0.8) continue;
@@ -283,7 +283,7 @@ const AUDIT = () => {
       // every screen a toast could appear on, which is noise with no fix
       // behind it. Whether the toast is reachable is the under-bar check's
       // question, and it answers it.
-      const CHROME = ".voice-dock, .tab-bar, .pagebar, .nav-bar, .sheet-scrim, .toast-dock";
+      const CHROME = ".chat-dock, .shell-bar, .tab-bar, .pagebar, .nav-bar, .sheet-scrim, .toast-dock";
       if (!!a.closest(CHROME) !== !!c.closest(CHROME)) continue;
       if (inFixed(a) || inFixed(c)) continue;
       const ra = clipped(a), rc = clipped(c);
@@ -1439,7 +1439,7 @@ const layerOf = (page) => page.evaluate((sel) => {
     const r = e.getBoundingClientRect();
     if (r.width * r.height < area * 0.33) continue;
     if (r.top > window.innerHeight * 0.8) continue;        // a docked bar, not a layer
-    if (e.closest(".tab-bar, .voice-dock")) continue;      // permanent chrome
+    if (e.closest(".tab-bar, .chat-dock, .shell-bar")) continue;      // permanent chrome
     const h = e.querySelector("h1, h2, .sheet-title, .nav-title, .pagehead-title, input[placeholder]");
     const t = (h?.getAttribute?.("placeholder") || h?.textContent || e.textContent || "").trim();
     return (t || "overlay").slice(0, 34);

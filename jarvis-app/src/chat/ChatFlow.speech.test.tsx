@@ -39,6 +39,7 @@ function Capture() { chatRef = useChat(); return null; }
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
 beforeEach(() => {
+  localStorage.setItem("jarvis.mic.explained.v1", "1");
   tools.enabled = false;
   ai.complete.mockReset();
   chatRef = null;
@@ -66,6 +67,19 @@ describe("speaking into the chat box", () => {
     // Editable: the person can change it before Send.
     fireEvent.change(box, { target: { value: "remind me to call the dentist Friday" } });
     expect(box).toHaveValue("remind me to call the dentist Friday");
+  });
+
+  // M053, his pick: one plain explanation before the phone asks for the microphone, and only once.
+  it("explains the microphone before the first prompt, then never again", async () => {
+    localStorage.removeItem("jarvis.mic.explained.v1");
+    render(<NotesProvider userId="u-speech-first"><ChatFlow /></NotesProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Speak" }));
+    expect(screen.getByText("Your Phone Will Ask to Use the Microphone")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop Listening" })).toBeNull();
+    fireEvent.click(screen.getByText("Start Talking"));
+    await settle();
+    expect(screen.getByRole("button", { name: "Stop Listening" })).toBeInTheDocument();
+    expect(localStorage.getItem("jarvis.mic.explained.v1")).toBe("1");
   });
 
   it("says when voice is not set up, and leaves the box alone", async () => {

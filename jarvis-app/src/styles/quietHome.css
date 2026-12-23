@@ -71,7 +71,7 @@
  .quietHome h1 {font-size:38px}
 }
 .quietHome {
-  --r-home-decision:17px; --r-home-action:10px; --r-home-talk:30px;
+  --r-home-decision:17px; --r-home-action:16px; --r-home-talk:30px;
   --home-space-3:3px;
   --home-space-7:7px;
   --home-space-9:9px;

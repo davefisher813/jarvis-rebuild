@@ -30,24 +30,24 @@ interface BrainRow { key: string; name: string; icon: ReactNode; color: string; 
 const NAV_ROWS: BrainRow[] = [
   // Brain Layer 2 (item 04): the genome made visible. One row, keeping the
   // hub's one-flat-list law; the strands live on their own page behind it.
-  { key: "knows", name: "What HAiGEN Knows", icon: filledIcon("knows"), color: "cat-fg-purple" },
+  { key: "knows", name: "What HAiGEN Knows", icon: filledIcon("knows"), color: "cat-fg-fam-shared" },
   // Insights (2026-08-25, the Life View): this month still open, the sealed
   // shelf, and the life layer. The key stays "month" so old deep links and
   // the report's arrival path keep working. One row, same flat-list law.
   // NOTES (remodel stage 4, audit item 18: "Notes are memory ... Nothing is deleted; it moves"). The Brain's own memory, so its purple.
-  { key: "notes", name: "Notes", icon: filledIcon("notes"), color: "cat-fg-purple" },
-  { key: "month", name: "Insights", icon: filledIcon("month"), color: "cat-fg-purple" },
-  { key: "contacts", name: "Contacts", icon: filledIcon("contacts"), color: "cat-fg-teal" },
-  { key: "decisions", name: "Decisions", icon: filledIcon("decisions"), color: "cat-fg-purple" },
+  { key: "notes", name: "Notes", icon: filledIcon("notes"), color: "cat-fg-fam-work" },
+  { key: "month", name: "Insights", icon: filledIcon("month"), color: "cat-fg-fam-shared" },
+  { key: "contacts", name: "Contacts", icon: filledIcon("contacts"), color: "cat-fg-fam-people" },
+  { key: "decisions", name: "Decisions", icon: filledIcon("decisions"), color: "cat-fg-fam-work" },
   // THE AI HUB (docs/jarvis-unified, slice 04): assistants, the review of
   // what they suggested, and the receipts. Under Brain, as the spec asks (no
   // seventh tab), and only when the substrate flag is on, so a build whose
   // database has not got migrations 0044 to 0047 shows nothing new.
-  ...(flagOn("substrate_v1") ? [{ key: "aihub", name: "AI Hub", icon: filledIcon("aihub"), color: "cat-fg-indigo" } as BrainRow] : []),
-  { key: "philosophy", name: "Life Philosophy", icon: filledIcon("philosophy"), color: "cat-fg-purple" },
-  { key: "writing", name: "How You Write", icon: filledIcon("writing"), color: "cat-fg-purple" },
-  { key: "values", name: "Values", icon: filledIcon("values"), color: "cat-fg-purple" },
-  { key: "routine", name: "Your Routine", icon: filledIcon("routine"), color: "cat-fg-sky" },
+  ...(flagOn("substrate_v1") ? [{ key: "aihub", name: "AI Hub", icon: filledIcon("aihub"), color: "cat-fg-fam-people" } as BrainRow] : []),
+  { key: "philosophy", name: "Life Philosophy", icon: filledIcon("philosophy"), color: "cat-fg-fam-shared" },
+  { key: "writing", name: "How You Write", icon: filledIcon("writing"), color: "cat-fg-fam-shared" },
+  { key: "values", name: "Values", icon: filledIcon("values"), color: "cat-fg-fam-shared" },
+  { key: "routine", name: "Your Routine", icon: filledIcon("routine"), color: "cat-fg-fam-time" },
 ];
 // The Setup section (Onboarding, Backup) was removed 2026-08-03: both rows
 // were Settings wearing a Brain costume, and both dead-ended in "coming soon"

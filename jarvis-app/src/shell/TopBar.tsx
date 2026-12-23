@@ -23,7 +23,7 @@ export default function TopBar({ waiting, onMenu, onNew, back, title }: {
   back?: ReactNode;
   title?: string;
 }) {
-  if (back) return <header className="shell-bar shell-bar-place">
+  if (back) return <header className="shell-bar">
     <div className="shell-back">{back}</div>
     <div className="shell-title">{title}</div>
     <MenuButton waiting={waiting} onMenu={onMenu} />

@@ -125,7 +125,6 @@ html.overlay-open { overflow: hidden; }
 [contenteditable] { outline: none; caret-color: var(--accent); }
 
 /* Voice-bar mic glyph size (canonical export omits icon context). */
-.voice-mic .ic { width: 20px; height: 20px; }
 
 /* Filter chip strip: one horizontal row, scrolls if it overflows. No canonical
    horizontal chip container existed (locked screens have no filter chips), so
@@ -139,17 +138,10 @@ html.overlay-open { overflow: hidden; }
 .chip.chip-off { opacity: 0.38; pointer-events: none; }
 
 /* The voice bar is the foot of the shell (remodel stage 7: the tab bar under it is gone), so it clears the home indicator itself. */
-.voice-dock { padding-bottom: calc(var(--s-3) + env(safe-area-inset-bottom, 0px)); }
-/* THE SPEECH BOX (2026-10-31): the pill holds two doors. The words are the typing door and fill the pill; the red mic at the
-   trailing end is the recording door, its reach the pill's own height. */
-.voice-field { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; background: none; border: 0; padding: 0;
-  font-family: var(--f); text-align: left; cursor: pointer; color: inherit; }
-button.voice-mic { border: 0; padding: 0; cursor: pointer; position: relative; }
-button.voice-mic::after { content: ""; position: absolute; inset: -8px; }
-/* THE TYPING DOOR REACHES 44 (the 2026-11-03 audit: the field stretched to the pill's 40px inside and measured 40 tall on every
-   screen). Its reach grows 2px above and below, as the mic's does; nothing drawn moves. */
-.voice-field { position: relative; }
-.voice-field::after { content: ""; position: absolute; inset: -2px 0; }
+
+
+
+
 
 /* ===== Schedule: month calendar grid (RULE 9 component, no canonical calendar
    existed) + timeline category line. Tokens only; selected/today use --accent
@@ -717,7 +709,7 @@ button.voice-mic::after { content: ""; position: absolute; inset: -8px; }
    With no visualViewport both fall back and this is byte for byte today's
    layout. */
 .sheet-scrim { top: var(--vv-top, 0px); height: var(--vv-h, 100dvh); }
-.sheet-scrim > .card { max-height: calc(0.92 * var(--vv-h, 100dvh)); display: flex; flex-direction: column; border-radius: var(--r-xl) var(--r-xl) 0 0; }
+.sheet-scrim > .card { max-height: calc(0.9 * var(--vv-h, 100dvh)); display: flex; flex-direction: column; border-radius: var(--r-xl) var(--r-xl) 0 0; }
 .sheet-scrim .sheet-handle, .sheet-scrim .grp { flex-shrink: 0; }
 .sheet-scrim .grp { padding-top: var(--s-2); padding-bottom: var(--s-1h); }
 .sheet-scrim .sheet-actions { padding-bottom: max(var(--s-4), env(safe-area-inset-bottom)); }
@@ -844,7 +836,7 @@ button.voice-mic::after { content: ""; position: absolute; inset: -8px; }
 .focus-screen { position: fixed; top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100dvh); overflow-y: auto; overscroll-behavior: contain; }
 /* The three bars step aside the way a sheet's scrim moves them (uniformity.css, body:has(.sheet-scrim)): hidden, not removed, so
    .app-scroll keeps its height and Today is exactly where it was when this closes. */
-body:has(.focus-screen) :is(.tab-bar, .voice-dock, .return-pill) { visibility: hidden; }
+body:has(.focus-screen) :is(.shell-bar, .chat-dock) { visibility: hidden; }
 /* A toast raised from here (Task Completed with its Undo, Fifteen Minutes on It) docks at the foot of the screen, where the bars it
    rides above are no longer drawn: left in its usual seat it floated about 250px up, over the card. It stays in the shell's column and
    moves last in it, so .app-scroll keeps its height, and it clears the home indicator by the safe inset. Still z-index 2: over the
@@ -1108,24 +1100,11 @@ a.row.person-reach { color: inherit; text-decoration: none; }
 .p3-time-btn { background: 0; border: 0; font: inherit; color: inherit; padding: 0; }
 .p3-time-btn.placing { color: var(--tint); font-weight: var(--w-semi); }
 .plan-strip-bar.strip-live { outline: 1px dashed var(--tint); cursor: pointer; }
-/* Search on the dock (2026-08-09): same height as the capture bar beside it. */
-.voice-dock { display: flex; gap: var(--s-2); align-items: stretch; position: relative; z-index: 1; }
-.voice-dock .voice-bar { flex: 1; min-width: 0; }
-/* THE DOCK FADES THE PAGE INTO ITSELF (2026-10-05, D6: content fades into the dock with a page-colour gradient). Rows
-   used to be sliced off flat along the bar's top edge, with slivers of a capsule or a duration showing above it. A
-   24px ramp from the page colour to nothing sits just above the bar, behind it and under the toast and the return pill
-   (z-index -1 in the dock's own stacking context, the pill and toast at 2), and takes no touch. */
-/* AMENDED (Dave 2026-10-11, visual catalog, Bottom Capsule and Tab Bar): the ramp is about 170px, from clear to the
-   ground's own foot colour (--ground-foot), and runs behind the dock as well, so content slides under the capsule
-   instead of stopping at it. Still behind the dock, under the toast and the pill, and takes no touch. */
-.voice-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 170px; z-index: -1;
-  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--ground-foot, var(--bg)) 95%, transparent) 45%, var(--ground-foot, var(--bg)) 100%);
-  pointer-events: none; }
-/* BOTH ROUND BUTTONS ARE THE SAME OBJECT (2026-10-05, D3/D5). The bolt was --accent-tx (white in dark, a red slab in
-   light) beside a search in --tx-2, so the pair differed from each other and from themselves by theme. Chrome icons are
-   neutral: one size, one ink, one fill, outline glyphs, in both themes. */
-.voice-search { flex-shrink: 0; width: 56px; border: 0; border-radius: var(--r-pill); background: var(--surface-3); color: var(--tx-2); display: flex; align-items: center; justify-content: center; }
-.voice-search .ic { width: 20px; height: 20px; }
+
+
+
+
+
 .search-top { display: flex; align-items: center; gap: var(--s-3); padding: calc(var(--safe-top) + var(--s-3)) var(--s-4) var(--s-3); }
 .search-top .search-bar { flex: 1; min-width: 0; }
 /* min-width:0 on both, 2026-09-21. At --type-scale 1.4 the input's intrinsic
@@ -1152,7 +1131,7 @@ a.row.person-reach { color: inherit; text-decoration: none; }
    longer map to them, and lm-bad rendered brand red for a mood, which the
    one-red-per-screen law forbids. See .lm-ok / .lm-muted / .lm-attention.
    lm-mute went 2026-09-26: a finished project's status is lm-ok now. */
-.empty-sub { font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--tx-3); text-align: center; max-width: 280px; }
+.empty-sub { font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--tx-3); text-align: start; max-width: 280px; }
 .money-hero { padding: var(--s-5) var(--s-4); }
 .money-hero-label { font-size: var(--t-sub); color: var(--tx-3); font-weight: var(--w-sub); margin-bottom: var(--s-1); }
 .money-hero-total { font-size: var(--t-h1); font-weight: var(--w-bold); color: var(--tx-1); }
@@ -4559,8 +4538,8 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
 /* The floating chrome floats. The capture bar was a gray pill on a gray
    page; it is a white instrument on the desk now, same for its two
    siblings. */
-[data-theme="light"] .voice-bar { background: var(--chrome-bg); box-shadow: var(--shadow-float); }
-[data-theme="light"] .voice-search { background: var(--chrome-bg); box-shadow: var(--shadow-float); }
+
+
 
 /* A draft field inside a white card sits on the paper tone, mirroring how
    dark nests lighter-on-dark. */
@@ -4778,7 +4757,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
    not in the page, so it cannot scroll away from a selection it describes.
    The capture dock steps aside while it is up: "Add anything" is not what
    anyone wants mid-selection, and stacking both eats a third of the screen. */
-body.selecting .voice-dock { display: none; }
+
 /* In normal flow inside the shell's fixed footer stack, directly above the
    tab bar. No magic offset: the tab bar is content plus the safe-area inset,
    so any number here would be wrong on some device. */
@@ -7651,14 +7630,9 @@ html[data-motion="reduce"] .fb-fill { transition: none; }
 /* THE DOCK RIM (Dave 2026-10-11, visual catalog, Bottom Capsule). The Add Anything capsule wears a 1px lit rim, painted
    by a masked layer over its own edge so nothing changes size. Page cards do NOT take it: Dave 2026-10-11, "I never
    wanted [the card colour] changed"; every card keeps the surface, edge and shadow it had before the catalog release. */
-.voice-bar::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
-}
-/* The Add Anything capsule wears the same lit rim, a touch quieter in dark (white 14% to 4%). */
-.voice-bar { position: relative; }
-.voice-bar::after { background: var(--dock-rim); }
+
+
+
 
 /* THE RED BUTTON (Dave 2026-10-11, visual catalog) lives in glass-light.css and glass-dark.css beside the rest of the
    button finish, the same members and values in both. */
@@ -7686,7 +7660,7 @@ html[data-motion="reduce"] .fb-fill { transition: none; }
    later render never replays it (Dave 2026-07-29 still holds for those). Off under Reduce Motion, the phone's or the
    app's own. */
 @keyframes cardRise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.card.card-enter { animation: cardRise 220ms var(--ease-out) both; animation-delay: calc(min(var(--enter-i, 0), 5) * 40ms); }
+.card.card-enter { animation: cardRise var(--dur-page) var(--ease-out) both; animation-delay: calc(min(var(--enter-i, 0), 5) * 40ms); }
 html[data-motion="reduce"] .card.card-enter { animation: none; }
 @media (prefers-reduced-motion: reduce) { .card.card-enter { animation: none; } }
 

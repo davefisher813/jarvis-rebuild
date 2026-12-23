@@ -16,9 +16,7 @@
 .shell-brand img { border-radius: var(--r-sm); }
 .shell-back { min-width: 0; }
 .shell-title { min-width: 0; font-size: var(--t-h3); font-weight: var(--w-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html[data-theme][data-palette] .shell-bar .return-pill { background: none; border: 0; box-shadow: none; font-weight: var(--w-regular); font-size: var(--t-sub); }
-.shell-bar .return-pill { max-width: 40vw; min-height: 48px; margin: 0; padding-inline: 0; color: var(--tx-1); }
-html[data-theme][data-palette] .shell-bar .return-pill::before { content: none; }
+.shell-bar .return-pill { min-height: 48px; margin: 0; }
 /* A place's own bar is drawn only when it holds something of its own; its name is in the shell's bar now. */
 .shell-bar ~ .app-scroll .pagebar:not(:has(.pagebar-row > button, .pagebar-acts > *)) { display: none; }
 .shell-bar ~ .app-scroll .pagebar-title { visibility: hidden; }
@@ -29,7 +27,6 @@ html[data-theme][data-palette] .shell-bar .return-pill::before { content: none; 
   padding-top: calc(var(--safe-top) + var(--s-2)); animation: sideIn var(--dur-normal) var(--ease-out); }
 @keyframes sideIn { from { transform: translateX(-100%); } to { transform: none; } }
 .side-search { flex: none; display: flex; align-items: center; gap: var(--s-2); min-height: 48px; margin: 0 var(--s-3) var(--s-2); padding: 0 var(--s-4); border-radius: var(--r-pill); background: var(--hg-quiet, var(--surface-2)); color: var(--tx-2); }
-.side-search:focus-within { outline: 2px solid var(--focus-ring); }
 .side-search input { flex: 1; min-width: 0; border: 0; padding: 0; background: none; color: var(--tx-1); font: inherit; font-size: 16px; outline: none; }
 .side-search input::placeholder { color: var(--tx-2); }
 .side-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 var(--s-2) var(--s-4); }
@@ -46,6 +43,11 @@ html[data-theme][data-palette] .shell-bar .return-pill::before { content: none; 
 .side-foot { flex: none; display: flex; align-items: center; border-top: 1px solid var(--hg-border, var(--divider)); padding: var(--s-1) var(--s-2) calc(var(--s-1) + env(safe-area-inset-bottom, 0px)); }
 .side-face { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--hg-quiet, var(--surface-2)); font-size: var(--t-sub); font-weight: var(--w-bold); }
 
+.side-arrange { cursor: default; padding-inline-end: 0; }
+.side-pick { flex: none; min-height: 48px; padding: 0 var(--s-1h); border: 0; background: none; color: var(--tx-2); font: inherit; font-size: 12px; cursor: pointer; }
+.side-pick[aria-pressed="true"] { color: var(--tx-1); font-weight: var(--w-bold); }
+.side-quiet { margin-top: var(--s-4); color: var(--tx-2); }
+
 /* The day, as the first message: a date rule, who is speaking, then what he says. */
 .quietHome.day-message .viewport { max-width: none; width: 100%; padding: var(--s-2) var(--screen-x) var(--s-4); }
 .day-line { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-2) 0 var(--s-4); color: var(--tx-2); font-size: var(--t-sub); }
@@ -56,6 +58,12 @@ html[data-theme][data-palette] .shell-bar .return-pill::before { content: none; 
 .quietHome.day-message .day-says h1 { display: inline; margin: 0; font-family: inherit; font-size: inherit; line-height: inherit; letter-spacing: 0; font-weight: var(--w-bold); }
 .quietHome.day-message .day-guide > .ruled { margin-inline: calc(-1 * var(--screen-x)); }
 
+.day-first { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.day-brief { padding-bottom: var(--s-2); }
+
+.quietHome.day-message { background: none; }
+.quietHome.day-message .aispeek { border-top: 0; }
+
 /* HAiGEN writes on the page and his own words stand in a bubble (F2 A). The Room keeps its bubbles: it is several speakers. */
 .chat-ruled .chat-row-jarvis { max-width: 100%; align-items: flex-start; }
 .ruled.chat-ruled .chat-jarvis { max-width: 100%; padding: var(--s-1) 0; border-radius: 0; background: none; }
@@ -65,6 +73,8 @@ html[data-theme][data-palette] .shell-bar .return-pill::before { content: none; 
 .chat-earlier { flex: none; }
 .chat-earlier-door { display: block; width: 100%; min-height: 48px; border: 0; background: none; color: var(--tx-2); font: inherit; font-size: var(--t-sub); cursor: pointer; }
 .chat-thread-tools { padding: var(--s-2) var(--screen-x) 0; }
+
+.chat-speak { color: var(--tx-2); }
 
 /* The answer card (F5 A): its name, the way to the whole page, and the rows. */
 .answer-card { width: min(100%, 420px); margin-top: var(--s-2); padding: var(--s-1) var(--s-4) var(--s-2); border: 1px solid var(--hg-border, var(--divider)); border-radius: var(--r-card); }

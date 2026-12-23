@@ -37,6 +37,8 @@ function PageWithItsOwnBack() {
 }
 
 const TODAY: NavOrigin = { key: "today", label: "Today" };
+// The root is the conversation since 2026-12-22 (Dave: "The app opens on one huge chat screen").
+const CHAT: NavOrigin = { key: "chat", label: "Conversation" };
 // A page's own back claims a jump from anywhere but Home (Alfred's live check, 2026-12-19: from Home, the shell's Home pill is
 // the way back, and every page gets it).
 const LIFE: NavOrigin = { key: "life", label: "Life" };
@@ -88,9 +90,9 @@ describe("the way home", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("home");
   });
 
-  it("a jump from Home is not claimed: the page keeps its own back and the shell's pill stays", () => {
+  it("a jump from the conversation is not claimed: the page keeps its own back and the shell's pill stays", () => {
     closed.mockClear();
-    render(<Harness origin={TODAY} page="own" />);
+    render(<Harness origin={CHAT} page="own" />);
     expect(screen.getByText("All Tasks")).toBeInTheDocument();
     expect(document.querySelector(".return-pill")).not.toBeNull();
     fireEvent.click(screen.getByText("All Tasks"));

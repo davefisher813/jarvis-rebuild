@@ -293,7 +293,7 @@ describe("Focus is the whole screen: the kicker, the countdown, the bars out of 
     expect(c).toMatch(/\.search-overlay \{ position: absolute; inset: 0; z-index: 50; background: var\(--bg\);/);
     // The bars step aside the way a sheet's scrim moves them: hidden, never removed, so .app-scroll keeps its height and
     // Today is exactly where it was when Focus closes.
-    expect(c).toMatch(/body:has\(\.focus-screen\) :is\(\.tab-bar, \.voice-dock, \.return-pill\) \{ visibility: hidden; \}/);
+    expect(c).toMatch(/body:has\(\.focus-screen\) :is\(\.shell-bar, \.chat-dock\) \{ visibility: hidden; \}/);
     expect(c).not.toMatch(/body:has\(\.focus-screen\)[^{]*\{[^}]*display:\s*none/);
     // The bottom of the page clears the home indicator.
     expect(c).toMatch(/\.focus-screen \.focus-body \{[^}]*padding-bottom: calc\(var\(--s-10\) \+ var\(--safe-bottom\)\);/);

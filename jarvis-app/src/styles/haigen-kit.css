@@ -30,7 +30,7 @@ html[data-theme="dark"][data-palette] { --scrim: rgba(0, 0, 0, 0.5); }
 /* 1. No sheen anywhere: every capsule, button and tile is one flat fill. */
 html[data-theme][data-palette] :is(
   .row-ico, .proj-icon, .area-tile, .nav-tile, [class*="nav-tile-"],
-  .tab-bar, .tab-bar .tab, .voice-bar, .voice-search, .voice-mic, .convo-send,
+  .tab-bar, .tab-bar .tab, .convo-send,
   .btn, .btn-sm, .see-all, .pill-action, .pill-act, .hdr-opts, .hdr-add, .dd, .ticker-toggle, .quiet-action, .promo-pill,
   .sched-badge-btn, .sched-join, .note-conn-add, .h-add, .tasks-focus, .mode-go, .sheet-bar-save, .bench-act, .back-pill, .row-act,
   .stat-tile, .seg, .seg button, .segmented, .segmented button
@@ -54,7 +54,7 @@ html[data-theme][data-palette] :is(.see-all.pill-action, .pill-act:not(.pill-go)
 html[data-theme][data-palette] .back-pill::before { background: var(--hg-quiet); box-shadow: none; }
 
 /* Filled actions: the theme's action colour, flat. */
-html[data-theme][data-palette] :is(.btn-primary, .convo-send, .voice-mic, .mode-go, .sheet-bar-save:not(.dim), .bench-act.prim) {
+html[data-theme][data-palette] :is(.btn-primary, .convo-send, .mode-go, .sheet-bar-save:not(.dim), .bench-act.prim) {
   background-color: var(--accent-fill);
   color: var(--on-accent-fill);
   box-shadow: none;
@@ -69,13 +69,8 @@ html[data-theme][data-palette] .tab-bar {
 html[data-theme][data-palette] .tab-bar .tab.active { background: var(--hg-quiet); box-shadow: none; }
 
 /* 3. The talk bar on every screen is Home's composer: card, one hairline, the action mic. Search and capture beside it match. */
-html[data-theme][data-palette] :is(.voice-bar, .voice-search) {
-  background: var(--hg-card);
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: inset 0 0 0 1px var(--hg-border);
-  color: var(--hg-ink);
-}
-html[data-theme][data-palette] .voice-bar::after { content: none; }
+
+
 
 /* 4. Sheets: the ink scrim, a flat card, a hairline handle. */
 html[data-theme][data-palette] .sheet-scrim { background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -255,3 +250,28 @@ html[data-palette="glacier"][data-theme="dark"] {
 .hg-found .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .hg-found .chip[aria-pressed=true] { color: var(--hg-on-action); background: var(--hg-action); }
 .hg-found .see-all, .quietHome summary { min-height: 44px; color: var(--hg-link); cursor: pointer; }
+
+/* HIS PICKS, WHERE THEY DISAGREED WITH THE APP (Dave, 2026-12-22: "Where a pick and the current app disagree, the pick wins."). They stand in
+   the last sheet because the rules they settle are spread over all the others. */
+/* M022, Secondary buttons, "Text only": the primary keeps the one fill, its neighbour is words. */
+html[data-theme][data-palette] .btn-secondary, html[data-theme][data-palette] .sheet-scrim > .card .btn-secondary { background: none; border: 0; box-shadow: none; color: var(--hg-ink); }
+html[data-theme][data-palette] .btn-secondary.btn-danger-text { color: var(--sys-red-on-sheet); }
+html[data-theme][data-palette] .btn-secondary:active { background: var(--hg-quiet); }
+/* M023, Section actions, "Compact capsule": 34 tall as drawn, 48 to the finger (fine:18). */
+html[data-theme][data-palette] :is(.core-secthead > .core-door, .quietHome .secthead > .quietbtn, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all) {
+  position: relative; isolation: isolate; flex: none; min-height: var(--tap-min); padding: 0 var(--s-3); color: var(--hg-ink); font-size: 13px; text-decoration: none; }
+html[data-theme][data-palette] :is(.core-secthead > .core-door, .quietHome .secthead > .quietbtn, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all)::before {
+  content: ""; position: absolute; inset: 7px 0; z-index: -1; border-radius: var(--r-pill); background: var(--hg-quiet); }
+/* Balanced colour (3.10): a kind's icon wears its family. Time cobalt, training lagoon, people violet, work berry, money evergreen, shared graphite. */
+.cat-fg-fam-time.cat-fg-fam-time { color: var(--fam-time); }
+.cat-fg-fam-training.cat-fg-fam-training { color: var(--fam-training); }
+.cat-fg-fam-people.cat-fg-fam-people { color: var(--fam-people); }
+.cat-fg-fam-work.cat-fg-fam-work { color: var(--fam-work); }
+.cat-fg-fam-money.cat-fg-fam-money { color: var(--fam-money); }
+.cat-fg-fam-shared.cat-fg-fam-shared { color: var(--fam-shared); }
+/* depth A: The Briefing stands on 6% ink in light and 8% in dark ("Using briefing section styling from b"). */
+html[data-theme] .quietHome .day-brief { margin-inline: calc(-1 * var(--s-3)); padding: var(--s-4) var(--s-3); border-radius: var(--r-card); background: color-mix(in srgb, var(--hg-ink) 6%, var(--hg-canvas)); }
+html[data-theme="dark"] .quietHome .day-brief { background: color-mix(in srgb, var(--hg-ink) 8%, var(--hg-canvas)); }
+/* The way back in the shell's own bar is words, not a capsule (F4 A as pictured). */
+html[data-theme][data-palette] body .shell-bar .back-pill.return-pill.return-pill { background: none; border: 0; box-shadow: none; max-width: none; padding: 0; font-size: var(--t-sub); font-weight: var(--w-regular); color: var(--hg-ink); }
+html[data-theme][data-palette] .shell-bar .back-pill.return-pill::before { content: none; }

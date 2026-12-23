@@ -37,7 +37,7 @@ const LIVES_IN: { label: string; route: MoreRoute }[] = [
 ];
 /** Each page's hue, for the line options that draw one (Design Picks, D5). */
 const HUE: Partial<Record<MoreRoute, string>> = {
-  account: "blue", appearance: "purple", training: "orange", connections: "teal", aicontrol: "indigo", learned: "yellow",
+  account: "fam-people", training: "fam-training", connections: "fam-people",
 };
 const GROUPS = [0, 1, 2, 3];
 
@@ -79,7 +79,7 @@ export default function SettingsPage({ onNavigate }: { onNavigate: (r: MoreRoute
       {groups.map((g) => (
         <CoreSection key={g.title} title={g.title}>
           {g.items.map((i) => (
-            <CoreLine key={i.label} mark={{ hue: HUE[i.route] ?? "graphite", glyph: filledSettingsIcon(i.route === "system" ? "advanced" : i.route) }} title={i.label} onOpen={() => onNavigate(i.route)}
+            <CoreLine key={i.label} mark={{ hue: HUE[i.route] ?? "fam-shared", glyph: filledSettingsIcon(i.route === "system" ? "advanced" : i.route) }} title={i.label} onOpen={() => onNavigate(i.route)}
               facts={[...(i.route === "account" && who ? [who] : []), ...(ql ? [] : HOLDS[i.route] ?? [])]} />
           ))}
         </CoreSection>

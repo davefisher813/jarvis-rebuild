@@ -28,7 +28,7 @@ describe("AppShell boot", () => {
     expect(catchAt, "and it must be caught").toBeGreaterThan(getAt);
     expect(boot.slice(catchAt, catchAt + 400)).toMatch(/showToast\(/);
     expect(readyAt, "setReady(true) comes after the catch, so a failed read still opens the shell").toBeGreaterThan(catchAt);
-    // Remodel stage 7 (audit item 26, the tab bar goes): the boot opens on the stack, after the catch, whatever the reads did.
-    expect(boot.indexOf("setActive(\"today\")")).toBeGreaterThan(catchAt);
+    // Dave, 2026-12-22, "The app opens on one huge chat screen": the boot opens on the conversation, after the catch, whatever the reads did.
+    expect(boot.indexOf("setActive(\"chat\")")).toBeGreaterThan(catchAt);
   });
 });

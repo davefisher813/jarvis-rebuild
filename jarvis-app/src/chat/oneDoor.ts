@@ -162,7 +162,7 @@ export function openScheduleAnswer(events: readonly EventLike[] = [], clock: (t:
     card: {
       title: "Today",
       door: { kind: "schedule", id: "week", label: "Open Schedule" },
-      rows: rows.slice(0, 6).map((e) => ({ kind: "event", id: e.id, label: e.data.title, time: clock(e.data.start), ...(e.data.category ? { area: e.data.category } : {}), ...(e.data.location ? { sub: e.data.location } : {}) })),
+      rows: rows.slice(0, 6).map((e) => ({ kind: "event", id: e.id, label: e.data.title, when: clock(e.data.start), ...(e.data.category ? { area: e.data.category } : {}), ...(e.data.location ? { sub: e.data.location } : {}) })),
     },
   };
 }

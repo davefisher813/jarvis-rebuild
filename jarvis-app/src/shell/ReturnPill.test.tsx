@@ -39,7 +39,10 @@ describe("the return pill takes its own room", () => {
     const r = rule(".back-pill");
     expect(r).toMatch(/position:\s*relative/);
     expect(r).not.toMatch(/position:\s*fixed/);
-    expect(rule(".return-pill")).not.toMatch(/position:\s*fixed/);
+    // It is a cell of the shell's one top bar since 2026-12-22.
+    const shell = readFileSync("src/styles/shell.css", "utf8").match(/\.shell-bar \.return-pill \{([^}]*)\}/)![1]!;
+    expect(shell).not.toMatch(/position:\s*fixed/);
+    expect(shell).toMatch(/min-height:\s*48px/);
     expect(r, "and 44px to the finger").toMatch(/min-height:\s*44px/);
   });
 

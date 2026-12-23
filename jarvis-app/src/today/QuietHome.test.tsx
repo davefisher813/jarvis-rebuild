@@ -53,7 +53,7 @@ it("reverses the exact saved inbox change once and keeps its reversal", async ()
   await chat.append({role:"jarvis",text:"Added: Call Henry",provenance:{kind:"action",operation:{id:"r1",tool:"create_task",state:"saved"},inverse:{task,version,effect:"add"}}});
   view.rerender(tree(true));
   const undo = await screen.findByText("Undo");
-  fireEvent.click(screen.getByText("View all 2"));
+  // W4, his pick: up to three stand here without a tap.
   expect(screen.getByText("Read · get schedule")).toBeTruthy();
   fireEvent.click(undo);
   fireEvent.click(undo);

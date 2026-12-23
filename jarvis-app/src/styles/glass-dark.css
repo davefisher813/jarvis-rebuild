@@ -74,15 +74,8 @@ html[data-theme="dark"] .dring > div { box-shadow: inset 0 1px 3px rgba(0, 0, 0,
 
 
 /* THE DOCK and THE TAB BAR stay where they are: lit, not moved. */
-html[data-theme="dark"] .voice-bar,
-html[data-theme="dark"] .voice-search {
-  background: var(--gd-chrome);
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.20), inset -1px -1px 0 rgba(255, 255, 255, 0.04), inset 0 -6px 10px -8px rgba(0, 0, 0, 0.6), 0 8px 18px -8px rgba(0, 0, 0, 0.7);
-}
-/* The Add Anything capsule's edge is the card's lit rim now (components.css, THE CARD RIM; Dave 2026-10-11, visual
-   catalog), so it keeps only the shadow beneath. */
-html[data-theme="dark"] .voice-bar { box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.7); }
+
+
 html[data-theme="dark"] .tab-bar {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
@@ -145,7 +138,6 @@ html[data-theme="dark"] .mode-hero .mode-go,
 html[data-theme="dark"] .hdr-controls .tasks-focus,
 html[data-theme="dark"] .convo-send,
 html[data-theme="dark"] .ruled .h-hero .pill-act,
-html[data-theme="dark"] .voice-mic,
 html[data-theme="dark"] .sheet-bar-save:not(.dim),
 html[data-theme="dark"] .bench-act.prim {
   background-color: var(--accent-fill);
@@ -160,7 +152,6 @@ html[data-theme="dark"] .plan-cta:not(.plan-cta-ghost),
 html[data-theme="dark"] .mode-hero .mode-go,
 html[data-theme="dark"] .hdr-controls .tasks-focus,
 html[data-theme="dark"] .convo-send,
-html[data-theme="dark"] .voice-mic,
 html[data-theme="dark"] .sheet-bar-save:not(.dim),
 html[data-theme="dark"] .bench-act.prim {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 10px -6px rgba(var(--shadow-warm-rgb), 0.35);
@@ -219,8 +210,6 @@ html[data-theme="dark"] .ticker-toggle,
 html[data-theme="dark"] .dd,
 html[data-theme="dark"] .row-act,
 html[data-theme="dark"] .ruled .card .row.row-act,
-html[data-theme="dark"] .voice-bar,
-html[data-theme="dark"] .voice-search,
 html[data-theme="dark"] .tab { transition: transform 140ms var(--ease-out), filter 140ms var(--ease-out); }
 html[data-theme="dark"] .btn-primary:active,
 html[data-theme="dark"] .ruled .card .pill-act.pill-go:active,
@@ -247,8 +236,6 @@ html[data-theme="dark"] .ticker-toggle:active,
 html[data-theme="dark"] .dd:active,
 html[data-theme="dark"] .row-act:active,
 html[data-theme="dark"] .ruled .card .row.row-act:active,
-html[data-theme="dark"] .voice-bar:active,
-html[data-theme="dark"] .voice-search:active,
 html[data-theme="dark"] .tab:active { transform: scale(0.965); }
 html[data-theme="dark"] .btn-primary:active,
 html[data-theme="dark"] .ruled .card .pill-act.pill-go:active,
@@ -301,8 +288,6 @@ html[data-theme="dark"] .ticker-toggle,
 html[data-theme="dark"] .dd,
 html[data-theme="dark"] .row-act,
 html[data-theme="dark"] .ruled .card .row.row-act,
-html[data-theme="dark"] .voice-bar,
-html[data-theme="dark"] .voice-search,
 html[data-theme="dark"] .tab { transition: none; }
 html[data-theme="dark"] .btn-primary:active,
 html[data-theme="dark"] .ruled .card .pill-act.pill-go:active,
@@ -329,8 +314,6 @@ html[data-theme="dark"] .ticker-toggle:active,
 html[data-theme="dark"] .dd:active,
 html[data-theme="dark"] .row-act:active,
 html[data-theme="dark"] .ruled .card .row.row-act:active,
-html[data-theme="dark"] .voice-bar:active,
-html[data-theme="dark"] .voice-search:active,
 html[data-theme="dark"] .tab:active { transform: none; }
 }
 

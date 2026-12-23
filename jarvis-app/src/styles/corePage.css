@@ -4,20 +4,21 @@
 .core-page { background: var(--hg-canvas, var(--bg)); color: var(--hg-ink, var(--text)); }
 .core-hero { padding: var(--s-6) var(--screen-x) var(--s-4); }
 .core-micro { font-size: 10px; letter-spacing: .17em; text-transform: uppercase; color: var(--hg-secondary); font-weight: 650; }
-.core-title { font-family: var(--f-display); font-weight: 600; letter-spacing: -.02em; font-size: 34px; line-height: 1.08;
+.core-title { font-family: var(--f-display); font-weight: var(--w-bold); letter-spacing: -.02em; font-size: var(--t-h1); line-height: 1.08;
   margin: var(--s-2h) 0 var(--s-3); color: var(--hg-ink); text-wrap: balance; }
 .core-lead { font-size: 15px; line-height: 1.55; color: var(--hg-secondary); max-width: 350px; margin: 0; }
 .core-tools { display: flex; flex-wrap: wrap; gap: var(--s-4); margin-top: var(--s-2); }
-.core-sect { margin-top: var(--s-6); padding: 0 var(--screen-x); }
+.core-sect { margin-top: var(--section-gap); padding: 0 var(--screen-x); }
 .core-secthead { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); margin: 0 0 var(--s-2); }
 .core-h2 { font-family: var(--f-display); font-size: 25px; font-weight: 400; letter-spacing: -.02em; margin: 0; color: var(--hg-ink);
   display: flex; align-items: center; gap: var(--s-2h); min-width: 0; }
 .core-h2 > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .core-h2-marked .hg-edge { height: 24px; }
 .core-lines { display: flex; flex-direction: column; }
-.core-line { display: flex; align-items: flex-start; gap: var(--s-2h); width: 100%; min-height: 44px; padding: var(--s-2h) 0;
+.core-line { display: flex; align-items: center; gap: var(--s-2h); width: 100%; min-height: var(--row-h); padding: var(--s-2h) 0;
   border: 0; border-bottom: 1px solid var(--hg-border); background: none; color: var(--hg-ink); text-align: start; font: inherit; }
 .core-line:last-child { border-bottom: 0; }
+.core-line:has(> .core-line-lead) { align-items: flex-start; }
 button.core-line { cursor: pointer; }
 .core-line-lead { flex: none; width: 65px; font-size: 12px; color: var(--hg-secondary); padding-top: var(--s-0h); }
 .core-line-body { display: flex; flex-direction: column; gap: var(--s-0h); min-width: 0; }
@@ -27,7 +28,7 @@ button.core-line { cursor: pointer; }
 .core-tone-late { color: var(--sys-red); }
 .core-tone-due { color: var(--warn); }
 .core-tone-good { color: var(--good); }
-.core-door { min-height: 44px; background: none; border: 0; padding: 0; color: var(--hg-secondary); font: inherit; font-size: 13px;
+.core-door { min-height: var(--tap-min); background: none; border: 0; padding: 0; color: var(--hg-secondary); font: inherit; font-size: 13px;
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .core-door:focus-visible, .core-line:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .core-tools .settings-search { flex: 1; }
@@ -42,7 +43,7 @@ button.core-line { cursor: pointer; }
    Large plain words with no caps and no dotted rule, the count in the one grey, the action the stack's quiet underlined door. A head
    inside a card or a sheet is a label, not a section, and keeps its own size. Prefixed as haigen-kit.css's own rules are, since that
    sheet is imported last. */
-html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) { margin: var(--s-6) var(--screen-x) var(--s-1); padding: 0; align-items: center; gap: var(--s-2); }
+html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) { margin: var(--section-gap) var(--screen-x) var(--s-1); padding: 0; align-items: center; gap: var(--s-2); }
 html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2)::after { content: none; }
 html[data-theme][data-palette] :is(.screen, .search-overlay, .ob-screen) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2) .t { font-family: var(--f-display); font-size: calc(25px * var(--type-scale)); font-weight: 400; letter-spacing: -.02em;
   text-transform: none; color: var(--hg-ink); }
@@ -80,8 +81,8 @@ html[data-theme][data-palette] .quietHome .hg-group { margin-block: var(--s-3) 0
 .core-namebar { min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; color: var(--hg-ink); }
 .core-tools-under { margin: 0; padding: 0 var(--screen-x); }
 .core-sect-caps .core-h2 { font-family: inherit; font-size: 11px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; color: var(--hg-secondary); }
-.core-line-glyph { flex: none; width: 20px; height: 20px; margin-top: 1px; display: inline-flex; }
-.core-line-glyph .ic { width: 20px; height: 20px; }
+.core-line-glyph { flex: none; width: 22px; height: 22px; margin-top: 1px; display: inline-flex; }
+.core-line-glyph .ic { width: 22px; height: 22px; }
 .core-lines-card { background: var(--hg-card); border-radius: var(--r-card); padding: 0 var(--s-4); }
 .core-lines-card .core-line { align-items: center; min-height: var(--row-h); }
 .core-lines-card .core-line-body { flex: 1; }
@@ -132,9 +133,9 @@ html[data-theme] .screen.ruled .stream-grouped .stream-card :is(.notice-card-row
 /* Each hairline starts at the words of the line under it: after the icon alone, after the 44px slot, or after a check and its icon. */
 .screen.ruled .stream-grouped .stream-card > .pad-x + .pad-x::before, .screen.ruled .stream-grouped .stream-card > .task-row + .pad-x::before { left: calc(44px + var(--s-3)); }
 .screen.ruled .stream-grouped .stream-card > .pad-x + .pad-x:has(> .row > .task-check.done)::before { left: calc(44px + 22px); }
-.screen.ruled .stream-grouped.needs-tasks .stream-card > .pad-x + .pad-x::before { left: calc(44px + 30px); }
-.screen.ruled .stream-grouped .stream-card.brief-card > .pad-x + .pad-x::before { left: calc(20px + var(--s-3)); }
-.screen.ruled .pad-x .list-card-ruled .sched-row.sched-row-bare + .sched-row.sched-row-bare::before { left: calc(20px + var(--s-3)); }
+.screen.ruled .stream-grouped.needs-tasks .stream-card > .pad-x + .pad-x::before { left: calc(44px + 32px); }
+.screen.ruled .stream-grouped .stream-card.brief-card > .pad-x + .pad-x::before { left: calc(22px + var(--s-3)); }
+.screen.ruled .pad-x .list-card-ruled .sched-row.sched-row-bare + .sched-row.sched-row-bare::before { left: calc(22px + var(--s-3)); }
 .screen.ruled .pad-x .card.list-card-ruled > .task-swipe + .task-swipe:not(:has(.task-check-tap[role] + .core-line-glyph)):not(.sheet-scrim *)::before { left: calc(44px + var(--s-2h)); }
 .screen.ruled .stream-grouped .stream-card :is(.row, .task-row, .receipt-line, .notice-stack) { padding-left: 0; padding-right: 0; }
 .screen.ruled .stream-grouped .stream-card .chev { margin-right: var(--s-1); }
@@ -142,7 +143,7 @@ html[data-theme] .screen.ruled .stream-grouped .stream-card :is(.notice-card-row
 .screen.ruled .swipe-tip { margin-top: var(--s-4); }
 .screen.ruled .stream-grouped .hl .row { gap: var(--s-2h); }
 .screen.ruled .money-hero-card > .money-hero + .task-swipe.task-swipe::before { left: 0; }
-.screen.ruled .pad-x .card.list-card-ruled > .task-swipe:has(> .rem-row) + .rem-row.rem-row::before { left: calc(20px + var(--s-3)); }
+.screen.ruled .pad-x .card.list-card-ruled > .task-swipe:has(> .rem-row) + .rem-row.rem-row::before { left: calc(22px + var(--s-3)); }
 /* A setting's words never give way to its value: beside the icon a long value ("Large 844 · Small 664 · Dynamic 844") left Height Units one letter
    wide. The label keeps its longest word and the value wraps. */
 .ruled .set-card > .set-row > .row-grow:has(~ .row-value) { min-width: min-content; }
@@ -156,7 +157,7 @@ html[data-theme] .screen.ruled .stream-grouped .stream-card :is(.notice-card-row
    amber connection rows are alarms and keep their fill. */
 html[data-theme] .email-note.quiet:has(> .core-line-glyph) { background: none; border: 0; border-radius: 0; box-shadow: none;
   margin: 0 var(--screen-x); padding: var(--s-3) 0; min-height: 44px; font-size: 15px; color: var(--hg-ink); position: relative; }
-html[data-theme] .email-note.quiet:has(> .core-line-glyph) + .email-note.quiet:has(> .core-line-glyph)::before { content: ""; position: absolute; top: 0; left: calc(20px + var(--s-3)); right: 0; height: 1px; background: var(--hg-border); }
+html[data-theme] .email-note.quiet:has(> .core-line-glyph) + .email-note.quiet:has(> .core-line-glyph)::before { content: ""; position: absolute; top: 0; left: calc(22px + var(--s-3)); right: 0; height: 1px; background: var(--hg-border); }
 html[data-theme] .email-note.quiet:has(> .core-line-glyph) .quiet-action.quiet-action.quiet-action { background: none; border: 0; box-shadow: none; padding-inline: 0; }
 /* The way to the rest of a list on Home stands a step quieter than the things above it. */
 .quietHome .hg-line-door > .hg-line-words { color: var(--hg-secondary); }

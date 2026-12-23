@@ -32,7 +32,7 @@ describe("§AN: one logging flow", () => {
   });
 
   it("the shell's return pill stands down while a session is open", () => {
-    expect(read("shell/AppShell.tsx")).toMatch(/\{!sessionOpen && <ReturnPill home=/);
+    expect(read("shell/AppShell.tsx")).toMatch(/const showChrome = [^;]*!sessionOpen[\s\S]*\{showChrome && <TopBar [\s\S]*<ReturnPill home=/);
   });
 
   // DAVE, 2026-09-27: "I need to be able to merge 2-3 exercises together

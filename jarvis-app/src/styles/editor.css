@@ -140,7 +140,7 @@ html[data-kbar="compact"] .doc-kbtn .ic { width: 18px; height: 18px; }
 /* While a document has the keyboard, the tab bar and the composer step
    aside so the bar is the only thing between the words and the keys. The
    room under the words keeps the active line clear of the bar. */
-body.writing .tab-bar, body.writing .voice-dock { display: none; }
+body.writing .tab-bar{ display: none; }
 /* NOTHING RUNS THROUGH THE CLOCK (Dave 2026-09-15, the note title drawn
    straight over 7:18 and the signal bars). While the keyboard is up iOS
    scrolls the layout viewport to bring the caret into view, which carries
