@@ -1,6 +1,6 @@
 import { KindGlyph } from "../../shared/anatomy";
 import { PageHero } from "../../core/CorePage";
-import type { ConsentGrant, LightsOutEntry, AteBeforeEntry, TookItEntry, CallItEntry, PointAtItEntry } from "../types";
+import type { ConsentGrant, HealthCategoryId, LightsOutEntry, AteBeforeEntry, TookItEntry, CallItEntry, PointAtItEntry } from "../types";
 import { HEALTH_CATEGORIES, HEALTH_CATEGORY_LABEL, sharedView } from "../shareLine";
 import { ateBeforeMarks, tookItTimeline, callItHistory } from "../timelines";
 import { shortDate, shortDateFromMs, weekdayShortDate } from "../../shared/dateFormat";
@@ -12,6 +12,17 @@ import BackPill from "../../shared/BackPill";
 // PM. toLocaleString() followed the phone's region (a 24-hour clock, seconds, a
 // numeric date) and drew "10/5/2026, 14:15:00" as a row title.
 const when = (at: number): string => shortDateFromMs(at) + ", " + clockOf(at);
+
+/** What one category would show a parent if it were on, newest first: the same filter and the same words as the page below. */
+export function sharePreview(c: HealthCategoryId, all: { lightsOut: LightsOutEntry[]; ateBefore: AteBeforeEntry[]; tookIt: TookItEntry[]; callIt: CallItEntry[]; pointAtIt: PointAtItEntry[] }): string[] {
+  const g: ConsentGrant[] = [{ category: c, granted: true, updatedAt: 0 }];
+  if (c === "sleep") return sharedView(all.lightsOut, g).map((e) => e.data.at).sort((a, b) => b - a).map(when);
+  if (c === "medication") return tookItTimeline(sharedView(all.tookIt, g)).map((m) => m.at).sort((a, b) => b - a).map(when);
+  if (c === "load") return [...callItHistory(sharedView(all.callIt, g))].sort((a, b) => b.at - a.at).map((p) => `${shortDateFromMs(p.at)}, ${p.rpe}/10`);
+  if (c === "fuel") return [...ateBeforeMarks(sharedView(all.ateBefore, g))].sort((a, b) => b.date.localeCompare(a.date)).map((m) => `${m.eventTitle ?? weekdayShortDate(m.date)}, ${m.ate ? "Ate" : "Did Not Eat"}`);
+  if (c === "body") return [...sharedView(all.pointAtIt, g)].sort((a, b) => b.data.at - a.data.at).map((e) => `${shortDateFromMs(e.data.at)}, ${lineCase(e.data.side)}`);
+  return [];
+}
 
 // WHAT THEY SEE (Part 7). Not a summary of the parent's view. THE SAME
 // FUNCTION (sharedView, from shareLine.ts) that a real parent-facing screen

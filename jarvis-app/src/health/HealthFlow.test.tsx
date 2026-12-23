@@ -45,6 +45,16 @@ describe("HealthFlow: the Share Line", () => {
     render(<HealthFlow store={store} ownerId="u1" initialScreen="share" onExit={() => {}} />);
     await waitFor(() => expect(screen.getByText("Sleep")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("switch", { name: "Sleep" }));
+    // M081 and fine:91 (Dave, 22 December 2026: "Where a pick and the current app disagree, the pick wins."): on asks first, off is one tap.
+    expect(await screen.findByText("Your Parent Would See")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Sleep" })).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Sleep" })).toHaveAttribute("aria-checked", "true"));
+    fireEvent.click(screen.getByRole("switch", { name: "Sleep" }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Sleep" })).toHaveAttribute("aria-checked", "false"));
+    expect(screen.queryByText("Your Parent Would See")).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: "Sleep" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
     await waitFor(() => expect(screen.getByRole("switch", { name: "Sleep" })).toHaveAttribute("aria-checked", "true"));
     fireEvent.click(screen.getByText("See What They See"));
     await waitFor(() => expect(screen.getByText("Nothing Logged Yet")).toBeInTheDocument());
