@@ -6,6 +6,7 @@ import { partition, type Partitioned } from "../tasks/filters";
 import { emailTasksGoToList, isFromEmail } from "../tasks/emailTasks";
 import { lineCase } from "../shared/casing";
 import { billAmount } from "../money/billView";
+import { amountsHidden, HIDDEN_AMOUNT } from "../money/amountView";
 import { dayGap } from "../money/ledger/dates";
 import { billStatus } from "../money/ledger/status";
 import type { Bill } from "../money/ledger/types";
@@ -183,7 +184,7 @@ export function dueBills(tasks: TaskItem[], today: string, ledger: Bill[] = []):
     kind: "task",
     id: t.id,
     name: t.data.text.replace(/^Pay /, ""),
-    ...(t.data.bill?.amount ? { amount: `$${t.data.bill.amount}` } : {}),
+    ...(t.data.bill?.amount ? { amount: amountsHidden() ? HIDDEN_AMOUNT : `$${t.data.bill.amount}` } : {}),
     iso: t.data.due as string,
     late: 0,
     autopay: !!t.data.bill?.autopay,

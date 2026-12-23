@@ -61,7 +61,8 @@ const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark }[] = [
   { label: "Connections", route: "connections" }, { label: "Email Signatures", route: "emailsignatures" }, { label: "Booking", route: "booking" },
   { label: "AI Control", route: "aicontrol" }, { label: "What HAiGEN Learned", route: "learned" }, { label: "Brain Settings", route: "brainsettings" },
   { label: "Design Picks", route: "designpicks", mark: lineMark("palette") }, { label: "Learning Lab", route: "learninglab", mark: lineMark("lab") },
-  { label: "System and Backup", route: "system", mark: lineMark("wrench") }, { label: "About", route: "about" },
+  { label: "System and Backup", route: "system", mark: lineMark("wrench") }, { label: "Trash", route: "trash", mark: lineMark("trash") }, { label: "Setup Questions", route: "setupsteps", mark: lineMark("edit") },
+  { label: "Tour of HAiGEN", route: "tour", mark: lineMark("full") }, { label: "About", route: "about" },
 ];
 
 export default function Sidebar({ doors, waiting, thread, here, docked = false, onClose }: {
