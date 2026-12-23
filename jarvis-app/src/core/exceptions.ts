@@ -105,7 +105,7 @@ export const NOT_A_THING: Record<string, Partial<Record<keyof typeof NOT_A_THING
   "health/screens/WhatTheySeeScreen.tsx": { message: ["Nothing Logged Yet","Nothing Logged Yet","Nothing Logged Yet","Nothing Logged Yet","Nothing Logged Yet"] },
   "hub/ActivityTab.tsx": { message: ["{error}"] },
   "hub/AgentDetail.tsx": { fact: ["{STATUS_WORD[c.status] ?? c.status}","{lastAt ? CHECKIN_WORDS.last : CHECKIN_WORDS.never}"], action: ["{MODE_LABEL[m]}"], message: ["{WAITING_WORDS.none}","{NOTHING_SHARED}"] },
-  "hub/ContextPreview.tsx": { fact: ["{recordsLine(preview.record_count)}","Fields","Left Out","Expires"], message: ["Loading…","{error}"] },
+  "hub/ContextPreview.tsx": { fact: ["{recordsLine(preview.record_count)}","Fields","Left Out","Expires"], message: ["{error}"] },
   "hub/DecisionDetail.tsx": { message: ["{error}","Nothing Yet"], fact: ["{titleCase(c.key.replace(/_/g, \" \"))}","{typeof h.data.source === \"object\" && h.data.source && (h.data.source "] },
   "hub/DecisionSheet.tsx": { fact: ["{sourceLine}","{first.statement}"], action: ["Replace {titleCase(first.title)}With This"] },
   "hub/HubFlow.tsx": { message: ["{COMMAND_LINES[error.code]}","{REFRESH_FAILED}"] },
