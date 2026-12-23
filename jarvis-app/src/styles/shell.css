@@ -44,6 +44,7 @@
 .side-face { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--hg-quiet, var(--surface-2)); font-size: var(--t-sub); font-weight: var(--w-bold); }
 
 .side-arrange { cursor: default; padding-inline-end: 0; }
+.side-arrange .side-words { white-space: normal; line-height: 1.25; }
 .side-pick { flex: none; min-height: 48px; padding: 0 var(--s-1h); border: 0; background: none; color: var(--tx-2); font: inherit; font-size: 12px; cursor: pointer; }
 .side-pick[aria-pressed="true"] { color: var(--tx-1); font-weight: var(--w-bold); }
 .side-quiet { margin-top: var(--s-4); color: var(--tx-2); }
@@ -149,7 +150,10 @@ html[data-accents] .core-hero.role-yellow { --role: var(--cat-yellow); }
   .side-docked .side-search, .side-docked .side-scroll { margin-left: 100px; }
   .side-docked .side-places { position: absolute; top: calc(var(--safe-top) + var(--s-2)); bottom: 64px; left: 0; width: 92px; margin: 0; padding: 0 var(--s-1); overflow-y: auto; border-right: 1px solid var(--hg-border, var(--divider)); }
   .side-docked .side-places .side-head { display: none; }
-  .side-docked .side-places .side-line { flex-direction: column; justify-content: center; gap: 2px; min-height: 60px; padding: var(--s-1); text-align: center; }
+  .side-docked .side-places .side-line { flex-direction: column; justify-content: center; gap: var(--s-1); min-height: 60px; padding: var(--s-1); text-align: center; }
   .side-docked .side-places .side-words { flex: none; max-width: 100%; font-size: 11px; line-height: 1.2; white-space: normal; }
   .side-docked .side-places .side-fact { font-size: 11px; }
 }
+
+/* "Nothing changed" is said only when nothing at all stands under While You Were Away. */
+.away-none:not(.secthead + .away-none) { display: none; }

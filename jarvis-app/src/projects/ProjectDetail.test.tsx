@@ -11,12 +11,9 @@ function Seed() { const p = useProjects(); useEffect(() => { void p.create({ tit
 
 beforeEach(() => localStorage.clear());
 
-// Life mounts the flow as its Projects segment, which opens on the cards; the
-// ruled list is one tap away on the header's view toggle. The test walks the
-// same way in, then taps the project's row.
+// Life mounts the flow as its Projects segment, which is the plain list.
 async function openRow(title: string) {
   await screen.findByText(title);
-  fireEvent.click(document.querySelector(".bp-viewtog")!);
   fireEvent.click(screen.getByText(title).closest(".proj-row-ruled")!);
 }
 

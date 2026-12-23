@@ -242,7 +242,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // SHELL-F-12 (2026-09-05): every plain trip to the Life tab drops a filter
   // nobody asked for on this trip. The two doors that DO want one (Today's
   // See All and Overdue) fire it straight after this.
-  const goLife = (seg: LifeSegment) => { setLifeSegment(seg); setLifeNav((n) => n + 1); setActive("life"); };
+  const [lifeList, setLifeList] = useState<"projects" | "goals" | null>(null);
+  const goLife = (seg: LifeSegment, list: "projects" | "goals" | null = null) => { setLifeList(list); setLifeSegment(seg); setLifeNav((n) => n + 1); setActive("life"); };
   // Person deep-link: BrainFlow opens Contacts, PeopleFlow opens the person.
   // The group came out with it (2026-09-05): there is one people list, so the
   // key never said anything the id did not.
@@ -763,7 +764,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     },
     newChat,
     chat: (id) => { setOrigin(null); setThread(id); setActive("chat"); },
-    place: (k) => open(() => setActive(k)),
+    place: (k) => open(() => { if (k === "life") setLifeList(null); setActive(k); }),
+    list: (k) => open(() => goLife(k, k)),
     brain: (k) => open(() => { brainIntent.fire(k); setActive("brain"); }),
     area: (id) => open(() => { brainIntent.fire(id); setActive("brain"); }),
     training: (id) => open(() => { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); }),
@@ -812,7 +814,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     <div className={"app-shell" + (active === "chat" ? " quiet-shell" : "") + (wide && showChrome ? " shell-split" : "")}>
       {/* The one bar of the app (shell/TopBar.tsx). A live workout and an open note own the whole screen, as they always have. */}
       {showChrome && <TopBar waiting={waiting} onMenu={() => setSide(true)}
-        {...(active === "chat" ? { onNew: newChat } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
+        {...(active === "chat" ? { onNew: newChat } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : active === "life" && lifeList ? (lifeList === "goals" ? "Goals" : "Projects") : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
       <div className="app-scroll" ref={scroller}>
         {/* key remounts the flow per tab; no transition class: tab switches
             are instant, like native iOS (RDB, Dave 2026-07-29) */}
@@ -833,7 +835,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
             the Day Loop draft, Fresh Start, the mail dismissals) runs for
             the new day instead of yesterday's. See shell/useDayKey.ts. */}
         {active === "today" && dayFlow(undefined)}
-        {active === "life" && <LifeFlow segment={lifeSegment} segmentNav={lifeNav} taskOpenId={taskIntent.value} taskNonce={taskIntent.nonce} onTaskOpened={taskIntent.clear} startOpenId={startIntent.value} startNonce={startIntent.nonce} onStartConsumed={startIntent.clear} projectOpenId={projectIntent.value} projectNonce={projectIntent.nonce} onProjectOpened={projectIntent.clear} goalOpenId={goalIntent.value} goalNonce={goalIntent.nonce} onGoalOpened={goalIntent.clear} onOpenNote={navigateToNote} onWhatNow={openFocus} onOpenDecision={(id) => void navigateToEntity("decision", id)} onGoEmail={(threadId) => jump(() => { mailIntent.fire(threadId); setActive("messages"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenCategory={(id) => { setAreaFromLife(true); void navigateToEntity("category", id); }} />}
+        {active === "life" && <LifeFlow list={lifeList} segment={lifeSegment} segmentNav={lifeNav} taskOpenId={taskIntent.value} taskNonce={taskIntent.nonce} onTaskOpened={taskIntent.clear} startOpenId={startIntent.value} startNonce={startIntent.nonce} onStartConsumed={startIntent.clear} projectOpenId={projectIntent.value} projectNonce={projectIntent.nonce} onProjectOpened={projectIntent.clear} goalOpenId={goalIntent.value} goalNonce={goalIntent.nonce} onGoalOpened={goalIntent.clear} onOpenNote={navigateToNote} onWhatNow={openFocus} onOpenDecision={(id) => void navigateToEntity("decision", id)} onGoEmail={(threadId) => jump(() => { mailIntent.fire(threadId); setActive("messages"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenCategory={(id) => { setAreaFromLife(true); void navigateToEntity("category", id); }} />}
         {active === "schedule" && <ScheduleFlow core onEditRoutine={goToRoutine} openId={eventIntent.value} openNonce={eventIntent.nonce} onOpenConsumed={eventIntent.clear} onNavigate={(kind, id) => void navigateToEntity(kind, id)} onFocus={openFocus} />}
         {active === "brain" && <BrainFlow openKey={brainIntent.value} openNonce={brainIntent.nonce} onKeyConsumed={brainIntent.clear} routineBlockId={routineBlockIntent.value} onRoutineBlockConsumed={routineBlockIntent.clear} personOpenId={personIntent.value} personNonce={personIntent.nonce} onPersonConsumed={personIntent.clear} decisionOpenId={decisionIntent.value} decisionNonce={decisionIntent.nonce} onDecisionConsumed={decisionIntent.clear} factOpenId={factIntent.value} factNonce={factIntent.nonce} onFactConsumed={factIntent.clear} onOpenNote={navigateToNote} onOpenNotes={() => jump(() => setActive("notes"))} onOpenProject={(id) => void navigateToEntity("project", id)} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenMoney={() => jump(() => setActive("money"))} autoOpenGym={gymIntent.value === true} gymNonce={gymIntent.nonce} onGymConsumed={gymIntent.clear} healthLogKey={healthLogIntent.value} healthLogNonce={healthLogIntent.nonce} onHealthLogConsumed={healthLogIntent.clear} />}
         {active === "notes" && <NotesFlow seed={seedDemo} onChrome={(c) => setNotesChrome(c.tabBar)} onNavigate={navigateToEntity} openId={noteIntent.value} openNonce={noteIntent.nonce} onOpenConsumed={noteIntent.clear} />}

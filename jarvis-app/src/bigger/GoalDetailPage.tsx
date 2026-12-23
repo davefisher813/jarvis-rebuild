@@ -48,7 +48,7 @@ const TARGET = (
 
 
 export default function GoalDetailPage({
-  goal,
+  backTo = "Life", goal,
   reach,
   projects,
   measure = null,
@@ -81,6 +81,8 @@ export default function GoalDetailPage({
   onAddMilestone,
   onDeleteMilestone,
 }: {
+  /** What Back goes to: the list he came from, or Life. */
+  backTo?: string;
   goal: Goal;
   // ARCHITECTURE C: one object carries both routes into this goal's work, so
   // the page can never show a filed number and a tagged number derived from
@@ -141,7 +143,7 @@ export default function GoalDetailPage({
   onDeleteMilestone?: (id: string) => void;
 }) {
   // THE ONE BACK (Dave 2026-10-18): the Life tab's Goals lens is where this page opens; a cross-tab jump names where it came from.
-  const leave = useLeaveVia("Life", onBack);
+  const leave = useLeaveVia(backTo, onBack);
   const target = goal.data.moneyTarget;
   const progress = reach.progress;
   // Derived, never asserted: every task under every project of this goal is

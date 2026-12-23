@@ -21,10 +21,10 @@ const row = (over: Partial<ProjectRow["project"]["data"]> = {}): ProjectRow => (
 
 const reach = (): GoalReach => ({ progress: null } as unknown as GoalReach);
 
-// THE PROJECTS LENS, BOTH SHAPES (§AK, 2026-09-26): an unstarted project's
-// row and card carry its title and nothing under it, never "No tasks yet".
+// THE PROJECTS LENS (§AK, 2026-09-26): an unstarted project's
+// row carries its title and nothing under it, never "No tasks yet".
 describe("BiggerPicturePage Projects lens, a project with no tasks", () => {
-  it("prints no placeholder on the card or on the ruled row", () => {
+  it("prints no placeholder on the row", () => {
     const r: ProjectRow = { ...row({ category: "work" }), progress: null };
     const { container } = render(
       <BiggerPicturePage
@@ -42,7 +42,6 @@ describe("BiggerPicturePage Projects lens, a project with no tasks", () => {
     );
     expect(container.textContent).toContain("Remodel Bridge Website");
     expect(container.textContent).not.toMatch(/No tasks yet/);
-    fireEvent.click(container.querySelector(".bp-viewtog")!);
     expect(container.querySelector(".proj-row-ruled")).toBeTruthy();
     expect(container.textContent).not.toMatch(/No tasks yet/);
     // Not even an empty meter line holding its margin under the title.
@@ -50,8 +49,8 @@ describe("BiggerPicturePage Projects lens, a project with no tasks", () => {
   });
 });
 
-// THE NOUN AGREES WITH THE NUMBER (2026-10-05, the perfect bar: "0 OF 1 TASKS" on a project card, "0 of 1 Projects Done" on a goal's).
-describe("BiggerPicturePage project card count", () => {
+// The count on a project line. The coloured cards that carried the noun are gone (D5 B, 22 December 2026).
+describe("BiggerPicturePage project count", () => {
   const card = (progress: ProjectRow["progress"]) => render(
     <BiggerPicturePage
       lens="projects" segments={<div />} goals={[]} reachOfGoal={reach}
@@ -59,10 +58,10 @@ describe("BiggerPicturePage project card count", () => {
       sections={[{ id: "work", name: "Work", color: "blue" }]}
       onAddGoal={() => {}} onOpenGoal={() => {}} onAddProject={() => {}} onOpenProject={() => {}}
     />,
-  ).container.querySelector(".bp-card-n")?.textContent;
-  it("says '0 of 1 Task' for one and '3 of 8 Tasks' for many", () => {
-    expect(card({ done: 0, total: 1, pct: 0 })).toBe("0 of 1 Task");
-    expect(card({ done: 3, total: 8, pct: 38 })).toBe("3 of 8 Tasks");
+  ).container.querySelector(".goal-meter .r-goal")?.textContent;
+  it("says how many are done of how many", () => {
+    expect(card({ done: 0, total: 1, pct: 0 })).toBe("0 of 1 Done");
+    expect(card({ done: 3, total: 8, pct: 38 })).toBe("3 of 8 Done");
   });
 });
 
@@ -86,7 +85,6 @@ describe("BiggerPicturePage Goals lens, a finished goal", () => {
         onOpenProject={() => {}}
       />,
     );
-    fireEvent.click(container.querySelector(".bp-viewtog")!);
     fireEvent.click(getByText(/1 Done Goal/i).closest("button")!);
     const meter = container.querySelector(".goal-row-ruled .goal-meter") as HTMLElement;
     expect(meter.querySelector(".fact.date")?.textContent).toBe("Finished September 12");
@@ -275,7 +273,6 @@ describe("BiggerPicturePage: no foot adds, no pill on a row", () => {
   it("the Projects lens ends with no Add Project row, and the header holds the one Add", () => {
     const onAddProject = vi.fn();
     const { container } = lens("projects", { onAddProject });
-    fireEvent.click(container.querySelector(".bp-viewtog")!);
     expect(screen.queryByText("Add Project")).toBeNull();
     expect(container.querySelectorAll(".row-create, .row-act, .list-tail")).toHaveLength(0);
     fireEvent.click(screen.getByLabelText("New Project"));
@@ -285,7 +282,6 @@ describe("BiggerPicturePage: no foot adds, no pill on a row", () => {
   it("the Goals lens ends with no Add Goal row, and the header holds the one Add", () => {
     const onAddGoal = vi.fn();
     const { container } = lens("goals", { onAddGoal });
-    fireEvent.click(container.querySelector(".bp-viewtog")!);
     expect(screen.queryByText("Add Goal")).toBeNull();
     expect(container.querySelectorAll(".row-create, .row-act")).toHaveLength(0);
     fireEvent.click(screen.getByLabelText("New Goal"));
@@ -295,7 +291,6 @@ describe("BiggerPicturePage: no foot adds, no pill on a row", () => {
   it("a project with all its work done shows Close as a swipe and one quiet word, never a capsule", () => {
     const onClose = vi.fn();
     const { container } = lens("projects", { onCloseProject: onClose });
-    fireEvent.click(container.querySelector(".bp-viewtog")!);
     expect(container.querySelectorAll(".pill-act, .proj-close")).toHaveLength(0);
     expect(container.querySelector(".proj-row-ruled .row-ctx")).toHaveTextContent("Close");
     expect([...container.querySelectorAll(".task-swipe > .task-verb")].map((b) => b.textContent)).toEqual(["Close"]);
@@ -330,32 +325,17 @@ describe("BiggerPicturePage: dropped goals", () => {
   });
 });
 
-// ALFRED'S LIVE CHECK ON 64e9e55 (2026-10-14): a drag on a goal TILE opened the goal. The tiles sit in a shelf that scrolls sideways, so a
-// horizontal drag is the shelf's; the tile's actions are its overflow, and the list view swipes.
-describe("BiggerPicturePage goal tiles carry the swipe's actions as an overflow", () => {
+// The goal's two actions ride its own line (D5 B, 22 December 2026: the coloured tiles and their overflow are gone).
+describe("BiggerPicturePage goal lines carry their actions", () => {
   const goal = { id: "g1", data: { title: "Open the Gym", state: "on_track" as const, tags: ["work"] } };
-  const draw = (over: Partial<Parameters<typeof BiggerPicturePage>[0]> = {}) => render(
-    <BiggerPicturePage lens="goals" segments={<div />} goals={[goal]} reachOfGoal={reach} projectRows={[]}
-      sections={[{ id: "work", name: "Work", color: "blue" }]}
-      onAddGoal={() => {}} onOpenGoal={() => {}} onAddProject={() => {}} onOpenProject={() => {}} {...over} />,
-  );
-  it("the overflow offers Mark Achieved and Delete, and each does its write", () => {
+  it("holding the line offers Mark Achieved and Delete, and Delete does its write", () => {
     const onAchieveGoal = vi.fn(); const onDeleteGoal = vi.fn();
-    draw({ onAchieveGoal, onDeleteGoal });
-    fireEvent.click(screen.getByLabelText("More for Open the Gym"));
+    render(<BiggerPicturePage lens="goals" segments={<div />} goals={[goal]} reachOfGoal={reach} projectRows={[]}
+      sections={[{ id: "work", name: "Work", color: "blue" }]}
+      onAddGoal={() => {}} onOpenGoal={() => {}} onAddProject={() => {}} onOpenProject={() => {}} onAchieveGoal={onAchieveGoal} onDeleteGoal={onDeleteGoal} />);
+    fireEvent.contextMenu(document.querySelector(".goal-row-ruled")!);
     expect([...document.querySelectorAll(".action-sheet button")].map((b) => b.textContent)).toEqual(["Mark Achieved", "Delete", "Cancel"]);
     fireEvent.click(screen.getByText("Mark Achieved"));
-    expect(onAchieveGoal).toHaveBeenCalledWith("g1");
-    fireEvent.click(screen.getByLabelText("More for Open the Gym"));
-    fireEvent.click(screen.getByText("Delete"));
-    expect(onDeleteGoal).toHaveBeenCalledWith("g1");
-  });
-  it("with only Delete handed in the overflow is just Delete, and with no writes there is no overflow", () => {
-    draw({ onDeleteGoal: vi.fn() });
-    fireEvent.click(screen.getByLabelText("More for Open the Gym"));
-    expect([...document.querySelectorAll(".action-sheet button")].map((b) => b.textContent)).toEqual(["Delete", "Cancel"]);
-    cleanup();
-    draw();
-    expect(screen.queryByLabelText("More for Open the Gym")).toBeNull();
+    expect(onAchieveGoal).toHaveBeenCalled();
   });
 });

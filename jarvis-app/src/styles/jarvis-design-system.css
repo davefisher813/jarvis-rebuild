@@ -1488,7 +1488,7 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
    (outline-offset -2px) and the glow keeps only its inner half. Same colour, same width, same faint wash: the one look, never a second one.
    Three kinds of place, found by the keyboard sweep (tools/visual-audit.mjs, FOCUS=1, which reads an inset ring as reaching 0 outside):
      1. a control inside a strip or shell that clips its children
-        .msg-chips .hdr-controls .hmenu .chip-row .segmented .sched-strip .task-swipe .notice-swipe .swipe-row .bp-grid
+        .msg-chips .hdr-controls .hmenu .chip-row .segmented .sched-strip .task-swipe .notice-swipe .swipe-row
         .card.xs-group .card.gap-offer .card.notice-card
      2. a full-bleed row inside a card (a card is overflow:hidden, and a row runs edge to edge)
         .card > .row .task-row .lib-row .sched-row .rem-card .blend-tuck
@@ -1496,15 +1496,15 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
         the back pill, a library row, a shelf head, a fold line, a sheet's full-width Save and Cancel
    A new strip or shell that clips its children belongs on this list; the sweep names it ("is still Npx outside its scroller"). Anything
    not listed keeps the ring outside. The glow is a zero-specificity box-shadow so a control's own shadow still wins. */
-:is(.msg-chips, .hdr-controls, .hmenu, .chip-row, .segmented, .sched-strip, .task-swipe, .notice-swipe, .swipe-row, .bp-grid, .card.xs-group, .card.gap-offer, .card.notice-card) :is(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
-:is(.msg-chips, .hdr-controls, .hmenu, .chip-row, .segmented, .sched-strip, .task-swipe, .notice-swipe, .swipe-row, .bp-grid, .card.xs-group, .card.gap-offer, .card.notice-card) :is(input, textarea, select):focus,
+:is(.msg-chips, .hdr-controls, .hmenu, .chip-row, .segmented, .sched-strip, .task-swipe, .notice-swipe, .swipe-row, .card.xs-group, .card.gap-offer, .card.notice-card) :is(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+:is(.msg-chips, .hdr-controls, .hmenu, .chip-row, .segmented, .sched-strip, .task-swipe, .notice-swipe, .swipe-row, .card.xs-group, .card.gap-offer, .card.notice-card) :is(input, textarea, select):focus,
 .card :is(.row, .task-row, .lib-row, .sched-row, .rem-card, .blend-tuck):focus-visible,
-:is(button.back-pill.nav-back, .lib-row, .bp-shelf-head, .receipt-line, .sheet-actions > .btn-block):focus-visible {
+:is(button.back-pill.nav-back, .lib-row, .receipt-line, .sheet-actions > .btn-block):focus-visible {
   outline-offset: -2px !important;
 }
-:where(.msg-chips, .hdr-controls, .hmenu, .chip-row, .segmented, .sched-strip, .task-swipe, .notice-swipe, .swipe-row, .bp-grid, .card.xs-group, .card.gap-offer, .card.notice-card) :where(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
+:where(.msg-chips, .hdr-controls, .hmenu, .chip-row, .segmented, .sched-strip, .task-swipe, .notice-swipe, .swipe-row, .card.xs-group, .card.gap-offer, .card.notice-card) :where(button, a, input, textarea, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible,
 :where(.card :where(.row, .task-row, .lib-row, .sched-row, .rem-card, .blend-tuck)):focus-visible,
-:where(button.back-pill.nav-back, .lib-row, .bp-shelf-head, .receipt-line, .sheet-actions > .btn-block):focus-visible {
+:where(button.back-pill.nav-back, .lib-row, .receipt-line, .sheet-actions > .btn-block):focus-visible {
   box-shadow: inset 0 0 3px 1px var(--focus-glow-in);
 }
 

@@ -9,7 +9,7 @@ import CategoriesFlow from "../categories/CategoriesFlow";
 export type LifeSegment = "areas" | "tasks" | "reminders" | "projects" | "goals";
 
 export default function LifeFlow({
-  segment, segmentNav, taskOpenId, taskNonce, onTaskOpened, projectOpenId, projectNonce, onProjectOpened, goalOpenId, goalNonce, onGoalOpened, onOpenNote, onWhatNow, onOpenDecision, onGoEmail, onOpenEntity, onOpenCategory, startOpenId, startNonce, onStartConsumed,
+  list, segment, segmentNav, taskOpenId, taskNonce, onTaskOpened, projectOpenId, projectNonce, onProjectOpened, goalOpenId, goalNonce, onGoalOpened, onOpenNote, onWhatNow, onOpenDecision, onGoEmail, onOpenEntity, onOpenCategory, startOpenId, startNonce, onStartConsumed,
 }: {
   /** Start Now from Today: open this task's Start screen on arrival. */
   startOpenId?: string; startNonce?: number; onStartConsumed?: () => void;
@@ -19,6 +19,8 @@ export default function LifeFlow({
    *  the same page BrainFlow already renders for a category deep link). */
   onOpenCategory?: (id: string) => void;
   segment?: LifeSegment;
+  /** The whole list, opened from the sidebar (Dave, 22 December 2026: "every page and list and setting ... opens from there"). */
+  list?: "projects" | "goals" | null;
   /** Bumped by the shell on every deep link, so a link to the lens already
    *  remembered still moves a page that has since changed lens. */
   segmentNav?: number;
@@ -60,6 +62,9 @@ export default function LifeFlow({
     else if (segment === "goals" && goalOpenId) setBigger({ lens: "goals", nav: segmentNav ?? 0 });
     if (taskOpenId || startOpenId) setTaskHost(true);
   }, [segment, segmentNav, projectOpenId, goalOpenId, taskOpenId, startOpenId]);
+  if (list) return (
+    <BiggerPictureFlow key={"list-" + list + (segmentNav ?? 0)} lens={list} title={list === "goals" ? "Goals" : "Projects"} onOpenNote={onOpenNote} onOpenDecision={onOpenDecision} onGoEmail={onGoEmail} />
+  );
   if (bigger) {
     return (
       <BiggerPictureFlow

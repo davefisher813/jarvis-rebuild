@@ -254,9 +254,9 @@ html[data-palette="glacier"][data-theme="dark"] {
 /* HIS PICKS, WHERE THEY DISAGREED WITH THE APP (Dave, 2026-12-22: "Where a pick and the current app disagree, the pick wins."). They stand in
    the last sheet because the rules they settle are spread over all the others. */
 /* M022, Secondary buttons, "Text only": the primary keeps the one fill, its neighbour is words. */
-html[data-theme][data-palette] .btn-secondary, html[data-theme][data-palette] .sheet-scrim > .card .btn-secondary { background: none; border: 0; box-shadow: none; color: var(--hg-ink); }
-html[data-theme][data-palette] .btn-secondary.btn-danger-text { color: var(--sys-red-on-sheet); }
-html[data-theme][data-palette] .btn-secondary:active { background: var(--hg-quiet); }
+html[data-theme][data-palette] .btn-secondary.btn-secondary.btn-secondary.btn-secondary { background: none; border: 0; box-shadow: none; color: var(--hg-ink); }
+html[data-theme][data-palette] .btn-secondary.btn-secondary.btn-secondary.btn-secondary.btn-danger-text { color: var(--sys-red-on-sheet); }
+html[data-theme][data-palette] .btn-secondary.btn-secondary.btn-secondary.btn-secondary:active { background: var(--hg-quiet); }
 /* M010, Button shape, "Soft 16": the page's one filled action, flat like every other. */
 html[data-theme][data-palette] .plan-cta-block:not(.plan-cta-ghost) { border-radius: var(--r-card); background: var(--hg-action); box-shadow: none; }
 /* M023, Section actions, "Compact capsule": 34 tall as drawn, 48 to the finger (fine:18). */

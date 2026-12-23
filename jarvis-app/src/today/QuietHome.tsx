@@ -152,7 +152,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
     away: <section className="sect" id="handled">
         <div className="secthead"><h2>While You Were Away</h2>{(records.length > shown.length || all) && <button className="quietbtn" onClick={() => expand(!all)}>{all ? "Show less" : "View all " + records.length}</button>}</div>
         {away}
-        {!records.length && <div className="detail">{error ? <button onClick={() => void reload()}>Retry</button> : status || "HAiGEN has changed nothing yet."}</div>}
+        {!records.length && <div className={"detail" + (error || status ? "" : " away-none")}>{error ? <button onClick={() => void reload()}>Retry</button> : status || "HAiGEN has changed nothing yet."}</div>}
         {shown.map(({m,text,undo}) => <div key={m.id} className="away">
           <div><strong>{text}</strong><div className="sub">HAiGEN · {new Date(m.data.ts).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</div></div>
           {undo && <button onClick={() => void undoRecord(m,chat,tasks,() => live.current,reload)}>Undo</button>}

@@ -280,7 +280,7 @@ const AUDIT = () => {
       // raised a below-rung/small-44/small-target finding either. Same shape
       // as a swipe rail: one container, an overlay that IS the control's
       // point, not a stacked tap target.
-      const SWIPE = ".task-swipe, .notice-swipe, .sched-swipe-wrap, .bp-shelf";
+      const SWIPE = ".task-swipe, .notice-swipe, .sched-swipe-wrap";
       if (a.closest(SWIPE) && a.closest(SWIPE) === c.closest(SWIPE)) continue;
       // App chrome sits in normal flow at the edges of the shell and content
       // scrolls behind it BY DESIGN. Content passing under the capture bar is
@@ -920,7 +920,7 @@ const AUDIT = () => {
   // cards on Life's grid carry a title and lines under it exactly as a row
   // does, and the first look at them showed two grey lines the row scan
   // could not see ("0 of 1 Projects done" over "1 Linked project").
-  const ROWS = ".row, .task-row, .sched-row, .lib-row, .conn-row, .proj-row, .person-row, .lm-row, .rem-card, .area-card, .notice-card, .stream-card, .cat-row, .bp-card";
+  const ROWS = ".row, .task-row, .sched-row, .lib-row, .conn-row, .proj-row, .person-row, .lm-row, .rem-card, .area-card, .notice-card, .stream-card, .cat-row";
   const isGrey = (rgb) => {
     const m = rgb.match(/[\d.]+/g); if (!m) return false;
     const [r, g, b] = m.map(Number);

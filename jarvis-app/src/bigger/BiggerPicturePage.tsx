@@ -8,8 +8,6 @@ import type { ProjectRow } from "./progress";
 import { bucketOf, closable, projStatus, rankGoals } from "./progress";
 import type { GoalReach } from "./reach";
 import { reachLine, fileableGoals } from "./reach";
-import ItemCard, { CardShelf } from "./ItemCard";
-import { Table, List } from "../shared/icons";
 import type { MeasureState } from "./measure";
 import { catColor, goalTone } from "../shared/categories";
 import SkeletonRows from "../shared/SkeletonRows";
@@ -139,17 +137,8 @@ export default function BiggerPicturePage({
   const [view, setView] = useState("active");
   const [q, setQ] = useState("");
   const [optsOpen, setOptsOpen] = useState(false);
-  /** CARDS OR ROWS (Dave 2026-09-18, the approved mockup). The cards are what
-   *  he approved and the default; the ruled list stays one tap away because
-   *  it is the denser read and nothing about it was asked to go. Session
-   *  state, like the grouping on Tasks: a view is a way of looking, not a
-   *  setting. */
-  const [cardView, setCardView] = useState(true);
-  /** The card's overflow opens the actions the ruled row already carries --
-   *  Close It and Move to Goal -- and nothing new (the handoff: "the
-   *  overflow menu keeps existing actions"). */
-  const [cardMenu, setCardMenu] = useState<string | null>(null);
-  const [goalMenu, setGoalMenu] = useState<string | null>(null);
+  // PLAIN LINES ONLY (D5 B, signed 22 December 2026: a list stands on the page as lines with a small icon, not in a box). The coloured
+  // cards of 18 September and the switch beside them are gone; every action a card's menu held is the line's own swipe or hold.
   /** THE AREA FILTER (2026-09-17). The one secondary control these two lenses
    *  genuinely have: both already file by area -- a project by its category,
    *  a goal by the first of its tags that names a live one -- and neither had
@@ -255,62 +244,6 @@ export default function BiggerPicturePage({
         onOpen={() => onOpenProject(project.id)}
         onClose={closable(row) && onCloseProject ? () => onCloseProject(project.id) : undefined}
         onHold={onMoveProject ? () => setMoveFor(project.id) : undefined} />
-    );
-  };
-
-  // ---------------------------------------------------------------------
-  // THE CARDS (approved mockup, 2026-09-18). Same data as the rows beside
-  // them, same taps; what changes is the shape.
-  // ---------------------------------------------------------------------
-  const projCard = ({ project, progress, stalled }: ProjectRow) => {
-    const row: ProjectRow = { project, progress, stalled, lastAt: null };
-    const ref = project.data.category ?? "";
-    return (
-      <ItemCard key={project.id} kind="project"
-        title={project.data.title}
-        areaRef={ref}
-        lead={nextActionTextOf?.(project.id) ? "Next: " + titleCase(nextActionTextOf(project.id)!) : holdLineOf?.(project.id) ?? null}
-        // "0 of 1 Task", never "0 of 1 Tasks" (2026-10-05, the perfect bar): the noun agrees with the denominator.
-        foot={progress ? lineCase(`${progress.done} of ${progress.total} ${progress.total === 1 ? "task" : "tasks"}`) : null}
-        progress={progress}
-        onOpen={() => onOpenProject(project.id)}
-        menuLabel={"More for " + project.data.title}
-        {...(closable(row) && onCloseProject ? { onMenu: () => setCardMenu(project.id) } : onMoveProject ? { onMenu: () => setCardMenu(project.id) } : {})}
-      />
-    );
-  };
-
-  /** A GOAL'S BAR IS ITS MEASURE, OR THERE IS NO BAR (the handoff, in its
-   *  own words: "Do not treat linked task completion as outcome progress.
-   *  For example, finishing fundraising tasks does not mean money has been
-   *  raised").
-   *
-   *  The ruled row beside this one falls back to reach.progress -- the
-   *  completion of the tasks filed under the goal -- when there is no
-   *  measure. On a card that reads as "$100K is 80% raised" when what is
-   *  80% done is the paperwork, so the card draws nothing instead and says
-   *  what it honestly has. */
-  const goalCard = (g: Goal) => {
-    const ms = measureOfGoal?.(g.id) ?? null;
-    const finished = g.data.state === "achieved" || !!g.data.dropped;
-    const ref = homeOf(g) ?? "";
-    const linked = projectRows.filter((row) => row.project.data.goalId === g.id).length;
-    const lead = g.data.state === "achieved"
-      ? (g.data.achievedOn ? "Finished " + fmtDay(g.data.achievedOn) : null)
-      : ms ? ms.line : reachLine(reachOfGoal(g.id), finished);
-    return (
-      <ItemCard key={g.id} kind="goal"
-        title={g.data.title}
-        areaRef={ref}
-        lead={lead}
-        foot={linked > 0 ? lineCase(`${linked} linked ${linked === 1 ? "project" : "projects"}`) : null}
-        progress={ms ? { done: ms.done, total: ms.target, pct: ms.pct } : null}
-        onOpen={() => onOpenGoal(g.id)}
-        // A tile sits in a shelf that scrolls sideways, so a horizontal drag on it is the shelf's, not a swipe. The goal's actions
-        // are the overflow here (the list view beside it swipes: right Achieved, left Delete).
-        menuLabel={"More for " + g.data.title}
-        {...(onAchieveGoal || onDeleteGoal ? { onMenu: () => setGoalMenu(g.id) } : {})}
-      />
     );
   };
 
@@ -493,15 +426,6 @@ export default function BiggerPicturePage({
                   onPick={(v) => setAreaOnly(v === "all" ? null : v)}
                 />
               )}
-              {/* CARDS OR ROWS (approved mockup, 2026-09-18), on the line
-                  the cuts already own. One control, showing the mark of
-                  what it switches TO. */}
-              <button type="button" className="bp-viewtog"
-                aria-label={cardView ? "Show as a list" : "Show as cards"}
-                aria-pressed={cardView}
-                onClick={() => setCardView((v) => !v)}>
-                {cardView ? <List className="ic" /> : <Table className="ic" />}
-              </button>
             </>
           )}
         >
@@ -515,34 +439,6 @@ export default function BiggerPicturePage({
           It shows on Projects. */}
       {projectsLens && offer}
 
-      {/* THE CARD'S OVERFLOW, carrying exactly what the ruled row carries
-          (approved mockup, 2026-09-18: "the overflow menu keeps existing
-          actions"). Close It where the row would offer it, Move to Goal
-          where the row would. Nothing new is invented here. */}
-      {cardMenu && (() => {
-        const row = projectRows.find((r) => r.project.id === cardMenu);
-        if (!row) return null;
-        return (
-          <RowActionSheet title={row.project.data.title} onCancel={() => setCardMenu(null)} actions={[
-            ...(closable(row) && onCloseProject ? [{ label: "Close It", onPick: () => { setCardMenu(null); onCloseProject(row.project.id); } }] : []),
-            ...(onMoveProject ? [{ label: "Move to Goal", onPick: () => { setCardMenu(null); setMoveFor(row.project.id); } }] : []),
-          ]} />
-        );
-      })()}
-
-      {/* THE GOAL TILE'S OVERFLOW: the same two actions the list row swipes, Achieved where the goal is still open, and Delete. */}
-      {goalMenu && (() => {
-        const g = goals.find((x) => x.id === goalMenu);
-        if (!g) return null;
-        const open = g.data.state !== "achieved" && !g.data.dropped;
-        return (
-          <RowActionSheet title={g.data.title} onCancel={() => setGoalMenu(null)} actions={[
-            ...(open && onAchieveGoal ? [{ label: "Mark Achieved", onPick: () => { setGoalMenu(null); onAchieveGoal(g.id); } }] : []),
-            ...(onDeleteGoal ? [{ label: "Delete", destructive: true, onPick: () => { setGoalMenu(null); onDeleteGoal(g.id); } }] : []),
-          ]} />
-        );
-      })()}
-
       {/* MOVE TO GOAL (Dave 2026-09-13): every goal a project can be filed
           to, the one it is under disabled, and No Goal to take it off. */}
       {movingProject && onMoveProject && (
@@ -551,52 +447,7 @@ export default function BiggerPicturePage({
           { label: "No Goal", onPick: () => onMoveProject(movingProject.id, null), disabled: !movingProject.data.goalId },
         ]} />
       )}
-      {projectsLens && cardView ? (
-        <>
-          {/* ONE SHELF PER AREA (Dave 2026-09-18: "They should all be
-              organized by category in each row and scroll to the right hand
-              of the user"). The same buckets the ruled list below uses, in
-              the same order, so switching shape never reorders the page. */}
-          {sections.map((c) => {
-            const mine = lensRows.filter((r) => (r.project.data.category ?? "") === c.id);
-            if (mine.length === 0) return null;
-            return <CardShelf key={c.id} title={c.name} onOpen={() => setAreaOnly(c.id)}>{mine.map(projCard)}</CardShelf>;
-          })}
-          {lensOrphans.length > 0 && (
-            <CardShelf title="More Work">{lensOrphans.map(projCard)}</CardShelf>
-          )}
-          {lensRows.length === 0 && (
-            /* L7, the app's own flow law, finally enforced (2026-09-20):
-               "an empty state always carries its action". This one stated a
-               fact and gave him nowhere to go, on the card view of the page
-               whose whole job is starting work. onAddProject was already a
-               prop on this component. */
-            <div className="empty-state">
-              <div className="empty-title">No Projects Here</div>
-              <button className="btn btn-secondary" onClick={onAddProject}>New Project</button>
-            </div>
-          )}
-          {projectTail}
-        </>
-      ) : !projectsLens && cardView ? (
-        <>
-          {sections.map((c) => {
-            const mine = goalIdsHomed(c);
-            if (mine.length === 0) return null;
-            return <CardShelf key={c.id} title={c.name} onOpen={() => setAreaOnly(c.id)}>{mine.map(goalCard)}</CardShelf>;
-          })}
-          {unhomed.length > 0 && (
-            <CardShelf title="Working Toward">{unhomed.map(goalCard)}</CardShelf>
-          )}
-          {viewGoals.length === 0 && (
-            <div className="empty-state">
-              <div className="empty-title">No Goals Here</div>
-              <button className="btn btn-secondary" onClick={onAddGoal}>New Goal</button>
-            </div>
-          )}
-          {goalTail}
-        </>
-      ) : projectsLens ? (
+      {projectsLens ? (
         <>
           {/* One card per area, in the frame's order, exactly as the Goals
               lens above does it. A project with no live area is not forced
@@ -622,6 +473,12 @@ export default function BiggerPicturePage({
               when it is alone (THE PREVIEW IS THE SPEC, 2026-09-01).
               ...and when there IS no receipt above it, no card either:
               see addRow below. */}
+          {lensRows.length === 0 && (
+            <div className="empty-state">
+              <div className="empty-title">No Projects Here</div>
+              <button className="btn btn-secondary" onClick={onAddProject}>New Project</button>
+            </div>
+          )}
           {/* The folded receipt was the only way to reach a done project;
               the Done chip is that door now, so it belongs to the view
               where it still is the only one. */}
@@ -638,6 +495,12 @@ export default function BiggerPicturePage({
             <div>
               <div className="sh2 sh2-quiet"><span className="t">Working Toward</span><span className="n">{unhomed.length}</span></div>
               {ruledCard(unhomed.map(goalRowRuled))}
+            </div>
+          )}
+          {viewGoals.length === 0 && (
+            <div className="empty-state">
+              <div className="empty-title">No Goals Here</div>
+              <button className="btn btn-secondary" onClick={onAddGoal}>New Goal</button>
             </div>
           )}
           {/* THE LOGBOOK (Dave 2026-09-09: "should done tasks be in their

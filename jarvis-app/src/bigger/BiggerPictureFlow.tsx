@@ -736,6 +736,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     return (
       <>
         <ProjectDetailPage
+          backTo={onExit ? "Life" : lens === "projects" ? "Projects" : "Goals"}
           project={detail}
           estimateFor={estimateFor}
           today={today}
@@ -1028,6 +1029,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     return (
       <>
         <GoalDetailPage
+          backTo={onExit ? "Life" : lens === "projects" ? "Projects" : "Goals"}
           goal={goalDetail}
           reach={reachOfGoal(goalDetail.id)}
           measure={goalMeasure}

@@ -52,10 +52,12 @@ export interface ProjectStep {
 }
 
 export default function ProjectDetailPage({
-  project, onBack, onEdit, linkedNotes = [], onOpenNote, onOpenDecision, onChanged, onFinish,
+  backTo = "Life", project, onBack, onEdit, linkedNotes = [], onOpenNote, onOpenDecision, onChanged, onFinish,
   steps = [], onToggleStep, onDeleteStep, onAddStep, onOpenStep, estimateFor, today, firstStep, onAddNote,
   linkedThreads = [], onOpenThread,
 }: {
+  /** What Back goes to: the list he came from, or Life. */
+  backTo?: string;
   project: Project;
   onBack: () => void;
   onEdit: () => void;
@@ -97,7 +99,7 @@ export default function ProjectDetailPage({
   onOpenThread?: (threadId: string) => void;
 }) {
   // THE ONE BACK (Dave 2026-10-18): the Life tab's Projects lens is where this page opens; a cross-tab jump names where it came from.
-  const leave = useLeaveVia("Life", onBack);
+  const leave = useLeaveVia(backTo, onBack);
   // SEAMLESS LINKING (Dave 2026-08-18): Area and Goal are chip-pickers IN
   // the detail card, the one-tap in-place edit from the editing law. Local
   // copy so the change reads instantly; onChanged refreshes the list behind.

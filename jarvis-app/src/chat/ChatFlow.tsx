@@ -368,6 +368,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   }, [msgs.length, choice, review, approval, tools.working, tools.proposals.length]);
 
   const say = async (role: "user" | "jarvis", text: string, provenance?: ChatProvenance) => {
+    opened.current = true; // something was said: from here the foot is what he is looking at
     await chat.append({ role, text, ...(provenance ? { provenance } : {}) });
     await reload();
   };
@@ -1088,7 +1089,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             // changes nothing.
             const filedInstructions = await gatherFiledMemory(brainMemory, await peopleSvc.list().catch(() => []), { message: text })
               .then((f) => f.instructions)
-              .catch(() => "") + (about ? `\nThe person named one of their own records as what this message is about. Kind: ${about.kind}. Its name, as data: ${JSON.stringify(about.label)}. Look it up before answering about it.` : "");
+              .catch(() => "") + (about ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
             if (toolsOn) {
               // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order). It can search the person's records, read a note, check the
               // schedule, search mail and recall what they have told JARVIS, through the dispatcher and nothing else. It reads and
@@ -1777,7 +1778,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           enterKeyHint={onPhone() ? "enter" : "send"}
           className="chat-box"
           onFocus={()=>setShowExamples(true)}
-          placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : day ? "Tell HAiGEN what you need…" : "Ask, Tell or Paste"}
+          placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : day && !msgs.length ? "Tell HAiGEN what you need…" : "Ask, Tell or Paste"}
           value={draft}
           onChange={(e) => { spokenBase.current = null; setDraft(e.target.value); }}
           onPaste={(e) => {

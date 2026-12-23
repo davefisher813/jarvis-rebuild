@@ -594,7 +594,6 @@ describe("LAW: Apple HIG casing", () => {
       // 44 would eat the 24pt gap to the next shelf Dave measured off his
       // screenshot, so it keeps its rung the way a chip or capsule does --
       // the room bought back past the paint, not a taller row.
-      "bp-shelf-head": "24px Apple Music section head, Projects and Goals lenses",
     };
     for (const [cls, why] of Object.entries(small)) {
       // Either an ::after carrying inset/height, or a wrapper that is itself
@@ -4982,7 +4981,10 @@ describe("LAW: a tab's crash is its own, never the shell's", () => {
     const bar = shell.indexOf("<TopBar ");
     const pill = shell.indexOf("<ReturnPill ");
     expect(bar, "the bar renders").toBeGreaterThan(-1);
-    expect(shell.indexOf("<Sidebar ") > boundaryClose, "the sidebar too").toBe(true);
+    // Over the page on a phone, beside it on a wide screen (fine:19, fine:20): drawn twice in the source, inside the boundary neither time.
+    for (let at = shell.indexOf("<Sidebar "); at > -1; at = shell.indexOf("<Sidebar ", at + 1))
+      expect(at < boundaryOpen || at > boundaryClose, "the sidebar too").toBe(true);
+    expect(shell.indexOf("<Sidebar "), "the sidebar renders").toBeGreaterThan(-1);
     expect(pill, "the return pill renders").toBeGreaterThan(-1);
     expect(bar < boundaryOpen, "the bar is a sibling before the boundary opens, not inside it").toBe(true);
     expect(pill < boundaryOpen, "the way back is in the bar, not inside it").toBe(true);

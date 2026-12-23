@@ -42,6 +42,7 @@ export interface SideDoors {
   area: (id: string) => void;
   training: (healthId: string) => void;
   reminders: () => void;
+  list: (key: "goals" | "projects") => void;
   ask: (question: string) => void;
   capture: () => void;
   setting: (route: MoreRoute) => void;
@@ -156,8 +157,8 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
     { title: "Your Life", lines: [
       ...areas.map((a) => ({ key: "area-" + a.id, label: a.name, edge: a.id, open: go(() => doors.area(a.id)) })),
       { key: "life", label: "All Areas", mark: place("life", "fam-shared"), on: at("life"), open: go(() => doors.place("life")) },
-      { key: "goals", label: "Goals", mark: kindMark("goal"), open: go(() => doors.ask("How are my goals?")) },
-      { key: "projects", label: "Projects", mark: kindMark("project"), open: go(() => doors.ask("How are my projects?")) },
+      { key: "goals", label: "Goals", mark: kindMark("goal"), open: go(() => doors.list("goals")) },
+      { key: "projects", label: "Projects", mark: kindMark("project"), open: go(() => doors.list("projects")) },
       { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.ask("What am I waiting on?")) },
     ] },
     { title: "What HAiGEN Remembers", lines: [
@@ -203,7 +204,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
               return <div key={l.key} className="side-line side-arrange">
                 {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
                 <span className="side-words">{l.label}</span>
-                <button type="button" className="side-pick" aria-pressed={star} aria-label={`${l.label} as the Shortcut`} onClick={() => save({ ...prefs, shortcut: star ? null : l.key })}>{star ? "Shortcut" : "Make Shortcut"}</button>
+                <button type="button" className="side-pick" aria-pressed={star} aria-label={`${l.label} as the Shortcut`} onClick={() => save({ ...prefs, shortcut: star ? null : l.key })}>Shortcut</button>
                 <button type="button" className="side-pick" aria-pressed={!off} aria-label={`${l.label} in the Sidebar`} onClick={() => save({ ...prefs, hidden: off ? prefs.hidden.filter((k) => k !== l.key) : [...prefs.hidden, l.key] })}>{off ? "Hidden" : "Shown"}</button>
               </div>;
             })}
