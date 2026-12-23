@@ -234,10 +234,10 @@ export default function PageScreen({ noteId, backLabel = "Notes", onBack, onOpen
     const now = Date.now();
     let kept: Awaited<ReturnType<typeof keepOriginal>>;
     try { kept = await keepOriginal(fileStore, noteId, cur.page, src, now); }
-    catch (e) { showToast({ message: lineCase(e instanceof Error ? e.message : "Couldn't Read That File") }); return; }
+    catch (e) { showToast({ error: true, message: lineCase(e instanceof Error ? e.message : "Couldn't Read That File") }); return; }
     const ok = await commit(kept.page, { undoable: false });
     if (!ok) return;
-    if (!kept.stored && !kept.original.text) showToast({ message: "Couldn't Keep the Original File" });
+    if (!kept.stored && !kept.original.text) showToast({ error: true, message: "Couldn't Keep the Original File" });
     try {
       const t = await readSource(src);
       if (!alive.current) return;
@@ -245,7 +245,7 @@ export default function PageScreen({ noteId, backLabel = "Notes", onBack, onOpen
       setPending({ originalAt: kept.original.at, rows: t.rows, notes: t.notes, name: kept.original.name, mode });
       setView("import");
     } catch (e) {
-      showToast({ message: lineCase(e instanceof Error ? e.message : "Couldn't Read That File") });
+      showToast({ error: true, message: lineCase(e instanceof Error ? e.message : "Couldn't Read That File") });
     }
   };
 
@@ -256,7 +256,7 @@ export default function PageScreen({ noteId, backLabel = "Notes", onBack, onOpen
       setPending({ originalAt: o.at, rows: t.rows, notes: t.notes, name: o.name, mode: noteRef.current?.page.records.length ? "reimport" : "import" });
       setView("import");
     } catch (e) {
-      showToast({ message: lineCase(e instanceof Error ? e.message : "Couldn't Read That File") });
+      showToast({ error: true, message: lineCase(e instanceof Error ? e.message : "Couldn't Read That File") });
     }
   };
 
@@ -722,7 +722,7 @@ export default function PageScreen({ noteId, backLabel = "Notes", onBack, onOpen
           setSheet(null);
           const url = o.path && fileStore ? await fileStore.url(o.path) : null;
           if (url) window.open(url, "_blank", "noopener");
-          else showToast({ message: "Couldn't Open the Original" });
+          else showToast({ error: true, message: "Couldn't Open the Original" });
         }} />
       )}
       {sheet?.k === "sections" && (

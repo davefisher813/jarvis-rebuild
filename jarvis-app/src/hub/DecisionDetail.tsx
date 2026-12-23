@@ -78,22 +78,22 @@ export default function DecisionDetail({ client, itemId, overview, offline, task
   const decisionOptions: DependencyOption[] = overview.decisions.filter((d) => d.item_id !== itemId && (!projectId || d.project_id === projectId)).map((d) => ({ id: d.item_id, label: d.title, kindLabel: "Decision" }));
 
   const replace = async (draft: DecisionDraft) => {
-    if (!projectId || offline) { showToast({ message: COMMAND_LINES.OFFLINE }); return; }
+    if (!projectId || offline) { showToast({ error: true, message: COMMAND_LINES.OFFLINE }); return; }
     setBusy("replace");
     const r = await saveDecision(client, { projectId, ...draftToInput(draft), source: { kind: "manual", at: new Date().toISOString() }, replaceItemId: itemId });
     setBusy(null);
-    if (!r.ok) { const c = conflictsOf(r); if (c.length) { setConflicts(c); return; } showToast({ message: COMMAND_LINES[r.code] }); return; }
+    if (!r.ok) { const c = conflictsOf(r); if (c.length) { setConflicts(c); return; } showToast({ error: true, message: COMMAND_LINES[r.code] }); return; }
     setSheet(null); setConflicts([]);
     showToast({ message: r.value.safe_message });
     await load(); await onChanged();
   };
 
   const withdraw = async (reason: string) => {
-    if (!active || !h || offline) { showToast({ message: COMMAND_LINES.OFFLINE }); return; }
+    if (!active || !h || offline) { showToast({ error: true, message: COMMAND_LINES.OFFLINE }); return; }
     setBusy("withdraw");
     const r = await withdrawDecision(client, active.version_id, h.item_updated_at, reason);
     setBusy(null);
-    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); if (r.code === "DESTINATION_CHANGED") await load(); return; }
+    if (!r.ok) { showToast({ error: true, message: COMMAND_LINES[r.code] }); if (r.code === "DESTINATION_CHANGED") await load(); return; }
     setSheet(null);
     showToast({ message: r.value.safe_message });
     await load(); await onChanged();
@@ -104,7 +104,7 @@ export default function DecisionDetail({ client, itemId, overview, offline, task
     setBusy("reviewed");
     const r = await dismissProposal(client, suggestion);
     setBusy(null);
-    if (!r.ok) showToast({ message: COMMAND_LINES[r.code] });
+    if (!r.ok) showToast({ error: true, message: COMMAND_LINES[r.code] });
     await load(); await onChanged();
   };
 

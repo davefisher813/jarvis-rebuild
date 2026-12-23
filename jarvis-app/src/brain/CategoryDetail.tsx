@@ -511,7 +511,7 @@ export default function CategoryDetail({
   const healthWrite = (write: () => Promise<unknown>, then?: () => void) => {
     void write()
       .then(() => { bumpHealth(); then?.(); })
-      .catch(() => showToast({ message: WRITE_FAILED_MESSAGE }));
+      .catch(() => showToast({ error: true, message: WRITE_FAILED_MESSAGE }));
   };
 
   const metricWrite = async (write: () => Promise<unknown>, then?: () => void) => {
@@ -520,7 +520,7 @@ export default function CategoryDetail({
       then?.();
       await reloadMetrics();
     } catch (e) {
-      showToast({ message: "Couldn't Save That Metric · Check Your Connection" });
+      showToast({ error: true, message: "Couldn't Save That Metric · Check Your Connection" });
     }
   };
   const reloadMetrics = async () => {
@@ -1104,7 +1104,7 @@ export default function CategoryDetail({
     // Health Push D (H-38): the page is its own screen now, with the meds by
     // name, Took It on each, the timeline with Undo, and the Keeping Track
     // doors. A write that fails says so (Dave 2026-09-02).
-    const medWrite = (write: () => Promise<unknown>) => { write().then(bumpHealth).catch(() => showToast({ message: WRITE_FAILED_MESSAGE })); };
+    const medWrite = (write: () => Promise<unknown>) => { write().then(bumpHealth).catch(() => showToast({ error: true, message: WRITE_FAILED_MESSAGE })); };
     return (
       <MedicationScreen
         title={cat.data.name}

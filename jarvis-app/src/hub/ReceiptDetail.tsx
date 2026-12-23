@@ -90,11 +90,11 @@ export default function ReceiptDetail({ client, actionId, offline, back, onBack,
   }, [client, actionId]);
 
   const undo = async () => {
-    if (!d || !d.item_updated_at || offline) { showToast({ message: COMMAND_LINES.OFFLINE }); return; }
+    if (!d || !d.item_updated_at || offline) { showToast({ error: true, message: COMMAND_LINES.OFFLINE }); return; }
     setBusy("undo");
     const r = await undoCapture(client, d.action_id, d.item_updated_at);
     setBusy(null);
-    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); await load(); return; }
+    if (!r.ok) { showToast({ error: true, message: COMMAND_LINES[r.code] }); await load(); return; }
     showToast({ message: `${UNDONE} · ${r.value.safe_message}` });
     await load(); await onChanged();
   };
@@ -105,7 +105,7 @@ export default function ReceiptDetail({ client, actionId, offline, back, onBack,
     const r = await eraseReceipt(client, d.action_id);
     setBusy(null);
     setConfirming(false);
-    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); return; }
+    if (!r.ok) { showToast({ error: true, message: COMMAND_LINES[r.code] }); return; }
     showToast({ message: "Receipt Deleted · The Action Stands" });
     await load(); await onChanged();
   };
@@ -113,7 +113,7 @@ export default function ReceiptDetail({ client, actionId, offline, back, onBack,
   const copy = async () => {
     if (!d) return;
     const ok = await copyText(exportReceipt(d));
-    showToast({ message: ok ? COPIED : "Copy Isn't Available Here" });
+    showToast({ error: !ok, message: ok ? COPIED : "Copy Isn't Available Here" });
   };
 
   const kind = d ? destinationKindOf(d.kind) : null;

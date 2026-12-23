@@ -624,7 +624,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     const rows = foundSnap ? foundRows(foundSnap, todayISO()) : [];
     const addFound = async (text: string, due?: string) => {
       const ok = await saveFoundTask(text, due);
-      showToast({ message: ok ? "Added to your tasks" : "Couldn't add it · Check your connection and try again" });
+      showToast({ error: !ok, message: ok ? "Added to your tasks" : "Couldn't add it · Check your connection and try again" });
     };
     const n = foundSnap ? openCount(foundSnap) : 0;
     control = (

@@ -144,7 +144,7 @@ export default function ScheduleUploadFlow({
       setThumb(`data:${img.mediaType};base64,${img.data}`);
       await runExtract(buildVisionMessage(scheduleExtractPrompt(todayISO()), img.data, img.mediaType));
     } catch {
-      showToast({ message: "Couldn't Open That Image \u00b7 Try Another File" });
+      showToast({ error: true, message: "Couldn't Open That Image \u00b7 Try Another File" });
     }
   };
 

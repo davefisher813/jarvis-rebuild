@@ -589,7 +589,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     const ok = await attemptWrite(async () => { next = await refileSaved(s, kind, deps(cats)); });
     if (!ok) return;
     if (!next) {
-      showToast({ message: kind === "fact" ? "The Brain Is Full · Prune It in What HAiGEN Knows" : WRITE_FAILED_MESSAGE });
+      showToast({ error: !(kind === "fact"), message: kind === "fact" ? "The Brain Is Full · Prune It in What HAiGEN Knows" : WRITE_FAILED_MESSAGE });
       return;
     }
     dropCapture(s.id);

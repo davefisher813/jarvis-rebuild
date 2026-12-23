@@ -289,7 +289,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
       if (!step) throw new Error("empty");
       setProjStep({ projectId: stalled.id, step });
     } catch {
-      showToast({ message: "Couldn't Reach HAiGEN \u00b7 Try Again" });
+      showToast({ error: true, message: "Couldn't Reach HAiGEN \u00b7 Try Again" });
     } finally {
       setProjStepBusy(false);
     }
@@ -333,7 +333,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
       if (!step) throw new Error("empty");
       setOpenStep({ projectId: proj.id, step });
     } catch {
-      showToast({ message: "Couldn't Reach HAiGEN \u00b7 Try Again" });
+      showToast({ error: true, message: "Couldn't Reach HAiGEN \u00b7 Try Again" });
     } finally {
       setOpenStepBusy(false);
     }

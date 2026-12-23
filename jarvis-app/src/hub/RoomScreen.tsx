@@ -69,12 +69,12 @@ export default function RoomScreen({ client, room, agents, offline, onBack, onCh
   const send = async () => {
     const body = draft.trim();
     if (!body || busy) return;
-    if (offline) { showToast({ message: COMMAND_LINES.UNAVAILABLE }); return; }
+    if (offline) { showToast({ error: true, message: COMMAND_LINES.UNAVAILABLE }); return; }
     if (toGone) { showToast({ message: ROOM_WORDS.gone }); setPicking(true); return; }
     setBusy(true);
     const r = await roomPost(client, body, toAgent ? toAgent.connection_id : null);
     setBusy(false);
-    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); return; }
+    if (!r.ok) { showToast({ error: true, message: COMMAND_LINES[r.code] }); return; }
     setDraft("");
     await onChanged();
   };

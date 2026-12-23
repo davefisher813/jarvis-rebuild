@@ -105,11 +105,11 @@ export default function ContextPreview({ client, connection, projectId, projectT
     // disclosure receipt itself; a grant is only for an assistant that will read later.
     if (how !== "export") {
       const g = await grantScope(client, jobId, preview.manifest_hash, how === "project" ? "project" : "once");
-      if (!g.ok) { setBusy(null); showToast({ message: PROTOCOL_ERRORS[g.code].safe_message }); if (g.code === "STALE_SCOPE") void load(); return; }
+      if (!g.ok) { setBusy(null); showToast({ error: true, message: PROTOCOL_ERRORS[g.code].safe_message }); if (g.code === "STALE_SCOPE") void load(); return; }
     }
     if (how === "export") {
       const x = await exportContext(client, jobId, preview.manifest_hash);
-      if (!x.ok) { setBusy(null); showToast({ message: PROTOCOL_ERRORS[x.code].safe_message }); if (x.code === "STALE_SCOPE") void load(); return; }
+      if (!x.ok) { setBusy(null); showToast({ error: true, message: PROTOCOL_ERRORS[x.code].safe_message }); if (x.code === "STALE_SCOPE") void load(); return; }
       const said = await deliver(x.value.fileName, x.value.text);
       if (said === null) setHeld(x.value.text);
       setShared(said ?? EXPORT_NOT_SENT);
@@ -130,7 +130,7 @@ export default function ContextPreview({ client, connection, projectId, projectT
       setShared(EXPORT_COPIED);
       showToast({ message: EXPORT_COPIED });
     } catch {
-      showToast({ message: COPY_EXPORT_FAILED });
+      showToast({ error: true, message: COPY_EXPORT_FAILED });
     }
   };
 

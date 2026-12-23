@@ -85,7 +85,7 @@ export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: 
     if (!file) return;
     let next: string;
     try { next = await avatarFromFile(file); } catch {
-      showToast({ message: "Couldn't Read That Photo · Try Another" });
+      showToast({ error: true, message: "Couldn't Read That Photo · Try Another" });
       return;
     }
     await savePhoto(next);

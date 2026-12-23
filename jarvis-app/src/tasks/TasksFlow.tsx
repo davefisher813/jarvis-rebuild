@@ -323,7 +323,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
         try {
           await svc.setAside(ids);
         } catch {
-          showToast({ message: "Couldn't Set Aside Quiet Tasks", actionLabel: "Retry", onAction: () => { void runSweep(); } });
+          showToast({ error: true, message: "Couldn't Set Aside Quiet Tasks", actionLabel: "Retry", onAction: () => { void runSweep(); } });
           return;
         }
         try { localStorage.setItem("jarvis.setaside.last", today); } catch { /* ok */ }
@@ -485,7 +485,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       if (!step) throw new Error("empty");
       setFsStep({ taskId: target.id, step });
     } catch {
-      showToast({ message: "Couldn't Reach HAiGEN \u00b7 Try Again" });
+      showToast({ error: true, message: "Couldn't Reach HAiGEN \u00b7 Try Again" });
     } finally {
       setFsBusy(false);
     }
@@ -755,7 +755,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     });
     if (cancelled) return;
     setSheet(null);
-    if (ok) showToast({ message: landed ? "Added to Schedule" : "Couldn't Find That Task" });
+    if (ok) showToast({ error: !landed, message: landed ? "Added to Schedule" : "Couldn't Find That Task" });
   };
 
   // A2 (audit 2026-08-21): the Tasks tab could not start anything. Same move
@@ -1199,14 +1199,14 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     setSheet(null);
     showToast({ message: "Breaking It Down\u2026" });
     const original = editingId ? parts.all.find((t) => t.id === editingId) ?? null : null;
-    if (!original && editingId) { showToast({ message: "Couldn't Find That Task \u00b7 Nothing Was Changed" }); return; }
+    if (!original && editingId) { showToast({ error: true, message: "Couldn't Find That Task \u00b7 Nothing Was Changed" }); return; }
     const identity = await gatherContext().then(identityToText).catch(() => "");
     let res: Awaited<ReturnType<typeof breakDownTask>> | null = null;
     const ok = await attemptWrite(async () => { res = await breakDownTask(text, original, today, ai, svc, identity); });
     await reload();
     if (!ok || !res) return;
     const r = res as BreakdownResult;
-    if (r.reason === "no-ai") { showToast({ message: "Couldn't Reach HAiGEN \u00b7 Try Again" }); return; }
+    if (r.reason === "no-ai") { showToast({ error: true, message: "Couldn't Reach HAiGEN \u00b7 Try Again" }); return; }
     showToast({
       message: splitLine(r.made.length),
       actionLabel: "Undo",

@@ -64,8 +64,8 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
   const copyReadout = () => {
     const text = readoutText(lines);
     const done = navigator.clipboard?.writeText(text);
-    if (!done) { showToast({ message: "Couldn't Copy" }); return; }
-    done.then(() => showToast({ message: "Readout Copied" })).catch(() => showToast({ message: "Couldn't Copy" }));
+    if (!done) { showToast({ error: true, message: "Couldn't Copy" }); return; }
+    done.then(() => showToast({ message: "Readout Copied" })).catch(() => showToast({ error: true, message: "Couldn't Copy" }));
   };
   const backup = useBackup();
   // Export Data exports (slice 09 QA, 2026-10-04: it opened the Backup page). The same file Backup makes, the same
@@ -77,7 +77,7 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
     const r = await runBackupExport(backup);
     setExporting(false);
     if (r.kind === "sent") showToast({ message: `Exported ${r.count} ${r.count === 1 ? "Item" : "Items"}` });
-    else if (r.kind === "failed") showToast({ message: "Export Failed · Try Again" });
+    else if (r.kind === "failed") showToast({ error: true, message: "Export Failed · Try Again" });
   };
   const settings = useSettings();
   // WHO SAYS A THING IS DONE (Dave 2026-09-12: "the user should be able to
@@ -115,7 +115,7 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
       const n = await chat.clearAll();
       showToast({ message: n === 0 ? "No Chat History" : `Deleted ${n} ${n === 1 ? "Message" : "Messages"}` });
     });
-    if (!ok) showToast({ message: "Couldn't Delete · Try Again" });
+    if (!ok) showToast({ error: true, message: "Couldn't Delete · Try Again" });
     setChatBusy(false);
   };
   return (

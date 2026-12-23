@@ -183,7 +183,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
       await saveIcsFile(remindersToIcs([{ id: t.id, text: t.data.text, reminder: t.data.reminder }], today), "jarvis-reminder.ics");
       showToast({ message: "Opening Calendar · Tap Add to Confirm" });
     } catch {
-      showToast({ message: "Couldn't Hand It to Your Calendar · Try Again" });
+      showToast({ error: true, message: "Couldn't Hand It to Your Calendar · Try Again" });
     }
   };
   const openLinked = (link: LinkedItem) => { onOpenEntity?.(link.type === "contact" ? "person" : link.type, link.id); };

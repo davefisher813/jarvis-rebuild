@@ -46,12 +46,12 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
       const out = await ai.complete([message], JARVIS_VOICE);
       const parsed = parseProgramExtract(out);
       if (!parsed) {
-        showToast({ message: "Couldn't Read That · Try a Clearer Photo" });
+        showToast({ error: true, message: "Couldn't Read That · Try a Clearer Photo" });
         return;
       }
       setDraft(parsed);
     } catch {
-      showToast({ message: "Couldn't Reach HAiGEN · Try Again" });
+      showToast({ error: true, message: "Couldn't Reach HAiGEN · Try Again" });
     } finally {
       setBusy(false);
     }
@@ -62,7 +62,7 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
       const img = await encodeImageForVision(file);
       await extract(buildVisionMessage(EXTRACT_PROMPT, img.data, img.mediaType));
     } catch {
-      showToast({ message: "Couldn't Open That Image \u00b7 Try Another File" });
+      showToast({ error: true, message: "Couldn't Open That Image \u00b7 Try Another File" });
     }
   };
 

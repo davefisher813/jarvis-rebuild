@@ -11,7 +11,11 @@
 // hand edit, lands on the same answer.
 import { onScreenChange } from "./screenChange";
 
-export interface ToastState { error?: boolean; operationId?: string; message: string; actionLabel?: string; onAction?: () => void }
+export interface ToastState {
+  /** AN ERROR STAYS UNTIL IT IS RESOLVED (toast B, "Keep errors until resolved"; Dave, 22 December 2026: "Where a pick and the current app
+   *  disagree, the pick wins."). The call that failed says so here; nothing is read from the words. */
+  error?: boolean;
+  operationId?: string; message: string; actionLabel?: string; onAction?: () => void }
 type Sub = (t: ToastState | null) => void;
 
 let current: ToastState | null = null;
@@ -38,6 +42,8 @@ let shownMs = 0;
 // replaced it), and comes back the moment the newer is taken or expires, for whatever is left of that window. Each Undo still
 // restores its own delete (the snapshot rule above), the chain never outlives any one toast's own clock, and a stale one is dropped.
 const HELD_MAX = 5;
+/** Errors set aside while another message shows; each comes back until it is dismissed or its own action is taken. */
+let errors: ToastState[] = [];
 let held: { t: ToastState; deadline: number; at: number }[] = [];
 // A LABEL WITHOUT A HANDLER IS NOT AN ACTION (audit 2026-09-16). The two are
 // separate optionals, so `{ message, actionLabel: "Undo" }` with no onAction
@@ -56,15 +62,20 @@ export const TOAST_MS = 6000;
 export const UNDO_TOAST_MS = 8000;
 
 export function showToast(t: ToastState, ms = hasAction(t) ? UNDO_TOAST_MS : TOAST_MS): void {
-  if (hasAction(current) && !hasAction(t)) {
+  // The words are still read for the calls that have not been given the flag yet (the shell's, Today's and Chat's own).
+  if (t.error === undefined && !hasAction(t) && /^(?:couldn[’']t|cannot|failed|unable to|error\b)/i.test(t.message)) t = { ...t, error: true };
+  // An error showing gives way to a newer message and comes back after it, until he resolves it. The same failure again is one message.
+  if (t.error) errors = errors.filter((e) => e.message !== t.message);
+  if (current?.error && current.message !== t.message) errors = [...errors.filter((e) => e.message !== current!.message), current].slice(-HELD_MAX);
+  if (hasAction(current) && !current?.error && !hasAction(t)) {
+    if (t.error) { errors = [...errors, t].slice(-HELD_MAX); return; }
     queued = { t, ms, at: Date.now() };
     return;
   }
-  if (hasAction(current) && hasAction(t) && current) {
+  if (hasAction(current) && !current?.error && hasAction(t) && current) {
     held.push({ t: current, deadline: shownAt + shownMs, at: shownAt });
     if (held.length > HELD_MAX) held = held.slice(-HELD_MAX);
   }
-  if (!hasAction(t) && /^(?:couldn[’']t|cannot|failed|unable to|error\b)/i.test(t.message)) t = {...t,error:true};
   current = t;
   shownAt = Date.now();
   shownMs = ms;
@@ -96,7 +107,9 @@ export function hideToast(): void {
   subs.forEach((s) => s(null));
   const next = queued;
   queued = null;
-  if (next) showToast(next.t, next.ms);
+  if (next) { showToast(next.t, next.ms); return; }
+  const error = errors.pop();
+  if (error) showToast(error);
 }
 // A TOAST IS ABOUT THE SCREEN IT WAS RAISED ON (Dave 2026-10-05, "he opens the app and finds nothing"; the review: a
 // "Moved Rent to Tomorrow" receipt rode along into Schedule and sat over a page it had nothing to do with, and its Undo
@@ -112,7 +125,8 @@ export function dismissForNavigation(): void {
   if (q && Date.now() - q.at > TOAST_NAV_GRACE_MS) queued = null;
   // An Undo set aside belongs to the screen it was raised on, like the one showing.
   held = held.filter((h) => Date.now() - h.at <= TOAST_NAV_GRACE_MS);
-  if (current && Date.now() - shownAt > TOAST_NAV_GRACE_MS) hideToast();
+  // An error is not a receipt about a screen: it stays until it is resolved, wherever he goes.
+  if (current && !current.error && Date.now() - shownAt > TOAST_NAV_GRACE_MS) hideToast();
 }
 // The store listens for the shell's one "the screen changed" signal (shared/screenChange.ts).
 onScreenChange(dismissForNavigation);
@@ -120,6 +134,7 @@ onScreenChange(dismissForNavigation);
 export function resetToasts(): void {
   queued = null;
   held = [];
+  errors = [];
   hideToast();
 }
 export function subscribeToast(fn: Sub): () => void {

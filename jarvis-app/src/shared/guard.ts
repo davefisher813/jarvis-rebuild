@@ -23,7 +23,7 @@ export async function attemptWrite(write: () => Promise<unknown>): Promise<boole
     await write();
     return true;
   } catch {
-    showToast({ message: WRITE_FAILED_MESSAGE });
+    showToast({ error: true, message: WRITE_FAILED_MESSAGE });
     return false;
   }
 }
