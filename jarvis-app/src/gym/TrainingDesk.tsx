@@ -219,7 +219,7 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
         try{receive(readPackage(await f.text()));warn("")}catch{warn("Choose a valid HAiGEN training file.")}
       }}/></label></div>
       {incoming&&<section><h2 className="core-h2">{incoming.plan.coach} → {incoming.plan.client}</h2>
-        <p>{incoming.plan.date} · Check the sender. Files are self-reported.</p>
+        <p>{monthDay(incoming.plan.date)} · Check the sender. Files are self-reported.</p>
         {incoming.session?<Strip s={incoming.session}/>:incoming.plan.lifts.map((l,i)=><p key={i}>{l.day} · {l.name} · {target(l)}</p>)}
         <button className="btn btn-secondary" onClick={accept}>Keep on This Device</button><button className="chip" onClick={()=>receive(undefined)}>Decline</button></section>}
       {live&&<button className="btn btn-secondary" onClick={()=>{setFloor(!!book.coaching);pick(live.plan.lifts.findIndex(x=>x.day===live.day));hear(null);go("session")}}>Resume {live.day} · {live.plan.client}</button>}
@@ -231,7 +231,7 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
         Only files you choose to send include the plan, actual sets, names and signed date. Private notes and other sessions stay here. You can train without sharing.
         {plans.map(roster)}</details>}
       {p&&<>
-        <section><h2 className="core-h2">{p.client} · {current}</h2><p>{p.date} · {activeDay[0]?.equipment||"Equipment unspecified"} · {activeDay[0]?.name}</p>
+        <section><h2 className="core-h2">{p.client} · {current}</h2><p>{monthDay(p.date)} · {activeDay[0]?.equipment||"Equipment unspecified"} · {activeDay[0]?.name}</p>
         {!live&&(coach?<details><summary>Coach a Session</summary>Ask {p.client} for permission to record this unsigned draft.
           {SHARED.map(l=><p key={l}>{l}</p>)}
           <button className="btn btn-secondary" onClick={()=>start()}>Permission Given · Start</button></details>:<button className="btn btn-secondary" onClick={()=>start()}>Start</button>)}
