@@ -1,10 +1,13 @@
 import { RowMark } from "../../shared/anatomy";
+import { ENTITY_EVENT } from "../types";
+import RefreshLine from "../../shared/RefreshLine";
 import { minutesLabel } from "../../shared/duration";
 import CalendarReview from "./CalendarReview";
 import React, { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { LATE_CHOICES } from "../durations";
 import PageHeader, { BarAction, BarText } from "../../shared/PageHeader";
 import { useSelection } from "../../shared/useSelection";
+import { RowMenus } from "../../shared/RowMenuButton";
 import SelectBar from "../../shared/SelectBar";
 import { ChevronLeft, ChevronRight, Plus, Camera, AlertTriangle } from "../../shared/icons";
 import type { EventItem } from "../types";
@@ -37,6 +40,7 @@ import HeadMore from "../../shared/HeadMore";
 import RowActionSheet, { type RowAction } from "../../shared/RowActionSheet";
 import { spanShort, longestStretch, stretchLabel } from "../weekRows";
 import { spanLabel } from "../../shared/duration";
+const REFRESH_TYPES = [ENTITY_EVENT] as const; // M055
 
 export interface LockedRange { s: number; e: number; label: string; soft?: boolean; kind?: string; id?: string; justToday?: boolean }
 
@@ -192,7 +196,7 @@ export default function SchedulePage({
   onResizeBlock?: (id: string, endMin: number) => void;
   onDeleteBlock?: (id: string) => void;
   /** Swipe left, Delete. The flow owns the write and the Undo toast. */
-  onDeleteEvent?: (id: string) => void;
+  onDeleteEvent?: (id: string, occurrenceDate?: string) => void;
   anytimeItems?: TaskItem[]; onToggleTask?: (id: string) => void; onScheduleTask?: (id: string, startHHMM?: string) => void;
   /** Swipe left on an Anytime row, Delete. The flow owns the write and the Undo toast. */
   onDeleteTask?: (id: string) => void;
@@ -495,6 +499,7 @@ export default function SchedulePage({
   ];
 
   return (
+    <RowMenus value>
     <div className="screen ruled system-planner">
       <PageHeader title={onBackToView ? "Planner" : "Schedule"} lead="Your day, week and month, ready to rearrange." {...(onBackToView ? { back: "Schedule", onBack: onBackToView } : {})} actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : <>
         {/* Select only appears in Day mode: a month grid has no rows to tick,
@@ -503,6 +508,7 @@ export default function SchedulePage({
         {onUpload && <BarAction label="Upload a Schedule" onClick={onUpload}><Camera className="ic" /></BarAction>}
         <BarAction label="New Event" onClick={onNew}><Plus className="ic" /></BarAction>
       </>} />
+      <RefreshLine types={REFRESH_TYPES} />
 
       {/* D1 (approved 2026-09-01): the segment is Day / Week / Month. Repeats
           left it and lives at the foot of Month (and the + menu); while the
@@ -900,7 +906,7 @@ export default function SchedulePage({
                   onPick={() => sel.toggle(en.e.id)}
                   onSkipToday={onSkipToday ? () => onSkipToday(en.e.id) : undefined}
                   onPushTomorrow={onPushTomorrow ? () => onPushTomorrow(en.e.id) : undefined}
-                  onDelete={onDeleteEvent ? () => onDeleteEvent(en.e.id) : undefined}
+                  onDelete={onDeleteEvent ? () => onDeleteEvent(en.e.id, en.e.data.date) : undefined}
                   gymDoor={gymDoorFor?.(en.e) ?? null}
                   weatherDateIso={weatherDateIso}
                   openSourceFor={openSourceFor}
@@ -978,5 +984,6 @@ export default function SchedulePage({
         <SelectBar sel={sel} noun="Event" onDelete={() => { onDeleteMany(sel.selected); sel.exit(); }} />
       )}
     </div>
+    </RowMenus>
   );
 }

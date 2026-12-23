@@ -19,6 +19,7 @@ const counts: Record<TaskFilter, number> = { all: 1, today: 1, tomorrow: 0, over
 const item: TaskItem = { id: "t1", data: { text: "Draft the Coach Onboarding Email", category: "", done: false, due: null } };
 const page = () => render(<TasksPage filter="all" counts={counts} items={[item]} today="2026-05-20" />);
 
+// Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": a menu of one act draws it beside Cancel.
 describe("a task row's leading controls", () => {
   it("is the check alone, and Remember is on the long press", () => {
     on = false; run.mockClear();
@@ -27,7 +28,7 @@ describe("a task row's leading controls", () => {
     expect(row.querySelector(".row-star"), "no empty star").toBeNull();
     expect(row.querySelectorAll(".task-check-tap")).toHaveLength(1);
     fireEvent.contextMenu(screen.getByText("Draft the Coach Onboarding Email"));
-    fireEvent.click(within(document.querySelector(".action-sheet") as HTMLElement).getByText("Remember"));
+    fireEvent.click(within(document.querySelector(".sheet-actions-pair") as HTMLElement).getByText("Remember"));
     expect(run).toHaveBeenCalledTimes(1);
   });
 
@@ -36,6 +37,6 @@ describe("a task row's leading controls", () => {
     const { container } = page();
     expect(container.querySelector(".task-row > .row-star.on")).not.toBeNull();
     fireEvent.contextMenu(screen.getByText("Draft the Coach Onboarding Email"));
-    expect(within(document.querySelector(".action-sheet") as HTMLElement).getByText("Forget")).toBeInTheDocument();
+    expect(within(document.querySelector(".sheet-actions-pair") as HTMLElement).getByText("Forget")).toBeInTheDocument();
   });
 });

@@ -116,7 +116,8 @@ describe("email File It", () => {
   it("opens the one filing sheet, remember mode, with subject, a blank line and the snippet decoded", async () => {
     await openDetail();
     fireEvent.click(screen.getByRole("button", { name: "File It" }));
-    expect(await screen.findByText("Remember This", { selector: ".eyebrow" })).toBeInTheDocument();
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M028, "Done at right": the sheet has its bar, and the bar holds the title.
+    expect(await screen.findByText("Remember This", { selector: ".sheet-bar *" })).toBeInTheDocument();
     expect(box().value).toBe("Waiver\n\nHaven't seen it yet");
     expect(document.querySelectorAll(".sheet-scrim")).toHaveLength(1);
     // Philosophy, Value and Fact are all on offer.

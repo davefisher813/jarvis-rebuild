@@ -7,6 +7,8 @@ import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
 import { Mic, Sparkles, Volume2, X as XClose } from "../shared/icons";
 import { bus } from "../events";
+import { RecordDoor } from "../core/recordViews";
+import type { RecordRef } from "../core/RecordSheet";
 import { clearAbout, readAbout, useAboutRecord } from "./aboutRecord";
 import { recordRows } from "./record";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
@@ -160,7 +162,7 @@ interface PendingChoice {
   options: CommandTarget[];
 }
 
-export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onAskConsumed, askText, askTextNonce, onAskTextConsumed, thread, day, onDeleteThread }: {
+export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonce, onAskConsumed, askText, askTextNonce, onAskTextConsumed, thread, day, onDeleteThread }: {
   // UP-MIND-02 (2026-09-05): open the record an answer was built from.
   // Optional, and the chips only render when it is given: a chip that opens
   // nothing is a control that lies about being one.
@@ -223,6 +225,10 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [past, setPast] = useState(false);
   const about = useAboutRecord(owner);
+  // DETAIL B: a task, an event or a person named in the conversation opens in the one reading sheet, over it, and Close comes back to this line.
+  const [record, setRecord] = useState<RecordRef | null>(null);
+  const open = useCallback((kind: string, id: string) => { if (kind === "task" || kind === "event" || kind === "person") setRecord({ kind, id }); else goTo?.(kind, id); }, [goTo]);
+  const onOpen = goTo ? open : undefined;
   const [micAsk, setMicAsk] = useState(false);
   const [reading, setReading] = useState(false);
   useEffect(() => () => stopSpeaking(), []);
@@ -1596,6 +1602,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         { key: "go", icon: "check", label: "Start Talking", onClick: () => { knowMic(); setMicAsk(false); dictation.start(); } },
         { key: "no", icon: "cancel", label: "Not Now", onClick: () => setMicAsk(false) },
       ]} />}
+      {record && goTo && <RecordDoor open={record} onEdit={(r) => goTo(r.kind, r.id)} onClose={() => setRecord(null)} />}
       {deleting && onDeleteThread && <OptionsSheet title="Delete This Chat?" onClose={() => setDeleting(false)} rows={[
         { key: "delete", icon: "trash", label: "Delete Every Message in It", onClick: () => { setDeleting(false); onDeleteThread(); } },
         { key: "keep", icon: "back", label: "Keep It", onClick: () => setDeleting(false) },

@@ -30,7 +30,9 @@ const search = (v: string) => fireEvent.change(screen.getByPlaceholderText("Sear
 const pickView = (name: RegExp) => { fireEvent.click(screen.getByLabelText("View")); fireEvent.click(screen.getByRole("menuitemradio", { name })); };
 const scopeLine = () => document.querySelector(".hdr-scope-n")?.textContent;
 
+// The chosen view, tag and area are kept on the device now (fine:32, "Remember per screen"), so each case starts with none.
 beforeEach(() => {
+  localStorage.clear();
   document.getElementById("select-bar-host")?.remove();
   const host = document.createElement("div"); host.id = "select-bar-host"; document.body.appendChild(host);
 });

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import "../../shared/tiptapTest";
+import { shortDate } from "../../shared/dateFormat";
 import TaskSheet, { type SheetCategory } from "./TaskSheet";
 
 const CATS: SheetCategory[] = [
@@ -12,6 +13,10 @@ const CATS: SheetCategory[] = [
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const today = iso(new Date());
 const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return iso(d); })();
+
+/** The Due row's chips: one by its word, and the word of the one that is lit. */
+const chip = (word: string) => within(screen.getByLabelText("Due")).getByText(word);
+const due = () => screen.getByLabelText("Due").querySelector(".chip.active")?.textContent ?? null;
 
 describe("TaskSheet", () => {
   it("new mode: header, no delete, empty field", () => {
@@ -271,59 +276,33 @@ describe("TaskSheet", () => {
     expect(onSave.mock.calls[0]![0].personId).toBe("p1");
   });
 
-  it("the due value opens a menu and Today sets the date", () => {
+  // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M034, "Date chips": the four days
+  // are chips in plain sight and the last chip is the phone's own calendar. The two weekday tests that stood here held a menu mode that was
+  // read back off a seed date; there is no seed and no mode left to collide.
+  it("the likely days are chips, a tap sets the day, and a second tap takes it off", () => {
     const onSave = vi.fn();
     render(<TaskSheet mode="new" categories={CATS} onSave={onSave} onCancel={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText("What needs doing?"), { target: { value: "X" } });
-    fireEvent.click(screen.getByLabelText("Due"));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Today" }));
-    expect(document.querySelector(".hmenu"), "a single pick closes the menu").toBeNull();
-    expect(screen.getByLabelText("Due").textContent).toContain("Today");
+    expect([...screen.getByLabelText("Due").querySelectorAll(".chip")].map((c) => c.textContent)).toEqual(["Today", "Tomorrow", "This Weekend", "Next Week", "Pick a Date"]);
+    fireEvent.click(chip("Today"));
+    expect(due()).toBe("Today");
+    fireEvent.click(chip("Today"));
+    expect(due()).toBeNull();
+    fireEvent.click(chip("Today"));
     fireEvent.click(screen.getByText("Save"));
     expect(onSave).toHaveBeenCalledWith({ text: "X", category: "", due: today, repeat: "" });
   });
 
-  it("Pick a Date shows the date row under Due", () => {
+  it("Pick a Date is the calendar itself, and says the day it holds", () => {
     render(<TaskSheet mode="new" categories={CATS} onSave={() => {}} onCancel={() => {}} />);
-    fireEvent.click(screen.getByLabelText("Due"));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Pick a Date" }));
     const date = screen.getByLabelText("Due date") as HTMLInputElement;
     expect(date.type).toBe("date");
-    fireEvent.change(date, { target: { value: "2026-12-24" } });
-    expect(screen.getByLabelText("Due").textContent).toContain("Dec 24");
+    const far = new Date(); far.setDate(far.getDate() + 40);
+    fireEvent.change(date, { target: { value: iso(far) } });
+    expect(due()).toBe(shortDate(iso(far)));
+    fireEvent.click(screen.getByText("No Date"));
+    expect(due()).toBeNull();
   });
-
-  // TWO DAYS A WEEK IT DID NOTHING AT ALL (bug found 2026-09-03; this suite
-  // had been failing on Thursdays and getting waved through as flake).
-  //
-  // Pick a Date seeds today+2 as a starting value, and the mode was read
-  // back OFF that date. From a Thursday, today+2 is the Saturday that "This
-  // Weekend" already means; from a Saturday it is the Monday "Next Week"
-  // means. On those two days the derivation answered with the preset, the
-  // date row it gates never appeared, and the menu quietly moved itself to
-  // an option the user had not picked. The clock is what made it flicker.
-  //
-  // Fake timers pin a real Thursday and a real Saturday so both faces of it
-  // are held down, on every day of the week the suite happens to run.
-  for (const [dayName, when] of [["a Thursday", "2026-09-03"], ["a Saturday", "2026-09-05"]] as const) {
-    it(`Pick a Date still opens the date row on ${dayName}, when today+2 lands on another option`, () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date(`${when}T09:00:00`));
-      try {
-        render(<TaskSheet mode="new" categories={CATS} onSave={() => {}} onCancel={() => {}} />);
-        fireEvent.click(screen.getByLabelText("Due"));
-        fireEvent.click(screen.getByRole("menuitemradio", { name: "Pick a Date" }));
-        const date = screen.getByLabelText("Due date") as HTMLInputElement;
-        expect(date.type).toBe("date");
-        // And the menu still reads as the user's own choice, not the preset
-        // its seed date collides with.
-        expect(screen.getByLabelText("Due").textContent).not.toContain("Weekend");
-        expect(screen.getByLabelText("Due").textContent).not.toContain("Next Week");
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-  }
 
   // LIFE-F-12 (2026-09-05): the presets added a fixed 86,400,000ms per day,
   // and the clocks-back Sunday has 25 hours, so under America/New_York on
@@ -339,8 +318,7 @@ describe("TaskSheet", () => {
         const onSave = vi.fn();
         const view = render(<TaskSheet mode="new" categories={CATS} onSave={onSave} onCancel={() => {}} />);
         fireEvent.change(screen.getByPlaceholderText("What needs doing?"), { target: { value: "X" } });
-        fireEvent.click(screen.getByLabelText("Due"));
-        fireEvent.click(screen.getByRole("menuitemradio", { name }));
+        fireEvent.click(chip(name));
         fireEvent.click(screen.getByText("Save"));
         view.unmount();
         return (onSave.mock.calls[0]![0] as { due: string }).due;
@@ -354,15 +332,12 @@ describe("TaskSheet", () => {
     }
   });
 
-  it("a preset picked after the date wheel wins it back", () => {
+  it("a chip picked after the calendar wins it back", () => {
     render(<TaskSheet mode="new" categories={CATS} onSave={() => {}} onCancel={() => {}} />);
-    fireEvent.click(screen.getByLabelText("Due"));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Pick a Date" }));
-    expect(screen.getByLabelText("Due date")).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Due"));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Tomorrow" }));
-    expect(screen.queryByLabelText("Due date")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Due").textContent).toContain("Tomorrow");
+    const far = new Date(); far.setDate(far.getDate() + 40);
+    fireEvent.change(screen.getByLabelText("Due date"), { target: { value: iso(far) } });
+    fireEvent.click(chip("Tomorrow"));
+    expect(due()).toBe("Tomorrow");
   });
 
   // B12's fix (MoneyFlow's Account/Payday sheets), generalized: Save used to
@@ -777,7 +752,7 @@ describe("the task's notes", () => {
 // sheet. It is the When group's footer, on the sheet ground, right under it.
 describe("TaskSheet: the sliding evidence is the When group's footer", () => {
   const whenCard = () => {
-    const head = Array.from(document.querySelectorAll(".grp.xs-grp .eyebrow")).find((e) => e.textContent === "When")!;
+    const head = Array.from(document.querySelectorAll(".grp.xs-grp .eyebrow")).find((e) => /^When( Optional)?$/.test(e.textContent ?? ""))!;
     return head.closest(".grp")!.nextElementSibling as HTMLElement;
   };
 
@@ -807,7 +782,7 @@ describe("TaskSheet: the sliding evidence is the When group's footer", () => {
     render(<TaskSheet mode="edit" categories={CATS} initial={{ text: "Renew passport" }} onSave={() => {}} onCancel={() => {}} />);
     const next = whenCard().nextElementSibling as HTMLElement;
     expect(next).toHaveClass("grp");
-    expect(next.textContent).toBe("Where");
+    expect(next.textContent).toBe("Where Optional"); // fine:30, optional groups say so
   });
 });
 
@@ -823,7 +798,7 @@ describe("TaskSheet: one line, read as it is typed", () => {
     expect(screen.getByText("Read from your words")).toBeInTheDocument();
     expect(screen.getByText("3:00 PM")).toBeInTheDocument();
     // The rows draw what the words said: never None under a chip that says Tomorrow.
-    expect(screen.getByLabelText("Due")).toHaveTextContent("Tomorrow");
+    expect(due()).toBe("Tomorrow");
     expect(screen.getByLabelText("Length")).toHaveTextContent("30 Min");
     expect(screen.getByLabelText("Area")).toHaveTextContent("Work");
     fireEvent.click(screen.getByText("Save"));
@@ -843,7 +818,7 @@ describe("TaskSheet: one line, read as it is typed", () => {
     fireEvent.change(screen.getByLabelText("Task"), { target: { value: "Call Nadia tomorrow 3pm" } });
     fireEvent.click(screen.getByText("3:00 PM"));
     expect(screen.queryByText("Read from your words")).toBeNull();
-    expect(screen.getByLabelText("Due")).toHaveTextContent("None");
+    expect(due()).toBeNull();
     fireEvent.click(screen.getByText("Save"));
     const d = onSave.mock.calls[0]![0];
     expect(d.text).toBe("Call Nadia Tomorrow 3pm");
@@ -857,7 +832,7 @@ describe("TaskSheet: one line, read as it is typed", () => {
     render(<TaskSheet mode="new" categories={CATS} onSave={onSave} onCancel={() => {}} />);
     fireEvent.change(screen.getByLabelText("Task"), { target: { value: "Call Nadia tomorrow 3pm" } });
     expect(screen.queryByText("3:00 PM")).toBeNull();
-    expect(screen.getByLabelText("Due")).toHaveTextContent("Tomorrow");
+    expect(due()).toBe("Tomorrow");
     fireEvent.click(screen.getByText("Save"));
     const d = onSave.mock.calls[0]![0];
     expect(d.text).toBe("Call Nadia 3pm");
@@ -869,10 +844,9 @@ describe("TaskSheet: one line, read as it is typed", () => {
     localStorage.clear();
     const onSave = vi.fn();
     render(<TaskSheet mode="new" categories={CATS} onSave={onSave} onCancel={() => {}} />);
-    fireEvent.click(screen.getByLabelText("Due"));
-    fireEvent.click(screen.getByText("Today"));
+    fireEvent.click(chip("Today"));
     fireEvent.change(screen.getByLabelText("Task"), { target: { value: "Call Nadia tomorrow" } });
-    expect(screen.getByLabelText("Due")).toHaveTextContent("Today");
+    expect(due()).toBe("Today");
     fireEvent.click(screen.getByText("Save"));
     expect(onSave.mock.calls[0]![0].due).toBe(today);
   });

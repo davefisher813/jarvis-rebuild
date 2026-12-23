@@ -35,11 +35,15 @@ describe("Schedule: an event asked for twice opens twice", () => {
     await act(async () => { id = (await sched!.createEvent("Team Sync", { date: todayISO(), start: "10:00" }))!; });
 
     fireEvent.click(screen.getByText("fire"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. Detail B: a tap opens the reading sheet, and Edit opens the editor.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }, { timeout: 4000 }));
     expect(await screen.findByText("Edit Event", undefined, { timeout: 4000 })).toBeInTheDocument();
     fireEvent.click(screen.getByText("Cancel"));
     await waitFor(() => expect(screen.queryByText("Edit Event")).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByText("fire"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. Detail B: a tap opens the reading sheet, and Edit opens the editor.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }, { timeout: 4000 }));
     expect(await screen.findByText("Edit Event", undefined, { timeout: 4000 })).toBeInTheDocument();
   });
 });

@@ -9,6 +9,10 @@
 // states the fact once and offers Set Aside (the existing lifecycle), then
 // never asks about that task again. Uses the existing slips counter.
 
+// AMENDED (M066, Dave, 22 December 2026: where a pick and the current app disagree, the pick wins; "Show in daily review > Choose new
+// date"). NOTHING IS SWEPT AT OPEN ANY MORE. Today reads `unfinished` and lists them (tasks/screens/UnfinishedSheet.tsx); a task moves
+// when he picks its day. What is below runs only from a tap: Retry and Undo on a receipt this morning's older build left behind.
+
 import type { TasksService, TaskItem } from "./TasksService";
 import { todayISO } from "./grouping";
 
@@ -93,6 +97,11 @@ export function clearReceipt(): void {
 // moving it re-dated a monthly task and counted slips against a habit.
 export function sweepable(items: TaskItem[], today: string): TaskItem[] {
   return items.filter((t) => !t.data.done && !t.data.bill && !t.data.recurrence && !!t.data.due && t.data.due < today);
+}
+
+/** The tasks with a day behind them, for the review: the same ones the sweep took, with the slips they have really had. */
+export function unfinished(items: TaskItem[], today: string): SweepMoved[] {
+  return sweepable(items, today).map((t) => ({ id: t.id, prevDue: t.data.due!, text: t.data.text, slips: t.data.slips ?? 0 }));
 }
 
 // Move each target to today, one task at a time. A failure is per task and

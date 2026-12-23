@@ -717,6 +717,35 @@ html.overlay-open { overflow: hidden; }
    scroll (2026-09-06, "the pages behind them end up scrolling instead"). */
 .sheet-scrim .sheet-form { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .sheet-scrim .sheet-actions { flex-shrink: 0; }
+/* ACTIONS SIDE BY SIDE (M029, Dave, 22 December 2026): the two answers of a question share one line, equal widths, the act at the right.
+   At large text they stack again (fine:46), so neither word is cut. */
+.sheet-actions-pair { display: flex; flex-direction: row; gap: var(--s-2); }
+.sheet-actions-pair > .btn { flex: 1 1 0; min-width: 0; width: auto; }
+:is([data-textsize="larger"], [data-textsize="largest"]) .sheet-actions-pair { flex-direction: column-reverse; }
+:is([data-textsize="larger"], [data-textsize="largest"]) .sheet-actions-pair > .btn { flex: 0 0 auto; width: 100%; }
+/* THE READING SHEET (detail B, Dave, 22 December 2026): "Open the full record in one sheet at 76% of the viewport." A fixed height, so a
+   short record and a long one open at the same place, and its body is the scroller. core/RecordSheet.tsx. */
+.sheet-scrim > .card.hg-sheet-tall { height: calc(0.76 * var(--vv-h, 100dvh)); outline: none; }
+.hg-sheet-tall .hg-sheet-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+.hg-sheet-tall .opt-title { min-width: 0; overflow-wrap: anywhere; }
+.hg-sheet-tall .opt-done { flex: none; }
+.hg-sheet-back { display: inline-flex; align-items: center; gap: var(--s-2); max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font-family: var(--f); font-size: var(--t-sub); text-align: left; }
+.hg-sheet-back .chev { transform: scaleX(-1); }
+.rec-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: var(--s-4); }
+.rec-notes { margin: var(--s-3) 0 0; font-size: var(--t-body); line-height: 1.5; color: var(--tx-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rec-scroll > .core-sect { padding-inline: 0; }
+.rec-acts { padding-inline: 0; margin-top: var(--s-3); }
+.core-line.rec-check { align-items: center; padding-block: 0; }
+.rec-check .task-check-tap { border: 0; background: none; }
+.unfin-row { padding-bottom: var(--s-3); border-bottom: 1px solid var(--divider); }
+.unfin-row:last-child { border-bottom: 0; }
+.core-line.unfin-name { border-bottom: 0; }
+.imp-src { flex: 1 1 auto; min-width: 0; text-align: right; color: var(--tx-2); overflow-wrap: anywhere; }
+/* M055: the list being checked, said over the list that stays up. No height of its own, so no row moves under a finger. */
+.refresh-line { position: relative; z-index: 1; height: 0; display: flex; justify-content: center; pointer-events: none; }
+.refresh-line > span { flex: none; height: 24px; line-height: 24px; padding: 0 var(--s-3); border-radius: var(--r-pill); background: var(--bg); color: var(--tx-3); font-size: var(--t-sub); }
+.draft-note { font-style: normal; font-variant-numeric: tabular-nums; }
+.rec-check-open { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; font-family: var(--f); color: inherit; text-align: left; }
 /* A SHEET'S OWN LIST IS ITS SCROLLER (2026-09-16, Dave: "the modal doesn't
    scroll. Can't get out of it. Freezes the whole app").
 
@@ -1802,6 +1831,7 @@ a.row.person-reach { color: inherit; text-decoration: none; }
    labels turned tap red. Most of them open inside a sheet, where the tap
    red on the sheet grey is 3.76:1 in dark. */
 .form-sheet .sheet-bar-save,
+.hg-sheet-back,
 .sheet-scrim > .card .sheet-bar-save,
 .form-sheet .note-fix,
 .sheet-scrim > .card .note-fix,
@@ -1828,7 +1858,8 @@ a.row.person-reach { color: inherit; text-decoration: none; }
 .action-sheet button.has-icon .ic { width: 20px; height: 20px; flex-shrink: 0; }
 /* The gym's ActionSheet draws its rows in .sheet-actions; its destructive
    verb (Cancel Workout, 2026-09-27) takes the same red. */
-.sheet-scrim > .card .sheet-actions .btn.destructive { color: var(--sys-red-on-sheet); }
+.sheet-scrim > .card .sheet-actions .btn.destructive,
+html[data-theme][data-palette] .sheet-scrim > .card .sheet-actions .btn.btn-secondary.destructive { color: var(--sys-red-on-sheet); }
 /* Two cards on one scrim (an action sheet and its Cancel) are two objects,
    not one card cut by a hairline: the same gap the grouped card keeps. */
 .sheet-scrim > .card + .card { margin-top: var(--s-2); }
@@ -6097,6 +6128,45 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
 .form-sheet .xs-notes .xs-textarea:not(:placeholder-shown) { flex: 1 0 calc(100% - 28px - var(--s-3)); margin-left: calc(28px + var(--s-3)); min-height: 72px; height: auto; text-align: left; overflow: auto; overscroll-behavior: contain; }
 
 .form-sheet .xs-textarea { height: auto; min-height: 72px; padding: var(--s-1) 0; resize: none; line-height: var(--lh-relaxed); font-family: inherit; }
+/* THE LABEL SITS ABOVE THE FIELD (M026 Stacked Label and fine:28 "Always above input", Dave, 22 December 2026: where a pick and the
+   current app disagree, the pick wins). A row that holds a typed value, a menu's value or a picked day takes two lines: the field's
+   name, its answer under it at full width, both on the same left edge past the tile. A switch and a three-way control are
+   answers on their own and keep their row. The label takes the whole first line, so the wrap does the stacking. */
+.form-sheet .xs-row:is(:has(> .xs-field), :has(> .dd.dd-value:not(.dd-none)), :has(> .xs-pick)) { --stack-in: 0px; row-gap: 0; }
+.form-sheet .xs-row:is(:has(> .xs-field), :has(> .dd.dd-value:not(.dd-none)), :has(> .xs-pick)):has(> .row-ico) { --stack-in: calc(28px + var(--s-3)); }
+.form-sheet .xs-row:is(:has(> .xs-field), :has(> .dd.dd-value:not(.dd-none)), :has(> .xs-pick)) > :is(.conn-name, .row-grow) { flex: 1 0 calc(100% - var(--stack-in)); max-width: calc(100% - var(--stack-in)); }
+.form-sheet .xs-row:has(> :is(.conn-name, .row-grow)) > .xs-field { flex: 1 1 0; width: auto; max-width: none; margin-left: var(--stack-in); text-align: left; min-height: var(--tap-min); }
+.form-sheet .xs-row:has(> :is(.conn-name, .row-grow)) > .xs-field:not(:placeholder-shown) { color: var(--tx-1); } /* under its label, what he typed must not read as the hint */
+.form-sheet .xs-row:has(> :is(.conn-name, .row-grow)) > .dd.dd-value:not(.dd-none) { flex: 1 1 0; margin-left: var(--stack-in); justify-content: flex-start; min-height: 36px; }
+.form-sheet .xs-row:has(> :is(.conn-name, .row-grow)) > .dd.dd-value:not(.dd-none) > .dd-cv { margin-left: auto; }
+/* The stacked value is words on the row, not a capsule across it. Nothing chosen has nothing to stack, so its chevron stays on the label's line. */
+html[data-theme][data-palette] .form-sheet.form-sheet .xs-row > .dd.dd-value { background-color: transparent; }
+.form-sheet .xs-row:has(> :is(.conn-name, .row-grow)) > .xs-pick { flex: 1 1 0; order: 1; margin-left: var(--stack-in); justify-content: flex-start; }
+.form-sheet .xs-row > .row-ctx:is(:has(+ .xs-pick), :has(+ .row-ctx)) { order: 2; margin-left: 0; }
+.form-sheet .xs-row.pick-row > .pick-native { order: 3; }
+.form-sheet .xs-notes > .conn-name { flex: 1 0 calc(100% - 28px - var(--s-3)); }
+.form-sheet .xs-notes .xs-textarea { flex: 1 0 calc(100% - 28px - var(--s-3)); margin-left: calc(28px + var(--s-3)); text-align: left; }
+/* DATE CHIPS (M034): the days wrap under the field's name, and the last chip carries the phone's own calendar over it, transparent. */
+.form-sheet .xs-daterow { row-gap: var(--s-1); }
+.form-sheet .xs-daterow > .fact { margin-left: auto; }
+.form-sheet .xs-daterow > .date-chips { flex: 1 0 100%; margin: 0; padding: 0 0 var(--s-1); }
+.date-chips { gap: var(--s-2); padding-left: 0; padding-right: 0; margin-bottom: 0; }
+.date-chip-pick { position: relative; }
+.date-chip-in { position: absolute; inset: calc((100% - var(--tap-min)) / 2) 0; width: 100%; height: var(--tap-min); opacity: 0; border: 0; padding: 0; cursor: pointer; font-size: calc(16px * var(--type-scale)); }
+.date-chip-in::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+/* The reason under its own field (fine:29), on the field's left edge. */
+.form-sheet .xs-row > .xs-why { flex: 1 0 calc(100% - var(--stack-in, 0px)); margin: 0 0 var(--s-1) var(--stack-in, 0px); }
+.form-sheet .xs-row:not(:has(> .conn-name)):has(> .row-ico) > .xs-why { margin-left: calc(28px + var(--s-3)); }
+/* AN OPTIONAL FIELD SAYS SO (fine:30), beside its label in the quiet ink; a field with no mark is one the sheet needs. */
+.opt-mark { margin-left: var(--s-1h); font-size: var(--t-micro); font-weight: var(--w-regular); letter-spacing: 0; text-transform: none; color: var(--tx-3); }
+/* AT LARGE TEXT EVERY LABEL STACKS (fine:46): a read-only fact, a switch's words and an option's answer take a line of their own too. */
+:is([data-textsize="larger"], [data-textsize="largest"]) .sheet-scrim .row:has(> .opt-val) { flex-wrap: wrap; }
+:is([data-textsize="larger"], [data-textsize="largest"]) .sheet-scrim .row:has(> .opt-val) > .row-grow { flex: 1 0 calc(100% - 60px); }
+:is([data-textsize="larger"], [data-textsize="largest"]) .sheet-scrim .row > .opt-val { margin-left: calc(24px + var(--s-3)); }
+:is([data-textsize="larger"], [data-textsize="largest"]) .xs .row.xs-row:has(> .bill-val) > .conn-name { flex: 1 0 calc(100% - 28px - var(--s-3)); }
+:is([data-textsize="larger"], [data-textsize="largest"]) .xs .row.xs-row > .bill-val { margin-left: calc(28px + var(--s-3)); text-align: left; }
+:is([data-textsize="larger"], [data-textsize="largest"]) .form-sheet .xs-prio > .segmented { margin-left: calc(28px + var(--s-3)); }
+:is([data-textsize="larger"], [data-textsize="largest"]) .form-sheet .xs-prio > .row-grow { flex: 1 0 calc(100% - 28px - var(--s-3)); }
 .form-sheet .row.xs-strip .pick-fam { margin: 0 0 var(--s-1h); }
 .form-sheet .row.xs-strip .pick-fam + .swatch-pick, .form-sheet .row.xs-strip .pick-fam + .icon-pick { margin-bottom: var(--s-1); }
 .form-sheet .row.xs-strip .icpick { background: var(--press-3); }

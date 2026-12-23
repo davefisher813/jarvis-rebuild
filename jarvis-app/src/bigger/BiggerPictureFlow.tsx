@@ -663,8 +663,17 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   const setMilestone = async (g: Goal, id: string, done: boolean) => {
     const m = g.data.measure;
     if (!m || m.kind !== "milestones") return;
-    const items = m.items.map((i) => (i.id === id ? { ...i, ...(done ? { done: today } : { done: undefined }) } : i));
+    const items = m.items.map((i) => (i.id === id ? { ...i, ...(done ? { done: today } : { done: undefined, actual: undefined }) } : i));
     const ok = await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...g.data, measure: { kind: "milestones", items } })));
+    if (ok) await reload();
+  };
+  const recordMilestone = async (g: Goal, id: string, actual: string, on: string) => {
+    // Read from the store, not from the page: the tick that opened this sheet may still be on its way back.
+    const live = (await goalsSvc.list()).find((x) => x.id === g.id) ?? g;
+    const m = live.data.measure;
+    if (!m || m.kind !== "milestones") return;
+    const items = m.items.map((i) => (i.id === id ? { ...i, done: on, actual: actual || undefined } : i));
+    const ok = await attemptWrite(() => mustUpdate(goalsSvc.update(g.id, { ...live.data, measure: { kind: "milestones", items } })));
     if (ok) await reload();
   };
   const addMilestone = async (g: Goal, text: string) => {
@@ -1041,6 +1050,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
           checkin={checkins.get(goalDetail.id) ?? null}
           onCheckin={strandsSvc ? (word) => void doCheckin(goalDetail, word) : undefined}
           onMilestoneDone={(id, done) => void setMilestone(goalDetail, id, done)}
+          onMilestoneActual={(id, actual, on) => void recordMilestone(goalDetail, id, actual, on)}
           onAddMilestone={(text) => void addMilestone(goalDetail, text)}
           onDeleteMilestone={(id) => void deleteMilestone(goalDetail, id)}
           projects={goalProjects}

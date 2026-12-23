@@ -2519,6 +2519,7 @@ export default function CategoryDetail({
                 url: d.url, notes: d.notes,
                 projectId: d.projectId || undefined,
                 personId: d.personId || undefined,
+                remindMin: d.remindMin ?? undefined,
               });
               if (made && d.gym) await schedule.editGymDoor(made, true);
             });

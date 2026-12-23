@@ -58,6 +58,10 @@ export interface EventData {
   // from the anchor's week.
   days?: number[];
   interval?: 1 | 2;
+  // fine:53 (22 December 2026): this event's own reminder, in minutes before it starts; -1 is none. Absent means the usual ones.
+  remindMin?: number;
+  // fine:37 (22 December 2026): the zone it was made in, kept only when its clock differs from the calendar's (schedule/eventZone.ts).
+  zone?: string;
   exdates?: string[]; // occurrence dates removed/overridden from the series
   gcalId?: string; // Google Calendar event id, when imported (dedupe key)
   // TRACK 3 (2026-09-19): the Track 3 booking a stranger made through the

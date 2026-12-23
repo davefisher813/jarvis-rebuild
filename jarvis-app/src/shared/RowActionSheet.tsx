@@ -48,6 +48,25 @@ export default function RowActionSheet({
   // keyboard, a switch). Absent, every existing menu is unchanged.
   cancelFirst?: boolean;
 }) {
+  // ACTIONS SIDE BY SIDE (M029, Dave, 22 December 2026): one action and a way out is a question, not a menu, so the two answers share
+  // one line, Cancel first and the act at the right. Two or more actions stay the list they were.
+  if (actions.length === 1) {
+    const a = actions[0]!;
+    return createPortal(
+      <div className="sheet-scrim" onClick={onCancel}>
+        <div className="card" role="dialog" aria-label={title ?? a.label} onClick={(e) => e.stopPropagation()}>
+          <div className="sheet-handle" />
+          {title && <div className="grp"><div className="eyebrow">{title}</div></div>}
+          <div className="pad-x sheet-actions sheet-actions-pair">
+            <button type="button" className="btn btn-block btn-secondary" autoFocus={cancelFirst} onClick={onCancel}>Cancel</button>
+            <button type="button" className={"btn btn-block btn-secondary" + (a.destructive ? " destructive" : "")} disabled={a.disabled}
+              onClick={() => { if (a.disabled) return; onCancel(); a.onPick(); }}>{a.icon}{a.label}</button>
+          </div>
+        </div>
+      </div>,
+      document.body,
+    );
+  }
   return createPortal(
     <div className="sheet-scrim" onClick={onCancel}>
       <div className="card" onClick={(e) => e.stopPropagation()}>

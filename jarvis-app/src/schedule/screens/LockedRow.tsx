@@ -37,6 +37,7 @@ import { toneFor, type StateWord } from "../stateWord";
 import { lineCase, titleCase } from "../../shared/casing";
 import type { RowAction } from "../../shared/RowActionSheet";
 import { useRowMenu } from "../../shared/useRowMenu";
+import { RowMenuDoor } from "../../shared/RowMenuButton";
 
 export interface LockedRowRange {
   s: number;
@@ -226,6 +227,7 @@ export default function LockedRow({
               <button type="button" className="block-add" onClick={(ev) => { ev.stopPropagation(); onFillBlock(); }}>+ Put a Task in This Block</button>
             )}
           </div>
+          <RowMenuDoor menu={rowMenu} what={label} />
         </div>
       </div>
       {sheet}

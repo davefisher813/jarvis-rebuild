@@ -14,7 +14,7 @@ import type { Category } from "../categories/types";
 import type { Project } from "../projects/types";
 import type { Goal } from "../life/types";
 import { fmtRange, todayISO, fmtTime, addMinutes, minutesBetween, minToHHMM, shiftFitsDay, nextOccurrence, nextFreeSlot, addDays, daysBetween } from "../schedule/calendar";
-import { ENTITY_EVENT, type EventItem } from "../schedule/types";
+import { ENTITY_EVENT, type EventData, type EventItem } from "../schedule/types";
 import { ENTITY_TASK } from "../notes/types";
 import { useFreshLists } from "../data/useFreshLists";
 import type { TaskItem } from "../tasks/TasksService";
@@ -51,6 +51,7 @@ import { chainQuietToday, dismissChain, nextBest, chainReason } from "../tasks/m
 import { distanceFor, type Distance } from "../tasks/grouping";
 import { AUTOMATION_LABEL, tuningAllows, tuningScope, tuningWeight, tuningsFrom, type TuningChoice } from "../rules/tuning";
 import { leadFor } from "../schedule/leaveBy";
+import { NO_REMINDER } from "../schedule/eventRemind";
 import { EventWeatherLine } from "../weather/WeatherLine";
 import { lineCase, titleCase } from "../shared/casing";
 import { movedBy, burstSize, celebrationLine, type Moved } from "../shared/completion";
@@ -59,11 +60,14 @@ import type { Person } from "../people/types";
 import CallPrepSheet from "../people/CallPrepSheet";
 import MessageDraftSheet from "../people/MessageDraftSheet";
 import TaskSheet, { type SheetCategory, type TaskDraft } from "../tasks/screens/TaskSheet";
-import EventSheet, { type EventDraft } from "../schedule/screens/EventSheet";
+import EventSheet, { type EventDraft, type EventScope } from "../schedule/screens/EventSheet";
 import GapSheet from "../schedule/screens/GapSheet";
 import { suggestTitles, suggestLocations } from "../schedule/memory";
 import { gapOptions, gapBlock, type GapOption } from "../schedule/gapOffer";
 import { createEventFromDraft } from "../schedule/eventCreate";
+import { useDeleteEventAsk, deleteGoes } from "../schedule/DeleteEventSheet";
+import type { TaskData } from "../notes/types";
+import UnfinishedSheet from "../tasks/screens/UnfinishedSheet";
 import EventDetailPage from "../schedule/screens/EventDetailPage";
 import BlockSheet, { type BlockDraft, type BlockDay } from "../schedule/screens/BlockSheet";
 import PlanDaySheet from "../schedule/screens/PlanDaySheet";
@@ -156,7 +160,7 @@ import { stripPick, snoozeTime, snoozeFrom } from "../tasks/reminders";
 import { remindersToIcs, saveIcsFile } from "../tasks/ics";
 import type { ReminderInfo } from "../notes/types";
 import { saveTaskEdit } from "../tasks/saveTaskEdit";
-import { runAutoSweep, retrySweep, undoSweep, readReceipt, setAsideCandidate, markOffered, liveMoved, liveFailed, dismissSweepCard, sweepCardDismissed, type SweepReceipt } from "../tasks/autoSweep";
+import { unfinished, retrySweep, undoSweep, readReceipt, setAsideCandidate, markOffered, liveMoved, liveFailed, dismissSweepCard, sweepCardDismissed, type SweepReceipt } from "../tasks/autoSweep";
 import { restorableSpot, clearSpot, dismissSpot, spotAgo, type WorkSpot } from "../restore/whereYouWere";
 import { readLive, isStillActive, type LiveSession } from "../gym/liveSession";
 import { liveCard, type LiveCard } from "../gym/liveCard";
@@ -391,6 +395,7 @@ export default function TodayFlow({
   // WARN, THEN ALLOW (2026-10-01, the audit's P0 #2): the same guard
   // Schedule holds, so a time written from Today asks what it lands on.
   const { guard: conflictGuard, guardBatch, moveToast, lineFor, itemsFor, ask: askConflict, conflictSheet } = useConflictGuard(allEvents, routineData);
+  const { askDelete, deleteSheet } = useDeleteEventAsk();
   const [taskItems, setTaskItems] = useState<TaskItem[]>([]);
   // Bills in the Money ledger. They are not tasks, so they only reach Today
   // through the bill card below (todayData.billsLine).
@@ -481,6 +486,8 @@ export default function TodayFlow({
 
   // Group A: Auto-Sweep receipt (item 9) and the Where You Were spot (item 6).
   const [sweepReceipt, setSweepReceipt] = useState<SweepReceipt | null>(null);
+  const [unfinishedOpen, setUnfinishedOpen] = useState(false);
+  const unfinishedWas = useRef(new Map<string, import("../notes/types").TaskData>()); // each task as it was before its new day, for the row's way back
   const [spot, setSpot] = useState<WorkSpot | null>(null);
   // S5-Q31 (2026-09-04): "a workout in progress is invisible outside the
   // gym." A live session is its own store (gym/liveSession.ts), entirely
@@ -591,15 +598,8 @@ export default function TodayFlow({
         setSpot(s);
       }
     })();
-    void (async () => {
-      try {
-        const r = await runAutoSweep(tasks, todayISO());
-        setSweepReceipt(r);
-        if (r && r.moved.length > 0) await reload();
-      } catch {
-        setSweepReceipt({ date: todayISO(), moved: [], failed: true });
-      }
-    })();
+    // M066 (22 December 2026): nothing is moved at open. A receipt is only ever one an older build left this morning.
+    setSweepReceipt(readReceipt(todayISO()));
     // B5 (2026-09-04): rollAutopayBills' only caller was Money's own reload,
     // so a user who never opens Money (not a default tab) saw last month's
     // autopay bill sit there as Overdue in Notifications and due on Today --
@@ -1033,7 +1033,7 @@ export default function TodayFlow({
     // section of the sheet was unusable from the tab today's events live on.
     // Travel, the weekday set and the guest list were missing for the same
     // reason and told the same lie. One literal now, matching openEdit's.
-    setEventSheet({ id, occurrence, initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, projectId: e.projectId ?? "", personId: e.personId ?? "" } });
+    setEventSheet({ id, occurrence, initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null } });
   };
   // EVENTS ARE FIRST-CLASS (Dave, on the list since 2026-09-07; built
   // 2026-09-09). Tapping an event opens its PAGE, here as well as on Schedule.
@@ -1323,9 +1323,9 @@ export default function TodayFlow({
     onEditRoutine?.(id);
   };
 
-  const onSaveEvent = async (draft: EventDraft, scope?: "this" | "series") => {
+  const onSaveEvent = async (draft: EventDraft, scope?: EventScope) => {
     if (!eventSheet) return;
-    const id = eventSheet.id;
+    let id = eventSheet.id;
     const recurring = (eventSheet.initial.recurrence ?? "none") !== "none";
     // WARN, THEN ALLOW (2026-10-01), as ScheduleFlow.onSave: a retimed event
     // asks what the new time lands on; a rename never re-asks.
@@ -1344,12 +1344,13 @@ export default function TodayFlow({
         // The split copy carries the meeting and the travel too: "This
         // Event" on a recurring Zoom used to stand the occurrence up without
         // its link, which is the same disappearance by another route.
-        const splitId = await schedule.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined });
+        const splitId = await schedule.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined });
         if (splitId && draft.gym) await schedule.editGymDoor(splitId, true);
       });
     } else {
       const occurrence = eventSheet.occurrence;
       await attemptWrite(async () => {
+        if (recurring && scope === "future") id = (await schedule.splitFrom(id, occurrence)) ?? id; // fine:79, as ScheduleFlow.onSave
         await schedule.editTitle(id, draft.title);
         if (!recurring) await schedule.moveDay(id, draft.date);
         // SCHED-F-11, as ScheduleFlow.onSave: All Events plus a new date
@@ -1373,6 +1374,7 @@ export default function TodayFlow({
         await schedule.editGymDoor(id, !!draft.gym);
         await schedule.editProject(id, draft.projectId || null);
         if (draft.personId !== undefined) await schedule.editPerson(id, draft.personId || null);
+        await schedule.editRemind(id, draft.remindMin ?? null);
       });
     }
     setEventSheet(null);
@@ -1390,14 +1392,36 @@ export default function TodayFlow({
   // Apply To choice for a repeating event, and this handler used to take no
   // argument, so This Event deleted the whole series. Same as
   // ScheduleFlow.onDelete: skip the one occurrence, keep the series.
-  const onDeleteEvent = async (scope?: "this" | "series") => {
+  const onDeleteEvent = async (scope?: EventScope) => {
     if (!eventSheet) return;
     const id = eventSheet.id;
     if ((eventSheet.initial.recurrence ?? "none") !== "none" && scope === "this") {
       const occurrence = eventSheet.occurrence;
-      await attemptWrite(() => schedule.addExdate(id, occurrence));
+      const skipped = await attemptWrite(() => schedule.addExdate(id, occurrence));
       setEventSheet(null);
       await reload();
+      if (skipped) showToast({
+        message: "Skipped That Day · The Series Stays",
+        actionLabel: "Undo",
+        onAction: async () => { await attemptWrite(() => schedule.removeExdate(id, occurrence)); await reload(); },
+      });
+      return;
+    }
+    if ((eventSheet.initial.recurrence ?? "none") !== "none" && scope === "future") {
+      const occurrence = eventSheet.occurrence;
+      let was: EventData | null = null;
+      const ended = await attemptWrite(async () => { was = await schedule.endBefore(id, occurrence); });
+      const back = was as EventData | null;
+      setEventSheet(null);
+      await reload();
+      if (ended && back) showToast({
+        message: "Deleted From That Day On",
+        actionLabel: "Undo",
+        onAction: async () => {
+          await attemptWrite(async () => { if (await schedule.event(id)) await schedule.editUntil(id, back.until ?? null); else await schedule.recreateFrom(back, id); });
+          await reload();
+        },
+      });
       return;
     }
     const e = await schedule.event(id);
@@ -1441,6 +1465,7 @@ export default function TodayFlow({
       });
       return;
     }
+    if (!(await askDelete({ name: titleCase(e.title), goes: deleteGoes(false) }))) return; // M050
     const ok = await attemptWrite(() => schedule.deleteEvent(id));
     await reload();
     if (!ok) return;
@@ -1792,18 +1817,19 @@ export default function TodayFlow({
   // the event itself (countdown.ts's law); this call site had the duration
   // in hand all along and simply never passed it on.
   useEffect(() => {
-    const inputs = notifyPrefs.events
-      ? [
+    // fine:53 (22 December 2026): an event with its own reminder rings even with the usual ones off. Choosing it is the opt-in.
+    const inputs = [
+        ...[
           // S6-Q36: firstMove rides along so the closing rung of the
           // ladder can name the actual move instead of a placeholder.
           // UP-CORE-07 (2026-09-05): leaveMin buys the one rung that says
           // stand up now, for an event with a travel time.
           // UP-PLAT-01 (2026-09-06): the id rides along too, so a tap on the
           // rung opens THAT event's sheet instead of the Schedule tab.
-          ...todayEvents.map((e) => ({ id: e.id, date: today, start: e.data.start, end: e.data.end, title: e.data.title, location: e.data.location, firstMove: firstMoveOf(e, taskItems), leaveMin: leadFor(e.data) ?? undefined })),
-          ...tomorrowEvents.map((e) => ({ id: e.id, date: tomorrow, start: e.data.start, end: e.data.end, title: e.data.title, location: e.data.location, firstMove: firstMoveOf(e, taskItems), leaveMin: leadFor(e.data) ?? undefined })),
-        ]
-      : []; // pref off: an empty schedule cancels whatever was pending
+          ...todayEvents.map((e) => ({ id: e.id, date: today, start: e.data.start, end: e.data.end, title: e.data.title, location: e.data.location, firstMove: firstMoveOf(e, taskItems), leaveMin: leadFor(e.data) ?? undefined, remindMin: e.data.remindMin })),
+          ...tomorrowEvents.map((e) => ({ id: e.id, date: tomorrow, start: e.data.start, end: e.data.end, title: e.data.title, location: e.data.location, firstMove: firstMoveOf(e, taskItems), leaveMin: leadFor(e.data) ?? undefined, remindMin: e.data.remindMin })),
+        ],
+      ].filter((e) => notifyPrefs.events || (e.remindMin ?? NO_REMINDER) !== NO_REMINDER); // pref off: an empty schedule cancels whatever was pending
     void ensureEventReminders(inputs);
   }, [todayEvents, tomorrowEvents, today, tomorrow, notifyPrefs.events, taskItems]);
 
@@ -2149,7 +2175,8 @@ export default function TodayFlow({
   // the Email flag on (issue 112) a task Today deals as an ordinary one is
   // one too, so it is named here like any other.
   const mailBorn = (id: string): boolean => { const t = taskItems.find((x) => x.id === id); return !!t && !dealable(t); };
-  const sweepCand = sweepReceipt && !sweepReceipt.failed ? setAsideCandidate(movedNow.filter((m) => !mailBorn(m.id)), today) : null;
+  const unfinishedNow = unfinished(taskItems, today);
+  const sweepCand = setAsideCandidate([...(sweepReceipt && !sweepReceipt.failed ? movedNow : []), ...unfinishedNow].filter((m) => !mailBorn(m.id)), today);
   // THE DAY LOOP (Group C item 14). Draft at first open, deterministic and
   // instant; Accept stays the one honest commit moment.
   const todayDow = new Date().getDay();
@@ -3312,6 +3339,21 @@ export default function TodayFlow({
             </div>
           </div>
         )}
+      />
+    ) : null,
+    // UNFINISHED TASKS (M066, Dave, 22 December 2026: "Show in daily review > Choose new date"). They stay on their own day until he gives
+    // each one a new one, in the sheet this opens. Dismissing hides the card for the day and moves nothing.
+    unfinishedNow.length > 0 && !sweepCardDismissed(today) && tuned("sweep-receipt") ? (
+      <NoticeCard
+        key="unfinished"
+        {...tuneProps("sweep-receipt", lineCase(`${unfinishedNow.length} unfinished`))}
+        weight={tuningWeight(tunings, "sweep-receipt", NEW)}
+        icon={SWEEP_ICO}
+        tone="cat-fg-orange"
+        title={unfinishedNow.length === 1 ? "1 Unfinished Task" : `${unfinishedNow.length} Unfinished Tasks`}
+        sub="Choose a New Day for Each"
+        onOpen={() => setUnfinishedOpen(true)}
+        onDismiss={() => { dismissSweepCard(today); setSweepDismissTick((n) => n + 1); }}
       />
     ) : null,
     // THE FAILED SWEEP IS NOT A CARD HERE ANY MORE (issue 106 V2). It was a ranked notice at the top of this stream; it is the
@@ -4772,6 +4814,30 @@ export default function TodayFlow({
       />
     )}
     {conflictSheet}
+    {deleteSheet}
+    {unfinishedOpen && (
+      <UnfinishedSheet
+        tasks={unfinishedNow}
+        today={today}
+        onMove={async (id, day) => {
+          const was = await tasks.task(id);
+          let moved = false;
+          const ok = await attemptWrite(async () => { moved = await tasks.setDue(id, day); });
+          if (ok && moved && was && !unfinishedWas.current.has(id)) unfinishedWas.current.set(id, was);
+          await reload();
+          return ok && moved;
+        }}
+        onPutBack={async (id) => {
+          const was = unfinishedWas.current.get(id);
+          if (!was) return false;
+          const ok = await attemptWrite(() => tasks.restoreMove(id, was));
+          await reload();
+          return ok;
+        }}
+        onOpen={(id) => { setUnfinishedOpen(false); void onOpenTask(id); }}
+        onClose={() => { setUnfinishedOpen(false); unfinishedWas.current.clear(); }}
+      />
+    )}
 
     {eventSheet && (
       <EventSheet

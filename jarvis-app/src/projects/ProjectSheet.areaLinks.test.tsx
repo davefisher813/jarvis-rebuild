@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ComponentProps } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
@@ -32,6 +32,9 @@ const offered = () => [...screen.getByRole("menu").querySelectorAll(".hmenu-l")]
 const peek = (label: string) => { open(label); const got = offered(); open(label); return got; };
 const choose = (label: string, name: string | RegExp) => { open(label); fireEvent.click(screen.getByRole("menuitemradio", { name })); };
 const save = (title = "Camp Plan") => { fireEvent.change(screen.getByLabelText("Project title"), { target: { value: title } }); fireEvent.click(screen.getByText("Save")); };
+
+// A new project's draft is kept on the device now (M048), so each case starts with none.
+beforeEach(() => { localStorage.clear(); });
 
 describe("ProjectSheet: the Goal menu follows the Area", () => {
   it("with no Area, every goal that can still be moved is listed (an achieved one is not)", () => {

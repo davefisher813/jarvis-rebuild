@@ -375,7 +375,8 @@ describe("V6: a proposed task is a row of its own, not a button inside its block
   it("nothing in the day list is a button inside a button, apart from the controls that were always separate", () => {
     const { container } = draw();
     expect(container.querySelectorAll('[role="button"] [role="button"]').length).toBe(0);
-    const allowed = ".sched-time-btn, .sched-until-btn, .block-add, .sched-badge-btn, .sched-notes";
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M024, "Label and overflow menu": the page's rows have a menu button of their own.
+    const allowed = ".sched-time-btn, .sched-until-btn, .block-add, .sched-badge-btn, .sched-notes, .row-menu-btn";
     const stray = [...container.querySelectorAll('[role="button"] button')].filter((b) => !b.matches(allowed));
     expect(stray.map((b) => b.className)).toEqual([]);
   });

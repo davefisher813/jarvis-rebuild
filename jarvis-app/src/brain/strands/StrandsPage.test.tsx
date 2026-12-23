@@ -291,11 +291,12 @@ describe("Make It a Rule (S4-Q24)", () => {
     // On the row it is the RULE state word (C-40); the sheet keeps its eyebrow.
     await screen.findByText("Rule");
     fireEvent.click(screen.getByText("Gets Things Done Mid Morning"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M028, "Done at right": the bar holds the title.
     // The eyebrow's separators are drawn by CSS (§AM F3), so the words are
     // three facts rather than one string with the dots typed in.
-    await waitFor(() => expect([...document.querySelectorAll(".sheet-scrim .eyebrow .fact")].map((e) => e.textContent))
+    await waitFor(() => expect([...document.querySelectorAll(".sheet-scrim .opt-bar .fact")].map((e) => e.textContent))
       .toEqual(["Energy", "Watched", "Rule"]));
-    expect(document.querySelector(".sheet-scrim .eyebrow")?.textContent).not.toContain("·");
+    expect(document.querySelector(".sheet-scrim .opt-bar")?.textContent).not.toContain("·");
   });
 
   it("turning the toggle on for an existing fact and saving calls setStrength, once, with the strand", async () => {

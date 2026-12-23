@@ -84,7 +84,8 @@ describe("ProjectRowRuled", () => {
     // The held row is the swipe controller's own hold (useSwipe onLongPress, via shared/useRowMenu): a mouse hold is mousedown.
     fireEvent.mouseDown(row);
     act(() => { vi.advanceTimersByTime(700); });
-    expect(Array.from(document.querySelectorAll(".action-sheet button")).map((b) => b.textContent)).toEqual(["Move to Goal", "Cancel"]);
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    expect(Array.from(document.querySelectorAll(".sheet-actions-pair button")).map((b) => b.textContent)).toEqual(["Cancel", "Move to Goal"]);
     fireEvent.click(screen.getByText("Move to Goal"));
     expect(onHold).toHaveBeenCalledTimes(1);
     fireEvent.mouseUp(row);

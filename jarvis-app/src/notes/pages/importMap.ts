@@ -88,6 +88,8 @@ export interface ImportPlan {
   /** Columns left out, by header, so the person can be told. They stay in the original file. */
   leftOut: string[];
   notes: string[];
+  /** Which row of the file each record was read from. */
+  from: number[];
 }
 
 function extraKeyFor(page: PageData, header: string): string | null {
@@ -166,9 +168,11 @@ export function planImport(page: PageData, rows: string[][], map: ColumnMap[], n
   const records: PageRecord[] = [];
   const seen = new Set(page.records.map((r) => r.id));
   const held = { n: 0 };
-  for (const row of rows) {
+  const from: number[] = [];
+  for (const [at, row] of rows.entries()) {
     const v = tidy(page, rowValues(map, keys, row), held);
     if (!Object.values(v).some((x) => x.trim())) continue;
+    from.push(at);
     const given = idCol !== undefined ? (row[idCol] ?? "").trim() : "";
     const id = given && /^r_[A-Za-z0-9]+$/.test(given) && !seen.has(given) ? given : newId("r");
     seen.add(id);
@@ -176,7 +180,7 @@ export function planImport(page: PageData, rows: string[][], map: ColumnMap[], n
     records.push({ id, v, ...(Object.keys(flags).length ? { flags } : {}) });
   }
   const leftOut = map.filter((m) => m.target === T_SKIP && m.header.trim()).map((m) => m.header.trim());
-  return { newFields, records, leftOut, notes: held.n ? [...notes, secretNote(held.n)] : notes };
+  return { newFields, records, from, leftOut, notes: held.n ? [...notes, secretNote(held.n)] : notes };
 }
 
 /** Lays a confirmed plan onto the page. The page is snapshotted first; what came in becomes the base for a reimport. */

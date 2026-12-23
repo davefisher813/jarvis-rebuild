@@ -160,6 +160,8 @@ describe("Schedule: Undo after a delete puts the whole event back", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
       await screen.findByText("Edit Event");
       fireEvent.click(screen.getByText("Delete Event"));
+      // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M050, "Confirm": the first tap asks.
+      fireEvent.click(await screen.findByText("Delete Event", { selector: ".sheet-actions-pair button" }));
       await waitFor(() => expect(undo).toBeTruthy());
       expect(await sched!.event(id)).toBeNull();
       undo!();

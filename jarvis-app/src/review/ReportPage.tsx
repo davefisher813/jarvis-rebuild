@@ -80,7 +80,7 @@ interface OpenReceipts { title: string; lines: string[]; answers?: ReportAnswer[
 
 function ReceiptsSheet({ title, lines, answers = [], onDone }: { title: string; lines: string[]; answers?: ReportAnswer[]; onDone: () => void }) {
   return (
-    <RowSheet portal eyebrow="Receipts" text={title} answers={answers} cancelLabel="Done" onClose={onDone}>
+    <RowSheet portal eyebrow="Receipts" text={title} answers={answers} onClose={onDone}>
       {/* The evidence, as lines in the regular weight with a hairline between them: the strand sheet's receipts (Dave
           2026-10-05, the review: one loud bold sentence in a filled box is not evidence). */}
       <div className="rep-receipts">

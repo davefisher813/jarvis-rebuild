@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { COLOR_GROUPS, CATEGORY_KINDS, KIND_LABEL, type ColorSlot, type CategoryKind } from "../types";
 import { suggestKind } from "../kinds";
+import { useKeptDraft, useKeepDraft } from "../../shared/keptDraft";
+import DraftNote from "../../shared/DraftNote";
 import { catIcon, ICON_GROUPS } from "../icons";
 import { FormSheet, Group, MenuRow, SwitchRow, Strip, DeleteRow, ErrorLine, fieldDoor } from "../../shared/FormSheet";
 import { FolderGlyph, ClockGlyph, MoonGlyph } from "../../shared/glyphs";
@@ -46,12 +48,14 @@ export default function CategorySheet({
   deleteCost?: string | null;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(initial?.name ?? "");
+  // M048 / fine:55: a new area's fields are kept as they are picked, with their time.
+  const draft = useKeptDraft<{ name: string; color: ColorSlot; icon: string; kind: CategoryKind }>("haigen.area.draft.v1", mode === "new" && !initial?.name);
+  const [name, setName] = useState(draft.v.name ?? initial?.name ?? "");
   const [delArmed, setDelArmed] = useState(false);
-  const [color, setColor] = useState<ColorSlot>(initial?.color ?? "blue");
-  const [icon, setIcon] = useState<string>(initial?.icon ?? "folder");
+  const [color, setColor] = useState<ColorSlot>(draft.v.color ?? initial?.color ?? "blue");
+  const [icon, setIcon] = useState<string>(draft.v.icon ?? initial?.icon ?? "folder");
   // Kind defaults from the name (never silently written; saving makes it real).
-  const [kind, setKind] = useState<CategoryKind>(initial?.kind ?? suggestKind(initial?.name ?? ""));
+  const [kind, setKind] = useState<CategoryKind>(draft.v.kind ?? initial?.kind ?? suggestKind(initial?.name ?? ""));
   const [season, setSeason] = useState<"paused" | undefined>(initial?.season);
   const [workHours, setWorkHours] = useState(!!initial?.workHours);
   const [hidden, setHidden] = useState(!!initial?.private);
@@ -60,6 +64,8 @@ export default function CategorySheet({
   // an area, so two taps created two. The first valid tap latches.
   const [saving, setSaving] = useState(false);
 
+  useKeepDraft(draft, { name, color, icon, kind });
+  const cancel = () => { draft.spend(); onCancel(); }; // the explicit discard; a tap outside keeps it
   const valid = name.trim().length > 0;
   const save = () => {
     if (!valid) {
@@ -85,11 +91,12 @@ export default function CategorySheet({
       // Off is written as false: an absent field is not cleared by a merge.
       private: hidden || (initial?.private ? false : undefined),
     });
-    void Promise.resolve(r).then((ok) => { if (ok === false) setSaving(false); }, () => setSaving(false));
+    void Promise.resolve(r).then((ok) => { if (ok === false) setSaving(false); else draft.spend(); }, () => setSaving(false));
   };
 
   return (
-    <FormSheet title={mode === "new" ? "New Area" : "Edit Area"} onCancel={onCancel} onSave={save} saveDisabled={!valid} saveLabel={saving ? "Saving" : "Save"}>
+    <FormSheet title={mode === "new" ? "New Area" : "Edit Area"} onCancel={cancel} onDismiss={onCancel} onSave={save} saveDisabled={!valid} saveLabel={saving ? "Saving" : "Save"}>
+      <DraftNote at={draft.at} />
       <Group label="Area">
         <div className="row xs-row xs-row-name" {...fieldDoor}>
           <div className={"row-ico cat-bg-" + color}>{catIcon(icon)}</div>

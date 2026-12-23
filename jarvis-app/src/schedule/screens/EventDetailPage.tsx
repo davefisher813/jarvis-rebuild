@@ -3,6 +3,7 @@ import { PageHero } from "../../core/CorePage";
 import { useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import { titleCase } from "../../shared/casing";
 import type { EventItem } from "../types";
+import { ownClock } from "../eventZone";
 import { fmtTime, minutesBetween } from "../calendar";
 import { spanLabel } from "../../shared/duration";
 import { catColor, catName } from "../../shared/categories";
@@ -80,6 +81,7 @@ export default function EventDetailPage({
   const leave = useLeaveVia(backLabel, onBack);
   const e = event.data;
   const date = occurrence ?? e.date;
+  const own = ownClock({ date, start: e.start, zone: e.zone }); // fine:37
   const tone = "cat-fg-" + catColor(e.category ?? "");
   const area = catName(e.category ?? "");
   const [adding, setAdding] = useState(false);
@@ -124,6 +126,7 @@ export default function EventDetailPage({
               <span className="fact date">{startT.time}{"\u00a0"}{startT.ap}</span>
               {when.length && <span className="fact est">{when.length}</span>}
             </div>
+            {own && <div className="conn-meta">{`${own.says} in ${own.place}`}</div>}
             {e.location && <div className="conn-meta">{e.location}</div>}
           </div>
         </div>

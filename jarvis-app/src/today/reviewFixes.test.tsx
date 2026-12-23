@@ -75,7 +75,8 @@ describe("section heads: a calm number of capsules, section actions in the head 
     expect(head.querySelectorAll(".head-more")).toHaveLength(1);
     expect(container.querySelector(".notice-clear-row"), "nothing hangs under a card").toBeNull();
     fireEvent.click(screen.getByLabelText("Email Actions"));
-    expect([...document.querySelectorAll(".action-sheet button")].map((b) => b.textContent)).toEqual(["Open Inbox", "Cancel"]);
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    expect([...document.querySelectorAll(".action-sheet button, .sheet-actions-pair button")].map((b) => b.textContent)).toEqual(["Cancel", "Open Inbox"]);
   });
 
   it("with nothing to clear in bulk, Open Inbox is the head's one capsule", () => {
@@ -96,7 +97,7 @@ describe("section heads: a calm number of capsules, section actions in the head 
     const head = [...container.querySelectorAll(".sh2")].find((h) => h.querySelector(".t")?.textContent === "Your Day")!;
     expect(head).toHaveClass("sh2-quiet");
     fireEvent.click(screen.getByLabelText("Day Actions"));
-    expect([...document.querySelectorAll(".action-sheet button")].map((b) => b.textContent)).toEqual(["New Event", "Schedule", "Running Late", "Cancel"]);
+    expect([...document.querySelectorAll(".action-sheet button, .sheet-actions-pair button")].map((b) => b.textContent)).toEqual(["New Event", "Schedule", "Running Late", "Cancel"]);
   });
 });
 

@@ -7,6 +7,7 @@ import { saveFile, canShareFiles } from "../../shared/saveFile";
 import { showToast } from "../../shared/toast";
 import { SwitchRow } from "../../shared/FormSheet";
 import { FileText } from "../../shared/icons";
+import { DoneBar } from "../../shared/SheetBar";
 
 // EXPORT A NOTE (the writing system, wave 2, 2026-09-14). One compact sheet:
 // the filename already filled from the title, the four formats with what
@@ -89,9 +90,9 @@ export default function ExportSheet({ doc, title, selection = false, images, att
 
   return createPortal(
     <div className="sheet-scrim" onClick={onClose}>
-      <div className="card" onClick={(e) => e.stopPropagation()}>
+      <div className="card" role="dialog" aria-label={selection ? "Export Selection" : "Export Note"} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <div className="grp"><div className="eyebrow">{selection ? "Export Selection" : "Export Note"}</div></div>
+        <DoneBar title={selection ? "Export Selection" : "Export Note"} onDone={onClose} />
         <div className="pad-x sheet-form">
           <div className="field">
             <div className="input-label">Filename</div>
@@ -138,7 +139,6 @@ export default function ExportSheet({ doc, title, selection = false, images, att
             <button type="button" className="btn btn-primary" disabled={!ready || busy} onClick={() => void run()}>
               {busy ? "Sharing" : preparing ? "Preparing" : failed ? "Retry" : shareWord}
             </button>
-            <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
           </div>
         </div>
       </div>

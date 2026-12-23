@@ -243,7 +243,8 @@ export async function importCalendar(
     // nothing to protect), which means a changed list has to be noticed on
     // its own or an attendee added in Google would never arrive.
     const guestsChanged = JSON.stringify(m.attendees ?? []) !== JSON.stringify(e.data.attendees ?? []);
-    if (!changed && !guestsChanged && e.data.gcalHash === hash) continue;
+    const zoneChanged = (m.zone ?? "") !== (e.data.zone ?? "");
+    if (!changed && !guestsChanged && !zoneChanged && e.data.gcalHash === hash) continue;
     await schedule.applyGoogleChange(e.id, {
       title: next[0]!,
       date: next[1]!,
@@ -255,6 +256,7 @@ export async function importCalendar(
       // UP-CORE-10: the guest list is Google's alone (nothing in the app
       // writes it), so it simply follows, and a changed list refreshes.
       attendees: m.attendees,
+      zone: m.zone,
       gcalHash: hash,
     });
     if (changed) {
@@ -277,6 +279,7 @@ export async function importCalendar(
       url: m.url,
       notes: m.notes,
       attendees: m.attendees,
+      ...(m.zone ? { zone: m.zone } : {}),
       gcalId: m.gcalId,
       gcalHash: hashOf(m),
       // Phase 0 D3 (2026-10-10): the import earns "From Google Calendar".

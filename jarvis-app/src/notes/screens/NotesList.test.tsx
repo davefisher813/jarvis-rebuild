@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import NotesList, { editedLabel, leadingDate, rowLine, type NoteListItem } from "./NotesList";
@@ -24,6 +24,9 @@ const notes: NoteListItem[] = [
   { id: "y", title: "Training Plan", edited: at(1, 23), category: "", first: "Base week.", body: "Base week." },
   { id: "undated", title: "Scratch", edited: 0, category: "", first: "", body: "" },
 ];
+
+// The chosen view, tag and area are kept on the device now (fine:32, "Remember per screen"), so each case starts with none.
+beforeEach(() => { localStorage.clear(); });
 
 describe("editedLabel", () => {
   it("reads the calendar, not the clock", () => {

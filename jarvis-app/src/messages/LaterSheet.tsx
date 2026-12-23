@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { useRef, useState } from "react";
 import { addDays } from "../schedule/calendar";
 import { rowDoor } from "../shared/rowDoor";
+import SheetBar, { DoneBar } from "../shared/SheetBar";
 
 // LATER, TO A DAY (E-28, Email Build Master 2026-09-12, Push H).
 //
@@ -37,7 +38,10 @@ export default function LaterSheet({ who, today, onPick, onClose }: {
     <div className="sheet-scrim" onClick={onClose}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <div className="grp"><div className="eyebrow">Later</div></div>
+        {/* M028: the verb is at the right. Nothing to save until a day of his own is being picked; then the bar carries Save. */}
+        {picking
+          ? <SheetBar title="Later" onCancel={onClose} onSave={() => onPick({ due: day, when: "day" })} />
+          : <DoneBar title="Later" onDone={onClose} />}
         <div className="pad-x sheet-form">
           <div className="p3-q">{"Come back to " + who}</div>
           <div className="plan-sub">A task, on the day you pick. The mail stays where it is.</div>
@@ -64,11 +68,7 @@ export default function LaterSheet({ who, today, onPick, onClose }: {
             )}
           </div>
         </div>
-        <div className="pad-x sheet-actions">
-          {/* The commit is the sheet's footer (Dave 2026-10-05, locked: no capsule inside a row), not a pill on the date row. */}
-          {picking && <button className="btn btn-primary btn-block" onClick={() => onPick({ due: day, when: "day" })}>Save</button>}
-          <button className="btn btn-tertiary btn-block" onClick={onClose}>Cancel</button>
-        </div>
+        <div className="xs-foot" />
       </div>
     </div>,
     document.body,

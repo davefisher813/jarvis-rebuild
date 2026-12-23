@@ -1,4 +1,6 @@
 import { KindGlyph } from "../../shared/anatomy";
+import { ENTITY_TASK } from "../../notes/types";
+import RefreshLine from "../../shared/RefreshLine";
 import React, { useEffect, useRef, useState } from "react";
 import { highFirst, isHigh, PriorityFlag } from "../priority";
 import EntityStar, { useRemember } from "../../shared/EntityStar";
@@ -16,6 +18,7 @@ import type { TaskItem } from "../TasksService";
 import { urgencyFor, distanceFor, todayISO, type UrgencyKind } from "../grouping";
 import { FILTERS, FILTER_LABEL, type TaskFilter } from "../filters";
 import { categoriesOf } from "../categories";
+import { readTasksView, writeTasksView } from "../tasksView";
 import { catColor, catName } from "../../shared/categories";
 import type { SheetCategory, SheetProject } from "./TaskSheet";
 import { useSwipe } from "../../shared/useSwipe";
@@ -31,11 +34,13 @@ import { OVERWHELM_ENTER, OVERWHELM_EXIT } from "../overwhelmed";
 import InlineEdit from "../../shared/InlineEdit";
 import HeadMenu from "../../shared/HeadMenu";
 import { useRowMenu } from "../../shared/useRowMenu";
+import RowMenuButton from "../../shared/RowMenuButton";
 import { EnvelopeGlyph } from "../../shared/glyphs";
 import CatChipLine from "../../shared/CatChipLine";
 import StepCount, { StepProgress, stepsOf, hasUnfinishedSteps } from "../../shared/StepCount";
 import { parentForTask, type ParentLine, type ParentIndex } from "../../life/parent";
 import { originLabel } from "../origin";
+const REFRESH_TYPES = [ENTITY_TASK] as const; // M055
 
 // Tasks page. Two-line rows with a large (44pt) completion target on the left
 // and swipe-left-to-delete, so completing or removing a task is one easy action.
@@ -59,9 +64,8 @@ const ORIGIN_OF: Partial<Record<SourceType, string>> = {
 };
 
 // GROUP BY. "none" is one flat list; the other three cut it under heads.
-// Session memory, not storage: the segment forgets on launch and so does this.
+// Kept per device since M052 (tasksView.ts); it was session memory.
 type GroupBy = "none" | "category" | "goal" | "due";
-let lastGroupBy: GroupBy = "none";
 const GROUP_LABEL: Record<GroupBy, string> = { none: "None", category: "Area", goal: "Goal", due: "Due" };
 
 interface Group { key: string; head: string | null; color?: string; items: TaskItem[]; }
@@ -658,6 +662,8 @@ export function TaskRow({
           <>
             <RowCtxAction when={!!verb && verb !== "Done" && !shownDone && dist?.kind === "late"} label={verb ?? ""} ariaLabel={verb + " " + title} onAct={runVerb} />
             {!onStart && u && u.kind === "soon" && <span className={"urgency " + URGENCY_CLASS[u.kind]}>{u.label}</span>}
+            {/* M024 / fine:34 (Dave, 22 December 2026): the menu the hold opens, behind a button anyone can see. */}
+            {rowMenu.onLongPress && <RowMenuButton onMenu={rowMenu.open} what={title} />}
           </>
         )}
       </div>
@@ -969,8 +975,8 @@ export default function TasksPage({
   const [optsOpen, setOptsOpen] = useState(false);
   // GROUP BY (ruled 2026-09-01: "a group-by dropdown"). Remembered within
   // the session, reset on launch, like the segment.
-  const [groupBy, setGroupBy] = useState<GroupBy>(lastGroupBy);
-  const setGroup = (g: GroupBy) => { lastGroupBy = g; setGroupBy(g); };
+  const [groupBy, setGroupBy] = useState<GroupBy>(() => readTasksView().group);
+  const setGroup = (g: GroupBy) => { writeTasksView({ group: g }); setGroupBy(g); };
   // The stalled task's own row leads the first card; in select mode it
   // stays where it sorts, a plain row like the rest.
   const stalledItem = stalled && !sel.active ? shown.find((it) => it.id === stalled.id) ?? null : null;
@@ -1001,7 +1007,7 @@ export default function TasksPage({
       <PageHeader
         title={title}
         lead={overwhelmed ? "One thing at a time." : "Everything you said you would do."}
-        actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : undefined}
+        actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : shown.length > 0 && !overwhelmed ? <BarText label="Select" onClick={() => sel.enter()} /> : undefined}
         // THE SECONDARY TOOLS, IN ONE PLACE (handoff rule 7). Select, Upload
         // a Syllabus, Area and Group were two glyphs in the bar and three
         // capsules on a line; they are one control now, beside the title,
@@ -1071,6 +1077,7 @@ export default function TasksPage({
           {segments}
         </LifeHeader>
       </PageHeader>
+      <RefreshLine types={REFRESH_TYPES} />
 
       {/* THE WAY BACK OUT, and nothing else (2026-09-18). This row used to
           carry Pick One, a full-width red fill that named nothing and opened

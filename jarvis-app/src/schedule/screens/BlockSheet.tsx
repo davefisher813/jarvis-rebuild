@@ -145,13 +145,13 @@ export default function BlockSheet({
           <Row tone="teal" glyph={<LockGlyph />} label={initial.label} />
         ) : (
           <FieldRow tone="teal" glyph={<LockGlyph />} value={label} onChange={(v) => { setLabel(v); if (err) setErr(false); }}
-            placeholder="Gym · Lunch · Deep Work" ariaLabel="Block name" error={err && !label.trim()} right={false} />
+            placeholder="Gym · Lunch · Deep Work" ariaLabel="Block name" why={err && !label.trim() ? "Add the block's name" : null} right={false} />
         )}
       </Group>
       <Group label="When">
         <FieldRow tone="orange" glyph={<Clock className="ic" />} label="Start" type="time" value={start} onChange={onStartChange} ariaLabel="Start" />
         <FieldRow tone="orange" glyph={<Clock className="ic" />} label="End" type="time" value={end} onChange={(v) => { setEnd(v); if (err) setErr(false); }}
-          ariaLabel="End" error={endInvalid} />
+          ariaLabel="End" why={endInvalid ? "End must be after start" : null} />
         <MenuRow tone="blue" glyph={<Hourglass className="ic" />} label="Length" value={durValue} word={durWord} ariaLabel="Length" off={dur === 0}
           options={DUR_CHOICES.map((m) => ({ value: String(m), label: durLabel(m) }))}
           onPick={(v) => { setEnd(minToHHMM(toMin(start) + Number(v))); if (err) setErr(false); }} />
@@ -179,7 +179,6 @@ export default function BlockSheet({
           })}
         </Strip>
       </Group>
-      <ErrorLine text={endInvalid ? "End must be after start" : null} />
       {onDay && <Note>{lineCase("Only " + dateWords(day!.date) + " changes · Every other day keeps its usual time")}</Note>}
       {!onDay && (<>
       <Group label="Days">
@@ -200,7 +199,7 @@ export default function BlockSheet({
           ))}
         </Strip>
       </Group>
-      <ErrorLine text={err && !endInvalid ? "Needs a Name · At Least One Day" : null} />
+      <ErrorLine text={err && days.length === 0 ? "Pick at least one day" : null} />
       </>)}
       {(onEditFull || onDelete || onDay) && (
         <Group className="xs-actions">

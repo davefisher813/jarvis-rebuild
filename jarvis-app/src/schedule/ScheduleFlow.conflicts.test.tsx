@@ -64,6 +64,8 @@ describe("Schedule: saving an event onto something asks first", () => {
     await screen.findAllByText("Schedule");
 
     fireEvent.click(screen.getByText("fire"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. Detail B: a tap opens the reading sheet, and Edit opens the editor.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }, { timeout: 4000 }));
     expect(await screen.findByText("Edit Event", undefined, { timeout: 4000 })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Start"), { target: { value: "11:20" } });
     fireEvent.change(screen.getByLabelText("End"), { target: { value: "13:20" } });
@@ -100,6 +102,8 @@ describe("Schedule: saving an event onto something asks first", () => {
     });
     await screen.findAllByText("Schedule");
     fireEvent.click(screen.getByText("fire"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. Detail B: a tap opens the reading sheet, and Edit opens the editor.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }, { timeout: 4000 }));
     expect(await screen.findByText("Edit Event", undefined, { timeout: 4000 })).toBeInTheDocument();
     fireEvent.click(screen.getByText("Review", {selector: ".sheet-bar-save"}));
     fireEvent.click(screen.getByText("Confirm", {selector: ".hg-review button"}));

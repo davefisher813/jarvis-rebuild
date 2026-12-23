@@ -2,12 +2,15 @@ import { useState } from "react";
 import { PROJECT_META, PROJECT_STATES, type ProjectData, type ProjectStatus } from "./types";
 import type { Category } from "../categories/types";
 import type { Goal } from "../life/types";
-import { FormSheet, Group, FieldRow, MenuRow, DeleteRow, ErrorLine } from "../shared/FormSheet";
+import { FormSheet, Group, FieldRow, MenuRow, DeleteRow } from "../shared/FormSheet";
 import { FolderKanban, Tag, Calendar } from "../shared/icons";
 import { TargetGlyph, PulseGlyph } from "../shared/glyphs";
 import { fileableGoals } from "../bigger/reach";
 import { titleCase } from "../shared/casing";
 import { listInAreas, homeArea, keepIfTied, useWhenAreasChange } from "../shared/areaLinks";
+import { useKeptDraft, useKeepDraft } from "../shared/keptDraft";
+import DraftNote from "../shared/DraftNote";
+import { DateChipsRow } from "../shared/DateChips";
 
 // THE PROJECT SHEET ON THE SHEET BAR (2026-09-02, the form sheets after the
 // task sheet): the name as the row, Status, Back On when it is on hold, Area
@@ -19,16 +22,19 @@ export default function ProjectSheet({ mode, categories, goals = [], initial, on
   // "Saving" for good with the draft trapped behind Cancel.
   onSave: (d: ProjectData) => void | Promise<boolean | void>; onDelete?: () => void; onCancel: () => void;
 }) {
+  // M048 / fine:55: a new project's fields are kept as they are typed, with their time. A title handed in is a new start, not a draft,
+  // and a project started from an Area or a goal has a draft of its own, so one from elsewhere cannot move it.
+  const draft = useKeptDraft<{ title: string; status: ProjectStatus; category: string; goalId: string; holdUntil: string; due: string }>("haigen.project.draft.v1" + [initial?.category, initial?.goalId].filter(Boolean).map((x) => ":" + x).join(""), mode === "new" && !initial?.title);
   // Shown in Title Case and saved in Title Case (Dave 2026-10-05): a project named "create ai financial advisor" reads right here.
-  const [title, setTitle] = useState(initial?.title ? titleCase(initial.title) : "");
-  const [status, setStatus] = useState<ProjectStatus>(initial?.status ?? "active");
-  const [category, setCategory] = useState<string>(initial?.category ?? "");
-  const [goalId, setGoalId] = useState<string>(initial?.goalId ?? "");
+  const [title, setTitle] = useState(draft.v.title ?? (initial?.title ? titleCase(initial.title) : ""));
+  const [status, setStatus] = useState<ProjectStatus>(draft.v.status ?? initial?.status ?? "active");
+  const [category, setCategory] = useState<string>(draft.v.category ?? initial?.category ?? "");
+  const [goalId, setGoalId] = useState<string>(draft.v.goalId ?? initial?.goalId ?? "");
   // PICK 20: a hold with no end is a project that disappeared.
-  const [holdUntil, setHoldUntil] = useState<string>(initial?.holdUntil ?? "");
+  const [holdUntil, setHoldUntil] = useState<string>(draft.v.holdUntil ?? initial?.holdUntil ?? "");
   // UP-CORE-18 (2026-09-05): the day this is due. Optional, and empty is the
   // normal state: most projects are work, not deadlines.
-  const [due, setDue] = useState<string>(initial?.due ?? "");
+  const [due, setDue] = useState<string>(draft.v.due ?? initial?.due ?? "");
   const [touched, setTouched] = useState(false);
   // B12's fix (MoneyFlow's Account/Payday sheets), generalized: Save creates
   // a project, so two taps created two. The first valid tap latches.
@@ -53,6 +59,8 @@ export default function ProjectSheet({ mode, categories, goals = [], initial, on
     const next = keepIfTied(goalId, goalOptions, (g) => g.data.tags, chosen);
     if (next !== goalId) setGoalId(next);
   });
+  useKeepDraft(draft, { title, status, category, goalId, holdUntil, due });
+  const cancel = () => { draft.spend(); onCancel(); }; // the explicit discard; a tap outside keeps it
   const valid = title.trim().length > 0;
   const save = () => {
     if (!valid) { setTouched(true); return; }
@@ -61,30 +69,30 @@ export default function ProjectSheet({ mode, categories, goals = [], initial, on
     const r = onSave({ title: titleCase(title.trim()), status, category: category || undefined, goalId: goalId || undefined, holdUntil: status === "on_hold" && holdUntil ? holdUntil : undefined, due: due || undefined });
     // BRAIN-F-09 (2026-09-05): a parent whose write THROWS unlatches too; the
     // false branch only ever covered parents that already caught for themselves.
-    void Promise.resolve(r).then((ok) => { if (ok === false) setSaving(false); }, () => setSaving(false));
+    void Promise.resolve(r).then((ok) => { if (ok === false) setSaving(false); else draft.spend(); }, () => setSaving(false));
   };
   return (
-    <FormSheet title={mode === "new" ? "New Project" : "Edit Project"} onCancel={onCancel} onSave={save} saveDisabled={!valid} saveLabel={saving ? "Saving" : "Save"}>
+    <FormSheet title={mode === "new" ? "New Project" : "Edit Project"} onCancel={cancel} onDismiss={onCancel} onSave={save} saveDisabled={!valid} saveLabel={saving ? "Saving" : "Save"}>
+      <DraftNote at={draft.at} />
       <Group label="Project">
         <FieldRow tone="indigo" glyph={<FolderKanban className="ic" />} value={title} onChange={setTitle} placeholder="e.g. Q3 launch plan"
-          ariaLabel="Project title" error={touched && !valid} right={false} />
+          ariaLabel="Project title" why={touched && !valid ? "Add a title." : null} right={false} />
       </Group>
-      <ErrorLine text={touched && !valid ? "Add a title." : null} />
       <Group label="State">
         <MenuRow tone="orange" glyph={<PulseGlyph />} label="Status" value={status} ariaLabel="Status"
           options={PROJECT_STATES.map((s) => ({ value: s, label: PROJECT_META[s].label }))} onPick={(v) => setStatus(v as ProjectStatus)} />
         {status === "on_hold" && (
-          <FieldRow tone="sky" glyph={<Calendar className="ic" />} label="Back On" type="date" value={holdUntil} onChange={setHoldUntil} ariaLabel="Back on" />
+          <DateChipsRow tone="sky" glyph={<Calendar className="ic" />} label="Back On" optional value={holdUntil} onChange={setHoldUntil} ariaLabel="When it comes back" dateLabel="Back on" clearable />
         )}
         {/* UP-CORE-18 (2026-09-05): a project could hold a status, an order,
             a goal and a hold date, and no deadline at all, so "3 of 8 left,
             due Friday" was arithmetic the app had every number for and no
             date to do it against. */}
-        <FieldRow tone="orange" glyph={<Calendar className="ic" />} label="Due" type="date" value={due} onChange={setDue} ariaLabel="Due" />
+        <DateChipsRow tone="orange" glyph={<Calendar className="ic" />} label="Due" optional value={due} onChange={setDue} ariaLabel="When it is due" dateLabel="Due" clearable />
       </Group>
       {status === "on_hold" && <div className="input-hint xs-note">The day it comes back. A hold with no date is a project that disappeared.</div>}
       {(categories.length > 0 || goalOptions.length > 0) && (
-        <Group label="Where">
+        <Group label="Where" optional>
           {categories.length > 0 && (
             <MenuRow tone="blue" glyph={<Tag className="ic" />} label="Area" value={category} ariaLabel="Area" off={category === ""}
               options={[{ value: "", label: "None" }, ...categories.map((c) => ({ value: c.id, label: c.data.name, dot: c.data.color as string }))]}

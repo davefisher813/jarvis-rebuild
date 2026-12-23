@@ -35,7 +35,7 @@ export const AUTOMATION_LABEL: Record<string, string> = {
   "gap-fill": "Gap Fill",
   "goal-nudge": "Goal Nudges",
   momentum: "Keep Going",
-  "sweep-receipt": "Auto-Sweep Receipts",
+  "sweep-receipt": "Unfinished Tasks",
   "close-offer": "Finished Projects",
   birthday: "Birthday Heads-Up",
   "live-gym": "Back to Training",

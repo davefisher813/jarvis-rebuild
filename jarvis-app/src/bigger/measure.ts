@@ -49,7 +49,8 @@ export interface CadenceMeasure { kind: "cadence"; times: number; per: Cadence }
 export interface ProjectsMeasure { kind: "projects" }
 // C-36 (Astra, 2026-09-12): a list of named steps, ticked on the goal page.
 // Progress is done of total; a milestone's done is the day it was ticked.
-export interface MilestoneItem { id: string; text: string; done?: string }
+/** `actual`: what was really reached, in his words, recorded when it is ticked (M079). */
+export interface MilestoneItem { id: string; text: string; done?: string; actual?: string }
 export interface MilestonesMeasure { kind: "milestones"; items: MilestoneItem[] }
 // D12-A/C (Training Catalog V2, approved 2026-08-31): a goal set from the
 // gym rides this SAME union rather than inventing a parallel goal system.

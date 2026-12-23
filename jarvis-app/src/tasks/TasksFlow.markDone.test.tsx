@@ -36,6 +36,8 @@ const rowNamed = (name: string) => screen.getAllByText(name).find((el) => !el.cl
 const openSheet = async (name: string) => {
   await waitFor(() => expect(rowNamed(name)).toBeInTheDocument());
   fireEvent.click(rowNamed(name));
+  // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. Detail B: a tap opens the reading sheet, and Edit opens the editor.
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   await screen.findByText("Edit Task");
 };
 const sheetGone = () => waitFor(() => expect(screen.queryByText("Edit Task")).not.toBeInTheDocument());

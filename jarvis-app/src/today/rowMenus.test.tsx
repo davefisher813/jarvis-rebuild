@@ -12,7 +12,7 @@ import type { ReminderView } from "../tasks/reminders";
 // (SwipeShell), so a held row opens a RowActionSheet that lists what the tray lists (the quickest verb first), then the
 // right swipe's action, destructive last. Never the only way to anything: the tap's sheet and the tray hold the same lines.
 const hold = (el: Element) => { fireEvent.touchStart(el, { touches: [{ clientX: 10, clientY: 10 }] }); act(() => { vi.advanceTimersByTime(520); }); };
-const menu = () => Array.from(document.querySelectorAll(".action-sheet button")).map((b) => b.textContent);
+const menu = () => Array.from(document.querySelectorAll(".action-sheet button, .sheet-actions-pair button")).map((b) => b.textContent);
 const noop = () => {};
 const rv = (id: string, time: string): ReminderView => ({ id, text: id.replace(/-/g, " "), time, unscheduled: false, paused: false, category: "", done: false, missed: false, snoozed: false, letGo: false });
 
@@ -41,7 +41,8 @@ describe("Your Move: a held row opens its menu", () => {
   it("the context-menu event opens it too", () => {
     const { container } = render(<MoveHeadliner title="Call Bank" facts={{ urgency: null }} onStart={noop} />);
     fireEvent.contextMenu(container.querySelector(".notice-card")!);
-    expect(menu()).toEqual(["Start Now", "Cancel"]);
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    expect(menu()).toEqual(["Cancel", "Start Now"]);
   });
 });
 
@@ -61,8 +62,9 @@ describe("SwipeShell: the menu is the tray's lines with destructive last, or a c
     const run = vi.fn();
     const { container, getByText } = render(<RowShell verb={{ label: "Pack It", run }}><div className="row">Window</div></RowShell>);
     hold(container.querySelector(".notice-card")!);
-    expect(menu()).toEqual(["Pack It", "Cancel"]);
-    fireEvent.click(getByText("Pack It", { selector: ".action-sheet button" }));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    expect(menu()).toEqual(["Cancel", "Pack It"]);
+    fireEvent.click(getByText("Pack It", { selector: ".sheet-actions-pair button" }));
     expect(run).toHaveBeenCalledTimes(1);
     cleanup();
     const bare = render(<RowShell><div className="row">Nothing on File Yet</div></RowShell>);
@@ -74,7 +76,8 @@ describe("SwipeShell: the menu is the tray's lines with destructive last, or a c
     vi.useFakeTimers();
     const { container } = render(<RowShell verb={{ label: "Took It", run: noop }} onRight={noop} rightLabel="Took It"><div className="row">Meds</div></RowShell>);
     hold(container.querySelector(".notice-card")!);
-    expect(menu()).toEqual(["Took It", "Cancel"]);
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    expect(menu()).toEqual(["Cancel", "Took It"]);
   });
 });
 
@@ -96,7 +99,8 @@ describe("the Today reminders strip: a held reminder opens Snooze, Done, Delete"
     vi.useFakeTimers();
     const { container } = render(<RemindersStrip items={[rv("call-mum", "12:00")]} onTick={noop} />);
     hold(container.querySelector(".rem-row")!);
-    expect(menu()).toEqual(["Done", "Cancel"]);
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    expect(menu()).toEqual(["Cancel", "Done"]);
   });
 });
 

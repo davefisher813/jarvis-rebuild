@@ -16,6 +16,7 @@
 
 import { mergePatch, type DataAdapter, type Item, type ItemData, type ServerTime } from "@core";
 import { listSignature, readPreload, writePreload } from "./preloadCache";
+import { refreshStarted } from "./refreshing";
 import { ALL_ENTITY_TYPES } from "../backup/entityRegistry";
 
 export type FreshListener = (entityType: string) => void;
@@ -132,6 +133,7 @@ export class CachedAdapter implements DataAdapter {
       // is looking at yesterday's list, which is exactly what SWR promises
       // when the network is down.
       const sentAt = this.writes;
+      const checked = refreshStarted(entityType); // the page may say so (M055)
       void this.inner
         .listForUser(ownerId, entityType)
         .then((fresh) => {
@@ -142,7 +144,8 @@ export class CachedAdapter implements DataAdapter {
           writePreload(ownerId, entityType, fresh);
           if (changed) this.onFresh?.(entityType);
         })
-        .catch(() => { /* stale stands until the network returns */ });
+        .catch(() => { /* stale stands until the network returns */ })
+        .finally(checked);
       return cached;
     }
 

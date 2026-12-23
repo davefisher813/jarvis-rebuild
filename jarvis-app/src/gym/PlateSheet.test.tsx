@@ -26,11 +26,12 @@ describe("PlateSheet", () => {
     expect(screen.getByText("2.5")).toBeInTheDocument();
   });
 
-  it("closes on Back to Workout", () => {
+  it("closes on Done", () => {
     const onClose = vi.fn();
     render(<PlateSheet total={45} unit="lb" rack={rack} style={barbell} onClose={onClose} />);
     expect(screen.getByText("Just the Bar")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Back to Workout"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M028, "Done at right": the sheet has its bar, and the bar holds the title.
+    fireEvent.click(screen.getByText("Done"));
     expect(onClose).toHaveBeenCalled();
   });
 

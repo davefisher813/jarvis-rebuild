@@ -11,6 +11,7 @@ import { pressable } from "../shared/pressable";
 import { CalendarDays, Check, FileText, RotateCcw } from "../shared/icons";
 import { Tile } from "../shared/FormSheet";
 import type { DraftStore } from "../shared/draftStore";
+import { DoneBar } from "../shared/SheetBar";
 
 const CHEV = <div className="chev" />;
 
@@ -82,7 +83,7 @@ export default function ReceiptSheet({ dayName, receipt, workouts, exercises, on
     <div className="sheet-scrim" onClick={() => finish(note)}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <div className="grp"><div className="eyebrow">Workout Complete</div></div>
+        <DoneBar title="Workout Complete" onDone={() => finish(note)} />
         <div className="pad-x sheet-form">
           <div className="p3-q">{workoutTitle(dayName)}</div>
           <div className="stat-row">
@@ -248,10 +249,9 @@ export default function ReceiptSheet({ dayName, receipt, workouts, exercises, on
           <div className="grp"><div className="eyebrow">Note</div></div>
           <MarkdownField value={note} docKey="receipt" level="quick" format="text" placeholder="Optional" ariaLabel="Workout note" onChange={setNote} />
         </div>
-        <div className="pad-x sheet-actions">
-          <button className="btn btn-primary btn-launch btn-block" onClick={() => finish(note)}>Done</button>
-          {onKeepTraining && <button className="btn btn-block" onClick={onKeepTraining}>Keep Training</button>}
-        </div>
+        {onKeepTraining
+          ? <div className="pad-x sheet-actions"><button className="btn btn-block" onClick={onKeepTraining}>Keep Training</button></div>
+          : <div className="xs-foot" />}
       </div>
     </div>,
     document.body,

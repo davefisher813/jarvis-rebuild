@@ -1,12 +1,13 @@
 import type { Store, Item, ItemData } from "@core";
 import type { EventInput } from "../events";
 import { ENTITY_EVENT, type EventData, type EventItem, type EventRecurrence } from "./types";
-import { eventsForDate, dotsForMonth } from "./calendar";
+import { addDays, eventsForDate, dotsForMonth } from "./calendar";
 import { planDuplicateIds, supersededPlanEventIds } from "./planDedupe";
 import { dedupeEvents, twinsToHeal, findTwin } from "./eventTwins";
 import { recordPicks } from "../events/planOutcome";
 import { madeBy } from "../shared/provenance";
 import { isTravel } from "./leaveBy";
+import { isRemind } from "./eventRemind";
 
 // 0=Sun..6=Sat, de-duped and ordered. Anything else is dropped rather than
 // clamped: a weekday nobody chose is worse than no weekday at all.
@@ -35,7 +36,7 @@ export class ScheduleService {
 
   async createEvent(
     title: string,
-    opts: { date: string; start: string; category?: string; end?: string; location?: string; recurrence?: EventRecurrence; until?: string; gcalId?: string; gcalHash?: string; bookingId?: string; clientId?: string; sourceTaskId?: string; sitting?: number; taskIds?: string[]; source?: import("../shared/provenance").Source; gym?: boolean; travelMin?: number; bufferMin?: number; url?: string; notes?: string; attendees?: { email: string; name?: string }[]; days?: number[]; interval?: 1 | 2; projectId?: string; personId?: string },
+    opts: { date: string; start: string; category?: string; end?: string; location?: string; recurrence?: EventRecurrence; until?: string; gcalId?: string; gcalHash?: string; bookingId?: string; clientId?: string; sourceTaskId?: string; sitting?: number; taskIds?: string[]; source?: import("../shared/provenance").Source; gym?: boolean; travelMin?: number; bufferMin?: number; url?: string; notes?: string; attendees?: { email: string; name?: string }[]; days?: number[]; interval?: 1 | 2; projectId?: string; personId?: string; remindMin?: number; zone?: string },
   ): Promise<string | null> {
     if (!title || !title.trim() || !opts.date || !opts.start) return null;
     const data: EventData = {
@@ -90,6 +91,8 @@ export class ScheduleService {
     // is when the sheet knows it.
     if (opts.projectId) data.projectId = opts.projectId;
     if (opts.personId) data.personId = opts.personId;
+    if (isRemind(opts.remindMin)) data.remindMin = opts.remindMin;
+    if (opts.zone) data.zone = opts.zone;
     const id = await this.store.create(this.ownerId, ENTITY_EVENT, data as unknown as ItemData);
     this.onEvent({ type: "entity.created", entityType: ENTITY_EVENT, entityId: id });
     return id;
@@ -176,6 +179,34 @@ export class ScheduleService {
     if (!e) return false;
     return this.patch(id, { until: until && until >= e.date ? until : undefined });
   }
+  // THIS AND FUTURE (fine:79, Dave, 22 December 2026: "Ask this occurrence or future ones"). The series stops the day before, and the days
+  // from this one on become their own series, whole, for the caller to edit. Answers the id the edit belongs on: the new series, or the
+  // same one when the day named is its first. The new one is written before the old one is shortened, and is taken back if that fails, so
+  // no day is ever on both or on neither.
+  async splitFrom(id: string, from: string): Promise<string | null> {
+    const e = await this.get(id);
+    if (!e) return null;
+    if (from <= e.date) return id;
+    const { gcalId: _g, gcalHash: _h, bookingId: _b, clientId: _c, emailIds: _m, sourceTaskId: _s, trained, exdates, ...rest } = e;
+    const later = (exdates ?? []).filter((d) => d >= from);
+    const walked = Object.entries(trained ?? {}).filter(([d]) => d >= from);
+    const made = await this.recreateFrom({ ...rest, date: from, ...(later.length ? { exdates: later } : {}), ...(walked.length ? { trained: Object.fromEntries(walked) } : {}) });
+    if (!made) return null;
+    try { await this.editUntil(id, addDays(from, -1)); } catch (err) { await this.deleteEvent(made); throw err; }
+    return made;
+  }
+  /** Delete this day and every one after it. Answers what to put back. */
+  async endBefore(id: string, from: string): Promise<EventData | null> {
+    const e = await this.get(id);
+    if (!e) return null;
+    if (from <= e.date) await this.deleteEvent(id);
+    else await this.patch(id, { until: addDays(from, -1) });
+    return e;
+  }
+  /** This event's own reminder; null puts it back on the usual ones. */
+  async editRemind(id: string, min: number | null): Promise<boolean> {
+    return this.patch(id, { remindMin: isRemind(min) ? min : undefined });
+  }
   // Remove a single occurrence date from a recurring series.
   async addExdate(id: string, date: string): Promise<boolean> {
     const e = await this.get(id);
@@ -258,7 +289,7 @@ export class ScheduleService {
     // UP-CORE-10 (2026-09-05): url, notes and attendees ride the same door.
     // The first two are field-by-field like the rest (his edit here wins);
     // attendees are Google's list alone, since nothing in the app writes them.
-    patch: Pick<EventData, "title" | "date" | "start" | "end" | "location" | "gcalHash" | "url" | "notes" | "attendees">,
+    patch: Pick<EventData, "title" | "date" | "start" | "end" | "location" | "gcalHash" | "url" | "notes" | "attendees" | "zone">,
   ): Promise<boolean> {
     return this.patch(id, patch);
   }

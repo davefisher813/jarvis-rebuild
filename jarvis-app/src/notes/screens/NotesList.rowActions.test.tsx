@@ -48,7 +48,8 @@ describe("NotesList: clean rows", () => {
     // Delete asks first (issue 105): the tray tap opens the sheet and writes nothing.
     fireEvent.click(buttons[1]!);
     expect(onDelete).not.toHaveBeenCalled();
-    const sheet = document.querySelector(".sheet-scrim .action-sheet") as HTMLElement;
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    const sheet = document.querySelector(".sheet-actions-pair") as HTMLElement;
     expect(document.querySelector(".sheet-scrim .eyebrow")!.textContent).toBe("Delete \u201cCoach Onboarding Plan\u201d, Restore It Within 30 Days");
     fireEvent.click(within(sheet).getByText("Delete Note"));
     expect(onDelete).toHaveBeenCalledWith("n1");

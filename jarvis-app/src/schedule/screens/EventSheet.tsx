@@ -18,6 +18,7 @@ import { DUR_CHOICES, durLabel } from "../durations";
 import { catColor } from "../../shared/categories";
 import { untilError } from "../repeats";
 import SheetBar from "../../shared/SheetBar";
+import { REMIND_OPTIONS, remindWord } from "../eventRemind";
 import { BUFFER_CHOICES, TRAVEL_CHOICES, leaveByOf, travelFor, type TravelMemory } from "../leaveBy";
 import Provenance from "../../shared/ProvenanceLine";
 import type { Source } from "../../shared/provenance";
@@ -25,9 +26,10 @@ import HeadMenu from "../../shared/HeadMenu";
 import { onPressKey } from "../../shared/pressable";
 import { Tile, fieldDoor } from "../../shared/FormSheet";
 import { Calendar, Tag, Hourglass, Shuffle, Timer, Link2, FileText, User, Plus, FolderKanban, Brain, ArrowUp } from "../../shared/icons";
-import { CalendarGlyph, ClockGlyph, RepeatGlyph, PinGlyph, BarbellGlyph } from "../../shared/glyphs";
+import { CalendarGlyph, ClockGlyph, RepeatGlyph, PinGlyph, BarbellGlyph, BellGlyph } from "../../shared/glyphs";
 import { spanLabel } from "../../shared/duration";
 import { draftStore } from "../../shared/draftStore";
+import { useDeleteEventAsk, deleteGoes } from "../DeleteEventSheet";
 
 export type { SheetCategory };
 
@@ -75,7 +77,12 @@ function PickValue({ kind, value, onChange, ariaLabel, invalid = false }: {
     </span>
   );
 }
+/** What a change to a repeating event reaches (fine:79). */
+export type EventScope = "this" | "future" | "series";
+export const SCOPE_WORD: Record<EventScope, string> = { this: "This Event", future: "This and Future", series: "All Events" };
 export interface EventDraft {
+  // fine:53: minutes before it starts, -1 for none, null for the usual reminders.
+  remindMin?: number | null;
   title: string;
   date: string;
   start: string;
@@ -172,8 +179,8 @@ export default function EventSheet({
   suggestSlot?: (date: string) => string;
   // Resolves false when the host asked about a time conflict and the person
   // backed out: the sheet un-latches and stays open for another try.
-  onSave: (draft: EventDraft, scope?: "this" | "series") => void | boolean | Promise<void | boolean>;
-  onDelete?: (scope?: "this" | "series") => void;
+  onSave: (draft: EventDraft, scope?: EventScope) => void | boolean | Promise<void | boolean>;
+  onDelete?: (scope?: EventScope) => void;
   // E2: copy this event as a new one-off on the same day.
   onDuplicate?: () => void;
   // Brain Manual v1 "Log the Decision": files a decision linked to this
@@ -287,9 +294,11 @@ export default function EventSheet({
   const [interval, setInterval] = useState<1 | 2>(initial?.interval === 2 ? 2 : 1);
   const [url, setUrl] = useState(initial?.url ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [remindMin, setRemindMin] = useState<number | null>(initial?.remindMin ?? null);
   const [until, setUntil] = useState(initial?.until ?? "");
   const untilBad = recurrence !== "none" ? untilError(date, until) : null;
-  const [scope, setScope] = useState<"this" | "series">("series");
+  const [scope, setScope] = useState<EventScope>("series");
+  const { askDelete, deleteSheet } = useDeleteEventAsk();
   const [err, setErr] = useState(false);
   // B12's fix (MoneyFlow's Account/Payday sheets), generalized: Save creates
   // an event, so two taps created two. The first valid tap latches.
@@ -342,6 +351,7 @@ export default function EventSheet({
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       ...(place && travelMin !== null ? { travelMin } : {}),
       ...(place && travelMin !== null && bufferMin !== null ? { bufferMin } : {}),
+      ...(remindMin !== null ? { remindMin } : {}),
       ...(forgetTravel ? { forgetTravel: true } : {}),
       // The link rides only where its row rendered (sheetFields law: a
       // hidden row must not write its empty default over a real value).
@@ -445,7 +455,7 @@ export default function EventSheet({
     <div className="sheet-scrim" onClick={onCancel}>
       <div className="card xs form-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        {review ? <CalendarReview label={[title.trim(), date, start + (end ? " – " + end : ""), location, recurrence !== "none" && recurrence, recurringEdit && scope].filter(Boolean).join(" · ")}
+        {review ? <CalendarReview label={[title.trim(), date, start + (end ? " – " + end : ""), location, recurrence !== "none" && recurrence, recurringEdit && SCOPE_WORD[scope]].filter(Boolean).join(" · ")}
           before={mode === "edit" ? [initial?.date,initial?.start,initial?.end].filter(Boolean).join(" · ") : undefined}
           busy={saving} confirm={() => save(true)} cancel={() => {
             if (initial?.date) setDate(initial.date);
@@ -559,6 +569,13 @@ export default function EventSheet({
                 })}
               </div>
             </div>
+            {/* ITS OWN REMINDER (fine:53, Dave, 22 December 2026: "Choose per event"). Usual is what every event gets from Settings. */}
+            <div {...fieldDoor} className="row xs-row">
+              <Tile tone="purple"><BellGlyph /></Tile>
+              <div className="conn-name">Reminder</div>
+              <HeadMenu variant="value" ariaLabel="Reminder" value={remindMin === null ? "" : String(remindMin)} label={remindWord(remindMin)} off={remindMin === null}
+                options={REMIND_OPTIONS} onPick={(v) => setRemindMin(v === "" ? null : Number(v))} />
+            </div>
           </div></div>
           {endInvalid && <div className="input-error xs-error">End must be after start</div>}
           {err && !endInvalid && <div className="input-error xs-error">Needs Title · Date · Start</div>}
@@ -642,8 +659,8 @@ export default function EventSheet({
                 <Tile tone="graphite"><Shuffle className="ic" /></Tile>
                 <div className="conn-name">Apply To</div>
                 <HeadMenu variant="value" ariaLabel="Apply to" value={scope}
-                  options={[{ value: "this", label: "This Event" }, { value: "series", label: "All Events" }]}
-                  onPick={(v) => setScope(v as "this" | "series")} />
+                  options={(["this", "future", "series"] as const).map((v) => ({ value: v, label: SCOPE_WORD[v] }))}
+                  onPick={(v) => setScope(v as EventScope)} />
               </div>
             )}
           </div></div>
@@ -940,12 +957,18 @@ export default function EventSheet({
                 </div>
               )}
               {onDelete && (
-                <button type="button" className="row xs-row xs-del" onClick={() => (recurringEdit ? onDelete?.(scope) : onDelete?.())}>Delete Event</button>
+                <button type="button" className="row xs-row xs-del" onClick={() => void (async () => {
+                  // M050 (Dave, 22 December 2026): a delete is asked first, on every screen that opens this sheet.
+                  if (!(await askDelete({ name: titleCase(title.trim() || initial?.title || "This Event"), goes: deleteGoes(recurringEdit, scope) }))) return;
+                  if (recurringEdit) onDelete(scope); else onDelete();
+                })()}>Delete Event</button>
               )}
             </div></div>
           )}
           <div className="xs-foot" />
         </div>
+        {/* Inside the card, whose click stops here, so Cancel on the confirm never cancels the sheet. */}
+        {deleteSheet}
       </div>
     </div>,
     document.body,

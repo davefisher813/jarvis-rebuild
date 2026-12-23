@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useKeptDraft, useKeepDraft } from "../shared/keptDraft";
+import DraftNote from "../shared/DraftNote";
 import { FormSheet, Group, FieldRow, Note, ErrorLine } from "../shared/FormSheet";
 import { isDate, dayOffLabel } from "./daysOff";
 
@@ -22,7 +24,16 @@ export default function DayOffSheet({ taken, busy, error, onCancel, onAdd }: {
   onCancel: () => void;
   onAdd: (date: string) => void;
 }) {
-  const [date, setDate] = useState("");
+  // M048 / fine:55. The page closes this sheet when the day is saved and hands an error back when it is not, so the draft is spent by a
+  // close that follows a save with nothing wrong, and kept through a failed one.
+  const draft = useKeptDraft<{ date: string }>("haigen.dayoff.draft.v1", true);
+  const [date, setDate] = useState(draft.v.date ?? "");
+  useKeepDraft(draft, { date });
+  const sent = useRef(false);
+  useEffect(() => { if (error && !busy) sent.current = false; }, [error, busy]);
+  const { spend } = draft;
+  const spendRef = useRef(spend);
+  useEffect(() => () => { if (sent.current) spendRef.current(); }, []);
   const [missing, setMissing] = useState<string | null>(null);
   const good = isDate(date);
   const already = good && taken.includes(date);
@@ -34,17 +45,20 @@ export default function DayOffSheet({ taken, busy, error, onCancel, onAdd }: {
       return;
     }
     setMissing(null);
+    sent.current = true;
     onAdd(date);
   };
 
   return (
     <FormSheet
       title="A Day Off"
-      onCancel={onCancel}
+      onCancel={() => { spend(); onCancel(); }}
+      onDismiss={onCancel}
       onSave={save}
       saveDisabled={busy || !good || already}
       saveLabel={busy ? "Saving" : "Mark It Off"}
     >
+      <DraftNote at={draft.at} />
       <Group label="The Day">
         <FieldRow
           ariaLabel="The day"

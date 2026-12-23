@@ -4,6 +4,7 @@ import { PageHero } from "../../core/CorePage";
 import { useState } from "react";
 import { catColor } from "../../shared/categories";
 import { Head, Card } from "../../settings/kit";
+import { pressable } from "../../shared/pressable";
 import BackPill from "../../shared/BackPill";
 // inherit the note's Health category, so the checkboxes are cat-bd-green. The
 // urgency labels add intent color (warn / muted). No icons on this screen.
@@ -31,7 +32,8 @@ export default function CreateTasks({
   categoryLabel: string;
   source: string;
   items: CreateTaskItem[];
-  onCreate?: () => void;
+  /** The lines he kept, in the note's own order (M068). */
+  onCreate?: (chosen: string[]) => void;
   onBack?: () => void;
 }) {
   // HMN-F-14 (2026-09-05): B12's latch, the one sheet that never got it.
@@ -40,10 +42,15 @@ export default function CreateTasks({
   // made six tasks and six connections. The first tap latches, the label
   // says so, and with nothing to create the button is off.
   const [saving, setSaving] = useState(false);
+  // CHOOSE THE LINES (M068, Dave, 22 December 2026: "Select lines > Preview tasks > Confirm"). Every line starts chosen, a tap leaves one
+  // out, and only the chosen ones become tasks.
+  const [out, setOut] = useState<ReadonlySet<number>>(new Set());
+  const chosen = items.filter((_, i) => !out.has(i));
+  const flip = (i: number) => setOut((s) => { const n = new Set(s); if (!n.delete(i)) n.add(i); return n; });
   const create = () => {
-    if (saving || items.length === 0) return;
+    if (saving || chosen.length === 0) return;
     setSaving(true);
-    onCreate?.();
+    onCreate?.(chosen.map((c) => c.text));
   };
   return (
     <div className="screen ruled">
@@ -65,8 +72,8 @@ export default function CreateTasks({
       <Head label={"From \u201c" + source + "\u201d"} />
       <Card>
         {items.map((it, i) => (
-          <div className="task-row" key={i}>
-            <div className={"task-check cat-bd-" + catColor(category)}></div>
+          <div className="task-row" key={i} aria-label={`Make a task of ${it.text}`} aria-checked={!out.has(i)} {...pressable(() => flip(i))} role="checkbox">
+            <div className={"task-check cat-bd-" + catColor(category) + (out.has(i) ? "" : " done")}></div>
             <KindGlyph kind="task" />
             <div className="task-title">{it.text}</div>
             <span className={"urgency urgency-" + it.urgency}>{it.due}</span>
@@ -76,8 +83,8 @@ export default function CreateTasks({
 
       <div className="grp"></div>
       <div className="pad-x">
-        <button className="btn btn-primary btn-block" onClick={create} disabled={saving || items.length === 0}>
-          {saving ? "Creating" : "Create " + items.length + (items.length === 1 ? " Task" : " Tasks")}
+        <button className="btn btn-primary btn-block" onClick={create} disabled={saving || chosen.length === 0}>
+          {saving ? "Creating" : "Create " + chosen.length + (chosen.length === 1 ? " Task" : " Tasks")}
         </button>
       </div>
       <div className="grp"></div>

@@ -8,6 +8,7 @@ import {
   type BrainMemorySource,
 } from "./brainMemory";
 import { fileMemory, showFilingConfirm } from "./filingIntake";
+import SheetBar from "../shared/SheetBar";
 
 // "LOG THE DECISION" / "REMEMBER THIS" (Brain Manual v1, 2026-09-27).
 //
@@ -100,7 +101,8 @@ export default function FilingSheet({
     <div className="sheet-scrim" onClick={() => { if (!saving) onClose(); }}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <div className="grp"><div className="eyebrow">{mode === "decision" ? "Log the Decision" : "Remember This"}</div></div>
+        <SheetBar title={mode === "decision" ? "Log the Decision" : "Remember This"} onCancel={() => { if (!saving) onClose(); }} onSave={() => void save()}
+          saveLabel={saving ? "Saving" : "Save"} saveDisabled={!brain || !what.trim() || saving} />
         <div className="pad-x sheet-form">
           <textarea
             className="input input-multiline"
@@ -135,12 +137,7 @@ export default function FilingSheet({
               ))}
             </div>
           )}
-          <div className="sheet-actions">
-            <button className="btn btn-primary btn-block" onClick={() => void save()} disabled={!brain || !what.trim() || saving}>
-              {saving ? "Saving…" : "Save"}
-            </button>
-            <button className="btn btn-secondary btn-block" onClick={onClose} disabled={saving}>Cancel</button>
-          </div>
+          <div className="xs-foot" />
         </div>
       </div>
     </div>,

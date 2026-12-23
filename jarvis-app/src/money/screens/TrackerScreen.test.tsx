@@ -371,7 +371,9 @@ describe("Tracker subscriptions: Save with something missing", () => {
   it("nothing typed: says a name and an amount, and writes nothing", async () => {
     const h = await open("sub-none");
     tapSave();
-    expect(await screen.findByText("A name and an amount")).toBeInTheDocument();
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. fine:29, "Inline reason + how to fix": the reason sits under its own field.
+    expect(await screen.findByText("Add the subscription's name")).toBeInTheDocument();
+    expect(await screen.findByText("Add an amount above zero")).toBeInTheDocument();
     expect((await h.current!.tracker.load()).subs).toHaveLength(0);
   });
 
@@ -379,7 +381,8 @@ describe("Tracker subscriptions: Save with something missing", () => {
     const h = await open("sub-name");
     fireEvent.change(screen.getByLabelText("Subscription name"), { target: { value: "Netflix" } });
     tapSave();
-    expect(await screen.findByText("A name and an amount")).toBeInTheDocument();
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. fine:29, "Inline reason + how to fix": the reason sits under its own field.
+    expect(await screen.findByText("Add an amount above zero")).toBeInTheDocument();
     expect(screen.getByText("New Subscription")).toBeInTheDocument();
     expect((await h.current!.tracker.load()).subs).toHaveLength(0);
   });
@@ -388,7 +391,8 @@ describe("Tracker subscriptions: Save with something missing", () => {
     const h = await open("sub-amount");
     fireEvent.change(screen.getByLabelText("Subscription amount"), { target: { value: "15.99" } });
     tapSave();
-    expect(await screen.findByText("A name and an amount")).toBeInTheDocument();
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. fine:29, "Inline reason + how to fix": the reason sits under its own field.
+    expect(await screen.findByText("Add the subscription's name")).toBeInTheDocument();
     expect((await h.current!.tracker.load()).subs).toHaveLength(0);
   });
 

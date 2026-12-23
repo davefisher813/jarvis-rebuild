@@ -35,7 +35,9 @@ const startSelect = () => {
 };
 
 let host: HTMLElement;
+// The chosen view, tag and area are kept on the device now (fine:32, "Remember per screen"), so each case starts with none.
 beforeEach(() => {
+  localStorage.clear();
   host = document.createElement("div"); host.id = "select-bar-host"; document.body.appendChild(host);
 });
 afterEach(() => host.remove());
@@ -63,7 +65,8 @@ describe("NotesList: every delete asks first", () => {
     const onDelete = vi.fn();
     render(<NotesList notes={live} onDelete={onDelete} />);
     fireEvent.click(screen.getByLabelText("Delete Roster Draft"));
-    fireEvent.click(within(document.querySelector(".sheet-scrim .action-sheet") as HTMLElement).getByText("Delete Note"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    fireEvent.click(within(document.querySelector(".sheet-actions-pair") as HTMLElement).getByText("Delete Note"));
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onDelete).toHaveBeenCalledWith("n2");
     expect(sheetTitle()).toBeNull();
@@ -73,7 +76,8 @@ describe("NotesList: every delete asks first", () => {
     const onDelete = vi.fn();
     render(<NotesList notes={live} onDelete={onDelete} />);
     fireEvent.contextMenu(screen.getByText("Coach Plan"));
-    fireEvent.click(within(document.querySelector(".action-sheet") as HTMLElement).getByText("Delete"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    fireEvent.click(within(document.querySelector(".sheet-actions-pair") as HTMLElement).getByText("Delete"));
     expect(onDelete).not.toHaveBeenCalled();
     expect(sheetTitle()).toBe(SOFT_ONE);
     fireEvent.click(screen.getByText("Delete Note"));
