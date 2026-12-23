@@ -4005,3 +4005,12 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* THE REPEATS CARD STANDS APART FROM THE DAY ABOVE IT (2026-10-30, the sweep's screen audit). At the foot of Month it sat flush
    under the day's schedule card, two card edges touching with no space between them. One 12px step, the gap between cards. */
 .month-repeats { margin-top: var(--s-3); }
+
+/* THE ENGINE'S TWO QUESTIONS (gym/PlanQuestion.tsx): full-width choices, one under the other, none of them filled, because none is preselected. */
+.plan-ask { display: grid; gap: var(--s-2); margin-top: var(--s-2h); }
+
+/* M029, "Actions side by side": the two answers to a delete, Cancel and the delete, on one line. */
+.sheet-scrim > .card .ask-pair { display: grid; grid-template-columns: 1fr 1.6fr; gap: var(--s-2); }
+.sheet-scrim > .card .ask-pair > .btn { margin: 0; min-width: 0; height: auto; white-space: normal; }
+/* M033, "Vertical bars": a lift's trend, one bar a workout. */
+.lift-hit { cursor: pointer; }

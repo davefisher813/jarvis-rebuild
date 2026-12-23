@@ -24,7 +24,7 @@ import { showToast } from "../shared/toast";
 
 // Plan 225 x 5, ramp on: the rack's ramp is 45 x 10, 90 x 8, 135 x 5, 190 x 3.
 const bench = (over: Partial<Exercise> = {}): Exercise => ({
-  id: "e1", name: "Bench Press", kind: "weight_reps", unit: "lb", ramp: true,
+  id: "e1", name: "Bench Press", kind: "weight_reps", unit: "lb", ramp: true, stepAfter: 1,
   sets: [{ id: "p1", w: 225, r: 5 }, { id: "p2", w: 225, r: 5 }], ...over,
 });
 

@@ -27,7 +27,7 @@ beforeEach(() => { localStorage.clear(); vi.mocked(showToast).mockClear(); });
 // 275 for 6, 8, 8 is a 6 to 8 range; a session of 8, 8, 8 at 275 steps it to
 // 280 × 6 (a pair of 2.5 plates on the bar is the 5 jump).
 const BENCH: Exercise = {
-  id: "e1", name: "Bench Press", kind: "weight_reps", unit: "lb", exerciseKey: "ek-bench", equipment: "barbell",
+  id: "e1", name: "Bench Press", kind: "weight_reps", unit: "lb", exerciseKey: "ek-bench", equipment: "barbell", stepAfter: 1,
   sets: [{ id: "p1", w: 275, r: 6 }, { id: "p2", w: 275, r: 8 }, { id: "p3", w: 275, r: 8 }],
 };
 const PROGRAM: ProgramData = { name: "Block", weeks: [{ id: "w1", label: "Week 1", days: [{ id: "d1", name: "Push", exercises: [BENCH] }] }] };

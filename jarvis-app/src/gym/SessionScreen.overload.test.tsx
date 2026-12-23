@@ -20,7 +20,7 @@ import { showToast } from "../shared/toast";
 // ---------------------------------------------------------------------------
 
 const bench = (over: Partial<Exercise> = {}): Exercise => ({
-  id: "e1", name: "Bench Press", kind: "weight_reps", unit: "lb", exerciseKey: "k-bench",
+  id: "e1", name: "Bench Press", kind: "weight_reps", unit: "lb", exerciseKey: "k-bench", stepAfter: 1,
   sets: [{ id: "p1", w: 275, r: 8 }, { id: "p2", w: 275, r: 8 }, { id: "p3", w: 275, r: 8 }], ...over,
 });
 const plank: Exercise = { id: "e2", name: "Plank", kind: "time_longer", unit: "sec", exerciseKey: "k-plank", sets: [{ id: "q1", v: 60 }, { id: "q2", v: 60 }] };

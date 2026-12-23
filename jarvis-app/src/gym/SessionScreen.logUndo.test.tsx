@@ -91,7 +91,7 @@ describe("logging a set in the live session", () => {
 // reverts both.
 describe("the accept rides the set's receipt", () => {
   const plan: Exercise = {
-    id: "e1", name: "Bench Press", kind: "weight_reps", unit: "lb", exerciseKey: "k-bench", equipment: "barbell",
+    id: "e1", name: "Bench Press", kind: "weight_reps", unit: "lb", exerciseKey: "k-bench", equipment: "barbell", stepAfter: 1,
     sets: [{ id: "p1", w: 275, r: 6 }, { id: "p2", w: 275, r: 8 }, { id: "p3", w: 275, r: 8 }],
   };
   const allTop: Workout = { id: "w1", data: { programId: "p", dayId: "d1", dayName: "Push", date: "2026-10-10", startedAt: 1, endedAt: 2,

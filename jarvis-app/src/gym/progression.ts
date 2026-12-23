@@ -16,8 +16,12 @@ import type { OverloadTargets } from "./settings";
 //      prescription; a single rep target is the top and top minus two the
 //      bottom (never under one). Hold the load and add reps while any work
 //      set at that load is below the top.
-//   2. STEP WHEN EVERY SET IS AT THE TOP. About 2.5 percent, capped at 5,
-//      rounded to the smallest jump the equipment can make (two of the
+//   2. STEP AFTER TWO GOOD WORKOUTS IN A ROW (Dave, System Pick "step" B,
+//      18 December 2026: "Require two consecutive qualifying logs at the same
+//      load and range. A changed plan restarts the comparison."; his note "Is
+//      both possible" is the per-lift choice, Exercise.stepAfter, one or two,
+//      two unless he says). A workout qualifies when every set is at the top.
+//      The step is about 2.5 percent, capped at 5, rounded to the smallest jump the equipment can make (two of the
 //      smallest plate on a bar, the stack's step on a machine, 2.5 by
 //      default), and the target reps reset to the bottom of the range. When
 //      the smallest jump is more than 7 percent of the load, the range top
@@ -25,14 +29,21 @@ import type { OverloadTargets } from "./settings";
 //      (gym/settings.ts overloadTargets, twelve sessions in), a set position
 //      at the top steps for that position only.
 //   3. TWO STRIKES. One missed session (a work set under the range bottom)
-//      repeats the same prescription; two in a row cut the load 5 percent
-//      (10 with fewer than about twelve sessions of the lift); a stall at
-//      the same load again asks for a different rep range before anyone
-//      swaps the exercise.
-//   4. A LIGHTER WEEK. On a back-off week, after five accumulation sessions
-//      in a row, or when the week's own picture says so (two in five of the
-//      week's lifts missed, or the week's tonnage down a tenth on the week
-//      before): half the sets at about 10 percent less, nothing to failure.
+//      repeats the same prescription; two in a row are HIS TO DECIDE (System
+//      Pick "stall" B: "Show the two logs and three choices. Repeat, edit
+//      target or review range. No preselected change. Skipped sessions never
+//      count."). The engine cuts nothing: the 5 percent (10 under about
+//      twelve sessions) is a fact on the Edit Target sheet. His answer is
+//      kept on the plan (Exercise.settled) and restarts the count.
+//   4. A LIGHTER WEEK. On a back-off week he marked, it is filled in: his own
+//      flag is the yes. After five accumulation sessions in a row, or when
+//      the week's own picture says so (two in five of the week's lifts
+//      missed, or the week's tonnage down a tenth on the week before), it is
+//      PROPOSED beside the ordinary numbers and waits for his tap (System
+//      Pick "block" B: "mark the next as a proposed lighter session. Coach
+//      confirms. A manual flag wins."). Half the sets at about 10 percent
+//      less, nothing to failure. Passed over, it is not asked again until
+//      five more, or the next week.
 //   5. SETS CHANGE AT BLOCK LEVEL. At most one set more per exercise per
 //      week, never in the week of a load step, and only after a week with no
 //      misses; the app has no recovery reading of the lifter and never will
@@ -59,7 +70,7 @@ import type { OverloadTargets } from "./settings";
 // called AI anywhere it is drawn. The rule is published in the app
 // (HowSuggestionsSheet.tsx), in the same words as this file.
 
-export type SuggestionKind = "bump" | "hold" | "back" | "extend" | "scheme" | "lighter" | "drop" | "up";
+export type SuggestionKind = "bump" | "hold" | "extend" | "stall" | "lighter" | "drop" | "up";
 
 export interface Suggestion {
   kind: SuggestionKind;
@@ -95,7 +106,21 @@ export interface Suggestion {
    *  on his own numbers and offers the step with Use instead of filling it
    *  in again. */
   declined?: boolean;
+  /** RULE 3 (kind "stall"): the two workouts under the target and the cut the
+   *  studied rule would make, as facts for his choice. `next` on a stall is
+   *  the target he missed, never something to fill in. */
+  stall?: { logs: { date: string; line: string }[]; on: string; cut: SetLog; cutShare: number };
+  /** RULE 4: a lighter session proposed beside this suggestion. "week" was
+   *  asked for by last week's own picture, so one answer holds for every lift
+   *  in the workout; "lift" by this lift's own run of sessions. */
+  lighter?: { suggestion: Suggestion; scope: "week" | "lift" };
+  /** His answer to a stall, applied to the plan: the date of the last session
+   *  it answers (Exercise.settled). */
+  settles?: string;
 }
+
+/** Can the numbers go in the fields on their own? A stall is a question. */
+export const fillable = (s: Suggestion | null | undefined): s is Suggestion => !!s && s.kind !== "stall";
 
 export interface SuggestionBasis {
   variant: string;
@@ -124,6 +149,9 @@ export interface SuggestOptions {
   /** The program week is a back-off week (ProgramWeek.backOff): rule 4
    *  applies whatever the log says. */
   backOffWeek?: boolean;
+  /** His answer to a proposed lighter session: "yes" hands it back as the
+   *  suggestion itself, "no" drops the proposal. Absent, it is proposed. */
+  lighter?: "yes" | "no";
   /** Which sets have to top the range before a step (gym/settings.ts
    *  overloadTargets). Absent reads as "all". */
   targets?: OverloadTargets;
@@ -172,6 +200,12 @@ function sessionsOf(history: Workout[], ex: Pick<Exercise, "name" | "kind" | "un
   return out;
 }
 
+/** The rep range this plan works inside right now (rule 1), for the session
+ *  screen to stamp on the first set it logs. */
+export function planRangeOf(ex: Exercise): { low: number; high: number } | null {
+  return rangeOf(ex);
+}
+
 /** The working load of one session: its heaviest set. */
 const loadOf = (s: Session): number => Math.max(0, ...s.sets.map((x) => x.w ?? 0));
 /** The reps of the sets AT a load, in order. */
@@ -185,6 +219,8 @@ const markedMissed = (s: Session): boolean => s.sets.some((x) => x.moved === "mi
  *  middle of the tops before it. Past that the number is not a trend, it is a
  *  mistyped weight or another lift's. */
 const OUTLIER = 1.5;
+/** Rule 2: how many good workouts in a row before a step, unless he set it. */
+export const STEP_AFTER = 2 as const;
 /** Rule 4's count of accumulation sessions before a lighter week is offered. */
 const ACCUMULATION_SESSIONS = 5;
 /** Rule 3: the session count under which a stall cuts ten percent, not five.
@@ -387,6 +423,27 @@ export function suggestFor(history: Workout[], ex: Exercise, opts: SuggestOption
   const hard = marked.some((s) => s.moved === "missed");
 
   const allTop = reps.every((r) => r >= high);
+  // A CHANGED PLAN RESTARTS THE COMPARISON (rule 2 and rule 3): a session
+  // logged under another range, or one his answer to a stall already covers,
+  // is not the first of two. A session from before the range was stamped is
+  // read against the plan as it stands.
+  const settledOn = ex.settled?.on;
+  const comparable = (x: Session | undefined): x is Session => {
+    if (!x || (settledOn && x.date <= settledOn)) return false;
+    const under = x.sets.find((q) => q.planRange)?.planRange;
+    return !under || (under.low === low && under.high === high);
+  };
+  const prev = before[before.length - 1];
+  const prevAtLoad = comparable(prev) && (!weighted || same(loadOf(prev), load)) ? prev : null;
+  const prevReps = !prevAtLoad ? [] : weighted ? repsAt(prevAtLoad, load) : prevAtLoad.sets.map((x) => x.r ?? 0).filter((r) => r > 0);
+  const prevGood = (() => {
+    if (!prevAtLoad || !prevReps.length) return false;
+    const sets = weighted ? prevAtLoad.sets.filter((x) => same(x.w ?? 0, load)) : prevAtLoad.sets;
+    const m = sets.filter((x) => x.moved);
+    if (m.some((x) => x.moved === "missed")) return false;
+    return prevReps.every((r) => r >= high) || (m.length > 0 && m.every((x) => x.moved === "clean"));
+  })();
+  const stepAfter = ex.stepAfter ?? STEP_AFTER;
   const miss = reps.some((r) => r < low);
   const jump = opts.smallestJump && opts.smallestJump > 0 ? opts.smallestJump : 2.5;
   const when = dayPhrase(last.date);
@@ -407,6 +464,7 @@ export function suggestFor(history: Workout[], ex: Exercise, opts: SuggestOption
   let addSet = false;
   let sets: number | undefined;
   let perSet: SetLog[] | undefined;
+  let stall: Suggestion["stall"];
 
   // RULE 4: A LIGHTER WEEK. The week says so (the program's back-off flag, or
   // the week's own picture: two in five lifts missed, or tonnage down a
@@ -416,14 +474,24 @@ export function suggestFor(history: Workout[], ex: Exercise, opts: SuggestOption
   const inRange = (x: Session) => !weighted || !missed(x, loadOf(x), low);
   const accumulation = (() => {
     if (!inRange(last)) return 0;
+    // Passed over once, the count starts again from that session.
+    const passed = (x: Session) => x.sets.some((q) => q.passedLighter);
     let n = 1;
+    if (passed(last)) return n;
     for (let i = scope.length - 1; i > 0; i--) {
       if (inRange(scope[i - 1]!) && loadOf(scope[i]!) >= loadOf(scope[i - 1]!) * 0.95) n++; else break;
+      if (passed(scope[i - 1]!)) break;
     }
     return n;
   })();
   const weekSays = opts.backOffWeek ? null : weekTrigger(weekPicture(history, weighted ? { ex, low } : undefined, opts.today));
-  const lighterWeek = !!opts.backOffWeek || !!weekSays || (weighted && accumulation >= ACCUMULATION_SESSIONS);
+  // One answer a week: a workout this week that passed a proposal over has
+  // answered the week's picture for every lift.
+  const now0 = todayOf(history, opts.today);
+  const weekPassed = !!weekSays && !!now0 && history.some((w) => weeksBack(w.data.date, now0) === 0 && w.data.exercises.some((e) => e.sets.some((q) => q.passedLighter)));
+  const asked = (!!weekSays && !weekPassed) || (weighted && accumulation >= ACCUMULATION_SESSIONS);
+  const lighterWeek = !!opts.backOffWeek || (opts.lighter === "yes" && asked);
+  const answered = !!settledOn && last.date <= settledOn;
 
   if (lighterWeek) {
     kind = "lighter";
@@ -437,43 +505,37 @@ export function suggestFor(history: Workout[], ex: Exercise, opts: SuggestOption
       target = `Lighter Week ${low} Reps, ${sets === 1 ? "1 Set" : `${sets} Sets`}, Nothing to Failure`;
     }
     verdict = opts.backOffWeek ? "Back-Off Week" : weekSays ?? `${accumulation} Sessions Up Without a Lighter One`;
+  } else if (answered) {
+    // HIS ANSWER TO THE STALL stands until he trains the lift again: the
+    // plan's own first working set, as he left it.
+    kind = "hold";
+    const first = ex.sets.find(isWork);
+    next = weighted ? { w: first?.w ?? load, r: first?.r ?? low } : { r: first?.r ?? low };
+    verdict = "Your Choice After Two Under";
+    target = weighted ? `Open at ${trim(next.w!)} × ${next.r}` : `Open at ${next.r} Reps`;
   } else if (miss) {
-    // RULE 3: TWO STRIKES.
-    const prev = before[before.length - 1];
-    const prevMiss = !!prev && (!weighted || same(loadOf(prev), load)) && missed(prev, load, low);
+    // RULE 3: TWO STRIKES, and the second is a question.
+    const prevMiss = !!prevAtLoad && missed(prevAtLoad, load, low);
+    next = weighted ? { w: load, r: low } : { r: low };
     if (!prevMiss) {
       kind = "hold";
-      next = weighted ? { w: load, r: low } : { r: low };
       verdict = `Under ${low} Once`;
       target = weighted ? `Same Again ${trim(load)} × ${low}` : `Same Again ${low} Reps`;
     } else {
-      // A stall at this load that was already cut once asks for a new scheme.
-      let stalledBefore = false;
-      for (let i = 1; i < before.length; i++) {
-        const a = before[i - 1]!, b = before[i]!;
-        if ((!weighted || (same(loadOf(a), load) && same(loadOf(b), load))) && missed(a, load, low) && missed(b, load, low)) { stalledBefore = true; break; }
-      }
-      if (stalledBefore) {
-        kind = "scheme";
-        next = weighted ? { w: load, r: low } : { r: low };
-        verdict = weighted ? `Stalled at ${trim(load)} Twice` : "Stalled Twice";
-        target = "Try a Different Rep Range";
-      } else {
-        kind = "back";
-        const cut = seasoned ? 0.05 : 0.1;
-        if (weighted) {
-          const lighter = cutLoad(load, cut, jump);
-          next = { w: lighter, r: low };
-          target = `Back to ${trim(lighter)} × ${low}`;
-        } else {
-          next = { r: Math.max(1, low - 1) };
-          target = `Back to ${Math.max(1, low - 1)} Reps`;
-        }
-        verdict = `Under ${low} Twice`;
-      }
+      kind = "stall";
+      verdict = `Under ${low} Twice`;
+      target = "Your Call";
+      const cutShare = seasoned ? 0.05 : 0.1;
+      const line = (x: Session, rs: number[]) => (weighted ? `${trim(load)} × ${rs.join(", ")}` : `${rs.join(", ")} Reps`);
+      stall = {
+        logs: [{ date: prevAtLoad!.date, line: line(prevAtLoad!, prevReps) }, { date: last.date, line: line(last, reps) }],
+        on: last.date,
+        cut: weighted ? { w: cutLoad(load, cutShare, jump), r: low } : { r: Math.max(1, low - 1) },
+        cutShare,
+      };
     }
-  } else if ((allTop || easy) && !hard) {
-    // RULE 2: THE STEP.
+  } else if ((allTop || easy) && !hard && (stepAfter === 1 || prevGood)) {
+    // RULE 2: THE STEP, after one good workout or two (Exercise.stepAfter).
     if (!weighted) {
       kind = "bump";
       next = { r: high + 1 };
@@ -495,19 +557,26 @@ export function suggestFor(history: Workout[], ex: Exercise, opts: SuggestOption
       target = `Step to ${trim(to)} × ${low}`;
       expect = high - 1 > low ? `Expect ${low} to ${high - 1}` : `Expect ${low}`;
     }
-  } else if (perSetOn && !hard && jump <= load * 0.07 && reps.some((r) => r >= high)) {
+  } else if (perSetOn && !hard && jump <= load * 0.07 && reps.some((r, i) => r >= high && (stepAfter === 1 || (prevReps[i] ?? 0) >= high))) {
     // RULE 2, EACH SET ON ITS OWN: the positions at the top step, the rest
     // hold and add reps. A set the plan has past what he did last time holds.
     kind = "bump";
     incrementUsed = loadStep(load, jump);
     const to = r4(load + incrementUsed);
-    perSet = Array.from({ length: Math.max(planSets, reps.length) }, (_, i) => ((reps[i] ?? 0) >= high ? { w: to, r: low } : { w: load, r: high }));
+    const ready = (i: number) => (reps[i] ?? 0) >= high && (stepAfter === 1 || (prevReps[i] ?? 0) >= high);
+    perSet = Array.from({ length: Math.max(planSets, reps.length) }, (_, i) => (ready(i) ? { w: to, r: low } : { w: load, r: high }));
     next = perSet[0]!;
-    const tops = reps.map((r, i) => (r >= high ? i + 1 : 0)).filter(Boolean);
+    const tops = reps.map((_, i) => (ready(i) ? i + 1 : 0)).filter(Boolean);
     const setsWord = tops.length === 1 ? `Set ${tops[0]}` : `Sets ${tops.slice(0, -1).join(", ")} and ${tops[tops.length - 1]}`;
     verdict = `${setsWord} at the Top of ${rangeWord}`;
     target = `Step ${setsWord} to ${trim(to)} × ${low}, Hold the Rest at ${trim(load)}`;
     expect = high - 1 > low ? `Expect ${low} to ${high - 1}` : `Expect ${low}`;
+  } else if ((allTop || easy) && !hard) {
+    // RULE 2, THE FIRST OF TWO: the same load once more, then the step.
+    kind = "hold";
+    next = weighted ? { w: load, r: high } : { r: high };
+    verdict = allTop ? `At the Top of ${rangeWord} Once` : "Marked Easy Once";
+    target = weighted ? `Once More at ${trim(load)} × ${high}, Then Step` : `Once More at ${high} Reps, Then Step`;
   } else {
     // RULE 1: HOLD AND ADD REPS.
     kind = "hold";
@@ -558,8 +627,16 @@ export function suggestFor(history: Workout[], ex: Exercise, opts: SuggestOption
   const turnedDown = weighted ? last.sets[0]?.declined : undefined;
   const declined = turnedDown?.w !== undefined && next.w !== undefined && same(turnedDown.w, next.w);
 
+  // RULE 4, PROPOSED: the same lift read again as the lighter session, carried
+  // beside the ordinary numbers for his yes or no.
+  const proposal = asked && !lighterWeek && opts.lighter !== "no"
+    ? suggestFor(history, ex, { ...opts, lighter: "yes" })
+    : null;
+
   return {
     kind, next, from, reason, why, range,
+    ...(stall ? { stall } : {}),
+    ...(proposal ? { lighter: { suggestion: proposal, scope: weekSays && !weekPassed ? "week" as const : "lift" as const } } : {}),
     ...(declined ? { declined: true } : {}),
     ...(expect ? { expect } : {}),
     ...(addSet ? { addSet: true } : {}),
@@ -631,6 +708,14 @@ export function inSessionAdjust(history: Workout[], ex: Exercise, logged: SetEnt
   };
 }
 
+/** HIS ANSWER TO A STALL (rule 3), as the change to the plan: the target he
+ *  gave, inside the range he gave, and the date it answers up to. Repeat is
+ *  the same target and the same range. */
+export function stallAnswer(s: Suggestion, to: SetLog, range: { low: number; high: number } = s.range): Suggestion {
+  const { stall, lighter: _l, declined: _d, ...rest } = s;
+  return { ...rest, kind: "hold", next: to, range, ...(stall ? { settles: stall.on } : {}) };
+}
+
 /**
  * Accept a suggestion: write the new target across the exercise's WORKING
  * sets. Ids survive (the strip is edited, not replaced), warm-ups are left
@@ -649,6 +734,7 @@ export function applySuggestion(ex: Exercise, s: Suggestion): Exercise {
   return {
     ...ex,
     repRange: { low: s.range.low, high: s.range.high },
+    ...(s.settles ? { settled: { on: s.settles } } : {}),
     sets: ex.sets.map((entry) => {
       if (entry.warmup || entry.skipped || entry.drop) return entry;
       const own = s.perSet ? s.perSet[pos] ?? s.perSet[s.perSet.length - 1] ?? s.next : s.next;

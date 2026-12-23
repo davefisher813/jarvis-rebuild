@@ -3,7 +3,7 @@ import { scoreOf } from "./measures";
 import { sameLiftAnyKind, type LiftLike } from "./identity";
 import { liftSessions, chartValue, daysAgo, type LiftSession } from "./chartData";
 import { numericValue, type MetricDef, type MetricLog } from "./metrics";
-import { MUSCLE_GROUPS, HARD_SET_RANGE, type MuscleGroup, type PublishedRange } from "./muscles";
+import { MUSCLE_GROUPS, WEEKLY_TARGET, type MuscleGroup, type PublishedRange } from "./muscles";
 import { readClass } from "./classify";
 import { daysBetween } from "../upnext/upnext";
 import { lineCase } from "../shared/casing";
@@ -316,7 +316,7 @@ export function hardSetEvidence(rows: HardSetRow[], now: number = Date.now(), ba
     to: day(now),
     records: rows.reduce((n, r) => n + r.sets, 0),
     method: "Working sets in the last 7 days per muscle, warm-ups and drops left out, against the band",
-    supports: "Where each muscle's weekly sets sit against " + (band ? "your own band" : "the studied range"),
+    supports: "Where each muscle's weekly sets sit against " + (band ? "your own band" : "the starting target of 10 to 14, inside the studied range"),
     doesNot: "Whether that is right for you this week",
     // 2026-09-14. The half is OURS, not the meta-analysis's, and saying so
     // belongs in the receipt rather than in a footnote nobody opens. The
@@ -550,12 +550,12 @@ export function muscleMapFromProgram(program: Program | null): MuscleMap {
 }
 
 /**
- * This week's hard sets per muscle against the one published range,
+ * This week's hard sets per muscle against the weekly target (or his band),
  * rolling 7 days from `now` (D9's own bucketing convention). ZERO IS A
  * VERDICT (HEALTH_PREVIEW_SPEC bug list): a muscle with nothing logged this
  * week renders no row at all, never a "0 of 10-20" that reads as a miss.
  */
-export function hardSetRows(workouts: Workout[], muscleByExercise: MuscleMap, now: number = Date.now(), range: PublishedRange = HARD_SET_RANGE): HardSetRow[] {
+export function hardSetRows(workouts: Workout[], muscleByExercise: MuscleMap, now: number = Date.now(), range: PublishedRange = WEEKLY_TARGET): HardSetRow[] {
   const totals = new Map<MuscleGroup, number>();
   for (const w of workouts) {
     // Calendar-day-safe (see chartData.ts's daysAgo comment): a raw
@@ -593,7 +593,7 @@ export function hardSetRows(workouts: Workout[], muscleByExercise: MuscleMap, no
   }
   return MUSCLE_GROUPS
     .filter((m) => (totals.get(m) ?? 0) > 0)
-    // The studied range by default; the band he set in Health Settings when
+    // The 10 to 14 target by default (System Pick "band" A); the band he set in Health Settings when
     // he set one (Dave 2026-09-13: nothing hard wired that should not be).
     .map((m) => ({ muscle: m, sets: Math.round(totals.get(m)! * 2) / 2, range }));
 }

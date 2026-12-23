@@ -57,9 +57,11 @@ export interface HealthSettings {
   /** Which default set the shortcuts were seeded from; absent before 2026-09-14. */
   seeded?: number;
   restSound: boolean;
+  /** The conditioning clock's own beeps. Off until he turns them on (fine:42, "Off by default", 18 December 2026). */
+  condSound: boolean;
   restNotify: boolean;
   celebrations: boolean;
-  /** Null means the studied default in gym/muscles.ts. */
+  /** Null means the default target in gym/muscles.ts (WEEKLY_TARGET). */
   volumeBand: VolumeBand | null;
   progression: ProgressionMode;
 }
@@ -68,6 +70,7 @@ export const DEFAULT_HEALTH_SETTINGS: HealthSettings = {
   shortcuts: ["bedtime", "meal", "water", "checkin"],
   seeded: SHORTCUT_SEED,
   restSound: true,
+  condSound: false,
   restNotify: true,
   celebrations: true,
   volumeBand: null,
@@ -107,6 +110,7 @@ export function readHealthSettings(store: Storage2 = browserStorage()): HealthSe
       shortcuts,
       seeded: SHORTCUT_SEED,
       restSound: p.restSound !== false,
+      condSound: p.condSound === true,
       restNotify: p.restNotify !== false,
       celebrations: p.celebrations !== false,
       volumeBand: band,

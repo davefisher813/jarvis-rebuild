@@ -1256,7 +1256,7 @@ export default function CategoryDetail({
   // below re-reads the store on that render.
   const muscleByKeyNow = muscleTick >= 0 ? (readGymSettings().muscleByKey ?? {}) : {};
   const muscleMap = kind === "health" ? muscleMapFrom(programs, muscleByKeyNow, readGymSettings().classByKey ?? {}) : new Map();
-  // The band he set in Health Settings replaces the studied one (Dave
+  // The band he set in Health Settings replaces the default target (Dave
   // 2026-09-13: nothing hard wired that should not be), and says so.
   const hsBand = kind === "health" ? readHealthSettings().volumeBand : null;
   const rangeRows = kind === "health" ? hardSetRows(workouts, muscleMap, nowMs, hsBand ? { ...hsBand, note: `Your Band ${hsBand.low}-${hsBand.high} · Set in Health Settings`, source: "Your Band, from Health Settings" } : undefined) : [];
@@ -1876,7 +1876,7 @@ export default function CategoryDetail({
                     <div className="ins-head">
                       <span className="ins-dot hue-hl-lime" />
                       <span className="ins-t">Weekly Volume</span>
-                      <span className="ins-chip hue-hl-lime">{lineCase(`${rangeRows[0]!.range.low}-${rangeRows[0]!.range.high} ${hsBand ? "yours" : "studied"}`)}</span>
+                      <span className="ins-chip hue-hl-lime">{lineCase(`${rangeRows[0]!.range.low}-${rangeRows[0]!.range.high} ${hsBand ? "yours" : "target"}`)}</span>
                     </div>
                     {/* THE ROW OPENS -- Dave, 2026-09-14: "I can't even click
                         on them" -- a bare "Quads 6" cannot be checked or

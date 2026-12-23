@@ -57,3 +57,14 @@ export const HARD_SET_RANGE: PublishedRange = {
   note: "Studied Growth Range 10–20, Diminishing Above 20",
   source: "Schoenfeld dose-response meta-analysis, 2025 Sports Medicine meta-regression",
 };
+
+/** WHERE THE BAND STARTS (Dave, System Pick "band" A, 18 December 2026: "Show
+ *  the coach a 10-14 working-set band per muscle and week. No automatic
+ *  changes."). A target, not a finding: the studied range above stays what
+ *  the science says, and this row says so. His own band still replaces it. */
+export const WEEKLY_TARGET: PublishedRange = {
+  low: 10,
+  high: 14,
+  note: "Weekly Target 10 to 14, Inside the Studied 10 to 20",
+  source: `The starting target, inside the studied range of ${HARD_SET_RANGE.low} to ${HARD_SET_RANGE.high}, ${HARD_SET_RANGE.source}`,
+};

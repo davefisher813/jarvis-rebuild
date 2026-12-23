@@ -1,3 +1,4 @@
+import { COMPOUND_VERSION, JOINTS, JOINT_LABEL, suggestJoint } from "./compound";
 import { NAME_FIELD } from "../shared/nameField";
 import { useRef, useState, type ReactNode } from "react";
 import { own } from "../shared/rowDoor";
@@ -392,9 +393,12 @@ export default function ClassifySheet({
               </div></div>
 
               <div className="pad-x"><div className="card xs-group">
-                <Head tone="sky" glyph={<Target className="ic" />} name={OPEN_GROUP.type} />
+                <Head tone="sky" glyph={<Target className="ic" />} name={OPEN_GROUP.type} {...(suggestJoint(name) && !c.joint ? { meta: "Compound, from the Library" } : {})} />
                 <ChipRow items={EXERCISE_TYPES} label={(t) => TYPE_LABEL[t]} value={c.type} ariaPrefix="Type" hue="cyan"
                   onPick={(t) => (t ? set({ type: t }) : clear("type"))} />
+                {/* System Pick "compound" B: suggested from the library, his answer wins, and it is kept with the list's version. */}
+                <ChipRow items={JOINTS} label={(j) => JOINT_LABEL[j]} value={c.joint} ariaPrefix="Movement size" hue="cyan"
+                  onPick={(j) => (j ? set({ joint: j, jointVersion: COMPOUND_VERSION }) : (clear("joint"), clear("jointVersion")))} />
               </div></div>
 
               <div className="pad-x"><div className="card xs-group">

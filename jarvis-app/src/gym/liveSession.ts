@@ -52,6 +52,10 @@ export interface LiveSession {
    *  Per-exercise so the catch-up banner can trim one curl set without
    *  dragging a day-wide toggle along. */
   trims?: Record<string, number>;
+  /** A PROPOSED LIGHTER WORKOUT, ANSWERED (System Pick "block" B, 18 December
+   *  2026: "Coach confirms"). Keyed by exerciseId, or "week" when last week's
+   *  own picture asked for it and one answer holds for every lift today. */
+  lighter?: Record<string, "yes" | "no">;
   /** D3-C in session: which warm-up / cool-down block ids are checked off,
    *  and whether the whole block was skipped as a unit. Session state, not
    *  workout data -- the receipt's minutes already carry the truth. */
