@@ -26,7 +26,7 @@
 /* The two conversations (shell/FrontSwitch.tsx): pinned with the bar, on the same solid ground. */
 .front-switch { flex: none; z-index: 40; padding: 0 var(--screen-x) var(--s-2); background: var(--bg); }
 .front-switch .seg { min-height: 44px; font-size: var(--t-sub); }
-.front-count { min-width: 20px; margin-left: var(--s-2); padding: 0 6px; border-radius: var(--r-pill); background: var(--tx-1); color: var(--bg); font-size: var(--t-caption); font-weight: var(--w-bold); line-height: 20px; }
+.front-count { min-width: 20px; margin-left: var(--s-2); padding: 0 var(--s-1h); border-radius: var(--r-pill); background: var(--tx-1); color: var(--bg); font-size: var(--t-caption); font-weight: var(--w-bold); line-height: 20px; }
 .hub-room-front .hub-room-who { padding: var(--s-2) var(--screen-x) 0; }
 .hub-room .empty-state > .btn { margin-top: var(--s-4); }
 
