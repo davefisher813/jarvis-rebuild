@@ -3143,6 +3143,8 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
    paid both: measured at a 59px inset, the large title sat 162px down instead of 103 (the bar's own height), on
    every chassis page alike. The bar is the one that clears the clock; the screen under it adds nothing. */
 .screen:has(> .pagebar) { padding-top: 0; }
+/* The same for a screen that opens on the plain bar (an open note): the bar pays the clock's inset itself, so the screen paying it too left it twice. */
+.screen:has(> .nav-bar:first-child) { padding-top: 0; }
 .pagebar-row { height: 44px; display: flex; align-items: center; justify-content: space-between;
   padding: 0 var(--s-3); position: relative; }
 .pagebar-row > * { pointer-events: auto; }
