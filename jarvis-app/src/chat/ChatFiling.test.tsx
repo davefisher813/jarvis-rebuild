@@ -289,7 +289,7 @@ describe("chat Log It: save, cancel, undo", () => {
     fireEvent.change(box(), { target: { value: "edited but not saved yet" } });
     vi.spyOn(brainRef!, "file").mockRejectedValueOnce(new Error("offline"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ message: WRITE_FAILED_MESSAGE }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ error: true, message: WRITE_FAILED_MESSAGE }));
     expect(box().value).toBe("edited but not saved yet");
     expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
     expect(await filed()).toHaveLength(0);

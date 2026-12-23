@@ -22,6 +22,7 @@ import type { DecisionSourceKind } from "./types";
 const SOURCE_ROUTE: Partial<Record<DecisionSourceKind, string>> = { note: "note", email: "email" };
 import { todayISO } from "../schedule/calendar";
 import { dayTone } from "../messages/factsLine";
+import PendingMark from "../shared/PendingMark";
 import EntityStar from "../shared/EntityStar";
 import { titleCase } from "../shared/casing";
 import RowActionSheet from "../shared/RowActionSheet";
@@ -688,6 +689,7 @@ function ListScreen({ live, loading, loadFailed, onRetryLoad, projCat, onBack, o
                   {homes}
                 </div>
               </div>
+              <PendingMark id={r.id} what={r.data.decision} />
               <Chev />
             </div>
             </SwipeDelete>

@@ -543,7 +543,7 @@ function Transactions({ data, month, receipts, bills, onSaved }: {
       {(shown.length > 0 || data.txs.length > 0) && <div className="pad-x"><div className="card list-card-ruled">
         {shown.map((t) => (
           // A payment's tap is its sheet (every action); the swipe and the menu are Delete, with the way back.
-          <MoneyRow key={t.id} name={titleCase(t.data.merchant)} onDelete={() => askRemove(t)}
+          <MoneyRow key={t.id} id={t.id} name={titleCase(t.data.merchant)} onDelete={() => askRemove(t)}
             menu={[{ label: "Edit", onPick: () => setEditing({ kind: "edit", tx: t }) }, { label: "Delete", destructive: true, onPick: () => askRemove(t) }]}
             onOpen={() => setEditing({ kind: "edit", tx: t })}>
             <i className="mt-dot" style={{ "--cat": categoryColor(t.data.category) } as React.CSSProperties} />
@@ -1050,7 +1050,7 @@ function Subscriptions({ data, onSaved }: { data: TrackerData; onSaved: () => Pr
           const act = () => void flip(s);
           return (
             // The tap is the sheet; the swipe's verb is Cancel (Restart once it is cancelled) and Delete follows it.
-            <MoneyRow key={s.id} name={titleCase(s.data.merchantName)}
+            <MoneyRow key={s.id} id={s.id} name={titleCase(s.data.merchantName)}
               verb={{ label: stop ? "Cancel" : "Restart", icon: stop ? <Clock className="ic" /> : <RotateCcw className="ic" />, run: act }}
               onDelete={() => askOne(s)}
               menu={[

@@ -90,7 +90,7 @@ describe("ProfilePage Template picker (S3-Q20)", () => {
     vi.spyOn(ProfileService.prototype, "save").mockRejectedValue(new Error("network"));
     fireEvent.change(screen.getByPlaceholderText("Your Name"), { target: { value: "Dave" } });
     fireEvent.click(screen.getByText("Save"));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ message: WRITE_FAILED_MESSAGE }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ error: true, message: WRITE_FAILED_MESSAGE }));
     expect(screen.getByText("Save")).toBeInTheDocument();
     expect(screen.queryByText("Saved")).not.toBeInTheDocument();
   });

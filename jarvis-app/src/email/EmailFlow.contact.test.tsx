@@ -182,7 +182,8 @@ describe("the circle on a home row", () => {
     await waitFor(() => expect(rowEls().length).toBe(4));
     const names = rowEls().map((e) => e.querySelector("button.mav")?.getAttribute("aria-label"));
     expect(names).toEqual(["Contact Details for Maya C.", "Contact Details for Alex Morgan", "Contact Details for Maya C.", "Contact Details for Dave Fisher"]);
-    for (const e of rowEls()) expect(e.querySelectorAll("button")).toHaveLength(1);
+    // M024, fine:34 "Optional shortcuts with visible menu" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins): the row menu button is the second.
+    for (const e of rowEls()) expect(e.querySelectorAll("button:not(.row-menu-btn)")).toHaveLength(1);
   });
 
   it("Select mode keeps the circle a plain mark, and a tap is the row's selection", async () => {

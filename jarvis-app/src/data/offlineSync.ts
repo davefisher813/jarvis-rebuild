@@ -1,5 +1,6 @@
 import type { Store } from "@core";
 import { showToast } from "../shared/toast";
+import { KEPT_EVENT } from "./keptVersions";
 
 // S3-Q14 (2026-09-04): "There is no online or offline listener for user data
 // anywhere." The one that existed (events/index.ts) flushes the analytics
@@ -85,6 +86,8 @@ export function wireOfflineSync(store: Store, alsoFlush?: () => void): () => voi
   // nothing is offered to undo, because the newer edit is the one he made
   // last and meant.
   store.onKeptNewer((n) => {
+    // Something was kept to compare: that message replaces the receipt (M048, fine:56; data/KeptVersions.tsx).
+    if (!window.dispatchEvent(new CustomEvent(KEPT_EVENT, { cancelable: true }))) return;
     showToast({
       message: n === 1
         ? "Kept the newer edit · Your held change was older"

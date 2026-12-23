@@ -188,14 +188,15 @@ describe("the grouped home (spec 3.1, 3.2)", () => {
     const ui = mount(r);
     await waitFor(() => expect(rowEls().length).toBe(5));
     fireEvent.click(screen.getByRole("tab", { name: "All by Date" }));
-    expect(heads().map((h) => h[0])).toEqual(["Today", "Yesterday"]);
+    // fine:36 "Today or yesterday with date" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins).
+    expect(heads().map((h) => h[0])).toEqual([expect.stringMatching(/^Today, [A-Z][a-z]{2} \d{1,2}$/), expect.stringMatching(/^Yesterday, [A-Z][a-z]{2} \d{1,2}$/)]);
     expect(new Set(subjects())).toEqual(new Set(["c1", "s1", "l1", "l2", "o1"]));
     expect(loadView(USER)).toBe("date");
     ui.unmount();
     mount(rig());
     await waitFor(() => expect(rowEls().length).toBe(5));
     expect(screen.getByRole("tab", { name: "All by Date" })).toHaveAttribute("aria-selected", "true");
-    expect(heads().map((h) => h[0])).toEqual(["Today", "Yesterday"]);
+    expect(heads().map((h) => h[0])).toEqual([expect.stringMatching(/^Today, [A-Z][a-z]{2} \d{1,2}$/), expect.stringMatching(/^Yesterday, [A-Z][a-z]{2} \d{1,2}$/)]);
   });
 
   it("the account picker shows one mailbox's rows and clears back to all", async () => {

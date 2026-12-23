@@ -219,7 +219,8 @@ describe("never in All by Date, and any use of the arrangement control settles i
     expect(intro()).not.toBeNull();
     fireEvent.click(tab(VIEW_DATE));
     expect(intro()).toBeNull();
-    expect(heads()).toEqual(["Today", "Yesterday"]);
+    // fine:36 "Today or yesterday with date" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins).
+    expect(heads()).toEqual([expect.stringMatching(/^Today, [A-Z][a-z]{2} \d{1,2}$/), expect.stringMatching(/^Yesterday, [A-Z][a-z]{2} \d{1,2}$/)]);
     expect(localStorage.getItem(KEY)).toBe("1");
     expect(loadView(USER)).toBe("date");
     fireEvent.click(tab(VIEW_GROUPED));

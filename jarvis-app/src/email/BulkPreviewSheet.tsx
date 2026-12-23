@@ -19,7 +19,7 @@ export const BULK_PREVIEW_WORDS = {
   none: "None Asks for a Reply, Is Starred or Is From a VIP",
   archiveNote: "Archived Mail Stays in Gmail",
   trashNote: "Trash Keeps Mail for 30 Days",
-  reply: "Needs Reply", starred: "Starred", vip: "VIP",
+  choice: "Your Choice", reply: "Needs Reply", starred: "Starred", vip: "VIP",
 } as const;
 
 export interface BulkException { row: InboxRow; why: string[] }
@@ -62,7 +62,7 @@ export default function BulkPreviewSheet({ verb, picked, exceptions, onConfirm, 
                 meta={<EmailFacts facts={[...e.why.map((w) => ({ text: w, tone: "warn" as const })), { text: senderOf(e.row) }]} />} />
             ))}
           </Group>
-          <Group>
+          <Group label={BULK_PREVIEW_WORDS.choice}>
             <SwitchRow tone="teal" glyph={<Mail className="ic" />} label={BULK_PREVIEW_WORDS.keep} on={keep} onToggle={() => setKeep((k) => !k)} ariaLabel={BULK_PREVIEW_WORDS.keep} />
           </Group>
         </>

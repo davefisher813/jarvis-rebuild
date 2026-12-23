@@ -754,7 +754,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     const open = () => setDetailId(bill.id);
     const title = titleCase(d.vendor);
     return (
-      <MoneyRow key={bill.id} name={title}
+      <MoneyRow key={bill.id} id={bill.id} name={title}
         verb={canPay ? payVerb(pay) : null}
         complete={canPay ? { label: "Paid", run: pay } : null}
         onDelete={() => askLedgerBill(bill)}
@@ -818,7 +818,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     const open = () => setSheet({ kind: "edit", id: a.id });
     const title = titleCase(a.data.name);
     return (
-      <MoneyRow key={a.id} name={title} onDelete={() => askAccount(a.id, a.data)}
+      <MoneyRow key={a.id} id={a.id} name={title} onDelete={() => askAccount(a.id, a.data)}
         menu={[{ label: "Edit", onPick: open }, { label: "Delete", destructive: true, onPick: () => askAccount(a.id, a.data) }]}
         onOpen={open}>
         <RowMark kind="money" /><div className="task-title">

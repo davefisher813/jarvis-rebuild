@@ -57,7 +57,8 @@ describe("the hub in words", () => {
   it("groups the room by day, oldest first", () => {
     const m = (id: string, when: string): RoomMessage => ({ id, from: "Dave", from_kind: "user", from_connection: null, to: "everyone", to_connection: null, to_name: null, work_item_id: null, body: id, at: when });
     const days = byDay([m("b", at(10)), m("a", at(9, 0, -1)), m("c", at(11))], now);
-    expect(days.map((d) => d.day)).toEqual(["Yesterday", "Today"]);
+    // fine:36 "Today or yesterday with date" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins).
+    expect(days.map((d) => d.day)).toEqual([expect.stringMatching(/^Yesterday, [A-Z][a-z]{2} \d{1,2}$/), expect.stringMatching(/^Today, [A-Z][a-z]{2} \d{1,2}$/)]);
     expect(days[1]!.msgs.map((x) => x.id)).toEqual(["b", "c"]);
   });
   it("never offers Free on an ask to change his records", () => {
@@ -126,7 +127,8 @@ describe("the Room", () => {
     expect(screen.getByText("Morning, all of you").closest(".chat-bubble")!.className).toContain("chat-user");
     expect(screen.getByText("The agenda page is ready for your eyes").closest(".chat-bubble")!.className).toContain("chat-jarvis");
     expect(screen.getByText("Astra to You")).toBeInTheDocument();
-    expect(document.querySelector(".day-divide")!.textContent).toBe("Today");
+    // fine:36 "Today or yesterday with date" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins).
+    expect(document.querySelector(".day-divide")!.textContent).toMatch(/^Today, /);
   });
 
   it("sends to everyone by default, and to one assistant once he picks it", async () => {

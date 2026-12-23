@@ -29,6 +29,7 @@ import { supabase } from "../auth/supabaseClient";
 import { makeStore } from "./store";
 import type { Store } from "@core";
 import { wireOfflineSync } from "./offlineSync";
+import KeptVersions from "./KeptVersions";
 import { wireResumeRefresh } from "./resumeRefresh";
 import { wireRealtime } from "./realtimeSync";
 import { SettingsService } from "./SettingsService";
@@ -191,6 +192,7 @@ export function NotesProvider({
                       <BrainMemoryContext.Provider value={brainMemory}>
                       <StrandsContext.Provider value={strands}><SealContext.Provider value={seal}>
                       <FilesContext.Provider value={files}><FileStoreContext.Provider value={fileStore}>{children}</FileStoreContext.Provider></FilesContext.Provider>
+                      <KeptVersions store={store} userId={userId} />
                       </SealContext.Provider></StrandsContext.Provider>
                       </BrainMemoryContext.Provider>
                       </DecisionContext.Provider>

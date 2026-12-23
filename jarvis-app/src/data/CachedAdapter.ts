@@ -21,7 +21,8 @@ import { ALL_ENTITY_TYPES } from "../backup/entityRegistry";
 export type FreshListener = (entityType: string) => void;
 
 export class CachedAdapter implements DataAdapter {
-  constructor(private inner: DataAdapter, private onFresh?: FreshListener) {}
+  constructor(private inner: DataAdapter, private onFresh?: FreshListener,
+    private keep?: (ownerId: string, id: string, mine: ItemData, saved: ItemData, at: number) => boolean) {}
 
   // THE REFRESH THAT ARRIVED LATE (Dave 2026-08-30: "things aren't clearing.
   // There's bugs with tasks and reminders. They eventually did but it took a
@@ -98,6 +99,20 @@ export class CachedAdapter implements DataAdapter {
     const ok = await this.inner.apply(ownerId, id, patch, serverTime, clientAt);
     if (ok) { this.writes++; this.patchCaches(ownerId, id, patch); }
     return ok;
+  }
+
+  // THE AGE OF A HELD EDIT NEVER REACHED THE SERVER (found building M048, 22 December 2026). The Store asks its adapter for this method and
+  // replays the old way without it, and this wrapper, the one production uses, did not have it: an edit made at 9 AM and replayed at 5 PM
+  // replaced a noon edit from another device. A refused edit is kept to compare (data/keptVersions.ts). One the record already says is not a
+  // conflict, it is a replay whose first answer was lost, so it is answered "missing": nothing to say and nothing written.
+  async applyIfOlder(ownerId: string, id: string, patch: ItemData, clientAt: number): Promise<"applied" | "stale" | "missing"> {
+    if (!this.inner.applyIfOlder) return (await this.apply(ownerId, id, patch, undefined, clientAt)) ? "applied" : "missing";
+    this.writes++;
+    const outcome = await this.inner.applyIfOlder(ownerId, id, patch, clientAt);
+    if (outcome === "applied") { this.writes++; this.patchCaches(ownerId, id, patch); }
+    if (outcome !== "stale" || !this.keep) return outcome;
+    const now = await this.inner.read(ownerId, id);
+    return now && this.keep(ownerId, id, patch, now.data, clientAt) ? "stale" : "missing";
   }
 
   async del(ownerId: string, id: string, clientAt?: number): Promise<void> {

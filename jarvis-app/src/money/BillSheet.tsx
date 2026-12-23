@@ -1,3 +1,4 @@
+import { LineGlyph } from "../shared/lineIcons";
 import { useState } from "react";
 import { draftStore } from "../shared/draftStore";
 import type { Recurrence, BillInfo } from "../notes/types";
@@ -154,7 +155,7 @@ export default function BillSheet({ mode, initial, paidOn, ledger = false, onSav
         <Group className="xs-actions">
           <Row onClick={onMarkPaid} chev label="Mark Paid" />
           {/* The bank's page, one tap past the bill's details (M073, fine:89). */}
-          {!ledger && initial?.bill.payUrl && <a className="row xs-row bill-pay" href={payHref(initial.bill.payUrl)} target="_blank" rel="noopener noreferrer">Open Pay Link</a>}
+          {!ledger && initial?.bill.payUrl && <a className="row xs-row bill-pay" href={payHref(initial.bill.payUrl)} target="_blank" rel="noopener noreferrer"><LineGlyph name="link" />Open Pay Link</a>}
         </Group>
       )}
       {mode === "edit" && onDelete && (

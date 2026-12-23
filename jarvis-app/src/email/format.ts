@@ -3,7 +3,7 @@
 // is here is what only mail needs: the sender's name, the row's time, the
 // day groups, a byte count, and the one freshness line under the title.
 
-import { dayLabel, timeOf } from "../hub/format";
+import { dayHead, dayLabel, timeOf } from "../hub/format";
 import { shortDate } from "../shared/dateFormat";
 import { CATCHING_UP, CHECKED, NOT_SYNCED } from "./copy";
 import type { EmailAccount, InboxRow } from "./emailClient";
@@ -37,7 +37,7 @@ export interface DayGroup { label: string; rows: InboxRow[] }
 export function dayGroups(rows: readonly InboxRow[], now: Date = new Date()): DayGroup[] {
   const out: DayGroup[] = [];
   for (const r of rows) {
-    const label = dayWord(r.internal_date, now) || "Undated";
+    const label = dayHead(dayWord(r.internal_date, now), r.internal_date) || "Undated";
     const last = out[out.length - 1];
     if (last && last.label === label) last.rows.push(r);
     else out.push({ label, rows: [r] });

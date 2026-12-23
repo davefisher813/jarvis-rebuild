@@ -128,7 +128,8 @@ describe("M1: the inbox", () => {
     const r = rig();
     mount(r);
     await waitFor(() => expect(subjects()).toEqual(["m3", "m2", "m1", "m0"]));
-    expect([...document.querySelectorAll(".sh2 .t")].map((e) => e.textContent)).toEqual(["Today", "Yesterday", expect.not.stringMatching(/Today|Yesterday/)]);
+    // fine:36 "Today or yesterday with date" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins).
+    expect([...document.querySelectorAll(".sh2 .t")].map((e) => e.textContent)).toEqual([expect.stringMatching(/^Today, [A-Z][a-z]{2} \d{1,2}$/), expect.stringMatching(/^Yesterday, [A-Z][a-z]{2} \d{1,2}$/), expect.not.stringMatching(/Today|Yesterday/)]);
     expect(document.querySelectorAll(".macct").length).toBe(4);
     expect(document.querySelector(".mfrom.strong")).toHaveTextContent("Con Edison");
     // One sync per live account, caused by the open, and the one page after.

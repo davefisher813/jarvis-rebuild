@@ -261,7 +261,7 @@ export default function ReceiptsSection() {
               const openIt = () => setSheet({ kind: "detail", id: r.id });
               return (
                 // A receipt's tap is its sheet (every action); the swipe and the menu are Delete, with its Undo.
-                <MoneyRow key={r.id} name={titleCase(r.data.vendor)} className="file-row"
+                <MoneyRow key={r.id} id={r.id} name={titleCase(r.data.vendor)} className="file-row"
                   onDelete={() => askRecord(r)}
                   menu={[{ label: "Open", onPick: openIt }, { label: "Delete", destructive: true, onPick: () => askRecord(r) }]}
                   onOpen={openIt}>
@@ -304,7 +304,7 @@ export default function ReceiptsSection() {
               const canRead = ai.available && image;
               const read = () => void readLegacy(r);
               return (
-                <MoneyRow key={r.id} name={r.data.name} className="file-row"
+                <MoneyRow key={r.id} id={r.id} name={r.data.name} className="file-row"
                   verb={canRead ? { label: reading === r.id ? "Reading" : "Read It", icon: <Sparkles className="ic" />, run: read } : null}
                   onDelete={() => askLegacy(r)} deleteLabel="Remove"
                   menu={[

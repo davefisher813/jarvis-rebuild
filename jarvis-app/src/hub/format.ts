@@ -9,7 +9,7 @@
 // device locale, which is 24-hour in half the world; the clock law says
 // 12-hour with AM/PM, so it is pinned.
 
-import { shortDate } from "../shared/dateFormat";
+import { shortDate, shortDateFromMs } from "../shared/dateFormat";
 import { titleCase } from "../shared/casing";
 import type { HubOverview } from "./hubClient";
 import { clock12 } from "../shared/clock";
@@ -28,6 +28,12 @@ export function dayLabel(iso: string, now: Date = new Date()): string {
   const y = new Date(now); y.setDate(now.getDate() - 1);
   if (sameDay(d, y)) return "Yesterday";
   return shortDate(iso.slice(0, 10));
+}
+
+/** The head over a day's rows: "Today, Dec 23" and "Yesterday, Dec 22" (fine:36 "Today or yesterday with date"; Dave, 22 December 2026). Any
+ *  other day's label is its date already. The date is his own zone's, like the word. */
+export function dayHead(label: string, iso: string): string {
+  return label === "Today" || label === "Yesterday" || label === "Tomorrow" ? `${label}, ${shortDateFromMs(new Date(iso).getTime())}` : label;
 }
 
 /** "Today · 9:12 AM". Still read by email/ (AccountsScreen draws it inside a .fact, which bakes a dot into a facts line, R6): those call sites should use whenFacts. Not changed here because email/format.test.ts pins this exact string. */

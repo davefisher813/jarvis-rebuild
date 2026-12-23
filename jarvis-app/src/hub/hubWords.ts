@@ -3,6 +3,7 @@
 
 import type { AgentWaiting, HubAction, HubAgent, HubTier, Rhythm, RoomMessage } from "./hubClient";
 import { clock12 } from "../shared/clock";
+import { dayHead } from "./format";
 
 export const ROOM_WORDS = {
   title: "The Room",
@@ -111,7 +112,7 @@ export function toWords(m: Pick<RoomMessage, "to" | "to_name">): string | null {
 export function byDay(msgs: readonly RoomMessage[], now: Date = new Date()): Array<{ day: string; msgs: RoomMessage[] }> {
   const out: Array<{ day: string; msgs: RoomMessage[] }> = [];
   for (const m of [...msgs].sort((a, b) => a.at.localeCompare(b.at))) {
-    const day = momentFacts(m.at, now)[0] ?? "";
+    const day = dayHead(momentFacts(m.at, now)[0] ?? "", m.at);
     const last = out[out.length - 1];
     if (last && last.day === day) last.msgs.push(m); else out.push({ day, msgs: [m] });
   }

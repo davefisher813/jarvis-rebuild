@@ -226,7 +226,7 @@ describe("QuickCapture fact category chips (S4-Q22)", () => {
     expect(screen.getByRole("radio", { name: "Task" })).toHaveAttribute("aria-checked", "true");
 
     fireEvent.click(screen.getByRole("radio", { name: "Fact" }));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ message: "The Brain Is Full · Prune It in What HAiGEN Knows" }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ error: false, message: "The Brain Is Full · Prune It in What HAiGEN Knows" }));
 
     expect(screen.getByRole("radio", { name: "Task" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "Fact" })).toHaveAttribute("aria-checked", "false");

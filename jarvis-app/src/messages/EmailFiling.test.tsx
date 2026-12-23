@@ -174,7 +174,7 @@ describe("email File It", () => {
     fireEvent.change(box(), { target: { value: "my edit" } });
     vi.spyOn(brainRef!, "file").mockRejectedValueOnce(new Error("offline"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ message: WRITE_FAILED_MESSAGE }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ error: true, message: WRITE_FAILED_MESSAGE }));
     expect(box().value).toBe("my edit");
     const save = screen.getByRole("button", { name: "Save" });
     fireEvent.click(save);

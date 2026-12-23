@@ -20,6 +20,7 @@ import { catColor, catName } from "../../shared/categories";
 import type { SheetCategory, SheetProject } from "./TaskSheet";
 import { useSwipe } from "../../shared/useSwipe";
 import type { RowAction } from "../../shared/RowActionSheet";
+import PendingMark from "../../shared/PendingMark";
 import RowCtxAction from "../../shared/RowCtxAction";
 import { taskVerb, isStartVerb, type TaskVerb } from "../rowVerb";
 import Provenance from "../../shared/ProvenanceLine";
@@ -652,6 +653,7 @@ export function TaskRow({
             the chip above says). Done is the check on the left, so it is never
             surfaced as words. The count of a task underway left this slot for
             the title line (Dave 2026-10-09, item 16). */}
+        {!selecting && <PendingMark id={item.id} what={title} />}
         {selecting ? null : (
           <>
             <RowCtxAction when={!!verb && verb !== "Done" && !shownDone && dist?.kind === "late"} label={verb ?? ""} ariaLabel={verb + " " + title} onAct={runVerb} />

@@ -1,6 +1,8 @@
 import { KindGlyph } from "../../shared/anatomy";
 import { useRef, useState } from "react";
 import EntityStar, { useRemember } from "../../shared/EntityStar";
+import PendingMark from "../../shared/PendingMark";
+import RowMenuButton from "../../shared/RowMenuButton";
 import { useRowMenu } from "../../shared/useRowMenu";
 import type { RowAction } from "../../shared/RowActionSheet";
 import type { Person } from "../types";
@@ -73,7 +75,8 @@ function PersonRow({ p, onOpen }: { p: Person; onOpen: (id: string) => void }) {
               : null}</div>
         </div>
         <EntityStar entityType="person" entityId={p.id} title={p.data.name} quiet />
-        {CHEV}
+        <PendingMark id={p.id} what={p.data.name} />
+        {remember ? <RowMenuButton what={p.data.name} onMenu={rowMenu.open} /> : CHEV}
       </div>
       {sheet}
     </>

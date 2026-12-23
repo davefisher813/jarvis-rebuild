@@ -16,6 +16,7 @@
 
 import { memo } from "react";
 import { Check, ChevronRight, Paperclip } from "../shared/icons";
+import RowMenuButton from "../shared/RowMenuButton";
 import MailSwipe from "../messages/MailSwipe";
 import "../styles/mail-rows.css";
 import { own, rowDoor } from "../shared/rowDoor";
@@ -67,7 +68,8 @@ function MailRowBody({ row, accountLabel, now, onOpen, selecting = false, picked
   const label = `${name} · ${subject}${unread ? " · Unread" : ""}${sameContent ? " · " + SAME_CONTENT : ""}`;
   const hue = faceSlot(row.from_address || name);
   const initials = initialsOf(row);
-  const rowEl = (
+  // A row that swipes says so with one visible button to the same actions, where its chevron was (M024, fine:34; Dave, 22 December 2026).
+  const draw = (menu?: () => void) => (
     <div className={"row mrow erow" + (picked ? " picked" : "")} {...rowDoor(tap)} aria-label={label}
       {...(selecting ? { "aria-pressed": picked } : {})}>
       {selecting && <span className={"sel-box" + (picked ? " on" : "")} aria-hidden="true">{picked && <Check className="ic" />}</span>}
@@ -105,11 +107,11 @@ function MailRowBody({ row, accountLabel, now, onOpen, selecting = false, picked
           </div>
         )}
       </div>
-      {!selecting && <ChevronRight className="mchev" aria-hidden="true" />}
+      {menu ? <RowMenuButton what={name} onMenu={menu} /> : !selecting && <ChevronRight className="mchev" aria-hidden="true" />}
     </div>
   );
-  if (selecting || !onArchive || !onTrash) return rowEl;
-  return <MailSwipe label={name} onArchive={() => onArchive(row)} onDelete={() => onTrash(row)}>{rowEl}</MailSwipe>;
+  if (selecting || !onArchive || !onTrash) return draw();
+  return <MailSwipe label={name} onArchive={() => onArchive(row)} onDelete={() => onTrash(row)}>{(menu) => draw(menu)}</MailSwipe>;
 }
 
 // A LONG LIST DOES NOT REDRAW EVERY ROW (slice 09; IMPLEMENTATION-SPEC.md 17:
