@@ -25,6 +25,7 @@ import { NavOriginProvider, originPlace, type NavOrigin } from "./navOrigin";
 import ReturnPill from "./ReturnPill";
 import TopBar from "./TopBar";
 import { useWide } from "./useWide";
+import { answerSearchAll } from "../shared/searchAll";
 import { useAboutAsks } from "../chat/aboutRecord";
 import Sidebar, { type SideDoors } from "./Sidebar";
 import { useWaiting } from "./useWaiting";
@@ -655,6 +656,9 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const asksSeen = useRef(asks);
   useEffect(() => { if (asksSeen.current !== asks) { asksSeen.current = asks; jump(() => { setThread(null); setActive("chat"); }); } });
   const wide = useWide();
+  const askRef = useRef(askTalkBar);
+  askRef.current = askTalkBar;
+  useEffect(() => answerSearchAll((w) => askRef.current("Search for " + w)), []);
   const sessionOpen = useSessionOpen();
   // A NEW SCREEN STARTS AT ITS TOP (2026-09-21, measured on a real render).
   //

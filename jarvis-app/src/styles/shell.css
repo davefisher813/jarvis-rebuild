@@ -59,7 +59,6 @@
 .quietHome.day-message .day-guide > .ruled { margin-inline: calc(-1 * var(--screen-x)); }
 
 .day-first { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.day-brief { padding-bottom: var(--s-2); }
 
 .quietHome.day-message { background: none; }
 .quietHome.day-message .aispeek { border-top: 0; }

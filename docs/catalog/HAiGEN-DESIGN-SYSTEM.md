@@ -1,6 +1,8 @@
 # HAiGEN design system, proposed for Dave's sign-off (21 December 2026)
 
-**Status: PARTLY SIGNED (Dave, 20 December 2026, read from his sign-off page and relayed by Alfred).** Signed and final: F1 A, F2 A,
+**In the build since 22 December 2026: F1 to F6 (F3 as F3 AB, his "Can we combine a/b?"), D3, D4 and D5, on Dave's ruling that all of his picks go in. F7 and D6 to D12 stay open.**
+
+**Status before that: PARTLY SIGNED (Dave, 20 December 2026, read from his sign-off page and relayed by Alfred).** Signed and final: F1 A, F2 A,
 F4 A, F5 A (with his note: the card carries the way to the full page), and F6 as he ruled it in his own words. Open: F3 (a combined A and B
 is rendered for him), F7, and D6 to D12 (D3 A, D4 A and D5 B were signed in the app on 22 December 2026). Kit enforcement is built on the signed parts only. See "Dave's answers" in section 8.
 

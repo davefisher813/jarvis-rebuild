@@ -60,4 +60,4 @@ at once, IN); the other four are not written down anywhere this seat can read.
 
 ## Later rulings that govern over a pick (nothing to build)
 M001 and the tone pairs (the four palettes), M006 (22), M011 (hairline), M012 on pages (D3), visual:6, kit a (D3), fine:24 and menu A (the sidebar),
-fine:26 on lines (flat, 17 Dec, and D5), fine:43 (20 Dec), G1 (the approval ruling), T2 (the conversation is the screen), M035's centred place (Revision 4's bar).
+depth A's tone under The Briefing (D5 B, 22 Dec, and his live check that evening: no box), fine:26 on lines (flat, 17 Dec, and D5), fine:43 (20 Dec), G1 (the approval ruling), T2 (the conversation is the screen), M035's centred place (Revision 4's bar).

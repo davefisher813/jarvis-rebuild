@@ -1,3 +1,6 @@
+import { CoreGlyph } from "../core/CorePage";
+import { lineMark } from "./lineIcons";
+import { searchAll } from "./searchAll";
 import { useRef, type ReactNode } from "react";
 import { Plus, Search, SlidersHorizontal, X } from "./icons";
 import HeadMenu from "./HeadMenu";
@@ -172,6 +175,7 @@ export default function LifeHeader({
             red block on the screen. */}
         <HeadAdd label={addLabel} onClick={onAdd} />
       </div>
+      {query.trim() && <button type="button" className="hdr-all" onClick={() => searchAll(query)}><CoreGlyph mark={lineMark("search")} /><span className="hdr-all-words">Search Everything for “{query.trim()}”</span></button>}
       {/* ONE LINE ACROSS (Dave 2026-09-18, on a header wearing two rows:
           "All of these chips that are on the second row should be on the
           first row... It should be one line across on every single page. If

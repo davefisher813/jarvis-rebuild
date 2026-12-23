@@ -143,7 +143,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
         <div className="secthead"><h2>Your Day</h2><button className="quietbtn" onClick={doors.full}>See full day</button></div>
         <div className="ruled">{guide}</div>
       </section>,
-    brief: <section className="sect day-brief"><h2>The Briefing</h2>
+    brief: <section className="sect"><h2>The Briefing</h2>
       {pins.map((p) => <button key={p.id} className="hg-line" onClick={() => note?.(p.id)}><KindGlyph kind="note" /><span className="hg-line-words">{p.title}<span className="detail">Pinned</span></span></button>)}
       {next ? <button className="hg-line" onClick={() => event(upcoming[0]!.id)}><KindGlyph kind="event" /><span className="hg-line-words">{next.title}<span className="detail"><span className="core-fact">Coming Up at {clock(next.start)}</span>{leave && <span className="core-fact">Leave by {clock(leave)}</span>}</span></span></button>
         : <div className="hg-line"><KindGlyph kind="event" /><span className="hg-line-words">No More Events Today</span></div>}

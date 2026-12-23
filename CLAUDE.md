@@ -3,6 +3,25 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## The form: the conversation is the app (Dave, 2026-12-22, through Alfred). It governs over everything below that says otherwise
+
+"ALL of his picks go into the build ... Where a pick and the current app disagree, the pick wins." And: "conversation first, one screen. The app opens on one
+huge chat screen. That screen is the app. Everything else, every page and list and setting, lives in the pop-out sidebar and opens from there. No digging. The
+small talk bar at the bottom of the old pages is not his design and it goes. Everything that exists in the app today stays, but it moves into the sidebar."
+
+- The root is `chat`. The day is the main conversation's first message (`today/QuietHome.tsx` inside `ChatFlow`'s `day`), the TV guide inside it unchanged. A
+  place opens full screen over it with "‹ Conversation" at the top left (`shell/TopBar.tsx`, `ReturnPill`). There is one box, the conversation's, in
+  `#chat-dock-host`. `VoiceBar`, `HomeTalk` and the Home pill are gone, stylesheet and all. The sidebar (`shell/Sidebar.tsx`) is the one map: a new page
+  gets a line there or it cannot be reached. A tap in it is a root move (origin cleared).
+- Separate chats (F6) are messages with a `chat` id (`ChatService.in(id)`); the main conversation holds the ones without. Deleting a chat keeps a bare receipt of
+  what was done (`receipt: true`, no words, no Undo material).
+- "Ask HAiGEN About This" names a record above the box (`chat/aboutRecord.ts`). It says what "it" means and grants nothing.
+- Wide screens: the sidebar stands beside the page at 768, its places become a rail at 1024 (`shell/useWide.ts`, `styles/shell.css`).
+- New numbers from the picks: tap 48 (`--tap-min`), section gap 20, sheets 90% and 160 ms, icons 22, page titles 30 bold, buttons 16 radius, a second button is
+  words only. A kind's icon wears its family (`cat-fg-fam-*`: time, training, people, work, money, shared).
+- Where a LATER signed word and an older pick disagree, the later one stands: The Briefing has no tone under it (D5 B over depth A), F1 to F6 over menu A.
+- Pick by pick, what is in and what cannot be finished from the app: `docs/catalog/PICK-LEDGER.md`. F7 and D6 to D12 are still not his; do not settle them.
+
 ## The remodel (Dave, 2026-12-18; Alfred's audit, 2026-12-19)
 
 "It's like there's a new app and the old app in one." Every page has a call (STAYS, REBUILT, FOLDS IN) from Alfred's audit, which is
@@ -105,7 +124,7 @@ signs it: `docs/catalog/HAiGEN-DESIGN-SYSTEM.md` (every page placed, seventeen d
 registry, no planted case. SIGNED 2026-12-20 (his page, relayed 2026-12-21): F1 A (the day as HAiGEN's first message), F2 A (HAiGEN writes on the
 page, his words in a bubble), F4 A (a place opens full screen over the conversation), F5 A (an answer card, and his note: the card carries the way to
 the full page), F6 in his words "Can it be like muse? A main chat but can create separate ones if necessary?" (one main conversation carries the day,
-separate chats when he wants one). Enforcement is built on those only. F3 is open (his "Can we combine a/b?", rendered as F3 AB), F7 and D3 to D12
+separate chats when he wants one). F3 is built as F3 AB, his "Can we combine a/b?", on his 22 December ruling. F7 and D6 to D12
 are open: do not settle them. The form is Dave's (20 Dec, in substance via Alfred): "like a traditional AI app, Claude or ChatGPT, and a life organizer at
 the same time", one main screen (the conversation), a sidebar holding the rest, every place a guest. After he signs, that order (kit parts only, sweep, exceptions registry, planted case) is built on his picks
 and nothing else.

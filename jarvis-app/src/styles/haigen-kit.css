@@ -257,6 +257,8 @@ html[data-palette="glacier"][data-theme="dark"] {
 html[data-theme][data-palette] .btn-secondary, html[data-theme][data-palette] .sheet-scrim > .card .btn-secondary { background: none; border: 0; box-shadow: none; color: var(--hg-ink); }
 html[data-theme][data-palette] .btn-secondary.btn-danger-text { color: var(--sys-red-on-sheet); }
 html[data-theme][data-palette] .btn-secondary:active { background: var(--hg-quiet); }
+/* M010, Button shape, "Soft 16": the page's one filled action, flat like every other. */
+html[data-theme][data-palette] .plan-cta-block:not(.plan-cta-ghost) { border-radius: var(--r-card); background: var(--hg-action); box-shadow: none; }
 /* M023, Section actions, "Compact capsule": 34 tall as drawn, 48 to the finger (fine:18). */
 html[data-theme][data-palette] :is(.core-secthead > .core-door, .quietHome .secthead > .quietbtn, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all) {
   position: relative; isolation: isolate; flex: none; min-height: var(--tap-min); padding: 0 var(--s-3); color: var(--hg-ink); font-size: 13px; text-decoration: none; }
@@ -269,9 +271,7 @@ html[data-theme][data-palette] :is(.core-secthead > .core-door, .quietHome .sect
 .cat-fg-fam-work.cat-fg-fam-work { color: var(--fam-work); }
 .cat-fg-fam-money.cat-fg-fam-money { color: var(--fam-money); }
 .cat-fg-fam-shared.cat-fg-fam-shared { color: var(--fam-shared); }
-/* depth A: The Briefing stands on 6% ink in light and 8% in dark ("Using briefing section styling from b"). */
-html[data-theme] .quietHome .day-brief { margin-inline: calc(-1 * var(--s-3)); padding: var(--s-4) var(--s-3); border-radius: var(--r-card); background: color-mix(in srgb, var(--hg-ink) 6%, var(--hg-canvas)); }
-html[data-theme="dark"] .quietHome .day-brief { background: color-mix(in srgb, var(--hg-ink) 8%, var(--hg-canvas)); }
+/* depth A's tone under The Briefing (18 December) is not drawn: D5 B, signed 22 December, lists things on the page and not in a box, and the later word governs. */
 /* The way back in the shell's own bar is words, not a capsule (F4 A as pictured). */
 html[data-theme][data-palette] body .shell-bar .back-pill.return-pill.return-pill { background: none; border: 0; box-shadow: none; max-width: none; padding: 0; font-size: var(--t-sub); font-weight: var(--w-regular); color: var(--hg-ink); }
 html[data-theme][data-palette] .shell-bar .back-pill.return-pill::before { content: none; }
