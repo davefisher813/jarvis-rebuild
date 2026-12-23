@@ -51,12 +51,12 @@ export default function DraftsScreen({ client, userId, offline, onBack, onCompos
   // through first, so its row opens instead.
   const discardRow = async (d: DraftRow) => {
     const r = await discardDraft(client, d.id);
-    if (!r.ok) { showToast({ message: lineFor(r) }); return; }
+    if (!r.ok) { showToast({ error: true, message: lineFor(r) }); return; }
     setLists((cur) => (cur ? { ...cur, drafts: cur.drafts.filter((x) => x.id !== d.id) } : cur));
     const kept = fieldsOf(d);
     showToast({ message: DRAFT_DISCARDED, actionLabel: UNDO, onAction: () => void (async () => {
       const back = await saveDraft(client, null, d.account_id, kept, null);
-      if (!back.ok) { showToast({ message: lineFor(back) }); return; }
+      if (!back.ok) { showToast({ error: true, message: lineFor(back) }); return; }
       showToast({ message: DRAFT_KEPT });
       void load();
     })() });

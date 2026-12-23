@@ -86,6 +86,8 @@ import { accountLabels, dayGroups, homeFreshness, isCatchingUp, senderOf } from 
 import { SECTION_KEYS, SECTION_NAME, SECTION_SLOT, groupSections, listMoves, loadGroupedIntroDone, loadOverrides, loadView, loadedWord, recordMove, saveGroupedIntroDone, saveView, sameContent as sameContentOf, sectionOf, sectionSummary, threadCounts, type HomeView, type Overrides, type SectionKey } from "./sections";
 import { OP_OF, REVERSE, attentionLine, doneLine, pickOf, reasonsOf, runBatch, tally, type BatchOutcome, type Picked, type TrayVerb } from "./bulk";
 import MailSelectTray from "./MailSelectTray";
+import BulkPreviewSheet, { bulkExceptions, type BulkException } from "./BulkPreviewSheet";
+import { loadVips } from "../messages/vip";
 import type { BatchOp } from "./emailClient";
 import EmailFacts from "./EmailFacts";
 import { usePull } from "./usePull";
@@ -690,7 +692,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     }
     const page = await inboxPage(client, { before: { internal_date: last.internal_date, provider_id: last.provider_id }, limit: PAGE });
     setMoreBusy(false);
-    if (!page.ok) { showToast({ message: lineFor(page) }); return; }
+    if (!page.ok) { showToast({ error: true, message: lineFor(page) }); return; }
     setCachedTotal(page.value.cached_total);
     setRows((prev) => { const merged = mergeRows(prev, page.value.rows); persist(accounts, merged); return merged; });
     await loadCards(page.value.rows.map((r) => r.id));
@@ -723,14 +725,14 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
   // THE SWIPE ON AN INBOX ROW (Dave 2026-10-13: swipe is the standard). Archive and Delete (Gmail's Trash, recoverable) are the open
   // message's own two verbs, done from the list: the same provider command, the same receipt toast, the same Undo.
   const swipeLeave = useCallback(async (row: InboxRow, op: "archive" | "trash") => {
-    if (!token || offline) { showToast({ message: OFFLINE_LINE }); return; }
+    if (!token || offline) { showToast({ error: true, message: OFFLINE_LINE }); return; }
     if (!accounts.find((a) => a.address === row.account)?.capabilities?.[op]) { showToast({ message: UNSUPPORTED_ACTION }); return; }
     const r = await labelMessage(token, row.account, row.provider_id, op);
-    if (!r.ok) { showToast({ message: lineFor(r) }); return; }
+    if (!r.ok) { showToast({ error: true, message: lineFor(r) }); return; }
     const undoOp = op === "archive" ? "unarchive" : "untrash";
     const undo = async (): Promise<boolean> => {
       const back = await labelMessage(token, row.account, row.provider_id, undoOp);
-      if (!back.ok) { showToast({ message: lineFor(back) }); return false; }
+      if (!back.ok) { showToast({ error: true, message: lineFor(back) }); return false; }
       showToast({ message: op === "archive" ? PUT_BACK : RESTORED });
       return true;
     };
@@ -962,7 +964,12 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
       setPicked(t.attention.map((o) => o.picked));
     } else endSelect();
   };
-  const onVerb = (v: TrayVerb) => void runBulk(OP_OF[v], picked);
+  // Archive and Delete show what will leave before anything does (M071); Read and Unread act on the tap.
+  const [preview, setPreview] = useState<{ verb: "archive" | "delete"; exceptions: BulkException[] } | null>(null);
+  const onVerb = (v: TrayVerb) => {
+    if (v === "read" || v === "unread" || picked.length === 0 || bulkBlock(picked)) { void runBulk(OP_OF[v], picked); return; }
+    setPreview({ verb: v, exceptions: bulkExceptions(rows, picked, userId, loadVips()) });
+  };
 
   // ---- waiting (slice 08) ---------------------------------------------------
   const loadWaiting = useCallback(async () => {
@@ -1095,7 +1102,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     if (!client) return;
     const r = await readMessage(client, id);
     if (r.ok) { setScreen({ kind: "message", row: rowOf(r.value), from: "inbox" }); void loadCards([r.value.id]); }
-    else showToast({ message: lineFor(r) });
+    else showToast({ error: true, message: lineFor(r) });
   };
 
   // ---- compose, review, send (slice 07) ------------------------------------
@@ -1167,7 +1174,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     setDraftsReload((n) => n + 1);
     const undo = copy && client ? async () => {
       const r = await saveDraft(client, null, copy.accountId, copy.fields, null);
-      if (!r.ok) { showToast({ message: lineFor(r) }); return; }
+      if (!r.ok) { showToast({ error: true, message: lineFor(r) }); return; }
       showToast({ message: DRAFT_KEPT });
       setDraftsReload((n) => n + 1);
     } : null;
@@ -1312,7 +1319,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         onReply={(m, all) => startReply(m, all, messageScreen)}
         onCapture={(kind) => void startCapture(messageCurrent, kind, bodyText.current[messageCurrent.id])}
         onMoveToSection={() => setMovingRow(messageCurrent)} sectionName={sectionNow}
-        alsoIn={same[messageCurrent.id] ?? []} onContact={openContactWho} />
+        alsoIn={same[messageCurrent.id] ?? []} onContact={openContactWho} ai={briefAI} selfEmails={accounts.map((a) => a.address)} />
       {/* The contact sheet stacks above whatever the message sheet has open, by DOM order, like the other sheets. */}
       {sheetEl}{captureEl}{moveSheet}{whySheet}{contactEl}
     </>
@@ -1394,7 +1401,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
       setDraftsReload((n) => n + 1);
       if (!g.ok) { setScreen({ kind: "root" }); return; }
       if (phase === "returned") {
-        showToast({ message: status.error_code === "HOLD_EXPIRED" ? lineFor({ code: "HOLD_EXPIRED" }) : UNDONE_LINE });
+        showToast({ error: status.error_code === "HOLD_EXPIRED", message: status.error_code === "HOLD_EXPIRED" ? lineFor({ code: "HOLD_EXPIRED" }) : UNDONE_LINE });
         setScreen({ kind: "compose", start: { ...h.start, draftId: g.value.id, revision: g.value.revision, fields: fieldsOf(g.value) }, from: h.origin });
         return;
       }
@@ -1616,6 +1623,8 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
           onCancel={() => void answer(question, false)} />
       )}
       {inbox && selecting && <MailSelectTray count={picked.length} busy={bulkBusy} onVerb={onVerb} />}
+      {inbox && selecting && preview && <BulkPreviewSheet verb={preview.verb} picked={picked} exceptions={preview.exceptions} onCancel={() => setPreview(null)}
+        onConfirm={(list) => { setPreview(null); void runBulk(OP_OF[preview.verb], list); }} />}
       {pickingAccount && (
         <RowActionSheet title={ACCOUNT_PICK_TITLE}
           actions={[{ label: ALL_ACCOUNTS_PICK, onPick: () => { setAccountFilter(null); setPickingAccount(false); } },

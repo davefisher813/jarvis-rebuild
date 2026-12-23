@@ -38,6 +38,28 @@ export function coverageGate(ai: ThreadBriefAI | null | undefined): { show: bool
   return { show: true, read: aiCallAllowed(level, true) };
 }
 
+/** A thread's newest messages from the server's mail cache: `quick` on their snippets (the caches are keyed on ids, not words), `full` with
+ *  each message's text read. Null when there is nothing to read. */
+export async function threadSources(client: RpcClient, threadId: string, live: () => boolean): Promise<{ subject: string | undefined; quick: SourceInput[]; full: () => Promise<SourceInput[]> } | null> {
+  const t = await threadMessages(client, threadId);
+  if (!t.ok || t.value.length === 0) return null;
+  const msgs = [...t.value].filter((m) => !m.deleted).sort((x, y) => x.internal_date.localeCompare(y.internal_date) || x.id.localeCompare(y.id)).slice(-COVERAGE_MESSAGES);
+  const sources = (bodies: (string | null)[]): SourceInput[] => msgs.map((m, i) => ({ id: m.id, from: m.from_name || m.from_address, fromEmail: m.from_address, dateMs: Date.parse(m.internal_date), body: bodies[i] ?? m.snippet }));
+  return {
+    subject: msgs[msgs.length - 1]?.subject,
+    quick: sources([]),
+    full: async () => {
+      const bodies: (string | null)[] = [];
+      for (const m of msgs) {
+        if (!live()) break;
+        const r = m.has_body ? await readMessage(client, m.id) : null;
+        bodies.push(r && r.ok ? textOf(r.value) : null);
+      }
+      return sources(bodies);
+    },
+  };
+}
+
 export function useEmailReplyRequirements(a: {
   client: RpcClient | null;
   ai: ThreadBriefAI | null | undefined;
@@ -58,22 +80,15 @@ export function useEmailReplyRequirements(a: {
     const scope = { userId: a.userId, account };
     const done = (reqs: ReplyRequirements | undefined) => { if (on) setFound({ key, reqs }); };
     void (async () => {
-      const t = await threadMessages(client, threadId);
+      const t = await threadSources(client, threadId, () => on);
       if (!on) return;
-      if (!t.ok || t.value.length === 0) { done(undefined); return; }
-      const msgs = [...t.value].filter((m) => !m.deleted).sort((x, y) => x.internal_date.localeCompare(y.internal_date) || x.id.localeCompare(y.id)).slice(-COVERAGE_MESSAGES);
-      // The cache is keyed on the thread's content; the snippets stand in for it until the bodies are read.
-      const sources = (bodies: (string | null)[]): SourceInput[] => msgs.map((m, i) => ({ id: m.id, from: m.from_name || m.from_address, fromEmail: m.from_address, dateMs: Date.parse(m.internal_date), body: bodies[i] ?? m.snippet }));
-      const quick = cachedReplyNeeds(scope, sources(msgs.map(() => null)), threadId);
+      if (!t) { done(undefined); return; }
+      const quick = cachedReplyNeeds(scope, t.quick, threadId);
       if (quick) { done(quick); return; }
       if (!gate.read || !a.ai) { done(undefined); return; }
-      const bodies: (string | null)[] = [];
-      for (const m of msgs) {
-        const r = m.has_body ? await readMessage(client, m.id) : null;
-        if (!on) return;
-        bodies.push(r && r.ok ? textOf(r.value) : null);
-      }
-      done(await ensureReplyNeeds({ ai: a.ai, scope, threadId, subject: msgs[msgs.length - 1]?.subject, messages: sources(bodies), selfEmails: a.selfEmails }));
+      const messages = await t.full();
+      if (!on) return;
+      done(await ensureReplyNeeds({ ai: a.ai, scope, threadId, subject: t.subject, messages, selfEmails: a.selfEmails }));
     })();
     return () => { on = false; };
     // The source is the whole dependency: typing never restarts this.

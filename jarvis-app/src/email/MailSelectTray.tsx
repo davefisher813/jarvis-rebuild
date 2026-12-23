@@ -2,8 +2,9 @@
 // shell's select-bar host, like every select bar in the app, so it cannot
 // scroll away from the selection it acts on. Four verbs: Read, Unread, Archive,
 // Delete. Delete is the one red on the tray (spec 2.8) and says what it does
-// beneath: it moves the selection to Gmail's Trash, which is recoverable, so
-// the tap is the approval and no confirm sheet stands in front of it. At zero
+// beneath: it moves the selection to Gmail's Trash, which is recoverable. Archive
+// and Delete open one preview first (BulkPreviewSheet; M071, Dave, 22 December
+// 2026: "Where a pick and the current app disagree, the pick wins."). At zero
 // the verbs are present and inert, so the tray never jumps under a thumb.
 
 import { useEffect, useState } from "react";

@@ -102,7 +102,7 @@ export default function CandidateCards({ client, candidates: all, row, ctx, read
     const undo = a.item_updated_at && !a.already
       ? async () => {
         const u = await undoCapture(client, a.action_id, a.item_updated_at!);
-        if (!u.ok) { showToast({ message: lineFor(u) }); return; }
+        if (!u.ok) { showToast({ error: true, message: lineFor(u) }); return; }
         showToast({ message: u.value.safe_message });
         await onChanged();
       }

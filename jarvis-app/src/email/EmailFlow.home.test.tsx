@@ -6,7 +6,7 @@
 // All Loaded, the tray, per-item results, retry of only proven failures, Undo
 // of only what changed, and the session checked before anything is sent.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup, act, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import EmailFlow from "./EmailFlow";
 import { RECONNECT_FIRST, SIGN_IN_FIRST, TRASH_HELPER, UNDO } from "./copy";
@@ -100,6 +100,45 @@ describe("the inbox's first load failing", () => {
     expect(empty.querySelector(".btn-primary")).toHaveTextContent("Retry");
     expect(document.querySelector(".row-act"), "no button in a row").toBeNull();
     expect(rowEls().length).toBe(0);
+  });
+});
+
+// M071 (Dave, 22 December 2026: "Where a pick and the current app disagree, the pick wins."): Archive and Delete on a selection show one preview first.
+const confirmBulk = (title: string, word: string) => {
+  const sheet = screen.getByText(title).closest(".form-sheet") as HTMLElement;
+  fireEvent.click(within(sheet).getByRole("button", { name: word }));
+};
+describe("the preview before a batch leaves (M071)", () => {
+  it("counts the mail, names the starred and the VIP, sends nothing until the tap, and can leave those where they are", async () => {
+    localStorage.setItem("jarvis.mail.vip.v1", JSON.stringify(["vip@example.test"]));
+    const r = rig({ rows: [row("a1", "2026-10-03T12:00:00Z", { from_address: "vip@example.test" }), row("a2", "2026-10-03T11:00:00Z", { provider_labels: ["INBOX", "STARRED"] }), row("a3", "2026-10-03T10:00:00Z")] });
+    mount(r);
+    await waitFor(() => expect(rowEls().length).toBe(3));
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select All 3 Loaded" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Delete/ }));
+    const sheet = screen.getByText("Delete 3 Emails").closest(".form-sheet") as HTMLElement;
+    expect(within(sheet).getByText("Starred")).toBeInTheDocument();
+    expect(within(sheet).getByText("VIP")).toBeInTheDocument();
+    expect(sheet).not.toHaveTextContent("Subject a3");
+    expect(batches(r)).toEqual([]);
+    fireEvent.click(within(sheet).getByRole("switch", { name: "Leave These in the Inbox" }));
+    confirmBulk("Delete 1 Email", "Delete");
+    await waitFor(() => expect(batches(r).length).toBe(1));
+    expect(batches(r)[0]!.items.map((x) => x.id)).toEqual(["a3"]);
+  });
+
+  it("Cancel sends nothing and keeps the selection", async () => {
+    const r = rig();
+    mount(r);
+    await waitFor(() => expect(rowEls().length).toBe(5));
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    fireEvent.click(rowEls()[0]!);
+    fireEvent.click(screen.getByRole("button", { name: /^Archive/ }));
+    const sheet = screen.getByText("Archive 1 Email").closest(".form-sheet") as HTMLElement;
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(batches(r)).toEqual([]);
+    expect(document.querySelector(".email-selcount")).toHaveTextContent("1 Selected");
   });
 });
 
@@ -274,6 +313,7 @@ describe("select mode (spec 11, V04)", () => {
     await waitFor(() => expect(rowEls().length).toBe(6));
     expect(document.querySelector(".email-selcount")).toHaveTextContent("5 Selected");
     fireEvent.click(screen.getByRole("button", { name: /^Archive/ }));
+    confirmBulk("Archive 5 Emails", "Archive");
     await waitFor(() => expect(batches(r).length).toBe(1));
     expect(batches(r)[0]!.op).toBe("archive");
     expect(batches(r)[0]!.items.map((x) => x.id).sort()).toEqual(["c1", "l1", "l2", "o1", "s1"]);
@@ -291,6 +331,7 @@ describe("select mode (spec 11, V04)", () => {
     fireEvent.click(rowEls()[0]!);
     fireEvent.click(rowEls()[4]!);
     fireEvent.click(screen.getByRole("button", { name: /^Delete/ }));
+    confirmBulk("Delete 2 Emails", "Delete");
     await waitFor(() => expect(subjects()).toEqual(["s1", "l1", "l2"]));
     expect(batches(r)[0]).toMatchObject({ op: "trash" });
     const undo = toasts.at(-1)!;
@@ -317,6 +358,7 @@ describe("select mode (spec 11, V04)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Select" }));
     fireEvent.click(screen.getByRole("button", { name: "Select All 5 Loaded" }));
     fireEvent.click(screen.getByRole("button", { name: /^Archive/ }));
+    confirmBulk("Archive 5 Emails", "Archive");
     await waitFor(() => expect(document.querySelector(".email-bulk-note")).toBeTruthy());
     const note = document.querySelector(".email-bulk-note")!;
     expect([...note.querySelectorAll(".facts")][0]!.textContent).toBe("2 Archived3 Need Attention");
