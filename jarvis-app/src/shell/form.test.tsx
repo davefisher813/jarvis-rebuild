@@ -23,7 +23,7 @@ const menu = async () => { fireEvent.click(await screen.findByRole("button", { n
 describe("the conversation is the app", () => {
   it("opens on it: the day is its first message, the box is there once, and there is nothing to go back to", async () => {
     open("u-form-1");
-    expect(await screen.findByRole("heading", { name: "Needs You" }, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your Day" }, { timeout: 8000 })).toBeInTheDocument();
     expect(document.querySelectorAll(".day-message")).toHaveLength(1);
     expect(document.querySelectorAll("#chat-dock-host textarea")).toHaveLength(1);
     expect(document.querySelector(".return-pill")).toBeNull();
@@ -46,7 +46,7 @@ describe("the conversation is the app", () => {
     expect(document.querySelector("#chat-dock-host"), "never over a page that is still loading").not.toBeVisible();
     await waitFor(() => expect(document.querySelector("#chat-dock-host textarea")).toBeNull(), { timeout: 8000 });
     fireEvent.click(back);
-    expect(await screen.findByRole("heading", { name: "Needs You" }, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your Day" }, { timeout: 8000 })).toBeInTheDocument();
   }, 40_000);
 
   it("a hidden line leaves the list, is still found by the search, and what needs him cannot be hidden", async () => {
@@ -65,7 +65,7 @@ describe("the conversation is the app", () => {
 
   it("a separate chat keeps its own words, and the day stays in the main one", async () => {
     open("u-form-5");
-    await screen.findByRole("heading", { name: "Needs You" }, { timeout: 8000 });
+    await screen.findByRole("heading", { name: "Your Day" }, { timeout: 8000 });
     await chat.in("t1").append({ role: "user", text: "Plan the garage" });
     const side = await menu();
     fireEvent.click(await side.findByText("Plan the garage"));
@@ -78,7 +78,7 @@ describe("the conversation is the app", () => {
 describe("R1: deleting a chat keeps the record of what was done in it", () => {
   it("the words go, a plain receipt stays, and Undo material goes with the words", async () => {
     open("u-form-6");
-    await screen.findByRole("heading", { name: "Needs You" }, { timeout: 8000 });
+    await screen.findByRole("heading", { name: "Your Day" }, { timeout: 8000 });
     const t = chat.in("t2");
     await t.append({ role: "user", text: "secret words" });
     await t.append({ role: "jarvis", text: "Added: Call Henry", provenance: { kind: "action", operation: { id: "r9", tool: "create_task", state: "saved" } } });

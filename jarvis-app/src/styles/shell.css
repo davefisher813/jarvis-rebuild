@@ -23,6 +23,12 @@
 .shell-bar ~ .app-scroll .pagebar:not(:has(.pagebar-row > button, .pagebar-acts > *)) { display: none; }
 .shell-bar ~ .app-scroll .pagebar-title { visibility: hidden; }
 
+/* The two conversations (shell/FrontSwitch.tsx): pinned with the bar, on the same solid ground. */
+.front-switch { flex: none; z-index: 40; padding: 0 var(--screen-x) var(--s-2); background: var(--bg); }
+.front-switch .seg { min-height: 44px; font-size: var(--t-sub); }
+.hub-room-front .hub-room-who { padding: var(--s-2) var(--screen-x) 0; }
+.hub-room .empty-state > .btn { margin-top: var(--s-4); }
+
 /* The sidebar. */
 .side-scrim { position: fixed; inset: 0; z-index: 210; background: rgba(0, 0, 0, 0.45); animation: scrimIn var(--dur-normal) var(--ease-out); }
 .side { display: flex; flex-direction: column; width: min(84vw, 360px); height: 100%; background: var(--bg); color: var(--tx-1); outline: none;
@@ -61,10 +67,10 @@
 .quietHome.day-message .day-says h1 { display: inline; margin: 0; font-family: inherit; font-size: inherit; line-height: inherit; letter-spacing: 0; font-weight: var(--w-bold); }
 .quietHome.day-message .day-guide > .ruled { margin-inline: calc(-1 * var(--screen-x)); }
 
+.quietHome .day-rest[hidden] { display: none; }
 .day-first { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 .quietHome.day-message { background: none; }
-.quietHome.day-message .aispeek { border-top: 0; }
 
 /* HAiGEN writes on the page and his own words stand in a bubble (F2 A). The Room keeps its bubbles: it is several speakers. */
 .chat-ruled .chat-row-jarvis { max-width: 100%; align-items: flex-start; }
@@ -157,5 +163,7 @@ html[data-accents] .core-hero.role-yellow { --role: var(--cat-yellow); }
   .side-docked .side-places .side-fact { font-size: 11px; }
 }
 
+/* Nothing at all happened: the section is not drawn (a head over "nothing" says nothing). */
+.quietHome #handled:has(> .secthead + .away-none:last-child) { display: none; }
 /* "Nothing changed" is said only when nothing at all stands under While You Were Away. */
 .away-none:not(.secthead + .away-none) { display: none; }

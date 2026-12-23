@@ -2,13 +2,15 @@ import { useEffect } from "react";
 import { LAYER_SELECTOR } from "./useSheetEscape";
 import { isIosStandalone } from "./viewport";
 
-// TWO MOVES EVERY PHONE APP HAS (the standard audit, 22 December 2026; Apple's own sheets, Mail and Messages).
+// THREE MOVES EVERY PHONE APP HAS (the standard audit, 22 December 2026; Apple's own sheets, Mail and Messages).
 //
 //   A sheet is pulled down by its top. The handle was drawn on eighty sheets and did nothing. Pulling it is the tap on the space above the
 //   sheet, so a sheet holding unsaved words still refuses it, exactly as it refuses the tap, and settles back.
 //
 //   A swipe in from the left edge goes back: the page's own back first, then the way home to the conversation. On the conversation it opens
 //   the menu. Only where the app has the screen to itself; in a browser tab that edge is the browser's.
+//
+//   The menu is pushed back to the left, the way it came.
 //
 // One listener each, on the document, for the same reason Escape has one: the next sheet somebody writes gets it for free.
 const TOP = ".sheet-handle, .sheet-bar, .opt-bar";
@@ -23,11 +25,14 @@ export function useTouchMoves(edgeBack = isIosStandalone()): void {
   useEffect(() => {
     let sheet: { card: HTMLElement; scrim: HTMLElement; y: number; at: number; dy: number } | null = null;
     let edge: { x: number; y: number } | null = null;
+    let menu: { x: number; y: number; scrim: HTMLElement } | null = null;
 
     const start = (e: TouchEvent) => {
-      sheet = null; edge = null;
+      sheet = null; edge = null; menu = null;
       const t = e.touches[0], on = e.target;
       if (!t || e.touches.length > 1 || !(on instanceof Element)) return;
+      const side = on.closest<HTMLElement>(".side-scrim");
+      if (side) { menu = { x: t.clientX, y: t.clientY, scrim: side }; return; }
       const scrim = on.closest<HTMLElement>(".sheet-scrim");
       const card = scrim && on.closest<HTMLElement>(".sheet-scrim > .card");
       if (scrim && card) {
@@ -57,6 +62,12 @@ export function useTouchMoves(edgeBack = isIosStandalone()): void {
           card.style.transition = "transform var(--dur-fast, 160ms) var(--ease-out, ease-out)";
           card.style.transform = "";
         });
+        return;
+      }
+      if (menu && t && e.type === "touchend") {
+        const dx = menu.x - t.clientX, dy = Math.abs(t.clientY - menu.y), { scrim } = menu;
+        menu = null;
+        if (dx >= TRAVEL && dy <= dx / 2) scrim.click();
         return;
       }
       if (edge && t && e.type === "touchend") {

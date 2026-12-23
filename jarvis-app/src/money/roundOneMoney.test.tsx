@@ -276,11 +276,11 @@ describe("the tab strip scrolls and says so", () => {
 describe("a Tracker with no accounts is a crafted empty state", () => {
   it("a glyph, a Title Case title and one warm line, the Add Account capsule in the head", async () => {
     mountTracker("r1-empty");
-    const title = await screen.findByText("No Accounts Yet");
+    const title = await screen.findByText("No Tracker Accounts Yet");
     const box = title.closest(".empty-state") as HTMLElement;
     expect(box).not.toBeNull();
     expect(box.querySelector(".empty-icon svg")).not.toBeNull();
-    expect(box.querySelector(".empty-sub")).toHaveTextContent("Add One to See Your Balances Together");
+    expect(box.querySelector(".empty-sub")).toHaveTextContent("The Accounts in Money Are Kept Apart from These");
     // The one action is the head's capsule, never a button inside the empty box.
     expect(box.querySelector("button")).toBeNull();
     expect(screen.getByRole("button", { name: "Add Account" })).toHaveClass("pill-action");

@@ -9,6 +9,10 @@ the ones a future session would otherwise get wrong.
 huge chat screen. That screen is the app. Everything else, every page and list and setting, lives in the pop-out sidebar and opens from there. No digging. The
 small talk bar at the bottom of the old pages is not his design and it goes. Everything that exists in the app today stays, but it moves into the sidebar."
 
+- **The chat is the front door, with his agents beside it** (Dave, 22 December 2026, 11:38 PM: "that shit should be all the way at the front where the main chat is ... I should be able to get to
+  either or very very easily ... It should be at the center"). `shell/FrontSwitch.tsx`, pinned under the top bar on the main screen only: HAiGEN | Your Agents (the Room, `HubFlow front`), one tap each way.
+  The sidebar's The Room goes to the same place. The first message is a greeting, one sentence of what needs him and the frozen day card; Needs You, The Briefing and While You Were Away open inside it
+  ("Everything for Today"). The day's first open stands on it, later opens on the newest message (`chat/dayOpen.ts`). Do not put a page, a list or a menu between opening the app and either conversation.
 - The root is `chat`. The day is the main conversation's first message (`today/QuietHome.tsx` inside `ChatFlow`'s `day`), the TV guide inside it unchanged. A
   place opens full screen over it with "‹ Conversation" at the top left (`shell/TopBar.tsx`, `ReturnPill`). There is one box, the conversation's, in
   `#chat-dock-host`. `VoiceBar`, `HomeTalk` and the Home pill are gone, stylesheet and all. The sidebar (`shell/Sidebar.tsx`) is the one map: a new page

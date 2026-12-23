@@ -29,6 +29,15 @@ describe("a sheet is pulled down by its top", () => {
   it("leaves the sheet's own scrolling alone", () => { const { gone } = open(); drag(screen.getByLabelText("Title"), [190, 300], [190, 600]); expect(gone).not.toHaveBeenCalled(); });
 });
 
+it("the menu is pushed back to the left, and scrolling it does not close it", () => {
+  const close = vi.fn();
+  render(<App><div className="side-scrim" onClick={close}><div onClick={(e) => e.stopPropagation()}>Notes</div></div></App>);
+  drag(screen.getByText("Notes"), [200, 300], [190, 80]);
+  expect(close).not.toHaveBeenCalled();
+  drag(screen.getByText("Notes"), [200, 300], [60, 310]);
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
 describe("a swipe in from the left edge", () => {
   const boxes = () => vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
   const page = (nested: boolean) => {

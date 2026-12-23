@@ -2931,9 +2931,9 @@ button {
 .chat-text a { color: inherit; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .chat-row { scroll-margin-top: calc(var(--safe-top, 0px) + 72px); }
 /* The wait is said only once there is one: an answer that is already here never flashes it. */
-.chat-thinking { animation: chat-thinking-in 200ms ease 350ms both; }
+.chat-thinking { animation: chat-thinking-in 200ms ease 250ms both; }
 @keyframes chat-thinking-in { from { opacity: 0; } }
-.chat-stop-mark { width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+.chat-stop > .chat-stop-mark { width: 12px; height: 12px; border-radius: 25%; background: currentColor; }
 .chat-jump { position: absolute; right: 0; bottom: calc(100% + var(--s-2)); left: 0; display: flex; justify-content: center; pointer-events: none; }
 .chat-jump > .chip { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s-1); background: var(--hg-canvas, var(--bg)); border: 1px solid var(--hg-border, var(--divider)); color: var(--tx-1); pointer-events: auto; }
 .chat-jump .ic { width: 18px; height: 18px; }
@@ -2953,7 +2953,7 @@ button {
 .chat-row:not(.chat-row-newest) > .chat-row-menu:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .chat-row-newest { flex-wrap: wrap; }
 .chat-row-newest > .chat-bubble { flex: 1 0 100%; }
-.chat-row-newest > .chat-row-menu { margin-left: -13px; }
+.chat-row-newest > .chat-row-menu { margin-left: -2px; }
 .chat-row-menu .row-menu-btn { width: 44px; min-height: 44px; }
 .chat-row-menu .row-menu-btn::after { content: none; }
 .chat-prov { margin-top: var(--s-1); font-size: var(--t-eyebrow); font-weight: var(--w-semi); text-transform: uppercase; letter-spacing: var(--track-caps); color: var(--tx-3); }
@@ -2967,7 +2967,7 @@ button {
    Attach is the quiet circle; the mic and the arrow are the filled one. */
 /* Over the page's own ground, under anything a screen opens over itself; its scope list rises over the thread while it is open. */
 .chat-dock { flex: none; position: relative; z-index: 0; }
-.chat-dock:has(.hg-target-scope) { z-index: 2; }
+.chat-dock:is(:has(.hg-target-scope), :has(.chat-jump)) { z-index: 2; }
 .chat-dock .hg-target-line { min-height: 32px; align-items: center; position: relative; }
 .chat-dock .hg-target { margin-bottom: 0; }
 .chat-dock .hg-target-line::after { content: ""; position: absolute; inset: -6px 0; }

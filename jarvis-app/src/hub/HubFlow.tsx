@@ -78,7 +78,9 @@ type Screen =
 export const OFFLINE_LINE = "Offline · Showing Saved Data";
 export const REFRESH_FAILED = "Couldn't Refresh · Showing Saved Data";
 
-export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: given, initialTab = "agents", initialScreen = "root", roomPollMs = ROOM_POLL_MS }: {
+export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, client: given, initialTab = "agents", initialScreen = "root", front, roomPollMs = ROOM_POLL_MS }: {
+  /** The page that opened it, named by that page. */
+  back?: string;
   onBack: () => void;
   onOpenEntity?: (kind: string, id: string) => void;
   onOpenEmail?: () => void;
@@ -87,6 +89,8 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
   initialTab?: HubTab;
   /** The sidebar's The Room opens straight into it. */
   initialScreen?: "root" | "room";
+  /** The Room beside the conversation, one tap away on the main screen: only the Room is drawn, never the Hub around it. */
+  front?: { onConnect: () => void };
   /** How often the open Room reads itself again. A test passes a short one. */
   roomPollMs?: number;
 }) {
@@ -369,7 +373,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
       onBack={() => setScreen({ kind: "root" })} onChanged={changed} onOpenItem={openItem} /></div>;
   }
   if (client && hub && screen.kind === "room") {
-    return <div className={pushCls}><RoomScreen client={client} room={hub.room} agents={hub.agents} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed}
+    return <div className={pushCls}><RoomScreen {...(front ? { front } : {})} client={client} room={hub.room} agents={hub.agents} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed}
       state={state} fresh={fresh} onFlag={(id, act) => void flagAct(id, act)}
       jobs={{ waiting: jobs?.waiting ?? work?.requests ?? [], settled: jobs?.settled ?? [], busy,
         onApprove: (r) => void roomApprove(r), onDecline: (r) => void declineRequest(r), onOpen: openRequest, onUndo: (r, u) => void roomUndo(r, u) }} />
@@ -380,9 +384,13 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     return <div className={pushCls}><ReceiptDetail client={client} actionId={screen.actionId} offline={offline} back={HUB_TITLE} onBack={() => setScreen({ kind: "root" })} onChanged={changed} onOpenItem={openItem} /></div>;
   }
 
+  // Beside the conversation only the Room is ever drawn: opening, unreachable, or with nobody connected yet, it says so in its own place.
+  if (front) return <RoomScreen front={front} client={client as RpcClient} room={[]} agents={[]} offline={offline} onBack={onBack} onChanged={changed}
+    closed={!client ? null : loading ? "loading" : error || !hub ? { line: offline ? OFFLINE_LINE : COMMAND_LINES[error?.code ?? "UNAVAILABLE"], retry: () => void load(true) } : null} />;
+
   return (
     <div className={"screen ruled hub " + pushCls}>
-      <PageHeader title={HUB_TITLE} lead="Your assistants, what they need from you, and what they did." back="Brain" onBack={onBack}>
+      <PageHeader title={HUB_TITLE} lead="Your assistants, what they need from you, and what they did." back={back} onBack={onBack}>
         <div className="pad-x">
           <div className="segmented" role="tablist" aria-label="AI Hub">
             {TABS.map((t) => (

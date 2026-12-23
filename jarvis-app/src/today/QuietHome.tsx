@@ -18,8 +18,13 @@ import { CoreSheet, DecisionFirst } from "../core/picks";
 import { useOptionalNotes } from "../data/NotesProvider";
 import { DAY_PARTS, useDayOrder, type DayPart } from "./dayOrder";
 import { imminentClash } from "./imminent";
+import { onDayPanel, takeDayPanel } from "./dayPanels";
+import { useWaiting } from "../shell/useWaiting";
 import { reviewed, markReviewed } from "./reviewed";
 
+/** A count inside a sentence is a word; the same count is the mark on the menu. */
+const opened = { day: "" };
+const COUNT = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const clock = (s: string) => {
   const { time, ap } = fmtTime(s);
   return time + " " + ap;
@@ -54,6 +59,13 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const store = owner ? storeFor(owner) : null;
   const enabled = chatToolsOn() && !!store;
   const [panel, setPanel] = useState<"tools" | "brief" | "arrange" | null>(null);
+  // THE CHAT, NOT A DASHBOARD WITH A CHAT UNDER IT (Dave, 22 December 2026, 11:38 PM). HAiGEN's first message is a greeting, what needs him in
+  // one sentence, and the moving day card he asked never to lose. Everything else the day holds is inside the same message, one tap away and
+  // in his own order; the sidebar's Needs You opens it there. It stays open for the rest of the visit.
+  const [whole, setWhole] = useState(opened.day === date);
+  const open = (on: boolean) => { opened.day = on ? date : ""; setWhole(on); };
+  useEffect(() => { const take = () => { const p = takeDayPanel(); if (p === "all") open(true); else if (p) setPanel(p); }; take(); return onDayPanel(take); }, []);
+  const needing = useWaiting();
   const [history, setHistory] = useState<ChatMessage[] | null>(null);
   const [error, failed] = useState(false);
   const [all, expand] = useState(false);
@@ -125,7 +137,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const openChat = () => doors.visit("chat");
   const close = () => setPanel(null);
   const line = waiting.length === 1 ? "One decision needs you. The rest of your day is already taking shape." :
-    waiting.length ? "You have " + waiting.length + " decisions waiting." : "No decisions waiting.";
+    waiting.length ? "You have " + waiting.length + " decisions waiting." : needing ? (needing === 1 ? "One thing needs you." : (COUNT[needing] ?? "More than twelve") + " things need you.") : "Nothing needs you right now.";
   const status = error ? "Couldn’t load the conversation" : !history ? "Loading…" : "";
   const parts: Record<DayPart, ReactNode> = {
     needs: <section className="sect" id="needs-you"><h2>Needs You</h2>
@@ -167,13 +179,12 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
     <div className="viewport">
       <div className="day-line"><span>{date}</span></div>
       <div className="day-who"><img src={tile} width={18} height={17} alt="" />HAiGEN</div>
-      <div className="day-says"><h1>{greet}{name && <>, {name}</>}.</h1> <span>{line}</span>{first && <> <span>Start with <button className="day-first" onClick={first.open}>{first.title}</button>.</span></>}</div>
-      <button className="proof" onClick={() => setPanel("brief")}><span className="dot" />{navigator.onLine ? "Open your day briefing" : "Offline · Open your day briefing"}</button>
+      <div className="day-says"><h1>{greet}{name && <>, {name}</>}.</h1> {waiting.length || needing ? <button className="day-first" aria-expanded={whole} onClick={() => open(true)}>{line}</button> : <span>{line}</span>}{first && <> <span>Start with <button className="day-first" onClick={first.open}>{first.title}</button>.</span></>}</div>
+      {whole && <button className="proof" onClick={() => setPanel("brief")}><span className="dot" />{navigator.onLine ? "Open your day briefing" : "Offline · Open your day briefing"}</button>}
+      {!navigator.onLine && !whole && <div className="detail">Offline</div>}
       {problem}
-      {order.map((k) => <Fragment key={k}>{parts[k]}</Fragment>)}
-      <HomeDoor kind="insight" onClick={() => setPanel("arrange")}>Arrange This Page</HomeDoor>
-      <div className="aispeek"><span>{enabled && records.length ? "Your AIs are working within your rules." : "You set the rules for your AIs."}</span>
-        <button onClick={() => setPanel("tools")}>See permissions ↗</button></div>
+      {order.map((k) => k === "day" ? <Fragment key={k}>{parts[k]}</Fragment> : <div key={k} className="day-rest" hidden={!whole}>{parts[k]}</div>)}
+      <HomeDoor kind="insight" onClick={() => open(!whole)}>{whole ? "Show Less" : "Everything for Today"}</HomeDoor>
     </div>
     {panel === "brief" && <CoreSheet title="Your Briefing" onClose={close}>
       <DecisionFirst

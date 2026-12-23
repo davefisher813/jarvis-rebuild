@@ -194,7 +194,7 @@ The parts are listed here so Dave can see the vocabulary. The kit is built only 
 | Values, Life Philosophy, How You Write | Record (his own writing) | Record | |
 | Your Routine | Splits (D9): hours and protected time go to Schedule; the Brain keeps what it learned about his routine | | |
 | AI Hub | Assistants, on the sidebar | Place | Dot and Duet and what they may do. |
-| The Room (in the AI Hub) | The Room, on the sidebar and behind the main screen's toggle (F7) | Place | Dave, 21 December: the agents' conversation belongs in the app, one toggle from the main screen. |
+| The Room (in the AI Hub) | The Room, on the sidebar and behind the main screen's toggle (F7) | Place | Dave, 21 December: the agents' conversation belongs in the app, one toggle from the main screen. Built 23 December on his 22 December order: HAiGEN / Your Agents, pinned under the top bar. |
 | Chat | The conversation | Conversation | It becomes the main screen (F1, F2). |
 | Settings | Settings | Place | You (Account, Notifications), The App (Appearance, Feedback Style, System), HAiGEN (AI Control, Connections, Assistants). Training, Signatures, Booking and What HAiGEN Learned leave for their own places (D9). |
 | Settings sub-pages | Rules | Rules | |

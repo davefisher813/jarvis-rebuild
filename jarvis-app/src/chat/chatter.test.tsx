@@ -91,7 +91,7 @@ describe("in the chat box", () => {
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
     await say("I'm tired today");
-    expect(await screen.findByText("I can answer that when you're back online")).toBeInTheDocument();
+    expect(await screen.findByText("That one needs AI, and AI isn't on right now")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
   });
 

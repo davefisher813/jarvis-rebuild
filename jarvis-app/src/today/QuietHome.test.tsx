@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NotesProvider, useChat, useTasks } from "../data/NotesProvider";
 import { storeFor } from "../chat/tools/useChatTools";
 import { hashPayload } from "../substrate/canonical";
 import type { Json } from "../substrate/contracts";
+import { askDayPanel } from "./dayPanels";
 import QuietHome from "./QuietHome";
 
 vi.mock("../substrate/flags", async orig => {
@@ -33,7 +34,7 @@ it("shows the current account's next event and the expanded decision stack, and 
   fireEvent.click(screen.getAllByText("Not now")[0]!);
   expect(screen.getAllByText("Review")).toHaveLength(1);
   expect(first.state).toBe("open");
-  fireEvent.click(screen.getByText(/See permissions/));
+  act(() => askDayPanel("tools"));
   expect(screen.getByText("My Task Inbox")).toBeTruthy();
   expect(store.limits.remaining).toBe(0);
   fireEvent.click(screen.getByText("Done"));

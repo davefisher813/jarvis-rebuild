@@ -77,6 +77,9 @@ export function readTaskList(raw: string): TaskList | null {
   const q = raw.trim().toLowerCase().replace(/[?.!]+$/, "").replace(/’/g, "'");
   if (/^(what('| i)?s|what is) (due( today)?|on my plate today)$/.test(q)) return "due";
   if (/^(what('| i)?s|what is|what am i) (late|overdue|behind on)$/.test(q)) return "late";
+  // The same three asked the other ways round ("What tasks are late?" went to the AI, 22 December 2026).
+  const m = q.match(/^(?:(?:what|which)(?: of my)? tasks are|(?:do i have|have i got|are there|is there)(?: any(?:thing)?)?(?: tasks?)?|any(?:thing)?(?: tasks?)?|(?:show|list)(?: me)?(?: my| all my| all| the)?|what am i|what are(?: my)?|what tasks do i have|what do i have|what(?:'?s| is)(?: my)?)(?: still)? (late(?: on)?|overdue|past due|due today|due|for today|today|open|left(?: today| to do)?)(?: tasks?| things)?(?: today)?$/);
+  if (m && (/task|due|late/.test(q) || m[1] === "open")) return /late|overdue|past/.test(m[1]!) ? "late" : /open|left/.test(m[1]!) ? "open" : "due";
   if (/^(what('| i)?s|what is) (still )?open$|^(show|list) (me )?(my|all my|all) tasks$|^what are my tasks$/.test(q)) return "open";
   return null;
 }

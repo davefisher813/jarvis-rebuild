@@ -328,8 +328,8 @@ function Dashboard({ month, onMonth, txs, receipts, data, onSaved }: {
         // capsule directly above (Dave 2026-10-05, locked: a section's action lives in its head).
         <div className="empty-state empty-compact">
           <div className="empty-icon cat-fg-green"><Wallet className="ic" /></div>
-          <div className="empty-title">No Accounts Yet</div>
-          <div className="empty-sub">Add One to See Your Balances Together</div>
+          <div className="empty-title">No Tracker Accounts Yet</div>
+          <div className="empty-sub">The Accounts in Money Are Kept Apart from These</div>
         </div>
       )}
       {acct && (

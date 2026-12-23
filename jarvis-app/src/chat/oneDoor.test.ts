@@ -54,6 +54,10 @@ describe("the task lists and the bigger picture fold into the talk bar (remodel 
     expect(readTaskList("What's open?")).toBe("open");
     expect(readTaskList("Show my tasks")).toBe("open");
     expect(readTaskList("Buy milk")).toBeNull();
+    for (const q of ["What tasks are late?", "Which tasks are overdue", "Do I have anything overdue?", "Any late tasks?", "Show me my overdue tasks", "What am I late on?"]) expect(readTaskList(q), q).toBe("late");
+    for (const q of ["What tasks are due today?", "What tasks do I have today?", "Is there anything due today", "Show me today's tasks".replace("'s", "") , "What do I have due today?"]) expect(readTaskList(q), q).toBe("due");
+    for (const q of ["What tasks are still open?", "Show open tasks", "What tasks do I have left?"]) expect(readTaskList(q), q).toBe("open");
+    for (const q of ["What do I have today?", "Anything today?", "Open the garage", "Late dinner with Marco", "What is due diligence"]) expect(readTaskList(q), q).toBeNull();
     expect(readBigger("How are my goals?")).toBe("goals");
     expect(readBigger("Where do my projects stand")).toBe("projects");
     expect(readBigger("Goals for the year")).toBeNull();

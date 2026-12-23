@@ -12,6 +12,7 @@ import { bus } from "../events";
 import { RecordDoor } from "../core/recordViews";
 import type { RecordRef } from "../core/RecordSheet";
 import { clearAbout, readAbout, useAboutRecord } from "./aboutRecord";
+import { opensOnNewest } from "./dayOpen";
 import { recordRows } from "./record";
 import { weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
@@ -239,7 +240,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const [reading, setReading] = useState(false);
   useEffect(() => () => stopSpeaking(), []);
   const [deleting, setDeleting] = useState(false);
-  const [showExamples, setShowExamples] = useState(false);
   const [draft, setDraft] = useState("");
   // f · Returning to drafts, C, Draft preview (Dave's final picks, 2026-12-18): "Show 2 lines of text and one Resume action. Open the
   // full editor on tap." Unsent words are parked on this device for this person; coming back shows them as a preview, never sends them.
@@ -382,23 +382,34 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // foot into view, as it always has.
   const opened = useRef(false);
   // Where he is on the page: at the foot, a little up, or far enough that the way back down is worth a button.
-  const atFoot = useRef(true);
+  const atFoot = useRef(!day);
   const [away, setAway] = useState(false);
   const [fresh, setFresh] = useState(false);
   useEffect(() => {
     const page = endRef.current?.closest<HTMLElement>(".app-scroll");
     if (!page) return;
+    let top = page.scrollTop;
     const look = () => {
       const left = page.scrollHeight - page.clientHeight - page.scrollTop;
-      atFoot.current = left < 80;
+      // Only his own scroll up leaves the foot. An answer that lands makes the page longer under him, and that is not him leaving.
+      if (left < 80) atFoot.current = true; else if (page.scrollTop < top) atFoot.current = false;
+      top = page.scrollTop;
       setAway(left > page.clientHeight);
       if (left < 80) setFresh(false);
     };
     page.addEventListener("scroll", look, { passive: true });
-    return () => page.removeEventListener("scroll", look);
+    // The keyboard, a card or a line above the box makes the page shorter: a thread at its foot stays there, its last line in sight.
+    const room = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (atFoot.current) page.scrollTop = page.scrollHeight; });
+    room?.observe(page);
+    // And the thread grows under an answer (its links, its buttons) after it is drawn.
+    if (endRef.current?.parentElement) room?.observe(endRef.current.parentElement);
+    return () => { page.removeEventListener("scroll", look); room?.disconnect(); };
   }, []);
   const toFoot = () => { setFresh(false); endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); };
   useEffect(() => {
+    // THE DAY OPENS IT ONCE (22 December 2026). The day's first opening stands on the day message; opened again later the same day, with
+    // something said since, it stands on the newest message with the box ready. Coming back from a place keeps his place, as it always has.
+    if (day && !opened.current && msgs.length > 0 && opensOnNewest(msgs.at(-1)!.data.ts)) { opened.current = true; atFoot.current = true; endRef.current?.scrollIntoView({ block: "end" }); return; }
     if (day && !opened.current) { if (msgs.length > 0) opened.current = true; if (!tools.proposals.length && !tools.working && !choice && !review && !approval) return; }
     // HE IS READING (22 December 2026): an answer that lands while he is up the page never pulls him down; the way down says it is there.
     const last = msgs.at(-1);
@@ -406,7 +417,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const page = endRef.current?.closest<HTMLElement>(".app-scroll");
     const answer = page && last?.data.role === "jarvis" ? page.querySelector<HTMLElement>(`[data-mid="${last.id}"]`) : null;
     // An answer longer than the page starts at its first line, not its last.
-    if (page && answer && answer.offsetHeight > page.clientHeight * 0.7) { answer.scrollIntoView({ block: "start" }); return; }
+    if (page && answer && answer.offsetHeight > page.clientHeight * 0.7) { atFoot.current = false; answer.scrollIntoView({ block: "start" }); return; }
     endRef.current?.scrollIntoView({ block: "end" });
     // The chips under an answer (Try Again, Save as Task) are drawn once the turn is over, so the foot is brought up for them too.
   }, [msgs.length, choice, review, approval, !!thinking, tools.working, tools.proposals.length, !busy && !!(retryText || unread)]);
@@ -491,7 +502,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // end in a tap the user makes.
   const runDraft = async (cmd: Extract<ChatCommand, { kind: "draft" }>, person: Person, retryWith?: string) => {
     if (!ai.available) {
-      await say("jarvis", "I can draft that when you're back online", { kind: "records" });
+      await say("jarvis", navigator.onLine ? "A draft needs AI, and AI isn't on right now" : "I can draft that when you're back online", { kind: "records" });
       return;
     }
     if (cmd.medium === "email" && !person.data.email) {
@@ -943,6 +954,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (!pasted) pastedWords.current = null;
     sending.current = text;
     spoke.current = false;
+    // He spoke: from here the foot is what he is looking at, the first words of the day included.
+    opened.current = true; atFoot.current = true;
     setBusy(true);
     setRetryText(null);
     setUnread(null);
@@ -1248,7 +1261,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           // 3. Grounded AI for the questions the rules cannot read.
           if (!ai.available) {
             if (handoff) setRetryText(text);
-            await say("jarvis", handoff ? "Saved in chat · Try again when connected" : "I can answer that when you're back online", { kind: "records" });
+            await say("jarvis", handoff ? "Saved in chat · Try again when connected" : navigator.onLine ? "That one needs AI, and AI isn't on right now" : "I can answer that when you're back online", { kind: "records" });
             return;
           }
           const stop = new AbortController();
@@ -1969,11 +1982,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         {contextRows.length>2&&<details><summary>All Sources</summary>{contextRows.map(r=><button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} /><span className="hg-line-words"><span>{r.label}</span>{r.date&&<span className="facts"><span className="fact">{weekdayLongDate(r.date.slice(0,10))}</span></span>}</span></button>)}</details>}
         {clashing.length>=2&&<><p>Existing decisions stay in place until you change them.</p><button className="chip" onClick={()=>inputRef.current?.focus()}>Answer</button></>}
       </details>}
-      {showExamples && !draft && !parked && (msgs.length > 0 || !!day) && (
+      {!draft && !parked && msgs.length === 0 && !!day && (
         <div className="core-tools draft-examples">
-          {["What’s on today?", "What’s late?", "Find my notes about "].map(text =>
-            <button key={text} type="button" className="core-door" onMouseDown={e=>e.preventDefault()}
-              onClick={()=>{setDraft(text);inputRef.current?.focus();}}>{text}</button>)}
+          {[["What’s on today?"], ["What’s late?"], ["Find a note", "Find my notes about "]].map(([label, words = label!]) =>
+            <button key={label} type="button" className="core-door" onMouseDown={e=>e.preventDefault()}
+              onClick={()=>{setDraft(words);inputRef.current?.focus();}}>{label}</button>)}
         </div>
       )}
       <div className="quietHome inputbar chat-bar"><div className="compose">
@@ -1987,7 +2000,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           rows={1}
           enterKeyHint={onPhone() ? "enter" : "send"}
           className="chat-box"
-          onFocus={()=>setShowExamples(true)}
           placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : day && !msgs.length ? "Tell HAiGEN what you need…" : "Ask, Tell or Paste"}
           value={draft}
           onChange={(e) => { spokenBase.current = null; setDraft(e.target.value); }}

@@ -11,6 +11,7 @@ import type { ChatThread } from "../chat/ChatService";
 import type { MoreRoute } from "../more/routes";
 import { todayISO } from "../tasks/grouping";
 import { timing } from "../today/Remodel";
+import { askDayPanel } from "../today/dayPanels";
 import { effectiveKind } from "../categories/kinds";
 
 // THE POP-OUT SIDEBAR (F3 AB as pictured, in the build on Dave's ruling of 22 December 2026: "Everything else, every page and list and
@@ -173,7 +174,10 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       { key: "writing", label: "Your Writing", mark: place("writing", "fam-shared"), open: go(() => doors.brain("writing")) },
       { key: "values", label: "Values", mark: place("values", "fam-shared"), open: go(() => doors.brain("values")) },
     ] },
-    { title: "Settings", lines: SETTINGS.map((s) => ({ key: "set-" + s.route, label: s.label, mark: s.mark ?? setting(s.route), open: go(() => doors.setting(s.route)) })) },
+    { title: "Settings", lines: [
+      { key: "arrange", label: "Arrange Your Day", mark: lineMark("full"), open: go(() => { doors.main(); askDayPanel("arrange"); }) },
+      { key: "permissions", label: "AI Permissions", mark: kindMark("assistant"), open: go(() => { doors.main(); askDayPanel("tools"); }) },
+      ...SETTINGS.map((s) => ({ key: "set-" + s.route, label: s.label, mark: s.mark ?? setting(s.route), open: go(() => doors.setting(s.route)) }))] },
   ];
   const movable = sections.flatMap((s) => (s.title && s.title !== "Settings" && s.title !== "Your Chats" && s.title !== "Pinned" ? s.lines : [])).filter((l) => !FIXED.has(l.key));
   const quick = movable.find((l) => l.key === prefs.shortcut);

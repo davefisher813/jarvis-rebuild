@@ -78,6 +78,7 @@ dfb200 function continuity_room_take(uuid,uuid)
 c4487c function continuity_rules(uuid,uuid,text)
 dc752f function continuity_ruling_record(uuid,uuid,jsonb)
 3f7aac function continuity_stage(uuid,uuid,uuid,jsonb)
+658852 function continuity_wake_open(uuid,uuid,text)
 316817 function decision_dependencies_check()
 07f452 function decision_history(uuid)
 0beafe function decision_save(uuid,text,text,text,text[],jsonb,jsonb,uuid[],jsonb,uuid,integer,uuid,text)
@@ -179,6 +180,12 @@ f21aa0 function jarvis_inbox_0074(uuid,uuid,bigint)
 a32f74 function jarvis_is_service_request()
 188dd0 function jarvis_item_change_append_only()
 aad46a function jarvis_item_memory()
+6417eb function jarvis_knock_answered()
+a9a018 function jarvis_knock_arrived()
+56ded4 function jarvis_knock_door_seat()
+15fa5a function jarvis_knock_due()
+a6a489 function jarvis_knock_limits()
+ac339f function jarvis_knock_root(uuid)
 27b12c function jarvis_link_paths()
 04528f function jarvis_link_project_all()
 160b68 function jarvis_links_of(text,jsonb,uuid)
@@ -265,6 +272,9 @@ a90531 function request_undone(uuid)
 0e5573 function room_flag_ack(uuid)
 968d2a function room_flag_settle(uuid,boolean)
 a94bb2 function room_jobs()
+1c222a function room_knock_settle(uuid,text,text,text)
+02fe45 function room_knock_sweep()
+38b5ea function room_knock_take()
 21f372 function room_ladder(timestamp with time zone)
 63c4f8 function room_post(text,uuid,uuid)
 67de1c function room_presence()
@@ -292,6 +302,8 @@ bf09cc table action
 48a74f table agent_checkin
 71dad4 table agent_connection
 0ab1ab table agent_flag
+6b1093 table agent_knock
+b6e66f table agent_knock_door
 3572da table agent_room_delivery
 67b8b6 table agent_room_message
 4178b4 table agent_room_seen

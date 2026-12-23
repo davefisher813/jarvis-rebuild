@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, useLayoutEffect } from "react";
 import { watchScreenEntrances } from "../shared/screenEntrance";
 import { lazyWithRecovery } from "./chunkRecovery";
 import ErrorBoundary from "../monitoring/ErrorBoundary";
@@ -11,6 +11,7 @@ import ErrorBoundary from "../monitoring/ErrorBoundary";
 // on every cold load.
 import TodayFlow from "../today/TodayFlow";
 import type { HomeDoors } from "../today/QuietHome";
+const HubFlow = lazyWithRecovery(() => import("../hub/HubFlow"));
 const MoreFlow = lazyWithRecovery(() => import("../more/MoreFlow"));
 // LIFE (2026-09-01): Tasks and Your Life are one tab. LifeFlow owns the
 // segment and mounts TasksFlow or BiggerPictureFlow under it.
@@ -28,6 +29,8 @@ import { useWide } from "./useWide";
 import { answerSearchAll } from "../shared/searchAll";
 import { useAboutAsks } from "../chat/aboutRecord";
 import Sidebar, { type SideDoors } from "./Sidebar";
+import FrontSwitch from "./FrontSwitch";
+import { askDayPanel } from "../today/dayPanels";
 import { useWaiting } from "./useWaiting";
 import { useChat, useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings } from "../data/NotesProvider";
 import { useAuth, useOptionalSession } from "../auth/AuthProvider";
@@ -132,6 +135,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const [active, setActive] = useState<string>("chat");
   // F6: null is the main conversation, an id is one of his separate chats. Kept while he is in a place, so back lands in the chat he left.
   const [thread, setThread] = useState<string | null>(null);
+  // Which of the two conversations of the main screen is up: HAiGEN, or every agent in one place (shell/FrontSwitch.tsx).
+  const [withAgents, setWithAgents] = useState(false);
   const [side, setSide] = useState(false);
   const closeSide = useCallback(() => setSide(false), []);
   const waiting = useWaiting();
@@ -678,8 +683,12 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // THE CONVERSATION KEEPS ITS PLACE (M051): back from a place lands where he was reading, not at the top of the day. The day message fills
   // in as its reads land, so the place is put back as the page grows, and stops the moment he touches it.
   const kept = useRef<Record<string, number>>({});
-  const spot = active + ":" + (thread ?? "");
-  useEffect(() => {
+  const asking = !!chatQuestionIntent.value || !!chatAskIntent.value;
+  useEffect(() => { if (asking) setWithAgents(false); }, [asking]);
+  const agents = active === "chat" && withAgents && !asking;
+  const spot = active + ":" + (agents ? "agents" : thread ?? "");
+  // Before paint: the old page's place has to be let go of before the shorter new page drags the scroll to its top and that is taken for him.
+  useLayoutEffect(() => {
     const box = scroller.current;
     if (!box) return;
     const want = active === "chat" ? kept.current[spot] ?? 0 : 0;
@@ -753,20 +762,20 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       jump(() => { if (k === "aihub") { brainIntent.fire("aihub"); setActive("brain"); return; } if (k === "more") setMoreRoute(null); setActive(k); });
     },
   };
-  const newChat = () => { setOrigin(null); setThread(crypto.randomUUID()); setActive("chat"); };
+  const newChat = () => { setOrigin(null); setWithAgents(false); setThread(crypto.randomUUID()); setActive("chat"); };
   // A line of the sidebar is a fresh start: the place opens at its own root with the way back to the conversation, never to the last place.
   const open = (run: () => void) => { clearAllRef.current(); setOrigin(null); setMoreRoute(null); setRootNonce((n) => n + 1); run(); };
   const sideDoors: SideDoors = {
-    main: () => { setThread(null); goHome(); },
+    main: () => { setThread(null); setWithAgents(false); goHome(); },
     needs: () => {
-      setThread(null); goHome();
+      setThread(null); setWithAgents(false); goHome(); askDayPanel("all");
       setTimeout(() => document.getElementById("needs-you")?.scrollIntoView?.({ block: "start" }), 300);
     },
     newChat,
-    chat: (id) => { setOrigin(null); setThread(id); setActive("chat"); },
+    chat: (id) => { setOrigin(null); setWithAgents(false); setThread(id); setActive("chat"); },
     place: (k) => open(() => { if (k === "life") setLifeList(null); setActive(k); }),
     list: (k) => open(() => goLife(k, k)),
-    brain: (k) => open(() => { brainIntent.fire(k); setActive("brain"); }),
+    brain: (k) => k === "room" ? open(() => { setThread(null); setWithAgents(true); setActive("chat"); }) : open(() => { brainIntent.fire(k); setActive("brain"); }),
     area: (id) => open(() => { brainIntent.fire(id); setActive("brain"); }),
     training: (id) => open(() => { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); }),
     reminders: () => open(() => { remindersIntent.fire(true); setActive("today"); }),
@@ -815,6 +824,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       {/* The one bar of the app (shell/TopBar.tsx). A live workout and an open note own the whole screen, as they always have. */}
       {showChrome && <TopBar waiting={waiting} onMenu={() => setSide(true)}
         {...(active === "chat" ? { onNew: newChat } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : active === "life" && lifeList ? (lifeList === "goals" ? "Goals" : "Projects") : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
+      {showChrome && active === "chat" && <FrontSwitch agents={agents} onPick={setWithAgents} />}
       <div className="app-scroll" ref={scroller}>
         {/* key remounts the flow per tab; no transition class: tab switches
             are instant, like native iOS (RDB, Dave 2026-07-29) */}
@@ -843,7 +853,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         {active === "messages" && flagOn("email_intake_v1") && <EmailFlow briefAI={ai} openId={mailIntent.value} openNonce={mailIntent.nonce} onOpenConsumed={mailIntent.clear} focus={emailFocusIntent.value} focusNonce={emailFocusIntent.nonce} onFocusConsumed={emailFocusIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenModule={(m) => jump(() => { if (m === "Money") setActive("money"); else if (m === "Tasks") { setThread(null); chatQuestionIntent.fire("What's open?"); setActive("chat"); } else if (m === "Schedule") setActive("schedule"); })} />}
         {active === "messages" && !flagOn("email_intake_v1") && <MessagesFlow ai={ai} demoMail={seedDemo} openThreadId={mailIntent.value} threadNonce={mailIntent.nonce} onThreadConsumed={mailIntent.clear} openDraftId={draftIntent.value} draftNonce={draftIntent.nonce} onDraftConsumed={draftIntent.clear} composeNonce={composeIntent.nonce} onComposeConsumed={composeIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenTask={(id) => void navigateToEntity("task", id)} />}
         {active === "money" && <MoneyFlow inTabBar onOpenTask={(id) => void navigateToEntity("task", id)} onOpenEntity={(k, id) => void navigateToEntity(k, id)} openAccountId={accountIntent.value} openNonce={accountIntent.nonce} onOpenConsumed={accountIntent.clear} />}
-        {active === "chat" && <ChatFlow
+        {agents && <HubFlow initialScreen="room" front={{ onConnect: () => jump(() => { brainIntent.fire("aihub"); setActive("brain"); }) }} onBack={() => setWithAgents(false)} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} />}
+        {active === "chat" && !agents && <ChatFlow
           key={thread ?? "main"}
           thread={thread}
           {...(main ? { day: dayFlow(dayDoors) } : { onDeleteThread: () => { const id = thread; if (!id) return; void attemptWrite(() => chatSvc.deleteThread(id)).then((ok) => { if (ok) { setThread(null); showToast({ message: "Chat Deleted" }); } }); } })}
