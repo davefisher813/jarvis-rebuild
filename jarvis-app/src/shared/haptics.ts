@@ -1,9 +1,12 @@
 // Single haptics seam for the whole app. Call sites use the semantic methods
 // and never touch the platform API.
 //
-// THE VOCABULARY (Apple sprint, haptics, 2026-10-10). Five feels, one meaning
-// each, so the phone answers the same kind of tap the same way everywhere:
-//   selection  choosing: a switch, a row, a menu, an answer that commits nothing
+// THE VOCABULARY (Apple sprint, haptics, 2026-10-10). One meaning each, so the
+// phone answers the same kind of tap the same way everywhere:
+//   selection  choosing: a switch, a row, a menu, an answer that commits nothing.
+//              SILENT since 22 December 2026 (fine:41, "On confirmed actions
+//              only"; Dave: "Where a pick and the current app disagree, the pick
+//              wins"). The call sites keep saying what kind of tap it was.
 //   confirm    a tap that commits: a capture filed, a task saved, a step taken,
 //              a memory confirmed; and the floor of every completion when the
 //              richer completion tap below is not chosen
@@ -21,10 +24,9 @@ import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 import { isQuietToday, readFeedback } from "../encourage/prefs";
 import { todayISO } from "../tasks/grouping";
 
-export type HapticKind = "selection" | "confirm" | "success" | "warning" | "impact";
+export type HapticKind = "confirm" | "success" | "warning" | "impact";
 
 const WEB_PATTERN: Record<HapticKind, number | number[]> = {
-  selection: 6,
   confirm: 10,
   success: [10, 40, 16],
   warning: [8, 30, 8],
@@ -32,7 +34,6 @@ const WEB_PATTERN: Record<HapticKind, number | number[]> = {
 };
 
 const NATIVE: Record<HapticKind, () => Promise<void>> = {
-  selection: () => Haptics.selectionStart().then(() => Haptics.selectionChanged()).then(() => Haptics.selectionEnd()),
   confirm: () => Haptics.impact({ style: ImpactStyle.Light }),
   success: () => Haptics.notification({ type: NotificationType.Success }),
   warning: () => Haptics.notification({ type: NotificationType.Warning }),
@@ -59,7 +60,7 @@ function fire(kind: HapticKind): void {
 const completionAllowed = (): boolean => readFeedback().haptics && !isQuietToday(todayISO());
 
 export const haptics = {
-  selection: () => fire("selection"),
+  selection: () => { /* choosing is not a confirmed action (fine:41) */ },
   confirm: () => fire("confirm"),
   success: () => { if (completionAllowed()) fire("success"); },
   warning: () => fire("warning"),

@@ -321,6 +321,9 @@
   --sel-fg: var(--bg);
   --scrim: rgba(24,16,8,0.42); /* modal/sheet backdrop, theme-invariant (resolves uniformity G4); a warm near-black, never pure black (2026-10-05) */
 }
+/* COMPACT (fine:5, ruled G4; the numbers are Appendix H.2 of the build-ready catalog). Rows, section gaps and actions only: type, icons, the
+   side margin and the tap floor never follow density. */
+:root[data-density="compact"] { --row-h: 52px; --section-gap: 16px; --action-h: 48px; }
 
 /* ---------- DARK THEME (Apple Music dark: black page, iOS elevated grays) ---------- */
 [data-theme="dark"] {

@@ -3,6 +3,7 @@ import type { Category } from "../categories/types";
 import type { ProfileData } from "../profile/types";
 import { effectiveKind } from "../categories/kinds";
 import { ensureTaskReminders, type ReminderNotifyOptions, type TaskReminderInput } from "../shared/notifications";
+import { rememberAlertRules } from "../shared/alertRules";
 import { DEFAULT_QUIET_FROM, DEFAULT_QUIET_TO } from "./reminders";
 
 // ONE WAY TO ARM TASK REMINDERS (2026-10-04).
@@ -53,6 +54,7 @@ export async function armTaskReminders(src: ReminderArmSources, today: string): 
   try {
     const [all, prof, cats] = await Promise.all([src.tasks.listTasks(), src.profile.get(), src.categories.list()]);
     if (mine !== armSeq) return;
+    rememberAlertRules(prof?.notify);
     const { inputs, opts } = taskReminderArming(all, cats, prof?.notify);
     await ensureTaskReminders(inputs, today, Date.now(), opts);
   } catch { /* the next foreground tries again; nothing was lost */ }

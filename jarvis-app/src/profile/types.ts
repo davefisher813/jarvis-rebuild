@@ -38,6 +38,10 @@ export interface ProfileData {
     // gives a new reminder one ask an hour on. Private alerts make a health
     // reminder's banner say only that there is one.
     quietHours?: boolean; quietFrom?: string; quietTo?: string;
+    // The kinds of alert that still ring in quiet hours (fine:54). Absent is a reminder's own alert and nothing else.
+    quietAllow?: import("../shared/alertRules").AlertKind[];
+    // Names and titles on a locked screen (fine:52). Absent is no.
+    lockDetails?: boolean;
     defaultFollowUp?: boolean;
     privateAlerts?: boolean;
     // EMAIL ALERTS (2026-10-12, Email v1 spec 10 and L5). Read by the server at dispatch (api/_incidentWorker.ts):

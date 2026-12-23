@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -45,18 +46,37 @@ export const TEXT_SCALE: Record<TextSize, number> = {
 export type { PaletteId };
 
 import { readAccent, type Accent } from "./accents";
+// DENSITY (fine:5, ruled G4: Comfortable and Compact). Compact is Appendix H.2: rows 52, section gap 16, action height 48. Type, icons,
+// margins and the 48 point tap floor do not move. styles/jarvis-design-system.css reads it off data-density.
+export type Density = "comfortable" | "compact";
 export interface Appearance {
   accents?: Accent;
+  /** The theme on screen, always a real one: when `follow` is on it is whatever the device says right now. */
   theme: Theme;
+  /** fine:0 "Follow device + manual overrides". Beside `theme` and never a third value of it, so an older build that meets this record
+   *  still reads a theme it knows. Absent on a record written before this existed, which is a theme he chose: it stays chosen. */
+  follow?: boolean;
   textSize: TextSize;
   palette: PaletteId;
+  density?: Density;
+}
+
+/** What the device is set to. Dark where nothing can say. */
+export function deviceTheme(): Theme {
+  try { return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"; } catch { return "dark"; }
 }
 
 const DEFAULT_APPEARANCE: Appearance = {
-  theme: "dark", // JARVIS DNA
+  theme: "dark",
+  follow: true,
   textSize: "default",
   palette: DEFAULT_PALETTE,
+  density: "comfortable",
 };
+/** The look a new account starts with, resolved for this device. Reset Appearance goes back to it. */
+export const originalAppearance = (): Appearance => ({ ...DEFAULT_APPEARANCE, theme: deviceTheme() });
+
+const readDensity = (raw: unknown): Density => (raw === "compact" ? "compact" : "comfortable");
 
 export function readPalette(raw: unknown): PaletteId {
   return PALETTE_IDS.includes(raw as PaletteId) ? (raw as PaletteId) : DEFAULT_APPEARANCE.palette;
@@ -73,6 +93,11 @@ function readSize(raw: unknown): TextSize {
 // offline or signed-out launch behave exactly as it always has, so it stays.
 const STORAGE_KEY = "jarvis.appearance";
 
+// ONE DEVICE CAN KEEP ITS OWN LOOK (fine:9 "Account with device overrides"). On, this device's choices stay on it and the account's copy is
+// not applied here; off, it goes back to the account's. The flag is the device's, so it never syncs.
+const DEVICE_KEY = "jarvis.appearance.device.v1";
+function readOnlyHere(): boolean { try { return localStorage.getItem(DEVICE_KEY) === "1"; } catch { return false; } }
+
 interface AppearanceContextValue {
   appearance: Appearance;
   setTheme: (t: Theme) => void;
@@ -81,7 +106,26 @@ interface AppearanceContextValue {
   // UP-PLAT-10 (2026-09-06): the whole object at once, for the one caller
   // that has the account's copy in hand and must not apply it in two steps
   // (two renders, two writes to the root, a visible flicker between them).
+  // The ACCOUNT's copy, so a device that keeps its own look ignores it (fine:9).
   applyAppearance: (a: Partial<Appearance>) => void;
+  /** A choice made on this device, whichever way the override is set. */
+  changeAppearance: (a: Partial<Appearance>) => void;
+  onlyHere: boolean;
+  setOnlyHere: (on: boolean) => void;
+}
+
+/** One patch onto what is on screen. A theme named without `follow` is a theme somebody chose, so it stops the following. */
+function patched(a: Appearance, patch: Partial<Appearance>): Appearance {
+  const follow = patch.follow ?? (patch.theme ? false : a.follow ?? false);
+  return {
+    ...a,
+    ...("accents" in patch ? { accents: readAccent(patch.accents) } : {}),
+    follow,
+    theme: follow ? deviceTheme() : patch.theme ?? a.theme,
+    textSize: patch.textSize ?? a.textSize,
+    palette: patch.palette === undefined ? a.palette : readPalette(patch.palette),
+    density: patch.density === undefined ? readDensity(a.density) : readDensity(patch.density),
+  };
 }
 
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
@@ -91,24 +135,36 @@ function readInitial(): Appearance {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<Appearance>;
+      // A stored theme with no `follow` beside it is one he already had before the device could be followed: kept.
+      const follow = parsed.follow === true || (parsed.theme !== "light" && parsed.theme !== "dark");
       return {
-        theme:
-          parsed.theme === "light" || parsed.theme === "dark"
-            ? parsed.theme
-            : DEFAULT_APPEARANCE.theme,
+        theme: follow ? deviceTheme() : parsed.theme as Theme,
+        follow,
         textSize: readSize(parsed.textSize),
         palette: readPalette(parsed.palette),
+        density: readDensity(parsed.density),
         ...(parsed.accents ? { accents: readAccent(parsed.accents) } : {}),
       };
     }
   } catch {
     // ignore malformed / unavailable storage
   }
-  return DEFAULT_APPEARANCE;
+  return originalAppearance();
 }
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [appearance, setAppearance] = useState<Appearance>(readInitial);
+  const [onlyHere, setHere] = useState(readOnlyHere);
+  const hereRef = useRef(onlyHere);
+
+  // Following means now, not only at launch: the phone turns dark at sunset and the app turns with it.
+  useEffect(() => {
+    if (!appearance.follow || typeof window.matchMedia !== "function") return;
+    const q = window.matchMedia("(prefers-color-scheme: light)");
+    const on = () => setAppearance((a) => (a.follow ? { ...a, theme: deviceTheme() } : a));
+    q.addEventListener?.("change", on);
+    return () => q.removeEventListener?.("change", on);
+  }, [appearance.follow]);
 
   // UP-PLAT-09: the phone's own Larger Text setting, read once at boot. Null
   // until the native seam is live (appearance/textZoom.ts says exactly why),
@@ -125,6 +181,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.dataset.theme = appearance.theme;
     root.dataset.palette = appearance.palette;
+    root.dataset.density = readDensity(appearance.density);
     root.dataset.accents = readAccent(appearance.accents);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PALETTES[appearance.palette][appearance.theme].Canvas);
     // Both, on purpose: the custom property is what every font-size in the
@@ -145,16 +202,17 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   const value: AppearanceContextValue = {
     appearance,
-    setTheme: (theme) => setAppearance((a) => ({ ...a, theme })),
-    setTextSize: (textSize) => setAppearance((a) => ({ ...a, textSize })),
-    setPalette: (palette) => setAppearance((a) => ({ ...a, palette })),
-    applyAppearance: (patch) => setAppearance((a) => ({
-      ...a,
-      ...(patch.accents === undefined ? {} : { accents: readAccent(patch.accents) }),
-      theme: patch.theme ?? a.theme,
-      textSize: patch.textSize ?? a.textSize,
-      palette: patch.palette === undefined ? a.palette : readPalette(patch.palette),
-    })),
+    setTheme: (theme) => setAppearance((a) => patched(a, { theme })),
+    setTextSize: (textSize) => setAppearance((a) => patched(a, { textSize })),
+    setPalette: (palette) => setAppearance((a) => patched(a, { palette })),
+    applyAppearance: (patch) => { if (!hereRef.current) setAppearance((a) => patched(a, patch)); },
+    changeAppearance: (patch) => setAppearance((a) => patched(a, patch)),
+    onlyHere,
+    setOnlyHere: (on) => {
+      hereRef.current = on;
+      setHere(on);
+      try { if (on) localStorage.setItem(DEVICE_KEY, "1"); else localStorage.removeItem(DEVICE_KEY); } catch { /* this visit only */ }
+    },
   };
 
   return (
