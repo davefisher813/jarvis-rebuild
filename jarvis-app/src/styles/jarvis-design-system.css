@@ -1320,7 +1320,14 @@ html[data-motion="reduce"] *:not(.ticker-track), html[data-motion="reduce"] *::b
    ============================================================ */
 
 /* Safe areas. The app shell and any fixed bar must respect these. */
-:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+/* THE TOP BAR IS SHARP ON HIS PHONE (Dave, 23 December 2026: "I want this fixed forever."). iOS draws its own blur over the top of the page, above
+   everything the app paints, and no rule here can switch it off: a pinned bar, a solid bar and a fixed bar each reached his phone and it stayed.
+   Measured on his 9:51 AM screenshot, it runs from under the clock to about 45 points below it. So on an iPhone nothing is drawn there: --top-clear is
+   the clock plus that band, plain page colour, and every bar, sheet and full-screen page starts under it. html.ios-top is set in index.html before
+   the first paint. Read --top-clear or --safe-top, never the raw inset; tools/bar-gate.mjs refuses a build that does, or that makes the band smaller. */
+:root { --top-clear: env(safe-area-inset-top, 0px); }
+html.ios-top { --top-clear: calc(env(safe-area-inset-top, 0px) + 46px); }
+:root { --safe-top: var(--top-clear); --safe-bottom: env(safe-area-inset-bottom, 0px);
         --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px);
         /* THE ROOM UNDER THE TAB LABELS, A FIXED LENGTH (Dave 2026-10-13, round 3). It never reads the phone's reported inset. Round 2
            derived it from the inset (the inset less 18pt) and was tuned on an emulated 34pt inset; Dave's phone reports an inset

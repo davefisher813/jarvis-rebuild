@@ -13,8 +13,10 @@ the ones a future session would otherwise get wrong.
   done and an area's dot. This supersedes the family hues on kind icons (pick 3.10) and "all icons colored in" (2026-10-05). A warning is one plain line; only its icon wears the warning colour.
 - **An empty section is not drawn**; an area page ends in one "Add to ..." line. **One back** per page, in the shell's bar (`BackPill` portals into `.shell-back`).
 - **The browser's Back is the app's back** (`shared/useBrowserBack.ts`), off in the installed iPhone app. Today's lines on Schedule and every contact swipe.
-- **The header blur is iOS's own scroll edge effect**, not ours. `.shell-bar` is fixed, solid and full width on a phone. iOS reads the status bar style when the icon is added, so an icon saved while the page said
-  `black-translucent` most likely keeps the blur until it is added again. Inferred, not proven on his phone.
+- **The top bar is sharp on his phone, and the build holds it there** (Dave, 23 December 2026: "I want this fixed forever."). The blur is iOS's own, drawn over the top of the page
+  above everything the app paints. A pinned, a solid and a fixed bar each reached his phone and none switched it off, so do not try that again. Measured on his 9:51 AM screenshot
+  it ends about 45 points below the clock. On every iPhone (`html.ios-top`) `--top-clear` is the clock plus 46, plain page colour, and everything reads it or `--safe-top`, never the
+  raw inset. The blank strip above the bar is that, on purpose: closing it brings the blur back. Gate: `tools/bar-gate.mjs` in `npm run build`; `laws/topBarSharp.test.ts` plants each way back in and measures the app at 430.
 
 ## The form: the conversation is the app (Dave, 2026-12-22, through Alfred). It governs over everything below that says otherwise
 
@@ -53,7 +55,7 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
   (`limitedFetch`, jarvis-core), what is said is drawn before it is saved (`ChatService.append`), a turn past 15 s says so with Try Again, and a card up never turns Send off. `chat/ChatFlow.freeze.test.tsx` holds all of it.
 - **Every notice swipes away** (Dave, same night; `shared/SwipeAway.tsx`, law `laws/swipeAway.test.ts`): out of view only, never a yes or a no, back when its condition changes or
   after a day, and trouble dismissed on Home waits as a line in Needs You.
-- **The top bar is pinned and solid** ("Fix this blur."): iOS blurs the top of an installed app unless a pinned opaque bar is there. Do not make `.shell-bar` static or translucent.
+- **The top bar is pinned and solid** ("Fix this blur."). That alone never stopped the blur; see the redesign's note above.
 - 0089 (a seat can be named; second doors for Duet and Dot): `docs/catalog/AGENT-KNOCK.md`. Not applied live yet; Dot's door waits on a mail sender.
 - Pick by pick, what is in and what cannot be finished from the app: `docs/catalog/PICK-LEDGER.md`. F7 and D6 to D12 are still not his; do not settle them.
 

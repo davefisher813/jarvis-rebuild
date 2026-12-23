@@ -146,15 +146,20 @@ export function trackVisualViewport(): () => void {
 // bar past the foot. The rule lives in components.css; this only marks the
 // launch, because some iOS versions do not answer the display-mode query.
 
+/** An iPhone or iPad, in the installed app or in a tab. */
+export function isIos(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
 /** True in a home-screen launch on iOS (or the native shell), never in a browser tab. */
 export function isIosStandalone(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false;
   const nav = navigator as Navigator & { standalone?: boolean };
   const win = window as Window & { Capacitor?: unknown };
   if (nav.standalone === true || typeof win.Capacitor !== "undefined") return true;
-  const ios = /iP(hone|ad|od)/.test(nav.userAgent) || (nav.platform === "MacIntel" && nav.maxTouchPoints > 1);
   try {
-    return ios && typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches;
+    return isIos() && typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches;
   } catch { return false; }
 }
 
@@ -171,4 +176,6 @@ export function inBrowserTab(): boolean {
 export function markStandalone(): void {
   if (typeof document === "undefined") return;
   document.documentElement.classList.toggle("ios-standalone", isIosStandalone());
+  // The band iOS blurs at the top of the page is kept clear (--top-clear), the same mark index.html sets before the first paint.
+  document.documentElement.classList.toggle("ios-top", isIos());
 }

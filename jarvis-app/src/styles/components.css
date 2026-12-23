@@ -710,6 +710,8 @@ html.overlay-open { overflow: hidden; }
    layout. */
 .sheet-scrim { top: var(--vv-top, 0px); height: var(--vv-h, 100dvh); }
 .sheet-scrim > .card { max-height: calc(0.9 * var(--vv-h, 100dvh)); display: flex; flex-direction: column; border-radius: var(--r-xl) var(--r-xl) 0 0; }
+/* A tall sheet stops under the band iOS blurs (--top-clear), so its own bar is as sharp as the page's. */
+html.ios-top .sheet-scrim > .card { max-height: min(calc(0.9 * var(--vv-h, 100dvh)), calc(var(--vv-h, 100dvh) - var(--top-clear))); }
 .sheet-scrim .sheet-handle, .sheet-scrim .grp { flex-shrink: 0; }
 .sheet-scrim .grp { padding-top: var(--s-2); padding-bottom: var(--s-1h); }
 .sheet-scrim .sheet-actions { padding-bottom: max(var(--s-4), env(safe-area-inset-bottom)); }
@@ -862,7 +864,7 @@ html.overlay-open { overflow: hidden; }
    inside .app-scroll's stacking layer (1), under the toast dock (2), which is what keeps a toast and its Undo above it. It lives
    in what can be seen, as a sheet does (shared/viewport.ts writes --vv-top and --vv-h): with the keyboard up for the music link
    field, Close is still in the visible band. With no keyboard the band is the whole screen, so it is top 0 and the full height. */
-.focus-screen { position: fixed; top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100dvh); overflow-y: auto; overscroll-behavior: contain; }
+.focus-screen { --safe-top: var(--top-clear); position: fixed; top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100dvh); overflow-y: auto; overscroll-behavior: contain; }
 /* The three bars step aside the way a sheet's scrim moves them (uniformity.css, body:has(.sheet-scrim)): hidden, not removed, so
    .app-scroll keeps its height and Today is exactly where it was when this closes. */
 body:has(.focus-screen) :is(.shell-bar, .chat-dock) { visibility: hidden; }
@@ -6222,7 +6224,7 @@ html[data-theme][data-palette] .form-sheet.form-sheet .xs-row > .dd.dd-value { b
   --tx-quiet: rgba(247,241,234,0.62); --press-3: rgba(255,244,232,0.06);
   position: fixed; inset: 0; z-index: 400; background: #1C1917; color: #F7F1EA;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: max(20px, env(safe-area-inset-top)) 20px max(22px, env(safe-area-inset-bottom));
+  padding: max(20px, var(--top-clear)) 20px max(22px, env(safe-area-inset-bottom));
   gap: var(--s-1h); -webkit-user-select: none; user-select: none; touch-action: none;
 }
 /* ...and it answers Increase Contrast the way the dark theme does (AMENDED
@@ -6233,7 +6235,7 @@ html[data-theme][data-palette] .form-sheet.form-sheet .xs-row > .dd.dd-value { b
 @media (prefers-contrast: more) {
   .cond-face { --tx-2: #E6E6EA; --tx-3: #E6E6EA; --tx-4: #9A9AA0; }
 }
-.cf-top { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 0; right: 0;
+.cf-top { position: absolute; top: max(14px, var(--top-clear)); left: 0; right: 0;
   display: flex; flex-direction: column; align-items: center; gap: var(--s-1); }
 .cf-cancel { position: absolute; left: 14px; top: 0; border: 0; background: none; color: var(--tx-3);
   font: inherit; font-size: calc(15px * var(--type-scale)); font-weight: var(--w-medium); padding: var(--s-2) var(--s-1h); cursor: pointer; }

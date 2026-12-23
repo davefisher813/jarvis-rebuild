@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { trackVisualViewport, isIosStandalone, markStandalone } from "./viewport";
 
 // The keyboard, as iOS reports it: the visual viewport shrinks and slides down
@@ -208,6 +208,17 @@ describe("markStandalone", () => {
     expect(isIosStandalone()).toBe(true);
     markStandalone();
     expect(document.documentElement).toHaveProperty("className", expect.stringContaining("ios-standalone"));
+  });
+  // The band iOS blurs is kept clear on every iPhone and iPad, installed or in a tab (Dave, 23 December 2026).
+  it("marks an iPhone for the clear band at the top, and nothing else", () => {
+    markStandalone();
+    expect(document.documentElement.classList.contains("ios-top")).toBe(false);
+    const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X)");
+    markStandalone();
+    expect(document.documentElement.classList.contains("ios-top")).toBe(true);
+    ua.mockRestore();
+    markStandalone();
+    expect(document.documentElement.classList.contains("ios-top")).toBe(false);
   });
   it("leaves a browser tab alone, and clears a stale mark", () => {
     document.documentElement.classList.add("ios-standalone");

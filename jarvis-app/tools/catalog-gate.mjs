@@ -9,6 +9,7 @@ import ts from "typescript";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { refuseBar } from "./bar-gate.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n);
@@ -122,6 +123,10 @@ export async function gate() {
   const reg = await data("src/core/exceptions.ts"), { ORDERS } = await data("src/core/orders.ts");
   const files = walk(join(ROOT, "src")).map((f) => ({ name: relative(join(ROOT, "src"), f).replace(/\\/g, "/"), code: readFileSync(f, "utf8") }));
   const bad = files.flatMap((f) => refuse(f.name, f.code, reg));
+  // His top bar, sharp for good (bar-gate.mjs).
+  const text = (f) => readFileSync(join(ROOT, f), "utf8");
+  bad.push(...refuseBar({ html: text("index.html"), sheets: readdirSync(join(ROOT, "src/styles")).filter((n) => n.endsWith(".css")).map((n) => ({ name: "styles/" + n, css: text("src/styles/" + n) })),
+    code: ["src/shell/TopBar.tsx", "src/shell/FrontSwitch.tsx"].map((n) => ({ name: n, code: text(n) })) }));
   // The kit draws the orders and nothing else, and every order is a whole ruling.
   const kit = files.find((f) => f.name === "core/CorePage.tsx").code;
   if (!/LOOK_NOW: CoreLook = \{ head: ordered\("head"\), sect: ordered\("sect"\)[^,]*, line: ordered\("line"\) \}/.test(kit)) bad.push({ pick: "kit", name: "core/CorePage.tsx", at: 0, what: "the kit's look is not read from the signed orders" });
@@ -141,6 +146,6 @@ export async function gate() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const g = await gate();
   if (process.argv.includes("--report")) console.log(JSON.stringify({ orders: g.orders.map((o) => `${o.scope} ${o.words} (${o.rulingId})`), ...g.counts }, null, 1));
-  if (g.bad.length) { console.error(`CATALOG GATE: refused, ${g.bad.length} off the signed picks\n` + g.bad.map((b) => `  ${b.pick}  ${b.name}${b.at ? ":" + b.at : ""}  ${b.what}`).join("\n")); process.exit(1); }
+  if (g.bad.length) { console.error(`CATALOG GATE: refused, ${g.bad.length} off his signed picks and orders\n` + g.bad.map((b) => `  ${b.pick}  ${b.name}${b.at ? ":" + b.at : ""}  ${b.what}`).join("\n")); process.exit(1); }
   console.log("Catalog gate: every page is on the signed picks, or named with its reason.");
 }
