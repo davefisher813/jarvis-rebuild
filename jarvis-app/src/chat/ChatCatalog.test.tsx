@@ -8,10 +8,11 @@
 //   - "9 Tasks Due", not "9 Tasks due", in the day's count;
 //   - one grey per bubble: a records answer draws no "From your records" second line (it said nothing the answer did
 //     not), an AI answer keeps its one provenance line, an action receipt keeps its green "Done".
+import { plainBreaks } from "./pastedWords";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useChat, useTasks } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
@@ -69,15 +70,36 @@ describe("Chat catalog", () => {
     expect(document.querySelector(".chat-empty")).toBeNull();
   });
 
-  it("attach is the quiet circle and Send is the one red circle, tonal until there is something to send", async () => {
+  // Alfred, 22 December 2026: "Make it the same box as the talk bar, pinned at the bottom of the Chat screen."
+  it("the box is the talk bar: attach is quiet, and one filled circle sends once there is something to send", async () => {
     await openChat([]);
     const attach = screen.getByRole("button", { name: "Attach a File" });
-    const send = screen.getByRole("button", { name: "Send" });
-    expect(attach).toHaveClass("convo-send", "chat-attach");
-    expect(send).toHaveClass("convo-send", "chat-send");
-    expect(send).toBeDisabled();
+    expect(attach.closest(".quietHome.inputbar .compose")).not.toBeNull();
+    expect(attach).toHaveClass("chat-attach");
     fireEvent.change(screen.getByPlaceholderText("Ask, Tell or Paste"), { target: { value: "hello" } });
+    const send = screen.getByRole("button", { name: "Send" });
+    expect(send).toHaveClass("chat-send");
     expect(send).not.toBeDisabled();
+  });
+
+  it("the box stands in the shell's footer when there is one, so it cannot scroll away", async () => {
+    const host = document.body.appendChild(Object.assign(document.createElement("div"), { id: "chat-dock-host" }));
+    try { await openChat([]); expect(host.querySelector("textarea.chat-box")).not.toBeNull(); expect(document.querySelector(".screen textarea.chat-box")).toBeNull(); }
+    finally { cleanup(); host.remove(); }
+  });
+
+  it("on a phone Return is a new line and only the arrow sends; on a computer Enter sends", async () => {
+    await openChat([]);
+    const box = screen.getByPlaceholderText("Ask, Tell or Paste");
+    const wide = window.innerWidth;
+    fireEvent.change(box, { target: { value: "one" } });
+    try { window.innerWidth = 390; expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(true); } finally { window.innerWidth = wide; }
+    expect(document.querySelector(".chat-text")).toBeNull();
+    expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
+  });
+
+  it("pasted lines stay apart whatever mark breaks them", () => {
+    for (const br of ["\n", "\r\n", "\r", "\u2028", "\u2029", "\v"]) expect(plainBreaks("Buy milk" + br + "Call Sam")).toBe("Buy milk\nCall Sam");
   });
 
   it("a records answer draws no provenance line: one grey, and the answer is the content", async () => {
@@ -119,11 +141,15 @@ describe("Chat composer circles, in the stylesheet", () => {
   const css = readFileSync(join(__dirname, "../styles/components.css"), "utf8");
   const rule = (sel: string) => (css.match(new RegExp(sel.replace(/[.[\]()]/g, "\\$&") + "\\s*\\{([^}]*)\\}")) ?? [])[1] ?? "";
 
-  it("attach is tonal with a neutral glyph, never the red fill", () => {
-    const r = rule(".chat-inputbar .chat-attach");
-    expect(r).toMatch(/background-color:\s*var\(--press-3\)/);
+  it("attach is quiet with a neutral glyph, never the filled one", () => {
+    const r = rule(".chat-bar .compose .chat-attach");
+    expect(r).toMatch(/background:\s*transparent/);
     expect(r).toMatch(/color:\s*var\(--tx-2\)/);
-    expect(r).not.toMatch(/accent/);
+  });
+
+  it("the message's menu button has its own room on every screen, never clipped behind the bubble", () => {
+    expect(rule(".chat-row-menu")).toMatch(/flex:\s*0 0 44px/);
+    expect(css).not.toMatch(/\.chat-row-menu[^{]*\{[^}]*(clip|opacity: 0)/);
   });
 
   it("a disabled Send is the tonal circle at full strength, not a faded maroon", () => {

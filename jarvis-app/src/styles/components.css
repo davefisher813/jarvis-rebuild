@@ -2917,20 +2917,15 @@ button {
    has a menu is wrapped, so a chat with no Brain draws exactly the bubbles it
    always did. The row takes the bubble's 78% and the bubble fills what the
    door leaves. A user row reverses so the door sits on the outer side. */
-.chat-row { position: relative; display: flex; align-items: center; gap: var(--s-1); max-width: 78%; }
+.chat-row { position: relative; display: flex; align-items: center; gap: var(--s-1); max-width: calc(78% + 44px); }
 .chat-row-user { align-self: flex-end; flex-direction: row-reverse; }
 .chat-row-jarvis { align-self: flex-start; }
 .chat-row > .chat-bubble { max-width: none; min-width: 0; align-self: auto; }
-/* On a pointer that hovers, the door is quiet until the row is hovered or
-   anything in it has focus; it always keeps its place so nothing shifts. */
-.chat-row-menu { display: inline-flex; opacity: 0; }
-.chat-row:hover .chat-row-menu, .chat-row:focus-within .chat-row-menu { opacity: 1; }
-/* On a touch screen the long press is the door. The button stays in the
-   accessibility tree for VoiceOver and Switch Control but takes no room and
-   catches no touch until it has focus. */
-@media (hover: none) {
-  .chat-row-menu:not(:focus-within) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; opacity: 1; }
-}
+/* The door is in sight and can be tapped on a phone as well (Alfred, 22 December 2026: "covered by the message bubble ... and cannot be tapped").
+   It was clipped to one pixel behind the bubble wherever nothing hovers. It has its own 44px beside the bubble now, never over it. */
+.chat-row-menu { flex: 0 0 44px; display: inline-flex; justify-content: center; }
+.chat-row-menu .row-menu-btn { width: 44px; min-height: 44px; }
+.chat-row-menu .row-menu-btn::after { content: none; }
 .chat-prov { margin-top: var(--s-1); font-size: var(--t-eyebrow); font-weight: var(--w-semi); text-transform: uppercase; letter-spacing: var(--track-caps); color: var(--tx-3); }
 /* UP-MIND-02: the records the answer was built from, tappable. Sits under
    the provenance line because the line says where it came from and these
@@ -2938,12 +2933,26 @@ button {
 .chat-refs { margin-top: var(--s-1h); }
 .chat-inputbar { display: flex; gap: var(--s-2); padding: var(--s-2h) var(--s-4); padding-bottom: calc(var(--s-2h) + var(--s-safe-b)); }
 .chat-inputbar .input { flex: 1; }
-.chat-box { resize: none; overflow-y: auto; font-family: inherit; padding-top: 11px; padding-bottom: 11px; line-height: 1.35; }
-/* THE COMPOSER'S TWO CIRCLES (the review: the attach button was a solid red slab beside a dimmed maroon send, so the loudest
-   control was the one he uses least). Attach is a quiet tonal circle with a neutral glyph; Send is the one red circle, and
-   tonal while there is nothing to send, at full strength and not faded to a muddy maroon. */
-.chat-inputbar .chat-attach { background-color: var(--press-3); color: var(--tx-2); }
-.chat-inputbar .chat-mic[aria-pressed="true"] { background-color: var(--accent-fill); color: var(--on-accent-fill); }
+/* CHAT'S BOX IS THE TALK BAR (22 December 2026): .quietHome .compose draws both. It stands in the shell's footer, so it cannot scroll away.
+   Attach is the quiet circle; the mic and the arrow are the filled one. */
+/* Over the page's own ground, under anything a screen opens over itself; its scope list rises over the thread while it is open. */
+.chat-dock { flex: none; position: relative; z-index: 0; }
+.chat-dock:has(.hg-target-scope) { z-index: 2; }
+.chat-dock .hg-target-line { min-height: 32px; align-items: center; position: relative; }
+.chat-dock .hg-target { margin-bottom: 0; }
+.chat-dock .hg-target-line::after { content: ""; position: absolute; inset: -6px 0; }
+.chat-dock .draft-examples { flex-wrap: nowrap; overflow-x: auto; margin: 0; padding-block: 0; white-space: nowrap; scrollbar-width: none; }
+.chat-dock .draft-examples > button { flex: none; }
+.chat-dock summary { line-height: 44px; font-size: var(--t-sub); color: var(--tx-2); }
+.chat-dock details { max-height: 32dvh; overflow-y: auto; }
+.quietHome.inputbar.chat-bar { background: transparent; }
+.chat-bar .chat-box { max-height: 140px; overflow-y: auto; }
+.chat-bar .compose { padding-left: var(--s-2); }
+.chat-bar .compose button { position: relative; display: grid; place-items: center; }
+.chat-bar .compose button::after { content: ""; position: absolute; inset: -3px; }
+.chat-bar .compose .chat-attach { background: transparent; color: var(--tx-2); }
+.chat-bar .compose .chat-send:disabled { background: var(--press-3); color: var(--tx-3); }
+.app-shell .screen.chat-ruled { padding-bottom: var(--s-2); }
 .chat-voice-why { padding: 0 var(--s-4); margin: 0; }
 .chat-inputbar .chat-send:disabled { background-color: var(--press-3); color: var(--tx-3); opacity: 1; }
 

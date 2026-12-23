@@ -84,3 +84,8 @@ It reads code, not pixels. A line inside a frame it does not know (`ROW`, `ROW_T
 | "All Tasks" and Schedule's links with no icon | A bare text button was not a line | Home's loose links are `HomeDoor` lines; Schedule's four `CoreDoor`s take a `mark` |
 
 These are held in `laws/signedLook.test.ts`. That file's first law also has a minute on CI, where it ran out of the default five seconds.
+
+Chat's box, the same evening ("Make it the same box as the talk bar, pinned at the bottom of the Chat screen"): ChatFlow draws it through a
+portal into `#chat-dock-host`, a row of the shell's footer under the way home, so it cannot scroll away. It wears `.quietHome .compose`. Return
+is a new line on a phone and the arrow sends; on a computer Enter sends. A paste turns every line-break mark (U+2028 and the rest) into a real
+new line. A message's menu button has its own 44px beside the bubble. The talk bar itself did not change.

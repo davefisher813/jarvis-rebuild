@@ -1,10 +1,11 @@
 import { KindGlyph, kindOf } from "../shared/anatomy";
 import { understand, exactTask } from "./understand";
 import { undoRecord } from "./record";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
-import { Sparkles } from "../shared/icons";
+import { Mic, Sparkles } from "../shared/icons";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
 import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer, readWaiting, waitingAnswer, readNotes, notesAnswer, readOpenSchedule, openScheduleAnswer } from "./oneDoor";
 import { WaitingService } from "../substrate/waiting/WaitingService";
@@ -43,7 +44,7 @@ import ProposalCards from "./tools/ProposalCards";
 import { ChooseRows, DraftPreview, NextAction, TargetLine, type HoldVerdict } from "../core/picks";
 import { chipArea } from "../shared/CatChipLine";
 import { cardLines } from "./tools/proposals";
-import { cleanPaste, takePasted } from "./pastedWords";
+import { cleanPaste, plainBreaks, takePasted } from "./pastedWords";
 import { parkedDraft, parkDraft } from "./parkedDraft";
 import { subjectOf, type Proposal } from "./tools/proposals";
 import { asksForChange, looksLikeEdit, notDoneLine, screenClaims } from "./tools/turnWords";
@@ -105,14 +106,6 @@ import { capturePeople } from "../paste/captureContext";
 // The paperclip. Same 24px stroke grammar as SEND below it.
 const CLIP = (
   <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
-);
-
-const MIC = (
-  <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0" /><line x1="12" y1="18" x2="12" y2="22" /></svg>
-);
-
-const SEND = (
-  <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
 );
 
 // UP-MIND-04 (2026-09-05): the last six stored messages as alternating
@@ -1451,7 +1444,21 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
 
   const [contextRows,setContextRows]=useState<{id:string;kind:string;label:string;date:string;done?:boolean;rule?:boolean}[]>([]);
   // The box grows with what is in it, up to about six lines.
-  useEffect(() => { const b = inputRef.current; if (!b) return; b.style.height = "auto"; if (b.scrollHeight > b.clientHeight) b.style.height = `${Math.min(b.scrollHeight + 2, 160)}px`; }, [draft]);
+  // The box grows upward, as the talk bar does. A thread that stood at its foot stays there, so the last message is never pushed out of sight.
+  useLayoutEffect(() => {
+    const b = inputRef.current; if (!b) return;
+    const page = endRef.current?.closest(".app-scroll");
+    const atFoot = !!page && page.scrollHeight - page.scrollTop - page.clientHeight < 80;
+    b.style.height = "auto";
+    if (b.scrollHeight > b.clientHeight) b.style.height = `${Math.min(b.scrollHeight, 140)}px`;
+    if (page && atFoot) page.scrollTop = page.scrollHeight;
+  }, [draft]);
+  // The composer stands in the shell's own footer, under the way home, where the talk bar stands on every other page. No shell (a test), no
+  // host: it is drawn at the foot of the screen.
+  const [dock, setDock] = useState<HTMLElement | null>(() => document.getElementById("chat-dock-host"));
+  useLayoutEffect(() => { setDock(document.getElementById("chat-dock-host")); }, []);
+  // A phone has no Shift key, so Return is a new line there and the arrow sends. On a computer Enter still sends.
+  const onPhone = () => window.innerWidth < 760 || (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
   const query=(draft||parked||"").trim().toLowerCase();
   useEffect(()=>{
     if(!query||!onOpen)return;
@@ -1653,6 +1660,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           onClose={() => setTextTo(null)}
         />
       )}
+      {((bar: ReactNode) => dock ? createPortal(bar, dock) : bar)(<div className="ruled chat-dock">
       {dictation.status === "error" && dictation.error && <div className="input-error chat-voice-why" role="alert">{dictation.error}</div>}
       {/* c · Active workspace, A, At the composer (Dave's final picks, 2026-12-18) */}
       <TargetLine target="HAiGEN · Your Space" scope={[
@@ -1676,44 +1684,49 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
               onClick={()=>{setDraft(text);inputRef.current?.focus();}}>{text}</button>)}
         </div>
       )}
-      <div className="chat-inputbar">
+      <div className="quietHome inputbar chat-bar"><div className="compose">
         {/* UP-PLAT-08 (2026-09-06): the attach button. One picker, the
             phone's own sheet (camera, library, Files), same seam Money and
             Notes already use. */}
         {picker.input}
-        <button
-          className="convo-send chat-attach"
-          aria-label="Attach a File"
-          onClick={() => picker.open(PICK_ANY)}
-          disabled={attaching || busy}
-        >{CLIP}</button>
-        {dictation.supported && (
-          <button
-            className="convo-send chat-attach chat-mic"
-            aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
-            aria-pressed={dictation.status === "listening"}
-            disabled={busy || dictation.status === "transcribing"}
-            onClick={() => { haptics.selection(); if (dictation.status === "listening") dictation.stop(); else dictation.start(); }}
-          >{MIC}</button>
-        )}
+        <button type="button" className="chat-attach" aria-label="Attach a File" onClick={() => picker.open(PICK_ANY)} disabled={attaching || busy}>{CLIP}</button>
         <textarea
           ref={inputRef}
           rows={1}
-          enterKeyHint="send"
-          className="input chat-box"
+          enterKeyHint={onPhone() ? "enter" : "send"}
+          className="chat-box"
           onFocus={()=>setShowExamples(true)}
           placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Ask, Tell or Paste"}
           value={draft}
           onChange={(e) => { spokenBase.current = null; setDraft(e.target.value); }}
-          onPaste={(e) => { pastedWords.current = cleanPaste(e.clipboardData.getData("text")); }}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
+          onPaste={(e) => {
+            const raw = e.clipboardData.getData("text");
+            const text = plainBreaks(raw);
+            pastedWords.current = cleanPaste(text);
+            if (text === raw) return;
+            // Notes and some web pages break lines with marks a text box draws as nothing, so the lines ran together. Paste real new lines.
+            e.preventDefault();
+            const b = e.currentTarget, at = b.selectionStart + text.length;
+            spokenBase.current = null;
+            setDraft(b.value.slice(0, b.selectionStart) + text + b.value.slice(b.selectionEnd));
+            requestAnimationFrame(() => b.setSelectionRange(at, at));
+          }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey || !onPhone())) { e.preventDefault(); void send(); } }}
         />
-        {/* BROWSER-F-12 (2026-09-05): disabled on an empty box, not just
-            inert. send() has always returned early on blank text, but the
-            button gave no sign of it: a dead-tap detector pressed it and the
-            DOM did not move in 1.1 seconds, which is a control that lies. */}
-        <button className="convo-send chat-send" aria-label="Send" onClick={() => void send()} disabled={busy || draft.trim() === ""}>{SEND}</button>
-      </div>
+        {/* One button, as on the talk bar: the mic while the box is empty (or he is speaking), the arrow once there are words. */}
+        {dictation.supported && (draft.trim() === "" || dictation.status === "listening" || dictation.status === "transcribing") ? (
+          <button
+            type="button" key="mic"
+            aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
+            aria-pressed={dictation.status === "listening"}
+            disabled={busy || dictation.status === "transcribing"}
+            onClick={() => { haptics.selection(); if (dictation.status === "listening") dictation.stop(); else dictation.start(); }}
+          ><Mic size={18} /></button>
+        ) : (
+          <button type="button" key="send" className="chat-send" aria-label="Send" onClick={() => void send()} disabled={busy || draft.trim() === ""}>↑</button>
+        )}
+      </div></div>
+      </div>)}
       {/* UP-PLAT-08: the two distillation flows the app already has, handed
           the file the person attached. Nothing is written until they have
           seen what was read and approved it, which is these screens' whole

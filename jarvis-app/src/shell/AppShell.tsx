@@ -798,6 +798,9 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
           down while a workout session is open (Dave 2026-09-26): the session
           owns the bottom edge (§AB R8), and the pill floated over its set list. */}
       {!sessionOpen && <ReturnPill home={home ? undefined : goHome} />}
+      {/* Chat's own box stands here, where the talk bar stands on the other pages (Alfred, 22 December 2026: "Make it the same box as the talk
+          bar, pinned at the bottom"). ChatFlow draws it, because its words are Chat's. */}
+      <div id="chat-dock-host" />
       {home && <HomeTalk key={session?.user.id} mic={() => openCapture("voice")}
         send={text => jump(() => { chatQuestionIntent.fire(text); setActive("chat"); })} />}
       {showCapture && !home && (
