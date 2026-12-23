@@ -4775,10 +4775,7 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
    an element with aria-pressed="false" or aria-selected="false" shows the outline, so a pressed toggle or a selected
    option still reads as on by its fill. A glyph with no fill twin (a control: search, plus, chevron, more) has none
    to show and stays an outline. */
-.ic-out { display: none; }
 .ic-fill { display: inline-block; }
-[aria-pressed="false"] > .ic-out, [aria-selected="false"] > .ic-out { display: inline-block; }
-[aria-pressed="false"] > .ic-fill, [aria-selected="false"] > .ic-fill { display: none; }
 
 /* 3 · MAIL GLYPHS JOIN THE FAMILY. The purple envelope was the dark
    theme's mail tone surviving into daylight, where it clashed with
@@ -7791,8 +7788,8 @@ html[data-motion="reduce"] .card.card-enter { animation: none; }
    reminders) sit in one container so the band can say "Nothing Needs You" exactly when every one of them rendered nothing: the
    mail and the reminders only know they are empty after they mount, so the rule is CSS (:empty), not state. */
 .needs-bands { display: block; }
-.needs-empty, .away-empty { display: none; padding: var(--s-2) var(--screen-x) var(--s-4); font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--tx-3); }
-.needs-bands:empty + .needs-empty, .away-empty { display: block; }
+/* An empty section is not drawn (Dave, 23 December 2026). */
+.sh2:has(+ .needs-bands:empty) { display: none; }
 /* The day's task list inside Needs You (remodel stage 2, Alfred's audit item 10): the same grouped card as the stream, named so the
    stream's own fold and tests can tell it apart. */
 .needs-tasks { display: block; }

@@ -146,24 +146,25 @@ describe("an area with nothing in it is one crafted empty state", () => {
     for (const label of ["Add Task", "Add Event", "Add Project", "Add Goal"]) expect(screen.getByText(label)).toBeInTheDocument();
   });
 
-  it("the moment it holds anything, all four sections stand again", async () => {
+  it("the moment it holds anything, only the sections that hold something stand, and one line adds the rest", async () => {
     const seed = async ({ id, tasks }: Parameters<NonNullable<React.ComponentProps<typeof Area>["seed"]>>[0]) => { await tasks.createTask("Renew Passport", { category: id }); };
     render(<NotesProvider userId="r3-empty3"><Area name="Personal" color="purple" seed={seed} /></NotesProvider>);
     await waitFor(() => expect(screen.getByText("Up Next")).toBeInTheDocument());
-    for (const head of ["Projects", "Goals Here", "Coming Up", "Up Next"]) expect(screen.getByText(head)).toBeInTheDocument();
+    // Dave, 23 December 2026, 12:41 AM: "Empty sections do not render at all".
+    for (const head of ["Projects", "Goals Here", "Coming Up"]) expect(screen.queryByText(head)).toBeNull();
+    fireEvent.click(screen.getByText("Add to Personal"));
+    expect(screen.getByText("Add Project")).toBeInTheDocument();
     expect(screen.queryByText("Nothing in Personal Yet")).toBeNull();
   });
 });
 
 describe("Your People with nobody tagged", () => {
-  it("is the app's empty state (glyph, title, a line that says the whole area name) and Open Contacts is a capsule in the head", async () => {
-    render(<NotesProvider userId="r3-people"><Area name="Family" color="pink" props={{ onOpenContacts: () => {} }} /></NotesProvider>);
-    await waitFor(() => expect(screen.getByText("No People Here Yet")).toBeInTheDocument());
-    const state = screen.getByText("No People Here Yet").closest(".empty-state") as HTMLElement;
-    expect(state.querySelector(".empty-icon")).not.toBeNull();
-    // The whole sentence, wrapping: the area name is never lost to an ellipsis.
-    expect(state.querySelector(".empty-sub")).toHaveTextContent("Tag Someone in Contacts as Family");
-    expect(state.closest(".task-row")).toBeNull();
-    expect(screen.getByText("Open Contacts")).toHaveClass("see-all", "pill-action");
+  // Dave, 23 December 2026, 12:41 AM: "Empty sections do not render at all".
+  it("draws no People section", async () => {
+    const seed = async ({ id, tasks }: Parameters<NonNullable<React.ComponentProps<typeof Area>["seed"]>>[0]) => { await tasks.createTask("Call Mom", { category: id }); };
+    render(<NotesProvider userId="r3-people"><Area name="Family" color="pink" props={{ onOpenContacts: () => {} }} seed={seed} /></NotesProvider>);
+    await waitFor(() => expect(screen.getByText("Up Next")).toBeInTheDocument());
+    expect(screen.queryByText("Your People")).toBeNull();
+    expect(screen.queryByText("No People Here Yet")).toBeNull();
   });
 });

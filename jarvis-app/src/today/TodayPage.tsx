@@ -1,12 +1,11 @@
 import { KindGlyph, type RowKind } from "../shared/anatomy";
-import tile from "../shared/haigen-tile.png";
 import type { ReactNode } from "react";
 import { highFirst, isHigh, PriorityFlag } from "../tasks/priority";
-import { Camera, DollarSign, RotateCcw } from "../shared/icons";
+import { DollarSign, RotateCcw } from "../shared/icons";
 import NoticeCard from "./NoticeCard";
 import { rowDoor, own } from "../shared/rowDoor";
-import type { BriefLife, DoneRow } from "./stackLife";
-import { rankStream, DEALT, WAITING, NEW, AMBIENT } from "./stream";
+import type { DoneRow } from "./stackLife";
+import { rankStream, WAITING, NEW, AMBIENT } from "./stream";
 import { cloneElement } from "react";
 import type { EventItem } from "../schedule/types";
 import type { AttachInfo } from "../schedule/attachments";
@@ -19,7 +18,6 @@ import type { DaySummary } from "./todayData";
 import RollingNumber from "../shared/RollingNumber";
 import YourDay from "./YourDay";
 import DayRing from "./DayRing";
-import { useCondensed } from "../shared/PageHeader";
 import { useSyncState } from "../data/useSyncState";
 import { Burst, useBurst } from "../shared/Burst";
 import type { BurstSize } from "../shared/completion";
@@ -44,7 +42,6 @@ import { LineGlyph } from "../shared/lineIcons";
 import { fullDaySentence } from "./greeting";
 import type { ParentLine } from "../life/parent";
 import { originLabel } from "../tasks/origin";
-import { useAvatarPhoto } from "../profile/avatarPhoto";
 
 const localISODate = () => {
   const d = new Date();
@@ -186,18 +183,6 @@ function TaskRow({ t, u, parent, today, burstSize = "small", onToggle, onOpen }:
   );
 }
 
-const CheckIcon = () => (
-  <CheckCircleGlyph />
-);
-const GiftIcon = () => (
-  <GiftGlyph />
-);
-const NextIcon = () => (
-  <SweepGlyph />
-);
-const SunIcon = () => (
-  <SunriseGlyph />
-);
 
 function SchedRow({ ev, onOpen }: { ev: EventItem; onOpen?: () => void }) {
   const t = fmtTime(ev.data.start);
@@ -247,20 +232,12 @@ export default function TodayPage({
   tomorrowTasks = [],
   tomorrowDate,
   tasks,
-  briefLife,
-  briefHealth,
-  briefMoney,
-  onOpenMoney,
-  onOpenHealth,
   doneToday,
   verifiedWork,
   onOpenAgents,
-  onOpenGoal,
-  onOpenProject,
   today,
   onToggleTask,
   onOpenTask,
-  avatar = "",
   onSeeAllSchedule,
   onNewEvent,
   onPlanDay,
@@ -268,7 +245,6 @@ export default function TodayPage({
   onRunningLate,
   onUpNext,
   upNext,
-  upNextReason,
   moveCategory,
   moveEstimate,
   moveReason,
@@ -303,13 +279,10 @@ export default function TodayPage({
   problem,
   reminders,
   offersQuiet,
-  onSearch,
-  onProfile,
   evening,
   plan = null,
   weekly,
   ring,
-  daypart,
   birthdays,
   onTextPerson,
   onOpenPerson,
@@ -384,7 +357,6 @@ export default function TodayPage({
   // on a screen built for anybody. The flow passes the real initials, or ""
   // when the profile has no name (2026-10-05): "" draws Account's neutral
   // glyph disc, never somebody else's letters and never invented ones.
-  avatar?: string;
   onSeeAllSchedule: () => void;
   /** The New Event pill on the day card's head (item 8, 2026-10-01). */
   onNewEvent?: () => void;
@@ -394,23 +366,15 @@ export default function TodayPage({
   onUpNext?: () => void;
   /** Count of open tasks behind the dealt card; the receipt line's number. */
   /** The dealt card's reason line (reasonFor, computed by the flow). */
-  upNextReason?: string | null;
   upNext?: TaskItem[];
   /** Remodel stage 2: goals and projects in words for The Briefing, and today's finished work for While You Were Away. */
-  briefLife?: BriefLife;
   /** Health in words (remodel stage 6): today/healthBrief. A tap opens Health, where the numbers live. */
-  briefHealth?: { id: string; title: string; facts: string[] }[];
-  onOpenHealth?: () => void;
   /** Money in words (the remodel's finish, audit item 21): today/moneyBrief. A tap opens Money. */
-  briefMoney?: { id: string; title: string; facts: string[] }[];
-  onOpenMoney?: () => void;
   doneToday?: DoneRow[];
   /** Agent work someone else checked in the last day (the agent layer, Phase 4): proof, one row each. */
   verifiedWork?: { id: string; title: string; facts: string[] }[];
   /** A proof row opens the AI Hub, where the work's stages and their evidence are. */
   onOpenAgents?: () => void;
-  onOpenGoal?: (id: string) => void;
-  onOpenProject?: (id: string) => void;
   // C-24 (Astra, 2026-09-12): the headliner's other two facts and its two
   // doors. All optional: a harness that renders this page without them gets
   // the title, the urgency and the reason, which is still the answer.
@@ -506,15 +470,12 @@ export default function TodayPage({
   reminders?: ReactNode;
   // V4 alert discipline: when two alert cards already rendered, offers wait.
   offersQuiet?: boolean;
-  onSearch?: () => void;
-  onProfile?: () => void;
   evening?: EveningStats;
   /** Today's committed picks, joined to the tasks as they stand. Null when no
       plan was committed today. Evening only; the flow gates it. */
   plan?: TodayPlan | null;
   weekly?: WeekRecap | null; // Sunday-evening close-out card
   ring?: { done: number; total: number };
-  daypart?: "morning" | "evening" | null;
   birthdays?: { id: string; name: string; phone?: string }[]; // today's only; absent is the normal state
   // UP-CORE-03 (2026-09-05): the two things anyone actually does about a
   // birthday. Both open the app's existing person surfaces (Messages
@@ -524,10 +485,6 @@ export default function TodayPage({
   onOpenPerson?: (id: string) => void;
   onCallPerson?: (id: string) => void;
 }) {
-  // The photo is read here, off the profile, rather than passed down: the
-  // flow already hands this page the initials, and the photo follows a
-  // change made on Account while Today stays mounted.
-  const avatarPhoto = useAvatarPhoto();
   // THE STREAM SHOWS THREE (Dave 2026-08-26, from the five-way render
   // catalog: "Option 1 with a limit. Have a see all button if it exceeds 3
   // things"). Session-local, like a row's own expansion: navigating away and
@@ -588,6 +545,13 @@ export default function TodayPage({
         <span className="stat-tile st-goal" role="button" tabIndex={0} onClick={() => onGoBigger()}>
           <span className="st-n"><RollingNumber value={summary.moves} /></span>
           <span className="st-w">{summary.moves === 1 ? "goal" : "goals"}</span>
+        </span>
+      )}
+      {/* How far along he is, and the door to the day's sheet. It was a ring; it is words on the same line (Dave, 23 December 2026: "plain lines"). */}
+      {ring && (
+        <span className="stat-tile st-quiet day-done" role="button" tabIndex={0} aria-label={`${ring.done} of ${ring.total} Done, Open Today’s Tasks`} onClick={onOpenRing}>
+          <span className="st-n">{ring.done}/{ring.total}</span>
+          <span className="st-w">done</span>
         </span>
       )}
     </div>
@@ -800,25 +764,6 @@ export default function TodayPage({
       </div>
     </div>
   ));
-  const briefGroup = (head: string, rows: { id: string; title: string; facts: string[] }[], open: ((id: string) => void) | undefined, kind: RowKind) => rows.length > 0 && (
-    <>
-      <div className="sh2 sh2-quiet"><span className="t">{head}</span></div>
-      <div className="heads-up-stream stream-grouped"><div className="card stream-card brief-card">{briefRows(rows, open, kind)}</div></div>
-    </>
-  );
-  // Health speaks here in words (remodel stage 6, audit item 14); every row opens Health, where the numbers stay.
-  const healthRows = briefHealth ?? [];
-  // Money speaks here too (audit item 21: "Its summaries feed the Briefing"); every row opens Money.
-  const moneyRows = briefMoney ?? [];
-  const briefSection = (briefLife && (briefLife.goals.length > 0 || briefLife.projects.length > 0)) || healthRows.length > 0 || moneyRows.length > 0 ? (
-    <>
-      {briefLife && briefGroup("Goals", briefLife.goals, onOpenGoal, "goal")}
-      {briefLife && briefGroup("Projects", briefLife.projects, onOpenProject, "project")}
-      {briefGroup("Health", healthRows, onOpenHealth ? () => onOpenHealth() : undefined, "health")}
-      {briefGroup("Money", moneyRows, onOpenMoney ? () => onOpenMoney() : undefined, "money")}
-    </>
-  ) : null;
-
   // DONE WORK IS WHILE YOU WERE AWAY (remodel stage 2, Alfred's audit item 10). What was ticked off today, newest first, a tap
   // opening the task. Five show; the rest open in place.
   const DONE_SHOWN = 5;
@@ -901,10 +846,6 @@ export default function TodayPage({
     </>
   );
 
-  // Library chassis (Design 2, approved 2026-08-18): the JARVIS bar is the
-  // sticky glass bar; it condenses over the hero with the red energy line
-  // once the greeting scrolls away. Nothing collides with the clock.
-  const [condProbe, condensed, scrolled] = useCondensed();
   // UP-PLAT-05 (2026-09-06): whether this phone is caught up. Null outside a
   // provider (the visual harnesses render this page bare), which renders
   // nothing at all rather than claiming either state.
@@ -964,24 +905,6 @@ export default function TodayPage({
   return (
     <TodayPeek.Provider value={true}>
     <div className="screen ruled">
-      <div className={"pagebar today-pagebar" + (condensed ? " on" : "") + (scrolled ? " solid" : "")}>
-      <div className="today-bar pagebar-row">
-        <button className="today-av" aria-label="Account" onClick={onProfile}>
-          {/* His photo, when he has set one on Account (Dave's pick,
-              2026-09-26), inside the same red disc; his initials otherwise. */}
-          {/* NO NAME IS NOT "JV" (2026-10-05, Dave "he opens the app and finds nothing"): the bar invented someone's initials
-              for an account with no name, while Account says so honestly. With no photo and no name this is Account's own
-              quiet neutral disc and glyph (`av-empty`, the same Camera); initials only when a name exists. */}
-          <div className={"av av-32 " + (avatarPhoto || avatar ? "av-accent" : "av-empty")}>{avatarPhoto ? <img className="av-photo" src={avatarPhoto} alt="" /> : avatar || <Camera className="ic" aria-hidden="true" />}</div>
-        </button>
-        <div className="today-brand"><img src={tile} alt="" width={24} height={22} /> HAiGEN</div>
-        {onSearch ? (
-          <button className="today-search" aria-label="Search" onClick={onSearch}>
-            <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-          </button>
-        ) : <div className="today-av" aria-hidden="true" />}
-      </div>
-      </div>
       {/* FULL DAY OPENS LIKE EVERY OTHER PAGE (D3 A, signed by Dave 22 December 2026; Alfred's live check the same day: "That view comes under the
           signed design like every other page"): the date, the page's name large, one true sentence. The greeting is in the sentence, because
           Home already opens on it. The counts, the weather and the ring stand under it as they were; in the evening the facts line is the door
@@ -995,10 +918,8 @@ export default function TodayPage({
             {/* Weather Fact (addendum item 4): the morning line. Threshold-gated; a mild day renders nothing here. */}
             <MorningWeatherLine todayIso={localISODate()} />
           </div>
-          {ring && !evening && <DayRing done={ring.done} total={ring.total} onOpen={onOpenRing} />}
         </div>
       </PageHero>
-      <div ref={condProbe} />
 
       {/* WHAT IS WRONG, IN ONE ROW (issue 106 V2). Under the greeting and above everything the day holds; it is not a member of
           the stream below, so it neither ranks nor folds, and it is gone the moment the problem is. */}
@@ -1103,12 +1024,10 @@ export default function TodayPage({
 
       {!evening && tasksSection}
       </div>
-      <div className="needs-empty">Nothing Needs You</div>
 
       {/* THE BRIEFING, THE STACK'S MIDDLE BAND (Dave 2026-12-18). The day itself: the Today TV guide, frozen and moving, then the
           birthdays and tomorrow. The guide is the strip that runs through the Stack, so it is drawn here untouched: its region,
           its hash and its loop are exactly what Dave froze on 2026-09-27. */}
-      <div className="sh2 sh2-quiet"><span className="t">The Briefing</span></div>
       <YourDay
         events={dayEvents}
         proposed={proposedDay}
@@ -1152,18 +1071,16 @@ export default function TodayPage({
 
       {birthdaySection}
 
-      {briefSection}
 
       {tomorrowSection || tomorrowEmpty}
 
       {/* WHILE YOU WERE AWAY, THE STACK'S LAST BAND (Dave 2026-12-18). What JARVIS handled and what changed that needs nothing from
           him: the stream's receipts, which used to trail under Your Move's card. They are one quiet line each, so the band is the
           only place the app reports what it did without being asked. Nothing handled, nothing reported: it says so in one line. */}
-      <div className="sh2 sh2-quiet"><span className="t">While You Were Away</span></div>
+      {(ranked.receipts.length > 0 || doneSection || proofSection) && <div className="sh2 sh2-quiet"><span className="t">While You Were Away</span></div>}
       {ranked.receipts.length > 0 && <div className="heads-up-stream stream-grouped">{ranked.receipts}</div>}
       {doneSection}
       {proofSection}
-      {ranked.receipts.length === 0 && !doneSection && !proofSection && <div className="away-empty">Nothing While You Were Away</div>}
 
       {/* HOW TODAY WENT (Dave, on the list since 2026-09-07: "'How did I do
           today' never re-evaluated"; built 2026-09-09).

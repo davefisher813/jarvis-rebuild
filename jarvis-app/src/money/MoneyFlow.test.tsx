@@ -425,7 +425,7 @@ function Grab({ into, seedFile }: { into: { current?: Handles }; seedFile?: bool
 }
 
 async function typeReceipt(vendor: string, amount: string) {
-  fireEvent.click(await screen.findByRole("button", { name: "Add Receipt" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Add (a )?Receipt$/ }));
   expect(await screen.findByText("New Receipt")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Vendor"), { target: { value: vendor } });
   fireEvent.change(screen.getByLabelText("Amount"), { target: { value: amount } });
@@ -439,7 +439,7 @@ describe("Typing a receipt is the shortest way in", () => {
     listenToasts();
     const h: { current?: Handles } = {};
     render(<NotesProvider userId="rc-type"><Grab into={h} /></NotesProvider>);
-    fireEvent.click(await screen.findByRole("button", { name: "Add Receipt" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Add (a )?Receipt$/ }));
     await screen.findByText("New Receipt");
     // The date opens on today and is editable; nothing else is required.
     expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe(todayISO());
@@ -471,7 +471,7 @@ describe("Typing a receipt is the shortest way in", () => {
   it("a receipt with no vendor or amount does not save, and says what is missing", async () => {
     const h: { current?: Handles } = {};
     render(<NotesProvider userId="rc-bad"><Grab into={h} /></NotesProvider>);
-    fireEvent.click(await screen.findByRole("button", { name: "Add Receipt" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Add (a )?Receipt$/ }));
     await screen.findByText("New Receipt");
     fireEvent.click(screen.getByText("Save"));
     // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. fine:29, "Inline reason + how to fix": the reason sits under its own field.
@@ -515,7 +515,7 @@ describe("Take a Photo and Attach a File open the picker inside the tap", () => 
     vi.spyOn(MemoryFileStore.prototype, "upload").mockResolvedValue({ path: "u/lunch.png", name: "lunch.png", mime: "image/png", bytes: 1 });
     const h: { current?: Handles } = {};
     render(<NotesProvider userId="rc-attach"><Grab into={h} /></NotesProvider>);
-    fireEvent.click(await screen.findByRole("button", { name: "Add Receipt" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Add (a )?Receipt$/ }));
     await screen.findByText("New Receipt");
     expect(clicks, "nothing opens until a row is tapped").toHaveLength(0);
 
@@ -576,7 +576,7 @@ describe("Take a Photo and Attach a File open the picker inside the tap", () => 
     vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) { clicks.push(this); });
     const h: { current?: Handles } = {};
     render(<NotesProvider userId="rc-cancel"><Grab into={h} /></NotesProvider>);
-    fireEvent.click(await screen.findByRole("button", { name: "Add Receipt" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Add (a )?Receipt$/ }));
     await screen.findByText("New Receipt");
     fireEvent.click(screen.getByText("Cancel"));
     expect(screen.queryByText("New Receipt")).toBeNull();
@@ -644,7 +644,7 @@ describe("Read It proposes a receipt; the person confirms", () => {
     // Typing still works, and an attached photo offers no read.
     await typeReceipt("Cafe", "5");
     await waitFor(async () => expect(await h.current!.ledger.listReceipts()).toHaveLength(1));
-    fireEvent.click(await screen.findByRole("button", { name: "Add Receipt" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Add (a )?Receipt$/ }));
     await screen.findByText("New Receipt");
     expect(screen.queryByText("Read It")).toBeNull();
   });

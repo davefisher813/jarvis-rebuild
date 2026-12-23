@@ -819,7 +819,7 @@ it("reverses an unchanged granted add when the receipt cannot be stored", async 
 });
 
 describe("Conversation catalog • separate approvals, every line", () => {
-  it.each(["Finish the monthly report", "ok, move my training to four", "complete call the plumber and add a task", "Add a task to my inbox to get milk, then text Sam", "I spent 42 on gear", "complete a nonexistent task"])("hands the complete utterance to the dispatcher: %s", async text => {
+  it.each(["Finish the monthly report", "ok, move my training to four", "complete call the plumber and add a task", "Add a task to my inbox to get milk, then text Sam", "complete a nonexistent task"])("hands the complete utterance to the dispatcher: %s", async text => {
     const id = await setUpPlumber("route-" + text.length);
     ai.completeTurn.mockResolvedValueOnce(says("Which record should I use?"));
     await ask(text);

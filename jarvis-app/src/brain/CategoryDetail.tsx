@@ -40,6 +40,7 @@ import { completionSamples } from "../events/completions";
 import { areaWords } from "../life/areaWords";
 import { healthBrief } from "../today/healthBrief";
 import { CoreLine } from "../core/CorePage";
+import { lineMark } from "../shared/lineIcons";
 import { todayISO } from "../tasks/grouping";
 import { timeLabelFor, isDone } from "../tasks/reminders";
 import { nextActionOf } from "../bigger/related";
@@ -1526,10 +1527,10 @@ export default function CategoryDetail({
           {/* THE SECTION'S ACTION IS IN ITS HEAD (Dave 2026-10-05, locked: Add lives in the section head, never in a card and
               never at the foot of a list). Every section stands on every area page, health included, and with nothing in it
               the head and its capsule are the whole of it: a card holding nothing but an action is not drawn (rule 12). */}
-          <div className="sh2 sh2-quiet">
+          {projects.length > 0 && <div className="sh2 sh2-quiet">
             <span className="t">Projects</span>{projects.length > 0 && <span className="n">{projects.length}</span>}
             <button type="button" className="see-all pill-action" onClick={() => setSheet({ kind: "project" })}>Add Project</button>
-          </div>
+          </div>}
           {projects.length > 0 && (<>
           <div className="pad-x"><div className="card list-card-ruled">
             {projects.map((p) => {
@@ -1644,7 +1645,7 @@ export default function CategoryDetail({
           what is filed under this area -- and stops being a second, worse
           door to the same sheets. Every other category still gets its Add
           Goal row; only health's redundant doors are gone. */}
-      {(kind !== "health" || goalsHere.length > 0) && (<>
+      {goalsHere.length > 0 && (<>
       <div className="sh2 sh2-quiet">
         <span className="t">{kind === "health" ? "Training Goals" : "Goals Here"}</span>{goalsHere.length > 0 && <span className="n">{goalsHere.length}</span>}
         {kind !== "health" && <button type="button" className="see-all pill-action" onClick={() => setSheet({ kind: "goal" })}>Add Goal</button>}
@@ -1686,10 +1687,10 @@ export default function CategoryDetail({
           The wrapper renders only when it has rows now, so all four sections
           are the same shape empty and the same shape full. */}
       <>
-      <div className="sh2 sh2-quiet">
+      {upcoming.length > 0 && <div className="sh2 sh2-quiet">
         <span className="t">Coming Up</span>{upcoming.length > 0 && <span className="n">{upcoming.length}</span>}
         <button type="button" className="see-all pill-action" onClick={() => setSheet({ kind: "event" })}>Add Event</button>
-      </div>
+      </div>}
       {upcoming.length > 0 && <div className="pad-x"><div className="card list-card-ruled sched-card sched-coming"><div className="sched-list">
         {upcoming.map((e) => {
           const when = dayPhrase(e.date, today);
@@ -1727,10 +1728,10 @@ export default function CategoryDetail({
       </>
 
       <>
-      <div className="sh2 sh2-quiet" ref={upNextRef}>
+      {open.length > 0 && <div className="sh2 sh2-quiet" ref={upNextRef}>
         <span className="t">Up Next</span>{open.length > 0 && <span className="n">{open.length}</span>}
         <button type="button" className="see-all pill-action" onClick={() => setSheet({ kind: "task" })}>Add Task</button>
-      </div>
+      </div>}
       {/* THE SAME ROW AS EVERYWHERE (Dave 2026-09-02, on the Health page:
           "should render as a task there like it does everywhere else. It
           should have the same clearing ability as well"). */}
@@ -1765,6 +1766,8 @@ export default function CategoryDetail({
         })}
       </div></div>}
       </>
+      {/* AN EMPTY SECTION IS NOT DRAWN (Dave, 23 December 2026: "Empty sections do not render at all"), so the way to start any of them is one line here. */}
+      <div className="pad-x area-add"><CoreLine mark={lineMark("add")} title={"Add to " + cat.data.name} onOpen={() => setSheet({ kind: "add" })} /></div>
     </>
   );
   // THE CREATES, AT THE FOOT (Dave 2026-09-13). One compact row of three
@@ -2088,7 +2091,7 @@ export default function CategoryDetail({
     <div className={"screen ruled" + (kind === "health" ? " health-ruled wo-screen" : " area-ruled")}>
       <div className="nav-bar">
         <BackPill label={leave.label} onClick={leave.onBack} />
-        <div className="nav-title" aria-hidden="true"><span className={"cat-dot cat-bg-" + cat.data.color} /></div>
+        <div className="nav-title" />
         <button className="nav-action-text" onClick={() => setSheet({ kind: "edit" })}>Edit</button>
       </div>
       {/* THE AREA OPENS IN HAiGEN'S WORDS (the remodel's finish, Alfred 2026-12-19, on Dave's walk: "Health is the old workout page";
@@ -2353,19 +2356,10 @@ export default function CategoryDetail({
               on an org it stays hidden while empty instead of nagging. */}
           {/* Open Contacts is a door out of the section, and the head's one action is a capsule on every page (Dave 2026-10-05,
               D1/D9: one action style in section heads; the review: it was bare red text beside two capsules on Family). */}
-          <div className="sh2 sh2-quiet">
+          {catPeople.length > 0 && <div className="sh2 sh2-quiet">
             <span className="t">{isOrg ? "People" : "Your People"}</span>{catPeople.length > 0 && <span className="n">{catPeople.length}</span>}
             {onOpenContacts && <button type="button" className="see-all pill-action" onClick={onOpenContacts}>Open Contacts</button>}
-          </div>
-          {/* NO PEOPLE IS THE APP'S ONE EMPTY STATE (D9): a glyph, a title and one warm line that wraps instead of ending in an
-              ellipsis (it used to be a left-aligned row whose line was cut to "tag them F..."). The capsule is the head's. */}
-          {catPeople.length === 0 && (
-            <div className="pad-x"><div className="empty-state empty-compact">
-              <div className={"empty-icon cat-fg-" + cat.data.color}>{catIcon("users")}</div>
-              <div className="empty-title">No People Here Yet</div>
-              <div className="empty-sub">{titleCase(`tag someone in contacts as ${cat.data.name}`)}</div>
-            </div></div>
-          )}
+          </div>}
           {catPeople.length > 0 && <div className="pad-x"><div className="card list-card-ruled shell-rows">
             {catPeople.map((p) => {
               const bday = bdayById.get(p.id);

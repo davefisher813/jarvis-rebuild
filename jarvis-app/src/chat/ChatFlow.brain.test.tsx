@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { NotesProvider, useChat, useSchedule, useTasks } from "../data/NotesProvider";
+import { NotesProvider, useChat, useSchedule, useTasks, useTracker } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
 import type { AIService } from "../ai/AIService";
 import { AIProviderError } from "../ai/providerFailure";
@@ -13,18 +13,23 @@ Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {}
 const ai = vi.hoisted(() => ({ available: true, complete: vi.fn(), completeTurn: vi.fn() }));
 vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
 const toast = vi.hoisted(() => ({ show: vi.fn() }));
-vi.mock("../shared/toast", () => ({ showToast: (o: unknown) => toast.show(o) }));
+vi.mock("../shared/toast", () => ({ showToast: (o: unknown) => toast.show(o), takeLastUndo: () => {
+  const t = toast.show.mock.calls.at(-1)?.[0] as { message: string; onAction?: () => void } | undefined;
+  t?.onAction?.();
+  return t?.onAction ? t.message : null;
+} }));
 const flags = vi.hoisted(() => ({ tools: true }));
 vi.mock("../substrate/flags", async (orig) => {
   const real = await orig<typeof import("../substrate/flags")>();
   return { ...real, flagOn: (f: Parameters<typeof real.flagOn>[0]) => (f === "chat_tools_v1" ? flags.tools : real.flagOn(f)) };
 });
-let tasks!: ReturnType<typeof useTasks>, chat!: ReturnType<typeof useChat>, schedule!: ReturnType<typeof useSchedule>;
-function Grab() { tasks = useTasks(); chat = useChat(); schedule = useSchedule(); return null; }
+let tasks!: ReturnType<typeof useTasks>, chat!: ReturnType<typeof useChat>, schedule!: ReturnType<typeof useSchedule>, tracker!: ReturnType<typeof useTracker>;
+function Grab() { tracker = useTracker(); tasks = useTasks(); chat = useChat(); schedule = useSchedule(); return null; }
 let n = 0;
 const open = () => render(<NotesProvider userId={"brain-" + ++n}><Grab /><ChatFlow /></NotesProvider>);
 const ask = async (text: string) => {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 const last = async () => (await chat.list()).filter((m) => m.data.role === "jarvis").at(-1)?.data.text ?? "";
@@ -138,4 +143,54 @@ it("an empty answer after a screened claim is never silence", async () => {
   open();
   await ask("why is the sky so moody about the plumber");
   await waitFor(async () => expect(await last()).toBeTruthy());
+});
+
+// DUET'S LINES (23 December 2026): each of these reached the wrong lane, or none, on the build of that night.
+describe.each(roads)("Duet's lines, %s", (_name, set) => {
+  beforeEach(() => set());
+  const practice = () => schedule.createEvent("Practice", { date: isoOf(dayPlus(new Date(), 1)), start: "15:00", end: "16:00" });
+  const start = async (id: string) => (await schedule.listEvents()).find((e) => e.id === id)?.data.start;
+
+  it("move practice to 5 keeps the afternoon, actually 5:30 moves the same one, undo that puts it back", async () => {
+    open();
+    const id = (await practice())!;
+    await ask("move practice to 5");
+    await waitFor(async () => expect(await start(id)).toBe("17:00"));
+    await waitFor(async () => expect(await last()).toMatch(/Was .*3:00 PM/));
+    await ask("actually 5:30");
+    await waitFor(async () => expect(await start(id)).toBe("17:30"));
+    await waitFor(async () => expect(await last()).toMatch(/5:30 PM/));
+    await ask("undo that");
+    await waitFor(async () => expect(await start(id)).toBe("17:00"));
+  });
+  it("money he spent goes to his tracker, after a card", async () => {
+    open();
+    await ask("spent 42 on gas");
+    // The build with no tools has no cards for a capture; it keeps its old save and Undo.
+    if (!flags.tools) return waitFor(async () => expect((await tracker.load()).txs).toHaveLength(1));
+    const yes = await screen.findByRole("button", { name: "Approve" });
+    expect((await tracker.load()).txs).toHaveLength(0);
+    fireEvent.click(yes);
+    await waitFor(async () => expect((await tracker.load()).txs).toHaveLength(1));
+    expect(await tasks.listTasks()).toHaveLength(0);
+  });
+  it("what's next is the next thing on the calendar", async () => {
+    open();
+    await practice();
+    await ask("how long till my next thing");
+    await waitFor(async () => expect(await last()).toMatch(/^Practice · .*3:00 PM/));
+  });
+  it("cancel everything tomorrow is one card with the names, and Undo brings them back", async () => {
+    open();
+    await practice();
+    await ask("cancel everything tomorrow");
+    const yes = await screen.findByRole("button", { name: "Cancel 1 Event" });
+    expect(document.querySelector(".ask-card")!.textContent).toContain("Practice");
+    expect(await schedule.listEvents()).toHaveLength(1);
+    fireEvent.click(yes);
+    await waitFor(async () => expect(await schedule.listEvents()).toHaveLength(0));
+    await waitFor(() => expect(toast.show).toHaveBeenCalled());
+    (toast.show.mock.calls.at(-1)![0] as { onAction: () => void }).onAction();
+    await waitFor(async () => expect(await schedule.listEvents()).toHaveLength(1));
+  });
 });

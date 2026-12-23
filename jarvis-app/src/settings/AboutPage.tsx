@@ -11,7 +11,7 @@ export default function AboutPage({ onBack, onTerms, onPrivacy, onSupport, onSec
     <div className="screen ruled">
       <LargeTitleNav title="About" lead="What you are running, and the fine print." back="Settings" onBack={onBack} />
       <div className="pad-x"><div className="card list-card-ruled set-card about-hero">
-        <div className="brand-mark"><span className="j">J</span>ARVIS</div>
+        <div className="brand-mark">HAiGEN</div>
         {/* SHELL-F-26 (2026-09-05): this read "Version 1.0" forever, on every
             build, while Settings > Advanced showed the real one two taps
             away. There is no version number to show (package.json has none),

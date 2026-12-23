@@ -265,3 +265,76 @@ html[data-theme][data-palette] :is(.core-secthead > .core-door, .quietHome .sect
 /* The way back in the shell's own bar is words, not a capsule (F4 A as pictured). */
 html[data-theme][data-palette] body .shell-bar .back-pill.return-pill.return-pill { background: none; border: 0; box-shadow: none; max-width: none; padding: 0; font-size: var(--t-sub); font-weight: var(--w-regular); color: var(--hg-ink); }
 html[data-theme][data-palette] .shell-bar .back-pill.return-pill::before { content: none; }
+
+/* ONE LOOK ON EVERY SCREEN (Dave's order, 23 December 2026, 12:41 AM: "HIS DESIGN RUNS ON EVERY SCREEN ... plain lines with a small icon, never boxes.
+   Black and white, Champagne gold only where it means something ... no glow"). Last in the cascade on purpose: it settles what the older sheets left.
+   1. A kind's icon is ink. The shape says what a thing is; colour is left for what it means (late, due, done, an area's dot). */
+html .core-line-glyph.core-line-glyph.core-line-glyph,
+html :is(.lib-ic, .lib-ico, .gm-slot, .row-ico, .row-glyph, .notice-ic, .notice-disc, .empty-icon, .mark-ic)[class*="cat-fg-"][class*="cat-fg-"],
+html :is(.row-ico, .row-glyph, .notice-disc)[class*="cat-bg-"][class*="cat-bg-"], html .empty-icon.empty-icon * { color: var(--tx-1); }
+html :is(.row-ico, .row-glyph, .notice-disc, .empty-icon, .h-hero-ico).ic-plain, html .row-ico.row-ico[class*="cat-bg-"], html .row-ico.row-ico[class*="nav-tile-"], html .proj-icon.proj-icon.proj-icon,
+html .empty-icon.empty-icon, html .ruled.health-ruled .h-hero-ico { background: none; box-shadow: none; color: var(--tx-1); }
+html .proj-icon.proj-icon.proj-icon :is(svg, *) { color: var(--tx-1); }
+html .empty-icon.empty-icon { width: 28px; height: 28px; justify-content: flex-start; }
+/* 2. A page opens on the page: no wash behind its name. */
+html[data-accents] .core-hero.core-hero.core-hero.core-hero { background: none; }
+/* 3. A list, a notice, a door: on the page, never in a box. The cards in the conversation (F5 A) and the ones in a sheet keep theirs. */
+html .screen:not(.chat-ruled) .card.card.card:not(.sheet-scrim .card, .ask-card, .lift-top) { background: none; border-color: transparent; box-shadow: none; }
+html .swipe-tip.swipe-tip { background: none; box-shadow: none; border: 0; padding-left: 0; padding-right: 0; }
+/* 4. An area is its dot and its name; due, late and a workout's facts are words. */
+html .cat-chip.cat-chip.cat-chip:not(.sheet-scrim .cat-chip) { padding: 0; border: 0; background: none; box-shadow: none; }
+html .ruled .uchip.uchip.uchip.uchip { padding: 0; border: 0; background: none; box-shadow: none; }
+html .ruled .se-chip.se-chip.se-chip:not(button) { padding: 0; border: 0; background: none; color: var(--tx-2); box-shadow: none; }
+html .ruled.health-ruled .fact.fact:is(.lime, .cyan), html[data-accents] .money-intro.money-intro strong { color: inherit; }
+/* 5. The day's counts are one line of words, not tiles. */
+html .ruled .stat-tiles.stat-tiles { gap: 0 var(--s-4); margin-top: var(--s-2); }
+html .ruled .stat-tiles .stat-tile.stat-tile.stat-tile { display: inline-flex; flex: none; flex-direction: row; align-items: center; gap: var(--s-1h); width: auto; min-width: 0; min-height: var(--tap-min); padding: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none; text-align: start; }
+html .ruled .stat-tiles .stat-tile.stat-tile .st-n { font-size: var(--t-body); }
+html .ruled .stat-tiles .stat-tile.stat-tile .st-w { margin: 0; font-size: var(--t-body); font-weight: var(--w-regular); letter-spacing: 0; text-transform: capitalize; color: inherit; }
+html .ruled .stat-tiles .stat-tile:is(.st-quiet, .st-goal) * { color: var(--tx-1); }
+/* 6. A second action is words. The one filled action on a page keeps its fill. */
+html[data-theme][data-theme][data-theme][data-palette] :is(.core-secthead > .core-door, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all):not(.pill-armed, .head-more) { padding: 0 var(--s-1); text-decoration: underline; text-underline-offset: 4px; }
+html[data-theme][data-theme][data-theme][data-palette] :is(.core-secthead > .core-door, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all):not(.pill-armed)::before { background: none; }
+html[data-theme][data-palette] .screen.screen.screen.screen :is(.hdr-add, .hdr-opts, .dd, .barbtn):not(.sheet-scrim *) { background: none; box-shadow: none; }
+/* 7. His day: lines on the page, in time order, each with its small icon. */
+.day-lines.day-lines.day-lines :is(.sched-row, .sched-swipe-wrap, .sched-strip, .block-held) { background: var(--hg-canvas, var(--bg)); background-image: none; box-shadow: none; }
+.day-lines.day-lines .sched-row { padding-left: calc(20px + var(--s-3h, 14px)); padding-right: 0; }
+.day-lines.day-lines .sched-row > .sched-time { flex: 0 0 72px; text-align: start; justify-content: flex-start; padding-left: 0; }
+.day-lines .sched-swipe-wrap + .sched-swipe-wrap { border-top: 1px solid var(--divider); }
+.day-lines .sched-bar.sched-bar.sched-bar { align-self: flex-start; width: 20px; min-width: 20px; height: 20px; min-height: 0; left: 0; top: 9px; bottom: auto; border: 0; border-radius: 0; background: var(--tx-1); --day-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M208 32h-24v-8a8 8 0 0 0-16 0v8H88v-8a8 8 0 0 0-16 0v8H48a16 16 0 0 0-16 16v160a16 16 0 0 0 16 16h160a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16ZM72 48v8a8 8 0 0 0 16 0v-8h80v8a8 8 0 0 0 16 0v-8h24v32H48V48Zm136 160H48V96h160Z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--day-ic) center / contain no-repeat; mask: var(--day-ic) center / contain no-repeat; }
+.day-lines .sched-bar.sched-bar-proposed.sched-bar-proposed { --day-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M224 128a8 8 0 0 1-8 8h-88a8 8 0 0 1 0-16h88a8 8 0 0 1 8 8ZM128 72h88a8 8 0 0 0 0-16h-88a8 8 0 0 0 0 16Zm88 112h-88a8 8 0 0 0 0 16h88a8 8 0 0 0 0-16ZM82.34 42.34 56 68.69 45.66 58.34a8 8 0 0 0-11.32 11.32l16 16a8 8 0 0 0 11.32 0l32-32a8 8 0 0 0-11.32-11.32Zm0 64L56 132.69l-10.34-10.35a8 8 0 0 0-11.32 11.32l16 16a8 8 0 0 0 11.32 0l32-32a8 8 0 0 0-11.32-11.32Zm0 64L56 196.69l-10.34-10.35a8 8 0 0 0-11.32 11.32l16 16a8 8 0 0 0 11.32 0l32-32a8 8 0 0 0-11.32-11.32Z'/%3E%3C/svg%3E"); }
+.day-lines .sched-title > .fact.st.gray { display: none; }
+/* 8. One back. The page's own stands in the bar; the way to the conversation is one more tap, or the menu. */
+.shell-back:has(> .nav-back) > .return-pill, .shell-back > .nav-back:has(~ .nav-back) { display: none; }
+html[data-theme][data-palette] .shell-bar.shell-bar.shell-bar .back-pill.back-pill.back-pill { min-height: 48px; margin: 0; padding-left: 0; background: none; }
+html[data-theme][data-palette] .shell-bar.shell-bar.shell-bar .back-pill.back-pill.back-pill::before { background: none; }
+.shell-bar ~ .app-scroll .nav-bar { border-bottom: 0; min-height: 0; background-image: none; }
+.shell-bar ~ .app-scroll .nav-bar:not(:has(button, a, input, .nav-large)) { display: none; }
+/* The bar does not say the name the page says large right under it. */
+.app-shell:has(.app-scroll .core-title) .shell-title { visibility: hidden; }
+/* Needs You (today/QuietHome.tsx). A head with nothing under it is not drawn. */
+.needs-page .needs-body { padding: 0 var(--screen-x); }
+.needs-page .sect:not(:has(> :not(h2, .secthead))) { display: none; }
+/* The two conversations, in the bar. */
+.shell-bar .front-switch { padding: 0; background: none; }
+.shell-bar .front-switch .segmented { margin: 0; }
+.shell-bar .front-switch .seg { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1h); min-height: 40px; padding: 0 var(--s-3); white-space: nowrap; }
+.shell-bar .front-switch .seg img { border-radius: var(--r-xs); }
+.shell-bar .front-count { margin-left: 0; }
+/* 9. What is wrong is one plain line with a warning icon: no orange box (the same order: "The orange Gmail box becomes one plain line"). The icon alone wears the warning colour. */
+html :is(.conn-strip, .conn-banner) { margin-left: 0; margin-right: 0; padding: var(--s-1) var(--screen-x); border-radius: 0; background: none; color: var(--tx-1); }
+html :is(.conn-strip, .conn-banner) .core-line-glyph.core-line-glyph.core-line-glyph.core-line-glyph { color: var(--warn); }
+html :is(.conn-strip-act, .conn-banner-act, .conn-banner-act.primary) { padding: 0; border: 0; background: none; color: var(--tx-1); text-decoration: underline; text-underline-offset: 4px; }
+html .conn-banner-acts { gap: 0 var(--s-5); margin-top: 0; }
+.needs-page .conn-strip, .pad-x > :is(.conn-strip, .conn-banner) { padding-left: 0; padding-right: 0; }
+/* 10. Numbers on a page are words in a line, not tiles. */
+html .week-card .tiles { flex-wrap: wrap; gap: 0 var(--s-5); }
+html .week-card .itile.itile { flex: none; display: flex; align-items: baseline; gap: var(--s-1h); padding: 0; background: none; color: var(--tx-1); }
+html .week-card .itile.itile :is(b, b small, span) { display: inline; margin: 0; font-size: var(--t-body); letter-spacing: 0; line-height: 1.5; text-transform: capitalize; color: inherit; }
+html .week-card .itile.itile span { font-weight: var(--w-regular); }
+html .week-card.week-card { padding-left: 0; padding-right: 0; }
+/* 11. The one line that starts anything an area is missing. */
+.area-add { margin-top: var(--s-5); }
+.stat-tile.day-done { color: var(--tx-1); }

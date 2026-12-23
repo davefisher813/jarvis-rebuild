@@ -45,7 +45,8 @@ describe("the way home is a new root", () => {
 
   it("where nothing jumped you, the way back says Conversation and goes there", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-home-pill"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
-    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 }));
+    fireEvent.click(await screen.findByText("Full Day and Tasks", { selector: ".side-words" }, { timeout: 8000 }));
     await waitFor(() => expect(pill()?.textContent).toBe("Conversation"), { timeout: 8000 });
     fireEvent.click(pill()!);
     expect(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 })).toBeInTheDocument();

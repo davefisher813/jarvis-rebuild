@@ -14,11 +14,13 @@ function MenuButton({ waiting, onMenu }: { waiting: number; onMenu: () => void }
 // THE APP'S ONE TOP BAR (F1 A, F3 and F4 A as pictured; Dave 2026-12-22: "That screen is the app. Everything else ... lives in the pop-out
 // sidebar"). On the conversation: the sidebar, the locked H mark, a new chat. On a place: the way back to the conversation, the place's
 // name, the sidebar.
-export default function TopBar({ waiting, onMenu, onNew, back, title }: {
+export default function TopBar({ waiting, onMenu, onNew, front, back, title }: {
   waiting: number;
   onMenu: () => void;
   /** The conversation's bar. */
   onNew?: () => void;
+  /** Who he is talking to, HAiGEN or his agents, in the bar itself, so nothing stands between it and the conversation. */
+  front?: ReactNode;
   /** A place's bar. */
   back?: ReactNode;
   title?: string;
@@ -30,7 +32,7 @@ export default function TopBar({ waiting, onMenu, onNew, back, title }: {
   </header>;
   return <header className="shell-bar">
     <MenuButton waiting={waiting} onMenu={onMenu} />
-    <div className="shell-brand"><img src={tile} width={26} height={24} alt="" />HAiGEN</div>
+    {front ?? <div className="shell-brand"><img src={tile} width={26} height={24} alt="" />HAiGEN</div>}
     <button type="button" className="shell-btn" aria-label="New Chat" onClick={onNew}><PencilSimple className="ic" /></button>
   </header>;
 }

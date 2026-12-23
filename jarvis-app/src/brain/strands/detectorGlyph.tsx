@@ -6,7 +6,7 @@ import type { DerivationKey } from "./types";
 // error glyph"). A detector JARVIS is still counting for is a thing with a subject, so its disc carries that subject:
 // the clock for when tasks get done, the barbell for training, the envelope for email, the people for the person you
 // write to. The filled weight, the same one every disc in a list wears (ICON LAW 2026-08-22).
-const P = { weight: "fill" as const, className: "ic" };
+const P = { weight: "regular" as const, className: "ic" };
 
 export function detectorGlyph(key: DerivationKey): ReactNode {
   switch (key) {

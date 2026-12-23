@@ -86,15 +86,7 @@ describe("D3: one glyph set in both themes", () => {
     expect(ALL).not.toMatch(/\[data-theme="light"\] \.ic-out/);
     expect(ALL).not.toMatch(/\[data-theme="light"\] \.ic-fill/);
     expect(joined(".ic-fill")).toMatch(/display:\s*inline-block/);
-    expect(joined(".ic-out")).toMatch(/display:\s*none/);
-  });
-
-  it("the outline returns only for a toggle that is off (Dave 2026-10-05: all icons colored in)", () => {
-    const shown = ALL.match(/([^{}]*)\{\s*display:\s*inline-block;?\s*\}/g)?.filter((r) => r.includes(".ic-out")) ?? [];
-    expect(shown.length).toBe(1);
-    for (const state of ['[aria-pressed="false"]', '[aria-selected="false"]']) {
-      expect(shown[0], state).toContain(state);
-    }
+    expect(ALL, "one line glyph, never a pair (Dave, 23 December 2026: mixed icons)").not.toMatch(/\.ic-out/);
   });
 
   it("the light block overrides no size, weight or spacing token (the same words run the same width)", () => {

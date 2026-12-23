@@ -25,6 +25,8 @@ export interface Destination {
 // What the bar shows: the short word when there is one, else the real name.
 
 export const DESTINATIONS: Destination[] = [
+  // Dave, 23 December 2026: the opening screen is the chat alone, so what needs him is a place of its own in the sidebar.
+  { key: "needs", label: "Needs You", Icon: ListChecks },
   { key: "today", label: "Full Day", Icon: Home },
   // LIFE (ruled 2026-09-01, "Tasks becomes Focus": "The Lens plus Lineage
   // rows", tab called Life, segments Tasks / Projects / Goals). Tasks and
@@ -51,7 +53,7 @@ export const destOf = (key: string): Destination | undefined =>
 // THE MAP (Dave, 2026-12-22: "Everything else, every page and list and setting, lives in the pop-out sidebar and opens from there. No
 // digging."). shell/Sidebar.tsx draws it; these are the places it opens by their own key. A page with `under` lives inside another and is
 // listed there under that one's head. The conversation is the app, so it is the sidebar's first line, never one of its places.
-export const MENU_KEYS = ["today", "schedule", "messages", "money", "life", "brain"];
+export const MENU_KEYS = ["needs", "today", "schedule", "messages", "money", "life", "brain"];
 export function menuDestinations(): Destination[] {
   return MENU_KEYS.map((k) => destOf(k)).filter((d): d is Destination => !!d && !d.under);
 }

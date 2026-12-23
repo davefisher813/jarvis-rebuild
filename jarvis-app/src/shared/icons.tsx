@@ -39,15 +39,11 @@ function outline(Out: React.ElementType) {
   };
 }
 
-function pair(Out: React.ElementType, Fill: React.ElementType) {
+// ONE WEIGHT EVERYWHERE (Dave, 23 December 2026, 12:41 AM: "boxes and mixed icons still on pages"). A thing's glyph used to be a pair, an outline
+// and a solid one, so solid and outline icons sat side by side on a page. Every one is the line glyph of the one set now (shared/lineIcons.tsx).
+function pair(_: React.ElementType, One: React.ElementType) {
   return function Icon({ className, ...rest }: IconProps) {
-    const cls = className ?? "";
-    return (
-      <>
-        <Out className={cls + " ic-out"} {...rest} />
-        <Fill className={cls + " ic-fill"} weight="fill" {...rest} />
-      </>
-    );
+    return <One className={(className ?? "") + " ic-fill"} weight="regular" {...rest} />;
   };
 }
 

@@ -24,11 +24,11 @@ describe("N1: an overlap leads Needs You only when it is close and certain", () 
 
 describe("fine:2: the order of the sections", () => {
   it("never loses a section, whatever was saved", () => {
-    expect(readDayOrder()).toEqual(["needs", "day", "brief", "away"]);
+    expect(readDayOrder()).toEqual(["needs", "brief", "away"]);
     localStorage.setItem("jarvis.day.order.v1", '["away","nonsense","away"]');
-    expect(readDayOrder()).toEqual(["away", "needs", "day", "brief"]);
+    expect(readDayOrder()).toEqual(["away", "needs", "brief"]);
     localStorage.setItem("jarvis.day.order.v1", "{");
-    expect(readDayOrder()).toHaveLength(4);
+    expect(readDayOrder()).toHaveLength(3);
   });
 });
 

@@ -5,6 +5,9 @@ import "@testing-library/jest-dom";
 import YourDay from "./YourDay";
 import type { EventItem } from "../schedule/types";
 
+// The moving guide is what this file holds, so it is on here. It is off until he turns it on (Dave, 23 December 2026; tvGuideOption.test.tsx).
+vi.mock("./tvGuideOption", async (real) => ({ ...await real<typeof import("./tvGuideOption")>(), readTvGuideScroll: () => true }));
+
 // THE TV GUIDE SHOWS THE RESOLVED TIME AND NOTHING ELSE (2026-10-01, on Dave's
 // 2026-09-27 freeze). A day's exception to a protected block is already in the
 // row's time. Its "Just Today" note and Back to Normal live on the Schedule

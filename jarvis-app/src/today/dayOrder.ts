@@ -2,9 +2,9 @@ import { useState } from "react";
 
 // THE ORDER OF THE DAY'S SECTIONS (fine:2, "Pin and reorder sections"; Dave, 2026-12-22: all of his picks go into the build). Kept on this
 // device. A section can be moved, never lost: anything the saved order does not name is drawn after it.
-export type DayPart = "needs" | "day" | "brief" | "away";
+export type DayPart = "needs" | "brief" | "away";
 export const DAY_PARTS: { key: DayPart; name: string }[] = [
-  { key: "needs", name: "Needs You" }, { key: "day", name: "Your Day" }, { key: "brief", name: "The Briefing" }, { key: "away", name: "While You Were Away" },
+  { key: "needs", name: "Needs You" }, { key: "brief", name: "The Briefing" }, { key: "away", name: "While You Were Away" },
 ];
 const KEY = "jarvis.day.order.v1";
 const ALL = DAY_PARTS.map((p) => p.key);

@@ -8,11 +8,11 @@
 import type { ReactNode } from "react";
 import {
   Brain, Note, Target, EnvelopeSimple, BellSimple, Wallet, Sparkle, GearSix,
-  House, CheckSquare, CalendarBlank, UsersThree, GitFork, Compass, PenNib,
+  House, ListChecks, CalendarBlank, UsersThree, GitFork, Compass, PenNib,
   Flag, Clock, UserCircle, Palette, Tag, SquaresFour, PlugsConnected, Lightbulb,
   CloudArrowUp, Info, Circle, CalendarCheck, Barbell, Funnel, Robot, CheckCircle, Wrench, Signature } from "@phosphor-icons/react";
 
-const P = { weight: "fill" as const, className: "ic" };
+const P = { weight: "regular" as const, className: "ic" };
 
 export const FILLED: Record<string, ReactNode> = {
   // ---- Brain hub rows ----
@@ -32,7 +32,7 @@ export const FILLED: Record<string, ReactNode> = {
   today: <House {...P} />,
   // Life holds the areas and nothing else (life/areaWords.ts).
   life: <SquaresFour {...P} />,
-  tasks: <CheckSquare {...P} />,
+  tasks: <ListChecks {...P} />,
   schedule: <CalendarBlank {...P} />,
   brain: <Brain {...P} />,
   notes: <Note {...P} />,
@@ -93,3 +93,6 @@ export {
   Package, Palette, Paperclip, PaperPlaneTilt, PencilSimple, PersonSimpleRun, PlayCircle, PlusCircle, Prohibit, Question, Receipt, Robot,
   RocketLaunch, Ruler, ShieldCheck, SignOut, Signature, SpeakerHigh, Stack, Sun, Tag, Target, Television, TextAa, Timer, Trash, TrendUp, UserCircle,
   UsersThree, Vibrate, Warning, Wrench, XCircle, List } from "@phosphor-icons/react";
+
+/** The glyphs a kind of thing wears (shared/anatomy.tsx), from the same door. */
+export { Bell, GitFork, Heart, Note, Sparkle, Wallet } from "@phosphor-icons/react";

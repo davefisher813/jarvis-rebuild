@@ -227,16 +227,16 @@ describe("Also Tagged Money states a due day on the row's own line, worded Due, 
 });
 
 describe("the Money bar says where it goes back to, and carries no unlabelled glyph", () => {
-  it("a back link to More when opened from there, no paperclip, and Add Receipt is the Receipts head's capsule", async () => {
+  it("a back link to More when opened from there, no paperclip, and with no receipts, one plain line adds one", async () => {
     const back = vi.fn();
     mount("r3-bar", async ({ ledger }) => { await addBill(ledger, { vendor: "Water", amount: 40, dueDate: day(9) }); }, { onBack: back });
     await screen.findByText("Water", { selector: ".task-name" });
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     expect(back).toHaveBeenCalledTimes(1);
     expect(document.querySelector(".pagebar-acts")?.children.length).toBe(0);
-    expect(screen.queryByLabelText("Add a Receipt")).toBeNull();
-    const head = screen.getByText("Receipts", { selector: ".t" }).closest(".sh2") as HTMLElement;
-    expect(within(head).getByRole("button", { name: "Add Receipt" })).toHaveClass("pill-action");
+    // Dave, 23 December 2026, 12:41 AM: "Empty sections do not render at all". The way in stays, as one line.
+    expect(screen.queryByText("Receipts", { selector: ".t" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Add a Receipt/ })).toBeInTheDocument();
   });
 
   it("without a way back (Money pinned as a tab) there is no back link", async () => {

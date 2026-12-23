@@ -148,6 +148,8 @@ export function readClock(raw: string, now: Date = new Date()): string | null {
     const t = fmtTime(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
     return `${t.time} ${t.ap}`;
   }
+  // "How do you not know the date": the date is the answer.
+  if (/\b(?:don't|dont|not|can't|cant)\b.*\b(?:know|tell)\b.*\b(?:date|day it is|what day)\b/.test(q) && q.length < 90) return "It's " + now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   const m = /^(?:what(?:'s| is| was| day| date| will)?|do you know what) .*?\b(?:date|day)\b.*?$/.exec(q);
   if (!m || !/^(?:what(?:'s| is| was)? (?:the |today'?s |tomorrow'?s |yesterday'?s )?(?:date|day)(?: is it| it is| is| of the week is it| was it| will it be)?(?: today| tomorrow| yesterday)?|what (?:date|day) (?:is|was) (?:it )?(?:today|tomorrow|yesterday))$/.test(q)) return null;
   const n = /tomorrow/.test(q) ? 1 : /yesterday/.test(q) ? -1 : 0;
@@ -155,9 +157,10 @@ export function readClock(raw: string, now: Date = new Date()): string | null {
   return (n ? titleCase(n > 0 ? "tomorrow is " : "yesterday was ") + " " : "") + d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
-export interface DayAsk { days: string[]; label: string }
+/** `from`: only what starts at or after this time, on the first day. */
+export interface DayAsk { days: string[]; label: string; from?: string }
 
-const SUBJECT = "(?:schedule|calendar|agenda|day|plans?|plate|events?|meetings?|appointments?|anything|something|going on|happening|planned|scheduled|booked|coming up|look like|looking like|have|do i have|doing|free|busy|open|on)";
+const SUBJECT = "(?:schedule|calendar|agenda|day|plans?|plate|events?|meetings?|appointments?|anything|something|going on|happening|planned|scheduled|booked|coming up|look like|looking like|have|do i have|doing|free|busy|open|on|left|else|remaining)";
 /** A question about what is on some day or days, however it is put. The day is worked out here, from the clock, never asked back. */
 export function readDayAsk(raw: string, now: Date = new Date()): DayAsk | null {
   const q = tidy(raw).toLowerCase();
@@ -169,6 +172,7 @@ export function readDayAsk(raw: string, now: Date = new Date()): DayAsk | null {
   const today = isoOf(now);
   const span = (from: Date, n: number, label: string): DayAsk => ({ days: Array.from({ length: n }, (_, i) => isoOf(dayPlus(from, i))), label });
   const mon = mondayOf(now);
+  if (/\b(?:left|else|remaining|rest of)\b/.test(q) && /\b(?:today|tonight|day)\b/.test(q)) return { ...span(now, 1, "The Rest of Today"), from: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` };
   if (/\bnext week(?!end)\b/.test(q)) return span(dayPlus(mon, 7), 7, "Next Week");
   if (/\b(?:this|the|my) week(?!end)\b/.test(q)) return span(now, 7 - ((now.getDay() + 6) % 7), "The Rest of This Week");
   if (/\bnext weekend\b/.test(q)) return span(dayPlus(mon, 12), 2, "Next Weekend");
@@ -200,7 +204,7 @@ const dayName = (d: Date) => `${d.toLocaleDateString("en-US", { weekday: "long" 
 
 /** The answer, from the events and tasks themselves. `on` is one day's events, repeats worked out. */
 export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ id: string; data: { title: string; start: string } }[]>, tasks: readonly { data: { due?: string | null; done: boolean } }[]) {
-  const days = await Promise.all(ask.days.map(async (day) => ({ day, events: [...await on(day)].sort((a, b) => a.data.start.localeCompare(b.data.start)) })));
+  const days = await Promise.all(ask.days.map(async (day) => ({ day, events: (await on(day)).filter((e) => !ask.from || day !== ask.days[0] || e.data.start >= ask.from).sort((a, b) => a.data.start.localeCompare(b.data.start)) })));
   const all = days.flatMap((d) => d.events), many = ask.days.length > 1;
   const due = tasks.filter((t) => !t.data.done && !!t.data.due && ask.days.includes(t.data.due)).length;
   const at = (s: string) => { const t = fmtTime(s); return `${t.time} ${t.ap}`; };
@@ -211,9 +215,39 @@ export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ i
   return { text: [head, ...lines.slice(0, cap), ...(lines.length > cap ? [`${lines.length - cap} More on the Schedule`] : [])].join("\n"), refs };
 }
 
+/** "What's next", "how long till my next thing", "first thing tomorrow". */
+export function readNextAsk(raw: string, now: Date = new Date()): { day: string; first: boolean } | null {
+  const q = tidy(raw).toLowerCase().replace(/^whats\b/, "what's");
+  const f = /^(?:what(?:'s| is)?\s+)?(?:my |the )?first (?:thing|event|meeting)(?: on| for| is)?\s*(today|tomorrow)(?: morning)?$/.exec(q);
+  if (f) return { day: isoOf(dayPlus(now, f[1] === "tomorrow" ? 1 : 0)), first: true };
+  const thing = "(?:thing|event|meeting|appointment|one)";
+  return new RegExp(`^(?:what(?:'s| is) (?:up )?(?:my )?next(?: ${thing})?(?: today| on my (?:calendar|schedule))?|how (?:long|much time)(?: do i have)? (?:till|til|until|before|to) (?:my |the )?next ${thing}|when(?:'s| is) my next ${thing})$`).test(q)
+    ? { day: isoOf(now), first: false } : null;
+}
+
+type Dated = { id: string; data: { title: string; start: string } };
+/** The next thing on the calendar, by name, its time and how far off it is. Looks a week ahead. */
+export async function nextAskAnswer(ask: { day: string; first: boolean }, on: (day: string) => Promise<Dated[]>, now: Date = new Date()) {
+  const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, today = isoOf(now);
+  const [y, m, d] = ask.day.split("-").map(Number), from = new Date(y!, m! - 1, d!, 12);
+  for (let i = 0; i < (ask.first ? 1 : 7); i++) {
+    const day = isoOf(dayPlus(from, i));
+    const e = [...await on(day)].sort((a, b) => a.data.start.localeCompare(b.data.start)).find((x) => ask.first || day !== today || x.data.start >= hm);
+    if (!e) continue;
+    const t = fmtTime(e.data.start), mins = Math.round((new Date(`${day}T${e.data.start}:00`).getTime() - now.getTime()) / 60000);
+    const far = day !== today ? "" : mins <= 0 ? " · Now" : mins < 60 ? ` · In ${mins} Min` : ` · In ${Math.floor(mins / 60)} Hr` + (mins % 60 ? ` ${mins % 60} Min` : "");
+    const when = day === today ? "" : `${dayName(new Date(day + "T12:00:00"))}, `;
+    return { text: `${e.data.title} · ${when}${t.time} ${t.ap}${far}`, refs: [{ kind: "event", id: e.id, label: e.data.title }] };
+  }
+  return { text: ask.first ? `Nothing scheduled ${ask.day === today ? "today" : "tomorrow"}` : "Nothing scheduled in the next week", refs: [] };
+}
+
+/** "Undo that", "undo", "put it back": the last change, taken back. */
+export const readUndo = (raw: string): boolean => /^(?:undo(?: that| it| the last (?:one|change|thing))?|put (?:it|that) back|take that back)$/i.test(tidy(raw));
+
 /** Does this line belong in the conversation and never in a filing lane, whichever box it was typed in? */
 export const neverFiled = (raw: string, names: readonly string[] = []): boolean =>
-  !!readDelete(raw) || readNonsense(raw, names) || !!readErrand(raw) || !!readClock(raw) || !!readDayAsk(raw);
+  !!readDelete(raw) || readNonsense(raw, names) || !!readErrand(raw) || !!readClock(raw) || !!readDayAsk(raw) || !!readNextAsk(raw) || readUndo(raw);
 
 /** "Never mind", "no", "cancel that": said over a card, it is his no. */
 export const readNeverMind = (raw: string): boolean =>

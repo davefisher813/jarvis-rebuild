@@ -45,7 +45,8 @@ describe("Today after a Focus visit", () => {
       await tasks!.createTask("Beta", { due: todayISO() });
     });
     view.rerender(tree(true));
-    fireEvent.click(await screen.findByText("See full day", undefined, { timeout: 8000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 }));
+    fireEvent.click(await screen.findByText("Full Day and Tasks", { selector: ".side-words" }, { timeout: 8000 }));
     await screen.findByText("Alpha", undefined, { timeout: 8000 });
 
     // THE ONE DOOR (remodel stage 1, Alfred's audit on Dave's order, 2026-12-19: "What should I do now is the Briefing's job and

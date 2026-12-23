@@ -214,7 +214,7 @@ export default function RemindersPage({
     >
       {it.done && <Check className="ic" />}
       <Burst show={burstId === it.id} />
-    </div><KindGlyph kind="task" /></>
+    </div><KindGlyph kind="reminder" /></>
   );
 
   const card = (it: PageRow, sectionLabel: string) => {

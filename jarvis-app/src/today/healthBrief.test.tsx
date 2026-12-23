@@ -40,15 +40,3 @@ describe("healthBrief", () => {
     expect(healthBrief([], [sleepDef], [night(shift(today, -1), 7), night(shift(today, -2), 8)], today)).toEqual([]);
   });
 });
-
-describe("The Briefing's Health group", () => {
-  it("draws the rows under Health and every row opens Health", async () => {
-    const { default: TodayPage } = await import("./TodayPage");
-    let opened = 0;
-    const props = { greeting: "Good Morning", dateLong: "Wednesday, May 20", summary: { events: 0, due: 0, overdue: 0, moves: 0 }, todayEvents: [], now: "08:00", nowLabel: "8:00", tomorrowEvents: [], tomorrowDate: "Thu, May 21", tasks: [], today, onSeeAllSchedule: () => {}, onSeeAllTasks: () => {}, briefHealth: [{ id: "health-sleep", title: "Sleep", facts: ["7h 30m a Night", "3 of 7 Nights Logged"] }], onOpenHealth: () => { opened++; } };
-    render(<TodayPage {...(props as unknown as Parameters<typeof TodayPage>[0])} />);
-    expect(screen.getByText("Health")).toBeTruthy();
-    fireEvent.click(screen.getByText("Sleep"));
-    expect(opened).toBe(1);
-  });
-});

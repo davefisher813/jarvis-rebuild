@@ -1493,18 +1493,17 @@ describe("LAW: one filled red per screen", () => {
   // AMENDED (the remodel's finish, Alfred 2026-12-19, on Dave's walk of the live app: "Settings is the old list", the inside pages
   // were the old app repainted). The last two nav lists, Settings and the Brain, are plain lines in the stack's language
   // (core/CorePage): one ink, no glyph tile, no tone per row. The filled set stays the one icon package where glyphs are drawn.
-  it("the nav lists are the stack's plain lines, and the filled glyph set stays Phosphor's fill", () => {
+  it("the nav lists are the stack's plain lines, and the glyph set is Phosphor's one line weight", () => {
     for (const f of ["more/SettingsPage.tsx", "brain/BrainPage.tsx"]) {
       const src = read(join(SRC, f));
       expect(src, f).toMatch(/<CoreLine\b/);
       expect(src, f).not.toMatch(/lib-ico/);
     }
     const filled = read(join(SRC, "shared/filledIcons.tsx"));
-    // Quality law (Dave: "make sure all red icons are improved"): the filled
-    // set comes from the professionally drawn Phosphor FILL weight; a return
-    // to hand-poured fills fails here.
+    // The set stays the professionally drawn Phosphor one. ONE WEIGHT since 23 December 2026, 12:41 AM (Dave: "boxes and mixed icons still on pages",
+    // "plain lines with a small icon"): solid and outline icons stood side by side.
     expect(filled).toContain('@phosphor-icons/react');
-    expect(filled).toContain('weight: "fill"');
+    for (const f of COMPONENTS) expect(read(f), rel(f)).not.toMatch(/weight(=|: )"fill"/);
   });
 
   it("the retired whitespace-cluster class never returns", () => {

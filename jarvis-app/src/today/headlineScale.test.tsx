@@ -180,23 +180,20 @@ const base = {
 };
 
 describe("S1: the scoped selectors reach the right elements on the real page", () => {
-  it("in the morning the page's name, the four chip numbers and the ring are all inside the hero, and the ring is the row's second child", () => {
-    const { container } = render(<TodayPage {...base} daypart="morning" />);
+  it("in the morning the page's name, the four counts and how much is done are all inside the hero, in words, with no ring", () => {
+    const { container } = render(<TodayPage {...base} />);
     const hero = container.querySelector(".today-hero")!;
     expect(hero.querySelector("h1.core-title")).toHaveTextContent("Full Day");
-    expect(hero.querySelectorAll(".today-summary .stat-tile .st-n")).toHaveLength(4);
-    const row = hero.querySelector(".today-hero-row")!;
-    expect(row.children).toHaveLength(2);
-    expect(row.children[1]).toHaveClass("dring");
-    expect(row.querySelector(".dring > div > b")).toHaveTextContent("6/13");
-    // exactly one ring on the page in the morning, and it is the one the new rules size
-    expect(container.querySelectorAll(".dring")).toHaveLength(1);
+    expect(hero.querySelectorAll(".today-summary .stat-tile .st-n")).toHaveLength(5);
+    // Dave, 23 December 2026, 12:41 AM: "plain lines with a small icon, never boxes".
+    expect(hero.querySelector(".day-done .st-n")).toHaveTextContent("6/13");
+    expect(container.querySelectorAll(".dring")).toHaveLength(0);
   });
 
   it("in the evening the hero has no ring, and the one in How Today Went sits outside the hero, so it keeps its 64", () => {
     const plan = { picks: [{ id: "p1", text: "Ship it", done: true }, { id: "p2", text: "Call", done: false }], done: 1, total: 2 };
     const evening = { doneDue: 6, dueTotal: 13, eventsLeft: 1, openCount: 7, thingsDone: 9 };
-    const { container } = render(<TodayPage {...base} daypart="evening" evening={evening} plan={plan as never} />);
+    const { container } = render(<TodayPage {...base} evening={evening} plan={plan as never} />);
     const hero = container.querySelector(".today-hero")!;
     expect(hero.querySelector(".dring")).toBeNull();
     expect(hero.querySelector(".stat-tile")).toBeNull();
@@ -209,7 +206,7 @@ describe("S1: the scoped selectors reach the right elements on the real page", (
   // MOVED 2026-12-22: the greeting was the page's title at 38 (Dave 2026-10-13, S1). Dave signed D3 A ("Every page opens the same way: its name
   // large at the top and one sentence"), and Alfred's live check that day put this page under it, so the greeting is in the sentence.
   it("the page opens with its name and one sentence, and the old greeting title is gone", () => {
-    const { container } = render(<TodayPage {...base} daypart="morning" />);
+    const { container } = render(<TodayPage {...base} />);
     expect(container.querySelector(".core-lead")).toHaveTextContent("Good afternoon, Dave. Here is everything on today, start to finish.");
     expect(container.querySelectorAll("h1")).toHaveLength(1);
     expect(COMPONENTS).not.toContain(".today-title");

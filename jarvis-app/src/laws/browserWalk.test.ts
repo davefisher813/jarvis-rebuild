@@ -881,7 +881,7 @@ describe("BROWSER-F-12: Chat has one input, and the shell keeps a way home", () 
     const src = shell().replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "");
     expect(src).not.toMatch(/<VoiceBar|<TabBar/);
     expect(src.match(/id="chat-dock-host"/g)).toHaveLength(1);
-    expect(src, "every place but the conversation has the way back").toMatch(/active === "chat" \? \{ onNew: newChat \} : \{ back: <ReturnPill home=\{goHome\} \/>/);
+    expect(src, "every place but the conversation has the way back").toMatch(/active === "chat" \? \{ onNew: newChat, front: [\s\S]*?\} : \{ back: <ReturnPill home=\{goHome\} \/>/);
   });
 });
 

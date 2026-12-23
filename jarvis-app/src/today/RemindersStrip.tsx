@@ -141,7 +141,7 @@ function MissedSheet({ missed, onTick, onAskAgain, onClose }: {
                 onClick={() => onTick(r.id)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTick(r.id); } }}>
                 <div className="cb" aria-hidden="true" />
-                <KindGlyph kind="task" />
+                <KindGlyph kind="reminder" />
                 <span className="rem-time">{fmtTime(r.time).time}{"\u00a0"}<span className="ampm">{fmtTime(r.time).ap}</span></span>
                 <div className="row-grow">
                   <div className="rem-name"><span className="rem-name-t">{titleCase(r.text)}</span></div>
@@ -258,7 +258,7 @@ export default function RemindersStrip({
               {r.done && <Check className="ic" />}
               <Burst show={burstId === r.id} />
             </div>
-            <KindGlyph kind="task" />
+            <KindGlyph kind="reminder" />
             {/* A missed reminder marks its TIME in the key's red (§AM,
                 2026-09-25), not the whole row: it needs to be findable, not
                 accusatory. Never a count. */}

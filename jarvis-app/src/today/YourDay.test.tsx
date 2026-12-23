@@ -6,6 +6,9 @@ import "@testing-library/jest-dom";
 import YourDay from "./YourDay";
 import type { EventItem } from "../schedule/types";
 
+// The moving guide is what this file holds, so it is on here. It is off until he turns it on (Dave, 23 December 2026; tvGuideOption.test.tsx).
+vi.mock("./tvGuideOption", async (real) => ({ ...await real<typeof import("./tvGuideOption")>(), readTvGuideScroll: () => true }));
+
 // THE VIEW YOU ACT IN IS THE PAUSED CARD (Dave 2026-09-27: the TV guide moves
 // at all times, a short day included). The tests below describe the
 // actionable view (the Now band, the compressed day, the doors), so they

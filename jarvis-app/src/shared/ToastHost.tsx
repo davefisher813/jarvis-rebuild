@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { subscribeToast, hideToast, type ToastState } from "./toast";
+import { subscribeToast, undoUsed, hideToast, type ToastState } from "./toast";
 import SwipeAway from "./SwipeAway";
 import { bindMeridiem } from "./casing";
 import { takeSave, type SaveTry } from "./saveRetry";
@@ -57,7 +57,7 @@ export default function ToastHost() {
         {t.error && <button className="toast-action" onClick={hideToast}>Dismiss</button>}
         {retry?.open && <button className="toast-action" onClick={() => { hideToast(); retry.again(); }}>Retry</button>}
         {t.actionLabel && t.onAction && (
-          <button className="toast-action" onClick={() => { const run = t.onAction!; hideToast(); run(); }}>{t.actionLabel}</button>
+          <button className="toast-action" onClick={() => { const run = t.onAction!; undoUsed(t); hideToast(); run(); }}>{t.actionLabel}</button>
         )}
       </SwipeAway>
     </div>

@@ -35,18 +35,18 @@ async function mount(user: string, titles: string[], opts: { ring?: boolean } = 
   const ids: string[] = [];
   for (const t of titles) ids.push((await svc!.createTask(t, { category: "c1", due: todayISO(), estimateMin: 15 }))!);
   notifyFreshLists(ENTITY_TASK);
-  const ring = () => view.container.querySelector(".dring b")?.textContent;
+  const ring = () => view.container.querySelector(".day-done .st-n")?.textContent;
   if (opts.ring !== false) await waitFor(() => expect(ring()).toBe(`0/${titles.length}`));
   return { svc: svc!, ids, ring, view };
 }
 
-describe("tapping the ring opens the day", () => {
+describe("tapping how much is done opens the day (it was a ring; words since 23 December 2026)", () => {
   it("is a button, and opens Still Open above Done, each open row with its two quick actions", async () => {
     const { svc, ids, ring, view } = await mount("ring-sheet-1", ["Task A", "Task B", "Task C"]);
     await svc.toggleDone(ids[2]!);
     notifyFreshLists(ENTITY_TASK);
     await waitFor(() => expect(ring()).toBe("1/3"));
-    const dring = view.container.querySelector(".dring") as HTMLElement;
+    const dring = view.container.querySelector(".day-done") as HTMLElement;
     expect(dring.getAttribute("role")).toBe("button");
     fireEvent.click(dring);
     const sheet = await screen.findByRole("dialog", { name: "Today’s Tasks" });
@@ -63,7 +63,7 @@ describe("tapping the ring opens the day", () => {
 
   it("ticking a row moves it from Still Open to Done and the ring behind it follows", async () => {
     const { ring, view } = await mount("ring-sheet-2", ["Task A", "Task B"]);
-    fireEvent.click(view.container.querySelector(".dring") as HTMLElement);
+    fireEvent.click(view.container.querySelector(".day-done") as HTMLElement);
     const sheet = await screen.findByRole("dialog", { name: "Today’s Tasks" });
     fireEvent.click(within(sheet).getAllByRole("checkbox", { name: "Mark done" })[0]!);
     await waitFor(() => expect(ring()).toBe("1/2"));
@@ -72,7 +72,7 @@ describe("tapping the ring opens the day", () => {
 
   it("Tomorrow takes the row off today and out of the ring", async () => {
     const { ring, view } = await mount("ring-sheet-3", ["Task A", "Task B"]);
-    fireEvent.click(view.container.querySelector(".dring") as HTMLElement);
+    fireEvent.click(view.container.querySelector(".day-done") as HTMLElement);
     const sheet = await screen.findByRole("dialog", { name: "Today’s Tasks" });
     fireEvent.click(within(sheet).getAllByRole("button", { name: "Tomorrow" })[0]!);
     await waitFor(() => expect(ring()).toBe("0/1"));
@@ -81,7 +81,7 @@ describe("tapping the ring opens the day", () => {
 
   it("Done closes the sheet", async () => {
     const { view } = await mount("ring-sheet-4", ["Task A"]);
-    fireEvent.click(view.container.querySelector(".dring") as HTMLElement);
+    fireEvent.click(view.container.querySelector(".day-done") as HTMLElement);
     const sheet = await screen.findByRole("dialog", { name: "Today’s Tasks" });
     fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Today’s Tasks" })).toBeNull());
@@ -103,7 +103,7 @@ describe("the evening header opens the day too", () => {
         expect(el.getAttribute("role")).toBe("button");
         return el;
       });
-      expect(view.container.querySelector(".dring")).toBeNull();
+      expect(view.container.querySelector(".day-done")).toBeNull();
       fireEvent.click(line);
       const sheet = await screen.findByRole("dialog", { name: "Today’s Tasks" });
       expect([...sheet.querySelectorAll(".sh2 .t")].map((n) => n.textContent)).toEqual(["Still Open", "Done"]);

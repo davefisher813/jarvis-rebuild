@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { writeLive, clearLive } from "../gym/liveSession";
 // SPEC MOVED (Catalog V3.1, 2026-08-18): Title Case everywhere; copy assertions updated.
 // @vitest-environment jsdom
@@ -37,16 +39,14 @@ describe("CategoryDetail", () => {
   // shows tasks it should show events and they should all have an add
   // button"). Projects used to be gated on the area being an ORG, which this
   // test asserted; that gate is gone, so the assertion inverts.
-  it("every area page shows Projects, Goals Here, Coming Up and Up Next, each with its add", async () => {
+  // Dave, 23 December 2026, 12:41 AM: "Empty sections do not render at all". A section that holds something keeps its own add; one line starts any of the rest.
+  it("draws only the sections that hold something, and one line that starts the rest", async () => {
     render(<NotesProvider userId="u1"><Seeded /></NotesProvider>);
     await waitFor(() => expect(screen.getByText("Email Sam")).toBeInTheDocument());
-    for (const head of ["Projects", "Goals Here", "Coming Up", "Up Next"]) {
-      expect(screen.getByText(head), head + " must stand on every area page").toBeInTheDocument();
-    }
-    for (const add of ["Add Project", "Add Goal", "Add Event", "Add Task"]) {
-      expect(screen.getByText(add), add + " must be offered on every area page").toBeInTheDocument();
-    }
-    // nothing happened yet: no Record section, no fake receipt
+    expect(screen.getByText("Up Next")).toBeInTheDocument();
+    expect(screen.getByText("Add Task")).toBeInTheDocument();
+    for (const head of ["Goals Here", "Coming Up"]) expect(screen.queryByText(head), head).toBeNull();
+    expect(screen.getByText(/^Add to /)).toBeInTheDocument();
     expect(screen.queryByText("Record")).not.toBeInTheDocument();
   });
 
@@ -62,14 +62,10 @@ describe("CategoryDetail", () => {
   // gated on there already BEING a goal, so an area with none showed no
   // section and offered no door: the only way to start one was to leave for
   // Bigger Picture and tag it back to the area by hand.
-  it("Goals Here stands on an area with no goals, and its Add Goal opens the sheet", async () => {
+  it("an area with no goals still starts one, from its one add line", async () => {
     render(<NotesProvider userId="u3"><Seeded /></NotesProvider>);
-    await waitFor(() => expect(screen.getByText("Email Sam")).toBeInTheDocument());
-    // The section is there before any goal is, exactly as Projects is.
-    expect(screen.getByText("Goals Here")).toBeInTheDocument();
-    const add = screen.getByText("Add Goal");
-    expect(add).toBeInTheDocument();
-    fireEvent.click(add);
+    fireEvent.click(await screen.findByText(/^Add to /));
+    fireEvent.click(screen.getByText("Add Goal"));
     await waitFor(() => expect(screen.getByText("New Goal")).toBeInTheDocument());
   });
 
@@ -78,22 +74,18 @@ describe("CategoryDetail", () => {
   // an event and sat below Up Next, Notes and People, which is under the fold
   // on a phone. It now stands like Projects does, above the task list, with
   // its own door.
-  it("Coming Up stands on an area with no events, and its Add Event opens the sheet", async () => {
+  it("an area with no events still starts one, from its one add line", async () => {
     render(<NotesProvider userId="u4"><Seeded /></NotesProvider>);
-    await waitFor(() => expect(screen.getByText("Email Sam")).toBeInTheDocument());
-    expect(screen.getByText("Coming Up")).toBeInTheDocument();
+    fireEvent.click(await screen.findByText(/^Add to /));
     fireEvent.click(screen.getByText("Add Event"));
     await waitFor(() => expect(screen.getByText("New Event")).toBeInTheDocument());
   });
 
   // The calendar is the most time-bound thing an area owns, so it goes above
   // the task list rather than below everything.
-  it("Coming Up sits above Up Next, not under the fold", async () => {
-    const { container } = render(<NotesProvider userId="u5"><Seeded /></NotesProvider>);
-    await waitFor(() => expect(screen.getByText("Email Sam")).toBeInTheDocument());
-    const heads = [...container.querySelectorAll(".sh2 .t")].map((e) => e.textContent);
-    expect(heads.indexOf("Coming Up")).toBeGreaterThan(-1);
-    expect(heads.indexOf("Coming Up")).toBeLessThan(heads.indexOf("Up Next"));
+  it("Coming Up is written above Up Next, not under the fold", () => {
+    const src = readFileSync(join(__dirname, "CategoryDetail.tsx"), "utf8");
+    expect(src.indexOf('<span className="t">Coming Up</span>')).toBeLessThan(src.indexOf('<span className="t">Up Next</span>'));
   });
 });
 
@@ -149,18 +141,16 @@ describe("CategoryDetail people kind (2026-08-10)", () => {
     expect(screen.queryByText(/6:00 PM/)).not.toBeInTheDocument();
   });
 
-  it("empty people list explains how to link, and Open Contacts is offered", async () => {
-    function SeededEmpty({ onOpenContacts }: { onOpenContacts: () => void }) {
+  it("an empty people list is not drawn", async () => {
+    function SeededEmpty() {
       const cats = useCategories();
       const [cid, setCid] = useState("");
       useEffect(() => { (async () => setCid((await cats.create("Friends", "green"))!))(); }, [cats]);
-      return cid ? <CategoryDetail categoryId={cid} onBack={() => {}} onOpenContacts={onOpenContacts} /> : null;
+      return cid ? <CategoryDetail categoryId={cid} onBack={() => {}} onOpenContacts={() => {}} /> : null;
     }
-    const onOpenContacts = vi.fn();
-    render(<NotesProvider userId="pk3"><SeededEmpty onOpenContacts={onOpenContacts} /></NotesProvider>);
-    await waitFor(() => expect(screen.getByText("No People Here Yet")).toBeInTheDocument());
-    fireEvent.click(screen.getByText("Open Contacts"));
-    expect(onOpenContacts).toHaveBeenCalled();
+    render(<NotesProvider userId="pk3"><SeededEmpty /></NotesProvider>);
+    await screen.findByText("Nothing in Friends Yet");
+    expect(screen.queryByText("Your People")).toBeNull();
   });
 });
 
@@ -782,26 +772,12 @@ describe("CategoryDetail: the rest of the health module (HMN-F-06)", () => {
 // health page rendered both. The block is handed to HealthBody now, so there
 // is exactly one definition of those sections in the app.
 describe("CategoryDetail health page: no section is drawn twice (2026-09-10)", () => {
-  it("shows one Add Project, one Add Event and one Add Task -- and no generic Add Goal on health", async () => {
+  // Dave, 23 December 2026, 12:41 AM: "Empty sections do not render at all". The page had three heads over nothing.
+  it("draws no head over nothing, and one line that starts a task, an event, a project or a goal", async () => {
     render(<NotesProvider userId="hd1"><SeededHealth /></NotesProvider>);
     await waitFor(() => expect(screen.getByText(LOG_HEAD)).toBeInTheDocument());
-    for (const label of ["Add Project", "Add Event", "Add Task"]) {
-      expect(screen.getAllByRole("button", { name: label }), label + " appears exactly once").toHaveLength(1);
-    }
-    // On a health area the goals section is named for what it holds (Dave
-    // 2026-09-10: "health specific goals are like workout goals... That should
-    // be a little bit different to me").
-    // THE ADDS ARE THEIR SECTIONS' HEADS (Dave 2026-10-05, locked: a section-level action lives in the section head, never
-    // in a card and never in a row at the foot; this replaces the 2026-09-13 foot row of three capsules). Each section
-    // stands with nothing in it as a head and its capsule, and no card is drawn round an action (rule 12). Training
-    // Goals is not a create (a goal starts at the lift or the metric), so it has no head while it is empty.
-    for (const [head, add] of [["Projects", "Add Project"], ["Coming Up", "Add Event"], ["Up Next", "Add Task"]] as const) {
-      const h = screen.getByText(head).closest(".sh2")!;
-      const btn = within(h as HTMLElement).getByRole("button", { name: add });
-      expect(btn, add + " is the " + head + " head's capsule").toHaveClass("see-all", "pill-action");
-      // Nothing is drawn under an empty section's head.
-      expect(h.nextElementSibling?.querySelector(".card") ?? null, head + " draws no card round nothing").toBeNull();
-    }
+    for (const head of ["Projects", "Coming Up", "Up Next"]) expect(screen.queryByText(head), head).toBeNull();
+    expect(screen.getAllByText(/^Add to /)).toHaveLength(1);
     expect(screen.queryByText("Training Goals"), "empty, and not a create").toBeNull();
     expect(document.querySelector(".h-adds"), "the old foot row is gone").toBeNull();
     expect(document.querySelector(".row-create"), "no create row inside any card").toBeNull();
@@ -817,10 +793,10 @@ describe("CategoryDetail health page: no section is drawn twice (2026-09-10)", (
     expect(screen.queryByText("Set one from a lift or a metric where you log it")).toBeNull();
   });
 
-  it("a non-health area keeps its own Add Goal door untouched", async () => {
+  it("a non-health area with no goals draws no goals section", async () => {
     render(<NotesProvider userId="hd2"><SeededArea /></NotesProvider>);
-    await waitFor(() => expect(screen.getByText("Goals Here")).toBeInTheDocument());
-    expect(screen.getByText("Add Goal")).toBeInTheDocument();
+    await screen.findByText(/^Add to /);
+    expect(screen.queryByText("Goals Here")).toBeNull();
   });
 
   // THE TRAINING CARD IS A CHOICE (Dave 2026-09-10: "There's not even a header

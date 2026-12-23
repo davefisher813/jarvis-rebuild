@@ -214,11 +214,10 @@ describe("the card colour", () => {
 // resting glyph is the fill twin; only an off toggle shows the outline.
 describe("the icon fill", () => {
   const comp = readFileSync(join(SRC, "styles/components.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  it("shows the fill at rest and the outline only for an off toggle", () => {
-    expect(comp).toMatch(/\.ic-out\s*\{\s*display:\s*none;\s*\}/);
+  // One line glyph, never a pair (Dave, 23 December 2026: "mixed icons still on pages").
+  it("draws one glyph at rest, on and off alike", () => {
     expect(comp).toMatch(/\.ic-fill\s*\{\s*display:\s*inline-block;\s*\}/);
-    expect(comp).toMatch(/\[aria-pressed="false"\]\s*>\s*\.ic-out/);
-    expect(comp).toMatch(/\[aria-selected="false"\]\s*>\s*\.ic-fill\s*\{\s*display:\s*none/);
+    expect(comp).not.toMatch(/\.ic-out/);
   });
   it("does not hide the fill for the active tab any more (it is the resting glyph)", () => {
     expect(comp).not.toMatch(/\.tab\.active\s+\.ic-out/);

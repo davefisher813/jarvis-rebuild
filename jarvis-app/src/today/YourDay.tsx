@@ -462,9 +462,10 @@ export default function YourDay({
   // the guide back moving. The old saved "off" is cleared on load, so a phone
   // already stuck in the plain list comes back without anyone finding a
   // button.
-  // THE OPTION (Dave 2026-12-17, "I want the option to have a tv guide scroll"): with Settings, Appearance, TV Guide Scroll on (the
-  // default) the guide starts moving, as it always has; with it off the same card starts in its still view and the play button starts it
-  // for the visit. Read here, above the frozen region, so the region is byte for byte what Dave approved.
+  // PLAIN LINES, NOT A MOVING CARD (Dave, 23 December 2026, 12:41 AM: "Your Day is plain lines in time order, no white card, no auto-scroll, nothing
+  // moving on its own."). The frozen guide below is kept whole behind its own switch (Settings, Appearance, TV Guide Scroll) and is reached only
+  // when he turns it on; read here, above the region, so the region is byte for byte what Dave approved.
+  const guide = readTvGuideScroll();
   const [paused, setPaused] = useState(() => !readTvGuideScroll());
   useEffect(() => {
     try { localStorage.removeItem(TICKER_KEY); } catch { /* private mode */ }
@@ -589,7 +590,7 @@ export default function YourDay({
     <div className="sh2 sh2-quiet">
       <span className="t">{nowHead ? "Now" : title}</span>
       <span className="sec-left">
-        {(events.length > 0 || (proposed?.blocks.length ?? 0) > 0) && (
+        {guide && (events.length > 0 || (proposed?.blocks.length ?? 0) > 0) && (
           <button
             className={"ticker-toggle" + (paused ? " paused" : "")}
             aria-label={paused ? "Resume auto-scroll" : "Pause auto-scroll"}
@@ -665,6 +666,18 @@ export default function YourDay({
   // something that is sliding under your thumb should stop it, and the tap
   // that stopped it must not also activate whatever it landed on.
   const nowMinutes = (() => { const p = now.split(":"); return Number(p[0] ?? 0) * 60 + Number(p[1] ?? 0); })();
+
+  if (!guide) return (
+    <div>
+      {header}
+      {nowHead}
+      <div className="pad-x day-lines">
+        <DaySet events={events} locked={locked} now={now} nowLabel={nowLabel} onOpenEvent={onOpenEvent} onEditRoutine={onEditRoutine} onOpenBlock={onOpenBlock} blendMap={blendMap} proposed={proposed} fromMin={nowHead ? nowMinutes : undefined} conflicts={conflicts} attachMap={attachMap} firstMoveMap={firstMoveMap} onShift={onShift} onMoveTo={onMoveTo} onSetEnd={onSetEnd} onSkipToday={onSkipToday} onPushTomorrow={onPushTomorrow} onShiftBlock={onShiftBlock} onRetimeBlock={onRetimeBlock} onResizeBlock={onResizeBlock} onDeleteEvent={onDeleteEvent} onDeleteBlock={onDeleteBlock} gymDoorFor={gymDoorFor} stateWords />
+      </div>
+      {planButton}
+      {footer}
+    </div>
+  );
 
   // === TV GUIDE, FROZEN (Dave 2026-09-27) ===
   // "For no reason are we ever getting rid of that. It should never be

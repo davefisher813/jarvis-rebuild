@@ -19,12 +19,35 @@ export function readEventChange(raw: string): EventChange | null {
   return null;
 }
 
+/** "Actually 5:30", "no, make it Thursday": said right after a move, the same event again. The day or time, or null. */
+export function readMoveAgain(raw: string): string | null {
+  const m = /^(?:(?:actually|no|wait|sorry|oh)\b,?\s*)+(?:make (?:it|that)\s+|move it\s+|i meant\s+)?(?:to\s+|at\s+|for\s+)?(.+)$|^(?:make (?:it|that)|i meant)\s+(?:to\s+|at\s+|for\s+)?(.+)$/i.exec(raw.trim().replace(/[.!?]+$/, ""));
+  const when = (m?.[1] ?? m?.[2])?.trim();
+  if (!when || when.split(/\s+/).length > 5) return null;
+  if (/^\d{1,2}(?::\d{2})?$/.test(when)) return when;
+  const left = when.replace(/\b(?:\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m|p\.m)?|today|tonight|tomorrow|next|this|morning|afternoon|evening|noon|midnight|at|on|(?:sun|mon|tues|wednes|thurs|fri|satur)day|sun|mon|tue|wed|thu|fri|sat)\b/gi, "").trim();
+  return left === "" ? when : null;
+}
+
+/** "Cancel everything Friday", "clear my schedule tomorrow": the day it names, never one thing called Everything. */
+export function readCancelDay(raw: string, today: string): string | null {
+  const m = /^(?:please\s+)?(?:cancel|clear|call off|wipe)\s+(?:out\s+)?(?:everything|all(?:\s+of)?(?:\s+my)?(?:\s+(?:events|meetings|plans|appointments))?|my\s+(?:whole\s+|entire\s+)?(?:day|schedule|calendar|plans))\s*(?:on|for|i have|i've got)?\s+(.+)$/i.exec(raw.trim().replace(/[.!?]+$/, ""));
+  if (!m) return null;
+  const w = readWhen(m[1]!, today);
+  return w.date && !w.start ? w.date : null;
+}
+
 export interface Slot { date: string; start: string; end?: string }
 
 /** Where the event lands: the day and time the words give, the rest kept as it was, its length kept. null when the words name neither,
  *  or the kept length would run past midnight. */
 export function landing(e: Pick<EventData, "date" | "start" | "end">, when: string, today: string): Slot | null {
-  const w = readWhen(when, today);
+  // "to 5" with no AM or PM keeps the event's own half of the day: practice at 3 PM moves to 5 PM.
+  const said = when.replace(/^(?:at\s+)?(\d{1,2})(?::(\d{2}))?$/, (all, h: string, m?: string) => {
+    const n = Number(h);
+    return n >= 1 && n <= 12 ? `${n}:${m ?? "00"} ${Number(e.start.slice(0, 2)) >= 12 ? "pm" : "am"}` : all;
+  });
+  const w = readWhen(said, today);
   if (!w.date && !w.start) return null;
   const date = w.date ?? e.date;
   const start = w.start ?? e.start;

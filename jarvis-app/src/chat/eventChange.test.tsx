@@ -7,7 +7,7 @@ import "@testing-library/jest-dom";
 import { NotesProvider, useSchedule } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
 import type { AIService } from "../ai/AIService";
-import { readEventChange, landing, slotWords } from "./eventChange";
+import { readCancelDay, readMoveAgain, readEventChange, landing, slotWords } from "./eventChange";
 import { readOpenSchedule } from "./oneDoor";
 import { addDays, todayISO } from "../schedule/calendar";
 import type { ScheduleService } from "../schedule/ScheduleService";
@@ -111,5 +111,19 @@ describe("a change asked at the talk bar (settled 2026-12-22: his own move is do
     expect(box.value).toBe("Milk\nEggs");
     fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
     expect(box.value).toBe("Milk\nEggs");
+  });
+});
+
+describe("the lines around a move", () => {
+  it("reads the same event again, and nothing else", () => {
+    expect(readMoveAgain("actually 5:30")).toBe("5:30");
+    expect(readMoveAgain("no, make it Thursday")).toBe("Thursday");
+    expect(readMoveAgain("make that 6 pm")).toBe("6 pm");
+    for (const t of ["actually buy milk", "no meeting Friday", "5:30", "actually never mind"]) expect(readMoveAgain(t), t).toBeNull();
+  });
+  it("a whole day, never one thing called everything", () => {
+    expect(readCancelDay("cancel everything tomorrow", "2026-01-05")).toBe("2026-01-06");
+    expect(readCancelDay("clear my schedule tomorrow", "2026-01-05")).toBe("2026-01-06");
+    for (const t of ["cancel Netflix", "cancel lunch tomorrow", "clear the garage tomorrow", "clear my desk tomorrow"]) expect(readCancelDay(t, "2026-01-05"), t).toBeNull();
   });
 });

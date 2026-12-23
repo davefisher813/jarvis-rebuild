@@ -7,6 +7,8 @@ import { showToast } from "../../shared/toast";
 import MoneyRow from "../MoneyRow";
 import { lineCase, titleCase } from "../../shared/casing";
 import { todayISO } from "../../tasks/grouping";
+import { CoreLine } from "../../core/CorePage";
+import { lineMark } from "../../shared/lineIcons";
 import { Image as ImageGlyph, FileText, Sparkles } from "../../shared/icons";
 import { ENTITY_FILE, fileStem, sizeLabel, type UserFile } from "../../files/types";
 import { monthDay } from "../bills";
@@ -250,8 +252,9 @@ export default function ReceiptsSection() {
     <>
       {/* ADD RECEIPT IS THE HEAD'S CAPSULE (2026-10-05, round 2, D2: it was an unlabelled red paperclip alone in the page's bar).
           A Receipts section with nothing in it is its head and the capsule, no empty plate (rule 12). */}
-      <div className="sh2 sh2-quiet"><span className="t">Receipts</span>{rows.length > 0 && <span className="n">{rows.length}</span>}
+      {rows.length > 0 ? <div className="sh2 sh2-quiet"><span className="t">Receipts</span>{rows.length > 0 && <span className="n">{rows.length}</span>}
         <button className="see-all pill-action" onClick={() => setSheet({ kind: "new", draft: emptyDraft(todayISO()), attachment: null })}>Add Receipt</button></div>
+        : <div className="pad-x"><CoreLine mark={lineMark("add")} title="Add a Receipt" onOpen={() => setSheet({ kind: "new", draft: emptyDraft(todayISO()), attachment: null })} /></div>}
       {rows.length > 0 && (
         <>
           <div className="pad-x"><div className="card list-card-ruled">

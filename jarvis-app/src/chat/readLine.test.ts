@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayAskAnswer, deleteCard, fitForAI, neverFiled, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNonsense, tasksToDelete } from "./readLine";
+import { dayAskAnswer, deleteCard, fitForAI, neverFiled, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete } from "./readLine";
 import { clockForModel, dayPlus, isoOf } from "../ai/clock";
 import { chatSystemPrompt } from "./chatPrompt";
 import { chatToolPrompt } from "./tools/toolPrompt";
@@ -128,4 +128,11 @@ describe("looking back, and taking it back", () => {
 it("after midnight, tomorrow says which day it means", () => {
   expect(readDayAsk("What's my schedule tomorrow", new Date(2026, 11, 23, 0, 27))!.label).toBe("Tomorrow, Thursday, Dec 24");
   expect(readDayAsk("What's my schedule tomorrow", new Date(2026, 11, 23, 12))!.label).toBe("Tomorrow");
+});
+
+it("the short words for next and undo do not swallow real lines", () => {
+  for (const t of ["what's next", "Whats next?", "when is my next meeting", "First thing tomorrow?", "how much time until my next event"]) expect(readNextAsk(t), t).not.toBeNull();
+  for (const t of ["next week buy eggs", "what's next for the roof project", "first thing to fix"]) expect(readNextAsk(t), t).toBeNull();
+  expect(readUndo("undo that")).toBe(true);
+  for (const t of ["undo the bolts on the gate", "put back the ladder"]) expect(readUndo(t), t).toBe(false);
 });

@@ -18,13 +18,16 @@ afterEach(cleanup);
 let chat: ReturnType<typeof useChat>;
 function Grab() { chat = useChat(); return null; }
 const open = (user: string) => render(<AppearanceProvider><AuthProvider><NotesProvider userId={user}><Grab /><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+const atChat = () => waitFor(() => expect(document.querySelector("#chat-dock-host textarea")).not.toBeNull(), { timeout: 8000 });
 const menu = async () => { fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 })); return within(await screen.findByRole("dialog")); };
 
 describe("the conversation is the app", () => {
-  it("opens on it: the day is its first message, the box is there once, and there is nothing to go back to", async () => {
+  it("opens on the conversation alone: nothing stacked on it, the box is there once, and there is nothing to go back to", async () => {
     open("u-form-1");
-    expect(await screen.findByRole("heading", { name: "Your Day" }, { timeout: 8000 })).toBeInTheDocument();
-    expect(document.querySelectorAll(".day-message")).toHaveLength(1);
+    await atChat();
+    // Dave, 23 December 2026, 12:41 AM: "Nothing stacked on top of it. No greeting dashboard, no Needs You block, no Your Day, no Briefing, no
+    // Goals/Projects/Health sections, no While You Were Away on the opening screen. The conversation starts at the top."
+    expect(document.querySelectorAll(".app-scroll h1, .app-scroll h2, .app-scroll .sh2, .app-scroll .core-hero")).toHaveLength(0);
     expect(document.querySelectorAll("#chat-dock-host textarea")).toHaveLength(1);
     expect(document.querySelector(".return-pill")).toBeNull();
     expect(screen.getByRole("button", { name: "New Chat" })).toBeInTheDocument();
@@ -46,7 +49,7 @@ describe("the conversation is the app", () => {
     expect(document.querySelector("#chat-dock-host"), "never over a page that is still loading").not.toBeVisible();
     await waitFor(() => expect(document.querySelector("#chat-dock-host textarea")).toBeNull(), { timeout: 8000 });
     fireEvent.click(back);
-    expect(await screen.findByRole("heading", { name: "Your Day" }, { timeout: 8000 })).toBeInTheDocument();
+    await atChat();
   }, 40_000);
 
   it("a hidden line leaves the list, is still found by the search, and what needs him cannot be hidden", async () => {
@@ -63,14 +66,13 @@ describe("the conversation is the app", () => {
     expect(side.getByText("Email")).toBeInTheDocument();
   }, 40_000);
 
-  it("a separate chat keeps its own words, and the day stays in the main one", async () => {
+  it("a separate chat keeps its own words, and none of them land in the main one", async () => {
     open("u-form-5");
-    await screen.findByRole("heading", { name: "Your Day" }, { timeout: 8000 });
+    await atChat();
     await chat.in("t1").append({ role: "user", text: "Plan the garage" });
     const side = await menu();
     fireEvent.click(await side.findByText("Plan the garage"));
-    await waitFor(() => expect(document.querySelector(".day-message")).toBeNull(), { timeout: 8000 });
-    expect(await screen.findByText("Plan the garage")).toBeInTheDocument();
+    expect((await screen.findAllByText("Plan the garage")).length).toBeGreaterThan(0);
     expect((await chat.in(null).list()).map((m) => m.data.text)).not.toContain("Plan the garage");
   }, 40_000);
 });
@@ -78,7 +80,7 @@ describe("the conversation is the app", () => {
 describe("R1: deleting a chat keeps the record of what was done in it", () => {
   it("the words go, a plain receipt stays, and Undo material goes with the words", async () => {
     open("u-form-6");
-    await screen.findByRole("heading", { name: "Your Day" }, { timeout: 8000 });
+    await atChat();
     const t = chat.in("t2");
     await t.append({ role: "user", text: "secret words" });
     await t.append({ role: "jarvis", text: "Added: Call Henry", provenance: { kind: "action", operation: { id: "r9", tool: "create_task", state: "saved" } } });

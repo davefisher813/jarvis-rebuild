@@ -6,7 +6,7 @@ import { Card, Head, Row, Wrap } from "./kit";
 // what it is for. Nothing here is marked done, counted or offered twice.
 const PARTS: { head: string; rows: { icon: LineIcon; label: string; meta: string }[] }[] = [
   { head: "The Main Screen", rows: [
-    { icon: "chat", label: "The Conversation", meta: "Your Day Comes First, Then Whatever You Ask" },
+    { icon: "chat", label: "The Conversation", meta: "It Opens Here, Ask or Tell It Anything" },
     { icon: "edit", label: "The Message Box", meta: "Type, Talk or Paste, and HAiGEN Files It" },
     { icon: "layers", label: "The Sidebar", meta: "Every Page, Your Chats and Settings" },
   ] },

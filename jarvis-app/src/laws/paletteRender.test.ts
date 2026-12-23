@@ -36,7 +36,8 @@ for (const { id, name, mode, m, declarations } of variants) {
   it(name + " renders the approved roles across shared surfaces", async () => {
     const checks: Record<string, string[]> = {
       body: [m.Canvas, m.Ink], 
-      ".card": [m.Card], ".sheet-scrim > .card": [m.Card], ".tab-bar": [m.Card],
+      ".card": ["none"], // on the page, never a box (Dave, 23 December 2026: "plain lines with a small icon, never boxes"); a sheet's own card keeps its ground
+      ".sheet-scrim > .card": [m.Card], ".tab-bar": [m.Card],
       ".btn-primary": [m.Action, m["On action"]], ".btn-secondary": ["none", m.Ink], // M022, Dave's pick, "Text only" (22 December 2026)
       ".quietHome": [m.Canvas,m.Ink], ".approval": [m.Card], ".action.main": [m.Action,m["On action"]],
       ".convo-send": [m.Action,m["On action"]],

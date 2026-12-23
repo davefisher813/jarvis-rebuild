@@ -82,7 +82,6 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
     {questions.length>Math.max(0,limit-looks.length) && <HomeDoor kind="decision" onClick={hub} left={questions.length-Math.max(0,limit-looks.length)}>All Questions</HomeDoor>}
     {due.slice(0,room).map(t=><button className="hg-line" key={t.id} onClick={()=>open(t.id)}><KindGlyph kind="task" /><span className="hg-line-words">{t.data.text}</span></button>)}
     {due.length>room && <HomeDoor kind="task" onClick={more} left={due.length-room}>All Tasks</HomeDoor>}
-    {!due.length && !questions.length && !looks.length && limit===3 && <div className="detail">Nothing waiting.</div>}
     {looking && <OptionsSheet title={looking.lines[0]} onClose={()=>look(null)} rows={[
       ...(looking.act==="settle" ? [{key:"yes",icon:"check" as const,label:STATE_WORDS.happened,onClick:()=>void settle(looking.id,"happened")},{key:"no",icon:"cancel" as const,label:STATE_WORDS.didNot,onClick:()=>void settle(looking.id,"didNot")}]
         : looking.act==="ack" ? [{key:"seen",icon:"check" as const,label:STATE_WORDS.gotIt,onClick:()=>void settle(looking.id,"seen")}] : []),

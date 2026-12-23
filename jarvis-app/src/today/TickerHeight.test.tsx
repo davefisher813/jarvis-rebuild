@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, fireEvent } from "@testing-library/react";
 import YourDay, { TICKER_KEY } from "./YourDay";
 import type { EventItem } from "../schedule/types";
+
+// The moving guide is what this file holds, so it is on here. It is off until he turns it on (Dave, 23 December 2026; tvGuideOption.test.tsx).
+vi.mock("./tvGuideOption", async (real) => ({ ...await real<typeof import("./tvGuideOption")>(), readTvGuideScroll: () => true }));
 
 // Dave 2026-08-25, on a screenshot of a two-row day: "The schedule isn't
 // scrolling on its own like a tv guide."

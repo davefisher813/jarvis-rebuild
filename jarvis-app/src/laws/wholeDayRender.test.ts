@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type ViteDevServer } from "vite";
 import { chromium, type Browser, type Page } from "playwright";
+import { TV_GUIDE_SCROLL_KEY } from "../today/tvGuideOption";
 
 // THE WHOLE DAY IS MEASURED IN A REAL BROWSER (Dave 2026-10-19, on his phone: "The schedule is broke").
 //
@@ -23,7 +24,7 @@ const PHONE = { width: 390, height: 844 };
 let server: ViteDevServer;
 let browser: Browser;
 let page: Page;
-let cacheDir = "";
+let cacheDir = "", base = "";
 
 function chromiumPath(): string | undefined {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
@@ -45,8 +46,7 @@ beforeAll(async () => {
   const exe = chromiumPath();
   browser = await chromium.launch(exe ? { executablePath: exe } : {});
   page = await (await browser.newContext({ viewport: PHONE, deviceScaleFactor: 1 })).newPage();
-  await page.goto(url + "bench-whole-day.html", { waitUntil: "networkidle" });
-  await page.waitForSelector(".sched-ticker .block-held-prop", { timeout: 60_000 });
+  base = url;
 }, 180_000);
 
 afterAll(async () => {
@@ -57,27 +57,35 @@ afterAll(async () => {
 
 interface Box { text: string; w: number; h: number; lines: number }
 
-describe("the Whole Day card, rendered at 390px", () => {
+// BOTH FORMS OF THE DAY. His day is plain lines (Dave, 23 December 2026, 12:41 AM: "Your Day is plain lines in time order, no white card, no
+// auto-scroll"); the frozen guide is what the option turns on. The same rows stand in each, so the same measurements hold in each.
+describe.each([["his day as lines", ".day-lines", false], ["the guide", ".sched-ticker", true]] as const)("%s, rendered at 390px", (_name, DAY, guide) => {
+  beforeAll(async () => {
+    await page.goto(base + "bench-whole-day.html", { waitUntil: "networkidle" });
+    await page.evaluate(([k, on]) => { if (on) localStorage.setItem(k as string, "on"); else localStorage.removeItem(k as string); }, [TV_GUIDE_SCROLL_KEY, guide] as const);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForSelector(`${DAY} .block-held-prop`, { timeout: 60_000 });
+  }, 120_000);
+
   it("draws the real card with the rows the break lived in", async () => {
-    const seen = await page.evaluate(() => ({
-      held: new Set([...document.querySelectorAll(".sched-ticker .block-held-prop .block-held-t")].map((e) => e.textContent)).size,
-      chips: document.querySelectorAll(".sched-ticker .block-held-prop .cat-chip").length,
-      rows: document.querySelectorAll(".sched-ticker .sched-row").length,
-    }));
+    const seen = await page.evaluate((DAY) => ({
+      held: new Set([...document.querySelectorAll(`${DAY} .block-held-prop .block-held-t`)].map((e) => e.textContent)).size,
+      chips: document.querySelectorAll(`${DAY} .block-held-prop .cat-chip`).length,
+      rows: document.querySelectorAll(`${DAY} .sched-row`).length,
+    }), DAY);
     expect(seen.held, "three held tasks").toBe(3);
     expect(seen.chips, "with their area chips").toBeGreaterThanOrEqual(2);
     expect(seen.rows, "beside the event and proposed rows").toBeGreaterThanOrEqual(3);
   });
 
   it("every title is horizontal text on at most three lines, never a strip", async () => {
-    const titles = await page.evaluate<Box[]>(() =>
-      [...document.querySelectorAll(".sched-ticker .sched-t, .sched-ticker .block-held-t")].map((el) => {
+    const titles = await page.evaluate<Box[], string>((DAY) =>
+      [...document.querySelectorAll(`${DAY} .sched-t, ${DAY} .block-held-t`)].map((el) => {
         const r = el.getBoundingClientRect();
         const cs = getComputedStyle(el);
         const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
         return { text: el.textContent ?? "", w: r.width, h: r.height, lines: Math.round(r.height / lh), horizontal: cs.writingMode === "horizontal-tb" } as Box & { horizontal: boolean };
-      }),
-    );
+      }), DAY);
     expect(titles.length).toBeGreaterThan(6);
     for (const t of titles as (Box & { horizontal: boolean })[]) {
       expect(t.horizontal, `"${t.text}" is horizontal text`).toBe(true);
@@ -86,14 +94,13 @@ describe("the Whole Day card, rendered at 390px", () => {
   });
 
   it("every held title has real width: more than half the card, beside a ring-wide column", async () => {
-    const rows = await page.evaluate(() =>
-      [...document.querySelectorAll(".sched-ticker .block-held-prop")].map((row) => {
+    const rows = await page.evaluate((DAY) =>
+      [...document.querySelectorAll(`${DAY} .block-held-prop`)].map((row) => {
         const t = row.querySelector(".block-held-t")!.getBoundingClientRect();
-        const card = row.closest(".sched-ticker")!.getBoundingClientRect();
+        const card = row.closest(`${DAY}`)!.getBoundingClientRect();
         const ring = getComputedStyle(row).gridTemplateColumns.split(" ")[0] ?? "";
         return { text: row.querySelector(".block-held-t")!.textContent ?? "", w: t.width, card: card.width, ring: parseFloat(ring) };
-      }),
-    );
+      }), DAY);
     expect(rows.length).toBeGreaterThanOrEqual(3);
     for (const r of rows) {
       expect(r.w, `"${r.text}" is ${Math.round(r.w)}px wide in a ${Math.round(r.card)}px card`).toBeGreaterThan(r.card * 0.5);
@@ -102,14 +109,13 @@ describe("the Whole Day card, rendered at 390px", () => {
   });
 
   it("the area chip sits under the title in the title's column, inside the card", async () => {
-    const chips = await page.evaluate(() =>
-      [...document.querySelectorAll(".sched-ticker .block-held-prop")].filter((r) => r.querySelector(".r-k")).map((row) => {
+    const chips = await page.evaluate((DAY) =>
+      [...document.querySelectorAll(`${DAY} .block-held-prop`)].filter((r) => r.querySelector(".r-k")).map((row) => {
         const t = row.querySelector(".block-held-t")!.getBoundingClientRect();
         const c = row.querySelector(".r-k")!.getBoundingClientRect();
-        const card = row.closest(".sched-ticker")!.getBoundingClientRect();
+        const card = row.closest(`${DAY}`)!.getBoundingClientRect();
         return { text: row.querySelector(".block-held-t")!.textContent ?? "", dx: Math.abs(c.left - t.left), below: c.top >= t.bottom - 1, inside: c.right <= card.right + 1 && c.left >= card.left };
-      }),
-    );
+      }), DAY);
     expect(chips.length).toBeGreaterThanOrEqual(2);
     for (const c of chips) {
       expect(c.dx, `"${c.text}": the chip's left edge is the title's`).toBeLessThanOrEqual(1);
@@ -119,15 +125,14 @@ describe("the Whole Day card, rendered at 390px", () => {
   });
 
   it("the event and proposed rows keep their own title room, chip under the title", async () => {
-    const rows = await page.evaluate(() =>
-      [...document.querySelectorAll(".sched-ticker .sched-row .sched-body")].filter((b) => b.querySelector(".r-k")).map((body) => {
+    const rows = await page.evaluate((DAY) =>
+      [...document.querySelectorAll(`${DAY} .sched-row .sched-body`)].filter((b) => b.querySelector(".r-k")).map((body) => {
         const row = body.closest(".sched-row")!.getBoundingClientRect();
         const b = body.getBoundingClientRect();
         const t = body.querySelector(".sched-t")!.getBoundingClientRect();
         const c = body.querySelector(".r-k")!.getBoundingClientRect();
         return { text: body.querySelector(".sched-t")!.textContent ?? "", bodyW: b.width, rowW: row.width, below: c.top >= t.bottom - 1 };
-      }),
-    );
+      }), DAY);
     expect(rows.length).toBeGreaterThanOrEqual(2);
     for (const r of rows) {
       expect(r.bodyW, `"${r.text}": the title's column is ${Math.round(r.bodyW)}px of a ${Math.round(r.rowW)}px row`).toBeGreaterThan(r.rowW * 0.5);

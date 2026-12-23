@@ -22,7 +22,7 @@ describe("verified work in While You Were Away", () => {
     expect(html.indexOf("While You Were Away")).toBeLessThan(html.indexOf("data-proof"));
     expect(band.textContent).toContain("The Agenda Page");
     expect(band.textContent).toContain("Verified by Alfred");
-    expect(container.querySelector(".away-empty")).toBeNull();
+    expect(container.textContent).toContain("While You Were Away");
     fireEvent.click(band.querySelector("button, [role=button]") ?? band.querySelector(".row, [class*=row]")!);
     expect(opened).toBe(1);
   });
@@ -30,6 +30,6 @@ describe("verified work in While You Were Away", () => {
   it("draws nothing when nothing was checked", () => {
     const { container } = render(<TodayPage {...base} verifiedWork={[]} />);
     expect(container.querySelector("[data-proof]")).toBeNull();
-    expect(container.querySelector(".away-empty")).toBeTruthy();
+    expect(container.textContent).not.toContain("While You Were Away"); // an empty section is not drawn (Dave, 23 December 2026, 12:41 AM)
   });
 });

@@ -27,6 +27,9 @@ import { notifyFreshLists } from "../data/store";
 import { ENTITY_TASK } from "../notes/types";
 import TodayFlow from "./TodayFlow";
 
+// The moving guide is what this file holds, so it is on here. It is off until he turns it on (Dave, 23 December 2026; tvGuideOption.test.tsx).
+vi.mock("./tvGuideOption", async (real) => ({ ...await real<typeof import("./tvGuideOption")>(), readTvGuideScroll: () => true }));
+
 const flags = vi.hoisted(() => ({ intake: true }));
 vi.mock("../substrate/flags", async (orig) => {
   const real = await orig<typeof import("../substrate/flags")>();

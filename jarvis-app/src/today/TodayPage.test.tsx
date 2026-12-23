@@ -82,7 +82,7 @@ describe("TodayPage", () => {
     // the fold now, not to navigation).
     const { container } = render(
       <TodayPage {...base} upNext={[tk("over", "2026-05-18")]}
-        upNextReason="Waiting 2 days" onUpNext={() => {}} onStartTask={() => {}} />,
+        onUpNext={() => {}} onStartTask={() => {}} />,
     );
     // THE STACK (Dave 2026-12-18: "Needs You on top, then The Briefing, then While You Were Away"): Your Move is Needs You.
     expect(screen.getByText("Needs You")).toBeInTheDocument();
@@ -217,7 +217,7 @@ describe("TodayPage", () => {
       <NoticeCard key={title} weight={weight} icon={null} title={title} action={{ label: "Do It", onClick: () => {} }} />
     );
     const { container } = render(
-      <TodayPage {...base} offersQuiet upNext={[tk("over", "2026-05-18")]} upNextReason="Waiting 2 days"
+      <TodayPage {...base} offersQuiet upNext={[tk("over", "2026-05-18")]}
         onUpNext={() => {}} notices={[
           notice("Day Is Sliding", FAILING),
           notice("Money Waits", WAITING),
@@ -288,7 +288,7 @@ describe("TodayPage", () => {
       <NoticeCard key={title} weight={weight} icon={null} title={title} action={{ label: "Do It", onClick: () => {} }} />
     );
     const { container } = render(
-      <TodayPage {...base} offersQuiet upNext={[tk("over", "2026-05-18")]} upNextReason="Waiting 2 days"
+      <TodayPage {...base} offersQuiet upNext={[tk("over", "2026-05-18")]}
         onUpNext={() => {}} notices={[notice("Money Waits", WAITING), notice("Day Is Sliding", FAILING)]} />,
     );
     const stream = container.querySelector(".heads-up-stream")!;
@@ -298,7 +298,7 @@ describe("TodayPage", () => {
     expect(texts.indexOf("over")).toBeLessThan(texts.indexOf("Day Is Sliding"));
   });
 
-  it("shows today's birthdays in The Briefing, below Needs You, and nothing on ordinary days", () => {
+  it("shows today's birthdays under the day, below Needs You, and nothing on ordinary days", () => {
     const { container, rerender } = render(
       <TodayPage {...base} birthdays={[{ id: "p1", name: "Mike Torres" }]} upNext={[tk("due", "2026-05-20")]} onUpNext={() => {}} />,
     );
@@ -310,9 +310,7 @@ describe("TodayPage", () => {
     expect(PERSON(container)).toBeTruthy();
     // THE STACK (Dave 2026-12-18): Needs You on top, then The Briefing, which holds the day and the birthdays, then While You Were Away.
     const heads = [...container.querySelectorAll(".sh2 .t")].map((e) => e.textContent);
-    expect(heads.indexOf("Needs You")).toBeLessThan(heads.indexOf("The Briefing"));
-    expect(heads.indexOf("The Briefing")).toBeLessThan(heads.indexOf("Birthday"));
-    expect(heads.indexOf("Birthday")).toBeLessThan(heads.indexOf("While You Were Away"));
+    expect(heads.indexOf("Needs You")).toBeLessThan(heads.indexOf("Birthday"));
     // absent = the normal state, and the plural title only with 2+
     rerender(<TodayPage {...base} birthdays={[]} />);
     expect(screen.queryByText("Birthday")).toBeNull();
@@ -484,7 +482,7 @@ describe("a workout in progress", () => {
       <NoticeCard key="d" weight={RESUME} icon={<span />} tone="cat-fg-blue" title="Resume D" action={{ label: "Open", onClick: () => {} }} />,
     ];
     const { container } = render(
-      <TodayPage {...base} liveGym={live} notices={notices} upNext={[tk("over", "2026-05-18")]} upNextReason="Waiting 2 days" onUpNext={() => {}} />,
+      <TodayPage {...base} liveGym={live} notices={notices} upNext={[tk("over", "2026-05-18")]} onUpNext={() => {}} />,
     );
     const card = container.querySelector(".stream-card")!;
     const names = [...card.querySelectorAll(".conn-name")].map((n) => n.textContent);
@@ -497,33 +495,6 @@ describe("a workout in progress", () => {
   });
 });
 
-// NO NAME IS NOT "JV" (2026-10-05, Dave "he opens the app and finds nothing"). The flow fell back to the letters "JV" for an
-// account with no name, while Account says so honestly with a neutral disc. The bar now draws that same disc, and initials
-// only when the profile has a name.
-describe("TodayPage avatar: honest when there is no name", () => {
-  it("draws Account's neutral glyph disc, and no letters, when no initials are passed", () => {
-    const { container } = render(<TodayPage {...base} avatar="" />);
-    const disc = container.querySelector(".today-av .av")!;
-    expect(disc).toHaveClass("av-empty");
-    expect(disc).not.toHaveClass("av-accent");
-    expect(disc.querySelector("svg.ic")).not.toBeNull();
-    expect(disc.textContent).toBe("");
-  });
-
-  it("draws the initials on the brand disc once a name exists", () => {
-    const { container } = render(<TodayPage {...base} avatar="DF" />);
-    const disc = container.querySelector(".today-av .av")!;
-    expect(disc).toHaveClass("av-accent");
-    expect(disc).not.toHaveClass("av-empty");
-    expect(disc).toHaveTextContent("DF");
-    expect(disc.querySelector("svg")).toBeNull();
-  });
-
-  it("never invents the letters JV", () => {
-    const { container } = render(<TodayPage {...base} />);
-    expect(container.querySelector(".today-av")!.textContent).not.toContain("JV");
-  });
-});
 
 // THE TASK ROWS ON TODAY (Dave 2026-10-09, the pass-off, items 14 and 16), the evening's Still Open list: the area is the unified chip with the project
 // right next to it, and the checklist count sits on the title line beside the name, not in the trailing slot.

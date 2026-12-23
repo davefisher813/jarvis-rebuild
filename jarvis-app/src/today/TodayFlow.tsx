@@ -284,6 +284,7 @@ export default function TodayFlow({
   onOpenPerson,
   onAskSaid,
   home,
+  jobsOnly,
   onOpenAgents,
   onReviewChat,
   onGoBigger,
@@ -327,6 +328,8 @@ export default function TodayFlow({
   // Picks 3 and 5: the home page can now send him to a goal. With an id it
   // opens that goal; without one it lands on the Bigger Picture itself.
   home?: HomeDoors;
+  /** The opening screen: the day's once-a-day jobs run, and nothing is drawn (Dave, 23 December 2026). */
+  jobsOnly?: boolean;
   /** The AI Hub, where verified work on While You Were Away opens (agent layer Phase 4). */
   onOpenAgents?: () => void;
   onReviewChat?: () => void;
@@ -4525,40 +4528,28 @@ export default function TodayFlow({
   // Today's one next action, in the words of the message: the first of what is due, in Needs You's own order.
   const first = todaysTasks(taskItems,today,emailAsNormal).find((t) => !t.data.done && !t.data.bill);
   const lifeBrief = briefLife(goalList, projList, taskItems, samples, Date.now());
+  // On the opening screen the day's own jobs run (the sweep, autopay, the draft) and nothing is drawn: the chat is the front door.
+  if (jobsOnly) return watch;
   return (
     <>
+    {watch}
     <RowChipWordsContext.Provider value={rowChipWords}>
     {home && reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
       onEdit={(r) => { takeEditor(r.kind, r.id); if (r.kind === "task") void onOpenTask(r.id); else if (r.kind === "event") onOpenEvent(r.id); else onOpenEntity?.(r.kind, r.id); }} />}
     {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
-      parked={<>{watch}{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void (p.onOpen ?? p.action?.run)?.()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span></button>)}</>}
+      parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void (p.onOpen ?? p.action?.run)?.()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span></button>)}</>}
       needs={limit=><Needs owner={userId} limit={limit} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}/>}
       briefing={<>
         {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}><KindGlyph kind="money" /><span className="hg-line-words">{moneyTiming.title} · {moneyTiming.sub}</span></button>}
         <Group title="Goals" kind="goal" rows={lifeBrief.goals} open={onGoBigger ? id=>onGoBigger(id) : undefined}/>
         <Group title="Projects" kind="project" rows={lifeBrief.projects} open={onOpenProject}/>
         <Group title="Health" kind="health" rows={healthBrief(healthData.workouts,healthData.defs,healthData.logs,today)} open={gymCatId && onOpenEntity ? ()=>onOpenEntity("category",gymCatId) : undefined}/>
+        <Group title="Money" kind="money" rows={moneyBrief(moneyData.tracker, moneyData.receipts, today)} open={onOpenEntity ? ()=>onOpenEntity("money","") : undefined}/>
       </>}
       away={<>
         <Group title="Checked work" kind="assistant" rows={verifiedWork} open={()=>home.visit("aihub")}/>
         <Away owner={userId} done={doneToday(taskItems,samples,dayStart,dayEnd)} open={readTask}/>
       </>}
-      guide={<YourDay
-        events={evening ? todayEvents.filter((e) => e.data.start >= nhm) : todayEvents}
-        proposed={proposedDay} footer={draftFooter} primary={draftPrimary} nowHead={!evening ? nowSection : undefined}
-        locked={blocked} now={nhm} nowLabel={fmtTime(nhm).time}
-        onSeeAll={onGoSchedule} onNewEvent={() => setNewEventOpen(true)}
-        onPlanDay={dayOver ? undefined : () => void openPlan("today")} onPlanTomorrow={evening ? () => void openPlan("tomorrow") : undefined}
-        onRunningLate={onRunningLate} onClearPlan={draftStanding ? dismissDraft : undefined}
-        onFocus={evening ? undefined : () => setUpNextOpen(true)}
-        onOpenEvent={readEvent} onEditRoutine={onEditRoutine} onOpenBlock={onOpenBlock}
-        skippedBlocks={skippedBlocks} onBackToNormal={(id: string) => void backToNormalFor(id)}
-        blendMap={blendMap} title={evening ? "Tonight" : "Your Day"} emptyText={evening ? "Nothing Else Tonight" : "Nothing Scheduled Today"}
-        conflicts={conflicts} attachMap={attachMap} firstMoveMap={firstMoveMap}
-        onShift={onShift} onMoveTo={onMoveTo} onSetEnd={onSetEnd} onSkipToday={onSkipToday} onPushTomorrow={onPushTomorrow}
-        onDeleteEvent={(id: string) => void onDeleteEventRow(id)} onDeleteBlock={(id: string) => void onDeleteBlockRow(id)}
-        onShiftBlock={onShiftBlock} onRetimeBlock={onRetimeBlock} onResizeBlock={onResizeBlock} gymDoorFor={gymDoorOf}
-      />}
       events={todayEvents} event={readEvent}
       problem={problems.length > 0 ? <ProblemRow problems={problems} /> : null} /> : <TodayPage
       pendingReviews={flagOn("chat_tools_v1") && onReviewChat ? <PendingReviews open={onReviewChat} /> : null}
@@ -4573,16 +4564,9 @@ export default function TodayFlow({
       tomorrowTasks={taskItems.filter((t) => !t.data.done && t.data.recurrence && t.data.recurrence !== "daily" && t.data.due === tmrw)}
       tomorrowDate={shortDate(new Date(tmrw + "T00:00:00"))}
       tasks={todaysTasks(taskItems, today, emailAsNormal)}
-      briefLife={lifeBrief}
-      briefHealth={healthBrief(healthData.workouts, healthData.defs, healthData.logs, today)}
-      onOpenHealth={gymCatId && onOpenEntity ? () => onOpenEntity("category", gymCatId) : undefined}
-      briefMoney={moneyBrief(moneyData.tracker, moneyData.receipts, today)}
-      onOpenMoney={onOpenEntity ? () => onOpenEntity("money", "") : undefined}
       doneToday={doneToday(taskItems, samples, dayStart, dayEnd)}
       verifiedWork={verifiedWork}
       onOpenAgents={onOpenAgents}
-      onOpenGoal={onGoBigger ? (id) => onGoBigger(id) : undefined}
-      onOpenProject={onOpenProject}
       parentOf={(t) => parentForTask(parentIdx, t)}
       // SHARED-F-16 (2026-09-05): the escalating burst finally reaches a
       // row. burstSize has existed in shared/completion since the dopamine
@@ -4594,7 +4578,6 @@ export default function TodayFlow({
       evening={evening}
       plan={plan}
       ring={ring}
-      daypart={daypart}
       onToggleTask={onToggleTask}
       onOpenTask={onOpenTask}
       onPlanDay={dayOver ? undefined : () => void openPlan("today")}
@@ -4603,7 +4586,6 @@ export default function TodayFlow({
       onClearPlan={draftStanding ? dismissDraft : undefined}
       onUpNext={() => setUpNextOpen(true)}
       upNext={upNextRows}
-      upNextReason={upNextAll[0] ? reasonFor(upNextAll[0], today, inPeakNow) : null}
       moveCategory={moveCategory}
       moveEstimate={moveEstimate}
       moveReason={movePlacement}
@@ -4699,8 +4681,6 @@ export default function TodayFlow({
       // put an AI suggestion immediately under the check-in's mood chips with
       // nothing between them, so the suggestion read as part of the question.
       // They are unrelated: one asks how today felt, the other proposes work.
-      onSearch={onSearch}
-      onProfile={onProfile}
       onSeeAllSchedule={onGoSchedule}
       onNewEvent={() => setNewEventOpen(true)}
       onSeeAllTasks={onGoTasks}
@@ -4713,7 +4693,6 @@ export default function TodayFlow({
       onSeeAllOverdue={onGoTasksOverdue}
       onGoBigger={onGoBigger ? () => onGoBigger() : undefined}
       movedLine={movedLine(movedGoals)}
-      avatar={initials}
       birthdays={birthdays}
       onTextPerson={(id) => setMsgPerson({ id, about: BIRTHDAY_ABOUT })}
       onOpenPerson={onOpenPerson}

@@ -126,7 +126,7 @@ type WaitingLike = { id: string; data: { title: string; status: string; followUp
 /** "What am I waiting on", "what am I waiting for", "who owes me", "show my waiting". */
 export function readWaiting(raw: string): boolean {
   const q = raw.trim().toLowerCase().replace(/[?.!]+$/, "").replace(/’/g, "'");
-  return /^(what am i waiting (on|for)|what('| i)?s outstanding|who owes me( anything)?|(show|list) (me )?(my )?waiting)$/.test(q);
+  return /^((what|who|whom) am i (still )?waiting (on|for)|what('| i)?s outstanding|who owes me( anything)?|(show|list) (me )?(my )?waiting)$/.test(q);
 }
 
 export function waitingAnswer(items: readonly WaitingLike[]): { text: string; refs: Ref[] } {

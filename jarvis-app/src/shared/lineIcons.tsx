@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import {
   AppleLogo, AppWindow, ArrowCounterClockwise, ArrowsClockwise, ArrowsOut, Barbell, Bed, BellSimple, BellSlash, BookOpen, Brain, Briefcase,
-  Browser, CalendarBlank, CalendarCheck, CaretCircleLeft, ChartBar, ChatCircle, ChatCircleText, CheckCircle, CheckSquare, ClockCounterClockwise,
+  Browser, CalendarBlank, CalendarCheck, CaretCircleLeft, ChartBar, ChatCircle, ChatCircleText, CheckCircle,  ClockCounterClockwise,
   Clock, Cloud, Coins, Confetti, CurrencyDollar, Database, DeviceMobile, DownloadSimple, Drop, EnvelopeSimple, Export, Eye, FileText, Flag,
   Flask, Folder, Gauge, Gear, Globe, HandPalm, Info, Key, Layout, Lifebuoy, Lightbulb, LinkSimple, ListChecks, LockKey, MagnifyingGlass, Monitor, Moon,
   Package, Palette, Paperclip, PaperPlaneTilt, PencilSimple, PersonSimpleRun, PlayCircle, PlusCircle, Prohibit, Question, Receipt, Robot,
@@ -13,7 +13,7 @@ import { CoreGlyph, type CoreMark } from "../core/CorePage";
 // icons ... Every line gets its small icon, like the Settings page above it"). A line about one of his things wears its kind
 // (shared/anatomy.tsx); a line about the app wears one of these, by name. Most are the neutral ink, because a setting is no kind of thing the
 // Colour Key has; the ones about a kind wear that kind's own colour, and only a line that erases is red.
-const P = { weight: "fill" as const, className: "ic" };
+const P = { weight: "regular" as const, className: "ic" };
 const set = <K extends string>(m: Record<K, [ReactNode, string?]>) => m;
 const ICONS = set({
   account: [<UserCircle {...P} />, "fam-shared"], add: [<PlusCircle {...P} />], ai: [<Robot {...P} />, "fam-people"], apple: [<AppleLogo {...P} />], attach: [<Paperclip {...P} />],
@@ -28,7 +28,7 @@ const ICONS = set({
   play: [<PlayCircle {...P} />], privacy: [<ShieldCheck {...P} />], project: [<Folder {...P} />, "fam-people"], question: [<Question {...P} />], quiet: [<BellSlash {...P} />], read: [<BookOpen {...P} />],
   receipt: [<Receipt {...P} />, "fam-money"], redo: [<ArrowCounterClockwise {...P} />], ruler: [<Ruler {...P} />], screen: [<Monitor {...P} />], search: [<MagnifyingGlass {...P} />], select: [<ListChecks {...P} />],
   send: [<PaperPlaneTilt {...P} />], signature: [<Signature {...P} />, "fam-people"], signout: [<SignOut {...P} />], sleep: [<Bed {...P} />], sound: [<SpeakerHigh {...P} />], sync: [<ArrowsClockwise {...P} />],
-  tag: [<Tag {...P} />], task: [<CheckSquare {...P} />, "fam-work"], text: [<TextAa {...P} />], timer: [<Timer {...P} />], tokens: [<Coins {...P} />], trash: [<Trash {...P} />, "fam-work"], trend: [<TrendUp {...P} />],
+  tag: [<Tag {...P} />], task: [<ListChecks {...P} />, "fam-work"], text: [<TextAa {...P} />], timer: [<Timer {...P} />], tokens: [<Coins {...P} />], trash: [<Trash {...P} />, "fam-work"], trend: [<TrendUp {...P} />],
   tv: [<Television {...P} />], vibrate: [<Vibrate {...P} />], warning: [<Warning {...P} />], water: [<Drop {...P} />], window: [<AppWindow {...P} />], words: [<ChatCircleText {...P} />], work: [<Briefcase {...P} />], wrench: [<Wrench {...P} />],
 });
 export type LineIcon = keyof typeof ICONS;

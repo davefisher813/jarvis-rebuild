@@ -18,36 +18,19 @@ describe("the Stack: the home's order", () => {
     return { container, heads: [...container.querySelectorAll(".sh2 .t")].map((e) => e.textContent) };
   };
 
-  it("runs Needs You, then The Briefing, then While You Were Away", () => {
-    const { heads: h } = heads();
-    const i = ["Needs You", "The Briefing", "While You Were Away"].map((t) => h.indexOf(t));
-    expect(i.every((n) => n >= 0), "all three bands are on the page: " + JSON.stringify(h)).toBe(true);
-    expect(i[0]).toBeLessThan(i[1]!);
-    expect(i[1]).toBeLessThan(i[2]!);
-  });
-
-  it("draws the TV guide between the first band and the last, so the strip runs through the Stack", () => {
-    const { container } = heads();
-    const html = container.innerHTML;
-    const at = (needle: string) => html.indexOf(needle);
-    expect(at("Needs You")).toBeLessThan(at("The Briefing"));
-    expect(at("The Briefing")).toBeLessThan(at("While You Were Away"));
-    // the guide's card (or its empty day) is the band's body, not a thing above Needs You
-    const guide = container.querySelector(".sched-ticker, .empty-compact");
-    expect(guide, "the day card is on the page").toBeTruthy();
-    const pos = (el: Element) => html.indexOf(el.outerHTML.slice(0, 80));
-    expect(pos(guide!)).toBeGreaterThan(at("The Briefing"));
-    expect(pos(guide!)).toBeLessThan(at("While You Were Away"));
+  // AMENDED (Dave, 23 December 2026, 12:41 AM: "Everything else lives in the side panel ... Empty sections do not render at all"). Full Day keeps what needs
+  // him, his day and what was handled; The Briefing's goals, projects, health and money are on Needs You and nowhere twice.
+  it("runs Needs You, then his day, and draws no empty band", () => {
+    const { heads: h, container } = heads();
+    expect(h.indexOf("Needs You")).toBeLessThan(h.indexOf("Your Day"));
+    expect(h).toContain("Your Day");
+    expect(h).not.toContain("The Briefing");
+    expect(h).not.toContain("While You Were Away");
+    expect(container.querySelector(".sched-ticker, .empty-compact"), "the day is on the page").toBeTruthy();
   });
 
   it("is not a chat page: the home holds no composer and no message list", () => {
     const { container } = heads();
     expect(container.querySelector("textarea, .msg-input, .chat-thread, .msg-list")).toBeNull();
-  });
-
-  it("says Nothing While You Were Away once, when nothing was handled", () => {
-    const { container } = heads();
-    expect(container.querySelectorAll(".away-empty")).toHaveLength(1);
-    expect(container.querySelector(".away-empty")!.textContent).toBe("Nothing While You Were Away");
   });
 });

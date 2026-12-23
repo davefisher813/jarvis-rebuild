@@ -141,12 +141,12 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const at = (key: string) => here === key;
   const sections: Section[] = [
     { lines: [
-      { key: "main", label: "Main Conversation", mark: lineMark("chat"), fact: "Today", on: thread === null, open: go(doors.main) },
+      { key: "main", label: "Main Conversation", mark: lineMark("chat"), on: thread === null, open: go(doors.main) },
       { key: "new", label: "New Chat", mark: lineMark("edit"), open: go(doors.newChat) },
     ] },
     { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
     { title: "Your Places", lines: [
-      { key: "needs", label: "Needs You", mark: kindMark("decision"), fact: waiting ? String(waiting) : undefined, open: go(doors.needs) },
+      { key: "needs", label: "Needs You", mark: kindMark("decision"), fact: waiting ? String(waiting) : undefined, on: at("needs"), open: go(doors.needs) },
       { key: "today", label: "Full Day and Tasks", mark: place("tasks", "fam-work"), fact: facts.due, on: at("today"), open: go(() => doors.place("today")) },
       { key: "schedule", label: "Schedule", mark: place("schedule", "fam-time"), fact: facts.events, on: at("schedule"), open: go(() => doors.place("schedule")) },
       { key: "messages", label: "Email", mark: place("messages", "fam-people"), on: at("messages"), open: go(() => doors.place("messages")) },
@@ -178,8 +178,8 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       { key: "values", label: "Values", mark: place("values", "fam-shared"), open: go(() => doors.brain("values")) },
     ] },
     { title: "Settings", lines: [
-      { key: "arrange", label: "Arrange Your Day", mark: lineMark("full"), open: go(() => { doors.main(); askDayPanel("arrange"); }) },
-      { key: "permissions", label: "AI Permissions", mark: kindMark("assistant"), open: go(() => { doors.main(); askDayPanel("tools"); }) },
+      { key: "arrange", label: "Arrange Needs You", mark: lineMark("full"), open: go(() => { doors.needs(); askDayPanel("arrange"); }) },
+      { key: "permissions", label: "AI Permissions", mark: kindMark("assistant"), open: go(() => { doors.needs(); askDayPanel("tools"); }) },
       ...SETTINGS.map((s) => ({ key: "set-" + s.route, label: s.label, mark: s.mark ?? setting(s.route), open: go(() => doors.setting(s.route)) }))] },
   ];
   const movable = sections.flatMap((s) => (s.title && s.title !== "Settings" && s.title !== "Your Chats" && s.title !== "Pinned" ? s.lines : [])).filter((l) => !FIXED.has(l.key));
@@ -237,7 +237,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
         </div>
         <div className="side-foot">
           <button type="button" className="side-line" onClick={go(() => doors.setting("account"))}><span className="side-face" aria-hidden="true">{(who || "You").slice(0, 1).toUpperCase()}</span><span className="side-words">{who || "You"}</span></button>
-          <button type="button" className="shell-btn" aria-label="Settings" onClick={go(() => doors.setting("settings"))}><Gear className="ic" weight="fill" /></button>
+          <button type="button" className="shell-btn" aria-label="Settings" onClick={go(() => doors.setting("settings"))}><Gear className="ic" /></button>
         </div>
   </>;
   if (docked) return <aside className="side side-docked" aria-label="Everything in HAiGEN">{inside}</aside>;

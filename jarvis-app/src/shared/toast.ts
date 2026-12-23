@@ -76,6 +76,7 @@ export function showToast(t: ToastState, ms = hasAction(t) ? UNDO_TOAST_MS : TOA
     held.push({ t: current, deadline: shownAt + shownMs, at: shownAt });
     if (held.length > HELD_MAX) held = held.slice(-HELD_MAX);
   }
+  if (t.actionLabel === "Undo" && t.onAction) lastUndo = { t, at: Date.now() };
   current = t;
   shownAt = Date.now();
   shownMs = ms;
@@ -84,7 +85,25 @@ export function showToast(t: ToastState, ms = hasAction(t) ? UNDO_TOAST_MS : TOA
   timer = t.error ? undefined : setTimeout(hideToast, ms);
 }
 /** A reversal from Handled retires its matching banner, never an unrelated Undo. */
+// UNDO, SAID IN WORDS (Duet's lines, 23 December 2026). "Undo that" is typed slower than a toast lives, so the last Undo stays good for two
+// minutes in the conversation, once, and never after its button has been used.
+let lastUndo: { t: ToastState; at: number } | null = null;
+export const SAID_UNDO_MS = 120_000;
+/** The button was tapped: these words can no longer be used for it. */
+export function undoUsed(t: ToastState): void { if (lastUndo?.t === t) lastUndo = null; }
+/** The last change's own Undo, taken: its message, or null when there is none left. */
+export function takeLastUndo(): string | null {
+  const u = lastUndo;
+  lastUndo = null;
+  if (!u || Date.now() - u.at > SAID_UNDO_MS) return null;
+  held = held.filter((h) => h.t !== u.t);
+  if (current === u.t) hideToast();
+  u.t.onAction!();
+  return u.t.message;
+}
+
 export function retireOperation(id: string): void {
+  if (lastUndo?.t.operationId === id) lastUndo = null;
   held = held.filter(h => h.t.operationId !== id);
   if (current?.operationId === id) hideToast();
 }
@@ -133,6 +152,7 @@ onScreenChange(dismissForNavigation);
 /** Tests only: drop anything in flight so one case cannot leak into the next. */
 export function resetToasts(): void {
   queued = null;
+  lastUndo = null;
   held = [];
   errors = [];
   hideToast();

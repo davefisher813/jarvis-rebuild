@@ -141,7 +141,6 @@ const ACTION_ON_SCREEN: Record<string, string> = {
   // the Accounts head directly above it.
   // Family's Your People with nobody tagged (round-2 review, 2026-10-05, D9): a glyph, a title and one warm line, filled by the Open Contacts
   // capsule on the Your People head directly above it.
-  "brain/CategoryDetail.tsx · No People Here Yet": "Open Contacts is the Your People head's capsule, directly above these words (Dave 2026-10-05)",
   // The event page with no prep (round-3 review, 2026-10-05, D9): a glyph in the Task's red, a title and one warm line, filled by the Add Task
   // capsule on the Prep Tasks head directly above it.
   "schedule/screens/EventDetailPage.tsx · Nothing to Prep Yet": "Add Task is the Prep Tasks head's capsule, directly above these words (Dave 2026-10-05)",

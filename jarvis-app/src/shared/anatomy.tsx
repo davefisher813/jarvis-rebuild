@@ -22,14 +22,15 @@
 
 import { CoreGlyph } from "../core/CorePage";
 import type { ReactNode } from "react";
-import { filledIcon, filledSettingsIcon } from "./filledIcons";
+import { Barbell, Bell, CalendarBlank, ListChecks, EnvelopeSimple, Folder, GitFork, Heart, Note, Paperclip, Robot, Sparkle, Target, UsersThree, Wallet } from "./filledIcons";
 
-export type RowKind = "task" | "event" | "note" | "money" | "person" | "project" | "goal" | "gym" | "insight" | "mail" | "decision" | "assistant" | "health" | "file";
+export type RowKind = "task" | "reminder" | "event" | "note" | "money" | "person" | "project" | "goal" | "gym" | "insight" | "mail" | "decision" | "assistant" | "health" | "file";
 
 const TILE: Record<RowKind, string> = {
   // TASK IS RED everywhere a type mark is drawn (2026-10-05, D5: the sheets' own Tile for a task is red, and the Still Open rows on a
   // person's page drew it blue beside them).
   task: "nav-tile-red",
+  reminder: "nav-tile-red",
   event: "nav-tile-sky",
   note: "nav-tile-yellow",
   money: "nav-tile-green",
@@ -45,28 +46,13 @@ const TILE: Record<RowKind, string> = {
   file: "nav-tile-graphite",
 };
 
-const svg = (children: ReactNode) => (
-  <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">{children}</svg>
-);
-
+// ONE SET, ONE WEIGHT (Dave, 23 December 2026, 12:41 AM: "boxes and mixed icons still on pages"). These were hand-drawn strokes beside the menu's
+// solid glyphs. Every kind is drawn from the same set, in the same line weight, as the sidebar and the settings (shared/lineIcons.tsx).
+const P = { weight: "regular" as const, className: "ic" };
 const ICON: Record<RowKind, ReactNode> = {
-  task: svg(<><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>),
-  event: svg(<><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></>),
-  note: svg(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></>),
-  money: svg(<><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></>),
-  person: svg(<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>),
-  project: svg(<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />),
-  goal: svg(<><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>),
-  // THE BARBELL SETTINGS WEARS (22 December 2026): with the small icon on every line, the old drawn box read as a target, not training.
-  gym: filledSettingsIcon("training"),
-  insight: svg(<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />),
-  mail: svg(<><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></>),
-  // A fork with one path taken: the Decision Record type mark.
-  decision: svg(<><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></>),
-  // The Brain's own AI Hub mark, so an assistant wears one mark in every list.
-  assistant: filledIcon("aihub"),
-  file: svg(<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" />),
-  health: svg(<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z" />),
+  task: <ListChecks {...P} />, reminder: <Bell {...P} />, event: <CalendarBlank {...P} />, note: <Note {...P} />, money: <Wallet {...P} />, person: <UsersThree {...P} />,
+  project: <Folder {...P} />, goal: <Target {...P} />, gym: <Barbell {...P} />, insight: <Sparkle {...P} />, mail: <EnvelopeSimple {...P} />,
+  decision: <GitFork {...P} />, assistant: <Robot {...P} />, file: <Paperclip {...P} />, health: <Heart {...P} />,
 };
 
 export function RowIcon({ kind }: { kind: RowKind }) {
@@ -80,6 +66,7 @@ export function RowIcon({ kind }: { kind: RowKind }) {
 // kind wears the colour of the family it belongs to, so the six colours mean six things. It wore one hue per kind (the Colour Key, 5 October).
 const FG: Record<RowKind, string> = {
   task: "cat-fg-fam-work",
+  reminder: "cat-fg-fam-time",
   event: "cat-fg-fam-time",
   note: "cat-fg-fam-work",
   money: "cat-fg-fam-money",
@@ -114,7 +101,7 @@ export function RowMark({ kind }: { kind: RowKind }) { return <div className="ta
 
 /** A record's stored kind (a capture, a search answer, a decision's source, an evidence excerpt) as the kind its icon draws. */
 const STORED: Record<string, RowKind> = {
-  task: "task", reminder: "task", waiting: "mail", email: "mail", event: "event", schedule: "event", calendar: "event", note: "note", import: "note",
+  task: "task", reminder: "reminder", waiting: "mail", email: "mail", event: "event", schedule: "event", calendar: "event", note: "note", import: "note",
   bill: "money", expense: "money", account: "money", person: "person", project: "project", goal: "goal", decision: "decision", manual: "decision",
   chat: "assistant", fact: "insight", category: "project", file: "file",
 };
