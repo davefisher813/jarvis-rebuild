@@ -5,6 +5,7 @@
 // the export file; the read receipt is written by the function. Cancel
 // shares nothing. Paste what came back imports proposals into Mentioned.
 
+import SkeletonRows from "../shared/SkeletonRows";
 import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
@@ -164,7 +165,7 @@ export default function ContextPreview({ client, connection, projectId, projectT
             <div className="row"><div className="row-grow"><div className="conn-name">Expires</div><HubFacts facts={[{ text: "15 Minutes After Sharing" }]} /></div></div>
           </>
         )}
-        {!preview && !error && <div className="row"><div className="conn-name">Loading…</div></div>}
+        {!preview && !error && <SkeletonRows rows={3} />}
         {error && <div className="row"><div className="row-grow"><div className="conn-name">{error}</div></div></div>}
       </div></div>
       {error && <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Retry</button></div>}

@@ -21,11 +21,11 @@ export interface RoomFreshness { behind: boolean; live: boolean; readAt: number 
  *  channel (the app's Supabase client; a test's fake cannot) hears a change to any of the Room's tables and reads the hub again at once.
  *  Realtime authorises each event under the same select policy as the REST read (owner only), and the event is only a signal: the screen
  *  is still drawn from the hub's own read. Until 0081 is applied the channel hears nothing and the 15-second read carries on. */
-interface LiveClient {
+export interface LiveClient {
   channel: (name: string) => { on: (...a: unknown[]) => unknown; subscribe: (cb?: (status: string) => void) => unknown };
   removeChannel: (c: unknown) => unknown;
 }
-const canListen = (c: unknown): c is LiveClient =>
+export const canListen = (c: unknown): c is LiveClient =>
   !!c && typeof (c as LiveClient).channel === "function" && typeof (c as LiveClient).removeChannel === "function";
 
 /** `onJobs`, when given, takes the Room's job cards (0082) read beside the hub on every refresh; a read that fails keeps what is shown. */

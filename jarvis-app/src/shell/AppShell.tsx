@@ -30,6 +30,8 @@ import { answerSearchAll } from "../shared/searchAll";
 import { useAboutAsks } from "../chat/aboutRecord";
 import Sidebar, { type SideDoors } from "./Sidebar";
 import FrontSwitch from "./FrontSwitch";
+import { useAgentsUnread } from "../hub/useAgentsUnread";
+import type { RpcClient } from "../hub/hubClient";
 import { askDayPanel } from "../today/dayPanels";
 import { useWaiting } from "./useWaiting";
 import { useChat, useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings } from "../data/NotesProvider";
@@ -687,6 +689,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const asking = !!chatQuestionIntent.value || !!chatAskIntent.value;
   useEffect(() => { if (asking) setWithAgents(false); }, [asking]);
   const agents = active === "chat" && withAgents && !asking;
+  const agentsUnread = useAgentsUnread(supabase as unknown as RpcClient | null, agents);
   const spot = active + ":" + (agents ? "agents" : thread ?? "");
   // Before paint: the old page's place has to be let go of before the shorter new page drags the scroll to its top and that is taken for him.
   useLayoutEffect(() => {
@@ -826,7 +829,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       {/* The one bar of the app (shell/TopBar.tsx). A live workout and an open note own the whole screen, as they always have. */}
       {showChrome && <TopBar waiting={waiting} onMenu={() => setSide(true)}
         {...(active === "chat" ? { onNew: newChat } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : active === "life" && lifeList ? (lifeList === "goals" ? "Goals" : "Projects") : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
-      {showChrome && active === "chat" && <FrontSwitch agents={agents} onPick={setWithAgents} />}
+      {showChrome && active === "chat" && <FrontSwitch agents={agents} unread={agentsUnread} onPick={setWithAgents} />}
       <div className="app-scroll" ref={scroller}>
         {/* key remounts the flow per tab; no transition class: tab switches
             are instant, like native iOS (RDB, Dave 2026-07-29) */}

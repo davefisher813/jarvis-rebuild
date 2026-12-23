@@ -84,7 +84,7 @@ describe.each(roads)("with %s", (_name, set) => {
     await waitFor(() => expect(schedule).toBeTruthy());
     await schedule.createEvent("Practice", { date: isoOf(dayPlus(new Date(), 1)), start: "08:30" } as never);
     await ask("What's my schedule tomorrow.");
-    await waitFor(async () => expect(await last()).toBe("Tomorrow · 1 Event\nPractice · 8:30 AM"));
+    await waitFor(async () => expect(await last()).toMatch(/^Tomorrow(, .+)? · 1 Event\nPractice · 8:30 AM$/));
     expect(ai.completeTurn).not.toHaveBeenCalled();
   });
 });

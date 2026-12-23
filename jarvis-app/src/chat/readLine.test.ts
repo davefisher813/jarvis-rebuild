@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayAskAnswer, deleteCard, fitForAI, neverFiled, readClock, readDayAsk, readDelete, readErrand, readNonsense, tasksToDelete } from "./readLine";
+import { dayAskAnswer, deleteCard, fitForAI, neverFiled, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNonsense, tasksToDelete } from "./readLine";
 import { clockForModel, dayPlus, isoOf } from "../ai/clock";
 import { chatSystemPrompt } from "./chatPrompt";
 import { chatToolPrompt } from "./tools/toolPrompt";
@@ -71,8 +71,8 @@ describe("the app knows what day it is", () => {
   it("answers with what is on it, and says so when nothing is", async () => {
     const ask = readDayAsk("What's my schedule tomorrow.")!;
     const a = await dayAskAnswer(ask, async () => [{ id: "b", data: { title: "Dinner", start: "19:00" } }, { id: "a", data: { title: "Practice", start: "08:30" } }], [{ data: { due: ask.days[0]!, done: false } }]);
-    expect(a.text).toBe("Tomorrow · 2 Events · 1 Task Due\nPractice · 8:30 AM\nDinner · 7:00 PM");
-    expect((await dayAskAnswer(ask, async () => [], [])).text).toBe("Tomorrow · Nothing Scheduled");
+    expect(a.text.replace(/^Tomorrow, .+?, \w+ \d+/, "Tomorrow")).toBe("Tomorrow · 2 Events · 1 Task Due\nPractice · 8:30 AM\nDinner · 7:00 PM");
+    expect((await dayAskAnswer(ask, async () => [], [])).text.replace(/^Tomorrow, .+?, \w+ \d+/, "Tomorrow")).toBe("Tomorrow · Nothing Scheduled");
   });
 });
 
@@ -109,4 +109,23 @@ describe("a very long line", () => {
     expect(f.text.endsWith("END")).toBe(true);
     expect(fitForAI("short")).toEqual({ text: "short", cut: false });
   });
+});
+
+describe("looking back, and taking it back", () => {
+  it("last Tuesday is the one that has been", () => {
+    const at = new Date(2026, 11, 23, 12); // a Wednesday
+    expect(readDayAsk("What did I have last Tuesday", at)!.days).toEqual(["2026-12-22"]);
+    expect(readDayAsk("What did I have on Wednesday", at)!.days).toEqual(["2026-12-16"]);
+    expect(readDayAsk("what did i have last week", at)!.days[0]).toBe("2026-12-14");
+    expect(readDayAsk("what do i have Tuesday", at)!.days).toEqual(["2026-12-29"]);
+  });
+  it("a no over a card is a no, and a real line is not", () => {
+    for (const t of ["actually never mind", "Never mind.", "nvm", "no", "cancel that", "wait, no"]) expect(readNeverMind(t), t).toBe(true);
+    for (const t of ["No meeting Friday", "cancel lunch with Sam", "stop by the bank", "what's my schedule tomorrow"]) expect(readNeverMind(t), t).toBe(false);
+  });
+});
+
+it("after midnight, tomorrow says which day it means", () => {
+  expect(readDayAsk("What's my schedule tomorrow", new Date(2026, 11, 23, 0, 27))!.label).toBe("Tomorrow, Thursday, Dec 24");
+  expect(readDayAsk("What's my schedule tomorrow", new Date(2026, 11, 23, 12))!.label).toBe("Tomorrow");
 });

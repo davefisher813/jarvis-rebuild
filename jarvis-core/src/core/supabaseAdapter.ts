@@ -273,13 +273,34 @@ export class SupabaseAdapter implements DataAdapter {
 // the signed-in user. At Milestone B this swaps to a Clerk-issued JWT with no
 // change to the adapter, only to how the client is constructed and the RLS
 // policy's identity claim (see README).
+// NO REQUEST WAITS FOREVER (Dave, 23 December 2026: "It's just froze not doing anything?"). A phone that wakes the app up can leave a request
+// open that neither answers nor fails, and the Store only acts on a failure: the write behind the chat's own message never came back, so nothing
+// after it ran. Out of time is said as the network failing, which the Store already holds and sends again under the same id.
+export const REQUEST_MS = 8_000;
+const HEAVY_MS = 30_000;
+export function limitedFetch(inner: typeof fetch = fetch, ms: number = REQUEST_MS, heavy: number = HEAVY_MS): typeof fetch {
+  return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const big = typeof init?.body === "string" && init.body.length > 60_000;
+    const stop = new AbortController();
+    const theirs = init?.signal;
+    if (theirs?.aborted) stop.abort(); else theirs?.addEventListener("abort", () => stop.abort(), { once: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        inner(input, { ...init, signal: stop.signal }),
+        new Promise<never>((_, no) => { timer = setTimeout(() => { no(new TypeError("The connection timed out")); stop.abort(); }, big ? heavy : ms); }),
+      ]);
+    } finally { clearTimeout(timer); }
+  }) as typeof fetch;
+}
+
 export function createSupabaseAdapter(
   url: string,
   anonKey: string,
   accessToken?: string
 ): SupabaseAdapter {
   const client = createClient(url, anonKey, {
-    global: accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
+    global: { fetch: limitedFetch((...a) => fetch(...a)), ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}) },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return new SupabaseAdapter(client);

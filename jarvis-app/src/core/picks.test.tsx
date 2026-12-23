@@ -1,20 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
-import { ByFreedom, ChooseRows, DecisionFirst, DraftPreview, EXCERPT_MAX, HOLD_CHECKS_MS, HoldCard, NextAction, QuotedEvidence, TargetLine, excerpt } from "./picks";
+import { ByFreedom, ChooseRows, DecisionFirst, DraftPreview, EXCERPT_MAX, HOLD_CHECKS_MS, HoldCard, NextAction, QuotedEvidence, excerpt } from "./picks";
 import { parkDraft, parkedDraft } from "../chat/parkedDraft";
 
 // Each test holds one of Dave's final picks (edition quiet-5, 2026-12-18) to its own words.
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); });
 
 describe("the AI-core picks", () => {
-  it("c At the composer: one target line that opens the scope", () => {
-    render(<TargetLine target="HAiGEN · Your Space" scope={["Your Words · Sent to the AI to Answer"]} />);
-    expect(screen.queryByText("Your Words · Sent to the AI to Answer")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /HAiGEN · Your Space/ }));
-    expect(screen.getByText("Your Words · Sent to the AI to Answer")).toBeTruthy();
-  });
-
   it("d Labeled rows: up to 3 rows with a full name and workspace; a fourth is one tap away", () => {
     const pick = vi.fn();
     const rows = ["Maya Chen", "Maya Ortiz", "Maya Patel", "Maya Stone"].map((n, i) => ({ id: "p" + i, label: n, sub: "Work" }));

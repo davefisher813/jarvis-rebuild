@@ -175,13 +175,21 @@ export function readDayAsk(raw: string, now: Date = new Date()): DayAsk | null {
   if (/\bweekend\b/.test(q)) return now.getDay() === 0 ? span(now, 1, "Today") : span(dayPlus(mon, 5), 2, "This Weekend");
   if (/\b(?:today|tonight|this (?:morning|afternoon|evening))\b/.test(q)) return span(now, 1, "Today");
   if (/\bday after tomorrow\b/.test(q)) return span(dayPlus(now, 2), 1, dayName(dayPlus(now, 2)));
-  if (/\btomorrow\b/.test(q)) return /\bat \d|\d ?(?:am|pm)\b/.test(q) ? null : span(dayPlus(now, 1), 1, "Tomorrow");
+  // Asked after midnight, before he has slept, "tomorrow" could be either day: the answer names the one it read.
+  if (/\btomorrow\b/.test(q)) return /\bat \d|\d ?(?:am|pm)\b/.test(q) ? null : span(dayPlus(now, 1), 1, now.getHours() < 5 ? `Tomorrow, ${dayName(dayPlus(now, 1))}` : "Tomorrow");
   if (/\byesterday\b/.test(q)) return span(dayPlus(now, -1), 1, "Yesterday");
   if (/\bat \d|\d ?(?:am|pm)\b/.test(q)) return null;
   const inDays = /\bin (\d{1,2}|two|three|four|five|six|seven) days\b/.exec(q);
   if (inDays) {
     const n = Number(inDays[1]) || ["", "", "two", "three", "four", "five", "six", "seven"].indexOf(inDays[1]!);
     return span(dayPlus(now, n), 1, dayName(dayPlus(now, n)));
+  }
+  // "Last Tuesday" and "what did I have on Tuesday" look back, never ahead.
+  if (/\blast week\b/.test(q)) return span(dayPlus(mon, -7), 7, "Last Week");
+  const back = /\blast (sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/.exec(q) ?? (/^(?:what did|did)\b/.test(q) ? /\b(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|satur?)(?:day)?\b/.exec(q) : null);
+  if (back) {
+    const ago = (now.getDay() - ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(back[1]!.slice(0, 3)) + 7) % 7 || 7;
+    return span(dayPlus(now, -ago), 1, dayName(dayPlus(now, -ago)));
   }
   const w = readWhen(q, today);
   if (w.date) { const [y, m, d] = w.date.split("-").map(Number); const at = new Date(y!, m! - 1, d!, 12); return span(at, 1, dayName(at)); }
@@ -206,6 +214,10 @@ export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ i
 /** Does this line belong in the conversation and never in a filing lane, whichever box it was typed in? */
 export const neverFiled = (raw: string, names: readonly string[] = []): boolean =>
   !!readDelete(raw) || readNonsense(raw, names) || !!readErrand(raw) || !!readClock(raw) || !!readDayAsk(raw);
+
+/** "Never mind", "no", "cancel that": said over a card, it is his no. */
+export const readNeverMind = (raw: string): boolean =>
+  /^(?:(?:actually|oh|wait|ok|no),?\s+)*(?:never\s?mind|nvm|no|nope|cancel(?: that| it)?|stop|don't|dont|forget it|forget that|leave it|not now)$/i.test(tidy(raw));
 
 // ---- A VERY LONG LINE ----
 

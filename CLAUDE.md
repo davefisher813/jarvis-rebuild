@@ -35,6 +35,9 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
 - **A line is read for what it is before it can be filed** (Dave, 22 December 2026; `chat/readLine.ts`, first in `send` and in Quick Capture): a delete is a card and never
   a task, nonsense is asked about, what the app cannot do asks for the missing pieces, the clock and any day's schedule are answered in code with the AI on or off, and no turn
   ends in silence. Every prompt carries the clock (`ai/clock.ts`). A short real line ("Milk", "Marco 5pm") must still save with no question; `chat/readLine.test.ts` holds both.
+- **A question gets an answer, never an explainer and never a hang** (Dave, 23 December 2026, 12:27 AM: "What the fucn is rhis", "It's just froze", "Why does it even exist"). The "To HAiGEN · Your Space" line
+  and its panel (`TargetLine`, his pick c of 18 December) are deleted by his later word: nothing stands under the thread but the talk bar. A request that never answers is timed out as the network failing
+  (`limitedFetch`, jarvis-core), what is said is drawn before it is saved (`ChatService.append`), a turn past 15 s says so with Try Again, and a card up never turns Send off. `chat/ChatFlow.freeze.test.tsx` holds all of it.
 - **Every notice swipes away** (Dave, same night; `shared/SwipeAway.tsx`, law `laws/swipeAway.test.ts`): out of view only, never a yes or a no, back when its condition changes or
   after a day, and trouble dismissed on Home waits as a line in Needs You.
 - **The top bar is pinned and solid** ("Fix this blur."): iOS blurs the top of an installed app unless a pinned opaque bar is there. Do not make `.shell-bar` static or translucent.

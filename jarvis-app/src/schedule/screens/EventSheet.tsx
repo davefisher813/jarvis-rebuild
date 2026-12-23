@@ -1,3 +1,4 @@
+import WebAlertNote from "../../shared/WebAlertNote";
 import { KindGlyph } from "../../shared/anatomy";
 import CalendarReview from "./CalendarReview";
 import { createPortal } from "react-dom";
@@ -18,7 +19,7 @@ import { DUR_CHOICES, durLabel } from "../durations";
 import { catColor } from "../../shared/categories";
 import { untilError } from "../repeats";
 import SheetBar from "../../shared/SheetBar";
-import { REMIND_OPTIONS, remindWord } from "../eventRemind";
+import { NO_REMINDER, REMIND_OPTIONS, remindWord } from "../eventRemind";
 import { BUFFER_CHOICES, TRAVEL_CHOICES, leaveByOf, travelFor, type TravelMemory } from "../leaveBy";
 import Provenance from "../../shared/ProvenanceLine";
 import type { Source } from "../../shared/provenance";
@@ -577,6 +578,7 @@ export default function EventSheet({
                 options={REMIND_OPTIONS} onPick={(v) => setRemindMin(v === "" ? null : Number(v))} />
             </div>
           </div></div>
+          <WebAlertNote when={remindMin !== null && remindMin !== NO_REMINDER} />
           {endInvalid && <div className="input-error xs-error">End must be after start</div>}
           {err && !endInvalid && <div className="input-error xs-error">Needs Title · Date · Start</div>}
           {conflict && !endInvalid && (

@@ -2967,10 +2967,7 @@ button {
    Attach is the quiet circle; the mic and the arrow are the filled one. */
 /* Over the page's own ground, under anything a screen opens over itself; its scope list rises over the thread while it is open. */
 .chat-dock { flex: none; position: relative; z-index: 0; }
-.chat-dock:is(:has(.hg-target-scope), :has(.chat-jump)) { z-index: 2; }
-.chat-dock .hg-target-line { min-height: 32px; align-items: center; position: relative; }
-.chat-dock .hg-target { margin-bottom: 0; }
-.chat-dock .hg-target-line::after { content: ""; position: absolute; inset: -6px 0; }
+.chat-dock:has(.chat-jump) { z-index: 2; }
 .chat-dock .draft-examples { margin: 0; padding-block: 0; }
 .chat-dock .draft-examples > button { flex: none; }
 .chat-dock summary { line-height: 44px; font-size: var(--t-sub); color: var(--tx-2); }

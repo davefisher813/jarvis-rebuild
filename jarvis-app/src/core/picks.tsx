@@ -18,17 +18,6 @@ export function EdgeLabel({ category }: { category?: string | null }): ReactNode
   return area ? <span className="hg-edge-label">{area.name}</span> : null;
 }
 
-/** c · Active workspace, A, At the composer: "Show one 12px target line 8px above the composer. Tap it to inspect the scope." */
-export function TargetLine({ target, scope }: { target: string; scope: readonly string[] }): ReactNode {
-  const [open, setOpen] = useState(false);
-  return <div className="hg-target">
-    <button type="button" className="hg-target-line" aria-expanded={open} onClick={() => setOpen(!open)}>
-      <span className="hg-target-to">To</span> {target}
-    </button>
-    {open && <ul className="hg-target-scope" aria-label="What this conversation can use">{scope.map((s) => <li key={s}>{s}</li>)}</ul>}
-  </div>;
-}
-
 /** d · Clarification, B, Labeled rows: "Show up to 3 rows with a full name and workspace. Each row is 56.5px high." */
 export function ChooseRows({ rows, onPick }: { rows: readonly { id: string; label: string; sub?: string }[]; onPick: (id: string) => void }): ReactNode {
   // Three at a time; a fourth match is one tap away rather than dropped (the chooser has always offered up to four).

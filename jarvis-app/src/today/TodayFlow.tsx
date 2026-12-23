@@ -2112,6 +2112,8 @@ export default function TodayFlow({
     );
   };
   const evening = isEvening(nowMin, routineData) ? eveningStats(todayEvents, taskItems, today, nhm, completionsToday) : undefined;
+  // Once the evening has nothing left on it, the day is not one to plan: the card offers tomorrow (Duet's check, 23 December 2026).
+  const dayOver = !!evening && !todayEvents.some((e) => e.data.start >= nhm);
   // C-24 (Astra, 2026-09-12): the headliner's own two facts. The area is a
   // dot plus plain words (G4), and the length is the task's own estimate
   // before its area's usual, the order every other surface asks in. Evening
@@ -4546,7 +4548,7 @@ export default function TodayFlow({
         proposed={proposedDay} footer={draftFooter} primary={draftPrimary} nowHead={!evening ? nowSection : undefined}
         locked={blocked} now={nhm} nowLabel={fmtTime(nhm).time}
         onSeeAll={onGoSchedule} onNewEvent={() => setNewEventOpen(true)}
-        onPlanDay={() => void openPlan("today")} onPlanTomorrow={evening ? () => void openPlan("tomorrow") : undefined}
+        onPlanDay={dayOver ? undefined : () => void openPlan("today")} onPlanTomorrow={evening ? () => void openPlan("tomorrow") : undefined}
         onRunningLate={onRunningLate} onClearPlan={draftStanding ? dismissDraft : undefined}
         onFocus={evening ? undefined : () => setUpNextOpen(true)}
         onOpenEvent={readEvent} onEditRoutine={onEditRoutine} onOpenBlock={onOpenBlock}
@@ -4595,7 +4597,7 @@ export default function TodayFlow({
       daypart={daypart}
       onToggleTask={onToggleTask}
       onOpenTask={onOpenTask}
-      onPlanDay={() => void openPlan("today")}
+      onPlanDay={dayOver ? undefined : () => void openPlan("today")}
       onPlanTomorrow={evening ? () => void openPlan("tomorrow") : undefined}
       onRunningLate={onRunningLate}
       onClearPlan={draftStanding ? dismissDraft : undefined}

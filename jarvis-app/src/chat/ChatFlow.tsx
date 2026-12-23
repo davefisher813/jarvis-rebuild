@@ -1,6 +1,6 @@
 import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
-import { dayAskAnswer, deleteCard, fitForAI, readClock, readDayAsk, readDelete, readErrand, readNonsense, tasksToDelete, type DeleteAsk } from "./readLine";
+import { dayAskAnswer, deleteCard, fitForAI, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNonsense, tasksToDelete, type DeleteAsk } from "./readLine";
 import { understand, exactTask } from "./understand";
 import { undoRecord } from "./record";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, useMemo } from "react";
@@ -52,7 +52,7 @@ import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools } from "./tools/useChatTools";
 import AskCard from "./AskCard";
 import ProposalCards from "./tools/ProposalCards";
-import { ChooseRows, DraftPreview, NextAction, TargetLine, type HoldVerdict } from "../core/picks";
+import { ChooseRows, DraftPreview, NextAction, type HoldVerdict } from "../core/picks";
 import { chipArea } from "../shared/CatChipLine";
 import { cardLines } from "./tools/proposals";
 import { cleanPaste, plainBreaks, takePasted } from "./pastedWords";
@@ -137,6 +137,8 @@ const CLIP = (
 // most recent turns are the ones that survive the cap, and forced to start
 // on a user turn because a conversation that opens with an assistant reply
 // is not one.
+/** The longest a turn may wait on his records, and on the AI, before it says so. */
+const TURN_MS = 15_000, ASK_MS = 60_000;
 const HISTORY_TURNS = 6;
 const HISTORY_CHARS = 6000;
 
@@ -295,6 +297,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const [retryText, setRetryText] = useState<string | null>(null);
   // THE AI IS READING (22 December 2026): said at once, and he can stop it. Null while nothing is being asked.
   const [thinking, setThinking] = useState<AbortController | null>(null);
+  const asking = useRef(false);
+  // Still looking after a moment: the thread says so, so a slow answer never looks like a dead screen.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) { setSlow(false); return; }
+    const t = setTimeout(() => setSlow(true), 500);
+    return () => clearTimeout(t);
+  }, [busy]);
   // J-01: a line the chat could not read without the AI, handed back unsaved. The two chips are the manual path (the person decides
   // what it is); nothing is filed until one is tapped.
   const [unread, setUnread] = useState<string | null>(null);
@@ -822,6 +832,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // THE LINES THAT MUST NEVER BECOME A RECORD (chat/readLine.ts; Dave, 22 December 2026). Read first, on every road: tools on or off, the AI
   // there or not. Each one ends in words or a card. True means the line is dealt with.
   const readFirst = async (text: string): Promise<boolean> => {
+    const up = tools.store.list().filter((p) => p.state === "open");
+    if ((up.length || review) && readNeverMind(text)) {
+      setReview(null);
+      for (const p of up) await cancelCard(p);
+      if (!up.length) await say("jarvis", "Left it alone · Nothing was changed", { kind: "records" });
+      return true;
+    }
     const waiting = errand.current && Date.now() - errand.current.at < 10 * 60_000 ? errand.current : null;
     errand.current = null;
     const records = (words: string, refs?: { kind: string; id: string; label: string }[]) => say("jarvis", words, { kind: "records", ...(refs?.length ? { refs } : {}) });
@@ -948,9 +965,23 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // them and leaves whatever is in the box alone.
   // The words last pasted into the box. A line that holds them is not taken as his own command to save or move.
   const pastedWords = useRef<string | null>(null);
-  const send = async (retryOf?: string) => {
-    const text = retryOf ?? draft.trim();
-    if (!text || busy) return;
+  // The turn being answered. One that has run out of time is let go of, and says nothing more over the next.
+  const turn = useRef(0);
+  const overCard = useRef<string | null>(null);
+  // `line`: said over a card, sent once the card has closed. It is new, unlike Try Again's.
+  const send = async (retryOf?: string, line?: string) => {
+    const text = retryOf ?? line ?? draft.trim();
+    if (!text) return;
+    if (busy) {
+      // A CARD NEVER HOLDS THE CONVERSATION (23 December 2026). It used to keep Send off until it was answered or five minutes had gone by. What
+      // he says next is his answer: the card's change is not made, and his line is read.
+      if (!approvalStop.current) return;
+      if (retryOf === undefined) setDraft("");
+      if (readNeverMind(text)) await chat.append({ role: "user", text }).catch(() => {});
+      else overCard.current = text;
+      approvalStop.current?.();
+      return;
+    }
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;
     sending.current = text;
@@ -960,6 +991,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     setBusy(true);
     setRetryText(null);
     setUnread(null);
+    // NO TURN HANGS (Dave, 23 December 2026: "It's just froze not doing anything?"). Whatever it is waiting on, a turn ends in an answer or in
+    // a plain line that says what went wrong. A card he has not answered and an answer he can stop are not hangs.
+    const mine = ++turn.current;
+    let clock = setTimeout(function late() {
+      if (turn.current !== mine) return;
+      if (approvalStop.current || asking.current) { clock = setTimeout(late, TURN_MS); return; }
+      turn.current++;
+      setBusy(false);
+      setRetryText(text);
+      void say("jarvis", "I couldn't reach your records in time · Check your connection and try again", { kind: "error" }).catch(() => {});
+    }, TURN_MS);
     try {
       // SHELL-F-17 (2026-09-05): the box used to empty BEFORE the first
       // write, inside a try/finally with no catch, so a store that rejected
@@ -1267,6 +1309,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           }
           const stop = new AbortController();
           setThinking(stop);
+          asking.current = true;
+          let ranOut = false;
+          const limit = setTimeout(() => { ranOut = true; stop.abort(); }, ASK_MS);
           try {
             // Brain Manual v1: the user's question drives the assembler's
             // keyword retrieval inside gather. Voice samples stay out of
@@ -1349,7 +1394,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           } catch (e) {
             if (stop.signal.aborted) {
               setRetryText(text);
-              await say("jarvis", "Stopped", { kind: "records" });
+              await say("jarvis", ranOut ? "The AI took too long to answer · Try again" : "Stopped", { kind: ranOut ? "error" : "records" });
               return;
             }
             // 2026-10-24: this one sentence stood in for every way the AI can fail. Name the cause (credit, a spending limit, AI turned
@@ -1360,6 +1405,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             if (text.length > 400) setUnread(text);
             await say("jarvis", text.length > 400 ? f.text + " · Your message is still here" : f.text, { kind: "error" });
           } finally {
+            clearTimeout(limit);
+            asking.current = false;
             setThinking(null);
           }
           return;
@@ -1495,15 +1542,25 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         showToast({ error: true, message: "Couldn't reach your records · Try again" });
       } finally {
         // NEVER SILENCE. Whatever lane a line went down, it ends in words or a card.
-        if (!spoke.current && liveOwner.current === owner && !tools.store.list().some((p) => p.state === "open") && (await chat.list().catch(() => [])).at(-1)?.data.role === "user") {
+        if (turn.current === mine && !spoke.current && liveOwner.current === owner && !tools.store.list().some((p) => p.state === "open") && (await chat.list().catch(() => [])).at(-1)?.data.role === "user") {
           setRetryText(text);
           await say("jarvis", "I don't have an answer for that yet · Nothing was changed", { kind: "records" }).catch(() => {});
         }
       }
     } finally {
-      setBusy(false);
+      clearTimeout(clock);
+      if (turn.current === mine) setBusy(false);
     }
   };
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  // The line he said over a card, once the card's own turn has ended.
+  useEffect(() => {
+    if (busy || !overCard.current) return;
+    const text = overCard.current;
+    overCard.current = null;
+    void sendRef.current(undefined, text);
+  }, [busy]);
 
   // ---- FILES (UP-PLAT-08, 2026-09-06) ----
 
@@ -1893,8 +1950,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           onDismiss={(p) => tools.dismiss(p.id)}
         />} />
         {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands. */}
-        {(tools.working || thinking) && (
-          <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text">{tools.working ?? "Thinking"}…</div></div>
+        {(tools.working || thinking || (slow && !approval)) && (
+          <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text">{tools.working ?? (thinking ? "Thinking" : "Looking")}…</div></div>
         )}
         {/* 2026-10-24: only after a failure that asking again can fix. An account out of credit or AI turned off shows the cause and
             nothing to tap: a button that cannot work would be the old "Try again" lying in a new place. */}
@@ -1949,13 +2006,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       {((bar: ReactNode) => dock ? createPortal(bar, dock) : bar)(<div className="ruled chat-dock">
       {(fresh || (away && shown.length > 0)) && <div className="chat-jump"><button type="button" className="chip" onClick={toFoot}>{fresh ? "New Answer" : "Latest"}<ArrowDown className="ic" /></button></div>}
       {dictation.status === "error" && dictation.error && <div className="input-error chat-voice-why" role="alert">{dictation.error}</div>}
-      {/* c · Active workspace, A, At the composer (Dave's final picks, 2026-12-18) */}
-      <TargetLine target="HAiGEN · Your Space" scope={[
-        "Your Words · Sent to the AI to Answer",
-        toolsOn ? "Lookups · Your Areas, Schedule, Email and Saved Facts" : "Lookups · Off",
-        "Changes · A Card Waits for Your Tap Unless You Made It Free",
-        ...(about ? ["This Record · Its Name Goes With Your Words"] : []),
-      ]} />
       {about && <div className="chat-about">
         <button type="button" className="chat-about-name" onClick={() => onOpen?.(about.kind, about.id)}><KindGlyph kind={kindOf(about.kind)} /><span className="chat-about-words">About {about.label}</span></button>
         <button type="button" className="shell-btn" aria-label={`Stop Asking About ${about.label}`} onClick={clearAbout}><XClose className="ic" /></button>
@@ -2019,7 +2069,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (micKnown()) dictation.start(); else setMicAsk(true); }}
           ><Mic size={18} /></button>
         ) : (
-          thinking && draft.trim() === "" ? null : <button type="button" key="send" className="chat-send" aria-label="Send" onClick={() => void send()} disabled={busy || draft.trim() === ""}>↑</button>
+          thinking && draft.trim() === "" ? null : <button type="button" key="send" className="chat-send" aria-label="Send" onMouseDown={(e) => e.preventDefault()} onClick={() => void send()} disabled={(busy && !approval) || draft.trim() === ""}>↑</button>
         )}
       </div></div>
       </div>)}

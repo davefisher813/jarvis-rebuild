@@ -1,4 +1,4 @@
-import type { Store, ItemData } from "@core";
+import type { Store, Item, ItemData } from "@core";
 import { ENTITY_CHAT, type ChatMessageData } from "./types";
 
 export interface ChatMessage {
@@ -16,6 +16,26 @@ function earsFor(store: Store, owner: string): Set<() => void> {
   const ears = byOwner.get(owner) ?? new Set<() => void>();
   byOwner.set(owner, ears);
   return ears;
+}
+
+/** How long the conversation waits on a save before it goes on without it. */
+export const SAID_WAIT_MS = 1_200;
+/** The promise's own answer, or `late()` once `ms` have gone by. 0 waits for it. */
+function within<T>(p: Promise<T>, ms: number, late: () => T): Promise<T> {
+  if (!ms) return p;
+  return new Promise<T>((yes, no) => { const t = setTimeout(() => yes(late()), ms); p.then((v) => { clearTimeout(t); yes(v); }, (e) => { clearTimeout(t); no(e); }); });
+}
+/** The last read, for a moment when the next one is slow. One store is one signed-in user. */
+const LAST = new WeakMap<Store, Item[]>();
+/** Said, and on its way to being saved, or saved and not in a read yet. */
+interface Said { data: ChatMessageData; saved: boolean }
+const SAVING = new WeakMap<Store, Map<string, Map<string, Said>>>();
+function savingFor(store: Store, owner: string): Map<string, Said> {
+  const byOwner = SAVING.get(store) ?? new Map<string, Map<string, Said>>();
+  SAVING.set(store, byOwner);
+  const mine = byOwner.get(owner) ?? new Map<string, Said>();
+  byOwner.set(owner, mine);
+  return mine;
 }
 
 // Chat history, stored per user as entities (addendum item 23). Deletable by
@@ -40,9 +60,16 @@ export class ChatService {
   in(thread: string | null): ChatService { return new ChatService(this.store, this.ownerId, thread); }
 
   async list(): Promise<ChatMessage[]> {
-    const items = await this.store.listForUser(this.ownerId, ENTITY_CHAT);
-    return items
-      .map((i) => ({ id: i.id, data: i.data as unknown as ChatMessageData }))
+    const saving = savingFor(this.store, this.ownerId), kept = LAST.get(this.store);
+    // With a list in hand, a slow read never empties or holds up the conversation: what is known is drawn, with what was said since.
+    const items = await within(this.store.listForUser(this.ownerId, ENTITY_CHAT).then((fresh) => {
+      LAST.set(this.store, fresh);
+      for (const [id, m] of saving) if (m.saved) saving.delete(id);
+      return fresh;
+    }), kept ? SAID_WAIT_MS : 0, () => kept ?? []);
+    const rows = items.map((i) => ({ id: i.id, data: i.data as unknown as ChatMessageData }));
+    const known = new Set(rows.map((r) => r.id));
+    return [...rows, ...[...saving].filter(([id]) => !known.has(id)).map(([id, m]) => ({ id, data: m.data }))]
       .filter((m) => !m.data.receipt)
       .filter((m) => this.thread === undefined || (m.data.chat ?? null) === this.thread)
       .sort((a, b) => a.data.ts.localeCompare(b.data.ts));
@@ -103,7 +130,14 @@ export class ChatService {
 
   async append(data: Omit<ChatMessageData, "ts">): Promise<string> {
     const full: ChatMessageData = { ...data, ...(this.thread ? { chat: this.thread } : {}), ts: new Date().toISOString() };
-    const id = await this.store.create(this.ownerId, ENTITY_CHAT, full as unknown as ItemData);
+    // SAID IS SAID (23 December 2026). His words, and the answer to them, are in the conversation at once and do not wait on the network: a
+    // save that has not come back in a moment goes on behind them. One the server refuses is taken out again and is the caller's to say.
+    const saving = savingFor(this.store, this.ownerId), id = crypto.randomUUID();
+    const said: Said = { data: full, saved: false };
+    saving.set(id, said);
+    const write = this.store.create(this.ownerId, ENTITY_CHAT, full as unknown as ItemData, id).then((v) => { said.saved = true; return v; });
+    write.catch(() => { saving.delete(id); this.listeners.forEach(fn => fn()); });
+    await within(write, SAID_WAIT_MS, () => id);
     this.listeners.forEach(fn => fn());
     return id;
   }
