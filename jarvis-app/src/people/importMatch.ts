@@ -90,6 +90,26 @@ export function mergeReview(person: Person, contact: ImportedContact): Partial<P
   return mergeInto(person.data, contact).patch;
 }
 
+/** Every field where the file says something: what is saved, what the file has, and what would be saved. Nothing saved is ever replaced
+ *  (mergeInto), so a value the file has and the record keeps its own for says so. */
+export interface FieldCompare { field: string; saved: string; file: string; outcome: "add" | "keep" }
+export function compareFields(person: Person, c: ImportedContact): FieldCompare[] {
+  const d = person.data;
+  const { patch } = mergeInto(d, c);
+  const list = (m: ContactMethod[]) => m.map((x) => x.value).join(", ");
+  const rows: FieldCompare[] = [];
+  const put = (field: string, saved: string | undefined, file: string | undefined, adds: boolean) => {
+    if (file && (adds || file !== saved)) rows.push({ field, saved: saved ?? "", file, outcome: adds ? "add" : "keep" });
+  };
+  put("Phone", list(phonesOf(d)), list(c.phones ?? (c.phone ? [{ value: c.phone }] : [])), "phone" in patch || "phones" in patch);
+  put("Email", list(emailsOf(d)), list(c.emails ?? (c.email ? [{ value: c.email }] : [])), "email" in patch || "emails" in patch);
+  put("Birthday", d.birthday, c.birthday, "birthday" in patch);
+  put("Organization", d.org, c.org, "org" in patch);
+  put("Title", d.title, c.title, "title" in patch);
+  put("Notes", d.notes, c.notes, "notes" in patch);
+  return rows;
+}
+
 /** A person record for a contact the file carried, ready to create. */
 export function draftFrom(c: ImportedContact): PersonData {
   return {

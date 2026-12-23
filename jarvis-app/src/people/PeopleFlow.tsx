@@ -20,6 +20,7 @@ import { useAI } from "../ai/useAI";
 import PersonSheet, { type PersonDraft } from "./screens/PersonSheet";
 import { usePushDepth } from "../shared/pushNav";
 import { parseContactsFile, parseContactsCSV, csvMapping, type CsvMapping } from "./importContacts";
+import ContactCompareSheet from "./screens/ContactCompareSheet";
 import { planImport, mergeReview, draftFrom, planFacts, summaryLine, describe, type MatchPlan } from "./importMatch";
 import { lineCase } from "../shared/casing";
 import HeadMenu from "../shared/HeadMenu";
@@ -421,6 +422,8 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
   // Only for CSV: a vCard's fields are named by the format itself.
   const [mapping, setMapping] = useState<{ text: string; headers: string[]; field: CsvMapping["field"] } | null>(null);
   const [resolved, setResolved] = useState<Record<number, string>>({});
+  // Both values side by side before two contacts become one (fine:86).
+  const [comparing, setComparing] = useState<{ index: number; person: Person } | null>(null);
 
   // ONE FILLED RED PER FILE. The import sheet and the column-mapping sheet
   // are mutually exclusive, but the law counts what is written and it is
@@ -660,6 +663,10 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
 
   const review = importPlan?.plan.review ?? [];
   const pending = review.filter((_, i) => !resolved[i]).length;
+  const compareEl = comparing && review[comparing.index] && (
+    <ContactCompareSheet person={comparing.person} contact={review[comparing.index]!.contact} onCancel={() => setComparing(null)}
+      onSame={() => { answerReview(comparing.index, comparing.person.id); setComparing(null); }} />
+  );
   const importEl = importPlan && createPortal(
     <div className="sheet-scrim" onClick={() => !importing && setImportPlan(null)}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
@@ -712,7 +719,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
                   {review[reviewAt]!.candidates.map((c) => {
                     const known = describe(c);
                     return (
-                      <button className="row" key={c.id} onClick={() => answerReview(reviewAt, c.id)}>
+                      <button className="row" key={c.id} onClick={() => setComparing({ index: reviewAt, person: c })}>
                         <KindGlyph kind="person" />
                         <div className="row-grow">
                           <div className="conn-name">{c.data.name}</div>
@@ -850,7 +857,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
         onRetryLoad={() => { setLoadFailed(false); void reload(); }}
       />
       {sheetEl}
-      {importEl}
+      {importEl}{compareEl}
       {mappingEl}
     </div>
   );

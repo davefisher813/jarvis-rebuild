@@ -269,6 +269,24 @@ describe("importing a file with a same-name stranger in it", () => {
     await waitFor(() => expect(screen.getAllByText("John Smith")).toHaveLength(2));
   });
 
+  it("shows both values before two contacts become one, and a saved value stays (fine:86)", async () => {
+    render(<NotesProvider userId="i2b"><PeopleFlow onBack={() => {}} /></NotesProvider>);
+    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "John Smith" } });
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(screen.getAllByText("John Smith").length).toBeGreaterThan(0));
+    await drop(VCF);
+    fireEvent.click(screen.getByText("Which One Is John Smith?").closest(".card")!.querySelector("button.row")!);
+    expect((await screen.findAllByText("In the File, Will Be Added")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Nothing Saved").length).toBeGreaterThan(0);
+    // Looking is not answering.
+    expect(screen.queryByText("Apply")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Same Person" }));
+    fireEvent.click(await screen.findByText("Apply"));
+    await waitFor(() => expect(screen.queryByText("Import Contacts")).not.toBeInTheDocument());
+    expect(screen.getAllByText("John Smith")).toHaveLength(1);
+  });
+
   it("reports a file that changes nothing rather than claiming a skip", async () => {
     render(
       <NotesProvider userId="i3">
