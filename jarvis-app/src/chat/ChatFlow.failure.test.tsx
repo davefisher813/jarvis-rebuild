@@ -38,7 +38,8 @@ async function ask(text: string) {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 }
-const tryAgain = () => screen.queryByRole("button", { name: "Try Again" });
+// The chip under a failure. The newest answer has a Try Again of its own, an icon, which is not this.
+const tryAgain = () => screen.queryByText("Try Again");
 
 beforeEach(() => { ai.complete.mockReset(); chatRef = null; });
 

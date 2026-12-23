@@ -215,7 +215,7 @@ describe("law: chat pipeline is deterministic before AI", () => {
     // "ai.complete(" probe found that one and read the pipeline backwards.
     // The law is unchanged: the billed answer call comes after both
     // deterministic layers. Its marker is the same one the next test pins.
-    const aiAt = src.indexOf('{ kind: "chat", background: false }');
+    const aiAt = src.indexOf('{ kind: "chat", background: false,');
     expect(cmdAt).toBeGreaterThan(-1);
     expect(qaAt).toBeGreaterThan(cmdAt);
     expect(aiAt).toBeGreaterThan(qaAt);
@@ -224,7 +224,7 @@ describe("law: chat pipeline is deterministic before AI", () => {
   it("the chat AI call is foreground kind chat", async () => {
     const fs = await import("node:fs");
     const src = fs.readFileSync(new URL("./ChatFlow.tsx", import.meta.url), "utf8");
-    expect(src).toContain('{ kind: "chat", background: false }');
+    expect(src).toContain('{ kind: "chat", background: false,');
   });
 });
 

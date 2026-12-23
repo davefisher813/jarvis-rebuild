@@ -7,12 +7,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from "react-dom";
 import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
-import { Mic, Sparkles, Volume2, X as XClose } from "../shared/icons";
+import { ArrowDown, Mic, Sparkles, Volume2, X as XClose } from "../shared/icons";
 import { bus } from "../events";
 import { RecordDoor } from "../core/recordViews";
 import type { RecordRef } from "../core/RecordSheet";
 import { clearAbout, readAbout, useAboutRecord } from "./aboutRecord";
 import { recordRows } from "./record";
+import { weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
 import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer, readWaiting, waitingAnswer, readNotes, notesAnswer, readOpenSchedule, openScheduleAnswer } from "./oneDoor";
@@ -291,6 +292,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // 2026-10-24: the words of a turn that failed in a way asking again can fix (the provider was busy, the connection dropped). Set only
   // then: a failure that retrying cannot fix (out of credit, AI turned off) leaves nothing to tap, because there is nothing to retry.
   const [retryText, setRetryText] = useState<string | null>(null);
+  // THE AI IS READING (22 December 2026): said at once, and he can stop it. Null while nothing is being asked.
+  const [thinking, setThinking] = useState<AbortController | null>(null);
   // J-01: a line the chat could not read without the AI, handed back unsaved. The two chips are the manual path (the person decides
   // what it is); nothing is filed until one is tapped.
   const [unread, setUnread] = useState<string | null>(null);
@@ -378,14 +381,39 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // THE DAY COMES FIRST (F1 A). The main conversation opens on today, not at its last line; anything said or asked from then on brings the
   // foot into view, as it always has.
   const opened = useRef(false);
+  // Where he is on the page: at the foot, a little up, or far enough that the way back down is worth a button.
+  const atFoot = useRef(true);
+  const [away, setAway] = useState(false);
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    const page = endRef.current?.closest<HTMLElement>(".app-scroll");
+    if (!page) return;
+    const look = () => {
+      const left = page.scrollHeight - page.clientHeight - page.scrollTop;
+      atFoot.current = left < 80;
+      setAway(left > page.clientHeight);
+      if (left < 80) setFresh(false);
+    };
+    page.addEventListener("scroll", look, { passive: true });
+    return () => page.removeEventListener("scroll", look);
+  }, []);
+  const toFoot = () => { setFresh(false); endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); };
   useEffect(() => {
     if (day && !opened.current) { if (msgs.length > 0) opened.current = true; if (!tools.proposals.length && !tools.working && !choice && !review && !approval) return; }
+    // HE IS READING (22 December 2026): an answer that lands while he is up the page never pulls him down; the way down says it is there.
+    const last = msgs.at(-1);
+    if (last && last.data.role === "jarvis" && !atFoot.current && !approval && !review && !choice) { setFresh(true); return; }
+    const page = endRef.current?.closest<HTMLElement>(".app-scroll");
+    const answer = page && last?.data.role === "jarvis" ? page.querySelector<HTMLElement>(`[data-mid="${last.id}"]`) : null;
+    // An answer longer than the page starts at its first line, not its last.
+    if (page && answer && answer.offsetHeight > page.clientHeight * 0.7) { answer.scrollIntoView({ block: "start" }); return; }
     endRef.current?.scrollIntoView({ block: "end" });
     // The chips under an answer (Try Again, Save as Task) are drawn once the turn is over, so the foot is brought up for them too.
-  }, [msgs.length, choice, review, approval, tools.working, tools.proposals.length, !busy && !!(retryText || unread)]);
+  }, [msgs.length, choice, review, approval, !!thinking, tools.working, tools.proposals.length, !busy && !!(retryText || unread)]);
 
   const say = async (role: "user" | "jarvis", text: string, provenance?: ChatProvenance) => {
     opened.current = true; // something was said: from here the foot is what he is looking at
+    if (role === "user") atFoot.current = true;
     if (role === "jarvis") spoke.current = true;
     await chat.append({ role, text, ...(provenance ? { provenance } : {}) });
     await reload();
@@ -1223,6 +1251,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             await say("jarvis", handoff ? "Saved in chat · Try again when connected" : "I can answer that when you're back online", { kind: "records" });
             return;
           }
+          const stop = new AbortController();
+          setThinking(stop);
           try {
             // Brain Manual v1: the user's question drives the assembler's
             // keyword retrieval inside gather. Voice samples stay out of
@@ -1248,10 +1278,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 if (!request) throw new Error("Missing request");
                 await chat.recordReads(request.id, [name]);
               };
-              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), reading);
+              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), reading, stop.signal);
               // Too much to send at once: once more by itself and shorter, before he is told anything.
               const turn = await ask(recentTurns(history, fit.text)).catch((e) => {
-                if (!tooLong(e)) throw e;
+                if (stop.signal.aborted || !tooLong(e)) throw e;
                 fit.cut = true;
                 return ask(recentTurns([], fitForAI(text, 3000).text));
               });
@@ -1297,12 +1327,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // of one prompt.
               recentTurns(history, fit.text),
               chatSystemPrompt(contextToText(ctx), filedInstructions),
-              { kind: "chat", background: false },
+              { kind: "chat", background: false, signal: stop.signal },
             );
             setPrior({ question: asked });
             logAnswered("ai");
             await say("jarvis", raw.trim(), { kind: "ai" });
           } catch (e) {
+            if (stop.signal.aborted) {
+              setRetryText(text);
+              await say("jarvis", "Stopped", { kind: "records" });
+              return;
+            }
             // 2026-10-24: this one sentence stood in for every way the AI can fail. Name the cause (credit, a spending limit, AI turned
             // off, a dropped connection); Try Again is offered only when a second try can actually help.
             const f = chatFailure(e);
@@ -1310,6 +1345,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // Long words are never lost to a failure: he can keep them as they are.
             if (text.length > 400) setUnread(text);
             await say("jarvis", text.length > 400 ? f.text + " · Your message is still here" : f.text, { kind: "error" });
+          } finally {
+            setThinking(null);
           }
           return;
         }
@@ -1719,6 +1756,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const isEarlier = (m: ChatMessage) => !!day && Date.parse(m.data.ts) < dayStart.getTime();
   const earlier = msgs.filter(isEarlier);
   const shown = day ? msgs.filter((m) => !isEarlier(m)) : msgs;
+  // The newest answer wears its actions. Try Again is there only for the AI's own words: a receipt or an answer read from his records
+  // would come out the same, and asking twice for a change could make it twice.
+  const newestAnswer = shown.at(-1)?.data.role === "jarvis" ? shown.at(-1) : undefined;
+  const askedBefore = newestAnswer?.data.provenance?.kind === "ai" ? [...shown].reverse().find((m) => m.data.role === "user")?.data.text ?? null : null;
   const row = (m: ChatMessage) => (
     <ChatMessageRow
       key={m.id}
@@ -1727,6 +1768,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       refs={refsOf(m)}
       {...(onOpen ? { onOpen } : {})}
       {...(brainMemory ? { onFile: openMessageFiling } : {})}
+      {...(m.data.role === "user" ? { onEdit: (x: ChatMessage) => { setDraft(x.data.text); requestAnimationFrame(() => inputRef.current?.focus()); } } : {})}
+      {...(m.id === newestAnswer?.id && !busy ? { onAgain: askedBefore ? () => void send(askedBefore) : null } : {})}
       holdCheck={checkHold}
     />
   );
@@ -1851,8 +1894,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           onDismiss={(p) => tools.dismiss(p.id)}
         />} />
         {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands. */}
-        {tools.working && (
-          <div className="chat-bubble chat-jarvis" role="status" aria-live="polite"><div className="chat-text">{tools.working}…</div></div>
+        {(tools.working || thinking) && (
+          <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text">{tools.working ?? "Thinking"}…</div></div>
         )}
         {/* 2026-10-24: only after a failure that asking again can fix. An account out of credit or AI turned off shows the cause and
             nothing to tap: a button that cannot work would be the old "Try again" lying in a new place. */}
@@ -1905,11 +1948,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         />
       )}
       {((bar: ReactNode) => dock ? createPortal(bar, dock) : bar)(<div className="ruled chat-dock">
+      {(fresh || (away && shown.length > 0)) && <div className="chat-jump"><button type="button" className="chip" onClick={toFoot}>{fresh ? "New Answer" : "Latest"}<ArrowDown className="ic" /></button></div>}
       {dictation.status === "error" && dictation.error && <div className="input-error chat-voice-why" role="alert">{dictation.error}</div>}
       {/* c · Active workspace, A, At the composer (Dave's final picks, 2026-12-18) */}
       <TargetLine target="HAiGEN · Your Space" scope={[
         "Your Words · Sent to the AI to Answer",
-        toolsOn ? "Lookups · Your Areas, Schedule, Email and Saved Facts" : "Lookups · Off for This Build",
+        toolsOn ? "Lookups · Your Areas, Schedule, Email and Saved Facts" : "Lookups · Off",
         "Changes · A Card Waits for Your Tap Unless You Made It Free",
         ...(about ? ["This Record · Its Name Goes With Your Words"] : []),
       ]} />
@@ -1921,8 +1965,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         <summary>Related Records · {contextRows.length}</summary>
         {nextOpen && <p>Next · {nextOpen.label}</p>}
         {contextRows.slice(0,clashing.length>=2?2:3).map(r=>
-          <button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.rule?"Direct Rule · ":""}{r.date} · {r.label}</button>)}
-        {contextRows.length>2&&<details><summary>All Sources</summary>{contextRows.map(r=><button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.date} · {r.label}</button>)}</details>}
+          <button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} /><span className="hg-line-words"><span>{r.label}</span>{(r.rule||r.date)&&<span className="facts">{r.rule&&<span className="fact">Direct Rule</span>}{r.date&&<span className="fact">{weekdayLongDate(r.date.slice(0,10))}</span>}</span>}</span></button>)}
+        {contextRows.length>2&&<details><summary>All Sources</summary>{contextRows.map(r=><button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} /><span className="hg-line-words"><span>{r.label}</span>{r.date&&<span className="facts"><span className="fact">{weekdayLongDate(r.date.slice(0,10))}</span></span>}</span></button>)}</details>}
         {clashing.length>=2&&<><p>Existing decisions stay in place until you change them.</p><button className="chip" onClick={()=>inputRef.current?.focus()}>Answer</button></>}
       </details>}
       {showExamples && !draft && !parked && (msgs.length > 0 || !!day) && (
@@ -1967,7 +2011,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             onClick={() => { if (reading) { stopSpeaking(); setReading(false); } else { setReading(true); speak(lastAnswer, () => setReading(false)); } }}>{reading ? <XClose className="ic" /> : <Volume2 className="ic" />}</button>
         )}
         {/* One button, as on the talk bar: the mic while the box is empty (or he is speaking), the arrow once there are words. */}
-        {dictation.supported && (draft.trim() === "" || dictation.status === "listening" || dictation.status === "transcribing") ? (
+        {thinking && draft.trim() === "" && <button type="button" key="stop" className="chat-send chat-stop" aria-label="Stop" onClick={() => thinking.abort()}><span className="chat-stop-mark" /></button>}
+        {dictation.supported && !(thinking && draft.trim() === "") && (draft.trim() === "" || dictation.status === "listening" || dictation.status === "transcribing") ? (
           <button
             type="button" key="mic"
             aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
@@ -1976,7 +2021,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (micKnown()) dictation.start(); else setMicAsk(true); }}
           ><Mic size={18} /></button>
         ) : (
-          <button type="button" key="send" className="chat-send" aria-label="Send" onClick={() => void send()} disabled={busy || draft.trim() === ""}>↑</button>
+          thinking && draft.trim() === "" ? null : <button type="button" key="send" className="chat-send" aria-label="Send" onClick={() => void send()} disabled={busy || draft.trim() === ""}>↑</button>
         )}
       </div></div>
       </div>)}

@@ -88,16 +88,28 @@ describe("chat Log It: the doors", () => {
     expect(fetchTrap).not.toHaveBeenCalled();
   });
 
-  it("shows no entry point at all when the Brain service does not exist", async () => {
+  it("copies, and puts his own message back in the box to change and resend", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await openChat([{ role: "user", text: "Text Marco about Friday" }, { role: "jarvis", text: "See https://example.com/a or call (555) 123-4567." }]);
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(writeText).toHaveBeenCalledWith("See https://example.com/a or call (555) 123-4567.");
+    fireEvent.click(screen.getByRole("button", { name: "More Actions for Your Message" }));
+    fireEvent.click(await screen.findByText("Edit and Resend"));
+    expect(document.querySelector<HTMLTextAreaElement>(".chat-box")!.value).toBe("Text Marco about Friday");
+    // Links and numbers are doors, and the words are as they were written.
+    expect(screen.getByRole("link", { name: "https://example.com/a" })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("link", { name: "(555) 123-4567" })).toHaveAttribute("href", "tel:5551234567");
+  });
+
+  it("offers no Log It when the Brain service does not exist", async () => {
     gate.brainOff = true;
     await openChat([{ role: "user", text: "hello there" }, { role: "jarvis", text: "Hi." }]);
-    // The bubbles still render, exactly as before: no wrapper, no button.
     expect(screen.getByText("hello there")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /More Actions/ })).toBeNull();
-    expect(document.querySelector(".chat-row")).toBeNull();
-    // A long press on a bubble opens nothing either.
+    // The hold still opens the message's own menu (copy, edit and resend); what needs the Brain is not in it.
     fireEvent.touchStart(screen.getByText("hello there"), touch(10, 10));
     await wait(560);
+    expect(screen.getByText("Edit and Resend")).toBeInTheDocument();
     expect(screen.queryByText("Log It")).toBeNull();
   });
 
@@ -323,6 +335,7 @@ describe("chat Log It: save, cancel, undo", () => {
     await waitFor(() => expect(screen.queryByLabelText("What to Remember")).toBeNull());
     expect(showToast).toHaveBeenCalledWith({ message: "Brain Unavailable · Nothing Saved" });
     expect(file).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: /More Actions/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More Actions for Your Message" }));
+    expect(screen.queryByText("Log It")).toBeNull();
   });
 });

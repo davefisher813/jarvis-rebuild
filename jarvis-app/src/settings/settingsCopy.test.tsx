@@ -10,7 +10,7 @@ import { AuthProvider } from "../auth/AuthProvider";
 import TrainingPage, { rackHint } from "./TrainingPage";
 import AccountPage from "./AccountPage";
 import AboutPage from "./AboutPage";
-import NotificationsPage, { webNote } from "./NotificationsPage";
+import NotificationsPage, { emailAlertsMeta, webNote } from "./NotificationsPage";
 import { Capacitor } from "@capacitor/core";
 import * as webPush from "../shared/webPush";
 import BrainSettingsPage from "./BrainSettingsPage";
@@ -126,16 +126,16 @@ describe("item 5: Notifications foot and switch names", () => {
 
   it("a switch row is named once: the switch, described by its meta, and the row is not a second button", async () => {
     const { container } = render(<NotesProvider userId="u-n2"><NotificationsPage onBack={() => {}} /></NotesProvider>);
-    const sw = await screen.findByRole("switch", { name: "Overdue and Due Tasks" });
+    const sw = await screen.findByRole("switch", { name: "Email Alerts" });
     // Exactly one control carries that name.
-    expect(screen.getAllByRole("switch", { name: "Overdue and Due Tasks" })).toHaveLength(1);
-    expect(screen.queryAllByRole("button", { name: /Overdue and Due Tasks/ })).toHaveLength(0);
+    expect(screen.getAllByRole("switch", { name: "Email Alerts" })).toHaveLength(1);
+    expect(screen.queryAllByRole("button", { name: /Email Alerts/ })).toHaveLength(0);
     const row = sw.closest(".set-row")!;
     expect(row.getAttribute("role")).toBeNull();
     expect(row.getAttribute("tabindex")).toBeNull();
     // The description is the row's own meta line, by id, not a copy of it.
     const described = sw.getAttribute("aria-describedby")!;
-    expect(container.ownerDocument.getElementById(described)!.textContent).toBe("On the Notifications Tab Only");
+    expect(container.ownerDocument.getElementById(described)!.textContent).toBe(emailAlertsMeta(false));
     // No accessible name in the whole page says the same words twice.
     for (const s of screen.getAllByRole("switch")) {
       const name = s.getAttribute("aria-label")!;

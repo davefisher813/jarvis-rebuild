@@ -4,7 +4,11 @@ import { useRef, useState } from "react";
 import EntityStar from "../shared/EntityStar";
 import RowActionSheet from "../shared/RowActionSheet";
 import RowMenuButton from "../shared/RowMenuButton";
-import { Brain } from "../shared/icons";
+import { Brain, Copy, PenLine, RotateCcw, Volume2 } from "../shared/icons";
+import { clock12 } from "../shared/clock";
+import { showToast } from "../shared/toast";
+import { canSpeak, speak } from "../messages/readAloud";
+import MessageText from "./MessageText";
 import { useLongPress } from "../shared/useLongPress";
 import type { ChatMessage } from "./ChatService";
 import { LISTED, placeOf } from "./oneDoor";
@@ -17,11 +21,11 @@ import { chipArea } from "../shared/CatChipLine";
 // owns its press timer and its menu, and ChatFlow only says whether Brain
 // exists (onFile) and what to do with the message once someone picks Log It.
 //
-// WITHOUT BRAIN THERE IS NOTHING HERE. No onFile, no wrapper, no button, no
-// press handlers: the markup below the early return is byte for byte what the
-// bubble was before, so a chat with no Brain service shows no dead control.
+// EVERY MESSAGE HAS A MENU (the standard audit, 22 December 2026: ChatGPT, Claude and Messages all copy a message, edit and resend his own,
+// and try an answer again). Log It joins it only when Brain exists. The newest answer wears its actions in a line under it; any other
+// message is held, or reached by its button, which a keyboard and VoiceOver find and the eye does not (the floating dots are gone).
 //
-// WITH BRAIN, TWO DOORS TO ONE MENU (shared/RowActionSheet, the app's only
+// TWO DOORS TO ONE MENU (shared/RowActionSheet, the app's only
 // row menu):
 //   - a long press on the bubble (touch). A scroll is not a press: the shared
 //     hook cancels on movement past 8px and on touchcancel, which is what the
@@ -52,7 +56,7 @@ function selectionInside(el: HTMLElement | null): boolean {
 const KIND_WORDS: Record<string, string> = { category: "Area", fact: "Fact", account: "Account", file: "File", task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill", waiting: "Waiting", schedule: "Schedule" };
 const kindWord = (k: string) => KIND_WORDS[k] ?? "Record";
 
-export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdCheck }: {
+export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdCheck, onEdit, onAgain }: {
   m: ChatMessage;
   // The provenance line's words, worked out by ChatFlow (it owns the wording).
   prov: string | null;
@@ -60,6 +64,10 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
   onOpen?: (kind: string, id: string) => void;
   // Present only when the Brain service exists.
   onFile?: (m: ChatMessage) => void;
+  /** His own message, put back in the box to change and send again. */
+  onEdit?: (m: ChatMessage) => void;
+  /** The newest answer only: ask the same thing again. Its presence is what draws the line of actions. */
+  onAgain?: (() => void) | null;
   /** Reads the record behind a hold card (i): did the change land? */
   holdCheck?: (m: ChatMessage) => Promise<HoldVerdict>;
 }) {
@@ -72,7 +80,11 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
   const place = evidence && onOpen ? placeOf(refs) : null;
   const bubble = useRef<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState(false);
-  const canFile = !!onFile && m.data.text.trim() !== "";
+  const canFile = m.data.text.trim() !== "";
+  const mine = m.data.role === "user";
+  const newest = onAgain !== undefined && !mine;
+  const what = mine ? "Your Message" : "HAiGEN Message";
+  const copy = () => { void navigator.clipboard?.writeText(m.data.text).then(() => showToast({ message: "Copied" }), () => showToast({ error: true, message: "Couldn't copy that" })); };
   const press = useLongPress({
     enabled: canFile,
     onLongPress: () => { if (!selectionInside(bubble.current)) setMenu(true); },
@@ -96,7 +108,7 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
         onClickCapture: press.onClickCapture,
       } : {})}
     >
-      <div className="chat-text">{m.data.text}</div>
+      <div className="chat-text"><MessageText text={m.data.text} /></div>
       {/* C-50: an AI answer can be remembered; the star leads its
           provenance line and writes the answer's first line. */}
       {m.data.role === "jarvis" && prov && (
@@ -148,22 +160,23 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
 
   if (!canFile) return body;
   return (
-    <div className={"chat-row " + (m.data.role === "user" ? "chat-row-user" : "chat-row-jarvis")}>
+    <div className={"chat-row " + (mine ? "chat-row-user" : "chat-row-jarvis") + (newest ? " chat-row-newest" : "")} data-mid={m.id}>
       {body}
       <span className="chat-row-menu">
-        <RowMenuButton
-          what={m.data.role === "user" ? "Your Message" : "HAiGEN Message"}
-          onMenu={() => setMenu(true)}
-        />
+        {newest && <button type="button" className="row-menu-btn" aria-label="Copy" onClick={copy}><Copy className="ic" /></button>}
+        {newest && onAgain && <button type="button" className="row-menu-btn" aria-label="Try Again" onClick={onAgain}><RotateCcw className="ic" /></button>}
+        <RowMenuButton what={what} onMenu={() => setMenu(true)} />
       </span>
       {menu && (
         <RowActionSheet
-          title={m.data.role === "user" ? "Your Message" : "HAiGEN Message"}
-          actions={[{
-            label: "Log It",
-            icon: <Brain className="ic cat-fg-purple" />,
-            onPick: () => onFile!(m),
-          }]}
+          title={what + (Number.isFinite(Date.parse(m.data.ts)) ? ", " + clock12(m.data.ts) : "")}
+          actions={[
+            { label: "Copy", icon: <Copy className="ic" />, onPick: copy },
+            ...(mine && onEdit ? [{ label: "Edit and Resend", icon: <PenLine className="ic" />, onPick: () => onEdit(m) }] : []),
+            ...(onAgain ? [{ label: "Try Again", icon: <RotateCcw className="ic" />, onPick: onAgain }] : []),
+            ...(!mine && canSpeak() ? [{ label: "Read Aloud", icon: <Volume2 className="ic" />, onPick: () => speak(m.data.text, () => {}) }] : []),
+            ...(onFile ? [{ label: "Log It", icon: <Brain className="ic cat-fg-purple" />, onPick: () => onFile(m) }] : []),
+          ]}
           onCancel={() => setMenu(false)}
         />
       )}

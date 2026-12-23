@@ -147,9 +147,12 @@ describe("Chat composer circles, in the stylesheet", () => {
     expect(r).toMatch(/color:\s*var\(--tx-2\)/);
   });
 
-  it("the message's menu button has its own room on every screen, never clipped behind the bubble", () => {
-    expect(rule(".chat-row-menu")).toMatch(/flex:\s*0 0 44px/);
-    expect(css).not.toMatch(/\.chat-row-menu[^{]*\{[^}]*(clip|opacity: 0)/);
+  // 22 December 2026: the dots beside every message are "attached to the message or removed for long press". The newest answer has them
+  // in its own line; elsewhere the button is out of sight, and comes into sight when a keyboard or VoiceOver is on it.
+  it("the newest answer's actions stand in their own line, and every other message keeps a button that can be focused", () => {
+    expect(css).toMatch(/\.chat-row-newest > \.chat-bubble \{ flex: 1 0 100%; \}/);
+    expect(css).toMatch(/\.chat-row:not\(\.chat-row-newest\) > \.chat-row-menu:not\(:focus-within\)/);
+    expect(css).not.toMatch(/\.chat-row-menu[^{]*\{[^}]*(display: none|visibility: hidden)/);
   });
 
   it("a disabled Send is the tonal circle at full strength, not a faded maroon", () => {

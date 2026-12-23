@@ -2928,6 +2928,15 @@ button {
 .chat-bubble { max-width: 78%; padding: var(--s-2h) var(--s-3h); border-radius: var(--r-lg); }
 .chat-user { align-self: flex-end; background: var(--accent-fill); color: var(--on-accent-fill); border-bottom-right-radius: 6px; }
 .chat-jarvis { align-self: flex-start; background: var(--press-3); color: var(--tx-1); border-bottom-left-radius: 6px; }
+.chat-text a { color: inherit; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.chat-row { scroll-margin-top: calc(var(--safe-top, 0px) + 72px); }
+/* The wait is said only once there is one: an answer that is already here never flashes it. */
+.chat-thinking { animation: chat-thinking-in 200ms ease 350ms both; }
+@keyframes chat-thinking-in { from { opacity: 0; } }
+.chat-stop-mark { width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+.chat-jump { position: absolute; right: 0; bottom: calc(100% + var(--s-2)); left: 0; display: flex; justify-content: center; pointer-events: none; }
+.chat-jump > .chip { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s-1); background: var(--hg-canvas, var(--bg)); border: 1px solid var(--hg-border, var(--divider)); color: var(--tx-1); pointer-events: auto; }
+.chat-jump .ic { width: 18px; height: 18px; }
 .chat-text { font-size: var(--t-body); line-height: var(--lh-relaxed); white-space: pre-wrap; }
 /* THE BUBBLE AND ITS MENU DOOR (2026-09-29, Brain "Log It"). Only a row that
    has a menu is wrapped, so a chat with no Brain draws exactly the bubbles it
@@ -2937,9 +2946,14 @@ button {
 .chat-row-user { align-self: flex-end; flex-direction: row-reverse; }
 .chat-row-jarvis { align-self: flex-start; }
 .chat-row > .chat-bubble { max-width: none; min-width: 0; align-self: auto; }
-/* The door is in sight and can be tapped on a phone as well (Alfred, 22 December 2026: "covered by the message bubble ... and cannot be tapped").
-   It was clipped to one pixel behind the bubble wherever nothing hovers. It has its own 44px beside the bubble now, never over it. */
-.chat-row-menu { flex: 0 0 44px; display: inline-flex; justify-content: center; }
+/* The newest answer carries its actions in a line of its own under the words (22 December 2026: dots floating beside every message are
+   "attached to the message or removed for long press"). Any other message is held; its button is still there for a keyboard and
+   VoiceOver, and draws itself when it is focused. Nothing is ever drawn over the bubble. */
+.chat-row-menu { flex: 0 0 auto; display: inline-flex; }
+.chat-row:not(.chat-row-newest) > .chat-row-menu:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.chat-row-newest { flex-wrap: wrap; }
+.chat-row-newest > .chat-bubble { flex: 1 0 100%; }
+.chat-row-newest > .chat-row-menu { margin-left: -13px; }
 .chat-row-menu .row-menu-btn { width: 44px; min-height: 44px; }
 .chat-row-menu .row-menu-btn::after { content: none; }
 .chat-prov { margin-top: var(--s-1); font-size: var(--t-eyebrow); font-weight: var(--w-semi); text-transform: uppercase; letter-spacing: var(--track-caps); color: var(--tx-3); }
@@ -2957,7 +2971,7 @@ button {
 .chat-dock .hg-target-line { min-height: 32px; align-items: center; position: relative; }
 .chat-dock .hg-target { margin-bottom: 0; }
 .chat-dock .hg-target-line::after { content: ""; position: absolute; inset: -6px 0; }
-.chat-dock .draft-examples { flex-wrap: nowrap; overflow-x: auto; margin: 0; padding-block: 0; white-space: nowrap; scrollbar-width: none; }
+.chat-dock .draft-examples { margin: 0; padding-block: 0; }
 .chat-dock .draft-examples > button { flex: none; }
 .chat-dock summary { line-height: 44px; font-size: var(--t-sub); color: var(--tx-2); }
 .chat-dock details { max-height: 32dvh; overflow-y: auto; }

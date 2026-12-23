@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
@@ -14,6 +14,13 @@ import NotificationsPage, { EMAIL_ALERTS, EMAIL_WRITE_FAILED, PREVIEWS_META, SHO
 import { readHealthSettings, updateHealthSettings } from "../health/settings";
 
 describe("NotificationsPage", () => {
+  // The alerts are the phone app's to schedule, so their switches are drawn there (22 December 2026).
+  beforeEach(() => {
+    vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
+    vi.spyOn(notifications, "notificationPermissionState").mockResolvedValue("granted");
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   it("toggles a pref off", async () => {
     render(<NotesProvider userId="u1"><NotificationsPage onBack={() => {}} /></NotesProvider>);
     const row = (await screen.findByText("Today's Events")).closest(".row")!;
@@ -72,7 +79,7 @@ describe("NotificationsPage tells the truth about the OS permission", () => {
     await waitFor(() => expect(screen.getByText(/Notifications are off for HAiGEN in iOS Settings/)).toBeInTheDocument());
     expect(screen.queryByText(/arrive on this phone/)).not.toBeInTheDocument();
     // 2026-10-04: only the alerts that exist as lock-screen alerts are locked.
-    for (const name of ["Daily Check-Ins", "Rest Timer"]) {
+    for (const name of ["Today's Events", "Daily Check-Ins", "Rest Timer"]) {
       expect((await screen.findByText(name)).closest(".row")!.querySelector(".switch-locked"), name).not.toBeNull();
     }
   });
@@ -186,7 +193,7 @@ describe("NotificationsPage, the lock is honest", () => {
     const seen: string[] = [];
     const stop = subscribeToast((t) => { if (t) seen.push(t.message); });
     render(<NotesProvider userId="u-lock-says"><NotificationsPage onBack={() => {}} /></NotesProvider>);
-    for (const name of ["Daily Check-Ins", "Rest Timer"]) {
+    for (const name of ["Today's Events", "Daily Check-Ins", "Rest Timer"]) {
       const row = await rowOf(name);
       await waitFor(() => expect(row.querySelector(".switch-locked")).not.toBeNull());
       const sw = row.querySelector(".switch")!;
@@ -199,20 +206,6 @@ describe("NotificationsPage, the lock is honest", () => {
       expect(sw.getAttribute("aria-checked")).toBe(before);
     }
     stop();
-  });
-
-  it("overdue, events and goals stay usable with notifications denied, because they still filter the in-app screen", async () => {
-    onPhone();
-    vi.spyOn(notifications, "notificationPermissionState").mockResolvedValue("denied");
-    render(<NotesProvider userId="u-lock-free"><NotificationsPage onBack={() => {}} /></NotesProvider>);
-    await waitFor(() => expect(screen.getByText(/Notifications are off for HAiGEN in iOS Settings/)).toBeInTheDocument());
-    for (const name of ["Overdue and Due Tasks", "Today's Events", "Goal and Life-Area Nudges"]) {
-      const sw = (await rowOf(name)).querySelector(".switch")!;
-      expect(sw.classList.contains("switch-locked"), name + " is not locked").toBe(false);
-      expect(sw.getAttribute("aria-checked")).toBe("true");
-      fireEvent.click(sw);
-      await waitFor(() => expect(sw.getAttribute("aria-checked"), name + " turned off").toBe("false"));
-    }
   });
 
   it("coming back to the app after allowing notifications in iOS Settings unlocks the switches", async () => {
@@ -234,28 +227,24 @@ describe("NotificationsPage, the lock is honest", () => {
 describe("NotificationsPage, on the web", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("does not draw the two lock-screen switches, and keeps the three that shape the in-app screen", async () => {
+  it("draws no switch that would do nothing: the alerts are the phone app's to schedule", async () => {
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
     vi.spyOn(webPush, "currentStatus").mockResolvedValue("off");
     render(<NotesProvider userId="u-web-switches"><NotificationsPage onBack={() => {}} /></NotesProvider>);
-    await screen.findByText("Today's Events");
-    for (const name of ["Overdue and Due Tasks", "Today's Events", "Goal and Life-Area Nudges"]) {
-      expect(screen.getByRole("switch", { name })).toBeInTheDocument();
-    }
-    expect(screen.queryByRole("switch", { name: "Daily Check-Ins" })).toBeNull();
-    expect(screen.queryByRole("switch", { name: "Rest Timer" })).toBeNull();
-    // The web foot's promise is true of every switch left.
-    await waitFor(() => expect(screen.getByText(/switches below only shape the Notifications screen inside the app/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/iOS will ask to allow notifications/)).toBeInTheDocument());
+    for (const name of ["Overdue and Due Tasks", "Today's Events", "Goal and Life-Area Nudges", "Daily Check-Ins", "Rest Timer"]) expect(screen.queryByRole("switch", { name }), name).toBeNull();
+    expect(screen.queryByText("Tell Me About")).toBeNull();
+    // The Notifications screen those words pointed at is gone.
+    expect(document.body.textContent).not.toMatch(/Notifications (screen|Tab)/);
   });
 
-  it("draws all five on the phone app", async () => {
+  it("draws the three real ones on the phone app", async () => {
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
     vi.spyOn(notifications, "notificationPermissionState").mockResolvedValue("granted");
     render(<NotesProvider userId="u-phone-switches"><NotificationsPage onBack={() => {}} /></NotesProvider>);
     await screen.findByText("Today's Events");
-    for (const name of ["Overdue and Due Tasks", "Today's Events", "Daily Check-Ins", "Goal and Life-Area Nudges", "Rest Timer"]) {
-      expect(screen.getByRole("switch", { name })).toBeInTheDocument();
-    }
+    for (const name of ["Today's Events", "Daily Check-Ins", "Rest Timer"]) expect(screen.getByRole("switch", { name })).toBeInTheDocument();
+    for (const name of ["Overdue and Due Tasks", "Goal and Life-Area Nudges"]) expect(screen.queryByRole("switch", { name }), name).toBeNull();
   });
 });
 
@@ -346,7 +335,7 @@ describe("NotificationsPage: Email Alerts and Show Previews", () => {
     expect(sw(EMAIL_ALERTS).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("on the web: email alerts are said to arrive in the iPhone app, and Today's Events claims no lock-screen alert", async () => {
+  it("on the web: email alerts are said to arrive in the iPhone app, and no lock-screen alert is claimed", async () => {
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
     vi.spyOn(webPush, "currentStatus").mockResolvedValue("on");
     const { container } = render(<NotesProvider userId="u-email-web"><NotificationsPage onBack={() => {}} /></NotesProvider>);
@@ -354,8 +343,7 @@ describe("NotificationsPage: Email Alerts and Show Previews", () => {
     expect(screen.getByText(emailAlertsMeta(false))).toBeInTheDocument();
     expect(screen.getByText(emailFoot(false))).toBeInTheDocument();
     expect(emailFoot(false)).toMatch(/iPhone app/);
-    const events = screen.getByText("Today's Events").closest(".row")!;
-    expect(events.textContent).not.toMatch(/Lock-Screen/);
+    expect(container.textContent).not.toMatch(/Lock-Screen/);
     // Nothing on the web page says this browser receives email alerts.
     expect(container.textContent).not.toMatch(/email alerts arrive (here|in this browser|on this phone)/i);
   });

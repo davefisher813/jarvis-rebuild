@@ -1,7 +1,10 @@
-body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;background:#000;color:#EDEDF0;max-width:680px;margin:0 auto;padding:40px 20px 80px;line-height:1.65;-webkit-font-smoothing:antialiased}
-h1{font-size:28px;letter-spacing:-.3px}h1 span{color:#FF1F30}
+/* The app's own white and black, after the device (22 December 2026: these pages were red on black and still said JARVIS). */
+:root{color-scheme:light dark;--bg:#fff;--tx:#101010;--tx2:#5c5c5c;--card:#f3f3f3}
+@media (prefers-color-scheme:dark){:root{--bg:#070707;--tx:#fff;--tx2:#a6a6a6;--card:#202020}}
+body{font-family:Poppins,-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;background:var(--bg);color:var(--tx);max-width:680px;margin:0 auto;padding:calc(40px + env(safe-area-inset-top)) 22px 80px;line-height:1.65;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+h1{font-size:30px;line-height:1.2;letter-spacing:-.3px}
 h2{font-size:18px;margin-top:32px}
-p,li{color:rgba(235,235,245,.78);font-size:15px}
-a{color:#FF1F30;text-decoration:none}
-.updated{color:rgba(235,235,245,.5);font-size:13px}
-.card{background:#1C1C1E;border-radius:14px;padding:16px 18px;margin:14px 0}
+p,li{font-size:16px}
+a{color:inherit;text-underline-offset:3px}
+.updated{color:var(--tx2);font-size:14px}
+.card{background:var(--card);border-radius:16px;padding:16px 18px;margin:14px 0}

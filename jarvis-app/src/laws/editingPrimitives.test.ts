@@ -51,11 +51,13 @@ describe("law: one inline-edit primitive", () => {
 });
 
 describe("law: one swipe controller", () => {
-  it("raw touch coordinates are read only inside shared/useSwipe.ts", () => {
+  // 22 December 2026: shared/useTouchMoves.ts is the second reader, and it moves no row. It holds the two moves of the whole app (a sheet pulled
+  // down by its top, a swipe in from the screen's edge), once each on the document, so no component reads a coordinate for either.
+  it("raw touch coordinates are read only inside shared/useSwipe.ts and the app-wide shared/useTouchMoves.ts", () => {
     // touches[0].clientX is the gesture controller's job. A component that
     // reads it is reimplementing the swipe.
     const offenders = FILES.filter(
-      (f) => rel(f) !== "shared/useSwipe.ts" && /touches\[0\]!?\.client[XY]/.test(read(f)),
+      (f) => !["shared/useSwipe.ts", "shared/useTouchMoves.ts"].includes(rel(f)) && /touches\[0\]!?\.client[XY]/.test(read(f)),
     ).map(rel);
     expect(offenders).toEqual([]);
   });

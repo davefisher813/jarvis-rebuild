@@ -50,6 +50,20 @@ interface Handlers {
   onClickCapture: (e: React.MouseEvent) => void;
 }
 
+/** The menu opens under the finger that is still down, so lifting it tapped whatever had appeared there: a held note was sent to
+ *  Remember, and Delete sits in the same list (22 December 2026). The release belongs to the press; the next touch is the choice. */
+function swallowRelease() {
+  const end = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); done(); };
+  const done = () => {
+    window.removeEventListener("touchend", end, true);
+    window.removeEventListener("touchcancel", done, true);
+    window.removeEventListener("touchstart", done, true);
+  };
+  window.addEventListener("touchend", end, { capture: true, passive: false });
+  window.addEventListener("touchcancel", done, true);
+  window.addEventListener("touchstart", done, true);
+}
+
 export function useLongPress({
   onLongPress,
   ms = 500,
@@ -60,6 +74,7 @@ export function useLongPress({
   const from = useRef<{ x: number; y: number } | null>(null);
   // Set when the press fires, read and cleared by the click that follows.
   const fired = useRef(false);
+  const byTouch = useRef(false);
   // Held in a ref so a caller passing an inline arrow does not have to
   // memoise it, and so the timer always calls the LATEST one.
   const cb = useRef(onLongPress);
@@ -78,6 +93,7 @@ export function useLongPress({
     timer.current = setTimeout(() => {
       timer.current = null;
       fired.current = true;
+      if (byTouch.current) swallowRelease();
       cb.current();
     }, ms);
   };
@@ -96,14 +112,14 @@ export function useLongPress({
   };
 
   return {
-    onTouchStart: (e) => { const t = e.touches[0]; if (t) start(t.clientX, t.clientY); },
+    onTouchStart: (e) => { byTouch.current = true; const t = e.touches[0]; if (t) start(t.clientX, t.clientY); },
     onTouchMove: (e) => { const t = e.touches[0]; if (t) moved(t.clientX, t.clientY); },
     onTouchEnd: clear,
     onTouchCancel: clear,
     // Pointer events cover mouse and pen. Touch is handled above rather than
     // through pointer events because a touch fires BOTH, and starting the
     // timer twice would double-fire the callback.
-    onPointerDown: (e) => { if (e.pointerType !== "touch") start(e.clientX, e.clientY); },
+    onPointerDown: (e) => { if (e.pointerType !== "touch") { byTouch.current = false; start(e.clientX, e.clientY); } },
     onPointerMove: (e) => { if (e.pointerType !== "touch") moved(e.clientX, e.clientY); },
     onPointerUp: clear,
     onPointerLeave: clear,

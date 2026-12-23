@@ -209,7 +209,7 @@ function halves(h: number, lower: string): { likely: "am" | "pm"; sure: boolean 
 const at = (h: number, m: number, ap: "am" | "pm") => ((h % 12) + (ap === "pm" ? 12 : 0)) * 60 + m;
 
 // "6-8pm", "4:30-6", "from 9 to 11am": a start and an end. One side has to say AM, PM or a colon, or it is a count or a date.
-const RANGE_RE = /(?<![\d/$.:-])(?:\bfrom\s+)?\b(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?\s*(?:-|\u2013|\u2014|\bto\b|\buntil\b|\btill\b)\s*(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?\b(?![/\d%:])/;
+const RANGE_RE = /(?<![\d/$.:-])(?:\bfrom\s+)?\b(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?\s*(?:-|\u2013|\bto\b|\buntil\b|\btill\b)\s*(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?\b(?![/\d%:])/;
 function matchRange(lower: string): TimeHit | null {
   const m = RANGE_RE.exec(lower);
   if (!m || (!m[2] && !m[3] && !m[5] && !m[6])) return null;

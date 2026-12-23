@@ -28,7 +28,7 @@ const WEB_META: Partial<Record<WebPushStatus, string>> = {
   "not-standalone": "Needs the Home Screen App",
   "no-push": "Needs iOS 16.4 or Newer, from the Home Screen",
   "denied": "Blocked in Phone or Browser Settings",
-  "no-key": "The Server Has No Push Key Yet",
+  "no-key": "Alerts Aren't Ready on This Phone Yet",
 };
 const webMeta = (status: WebPushStatus): string | undefined => WEB_META[status];
 
@@ -43,8 +43,8 @@ const webMeta = (status: WebPushStatus): string | undefined => WEB_META[status];
 // where they arrive instead of promising them here.
 export function webNote(status: WebPushStatus | null): string {
   if (status === null) return "";
-  if (status === "off") return "Turn on Alerts on This Phone and iOS will ask to allow notifications, and it is all alerts or none, since the switches below only shape the Notifications screen inside the app";
-  if (status === "on") return "HAiGEN alerts arrive on this phone, all or none, and the switches below only shape the Notifications screen inside the app";
+  if (status === "off") return "Turn on Alerts on This Phone and iOS will ask to allow notifications";
+  if (status === "on") return "HAiGEN alerts arrive on this phone";
   if (status === "not-standalone") return "Tap Share, then Add to Home Screen, then open HAiGEN from there";
   if (status === "denied") return "Turn them on under Notifications, HAiGEN in iOS Settings";
   return "";
@@ -182,7 +182,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
       setWebBusy(false);
       if (r === "denied") showToast({ message: "Notifications Are Blocked for HAiGEN · Allow Them in Your Phone or Browser Settings" });
       else if (r === "dismissed") showToast({ message: "Not Allowed Yet · Turn It on Whenever You Are Ready" });
-      else if (r === "no-key") showToast({ message: "The Server Has No Push Key Yet" });
+      else if (r === "no-key") showToast({ message: "Alerts Aren't Ready on This Phone Yet" });
       else if (r === "failed") showToast({ error: true, message: "Could Not Change Alerts on This Phone · Try Again" });
       else if (r === "unauthenticated") showToast({ message: "Sign in Again to Set Up Alerts" });
       readWeb();
@@ -225,26 +225,19 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
           {webNote(web) && <Foot>{webNote(web)}</Foot>}
         </>
       )}
-      <Head label="Tell Me About" />
-      <Card>
-        {/* Denied at the OS level, only the two lock-screen switches are locked
-            (2026-10-04). Overdue, today's events and goal nudges each still
-            filter the in-app Notifications screen with the OS refusing, so a
-            lock on them took away a working control. Daily check-ins and the
-            rest timer exist only as lock-screen alerts, and only the phone
-            app schedules those: the web build has nothing for them to do, so
-            it does not show them. A locked tap says why. */}
-        <Switch icon="task" label="Overdue and Due Tasks" meta="On the Notifications Tab Only" on={prefs.overdue} onToggle={() => set({ overdue: !prefs.overdue })} />
-        {/* The lock-screen alert is scheduled only by the phone app; on the web the switch shapes the in-app screen (2026-10-12). */}
-        <Switch icon="calendar" label="Today's Events" meta={native ? "Lock-Screen Alert 15 Min Before" : "On the Notifications Tab Only"} on={prefs.events} onToggle={() => set({ events: !prefs.events })} />
-        {native && <Switch icon="morning" label="Daily Check-Ins" meta="Morning and Night Prompts" on={prefs.checkins} locked={denied} onLocked={sayDenied} onToggle={() => set({ checkins: !prefs.checkins })} />}
-        <Switch icon="goal" label="Goal and Life-Area Nudges" meta="When a Goal Falls Behind" on={prefs.goals} onToggle={() => set({ goals: !prefs.goals })} />
-        {/* UP-ATH-03 (2026-09-06): the rest timer's buzz between sets. The
-            only alert on this page the athlete asked for by starting the
-            thing that schedules it, which is why it is last and why it is
-            on by default. */}
-        {native && <Switch icon="timer" label="Rest Timer" meta="A Buzz When the Rest Is Over" on={restNotify} locked={denied} onLocked={sayDenied} onToggle={() => { const next = !restNotify; updateHealthSettings({ restNotify: next }); setRestNotify(next); if (next) void requestNotificationPermission().then(() => readPerm()); }} />}
-      </Card>
+      {/* EVERY SWITCH HERE DOES SOMETHING (22 December 2026). Overdue Tasks and Goal Nudges shaped the Notifications screen that left with the
+          remodel, so they turned nothing on or off and they are gone. Events, check-ins and the rest timer are alerts the phone app
+          schedules; the web build has nothing for them to do, so it does not show them. Denied at the OS level they are locked, and a
+          locked tap says why (2026-10-04). */}
+      {native && <>
+        <Head label="Tell Me About" />
+        <Card>
+          <Switch icon="calendar" label="Today's Events" meta="Lock-Screen Alert 15 Min Before" on={prefs.events} locked={denied} onLocked={sayDenied} onToggle={() => set({ events: !prefs.events })} />
+          <Switch icon="morning" label="Daily Check-Ins" meta="Morning and Night Prompts" on={prefs.checkins} locked={denied} onLocked={sayDenied} onToggle={() => set({ checkins: !prefs.checkins })} />
+          {/* UP-ATH-03 (2026-09-06): the rest timer's buzz between sets, which the athlete asked for by starting the timer. */}
+          <Switch icon="timer" label="Rest Timer" meta="A Buzz When the Rest Is Over" on={restNotify} locked={denied} onLocked={sayDenied} onToggle={() => { const next = !restNotify; updateHealthSettings({ restNotify: next }); setRestNotify(next); if (next) void requestNotificationPermission().then(() => readPerm()); }} />
+        </Card>
+      </>}
       {/* Only the phone app schedules alerts this device can hold or reword; an alert the server sends to a browser is written by the server. */}
       {native && <>
         <Head label="On a Locked Screen" />

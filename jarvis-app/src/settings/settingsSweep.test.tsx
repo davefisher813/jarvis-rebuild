@@ -194,7 +194,7 @@ describe("Notifications: the way to turn the dead-looking Alerts switch on sits 
   it("no switch line wraps a sentence: each is a short fragment", async () => {
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
     const { container } = render(<NotesProvider userId="u-sweep-notif2"><NotificationsPage onBack={() => {}} /></NotesProvider>);
-    await screen.findByText("Today's Events");
+    await screen.findByText("Email Alerts");
     for (const m of container.querySelectorAll(".set-row .conn-meta")) {
       const t = norm(m);
       if (t.startsWith("Add HAiGEN")) continue; // the locked reason, with the how-to right under it

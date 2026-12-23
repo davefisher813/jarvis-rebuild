@@ -9,6 +9,7 @@ import AppShell from "./shell/AppShell";
 import { GoogleSessionProvider } from "./connections/google/GoogleSession";
 import { FailedCard } from "./monitoring/ErrorBoundary";
 import { captureError } from "./monitoring/monitor";
+import { useTouchMoves } from "./shared/useTouchMoves";
 import { dismissSplash } from "./shared/splash";
 import { useSheetEscape } from "./shared/useSheetEscape";
 import { useLayerFocus } from "./shared/useLayerFocus";
@@ -122,8 +123,11 @@ export default function App() {
   // 34 sheet call sites get it and the next one does too. Mounted above the
   // auth gate on purpose: onboarding has sheets as well.
   useSheetEscape();
+  useTouchMoves();
   useLayerFocus();
   useFocusReveal();
+  // A visitor's page has no shell to lift the launch screen for it: it stood over the booking page for ten seconds (22 December 2026).
+  useEffect(() => { if (bookingSlug) dismissSplash(); }, [bookingSlug]);
   if (bookingSlug) {
     return (
       <Suspense fallback={null}>

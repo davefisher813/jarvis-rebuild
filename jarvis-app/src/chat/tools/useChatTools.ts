@@ -126,10 +126,10 @@ export function useChatTools(ai: AIService) {
   // The writes a tap may make. Handed to the approval path and to nothing else.
   const writes = useMemo(() => makeWriteDeps({ tasks, decisions }), [tasks, decisions]);
 
-  const run = useCallback(async (history: AIMessage[], system: AISystem, recordRead?: (tool: string) => Promise<void>): Promise<TurnResult> => {
+  const run = useCallback(async (history: AIMessage[], system: AISystem, recordRead?: (tool: string) => Promise<void>, signal?: AbortSignal): Promise<TurnResult> => {
     ctx.current.now = new Date();
     return runToolTurn(history, {
-      step: (messages) => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat" }),
+      step: (messages) => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", ...(signal ? { signal } : {}) }),
       dispatch: { impls, proposers, proposals: store, limitVersion: store.limits.version, ctx: ctx.current },
       recordRead,
       working: setWorking,

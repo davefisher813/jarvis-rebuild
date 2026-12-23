@@ -43,7 +43,7 @@ export function renderPage(doc: LegalDoc): string {
   out.push('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">');
   out.push("<title>HAiGEN - " + esc(doc.title) + '</title><link rel="stylesheet" href="/_style.css"></head><body>');
   out.push("<!-- Generated from src/legal/content.ts by tools/build-legal.mjs, do not edit by hand: run npm run build:legal -->");
-  out.push("<h1><span>J</span>ARVIS " + esc(doc.title) + "</h1>");
+  out.push("<h1>HAiGEN " + esc(doc.title) + "</h1>");
   if (doc.updated) out.push('<p class="updated">Last updated: ' + esc(doc.updated) + "</p>");
   out.push("");
   for (const b of doc.intro) out.push(block(b));
