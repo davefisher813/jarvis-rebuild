@@ -40,6 +40,8 @@ export class FakeMailbox {
   historyPageSize = 2;
   /** Refs per list page, small so the cursor is exercised when a test wants it. */
   listPageSize = 100;
+  /** Whose bodies were read, in order. */
+  read: string[] = [];
   counters: Counters = { list: 0, history: 0, metadata: 0, bodies: 0, mutation: 0, profile: 0 };
   /** getAttachment calls: a calendar file fetched apart from the body. Kept off `counters`, which tests compare whole. */
   attachmentReads = 0;
@@ -225,7 +227,7 @@ export class FakeMailbox {
         return t ? this.metaOf(t) : null;
       },
       getThread: async (id) => {
-        c.bodies++;
+        c.bodies++; this.read.push(id);
         const t = this.threads.get(id);
         return t ? this.fullOf(t) : ({ id, messages: [] } as unknown as GmailThreadFull);
       },

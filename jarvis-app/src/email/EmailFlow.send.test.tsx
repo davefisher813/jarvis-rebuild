@@ -210,7 +210,7 @@ describe("E16: the draft is saved here, then on the server by revision", () => {
 });
 
 // ISSUE 103 (D5 part 1, 2026-10-13): Close never loses or silently drops words, and Discard Draft always asks once.
-const sheetButton = () => document.querySelector<HTMLButtonElement>(".sheet-scrim .action-sheet button.destructive");
+const sheetButton = () => document.querySelector<HTMLButtonElement>(".sheet-scrim :is(.action-sheet, .sheet-actions-pair) button.destructive");
 const confirmDiscard = () => { const b = sheetButton(); if (!b) throw new Error("no confirm sheet"); fireEvent.click(b); };
 const composerGone = () => waitFor(() => expect(screen.queryByLabelText("Message")).toBeNull());
 const saves = (r: Rig) => r.calls.filter((c) => c.fn === "draft_save");

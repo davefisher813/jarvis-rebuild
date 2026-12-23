@@ -110,8 +110,11 @@ describe("haptics and sound are off until chosen", () => {
     expect(vibrate).toHaveBeenCalledTimes(1);
   });
 
-  it("other haptics (a switch, a selection) are not part of the choice", () => {
+  // fine:41 (Dave, 22 December 2026, all of his picks): a tap is felt only when it confirms something, so choosing is silent.
+  it("a confirm is not part of the choice, and choosing something is not felt", () => {
     haptics.selection();
+    expect(vibrate).not.toHaveBeenCalled();
+    haptics.confirm();
     expect(vibrate).toHaveBeenCalledTimes(1);
   });
 

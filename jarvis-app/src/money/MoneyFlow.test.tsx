@@ -677,7 +677,7 @@ describe("A receipt's own sheet", () => {
     expect(await screen.findByText("Amount $5.00 to $6.50")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Delete Receipt"));
-    fireEvent.click(document.querySelector(".action-sheet .destructive")!); // M050: the one confirm
+    fireEvent.click(document.querySelector(":is(.action-sheet, .sheet-actions-pair) .destructive")!); // M050: the one confirm
     await waitFor(async () => expect(await h.current!.ledger.listReceipts()).toEqual([]));
     expect(toasts).toContain("Receipt Deleted");
     actions[actions.length - 1]!();

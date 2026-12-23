@@ -227,6 +227,8 @@ describe("UP-MIND-02: tap what Chat cites", () => {
     await waitFor(() => expect(screen.getByText("Done: Call the plumber")).toBeInTheDocument());
     const chip = await screen.findByRole("button", { name: "Call the plumber" });
     fireEvent.click(chip);
+    // Detail B (Dave, 22 December 2026, all of his picks): it opens in the reading sheet over the conversation, and Edit goes on to it.
+    fireEvent.click(await screen.findByText("Edit"));
     expect(opened).toEqual(["task:" + t]);
   });
 

@@ -1791,7 +1791,8 @@ describe("reopening Email", () => {
     const found = () => [...loadMailSnapshot().threads, ...(loadMailSnapshot().actionable ?? [])].find((t) => t.id === "sign");
     await waitFor(() => expect(found()?.action?.url).toBe("https://na3.docusign.net/Signing/EmailStart.aspx?a=1&er=2"));
     expect(found()).toMatchObject({ account: "me@example.com", revision: expect.any(String) });
-    expect(box.counters.bodies).toBe(1); // the person's thread was never read for links
+    // Once. ("Lunch Thursday?" may be read by the meeting pass, which looks for a time to offer; that is not the link scan.)
+    expect(box.read.filter((id) => id === "sign")).toEqual(["sign"]);
     first.unmount();
 
     invalidateReads(SC, ["threads"]);

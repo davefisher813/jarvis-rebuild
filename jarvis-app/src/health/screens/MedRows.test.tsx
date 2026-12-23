@@ -75,7 +75,7 @@ describe("MedRows: the row's sheet", () => {
     fireEvent.click(screen.getByText("Iron").closest(".row")!);
     const sheet = container.querySelector(".sheet-scrim")!;
     expect(sheet.querySelector(".btn-primary")!.textContent).toBe("Took It");
-    expect([...sheet.querySelectorAll(".btn-secondary")].map((b) => b.textContent)).toEqual(["Edit", "Remove", "Cancel"]);
+    expect([...sheet.querySelectorAll(".btn-secondary")].map((b) => b.textContent)).toEqual(["Edit", "Remove"]);
     fireEvent.click(sheet.querySelector(".btn-danger-text")!);
     expect(onRemove).toHaveBeenCalledWith(MEDS[1]);
     vi.useRealTimers();

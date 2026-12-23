@@ -168,7 +168,7 @@ describe("Tracker transactions: added by hand, no bank", () => {
     await tab("Activity");
     fireEvent.click((await screen.findByText("Stop & Shop")).closest(".task-row")!);
     fireEvent.click(await screen.findByText("Delete Transaction"));
-    fireEvent.click(document.querySelector(".action-sheet .destructive")!); // M050: the one confirm
+    fireEvent.click(document.querySelector(":is(.action-sheet, .sheet-actions-pair) .destructive")!); // M050: the one confirm
     await waitFor(async () => expect((await h.current!.tracker.load()).txs).toHaveLength(0));
     expect((await h.current!.ledger.listReceipts())[0]!.data.linkedTransactionId).toBeUndefined();
     const done = toasts.find((t) => t.message === "Transaction Deleted")!;

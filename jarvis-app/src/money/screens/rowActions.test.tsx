@@ -103,7 +103,7 @@ describe("Tracker > Transactions: a clean row and a head that holds Add Manually
     expect(labels).toEqual(["Edit", "Delete", "Cancel"]);
     fireEvent.click(screen.getByText("Cancel"));
     fireEvent.click(within(row.closest(".task-swipe") as HTMLElement).getByRole("button", { name: "Delete Stop & Shop" }));
-    fireEvent.click(document.querySelector(".action-sheet .destructive")!); // M050: the one confirm
+    fireEvent.click(document.querySelector(":is(.action-sheet, .sheet-actions-pair) .destructive")!); // M050: the one confirm
     await waitFor(async () => expect((await h.current!.tracker.load()).txs).toHaveLength(0));
     expect(toasts.find((t) => t.message === "Transaction Deleted")?.actionLabel).toBe("Undo");
     expect(strays(container)).toEqual([]);

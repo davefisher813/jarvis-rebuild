@@ -160,7 +160,9 @@ describe("chat Log It: long press", () => {
     expect(screen.queryByText("Log It")).toBeNull();
     // And the chip still opens its record.
     fireEvent.click(chip);
-    expect(opened).toEqual(["task:t9"]);
+    // Detail B: in the reading sheet, over the conversation. This one is not in the store, and the sheet says so.
+    expect(await screen.findByText("Not Here Anymore")).toBeInTheDocument();
+    expect(opened).toEqual([]);
   });
 
   it("a press over selected text leaves the selection alone instead of opening the menu", async () => {

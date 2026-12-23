@@ -89,6 +89,8 @@ describe("a question the model looks up", () => {
     // excerpt of up to 64 characters with a 3px rule and one source link"); the stored bubble is an AI answer with that source.
     expect(await screen.findByText("Call the plumber", { selector: "blockquote" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Open Task" }));
+    // Detail B: the reading sheet first, over the conversation; Edit goes on to the task.
+    fireEvent.click(await screen.findByText("Edit"));
     expect(onOpen).toHaveBeenCalledWith("task", id);
     const stored = (await chatRef!.list()).filter((m) => m.data.role === "jarvis");
     expect(stored).toHaveLength(1);

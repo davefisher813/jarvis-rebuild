@@ -41,6 +41,9 @@ import { Needs, Group, Away, timing } from "./Remodel";
 import { fileEmailBill, type FiledBill } from "../money/ledger/emailBill";
 import NoticeCard from "./NoticeCard";
 import ProblemRow, { type Problem } from "./ProblemRow";
+import { RecordDoor } from "../core/recordViews";
+import { takeEditor } from "../core/openAs";
+import type { RecordRef } from "../core/RecordSheet";
 import { rowDoor, own } from "../shared/rowDoor";
 import { FAILING, WAITING, NEW, RESUME, LIVE, spotIsDuplicate } from "./stream";
 import { useOptionalSession } from "../auth/AuthProvider";
@@ -1041,6 +1044,10 @@ export default function TodayFlow({
   // rather than sending him somewhere: one door, one destination, wherever the
   // event was tapped. Edit on the page opens the sheet this used to open.
   const [eventDetail, setEventDetail] = useState<string | null>(null);
+  // DETAIL B: on the home conversation a task or an event is read in the one sheet first; Edit goes on to its own page.
+  const [reading, setReading] = useState<RecordRef | null>(null);
+  const readTask = (id: string) => setReading({ kind: "task", id });
+  const readEvent = (id: string) => setReading({ kind: "event", id });
   // REMINDERS HOME (the reminders rebuild push B, 2026-09-15): a screen
   // pushed from the strip's See All, the way the event page is; not a route.
   const [remHome, setRemHome] = useState(false);
@@ -4509,8 +4516,10 @@ export default function TodayFlow({
   return (
     <>
     <RowChipWordsContext.Provider value={rowChipWords}>
-    {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => onOpenTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
-      needs={limit=><Needs owner={userId} limit={limit} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={onOpenTask} hub={()=>home.visit("aihub")} more={home.full}/>}
+    {home && reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
+      onEdit={(r) => { takeEditor(r.kind, r.id); if (r.kind === "task") void onOpenTask(r.id); else if (r.kind === "event") onOpenEvent(r.id); else onOpenEntity?.(r.kind, r.id); }} />}
+    {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
+      needs={limit=><Needs owner={userId} limit={limit} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}/>}
       briefing={<>
         {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}><KindGlyph kind="money" /><span className="hg-line-words">{moneyTiming.title} · {moneyTiming.sub}</span></button>}
         <Group title="Goals" kind="goal" rows={lifeBrief.goals} open={onGoBigger ? id=>onGoBigger(id) : undefined}/>
@@ -4519,7 +4528,7 @@ export default function TodayFlow({
       </>}
       away={<>
         <Group title="Checked work" kind="assistant" rows={verifiedWork} open={()=>home.visit("aihub")}/>
-        <Away owner={userId} done={doneToday(taskItems,samples,dayStart,dayEnd)} open={onOpenTask}/>
+        <Away owner={userId} done={doneToday(taskItems,samples,dayStart,dayEnd)} open={readTask}/>
       </>}
       guide={<YourDay
         events={evening ? todayEvents.filter((e) => e.data.start >= nhm) : todayEvents}
@@ -4529,7 +4538,7 @@ export default function TodayFlow({
         onPlanDay={() => void openPlan("today")} onPlanTomorrow={evening ? () => void openPlan("tomorrow") : undefined}
         onRunningLate={onRunningLate} onClearPlan={draftStanding ? dismissDraft : undefined}
         onFocus={evening ? undefined : () => setUpNextOpen(true)}
-        onOpenEvent={onOpenEvent} onEditRoutine={onEditRoutine} onOpenBlock={onOpenBlock}
+        onOpenEvent={readEvent} onEditRoutine={onEditRoutine} onOpenBlock={onOpenBlock}
         skippedBlocks={skippedBlocks} onBackToNormal={(id: string) => void backToNormalFor(id)}
         blendMap={blendMap} title={evening ? "Tonight" : "Your Day"} emptyText={evening ? "Nothing Else Tonight" : "Nothing Scheduled Today"}
         conflicts={conflicts} attachMap={attachMap} firstMoveMap={firstMoveMap}
@@ -4537,7 +4546,7 @@ export default function TodayFlow({
         onDeleteEvent={(id: string) => void onDeleteEventRow(id)} onDeleteBlock={(id: string) => void onDeleteBlockRow(id)}
         onShiftBlock={onShiftBlock} onRetimeBlock={onRetimeBlock} onResizeBlock={onResizeBlock} gymDoorFor={gymDoorOf}
       />}
-      events={todayEvents} event={onOpenEvent}
+      events={todayEvents} event={readEvent}
       problem={problems.length > 0 ? <ProblemRow problems={problems} /> : null} /> : <TodayPage
       pendingReviews={flagOn("chat_tools_v1") && onReviewChat ? <PendingReviews open={onReviewChat} /> : null}
       greeting={name ? `${greetingFor(now)}, ${name}` : greetingFor(now)}

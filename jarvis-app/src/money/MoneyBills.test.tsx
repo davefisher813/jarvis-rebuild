@@ -350,7 +350,7 @@ describe("the bill's page", () => {
     // M050 ("Dave, 22 December 2026: where a pick and the current app disagree, the pick wins."): it asks first, by name, and nothing has gone yet.
     expect(await screen.findByText("Delete “Water”")).toBeInTheDocument();
     expect(await ledgerRef!.listBills()).toHaveLength(1);
-    fireEvent.click(document.querySelector(".action-sheet .destructive")!);
+    fireEvent.click(document.querySelector(":is(.action-sheet, .sheet-actions-pair) .destructive")!);
     await waitFor(() => expect(seen).toContain("Bill Deleted"));
     expect(await ledgerRef!.listBills()).toEqual([]);
     await waitFor(() => expect(screen.queryByText("Water")).toBeNull());
@@ -368,7 +368,7 @@ describe("the bill's page", () => {
     mount("mb-swipe-del", async (l) => { await add(l, { vendor: "Water", amount: 40 }); });
     await screen.findByText("Water");
     fireEvent.click(screen.getByLabelText("Delete Water"));
-    fireEvent.click(document.querySelector(".action-sheet .destructive")!); // M050: the one confirm
+    fireEvent.click(document.querySelector(":is(.action-sheet, .sheet-actions-pair) .destructive")!); // M050: the one confirm
     await waitFor(() => expect(screen.queryByText("Water")).toBeNull());
     undo!();
     await screen.findByText("Water");
