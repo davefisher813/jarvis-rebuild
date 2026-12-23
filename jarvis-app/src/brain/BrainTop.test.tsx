@@ -178,7 +178,7 @@ describe("BrainTop draws every fact in Title Case", () => {
 // Still True). The row is a door now: it opens its sheet, swipe left is its one quickest answer, and the same answer is
 // the one quiet word on the row because these rows are asking right now.
 describe("Needs You: clean rows", () => {
-  const proposal = { id: "r1", data: { kind: "voice", scope: "draft.edit", from: "dropped_greeting", announced: false, evidence: [{}, {}] } };
+  const proposal = { id: "r1", data: { kind: "voice", scope: "draft.edit", from: "dropped_greeting", announced: false, evidence: ["greeting left out", "greeting left out again"] } };
   beforeEach(() => { vi.clearAllMocks(); svc.list.mockResolvedValue([]); rulesSvc.list.mockResolvedValue([proposal]); rows = []; });
 
   it("a proposed writing rule has no capsule on its row, a Title Case sentence, and one quiet That's Right", async () => {
@@ -202,6 +202,9 @@ describe("Needs You: clean rows", () => {
     fireEvent.click(container.querySelector(".strand-row")!);
     const sheet = container.querySelector(".sheet-scrim")!;
     expect(sheet.querySelector(".strand-head")!.textContent).toBe("Drops Formal Greetings in Email");
+    // Where it applies, and what it came from, before he says yes (M2, M078).
+    expect([...sheet.querySelectorAll(".facts .fact")].map((e) => e.textContent)).toEqual(["2 Edits", "When You Write Email"]);
+    expect([...sheet.querySelectorAll(".strand-receipt")].map((e) => e.textContent)).toEqual(["Greeting Left Out", "Greeting Left Out Again"]);
     const primary = sheet.querySelector(".btn-primary")!;
     expect(primary.textContent).toBe("That's Right");
     fireEvent.click(primary);

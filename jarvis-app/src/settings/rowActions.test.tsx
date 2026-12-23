@@ -103,7 +103,8 @@ describe("Appearance", () => {
   it("is one Display head over Theme and Text Size, each said once, then Today's one switch, then a Preview of the choice", () => {
     const { container } = render(<AppearanceProvider><AppearancePage onBack={noop} /></AppearanceProvider>);
     const heads = [...container.querySelectorAll(".sh2 .t")].map(norm);
-    expect(heads).toEqual(["Display", "Today", "Preview"]);
+    // fine:88 (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins): Hide Money Amounts sits under its own head.
+    expect(heads).toEqual(["Display", "Today", "Money", "Preview"]);
     expect(screen.getByLabelText("Theme")).toBeInTheDocument();
     expect(screen.getByLabelText("Text Size")).toBeInTheDocument();
   });

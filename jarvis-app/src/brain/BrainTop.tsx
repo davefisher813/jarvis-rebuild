@@ -18,6 +18,8 @@ import { showToast } from "../shared/toast";
 import { haptics } from "../shared/haptics";
 import { filledIcon } from "../shared/filledIcons";
 import RowStar from "../shared/RowStar";
+import { scopeWords } from "../rules/scope";
+import { shortDate } from "../shared/dateFormat";
 import { lineCase } from "../shared/casing";
 import RowCtxAction from "../shared/RowCtxAction";
 import RowShell from "./RowShell";
@@ -319,8 +321,10 @@ export default function BrainTop({ onOpenFact, onOpenWatching, onBands, areas = 
         </>
       )}
       {asking && asking.kind === "writing" && (
-        <RowSheet eyebrow="Needs Confirmation" text={lineCase(asking.p.text)} facts={<span className="fact">{lineCase(`${asking.p.edits} edits`)}</span>}
-          answers={[{ label: "That's Right", onPick: () => void confirmWriting(asking.p) }]} onClose={() => setAsking(null)} />
+        <RowSheet eyebrow="Needs Confirmation" text={lineCase(asking.p.text)} facts={<><span className="fact">{lineCase(`${asking.p.edits} edits`)}</span><span className="fact">{scopeWords(asking.p.rule.data.scope)}</span></>}
+          answers={[{ label: "That's Right", onPick: () => void confirmWriting(asking.p) }]} onClose={() => setAsking(null)}>
+          <Sources lines={asking.p.rule.data.evidence.map((text) => ({ text: typeof text === "string" ? text : "" }))} />
+        </RowSheet>
       )}
       {asking && asking.kind === "principle" && (
         <RowSheet eyebrow="Needs Confirmation" text={lineCase(asking.d.title)} facts={<span className="fact">{lineCase(asking.d.sub)}</span>}
@@ -328,8 +332,17 @@ export default function BrainTop({ onOpenFact, onOpenWatching, onBands, areas = 
             { label: "That's Right", onPick: () => void answerPrincipleWith(asking.d, "right") },
             { label: "Only Sometimes", onPick: () => void answerPrincipleWith(asking.d, "sometimes") },
             { label: "Not True", onPick: () => void answerPrincipleWith(asking.d, "never") },
-          ]} onClose={() => setAsking(null)} />
+          ]} onClose={() => setAsking(null)}>
+          <Sources lines={asking.d.evidence.map((e) => ({ text: "Decided", day: e.day }))} />
+        </RowSheet>
       )}
     </>
   );
+}
+
+/** WHAT IT CAME FROM, BEFORE HE SAYS YES (M078 "Suggest memory > Preview source > Accept"; fine:94 "Review before keeping a preference"). */
+function Sources({ lines }: { lines: { text: string; day?: string }[] }) {
+  return <>{lines.filter((l) => l.text).map((l, i) => (
+    <div className="strand-receipt" key={i}><div className="r-what conn-meta">{lineCase(l.text)}</div>{l.day && <span className="fact date">{shortDate(l.day)}</span>}</div>
+  ))}</>;
 }

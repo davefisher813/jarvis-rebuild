@@ -2,12 +2,12 @@ import { LineGlyph } from "../shared/lineIcons";
 import { KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useState } from "react";
 import LargeTitleNav from "../shared/LargeTitleNav";
-import { Head, Card, Switch, Foot, DangerRow } from "./kit";
+import { Head, Card, Menu, Switch, Foot, DangerRow } from "./kit";
 import { pressable } from "../shared/pressable";
 import { lineCase } from "../shared/casing";
 import {
   readBookingSettings, updateBookingSettings, DURATIONS,
-  type BookingSettings, type BookingDuration,
+  BUFFERS, type BookingSettings, type BookingDuration,
 } from "../booking/settings";
 import { readLink, saveLink, removeLink, linkUrl, type LinkFace } from "../booking/link";
 import { readBookings, cancelBooking, importBookings } from "../booking/importBookings";
@@ -34,6 +34,14 @@ import { clock12 } from "../shared/clock";
 // TWO LETTERS, SO NO TWO DAYS READ ALIKE (2026-10-05, the round 2 review: a lone T and a lone S were each two different days).
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const DAY_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+const GAPS = BUFFERS.map((m) => ({ value: String(m), label: m === 0 ? "None" : lineCase(`${m} min`) }));
+/** The gap said as what a visitor meets, so it is seen before it is published. */
+function gapWords(s: BookingSettings): string {
+  const whole = s.bufferBeforeMin + s.durationMin + s.bufferAfterMin;
+  if (whole === s.durationMin) return "Meetings can be booked back to back";
+  return `Each ${s.durationMin} minute meeting needs ${whole} minutes free, and nobody can book inside the gap`;
+}
 
 /** The day and time of a booking, on this device's clock, because that is the
  *  clock the person reading this screen is standing on. Two neutral facts,
@@ -217,6 +225,12 @@ export default function BookingPage({
           </div>
         </div>
       </Card>
+      <Head label="Gap Around Each Meeting" />
+      <Card>
+        <Menu icon="timer" label="Before" value={String(s.bufferBeforeMin)} options={GAPS} ariaLabel="Gap before each meeting" onPick={(v) => set({ bufferBeforeMin: Number(v) })} />
+        <Menu icon="timer" label="After" value={String(s.bufferAfterMin)} options={GAPS} ariaLabel="Gap after each meeting" onPick={(v) => set({ bufferAfterMin: Number(v) })} />
+      </Card>
+      <Foot>{gapWords(s)}</Foot>
       {/* THE PUBLISH IS THE HEAD'S (Dave 2026-10-05, locked: an action never sits alone in a box). With no link the section is
           a crafted empty state (a glyph, its title, one warm line) and the one capsule that fills it is on the head; with a link
           the card holds the address and Take the Link Down, and the same capsule says what it does now. */}

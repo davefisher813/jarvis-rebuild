@@ -109,6 +109,12 @@ export function taskDone(rows: WindowRow[]): WindowRow[] {
   return rows.filter((r) => r.type === "task.completed" && r.kind !== "workout");
 }
 
+/** Each day's receipt with the record behind it, when the log named one: the first finish or push of that day (fine:92). */
+const withRecord = (days: string[], rows: WindowRow[], a: number): StrandEvidence[] => days.map((day) => {
+  const id = rows.find((r) => r.day === day && r.entity_id)?.entity_id;
+  return { day, a, ...(id ? { open: { kind: "task" as const, id } } : {}) };
+});
+
 /** "12 Finishes There, Out of Your Last 16" when the band holds some of the evidence; when it holds ALL of it the second
  *  figure only repeats the first ("42 Out of Your Last 42"), so the line says the one thing: "42 Finishes in That Window"
  *  (round 2 review: the same number twice reads like a template, not a voice). */
@@ -135,7 +141,7 @@ export function deriveCompletionWindow(rows: WindowRow[]): Derived | null {
     // "12 Of your last 16" is what it does to a sentence built the other way.
     sub: ofLast(bestCount, done.length, "finishes", "finishes in that window"),
     strandText: `Gets things done between ${from} and ${to} ${partOfDay(best)}`,
-    evidence: days.slice(0, 6).map((day) => ({ day, a: best })),
+    evidence: withRecord(days.slice(0, 6), done.filter((r) => r.h >= best && r.h < best + 3), best),
   };
 }
 
@@ -236,7 +242,7 @@ export function deriveSlipCategory(rows: WindowRow[]): Derived | null {
     // only the window's length (round 2 review). The window is said the way a person says it, with no day count to light.
     sub: lineCase(`Pushed ${n} times this month, the most of any category`),
     strandText: `${name} tasks tend to slip and need extra room`,
-    evidence: days.slice(0, 6).map((day) => ({ day, a: 1 })),
+    evidence: withRecord(days.slice(0, 6), pushed.filter((r) => r.category === cat), 1),
   };
 }
 
@@ -440,7 +446,7 @@ export function derivePeopleRhythm(rows: WindowRow[], people: DerivePerson[]): D
     title: `${p.name} is someone you deal with constantly`,
     sub: lineCase(`${hits.length} emails handled with them, across ${days.length} ${days.length === 1 ? "day" : "days"}`),
     strandText: `Deals with ${p.name} regularly`,
-    evidence: days.slice(-6).map((day) => ({ day, a: weeks })),
+    evidence: days.slice(-6).map((day) => ({ day, a: weeks, open: { kind: "person" as const, id: p.id } })),
     apply: { kind: "person_label", personId: p.id, label },
   };
 }

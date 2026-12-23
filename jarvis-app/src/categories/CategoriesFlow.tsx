@@ -9,7 +9,7 @@ import { showToast } from "../shared/toast";
 
 type SheetState = { kind: "closed" } | { kind: "new" } | { kind: "edit"; id: string };
 
-export default function CategoriesFlow({ onBack }: { onBack: () => void }) {
+export default function CategoriesFlow({ onBack, back }: { onBack: () => void; /** The page it was opened from, when that is not Life. */ back?: string }) {
   const categories = useCategories();
   const tasks = useTasks();
   const schedule = useSchedule();
@@ -38,11 +38,11 @@ export default function CategoriesFlow({ onBack }: { onBack: () => void }) {
     const ok = await attemptWrite(async () => {
       if (sheet.kind === "new") {
         const id = await categories.create(draft.name, draft.color, draft.icon);
-        if (id && (draft.kind !== "plain" || draft.season || draft.workHours)) {
-          await categories.update(id, { kind: draft.kind, season: draft.season, workHours: draft.workHours });
+        if (id && (draft.kind !== "plain" || draft.season || draft.workHours || draft.private)) {
+          await categories.update(id, { kind: draft.kind, season: draft.season, workHours: draft.workHours, private: draft.private });
         }
       } else if (sheet.kind === "edit") {
-        await categories.update(sheet.id, { name: draft.name, color: draft.color, icon: draft.icon, kind: draft.kind, season: draft.season, workHours: draft.workHours });
+        await categories.update(sheet.id, { name: draft.name, color: draft.color, icon: draft.icon, kind: draft.kind, season: draft.season, workHours: draft.workHours, private: draft.private });
       }
     });
     if (!ok) return false;
@@ -90,6 +90,7 @@ export default function CategoriesFlow({ onBack }: { onBack: () => void }) {
         onEdit={(id) => setSheet({ kind: "edit", id })}
         onAdd={() => setSheet({ kind: "new" })}
         onBack={onBack}
+        back={back}
         // SHELL-F-11: a reorder that fails used to leave the dragged order on
         // screen until the next visit. Guarded, and the false sends the list
         // back to the order that is actually stored.
@@ -104,7 +105,7 @@ export default function CategoriesFlow({ onBack }: { onBack: () => void }) {
           mode={sheet.kind === "new" ? "new" : "edit"}
           initial={
             editing
-              ? { name: editing.data.name, color: editing.data.color, icon: editing.data.icon ?? "folder", kind: editing.data.kind, season: editing.data.season, workHours: editing.data.workHours }
+              ? { name: editing.data.name, color: editing.data.color, icon: editing.data.icon ?? "folder", kind: editing.data.kind, season: editing.data.season, workHours: editing.data.workHours, private: editing.data.private }
               : undefined
           }
           onSave={onSave}

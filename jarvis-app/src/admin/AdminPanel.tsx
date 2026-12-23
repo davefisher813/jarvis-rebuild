@@ -9,6 +9,7 @@ import type { AdminConnections } from "./adminConnections";
 import { pressable } from "../shared/pressable";
 import { Switch, Head } from "../settings/kit";
 import { FormSheet, Group, Row as SheetRow } from "../shared/FormSheet";
+import ChangeSheet, { type ChangeLine } from "../shared/ChangeSheet";
 import { Calendar, Link2, User, Wallet } from "../shared/icons";
 import { lineCase } from "../shared/casing";
 import SkeletonRows from "../shared/SkeletonRows";
@@ -52,6 +53,9 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
   // row's sheet and the sheet holds every action). A user row's one verb locks someone out, so it is NOT a swipe: it
   // sits behind a tap and a sheet, where it cannot be done by a stray thumb. The sheet is the account's details too.
   const [openUser, setOpenUser] = useState<string | null>(null);
+  // THE ACCOUNT IS NAMED BEFORE IT CHANGES (fine:97 "Preview affected accounts and confirm"; Dave, 22 December 2026: where a pick and the
+  // current app disagree, the pick wins). Both changes here land on somebody else's account, so both ask on a sheet with its address on it.
+  const [asking, setAsking] = useState<{ user: AdminUser; what: "status" | "ai" } | null>(null);
   const sheetUser = users.find((u) => u.id === openUser);
 
   useEffect(() => {
@@ -259,7 +263,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           <div className="empty-sub">This Deploy Has No Feedback Endpoint Yet</div>
         </div></div></div>
       ) : feedback.length === 0 ? (
-        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">Nothing Sent Yet</div></div></div></div>
+        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">Nothing Sent Yet</div><div className="empty-sub">What People Send From Support Shows Here</div></div></div></div>
       ) : (
         <div className="pad-x"><div className="card">
           {feedback.map((f) => {
@@ -311,7 +315,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           <div className="empty-sub">This deploy has no errors endpoint yet</div>
         </div></div></div>
       ) : errors.length === 0 ? (
-        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">No Crashes Yet</div></div></div></div>
+        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">No Crashes Yet</div><div className="empty-sub">A Crash Shows Here With Its Platform and Date</div></div></div></div>
       ) : (
         <div className="pad-x"><div className="card">
           {errors.slice(0, ERROR_TOP).map((g) => (
@@ -370,7 +374,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
 
       <Head label="Users" count={users.length || undefined} />
       {!source.available ? serverNote : users.length === 0 ? (
-        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">No Users Yet</div></div></div></div>
+        <div className="pad-x"><div className="card"><div className="empty-state"><div className="empty-title">No Users Yet</div><div className="empty-sub">Each Account Shows Here Once It Signs Up</div></div></div></div>
       ) : (
         <div className="pad-x"><div className="card">
           {users.map((u) => (
@@ -395,7 +399,7 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
                 again right under the row that already names it, and "On" beside a
                 switch that says on. A row with nothing to say shows nothing; the
                 switch's own name still carries the email for a screen reader. */}
-            <Switch icon="ai" label="AI Allowed" on={u.aiAllowed} onToggle={() => void toggleAi(u)} ariaLabel={`AI allowed for ${u.email}`} />
+            <Switch icon="ai" label="AI Allowed" on={u.aiAllowed} onToggle={() => setAsking({ user: u, what: "ai" })} ariaLabel={`AI allowed for ${u.email}`} />
             </Fragment>
           ))}
         </div></div>
@@ -410,10 +414,22 @@ export default function AdminPanel({ isAdmin, probe, onRecheck, source, onBack }
           </Group>
           {/* THE ROW'S ONE VERB, in its sheet (Dave 2026-10-05): Disable, or Enable once it is disabled. */}
           <Group className="xs-actions">
-            <SheetRow label={sheetUser.status === "active" ? "Disable Account" : "Enable Account"} onClick={() => { const u = sheetUser; setOpenUser(null); void toggle(u); }} />
+            <SheetRow label={sheetUser.status === "active" ? "Disable Account" : "Enable Account"} onClick={() => { const u = sheetUser; setOpenUser(null); setAsking({ user: u, what: "status" }); }} />
           </Group>
         </FormSheet>
       )}
+      {asking && <ChangeSheet {...adminChange(asking.user, asking.what)} about={asking.user.email} onCancel={() => setAsking(null)}
+        onConfirm={() => { const { user, what } = asking; setAsking(null); void (what === "ai" ? toggleAi(user) : toggle(user)); }} />}
     </div>
   );
+}
+
+/** What this change does to that account, in words, for the sheet that asks. */
+export function adminChange(u: AdminUser, what: "status" | "ai"): { title: string; verb: string; lines: ChangeLine[] } {
+  if (what === "ai") return u.aiAllowed
+    ? { title: "Turn AI Off", verb: "Turn Off", lines: [{ key: "ai", icon: "ai", label: "AI Stops on This Account", meta: "They Cannot Turn It Back On" }, { key: "rest", icon: "database", label: "Everything Else Stays", meta: "Their Records and Sign-In Do Not Change" }] }
+    : { title: "Turn AI On", verb: "Turn On", lines: [{ key: "ai", icon: "ai", label: "AI Is Allowed on This Account", meta: "Their Own AI Setting Decides the Rest" }] };
+  return u.status === "active"
+    ? { title: "Disable Account", verb: "Disable", lines: [{ key: "in", icon: "lock", label: "They Cannot Sign In", meta: "Until an Admin Enables the Account" }, { key: "rest", icon: "database", label: "Their Records Stay", meta: "Nothing Is Deleted" }] }
+    : { title: "Enable Account", verb: "Enable", lines: [{ key: "in", icon: "key", label: "They Can Sign In Again", meta: "With Everything They Had" }] };
 }

@@ -9,6 +9,7 @@ import type { Account } from "../money/types";
 import type { Goal } from "../life/types";
 import type { Category } from "../categories/types";
 import type { DecisionRecord } from "../decisions/types";
+import { withoutPrivate } from "../categories/privateAreas";
 import type { UserFile } from "../files/types";
 import type { Strand } from "../brain/strands/types";
 
@@ -112,9 +113,10 @@ function whyFrom(q: string, fields: [string, string | undefined][]): string | un
 // this is not the Phase 1B walk over item_link.
 export interface SearchOptions { links?: boolean }
 
-export function runSearch(query: string, data: SearchInput, opts: SearchOptions = {}): SearchResults {
+export function runSearch(query: string, all: SearchInput, opts: SearchOptions = {}): SearchResults {
   const q = query.trim().toLowerCase();
   if (!q) return EMPTY;
+  const data = withoutPrivate(all);
   const has = (s: string | undefined) => !!s && s.toLowerCase().includes(q);
   const links = !!opts.links;
   const aliasHit = (p: Person) => (links ? (p.data.aliases ?? []).find((a) => has(a)) : undefined);
@@ -203,7 +205,8 @@ export function totalHits(r: SearchResults): number {
 
 // Every distinct word (3+ chars) across the user's searchable text, for
 // completing the word being typed. Built once per search session.
-export function buildSuggestionIndex(data: SearchInput): string[] {
+export function buildSuggestionIndex(all: SearchInput): string[] {
+  const data = withoutPrivate(all);
   const words = new Set<string>();
   const eat = (s: string | undefined) => {
     if (!s) return;

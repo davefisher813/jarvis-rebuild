@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useState } from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
 import { lineCase } from "../shared/casing";
@@ -151,10 +151,10 @@ describe("ConnectionsPage follows the catalog", () => {
     });
     expect(norm(receipt)).toBe("me@example.com Connected " + MIDDOT + " Imported 1 Event");
     expect(norm(receipt)).not.toMatch(/\.\s|\.$/);
-    // Disconnect arms with Title Case words, then reports in the same shape.
+    // Disconnect says what stops (M093), then reports in the same shape.
     fireEvent.click(screen.getByText("me@example.com"));
     fireEvent.click(await screen.findByText("Disconnect"));
-    fireEvent.click(screen.getByText("Tap Again to Disconnect"));
+    fireEvent.click(within(await waitFor(() => { const s = document.querySelector<HTMLElement>(".form-sheet"); if (!s) throw new Error("no sheet"); return s; })).getByRole("button", { name: "Disconnect" }));
     await waitFor(() => expect(screen.getByText("me@example.com Disconnected")).toBeInTheDocument());
   });
 });

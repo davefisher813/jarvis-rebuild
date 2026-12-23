@@ -6,6 +6,7 @@ import {
   useOptionalStrands, useOptionalDecisions, useOptionalSeal, useOptionalMetrics, useOptionalGym, useOptionalNotes,
   useOptionalBrainMemory, useOptionalLedger,
 } from "../data/NotesProvider";
+import { withoutPrivate } from "../categories/privateAreas";
 import type { StrandsService } from "../brain/strands/StrandsService";
 import type { DecisionService } from "../decisions/DecisionService";
 import type { NotesService } from "../notes/NotesService";
@@ -259,7 +260,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   // toast, nothing: the tap just did nothing. Individual .catch() per read
   // so a single flaky store costs that one section of the prompt, not the
   // prompt.
-  const [p, ppl, tk, cs, ev, voice, values, philosophy, rt, gl, pj, mn, habits] = await Promise.all([
+  const [p, allPeople, allTasks, allAreas, allToday, voice, values, philosophy, rt, allGoals, allProjects, mn, habits] = await Promise.all([
     s.profile.get().catch(() => null),
     s.people.list().catch(() => []),
     s.tasks.listTasks().catch(() => []),
@@ -274,6 +275,8 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
     s.money.list().catch(() => []),
     s.docs.get("habits").catch(() => ""),
   ]);
+  // Nothing in a private area is read into a prompt (fine:96). The money math below keeps its own whole list: a bill is a number there, not a name.
+  const { categories: cs, people: ppl, tasks: tk, events: ev, goals: gl, projects: pj } = withoutPrivate({ categories: allAreas, people: allPeople, tasks: allTasks, events: allToday, goals: allGoals, projects: allProjects });
   // EVENTS ARE FIRST-CLASS (2026-09-09), the third gap: the calendar the
   // Brain could see stopped at midnight tonight. The next week is read the way
   // the rest of the app reads a repeating calendar, through occursOn, so a
@@ -284,7 +287,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   // the calendar.
   let ahead: { id: string; date: string; data: EventItem["data"] }[] = [];
   try {
-    const all = await s.schedule.listEvents();
+    const all = withoutPrivate({ projects: allProjects, events: await s.schedule.listEvents() }).events;
     for (let i = 1; i <= 7 && ahead.length < 12; i++) {
       const iso = addDays(today, i);
       for (const e of all) if (occursOn(e.data, iso)) ahead.push({ id: e.id, date: iso, data: e.data });
@@ -335,7 +338,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   let decisionLines: string[] = [];
   try {
     decisionLines = s.decisions
-      ? (await s.decisions.list())
+      ? withoutPrivate({ projects: allProjects, goals: allGoals, people: allPeople, events: allToday, tasks: allTasks, decisions: await s.decisions.list() }).decisions
         .slice(0, 12)
         .map((d) => {
           const parts: string[] = [];
@@ -406,7 +409,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   // is now everyone but Business, matching MoneyFlow's own payHalfOn -- a
   // stale "Personal only" copy of this check used to leave Student's Money
   // tab showing payday math the AI would then deny existed.
-  const openBills = activeBills(tk, today).filter((b) => !b.data.done);
+  const openBills = activeBills(allTasks, today).filter((b) => !b.data.done);
   const ledgerBills = s.ledger ? await s.ledger.listBills().catch(() => [] as Bill[]) : [];
   const openLedgerBills = ledgerBills.filter((b) => !isPaid(b.data));
   const payday = (p?.template ?? "personal") !== "business" ? p?.payday : undefined;
@@ -450,7 +453,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   if (about && (about.personId || about.personName || about.projectId || about.threadId)) {
     try {
       const [decisionRecords, noteItems] = await Promise.all([
-        s.decisions ? s.decisions.list().catch(() => []) : Promise.resolve([]),
+        s.decisions ? s.decisions.list().then((decisions) => withoutPrivate({ projects: allProjects, goals: allGoals, people: allPeople, tasks: allTasks, decisions }).decisions).catch(() => []) : Promise.resolve([]),
         s.notes ? s.notes.list().catch(() => []) : Promise.resolve([] as { title: string; connections?: { type: string; id: string }[] }[]),
       ]);
       const links = loadLinks();

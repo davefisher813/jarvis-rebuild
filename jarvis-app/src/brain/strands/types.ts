@@ -114,7 +114,8 @@ export const NO_PATTERN_TWIN: Partial<Record<DerivationKey, DerivationKey>> = {
 // One receipt. Meaning of a/b depends on the derivation and is decided by the
 // renderer: completion_window a=hour; slip_category a=count;
 // plan_rate a=done b=picked; task_timing a=planned b=committed minutes.
-export interface StrandEvidence { day: string; a?: number; b?: number }
+// `open` is the dated record a receipt stands on, when the log named one (fine:92 "Link every claim to dated records"): an id, never text.
+export interface StrandEvidence { day: string; a?: number; b?: number; open?: { kind: "task" | "person"; id: string } }
 
 export interface StrandData {
   text: string;
@@ -127,11 +128,8 @@ export interface StrandData {
   // confirm(); READ by the Brain page, which shows "Confirmed 12 Aug".
   //
   // The comment here used to say "strands expire, confirmation refreshes".
-  // Nothing expires. No code anywhere reads this date and acts on it, and a
-  // strand from March is exactly as loud today as one confirmed this morning.
-  // Corrected rather than implemented (2026-08-24) because an expiry policy
-  // is a decision about JARVIS quietly forgetting things it was told, and how
-  // long is long enough is Dave's call, not a number to invent in a type.
+  // Nothing is deleted. A learned one is not used past ninety days until he
+  // says Still True (recall.ts onHold, M3); what he told it never lapses.
   lastConfirmed: string;
   derivation?: DerivationKey; // watched strands only: which derivation said it
   evidence?: StrandEvidence[]; // watched strands only, capped

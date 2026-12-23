@@ -20,7 +20,14 @@ export type BookingVisibility = "link";
 export const DURATIONS = [15, 30, 45, 60] as const;
 export type BookingDuration = (typeof DURATIONS)[number];
 
+/** THE GAP ROUND A MEETING (fine:80 "Per service with visible gaps"), one before and one after. The public grid has always read both from the
+ *  service's own row; nothing here could ever set them. */
+export const BUFFERS = [0, 5, 10, 15, 30, 60] as const;
+const bufferOf = (v: unknown): number => ((BUFFERS as readonly number[]).includes(v as number) ? (v as number) : 0);
+
 export interface BookingSettings {
+  bufferBeforeMin: number;
+  bufferAfterMin: number;
   available: boolean;
   /** Mon-first, 0 to 6, the days he takes bookings on. */
   days: number[];
@@ -33,6 +40,8 @@ export const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   available: false,
   days: [0, 1, 2, 3, 4],
   durationMin: 30,
+  bufferBeforeMin: 0,
+  bufferAfterMin: 0,
   who: "anyone",
   visibility: "link",
 };
@@ -57,6 +66,8 @@ export function readBookingSettings(store: Storage2 = browserStorage()): Booking
       available: p.available === true,
       days,
       durationMin: (DURATIONS as readonly number[]).includes(p.durationMin as number) ? (p.durationMin as BookingDuration) : 30,
+      bufferBeforeMin: bufferOf(p.bufferBeforeMin),
+      bufferAfterMin: bufferOf(p.bufferAfterMin),
       who: "anyone",
       visibility: "link",
     };

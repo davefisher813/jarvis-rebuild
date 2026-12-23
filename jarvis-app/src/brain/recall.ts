@@ -92,6 +92,15 @@ export function rankForRecall(strands: Strand[], today: string): Strand[] {
 }
 
 /**
+ * A pattern HAiGEN worked out and he accepted stops being used once it has gone ninety days unconfirmed (M3 "Suspend use 90 days after
+ * acceptance or renewal"; Dave, 22 December 2026: where a pick and the current app disagree, the pick wins). It stays on What HAiGEN Knows
+ * as Fading with Still True and Delete, so nothing is dropped and the question is still his. What he said himself, and any rule, never lapses.
+ */
+export function onHold(s: Strand, today: string): boolean {
+  return (s.data.source === "watched" || s.data.source === "uploaded") && s.data.strength !== "rule" && daysSince(s.data.lastConfirmed, today) >= FADE_AFTER_DAYS;
+}
+
+/**
  * The facts that have gone quiet long enough to be worth asking about.
  *
  * Oldest first: if several are due, the one that has been unconfirmed

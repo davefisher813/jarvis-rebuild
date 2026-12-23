@@ -38,6 +38,10 @@ export interface ProfileData {
     // gives a new reminder one ask an hour on. Private alerts make a health
     // reminder's banner say only that there is one.
     quietHours?: boolean; quietFrom?: string; quietTo?: string;
+    // The kinds of alert that still ring in quiet hours (fine:54). Absent is a reminder's own alert and nothing else.
+    quietAllow?: import("../shared/alertRules").AlertKind[];
+    // Names and titles on a locked screen (fine:52). Absent is no.
+    lockDetails?: boolean;
     defaultFollowUp?: boolean;
     privateAlerts?: boolean;
     // EMAIL ALERTS (2026-10-12, Email v1 spec 10 and L5). Read by the server at dispatch (api/_incidentWorker.ts):
@@ -56,6 +60,8 @@ export interface ProfileData {
   checkin?: Record<string, { one?: string; mood?: string; skip?: string[] }>;
   calendar: boolean;
   onboarded: boolean;
+  /** Redo Setup asked for the whole walk, not the first run's two questions (M094). Written false once walked. */
+  redoSetup?: boolean;
   // SHELL-F-15 (2026-09-05): "this account has been through the areas step."
   // Having no categories used to stand in for "first run", and it cannot tell
   // a fresh account from one where the person deliberately removed every
@@ -116,7 +122,7 @@ export interface ProfileData {
   // nothing. The rules themselves have always been rows, so their evidence
   // is one now too. Keyed by scope + NUL + trigger, emptied as each pair
   // becomes a rule. See rules/LearnedRulesService.ts.
-  pendingCorrections?: Record<string, { to: string; evidence: string[] }>;
+  pendingCorrections?: Record<string, { to: string; evidence: string[]; /** When the first one was made (M1). */ at?: string }>;
   // LEAVE BY (UP-CORE-07, 2026-09-05): how long it takes to get to a place,
   // keyed by the exact string the person typed for it. Typed once, offered
   // every time after. It rides the profile so it syncs, and it is

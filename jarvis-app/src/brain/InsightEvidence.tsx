@@ -25,8 +25,11 @@ import { shortDate } from "../shared/dateFormat";
 // second half: onShown tells the card's owner when the explanation is on
 // screen, and InsightCard below draws the note. The two travel as one prop,
 // so the words can never be shown without the note that says what they are.
-export default function InsightEvidence({ evidence, explain }: {
+//
+// Open Records goes to the dated records the finding read (fine:92 "Link every claim to dated records").
+export default function InsightEvidence({ evidence, explain, onOpenRecords }: {
   evidence: Evidence;
+  onOpenRecords?: (evidence: Evidence) => void;
   explain?: { run?: (evidence: Evidence) => Promise<string>; onShown: (shown: boolean) => void };
 }) {
   const [open, setOpen] = useState(false);
@@ -48,6 +51,7 @@ export default function InsightEvidence({ evidence, explain }: {
       {/* The insight card's own action row: its words are the card's, so these are the settled notice-card home. */}
       <div className="ins-acts notice-actions">
         <button type="button" className="pill-act pill-quiet" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? "Hide Evidence" : "Evidence"}</button>
+        {open && onOpenRecords && <button type="button" className="pill-act pill-quiet" onClick={() => onOpenRecords(evidence)}>Open Records</button>}
         {open && run && !explained && (
           <button type="button" className="pill-act pill-quiet" disabled={busy} onClick={() => void ask()}>{busy ? "Explaining" : "Explain"}</button>
         )}
@@ -91,9 +95,10 @@ export const EXPLAIN_NOTE = "Explanation from your records + AI, adding nothing 
  *  edge and the note lines up with the card's edge, where settings' Foot
  *  puts it beside its Card. A .pad-x here would stack on the caller's and
  *  push the note to 32px, inside the card's edge. */
-export function InsightCard({ evidence, onExplain, note, children }: {
+export function InsightCard({ evidence, onExplain, onOpenRecords, note, children }: {
   evidence?: Evidence | null;
   onExplain?: (evidence: Evidence) => Promise<string>;
+  onOpenRecords?: (evidence: Evidence) => void;
   note?: ReactNode;
   children: ReactNode;
 }) {
@@ -102,7 +107,7 @@ export function InsightCard({ evidence, onExplain, note, children }: {
     <>
       <div className="card ins-card rep-gap">
         {children}
-        {evidence && <InsightEvidence evidence={evidence} explain={{ run: onExplain, onShown: setExplainShown }} />}
+        {evidence && <InsightEvidence evidence={evidence} onOpenRecords={onOpenRecords} explain={{ run: onExplain, onShown: setExplainShown }} />}
       </div>
       {(note || (evidence && explainShown)) && (
         <div className="input-hint">

@@ -34,6 +34,7 @@ const LIVES_IN: { label: string; route: MoreRoute }[] = [
   { label: "Notifications", route: "notifsettings" }, { label: "Feedback Style", route: "feedbackstyle" },
   { label: "Email Signatures", route: "emailsignatures" }, { label: "Booking", route: "booking" }, { label: "Brain", route: "brainsettings" },
   { label: "Backup", route: "system" }, { label: "Advanced", route: "system" }, { label: "Design Picks", route: "designpicks" }, { label: "About", route: "about" },
+  { label: "Trash", route: "trash" }, { label: "Setup Questions", route: "setupsteps" }, { label: "Tour of HAiGEN", route: "tour" },
 ];
 /** Each page's hue, for the line options that draw one (Design Picks, D5). */
 const HUE: Partial<Record<MoreRoute, string>> = {
@@ -51,8 +52,8 @@ function useOptionalProfile() {
 
 /** What each page holds now (remodel stage 7: what survived moved to its real home), said under its name. */
 const HOLDS: Partial<Record<MoreRoute, string[]>> = {
-  account: ["Notifications"], appearance: ["Feedback Style"], connections: ["Email Signatures", "Booking"],
-  learned: ["Brain"], system: ["Backup", "Advanced", "Design Picks", "About"],
+  account: ["Notifications", "Setup Questions", "Tour of HAiGEN"], appearance: ["Feedback Style"], connections: ["Email Signatures", "Booking"],
+  learned: ["Brain"], system: ["Backup", "Trash", "Advanced", "Design Picks", "About"],
 };
 const GROUP_TITLE = ["You", "How It Looks and Learns", "HAiGEN", "The App"];
 

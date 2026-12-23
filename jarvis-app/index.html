@@ -29,7 +29,10 @@
         try {
           var a = JSON.parse(localStorage.getItem("jarvis.appearance") || "null"), r = document.documentElement;
           if (a && /^(champagne|sage|carbon|glacier)$/.test(a.palette)) r.setAttribute("data-palette", a.palette);
-          if (a && (a.theme === "light" || a.theme === "dark")) r.setAttribute("data-theme", a.theme);
+          // fine:0: with nothing chosen, or with Follow Device on, the device's own light or dark is the first frame.
+          var chosen = a && !a.follow && (a.theme === "light" || a.theme === "dark");
+          r.setAttribute("data-theme", chosen ? a.theme : window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+          if (a && a.density === "compact") r.setAttribute("data-density", "compact");
         } catch (e) { /* no storage: the defaults on <html> stand */ }
       })();
     </script>

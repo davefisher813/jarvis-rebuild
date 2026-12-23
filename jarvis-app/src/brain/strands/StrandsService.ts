@@ -1,3 +1,5 @@
+import { onHold } from "../recall";
+import { todayISO } from "../../schedule/calendar";
 import type { Store, ItemData } from "@core";
 import type { EventInput } from "../../events";
 import {
@@ -41,8 +43,9 @@ export class StrandsService {
       .sort((a, b) => b.data.createdAt.localeCompare(a.data.createdAt));
   }
 
-  async active(): Promise<Strand[]> {
-    return (await this.list()).filter((s) => s.data.status === "active");
+  /** What the AI may lean on now: active, and not waiting on its ninety day review. */
+  async active(today: string = todayISO()): Promise<Strand[]> {
+    return (await this.list()).filter((s) => s.data.status === "active" && !onHold(s, today));
   }
 
   // A being-known moment was accepted: the fact becomes a watched strand with

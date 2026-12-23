@@ -7536,6 +7536,11 @@ html[data-motion="reduce"] .fb-fill { transition: none; }
 /* A SWITCH ROW WITH NO META LINE PUTS ITS SWITCH AT THE EDGE (the Google Account sheet's Email and Calendar sat against their labels). With a
    meta line the row-grow wrapper pushes it; a bare label took only its own width. */
 .xs .row.xs-row > .switch { margin-left: auto; }
+/* A sheet whose rows are sentences (what a clear takes, what a disconnect stops): the words take the room between the icon and the control
+   and wrap there. A field's label never shrinks, so a long one pushed its icon and its switch onto lines of their own at 390. */
+.say-list { display: contents; }
+.xs .say-list .row.xs-row > .conn-name { flex: 1 1 0; white-space: normal; }
+.xs .say-list .row.xs-row .row-grow > .conn-name { white-space: normal; }
 /* THE GLYPH AT A ROW'S EDGE THAT SAYS WHAT ITS TAP DOES (Dave 2026-10-05, locked: no pill in a row): a plus where the tap adds,
    a link where it links. Not a control of its own; the row is the door. */
 .row-verb-ic { width: 20px; height: 20px; flex-shrink: 0; color: var(--tint); }

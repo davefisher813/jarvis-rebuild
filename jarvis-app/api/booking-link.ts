@@ -55,12 +55,20 @@ export default async function handler(req: Request): Promise<Response> {
       // The type carries the duration, so changing the slot length on the
       // settings screen changes what the public page offers rather than
       // leaving a second type behind.
+      // The gaps ride the same row (fine:80). A phone on an older build sends neither, and what it does not name is left alone.
+      const gap = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(240, Math.max(0, Math.round(v))) : undefined);
+      const before = gap(s.bufferBeforeMin);
+      const after = gap(s.bufferAfterMin);
+      const service = {
+        name: label, duration_min: s.durationMin,
+        ...(before === undefined ? {} : { buffer_before_min: before }), ...(after === undefined ? {} : { buffer_after_min: after }),
+      };
       let typeId = link?.bookable_type_id ?? null;
       if (typeId) {
-        await patch(c, `bookable_types?id=eq.${typeId}`, { name: label, duration_min: s.durationMin });
+        await patch(c, `bookable_types?id=eq.${typeId}`, service);
       } else {
         const made = await ins<{ id: string }>(c, "bookable_types", {
-          org_id: org, owner_id: c.owner, name: label, duration_min: s.durationMin,
+          org_id: org, owner_id: c.owner, ...service,
         });
         typeId = made[0]!.id;
       }

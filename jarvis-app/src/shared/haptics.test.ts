@@ -31,10 +31,11 @@ describe("native haptics", () => {
     expect(calls).toEqual(["impact:LIGHT"]);
   });
 
-  it("selection is the selection tick", async () => {
+  // fine:41 "On confirmed actions only". Dave, 22 December 2026: where a pick and the current app disagree, the pick wins.
+  it("choosing says nothing: only a confirmed action is felt", async () => {
     haptics.selection();
     await settle();
-    expect(calls).toEqual(["selectionStart", "selectionChanged", "selectionEnd"]);
+    expect(calls).toEqual([]);
   });
 
   it("success is the success notification, and only when chosen", async () => {

@@ -97,4 +97,13 @@ describe("explainEvidence", () => {
     expect(EXPLAIN_SYSTEM).toMatch(/Do not add a number/);
     expect(out).not.toContain("\u2014");
   });
+
+  it("Open Records goes to the dated records behind it, once the evidence is open (fine:92)", () => {
+    const onOpenRecords = vi.fn();
+    render(<InsightCard evidence={ev} onOpenRecords={onOpenRecords}><div className="ins-line">A finding</div></InsightCard>);
+    expect(screen.queryByRole("button", { name: "Open Records" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Evidence/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Records" }));
+    expect(onOpenRecords).toHaveBeenCalledWith(ev);
+  });
 });

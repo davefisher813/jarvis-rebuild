@@ -2,6 +2,7 @@ import { JARVIS_VOICE } from "../ai/voice";
 import type { AIService, AIMessage } from "../ai/AIService";
 import type { EventItem } from "./types";
 import { fmtTime } from "./calendar";
+import { inPrivateArea } from "../categories/privateAreas";
 import { catName } from "../shared/categories";
 import { effectiveLevel, aiCallAllowed, refusalMessage } from "../ai/aiGate";
 import { getAIControl } from "../ai/levelStore";
@@ -110,6 +111,8 @@ export function planDayUserMessage(picks: PlanPick[], events: EventItem[], start
   // planningPatternObservation use; an area the registry cannot name is
   // omitted rather than guessed at, exactly as they do.
   const taskLines = picks.map((p) => {
+    // A private area's task still gets its slot, by its id and nothing it says (fine:96).
+    if (inPrivateArea({ category: p.category })) return `- [id: ${p.id}] Private Task${p.overdue ? " [OVERDUE]" : ""}`;
     const area = p.category ? catName(p.category) : "";
     return `- [id: ${p.id}] ${p.text}${area ? ` (${area})` : ""}${p.overdue ? " [OVERDUE]" : ""}`;
   });
@@ -117,7 +120,7 @@ export function planDayUserMessage(picks: PlanPick[], events: EventItem[], start
     ? events
         .slice()
         .sort((a, b) => a.data.start.localeCompare(b.data.start))
-        .map((e) => `- ${label(e.data.start)}${e.data.end ? `-${label(e.data.end)}` : ""} ${e.data.title}`)
+        .map((e) => `- ${label(e.data.start)}${e.data.end ? `-${label(e.data.end)}` : ""} ${inPrivateArea(e.data) ? "Busy" : e.data.title}`)
     : ["- (nothing scheduled yet)"];
   const profileLine = profile?.trim() ? `About this person, from their HAiGEN profile:\n${profile.trim()}` : "";
   // S4-Q24: a rule and a preference no longer render as one flat list. Only

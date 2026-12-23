@@ -188,6 +188,7 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
     if (open.key === "knows") {
       return (
         <StrandsPage
+          onOpenEntity={onOpenEntity}
           openId={topFact?.id ?? factOpenId}
           openNonce={topFact ? topFact.nonce : factNonce}
           onOpenConsumed={() => { setTopFact(null); onFactConsumed?.(); }}

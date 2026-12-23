@@ -12,6 +12,7 @@
 // cannot run without the person's tap on its exact content.
 
 import { runSearch, type SearchInput } from "../../search/search";
+import { withoutPrivate } from "../../categories/privateAreas";
 import { overlapScore } from "../../ai/memoryAssemble";
 import { untrustedText } from "../../messages/untrusted";
 import { mapThread, type GmailThreadMeta } from "../../connections/google/map";
@@ -118,7 +119,8 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     const span = daysBetween(from, to);
     if (!Number.isFinite(span) || span < 0) throw new ToolFailure("bad_window", "The end date is before the start date.");
     if (span + 1 > MAX_WINDOW_DAYS) throw new ToolFailure("bad_window", `Ask for at most ${MAX_WINDOW_DAYS} days at a time.`);
-    const [events, tasks] = await Promise.all([deps.events(), deps.tasks()]);
+    const [allEvents, allTasks] = await Promise.all([deps.events(), deps.tasks()]);
+    const { events, tasks } = withoutPrivate({ events: allEvents, tasks: allTasks });
     const evs: { ref: string; title: string; date: string; start: string; end?: string; location?: string }[] = [];
     for (let i = 0; i <= span && evs.length < 40; i++) {
       for (const e of eventsForDate(events, addDays(from, i))) {

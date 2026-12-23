@@ -141,7 +141,7 @@ describe("H1 Agents", () => {
 });
 
 describe("H4 Agent detail and H5 preview", () => {
-  it("modes show their exact ceiling; picking one calls connection_set_mode with the revision and makes no grant; Revoke is one tap", async () => {
+  it("modes show their exact ceiling; picking one calls connection_set_mode with the revision and makes no grant; Revoke shows what stops first", async () => {
     const { client, calls } = rig();
     render(<HubFlow onBack={() => {}} client={client} />);
     fireEvent.click(await screen.findByText("Claude"));
@@ -156,6 +156,11 @@ describe("H4 Agent detail and H5 preview", () => {
     expect(screen.getAllByText("Summer Travel").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("3 Records", { exact: false })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Revoke Access" }));
+    // M093 / fine:60 (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins): what stops is shown first.
+    expect(calls.some((c) => c.fn === "connection_revoke")).toBe(false);
+    const sheet = within(document.querySelector<HTMLElement>(".form-sheet")!);
+    expect(sheet.getByText("3 Shared Records")).toBeInTheDocument();
+    fireEvent.click(sheet.getByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(calls.find((c) => c.fn === "connection_revoke")?.args).toEqual({ p_connection: "c1" }));
     expect(toasts).toContain("Revoked Access · Claude");
   });

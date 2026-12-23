@@ -13,6 +13,10 @@ export interface OnbStep {
   options?: Choice[];
 }
 
+// NAME, ONE QUESTION, HOME (M094; Dave, 22 December 2026: where a pick and the current app disagree, the pick wins). A first run is these
+// two. Every other step is still here: Redo Setup walks them all, and Settings, Account, Setup Questions opens each one by its own name.
+export const FIRST_RUN = ["name", "template"];
+
 export const STEPS: OnbStep[] = [
   { id: "intro", kind: "intro" },
   { id: "name", kind: "text", prompt: "Hi, I\u2019m HAiGEN. What should I call you?", key: "name", placeholder: "Your name" },

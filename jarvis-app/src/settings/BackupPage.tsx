@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import { useBackup, useStore } from "../data/NotesProvider";
 import { backendConfigured } from "../data/store";
-import { LAST_EXPORT_KEY, runBackupExport } from "../backup/runExport";
+import { LAST_EXPORT_KEY, runBackupExport, runReadableExport } from "../backup/runExport";
 import { useSyncState, syncFacts } from "../data/useSyncState";
 import { attemptWrite } from "../shared/guard";
 import { Wrap, Head, Card, Row, Foot } from "./kit";
@@ -33,6 +33,13 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
     if (r.kind === "failed") { setStatus("Export Failed · Try Again"); return; }
     setStatus(`Exported ${r.count} ${r.count === 1 ? "Item" : "Items"}`);
     setLastExport(r.stamp);
+  };
+
+  const onReadable = async () => {
+    setBusy(true);
+    const r = await runReadableExport(backup);
+    setBusy(false);
+    setStatus(r.kind === "sent" ? `${r.count} ${r.count === 1 ? "Item" : "Items"} in the PDF` : r.kind === "failed" ? "Export Failed · Try Again" : "");
   };
 
   // UP-PLAT-05: drains the queue now instead of waiting out the backoff in
@@ -93,6 +100,7 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
         {/* §AM F5 (2026-09-26): the stamp is a neutral date on a row, so it
             is small caps; the fallback is one fact, with no dot typed in. */}
         <Row icon="export" label="Export All Data" meta={lastExport ? <span className="fact date">{`Last Exported ${lastExport}`}</span> : "Everything in One JSON File"} onClick={onExport} disabled={busy} chev />
+        <Row icon="read" label="Export as PDF" meta="The Same Records to Read or Print" onClick={() => void onReadable()} disabled={busy} chev />
         {/* CATALOG PASS (2026-10-05, Dave "I am sick of this"): "Adds from a backup
             file" under Import from File and "Sends what is waiting" under Retry
             Now only said what the row's own name says, so they are gone; every

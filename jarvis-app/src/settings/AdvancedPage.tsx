@@ -2,7 +2,9 @@ import type { LineIcon } from "../shared/lineIcons";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { arrivalLines } from "../hub/roomTiming";
 import LargeTitleNav from "../shared/LargeTitleNav";
-import { useBackup, useChat, useSettings } from "../data/NotesProvider";
+import type { BrainMemoryRow } from "../ai/brainMemory";
+import ClearMemorySheet, { clearMemory } from "./ClearMemorySheet";
+import { useBackup, useBrainMemory, useChat, useSettings } from "../data/NotesProvider";
 import { runBackupExport } from "../backup/runExport";
 import { attemptWrite } from "../shared/guard";
 import { showToast } from "../shared/toast";
@@ -38,6 +40,7 @@ const OUTLINE_ATTR = "data-outline-layers";
 /** `embedded`: drawn inside the System page (remodel stage 7), without its own bar, and without a second Export (Backup's is above it). */
 export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBack: () => void; onLearningLab?: () => void; embedded?: boolean }) {
   const chat = useChat();
+  const brain = useBrainMemory();
   // THIS DEVICE (issue 110): what build this copy is and what the screen measures, read from the phone itself.
   const stamp = { id: typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev", date: typeof __BUILD_DATE__ === "string" ? __BUILD_DATE__ : "" };
   const bundle = runningBundle(import.meta.url);
@@ -105,14 +108,20 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
   const flagLabels = flags.map(key => key.split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" "));
   const readiness = useSubstrateReadiness(flags.length > 0);
   const [confirm, setConfirm] = useState(false);
-  const [chatArmed, setChatArmed] = useState(false);
+  // What HAiGEN remembers from chat, listed before the chat goes (M4). Null: nothing asked.
+  const [chatClearing, setChatClearing] = useState<BrainMemoryRow[] | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
-  const deleteChat = async () => {
+  const askDeleteChat = () => attemptWrite(async () => {
+    setChatClearing((await brain.list()).filter((r) => r.data.source === "manual-chat"));
+  });
+  const deleteChat = async (rows: BrainMemoryRow[], keep: Set<string>) => {
     if (chatBusy) return;
     setChatBusy(true);
-    setChatArmed(false);
+    setChatClearing(null);
     const ok = await attemptWrite(async () => {
       const n = await chat.clearAll();
+      const { failed } = await clearMemory(brain, rows, keep);
+      if (failed) { showToast({ message: `${failed} ${failed === 1 ? "Memory" : "Memories"} Left · Try Again` }); return; }
       showToast({ message: n === 0 ? "No Chat History" : `Deleted ${n} ${n === 1 ? "Message" : "Messages"}` });
     });
     if (!ok) showToast({ error: true, message: "Couldn't Delete · Try Again" });
@@ -173,9 +182,7 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
         <Row icon="build" label="Build" value={typeof __BUILD_ID__ === "string" ? <><span className="fact">{__BUILD_ID__}</span>{" "}<span className="fact date">{__BUILD_DATE__}</span></> : "dev"} />
       </Card>
       <div className="set-gap"><Card>
-        {!chatArmed
-          ? <DangerRow icon="trash" label="Delete Chat History" onClick={() => setChatArmed(true)} disabled={chatBusy} />
-          : <DangerRow icon="trash" label="Tap Again to Confirm" onClick={() => void deleteChat()} />}
+        <DangerRow icon="trash" label="Delete Chat History" onClick={() => void askDeleteChat()} disabled={chatBusy} />
       </Card></div>
       <div className="set-gap"><Card>
         {!confirm
@@ -184,6 +191,9 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
       </Card></div>
       <Foot><span className="slip-warn">This device only · No undo</span></Foot>
       {!embedded && <div className="screen-foot" />}
+      {chatClearing && <ClearMemorySheet title="Delete Chat History" verb="Delete" rows={chatClearing}
+        note={chatClearing.length ? "These were saved from chat, and what is left off goes with it for good" : "Every message goes for good"}
+        onCancel={() => setChatClearing(null)} onConfirm={(keep) => void deleteChat(chatClearing, keep)} />}
     </Wrap>
   );
 }

@@ -130,8 +130,8 @@ export default function AreasTab({ onOpenCategory, onManage, onOpenTask }: {
   const addArea = async (draft: CategoryDraft): Promise<boolean> => {
     const ok = await attemptWrite(async () => {
       const id = await catsSvc.create(draft.name, draft.color, draft.icon);
-      if (id && (draft.kind !== "plain" || draft.season || draft.workHours)) {
-        await catsSvc.update(id, { kind: draft.kind, season: draft.season, workHours: draft.workHours });
+      if (id && (draft.kind !== "plain" || draft.season || draft.workHours || draft.private)) {
+        await catsSvc.update(id, { kind: draft.kind, season: draft.season, workHours: draft.workHours, private: draft.private });
       }
     });
     if (!ok) return false;

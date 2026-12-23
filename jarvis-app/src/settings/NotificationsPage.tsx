@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { useProfile } from "../data/NotesProvider";
+import { useCategories, useProfile, useTasks } from "../data/NotesProvider";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import { readHealthSettings, updateHealthSettings } from "../health/settings";
 import { Capacitor } from "@capacitor/core";
-import { requestNotificationPermission, notificationPermissionState, sendTestReminder, TEST_REMINDER_DELAY_S, type NotifyPermission } from "../shared/notifications";
-import { Head, Card, Switch, Foot, Menu, Row } from "./kit";
+import { armTaskReminders } from "../tasks/armReminders";
+import { DEFAULT_QUIET_FROM, DEFAULT_QUIET_TO } from "../tasks/reminders";
+import { todayISO } from "../tasks/grouping";
+import { DEFAULT_ALLOW, rememberAlertRules, type AlertKind } from "../shared/alertRules";
+import { LineGlyph, type LineIcon } from "../shared/lineIcons";
+import { applyAlertRules, requestNotificationPermission, notificationPermissionState, sendTestReminder, TEST_REMINDER_DELAY_S, type NotifyPermission } from "../shared/notifications";
+import { focusField, Head, Card, Switch, Foot, Menu, Row } from "./kit";
 import { morningTime, setMorningTime } from "../tasks/quickReminder";
 import { fmtTime } from "../schedule/calendar";
 import { showToast } from "../shared/toast";
@@ -45,7 +50,15 @@ export function webNote(status: WebPushStatus | null): string {
   return "";
 }
 
-type Prefs = { overdue: boolean; events: boolean; goals: boolean; checkins: boolean; emailAlerts: boolean; emailPreviews: boolean };
+type Prefs = { overdue: boolean; events: boolean; goals: boolean; checkins: boolean; emailAlerts: boolean; emailPreviews: boolean;
+  lockDetails?: boolean; quietHours?: boolean; quietFrom?: string; quietTo?: string; quietAllow?: AlertKind[] };
+
+// QUIET HOURS AND THE LOCK SCREEN (fine:52, fine:54). Each kind of alert this phone schedules, by name, so what still rings is a list he
+// marks. The kinds and the words are the ones above on this page.
+const RINGS: { kind: AlertKind; label: string; icon: LineIcon }[] = [
+  { kind: "reminder", label: "Reminders", icon: "bell" }, { kind: "event", label: "Events", icon: "calendar" }, { kind: "checkin", label: "Daily Check-Ins", icon: "morning" },
+  { kind: "mail", label: "Email Digest", icon: "mail" }, { kind: "rest", label: "Rest Timer", icon: "timer" }, { kind: "connection", label: "Email Connection", icon: "link" },
+];
 // Email Alerts on and Show Previews OFF by default (L5: phone notifications are private by default).
 const DEFAULT: Prefs = { overdue: true, events: true, goals: true, checkins: true, emailAlerts: true, emailPreviews: false };
 
@@ -66,6 +79,8 @@ export const EMAIL_WRITE_FAILED = "Couldn't Save Email Alerts · Your Last Setti
 
 export default function NotificationsPage({ onBack }: { onBack: () => void }) {
   const svc = useProfile();
+  const tasks = useTasks();
+  const categories = useCategories();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT);
   // THE REST SWITCH HAS ONE HOME (2026-10-05). It used to read and write
   // profile.notify.rest, which nothing but this page read, while the rest buzz
@@ -106,6 +121,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
   // SHELL-F-14 (2026-09-05): the switch flipped, the write failed, nothing
   // said so, and the old setting was back on the next launch. Guarded, and
   // the switch goes back to what is actually stored.
+  const native = Capacitor.isNativePlatform();
   const [emailLine, setEmailLine] = useState<string | null>(null);
   const set = async (patch: Partial<Prefs>) => {
     const prev = prefs;
@@ -115,12 +131,16 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
     const ok = await attemptWrite(() => svc.save({ notify: next }));
     // A write that did not land puts the switch back and, for the email pair, says so on the page (a soft failure).
     if (!ok) { setPrefs(prev); if ("emailAlerts" in patch || "emailPreviews" in patch) setEmailLine(EMAIL_WRITE_FAILED); return; }
+    // The rules reach what is already waiting on the phone, and the reminders are rebuilt whole under them.
+    if ("lockDetails" in patch || Object.keys(patch).some((k) => k.startsWith("quiet"))) {
+      rememberAlertRules(next);
+      if (native) void applyAlertRules().then(() => armTaskReminders({ tasks, profile: svc, categories }, todayISO()));
+    }
     if (Object.values(patch).some((on) => on === true)) await requestNotificationPermission();
     // SHARED-F-02: whatever the ask returned, re-read the OS state so the
     // foot and the locks below tell the truth about the answer just given.
     readPerm();
   };
-  const native = Capacitor.isNativePlatform();
   const denied = perm === "denied";
   // 2026-10-04: the permission was read on open and after each ask here, so a
   // person who went to iOS Settings, allowed notifications and came back to
@@ -225,6 +245,35 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
             on by default. */}
         {native && <Switch icon="timer" label="Rest Timer" meta="A Buzz When the Rest Is Over" on={restNotify} locked={denied} onLocked={sayDenied} onToggle={() => { const next = !restNotify; updateHealthSettings({ restNotify: next }); setRestNotify(next); if (next) void requestNotificationPermission().then(() => readPerm()); }} />}
       </Card>
+      {/* Only the phone app schedules alerts this device can hold or reword; an alert the server sends to a browser is written by the server. */}
+      {native && <>
+        <Head label="On a Locked Screen" />
+        <Card>
+          <Switch icon="lock" label="Show Titles and Names" meta="Off Says Only What Kind It Is" on={prefs.lockDetails === true} onToggle={() => void set({ lockDetails: !prefs.lockDetails })} />
+        </Card>
+        <Head label="Quiet Hours" />
+        <Card>
+          <Switch icon="quiet" label="Quiet Hours" on={prefs.quietHours === true} onToggle={() => void set({ quietHours: !prefs.quietHours })} />
+          {prefs.quietHours && ([["quietFrom", "From", DEFAULT_QUIET_FROM], ["quietTo", "To", DEFAULT_QUIET_TO]] as const).map(([key, label, first]) => (
+            <div key={key} className="row set-row" onClick={focusField}>
+              <LineGlyph name="clock" />
+              <div className="conn-name">{label}</div>
+              <input className="set-field" type="time" aria-label={"Quiet " + label} value={prefs[key] ?? first} onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) void set({ [key]: e.target.value }); }} />
+            </div>
+          ))}
+        </Card>
+        {prefs.quietHours && <>
+          <Head label="Still Rings in Quiet Hours" />
+          <Card>
+            {RINGS.map((r) => {
+              const allow = prefs.quietAllow ?? DEFAULT_ALLOW;
+              const on = allow.includes(r.kind);
+              return <Switch key={r.kind} icon={r.icon} label={r.label} ariaLabel={r.label + " in Quiet Hours"} on={on} onToggle={() => void set({ quietAllow: on ? allow.filter((k) => k !== r.kind) : [...allow, r.kind] })} />;
+            })}
+          </Card>
+          <Foot>An alert that quiet hours hold does not ring later, and it is still inside HAiGEN</Foot>
+        </>}
+      </>}
       {/* EMAIL (2026-10-12, Email v1 spec 10, L5): the server reads both switches at dispatch. Off by default for previews. */}
       <Head label="Email" />
       <Card>

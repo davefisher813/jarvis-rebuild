@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import type { BrainMemoryRow } from "../ai/brainMemory";
+import ClearMemorySheet, { clearMemory } from "./ClearMemorySheet";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import { useBrainMemory, usePeople } from "../data/NotesProvider";
 import { attemptWrite } from "../shared/guard";
@@ -16,16 +18,13 @@ import { Head, Card, Row, Foot } from "./kit";
 export default function BrainSettingsPage({ onBack }: { onBack: () => void }) {
   const brainSvc = useBrainMemory();
   const peopleSvc = usePeople();
-  const [armed, setArmed] = useState(false);
+  // What the erase would take, once he asks for it (M4). Null: nothing asked.
+  const [clearing, setClearing] = useState<BrainMemoryRow[] | null>(null);
   const [busy, setBusy] = useState(false);
-  // The armed step relaxes by itself after four seconds, like every other two-tap in Settings, so a half-finished erase
-  // never waits for a stray tap. Arming also clears a stale receipt ("Brain Exported") off the screen, so the confirm is
-  // the only thing talking.
-  useEffect(() => {
-    if (!armed) return;
-    const id = setTimeout(() => setArmed(false), 4000);
-    return () => clearTimeout(id);
-  }, [armed]);
+  const ask = async () => {
+    hideToast();
+    if (!(await attemptWrite(async () => { setClearing(await brainSvc.list()); }))) setClearing(null);
+  };
 
   const doExport = async () => {
     if (busy) return;
@@ -50,12 +49,12 @@ export default function BrainSettingsPage({ onBack }: { onBack: () => void }) {
   // job instead of starting over. Only contacts that carry triage fields are
   // written, and their triage state is cleared rather than set, so a person
   // added by hand reads as sorted again and an import as unsorted.
-  const doErase = async () => {
+  const doErase = async (rows: BrainMemoryRow[], keep: Set<string>) => {
     if (busy) return;
     setBusy(true);
     let left = 0;
     const ok = await attemptWrite(async () => {
-      const brain = await brainSvc.removeAll();
+      const brain = await clearMemory(brainSvc, rows, keep);
       left += brain.failed;
       const all = await peopleSvc.list();
       for (const p of all) {
@@ -75,10 +74,10 @@ export default function BrainSettingsPage({ onBack }: { onBack: () => void }) {
       writeTriageCursor(null);
     });
     setBusy(false);
-    setArmed(false);
+    setClearing(null);
     if (!ok) return;
     if (left > 0) { showToast({ message: `Erase Stopped Short · ${left} Left · Erase Again to Finish` }); return; }
-    showToast({ message: "Brain Erased" });
+    showToast({ message: keep.size ? `Brain Erased · ${keep.size} Kept` : "Brain Erased" });
   };
 
   return (
@@ -92,15 +91,16 @@ export default function BrainSettingsPage({ onBack }: { onBack: () => void }) {
       </Card>
 
       {/* THE ACTION IS THE HEAD'S (Dave 2026-10-05, locked: an action never sits alone in a box). The card that held only Erase
-          Brain Data is gone; the head carries the one capsule in the system red, the tap-again confirm after it is solid red with a
-          Cancel beside it, and the notes below say exactly what goes and what stays. */}
+          Brain Data is gone; the head carries the one capsule in the system red. It opens the list of what goes, each line his to keep (M4,
+          22 December), and that sheet's own bar is the confirm. */}
       <Head label="Danger Zone"
-        actions={armed
-          ? [{ label: "Cancel", onClick: () => setArmed(false), disabled: busy }, { label: "Erase Now", tone: "armed", onClick: () => void doErase(), disabled: busy }]
-          : [{ label: "Erase Brain Data", tone: "danger", onClick: () => { hideToast(); setArmed(true); }, disabled: busy }]} />
+        actions={[{ label: "Erase Brain Data", tone: "danger", onClick: () => void ask(), disabled: busy }]} />
       {/* Two plain notes, sentence case (field notes), no dot typed between them. */}
       <Foot>Decisions, principles, values, writing samples and facts are deleted</Foot>
       <Foot>Contacts stay, but their roles go back to Unsorted</Foot>
+      {clearing && <ClearMemorySheet title="Erase Brain Data" verb="Erase" rows={clearing}
+        note={clearing.length ? "Everything left off is erased for good" : "Nothing is filed, so only contact roles are reset"}
+        onCancel={() => setClearing(null)} onConfirm={(keep) => void doErase(clearing, keep)} />}
     </div>
   );
 }

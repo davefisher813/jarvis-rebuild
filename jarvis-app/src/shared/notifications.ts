@@ -17,6 +17,7 @@ import { addDays } from "../schedule/calendar";
 import type { ReminderInfo } from "../notes/types";
 import { runsOn, effectiveTime, isDone, followUpOf, fireAt, scheduleKindOf, inQuietHours } from "../tasks/reminders";
 import { MAIL_DIGEST_BASE } from "../messages/mailDigest";
+import { alertRules, underRules, type AlertKind } from "./alertRules";
 
 export interface CheckinNotification {
   id: number;
@@ -261,8 +262,10 @@ export async function scheduleRestOver(at: number, body: string, nowMs: number =
       if (at <= nowMs) return;
       const perm = await LocalNotifications.checkPermissions();
       if (perm.display !== "granted") return;
+      const due = underRules("rest", [{ title: "Rest Over", body, at: new Date(at) }]);
+      if (due.length === 0) return;
       await LocalNotifications.schedule({
-        notifications: [{ id: REST_OVER_ID, title: "Rest Over", body, schedule: { at: new Date(at), allowWhileIdle: true } }],
+        notifications: due.map((d) => ({ id: REST_OVER_ID, title: d.title, body: d.body, schedule: { at: d.at, allowWhileIdle: true } })),
       });
     } catch {
       /* notifications are a bonus, never a crash */
@@ -320,11 +323,12 @@ export async function postConnectionIncident(n: ConnectionNotice, nowMs: number 
     try {
       const perm = await LocalNotifications.checkPermissions();
       if (perm.display !== "granted") return;
-      const { title, body } = connectionNoticeText(n);
+      const due = underRules("connection", [{ ...connectionNoticeText(n), at: new Date(nowMs + 1000) }]);
       // Cancel first, so the replacement is one banner and not two. A fire time a second out, because a time in the past is dropped.
       await LocalNotifications.cancel({ notifications: [{ id: CONNECTION_ID }] });
+      if (due.length === 0) return;
       await LocalNotifications.schedule({
-        notifications: [{ id: CONNECTION_ID, title, body, schedule: { at: new Date(nowMs + 1000), allowWhileIdle: true }, extra: { incidents: n.incidentIds.join(",") } }],
+        notifications: due.map((d) => ({ id: CONNECTION_ID, title: d.title, body: d.body, schedule: { at: d.at, allowWhileIdle: true }, extra: { incidents: n.incidentIds.join(",") } })),
       });
     } catch {
       /* notifications are a bonus, never a crash */
@@ -432,7 +436,7 @@ export async function ensureCheckinNotifications(routine: RoutineData, briefTime
       const perm = await LocalNotifications.checkPermissions();
       if (perm.display !== "granted") return;
       await LocalNotifications.cancel({ notifications: [{ id: MORNING_ID }, { id: EVENING_ID }] });
-      const specs = buildCheckinNotifications(routine, briefTime);
+      const specs = underRules("checkin", buildCheckinNotifications(routine, briefTime));
       if (specs.length === 0) return;
       await LocalNotifications.schedule({
         notifications: specs.map((s) => ({
@@ -482,9 +486,10 @@ export async function ensureMailDigests(specs: { id: number; title: string; body
       if (perm.display !== "granted") return;
       const ids = Array.from({ length: MAIL_DIGEST_BUDGET }, (_, i) => ({ id: MAIL_DIGEST_BASE + i }));
       await LocalNotifications.cancel({ notifications: ids });
-      if (specs.length === 0) return;
+      const due = underRules("mail", specs.slice(0, MAIL_DIGEST_BUDGET));
+      if (due.length === 0) return;
       await LocalNotifications.schedule({
-        notifications: specs.slice(0, MAIL_DIGEST_BUDGET).map((s) => ({
+        notifications: due.map((s) => ({
           id: s.id,
           title: s.title,
           body: s.body,
@@ -531,7 +536,9 @@ export const EVENT_REMINDER_BASE = 9100;
 // optional because the builder is pure and its tests construct inputs by
 // hand; a rung without one still routes to the tab, exactly as before.
 export interface ReminderInput { id?: string; date: string; start: string; end?: string; title: string; location?: string; firstMove?: string; leaveMin?: number }
-export interface EventReminder { id: number; title: string; body: string; at: Date; eventId?: string }
+export interface EventReminder { id: number; title: string; body: string; at: Date; eventId?: string
+  /** The body with no place and no first move in it: what a locked screen may show (fine:52). */
+  plain?: string }
 
 // Pure: which reminders exist for these events, from this moment. Only
 // future fire-times survive (a reminder for something already started is
@@ -574,6 +581,7 @@ export function buildEventReminders(
           id: 0,
           title: e.title.trim(),
           body: e.location ? `Leave Now for ${e.location}` : "Leave Now",
+          plain: "Leave Now",
           at,
           lead: leaveLead,
           leave: true,
@@ -597,6 +605,7 @@ export function buildEventReminders(
         id: 0, // assigned after sorting
         title: e.title.trim(),
         body: ladderBody(lead as Rung, e.location, e.firstMove),
+        plain: ladderBody(lead as Rung),
         at,
         lead,
         eventId: e.id,
@@ -618,7 +627,7 @@ export function buildEventReminders(
     if (kept.length <= EVENT_REMINDER_CAP) break;
     kept = kept.filter((r) => r.leave || r.lead !== rung);
   }
-  return kept.slice(0, EVENT_REMINDER_CAP).map((r, i) => ({ id: EVENT_REMINDER_BASE + i, title: r.title, body: r.body, at: r.at, eventId: r.eventId }));
+  return kept.slice(0, EVENT_REMINDER_CAP).map((r, i) => ({ id: EVENT_REMINDER_BASE + i, title: r.title, body: r.body, plain: r.plain, at: r.at, eventId: r.eventId }));
 }
 
 export async function ensureEventReminders(events: ReminderInput[], nowMs: number = Date.now()): Promise<void> {
@@ -634,7 +643,7 @@ export async function ensureEventReminders(events: ReminderInput[], nowMs: numbe
         // earlier build scheduled (see EVENT_REMINDER_SPAN).
         notifications: Array.from({ length: EVENT_REMINDER_SPAN }, (_, i) => ({ id: EVENT_REMINDER_BASE + i })),
       });
-      const specs = buildEventReminders(events, nowMs);
+      const specs = underRules("event", buildEventReminders(events, nowMs));
       if (specs.length === 0) return;
       // UP-PLAT-01: awaited, so the category exists before the first banner
       // that names it does. A failed registration costs the buttons, never
@@ -786,7 +795,7 @@ export async function ensureTaskReminders(
       await LocalNotifications.cancel({
         notifications: Array.from({ length: TASK_REMINDER_SPAN }, (_, i) => ({ id: TASK_REMINDER_BASE + i })),
       });
-      const specs = buildTaskReminderNotifications(reminders, today, nowMs, REMINDER_DAYS_AHEAD, opts);
+      const specs = underRules("reminder", buildTaskReminderNotifications(reminders, today, nowMs, REMINDER_DAYS_AHEAD, opts));
       if (specs.length === 0) return;
       await registerNotificationActions();
       await LocalNotifications.schedule({
@@ -803,6 +812,32 @@ export async function ensureTaskReminders(
       /* notifications are a bonus, never a crash */
     }
   });
+}
+
+// A CHANGE OF RULES REACHES WHAT IS ALREADY WAITING (fine:52, fine:54). Each scheduler above writes its own block under the rules in force
+// then; the ones that only run on their own screens would leave an old title, or an alert inside the new quiet hours, sitting on the phone
+// until that screen opened again. This goes over everything pending once: what quiet hours now hold is cancelled, and words that name
+// something are swapped for the plain ones. Turning details back on is the schedulers' job: the plain copy has no title to give back.
+function alertKindOf(id: number): AlertKind | null {
+  if (id === REST_OVER_ID) return "rest";
+  if (id >= MAIL_DIGEST_BASE && id < MAIL_DIGEST_BASE + MAIL_DIGEST_BUDGET) return "mail";
+  const k = kindOfNotification(id);
+  return k === "morning" || k === "evening" ? "checkin" : k;
+}
+export async function applyAlertRules(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    const rules = alertRules();
+    const { notifications } = await LocalNotifications.getPending();
+    for (const p of notifications) {
+      const kind = p.id === TEST_REMINDER_ID ? null : alertKindOf(p.id);
+      if (!kind) continue;
+      const at = p.schedule?.at ? new Date(p.schedule.at) : undefined;
+      const [now] = underRules(kind, [{ title: p.title, body: p.body, at, hour: p.schedule?.on?.hour, minute: p.schedule?.on?.minute }], rules);
+      if (!now) await LocalNotifications.cancel({ notifications: [{ id: p.id }] });
+      else if (now.title !== p.title) await LocalNotifications.schedule({ notifications: [{ ...p, title: now.title, body: now.body, schedule: { ...p.schedule, ...(at ? { at } : {}) } }] });
+    }
+  } catch { /* notifications are a bonus, never a crash */ }
 }
 
 // ---- Tap routing (S1-04, 2026-09-04) ----

@@ -11,7 +11,7 @@ import { todayISO, fmtTime, addDays } from "../schedule/calendar";
 import { haptics } from "../shared/haptics";
 import { DEFAULT_CATEGORIES, type CategorySeed, type TemplateKey } from "../categories/defaults";
 import { COLOR_SLOTS } from "../categories/types";
-import { STEPS } from "./steps";
+import { STEPS, FIRST_RUN } from "./steps";
 import { seedQuestions, factsFrom } from "./seeds";
 import { dismissSplash } from "../shared/splash";
 import { attemptWrite } from "../shared/guard";
@@ -70,7 +70,10 @@ function slotForPriority(text: string, workStartMin: number, workEndMin: number,
   return { start, dayWord };
 }
 
-export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
+// Three ways in. A first run asks a name and one question. `full` is Redo Setup, every step. `only` is one step opened by name from
+// Settings: it writes that answer and nothing else about the account.
+export default function OnboardingFlow({ onFinish, full = false, only, onCancel }: { onFinish: () => void; full?: boolean; only?: string; onCancel?: () => void }) {
+  const steps = full ? STEPS : STEPS.filter((s) => (only ? s.id === only : FIRST_RUN.includes(s.id)));
   const profile = useProfile();
   const categories = useCategories();
   const peopleSvc = usePeople();
@@ -199,15 +202,17 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   // re-count: a funnel measures how far people got, not how many taps.
   const counted = useRef<Set<number>>(new Set());
   useEffect(() => {
-    if (counted.current.has(idx)) return;
-    counted.current.add(idx);
-    emit({ type: "onboarding.step", props: { n: idx } });
+    // Counted by its place in the whole script, so a step keeps its number whichever way it was reached. One opened from Settings is no intake.
+    const n = steps[idx] && !only ? STEPS.indexOf(steps[idx]!) : -1;
+    if (n < 0 || counted.current.has(n)) return;
+    counted.current.add(n);
+    emit({ type: "onboarding.step", props: { n } });
   }, [idx]);
 
   const authName = useOptionalSession()?.user?.user_metadata?.["name"];
   useEffect(() => {
-    if (typeof authName === "string" && authName.trim()) setName((cur) => cur || authName.trim());
-  }, [authName]);
+    if (typeof authName === "string" && authName.trim()) { setName((cur) => cur || authName.trim()); if (!full && !only) setTextDraft((cur) => cur || authName.trim()); }
+  }, [authName, full, only]);
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -246,9 +251,6 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [idx]);
 
-  const step = STEPS[idx];
-  if (!step) return null;
-
   // B6-1 (2026-09-04): "A failed profile write locks a new user out
   // permanently." setSaving(true) above had no matching false on the way
   // out, and onFinish() only ran after every await succeeded, so a single
@@ -265,7 +267,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     // it was, and it is emitted before the save because a save that fails is
     // still a person who reached the last step, which is the thing the number
     // is about.
-    emit({ type: "onboarding.finished", props: { n: idx, flag: complete } });
+    if (!only) emit({ type: "onboarding.finished", props: { n: steps[idx] ? STEPS.indexOf(steps[idx]!) : STEPS.length - 1, flag: complete } });
     try {
       const ok = await attemptWrite(async () => {
         // (people and priority are deliberately NOT persisted on the profile:
@@ -278,20 +280,22 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
         // onboarded is the last word written, and only once they are in.
         if (complete) {
           const existing = await categories.list();
-          if (existing.length === 0) {
+          if (!only && existing.length === 0) {
             for (const s of seeds) await categories.create(s.name, s.color, s.icon);
           }
           // Plain contacts, no register: onboarding asked who matters, not how
           // the user writes to them, and a guessed register is worse than none.
-          if (people.length > 0 && (await peopleSvc.list()).length === 0) {
-            for (const name of people) await peopleSvc.create({ name, group: "contacts" });
+          const known = people.length > 0 ? await peopleSvc.list() : [];
+          if (people.length > 0 && (only || known.length === 0)) {
+            const have = new Set(known.map((k) => k.data.name.trim().toLowerCase()));
+            for (const name of people) if (!have.has(name.toLowerCase())) await peopleSvc.create({ name, group: "contacts" });
           }
           // Seed a smarter wake time from the morning-brief choice, and work hours
           // from the one-tap workstyle answer. Only when routine isn't already set.
-          if ((briefTime || WORK_PRESET[workStyle]) && !(await routine.isConfigured())) {
+          if ((briefTime || WORK_PRESET[workStyle]) && (only || !(await routine.isConfigured()))) {
             const work = WORK_PRESET[workStyle];
             await routine.save({
-              ...(briefTime ? { wakeMin: wakeFromBrief(briefTime) } : {}),
+              ...(briefTime && !(only && await routine.isConfigured()) ? { wakeMin: wakeFromBrief(briefTime) } : {}),
               ...(work ?? {}),
             });
           }
@@ -324,6 +328,14 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
             }
           }
         }
+        if (only) {
+          await profile.save({
+            ...(only === "time" && briefTime ? { briefTime } : {}),
+            ...(only === "aichoice" && aiChoice ? { ai: { ...prof?.ai, level: aiChoice === "everything" ? "everything" as const : "draft" as const } } : {}),
+            ...(only === "connect" && gmail ? { gmail, calendar } : {}),
+          });
+          return;
+        }
         await profile.save({
           name: name.trim(),
           template,
@@ -344,6 +356,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
           gmail,
           calendar,
           onboarded: true,
+          ...(full ? { redoSetup: false } : {}),
           // SHELL-F-15 (2026-09-05): the areas step has been through. Whether
           // it left six areas or none, the account has answered the question,
           // so first launch must not answer it again. Only on a completed
@@ -352,10 +365,18 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
         });
       });
       if (ok) onFinish();
+      // Nothing was saved, so the last question comes back to be answered again.
+      else setIdx((i) => Math.min(i, steps.length - 1));
     } finally {
       setSaving(false);
     }
   };
+  // Past the last question with no page of its own to stand on: the answers are saved and it is over. (Redo Setup ends on its own last page.)
+  useEffect(() => {
+    if (idx >= steps.length) void finish(true);
+  }, [idx]);
+  const step = steps[idx];
+  if (!step) return null;
 
   // SHELL-F-20 (2026-09-05): the conversational engine only walked forward,
   // so a mis-tap on the template cards (Business instead of Student) set the
@@ -365,7 +386,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   // is re-answerable now, and a text answer comes back editable rather than
   // blank, which fixes a mistyped name the same way.
   const goBack = () => {
-    const prev = STEPS[idx - 1];
+    const prev = steps[idx - 1];
     if (!prev) return;
     if (prev.kind === "text") setTextDraft(prev.key === "name" ? name : priority);
     setIdx(idx - 1);
@@ -393,7 +414,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
 
   // answer summary shown as the user's bubble once a step is passed
   const answerOf = (stepIdx: number): string => {
-    const s = STEPS[stepIdx];
+    const s = steps[stepIdx];
     if (!s) return "";
     switch (s.id) {
       case "name": return name;
@@ -471,8 +492,8 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   const transcript = (
     <div className="convo" ref={convoRef}>
       <div className="convo-sender">HAiGEN</div>
-      {STEPS.slice(1, idx).map((s) => (
-        <Turn key={s.id} prompt={promptOf(s)} answer={answerOf(STEPS.indexOf(s))} />
+      {steps.slice(0, idx).filter((s) => s.kind !== "intro").map((s) => (
+        <Turn key={s.id} prompt={promptOf(s)} answer={answerOf(steps.indexOf(s))} />
       ))}
       <div className="bubble bubble-ai">{promptOf(step)}</div>
     </div>
@@ -507,6 +528,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
         {optional && (
           <div className="ob-skip" role="button" tabIndex={0} onClick={() => { setTextDraft(""); setIdx(idx + 1); }}>Skip for now</div>
         )}
+        {idx === 0 && !optional && <div className="ob-skip" role="button" tabIndex={0} onClick={() => finish(false)}>Skip for now</div>}
       </div>
     );
   } else if (step.kind === "choice" && step.key === "template") {
@@ -713,9 +735,9 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     <div className="ob-screen ruled">
       {/* SHELL-F-20: the app's own back affordance (.nav-back carries the iOS
           chevron), in the header slot the onboarding stylesheet already has. */}
-      {idx > 0 && (
+      {(idx > 0 || onCancel) && (
         <div className="ob-top">
-          <BackPill label="Previous" onClick={goBack} />
+          {idx > 0 ? <BackPill label="Previous" onClick={goBack} /> : <BackPill label="Setup Questions" onClick={onCancel!} />}
         </div>
       )}
       {transcript}

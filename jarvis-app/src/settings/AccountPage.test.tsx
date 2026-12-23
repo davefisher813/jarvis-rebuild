@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useProfile } from "../data/NotesProvider";
 import { AuthProvider } from "../auth/AuthProvider";
@@ -103,13 +103,19 @@ describe("AccountPage Sign Out (S3-Q18: armed two-tap, same as Redo Setup)", () 
   });
 });
 
-describe("AccountPage Delete Account (S3-Q18)", () => {
-  it("renders when there is a real account, and warns of permanence once armed", () => {
+// fine:59 "Export offer then explicit confirmation" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins): the
+// row opens a sheet with the exports in it, and the armed two-tap lives at its foot.
+describe("AccountPage Delete Account (S3-Q18, fine:59)", () => {
+  const open = () => { fireEvent.click(screen.getByText("Delete Account")); return within(document.querySelector<HTMLElement>(".form-sheet")!); };
+  it("offers a copy and says what goes before anything can be deleted", () => {
     renderPage();
-    expect(screen.getByText("Delete Account")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Delete Account"));
-    expect(screen.getByText("Tap Again to Delete Account")).toBeInTheDocument();
-    expect(screen.getByText(/Permanent/)).toBeInTheDocument();
+    const sheet = open();
+    expect(sheet.getByText("Export All Data")).toBeInTheDocument();
+    expect(sheet.getByText("Export as PDF")).toBeInTheDocument();
+    expect(sheet.getByText("Every Record")).toBeInTheDocument();
+    expect(sheet.getByText(/Permanent/)).toBeInTheDocument();
+    fireEvent.click(sheet.getAllByText("Delete Account").at(-1)!);
+    expect(sheet.getByText("Tap Again to Delete Account")).toBeInTheDocument();
   });
 
   // No Supabase env is set in tests, so the real AuthProvider's deleteAccount
@@ -118,20 +124,21 @@ describe("AccountPage Delete Account (S3-Q18)", () => {
   // silent success and never a hang.
   it("a real failure surfaces as a real message, never a silent success", async () => {
     renderPage();
-    fireEvent.click(screen.getByText("Delete Account"));
-    fireEvent.click(screen.getByText("Tap Again to Delete Account"));
+    const sheet = open();
+    fireEvent.click(sheet.getAllByText("Delete Account").at(-1)!);
+    fireEvent.click(sheet.getByText("Tap Again to Delete Account"));
     await waitFor(() => expect(screen.getByText(/Auth backend not configured/)).toBeInTheDocument());
-    // Back to the unarmed label, not stuck on "Deleting...".
+    // Back to the row's own label, not stuck on "Deleting...".
     expect(screen.getByText("Delete Account")).toBeInTheDocument();
   });
 
   it("disarms after a few seconds without a second tap", () => {
     vi.useFakeTimers();
     renderPage();
-    fireEvent.click(screen.getByText("Delete Account"));
+    const sheet = open();
+    fireEvent.click(sheet.getAllByText("Delete Account").at(-1)!);
     act(() => { vi.advanceTimersByTime(4100); });
-    expect(screen.getByText("Delete Account")).toBeInTheDocument();
-    expect(screen.queryByText("Tap Again to Delete Account")).not.toBeInTheDocument();
+    expect(sheet.queryByText("Tap Again to Delete Account")).not.toBeInTheDocument();
   });
 });
 

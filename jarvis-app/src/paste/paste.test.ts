@@ -383,7 +383,7 @@ describe("a correction taught on one capture applies to the next", () => {
       const [s] = await smartPasteSave(text, deps);
       const trigger = aliasTrigger(s!.raw!);
       expect(trigger).toBe("Elite Squad");
-      await rules.recordCorrection("alias", "capture.category", trigger!, "cat-family", `"${s!.title}" moved to Family`);
+      await rules.recordCorrection("alias", "capture.category", trigger!, "cat-family", `"${s!.title}" moved to Family`, Date.now() + (text.includes("film") ? 3_600_000 : 0)); // an hour apart: two conversations (M1)
     }
 
     // Two identical corrections is a rule.

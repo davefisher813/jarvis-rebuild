@@ -1,3 +1,4 @@
+import { withoutTrash } from "../data/trash";
 import type { Store, ItemData } from "@core";
 import { ALL_ENTITY_TYPES } from "./entityRegistry";
 import { remapReferences } from "./references";
@@ -196,9 +197,11 @@ export class BackupService {
         n++;
       }
     } catch (err) {
-      for (const id of created.reverse()) {
-        try { await this.store.delete(this.ownerId, id); } catch { /* keep rolling back */ }
-      }
+      await withoutTrash(async () => {
+        for (const id of created.reverse()) {
+          try { await this.store.delete(this.ownerId, id); } catch { /* keep rolling back */ }
+        }
+      });
       throw new Error("Import Failed · Rolled Back · Nothing Changed");
     }
     return { imported: n, unsupportedTypes };

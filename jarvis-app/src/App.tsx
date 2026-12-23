@@ -37,6 +37,7 @@ const ConnectAssistant = lazyWithRecovery(() => import("./connect/ConnectAssista
 export function AppGate({ seedDemo = false }: { seedDemo?: boolean }) {
   const profile = useProfile();
   const [state, setState] = useState<"loading" | "onboarding" | "app" | "failed">("loading");
+  const [redo, setRedo] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // 2026-09-11: every Supabase token refresh (hourly, and on resume) rebuilds
   // the services, so `profile` changes under a signed-in user. Dropping back
@@ -54,7 +55,13 @@ export function AppGate({ seedDemo = false }: { seedDemo?: boolean }) {
       (ok) => {
         if (!on) return;
         answered.current = true;
-        setState(ok ? "app" : "onboarding");
+        if (ok) { setState("app"); return; }
+        // Redo Setup walks every step; a first run asks two (M094).
+        void Promise.resolve().then(() => profile.get()).catch(() => null).then((p) => {
+          if (!on) return;
+          setRedo(p?.redoSetup === true);
+          setState("onboarding");
+        });
       },
       (e: unknown) => {
         if (!on) return;
@@ -85,7 +92,7 @@ export function AppGate({ seedDemo = false }: { seedDemo?: boolean }) {
               the user had not reached yet. Accounts connected here persist
               and the shell's provider picks them up. */}
           <GoogleSessionProvider>
-            <OnboardingFlow onFinish={() => setState("app")} />
+            <OnboardingFlow full={redo} onFinish={() => setState("app")} />
           </GoogleSessionProvider>
         </Suspense>
       </div>

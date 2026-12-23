@@ -576,3 +576,16 @@ describe("What JARVIS Knows: leaving the form, and what a readiness row opens", 
     expect(screen.queryByRole("dialog", { name: "When You Train" })).not.toBeInTheDocument();
   });
 });
+
+describe("a receipt opens the record it stands on (fine:92, \"Link every claim to dated records\")", () => {
+  it("goes to the task when the log named one, and stays plain when it did not", async () => {
+    svc.list.mockResolvedValue([strand({ evidence: [{ day: "2026-08-19", a: 9, open: { kind: "task", id: "t9" } }, { day: "2026-08-18", a: 9 }] })]);
+    const onOpenEntity = vi.fn();
+    const { container } = render(<StrandsPage onBack={() => {}} onOpenEntity={onOpenEntity} />);
+    fireEvent.click(await screen.findByText("Gets Things Done Mid Morning"));
+    const receipts = container.ownerDocument.querySelectorAll(".strand-receipt");
+    expect([...receipts].map((r) => r.getAttribute("role"))).toEqual(["button", null]);
+    fireEvent.click(receipts[0]!);
+    expect(onOpenEntity).toHaveBeenCalledWith("task", "t9");
+  });
+});
