@@ -26,15 +26,15 @@ export function refuseBar({ sheets, html, code }) {
   const all = sheets.map((s) => ({ name: s.name, css: plain(s.css) }));
   for (const { name, css } of all) {
     for (const m of css.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
-      const at = css.slice(0, m.index + m[1].length - m[1].trimStart().length).split("\n").length;
+      const line = () => css.slice(0, m.index + m[1].length - m[1].trimStart().length).split("\n").length;
       for (const sel of split(m[1])) {
         const t = target(sel), last = t.split(/\s*>\s*|\s+/).pop() ?? "";
         const bar = PART.test(t), ground = GROUND.test(last) && !/::?(before|after)/.test(last);
         if (/:active/.test(t) || (!bar && !ground)) continue; // a press dims for as long as the finger is down
-        for (const [re, what] of HARM) if (re.test(m[2])) say(name, at, `${what} on the top bar: ${sel}`);
+        for (const [re, what] of HARM) if (re.test(m[2])) say(name, line(), `${what} on the top bar: ${sel}`);
         if (/\.shell-bar(?![\w-])[^ >]*$/.test(t) && !/::/.test(t)) {
           const bg = /(^|;)\s*background(-color)?\s*:\s*([^;]+)/.exec(m[2])?.[3].trim();
-          if (bg && !/^var\(--(bg|hg-canvas)\)$/.test(bg)) say(name, at, `a top bar that is not the solid page colour: ${bg}`);
+          if (bg && !/^var\(--(bg|hg-canvas)\)$/.test(bg)) say(name, line(), `a top bar that is not the solid page colour: ${bg}`);
         }
       }
     }
