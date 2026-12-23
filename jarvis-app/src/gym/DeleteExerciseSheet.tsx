@@ -62,18 +62,16 @@ export default function DeleteExerciseSheet({ plan, stage, note, onDelete, onArc
         {stays && <div className="pad-x"><div className="input-hint">{stays}</div></div>}
 
         <div className="pad-x sheet-actions">
-          <button
-            type="button"
-            className="btn btn-block btn-secondary destructive"
-            disabled={pending}
-            onClick={onDelete}
-          >
-            {pending ? "Deleting" : history ? "Delete Exercise and Its History" : "Delete Exercise"}
-          </button>
           {history && (
             <button type="button" className="btn btn-block btn-secondary" disabled={pending} onClick={onArchive}>Archive Instead</button>
           )}
-          <button type="button" className="btn btn-tertiary btn-block" disabled={pending} onClick={onCancel}>Cancel</button>
+          {/* M029, "Actions side by side" (Dave, 18 December 2026). */}
+          <div className="ask-pair">
+            <button type="button" className="btn btn-secondary" disabled={pending} onClick={onCancel}>Cancel</button>
+            <button type="button" className="btn btn-secondary destructive" disabled={pending} onClick={onDelete}>
+              {pending ? "Deleting" : history ? "Delete Exercise and Its History" : "Delete Exercise"}
+            </button>
+          </div>
         </div>
       </div>
     </div>,

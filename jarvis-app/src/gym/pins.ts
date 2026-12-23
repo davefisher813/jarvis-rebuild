@@ -1,10 +1,10 @@
-import type { ProgramDay } from "./types";
+import type { Program, ProgramDay, Workout } from "./types";
 
 // PINS, D4 (Training Catalog V2, approved 2026-08-31). "Users should be able
 // to set which days they are doing which lifts in the schedule." A pin is a
 // weekday the athlete chose, Mon=0..Sun=6 -- the same Mon-first week the
 // gym's own dots speak (summary.ts). Pins change what Up Next OFFERS; they
-// never start anything, never nag about a missed day, and an unpinned
+// never start anything, never nag about a missed day (Health states one in plain secondary text, M090), and an unpinned
 // program keeps the rotation it always had.
 
 export const WEEKDAY_ABBR = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -51,4 +51,22 @@ export function nextPinnedDay(days: ProgramDay[], dow: number): { day: ProgramDa
     }
   }
   return best;
+}
+
+/**
+ * M090, "Missed, plain secondary text" (Dave, 18 December 2026): the pinned
+ * days of a one-week program, among `dates`, that passed with no workout at
+ * all. Nothing is called missed before the program's own first workout: the
+ * app does not know when he made the plan, so it claims nothing about the
+ * days before he used it. Today is never missed.
+ */
+export function missedDays(program: Program | null, workouts: Workout[], dates: string[], today: string): { date: string; day: ProgramDay }[] {
+  if (!program || program.data.weeks.length !== 1) return [];
+  const first = workouts.filter((w) => w.data.programId === program.id).map((w) => w.data.date).sort()[0];
+  if (!first) return [];
+  const trained = new Set(workouts.map((w) => w.data.date));
+  return dates.filter((d) => d > first && d < today && !trained.has(d)).flatMap((d) => {
+    const day = pinnedTo(program.data.weeks[0]!.days, todayDow(new Date(d + "T12:00:00")));
+    return day ? [{ date: d, day }] : [];
+  });
 }

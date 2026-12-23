@@ -64,6 +64,12 @@ describe("DeleteExerciseSheet: an exercise with logged history", () => {
     expect(screen.queryByRole("button", { name: "Delete Exercise" })).toBeNull();
   });
 
+  // M029, "Actions side by side" (Dave, 18 December 2026).
+  it("the two answers stand side by side, Cancel then the delete", () => {
+    const { baseElement } = render(<DeleteExerciseSheet {...noop} plan={history} stage="asking" />);
+    expect([...baseElement.querySelectorAll(".ask-pair > button")].map((b) => b.textContent)).toEqual(["Cancel", "Delete Exercise and Its History"]);
+  });
+
   it("each button does its own thing and only that", () => {
     const onDelete = vi.fn(), onArchive = vi.fn(), onCancel = vi.fn();
     render(<DeleteExerciseSheet plan={history} stage="asking" onDelete={onDelete} onArchive={onArchive} onCancel={onCancel} />);

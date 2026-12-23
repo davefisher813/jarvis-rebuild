@@ -281,34 +281,35 @@ describe("LiftDetailScreen says the hub's gain, not the estimate's change", () =
 // series keeps every point, and every dot around it, inside the plot with
 // room to spare; the baseline sits under the lowest dot; and a gold point
 // says it is a PR when it is tapped.
-describe("LiftDetailScreen: the trend line stays inside its plot area", () => {
+// AMENDED (Dave, 22 December 2026: "where a pick and the current app disagree, the pick wins."
+// M033, "Vertical bars"): the trend is bars from zero, not a line.
+describe("LiftDetailScreen: the trend bars stay inside their plot area", () => {
   const ws: Workout[] = [
     { id: "a", data: { programId: "p", dayId: "d", dayName: "Push", date: "2026-08-24", startedAt: 0, endedAt: 1, exercises: [{ exerciseId: "x", name: "Bench Iso", kind: "weight_reps", unit: "lb", sets: [{ id: "s1", w: 185, r: 8 }] }] } },
     { id: "b", data: { programId: "p", dayId: "d", dayName: "Push", date: "2026-09-07", startedAt: 0, endedAt: 1, exercises: [{ exerciseId: "x", name: "Bench Iso", kind: "weight_reps", unit: "lb", sets: [{ id: "s2", w: 165, r: 6 }] }] } },
     { id: "c", data: { programId: "p", dayId: "d", dayName: "Push", date: "2026-09-21", startedAt: 0, endedAt: 1, exercises: [{ exerciseId: "x", name: "Bench Iso", kind: "weight_reps", unit: "lb", sets: [{ id: "s3", w: 145, r: 5 }] }] } },
     { id: "d", data: { programId: "p", dayId: "d", dayName: "Push", date: "2026-10-15", startedAt: 0, endedAt: 1, exercises: [{ exerciseId: "x", name: "Bench Iso", kind: "weight_reps", unit: "lb", sets: [{ id: "s4", w: 135, r: 3 }] }] } },
   ];
-  it("a falling line never reaches the plot's edge, the baseline sits under its lowest dot, and the tapped PR says PR", () => {
+  it("every bar stands on the baseline inside the plot, its height is its number, and the tapped PR says PR", () => {
     const { container } = render(<LiftDetailScreen {...base} name="Bench Iso" workouts={ws} />);
     const chart = container.querySelector(".lift-progress .lift-chart")!;
     expect(chart.getAttribute("viewBox")).toBe("0 0 300 100");
-    const d = chart.querySelector("path")!.getAttribute("d")!;
-    const ys = [...d.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Number(m[1]));
-    expect(ys.length).toBe(4);
-    const dot = Number(chart.querySelector('circle[fill="var(--hl-gold)"]')!.getAttribute("r"));
-    // Ten units of air at the top, the dot's own radius again at the bottom, inside a 100 unit box.
-    for (const y of ys) { expect(y - dot).toBeGreaterThanOrEqual(5); expect(y + dot).toBeLessThanOrEqual(85); }
+    expect(chart.querySelector("path")).toBeNull();
     const floor = Number(chart.querySelector("line")!.getAttribute("y1"));
-    expect(floor).toBeGreaterThan(Math.max(...ys) + dot);
+    const bars = [...chart.querySelectorAll("rect:not([role])")].map((r) => ({ y: Number(r.getAttribute("y")), h: Number(r.getAttribute("height")) }));
+    expect(bars.length).toBe(4);
+    for (const b of bars) { expect(b.y).toBeGreaterThanOrEqual(10); expect(b.y + b.h).toBeCloseTo(floor); }
     expect(floor).toBeLessThan(100);
+    // From zero: 234 and 149 estimated pounds are in that ratio.
+    expect(bars[3]!.h / bars[0]!.h).toBeCloseTo(149 / 234, 1);
     // The one gold dot is the first session (the only PR on a falling line) and it is named.
-    const golds = chart.querySelectorAll('circle[fill="var(--hl-gold)"]');
+    const golds = chart.querySelectorAll('rect[fill="var(--hl-gold)"]');
     expect(golds.length).toBe(1);
     expect(golds[0]!.querySelector("title")!.textContent).toBe("PR");
     // Tapping it reads PR in gold under the chart; tapping a later point does not.
-    fireEvent.click(chart.querySelector('circle[aria-label="Workout 1 of 4"]')!);
+    fireEvent.click(chart.querySelector('[aria-label="Workout 1 of 4"]')!);
     expect(container.querySelector(".fact.pr")!.textContent).toBe("PR");
-    fireEvent.click(chart.querySelector('circle[aria-label="Workout 4 of 4"]')!);
+    fireEvent.click(chart.querySelector('[aria-label="Workout 4 of 4"]')!);
     expect(container.querySelector(".fact.pr")).toBeNull();
   });
 });
@@ -321,7 +322,7 @@ describe("LiftDetailScreen: the board's order and colours", () => {
     { id: "b", data: { programId: "p", dayId: "d", dayName: "Push", date: "2026-09-07", startedAt: 0, endedAt: 1, exercises: [{ exerciseId: "x", name: "Lat Pull Down", kind: "weight_reps", unit: "lb", sets: [{ id: "s2", w: 330, r: 3 }] }] } },
     { id: "c", data: { programId: "p", dayId: "d", dayName: "Push", date: "2026-10-15", startedAt: 0, endedAt: 1, exercises: [{ exerciseId: "x", name: "Lat Pull Down", kind: "weight_reps", unit: "lb", sets: [{ id: "s3", w: 360, r: 3 }] }] } },
   ];
-  it("name, Best card, Progress, Weekly Work, then the goal card; best purple, line teal, PR dot gold, this week red", () => {
+  it("name, Best card, Progress, Weekly Work, then the goal card; best gold (M091), bars teal, PR bars gold, this week red", () => {
     const { container } = render(<LiftDetailScreen {...base} name="Lat Pull Down" workouts={ws} />);
     const html = container.innerHTML;
     const at = (needle: string) => { const i = html.indexOf(needle); expect(i, needle).toBeGreaterThan(-1); return i; };
@@ -338,10 +339,9 @@ describe("LiftDetailScreen: the board's order and colours", () => {
     expect(screen.getByText("3 Workouts")).toHaveClass("se-chip");
     expect(screen.getByText("3 PRs")).toHaveClass("se-chip", "se-chip-pr");
     expect(screen.getByText("Aug 24 to Oct 15")).toHaveClass("se-chip");
-    // The line is teal, the PR points gold, the axis grey facts.
+    // The bars are teal, a PR's gold (all three here), the axis grey facts.
     const chart = container.querySelector(".lift-progress .lift-chart")!;
-    expect(chart.querySelector("path")).toHaveAttribute("stroke", "var(--hl-cyan)");
-    const gold = [...chart.querySelectorAll("circle")].filter((c) => c.getAttribute("fill") === "var(--hl-gold)");
+    const gold = [...chart.querySelectorAll("rect")].filter((c) => c.getAttribute("fill") === "var(--hl-gold)");
     expect(gold.length).toBe(3);
     const axis = container.querySelector(".lift-axis")!;
     expect(axis.textContent).toContain("Aug 24");
@@ -358,5 +358,25 @@ describe("LiftDetailScreen: the board's order and colours", () => {
     expect(container.querySelector(".lift-goals .se-pr")).toHaveTextContent("PR");
     // Nothing on the page is lime but the goal's Done, and nothing wears the retired teal wash.
     expect(container.querySelector(".banner-blue")).toBeNull();
+  });
+});
+
+// fine:72, "Last 8 weeks", his note "Should be able to access all history".
+describe("LiftDetailScreen: the trend range", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(T0); });
+  afterEach(() => { vi.useRealTimers(); });
+  const iso = (days: number) => { const d = new Date(T0); d.setDate(d.getDate() - days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const all = [120, 90, 14, 7].map((n) => workout(iso(n), [{ name: "Incline Press", sets: 3 }]));
+  it("opens on the last eight weeks, and all history is one tap away", () => {
+    const { container } = render(<LiftDetailScreen {...base} workouts={all} />);
+    expect(container.querySelectorAll(".lift-chart rect[role]")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Workout 3 of 4" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "All History" }));
+    expect(container.querySelectorAll(".lift-chart rect[role]")).toHaveLength(4);
+  });
+  it("with no trend in eight weeks it shows all of it and draws no switch", () => {
+    const { container } = render(<LiftDetailScreen {...base} workouts={all.slice(0, 2)} />);
+    expect(container.querySelectorAll(".lift-chart rect[role]")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Last 8 Weeks" })).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { missedDays } from "../gym/pins";
 import { kindMark } from "../shared/anatomy";
 import { useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -143,6 +144,7 @@ export default function HealthBody({
     () => [...workouts].sort((a, b) => b.data.date.localeCompare(a.data.date) || b.data.startedAt - a.data.startedAt).slice(0, 3),
     [workouts],
   );
+  const missed = useMemo(() => missedDays(program, workouts, overview.days.map((d) => d.date), today), [program, workouts, overview, today]);
   const maxMin = Math.max(1, ...overview.days.map((d) => d.activeMin));
   const range = `${monthDay(overview.period.from)} to ${monthDay(overview.period.to)}`;
 
@@ -211,6 +213,8 @@ export default function HealthBody({
             </button>
           ))}
         </div>
+        {/* A scheduled day that passed with no workout, said once in the line's plain secondary text (M090). */}
+        {missed.map((m) => <CoreLine key={m.date} mark={kindMark("gym")} title={workoutTitle(m.day.name)} facts={["Missed", `${weekdayShort(m.date)}, ${monthDay(m.date)}`]} />)}
       </CoreSection>
 
       {/* THE DOORS, immediately under the week (Dave 2026-09-14: "Do not bury it"), in the board's order: Program, History, Exercises.

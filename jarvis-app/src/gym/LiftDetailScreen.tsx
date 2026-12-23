@@ -12,6 +12,7 @@ import { plateauFlag, hardSetRows, volumeBreakdown, estimateEvidence, type Muscl
 import { liftMeasureState, type LiftMeasure } from "./goalMeasures";
 import { activeMetrics, numericValue, type MetricDef, type MetricLog } from "./metrics";
 import { MUSCLE_LABEL, type MuscleGroup } from "./muscles";
+import { JOINT_LABEL, jointOf } from "./compound";
 import { identityLine, valueLine, BATCH_LABEL, type Chip, type Classification } from "./classify";
 import { lineCase, liftTitle } from "../shared/casing";
 import { agoPhrase } from "./summary";
@@ -37,27 +38,21 @@ const CHART_W = 300, CHART_H = 100, PAD = 10;
 // chart line runs down and clips at the bottom edge of the chart card"). The
 // lowest value sat exactly on the baseline, both at CHART_H - PAD, with its
 // gold dot hanging under the line and the svg's edge ten units below; on the
-// phone that read as the line running off the card. A point now lives between
-// PLOT_TOP and PLOT_BOTTOM, its dot (DOT) inside the viewBox by that much
-// again, and the baseline is drawn under the lowest dot, never through it.
-const DOT = 4, PLOT_TOP = PAD, PLOT_BOTTOM = CHART_H - 20, BASELINE = CHART_H - 8;
+// phone that read as the line running off the card. Bars since 23 December
+// (M033): each stands on BASELINE and none is taller than PLOT_TOP allows.
+const PLOT_TOP = PAD, BASELINE = CHART_H - 8;
+// fine:72, "Last 8 weeks", his note "Should be able to access all history".
+const TREND_DAYS = 56;
 // Six past weeks and the one you are in (the board's W1 to W6 and Now).
 const WEEKS = 7;
 
-function linePath(vals: number[]): { path: string; pts: { x: number; y: number }[] } {
-  if (vals.length === 0) return { path: "", pts: [] };
-  const min = Math.min(...vals), max = Math.max(...vals);
-  const span = max - min || 1;
-  const flat = max === min; // every session equal: draw at mid-height, not
-  // pinned to the floor (a flat line on the baseline read as "zero", live
-  // render 2026-09-01).
-  const stepX = vals.length > 1 ? (CHART_W - 2 * PAD) / (vals.length - 1) : 0;
-  const pts = vals.map((v, i) => ({
-    x: PAD + i * stepX,
-    y: flat ? (PLOT_TOP + PLOT_BOTTOM) / 2 : PLOT_TOP + (PLOT_BOTTOM - PLOT_TOP) * (1 - (v - min) / span),
-  }));
-  const path = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-  return { path, pts };
+/** One bar a workout, from zero, so twice the bar is twice the number (M033, "Vertical bars"). */
+function trendBars(vals: number[]): { x: number; w: number; y: number; h: number; slot: number; left: number }[] {
+  const max = Math.max(1, ...vals), slot = (CHART_W - 2 * PAD) / Math.max(1, vals.length);
+  return vals.map((v, i) => {
+    const h = Math.max(3, (v / max) * (BASELINE - PLOT_TOP)), w = Math.min(28, slot * 0.72), left = PAD + i * slot;
+    return { x: left + (slot - w) / 2, w, y: BASELINE - h, h, slot, left };
+  });
 }
 
 // Live-render audit 2026-09-01 (Dave's screenshot): a week axis where empty
@@ -159,7 +154,12 @@ export default function LiftDetailScreen({
   /** A session's own top set, spoken in the unit this screen is showing. */
   const shownTop = (x: { top: import("./types").SetLog; unit?: string }) => inUnit(kind, x.top, x.unit, unit);
   const prs = useMemo(() => new Set(prIndexes(sessions, kind)), [sessions, kind]);
-  const { path, pts } = useMemo(() => linePath(chartVals), [chartVals]);
+  // The chart opens on the last eight weeks when they hold a trend; all of it is one tap away. A PR is still judged against everything before it.
+  const from8 = useMemo(() => { const i = sessions.findIndex((x) => daysAgo(x.date, now) < TREND_DAYS); return i < 0 ? sessions.length : i; }, [sessions, now]);
+  const [allPicked, setAllPicked] = useState<boolean | null>(null);
+  const showAll = allPicked ?? sessions.length - from8 < 2;
+  const start = showAll ? 0 : from8;
+  const bars = useMemo(() => trendBars(chartVals.slice(start)), [chartVals, start]);
   const setBars = useMemo(() => weeklySetCounts(workouts, lift, WEEKS, now), [workouts, lift, now]);
   const volBars = useMemo(() => weeklyVolume(workouts, lift, kind, WEEKS, now), [workouts, lift, kind, now]);
   const plateau = useMemo(() => plateauFlag(sessions, kind, lift, workouts), [sessions, kind, lift, workouts]);
@@ -180,7 +180,7 @@ export default function LiftDetailScreen({
     if (!muscleGroup) return null;
     const map = new Map(muscleMap ?? []);
     map.set(name, [muscleGroup]);
-    // The band he set in Health Settings replaces the studied one here too
+    // The band he set in Health Settings replaces the default target here too
     // (Dave 2026-09-13), so the lift page and the Health page agree.
     const hb = readHealthSettings().volumeBand;
     const band = hb ? { ...hb, note: `Your band ${hb.low}-${hb.high}`, source: "Your band, from Health Settings" } : undefined;
@@ -206,6 +206,7 @@ export default function LiftDetailScreen({
     [workouts, name, exerciseKey, kind, unit, timeUnit],
   );
 
+  const joint = jointOf(name, classification?.joint);
   const goalState = goal?.data.measure?.kind === "lift" ? liftMeasureState(goal.data.measure as LiftMeasure, workouts) : null;
 
   const receipts = [...sessions].reverse().slice(0, 24);
@@ -308,27 +309,30 @@ export default function LiftDetailScreen({
               <div className="facts"><span className="fact">Trend Starts at Workout 2</span></div>
             ) : (
               <>
+                {from8 > 0 && sessions.length - from8 >= 2 && (
+                  <div className="segmented" role="group" aria-label="Trend range">
+                    <button type="button" className={"seg" + (showAll ? "" : " active")} aria-pressed={!showAll} onClick={() => { setSel(null); setAllPicked(false); }}>Last 8 Weeks</button>
+                    <button type="button" className={"seg" + (showAll ? " active" : "")} aria-pressed={showAll} onClick={() => { setSel(null); setAllPicked(true); }}>All History</button>
+                  </div>
+                )}
                 <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} className="lift-chart" role="img"
-                  aria-label={`${name} ${label} trend over ${sessions.length} workouts`}>
+                  aria-label={`${name} ${label} trend over ${bars.length} workouts`}>
                   <line x1={PAD} y1={BASELINE} x2={CHART_W - PAD} y2={BASELINE} stroke="currentColor" opacity={0.12} />
-                  {/* Progression in teal (the previous sessions' numbers), the record in gold. */}
-                  {path && <path d={path} fill="none" stroke="var(--hl-cyan)" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />}
-                  {pts.map((p, i) => prs.has(i) ? (
-                    <circle key={i} cx={p.x} cy={p.y} r={DOT} fill="var(--hl-gold)"><title>PR</title></circle>
-                  ) : null)}
-                  {/* H-34: the tapped point, in the key's white (a selection, not last time). */}
-                  {sel != null && pts[sel] && <circle cx={pts[sel]!.x} cy={pts[sel]!.y} r={4.5} fill="var(--tx-1)" />}
-                  {/* Each point has a hit area wider than its dot, and answers
-                      the keyboard; no axes are drawn (H-34). */}
-                  {pts.map((p, i) => (
-                    <circle key={"h" + i} cx={p.x} cy={p.y} r={10} fill="transparent" role="button" tabIndex={0}
-                      aria-label={`Workout ${i + 1} of ${pts.length}`} onClick={() => setSel(i)}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(i); } }} />
+                  {/* Progression in teal (the previous workouts' numbers), the record in gold, the tapped one in the key's white. */}
+                  {bars.map((b, i) => (
+                    <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx={Math.min(3, b.w / 2)}
+                      fill={sel === start + i ? "var(--tx-1)" : prs.has(start + i) ? "var(--hl-gold)" : "var(--hl-cyan-ink)"}>{prs.has(start + i) && <title>PR</title>}</rect>
+                  ))}
+                  {/* Each workout's whole column answers a tap and the keyboard (H-34). */}
+                  {bars.map((b, i) => (
+                    <rect key={"h" + i} className="lift-hit" x={b.left} y={0} width={b.slot} height={CHART_H} fill="transparent" role="button" tabIndex={0}
+                      aria-label={`Workout ${start + i + 1} of ${sessions.length}`} onClick={() => setSel(start + i)}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(start + i); } }} />
                   ))}
                 </svg>
                 {/* The two ends of the line, as the axis: the first date on the left, the latest date and its top set on the right. */}
                 <div className="lift-axis">
-                  <span className="facts"><span className="fact date">{shortDate(sessions[0]!.date)}</span></span>
+                  <span className="facts"><span className="fact date">{shortDate(sessions[start]!.date)}</span></span>
                   <span className="facts">
                     <span className="fact date">{shortDate(sessions[sessions.length - 1]!.date)}</span>
                     <span className="fact">{setLine(shownTop(sessions[sessions.length - 1]!))}</span>
@@ -518,6 +522,8 @@ export default function LiftDetailScreen({
                   { field: "measure" as const, key: "measure", label: "Measurement", value: valueLine(classification, "measure") },
                   { field: "movement" as const, key: "movement", label: "Movement", value: valueLine(classification, "movement") },
                   { field: "type" as const, key: "type", label: "Type", value: valueLine(classification, "type") },
+                  // System Pick "compound" B: his answer, else what the library says; a name of his own claims nothing.
+                  { field: "type" as const, key: "joint", label: "Compound or Single Joint", value: joint ? JOINT_LABEL[joint] : null },
                   { field: "execution" as const, key: "execution", label: "Execution", value: valueLine(classification, "execution") },
                   { field: "tag" as const, key: "tag", label: "Tags", value: valueLine(classification, "tag") },
                 ]).map((f) => {
