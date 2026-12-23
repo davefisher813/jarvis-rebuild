@@ -17,15 +17,16 @@ import type { Strand } from "../brain/strands/types";
 // title does not contain the query would otherwise read as a bug. `why` is
 // the matched line, labelled with the field it came from ("Location: Rink
 // 2"), and it is absent when the title itself carried the match.
+/** `area` is the area a hit lives in (its first), so an answer can be narrowed to one (M095, "All matches > Filter by area"). */
 export interface SearchResults {
-  events: { id: string; title: string; start: string; why?: string }[];
-  tasks: { id: string; text: string; why?: string }[];
-  people: { id: string; name: string; why?: string }[];
-  notes: { id: string; title: string; why?: string }[];
-  projects: { id: string; title: string; why?: string }[];
+  events: { id: string; title: string; start: string; why?: string; area?: string }[];
+  tasks: { id: string; text: string; why?: string; area?: string }[];
+  people: { id: string; name: string; why?: string; area?: string }[];
+  notes: { id: string; title: string; why?: string; area?: string }[];
+  projects: { id: string; title: string; why?: string; area?: string }[];
   accounts: { id: string; name: string; why?: string }[];
-  goals: { id: string; title: string; why?: string }[];
-  categories: { id: string; name: string; why?: string }[];
+  goals: { id: string; title: string; why?: string; area?: string }[];
+  categories: { id: string; name: string; why?: string; area?: string }[];
   decisions: { id: string; decision: string; why?: string }[];
   files: { id: string; name: string; why?: string }[];
   facts: { id: string; text: string; why?: string }[];
@@ -138,7 +139,7 @@ export function runSearch(query: string, data: SearchInput, opts: SearchOptions 
   return {
     events: data.events
       .filter((e) => has(e.data.title) || has(e.data.location))
-      .map((e) => ({ id: e.id, title: e.data.title, start: e.data.start, ...whyOf(has(e.data.title) ? undefined : whyFrom(q, [["Location", e.data.location]])) })),
+      .map((e) => ({ id: e.id, title: e.data.title, start: e.data.start, ...whyOf(has(e.data.title) ? undefined : whyFrom(q, [["Location", e.data.location]])), ...inArea(e.data.category) })),
     tasks: data.tasks
       .filter((t) => has(t.data.text) || (t.data.steps ?? []).some((s) => has(s.text))
         || (links && (has(t.data.notes) || named.has(t.data.personId ?? ""))))
@@ -146,6 +147,7 @@ export function runSearch(query: string, data: SearchInput, opts: SearchOptions 
         id: t.id,
         text: t.data.text,
         ...whyOf(stepWhy(t) ?? (links && !has(t.data.text) ? (whyFrom(q, [["Notes", t.data.notes]]) ?? aboutWhy(t.data.personId)) : undefined)),
+        ...inArea(t.data.category),
       })),
     people: data.people
       .filter((p) => has(p.data.name) || has(p.data.notes) || has(p.data.email) || has(p.data.phone) || has(p.data.relationship) || !!aliasHit(p))
@@ -155,6 +157,7 @@ export function runSearch(query: string, data: SearchInput, opts: SearchOptions 
         ...whyOf(has(p.data.name) ? undefined : whyFrom(q, [
           ["Also Called", aliasHit(p)], ["Phone", p.data.phone], ["Email", p.data.email], ["Relationship", p.data.relationship], ["Notes", p.data.notes],
         ])),
+        ...inArea(p.data.categoryIds?.[0]),
       })),
     notes: data.notes.filter((n) => noteHas(n.data as unknown as NoteData) || (links && !!notePerson(n.data as unknown as NoteData))).map((n) => {
       const d = n.data as unknown as NoteData;
@@ -162,12 +165,13 @@ export function runSearch(query: string, data: SearchInput, opts: SearchOptions 
         id: n.id,
         title: d.title || "Untitled",
         ...whyOf(noteHas(d) ? noteWhy(d) : aboutWhy(notePerson(d))),
+        ...inArea(d.category),
       };
     }),
-    projects: data.projects.filter((p) => has(p.data.title)).map((p) => ({ id: p.id, title: p.data.title })),
+    projects: data.projects.filter((p) => has(p.data.title)).map((p) => ({ id: p.id, title: p.data.title, ...inArea(p.data.category) })),
     accounts: data.accounts.filter((a) => has(a.data.name)).map((a) => ({ id: a.id, name: a.data.name })),
-    goals: data.goals.filter((g) => has(g.data.title)).map((g) => ({ id: g.id, title: g.data.title })),
-    categories: data.categories.filter((c) => has(c.data.name)).map((c) => ({ id: c.id, name: c.data.name })),
+    goals: data.goals.filter((g) => has(g.data.title)).map((g) => ({ id: g.id, title: g.data.title, ...inArea(g.data.tags?.[0]) })),
+    categories: data.categories.filter((c) => has(c.data.name)).map((c) => ({ id: c.id, name: c.data.name, area: c.id })),
     // Decision text and the reason both match: the reason is the payoff.
     decisions: (data.decisions ?? []).filter((d) => has(d.data.decision) || has(d.data.why)).map((d) => ({
       id: d.id,
@@ -185,6 +189,10 @@ export function runSearch(query: string, data: SearchInput, opts: SearchOptions 
 // key at all rather than an explicit undefined.
 function whyOf(why: string | undefined): { why?: string } {
   return why ? { why } : {};
+}
+
+function inArea(area: string | undefined): { area?: string } {
+  return area ? { area } : {};
 }
 
 export function totalHits(r: SearchResults): number {

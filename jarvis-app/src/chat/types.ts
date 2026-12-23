@@ -21,7 +21,7 @@ export interface ChatProvenance {
   // the model as if it were part of the conversation.
   kind: "records" | "ai" | "action" | "error";
   operation?: { id: string; tool: "create_task" | "update_task" | "capture_decision" | "delete_task"; state: "saved" | "undone" };
-  refs?: { kind: string; id: string; label: string }[];
+  refs?: { kind: string; id: string; label: string; area?: string }[];
   /** i · Unconfirmed actions, C, Hold card (Dave's final picks, 2026-12-18): a change whose outcome could not be confirmed. What it was
    *  meant to do, so a status check can read the record and say whether it landed. Never a reason to send it again. */
   hold?: HoldExpect;

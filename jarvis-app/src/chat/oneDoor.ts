@@ -8,7 +8,7 @@ import { lineCase } from "../shared/casing";
 // the Search sheet fold into the talk bar: "Asking is searching now. The talk bar does it." Both are read here from the records,
 // before any model, so the talk bar answers them with AI off, the same way the old sheets did.
 
-type Ref = { kind: string; id: string; label: string };
+type Ref = { kind: string; id: string; label: string; area?: string };
 
 /** "What should I do now", "what now", "what's next for me", "what should I work on". */
 export function readWhatNow(raw: string): boolean {
@@ -32,25 +32,40 @@ export function readFind(raw: string): string | null {
   return q ? q : null;
 }
 
-/** What a search found, as a thread answer: the count, then every hit as a ref the thread can open, most useful kinds first. */
+/** How well a name answers the words searched: the name itself, its start, the start of a word in it, inside it, or only its details. */
+function closeness(label: string, query: string): number {
+  const l = label.trim().toLowerCase(), q = query.trim().toLowerCase();
+  if (l === q) return 0;
+  if (l.startsWith(q)) return 1;
+  if (l.includes(" " + q)) return 2;
+  return l.includes(q) ? 3 : 4;
+}
+
+/** What a search found, as a thread answer: the count, then every hit as a ref the thread can open. The group holding the best match
+ *  leads (search-overflow C, "Open the best group first"; Dave, 22 December 2026), the most useful kind first where two are as close. */
 export function findAnswer(r: SearchResults, query: string): { text: string; refs: Ref[] } {
   const n = totalHits(r);
   if (n === 0) return { text: lineCase(`Nothing matching "${query}"`), refs: [] };
-  const refs: Ref[] = [
-    ...r.tasks.map((x) => ({ kind: "task", id: x.id, label: x.text })),
-    ...r.events.map((x) => ({ kind: "event", id: x.id, label: x.title })),
-    ...r.people.map((x) => ({ kind: "person", id: x.id, label: x.name })),
-    ...r.notes.map((x) => ({ kind: "note", id: x.id, label: x.title })),
-    ...r.projects.map((x) => ({ kind: "project", id: x.id, label: x.title })),
-    ...r.goals.map((x) => ({ kind: "goal", id: x.id, label: x.title })),
-    ...r.decisions.map((x) => ({ kind: "decision", id: x.id, label: x.decision })),
-    ...r.categories.map((x) => ({ kind: "category", id: x.id, label: x.name })),
-    ...r.accounts.map((x) => ({ kind: "account", id: x.id, label: x.name })),
-    ...r.files.map((x) => ({ kind: "file", id: x.id, label: x.name })),
-    ...r.facts.map((x) => ({ kind: "fact", id: x.id, label: x.text })),
-  ];
-  return { text: n === 1 ? "1 Found" : `${n} Found`, refs };
+  const ref = (kind: string, x: { id: string; area?: string }, label: string): Ref => ({ kind, id: x.id, label, ...(x.area ? { area: x.area } : {}) });
+  const groups: Ref[][] = [
+    r.tasks.map((x) => ref("task", x, x.text)),
+    r.events.map((x) => ref("event", x, x.title)),
+    r.people.map((x) => ref("person", x, x.name)),
+    r.notes.map((x) => ref("note", x, x.title)),
+    r.projects.map((x) => ref("project", x, x.title)),
+    r.goals.map((x) => ref("goal", x, x.title)),
+    r.decisions.map((x) => ref("decision", x, x.decision)),
+    r.categories.map((x) => ref("category", x, x.name)),
+    r.accounts.map((x) => ref("account", x, x.name)),
+    r.files.map((x) => ref("file", x, x.name)),
+    r.facts.map((x) => ref("fact", x, x.text)),
+  ].filter((g) => g.length > 0).map((g) => [...g].sort((a, b) => closeness(a.label, query) - closeness(b.label, query)));
+  groups.sort((a, b) => closeness(a[0]!.label, query) - closeness(b[0]!.label, query));
+  return { text: n === 1 ? "1 Found" : `${n} Found`, refs: groups.flat() };
 }
+
+/** An answer that lists its things: the thread draws it as groups with three links and the way to the full list, so nothing is cut. */
+export const LISTED = /^\d+ (found|late|due today|open|waiting|notes?|goals?|projects?)$/i;
 
 // THE TASK LISTS FOLD IN TOO (remodel stage 2b; Alfred's audit item 10: "anything else is a question for the talk bar"). The Tasks
 // page's three filters a door on Today opened (due today, late, everything open) are asked here, and answered from the records with
@@ -74,7 +89,7 @@ export function taskListAnswer(list: TaskList, tasks: TaskItem[], today: string)
   const word = list === "late" ? "late" : list === "due" ? "due today" : "open";
   if (pick.length === 0) return { text: lineCase(`nothing ${word}`), refs: [] };
   const ranked = rankOpenFirst(pick, today);
-  return { text: lineCase(`${pick.length} ${word}`), refs: ranked.slice(0, 12).map((t) => ({ kind: "task", id: t.id, label: t.data.text })) };
+  return { text: lineCase(`${pick.length} ${word}`), refs: ranked.map((t) => ({ kind: "task", id: t.id, label: t.data.text, ...(t.data.category ? { area: t.data.category } : {}) })) };
 }
 
 function rankOpenFirst(tasks: TaskItem[], today: string): TaskItem[] {
@@ -97,7 +112,7 @@ export function biggerAnswer(kind: "goals" | "projects", rows: { id: string; tit
   if (rows.length === 0) return { text: kind === "goals" ? "No Goals Yet" : "No Active Projects", refs: [] };
   return {
     text: lineCase(`${rows.length} ${rows.length === 1 ? ref : kind}`),
-    refs: rows.slice(0, 12).map((r) => ({ kind: ref, id: r.id, label: r.title })),
+    refs: rows.map((r) => ({ kind: ref, id: r.id, label: r.title })),
   };
 }
 
@@ -116,7 +131,7 @@ export function waitingAnswer(items: readonly WaitingLike[]): { text: string; re
   if (open.length === 0) return { text: "Nothing You're Waiting On", refs: [] };
   const key = (w: WaitingLike) => w.data.followUpOn ?? "9999-99-99";
   const sorted = [...open].sort((a, b) => key(a).localeCompare(key(b)) || a.id.localeCompare(b.id));
-  return { text: lineCase(`${open.length} waiting`), refs: sorted.slice(0, 12).map((w) => ({ kind: "waiting", id: w.id, label: w.data.title })) };
+  return { text: lineCase(`${open.length} waiting`), refs: sorted.map((w) => ({ kind: "waiting", id: w.id, label: w.data.title })) };
 }
 
 // NOTES MOVE INTO THE BRAIN (remodel stage 4, Alfred's audit 2026-12-19, item 18: "Notes are memory. HAiGEN keeps them in the Brain
@@ -140,7 +155,7 @@ export function notesAnswer(notes: readonly NoteLike[], about: string): { text: 
   const sorted = about ? [...notes] : [...notes].sort((a, b) => (b.serverTime ?? 0) - (a.serverTime ?? 0));
   return {
     text: lineCase(`${notes.length} ${notes.length === 1 ? "note" : "notes"}`),
-    refs: sorted.slice(0, 12).map((n) => ({ kind: "note", id: n.id, label: n.data.title?.trim() || "Untitled" })),
+    refs: sorted.map((n) => ({ kind: "note", id: n.id, label: n.data.title?.trim() || "Untitled" })),
   };
 }
 

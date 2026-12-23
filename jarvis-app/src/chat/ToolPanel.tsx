@@ -32,12 +32,12 @@ export default function ToolPanel({ store, history, close, agents }: {
     { key: "time", icon: "clock", label: "Up to five changes in 30 days · Review again to renew" },
     { key: "allow", icon: "check", label: "You’re Free", onClick: () => {
       if (limits.grantInbox(true)) store.invalidate();
-      else showToast({ message: "Couldn’t save tool settings" });
+      else showToast({ error: true, message: "Couldn’t save tool settings" });
       setGrant(false);
     } },
     { key: "revoke", icon: "hand", label: "Ask Me", onClick: () => {
       if (limits.grantInbox(false)) store.invalidate();
-      else showToast({ message: "Couldn’t save tool settings" });
+      else showToast({ error: true, message: "Couldn’t save tool settings" });
       setGrant(false);
     } },
   ]} />;
@@ -46,7 +46,7 @@ export default function ToolPanel({ store, history, close, agents }: {
     { key: "impact", icon: "info", label: "Pending cards close · Started work may finish" },
     { key: "confirm", icon: target.block ? "off" : "check", label: target.block ? "Turn Off" : "Restore Standard Access", onClick: () => {
       if (limits.restrict(target.keys, target.block)) store.invalidate();
-      else showToast({ message: "Couldn’t save tool settings" });
+      else showToast({ error: true, message: "Couldn’t save tool settings" });
       setTarget(null);
     } },
     { key: "cancel", icon: "cancel", label: "Cancel", onClick: () => setTarget(null) },
