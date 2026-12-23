@@ -6,7 +6,7 @@ import { Head, Card, Switch, Row, Menu, Foot, focusField } from "./kit";
 import { Capacitor } from "@capacitor/core";
 import { readHealthSettings, updateHealthSettings, SHORTCUTS, WORKING_SHORTCUTS, type HealthSettings, type ShortcutKey } from "../health/settings";
 import { readGymSettings, writeGymSettings } from "../gym/settings";
-import { HARD_SET_RANGE } from "../gym/muscles";
+import { HARD_SET_RANGE, WEEKLY_TARGET } from "../gym/muscles";
 import { RackSettings } from "./TrainingPage";
 
 // HEALTH SETTINGS (Health Push C, H-40, Dave's picks 2026-09-12), reached
@@ -55,7 +55,7 @@ export default function HealthSettingsPage({ onBack, onEnableWater, doors = [], 
     set({ shortcuts: on ? s.shortcuts.filter((x) => x !== k) : [...s.shortcuts, k] });
     if (!on && k === "water") onEnableWater?.();
   };
-  const band = s.volumeBand ?? { low: HARD_SET_RANGE.low, high: HARD_SET_RANGE.high };
+  const band = s.volumeBand ?? { low: WEEKLY_TARGET.low, high: WEEKLY_TARGET.high };
   // Local text for the two fields, so a backspace-to-empty mid-edit does not
   // snap back every keystroke; only a band that makes sense reaches the store.
   const [lowIn, setLowIn] = useState(String(band.low));
@@ -63,11 +63,14 @@ export default function HealthSettingsPage({ onBack, onEnableWater, doors = [], 
   const commitBand = (low: number, high: number) => {
     if (Number.isFinite(low) && Number.isFinite(high) && low > 0 && high > low) set({ volumeBand: { low, high } });
   };
-  const useStudied = () => {
-    set({ volumeBand: null });
-    setLowIn(String(HARD_SET_RANGE.low));
-    setHighIn(String(HARD_SET_RANGE.high));
+  // Two ways back (System Pick "band" A): the 10 to 14 it starts at, which is
+  // no band of his own, and the whole studied range, which is.
+  const pickBand = (r: { low: number; high: number }, own: boolean) => {
+    set({ volumeBand: own ? { low: r.low, high: r.high } : null });
+    setLowIn(String(r.low));
+    setHighIn(String(r.high));
   };
+  const studied = band.low === HARD_SET_RANGE.low && band.high === HARD_SET_RANGE.high;
   return (
     <div className="screen ruled">
       <LargeTitleNav title="Health Settings" lead="What Health tracks for you." back="Health" onBack={onBack} />
@@ -109,6 +112,7 @@ export default function HealthSettingsPage({ onBack, onEnableWater, doors = [], 
       <Head label="Workout" />
       <Card>
         <Switch icon="sound" label="Rest Timer Sound" meta="Three Notes When the Rest Is Over" on={s.restSound} onToggle={() => set({ restSound: !s.restSound })} />
+        <Switch icon="sound" label="Conditioning Timer Sound" meta="A Beep at Each Round and at the Finish" on={s.condSound} onToggle={() => set({ condSound: !s.condSound })} />
         {/* A lock-screen alert is the native app's own; the web build never
             schedules one, so there the switch would change nothing (2026-10-04). */}
         {Capacitor.isNativePlatform() && <Switch icon="bell" label="Rest Notification" meta="A Buzz on the Lock Screen When the Rest Is Over" on={s.restNotify} onToggle={() => set({ restNotify: !s.restNotify })} />}
@@ -129,18 +133,19 @@ export default function HealthSettingsPage({ onBack, onEnableWater, doors = [], 
           <div className="conn-name">Low</div>
           <input className="set-field" type="number" inputMode="numeric" aria-label="Weekly sets low" value={lowIn}
             onChange={(e) => { setLowIn(e.target.value); commitBand(Number(e.target.value), Number(highIn)); }}
-            onBlur={() => setLowIn(String((readHealthSettings().volumeBand ?? HARD_SET_RANGE).low))} />
+            onBlur={() => setLowIn(String((readHealthSettings().volumeBand ?? WEEKLY_TARGET).low))} />
         </div>
         <div className="row set-row" onClick={focusField}>
           <LineGlyph name="chart" />
           <div className="conn-name">High</div>
           <input className="set-field" type="number" inputMode="numeric" aria-label="Weekly sets high" value={highIn}
             onChange={(e) => { setHighIn(e.target.value); commitBand(Number(lowIn), Number(e.target.value)); }}
-            onBlur={() => setHighIn(String((readHealthSettings().volumeBand ?? HARD_SET_RANGE).high))} />
+            onBlur={() => setHighIn(String((readHealthSettings().volumeBand ?? WEEKLY_TARGET).high))} />
         </div>
-        {s.volumeBand && <Row icon="read" label="Use the Studied Range" meta={`${HARD_SET_RANGE.low} to ${HARD_SET_RANGE.high} Working Sets per Muscle per Week`} onClick={useStudied} />}
+        {s.volumeBand && <Row icon="goal" label="Use the Starting Target" meta={`${WEEKLY_TARGET.low} to ${WEEKLY_TARGET.high} Working Sets per Muscle per Week`} onClick={() => pickBand(WEEKLY_TARGET, false)} />}
+        {!studied && <Row icon="read" label="Use the Studied Range" meta={`${HARD_SET_RANGE.low} to ${HARD_SET_RANGE.high} Working Sets per Muscle per Week`} onClick={() => pickBand(HARD_SET_RANGE, true)} />}
       </Card>
-      <div className="pad-x"><div className="input-hint">{s.volumeBand ? "Your band, the one Weekly Volume compares against" : `The studied range, ${HARD_SET_RANGE.source}`}</div></div>
+      <div className="pad-x"><div className="input-hint">{s.volumeBand ? "Your band, the one Weekly Volume compares against" : WEEKLY_TARGET.source}</div></div>
       <Head label="Rack" />
       <RackSettings />
       {onOpenDoor && [...new Set(doors.map((d) => d.group))].map((g) => (

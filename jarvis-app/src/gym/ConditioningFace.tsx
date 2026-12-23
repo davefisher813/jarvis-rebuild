@@ -5,6 +5,7 @@ import type { CondBlock } from "./types";
 import { COND_LABEL } from "./types";
 import { intervalAt, intervalsDone, marksOwnRounds, mmss } from "./conditioning";
 import { beep, beepDone, openAudio } from "./beep";
+import { readHealthSettings } from "../health/settings";
 import { haptics } from "../shared/haptics";
 import { useWakeLock } from "../shared/useWakeLock";
 
@@ -59,7 +60,8 @@ export default function ConditioningFace({ name, cond, onFinish, onCancel }: {
 
   // Audio wants a user gesture too; the tap that opened this face is one.
   useEffect(() => {
-    audioRef.current = openAudio();
+    // Silent unless he turned it on (fine:42); every beep below swallows a missing context.
+    audioRef.current = readHealthSettings().condSound ? openAudio() : null;
     return () => {
       audioRef.current?.close().catch(() => {});
     };

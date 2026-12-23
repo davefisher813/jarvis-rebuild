@@ -1,13 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { suggestFor, applySuggestion, inSessionAdjust, weekPicture, weekTrigger } from "./progression";
+import { suggestFor, applySuggestion, stallAnswer, fillable, inSessionAdjust, weekPicture, weekTrigger } from "./progression";
 import type { Workout, WorkoutExercise, SetEntry, Exercise } from "./types";
 
 const wk = (date: string, exs: WorkoutExercise[], dayId = "d"): Workout =>
   ({ id: date + dayId, data: { programId: "p", dayId, dayName: "Day", date, startedAt: 0, endedAt: 0, exercises: exs } });
 const wex = (name: string, sets: Partial<SetEntry>[], kind: "weight_reps" | "reps" = "weight_reps"): WorkoutExercise =>
   ({ exerciseId: "x", name, kind, unit: kind === "weight_reps" ? "lb" : undefined, sets: sets.map((s, i) => ({ id: `s${i}`, ...s })) });
+// AMENDED (Dave, 22 December 2026: "where a pick and the current app disagree, the pick wins." System Pick
+// "step" B): two good workouts in a row is the default now. The tests of what
+// a step IS run on a lift set to one (Exercise.stepAfter); the count itself
+// has its own block, "rule 2, two in a row", below.
 const plan = (over: Partial<Exercise> = {}): Exercise => ({
-  id: "e1", name: "Bench", kind: "weight_reps", unit: "lb",
+  id: "e1", name: "Bench", kind: "weight_reps", unit: "lb", stepAfter: 1,
   sets: [{ id: "p1", w: 275, r: 6 }, { id: "p2", w: 275, r: 8 }, { id: "p3", w: 275, r: 8 }], ...over,
 });
 /** One session of Bench at `w` for each rep count. */
@@ -97,29 +101,59 @@ describe("rule 3: two strikes", () => {
     expect(s.reason[1]).toBe("Under 6 Once");
   });
 
-  it("two in a row cut the load 5 percent to the jump, 10 percent for a lifter with under twelve sessions", () => {
-    const novice = [bench("2026-10-03", 275, [6, 5, 4]), bench("2026-10-10", 275, [6, 5, 4])];
+  // AMENDED (Dave, 22 December 2026: "where a pick and the current app disagree, the pick wins." System Pick
+  // "stall" B, "Show the two logs and three choices ... No preselected change.
+  // Skipped sessions never count."): the second miss was a cut, then a scheme.
+  it("two in a row are his to decide: the two logs, the studied cut as a fact, and nothing to fill in", () => {
+    const novice = [bench("2026-10-03", 275, [6, 5, 5]), bench("2026-10-10", 275, [6, 5, 4])];
     const n = suggestFor(novice, p, { smallestJump: 5 })!;
-    expect(n.kind).toBe("back");
-    expect(n.next).toEqual({ w: 245, r: 6 });
-    expect(n.reason).toEqual(["Last Time 275 × 6, 5, 4", "Under 6 Twice", "Back to 245 × 6"]);
+    expect(n.kind).toBe("stall");
+    expect(fillable(n)).toBe(false);
+    expect(n.next).toEqual({ w: 275, r: 6 });
+    expect(n.stall).toEqual({ logs: [{ date: "2026-10-03", line: "275 × 6, 5, 5" }, { date: "2026-10-10", line: "275 × 6, 5, 4" }], on: "2026-10-10", cut: { w: 245, r: 6 }, cutShare: 0.1 });
     const seasoned = [
-      ...Array.from({ length: 10 }, (_, i) => bench(`2026-07-${String(i + 1).padStart(2, "0")}`, 255, [8, 8, 8])),
-      bench("2026-10-03", 275, [6, 5, 4]), bench("2026-10-10", 275, [6, 5, 4]),
+      ...Array.from({ length: 10 }, (_, i) => bench(`2026-07-${String(i + 1).padStart(2, "0")}`, 255, [8, 8, 8])), ...novice,
     ];
-    expect(suggestFor(seasoned, p, { smallestJump: 5 })!.next.w).toBe(260);
+    expect(suggestFor(seasoned, p, { smallestJump: 5 })!.stall!.cut.w).toBe(260);
   });
 
-  it("a stall at the same load again asks for a different rep range before any swap", () => {
-    const h = [
-      bench("2026-09-05", 275, [5, 5, 4]), bench("2026-09-12", 275, [5, 4, 4]),
-      bench("2026-09-19", 260, [8, 8, 8]), bench("2026-09-26", 265, [8, 8, 8]),
-      bench("2026-10-03", 275, [5, 5, 5]), bench("2026-10-10", 275, [5, 4, 4]),
-    ];
-    const s = suggestFor(h, p)!;
-    expect(s.kind).toBe("scheme");
-    expect(s.next).toEqual({ w: 275, r: 6 });
-    expect(s.reason).toEqual(["Last Time 275 × 5, 4, 4", "Stalled at 275 Twice", "Try a Different Rep Range"]);
+  it("a skipped workout never counts, and neither does one logged under another range", () => {
+    const skipped = wk("2026-10-10", [{ ...wex("Bench", [{ w: 275, r: 5, skipped: true }]), skipped: true }]);
+    expect(suggestFor([bench("2026-10-03", 275, [6, 5, 4]), skipped], p)!.reason[1]).toBe("Under 6 Once");
+    const other = wk("2026-10-03", [wex("Bench", [{ w: 275, r: 5, planRange: { low: 8, high: 10 } }])]);
+    expect(suggestFor([other, bench("2026-10-10", 275, [6, 5, 4])], p)!.reason[1]).toBe("Under 6 Once");
+  });
+
+  it("his answer is kept on the plan and starts the count again", () => {
+    const h = [bench("2026-10-03", 275, [6, 5, 4]), bench("2026-10-10", 275, [6, 5, 4])];
+    const s = suggestFor(h, p, { smallestJump: 5 })!;
+    const p2 = applySuggestion(p, stallAnswer(s, { w: 260, r: 8 }, { low: 8, high: 12 }));
+    expect(p2.repRange).toEqual({ low: 8, high: 12 });
+    expect(p2.settled).toEqual({ on: "2026-10-10" });
+    const after = suggestFor(h, p2, { smallestJump: 5 })!;
+    expect(after.kind).toBe("hold");
+    expect(after.next).toEqual({ w: 260, r: 8 });
+    expect(suggestFor([...h, bench("2026-10-12", 260, [7, 7, 7])], p2)!.reason[1]).toBe("Under 8 Once");
+  });
+});
+
+// System Pick "step" B: "Require two consecutive qualifying logs at the same
+// load and range. A changed plan restarts the comparison."
+describe("rule 2, two in a row", () => {
+  const two = plan({ stepAfter: undefined });
+  const top = (date: string, w = 275) => bench(date, w, [8, 8, 8]);
+  it("the first good workout holds and says so; the second steps", () => {
+    const once = suggestFor([top("2026-10-03")], two, { smallestJump: 5 })!;
+    expect(once.kind).toBe("hold");
+    expect(once.next).toEqual({ w: 275, r: 8 });
+    expect(once.reason).toEqual(["Last Time 275 × 8, 8, 8", "At the Top of 6 to 8 Once", "Once More at 275 × 8, Then Step"]);
+    expect(suggestFor([top("2026-10-03"), top("2026-10-10")], two, { smallestJump: 5 })!.next).toEqual({ w: 280, r: 6 });
+  });
+  it("another load, a workout short of the top, or another range between them starts the count again", () => {
+    const other = wk("2026-10-03", [wex("Bench", [8, 8, 8].map((r) => ({ w: 275, r, planRange: { low: 5, high: 8 } })))]);
+    for (const first of [top("2026-10-03", 270), bench("2026-10-03", 275, [8, 8, 7]), other]) {
+      expect(suggestFor([first, top("2026-10-10")], two, { smallestJump: 5 })!.kind).toBe("hold");
+    }
   });
 });
 
@@ -135,8 +169,19 @@ describe("rule 4: a lighter week", () => {
   it("five accumulation sessions in a row suggest one on their own; a lighter session resets the count", () => {
     const up = [255, 260, 265, 270, 275].map((w, i) => bench(`2026-09-${String(5 + i * 7).padStart(2, "0")}`, w, [8, 8, 8]));
     const s = suggestFor(up, plan(), { smallestJump: 5 })!;
-    expect(s.kind).toBe("lighter");
-    expect(s.reason[1]).toBe("5 Sessions Up Without a Lighter One");
+    // AMENDED (Dave, 22 December 2026: "where a pick and the current app disagree, the pick wins."
+    // System Pick "block" B, "mark the next as a proposed lighter session.
+    // Coach confirms. A manual flag wins."): it was filled in; it is asked.
+    expect(s.kind).toBe("bump");
+    expect(s.lighter!.scope).toBe("lift");
+    expect(s.lighter!.suggestion.reason[1]).toBe("5 Sessions Up Without a Lighter One");
+    const yes = suggestFor(up, plan(), { smallestJump: 5, lighter: "yes" })!;
+    expect(yes).toEqual(s.lighter!.suggestion);
+    expect(yes.kind).toBe("lighter");
+    expect(suggestFor(up, plan(), { smallestJump: 5, lighter: "no" })!.lighter).toBeUndefined();
+    // Passed over, it is not asked again at the very next workout.
+    const passed = [...up.slice(0, 4), wk("2026-10-03", [wex("Bench", [{ w: 275, r: 8, passedLighter: true }, { w: 275, r: 8 }])])];
+    expect(suggestFor(passed, plan(), { smallestJump: 5 })!.lighter).toBeUndefined();
     const reset = [...up.slice(0, 3), bench("2026-09-26", 225, [8, 8]), bench("2026-10-03", 275, [8, 8, 8])];
     expect(suggestFor(reset, plan(), { smallestJump: 5 })!.kind).toBe("bump");
   });
@@ -332,14 +377,18 @@ describe("rule 4: last week's own picture asks for a lighter week early", () => 
   it("two in five of last week's lifts missed: every suggestion this week is a lighter one, and says so", () => {
     // Last week (09-28 to 10-04): Squat and Row lost two or more reps at the same load as the week before; Bench lost one, a flat day.
     const h = [full("2026-09-26"), day("2026-10-03", [["Bench", 275, [8, 8, 7]], ["Squat", 315, [8, 6, 5]], ["Row", 185, [10, 8, 7]], ["Press", 135, [8, 8, 8]], ["Curl", 30, [12, 12]]])];
-    const s = suggestFor(h, p, { smallestJump: 5, today: "2026-10-06" })!;
+    const plain = suggestFor(h, p, { smallestJump: 5, today: "2026-10-06" })!;
+    const s = plain.lighter!.suggestion;
+    // AMENDED, the same ruling and pick ("block" B): proposed for the week, not filled in.
+    expect(plain.kind).toBe("hold");
+    expect(plain.lighter!.scope).toBe("week");
     expect(s.kind).toBe("lighter");
     expect(s.reason).toEqual(["Last Time 275 × 8, 8, 7", "2 of 5 Lifts Missed Last Week", "Lighter Week 245 × 6, 2 Sets, Nothing to Failure"]);
     expect(s.sets).toBe(2);
     // Another lift read the same week carries the same trigger, and so does a later day of the week.
     const squat = suggestFor(h, plan({ name: "Squat", sets: [{ id: "q1", w: 315, r: 6 }, { id: "q2", w: 315, r: 8 }, { id: "q3", w: 315, r: 8 }] }), { smallestJump: 5, today: "2026-10-09" })!;
-    expect(squat.kind).toBe("lighter");
-    expect(squat.reason[1]).toBe("2 of 5 Lifts Missed Last Week");
+    expect(squat.lighter!.scope).toBe("week");
+    expect(squat.lighter!.suggestion.reason[1]).toBe("2 of 5 Lifts Missed Last Week");
     // Without today, the latest workout's own week is "this week", so the picture is of the week before it.
     expect(suggestFor(h, p, { smallestJump: 5 })!.kind).toBe("hold");
   });
@@ -349,12 +398,12 @@ describe("rule 4: last week's own picture asks for a lighter week early", () => 
     const one = [three("2026-09-26"), three("2026-10-03", [[undefined, undefined, "missed"]])];
     expect(suggestFor(one, p, { smallestJump: 5, today: "2026-10-06" })!.kind, "one of three is under two in five").toBe("bump");
     const two = [three("2026-09-26"), three("2026-10-03", [[undefined, undefined, "missed"], ["missed"]])];
-    expect(suggestFor(two, p, { smallestJump: 5, today: "2026-10-06" })!.reason[1]).toBe("2 of 3 Lifts Missed Last Week");
+    expect(suggestFor(two, p, { smallestJump: 5, today: "2026-10-06" })!.lighter!.suggestion.reason[1]).toBe("2 of 3 Lifts Missed Last Week");
   });
 
   it("tonnage down a tenth on the week before, with as many sessions, is the other trigger", () => {
     const h = [full("2026-09-26"), day("2026-10-03", [["Bench", 275, [8, 8, 8]], ["Squat", 205, [8, 8, 8]], ["Row", 185, [10, 10, 10]], ["Press", 135, [8, 8, 8]], ["Curl", 30, [12, 12]]])];
-    const s = suggestFor(h, p, { smallestJump: 5, today: "2026-10-06" })!;
+    const s = suggestFor(h, p, { smallestJump: 5, today: "2026-10-06" })!.lighter!.suggestion;
     expect(s.kind).toBe("lighter");
     expect(s.reason[1]).toBe("Tonnage Down 11% Last Week");
   });
@@ -364,9 +413,10 @@ describe("rule 4: last week's own picture asks for a lighter week early", () => 
     // The week before had two workouts, last week one: the comparison is of training done, not fatigue.
     const fewer = [full("2026-09-22"), full("2026-09-25"), full("2026-10-02")];
     expect(suggestFor(fewer, p, { smallestJump: 5, today: "2026-10-06" })!.kind).toBe("bump");
+    expect(suggestFor(fewer, p, { smallestJump: 5, today: "2026-10-06" })!.lighter).toBeUndefined();
     // A lighter week after a drop: the drop asked for it, so it is not asked for again.
     const twice = [full("2026-09-19"), day("2026-09-26", [["Bench", 275, [8, 8, 8]], ["Squat", 205, [8, 8, 8]], ["Row", 185, [10, 10, 10]], ["Press", 135, [8, 8, 8]], ["Curl", 30, [12, 12]]]), lighter("2026-10-03")];
-    expect(suggestFor(twice, p, { smallestJump: 5, today: "2026-10-06" })!.kind).not.toBe("lighter");
+    expect(suggestFor(twice, p, { smallestJump: 5, today: "2026-10-06" })!.lighter).toBeUndefined();
   });
 
   it("a week of one or two lifts is those lifts' own story: rules 1 to 3 speak, the week does not", () => {

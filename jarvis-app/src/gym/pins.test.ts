@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pinLabel, nextPinnedDay, WEEKDAY_ABBR } from "./pins";
+import { pinLabel, nextPinnedDay, WEEKDAY_ABBR, missedDays } from "./pins";
 import type { ProgramDay } from "./types";
 
 const day = (id: string, pinDays?: number[]): ProgramDay =>
@@ -54,5 +54,20 @@ describe("WEEKDAY_ABBR", () => {
   it("is Mon-first, matching the week dots", () => {
     expect(WEEKDAY_ABBR[0]).toBe("Mon");
     expect(WEEKDAY_ABBR[6]).toBe("Sun");
+  });
+});
+
+// M090, "Missed, plain secondary text" (Dave, 18 December 2026).
+describe("missedDays", () => {
+  const program = { id: "p", data: { name: "P", weeks: [{ id: "w", label: "Week 1", days: [{ id: "d1", name: "Push", pinDays: [0, 2], exercises: [{ id: "e", name: "Bench", kind: "weight_reps" as const, sets: [] }] }] }] } };
+  const done = (date: string, programId = "p") => ({ id: date, data: { programId, dayId: "d1", dayName: "Push", date, startedAt: 0, endedAt: 0, exercises: [] } });
+  // Monday 14 to Sunday 20 December 2026.
+  const week = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"];
+  it("is a pinned day that passed with no workout, never today, never before the program was used", () => {
+    expect(missedDays(program, [done("2026-12-07")], week, "2026-12-20").map((m) => m.date)).toEqual(["2026-12-14", "2026-12-16"]);
+    expect(missedDays(program, [done("2026-12-14")], week, "2026-12-16")).toEqual([]);
+    expect(missedDays(program, [done("2026-12-07"), done("2026-12-16", "other")], week, "2026-12-20").map((m) => m.date)).toEqual(["2026-12-14"]);
+    expect(missedDays(program, [], week, "2026-12-20")).toEqual([]);
+    expect(missedDays(null, [], week, "2026-12-20")).toEqual([]);
   });
 });

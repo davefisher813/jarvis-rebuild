@@ -17,7 +17,8 @@ import SetStrip from "./SetStrip";
 import Stepper from "../shared/Stepper";
 import SheetBar from "../shared/SheetBar";
 import HeadMenu from "../shared/HeadMenu";
-import { Trash2, Dumbbell, Gauge, Timer, PersonStanding, Hourglass, Flame, Shuffle, StickyNote, Link2 } from "../shared/icons";
+import { Trash2, Dumbbell, Gauge, Timer, PersonStanding, Hourglass, Flame, Shuffle, StickyNote, Link2, ArrowUp } from "../shared/icons";
+import { STEP_AFTER } from "./progression";
 import { searchLibrary, newExerciseKey, type LibraryEntry } from "./library";
 import { MUSCLE_GROUPS, MUSCLE_LABEL, type MuscleGroup } from "./muscles";
 import { adoptStarter, starterEntries, type Adoption } from "./libraryView";
@@ -159,6 +160,8 @@ export default function ExerciseSheet({ mode, initial, library, history, onSave,
   const [restSec, setRestSec] = useState(initial?.restSec ?? 0);
   const [filler, setFiller] = useState(!!initial?.filler);
   const [ramp, setRamp] = useState(!!initial?.ramp);
+  // One good workout or two before a step up, per lift (System Pick "step" B).
+  const [stepAfter, setStepAfter] = useState<1 | 2>(initial?.stepAfter ?? STEP_AFTER);
   const [muscleGroup, setMuscleGroup] = useState<MuscleGroup | undefined>(initial?.muscleGroup);
   // EQUIPMENT AND READING (2026-09-14), two rows where there was one. The
   // initial value runs through loadStyleOf, so an exercise saved under the
@@ -354,6 +357,7 @@ export default function ExerciseSheet({ mode, initial, library, history, onSave,
       ...(restSec > 0 ? { restSec } : {}),
       ...(filler ? { filler: true } : {}),
       ...(ramp ? { ramp: true } : {}),
+      ...(stepAfter === 1 && (kind === "weight_reps" || kind === "reps") ? { stepAfter: 1 as const } : {}),
       ...(muscleGroup ? { muscleGroup } : {}),
       ...(kind === "weight_reps" && eq ? { equipment: eq } : {}),
       // The reading rides with the equipment, and is saved even when it is
@@ -701,6 +705,17 @@ export default function ExerciseSheet({ mode, initial, library, history, onSave,
                 </div>
                 <HeadMenu variant="value" ariaLabel="Rest After the Round" value={String(roundRestSec)} off={roundRestSec === 0}
                   options={restOptions(roundRestSec)} onPick={(v) => setRoundRestSec(Number(v))} />
+              </div>
+            )}
+            {(kind === "weight_reps" || kind === "reps") && (
+              <div className="row xs-row">
+                <Tile tone="green"><ArrowUp className="ic" /></Tile>
+                <div className="row-grow">
+                  <div className="conn-name">Step Up After</div>
+                  <div className="conn-meta">Every Set at the Top of the Range</div>
+                </div>
+                <HeadMenu variant="value" ariaLabel="Step Up After" value={String(stepAfter)}
+                  options={[{ value: "2", label: "2 Workouts" }, { value: "1", label: "1 Workout" }]} onPick={(v) => setStepAfter(v === "1" ? 1 : 2)} />
               </div>
             )}
             {/* FILLER (catalog §4.2): offered during the rest of whatever it is

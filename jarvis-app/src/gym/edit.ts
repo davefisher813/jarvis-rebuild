@@ -234,6 +234,12 @@ export function applyExerciseEdit(existing: Exercise, draft: Omit<Exercise, "id"
     // same reason pairWith does, and GYM-F-03 is the bug that happens when it
     // does not: editing one member of a circuit would drop it out of one.
     ...(existing.groupId ? { groupId: existing.groupId } : {}),
+    // The range and the answer he gave a stall (gym/PlanQuestion.tsx) stay
+    // with an edit that leaves the sets alone; new sets are a new plan.
+    ...(JSON.stringify(existing.sets) === JSON.stringify(draft.sets) ? {
+      ...(existing.repRange ? { repRange: existing.repRange } : {}),
+      ...(existing.settled ? { settled: existing.settled } : {}),
+    } : {}),
   };
 }
 

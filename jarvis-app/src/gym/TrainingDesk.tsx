@@ -4,27 +4,41 @@ import {spokenWorkout} from "./spokenWorkout";
 import { useState,useEffect,useRef } from "react";
 import { useDictation,spokenInto } from "../shared/useDictation";
 import BackPill from "../shared/BackPill";
+import { monthDay } from "../money/bills";
 import { todayISO } from "../tasks/grouping";
-import { classify,definition,library,parsePlan,publicCopy,readPackage,ready,trend,type Lift,type Plan,type Session } from "./coaching";
+import { MUSCLE_GROUPS,MUSCLE_LABEL } from "./muscles";
+import { COMPOUND_VERSION,JOINTS,JOINT_LABEL } from "./compound";
+import { classify,definition,doneAt,FIELD,library,parsePlan,publicCopy,readPackage,ready,replacePlan,same,shown,unitWord,stamp,standing,trend,type Lift,type Plan,type Session } from "./coaching";
 
-type Book={source?:string;held?:Session[];plans:Plan[];logs:Session[];live?:Session;coaching?:boolean;draft?:Plan;copies:ReturnType<typeof publicCopy>[];count:number;undoBatch?:number;rest?:number};
+type Book={source?:string;held?:Session[];plans:Plan[];logs:Session[];live?:Session;coaching?:boolean;draft?:Plan;copies:ReturnType<typeof publicCopy>[];count:number;undoBatch?:number;rest?:number;
+  /** Prior plans, dated (fine:63). */ past?:Plan[];
+  /** Lb or Kg for each client (fine:65). */ units?:Record<string,string>;
+  /** What each client agreed to share with each coach, once (signup B, M089, fine:74). */ consent?:Record<string,{at:string;shares:boolean}>;
+  /** A stall already answered with Repeat: the log it was answered on. */ answered?:Record<string,string>};
+const pair=(p:Plan)=>JSON.stringify([p.client,p.coach]);
+/** fine:74, "Name coach and list each shared field". */
+const SHARED=["Your Name and Your Coach's","The Plan, Its Date and Its Cues","Every Set, Its Weight and Reps","Who Logged Each Set","The Day and Time You Signed"];
+const PRIVATE=["Workouts You Do Not Send","Your Own Notes and Programs","Your Saved Templates","Everything Else in HAiGEN"];
+const sample=():Session=>{
+  const plan={id:"sample",client:"You",coach:"Coach",date:todayISO(),lifts:parsePlan("Monday,Back Squat,3,8,100,lb,90,5"),lighter:false};
+  return {id:"sample",plan,day:"Monday",signed:"You",time:new Date().toISOString(),actual:[8,8,7].map(reps=>({index:0,name:"Back Squat",load:100,reps,author:"You"}))};
+};
 const fresh=():Book=>({plans:[],logs:[],copies:[],count:2});
 const id=()=>crypto.randomUUID();
 const blank=():Plan=>({id:id(),coach:"",client:"",date:todayISO(),lifts:[],lighter:false});
 const days=(p:Plan)=>Array.from(new Set(p.lifts.map(l=>l.day)));
-const target=(x:Lift)=>x.sets+" × "+x.low+(x.high!==x.low?"–"+x.high:"")+" · "+x.load+" "+x.unit;
-const same=(a:Plan,b:Plan)=>a.client===b.client&&a.coach===b.coach;
-function Strip({s}:{s:Session}){
+const target=(x:Lift,want=x.unit)=>x.sets+" × "+x.low+(x.high!==x.low?"–"+x.high:"")+" · "+shown(x.load,x.unit,want);
+function Strip({s,want}:{s:Session;want?:string}){
   const lines=s.plan.lifts.map((x,i)=>{
     const a=s.actual.filter(v=>v.index===i);
     return {x,a,i,diff:a.length!==x.sets||a.some(v=>v.name!==x.name||v.load!==x.load||v.reps<x.low||v.reps>x.high)};
   }).filter(r=>r.x.day===s.day);
   const changes=lines.filter(r=>r.diff);
-  return <><a href={"#lift-"+s.id+"-"+(changes[0]?.i??lines[0]?.i)}>{changes.length} of {lines.length} movements differ</a>
+  return <><a href={"#lift-"+s.id+"-"+(changes[0]?.i??lines[0]?.i)}>{changes.length} of {lines.length} Movements Differ</a>
     <div className="training-pair"><strong>Asked</strong><strong>Done</strong></div>
     {lines.map(({x,i,a})=><div className="training-pair" id={"lift-"+s.id+"-"+i} key={i}>
-      <div>{x.name}<br/>{target(x)}</div>
-      <div>{!a.length?"No sets logged":a.map((v,j)=><div key={j}>{v.name} · {v.load} {x.unit} × {v.reps} · {v.author}</div>)}</div>
+      <div>{x.name}<br/>{target(x,want)}</div>
+      <div>{!a.length?"No sets logged":a.map((v,j)=><div key={j}>{v.name} · {shown(v.load,x.unit,want??x.unit)} × {v.reps} · {v.author}</div>)}</div>
     </div>)}</>;
 }
 function InputVoice({text,change}:{text:string;change:(s:string)=>void}){
@@ -71,7 +85,7 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
   const [stored]=useState(()=>{try{return localStorage.getItem(key)}catch{return undefined}});
   const [book,set]=useState<Book>(()=>{try{return JSON.parse(stored??"null")??fresh()}catch{return fresh()}});
   const lastWrite=useRef(stored);
-  const [error,warn]=useState(""),[page,go]=useState<"coach"|"client"|"edit"|"preview"|"session"|"sign">("coach");
+  const [error,warn]=useState(""),[page,go]=useState<"coach"|"client"|"edit"|"preview"|"session"|"sign"|"consent">("coach");
   const [source,write]=useState<string>(book.source??""),[incoming,receive]=useState<ReturnType<typeof readPackage>>(),[which,pick]=useState(0);
   const [floor,setFloor]=useState(!!book.coaching),[offer,ask]=useState<{plan:Plan;session?:Session}>();
   const [selected,select]=useState(""),[day,setDay]=useState("");
@@ -89,20 +103,33 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
     catch{warn("Could not save on this device · Free space and try again.");return false}
   }
   const plans=[...book.plans].sort((a,b)=>a.client.localeCompare(b.client));
-  const p=plans.find(v=>v.id===selected)??plans[0];
   const draft=book.draft, live=book.live;
-  const logs=book.logs.filter(l=>{const plan=live&&(page==="session"||page==="sign")?live.plan:p;return plan&&same(l.plan,plan)}).sort((a,b)=>b.time.localeCompare(a.time));
   const first=plans.filter(t=>t.date>=todayISO()).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  const p=plans.find(v=>v.id===selected)??(page==="coach"?first:undefined)??plans[0];
+  const logs=book.logs.filter(l=>{const plan=live&&(page==="session"||page==="sign")?live.plan:p;return plan&&same(l.plan,plan)}).sort((a,b)=>b.time.localeCompare(a.time));
   const next=p&&(days(p).find(d=>!logs.some(l=>l.plan.id===p.id&&l.day===d))??days(p)[0]);
   const current=p&&(days(p).includes(day)?day:next);
   const coach=page==="coach";
+  const want=(client?:string)=>(client&&book.units?.[client])||"lb";
   const activeDay=p?.lifts.filter(x=>x.day===current)??[];
   function edit(patch:Partial<Plan>){if(draft)update({draft:{...draft,...patch}})}
-  function start(){
+  function start(agreed?:{shares:boolean}){
     if(!p||!current||live)return;
-    if(update({coaching:coach,undoBatch:1,live:{plan:p,id:id(),actual:[],day:current,time:"",signed:""},rest:0})){
+    if(!coach&&!agreed&&!book.consent?.[pair(p)]){go("consent");return}
+    if(update({...(agreed?{consent:{...book.consent,[pair(p)]:{at:new Date().toISOString(),shares:agreed.shares}}}:{}),coaching:coach,undoBatch:1,live:{plan:p,id:id(),actual:[],day:current,time:"",signed:""},rest:0})){
       setFloor(coach);pick(p.lifts.findIndex(x=>x.day===current));hear(null);go("session");
     }
+  }
+  // AMEND A SIGNED LOG (M088, fine:70): the original is never edited. A copy opens, and signing it saves a new version beside the original.
+  function amend(s:Session){
+    if(live){warn("Finish your active session first.");return}
+    if(update({coaching:false,undoBatch:1,rest:0,live:{...s,id:id(),signed:"",time:"",amends:s.id,done:doneAt(s)}})){
+      setFloor(false);pick(s.plan.lifts.findIndex(x=>x.day===s.day));hear(null);go("session");
+    }
+  }
+  function share(s:Session){
+    if(book.consent?.[pair(s.plan)]?.shares===false){select(p?.id??"");go("consent");return}
+    ask({plan:s.plan,session:s});
   }
   function accept(){
     if(!incoming)return;
@@ -110,7 +137,7 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
     if(session&&!session.signed&&live){warn("Finish your active session first.");return}
     if(session?.signed&&!plans.some(v=>same(v,plan))){warn("This log does not match a client on this device");return}
     if(session?.signed&&book.logs.some(l=>l.id===session.id)){warn("Already in history.");return}
-    const changes:Partial<Book>=session?.signed?{logs:[session,...book.logs],held:book.held?.filter(h=>h.id!==session.id)}:session?{live:session,coaching:false,rest:0}:{plans:[plan,...plans.filter(x=>!same(x,plan))]};
+    const changes:Partial<Book>=session?.signed?{logs:[session,...book.logs],held:book.held?.filter(h=>h.id!==session.id)}:session?{live:session,coaching:false,rest:0}:replacePlan(plans,book.past,plan,new Date().toISOString());
     if(!update(changes))return;
     receive(undefined);select(plan.id);setDay("");setFloor(session?false:!!book.coaching);
     if(session&&!session.signed){pick(plan.lifts.findIndex(x=>x.day===session.day));go("sign")}
@@ -134,9 +161,11 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
     const y=old?.lifts.find(v=>rowId(v)===rowId(x));
     return !y?"Added":JSON.stringify(x)!==JSON.stringify(y)?"Changed":"Kept";
   });
-  const last=logs.filter(l=>l.actual.length).slice(0,2);
+  const removed=draft&&old?old.lifts.filter(v=>!draft.lifts.some(x=>rowId(v)===rowId(x))):[];
+  const kept=standing(logs).sort((a,b)=>doneAt(b).localeCompare(doneAt(a)));
+  const last=kept.filter(l=>l.actual.length).slice(0,2);
   const recent=last[0]?.actual.at(-1);
-  const history=(name:string,unit:string,reps?:number)=>logs.flatMap(l=>l.actual.filter(a=>a.name===name&&l.plan.lifts[a.index]?.unit===unit&&(reps===undefined||reps===a.reps)).map(a=>({l,a})));
+  const history=(name:string,unit:string,reps?:number)=>kept.flatMap(l=>l.actual.filter(a=>a.name===name&&l.plan.lifts[a.index]?.unit===unit&&(reps===undefined||reps===a.reps)).map(a=>({l,a})));
   const unit=recent&&last[0]!.plan.lifts[recent.index]!.unit;
   const points=recent&&unit?history(recent.name,unit,recent.reps):[];
   const volume=new Map<string,number>();
@@ -145,7 +174,27 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
   const [busy,hold]=useState(false);
   const active=live?.plan.lifts[which];
   const logged=live?.actual.filter(v=>v.index===which).length??0;
-  const roster=(t:Plan)=><button className="hg-line" key={t.id} onClick={()=>{select(t.id);setDay("")}}><KindGlyph kind="gym" />{t.client} · {t.date} · {new Set(book.logs.filter(l=>l.plan.id===t.id).map(l=>l.day)).size}/{days(t).length} days</button>;
+  /** What this client is waiting on, the most pressing one only (queue A: "Flag a required decision once"). */
+  function decision(t:Plan):string{
+    if(book.held?.some(h=>same(h.plan,t)))return "Awaiting Signature";
+    const open=t.lifts.map((_,i)=>calls(t,i)).filter(c=>c.open);
+    if(open.some(c=>c.t.stall))return "Two Below Target";
+    if(open.length)return "Ready for a Step";
+    return lighterDue(t)?"Lighter Week to Confirm":"";
+  }
+  function calls(t:Plan,i:number){
+    const r=trend(book.logs.filter(l=>same(l.plan,t)),t,i,t.lifts[i]!.steps??book.count);
+    return {t:r,open:(r.step||r.stall)&&book.answered?.[t.id+":"+i]!==r.rows[0]?.l.id};
+  }
+  function lighterDue(t:Plan){
+    const five=standing(book.logs.filter(l=>same(l.plan,t))).sort((a,b)=>doneAt(b).localeCompare(doneAt(a))).filter(l=>l.actual.length).slice(0,5);
+    return !t.lighter&&five.length===5&&five.every(l=>!l.plan.lighter);
+  }
+  const roster=(t:Plan)=>{
+    const flag=decision(t);
+    return <button className="hg-line" key={t.id} onClick={()=>{select(t.id);setDay("")}}><KindGlyph kind="gym" /><span className="training-who">{t.client} · {monthDay(t.date)} · {new Set(book.logs.filter(l=>l.plan.id===t.id).map(l=>l.day)).size}/{days(t).length} Days{coach&&flag&&<strong className="training-flag">{flag}</strong>}</span></button>;
+  };
+  const askedOf=(l:Session,index:number)=>l.plan.lifts[index]!.load;
   return <div className="screen ruled training-desk">
     {live&&page==="session"&&active&&<WorkoutMic key={live.id+":"+which} index={which}
       lifts={live.plan.lifts.map(x=>({name:x.name,unit:x.unit,skipped:x.day!==live.day}))}
@@ -156,7 +205,7 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
       }}/> }
     <div className="nav-bar"><BackPill label={coach||page==="client"?"Training":"Overview"} onClick={()=>{if(coach||page==="client")back();else go(page==="edit"||page==="preview"||floor?"coach":"client")}}/></div>
     <div className="pad-x">
-    <h1 className="core-title">{coach?"Coach":page==="client"?"My Training":page==="edit"?"Build a Week":page==="preview"?"Review Week":page==="sign"?"Asked & Done":live?.day}</h1>
+    <h1 className="core-title">{coach?"Coach":page==="client"?"My Training":page==="edit"?"Build a Week":page==="preview"?"Review Week":page==="sign"?"Asked & Done":page==="consent"?"What Your Coach Sees":live?.day}</h1>
     {error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
     {offer&&<section><h2 className="core-h2">Share with {offer.session?.signed?offer.plan.coach:offer.plan.client}?</h2>
       {offer.session?<Strip s={offer.session}/>:offer.plan.lifts.map((l,i)=><p key={i}>{l.day} · {l.name} · {target(l)}</p>)}
@@ -174,10 +223,9 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
         {incoming.session?<Strip s={incoming.session}/>:incoming.plan.lifts.map((l,i)=><p key={i}>{l.day} · {l.name} · {target(l)}</p>)}
         <button className="btn btn-secondary" onClick={accept}>Keep on This Device</button><button className="chip" onClick={()=>receive(undefined)}>Decline</button></section>}
       {live&&<button className="btn btn-secondary" onClick={()=>{setFloor(!!book.coaching);pick(live.plan.lifts.findIndex(x=>x.day===live.day));hear(null);go("session")}}>Resume {live.day} · {live.plan.client}</button>}
-      {coach?<>{book.held?.map(h=><button className="hg-line" key={h.id} onClick={()=>ask({plan:h.plan,session:h})}><KindGlyph kind="gym" />Awaiting Signature · {h.plan.client} · {h.day}</button>)}
-        {first&&<section>Next · {roster(first)}</section>}{plans.map(roster)}
+      {coach?<>
+        {first&&<section>Next · {roster(first)}</section>}{plans.filter(t=>t!==first).map(roster)}
         <button className="btn btn-secondary" onClick={()=>{if(draft||update({draft:blank()}))go("edit")}}>{draft?"Resume Draft":"New Plan"}</button>
-        <p>Suggest a step after {[1,2].map(n=><button key={n} aria-pressed={book.count===n} className="chip" onClick={()=>update({count:n})}>{n} {n===1?"Log":"Logs"}</button>)}</p>
       </>:<details open={!p}><summary>What a Coach Sees</summary>
         <section>Example · Squat<br/>Asked 3 × 8 · Done 2 × 8</section>
         Only files you choose to send include the plan, actual sets, names and signed date. Private notes and other sessions stay here. You can train without sharing.
@@ -185,43 +233,54 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
       {p&&<>
         <section><h2 className="core-h2">{p.client} · {current}</h2><p>{p.date} · {activeDay[0]?.equipment||"Equipment unspecified"} · {activeDay[0]?.name}</p>
         {!live&&(coach?<details><summary>Coach a Session</summary>Ask {p.client} for permission to record this unsigned draft.
-          <button className="btn btn-secondary" onClick={start}>Permission Given · Start</button></details>:<button className="btn btn-secondary" onClick={start}>Start</button>)}</section>
+          {SHARED.map(l=><p key={l}>{l}</p>)}
+          <button className="btn btn-secondary" onClick={()=>start()}>Permission Given · Start</button></details>:<button className="btn btn-secondary" onClick={()=>start()}>Start</button>)}
+        {coach&&book.held?.filter(h=>same(h.plan,p)).map(h=><button className="hg-line" key={h.id} onClick={()=>ask({plan:h.plan,session:h})}><KindGlyph kind="gym" />Send {h.day} Again</button>)}</section>
         <details><summary>Week · {p.coach}</summary>{days(p).map(d=><button className="hg-line" key={d} onClick={()=>setDay(d)}><KindGlyph kind="gym" />{d} · {p.lifts.filter(l=>l.day===d).map(x=>x.name).join(", ")}</button>)}
-        {coach&&<button className="chip" onClick={()=>ask({plan:p})}>Send Plan</button>}</details>
+        {coach&&<button className="chip" onClick={()=>ask({plan:p})}>Send Plan</button>}
+          <div role="group" aria-label={"Weights for "+p.client}>Weights In {["lb","kg"].map(u=><button key={u} className="chip" aria-pressed={want(p.client)===u} onClick={()=>update({units:{...book.units,[p.client]:u}})}>{u==="lb"?"Lb":"Kg"}</button>)}</div></details>
+        {book.past?.some(t=>same(t,p))&&<details><summary>Earlier Plans · {book.past.filter(t=>same(t,p)).length}</summary>{book.past.filter(t=>same(t,p)).map((t,n)=><details key={n}><summary>{monthDay(t.date)} · Replaced {stamp(t.replaced??"")}</summary>
+          {t.lifts.map((x,i)=><p key={i}>{x.day} · {x.name} · {target(x,want(p.client))}</p>)}</details>)}</details>}
         {coach&&<>
-          {last.length===2&&recent&&unit&&points.some(q=>q.l.id===last[1]!.id)&&<details><summary>{recent.name} · {recent.load-points.find(q=>q.l.id===last[1]!.id)!.a.load} {unit} change at {recent.reps} Reps</summary>
-            {last.map(s=><Strip key={s.id} s={s}/>)}</details>}
-          {logs[0]&&<Strip s={logs[0]}/>}
+          {last.length===2&&recent&&unit&&points.some(q=>q.l.id===last[1]!.id)&&<details><summary>{recent.name} · {recent.load-points.find(q=>q.l.id===last[1]!.id)!.a.load} {unitWord(unit)} Change at {recent.reps} Reps</summary>
+            {last.map(s=><Strip key={s.id} s={s} want={want(p.client)}/>)}</details>}
+          {kept[0]&&<Strip s={kept[0]} want={want(p.client)}/>}
           {p.lifts.some(x=>x.kind)&&<details><summary>Movement Definitions · {definition}</summary>
             {p.lifts.map((x,i)=><p key={i}>{x.name} · {x.kind||"Unclassified"}</p>)}</details>}
           <details><summary>Weekly Sets · 10–14 per Muscle</summary>{Array.from(volume).map(([m,n])=><p key={m}>{m} · {n}</p>)}{p.lifts.some(l=>!l.muscle)&&"Unclassified movements excluded."}</details>
-          {logs.filter(l=>l.actual.length).slice(0,5).filter(l=>!l.plan.lighter).length===5&&!p.lighter&&<p>Five accumulation sessions. Consider a lighter week.</p>}
+          {lighterDue(p)&&!draft&&<section>Five Sessions Without a Lighter One
+            <button className="btn btn-secondary" onClick={()=>{if(update({draft:{...p,id:id(),lighter:true}}))go("edit")}}>Plan a Lighter Week</button></section>}
           {!draft&&<button className="chip" onClick={()=>{if(update({draft:{...p,id:id()}}))go("edit")}}>Edit Next Week</button>}
           {p.lifts.map((x,i)=>{
-            const t=trend(logs,p,i,book.count);
-            return t.step||t.stall?<section key={i}>{x.name} · {t.step?"Consider "+(x.load+x.step)+" "+x.unit:"Two Below Target"}
-              {t.rows.map(({l})=><details key={l.id}><summary>{l.time.slice(0,10)}</summary><Strip s={l}/></details>)}
-              <div className="training-choices">{!draft&&["Repeat","Edit Target","Review Range"].map(choice=><button key={choice} className="btn btn-secondary" onClick={()=>{
-                if(choice==="Repeat"){setDay(x.day);tell("Same target retained.");return}
-                if(update({draft:{...p,id:id()}})){go("edit");requestAnimationFrame(()=>document.getElementById(choice+i)?.focus())}
+            const {t,open}=calls(p,i);
+            return open?<section key={i}>{x.name} · {t.step?"Consider "+shown(x.load+x.step,x.unit,want(p.client)):"Two Below Target"}
+              {t.rows.map(({l})=><details key={l.id}><summary>{stamp(doneAt(l))}</summary><Strip s={l} want={want(p.client)}/></details>)}
+              <div className="training-choices">{["Repeat","Edit Target","Review Range"].map(choice=><button key={choice} className="btn btn-secondary" onClick={()=>{
+                if(choice==="Repeat"){if(update({answered:{...book.answered,[p.id+":"+i]:t.rows[0]!.l.id}})){setDay(x.day);tell("Same target retained.")}return}
+                if(draft&&!same(draft,p)){warn("Finish the open draft first.");return}
+                if(draft||update({draft:{...p,id:id()}})){go("edit");requestAnimationFrame(()=>document.getElementById(choice+(draft?draft.lifts.findIndex(y=>y.day===x.day&&y.name===x.name):i))?.focus())}
               }}>{choice}</button>)}</div></section>:null;
           })}
         </>}
-        {recent&&<section><h2 className="core-h2">{recent.name} · {recent.reps} Reps</h2>{recent.load} {unit} · <strong className="training-best">Best {Math.max(...points.map(q=>q.a.load))} {unit}</strong>
+        {recent&&<section><h2 className="core-h2">{recent.name} · {recent.reps} Reps</h2>{shown(recent.load,unit!,want(p.client))} · <strong className="training-best">Best {shown(Math.max(...points.map(q=>q.a.load)),unit!,want(p.client))}</strong>
+          <p className="training-key"><span className="training-key-asked">Asked</span><span className="training-key-done">Done</span></p>
           <div className="training-chart">{Array.from({length:8},(_,i)=>{
-            const week=points.filter(q=>Math.floor((Date.now()-Date.parse(q.l.time))/604800000)===7-i);
+            const week=points.filter(q=>Math.floor((Date.now()-Date.parse(doneAt(q.l)))/604800000)===7-i);
             const best=week.length?Math.max(...week.map(q=>q.a.load)):null;
-            return <div key={i}>{best??"–"}<progress aria-label={"Week "+(i+1)} value={best??0} max={Math.max(1,...points.map(q=>q.a.load))}/></div>
-          })}</div>Last eight weeks</section>}
-        <details><summary>History · {logs.length}</summary>{logs.map(s=><details key={s.id}><summary>{s.signed} · {s.time.slice(0,10)} · {s.day}</summary><Strip s={s}/>
-          {!coach&&<button className="chip" onClick={()=>ask({plan:s.plan,session:s})}>Share with {s.plan.coach}</button>}</details>)}</details>
-        <details><summary>Private Template</summary>{publicCopy(p).map((x,i)=><p key={i}>Day {x.day} · {x.exercise} · {x.sets} × {x.low}–{x.high} · {x.load} {x.unit}</p>)}
+            const asked=week.length?Math.max(...week.map(q=>askedOf(q.l,q.a.index))):null;
+            const max=Math.max(1,...points.flatMap(q=>[q.a.load,askedOf(q.l,q.a.index)]));
+            return <div key={i}>{best??"–"}<progress className="training-asked" aria-label={"Week "+(i+1)+" asked"} value={asked??0} max={max}/><progress aria-label={"Week "+(i+1)+" done"} value={best??0} max={max}/></div>
+          })}</div>Last 8 Weeks
+          <details><summary>All History · {points.length} Sets</summary>{points.map((q,i)=><p key={i}>{stamp(doneAt(q.l))} · Asked {shown(askedOf(q.l,q.a.index),unit!,want(p.client))} · Done {shown(q.a.load,unit!,want(p.client))}</p>)}</details></section>}
+        <details><summary>History · {logs.length}</summary>{logs.map(s=><details key={s.id}><summary>{s.signed} · {stamp(s.time)} · {s.day}{s.amends?" · Amended Version":logs.some(m=>m.amends===s.id)?" · Original":""}</summary><Strip s={s} want={want(s.plan.client)}/>
+          {!coach&&<><button className="chip" onClick={()=>share(s)}>Share with {s.plan.coach}</button>{kept.includes(s)&&<button className="chip" onClick={()=>amend(s)}>Amend</button>}</>}</details>)}</details>
+        <details><summary>Private Template</summary>{publicCopy(p).map((x,i)=><p key={i}>Day {x.day} · {x.exercise} · {x.sets} × {x.low}–{x.high} · {x.load} {unitWord(x.unit)}</p>)}
           <button className="chip" onClick={()=>update({copies:[publicCopy(p),...book.copies]})}>Save Private Copy</button></details>
       </>}
       <p className="conn-meta">Training files stay in this browser. Keep a copy before clearing site data.</p>
     </>}
     {page==="edit"&&draft&&<>
-      <div className="training-pair">{(["coach","client","date"] as const).map(k=><label key={k}>{k}<input className="input" type={k==="date"?"date":"text"} value={draft[k]} onChange={e=>edit({[k]:e.target.value})}/></label>)}</div>
+      <div className="training-pair">{(["coach","client","date"] as const).map(k=><label key={k}>{k==="coach"?"Coach":k==="client"?"Client":"Starts"}<input className="input" type={k==="date"?"date":"text"} value={draft[k]} onChange={e=>edit({[k]:e.target.value})}/></label>)}</div>
       <button className="chip" aria-pressed={draft.lighter} onClick={()=>edit({lighter:!draft.lighter})}>{draft.lighter?"Lighter Week":"Standard Week"}</button>
       {book.copies.map((copy,i)=><button key={i} className="chip" onClick={()=>edit({lifts:[...draft.lifts,...parsePlan(copy.map(x=>[x.day,x.exercise==="Custom movement"?"":x.exercise,x.sets,x.low+"-"+x.high,x.load,x.unit,x.rest,x.step].join(",")).join("\n"))]})}>Add Template {i+1}</button>)}
       <p>Say “Monday Squat 3 by 8 at 90 pounds rest 60 seconds” or paste one row per lift.</p>
@@ -230,56 +289,88 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
       <label className="chip">Read Sheet<input hidden type="file" accept=".csv,.tsv,.txt" onChange={async e=>{
         const f=e.target.files?.[0];if(f&&f.size<50000){const value=await f.text();write(value);update({source:value})}else warn("Choose a smaller text sheet.");
       }}/></label>
-      <button className="chip" onClick={()=>{if(update({draft:{...draft,lifts:[...draft.lifts,...parsePlan(source||",")]},source:""}))write("")}}>Add Rows</button>
+      <button className="chip" onClick={()=>{if(update({draft:{...draft,lifts:[...draft.lifts,...parsePlan(source||",").map(x=>x.unit?x:{...x,unit:want(draft.client)})]},source:""}))write("")}}>Add Rows</button>
       {draft.lifts.map((x,i)=>{
         const group=draft.lifts.map((v,j)=>v.name===x.name&&v.unit===x.unit?j:-1).filter(j=>j>=0);
         function patch(patch:Partial<Lift>,all=false){edit({lifts:draft!.lifts.map((v,j)=>j===i||all&&group.includes(j)?{...v,...patch}:v)})}
         return <section key={i}><strong>Row {i+1} · {ready(x)?"Ready":"Check values and units"}</strong>
           {!library(x.name)&&<div className="training-alert">Custom or ambiguous · Check the name</div>}
-          {group.length>1&&group[0]===i&&!library(x.name)&&<label>Resolve rows {group.map(j=>j+1).join(", ")} · {x.unit}
+          {group.length>1&&group[0]===i&&!library(x.name)&&<label>Resolve rows {group.map(j=>j+1).join(", ")} · {unitWord(x.unit)}
             <input className="input" defaultValue={x.name} onBlur={e=>patch({name:e.target.value,...classify(e.target.value)},true)}/></label>}
-          <div className="training-pair">{(Object.keys(x) as (keyof Lift)[]).map(k=><label key={k}>{k}
-            <input className="input" id={(k==="load"?"Edit Target":k==="low"?"Review Range":k)+i} type={typeof x[k]==="number"?"number":"text"}
-              value={typeof x[k]==="number"&&Number(x[k])<0?"":x[k]} onChange={e=>{
+          <div className="training-pair">{FIELD.map(([k,label])=>{
+            const picks:[string,string][]|null=k==="unit"?[["lb","Lb"],["kg","Kg"]]:k==="steps"?[["2","2 Logs"],["1","1 Log"]]:k==="kind"?[["","Unclassified"],...JOINTS.map(j=>[JOINT_LABEL[j],JOINT_LABEL[j]] as [string,string])]
+              :k==="muscle"?[["","Unclassified"],...MUSCLE_GROUPS.map(m=>[m,MUSCLE_LABEL[m]] as [string,string])]:null;
+            return <label key={k}>{label}
+            {picks?<select className="input" id={k+i} value={k==="steps"?String(x.steps??book.count):String(x[k])} onChange={e=>patch(k==="steps"?{steps:+e.target.value}:k==="kind"?{kind:e.target.value,kindVersion:COMPOUND_VERSION}:{[k]:e.target.value})}>
+              {!picks.some(([v])=>v===(k==="steps"?String(x.steps??book.count):x[k]))&&<option value={String(x[k])}>{String(x[k])}</option>}
+              {picks.map(([v,word])=><option key={v} value={v}>{word}</option>)}</select>:<input className="input" id={(k==="load"?"Edit Target":k==="low"?"Review Range":k)+i} type={typeof x[k]==="number"?"number":"text"}
+              value={typeof x[k]==="number"&&Number(x[k])<0?"":x[k]??""} onChange={e=>{
                 const v=e.target.value;
                 patch({[k]:typeof x[k]==="number"?(v===""?-1:+v):v,...(k==="name"?classify(v):{})});
-              }}/></label>)}</div>
+              }}/>}</label>})}</div>
+          {(()=>{
+            // M085: what this client did with this lift, open beside the numbers being written.
+            const done=standing(book.logs.filter(l=>same(l.plan,draft))).sort((a,b)=>doneAt(b).localeCompare(doneAt(a))).map(l=>({l,sets:l.actual.filter(a=>a.name===x.name)})).filter(r=>r.sets.length).slice(0,3);
+            return done.length?<div className="training-past"><strong>{draft.client}&#39;s Last {done.length===1?"Log":done.length+" Logs"}</strong>{done.map(({l,sets})=>{
+              const was=l.plan.lifts[sets[0]!.index]!;
+              return <p key={l.id}>{stamp(doneAt(l))} · Asked {target(was,want(draft.client))} · Done {shown(sets[0]!.load,was.unit,want(draft.client))} × {sets.map(a=>a.reps).join(", ")}</p>})}</div>:null;
+          })()}
           <button className="chip" onClick={()=>edit({lifts:draft.lifts.filter((_,j)=>j!==i)})}>Remove Row</button></section>;
       })}
       <button className="btn btn-secondary" disabled={!draft.client.trim()||!draft.coach.trim()||!draft.date||!draft.lifts.length||!draft.lifts.every(ready)} onClick={()=>go("preview")}>Review Week</button>
     </>}
     {page==="preview"&&draft&&<>
-      <h2 className="core-h2">{draft.client} · {draft.date}</h2>
-      {["Added","Changed","Kept"].map(k=><span key={k}>{k} {summary?.filter(z=>z===k).length} · </span>)}
-      Removed {old?.lifts.filter(v=>!draft.lifts.some(x=>rowId(x)===rowId(v))).length??0}
-      {draft.lifts.map((x,i)=><p key={i}>{summary?.[i]} · {x.day} · {x.name} · {target(x)} · {x.rest}s</p>)}
+      <h2 className="core-h2">{draft.client} · {monthDay(draft.date)}</h2>
+      {/* publish B, "Changes first": what is added, changed and removed by name, then the whole week, then who it goes to and when it starts. */}
+      {(["Added","Changed"] as const).map(k=>draft.lifts.some((_,i)=>summary?.[i]===k)&&<section key={k}><h2 className="core-h2">{k}</h2>{draft.lifts.map((x,i)=>{
+        const was=old?.lifts.find(v=>rowId(v)===rowId(x));
+        return summary?.[i]===k&&<p key={i}>{x.day} · {x.name} · {k==="Changed"&&was&&target(was)!==target(x)?target(was)+" → ":""}{target(x)}</p>})}</section>)}
+      {removed.length>0&&<section><h2 className="core-h2">Removed</h2>{removed.map((x,i)=><p key={i}>{x.day} · {x.name} · {target(x)}</p>)}</section>}
+      <h2 className="core-h2">The Whole Week</h2>
+      {draft.lifts.map((x,i)=><p key={i}>{x.day} · {x.name} · {target(x,want(draft.client))} · Rest {x.rest}s</p>)}
+      <p>To {draft.client} · Starts {monthDay(draft.date)}</p>
+      {live&&same(live.plan,draft)&&<p>The workout in progress keeps its plan.</p>}
       <button className="chip" onClick={()=>go("edit")}>Edit Draft</button>
-      <button className="btn btn-secondary" onClick={()=>{if(update({plans:[draft,...plans.filter(t=>!same(t,draft))],draft:undefined})){select(draft.id);setDay("");go("coach");ask({plan:draft})}}}>Save and Review Sharing</button>
+      <button className="btn btn-secondary" onClick={()=>{if(update({...replacePlan(plans,book.past,draft,new Date().toISOString()),draft:undefined})){select(draft.id);setDay("");go("coach");ask({plan:draft})}}}>Send</button>
+    </>}
+    {page==="consent"&&p&&<>
+      <p>{p.coach} would see this for a session you send.</p>
+      <Strip s={{...sample(),plan:{...sample().plan,coach:p.coach}}}/>
+      <h2 className="core-h2">{p.coach} Sees</h2>{SHARED.map(l=><p key={l}>{l}</p>)}
+      <h2 className="core-h2">Stays Private</h2>{PRIVATE.map(l=><p key={l}>{l}</p>)}
+      <p>Nothing is sent until you share a signed session yourself.</p>
+      <div className="training-choices">
+        <button className="btn btn-secondary" onClick={()=>{if(live){if(update({consent:{...book.consent,[pair(p)]:{at:new Date().toISOString(),shares:true}}}))go("client")}else start({shares:true})}}>{live?"Agree":"Agree and Start"}</button>
+        {!live&&<button className="btn btn-secondary" onClick={()=>start({shares:false})}>Keep My Log Private and Start</button>}
+      </div>
     </>}
     {live&&page==="session"&&active&&<>
       <h2 className="core-h2">{active.name} · {target(active)}</h2>
       <Entry heard={heard} busy={busy} key={which} x={active} until={book.rest??0} skip={()=>update({rest:0})} save={(name,load,reps)=>update({undoBatch:1,live:{...live,actual:[...live.actual,{index:which,name,load,reps,author:floor?live.plan.coach:live.plan.client}]},rest:Date.now()+active.rest*1000})}/>
       {live.plan.lifts.map((x,i)=>x.day===live.day&&<button className="chip" key={i} onClick={()=>{hear(null);pick(i);describe("")}}>{x.name} · {live.actual.filter(v=>v.index===i).length}/{x.sets}</button>)}
-      <p>Logged · {logged} of {active.sets}</p><p>{active.cue}</p>
+      <p>Logged · {logged} of {active.sets}</p>
+      {live.amends&&live.actual.map((a,n)=>a.index===which&&<p key={n}>{shown(a.load,active.unit,want(live.plan.client))} × {a.reps} <button className="chip" onClick={()=>update({undoBatch:1,live:{...live,actual:live.actual.filter((_,m)=>m!==n)}})}>Remove Set</button></p>)}<p>{active.cue}</p>
       {active.demo.startsWith("https://")&&<button className="chip" onClick={()=>describe(transcript?"":active.demo)}>{transcript?"Close Demo":"View Demo"}</button>}
       {transcript===active.demo&&transcript&&<><video controls preload="none" src={active.demo}/><p>{active.cue}</p></>}
       <details><summary>Technique and History</summary>
-        {history(active.name,active.unit).length>0&&<strong className="training-best">Best · {Math.max(...history(active.name,active.unit).map(({a})=>a.load))} {active.unit}</strong>}
-        {history(active.name,active.unit).map(({a,l},i)=><p key={i}>{l.time.slice(0,10)} · {a.load} {active.unit} × {a.reps}</p>)}</details>
+        {history(active.name,active.unit).length>0&&<strong className="training-best">Best · {shown(Math.max(...history(active.name,active.unit).map(({a})=>a.load)),active.unit,want(live.plan.client))}</strong>}
+        {history(active.name,active.unit).map(({a,l},i)=><p key={i}>{stamp(doneAt(l))} · {shown(a.load,active.unit,want(live.plan.client))} × {a.reps}</p>)}</details>
 
       {live.actual.length>0&&<button className="chip" onClick={()=>update({undoBatch:1,live:{...live,actual:live.actual.slice(0,-(book.undoBatch||1))},rest:0})}>{(book.undoBatch??1)>1?"Undo Last Sets":"Undo Last Set"}</button>}
       <button className="btn btn-secondary" onClick={()=>go("sign")}>Review Session</button>
     </>}
     {page==="sign"&&live&&<>
-      <Strip s={live}/><button className="chip" onClick={()=>{hear(null);go("session")}}>Keep Logging</button>
+      {live.amends&&<p>This saves as a new version. The one you signed stays beside it.</p>}
+      <Strip s={live} want={want(live.plan.client)}/><button className="chip" onClick={()=>{hear(null);go("session")}}>Keep Logging</button>
+      {!floor&&<p>Your signature carries the date and the time you tap.</p>}
       {floor?<button className="btn btn-secondary" onClick={()=>ask({plan:live.plan,session:live})}>Send Unsigned Draft</button>:
         <button className="btn btn-secondary" onClick={()=>{
           if(book.coaching)return;
           const s={...live,signed:live.plan.client,time:new Date().toISOString()};
           if(update({logs:[s,...book.logs],live:undefined,rest:0,plans:plans.some(v=>same(v,s.plan))?plans:[s.plan,...plans]})){
-            go("client");tell("Signed on "+s.time.slice(0,10)+" · Private until shared.");
+            go("client");tell("Signed "+stamp(s.time)+" · Private until shared.");
           }
-        }}>Sign as {live.plan.client} · {todayISO()}</button>}
+        }}>{live.amends?"Sign New Version":"Sign as "+live.plan.client}</button>}
     </>}
     </div>
   </div>;

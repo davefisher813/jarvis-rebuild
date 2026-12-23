@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ConditioningFace from "./ConditioningFace";
+import { updateHealthSettings } from "../health/settings";
 import CondReceipt from "./CondReceipt";
 import type { Exercise } from "./types";
 
@@ -18,6 +19,21 @@ describe("ConditioningFace", () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
   const tick = (ms: number) => { t += ms; act(() => { vi.advanceTimersByTime(ms); }); };
+
+  // fine:42, "Off by default" (Dave, 18 December 2026).
+  it("is silent until the sound is turned on", () => {
+    const AC = vi.fn(function () { return { close: () => Promise.resolve() }; });
+    vi.stubGlobal("AudioContext", AC);
+    const face = () => render(<ConditioningFace name="Cindy" cond={{ format: "amrap", capSec: 720 }} onFinish={() => {}} onCancel={() => {}} />);
+    localStorage.clear();
+    face().unmount();
+    expect(AC).not.toHaveBeenCalled();
+    updateHealthSettings({ condSound: true });
+    face().unmount();
+    expect(AC).toHaveBeenCalledTimes(1);
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
 
   it("counts three in, then runs, marks rounds by the button, and finishes on the slide with the splits", () => {
     const onFinish = vi.fn();

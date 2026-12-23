@@ -47,6 +47,14 @@ html[data-accents] .area-ruled .core-title {font-size:30px}
 .training-step .chip {padding:var(--s-2)}
 .training-chart {grid-template-columns:repeat(8,minmax(0,1fr));font-size:var(--t-sub)}
 .training-choices {grid-template-columns:1fr}
+.training-desk .training-asked {accent-color:var(--hg-structure)}
+.training-key {display:flex;gap:var(--s-3);font-size:var(--t-sub)}
+.training-key-asked::before,.training-key-done::before {content:"";display:inline-block;width:12px;height:7px;margin-inline-end:var(--s-1);background:var(--tone-training-ink)}
+.training-key-asked::before {background:var(--hg-structure)}
+.training-flag {display:block;color:var(--tone-attention-ink)}
+.training-desk a {color:inherit}
+.training-who {text-align:start}
+.training-past {margin-block:var(--s-2);font-size:var(--t-sub)}
 .training-best {color:var(--tone-achievement-ink)}
 .training-alert,.training-desk [role=alert] {color:var(--tone-critical-ink)}
 .training-desk textarea {border-inline-start:3px solid var(--tone-creative)}

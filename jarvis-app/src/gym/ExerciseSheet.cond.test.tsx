@@ -71,7 +71,9 @@ describe("ExerciseSheet, the grouped table", () => {
     // 2026-09-14: Equipment left Tracks for the Sets group, beside the
     // Weight row it defines, so Tracks is Measure, Clock, Muscle again and
     // the second orange tile is gone with it.
-    expect(tiles).toEqual(["nav-tile-orange", "nav-tile-blue", "nav-tile-green", "nav-tile-pink", "nav-tile-teal", "nav-tile-yellow", "nav-tile-purple", "nav-tile-graphite"]);
+    // AMENDED (Dave, 22 December 2026: "where a pick and the current app disagree, the pick wins." System Pick
+    // "step" B): Step Up After, one workout or two, per lift.
+    expect(tiles).toEqual(["nav-tile-orange", "nav-tile-blue", "nav-tile-green", "nav-tile-pink", "nav-tile-teal", "nav-tile-yellow", "nav-tile-green", "nav-tile-purple", "nav-tile-graphite"]);
     // Every value that opens a menu is the dropdown worn as a row value.
     // Equipment and Counted As now read in the order you meet them: above
     // Weight, above Unit, and well above Measure.
@@ -82,7 +84,7 @@ describe("ExerciseSheet, the grouped table", () => {
     // Reps Count says whether 8 is 8 or 8 a side. It is a value and not a
     // toggle for the same reason every row here is -- a switch cannot say
     // which way is on without a line of grey under it.
-    expect([...baseElement.querySelectorAll(".dd.dd-value")].map((d) => d.getAttribute("aria-label"))).toEqual(["Equipment", "Reps count", "Unit", "Measure", "Clock", "Muscle", "Rest Timer"]);
+    expect([...baseElement.querySelectorAll(".dd.dd-value")].map((d) => d.getAttribute("aria-label"))).toEqual(["Equipment", "Reps count", "Unit", "Measure", "Clock", "Muscle", "Rest Timer", "Step Up After"]);
     fireEvent.click(baseElement.querySelector(".sheet-bar-cancel")!);
     expect(onCancel).toHaveBeenCalled();
   });

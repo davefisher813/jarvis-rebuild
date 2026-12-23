@@ -143,6 +143,16 @@ export interface SetEntry extends SetLog {
    *  (progression.ts, Suggestion.declined), and the in-session "a little
    *  more" offer is not made on top of it. */
   declined?: SetLog;
+  /** THE RANGE THE PLAN ASKED FOR (System Pick "step" B, 18 December 2026: "A
+   *  changed plan restarts the comparison"). On the first working set only,
+   *  the rep range the lift was planned in when it was logged, so two good
+   *  workouts under two different ranges are never counted as two in a row.
+   *  Absent on everything logged before it. */
+  planRange?: { low: number; high: number };
+  /** A LIGHTER SESSION WAS PROPOSED AND HE TRAINED AS PLANNED (System Pick
+   *  "block" B). On the first working set only; the proposal's count starts
+   *  again from here. */
+  passedLighter?: true;
 }
 
 // EQUIPMENT lives in its own file now (gym/equipment.ts, 2026-09-14), because
@@ -266,6 +276,14 @@ export interface Exercise {
    *  leaves it is a new plan and the range derives afresh from the reps.
    *  Absent on every exercise never stepped, which reads as before. */
   repRange?: { low: number; high: number };
+  /** HOW MANY GOOD WORKOUTS IN A ROW BEFORE A STEP UP, FOR THIS LIFT (System
+   *  Pick "step" B with his note "Is both possible", 18 December 2026).
+   *  Absent reads as two. */
+  stepAfter?: 1 | 2;
+  /** A STALL HE HAS ANSWERED (System Pick "stall" B): the date of the last
+   *  session his choice covers. Until a later one is logged the lift opens at
+   *  the plan as he left it, and the two-in-a-row counts start after it. */
+  settled?: { on: string };
   /** THE CONDITIONING BLOCK (Closing Round, ruled 2026-09-01: "Two states:
    *  timer while it runs, log after, round splits captured free"). Present
    *  on an exercise that is a clock, not a strip: the format and its cap.

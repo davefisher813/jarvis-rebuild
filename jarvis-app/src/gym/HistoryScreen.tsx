@@ -18,18 +18,15 @@ import BackPill from "../shared/BackPill";
 
 const CHEV = <div className="chev" />;
 
-/** The door's own visual: a bare polyline of the last few sessions' values,
- *  no axis, no labels -- the row already says the trend in words (trendLine);
- *  this just makes "there's a chart in here" legible before you tap. */
-function Sparkline({ workouts, name, exerciseKey, kind }: { workouts: Workout[]; name: string; exerciseKey?: string; kind: MeasureKind }) {
+/** The door's own visual: the last few workouts as bars from zero, no axis, no labels -- the row already says the trend in words
+ *  (trendLine); this just makes "there's a chart in here" legible before you tap. Bars, not a line: M033, "Vertical bars". */
+function TrendBars({ workouts, name, exerciseKey, kind }: { workouts: Workout[]; name: string; exerciseKey?: string; kind: MeasureKind }) {
   const vals = useMemo(() => liftSessions(workouts, { name, exerciseKey }, kind).slice(-8).map(chartValue), [workouts, name, exerciseKey, kind]);
   if (vals.length < 2) return null;
-  const min = Math.min(...vals), max = Math.max(...vals), span = max - min || 1;
-  const stepX = 44 / (vals.length - 1);
-  const pts = vals.map((v, i) => `${(i * stepX).toFixed(1)},${(16 - ((v - min) / span) * 16).toFixed(1)}`).join(" ");
+  const max = Math.max(1, ...vals), step = 44 / vals.length;
   return (
     <svg className="row-sparkline" viewBox="0 0 44 16" role="img" aria-label="Trend">
-      <polyline points={pts} fill="none" stroke="var(--blue)" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+      {vals.map((v, i) => { const h = Math.max(1.5, (v / max) * 16); return <rect key={i} x={i * step + 1} y={16 - h} width={step - 2} height={h} rx={1} fill="var(--hl-cyan-ink)" />; })}
     </svg>
   );
 }
@@ -246,7 +243,7 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
                     rather than the same grey as the name above it. */}
                 <div className="facts"><span className="fact cyan">{trendLine(r)}</span></div>
               </div>
-              <Sparkline workouts={workouts} name={r.name} exerciseKey={r.exerciseKey} kind={r.kind} />
+              <TrendBars workouts={workouts} name={r.name} exerciseKey={r.exerciseKey} kind={r.kind} />
               {/* The session count is a number with no state, so it is the key's white (§AM);
                   it wore the done green, which means done (Dave 2026-10-16). */}
               <div className="row-value"><span className="fact"><b>{r.sessions}</b></span></div>

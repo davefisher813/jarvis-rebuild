@@ -35,6 +35,7 @@
 //      one, and the only thing the app does about a missing muscle is offer
 //      to take it -- never block, never nag twice.
 
+import { JOINTS, type Joint } from "./compound";
 import { MUSCLE_GROUPS, MUSCLE_LABEL, type MuscleGroup } from "./muscles";
 import {
   EQUIPMENT_KINDS, EQUIPMENT_LABEL, COUNTED_LABEL, countsFor, defaultCount,
@@ -139,6 +140,10 @@ export interface Classification {
   movement?: MovementPattern;
   type?: ExerciseType;
   execution?: Execution;
+  /** Compound or single joint, HIS answer (gym/compound.ts): absent, the
+   *  library's suggestion stands. The version is the list he answered. */
+  joint?: Joint;
+  jointVersion?: string;
   /** The free-text half of Execution. Optional by the handoff's own wording
    *  ("Optional grip, stance, angle, and variation") and free text on purpose:
    *  a fixed menu of grips would be wrong for half the world's gyms. */
@@ -202,6 +207,7 @@ export function readClass(raw: unknown): Classification {
     ...(oneOf<MovementPattern>(MOVEMENTS, r.movement) ? { movement: r.movement as MovementPattern } : {}),
     ...(oneOf<ExerciseType>(EXERCISE_TYPES, r.type) ? { type: r.type as ExerciseType } : {}),
     ...(oneOf<Execution>(EXECUTIONS, r.execution) ? { execution: r.execution as Execution } : {}),
+    ...(oneOf<Joint>(JOINTS, r.joint) ? { joint: r.joint as Joint, ...(text(r.jointVersion) ? { jointVersion: text(r.jointVersion)! } : {}) } : {}),
     ...(oneOf<MeasureKind>(MEASURE_KINDS, r.measure) ? { measure: r.measure as MeasureKind } : {}),
     ...(text(r.grip) ? { grip: text(r.grip)! } : {}),
     ...(text(r.stance) ? { stance: text(r.stance)! } : {}),
@@ -250,7 +256,7 @@ export function muscleListOf(c: Classification): MuscleGroup[] {
  *  have actually been said something about. */
 export function isBlank(c: Classification): boolean {
   return c.primary.length === 0 && c.secondary.length === 0 && c.tags.length === 0
-    && !c.equipment && !c.counted && !c.movement && !c.type && !c.execution && !c.measure
+    && !c.equipment && !c.counted && !c.movement && !c.type && !c.execution && !c.joint && !c.measure
     && !c.grip && !c.stance && !c.angle && !c.variation
     && !c.gym && !c.machineName && !c.machineId && !c.archived;
 }
@@ -632,6 +638,7 @@ export function mergeClass(
   // (2026-10-04). They used to only fill blanks, so picking the folded side of
   // a grip-only disagreement in the review changed nothing.
   for (const k of ["grip", "stance", "angle", "variation"] as const) assign(k, "execution");
+  if (!out.joint && fold.joint) { out.joint = fold.joint; out.jointVersion = fold.jointVersion; }
   for (const k of ["gym", "machineName", "machineId"] as const) {
     if (out[k] == null && fold[k] != null) out[k] = fold[k];
   }

@@ -17,6 +17,11 @@ import { posix } from "node:path";
 // theme neutralised every chip so a meaning said in dark went unsaid in
 // light. These assertions read the stylesheets, so a new workout screen
 // inherits the code by inheriting the rules.
+//
+// AMENDED (Dave, 22 December 2026: "where a pick and the current app disagree, the pick wins."
+// M091, "Gold number"; M033, "Vertical bars"): a standing BEST is the
+// palette's achievement gold, not purple, and the trend is bars. A PR keeps
+// its own gold mark (the word PR beside it), so the two stay two things.
 // ---------------------------------------------------------------------------
 
 const { join } = posix;
@@ -46,13 +51,32 @@ describe("LAW: the workout colour code", () => {
       for (const t of ["--hl-best:", "--hl-best-tint:", "--hl-best-ink:", "--hl-gold:", "--hl-gold-tint:", "--hl-gold-ink:"]) {
         expect(block, `${theme} ${t}`).toContain(t);
       }
-      const best = /--hl-best:\s*(#[0-9A-Fa-f]{6})/.exec(block)?.[1];
-      const violet = /--hl-violet:\s*(#[0-9A-Fa-f]{6})/.exec(block)?.[1];
-      expect(best, "best is its own purple, not the equipment violet").not.toBe(violet);
+      expect(block, "best is the palette's achievement tone (M091)").toMatch(/--hl-best:\s*var\(--tone-achievement, #\w{6}\);/);
+      expect(block).toMatch(/--hl-best-ink:\s*var\(--tone-achievement-ink, #\w{6}\);/);
+      expect(block, "a wash of it drops the ink under 4.5:1, so there is none").toMatch(/--hl-best-tint:\s*transparent;/);
     }
   });
 
-  it("BEST is purple: the standing best chip and fact", () => {
+  it("the best's gold is readable: 4.5:1 on canvas, card and quiet, in every palette, accent set and mode", () => {
+    const css = read("styles/palettes.css");
+    const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+      .reduce((n, x, i) => n + x * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const ratio = (a: string, b: string) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05); };
+    let n = 0;
+    for (const m of css.matchAll(/html\[data-theme="(\w+)"\]\[data-palette="(\w+)"\]\[data-accents="(\w+)"\] \{([^}]*)\}/g)) {
+      const ink = /--tone-achievement-ink:\s*(#\w{6})/.exec(m[4]!)![1]!;
+      const at = css.indexOf(`html[data-theme="${m[1]}"][data-palette="${m[2]}"] {`);
+      const base = css.slice(at, css.indexOf("}", at));
+      for (const ground of ["canvas", "card", "quiet"]) {
+        const bg = new RegExp(`--hg-${ground}:\\s*(#\\w{6})`).exec(base)![1]!;
+        expect(ratio(ink, bg), `${m[1]} ${m[2]} ${m[3]} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+        n++;
+      }
+    }
+    expect(n, "4 palettes, 4 accent sets, 2 modes, 3 grounds").toBe(96);
+  });
+
+  it("BEST is gold (M091): the standing best chip and fact", () => {
     expect(colour(RULED, ".ruled.health-ruled .se-chip-best")).toBe("var(--hl-best-ink)");
     expect(background(RULED, ".ruled.health-ruled .se-chip-best")).toBe("var(--hl-best-tint)");
     expect(colour(RULED, ".ruled.health-ruled .fact.best")).toBe("var(--hl-best-ink)");
@@ -173,9 +197,9 @@ describe("LAW: the workout colour code, on the program page, the day page and th
     expect(golds, "one gold fill on the page's chart").toHaveLength(1);
     const lines = lift.split("\n");
     const at = lines.findIndex((l) => l.includes("--hl-gold"));
-    expect(lines.slice(at - 1, at + 1).join("\n"), "and it is drawn only where prIndexes says a record fell").toMatch(/prs\.has\(i\) \? \(\s*<circle/);
+    expect(lines.slice(at - 1, at + 1).join("\n"), "and it is drawn only where prIndexes says a record fell").toMatch(/prs\.has\(start \+ i\) \? "var\(--hl-gold\)"/);
     // The tapped point is the key's white, never gold.
-    expect(lift).toMatch(/sel != null && pts\[sel\] && <circle[^>]*fill="var\(--tx-1\)"/);
+    expect(lift).toMatch(/sel === start \+ i \? "var\(--tx-1\)" : prs/);
   });
 });
 
@@ -187,7 +211,7 @@ describe("LAW: the workout colour code, on the program page, the day page and th
 // the overview card's headline and the per-exercise card's own.
 // ---------------------------------------------------------------------------
 describe("LAW: the workout colour code, on Health Insights", () => {
-  it("PURPLE is a standing best: the comparable-gain facts wear .fact.best, never the done green", () => {
+  it("THE BEST TONE is a standing best: the comparable-gain facts wear .fact.best, never the done green", () => {
     const page = read("insights/InsightsPage.tsx");
     expect(page, "the overview card's headline gain").toMatch(/<span className="fact best">\{gainLine\(headline, "sign"\)\}<\/span>/);
     expect(page, "the per-exercise card's gain").toMatch(/<span className="fact best">\{lineCase\(`\$\{sign\(g\.delta\)\} \$\{lift\.unit \?\? "lb"\} at \$\{g\.reps\} reps`\)\}<\/span>/);
@@ -200,7 +224,7 @@ describe("LAW: the workout colour code, on Health Insights", () => {
   // Alfred's verification of 7fa0e64 (2026-10-17): the facts went purple but the big value above them ("360 Lb × 3") and the
   // chart line were still lime. The value is the biggest gain, a standing best: purple. The line is the sessions behind it,
   // the exercise page's teal. Lime draws nothing on this card.
-  it("PURPLE is the biggest gain's own value, and the trend line is the exercise page's teal, never lime", () => {
+  it("THE BEST TONE is the biggest gain's own value, and the trend line is the exercise page's teal, never lime", () => {
     const page = read("insights/InsightsPage.tsx");
     expect(page, "the headline value wears best").toMatch(/<div className="ins-big best">\{lineCase\(`\$\{headline\.to\.w\}/);
     expect(page, "no big value on the gain card is lime").not.toMatch(/ins-big lime">\{lineCase\(`\$\{headline/);

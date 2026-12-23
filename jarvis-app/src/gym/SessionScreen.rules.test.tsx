@@ -18,7 +18,7 @@ vi.mock("../shared/toast", () => ({ showToast: vi.fn(), hideToast: vi.fn(), subs
 // ---------------------------------------------------------------------------
 
 const bench = (over: Partial<Exercise> = {}): Exercise => ({
-  id: "e1", name: "Bench Press", kind: "weight_reps", unit: "lb", exerciseKey: "k-bench", equipment: "barbell",
+  id: "e1", name: "Bench Press", kind: "weight_reps", unit: "lb", exerciseKey: "k-bench", equipment: "barbell", stepAfter: 1,
   sets: [{ id: "p1", w: 275, r: 8 }, { id: "p2", w: 275, r: 8 }, { id: "p3", w: 275, r: 8 }], ...over,
 });
 

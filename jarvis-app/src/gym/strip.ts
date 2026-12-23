@@ -60,6 +60,8 @@ export function duplicateEntry(e: SetEntry): SetEntry {
   // The step he turned down (2026-10-17) belongs to the set he logged
   // instead, never to a copy of it.
   delete copy.declined;
+  delete copy.planRange;
+  delete copy.passedLighter;
   return copy;
 }
 

@@ -67,9 +67,13 @@ describe("HealthSettingsPage", () => {
     expect(readGymSettings().suggestPrograms).toBe(true);
   });
 
-  it("the weekly sets band is his to set, and the studied range is one tap back", () => {
+  // AMENDED (Dave, 22 December 2026: "where a pick and the current app disagree, the pick wins." System Pick
+  // "band" A): it starts at 10 to 14, with the studied 10 to 20 one tap away.
+  it("the weekly sets band starts at 10 to 14 and is his to set; the target and the studied range are each one tap", () => {
     render(<HealthSettingsPage onBack={() => {}} />);
-    expect(screen.queryByText("Use the Studied Range")).toBeNull();
+    expect(screen.getByLabelText("Weekly sets low")).toHaveValue(10);
+    expect(screen.getByLabelText("Weekly sets high")).toHaveValue(14);
+    expect(screen.queryByText("Use the Starting Target")).toBeNull();
     fireEvent.change(screen.getByLabelText("Weekly sets low"), { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText("Weekly sets high"), { target: { value: "18" } });
     expect(readHealthSettings().volumeBand).toEqual({ low: 12, high: 18 });
@@ -77,6 +81,8 @@ describe("HealthSettingsPage", () => {
     fireEvent.change(screen.getByLabelText("Weekly sets high"), { target: { value: "5" } });
     expect(readHealthSettings().volumeBand).toEqual({ low: 12, high: 18 });
     fireEvent.click(screen.getByText("Use the Studied Range"));
+    expect(readHealthSettings().volumeBand).toEqual({ low: 10, high: 20 });
+    fireEvent.click(screen.getByText("Use the Starting Target"));
     expect(readHealthSettings().volumeBand).toBeNull();
   });
 

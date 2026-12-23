@@ -468,7 +468,10 @@
      tint over the card and on the raised surface, measured: best 6.48 / 7.42,
      gold 7.98 / 10.46. Black on the gold fill 14.9, so the PR pill keeps
      --on-fill-dark. */
-  --hl-best: #B48CFF; --hl-best-tint: rgba(180,140,255,0.16); --hl-best-ink: #C7A9FF;
+  /* M091, "Gold number" (Dave, 18 December 2026; 22 December: "the pick wins"): BEST was purple and is the palette's
+     achievement gold. Its ink is 4.5:1 on canvas, card and quiet in every palette and accent set, both modes
+     (laws/workoutColourCode.test.ts); on its own wash it is not, so a best wears no wash. */
+  --hl-best: var(--tone-achievement, #E7C17F); --hl-best-tint: transparent; --hl-best-ink: var(--tone-achievement-ink, #E7C17F);
   --hl-gold: #FFD60A; --hl-gold-tint: rgba(255,214,10,0.16); --hl-gold-ink: #FFD60A;
   /* --tint is the colour of things that are tappable but are not buttons: the
      nav "+", back chevrons, links, sliders, steppers, action-sheet items.
@@ -794,7 +797,10 @@
      shaded for white. Ink on its own tint over white and on the raised
      surface, measured: best 6.43 / 6.35, gold 6.60 / 6.05; black on the gold
      fill 9.77. */
-  --hl-best: #7C3AED; --hl-best-tint: rgba(124,58,237,0.14); --hl-best-ink: #6428C4;
+  /* M091, "Gold number" (Dave, 18 December 2026; 22 December: "the pick wins"): BEST was purple and is the palette's
+     achievement gold. Its ink is 4.5:1 on canvas, card and quiet in every palette and accent set, both modes
+     (laws/workoutColourCode.test.ts); on its own wash it is not, so a best wears no wash. */
+  --hl-best: var(--tone-achievement, #84642B); --hl-best-tint: transparent; --hl-best-ink: var(--tone-achievement-ink, #84642B);
   --hl-gold: #E0A800; --hl-gold-tint: rgba(224,168,0,0.18); --hl-gold-ink: #6B5000;
   --good-fill: #26A153; --warn-fill: #FF8D0A;
   --yellow: #FAC800; --teal: #27CEC8; --mint: #00C7BE; --pink: #FF6682;

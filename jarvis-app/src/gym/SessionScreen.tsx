@@ -6,7 +6,7 @@ import BackPill from "../shared/BackPill";
 import { EQUIPMENT_LABEL, loadCalcFor, loadStyleOf, plateMath, styleSummary, weightLabel, weightStep, type LoadStyle } from "./equipment";
 import { MUSCLE_LABEL } from "./muscles";
 import MusclePickSheet, { type MusclePick } from "./MusclePickSheet";
-import type { Exercise, MeasureKind, ProgramDay, SetEntry, Workout  } from "./types";
+import type { Exercise, MeasureKind, ProgramDay, SetEntry, SetLog, Workout } from "./types";
 import { elapsedMs, type LiveSession } from "./liveSession";
 import { nowDraftStore, readNowDraft, writeNowDraft } from "./sessionDrafts";
 import { overBudgetMin, nextLever, projectFinishMs, estimateDaySec, type FitPlan } from "./fit";
@@ -24,7 +24,8 @@ import { readHealthSettings } from "../health/settings";
 import { rackIn, rampFor, scaleWarmups, startsInWarmUp, warmupSeed } from "./ramp";
 import { readClassStore, type Classification } from "./classify";
 import { exerciseFromEntry } from "./fromLibrary";
-import { suggestFor, inSessionAdjust, type Suggestion, type SuggestOptions } from "./progression";
+import { suggestFor, inSessionAdjust, fillable, planRangeOf, stallAnswer, type Suggestion, type SuggestOptions } from "./progression";
+import { StallQuestion, LighterQuestion } from "./PlanQuestion";
 import HowSuggestionsSheet from "./HowSuggestionsSheet";
 import VoiceSetSheet from "./VoiceSetSheet";
 import { groupLabels, fillerFor, nextInGroup, nextTurnInGroup, groupOf, roundRestFor } from "./groups";
@@ -382,10 +383,16 @@ export default function SessionScreen({
     ...(backOffWeek ? { backOffWeek: true } : {}),
     targets: overloadTargetsOf(gymSettings),
     today: live.date,
+    // His answer to a proposed lighter workout, kept on the live session.
+    ...(live.lighter?.[current.exerciseId] ?? live.lighter?.week ? { lighter: live.lighter?.[current.exerciseId] ?? live.lighter?.week } : {}),
   };
-  const suggestion = workLogged === 0
+  const read = workLogged === 0
     ? suggestFor(history, exercise, suggestOpts)
     : inSessionAdjust(history, exercise, logged, suggestOpts);
+  // A STALL HE ANSWERED ON A LIFT THE PROGRAM DOES NOT HOLD (a swap, an add):
+  // nothing is kept on a plan, so this screen remembers it for the workout.
+  const [stallDone, setStallDone] = useState<string | null>(null);
+  const suggestion = read?.kind === "stall" && stallDone === current.exerciseId ? null : read;
   // THE NOW CARD SHOWS WHAT WILL ACTUALLY BE LOGGED (2026-09-21). It used to
   // show planEx.sets[workLogged] -- the template -- while the big red button
   // named plannedEntryAt() merged with a draft that every write cleared. Two
@@ -417,7 +424,7 @@ export default function SessionScreen({
   // position (or the plan), with the step beside it as Suggested and Use.
   const seededWork = nextSetEntry({ plan: planEx, logged, lastSession: seedHit?.sets ?? null });
   const prefillOn = overloadApplyOf(gymSettings) === "prefill";
-  const prefillStep = prefillOn && (workLogged === 0 || workLogged === 1) && !!suggestion && suggestion.kind !== "scheme" && !suggestion.declined;
+  const prefillStep = prefillOn && (workLogged === 0 || workLogged === 1) && fillable(suggestion) && !suggestion.declined;
   const workSeed = prefillStep ? { ...(seededWork ?? blankEntry()), ...suggestion.next } : seededWork;
   // THE WARM-UPS CLIMB TO THE STEP (2026-10-17, item 5 behind Dave's prefill
   // answer). The computed ramp is built under the weight the first set opens
@@ -833,16 +840,28 @@ export default function SessionScreen({
     // set carries the step the app filled in, or offered again after he
     // changed it once, whenever he logs a different weight, so the next
     // session offers that step instead of filling it in.
-    const stepHere = !warm && workLogged === 0 && prefillOn && !!suggestion && suggestion.kind !== "scheme" && suggestion.next.w !== undefined;
+    const stepHere = !warm && workLogged === 0 && prefillOn && fillable(suggestion) && suggestion.next.w !== undefined;
     const turnedDown = stepHere && (pending?.w ?? 0) > 0 && Math.abs((pending?.w ?? 0) - suggestion.next.w!) >= 0.05;
-    const e: SetEntry = { ...(pending ?? blankEntry()), id: newSetId(), ...(warm ? { warmup: true } : {}), state: "reported", ...(turnedDown ? { declined: { ...suggestion.next } } : {}) };
+    // WHAT THE TWO-IN-A-ROW COUNTS READ BACK (System Picks "step" B and
+    // "block" B): the range this lift was planned in, and that a proposed
+    // lighter workout was passed over, on the first working set only.
+    const accepts = !warm && workLogged === 0 && fillable(suggestion) && (pending?.w ?? undefined) === suggestion.next.w && (pending?.r ?? undefined) === suggestion.next.r;
+    const firstWork = !warm && workLogged === 0 && suggestOpts.mode !== "manual" && (exercise.kind === "weight_reps" || exercise.kind === "reps");
+    const planRange = firstWork ? (accepts ? suggestion.range : planRangeOf(exercise)) : null;
+    const passed = firstWork && (!!suggestion?.lighter || (suggestOpts.lighter === "no" && !!suggestFor(history, exercise, { ...suggestOpts, lighter: undefined })?.lighter));
+    const e: SetEntry = {
+      ...(pending ?? blankEntry()), id: newSetId(), ...(warm ? { warmup: true } : {}), state: "reported",
+      ...(turnedDown ? { declined: { ...suggestion.next } } : {}),
+      ...(planRange ? { planRange: { ...planRange } } : {}),
+      ...(passed ? { passedLighter: true as const } : {}),
+    };
     // D6-A, the accept (2026-09-26): the program's plan moves only when the
     // first working set is logged AT the suggested numbers. Under prefill
     // (Dave, 2026-10-17) that is the step logged as it was filled in: an
     // untouched prefill counts as accepting it and updates the plan going
     // forward. Use puts them back after an edit; nothing else writes.
     // What comes back is the way to put the plan back, for the receipt's Undo.
-    const undoAccept = !warm && suggestion && workLogged === 0 && e.w === suggestion.next.w && e.r === suggestion.next.r
+    const undoAccept = accepts
       ? onAcceptSuggestion?.(suggestion) ?? null
       : null;
     onLog(e);
@@ -949,7 +968,7 @@ export default function SessionScreen({
   // the step, plus the reps to expect after a jump. Use fills the fields and
   // hides once they already say it; under "prefill" they already do.
   const showSugg = !warm && !!suggestion && showNow;
-  const suggests = showSugg && !((suggestion.next.w ?? 0) === (pending?.w ?? 0) && (suggestion.next.r ?? 0) === (pending?.r ?? 0));
+  const suggests = showSugg && fillable(suggestion) && !((suggestion.next.w ?? 0) === (pending?.w ?? 0) && (suggestion.next.r ?? 0) === (pending?.r ?? 0));
   // FILLED IN, THE LINE SAYS WHY (2026-10-17, item 6 behind Dave's prefill
   // answer). With the step already in the fields, "Suggested 280 Lb × 6"
   // would say the fields twice. The line carries the because-clause and the
@@ -972,6 +991,7 @@ export default function SessionScreen({
                 onClick={(e) => { e.stopPropagation(); putDraft({ ...fieldsOf(revertTo), warm: false }); }}><span className="act">{`Use ${lineCase(formatSet(exercise, revertTo))}`}</span></button>
             )}
           </>
+        : suggestion.kind === "stall" ? <span className="fact est">{suggestion.reason[1]}</span>
         : <span className="fact est">{`Suggested ${lineCase(formatSet(exercise, suggestion.next))}`}</span>}
       {suggests && (
         <button type="button" className="set-last-act" aria-label={`Use ${lineCase(formatSet(exercise, suggestion.next))}, the suggested set`}
@@ -1006,6 +1026,28 @@ export default function SessionScreen({
     // open on, the ramp's step is a suggestion, in the suggestion's own ink.
     <span className="fact est">{`Suggested ${lineCase(formatSet(exercise, warmSeed))}`}</span>
   ) : null;
+  // THE TWO QUESTIONS (gym/PlanQuestion.tsx), before the first working set
+  // only. The lighter one goes first: a yes to it answers for the day.
+  const askLighter = workLogged === 0 && showNow ? suggestion?.lighter ?? null : null;
+  const askStall = workLogged === 0 && showNow && !askLighter && suggestion?.kind === "stall" ? suggestion : null;
+  const answerLighter = (yes: boolean) => {
+    if (!askLighter) return;
+    const before = live.lighter;
+    const key = askLighter.scope === "week" ? "week" : current.exerciseId;
+    putDraft(null);
+    onFit({ lighter: { ...before, [key]: yes ? "yes" : "no" } });
+    showToast({ message: yes ? "Lighter Workout Set" : "Training as Planned", actionLabel: "Undo", onAction: () => { putDraft(null); onFit({ lighter: before }); } });
+  };
+  const answerStall = (to: SetLog, range: { low: number; high: number }) => {
+    if (!askStall) return;
+    const undo = onAcceptSuggestion?.(stallAnswer(askStall, to, range)) ?? null;
+    setStallDone(current.exerciseId);
+    putDraft({ ...fieldsOf({ id: "", ...to }), warm: false });
+    showToast({
+      message: `${undo ? "Plan Set to" : "Opens at"} ${lineCase(formatSet(exercise, to))}`,
+      actionLabel: "Undo", onAction: () => { undo?.(); setStallDone(null); putDraft(null); },
+    });
+  };
   // THE CURSOR IN THE NOW CARD (Dave, 2026-10-17, answers 1 and 6): focused
   // and ready to type on every new set, lift and side, the number selected
   // while it is still the app's, so changing it is type and Return; numbers
@@ -1220,6 +1262,9 @@ export default function SessionScreen({
           />
         )}
       </div>
+
+      {askLighter && <LighterQuestion key={"l" + current.exerciseId} proposal={askLighter} onAnswer={answerLighter} />}
+      {askStall && <StallQuestion key={"s" + current.exerciseId} suggestion={askStall} unit={exercise.unit} onAnswer={answerStall} />}
 
       {/* REST TIMER + FILLER (catalog §4.3, §4.2). RIGHT UNDER THE NOW CARD
           (Dave 2026-10-17, defect J; was under the whole list since
