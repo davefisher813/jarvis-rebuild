@@ -127,10 +127,9 @@ describe("the Account avatar", () => {
     expect(consumed).toHaveBeenCalled();
   });
 
-  it("Today's avatar is wired to that route, not to the bare More tab", () => {
-    const shell = readFileSync(join(__dirname, "../shell/AppShell.tsx"), "utf8");
-    expect(shell).toMatch(/onProfile=\{\(\) => \{ setMoreRoute\("account"\); setActive\("more"\); \}\}/);
-    const page = readFileSync(join(__dirname, "../today/TodayPage.tsx"), "utf8");
-    expect(page).toMatch(/className="today-av" aria-label="Account" onClick=\{onProfile\}/);
+  // The avatar left Full Day with the redesign (Dave, 23 December 2026: everything else lives in the sidebar). He is the sidebar's last line.
+  it("his own line in the sidebar opens Account, not the bare Settings page", () => {
+    const side = readFileSync(join(__dirname, "../shell/Sidebar.tsx"), "utf8");
+    expect(side).toMatch(/className="side-line" onClick=\{go\(\(\) => doors\.setting\("account"\)\)\}/);
   });
 });

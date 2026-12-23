@@ -79,8 +79,8 @@ describe("Insights: the ledger (The Long Story)", () => {
   it("the page closes on one warm line, and the check is the one glyph in both themes", async () => {
     const { container } = await open("u-ins-story-close");
     expect(container.querySelector(".input-hint")!.textContent).toBe("Everything You Achieve Lands Here, Dated, Forever");
-    for (const g of container.querySelectorAll(".rep-good-glyph")) expect(g.querySelector(".ic-out")).not.toBeNull();
-    // The filled twin shows at rest (Dave 2026-10-05), and no light-only rule changes that.
+    for (const g of container.querySelectorAll(".rep-good-glyph")) expect(g.querySelectorAll("svg")).toHaveLength(1);
+    // One icon set, one weight, in both themes (Dave's redesign, 23 December 2026).
     expect(rules(".ic-fill").join(" ")).toMatch(/display:\s*inline-block/);
     expect(CSS).not.toMatch(/\[data-theme="light"\][^{}]*\.ic-fill[^{}]*\{[^}]*display:\s*none/);
   });
