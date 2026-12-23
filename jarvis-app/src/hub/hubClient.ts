@@ -362,6 +362,8 @@ export interface RoomMessage {
   id: string; from: string; from_kind: "user" | "agent"; from_connection: string | null;
   to: "everyone" | "owner" | "agent"; to_connection: string | null; to_name: string | null;
   work_item_id: string | null; body: string; at: string;
+  /** The seat it was posted from: two assistants can share one connection (Duet, on Claude's). */
+  author_seat?: string | null; to_seat?: string | null; purpose?: string; reply_to?: string | null;
 }
 export interface HubAgentWaiting { room: number; questions: number; answers: number; handoffs: number; requests: number; work: number }
 export interface HubAgent {

@@ -16,7 +16,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- "default", not "black-translucent": the translucent style is what lets iOS blur the top of the page (Dave 2026-12-22). iOS reads it
+         when the icon is added to the Home Screen, so an older icon keeps the old style until it is added again. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="HAiGEN" />
     <!-- THE BOTTOM IS RIGHT AT FIRST PAINT (Dave 2026-10-13: "I want it to render clean immediately"). A home-screen launch
          on iOS is marked here, synchronously, before anything paints, so the --app-h rule in components.css sizes the shell to

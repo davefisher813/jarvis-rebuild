@@ -1,3 +1,4 @@
+import SwipeAway from "../shared/SwipeAway";
 import { KindGlyph } from "../shared/anatomy";
 import WorkoutMic from "./WorkoutMic";
 import type { SpokenRow, VoiceLift } from "./spokenWorkout";
@@ -1159,7 +1160,7 @@ export default function SessionScreen({
       {/* THE CATCH-UP BANNER (D5-C): "Fall behind and one quiet banner
           offers the next lever." One offer, one loosener, no ceremony. */}
       {over != null && over >= 3 && (
-        <div className="pad-x"><div className="catchup banner-warn">
+        <div className="pad-x"><SwipeAway id={"gym.over:" + live.startedAt} sign={String(Math.floor(over / 15))} label={lineCase(`${spanLabel(over)} over`)} className="catchup banner-warn">
           <div className="grow">
             <div className="catchup-t">{lineCase(`${spanLabel(over)} over`)}</div>
             {lever && (
@@ -1171,7 +1172,7 @@ export default function SessionScreen({
           </div>
           {lever && <button className="pill-act" onClick={applyLever}>{leverVerb}</button>}
           <button className="pill-act pill-quiet" onClick={() => onFit({ budgetMin: (live.budgetMin ?? 0) + 5 })}>+5 Min</button>
-        </div></div>
+        </SwipeAway></div>
       )}
 
       {/* THE SUGGESTION (D6-A) rides inside the Now row now (2026-09-26,

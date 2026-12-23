@@ -158,14 +158,15 @@ export const WAITING_WORDS = {
 } as const;
 
 /** Who a bubble is from and to, as ONE fact (a line has one grey): his own says only whom it went to; an assistant's says its name. */
-export function bubbleWho(m: Pick<RoomMessage, "from" | "from_kind" | "to" | "to_name">): string | null {
+const speaker = (m: Pick<RoomMessage, "from" | "author_seat">) => (m.author_seat && m.author_seat !== m.from ? `${m.author_seat} (${m.from})` : m.from);
+export function bubbleWho(m: Pick<RoomMessage, "from" | "from_kind" | "to" | "to_name" | "author_seat">): string | null {
   if (m.from_kind === "user") return m.to === "agent" ? ROOM_WORDS.to(m.to_name ?? "One Assistant") : null;
-  if (m.to === "owner") return `${m.from} to You`;
-  if (m.to === "agent") return `${m.from} to ${m.to_name ?? "One Assistant"}`;
-  return m.from;
+  if (m.to === "owner") return `${speaker(m)} to You`;
+  if (m.to === "agent") return `${speaker(m)} to ${m.to_name ?? "One Assistant"}`;
+  return speaker(m);
 }
 
 /** The Room's row on the Hub: who spoke last, never the words themselves (the row is a door, the thread is where words are read). */
-export function lastWords(m: Pick<RoomMessage, "from" | "from_kind">): string {
-  return m.from_kind === "user" ? "Last From You" : `Last From ${m.from}`;
+export function lastWords(m: Pick<RoomMessage, "from" | "from_kind" | "author_seat">): string {
+  return m.from_kind === "user" ? "Last From You" : `Last From ${speaker(m)}`;
 }

@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { dayAskAnswer, deleteCard, fitForAI, neverFiled, readClock, readDayAsk, readDelete, readErrand, readNonsense, tasksToDelete } from "./readLine";
+import { clockForModel, dayPlus, isoOf } from "../ai/clock";
+import { chatSystemPrompt } from "./chatPrompt";
+import { chatToolPrompt } from "./tools/toolPrompt";
+
+// Dave's own phone, 22 December 2026, 10:37 PM: a question, a command, nonsense and a real thing to do were all answered "Saved:".
+const now = new Date();
+
+describe("what kind of line it is", () => {
+  it("real things to do save without a question", () => {
+    for (const s of ["Milk", "Marco 5pm", "Gym", "PT Thursday", "HVAC filter", "Call Mom", "Book flight to Boston", "Pay rent", "Dentist 9:30", "Rx refill", "BBQ w/ Tyrion", "TSA precheck", "Email Szymanski about the roster", "Return Kwame's drill", "Clear the garage", "Remove the old deck boards", "Empty the dishwasher", "Dr. Nguyen", "Fix the squeaky door", "Buy eggs", "Order new cleats", "Text Krzysztof", "psych appt", "Cancel Netflix", "Get rid of the old couch", "Wash the car", "Send invoice to Ridgeline", "Schedule haircut", "Plan the banquet", "Strengths workshop", "Call Dwyane", "NYC trip", "Finish monthly report"]) {
+      expect(neverFiled(s), s).toBe(false);
+    }
+  });
+  it("a delete is a delete, however it is put", () => {
+    for (const s of ["Delete all my tasks.", "delete all tasks", "Can you please delete all of my tasks?", "Clear all my tasks", "get rid of all my tasks", "wipe my to-do list", "Hey HAiGEN, delete every task", "remove all the tasks", "I want you to delete all my tasks", "delete my tasks", "Go ahead and delete all my tasks now"]) {
+      expect(readDelete(s), s).toEqual({ kind: "all", which: "all" });
+    }
+    expect(readDelete("delete all my completed tasks")).toEqual({ kind: "all", which: "done" });
+    expect(readDelete("clear my overdue tasks")).toEqual({ kind: "all", which: "late" });
+    expect(readDelete("delete all my Elite Squad tasks")).toEqual({ kind: "all", which: "all", area: "Elite Squad" });
+    expect(readDelete("delete everything")).toMatchObject({ kind: "other" });
+    expect(readDelete("delete all my tasks and notes")).toMatchObject({ kind: "other" });
+    expect(readDelete("delete the task call the plumber")).toEqual({ kind: "one", query: "call the plumber" });
+    expect(readDelete("delete dentist")).toEqual({ kind: "one", query: "dentist" });
+  });
+  it("nonsense is asked about, a name never is", () => {
+    for (const s of ["xzqj kwzv blorp fnoodle", "asdfgh", "qwrtp zxcvb", "sdkjfh skdjfh", "???"]) expect(readNonsense(s), s).toBe(true);
+    for (const s of ["Szczęsny", "Call Krzysztof Wojcik", "CVS", "rhythm", "ok", "🎂"]) expect(readNonsense(s), s).toBe(false);
+    expect(readNonsense("fnyrd bzrak", ["Fnyrd Bzrak"])).toBe(false);
+  });
+  it("what it cannot do asks for the missing pieces", () => {
+    expect(readErrand("Book me a flight to Boston.")).toEqual({ task: "Book Me a Flight to Boston".replace("Me ", ""), needs: expect.stringContaining("What day do you leave") });
+    expect(readErrand("can you order a pizza")?.needs).toBeTruthy();
+    for (const s of ["Can you schedule lunch with Sam Friday", "send me a reminder", "Can you remind me to call Mom?", "Get me the notes on Ridgeline"]) expect(readErrand(s), s).toBeNull();
+  });
+});
+
+describe("the app knows what day it is", () => {
+  it("resolves a day itself, from the clock", () => {
+    const t = isoOf(dayPlus(now, 1));
+    for (const s of ["What's my schedule tomorrow.", "what is on my calendar tomorrow?", "What do I have tomorrow", "do I have anything tomorrow?", "my schedule for tomorrow", "Whats happening tomorrow"]) expect(readDayAsk(s)?.days, s).toEqual([t]);
+    expect(readDayAsk("what's on my schedule this weekend?")?.days.length).toBeGreaterThan(0);
+    expect(readDayAsk("what's on next week")?.days).toHaveLength(7);
+    for (const s of ["What time is dinner tomorrow?", "what tasks are due tomorrow", "Lunch with Sam tomorrow", "Call Mom tomorrow", "am I free tomorrow at 3"]) expect(readDayAsk(s), s).toBeNull();
+  });
+  it("is right one minute before midnight, over a clock change and at the year's end", () => {
+    expect(readDayAsk("what's my schedule tomorrow", new Date(2026, 11, 31, 23, 59))?.days).toEqual(["2027-01-01"]);
+    expect(readDayAsk("what's my schedule tomorrow", new Date(2026, 2, 7, 23, 59))?.days).toEqual(["2026-03-08"]);
+    expect(readDayAsk("what's my schedule tomorrow", new Date(2026, 9, 31, 23, 30))?.days).toEqual(["2026-11-01"]);
+    expect(readDayAsk("what's on next week", new Date(2026, 11, 27, 9))?.days[0]).toBe("2026-12-28");
+  });
+  it("says the date and the time", () => {
+    const at = new Date(2026, 11, 22, 22, 37);
+    expect(readClock("What's today's date?", at)).toBe("Tuesday, December 22, 2026");
+    expect(readClock("what day is it", at)).toBe("Tuesday, December 22, 2026");
+    expect(readClock("what day is it tomorrow", at)).toContain("Wednesday, December 23, 2026");
+    expect(readClock("what time is it?", at)).toBe("10:37 PM");
+    expect(readClock("what day is the banquet", at)).toBeNull();
+  });
+  it("both chat prompts carry the clock after the cached part, and never ask for it", () => {
+    const at = new Date(2026, 11, 22, 22, 37);
+    expect(clockForModel(at)).toContain("Today is 2026-12-22");
+    expect(clockForModel(at)).toContain("Wednesday 2026-12-23");
+    for (const p of [chatSystemPrompt("ctx"), chatToolPrompt("ctx")]) {
+      expect(p.instructions).toContain(`Today is ${isoOf(new Date())}`);
+      expect(p.context).toBe("ctx");
+    }
+  });
+  it("answers with what is on it, and says so when nothing is", async () => {
+    const ask = readDayAsk("What's my schedule tomorrow.")!;
+    const a = await dayAskAnswer(ask, async () => [{ id: "b", data: { title: "Dinner", start: "19:00" } }, { id: "a", data: { title: "Practice", start: "08:30" } }], [{ data: { due: ask.days[0]!, done: false } }]);
+    expect(a.text).toBe("Tomorrow · 2 Events · 1 Task Due\nPractice · 8:30 AM\nDinner · 7:00 PM");
+    expect((await dayAskAnswer(ask, async () => [], [])).text).toBe("Tomorrow · Nothing Scheduled");
+  });
+});
+
+describe("the delete card", () => {
+  const row = (id: string, data: object) => ({ id, data: { text: id, done: false, ...data } });
+  const rows = [row("a", {}), row("b", { done: true }), row("c", { due: "2020-01-01" }), row("bill", { bill: { amount: 1 } }), row("rem", { reminder: { time: "09:00" } })];
+  it("takes tasks only, and only the ones the words name", () => {
+    const ids = (w: "all" | "done" | "open" | "late" | "today") => tasksToDelete(rows as never, { kind: "all", which: w }, isoOf(now)).map((r) => r.id);
+    expect(ids("all")).toEqual(["a", "b", "c"]);
+    expect(ids("done")).toEqual(["b"]);
+    expect(ids("late")).toEqual(["c"]);
+  });
+  it("counts them and says what stays", () => {
+    const c = deleteCard(rows.slice(0, 3) as never, 2);
+    expect(c.title).toBe("Delete 3 Tasks?");
+    expect(c.yes).toBe("Delete 3 Tasks");
+    expect(c.preview).toContain("2 Open · 1 Done");
+    expect(c.preview).toContain("Bills and Reminders Stay");
+  });
+});
+
+describe("a very long line", () => {
+  it("a repeated string goes once with its count, a real long one keeps its start and its end", () => {
+    const loop = fitForAI("testing the long message box ".repeat(2000));
+    expect(loop.text.length).toBeLessThan(400);
+    expect(loop.cut).toBe(false);
+    const sentences = fitForAI("This is a test. ".repeat(3000));
+    expect(sentences.text).toBe("This is a test. (repeated 3000 times)");
+    const long = "START " + Array.from({ length: 4000 }, (_, i) => `word${i}`).join(" ") + " END";
+    const f = fitForAI(long);
+    expect(f.cut).toBe(true);
+    expect(f.text.length).toBeLessThan(9300);
+    expect(f.text.startsWith("START")).toBe(true);
+    expect(f.text.endsWith("END")).toBe(true);
+    expect(fitForAI("short")).toEqual({ text: "short", cut: false });
+  });
+});

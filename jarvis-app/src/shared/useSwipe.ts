@@ -69,6 +69,8 @@ export interface SwipeOptions {
   // Fired on release past half of rightW. The row snaps back either way: the
   // action is the feedback, not a revealed button.
   onRightCommit?: () => void;
+  // The same on the left, for a notice (shared/SwipeAway): there is no tray, so past half of revealW it fires and nothing stays open.
+  onLeftCommit?: () => void;
   // A row that is not swipeable right now (e.g. schedule rows on other days)
   // keeps its markup and ignores the gesture.
   enabled?: boolean;
@@ -101,7 +103,7 @@ export interface SwipeState {
   peek: () => void;
 }
 
-export function useSwipe({ revealW, rightW = 0, onRightCommit, enabled = true, onLongPress }: SwipeOptions): SwipeState {
+export function useSwipe({ revealW, rightW = 0, onRightCommit, onLeftCommit, enabled = true, onLongPress }: SwipeOptions): SwipeState {
   const [dx, setDx] = useState(0);
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -171,6 +173,13 @@ export function useSwipe({ revealW, rightW = 0, onRightCommit, enabled = true, o
       onRightCommit();
       return;
     }
+    if (onLeftCommit && dxRef.current < -revealW / 2) {
+      moveTo(0);
+      noteSwiped();
+      onLeftCommit();
+      return;
+    }
+    if (onLeftCommit) { moveTo(0); return; }
     const nowOpen = dxRef.current < -revealW / 2;
     if (nowOpen || Math.abs(dxRef.current) > 24) noteSwiped();
     openTo(nowOpen);

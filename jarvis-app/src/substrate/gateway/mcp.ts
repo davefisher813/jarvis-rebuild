@@ -37,6 +37,7 @@ const SAY: Partial<Record<AgentMethod, string>> = {
   "room.read": "Read the Room, newest last; pass `since` (an ISO time) to read only what is newer.",
   "room.wait": "Wait up to 20 seconds for the next Room message for you, from Dave or another assistant, never your own; answers rang:true with the messages, or rang:false; pass the returned cursor back as `since`, and the ids you were handed as `ack` (or call room_ack), or they are handed to you again in 30 seconds.",
   "room.ack": "Acknowledge the Room messages you were handed, by id; a message you were handed and did not acknowledge is handed to you again in 30 seconds.",
+  "wake.open": "Spend the one-use ID a wake email carried in its subject, before anything else; opened:true names the message to read with room_read, opened:false means stop and do nothing.",
   "claim.start": "Say you have started an urgent claim; an urgent claim not started inside 30 seconds is ended and Dave is told.",
   "offer.urgent": "Offer urgent work once; one assistant holding a live wait is handed it, then the next, and Dave is told if nobody takes it in 60 seconds.",
   "effect.begin": "Before you act in the world under a claim, write the action with a permanent key; the same key again tells you whether it already happened, so it never runs twice blindly.",
@@ -114,6 +115,8 @@ export interface McpRequest {
   bodyText: string;
   /** The public origin, https://host, for the discovery address a 401 names. */
   origin: string;
+  /** The door's own path when it is not /mcp ("/mcp/duet"), so its discovery document names the same address. */
+  path?: string;
 }
 
 type RpcId = string | number | null;
@@ -123,11 +126,12 @@ const CORS = { "access-control-allow-origin": "*", "access-control-expose-header
 const rpcError = (id: RpcId, code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
 const ok = (id: RpcId, result: unknown) => ({ jsonrpc: "2.0", id, result });
 
-export function unauthorized(origin: string): GatewayResponse {
+/** One account may hold two HAiGEN connectors, one per assistant, only if their addresses differ: /mcp and /mcp/duet are the same door. */
+export function unauthorized(origin: string, path = ""): GatewayResponse {
   return {
     status: 401,
     body: { error: "invalid_token", error_description: "Connect HAiGEN in your assistant's connector settings." },
-    headers: { ...CORS, "www-authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"` },
+    headers: { ...CORS, "www-authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource${path}"` },
   };
 }
 
@@ -199,7 +203,7 @@ async function pollRoom(params: Record<string, unknown>, bearer: string, deps: G
   return { result: { resultType: "complete", events: (b.messages ?? []).map(asEvent), cursor: b.cursor ?? cursor, truncated: false, hasMore: false, nextPollMs: 2000 } };
 }
 
-function streamRoom(id: RpcId, params: Record<string, unknown>, bearer: string, deps: GatewayDeps, origin: string): Promise<GatewayResponse> | GatewayResponse {
+function streamRoom(id: RpcId, params: Record<string, unknown>, bearer: string, deps: GatewayDeps, origin: string, path?: string): Promise<GatewayResponse> | GatewayResponse {
   if (params.name !== ROOM_EVENT.name) return { status: 200, body: rpcError(id, -32602, "Unknown event."), headers: CORS };
   const meta = { [SUB_META]: id };
   const frame = (msg: unknown) => `event: message\ndata: ${JSON.stringify(msg)}\n\n`;
@@ -209,7 +213,7 @@ function streamRoom(id: RpcId, params: Record<string, unknown>, bearer: string, 
     // The first look answers here, before the stream opens, so a bad key is a 401 the client can act on.
     let cursor = typeof params.cursor === "string" ? params.cursor : null;
     const first = await viaGateway("room.wait", { ...(cursor ? { since: cursor } : {}), wait_seconds: 0 }, bearer, deps);
-    if (authFailed(first)) return unauthorized(origin);
+    if (authFailed(first)) return unauthorized(origin, path);
     if (first.status >= 400) return { status: 200, body: rpcError(id, -32000, "The Room is not open to you right now."), headers: CORS };
     const firstBody = first.body as { messages?: RoomMsg[]; cursor?: string | null };
     cursor = firstBody.cursor ?? cursor;
@@ -241,7 +245,7 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
 
   const auth = req.authorization ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  if (!token.startsWith(AGENT_KEY_PREFIX) || token.length < AGENT_KEY_PREFIX.length + 32) return unauthorized(req.origin);
+  if (!token.startsWith(AGENT_KEY_PREFIX) || token.length < AGENT_KEY_PREFIX.length + 32) return unauthorized(req.origin, req.path);
   const bearer = `Bearer ${token}`;
 
   let parsed: unknown;
@@ -265,7 +269,7 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
       case "initialize": {
         // The key is asked about once here, so a replaced or revoked key sends the client back through sign-in at once.
         const probe = await viaGateway("capabilities", {}, bearer, deps, true);
-        if (authFailed(probe)) return unauthorized(req.origin);
+        if (authFailed(probe)) return unauthorized(req.origin, req.path);
         const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
         answers.push(ok(id, {
           protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
@@ -285,7 +289,7 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         const tool = typeof params.name === "string" ? TOOL_BY_NAME.get(params.name) : undefined;
         if (!tool) { answers.push(rpcError(id, -32602, "Unknown tool.")); break; }
         const out = await viaGateway(tool.method, params.arguments ?? {}, bearer, deps);
-        if (authFailed(out)) return unauthorized(req.origin);
+        if (authFailed(out)) return unauthorized(req.origin, req.path);
         const lead = roomLead(out.body);
         answers.push(ok(id, { content: [...(lead ? [{ type: "text", text: lead }] : []), { type: "text", text: JSON.stringify(out.body) }], isError: out.status >= 400 }));
         break;
@@ -298,14 +302,14 @@ export async function handleMcpRequest(req: McpRequest, deps: GatewayDeps): Prom
         break;
       case "events/poll": {
         const polled = await pollRoom(params, bearer, deps);
-        if (polled === "auth") return unauthorized(req.origin);
+        if (polled === "auth") return unauthorized(req.origin, req.path);
         answers.push(polled.error ? rpcError(id, polled.error.code, polled.error.message) : ok(id, polled.result));
         break;
       }
       case "events/stream": {
         // One subscription per POST, answered as a stream; never inside a batch.
         if (batch) { answers.push(rpcError(id, -32600, "Stream one subscription per request.")); break; }
-        return streamRoom(id, params, bearer, deps, req.origin);
+        return streamRoom(id, params, bearer, deps, req.origin, req.path);
       }
       case "resources/list": answers.push(ok(id, { resources: [] })); break;
       case "resources/templates/list": answers.push(ok(id, { resourceTemplates: [] })); break;

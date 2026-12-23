@@ -21,7 +21,7 @@ shape() { q -c "select md5(string_agg(x, '|' order by x)) from (
 
 echo "-- the database: stub, every migration through 0080, fixtures"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0081*|0082*|0083*|0084*|0085*|0087*|0088*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0081*|0082*|0083*|0084*|0085*|0087*|0088*|0089*|009*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 before=$(shape)
 check "before: only item is published" item "$(pub)"

@@ -1,3 +1,4 @@
+import { isAway, putAway, useAway } from "../../shared/noticeAway";
 import { KindGlyph, RowMark } from "../../shared/anatomy";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PageHeader from "../../shared/PageHeader";
@@ -72,6 +73,7 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 export default function TrackerScreen({ onBack }: { onBack: () => void }) {
+  useAway();
   const svc = useTracker();
   const [data, setData] = useState<TrackerData>(EMPTY_TRACKER);
   const [loaded, setLoaded] = useState(false);
@@ -145,7 +147,7 @@ export default function TrackerScreen({ onBack }: { onBack: () => void }) {
   return (
     <div className="screen ruled">
       <PageHeader title="Tracker" lead="What came in, what went out, and what is left of each budget." back="Money" onBack={onBack} />
-      {canSeed && (
+      {canSeed && !isAway("money.seed") && (
         <div className="mt-notice">
         {/* AN OFFER WITH ITS OWN WORDS IS A NOTICE CARD, NOT A ROW WITH A PILL (Dave 2026-10-05, locked: the settled
             notice pattern keeps its action; a list row never wears one). Import is its answer, and a tap on the card
@@ -155,7 +157,7 @@ export default function TrackerScreen({ onBack }: { onBack: () => void }) {
           title="Import September Data"
           sub="Your Accounts, Subscriptions and 34 Transactions"
           action={{ label: seeding ? "Importing" : "Import", onClick: () => void runSeed() }}
-          onOpen={() => void runSeed()} />
+          onOpen={() => void runSeed()} onDismiss={() => putAway("money.seed")} />
         </div>
       )}
       {failed && !loaded && <LoadFailed what="Your Tracker" onRetry={() => void reload()} />}

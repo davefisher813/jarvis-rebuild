@@ -4,6 +4,7 @@
 // the user's real data, admit absence, never invent records.
 
 import { JARVIS_VOICE } from "../ai/voice";
+import { clockForModel } from "../ai/clock";
 import type { AISystem } from "../ai/systemPrompt";
 
 // UP-PLAT-02 (2026-09-06): two halves, not one string. The assembled context
@@ -11,13 +12,16 @@ import type { AISystem } from "../ai/systemPrompt";
 // and on its own lets the proxy cache it once for all three (see
 // ai/systemPrompt.ts). The words are the same words; only the order changed,
 // and the instructions now sit closer to the question they are about.
-export function chatSystemPrompt(contextText: string, memoryInstructions = ""): AISystem {
+export function chatSystemPrompt(contextText: string, memoryInstructions = "", now: Date = new Date()): AISystem {
   return {
     context: contextText,
     instructions: [
       JARVIS_VOICE,
+      // After the cache breakpoint on purpose: it changes every minute.
+      clockForModel(now),
       "Task: answer the user's question from their real data above, briefly.",
       "If the data does not contain the answer, say you don't have it. Never invent records, numbers, or dates.",
+      "Say which record an answer came from. When something is not in the records, say it is not in their records, and give general knowledge only if you call it that.",
       // Brain Manual v1: the citation rule, AFTER the cache breakpoint. Filed
       // memory rides the cached context prefix; this rides the instructions.
       // Empty when the brain is empty, so the prompt is unchanged then.

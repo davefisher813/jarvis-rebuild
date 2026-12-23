@@ -113,7 +113,7 @@ describe("the banner is one amber class for every kind of incident", () => {
   ])("%s draws exactly %s, with no class or inline style of its own colour", (_name, m, cls) => {
     const { unmount } = draw(m);
     const alert = screen.getByRole("alert");
-    expect(alert.className).toBe(cls);
+    expect(alert.className).toBe(cls + " swipe-away");
     expect(alert.querySelectorAll("[style]").length + (alert.getAttribute("style") ? 1 : 0)).toBe(0);
     for (const el of [alert, ...alert.querySelectorAll("*")]) expect(el.className.toString(), "a colour class on the banner").not.toMatch(/\b(red|cat-(fg|bg|bd)-|fact)\b/);
     unmount();

@@ -56,4 +56,15 @@ describe("the shell is the screen's height", () => {
     const head = html.slice(0, html.indexOf("</head>"));
     expect(head).toMatch(/<script>[\s\S]*classList\.add\("ios-standalone"\)[\s\S]*<\/script>/);
   });
+
+  // Dave, 22 December 2026, off his phone: "Fix this blur." iOS blurs the top of an installed app unless a pinned, solid bar is what is there.
+  it("the top bar is pinned, solid, and nothing blurs, fades or scales it", () => {
+    const bar = rules.filter((r) => r.sel.split(",").some((s) => /\.shell-(bar|brand|btn|count)\b/.test(s)));
+    const main = bar.find((r) => r.sel === ".shell-bar")!;
+    expect(main.body).toMatch(/position\s*:\s*sticky/);
+    expect(main.body).toMatch(/(^|;)\s*top\s*:\s*0/);
+    expect(main.body).toMatch(/background\s*:\s*var\(--bg\)/);
+    for (const r of bar) expect(r.body, r.sel).not.toMatch(/filter\s*:|text-shadow|will-change|(^|;)\s*transform\s*:|box-shadow\s*:(?!\s*none)|mix-blend/);
+    expect(readFileSync(join(__dirname, "..", "..", "index.html"), "utf8")).not.toMatch(/status-bar-style"\s+content="black-translucent"/);
+  });
 });

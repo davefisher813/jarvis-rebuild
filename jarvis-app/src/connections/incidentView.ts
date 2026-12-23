@@ -6,8 +6,9 @@
 // how much work is waiting, and the three ways out. Where the app's own copy
 // laws differ from the spec's letters (Title Case on a title, one sentence per
 // line, a middle dot where the spec has a dash) the law wins and the words are
-// the same. There is NO dismiss: acknowledging compacts the banner to a strip,
-// and the failure stays visible for as long as it is true. And there is never
+// the same. Acknowledging compacts the banner to a strip. It can be swiped away
+// (Dave, 22 December 2026), and what still needs him then waits in Needs You
+// and on Connections, where the failure stays said for as long as it is true. And there is never
 // an "All Caught Up" or a healthy zero on a surface that is in a failure state.
 
 import type { AccountStatus } from "./connectionStatus";
@@ -67,6 +68,10 @@ export interface BannerModel {
   /** Acknowledged: compact to one line. The failure itself stays on screen. */
   strip: boolean;
 }
+
+/** The notice an incident is, wherever it is drawn: put away on Email it is away on Home too, and it comes back only as different trouble. */
+export const incidentNotice = (m: Pick<BannerModel, "incidentId" | "title" | "address" | "pausedCount">) =>
+  ({ id: "conn:" + m.incidentId, sign: `${m.title} ${m.pausedCount}`, label: `${m.title} · ${m.address}` });
 
 /** One model per open incident, in the order the accounts came. */
 export function bannerModels(accounts: AccountStatus[], ledger: Ledger): BannerModel[] {

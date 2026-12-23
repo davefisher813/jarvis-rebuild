@@ -112,6 +112,8 @@ describe("law: one swipe controller", () => {
       "schedule/screens/ProposedRow.tsx": "sched-row",
       // A program day, a lift and a duplicate pair: the gym's records, on shared/SwipeDelete's cousin.
       "gym/GymSwipeRow.tsx": "swipe-row",
+      // Every banner, notice and alert (Dave, 22 December 2026: "Users should be able to swipe notifications away.").
+      "shared/SwipeAway.tsx": "swipe-away",
     };
     const css = read(join(SRC, "styles", "components.css")) + read(join(SRC, "styles", "ruled.css"));
     const usesSwipe = FILES.filter((f) => rel(f) !== "shared/useSwipe.ts" && /from "[^"]*shared\/useSwipe"/.test(read(f))).map(rel);

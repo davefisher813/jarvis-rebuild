@@ -168,7 +168,7 @@ describe("the banner draws it", () => {
     expect(screen.getByRole("alert")).toHaveClass("conn-banner");
     // "Try again" must not ambiguously resend (spec 2.6): the retry says what it does.
     const outcome = screen.getByText("That's a Different Google Account").closest(".conn-outcome")!;
-    expect([...outcome.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Reconnect", "Not Now"]);
+    expect([...outcome.querySelectorAll("button:not(.swipe-away-key)")].map((b) => b.textContent)).toEqual(["Reconnect", "Not Now"]);
     fireEvent.click(screen.getByText("Not Now"));
     expect(onOutcomeAction).toHaveBeenCalledWith("not_now");
   });
@@ -177,7 +177,7 @@ describe("the banner draws it", () => {
     render(<ConnectionBanner models={[model]} notes={[]} onReconnect={() => {}} onAcknowledge={() => {}} onSeen={() => {}}
       outcome={{ email: DAVE, status: "needs_step", copy: { title: "Reconnect Needs One More Step", lines: ["Google allowed access now.", "HAiGEN cannot renew it automatically."], actions: ["finish", "not_now"] } }} />);
     const outcome = screen.getByText("Reconnect Needs One More Step").closest(".conn-outcome")!;
-    expect([...outcome.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Finish Reconnecting", "Not Now"]);
+    expect([...outcome.querySelectorAll("button:not(.swipe-away-key)")].map((b) => b.textContent)).toEqual(["Finish Reconnecting", "Not Now"]);
   });
 
   it("checking shows the one line, with no green anywhere", () => {

@@ -394,7 +394,7 @@ describe("E21, E22, E28: accounts and states", () => {
     incident: { id: "JC-0A1B2C3D", kind: "auth", openedAt: "2026-10-07T09:00:00.000Z", cause: null }, paused: { replies: 2, other: 1 }, ...extra,
   });
 
-  it("a confirmed loss is an amber banner at the top: the exact words, the three ways out, no dismiss, and it replaces the quieter note", async () => {
+  it("a confirmed loss is an amber banner at the top: the exact words, the three ways out, and it replaces the quieter note", async () => {
     const r = rig({ routes: statusRoute(lostAccount()) });
     const { onOpenConnections } = mount(r);
     const banner = await screen.findByRole("alert");
@@ -404,7 +404,7 @@ describe("E21, E22, E28: accounts and states", () => {
     expect(banner).toHaveTextContent(/Mail last updated .+ at .+\./);
     expect(banner).toHaveTextContent("New mail may be missing.");
     expect(banner).toHaveTextContent("2 Replies Unsent · 1 Other Action Paused");
-    expect([...banner.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Reconnect dave@example.test", "View Paused Actions", "Open Gmail"]);
+    expect([...banner.querySelectorAll("button:not(.swipe-away-key)")].map((b) => b.textContent)).toEqual(["Reconnect dave@example.test", "View Paused Actions", "Open Gmail"]);
     expect(screen.queryByText(REAUTH_LINE)).toBeNull();
     expect(document.body.textContent).not.toMatch(/all caught up/i);
     fireEvent.click(within(banner).getByText(/^Reconnect /));
@@ -457,7 +457,7 @@ describe("E21, E22, E28: accounts and states", () => {
     const banner = await screen.findByRole("alert");
     await waitFor(() => expect(r.calls.some((c) => c.fn === "paused_sends")).toBe(true));
     expect(within(banner).queryByText(PAUSED_LABEL)).toBeNull();
-    expect([...banner.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Reconnect dave@example.test", "Open Gmail"]);
+    expect([...banner.querySelectorAll("button:not(.swipe-away-key)")].map((b) => b.textContent)).toEqual(["Reconnect dave@example.test", "Open Gmail"]);
   });
 
   it("a send whose outcome is unknown is its own headline, A Send Needs Checking, and Check Send opens its Check Again screen", async () => {

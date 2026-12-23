@@ -42,6 +42,8 @@ const EXEMPT: Record<string, string> = {
   // Dismiss is the honest verb and this row has it, plus a long-press sheet.
   // The file says it: "a suggestion is deferred, never deleted". Not Now is
   // the whole vocabulary this row is allowed.
+  // A notice owns no record: swiping it is a dismissal, never a delete (Dave, 22 December 2026).
+  SwipeAway: "a notice is put out of view; there is nothing of his to delete",
   MomentumRow: "a suggestion is deferred, never deleted (Not Now is the verb)",
   // Let Go IS the delete for a thread you are waiting on: it stops the app
   // tracking it. A second destructive verb beside it would be two names for

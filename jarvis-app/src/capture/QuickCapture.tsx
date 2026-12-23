@@ -20,6 +20,7 @@ import { composeLibrary, type LibraryEntry } from "../gym/library";
 import { STARTER_EXERCISES } from "../gym/starterLibrary";
 import { understand } from "../chat/understand";
 import { readQuestion } from "./intent";
+import { neverFiled } from "../chat/readLine";
 import { useDictation, spokenInto } from "../shared/useDictation";
 import { DICTATION_HINT } from "../shared/Dictate";
 import RecordingCard from "./RecordingCard";
@@ -217,7 +218,8 @@ function fmtRecent(ts: number): string {
 // The shared dock sends the full line to Chat. A deliberate, fully
 // specified workout log retains its dedicated Log Set confirmation.
 function toConversation(text: string, set: SpokenSet | null) {
-  if (readQuestion(text)) return true;
+  // A delete, nonsense, a request it cannot do, the clock and the schedule are talked about, never filed (22 December 2026).
+  if (readQuestion(text) || (!set && neverFiled(text))) return true;
   if (!flagOn("chat_tools_v1")) return false;
   return !set || understand(text).handoff || (!reportedLift(text, set) && !/^log (?:a |one )?set[.,: ]/i.test(text));
 }

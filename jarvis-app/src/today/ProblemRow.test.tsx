@@ -4,7 +4,7 @@
 //
 // The row is the Email tab's connection strip, whole (the same amber fill, ink and outlined action), so nothing here is a new
 // colour. These tests hold the shape: one row, never a card in the stream; the first problem drawn and the rest counted; the
-// verb holds still while it works; the words are a door; nothing can be swiped or dismissed away; the dot between two parts is
+// verb holds still while it works; the words are a door; it can be swiped away; the dot between two parts is
 // drawn by the stylesheet and never typed; and the CSS sets no colour, no red and no type of its own.
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
@@ -18,11 +18,11 @@ import { WAITING } from "./stream";
 
 const SRC = join(process.cwd(), "src");
 const sweep = (run: () => void | Promise<void> = () => {}): Problem => ({
-  key: "sweepfail",
+  key: "sweepfail", notice: "sweep", sign: "",
   parts: ["Couldn't Move Yesterday's Tasks", "1 Task Did Not Move"],
   action: { label: "Retry", run },
 });
-const incident: Problem = { key: "connection", parts: ["Gmail Needs Reconnecting", "dave.fisher@icloud.com"], onOpen: () => {}, action: { label: "Reconnect", run: () => {} } };
+const incident: Problem = { key: "connection", notice: "conn", sign: "", parts: ["Gmail Needs Reconnecting", "dave.fisher@icloud.com"], onOpen: () => {}, action: { label: "Reconnect", run: () => {} } };
 
 describe("ProblemRow: one amber row, the Email strip", () => {
   it("draws nothing when nothing is wrong", () => {
@@ -40,7 +40,7 @@ describe("ProblemRow: one amber row, the Email strip", () => {
     // Not a card, not a notice, not a capsule: the strip's own outlined action is the only control.
     expect(strip.className).not.toMatch(/cat-|notice|card|pill/);
     expect(container.querySelector(".notice-card, .notice-vrow, .notice-disc, .pill-act, .row-act, .facts, .fact")).toBeNull();
-    expect(strip.querySelectorAll("button")).toHaveLength(1);
+    expect(strip.querySelectorAll("button:not(.swipe-away-key)")).toHaveLength(1);
     expect(strip.querySelector("button")).toHaveClass("conn-strip-act");
   });
 
@@ -71,7 +71,7 @@ describe("ProblemRow: one row only", () => {
     expect(screen.queryByText("Couldn't Move Yesterday's Tasks")).toBeNull();
     // The verb on the row is the first problem's.
     expect(screen.getByRole("button", { name: "Reconnect" })).toBeInTheDocument();
-    rerender(<ProblemRow problems={[incident, sweep(), { key: "x", parts: ["Another"] }]} />);
+    rerender(<ProblemRow problems={[incident, sweep(), { key: "x", notice: "x", sign: "", parts: ["Another"] }]} />);
     expect(container.querySelectorAll(".conn-strip")).toHaveLength(1);
     expect(parts().at(-1)).toBe("2 More");
   });
@@ -86,11 +86,14 @@ describe("ProblemRow: one row only", () => {
     expect(container.querySelector(".conn-strip")).toBeNull();
   });
 
-  it("cannot be waved away: no dismiss, no swipe, and the verb is the only control", () => {
-    const { container } = render(<ProblemRow problems={[sweep()]} />);
-    expect(container.querySelectorAll("button")).toHaveLength(1);
-    expect(container.querySelector(".notice-swipe, .swipe-rail, .notice-x, [data-swipe]")).toBeNull();
-    expect(container.querySelector("[aria-label*='ismiss' i], [aria-label*='lose' i]")).toBeNull();
+  // Dave, 22 December 2026: "Users should be able to swipe notifications away." (It said "cannot be waved away" until then.)
+  it("can be put away, and putting it away runs nothing", async () => {
+    const run = vi.fn();
+    const { container } = render(<ProblemRow problems={[{ ...sweep(run), notice: "row.away" }]} />);
+    expect(container.querySelectorAll("button:not(.swipe-away-key)")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(container.querySelector("[data-problem]")).toBeNull());
+    expect(run).not.toHaveBeenCalled();
   });
 });
 
@@ -136,7 +139,7 @@ describe("ProblemRow: the verb", () => {
   it("a problem with its own door sends the words there and leaves the verb to the button", () => {
     const open = vi.fn();
     const run = vi.fn();
-    render(<ProblemRow problems={[{ key: "connection", parts: ["Gmail Needs Reconnecting"], onOpen: open, action: { label: "Reconnect", run } }]} />);
+    render(<ProblemRow problems={[{ key: "connection", notice: "conn", sign: "", parts: ["Gmail Needs Reconnecting"], onOpen: open, action: { label: "Reconnect", run } }]} />);
     fireEvent.click(screen.getByText("Gmail Needs Reconnecting"));
     expect(open).toHaveBeenCalledTimes(1);
     expect(run).not.toHaveBeenCalled();
@@ -146,15 +149,15 @@ describe("ProblemRow: the verb", () => {
   });
 
   it("with no verb and no door it is a plain status row, not button-shaped", () => {
-    const { container } = render(<ProblemRow problems={[{ key: "connection", parts: ["Offline"] }]} />);
-    expect(container.querySelector("button, [role='button'], [tabindex]")).toBeNull();
+    const { container } = render(<ProblemRow problems={[{ key: "connection", notice: "conn", sign: "", parts: ["Offline"] }]} />);
+    expect(container.querySelector("button:not(.swipe-away-key), [role='button'], [tabindex]")).toBeNull();
     expect(container.querySelector(".conn-strip")).toHaveTextContent("Offline");
   });
 
   it("with a door and no verb the words alone are the button", () => {
     const open = vi.fn();
-    const { container } = render(<ProblemRow problems={[{ key: "connection", parts: ["Gmail Isn't Updating", "dave@x.test"], onOpen: open }]} />);
-    expect(container.querySelectorAll("button")).toHaveLength(0);
+    const { container } = render(<ProblemRow problems={[{ key: "connection", notice: "conn", sign: "", parts: ["Gmail Isn't Updating", "dave@x.test"], onOpen: open }]} />);
+    expect(container.querySelectorAll("button:not(.swipe-away-key)")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: /Gmail Isn't Updating/ }));
     expect(open).toHaveBeenCalledTimes(1);
   });

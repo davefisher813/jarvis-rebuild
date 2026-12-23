@@ -44,6 +44,8 @@ export const AGENT_METHODS = [
   "claim.start", "effect.begin", "effect.settle",
   // Urgent work offered once (0085): the database hands it to one Holding assistant, then the next, inside 60 seconds.
   "offer.urgent",
+  // The wake email (0089): the one-use ID a wake email carried, spent once. It says which message to read and grants nothing.
+  "wake.open",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -437,6 +439,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
     optional: ["since", "wait_seconds", "seat", "ack"],
   },
   "room.ack": { type: "object", fields: { ids: uuids(200), seat: SEAT }, optional: ["seat"] },
+  "wake.open": { type: "object", fields: { wake: { type: "string", min: 32, max: 32, pattern: /^[0-9a-f]{32}$/ } } },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },
 };
@@ -449,7 +452,7 @@ export type HubTier = "free" | "ask" | "never";
  *  mode and the grants it always was; checkin is how an agent learns its tiers, and it carries only what they allow. */
 export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   inbox: "read", resume: "read", "rules.resolve": "read", board: "read", preflight: "read", "request.status": "read",
-  "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk",
+  "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk", "wake.open": "talk",
   ask: "ask", answer: "ask", "question.applied": "ask",
   claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",
   "claim.start": "coordinate", "effect.begin": "coordinate", "effect.settle": "coordinate", "offer.urgent": "coordinate",

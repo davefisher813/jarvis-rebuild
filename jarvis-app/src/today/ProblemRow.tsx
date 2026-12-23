@@ -1,6 +1,8 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { noticesOver } from "../shared/noticeAway";
 import { StripGlyph } from "../shared/lineIcons";
 import { pressable } from "../shared/pressable";
+import SwipeAway from "../shared/SwipeAway";
 
 // TODAY'S PROBLEM ROW (issue 106 V2, approved by Dave 2026-10-13: "a recoverable problem on Today is ONE slim amber row below
 // the greeting (per the amber ruling), actionable, and it disappears when resolved. Not a large red card at the top.").
@@ -13,9 +15,8 @@ import { pressable } from "../shared/pressable";
 //
 //  - ONE row, always. The first problem is drawn; any others are counted as a last part ("1 More") and take the row, one at a
 //    time, as the first is mended. Nothing piles up.
-//  - NO DISMISS AND NO SWIPE. A standing failure that could be waved off would be the false "all caught up" the connection
-//    spec exists to end. It is gone only because it is no longer true: the row is drawn from live state every render and keeps
-//    nothing of its own but "is this verb running".
+//  - IT SWIPES AWAY (Dave, 22 December 2026: "Users should be able to swipe notifications away."; this replaces "no dismiss and no
+//    swipe"). Out of view is all it means: the flow parks what is still wrong in Needs You, so nothing reads as all caught up.
 //  - THE WORDS ARE PARTS, NOT A SENTENCE. Title Case, and the dot between two parts is drawn by the stylesheet (a part that opens
 //    a wrapped line has none), never typed into a string.
 //  - THE WORDS ARE A DOOR (Dave 2026-09-15, "I want all rows clickable"). With a verb, a tap on them does what the verb does;
@@ -24,6 +25,9 @@ import { pressable } from "../shared/pressable";
 export interface Problem {
   /** The kind of problem, stable between renders: it names the row for tests and holds the verb's busy state. */
   key: string;
+  /** Its notice and its condition (shared/noticeAway): swiped away, it stays away until the condition changes. */
+  notice: string;
+  sign: string;
   /** The words in reading order, Title Case. Never a typed dot: the stylesheet draws the separator. */
   parts: string[];
   /** The one verb that mends it, or goes where it is mended. `run` reports its own failure (a toast): the row only holds
@@ -58,7 +62,7 @@ export default function ProblemRow({ problems }: { problems: Problem[] }) {
   };
   const open = p.onOpen ?? (act ? () => void go() : undefined);
   return (
-    <div className="conn-strip conn-strip-today" role="alert" data-problem={p.key}>
+    <SwipeAway key={p.notice} id={p.notice} sign={p.sign} label={p.parts.join(" · ")} className="conn-strip conn-strip-today" role="alert" data-problem={p.key}>
       <StripGlyph name="warning" />
       <span className="conn-strip-text" {...(open ? pressable(open) : {})}>
         {parts.map((t, i) => <span key={i} className="conn-strip-part"><Words text={t} /></span>)}
@@ -66,6 +70,12 @@ export default function ProblemRow({ problems }: { problems: Problem[] }) {
       {act && (
         <button type="button" className="conn-strip-act" disabled={working} aria-busy={working} onClick={() => void go()}>{act.label}</button>
       )}
-    </div>
+    </SwipeAway>
   );
+}
+
+/** Tells the notice store which of Today's troubles are over, so the same one happening again is a new notice. Draws nothing. */
+export function ProblemsOver({ standing }: { standing: string }) {
+  useEffect(() => { noticesOver((id) => (id.startsWith("conn:") || id === "sweep") && !standing.split(" ").includes(id)); }, [standing]);
+  return null;
 }

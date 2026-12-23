@@ -109,10 +109,10 @@ const err = (status: number, error: string, description: string, extra: Record<s
   ({ status, body: { error, error_description: description }, headers: { ...CORS, ...NO_STORE, ...extra } });
 
 /** RFC 9728: where this resource's sign-in lives. */
-export function protectedResourceMetadata(origin: string): GatewayResponse {
+export function protectedResourceMetadata(origin: string, path = "/mcp"): GatewayResponse {
   return {
     status: 200,
-    body: { resource: `${origin}/mcp`, authorization_servers: [origin], bearer_methods_supported: ["header"], scopes_supported: ["haigen"], resource_name: "HAiGEN" },
+    body: { resource: `${origin}${path}`, authorization_servers: [origin], bearer_methods_supported: ["header"], scopes_supported: ["haigen"], resource_name: "HAiGEN" },
     headers: CORS,
   };
 }

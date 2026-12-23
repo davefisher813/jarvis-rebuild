@@ -132,7 +132,7 @@ describe("Chat catalog", () => {
     for (let i = 0; i < 9; i++) await tasksRef!.createTask("Task " + i, { due: iso });
     fireEvent.change(screen.getByPlaceholderText("Ask, Tell or Paste"), { target: { value: "what's on today?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(screen.getByText("0 Events · 9 Tasks Due")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Today · Nothing Scheduled · 9 Tasks Due")).toBeInTheDocument());
   });
 });
 

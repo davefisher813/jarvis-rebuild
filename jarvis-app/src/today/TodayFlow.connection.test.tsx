@@ -28,6 +28,7 @@ import { deriveStatus, STATUS_STALE_MS, type AccountStatus } from "../connection
 import { TasksService } from "../tasks/TasksService";
 import { addDays, todayISO } from "../schedule/calendar";
 import TodayFlow from "./TodayFlow";
+import type { HomeDoors } from "./QuietHome";
 
 const USER = "conn-user";
 const ME = "dave@example.test";
@@ -74,12 +75,12 @@ const seedStatus = (accounts: AccountStatus[]) => {
     : realFetch(url, init)));
 };
 
-function mountToday(opts: { onGoConnections?: () => void; store?: Store } = {}) {
+function mountToday(opts: { onGoConnections?: () => void; store?: Store; home?: HomeDoors } = {}) {
   const store = opts.store ?? new Store(new InMemoryAdapter());
   return render(
     <NotesProvider userId={USER} store={store}>
       <GoogleSessionProvider requestToken={async () => "tok"} makeApi={() => makeFakeGoogleApi()}>
-        <TodayFlow onGoSchedule={() => {}} onGoTasks={() => {}} onGoConnections={opts.onGoConnections ?? (() => {})} />
+        <TodayFlow onGoSchedule={() => {}} onGoTasks={() => {}} onGoConnections={opts.onGoConnections ?? (() => {})} {...(opts.home ? { home: opts.home } : {})} />
       </GoogleSessionProvider>
     </NotesProvider>,
   );
@@ -211,5 +212,21 @@ describe("Today's connection problem is the one amber row (issues 107 X2 and 106
     expect(container.querySelectorAll(".conn-strip")).toHaveLength(1);
     expect(partsOf(stripOf(container)!)).toEqual(["Gmail Needs Reconnecting", ME, "1 More"]);
     expect(container.textContent).not.toContain("Couldn't Move Yesterday's Tasks");
+  });
+
+  // Dave, 22 December 2026: "Users should be able to swipe notifications away." Out of view, never off the record: still wrong, it waits in Needs You.
+  it("dismissed on Home, the banner goes and the trouble waits as a line in Needs You", async () => {
+    localStorage.removeItem("jarvis.notices.away.v1");
+    seedStatus([CASES[0]!.status]);
+    const door = vi.fn();
+    const home = { full: vi.fn(), visit: vi.fn(), focus: vi.fn() };
+    mountToday({ onGoConnections: door, home });
+    await waitFor(() => expect(document.querySelector("[data-problem='connection']")).toBeTruthy());
+    fireEvent.click(document.querySelector("[data-problem='connection'] .swipe-away-key")!);
+    await waitFor(() => expect(document.querySelector("[data-problem='connection']")).toBeNull());
+    const line = [...document.querySelectorAll(".hg-line")].find((l) => l.textContent?.includes("Gmail Needs Reconnecting"))!;
+    expect(door).not.toHaveBeenCalled();
+    fireEvent.click(line);
+    expect(door).toHaveBeenCalledTimes(1);
   });
 });

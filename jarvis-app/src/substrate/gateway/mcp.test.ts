@@ -170,6 +170,8 @@ describe("the connector sign-in (OAuth, PKCE, stateless)", () => {
   };
 
   it("publishes where to sign in", () => {
+    // A second address of the same door, so one account can add it twice (Duet beside P1): each names itself.
+    expect(protectedResourceMetadata(ORIGIN, "/mcp/duet").body).toMatchObject({ resource: `${ORIGIN}/mcp/duet` });
     expect(protectedResourceMetadata(ORIGIN).body).toMatchObject({ resource: `${ORIGIN}/mcp`, authorization_servers: [ORIGIN] });
     expect(authorizationServerMetadata(ORIGIN).body).toMatchObject({
       issuer: ORIGIN, authorization_endpoint: `${ORIGIN}/connect`, token_endpoint: `${ORIGIN}/oauth/token`,

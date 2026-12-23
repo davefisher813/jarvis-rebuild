@@ -1,8 +1,10 @@
 /* THE FORM (F1 to F6, in the build on Dave's ruling of 22 December 2026). The app's one top bar, the pop-out sidebar, the day as HAiGEN's
    first message, and the answer card. Every colour is a palette role; every size is a step of the scale. */
 
-/* The bar: the sidebar at one end, the mark or the place's name in the middle. It pays the clock's inset, so nothing under it does. */
-.shell-bar { flex: none; position: relative; z-index: 41; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 52px;
+/* The bar: the sidebar at one end, the mark or the place's name in the middle. It pays the clock's inset, so nothing under it does.
+   IT IS PINNED AND SOLID (Dave, 22 December 2026: "Fix this blur."). iOS draws its own soft blur over the top of an installed web app
+   unless what sits at the very top is pinned and opaque; it was laid out in the column, so iOS did not count it. Same place, same look. */
+.shell-bar { flex: none; position: sticky; top: 0; z-index: 41; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 52px;
   padding: var(--safe-top) var(--s-3) 0; background: var(--bg); color: var(--tx-1); }
 .shell-bar ~ .app-scroll { --safe-top: 0px; }
 .shell-bar > .shell-btn:first-child { justify-self: start; }

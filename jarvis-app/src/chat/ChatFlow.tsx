@@ -1,4 +1,6 @@
+import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
+import { dayAskAnswer, deleteCard, fitForAI, readClock, readDayAsk, readDelete, readErrand, readNonsense, tasksToDelete, type DeleteAsk } from "./readLine";
 import { understand, exactTask } from "./understand";
 import { undoRecord } from "./record";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, useMemo } from "react";
@@ -135,6 +137,9 @@ const CLIP = (
 const HISTORY_TURNS = 6;
 const HISTORY_CHARS = 6000;
 
+const tooLong = (e: unknown) => (isProviderError(e) && e.code === "AI_PROVIDER_TOO_LARGE") || /\(413\)/.test(e instanceof Error ? e.message : "");
+const readCorrectionOrCommand = (text: string) => !!parseCommand(text) || !!readEventChange(text) || !!correctionLead(text) || inboxTitle(text) !== null || decisionWords(text) !== null;
+
 export function recentTurns(
   stored: { data: { role: "user" | "jarvis"; text: string; provenance?: { kind: string } } }[],
   latest: string,
@@ -244,16 +249,21 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // by speaking; Send is the person's own tap (Logging Standard rule 10).
   const spokenBase = useRef<string | null>(null);
   const dictation = useDictation({ onText: (words, final) => setDraft((cur) => spokenInto(spokenBase, cur, words, final)) });
-  const [approval, setApproval] = useState<{ title: string; preview: string; answer: (accept: boolean) => void } | null>(null);
+  const [approval, setApproval] = useState<{ title: string; preview: string; yes?: string; answer: (accept: boolean) => void } | null>(null);
   const approvalStop = useRef<(() => void) | null>(null);
   // A card still waiting when he leaves Chat saves nothing, and his words go back where unsent words wait (22 December 2026: the card was
   // simply gone). Unsent words he had already started are never written over.
   const sending = useRef<string | null>(null);
+  // Did this turn put anything in front of him: words, or a card? A turn may never end in silence (Dave, 22 December 2026).
+  const spoke = useRef(false);
+  // Something he asked for that this app cannot do, waiting for the details it asked him for.
+  const errand = useRef<{ task: string; at: number } | null>(null);
   useEffect(() => () => {
     if (approvalStop.current && sending.current && !parkedDraft(parkKey)) parkDraft(parkKey, sending.current);
     approvalStop.current?.();
   }, [owner]);
-  const askFirst = (title: string, preview: string) => new Promise<boolean>(resolve => {
+  const askFirst = (title: string, preview: string, yes?: string) => new Promise<boolean>(resolve => {
+    spoke.current = true;
     approvalStop.current?.();
     let ended = false;
     const expires = Date.now() + 300000;
@@ -267,7 +277,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     };
     const timer = setTimeout(() => answer(false), 300000);
     approvalStop.current = () => answer(false);
-    setApproval({ title, preview, answer });
+    setApproval({ title, preview, answer, ...(yes ? { yes } : {}) });
   });
   // THE CALENDAR CARD IS LOCKED TO WHAT IT SHOWED (2026-12-22), as the task cards are: a card can wait five minutes, and the event may
   // have been moved or removed meanwhile (his other device, the Schedule). Then his yes was to something else, and nothing is changed.
@@ -371,10 +381,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   useEffect(() => {
     if (day && !opened.current) { if (msgs.length > 0) opened.current = true; if (!tools.proposals.length && !tools.working && !choice && !review && !approval) return; }
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [msgs.length, choice, review, approval, tools.working, tools.proposals.length]);
+    // The chips under an answer (Try Again, Save as Task) are drawn once the turn is over, so the foot is brought up for them too.
+  }, [msgs.length, choice, review, approval, tools.working, tools.proposals.length, !busy && !!(retryText || unread)]);
 
   const say = async (role: "user" | "jarvis", text: string, provenance?: ChatProvenance) => {
     opened.current = true; // something was said: from here the foot is what he is looking at
+    if (role === "jarvis") spoke.current = true;
     await chat.append({ role, text, ...(provenance ? { provenance } : {}) });
     await reload();
   };
@@ -552,6 +564,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     }
     if (!card && (cmd.kind === "deleteTask" || !ownInbox(before) || !exactTask(cmd.query, before.text) ||
         !owner || !limits.reserve(version))) {
+      spoke.current = true;
       setReview({ cmd, target, before, until: Date.now() + 300000, who: owner });
       return;
     }
@@ -766,6 +779,131 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     });
   };
 
+  // THE LINES THAT MUST NEVER BECOME A RECORD (chat/readLine.ts; Dave, 22 December 2026). Read first, on every road: tools on or off, the AI
+  // there or not. Each one ends in words or a card. True means the line is dealt with.
+  const readFirst = async (text: string): Promise<boolean> => {
+    const waiting = errand.current && Date.now() - errand.current.at < 10 * 60_000 ? errand.current : null;
+    errand.current = null;
+    const records = (words: string, refs?: { kind: string; id: string; label: string }[]) => say("jarvis", words, { kind: "records", ...(refs?.length ? { refs } : {}) });
+    const del = readDelete(text);
+    if (del) { lastCapture.current = null; return deleteAsked(del, text); }
+    const now = readClock(text);
+    if (now) { logAnswered("records"); await records(now); return true; }
+    const day = readDayAsk(rewriteFollowUp(text, prior) ?? text);
+    if (day) {
+      const a = await dayAskAnswer(day, (d) => schedule.eventsOn(d), await tasksSvc.listTasks());
+      setPrior({ question: text, refs: a.refs });
+      logAnswered("records");
+      await records(a.text, a.refs);
+      return true;
+    }
+    const people = (await peopleSvc.list().catch(() => [])).map((p) => p.data.name);
+    if (readNonsense(text, people)) {
+      lastCapture.current = null;
+      setUnread(text);
+      await records("That doesn't look like a task or a note · Nothing was saved · What did you mean?");
+      return true;
+    }
+    const cannot = readErrand(text);
+    if (cannot) {
+      errand.current = { task: cannot.task, at: Date.now() };
+      await records(`I can't do that one myself · ${cannot.needs} · Tell me and I'll save it as a task with the details`);
+      return true;
+    }
+    // The details he was just asked for. Anything that is plainly something else goes its own way.
+    if (waiting && !looksLikeQuestion(text) && !readChatter(text) && !readCorrectionOrCommand(text) && text.length <= 400) {
+      if (!await askFirst("Save This as a Task?", `${waiting.task}\n${text}`, "Save Task")) { await records("Left it alone · Nothing was saved"); return true; }
+      let id: string | null = null;
+      if (!await attemptWrite(async () => { id = await tasksSvc.createTask(waiting.task, { notes: text }); }) || !id) return true;
+      const made: string = id;
+      haptics.confirm();
+      await say("jarvis", `Saved: ${waiting.task}`, { kind: "action", refs: [{ kind: "task", id: made, label: waiting.task }] });
+      showToast({ message: "Saved", actionLabel: "Undo", onAction: () => { void attemptWrite(() => tasksSvc.deleteTask(made)); } });
+      return true;
+    }
+    return false;
+  };
+
+  // DELETE IS ALWAYS A CARD, AND NEVER A TASK (Dave's tiers; 22 December 2026, "Delete all my tasks." was saved as one). The card names what
+  // goes and how many, the tap deletes exactly those, and one Undo puts every one back. What it cannot be sure of deletes nothing.
+  const deleteAsked = async (del: DeleteAsk, text: string): Promise<boolean> => {
+    const records = (words: string, refs?: { kind: string; id: string; label: string }[]) => say("jarvis", words, { kind: "records", ...(refs?.length ? { refs } : {}) });
+    if (del.kind === "other") {
+      await records("From here I can delete your tasks, or one thing by its name · Nothing was deleted");
+      return true;
+    }
+    const all = await tasksSvc.listTasks();
+    if (del.kind === "all") {
+      const cats = del.area ? await catsSvc.list().catch(() => []) : [];
+      const area = del.area ? cats.find((c) => c.data.name.toLowerCase() === del.area!.toLowerCase()) : undefined;
+      if (del.area && !area) {
+        await records("Which tasks? · Say all, done, late or an area's name · Nothing was deleted");
+        return true;
+      }
+      const rows = tasksToDelete(all, del, todayISO(), area?.id);
+      if (rows.length === 0) { await records("No tasks like that · Nothing was deleted"); return true; }
+      const card = deleteCard(rows, all.some((t) => t.data.bill || t.data.reminder) ? 1 : 0);
+      if (!await askFirst(card.title, card.preview, card.yes)) { await records("Left them alone · Nothing was deleted"); return true; }
+      const gone: typeof rows = [];
+      for (const r of rows) {
+        // Exactly what the card showed: one that changed while it waited is left where it is.
+        const now = await tasksSvc.task(r.id).catch(() => null);
+        if (!now || JSON.stringify(now) !== JSON.stringify(r.data)) continue;
+        try { await tasksSvc.deleteTask(r.id); gone.push(r); } catch { break; }
+      }
+      const words = (n: number) => `${n} ${n === 1 ? "Task" : "Tasks"}`;
+      if (gone.length === 0) { await say("jarvis", "Couldn't delete them · Nothing was deleted", { kind: "error" }); return true; }
+      haptics.confirm();
+      await say("jarvis", `Deleted ${words(gone.length)}` + (gone.length < rows.length ? ` · ${rows.length - gone.length} Left · Changed or Not Reached` : ""), { kind: "action" });
+      let used = false;
+      showToast({ message: `Deleted ${words(gone.length)}`, actionLabel: "Undo", onAction: () => { void (async () => {
+        if (used || liveOwner.current !== owner) return;
+        used = true;
+        let back = 0;
+        await attemptWrite(async () => { for (const r of gone) if (await tasksSvc.recreateFrom(r.data, r.id)) back++; });
+        await say("jarvis", back === gone.length ? `Undone · ${words(back)} Back` : `${back} of ${words(gone.length)} Back`, { kind: "records" });
+      })(); } });
+      return true;
+    }
+    // One thing by its name: his tasks, then the events ahead.
+    const named = all.filter((t) => exactTask(del.query, t.data.text));
+    const open = (named.length ? named : all.filter((t) => !t.data.done)).map((t) => ({ id: t.id, text: t.data.text }));
+    const hit = named.length === 1 ? { kind: "one" as const, target: open[0]! } : resolveTarget(open, del.query);
+    const cmd: ChatCommand = { kind: "deleteTask", query: del.query };
+    if (hit.kind === "one") { logAnswered("action"); await runCommand(cmd, hit.target); return true; }
+    if (hit.kind === "choose") {
+      await records("Which one?");
+      setChoice({ command: cmd, options: hit.options });
+      return true;
+    }
+    const today = todayISO();
+    const events = (await schedule.listEvents().catch(() => [])).filter((e) => e.data.date >= today || e.data.recurrence);
+    const ev = resolveTarget(events.map((e) => ({ id: e.id, text: e.data.title })), del.query);
+    if (ev.kind === "one") {
+      const was = events.find((e) => e.id === ev.target.id)!.data, ref = [{ kind: "event", id: ev.target.id, label: was.title }];
+      if (was.recurrence) { await records("It Repeats · Change it on its sheet · Nothing was deleted", ref); return true; }
+      if (!await askFirst(lineCase(`Delete ${was.title}?`), slotWords(was), "Delete Event")) { await records("Left it alone · Nothing was deleted", ref); return true; }
+      if (!await asShown(ev.target.id, was, ref)) return true;
+      if (!await attemptWrite(() => schedule.deleteEvent(ev.target.id))) return true;
+      await say("jarvis", lineCase(`Deleted ${was.title}`), { kind: "action" });
+      showToast({ message: lineCase(`Deleted ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
+        if (await attemptWrite(async () => { if (!await schedule.recreateFrom(was, ev.target.id)) throw new Error("not restored"); })) await records(lineCase(`Undone, ${was.title} Is Back`), ref);
+      })(); } });
+      return true;
+    }
+    if (ev.kind === "choose") { await records("Which one? · Say more of its name · Nothing was deleted", ev.options.map((o) => ({ kind: "event", id: o.id, label: o.text }))); return true; }
+    const note = resolveTarget((await notes.listNotes().catch(() => [])).map((n) => ({ id: n.id, text: String(n.data.title ?? "") })), del.query);
+    if (note.kind !== "none") {
+      const found = note.kind === "one" ? [note.target] : note.options;
+      await records("Open the note to delete it · Nothing was deleted", found.map((n) => ({ kind: "note", id: n.id, label: n.text })));
+      return true;
+    }
+    // It may be a chore ("delete old photos"). It is his to say so.
+    setUnread(text);
+    await records(`I can't find ${titleCase(del.query)} in your tasks, events or notes · Nothing was deleted`);
+    return true;
+  };
+
   // `retryOf` is Try Again (2026-10-24): the words of a turn that already sits in the thread, answered again. It stores no second copy of
   // them and leaves whatever is in the box alone.
   // The words last pasted into the box. A line that holds them is not taken as his own command to save or move.
@@ -776,6 +914,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;
     sending.current = text;
+    spoke.current = false;
     setBusy(true);
     setRetryText(null);
     setUnread(null);
@@ -793,6 +932,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       }
       try {
         const history = await reload();
+        if (await readFirst(text)) return;
 
         let handoff = toolsOn && understand(text).handoff;
         const asked = about ? readAbout(text, about) : rewriteFollowUp(text, prior) ?? text;
@@ -1087,13 +1227,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // Brain Manual v1: the user's question drives the assembler's
             // keyword retrieval inside gather. Voice samples stay out of
             // chat context.
-            const ctx = await gather(undefined, { message: text });
+            // A very long line looks for its records by its opening, and goes to the AI in a size it takes.
+            const fit = fitForAI(text);
+            const ctx = await gather(undefined, { message: text.slice(0, 2000) });
             // Brain Manual v1: the citation rule rides the instructions
             // block, after the cache breakpoint. The filed context above is
             // cached, this is not. A second read of the same rows,
             // best-effort like every optional read, so an empty brain
             // changes nothing.
-            const filedInstructions = await gatherFiledMemory(brainMemory, await peopleSvc.list().catch(() => []), { message: text })
+            const filedInstructions = await gatherFiledMemory(brainMemory, await peopleSvc.list().catch(() => []), { message: text.slice(0, 2000) })
               .then((f) => f.instructions)
               .catch(() => "") + (about ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
             if (toolsOn) {
@@ -1102,9 +1244,16 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // answers; it changes nothing, and what the thread says about the turn comes from what the dispatcher did.
               const version = tools.store.limits.version;
               const request = [...history].reverse().find(m => m.data.role === "user" && m.data.text === text);
-              const turn = await tools.run(recentTurns(history, text), chatToolPrompt(contextToText(ctx), filedInstructions), async name => {
+              const reading = async (name: string) => {
                 if (!request) throw new Error("Missing request");
                 await chat.recordReads(request.id, [name]);
+              };
+              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), reading);
+              // Too much to send at once: once more by itself and shorter, before he is told anything.
+              const turn = await ask(recentTurns(history, fit.text)).catch((e) => {
+                if (!tooLong(e)) throw e;
+                fit.cut = true;
+                return ask(recentTurns([], fitForAI(text, 3000).text));
               });
               setPrior({ question: asked });
               logAnswered("ai");
@@ -1137,6 +1286,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 const cited = citedRefs(turn.text, turn.outcomes);
                 await say("jarvis", turn.text, { kind: "ai", ...(cited.length ? { refs: cited } : {}) });
               }
+              if (fit.cut) await say("jarvis", "I read the start and the end of that · The middle was too long", { kind: "records" });
               return;
             }
             const raw = await ai.complete(
@@ -1145,7 +1295,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // Capped hard: the proxy refuses an input over 32 KB
               // (api/ai.ts:61) and the context block below is already most
               // of one prompt.
-              recentTurns(history, text),
+              recentTurns(history, fit.text),
               chatSystemPrompt(contextToText(ctx), filedInstructions),
               { kind: "chat", background: false },
             );
@@ -1157,7 +1307,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // off, a dropped connection); Try Again is offered only when a second try can actually help.
             const f = chatFailure(e);
             if (f.retryable) setRetryText(text);
-            await say("jarvis", f.text, { kind: "error" });
+            // Long words are never lost to a failure: he can keep them as they are.
+            if (text.length > 400) setUnread(text);
+            await say("jarvis", text.length > 400 ? f.text + " · Your message is still here" : f.text, { kind: "error" });
           }
           return;
         }
@@ -1288,7 +1440,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         // The bubble is in the thread; what failed is reading the records
         // behind the reply (listTasks, the snapshot, a reply's own write).
         // Silence here read as "JARVIS ignored me", so it says so instead.
+        spoke.current = true;
         showToast({ error: true, message: "Couldn't reach your records · Try again" });
+      } finally {
+        // NEVER SILENCE. Whatever lane a line went down, it ends in words or a card.
+        if (!spoke.current && liveOwner.current === owner && !tools.store.list().some((p) => p.state === "open") && (await chat.list().catch(() => [])).at(-1)?.data.role === "user") {
+          setRetryText(text);
+          await say("jarvis", "I don't have an answer for that yet · Nothing was changed", { kind: "records" }).catch(() => {});
+        }
       }
     } finally {
       setBusy(false);
@@ -1665,7 +1824,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         {approval && <div role="group" aria-label="Approval Required">
           <div className="chat-bubble chat-jarvis"><div className="chat-text">{approval.title}<br />{approval.preview}</div></div>
           <div className="chip-row chat-refs">
-            <button type="button" className="chip chip-act" onClick={() => approval.answer(true)}>Approve</button>
+            <button type="button" className="chip chip-act" onClick={() => approval.answer(true)}>{approval.yes ?? "Approve"}</button>
             <button type="button" className="chip" onClick={() => approval.answer(false)}>Not Now</button>
           </div>
         </div>}

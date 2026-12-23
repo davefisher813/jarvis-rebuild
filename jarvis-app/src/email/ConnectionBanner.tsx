@@ -1,3 +1,4 @@
+import SwipeAway from "../shared/SwipeAway";
 // THE LOUD BANNER (Foundation Fix Spec 3, failure-modes section 16a).
 //
 // A confirmed connection loss is shown at the top of Email, in amber with dark
@@ -18,7 +19,7 @@ import { useState } from "react";
 import { LineGlyph, StripGlyph } from "../shared/lineIcons";
 import { pressable } from "../shared/pressable";
 import { openExternal } from "../messages/openExternal";
-import { OPEN_GMAIL_LABEL, PAUSED_LABEL, RECONNECT_LABEL, gmailUrlFor, type BannerModel, type RecoveryNote } from "../connections/incidentView";
+import { OPEN_GMAIL_LABEL, PAUSED_LABEL, RECONNECT_LABEL, gmailUrlFor, incidentNotice, type BannerModel, type RecoveryNote } from "../connections/incidentView";
 import { CHECKING_LINE } from "../connections/google/reconnect";
 import type { Outcome, OutcomeAction } from "./useReconnect";
 
@@ -54,15 +55,15 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
         const act = (fn: () => void) => () => { onAcknowledge(m.incidentId); fn(); };
         if (compact) {
           return (
-            <div className="conn-strip" role="alert" key={m.incidentId} data-incident={m.incidentId}>
+            <SwipeAway {...incidentNotice(m)} className="conn-strip" role="alert" key={m.incidentId} data-incident={m.incidentId}>
               <StripGlyph name="warning" />
               <span className="conn-strip-text" {...pressable(() => setExpanded((e) => ({ ...e, [m.incidentId]: true })))}>{m.title} · {m.address}</span>
               {m.reconnect && <button className="conn-strip-act" disabled={busyEmail !== null} onClick={() => onReconnect(m.email)}>{reconnectLabel(m.email)}</button>}
-            </div>
+            </SwipeAway>
           );
         }
         return (
-          <div className="conn-banner" role="alert" key={m.incidentId} data-incident={m.incidentId} onClick={() => onAcknowledge(m.incidentId)}>
+          <SwipeAway {...incidentNotice(m)} className="conn-banner" role="alert" key={m.incidentId} data-incident={m.incidentId} onClick={() => onAcknowledge(m.incidentId)}>
             <div className="conn-banner-title"><StripGlyph name="warning" />{m.title}</div>
             <div className="conn-banner-addr">{m.address}</div>
             <div className="conn-banner-line">{m.lines[0]}</div>
@@ -73,12 +74,12 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
               {onViewPaused && <button className="conn-banner-act" onClick={(e) => { e.stopPropagation(); act(onViewPaused)(); }}>{PAUSED_LABEL}</button>}
               <button className="conn-banner-act" onClick={(e) => { e.stopPropagation(); act(() => openExternal(gmailUrlFor(m.email)))(); }}>{OPEN_GMAIL_LABEL}</button>
             </div>
-          </div>
+          </SwipeAway>
         );
       })}
-      {checking && <div className="email-note quiet" role="status"><LineGlyph name="sync" /><span>{CHECKING_LINE}</span></div>}
+      {checking && <SwipeAway id="mail.checking" label={CHECKING_LINE} className="email-note quiet" role="status"><LineGlyph name="sync" /><span>{CHECKING_LINE}</span></SwipeAway>}
       {outcome && (
-        <div className="email-note conn-outcome" role="status" data-status={outcome.status}>
+        <SwipeAway id="mail.outcome" sign={outcome.status + outcome.copy.title} label={outcome.copy.title} className="email-note conn-outcome" role="status" data-status={outcome.status}>
           <LineGlyph name="warning" />
           <div className="conn-outcome-body">
             <div className="conn-outcome-title">{outcome.copy.title}</div>
@@ -87,14 +88,14 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
           <div className="conn-outcome-acts">
             {outcome.copy.actions.map((a) => <button key={a} className="quiet-action" onClick={() => onOutcomeAction?.(a)}>{ACTION_LABEL[a]}</button>)}
           </div>
-        </div>
+        </SwipeAway>
       )}
       {notes.map((n) => (
-        <div className="email-note quiet" role="status" key={n.incidentId} data-incident={n.incidentId}>
+        <SwipeAway id={"restored:" + n.incidentId} sign={n.state} label={n.title} className="email-note quiet" role="status" key={n.incidentId} data-incident={n.incidentId}>
           <LineGlyph name="check" />
           <span>{n.title} · {n.detail}</span>
           {n.state === "caught_up" && <button className="quiet-action" onClick={() => onSeen(n.incidentId)}>Done</button>}
-        </div>
+        </SwipeAway>
       ))}
     </>
   );

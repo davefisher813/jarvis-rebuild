@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { subscribeToast, hideToast, type ToastState } from "./toast";
+import SwipeAway from "./SwipeAway";
 import { bindMeridiem } from "./casing";
 import { takeSave, type SaveTry } from "./saveRetry";
 
@@ -44,7 +45,7 @@ export default function ToastHost() {
   if (!t) return null;
   const view = (
     <div className="toast-dock">
-      <div className="toast" role="status" key={arrival}>
+      <SwipeAway id="toast" label={t.message} onAway={hideToast} className="toast" role="status" key={arrival}>
         {/* A TIME IN A TOAST IS NEVER SPLIT FROM ITS AM OR PM (issue 106 V1, Dave 2026-10-13: "8:15 AM must hold one
             line"). .toast-msg breaks anywhere to keep a long word on the card, and a toast that names a clock
             ("Moved to 2:30 PM") has a plain space in it; one written through lineCase has it rebuilt, because lineCase
@@ -58,7 +59,7 @@ export default function ToastHost() {
         {t.actionLabel && t.onAction && (
           <button className="toast-action" onClick={() => { const run = t.onAction!; hideToast(); run(); }}>{t.actionLabel}</button>
         )}
-      </div>
+      </SwipeAway>
     </div>
   );
   return host ? createPortal(view, host) : view;

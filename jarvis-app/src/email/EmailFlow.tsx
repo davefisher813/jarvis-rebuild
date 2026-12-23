@@ -104,6 +104,8 @@ import { isHeld, type HoldStatus } from "./drafts";
 import type { HeldSend } from "./sendHold";
 import DraftsScreen from "./DraftsScreen";
 import ConnectionBanner from "./ConnectionBanner";
+import SwipeAway from "../shared/SwipeAway";
+import { noticesOver } from "../shared/noticeAway";
 import { CHECK_SEND, OPEN_CONNECTIONS, RETRY_SYNC, VIEW_ACCOUNTS, statusHeadline, type HeadlineAction } from "./statusHeadline";
 import { useReconnect } from "./useReconnect";
 import { useOptionalGoogle } from "../connections/google/GoogleSession";
@@ -346,7 +348,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
   const now = nowFn();
 
   useEffect(() => {
-    const on = () => setOffline(false);
+    const on = () => { setOffline(false); noticesOver((id) => id === "offline"); };
     const off = () => setOffline(true);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
@@ -594,6 +596,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         if (idle[address]! < CRAWL_MAX_IDLE) still.push(address);
       });
       setSyncIssues((prev) => { const next = { ...prev, ...issues }; for (const a of cleared) delete next[a]; return next; });
+      noticesOver((id) => cleared.some((a) => id === "mail.sync:" + a));
       const again = await listAccounts(client);
       if (!live()) return;
       const accountsNow = again.ok ? again.value : accounts;
@@ -615,6 +618,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     if (offline) { setPending(false); return; }
     if (mode === "refresh") setRefreshing(true);
     setError(null);
+    noticesOver((id) => id === "mail.refresh");
     let acc = await listAccounts(client);
     if (acc.ok && acc.value.length === 0 && token) {
       await mirrorAccounts(token);
@@ -638,6 +642,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         }
       });
       setSyncIssues(issues);
+      noticesOver((id) => id.startsWith("mail.sync:") && !(id.slice(10) in issues));
       setProviderNext(next);
       const again = await listAccounts(client);
       if (again.ok) { accountsNow = again.value; setAccounts(accountsNow); }
@@ -1224,7 +1229,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     const g = await getDraft(client, d.id);
     if (g.ok) setScreen({ kind: "outcome", draft: g.value });
   };
-  const issueLines = Object.entries(syncIssues).map(([address, line]) => `Didn't Refresh · ${address} · ${line}`);
+  const issueLines = Object.entries(syncIssues).map(([address, line]) => ({ address, line, text: `Didn't Refresh · ${address} · ${line}` }));
 
   const sheetEl = sheet && client ? (
     <CaptureSheet client={client} candidate={sheet.candidate} row={sheet.row} ctx={contextFor(sheet.row, zone, nowFn)} ready={ready} readyLine={readyLine} offline={offline}
@@ -1499,20 +1504,20 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
       </PageHeader>
 
       <div className={"email-pull" + (armed || refreshing ? " on" : "")} aria-hidden="true">{refreshing ? REFRESHING : PULL_HINT}</div>
-      {offline && <div className="email-note quiet"><LineGlyph name="cloud" /><span>{OFFLINE_LINE}</span></div>}
+      {offline && <SwipeAway id="offline" label={OFFLINE_LINE} className="email-note quiet"><LineGlyph name="cloud" /><span>{OFFLINE_LINE}</span></SwipeAway>}
       <ConnectionBanner models={banners} notes={recovery} onReconnect={(email) => void reconnect.start(email)} busyEmail={reconnect.busy} outcome={reconnect.outcome} checking={reconnect.checking} onOutcomeAction={reconnect.act} {...(client && somethingPaused ? { onViewPaused: openPaused } : {})} onAcknowledge={incidents.acknowledge} onSeen={incidents.seen} />
       {/* Reconnect is one tap, the same path as the banner's (useReconnect), never a detour through Connections. */}
       {headlineShown && headline.tier === "auth" && headline.action?.kind === "reconnect" ? (
-        <div className="email-note" data-headline="auth"><LineGlyph name="warning" /><span>{REAUTH_LINE}</span><button className="quiet-action" onClick={() => runHeadline(headline.action!)} disabled={reconnect.busy !== null}>{RECONNECT}</button></div>
+        <SwipeAway id="mail.headline" sign="auth" label={REAUTH_LINE} className="email-note" data-headline="auth"><LineGlyph name="warning" /><span>{REAUTH_LINE}</span><button className="quiet-action" onClick={() => runHeadline(headline.action!)} disabled={reconnect.busy !== null}>{RECONNECT}</button></SwipeAway>
       ) : headlineShown && (
-        <div className={"email-note" + (headline.action ? "" : " quiet")} data-headline={headline.tier}>
+        <SwipeAway id="mail.headline" sign={headline.facts.map((f) => f.text).join(" ")} label={headline.facts.map((f) => f.text).join(" · ")} className={"email-note" + (headline.action ? "" : " quiet")} data-headline={headline.tier}>
           <LineGlyph name={headline.action ? "warning" : "sync"} />
           <EmailFacts facts={headline.facts} />
           {headline.action && <button className="quiet-action" onClick={() => runHeadline(headline.action!)}>{headlineLabel(headline.action)}</button>}
-        </div>
+        </SwipeAway>
       )}
-      {issueLines.map((l) => <div className="email-note quiet" key={l}><LineGlyph name="warning" /><span>{l}</span></div>)}
-      {error && rows.length > 0 && <div className="email-note quiet"><LineGlyph name="warning" /><span>{REFRESH_FAILED}</span><button className="quiet-action" onClick={() => void load("refresh")}>{RETRY}</button></div>}
+      {issueLines.map((l) => <SwipeAway id={"mail.sync:" + l.address} sign={l.line} label={l.text} className="email-note quiet" key={l.address}><LineGlyph name="warning" /><span>{l.text}</span></SwipeAway>)}
+      {error && rows.length > 0 && <SwipeAway id="mail.refresh" label={REFRESH_FAILED} className="email-note quiet"><LineGlyph name="warning" /><span>{REFRESH_FAILED}</span><button className="quiet-action" onClick={() => void load("refresh")}>{RETRY}</button></SwipeAway>}
 
       {!client && (
         <EmptyState copy={NO_CLIENT} onAction={onOpenConnections} />
@@ -1569,16 +1574,16 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
       {client && listOpen && rows.length > 0 && chipOn && visible.length === 0 && (
         <EmptyState copy={EMPTY_FILTER} onAction={() => setChip(null)} />
       )}
-      {inbox && bulkBlocked && <div className="email-note"><LineGlyph name="warning" /><span>{bulkBlocked}</span></div>}
+      {inbox && bulkBlocked && <SwipeAway id="mail.bulk" sign={bulkBlocked} label={bulkBlocked} onAway={() => setBulkBlocked(null)} className="email-note"><LineGlyph name="warning" /><span>{bulkBlocked}</span></SwipeAway>}
       {inbox && bulkNote && (
-        <div className="email-note email-bulk-note">
+        <SwipeAway id="mail.bulk.outcome" label={attentionLine(bulkNote.attention.length)} onAway={() => setBulkNote(null)} className="email-note email-bulk-note" role="status">
           <LineGlyph name="warning" />
           <div className="email-bulk-lines">
             <EmailFacts facts={[...(bulkNote.done ? [{ text: doneLine(bulkNote.op, bulkNote.done), tone: "good" as const }] : []), { text: attentionLine(bulkNote.attention.length), tone: "warn" as const }]} />
             {reasonsOf(bulkNote.attention).map(([why, n]) => <EmailFacts key={why} facts={[{ text: String(n), strong: true }, { text: why }]} />)}
           </div>
           {bulkNote.retry.length > 0 && <button className="quiet-action" disabled={bulkBusy} onClick={() => void runBulk(bulkNote.op, bulkNote.retry)}>{RETRY_FAILED}</button>}
-        </div>
+        </SwipeAway>
       )}
       {client && listOpen && visible.length > 0 && (
         <>

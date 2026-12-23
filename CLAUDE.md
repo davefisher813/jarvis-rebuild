@@ -28,6 +28,13 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
 - Training steps up after two good workouts unless the lift says one, asks before a lighter workout, and draws a best in gold. His own words in the
   overload order (prefill, never argues twice) stand.
 - Opening the day no longer moves unfinished tasks: a card asks for the day (M066). Deleting chat lists the memories that came from it (M4).
+- **A line is read for what it is before it can be filed** (Dave, 22 December 2026; `chat/readLine.ts`, first in `send` and in Quick Capture): a delete is a card and never
+  a task, nonsense is asked about, what the app cannot do asks for the missing pieces, the clock and any day's schedule are answered in code with the AI on or off, and no turn
+  ends in silence. Every prompt carries the clock (`ai/clock.ts`). A short real line ("Milk", "Marco 5pm") must still save with no question; `chat/readLine.test.ts` holds both.
+- **Every notice swipes away** (Dave, same night; `shared/SwipeAway.tsx`, law `laws/swipeAway.test.ts`): out of view only, never a yes or a no, back when its condition changes or
+  after a day, and trouble dismissed on Home waits as a line in Needs You.
+- **The top bar is pinned and solid** ("Fix this blur."): iOS blurs the top of an installed app unless a pinned opaque bar is there. Do not make `.shell-bar` static or translucent.
+- 0089 (a seat can be named; second doors for Duet and Dot): `docs/catalog/AGENT-KNOCK.md`. Not applied live yet; Dot's door waits on a mail sender.
 - Pick by pick, what is in and what cannot be finished from the app: `docs/catalog/PICK-LEDGER.md`. F7 and D6 to D12 are still not his; do not settle them.
 
 ## The remodel (Dave, 2026-12-18; Alfred's audit, 2026-12-19)

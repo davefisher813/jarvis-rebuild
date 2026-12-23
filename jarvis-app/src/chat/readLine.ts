@@ -1,0 +1,225 @@
+import { dayPlus, isoOf, mondayOf } from "../ai/clock";
+import { readWhen } from "../messages/meetingRead";
+import { shortDate } from "../shared/dateFormat";
+import { lineCase, titleCase } from "../shared/casing";
+import { fmtTime } from "../schedule/calendar";
+import type { TaskData } from "../notes/types";
+
+// WHAT KIND OF LINE IS THIS, READ BEFORE ANYTHING IS FILED (Dave, 22 December 2026, off his phone: "Delete all my tasks." was saved as a task,
+// so was "xzqj kwzv blorp fnoodle", and "Book me a flight to Boston." got silence). A question, a command, nonsense and a real thing to do
+// are four different things. This reads the ones that must never become a record, in code, before the AI and with or without it. It claims
+// only what is plain: a line it is not sure of goes on exactly as it did, because "Milk" and "Marco 5pm" must save without a question.
+
+const ASK = "(?:(?:hey|ok(?:ay)?|haigen|jarvis)[,\\s]+)*(?:please\\s+)?(?:(?:can|could|would|will)\\s+you\\s+(?:please\\s+)?|i\\s+(?:need|want)\\s+(?:you\\s+)?to\\s+|go\\s+ahead\\s+and\\s+|let'?s\\s+)?(?:please\\s+)?";
+const tidy = (raw: string) => raw.trim().replace(/[’]/g, "'").replace(/\s+/g, " ").replace(/[.!?]+$/, "").replace(/\s+(?:please|thanks|now|right now)$/i, "").trim();
+
+// ---- DELETE ----
+
+export type DeleteAsk =
+  /** Every task, or every task of one stated sort. `rest` is what it could not read: then it asks rather than guess at a bigger delete. */
+  | { kind: "all"; which: "all" | "done" | "open" | "late" | "today"; area?: string }
+  /** A sweep of something that is not tasks. */
+  | { kind: "other"; what: string }
+  | { kind: "one"; query: string };
+
+const VERB = "(?:delete|remove|erase|trash|wipe(?:\\s+out)?|get\\s+rid\\s+of|clear(?:\\s+out)?|empty)";
+const ALL = "(?:all(?:\\s+of)?|every(?:\\s+single)?|everything(?:\\s+(?:in|on|from))?|each(?:\\s+of)?|the\\s+rest\\s+of|the\\s+whole)";
+const SORT: [RegExp, "done" | "open" | "late" | "today"][] = [
+  [/\b(?:done|completed?|finished|checked[- ]off)\b/i, "done"], [/\b(?:late|overdue|past[- ]due)\b/i, "late"],
+  [/\b(?:open|unfinished|incomplete)\b/i, "open"], [/\b(?:due\s+today|today'?s|for\s+today)\b/i, "today"],
+];
+
+export function readDelete(raw: string): DeleteAsk | null {
+  const t = tidy(raw);
+  if (t.length > 300 || /\n/.test(raw.trim())) return null;
+  const m = new RegExp(`^${ASK}(${VERB})\\s+(.+)$`, "i").exec(t);
+  if (!m) return null;
+  const verb = m[1]!.toLowerCase(), rest = m[2]!.trim();
+  const sweep = new RegExp(`^(${ALL}\\s+)?(?:my\\s+|the\\s+)?(.*?)\\b(to-?do\\s+list|task\\s+list|tasks?|to-?dos?|list)\\b(.*)$`, "i").exec(rest);
+  const plural = /\b(?:tasks|to-?dos|(?:to-?do|task)\s+list)\b/i.test(rest);
+  if (sweep && (sweep[1] || (plural && !/^(?:the\s+)?task\s/i.test(rest)))) {
+    const inner = `${sweep[2]} ${sweep[4]}`;
+    let which: "all" | "done" | "open" | "late" | "today" = "all", left = inner;
+    for (const [re, w] of SORT) if (re.test(left)) { which = w; left = left.replace(re, " "); break; }
+    left = left.replace(/\b(?:my|the|of|in|on|from|that|are|is|i|have|for|area|which|ones?|please|there|existing|current)\b/gi, " ").replace(/\s+/g, " ").trim();
+    if (/\b(?:and|or|except|but|not|with)\b/i.test(left)) return { kind: "other", what: tidy(rest) };
+    return { kind: "all", which, ...(left ? { area: left } : {}) };
+  }
+  if (new RegExp(`^${ALL}\\b`, "i").test(rest) || /^(?:my\s+)?(?:events|notes|reminders|bills|goals|projects|contacts|emails|calendar|schedule|chats|history)$/i.test(rest)) {
+    // "Clear all the leaves" is yard work; the other verbs with "all" are asked of the app.
+    if (/^(?:clear|empty)/.test(verb) && !/\b(?:events?|notes?|reminders?|bills?|goals?|projects?|contacts?|emails?|calendar|schedule|chats?|history|everything)\b/i.test(rest)) return null;
+    return { kind: "other", what: rest };
+  }
+  // "Remove the old deck boards", "clear the garage" and "empty the dishwasher" are chores. Only these verbs are said to an app about one thing.
+  if (!/^(?:delete|erase|trash)$/.test(verb) && !/^(?:the\s+|my\s+)?(?:task|event|note|reminder)\b/i.test(rest)) return null;
+  // "the task X" and "the X task" both name X.
+  const query = rest.replace(/^(?:the\s+|my\s+|this\s+)?(?:(?:task|event|note|reminder)\s+(?:called\s+|named\s+)?)?/i, "").replace(/\s+(?:task|event|note|reminder)$/i, "").replace(/^["“]|["”]$/g, "").trim();
+  return query ? { kind: "one", query } : { kind: "other", what: "that" };
+}
+
+type Row = { id: string; data: Pick<TaskData, "text" | "done" | "due" | "bill" | "reminder" | "category"> };
+/** Exactly the tasks the words name. Bills and reminders are kept: he asked for tasks. */
+export function tasksToDelete<T extends Row>(rows: readonly T[], ask: Extract<DeleteAsk, { kind: "all" }>, today: string, areaId?: string): T[] {
+  return rows.filter((t) => !t.data.bill && !t.data.reminder)
+    .filter((t) => areaId === undefined || t.data.category === areaId)
+    .filter((t) => ask.which === "all" ? true : ask.which === "done" ? t.data.done : !t.data.done
+      && (ask.which === "open" || (!!t.data.due && (ask.which === "late" ? t.data.due < today : t.data.due === today))));
+}
+
+/** What the card says will go: the count, the first names, and what stays. */
+export function deleteCard(rows: readonly Row[], kept: number): { title: string; preview: string; yes: string } {
+  const n = rows.length, noun = n === 1 ? "Task" : "Tasks", done = rows.filter((r) => r.data.done).length;
+  return {
+    title: `Delete ${n} ${noun}?`,
+    preview: [
+      ...(done && done < n ? [`${n - done} Open · ${done} Done`] : []),
+      ...rows.slice(0, 5).map((r) => r.data.text),
+      ...(n > 5 ? [`${n - 5} More`] : []),
+      ...(kept ? ["Bills and Reminders Stay"] : []),
+    ].join("\n"),
+    yes: `Delete ${n} ${noun}`,
+  };
+}
+
+// ---- NONSENSE ----
+
+// A word nobody can say: no vowel in four letters or more, an opening or a run of consonants English does not have, a q with no u, or a
+// walk along the keyboard. Names are the danger here (Krzysztof, Nguyen), so his contacts are never nonsense, and a capital is a name.
+const KEYBOARD = /asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|wert|zxcv|xcvb|cvbn|vbnm|lkjh|poiu/;
+const OPENS = /^(?:[bcdfghjklmnpqrstvwxz]{4}|fn|bn|dn|vn|zn|bv|vb|xz|zx|kw[^aeiouy]|qz|zq|xk|kx|jk|jx|xj|vk|kv|gb|gd|bg|bd|dg|fk|fj|gv|hj|hk|hl|hm|hn|jb|jd|jf|jl|jn|lk|lj|mk|mj|mx|nx|pq|rx[a-z]|tq|vg|vq|wq|wx|xb|xd|xq)/;
+const FINE = /^(?:rhythms?|hmm+|psst|shh+|brr+|nth|pm|am|mr|mrs|ms|dr|st|vs|tv|pt|hr|hrs|yrs?|lbs?|kg|km|mph|mpg|pdf|html|https?|www|gym|dmv|cvs|hvac|bbq|plz|pls|thx|txt|msg|mtg|appt|rsvp|qty|xmas|nyc|nj|xl|xxl|bmw|gps|usps|dvds?|cds?|qb|ngl|btw|fyi|sms|jpg|png|mp3|crypts?|lynx|sync|myths?|gypsy|tryst|nymph)$/;
+function unsayable(word: string): boolean {
+  if (word.length < 4 || FINE.test(word)) return false;
+  if (KEYBOARD.test(word) || /q(?!u)/.test(word) || /(.)\1{3,}/.test(word)) return true;
+  if (!/[aeiouy]/.test(word)) return true;
+  return OPENS.test(word) || /[bcdfghjklmnpqrstvwxz]{6,}/.test(word);
+}
+
+export function readNonsense(raw: string, names: readonly string[] = []): boolean {
+  if (raw.length > 400) return false;
+  const known = new Set(names.flatMap((n) => n.toLowerCase().split(/\s+/)));
+  const words = raw.match(/[A-Za-z][A-Za-z']*/g) ?? [];
+  if (words.length === 0) return /^[^\p{L}\p{N}]{3,}$/u.test(raw.trim()) && !/\p{Extended_Pictographic}/u.test(raw);
+  if (/\d/.test(raw) || /https?:|www\.|@/.test(raw)) return false;
+  const odd = words.filter((w) => {
+    const low = w.toLowerCase();
+    if (known.has(low) || (w.length <= 6 && w === w.toUpperCase())) return false;
+    // A capital inside a line is a name; a phone capitalizes the first word by itself.
+    if (w !== words[0] && /^[A-Z]/.test(w)) return false;
+    return unsayable(low);
+  });
+  return words.length === 1 ? odd.length === 1 && words[0]!.length >= 5 : odd.length >= 2 && odd.length * 2 >= words.length;
+}
+
+// ---- ASKED TO DO WHAT IT CANNOT ----
+
+export interface Errand { /** The task it can become: "Book a Flight to Boston". */ task: string; /** What it needs to know, one line. */ needs: string }
+
+// Said to somebody ("book ME a flight", "can you order a pizza"). "Book flight to Boston" is his own to-do and saves as one.
+const TO_ME = /^(?:hey\s+)?(?:(?:haigen|jarvis)[,\s]+)?(?:(?:please|can you|could you|would you|will you|i need you to|i want you to)\s+(?:please\s+)?)?(book|order|buy|reserve|get|find|call|hire|rent|pay|send|text|email)\s+(?:me|us)\s+(.+)$/i;
+const POLITE = /^(?:hey\s+)?(?:(?:haigen|jarvis)[,\s]+)?(?:please|can you|could you|would you|will you|i need you to|i want you to)\s+(?:please\s+)?(book|order|buy|reserve|call|hire|rent|pay)\s+(.+)$/i;
+
+export function readErrand(raw: string): Errand | null {
+  const t = tidy(raw);
+  if (t.length > 200 || /\n|[;]/.test(t)) return null;
+  const m = TO_ME.exec(t) ?? POLITE.exec(t);
+  if (!m) return null;
+  const verb = m[1]!.toLowerCase(), what = m[2]!.trim();
+  // Things it does do: a meeting on his calendar, a draft, a search of his own records.
+  if (/\b(?:meeting|appointment|event|time|block|session|reminder|task|note)\b/i.test(what) && /^(?:book|find|get|send)$/.test(verb)) return null;
+  if (/^(?:get|find|send|text|email)$/.test(verb) && !/\b(?:flights?|hotels?|tables?|rides?|uber|lyft|cab|taxi|tickets?|cars?|rooms?|pizza|food|groceries|dinner|lunch|train|airbnb|rental|reservations?)\b/i.test(what)) return null;
+  const needs = /\b(?:flights?|fly|plane)\b/i.test(what) ? "What day do you leave, what day are you back, and from which airport?"
+    : /\btrain|bus\b/i.test(what) ? "What day, what time, and from where?"
+    : /\b(?:hotels?|rooms?|airbnb)\b/i.test(what) ? "Which nights, how many people, and what budget?"
+    : /\b(?:table|reservation|dinner|lunch|restaurant)\b/i.test(what) ? "Where, what day and time, and how many people?"
+    : /\b(?:ride|uber|lyft|cab|taxi|car|rental)\b/i.test(what) ? "From where, to where, and when?"
+    : verb === "call" ? "What should be said, and by when?"
+    : verb === "pay" ? "How much, and by when?"
+    : "Which one, how many, and by when?";
+  return { task: titleCase(`${verb} ${what}`), needs };
+}
+
+// ---- THE CLOCK, AND A DAY'S SCHEDULE ----
+
+/** "What's today's date", "what day is it tomorrow", "what time is it". Answered from the phone's own clock. */
+export function readClock(raw: string, now: Date = new Date()): string | null {
+  const q = tidy(raw).toLowerCase();
+  if (/^(?:what(?:'s| is)?|do you know what) (?:the )?time(?: is it| it is)?(?: now| right now)?$/.test(q)) {
+    const t = fmtTime(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
+    return `${t.time} ${t.ap}`;
+  }
+  const m = /^(?:what(?:'s| is| was| day| date| will)?|do you know what) .*?\b(?:date|day)\b.*?$/.exec(q);
+  if (!m || !/^(?:what(?:'s| is| was)? (?:the |today'?s |tomorrow'?s |yesterday'?s )?(?:date|day)(?: is it| it is| is| of the week is it| was it| will it be)?(?: today| tomorrow| yesterday)?|what (?:date|day) (?:is|was) (?:it )?(?:today|tomorrow|yesterday))$/.test(q)) return null;
+  const n = /tomorrow/.test(q) ? 1 : /yesterday/.test(q) ? -1 : 0;
+  const d = dayPlus(now, n);
+  return (n ? titleCase(n > 0 ? "tomorrow is " : "yesterday was ") + " " : "") + d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+
+export interface DayAsk { days: string[]; label: string }
+
+const SUBJECT = "(?:schedule|calendar|agenda|day|plans?|plate|events?|meetings?|appointments?|anything|something|going on|happening|planned|scheduled|booked|coming up|look like|looking like|have|do i have|doing|free|busy|open|on)";
+/** A question about what is on some day or days, however it is put. The day is worked out here, from the clock, never asked back. */
+export function readDayAsk(raw: string, now: Date = new Date()): DayAsk | null {
+  const q = tidy(raw).toLowerCase();
+  if (q.length > 90) return null;
+  const asks = /^(?:what|what's|whats|do|am|is|are|show|tell|give|how|any|anything|my|when am|pull up|open|see|read)\b/.test(q);
+  if (!asks || !new RegExp(`\\b${SUBJECT}\\b`).test(q)) return null;
+  // One named thing on a day ("what time is dinner tomorrow"), an email, a task list or money is some other question.
+  if (/\b(?:email|mail|due|tasks?|spend|weather|note|notes|workout|who|why|where|time is|date|goals?|projects?)\b/.test(q) || /\bwhat time\b/.test(q)) return null;
+  const today = isoOf(now);
+  const span = (from: Date, n: number, label: string): DayAsk => ({ days: Array.from({ length: n }, (_, i) => isoOf(dayPlus(from, i))), label });
+  const mon = mondayOf(now);
+  if (/\bnext week(?!end)\b/.test(q)) return span(dayPlus(mon, 7), 7, "Next Week");
+  if (/\b(?:this|the|my) week(?!end)\b/.test(q)) return span(now, 7 - ((now.getDay() + 6) % 7), "The Rest of This Week");
+  if (/\bnext weekend\b/.test(q)) return span(dayPlus(mon, 12), 2, "Next Weekend");
+  if (/\bweekend\b/.test(q)) return now.getDay() === 0 ? span(now, 1, "Today") : span(dayPlus(mon, 5), 2, "This Weekend");
+  if (/\b(?:today|tonight|this (?:morning|afternoon|evening))\b/.test(q)) return span(now, 1, "Today");
+  if (/\bday after tomorrow\b/.test(q)) return span(dayPlus(now, 2), 1, dayName(dayPlus(now, 2)));
+  if (/\btomorrow\b/.test(q)) return /\bat \d|\d ?(?:am|pm)\b/.test(q) ? null : span(dayPlus(now, 1), 1, "Tomorrow");
+  if (/\byesterday\b/.test(q)) return span(dayPlus(now, -1), 1, "Yesterday");
+  if (/\bat \d|\d ?(?:am|pm)\b/.test(q)) return null;
+  const inDays = /\bin (\d{1,2}|two|three|four|five|six|seven) days\b/.exec(q);
+  if (inDays) {
+    const n = Number(inDays[1]) || ["", "", "two", "three", "four", "five", "six", "seven"].indexOf(inDays[1]!);
+    return span(dayPlus(now, n), 1, dayName(dayPlus(now, n)));
+  }
+  const w = readWhen(q, today);
+  if (w.date) { const [y, m, d] = w.date.split("-").map(Number); const at = new Date(y!, m! - 1, d!, 12); return span(at, 1, dayName(at)); }
+  // "What's my schedule" with no day is today's.
+  return /^(?:what(?:'s| is)|whats) (?:on )?my (?:schedule|calendar|agenda)(?: like| look like)?$/.test(q) ? span(now, 1, "Today") : null;
+}
+const dayName = (d: Date) => `${d.toLocaleDateString("en-US", { weekday: "long" })}, ${shortDate(isoOf(d))}`;
+
+/** The answer, from the events and tasks themselves. `on` is one day's events, repeats worked out. */
+export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ id: string; data: { title: string; start: string } }[]>, tasks: readonly { data: { due?: string | null; done: boolean } }[]) {
+  const days = await Promise.all(ask.days.map(async (day) => ({ day, events: [...await on(day)].sort((a, b) => a.data.start.localeCompare(b.data.start)) })));
+  const all = days.flatMap((d) => d.events), many = ask.days.length > 1;
+  const due = tasks.filter((t) => !t.data.done && !!t.data.due && ask.days.includes(t.data.due)).length;
+  const at = (s: string) => { const t = fmtTime(s); return `${t.time} ${t.ap}`; };
+  const head = `${ask.label} · ` + (all.length ? lineCase(`${all.length} ${all.length === 1 ? "event" : "events"}`) : "Nothing Scheduled") + (due ? " · " + lineCase(`${due} ${due === 1 ? "task" : "tasks"} due`) : "");
+  const cap = many ? 14 : 12;
+  const lines = days.flatMap((d) => d.events.map((e) => (many ? `${new Date(d.day + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })} · ` : "") + `${e.data.title} · ${at(e.data.start)}`));
+  const refs = [...new Map(all.map((e) => [e.id, { kind: "event", id: e.id, label: e.data.title }])).values()].slice(0, 4);
+  return { text: [head, ...lines.slice(0, cap), ...(lines.length > cap ? [`${lines.length - cap} More on the Schedule`] : [])].join("\n"), refs };
+}
+
+/** Does this line belong in the conversation and never in a filing lane, whichever box it was typed in? */
+export const neverFiled = (raw: string, names: readonly string[] = []): boolean =>
+  !!readDelete(raw) || readNonsense(raw, names) || !!readErrand(raw) || !!readClock(raw) || !!readDayAsk(raw);
+
+// ---- A VERY LONG LINE ----
+
+const LONG = 9000;
+/** A long message in a size the AI takes: a repeated line or phrase once with its count, then, if it is still too long, its start and end. */
+export function fitForAI(text: string, room = LONG): { text: string; cut: boolean } {
+  if (text.length <= room) return { text, cut: false };
+  const seen = new Map<string, number>();
+  const bits = text.split(/(?<=[.!?\n])\s*/).map((s) => s.trim()).filter(Boolean);
+  for (const b of bits) seen.set(b, (seen.get(b) ?? 0) + 1);
+  let out = seen.size < bits.length ? Array.from(seen, ([s, n]) => (n > 1 ? `${s} (repeated ${n} times)` : s)).join("\n") : text;
+  const loop = /^([\s\S]{1,400}?)\1{4,}/.exec(out);
+  if (loop) out = `${loop[1]!.trim()} (repeated ${Math.floor(loop[0].length / loop[1]!.length)} times)` + out.slice(loop[0].length);
+  if (out.length <= room) return { text: out, cut: false };
+  const tail = Math.floor(room / 3);
+  return { text: `${out.slice(0, room - tail)}\n[The middle of this message, ${out.length - room} characters, was left out because it was too long.]\n${out.slice(-tail)}`, cut: true };
+}

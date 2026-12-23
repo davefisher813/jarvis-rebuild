@@ -93,4 +93,13 @@ describe("0084 at the gateway", () => {
       expect(PROTOCOL_ERRORS[code].safe_message.length).toBeGreaterThan(20);
     }
   });
+  it("wake.open spends the ID for the key's own connection, takes only a real one, and grants nothing", async () => {
+    const wake = "0123456789abcdef0123456789abcdef";
+    const { deps, calls } = rig({ continuity_wake_open: { opened: true, message_id: WORK } });
+    const out = await handleAgentRequest(post("wake.open", { wake }), deps);
+    expect(out.body).toMatchObject({ opened: true, message_id: WORK });
+    expect(last(calls, "continuity_wake_open")).toEqual({ p_owner: OWNER, p_connection: CONN, p_wake: wake });
+    expect((await handleAgentRequest(post("wake.open", { wake: "not-one" }), deps)).status).toBe(422);
+    expect(ACTION_OF["wake.open"]).toBe("talk");
+  });
 });

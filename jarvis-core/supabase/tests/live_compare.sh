@@ -3,9 +3,9 @@
 # every function and table that is not what the repo says. It reads the catalog only: no table's rows, no change. Whitespace is ignored.
 # The repo's side travels as short fingerprints, so the query stays small enough to paste. A thing the live side lacks comes back as its
 # fingerprint; live_compare.names (written beside it) says which it is.
-# Usage: eval "$(./local_pg.sh start)"; ./live_compare.sh [last migration, default 0088]
+# Usage: eval "$(./local_pg.sh start)"; ./live_compare.sh [last migration, default 0089]
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; last="${1:-0088}"; DB=live_compare
+here="$(cd "$(dirname "$0")" && pwd)"; last="${1:-0089}"; DB=live_compare
 psql -qAt -d postgres -c "drop database if exists $DB" -c "create database $DB encoding 'UTF8' lc_collate 'C' lc_ctype 'C' template template0" >/dev/null 2>&1
 q() { PGOPTIONS="-c client_min_messages=warning" psql -qAt -v ON_ERROR_STOP=1 -d "$DB" "$@"; }
 q -f "$here/stub_supabase.sql" >/dev/null 2>&1

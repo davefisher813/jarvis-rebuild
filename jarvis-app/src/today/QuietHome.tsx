@@ -35,7 +35,9 @@ export interface HomeDoors {
 // screen. The app opens on one huge chat screen. That screen is the app."). What was the home page is the first thing HAiGEN says in the
 // main conversation, in the picture's order: what needs him, his day (the TV guide, moved here exactly as it is), the briefing, and what
 // happened while he was away. Every place it used to open from its own menu opens from the sidebar (shell/Sidebar.tsx).
-export default function QuietHome({ doors, name, date, now, time, events, event, problem, needs, briefing, away, guide, first, note }: {
+export default function QuietHome({ doors, name, date, now, time, events, event, problem, needs, briefing, away, guide, first, note, parked }: {
+  /** Trouble he swiped out of view that still needs him: it waits here, as a plain line. */
+  parked?: ReactNode;
   /** The one thing to start with (his Today pick, "one next action"). */
   first?: { title: string; open: () => void } | null;
   /** Opens a pinned note. */
@@ -137,6 +139,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
             <button className="action" onClick={() => defer(ids => [...ids, item.id])}>Not now</button></div>
         </div>
       </section>) : waiting.length > 0 && <HomeDoor kind="decision" onClick={() => defer([])}>Show Waiting Decisions</HomeDoor>}
+      {parked}
       {needs?.(3-visible.length)}
       </section>,
     day: guide && <section className="sect day-guide">

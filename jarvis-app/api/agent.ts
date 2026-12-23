@@ -31,7 +31,7 @@ function doorOf(url: URL): Door | null {
   const asked = url.searchParams.get("door");
   if (asked && (DOORS as readonly string[]).includes(asked)) return asked as Door;
   const p = url.pathname.replace(/\/+$/, "");
-  if (p === "/mcp") return "mcp";
+  if (p === "/mcp" || p === "/mcp/duet") return "mcp";
   if (p.startsWith("/.well-known/oauth-protected-resource")) return "prm";
   if (p.startsWith("/.well-known/oauth-authorization-server")) return "asm";
   if (p === "/oauth/register") return "register";
@@ -78,7 +78,8 @@ export default async function handler(req: Request): Promise<Response> {
   if (req.headers.get("x-jarvis-worker") === KNOCK_WORKER) {
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
     const auth = req.headers.get("authorization") ?? "";
-    const out = await runKnocks(auth.startsWith("Bearer ") ? auth.slice(7) : "", { rpc, fetch, claudeToken: process.env.JARVIS_KNOCK_CLAUDE_TOKEN || "" });
+    const out = await runKnocks(auth.startsWith("Bearer ") ? auth.slice(7) : "", { rpc, fetch, tokens: { claude: process.env.JARVIS_KNOCK_CLAUDE_TOKEN || "", duet: process.env.JARVIS_KNOCK_DUET_TOKEN || "", dot: process.env.JARVIS_WAKE_EMAIL_KEY || "" },
+      mail: { from: process.env.JARVIS_WAKE_EMAIL_FROM || "", to: process.env.JARVIS_WAKE_EMAIL_TO || "" } });
     console.log("[knock]", out.status, JSON.stringify(out.body));
     return json(out.body, out.status);
   }
@@ -100,10 +101,12 @@ export default async function handler(req: Request): Promise<Response> {
     const host = req.headers.get("x-forwarded-host") || url.host;
     const origin = `https://${host}`;
     const now = () => new Date();
+    // The second connector address, for a second assistant on one account. The door, its keys and its tiers are the same.
+    const second = url.searchParams.get("as") === "duet" || url.pathname.replace(/\/+$/, "").endsWith("/mcp/duet");
     const bodyText = req.method === "POST" ? await req.text() : "";
     const done = door === "mcp"
-      ? await handleMcpRequest({ method: req.method, authorization: req.headers.get("authorization"), bodyText, origin }, deps)
-      : door === "prm" ? protectedResourceMetadata(origin)
+      ? await handleMcpRequest({ method: req.method, authorization: req.headers.get("authorization"), bodyText, origin, ...(second ? { path: "/mcp/duet" } : {}) }, deps)
+      : door === "prm" ? protectedResourceMetadata(origin, second ? "/mcp/duet" : "/mcp")
       : door === "asm" ? authorizationServerMetadata(origin)
       : req.method === "OPTIONS" ? { status: 204, body: null, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "authorization, content-type" } }
       : req.method !== "POST" ? { status: 405, body: { error: "invalid_request" }, headers: { allow: "POST" } }

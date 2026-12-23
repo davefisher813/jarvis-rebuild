@@ -51,6 +51,9 @@ describe("the hub in words", () => {
     expect(bubbleWho(m({ to: "agent", to_name: "Astra" }))).toBe("To Astra");
     expect(bubbleWho(m({ from: "Astra", from_kind: "agent" }))).toBe("Astra");
     expect(bubbleWho(m({ from: "Astra", from_kind: "agent", to: "owner" }))).toBe("Astra to You");
+    // Two assistants on one connection (22 December 2026): the seat is the name, the connection says whose key.
+    expect(bubbleWho(m({ from: "Claude", from_kind: "agent", author_seat: "Duet" }))).toBe("Duet (Claude)");
+    expect(lastWords(m({ from: "Claude", from_kind: "agent", author_seat: "Duet" }))).toBe("Last From Duet (Claude)");
     expect(lastWords(m({}))).toBe("Last From You");
     expect(lastWords(m({ from: "Astra", from_kind: "agent" }))).toBe("Last From Astra");
   });

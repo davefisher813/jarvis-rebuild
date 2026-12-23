@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ConnectionBanner from "./ConnectionBanner";
 import type { BannerModel, RecoveryNote } from "../connections/incidentView";
@@ -17,13 +17,17 @@ describe("the loud banner", () => {
     const b = screen.getByRole("alert");
     expect(b).toHaveClass("conn-banner");
     for (const t of ["Gmail Needs Reconnecting", "dave@gmail.com", "Mail last updated Oct 6 at 8:12 PM.", "New mail may be missing.", "2 Replies Unsent · 1 Other Action Paused"]) expect(b).toHaveTextContent(t);
-    expect([...b.querySelectorAll("button")].map((x) => x.textContent)).toEqual(["Reconnect dave@gmail.com", "View Paused Actions", "Open Gmail"]);
+    expect([...b.querySelectorAll("button:not(.swipe-away-key)")].map((x) => x.textContent)).toEqual(["Reconnect dave@gmail.com", "View Paused Actions", "Open Gmail"]);
   });
 
-  it("has no dismiss control of any kind", () => {
-    render(<ConnectionBanner models={[model()]} notes={[]} {...handlers()} />);
-    expect(screen.queryByText(/dismiss|close|got it|hide/i)).toBeNull();
-    expect(document.querySelector("[aria-label*='ismiss' i], [aria-label*='lose' i]")).toBeNull();
+  // Dave, 22 December 2026: "Users should be able to swipe notifications away." (It had no dismiss of any kind until then.)
+  it("swipes away: nothing drawn for it, and putting it away reconnects and acknowledges nothing", async () => {
+    const h = handlers();
+    const { container } = render(<ConnectionBanner models={[{ ...model(), incidentId: "away" }]} notes={[]} {...h} />);
+    expect(screen.queryByText(/close|got it|hide/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(container.querySelector("[data-incident]")).toBeNull());
+    for (const f of Object.values(h)) if (vi.isMockFunction(f)) expect(f).not.toHaveBeenCalled();
   });
 
   it("never says all caught up", () => {

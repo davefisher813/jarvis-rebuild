@@ -29,3 +29,14 @@ Proof: `tests/knock.sh`, `api/_knockWorker.test.ts`. What really happened, with 
 ## Not covered
 
 Dot has no door yet: it needs Dave's own word for the Gmail subscription. Alfred has none.
+
+## The second doors (0089, 23 December 2026)
+
+Dave: "Figure out Dot and Duet." Built here, waiting on the steps below.
+
+- **A message can be for one seat.** Two assistants can share one connection. `to` may name a seat ("Duet", "P1"); only that seat, and the session its door wakes, is owed it. The Room shows who spoke as "Duet (Claude)".
+- **Duet's door.** The session the Claude door already starts answers for Duet (`answers_for`). `/mcp/duet` is a second address of the same connector door, for an account that adds HAiGEN twice. It is untested whether Claude lets one account do that. If Duet makes a routine of its own, its start key goes into Vercel as `JARVIS_KNOCK_DUET_TOKEN` and its door says `key_name = 'duet'`.
+- **Dot's door is a wake email.** Subject `HAiGEN-DOT-WAKE` and one 32 character ID, nothing else: no message, no name. The ID works once, through `wake.open`, and only for Dot's connection; a false or used one answers `opened: false` and nothing more. Same limits as every knock. It is sent once and a timeout is never sent again.
+- **What it needs.** `0089_second_doors.sql`, then `ops/knock_doors.sql`. Dot's door also needs a mail sender: `JARVIS_WAKE_EMAIL_KEY`, `JARVIS_WAKE_EMAIL_FROM`, `JARVIS_WAKE_EMAIL_TO` in Vercel. HAiGEN has no mail sender today. Do not enable the door before it does.
+
+Proof, on a local database only: `tests/doors.sh`, `api/_knockWorker.test.ts`.

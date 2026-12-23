@@ -15,6 +15,7 @@
 // to the background) writes the words to this device at once and brings a draft the server ALREADY HAS up to date; it never creates one, and
 // it does nothing for a draft that was discarded or handed to the review (`stopped`). Do not turn that into a create: see `put`.
 
+import SwipeAway from "../shared/SwipeAway";
 import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import PageHeader from "../shared/PageHeader";
@@ -593,7 +594,7 @@ export default function ComposeScreen({ client, userId, accounts, offline, fileS
 
       {/* AC19: an edited or absent managed block is never silently rewritten; this is the explicit Replace choice
           (Dave's locked row-actions rule: a quiet text action in the key colour, never a capsule). */}
-      {noSignature && !sigOffer && <div className="email-note quiet"><span>{NO_SIGNATURE_NOTE}</span><button className="quiet-action" onClick={() => setAddingSig(true)}>{ADD_SIGNATURE}</button></div>}
+      {noSignature && !sigOffer && <SwipeAway id="mail.nosignature" label={NO_SIGNATURE_NOTE} className="email-note quiet"><span>{NO_SIGNATURE_NOTE}</span><button className="quiet-action" onClick={() => setAddingSig(true)}>{ADD_SIGNATURE}</button></SwipeAway>}
       {addingSig && currentAcct && (
         <SignatureSheet client={client} userId={userId} account={currentAcct} fileStore={fileStore} onClose={() => setAddingSig(false)}
           onSaved={(_id, text, revision, saved) => {
@@ -602,7 +603,7 @@ export default function ComposeScreen({ client, userId, accounts, offline, fileS
             if (text) setFields((f) => ({ ...f, body_text: withSignature(f.body_text, text), signature_revision: revision }));
           }} />
       )}
-      {sigOffer && <div className="email-note quiet"><span>{SIGNATURE_OFFER_NOTE}</span><button className="quiet-action" onClick={applySignature}>{USE_SAVED_SIGNATURE}</button></div>}
+      {sigOffer && <SwipeAway id="mail.signatureoffer" label={SIGNATURE_OFFER_NOTE} className="email-note quiet"><span>{SIGNATURE_OFFER_NOTE}</span><button className="quiet-action" onClick={applySignature}>{USE_SAVED_SIGNATURE}</button></SwipeAway>}
       {/* The picture is not in the words, so the draft says it goes: a row, whose door is the builder (edit it there, and the draft's
           own block is offered the new signature, never rewritten in silence). */}
       {sigPicture && (
@@ -663,7 +664,7 @@ export default function ComposeScreen({ client, userId, accounts, offline, fileS
       {/* 2026-10-05: a refusal is an error line (the key's red, 14px), not a quiet note in a raw brown; the plain save state stays the quiet note. */}
       {saveWord === "failed" ? <div className="pad-x"><div className="input-error" role="alert">{saveLine}</div></div> : <div className="email-note quiet"><span>{saveLine}</span></div>}
       {line && <div className="pad-x"><div className="input-error" role="alert">{line}</div></div>}
-      {offline && <div className="email-note quiet"><span>{OFFLINE_SEND}</span></div>}
+      {offline && <SwipeAway id="offline" label={OFFLINE_SEND} className="email-note quiet"><span>{OFFLINE_SEND}</span></SwipeAway>}
       <div className="email-sheet-acts email-compose-acts">
         <button className="btn btn-primary" onClick={() => void review()} disabled={!canReview || offline}>{REVIEW_SEND}</button>
         <button className="quiet-action" onClick={() => void close()}>{CLOSE_DRAFT}</button>

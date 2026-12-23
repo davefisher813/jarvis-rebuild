@@ -40,7 +40,8 @@ import { ENTITY_MONEY_BILL, type Bill } from "../money/ledger/types";
 import { Needs, Group, Away, timing } from "./Remodel";
 import { fileEmailBill, type FiledBill } from "../money/ledger/emailBill";
 import NoticeCard from "./NoticeCard";
-import ProblemRow, { type Problem } from "./ProblemRow";
+import ProblemRow, { ProblemsOver, type Problem } from "./ProblemRow";
+import { isAway, noticesOver, useAway } from "../shared/noticeAway";
 import { RecordDoor } from "../core/recordViews";
 import { takeEditor } from "../core/openAs";
 import type { RecordRef } from "../core/RecordSheet";
@@ -49,7 +50,7 @@ import { FAILING, WAITING, NEW, RESUME, LIVE, spotIsDuplicate } from "./stream";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { useConnectionStatus } from "../connections/useConnectionStatus";
 import { useIncidentLedger } from "../connections/useConnectionAnnouncements";
-import { bannerModels } from "../connections/incidentView";
+import { bannerModels, incidentNotice } from "../connections/incidentView";
 import { chainQuietToday, dismissChain, nextBest, chainReason } from "../tasks/momentum";
 import { distanceFor, type Distance } from "../tasks/grouping";
 import { AUTOMATION_LABEL, tuningAllows, tuningScope, tuningWeight, tuningsFrom, type TuningChoice } from "../rules/tuning";
@@ -2162,6 +2163,7 @@ export default function TodayFlow({
   // of them is still there, undone and overdue. null = the whole sweep could
   // not run, so there is nothing to check and the notice stands for a retry.
   const failedNow = liveFailed(sweepReceipt, taskItems, today);
+  useAway();
   const sweepFailedShown = !!sweepReceipt?.failed && (failedNow === null || failedNow.length > 0);
   // Retry resumes only the tasks that did not move and merges into the
   // earlier receipt. If the retry itself cannot run, the problem row stays and
@@ -4366,7 +4368,8 @@ export default function TodayFlow({
   // actionable ... Not a large red card at the top"). The heaviest rows this stream ever had were a connection that is not plainly
   // fine and a morning sweep that did not move yesterday's tasks. Both can be mended, so both are amber (Dave 2026-10-12/13: a
   // recoverable problem is amber, red is for what cannot be recovered), and both are one row under the greeting now: ProblemRow,
-  // the Email strip's own amber. The first problem is drawn and the rest are counted ("1 More"); neither can be swiped away.
+  // the Email strip's own amber. The first problem is drawn and the rest are counted ("1 More"). Either can be swiped away (Dave,
+  // 22 December 2026), and what is still wrong then waits as a line in Needs You.
   // THE CONNECTION reads the proven status, never a stored token (Foundation Fix Spec 1). While an incident is open the row has
   // the Email banner's own words, a title and the address, one problem per open incident (Spec 3; Dave 2026-10-12, issue 107 X2:
   // an incident is amber whatever its kind). With no incident yet, a proven problem says what the status says. Reconnect is
@@ -4380,6 +4383,7 @@ export default function TodayFlow({
   const connectionProblems: Problem[] = incidentModels.length > 0
     ? incidentModels.map((m) => ({
         key: "connection",
+        notice: incidentNotice(m).id, sign: incidentNotice(m).sign,
         parts: [m.title, m.address],
         ...toConnections,
         ...(m.reconnect && onGoConnections ? { action: { label: "Reconnect", run: onGoConnections } } : {}),
@@ -4387,6 +4391,7 @@ export default function TodayFlow({
     : conn.worst
       ? [{
           key: "connection",
+          notice: "conn:" + conn.worst.account.email, sign: conn.worst.view.headline,
           parts: conn.worst.view.state === "offline"
             ? [conn.worst.view.headline]
             : [conn.worst.view.offerReconnect ? "Gmail Needs Reconnecting" : conn.worst.view.headline, conn.worst.account.email],
@@ -4399,13 +4404,18 @@ export default function TodayFlow({
   // ids (the whole sweep could not run) has no count to give, and there the old line is still true: every task kept its date.
   const sweepProblem: Problem[] = sweepFailedShown ? [{
     key: "sweepfail",
+    notice: "sweep", sign: `${today} ${failedNow?.length ?? "all"}`,
     parts: [
       "Couldn't Move Yesterday's Tasks",
       failedNow === null ? "Nothing Was Lost" : failedNow.length === 1 ? "1 Task Did Not Move" : `${failedNow.length} Tasks Did Not Move`,
     ],
     action: { label: "Retry", run: retrySweepNow },
   }] : [];
-  const problems: Problem[] = [...connectionProblems, ...sweepProblem];
+  const allProblems: Problem[] = [...connectionProblems, ...sweepProblem];
+  const problems = allProblems.filter((p) => !isAway(p.notice, p.sign));
+  const parked = allProblems.filter((p) => isAway(p.notice, p.sign));
+  // Trouble that is over is over: the same thing going wrong later is a new notice, not one already put away.
+  const watch = conn.answer ? <ProblemsOver standing={allProblems.map((p) => p.notice).join(" ")} /> : null;
   const notices = [reportNotice, ...alertCards, reflowSection, overflowSection].filter(Boolean);
 
   const daypart = evening ? "evening" as const : now.getHours() < 12 ? "morning" as const : null;
@@ -4519,6 +4529,7 @@ export default function TodayFlow({
     {home && reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
       onEdit={(r) => { takeEditor(r.kind, r.id); if (r.kind === "task") void onOpenTask(r.id); else if (r.kind === "event") onOpenEvent(r.id); else onOpenEntity?.(r.kind, r.id); }} />}
     {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
+      parked={<>{watch}{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void (p.onOpen ?? p.action?.run)?.()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span></button>)}</>}
       needs={limit=><Needs owner={userId} limit={limit} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}/>}
       briefing={<>
         {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}><KindGlyph kind="money" /><span className="hg-line-words">{moneyTiming.title} · {moneyTiming.sub}</span></button>}

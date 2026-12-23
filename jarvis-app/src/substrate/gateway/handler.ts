@@ -178,7 +178,7 @@ const HANDS_OVER_ROOM: ReadonlySet<AgentMethod> = new Set(["room.read", "room.wa
 export interface RoomWake { rang: true; messages: unknown[]; cursor: string; needs_ack?: true }
 
 /** The methods that never lead with the Room under 0083: the wait hands it over itself, an ack is the answer to it. */
-const NO_LEAD: ReadonlySet<AgentMethod> = new Set(["room.wait", "room.ack", "connection.revoke"]);
+const NO_LEAD: ReadonlySet<AgentMethod> = new Set(["room.wait", "room.ack", "wake.open", "connection.revoke"]);
 
 /** The lead: 0083's delivery when the database has it, and 0080's take only when it does not. A 0083 database with nothing owed
  *  leads with nothing; falling through to the take there would hand the same message over twice. */
@@ -427,6 +427,10 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
     }
     case "room.ack": {
       const r = await deps.rpc("continuity_room_ack", { p_owner: owner, p_connection: conn, p_seat: p.seat ?? "", p_ids: p.ids });
+      return r.error ? fail("UNAVAILABLE", cid) : answer(r, cid);
+    }
+    case "wake.open": {
+      const r = await deps.rpc("continuity_wake_open", { p_owner: owner, p_connection: conn, p_wake: p.wake });
       return r.error ? fail("UNAVAILABLE", cid) : answer(r, cid);
     }
     case "room.read": {

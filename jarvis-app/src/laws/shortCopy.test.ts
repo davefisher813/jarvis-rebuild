@@ -33,6 +33,7 @@ const EXEMPT_FILES = new Set([
   // Their few UI strings are individually short-copy compliant; the file
   // stays here because the scanner cannot tell a prompt from a label.
   "ai/voice.ts",
+  "ai/clock.ts",
   // The Trash receipt (Dave, 2026-09-28): "N conversations moved to Trash.
   // Gmail keeps them for 30 days." is his sentence, in his words. Every other
   // string in the file is a fragment.

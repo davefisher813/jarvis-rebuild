@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
-import { fireClaude, runKnocks, KNOCK_SENTENCE, type KnockDeps } from "./_knockWorker";
+import { fireClaude, runKnocks, sendWake, KNOCK_SENTENCE, type KnockDeps } from "./_knockWorker";
 
 const res = (status: number, body: unknown = {}) => vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 const deps = (over: Partial<KnockDeps> = {}, taken: unknown = [{ id: "k1", kind: "claude_task", address: "trig_abc" }], ok: unknown = true) => {
   const calls: [string, Record<string, unknown>][] = [];
   return { calls, d: { rpc: async (fn: string, a: Record<string, unknown>) => { calls.push([fn, a]); return { data: fn === "knock_cron_ok" ? ok : fn === "room_knock_take" ? taken : {}, error: null }; },
-    fetch: res(200, { claude_code_session_id: "session_1" }), claudeToken: "tok-secret", ...over } as KnockDeps };
+    fetch: res(200, { claude_code_session_id: "session_1" }), tokens: { claude: "tok-secret", duet: "duet-secret", dot: "mail-secret" }, mail: { from: "wake@example.test", to: "him@example.test" }, ...over } as KnockDeps };
 };
 
 describe("the knock", () => {
@@ -39,6 +39,33 @@ describe("the knock", () => {
     const f = res(200);
     expect(await fireClaude("trig_a", "", f)).toEqual({ outcome: "refused", code: "NOT_SET_UP" });
     expect(await fireClaude("../x", "t", f)).toEqual({ outcome: "refused", code: "BAD_ADDRESS" });
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("each door is pressed with its own key", async () => {
+    const { d } = deps({}, [{ id: "k1", kind: "claude_task", address: "trig_a", key: "claude" }, { id: "k2", kind: "claude_task", address: "trig_b", key: "duet" }]);
+    await runKnocks("s", d);
+    const used = (d.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => [String(c[0]).split("/").at(-2), (c[1] as { headers: Record<string, string> }).headers.authorization]);
+    expect(used).toEqual([["trig_a", "Bearer tok-secret"], ["trig_b", "Bearer duet-secret"]]);
+  });
+  it("Dot's wake is an email with the exact subject, the one-use ID and nothing else", async () => {
+    const wake = "0123456789abcdef0123456789abcdef";
+    const { calls, d } = deps({}, [{ id: "k3", kind: "wake_email", address: "dot", key: "dot", wake }]);
+    const out = await runKnocks("s", d);
+    const [, init] = (d.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    const sent = JSON.parse(init.body as string) as { subject: string; text: string; to: string[] };
+    expect(sent.subject).toMatch(/^HAiGEN-DOT-WAKE [0-9a-f]{32}$/);
+    expect(sent.text.trim()).toBe("");
+    expect(sent.to).toEqual(["him@example.test"]);
+    expect(Object.keys(sent).sort()).toEqual(["from", "subject", "text", "to"]);
+    expect(JSON.stringify([out, calls])).not.toMatch(/mail-secret|example\.test|0123456789abcdef0/);
+  });
+  it("a wake email is never sent twice on a maybe, and not at all before its sender exists", async () => {
+    const w = "a".repeat(32), m = { from: "a@b.test", to: "c@d.test" };
+    for (const st of [500, 408]) expect((await sendWake(w, "k", m, res(st))).outcome).toBe("unclear");
+    for (const st of [401, 422]) expect((await sendWake(w, "k", m, res(st))).outcome).toBe("refused");
+    const f = res(200);
+    expect((await sendWake(w, "k", { ...m, from: "" }, f)).code).toBe("NOT_SET_UP");
+    expect((await sendWake("x", "k", m, f)).code).toBe("BAD_WAKE");
     expect(f).not.toHaveBeenCalled();
   });
 });
