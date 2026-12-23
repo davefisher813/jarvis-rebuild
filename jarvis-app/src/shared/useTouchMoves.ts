@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { LAYER_SELECTOR } from "./useSheetEscape";
-import { isIosStandalone } from "./viewport";
+import { inBrowserTab } from "./viewport";
 
 // FOUR MOVES EVERY PHONE APP HAS (the standard audit, 22 December 2026; Apple's own sheets, Mail and Messages).
 //
@@ -26,7 +26,7 @@ const TRAVEL = 70;
 
 const seen = (el: HTMLElement) => el.getClientRects().length > 0;
 
-export function useTouchMoves(edgeBack = isIosStandalone()): void {
+export function useTouchMoves(edgeBack = !inBrowserTab()): void {
   useEffect(() => {
     let sheet: { card: HTMLElement; scrim: HTMLElement; y: number; at: number; dy: number } | null = null;
     let edge: { x: number; y: number } | null = null;

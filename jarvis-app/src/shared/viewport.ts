@@ -158,6 +158,15 @@ export function isIosStandalone(): boolean {
   } catch { return false; }
 }
 
+/** True in an ordinary browser tab, which has a Back of its own. Not the opposite of the above: window.Capacitor is on the web page too, so that
+ *  one answers true in every tab. The native shell says so itself. */
+export function inBrowserTab(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+  const cap = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  if (cap?.isNativePlatform?.() || (navigator as Navigator & { standalone?: boolean }).standalone === true) return false;
+  try { return !(typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches); } catch { return true; }
+}
+
 /** Mark <html> with ios-standalone in a home-screen launch, so the full-height rule applies. */
 export function markStandalone(): void {
   if (typeof document === "undefined") return;

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useBrowserBack } from "./useBrowserBack";
 import { useSheetEscape } from "./useSheetEscape";
+import { inBrowserTab } from "./viewport";
 
 // jsdom gives no boxes, and "seen" asks for one.
 const boxes = vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
@@ -42,5 +43,13 @@ describe("the browser's own Back", () => {
     back();
     expect(leave).toHaveBeenCalledTimes(1);
     leave.mockRestore();
+  });
+  it("is on in a tab even though the page carries window.Capacitor, and off in the native app", () => {
+    const w = window as unknown as { Capacitor?: unknown };
+    w.Capacitor = { isNativePlatform: () => false };
+    expect(inBrowserTab()).toBe(true);
+    w.Capacitor = { isNativePlatform: () => true };
+    expect(inBrowserTab()).toBe(false);
+    delete w.Capacitor;
   });
 });

@@ -342,3 +342,9 @@ html .week-card.week-card { padding-left: 0; padding-right: 0; }
 html[data-accents] .set-card.set-card .row-value.row-value { background: none; border-radius: 0; padding: 0; }
 html[data-accents] .core-tools.core-tools .core-door-on.core-door-on { background: none; }
 html .set-preview .task-check-tap > .ic[class*="cat-fg-"] { color: var(--tx-1); }
+/* 13. The page is one flat tone. The old glass skin laid a wash and a grain over the ground for a glow that is gone, so the bar, the page and every row
+   that slides were three near tones: a plate behind a line. "Plain lines ... never boxes." */
+html[data-theme] .app-shell.app-shell::before, html[data-theme] .app-shell.app-shell::after { display: none; }
+.core-lines > .task-swipe:not(:last-child) { border-bottom: 1px solid var(--hg-border, var(--divider)); }
+/* Late is red in both themes, as it is everywhere else. */
+html[data-theme] .ruled .stat-tiles .stat-tile.st-late.st-late { color: var(--sys-red); }

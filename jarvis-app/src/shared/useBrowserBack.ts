@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { LAYER_SELECTOR } from "./useSheetEscape";
-import { isIosStandalone } from "./viewport";
+import { inBrowserTab } from "./viewport";
 
 // THE BROWSER'S OWN BACK STAYS INSIDE THE APP (the standard audit, 23 December 2026; every web app he uses). It left HAiGEN from any page.
 //
@@ -27,7 +27,7 @@ export function goBackInApp(): boolean {
 const STEP = { haigen: "step" };
 const onStep = () => (window.history.state as { haigen?: string } | null)?.haigen === "step";
 
-export function useBrowserBack(on = !isIosStandalone()): void {
+export function useBrowserBack(on = inBrowserTab()): void {
   useEffect(() => {
     if (!on) return;
     // Laid down at a tap, because a browser skips a step the person never touched the page for.
