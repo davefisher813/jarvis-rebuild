@@ -121,7 +121,7 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
     const ok = await attemptWrite(async () => {
       const n = await chat.clearAll();
       const { failed } = await clearMemory(brain, rows, keep);
-      if (failed) { showToast({ message: `Chat Deleted · ${failed} ${failed === 1 ? "Memory" : "Memories"} Left · Try Again` }); return; }
+      if (failed) { showToast({ message: `${failed} ${failed === 1 ? "Memory" : "Memories"} Left · Try Again` }); return; }
       showToast({ message: n === 0 ? "No Chat History" : `Deleted ${n} ${n === 1 ? "Message" : "Messages"}` });
     });
     if (!ok) showToast({ message: "Couldn't Delete · Try Again" });

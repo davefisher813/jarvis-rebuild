@@ -21,11 +21,11 @@ export default function ChangeSheet({ title, about, lines, note, verb, disabled 
 }) {
   return (
     <FormSheet title={title} onCancel={onCancel} onSave={() => { if (!disabled) onConfirm(); }} saveLabel={verb} saveDisabled={disabled}>
-      <Group label={about}>
+      <div className="say-list"><Group label={about}>
         {lines.map((l) => (
           <Row key={l.key} lead={<LineGlyph name={l.icon} />} label={l.label} meta={l.meta} onClick={l.onClick}>{l.right}</Row>
         ))}
-      </Group>
+      </Group></div>
       {note && <Note>{note}</Note>}
     </FormSheet>
   );

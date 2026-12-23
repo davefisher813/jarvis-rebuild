@@ -13,7 +13,7 @@ describe("TrashPage", () => {
     const { rerender } = render(<NotesProvider userId="u-tp"><Grab /><TrashPage onBack={() => {}} /></NotesProvider>);
     expect(await screen.findByText("Nothing in the Trash")).toBeInTheDocument();
     rerender(<NotesProvider userId="u-tp"><Grab /></NotesProvider>);
-    const id = await goals.create({ title: "Run a 10K", state: "active" });
+    const id = await goals.create({ title: "Run a 10K", state: "steady" });
     await goals.remove(id!);
     rerender(<NotesProvider userId="u-tp"><Grab /><TrashPage onBack={() => {}} /></NotesProvider>);
     fireEvent.click(await screen.findByText("Run a 10K"));

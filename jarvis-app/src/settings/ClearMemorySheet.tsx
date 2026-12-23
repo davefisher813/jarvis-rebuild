@@ -17,12 +17,12 @@ export default function ClearMemorySheet({ title, verb, rows, note, onCancel, on
   return (
     <FormSheet title={title} onCancel={onCancel} onSave={() => onConfirm(keep)} saveLabel={verb}>
       {rows.length > 0 && (
-        <Group label="Turn On What to Keep">
+        <div className="say-list"><Group label="Turn On What to Keep">
           {rows.map((r) => (
             <SwitchRow key={r.id} tone="cat-fg-purple" glyph={<LineGlyph name="brain" />} label={lineCase(r.data.text)}
               on={keep.has(r.id)} onToggle={() => flip(r.id)} ariaLabel={`Keep ${r.data.text}`} />
           ))}
-        </Group>
+        </Group></div>
       )}
       <Note>{note}</Note>
     </FormSheet>
