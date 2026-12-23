@@ -301,7 +301,13 @@ describe("chat Log It: save, cancel, undo", () => {
   it("an empty box cannot be saved", async () => {
     await openSheet();
     fireEvent.change(box(), { target: { value: "   " } });
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M028, "Done at right": Save is the form bar's,
+    // which dims and stays tappable on every form. A tap on it files nothing and the sheet stays up.
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toHaveClass("dim");
+    fireEvent.click(save);
+    expect(await filed()).toHaveLength(0);
+    expect(box()).toBeInTheDocument();
   });
 
   it("if the Brain goes away while the sheet is open, Save is dead and the sheet closes with a plain word", async () => {
