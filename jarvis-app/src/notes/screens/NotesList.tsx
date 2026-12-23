@@ -1,4 +1,6 @@
 import { RowMark } from "../../shared/anatomy";
+import { ENTITY_NOTE } from "../types";
+import RefreshLine from "../../shared/RefreshLine";
 import { Fragment, useState, type ReactNode, useEffect } from "react";
 import PageHeader, { BarAction, BarText } from "../../shared/PageHeader";
 import LifeHeader, { OptionsButton, type HeaderView } from "../../shared/LifeHeader";
@@ -7,6 +9,7 @@ import OptionsSheet, { type OptionRow } from "../../shared/OptionsSheet";
 import RowActionSheet, { type RowAction } from "../../shared/RowActionSheet";
 import { deleteAskTitle } from "../deleteAsk";
 import { useRowMenu } from "../../shared/useRowMenu";
+import RowMenuButton from "../../shared/RowMenuButton";
 import { Archive, Check, RotateCcw, Trash2, PenLine, Table, ListOrdered } from "../../shared/icons";
 import { useSwipe, type SwipeState } from "../../shared/useSwipe";
 import { useSelection } from "../../shared/useSelection";
@@ -20,6 +23,7 @@ import { pressable } from "../../shared/pressable";
 import EntityStar, { useRemember } from "../../shared/EntityStar";
 import { titleCase } from "../../shared/casing";
 import LoadFailed from "../../shared/LoadFailed";
+const REFRESH_TYPES = [ENTITY_NOTE] as const; // M055
 
 // NOTES, PORTED (Notes and Money catalog, 2026-09-02). The library rows of
 // locked frame #46 (2026-08-18) are gone from this page; the note is a row
@@ -104,7 +108,7 @@ type RowDrag = {
   /** The tray is showing (or the row is mid-drag): a tap closes it instead of opening the note. */
   open: boolean; close: () => void;
   /** Opens the context menu, for a row whose tap has no note to open. */
-  openMenu: () => void;
+  openMenu: () => void; menu: boolean;
 };
 interface NoteVerb { label: string; icon: ReactNode; run: () => void }
 function NoteSwipeRow({ enabled, label, verb, onDelete, forever = false, holdActions, children }: {
@@ -134,7 +138,7 @@ function NoteSwipeRow({ enabled, label, verb, onDelete, forever = false, holdAct
         </button>
       )}
       {children({ dragging: swipe.dragging, style: swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined, handlers,
-        open: swipe.open || swipe.dx !== 0, close: () => swipe.closeThen(), openMenu: rowMenu.open })}
+        open: swipe.open || swipe.dx !== 0, close: () => swipe.closeThen(), openMenu: rowMenu.open, menu: holdActions.length > 0 })}
       {sheet}
     </div>
   );
@@ -226,6 +230,18 @@ function readGrouping(): NoteGrouping {
 }
 function keepGrouping(v: NoteGrouping) {
   try { window.localStorage.setItem(GROUP_KEY, v); } catch { /* private mode: it resets to Area, which is the default */ }
+}
+const VIEW_KEY = "haigen.notes.view.v1";
+function readNotesView(): { filter: Filter; area: string | null } {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(VIEW_KEY) ?? "{}") as { filter?: { kind?: string; tag?: string }; area?: string | null };
+    const k = v.filter?.kind;
+    const filter: Filter = k === "tag" && v.filter?.tag ? { kind: "tag", tag: v.filter.tag } : k === "pinned" || k === "unfiled" ? { kind: k } : { kind: "all" };
+    return { filter, area: typeof v.area === "string" && v.area ? v.area : null };
+  } catch { return { filter: { kind: "all" }, area: null }; }
+}
+function keepNotesView(patch: Partial<{ filter: Filter; area: string | null }>) {
+  try { window.localStorage.setItem(VIEW_KEY, JSON.stringify({ ...readNotesView(), ...patch })); } catch { /* private mode: it opens on All */ }
 }
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export type NoteGroup<T> = { key: string; area: string | null; label?: string; items: T[] };
@@ -345,7 +361,10 @@ export default function NotesList({
   const [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
   const now = new Date();
-  const [filter, setFilter] = useState<Filter>({ kind: "all" });
+  // M052 / fine:32 (Dave, 22 December 2026: "Remember per screen"): the view, tag and area this list was left on, kept per device. The
+  // two rooms notes leave the library for (Archived, Recently Deleted) are visited, never where the page opens.
+  const [filter, setFilterNow] = useState<Filter>(() => readNotesView().filter);
+  const setFilter = (f: Filter) => { setFilterNow(f); if (f.kind !== "archived" && f.kind !== "deleted") keepNotesView({ filter: f }); };
   const [optsOpen, setOptsOpen] = useState(false);
   // CLICK-THROUGH AUDIT 2026-09-29: Import or Attach closed the menu and went
   // straight to the phone's file sheet, which a driver cannot see, so the menu
@@ -356,7 +375,8 @@ export default function NotesList({
    *  Null is the sheet's own list of rows. */
   /** The area cut, composing with whichever view is chosen. Null is every
    *  area, which is what the menu calls All Areas. */
-  const [area, setArea] = useState<string | null>(null);
+  const [area, setAreaNow] = useState<string | null>(() => readNotesView().area);
+  const setArea = (a: string | null) => { setAreaNow(a); keepNotesView({ area: a }); };
   /** How the sections are cut (Area, Date or Subject), kept on this device. */
   const [groupBy, setGroupBy] = useState<NoteGrouping>(readGrouping);
   // Newest first, always (Apple Notes' own order). A note the store cannot
@@ -377,6 +397,12 @@ export default function NotesList({
   useEffect(() => {
     if ((filter.kind === "deleted" && deletedCount === 0) || (filter.kind === "archived" && archivedCount === 0)) setFilter({ kind: "all" });
   }, [filter.kind, deletedCount, archivedCount]);
+  // A remembered tag or area whose last note is gone would open an empty page: the cut goes with it.
+  useEffect(() => {
+    if (notes.length === 0) return;
+    if (filter.kind === "tag" && !tagNames.includes(filter.tag)) setFilter({ kind: "all" });
+    if (area && !areaIds.includes(area)) setArea(null);
+  }, [notes]);
   const inView = filter.kind === "deleted" ? ordered.filter((n) => !!n.deleted)
     : filter.kind === "archived" ? kept.filter((n) => !!n.archived)
     : filter.kind === "pinned" ? live.filter((n) => !!n.pinned)
@@ -491,7 +517,8 @@ export default function NotesList({
               : <span className="r-goal note-preview note-preview-none">Empty Note</span>}
           </div>
         </div>
-        {!sel.active && !n.deleted && <div className="chev"></div>}
+        {/* M024 / fine:34 (Dave, 22 December 2026): the menu the hold opens, behind a button anyone can see. */}
+        {!sel.active && (drag.menu ? <RowMenuButton onMenu={drag.openMenu} what={titleCase(n.title)} /> : !n.deleted && <div className="chev"></div>)}
       </div>
     );
     // THE MENU, EVERY ACTION AGAIN (the long press; never the only way to anything essential). A deleted note's menu is
@@ -507,7 +534,7 @@ export default function NotesList({
           onDelete={onDeleteForever ? () => askDelete([n.id], true) : undefined} forever holdActions={menu}>
           {body}
         </NoteSwipeRow>
-      ) : <Fragment key={n.id}>{body({ dragging: false, handlers: {}, open: false, close: () => {}, openMenu: () => {} })}</Fragment>;
+      ) : <Fragment key={n.id}>{body({ dragging: false, handlers: {}, open: false, close: () => {}, openMenu: () => {}, menu: false })}</Fragment>;
     }
     const unarchive = !!n.archived;
     const menu: RowAction[] = [
@@ -525,7 +552,7 @@ export default function NotesList({
         onDelete={onDelete ? () => askDelete([n.id], false) : undefined} holdActions={menu}>
         {body}
       </NoteSwipeRow>
-    ) : <Fragment key={n.id}>{body({ dragging: false, handlers: {}, open: false, close: () => {}, openMenu: () => {} })}</Fragment>;
+    ) : <Fragment key={n.id}>{body({ dragging: false, handlers: {}, open: false, close: () => {}, openMenu: () => {}, menu: false })}</Fragment>;
   };
 
   const failedEmpty = loadFailed && notes.length === 0;
@@ -536,7 +563,7 @@ export default function NotesList({
       <PageHeader
         title="Notes"
         lead="Everything you wrote down, by area, date or subject."
-        actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : undefined}
+        actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : shown.length > 0 ? <BarText label="Select" onClick={() => sel.enter()} /> : undefined}
         headActions={sel.active ? undefined : <OptionsButton onClick={() => setOptsOpen(true)} label="Notes Options" />}
       >
         {/* ONE HEADER, FIVE PAGES (Dave 2026-09-17, Unified Headers). Notes
@@ -611,6 +638,7 @@ export default function NotesList({
 
         />
       </PageHeader>
+      <RefreshLine types={REFRESH_TYPES} />
 
       {/* THE CHIPS ARE WORKFLOW STATE AND NOTHING ELSE (handoff rule 2: "Do
           not mix area names, deleted records and workflow states in the same

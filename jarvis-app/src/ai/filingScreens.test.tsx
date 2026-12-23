@@ -103,14 +103,16 @@ describe("QuickCapture → the + menu filing doors", () => {
   it("Log the Decision opens the filing sheet in decision mode", async () => {
     renderCapture();
     fireEvent.click(await screen.findByText("Log the Decision"));
-    await screen.findByText("Log the Decision", { selector: ".eyebrow" });
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M028, "Done at right": the sheet has its bar, and the bar holds the title.
+    await screen.findByText("Log the Decision", { selector: ".sheet-bar *" });
     expect(screen.getByPlaceholderText("The Decision")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Why (Optional)")).toBeInTheDocument();
   });
   it("Remember This opens the filing sheet with the category picker", async () => {
     renderCapture();
     fireEvent.click(await screen.findByText("Remember This"));
-    await screen.findByText("Remember This", { selector: ".eyebrow" });
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M028, "Done at right": the sheet has its bar, and the bar holds the title.
+    await screen.findByText("Remember This", { selector: ".sheet-bar *" });
     expect(screen.getByText("Philosophy")).toBeInTheDocument();
     expect(screen.getByText("Value")).toBeInTheDocument();
   });

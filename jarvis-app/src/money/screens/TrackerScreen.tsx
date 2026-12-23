@@ -2,7 +2,7 @@ import { KindGlyph, RowMark } from "../../shared/anatomy";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PageHeader from "../../shared/PageHeader";
 import { useOptionalLedger, useTracker } from "../../data/NotesProvider";
-import { FormSheet, Group, FieldRow, MenuRow, SwitchRow, DeleteRow, ErrorLine, Row, fieldDoor } from "../../shared/FormSheet";
+import { FormSheet, Group, FieldRow, MenuRow, SwitchRow, DeleteRow, Row, fieldDoor } from "../../shared/FormSheet";
 import { Calendar, ChevronLeft, ChevronRight, Clock, FileText, FolderKanban, Link2, RotateCcw, Tag, Wallet } from "../../shared/icons";
 import { DollarGlyph, WalletGlyph, RepeatGlyph } from "../../shared/glyphs";
 import { pressable } from "../../shared/pressable";
@@ -693,15 +693,14 @@ function TxSheet({ initial, accounts, categories, categoryFor, last, links, onUn
         {/* ENTER SAVES (the Logging Standard, rule 4): Return on the merchant moves to the amount, Return on the amount saves. */}
         <FieldRow tone="red" glyph={<Tag className="ic" />} label="Merchant" ariaLabel="Merchant"
           value={merchant} onChange={setMerchant} placeholder="Who Was Paid"
-          error={touched && !merchant.trim()} autoFocus={isNew} enterKeyHint="next"
+          why={touched && !merchant.trim() ? "Say who was paid" : null} autoFocus={isNew} enterKeyHint="next"
           onEnter={() => document.querySelector<HTMLInputElement>('.form-sheet input[aria-label="Amount"]')?.focus()} />
         <FieldRow tone="green" glyph={<DollarGlyph />} label="Amount" ariaLabel="Amount"
           value={amount} onChange={setAmount} placeholder="0.00" inputMode="decimal"
-          error={touched && cents <= 0} enterKeyHint="go" onEnter={submit} />
+          why={touched && cents <= 0 ? "Add an amount above zero" : null} enterKeyHint="go" onEnter={submit} />
         <FieldRow tone="orange" glyph={<Calendar className="ic" />} label="Date" ariaLabel="Date"
-          value={date} onChange={setDate} type="date" error={touched && !date} />
+          value={date} onChange={setDate} type="date" why={touched && !date ? "Pick the day" : null} />
       </Group>
-      <ErrorLine text={touched && !valid ? "A merchant, an amount and a date" : null} />
       <Group label="Where">
         {!incoming && (
           <MenuRow tone="purple" glyph={<FolderKanban className="ic" />} label="Category"
@@ -1107,7 +1106,7 @@ function AccountEditor({ initial, onSave, onDelete, onCancel }: {
     <FormSheet title={initial ? "Edit Account" : "New Account"} onCancel={onCancel} onSave={submit} saveDisabled={!valid}>
       <Group label="Account">
         <FieldRow tone="red" glyph={<Tag className="ic" />} label="Name" ariaLabel="Account name"
-          value={name} onChange={setName} placeholder="Checking" error={touched && !name.trim()} />
+          value={name} onChange={setName} placeholder="Checking" why={touched && !name.trim() ? "Add the account's name" : null} />
         <MenuRow tone="blue" glyph={<WalletGlyph />} label="Kind" ariaLabel="Account kind"
           value={type} word={type === "credit card" ? "Credit Card" : type === "savings" ? "Savings" : "Checking"}
           options={[
@@ -1123,7 +1122,6 @@ function AccountEditor({ initial, onSave, onDelete, onCancel }: {
             value={avail} onChange={setAvail} placeholder="0.00" inputMode="decimal" />
         )}
       </Group>
-      <ErrorLine text={touched && !valid ? "A name" : null} />
       {onDelete && <DeleteRow label="Delete Account" onClick={onDelete} />}
     </FormSheet>
   );
@@ -1153,16 +1151,15 @@ function SubEditor({ initial, onSave, onDelete, onCancel }: {
     <FormSheet title={initial ? "Edit Subscription" : "New Subscription"} onCancel={onCancel} onSave={submit} saveDisabled={!valid}>
       <Group label="Subscription">
         <FieldRow tone="red" glyph={<Tag className="ic" />} label="Name" ariaLabel="Subscription name"
-          value={name} onChange={setName} placeholder="Netflix" error={touched && !name.trim()} />
+          value={name} onChange={setName} placeholder="Netflix" why={touched && !name.trim() ? "Add the subscription's name" : null} />
         <FieldRow tone="green" glyph={<DollarGlyph />} label="Amount" ariaLabel="Subscription amount"
           value={amount} onChange={setAmount} placeholder="0.00" inputMode="decimal"
-          error={touched && cents <= 0} />
+          why={touched && cents <= 0 ? "Add an amount above zero" : null} />
         <MenuRow tone="orange" glyph={<RepeatGlyph />} label="Every" ariaLabel="Frequency"
           value={freq} word={freq}
           options={[{ value: "Weekly", label: "Weekly" }, { value: "Monthly", label: "Monthly" }, { value: "Yearly", label: "Yearly" }]}
           onPick={(v) => setFreq(v as SubFrequency)} />
       </Group>
-      <ErrorLine text={touched && !valid ? "A name and an amount" : null} />
       {initial && (
         <Group label="Status">
           {/* Cancelled keeps the row and its history; it just stops counting

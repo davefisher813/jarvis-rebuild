@@ -7166,9 +7166,10 @@ describe("a task underway shows its count, not Start, and the slot stays one chi
   it("the slot is the quiet verb and exactly one of the count or the date", () => {
     // Lint rule 7, right-slot arity, restated for the new slot. Two elements, one fragment: the quiet verb
     // (RowCtxAction), then the urgency span. No wrapper, no list. (AMENDED 2026-10-09: the StepCount arm moved to the
-    // title line, Dave's item 16.)
+    // title line, Dave's item 16. AMENDED 2026-12-23 for M024, "Label and overflow menu", and fine:34: "Dave, 22 December
+    // 2026: where a pick and the current app disagree, the pick wins." The row's menu has a button anyone can see, last.)
     const opens = slot.match(/<[A-Za-z]+/g) ?? [];
-    expect(opens, "RowCtxAction and the urgency span").toEqual(["<RowCtxAction", "<span"]);
+    expect(opens, "RowCtxAction, the urgency span and the menu button").toEqual(["<RowCtxAction", "<span", "<RowMenuButton"]);
     expect(slot.match(/<>/g)?.length ?? 0, "one fragment: the verb and the one thing after it").toBe(1);
     expect(slot, "no keyed fragment smuggling more in").not.toMatch(/<React\.Fragment/);
     expect(slot, "and nothing mapped into it").not.toMatch(/\.map\(/);

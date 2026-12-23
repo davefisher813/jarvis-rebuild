@@ -90,7 +90,7 @@ import { vi, afterEach } from "vitest";
 import { fireEvent } from "@testing-library/react";
 
 const rail = (container: HTMLElement) => (container.querySelector(".notice-card") as HTMLElement).style.transform;
-const menu = () => Array.from(document.querySelectorAll(".action-sheet button")).map((b) => b.textContent);
+const menu = () => Array.from(document.querySelectorAll(".action-sheet button, .sheet-actions-pair button")).map((b) => b.textContent);
 
 describe("NoticeCard: the menu without a touchscreen", () => {
   afterEach(() => vi.useRealTimers());
@@ -117,7 +117,8 @@ describe("NoticeCard: the menu without a touchscreen", () => {
     expect(document.querySelector(".sheet-scrim")).toBeNull();
     fireEvent.mouseDown(card);
     act(() => { vi.advanceTimersByTime(600); });
-    expect(menu()).toEqual(["Dismiss", "Cancel"]);
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    expect(menu()).toEqual(["Cancel", "Dismiss"]);
     expect(rail(container)).toBe("");
   });
 

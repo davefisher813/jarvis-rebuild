@@ -158,13 +158,15 @@ export interface StartContext {
 export interface BlockedBy {
   what: string;
   since: string;
+  /** The task it waits on, when what is in the way is a task (fine:78). */
+  taskId?: string;
 }
 
 export function blockerOf(data: TaskData | undefined): BlockedBy | null {
   const b = data?.blockedBy;
   if (!b || typeof b !== "object") return null;
   if (typeof b.what !== "string" || !b.what.trim()) return null;
-  return { what: b.what.trim(), since: typeof b.since === "string" ? b.since : "" };
+  return { what: b.what.trim(), since: typeof b.since === "string" ? b.since : "", ...(typeof b.taskId === "string" && b.taskId ? { taskId: b.taskId } : {}) };
 }
 
 // ---------------------------------------------------------------------------

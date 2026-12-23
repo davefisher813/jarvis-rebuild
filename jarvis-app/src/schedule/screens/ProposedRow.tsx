@@ -13,6 +13,7 @@ import { DUR_CHOICES, durLabel, minutesBetween } from "../durations";
 import { spanLabel } from "../../shared/duration";
 import { SCHED_ACT_W } from "./schedRail";
 import { useRowMenu } from "../../shared/useRowMenu";
+import { RowMenuDoor } from "../../shared/RowMenuButton";
 import { useLongPress } from "../../shared/useLongPress";
 
 // THE PROPOSED BLOCK (blend, 2026-08-22).
@@ -166,6 +167,7 @@ export default function ProposedRow({
               </div>
             )}
           </div>
+          <RowMenuDoor menu={rowMenu} what={title} />
         </div>
       </div>
       {open && (

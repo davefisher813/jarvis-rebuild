@@ -456,7 +456,9 @@ export class NotesService {
   // now gets a real connection back on the note, so both of the app's
   // existing "find the other end" screens light up rather than staying blind
   // to a link that in fact exists.
-  async tasksFromChecklist(id: string): Promise<string[]> {
+  /** `only`: the lines he chose, each used once, so two lines with the same words are two choices (M068). Absent takes every line. */
+  async tasksFromChecklist(id: string, only?: string[]): Promise<string[]> {
+    const left = only?.map((t) => t.trim());
     const note = await this.getNote(id);
     if (!note) return [];
     const block = note.blocks.find((b) => b.type === "checklist" && !!b.items);
@@ -467,6 +469,7 @@ export class NotesService {
     for (let i = 0; i < items.length; i++) {
       const it = items[i]!;
       if (!it.text.trim() || it.taskId || it.done) continue;
+      if (left) { const at = left.indexOf(it.text.trim()); if (at < 0) continue; left.splice(at, 1); }
       const data: TaskData = { text: it.text, fromNote: id, category: note.category, done: it.done, source: madeBy("note", id) };
       const tid = await this.store.create(this.ownerId, ENTITY_TASK, data as unknown as ItemData);
       await this.addConnection(id, "task", it.text, tid);

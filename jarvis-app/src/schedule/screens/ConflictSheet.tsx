@@ -30,8 +30,11 @@ export default function ConflictSheet({
           {ask.altLabel && (
             <button className="btn btn-primary btn-block" onClick={() => onChoose("alt")}>Use {ask.altLabel}</button>
           )}
-          <button className={"btn btn-block " + (ask.altLabel ? "btn-secondary" : "btn-primary")} onClick={() => onChoose("book")}>Book Anyway</button>
-          <button className="btn btn-tertiary btn-block" onClick={() => onChoose("cancel")}>Cancel</button>
+          {/* M029, actions side by side (Dave, 22 December 2026): the way out and the answer share one line. */}
+          <div className="sheet-actions-pair">
+            <button className="btn btn-block btn-secondary" onClick={() => onChoose("cancel")}>Cancel</button>
+            <button className={"btn btn-block " + (ask.altLabel ? "btn-secondary" : "btn-primary")} onClick={() => onChoose("book")}>Book Anyway</button>
+          </div>
         </div>
       </div>
     </div>,

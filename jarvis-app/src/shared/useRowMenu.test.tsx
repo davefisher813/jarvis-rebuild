@@ -140,6 +140,7 @@ describe("SwipeDelete: a held row is a menu with Delete last", () => {
     vi.useFakeTimers();
     const { container } = render(<SwipeDelete label="Link Marco" onDelete={() => {}}><div className="row">Marco</div></SwipeDelete>);
     hold(container.querySelector(".swipe-row")!);
-    expect(sheet()).toEqual(["Delete", "Cancel"]);
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    expect([...document.querySelectorAll(".sheet-actions-pair button")].map((b) => b.textContent)).toEqual(["Cancel", "Delete"]);
   });
 });

@@ -99,6 +99,8 @@ describe("a link opens its one record over Areas, and Back comes home", () => {
     render(<NotesProvider userId="life-link-task"><Linked kind="task" /></NotesProvider>);
     await screen.findByText(/^Add an area and HAiGEN/, {}, { timeout: 3000 });
     fireEvent.click(screen.getByText("Link It"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. Detail B: a tap opens the reading sheet, and Edit opens the editor.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }, { timeout: 3000 }));
     await waitFor(() => expect(screen.getByText("Edit Task")).toBeInTheDocument(), { timeout: 3000 });
     expect(screen.getByText(/^Add an area and HAiGEN/)).toBeInTheDocument();
     expect(document.querySelector(".task-row")).toBeNull();

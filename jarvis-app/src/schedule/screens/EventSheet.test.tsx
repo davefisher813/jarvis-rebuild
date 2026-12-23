@@ -68,7 +68,7 @@ describe("EventSheet", () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
-  it("edit mode: prefilled, delete fires", () => {
+  it("edit mode: prefilled, delete fires", async () => {
     const onDelete = vi.fn();
     render(
       <EventSheet
@@ -84,7 +84,10 @@ describe("EventSheet", () => {
     expect(screen.getByDisplayValue("Client Call")).toBeInTheDocument();
     expect(screen.getByDisplayValue("2026-05-26")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Delete Event"));
-    expect(onDelete).toHaveBeenCalled();
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M050, "Confirm": the first tap asks.
+    expect(onDelete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Delete Event", { selector: ".sheet-actions-pair button" }));
+    await waitFor(() => expect(onDelete).toHaveBeenCalled());
   });
 });
 

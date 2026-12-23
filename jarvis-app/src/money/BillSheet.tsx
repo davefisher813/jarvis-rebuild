@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { draftStore } from "../shared/draftStore";
 import type { Recurrence, BillInfo } from "../notes/types";
-import { FormSheet, Group, FieldRow, TextRow, MenuRow, SwitchRow, DeleteRow, ErrorLine, Note, Row } from "../shared/FormSheet";
+import { FormSheet, Group, FieldRow, TextRow, MenuRow, SwitchRow, DeleteRow, Note, Row } from "../shared/FormSheet";
 import { Calendar, Link2 } from "../shared/icons";
 import { DollarGlyph, RepeatGlyph, WalletGlyph } from "../shared/glyphs";
 import { monthDay } from "./bills";
 import { parseCents } from "./ledger/cents";
 import { cleanCurrency } from "./ledger/validate";
 import { DEFAULT_CURRENCY } from "./ledger/types";
+import { DateChipsRow } from "../shared/DateChips";
 
 export interface BillDraft {
   text: string;
@@ -115,18 +116,17 @@ export default function BillSheet({ mode, initial, paidOn, ledger = false, onSav
         {/* A NEW BILL OPENS ON ITS NAME, KEYBOARD UP; RETURN ON THE AMOUNT SAVES (the Logging Standard, rules 1 and 4,
             2026-10-17). An edit opens quiet. */}
         <FieldRow tone="yellow" glyph={<WalletGlyph />} value={text} onChange={setText} placeholder="e.g. Rent" ariaLabel="Bill name"
-          error={touched && !text.trim()} right={false} autoFocus={mode === "new"} enterKeyHint="next"
+          why={touched && !text.trim() ? "Add the bill's name" : null} right={false} autoFocus={mode === "new"} enterKeyHint="next"
           onEnter={() => document.querySelector<HTMLInputElement>('.form-sheet input[aria-label="Amount in dollars"]')?.focus()} />
         <FieldRow tone="green" glyph={<DollarGlyph />} label="Amount" value={amount} onChange={setAmount} placeholder="0" inputMode="decimal"
-          ariaLabel="Amount in dollars" error={touched && !valid && !!text.trim()} enterKeyHint="go" onEnter={save} />
+          ariaLabel="Amount in dollars" why={touched && !amountOk ? "Add an amount above zero" : null} enterKeyHint="go" onEnter={save} />
       </Group>
-      <ErrorLine text={touched && !valid ? "Add a name and an amount." : touched && !currencyOk ? "Use a three letter currency code like USD" : null} />
       {/* UP-CORE-13: what this Save will record, said before it happens. The
           words are the ones bills.ts already uses for a manual payment. It is
           the note under a group, so it is the sheet's one field note (§AM F6). */}
       {mode === "paid" && paidOn && <Note>Files as paid {monthDay(paidOn)}</Note>}
       <Group label="When">
-        <FieldRow tone="orange" glyph={<Calendar className="ic" />} label="Next Due" type="date" value={due} onChange={setDue} ariaLabel="Next due" />
+        <DateChipsRow tone="orange" glyph={<Calendar className="ic" />} label="Next Due" optional value={due} onChange={setDue} ariaLabel="When it is next due" dateLabel="Next due" clearable />
         <MenuRow tone="sky" glyph={<RepeatGlyph />} label="Repeats" value={recurrence ?? "once"} ariaLabel="Repeats"
           options={[
             { value: "monthly", label: "Monthly" }, { value: "weekly", label: "Weekly" },
@@ -138,16 +138,16 @@ export default function BillSheet({ mode, initial, paidOn, ledger = false, onSav
       <Group label="Paying">
         <SwitchRow tone="blue" glyph={<RepeatGlyph />} label="Autopay" meta={autopay ? "It pays itself" : "I pay it"} on={autopay}
           onToggle={() => setAutopay((a) => !a)} ariaLabel="Autopay" />
-        <FieldRow tone="indigo" glyph={<Link2 className="ic" />} label="Pay Link" type="url" value={payUrl} onChange={setPayUrl}
-          placeholder="Optional" ariaLabel="Pay link" />
+        <FieldRow tone="indigo" glyph={<Link2 className="ic" />} label="Pay Link" type="url" value={payUrl} onChange={setPayUrl} optional
+          placeholder="Paste a Link" ariaLabel="Pay link" />
       </Group>
       {ledger && (
-        <Group label="More">
-          <TextRow value={notes} onChange={setNotes} placeholder="Notes (Optional)" ariaLabel="Notes" rows={2} />
+        <Group label="More" optional>
+          <TextRow value={notes} onChange={setNotes} placeholder="Notes" ariaLabel="Notes" rows={2} />
           {/* Small and last: nearly every bill is in dollars, so this row only
               asks to be seen by the one who needs it. */}
           <FieldRow label="Currency" value={currency} onChange={(v) => setCurrency(v.toUpperCase())} placeholder={DEFAULT_CURRENCY}
-            ariaLabel="Currency" error={touched && !currencyOk} />
+            ariaLabel="Currency" why={touched && !currencyOk ? "Use a three letter currency code like USD" : null} />
         </Group>
       )}
       {mode === "edit" && onMarkPaid && (

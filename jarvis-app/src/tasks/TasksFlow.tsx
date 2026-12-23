@@ -31,6 +31,13 @@ import type { Project } from "../projects/types";
 import { partition, byCategory, filterOf, FILTERS, FILTER_LABEL, type Partitioned, type TaskFilter } from "./filters";
 import type { Recurrence, TaskData } from "../notes/types";
 import type { TaskItem, StepWrite } from "./TasksService";
+import type { EventItem } from "../schedule/types";
+import RecordSheet, { type RecordRef, type RecordView } from "../core/RecordSheet";
+import { askEditor, takeEditor } from "../core/openAs";
+import { taskView, eventView, personView, type RecordData } from "../core/recordViews";
+import BlockingTaskSheet from "./screens/BlockingTaskSheet";
+import { kindMark } from "../shared/anatomy";
+import { readTasksView, writeTasksView } from "./tasksView";
 import { saveTaskEdit } from "./saveTaskEdit";
 import { todayISO } from "./grouping";
 import { nextFreeSlot, addMinutes, addDays } from "../schedule/calendar";
@@ -116,10 +123,11 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   // event, so this page has to know what is coming. Read once, the same shape
   // every other sheet uses (schedule/sheetEvents.ts).
   const [sheetEventList, setSheetEventList] = useState<SheetEventRow[]>([]);
+  const [eventItems, setEventItems] = useState<EventItem[]>([]);
   useEffect(() => {
     let on = true;
     schedule.listEvents()
-      .then((all) => { if (on) setSheetEventList(sheetEvents(all, todayISO())); })
+      .then((all) => { if (on) { setSheetEventList(sheetEvents(all, todayISO())); setEventItems(all); } })
       .catch(() => { if (on) setSheetEventList([]); });
     return () => { on = false; };
   }, [schedule]);
@@ -181,9 +189,13 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   useEffect(() => subscribeOverwhelmed(() => setOverwhelmed(loadOverwhelmed(todayISO()))), []);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<TaskFilter>(
-    openFilter && (FILTERS as string[]).includes(openFilter) ? (openFilter as TaskFilter) : "today",
+    openFilter && (FILTERS as string[]).includes(openFilter) ? (openFilter as TaskFilter) : readTasksView().filter,
   );
-  const [catFilter, setCatFilter] = useState("all");
+  const [catFilter, setCatFilter] = useState(() => readTasksView().area);
+  // M052 / fine:32 (Dave, 22 December 2026: "Remember per screen"): the view and the Area he left this list on are the ones it opens on.
+  // A view a link asked for is where he was sent, not what he chose, so only his own pick is kept (pickFilter, pickArea).
+  const pickFilter = (f: TaskFilter) => { setFilter(f); writeTasksView({ filter: f }); };
+  const pickArea = (a: string) => { setCatFilter(a); writeTasksView({ area: a }); };
   const projectsSvc = useProjects();
   const [projects, setProjects] = useState<Project[]>([]);
   useEffect(() => { let on = true; projectsSvc.list().then((p) => { if (on) setProjects(p); }); return () => { on = false; }; }, [projectsSvc]);
@@ -257,12 +269,17 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   // reverse lookup Person/Project/Goal detail already use, kept in sync with
   // whichever task the sheet has open.
   const [linkedNotes, setLinkedNotes] = useState<{ id: string; title: string; category: string }[]>([]);
+  // THE READING SHEET (detail B, Dave, 22 December 2026): a tap on a task reads it first; Edit is one tap further. The id of the task open.
+  const [record, setRecord] = useState<string | null>(null);
+  const [blockFor, setBlockFor] = useState<string | null>(null);
+  const linkedTo = record ?? (sheet?.mode === "edit" ? sheet.id : null);
   useEffect(() => {
     let on = true;
-    if (!sheet || sheet.mode !== "edit") { setLinkedNotes([]); return; }
-    notesSvc.notesLinkedTo(sheet.id).then((n) => { if (on) setLinkedNotes(n); });
+    setLinkedNotes([]);
+    if (!linkedTo) return;
+    notesSvc.notesLinkedTo(linkedTo).then((n) => { if (on) setLinkedNotes(n); }).catch(() => {});
     return () => { on = false; };
-  }, [sheet, notesSvc]);
+  }, [linkedTo, notesSvc]);
   // Momentum Chain: the suggestion occupying a just-finished task's slot.
   // `afterCategory` is the FINISHED task's area, kept with the pick because
   // it is what "Same category" is measured against: nextBest falls through
@@ -559,12 +576,21 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     setSheet({ mode: "edit", id, initial: { text: t.text, category: t.category ?? "", extraCategories: t.extraCategories, due: t.due ?? "", repeat: t.recurrence ?? "", projectId: t.projectId ?? "", goalId: t.goalId ?? "", eventId: t.eventId ?? "", plan: t.plan, steps: t.steps, notes: t.notes, estimateMin: t.estimateMin, priority: t.priority, personId: t.personId }, source: rowSource(t.source, t.moved) });
   };
 
+  /** The tap on a task, wherever it was tapped. The editor below is its Edit. */
+  const openRecord = async (id: string) => {
+    const t = await svc.task(id);
+    if (!t) return;
+    recordSpot({ kind: "task", id, label: t.text }); // Where You Were
+    await reload(); // a link can name a task newer than the list
+    setRecord(id);
+  };
+
   // When arriving via a note connection, open that task. SHELL-F-12: on the
   // nonce as well, so the same task linked twice opens twice, and consumed
   // the moment it opens so a later visit to this segment is just the list.
   useEffect(() => {
     if (!openId) return;
-    openEdit(openId);
+    if (takeEditor("task", openId)) void openEdit(openId); else void openRecord(openId);
     onOpenConsumed?.();
      
   }, [openId, openNonce]);
@@ -691,9 +717,11 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   const onDoneMany = async (ids: string[]) => {
     if (ids.length === 0) return;
     const targets: string[] = [];
+    // M057 (Dave, 22 December 2026: "Inline receipt > Undo if reversible"): each task as it was, so one tap puts the selection back.
+    const before = new Map<string, TaskData>();
     for (const id of ids) {
       const t = await svc.task(id);
-      if (t && !t.done) targets.push(id);
+      if (t && !t.done) { targets.push(id); before.set(id, t); }
     }
     if (targets.length === 0) { showToast({ message: "Already Done" }); return; }
     // Mark Done on a selection is a SET (issue 102): each one is made
@@ -701,7 +729,11 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     // toast instead of claiming it.
     const ok = await attemptWrite(async () => { for (const id of targets) if (!(await svc.completeTask(id)).ok) throw new Error("not written"); });
     await reload();
-    if (ok) showToast({ message: targets.length === 1 ? "Done" : lineCase(targets.length + " marked done") });
+    if (ok) showToast({
+      message: targets.length === 1 ? "Done" : lineCase(targets.length + " marked done"),
+      actionLabel: "Undo",
+      onAction: async () => { await attemptWrite(async () => { for (const [id, t] of before) await svc.restoreCompletion(id, t); }); await reload(); },
+    });
   };
 
   // S6-Q39 (2026-09-05): "a project cannot adopt a task you already have."
@@ -711,11 +743,17 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   // sheet) undoes this in one tap too.
   const onMoveMany = async (ids: string[], projectId: string) => {
     if (ids.length === 0) return;
+    const before: { id: string; projectId: string | null }[] = []; // M057
+    for (const id of ids) { const t = await svc.task(id); if (t) before.push({ id, projectId: t.projectId ?? null }); }
     const ok = await attemptWrite(async () => { for (const id of ids) await svc.setProject(id, projectId); });
     await reload();
     if (!ok) return;
     const name = projects.find((p) => p.id === projectId)?.data.title ?? "the project";
-    showToast({ message: lineCase((ids.length === 1 ? "Task moved to " : ids.length + " tasks moved to ") + titleCase(name)) });
+    showToast({
+      message: lineCase((ids.length === 1 ? "Task moved to " : ids.length + " tasks moved to ") + titleCase(name)),
+      actionLabel: "Undo",
+      onAction: async () => { await attemptWrite(async () => { for (const b of before) await svc.setProject(b.id, b.projectId); }); await reload(); },
+    });
   };
 
   // Recreate a just-deleted task if the user taps Undo, under its old id
@@ -733,17 +771,21 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
 
   // Push a task to tomorrow without opening the editor.
   const onSnooze = async (id: string) => {
+    const before = await svc.task(id); // M057: the date it had, and the slip count with it
     const ok = await attemptWrite(() => svc.setDue(id, tomorrow));
     await reload();
-    if (ok) showToast({ message: "Moved to Tomorrow" });
+    if (ok) showToast({
+      message: "Moved to Tomorrow",
+      ...(before ? { actionLabel: "Undo", onAction: async () => { await attemptWrite(() => svc.restoreMove(id, before)); await reload(); } } : {}),
+    });
   };
 
   // Drop the task into the next free slot on its due day (or today) as a 1h event.
   // The move itself lives in taskMoves.ts so Today can make it too; this
   // keeps only what is local: which sheet is open, and what to say after.
-  const onScheduleTask = async () => {
-    if (sheet?.mode !== "edit") return;
-    const id = sheet.id;
+  const onScheduleTask = async (rowId?: string) => {
+    const id = rowId ?? (sheet?.mode === "edit" ? sheet.id : null);
+    if (!id) return;
     let landed = false;
     let cancelled = false;
     // One tap still books it, now in the next FREE slot (events and routine
@@ -1142,7 +1184,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       action={{ label: "Add", onClick: () => void fsAccept() }}
       // THE WHOLE ROW IS THE DOOR (Dave 2026-09-15: "I want all rows
       // clickable"): the drafted step is for this task, so the row opens it.
-      onOpen={() => void openEdit(fsTask.id)}
+      onOpen={() => void openRecord(fsTask.id)}
       onDismiss={fsDismiss}
     />
   ) : null;
@@ -1161,7 +1203,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     if (onWhatNow) { onWhatNow(); return; }
     const best = rankOpen(parts.all, today)[0];
     if (!best) { showToast({ message: "Nothing Open · Enjoy It" }); return; }
-    openEdit(best.id);
+    void openRecord(best.id);
   };
 
   // MOVE ALL TO TODAY: an overdue pile is where the shame lives. One tap
@@ -1214,6 +1256,66 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
         await attemptWrite(() => undoBreakdown(r.made, r.original, svc));
         await reload();
       },
+    });
+  };
+
+  // What it waits on (fine:78). The words are the blocking task's own, so a reader that knows no ids still says something true.
+  const setBlocker = async (id: string, by: TaskItem | null) => {
+    setBlockFor(null);
+    const before = (await svc.task(id))?.blockedBy ?? null;
+    const ok = await attemptWrite(() => svc.setBlocked(id, by ? { what: titleCase(by.data.text), since: today, taskId: by.id } : null));
+    await reload();
+    if (ok) showToast({
+      message: by ? lineCase("waiting on " + by.data.text) : "Not Waiting on Anything",
+      actionLabel: "Undo",
+      onAction: async () => { await attemptWrite(() => svc.setBlocked(id, before)); await reload(); },
+    });
+  };
+  const deleteWithUndo = (id: string) => void onDeleteRow(id);
+
+  // WHAT THE READING SHEET SHOWS. Every verb here is the one the row and the editor already run.
+  const recordData: RecordData = { today, tasks: allItems, events: eventItems, people };
+  const resolveRecord = (ref: RecordRef): RecordView | null => {
+    if (ref.kind === "event") {
+      const e = eventItems.find((x) => x.id === ref.id);
+      return e ? eventView(e, recordData, { edit: (id) => { askEditor("event", id); onOpenEntity?.("event", id); }, toggleTask: (id) => void onToggle(id), openSource: openSourceFor }) : null;
+    }
+    if (ref.kind === "person") {
+      const p = people.find((x) => x.id === ref.id);
+      const about = allItems.find((x) => x.id === record)?.data.text ?? "";
+      return p ? personView(p, recordData, {
+        edit: (id) => onOpenEntity?.("person", id),
+        actions: () => p.data.phone ? [
+          { label: "Get Ready to Call", icon: "device", onRun: () => setPersonSheet({ kind: "call", personId: p.id, about }) },
+          { label: "Write a Text", icon: "chat", onRun: () => setPersonSheet({ kind: "text", personId: p.id, about }) },
+        ] : [],
+      }) : null;
+    }
+    const t = allItems.find((x) => x.id === ref.id);
+    if (!t) return null;
+    const project = projects.find((p) => p.id === t.data.projectId);
+    const goal = goals.find((g) => g.id === t.data.goalId);
+    return taskView(t, recordData, {
+      edit: (id) => void openEdit(id),
+      toggle: (id) => void onToggle(id),
+      toggleStep: (id, i, done) => void (async () => {
+        const text = t.data.steps?.[i]?.text ?? "";
+        await attemptWrite(() => svc.setStepDone(id, i, text, done));
+        await reload();
+      })(),
+      start: { word: startLabelFor(t.id), run: (id) => void onStartTask(id) },
+      openSource: openSourceFor,
+      actions: () => t.data.done ? [{ label: "Delete Task", icon: "trash", onRun: () => deleteWithUndo(t.id) }] : [
+        ...(t.data.bill ? [] : [{ label: "Move to Tomorrow", icon: "calendar" as const, onRun: () => void onSnooze(t.id) }, { label: "Add to Schedule", icon: "booking" as const, onRun: () => void onScheduleTask(t.id) }]),
+        ...(ai.available && !t.data.bill ? [{ label: "First Step", icon: "idea" as const, onRun: () => void fsAsk(t.id) }] : []),
+        { label: t.data.blockedBy?.taskId ? "Change What It Waits On" : "Choose What It Waits On", icon: "hand", onRun: () => setBlockFor(t.id) },
+        { label: "Delete Task", icon: "trash", onRun: () => deleteWithUndo(t.id) },
+      ],
+      doors: () => [
+        ...(project && onOpenEntity ? [{ mark: kindMark("project"), title: titleCase(project.data.title), why: "Project", onOpen: () => onOpenEntity("project", project.id) }] : []),
+        ...(goal && onOpenEntity ? [{ mark: kindMark("goal"), title: titleCase(goal.data.title), why: "Goal", onOpen: () => onOpenEntity("goal", goal.id) }] : []),
+        ...(onOpenNote ? linkedNotes.map((n) => ({ mark: kindMark("note"), title: n.title || "Untitled", why: "Note", onOpen: () => onOpenNote(n.id) })) : []),
+      ],
     });
   };
 
@@ -1278,11 +1380,11 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
         stalled={fsStalled}
         categories={categories}
         catFilter={catFilter}
-        onCatFilter={setCatFilter}
+        onCatFilter={pickArea}
         today={today}
-        onFilter={setFilter}
+        onFilter={pickFilter}
         onToggle={onToggle}
-        onOpenTask={openEdit}
+        onOpenTask={(id) => void openRecord(id)}
         // B6: a rename is one field, so it does not cost a sheet. Undo comes
         // free with the row still on screen showing the old text if the
         // write fails.
@@ -1318,7 +1420,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
               // The due chip is measured against the same day the rest of
               // this flow uses, not a second clock read.
               today={today}
-              onOpen={(id) => void openEdit(id)}
+              onOpen={(id) => void openRecord(id)}
               onToggle={(id) => { setMomentum(null); void onToggle(id); }}
               onStart={(id) => { setMomentum(null); void onStartTask(id); }}
               onNotNow={() => { dismissChain(today); setMomentum(null); }}
@@ -1368,7 +1470,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
             const t = allItems.find((x) => x.id === sheet.id);
             return t ? slidingLine(t, today) : null;
           })()}
-          onSchedule={sheet.mode === "edit" ? onScheduleTask : undefined}
+          onSchedule={sheet.mode === "edit" ? () => void onScheduleTask() : undefined}
           // THE SHEET HOLDS EVERY ACTION (Dave 2026-10-05): the same verbs the row's
           // swipe and long-press menu run. Each closes the sheet first, as Add to
           // Schedule does, and acts on the stored task.
@@ -1417,6 +1519,11 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
           })() : undefined}
         />
       )}
+      {record && <RecordSheet open={{ kind: "task", id: record }} resolve={resolveRecord} onClose={() => setRecord(null)} />}
+      {blockFor && (() => {
+        const t = allItems.find((x) => x.id === blockFor);
+        return t ? <BlockingTaskSheet task={t} tasks={allItems} onPick={(b) => void setBlocker(t.id, b)} onClose={() => setBlockFor(null)} /> : null;
+      })()}
       {logDecision && (
         <FilingSheet
           mode="decision"

@@ -1,3 +1,4 @@
+import { createContext, useContext } from "react";
 import { Ellipsis } from "./icons";
 
 /**
@@ -30,4 +31,12 @@ export default function RowMenuButton({ onMenu, what }: { onMenu: () => void; wh
       <Ellipsis className="ic" />
     </button>
   );
+}
+
+/** M024 / fine:34 (Dave, 22 December 2026: "Optional shortcuts with visible menu"): the swipe and the hold stay, and the same menu has a
+ *  button anyone can see. The schedule's rows are also Today's day card, which is frozen, so they draw it only on a page that says so. */
+const RowMenusShown = createContext(false);
+export const RowMenus = RowMenusShown.Provider;
+export function RowMenuDoor({ menu, what }: { menu: { open: () => void; onLongPress: (() => void) | undefined }; what: string }) {
+  return useContext(RowMenusShown) && menu.onLongPress ? <RowMenuButton onMenu={menu.open} what={what} /> : null;
 }

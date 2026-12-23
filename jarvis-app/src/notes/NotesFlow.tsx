@@ -928,10 +928,10 @@ export default function NotesFlow({
   // HMN-F-14 (2026-09-05): the note is re-read before the editor comes
   // back, so the linked-task badges and the new connection chips are there
   // on arrival rather than on the next reopen.
-  const runCreateTasks = async () => {
+  const runCreateTasks = async (chosen: string[]) => {
     if (!currentId) return;
     await enqueue(async () => {
-      await attemptWrite(() => svc.tasksFromChecklist(currentId));
+      await attemptWrite(() => svc.tasksFromChecklist(currentId, chosen));
       await loadCurrent(currentId);
     });
     setScreen("editor");

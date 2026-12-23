@@ -17,13 +17,18 @@ import { buildGoalIndex, liveGoals, goalTitleForTask, sheetGoals } from "../bigg
 import { sheetProjects, sheetPeople } from "../tasks/screens/sheetLinks";
 import { buildParentIndex, parentForTask } from "../life/parent";
 import EventDetailPage from "./screens/EventDetailPage";
+import RecordSheet, { type RecordRef, type RecordView } from "../core/RecordSheet";
+import { taskView, eventView, personView } from "../core/recordViews";
+import { takeEditor } from "../core/openAs";
+import { kindMark } from "../shared/anatomy";
+import { useDeleteEventAsk, deleteGoes } from "./DeleteEventSheet";
 import { weekRowsFor } from "./weekRows";
 import type { Category } from "../categories/types";
 import type { Project } from "../projects/types";
 import type { Goal } from "../life/types";
 import ScheduleCore from "./ScheduleCore";
 import SchedulePage from "./screens/SchedulePage";
-import EventSheet, { type SheetCategory, type EventDraft } from "./screens/EventSheet";
+import EventSheet, { type SheetCategory, type EventDraft, type EventScope } from "./screens/EventSheet";
 import DeleteBlockSheet from "../routine/DeleteBlockSheet";
 import BlockSheet, { type BlockDraft, type BlockDay } from "./screens/BlockSheet";
 import ScheduleUploadFlow from "./screens/ScheduleUploadFlow";
@@ -236,6 +241,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   // WARN, THEN ALLOW (2026-10-01, the audit's P0 #2): every commit that puts
   // something at a time asks first what that time lands on. See conflicts.ts.
   const { guard: conflictGuard, guardBatch, moveToast, lineFor, itemsFor, conflictSheet } = useConflictGuard(allEvents, routineData);
+  const { askDelete, deleteSheet } = useDeleteEventAsk();
   const [loading, setLoading] = useState(true);
   // SCHED-F-14 (2026-09-05): the last reload failed. The page renders what it
   // has and a quiet row says so, with the retry on it.
@@ -346,18 +352,21 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   // project or a goal has always opened theirs. The sheet is still the only
   // place a field is edited; it is one tap away on the page's Edit.
   const [detail, setDetail] = useState<{ id: string; occurrence?: string } | null>(null);
+  const [record, setRecord] = useState<{ ref: RecordRef; occurrence?: string } | null>(null);
   const [detailNotes, setDetailNotes] = useState<{ id: string; title: string }[]>([]);
   // What has been written about this event. Read when the page opens rather
   // than kept for every event on the calendar: notesLinkedTo is one query and
   // the page is one event.
   useEffect(() => {
-    if (!detail) { setDetailNotes([]); return; }
+    const about = detail?.id ?? record?.ref.id;
+    setDetailNotes([]);
+    if (!about) return;
     let on = true;
-    notesSvc.notesLinkedTo(detail.id)
+    notesSvc.notesLinkedTo(about)
       .then((rows) => { if (on) setDetailNotes(rows.map((n) => ({ id: n.id, title: n.title }))); })
       .catch(() => { if (on) setDetailNotes([]); });
     return () => { on = false; };
-  }, [detail, notesSvc, noteTick]);
+  }, [detail?.id, record?.ref.id, notesSvc, noteTick]);
   const toMin = (hhmm: string) => { const p = hhmm.split(":"); return Number(p[0] ?? 0) * 60 + Number(p[1] ?? 0); };
   const checkConflict = (date: string, startT: string, endT: string) => {
     const others = eventsForDate(allEvents, date).filter((e) => !(sheet && sheet.mode === "edit" && e.id === sheet.id));
@@ -641,13 +650,21 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     // B1-2 (2026-09-04): "until" has to travel into the sheet too, or the
     // sheet's own default of "" reads as "forever" and onSave below writes
     // that back, silently erasing a real end date on any unrelated edit.
-    setSheet({ mode: "edit", id, occurrence, source: rowSource(e.source, e.moved), initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, projectId: e.projectId ?? "", personId: e.personId ?? "" } });
+    setSheet({ mode: "edit", id, occurrence, source: rowSource(e.source, e.moved), initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null } });
     // UP-PLAT-26 (2026-09-06): Where You Were declared four kinds and only
     // two ever fired (restore/whereYouWere.ts:8-13). This is the third: an
     // event sheet opened is a spot, the same way a note editor opened is one
     // (notes/NotesFlow.tsx:333). The restore door already existed at the
     // other end, so nothing else changes.
     recordSpot({ kind: "event", id, label: e.title });
+  };
+
+  // THE READING SHEET (detail B, Dave, 22 December 2026): a tap on an event or a task reads it first. Edit opens the editor above, and an
+  // event's own page (prep tasks to add, its notes, Duplicate) is one of the sheet's lines.
+  const openRecord = (ref: RecordRef, occurrence?: string, label?: string) => {
+    setRecord({ ref, ...(occurrence ? { occurrence } : {}) });
+    const said = label ?? allEvents.find((e) => e.id === ref.id)?.data.title;
+    if (ref.kind === "event" && said) recordSpot({ kind: "event", id: ref.id, label: said });
   };
 
   // When arriving via a note connection, jump to the event's own date and open
@@ -670,7 +687,12 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       const occurrence = repeating ? nextOccurrence(e, todayISO()) ?? e.date : e.date;
       setSelected(occurrence);
       syncView(occurrence);
-      setSheet({ mode: "edit", id: openId, occurrence, source: rowSource(e.source, e.moved), initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, projectId: e.projectId ?? "", personId: e.personId ?? "" } });
+      if (takeEditor("event", openId)) await openEdit(openId, occurrence);
+      else {
+        // The link can beat the list (a first open, an event another page just made): the sheet reads the list, so it goes in first.
+        setAllEvents((l) => (l.some((x) => x.id === openId) ? l : [...l, { id: openId, data: e }]));
+        openRecord({ kind: "event", id: openId }, occurrence, e.title);
+      }
       onOpenConsumed?.();
     })();
     return () => { on = false; };
@@ -693,7 +715,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     });
   };
 
-  const onSave = async (draft: EventDraft, scope?: "this" | "series") => {
+  const onSave = async (draft: EventDraft, scope?: EventScope) => {
     // WARN, THEN ALLOW (2026-10-01): a time that lands on something asks
     // first. An edit that did not touch the day or the times stays quiet, so
     // renaming an event that was already overlapping never re-asks.
@@ -711,13 +733,13 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     let newEventDate: string | null = null;
     if (sheet?.mode === "new") {
       const created = await attemptWrite(async () => {
-        newEventId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, recurrence: draft.recurrence, until: draft.until || undefined, days: draft.days, interval: draft.interval, taskIds: draft.taskIds, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined });
+        newEventId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, recurrence: draft.recurrence, until: draft.until || undefined, days: draft.days, interval: draft.interval, taskIds: draft.taskIds, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined });
         if (newEventId && draft.gym) await svc.editGymDoor(newEventId, true);
       });
       if (!created) newEventId = null;
       newEventDate = draft.date;
     } else if (sheet?.mode === "edit") {
-      const id = sheet.id;
+      let id = sheet.id;
       const recurring = (sheet.initial.recurrence ?? "none") !== "none";
       if (recurring && scope === "this") {
         // Split one occurrence off the series into a standalone event.
@@ -731,11 +753,13 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           // one occurrence off a recurring Zoom used to stand it up with no
           // link and no notes, so the call he was about to join lost the way
           // in at the moment he edited it.
-          const splitId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined });
+          const splitId = await svc.createEvent(draft.title, { date: draft.date, start: draft.start, end: draft.end || undefined, category: draft.category || undefined, location: draft.location || undefined, travelMin: draft.travelMin ?? undefined, bufferMin: draft.bufferMin ?? undefined, url: draft.url, notes: draft.notes, projectId: draft.projectId || undefined, personId: draft.personId || undefined, remindMin: draft.remindMin ?? undefined });
           if (splitId && draft.gym) await svc.editGymDoor(splitId, true);
         });
       } else {
         await attemptWrite(async () => {
+          // fine:79: This and Future edits the later days as their own series; the days before keep what they were.
+          if (recurring && scope === "future") id = (await svc.splitFrom(id, sheet.occurrence)) ?? id;
           await svc.editTitle(id, draft.title);
           if (!recurring) await svc.moveDay(id, draft.date);
           // SCHED-F-11 (2026-09-05): All Events plus a new date MOVES THE
@@ -762,6 +786,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           await svc.editGymDoor(id, !!draft.gym);
           await svc.editProject(id, draft.projectId || null);
           if (draft.personId !== undefined) await svc.editPerson(id, draft.personId || null);
+          await svc.editRemind(id, draft.remindMin ?? null);
         });
       }
     }
@@ -810,6 +835,13 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       const e = await svc.event(id);
       if (e) kept.push({ id, data: e });
     }
+    // M050: asked once for the whole selection, naming the repeats it takes with it.
+    const series = kept.filter((e) => (e.data.recurrence ?? "none") !== "none").length;
+    if (!(await askDelete({
+      name: kept.length === 1 ? titleCase(kept[0]!.data.title) : `${kept.length} Events`,
+      goes: series > 0 ? [series === 1 ? "1 Repeats, and Its Whole Series Goes" : `${series} Repeat, and Their Whole Series Go`] : deleteGoes(false),
+      verb: kept.length === 1 ? "Delete Event" : "Delete Events",
+    }))) return;
     let gone = 0;
     await attemptWrite(async () => { for (const id of ids) { await svc.deleteEvent(id); gone++; } });
     await reload();
@@ -829,12 +861,33 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     });
   };
 
-  const onDelete = async (scope?: "this" | "series") => {
+  const offerUndoSkip = (id: string, day: string) => showToast({
+    message: "Skipped That Day · The Series Stays",
+    actionLabel: "Undo",
+    onAction: async () => { await attemptWrite(() => svc.removeExdate(id, day)); await reload(); },
+  });
+
+  const onDelete = async (scope?: EventScope) => {
     if (sheet?.mode === "edit") {
       const recurring = (sheet.initial.recurrence ?? "none") !== "none";
       if (recurring && scope === "this") {
         // SCHED-F-03: the occurrence that was opened, not the selected day.
-        await attemptWrite(() => svc.addExdate(sheet.id, sheet.occurrence));
+        const { id, occurrence } = sheet;
+        const ok = await attemptWrite(() => svc.addExdate(id, occurrence));
+        if (ok) offerUndoSkip(id, occurrence);
+      } else if (recurring && scope === "future") {
+        const { id, occurrence } = sheet;
+        let was: EventData | null = null;
+        const ok = await attemptWrite(async () => { was = await svc.endBefore(id, occurrence); });
+        const back = was as EventData | null;
+        if (ok && back) showToast({
+          message: "Deleted From That Day On",
+          actionLabel: "Undo",
+          onAction: async () => {
+            await attemptWrite(async () => { if (await svc.event(id)) await svc.editUntil(id, back.until ?? null); else await svc.recreateFrom(back, id); });
+            await reload();
+          },
+        });
       } else {
         const e = await svc.event(sheet.id);
         const deletedId = sheet.id;
@@ -852,11 +905,12 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   // occurrence that was opened. A rail has neither, so a repeating row skips
   // the day and never touches the series: a gesture must not remove something
   // the finger cannot see. offerUndoEvent is the same Undo the sheet gets.
-  const onDeleteEventRow = async (id: string) => {
+  const onDeleteEventRow = async (id: string, occurrence?: string) => {
     const e = await svc.event(id);
     if (!e) return;
     if ((e.recurrence ?? "none") !== "none") {
-      const day = e.date;
+      // The day he was looking at. It was the series' own first date, so skipping next Tuesday skipped a Tuesday long past.
+      const day = occurrence ?? e.date;
       const ok = await attemptWrite(() => svc.addExdate(id, day));
       await reload();
       // UNDO, WHICH THIS SHIPPED WITHOUT (toast sweep, same day). A skip is a
@@ -865,13 +919,10 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       // offer a way back and this one did not, so the only route out of a
       // mis-swipe was opening the series and editing it by hand.
       // removeExdate is the exact inverse and was already on the service.
-      if (ok) showToast({
-        message: "Skipped That Day · The Series Stays",
-        actionLabel: "Undo",
-        onAction: async () => { await attemptWrite(() => svc.removeExdate(id, day)); await reload(); },
-      });
+      if (ok) offerUndoSkip(id, day);
       return;
     }
+    if (!(await askDelete({ name: titleCase(e.title), goes: deleteGoes(false) }))) return; // M050
     const ok = await attemptWrite(() => svc.deleteEvent(id));
     await reload();
     if (ok) offerUndoEvent(e, id);
@@ -1048,7 +1099,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   // open, loading and saving the same fields (B1-4), so nothing set elsewhere
   // vanishes when the task is edited from here. Drop stays the schedule verb.
   const [taskSheet, setTaskSheet] = useState<{ id: string; initial: TaskDraft } | null>(null);
-  const onOpenTask = async (id: string) => {
+  const onOpenTask = async (id: string) => { openRecord({ kind: "task", id }); };
+  const editTask = async (id: string) => {
     const t = await tasksSvc.task(id);
     if (t) setTaskSheet({ id, initial: { text: t.text, category: t.category ?? "", extraCategories: t.extraCategories, due: t.due ?? "", repeat: t.recurrence ?? "", projectId: t.projectId ?? "", goalId: t.goalId ?? "", eventId: t.eventId ?? "", plan: t.plan, steps: t.steps, notes: t.notes, estimateMin: t.estimateMin, priority: t.priority, personId: t.personId } });
   };
@@ -1614,6 +1666,62 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
     });
   };
 
+  // WHAT THE READING SHEET SHOWS, for this page's own rows. Every verb is one the row, the page or the editor already runs.
+  const recordData = { today, tasks: taskItems, events: allEvents, people };
+  const noteDoors = () => onNavigate ? detailNotes.map((n) => ({ mark: kindMark("note"), title: n.title || "Untitled", why: "Note", onOpen: () => onNavigate("note", n.id) })) : [];
+  const resolveRecord = (ref: RecordRef): RecordView | null => {
+    if (ref.kind === "task") {
+      const t = taskItems.find((x) => x.id === ref.id);
+      return t ? taskView(t, recordData, {
+        edit: (id) => void editTask(id),
+        toggle: (id) => void tickFromRecord(id),
+        toggleStep: (id, i, done) => void (async () => { await attemptWrite(() => tasksSvc.setStepDone(id, i, t.data.steps?.[i]?.text ?? "", done)); await reloadTasks(); })(),
+        openSource: openSourceFor,
+        actions: () => [
+          ...(t.data.done || t.data.bill ? [] : [{ label: "Add to Schedule", icon: "booking" as const, onRun: () => void onScheduleTask(t.id) }]),
+          { label: "Delete Task", icon: "trash" as const, onRun: () => void onDeleteTask(t.id) },
+        ],
+        doors: () => ref.id === record?.ref.id ? noteDoors() : [],
+      }) : null;
+    }
+    if (ref.kind === "person") {
+      const p = people.find((x) => x.id === ref.id);
+      const about = allEvents.find((x) => x.id === record?.ref.id)?.data.title ?? "";
+      return p ? personView(p, recordData, {
+        edit: (id) => onNavigate?.("person", id),
+        actions: () => p.data.phone ? [{ label: "Get Ready to Call", icon: "device", onRun: () => setPrepPerson({ id: p.id, about }) }] : [],
+      }) : null;
+    }
+    const e = allEvents.find((x) => x.id === ref.id);
+    if (!e) return null;
+    const occurrence = ref.id === record?.ref.id ? record.occurrence : undefined;
+    const repeats = (e.data.recurrence ?? "none") !== "none";
+    return eventView(e, recordData, {
+      edit: (id) => void openEdit(id, occurrence),
+      toggleTask: (id) => void onToggleTask(id),
+      openSource: openSourceFor,
+      actions: () => [
+        { label: "Prep Tasks and Notes", icon: "full", onRun: () => setDetail({ id: e.id, ...(occurrence ? { occurrence } : {}) }) },
+        ...(onNavigate ? [{ label: notedEvents.has(e.id) ? "Open Notes" : "Add Notes", icon: "words" as const, onRun: () => void openEventNote(e) }] : []),
+        ...(!repeats ? [{ label: "Move to Tomorrow", icon: "calendar" as const, onRun: () => void onPushTomorrow(e.id) }] : []),
+        { label: "Duplicate", icon: "layers", onRun: () => void duplicateEvent(e.id) },
+        { label: repeats ? "Skip This Day" : "Delete Event", icon: "trash", onRun: () => void onDeleteEventRow(e.id, occurrence) },
+      ],
+      doors: () => ref.id === record?.ref.id ? noteDoors() : [],
+    }, occurrence);
+  };
+  const tickFromRecord = async (id: string) => {
+    const before = await tasksSvc.task(id);
+    if (!before) return;
+    const ok = await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); });
+    await reloadTasks();
+    if (ok) showToast({
+      message: before.done ? "Task Reopened" : "Task Completed",
+      actionLabel: "Undo",
+      onAction: async () => { await attemptWrite(() => tasksSvc.restoreCompletion(id, before)); await reloadTasks(); },
+    });
+  };
+
   // Walking through the door mounts the gym whole, as an overlay -- same
   // pattern Brain uses. Coming back re-reads events so a fresh stamp shows.
   if (gymDoor.opened) {
@@ -1646,7 +1754,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           onOpenNote={onNavigate ? (id) => onNavigate("note", id) : undefined}
           openSourceFor={openSourceFor}
           onDuplicate={() => { const id = detail.id; setDetail(null); void duplicateEvent(id); }}
-          onDelete={() => { const id = detail.id; setDetail(null); void onDeleteEventRow(id); }}
+          onDelete={() => { const id = detail.id; setDetail(null); void onDeleteEventRow(id, detail.occurrence); }}
         />
       );
     }
@@ -1659,7 +1767,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
       {!planner ? (
         <ScheduleCore today={today} dateLong={new Date(today + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
           events={allEvents} nowHHMM={nowHHMM}
-          onOpenEvent={(id, date) => setDetail({ id, occurrence: date })}
+          onOpenEvent={(id, date) => openRecord({ kind: "event", id }, date)}
           onOpenPlanner={(date, m) => { setSelected(date); syncView(date); setMode(m); setPlanner(true); }}
           onNew={() => setSheet({ mode: "new" })} onDesignPicks={() => setPicksOpen(true)} />
       ) : (
@@ -1696,7 +1804,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
         onNext={onNext}
         onSelect={(iso) => { setSelected(iso); syncView(iso); }}
         onNew={() => setSheet({ mode: "new" })}
-        onOpenEvent={(id, occurrenceDate) => setDetail({ id, occurrence: occurrenceDate })}
+        onOpenEvent={(id, occurrenceDate) => openRecord({ kind: "event", id }, occurrenceDate)}
         onPickSlot={onPickSlot}
         onGapOffer={(start, end) => setGapOffer({ start, end })}
         onPlanDay={() => setPlanOpen(true)}
@@ -1715,7 +1823,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
         onSetEnd={onSetEnd}
         onSkipToday={onSkipToday}
         onPushTomorrow={onPushTomorrow}
-        onDeleteEvent={(id) => void onDeleteEventRow(id)}
+        onDeleteEvent={(id, day) => void onDeleteEventRow(id, day)}
         onDeleteBlock={(id) => void deleteBlockById(id)}
         onShiftBlock={onShiftBlock}
         onRetimeBlock={onRetimeBlock}
@@ -1733,6 +1841,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
         blendMap={blendMap}
       />
       )}
+      {record && <RecordSheet open={record.ref} resolve={resolveRecord} onClose={() => setRecord(null)} />}
       {taskSheet && (
         <TaskSheet
           events={sheetEvents(allEvents, today)}
@@ -1911,6 +2020,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
         />
       )}
       {conflictSheet}
+      {deleteSheet}
       {blockSheet && (
         <BlockSheet
           initial={blockSheet.initial}

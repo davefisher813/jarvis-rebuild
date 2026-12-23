@@ -5,6 +5,7 @@ import type { Person } from "./types";
 import { attemptWrite } from "../shared/guard";
 import { showToast } from "../shared/toast";
 import { lineCase } from "../shared/casing";
+import { DoneBar } from "../shared/SheetBar";
 
 // Call Prep Card (addendum item 2, approved preview 2026-08-15). Opens
 // INSTANTLY with everything the app already knows about this person;
@@ -100,7 +101,7 @@ export default function CallPrepSheet({
     <div className="sheet-scrim" onClick={onClose}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <div className="grp"><div className="eyebrow">Call Prep</div></div>
+        <DoneBar title="Call Prep" onDone={onClose} />
         <div className="pad-x sheet-form">
           <div className="row">
             <KindGlyph kind="person" />
@@ -149,7 +150,6 @@ export default function CallPrepSheet({
             {dialed && captureText.trim() && (
               <button className="btn btn-primary btn-block" disabled={saving} onClick={() => void capture()}>{saving ? "Saving..." : "Save Note"}</button>
             )}
-            <button className="btn btn-secondary btn-block" onClick={onClose}>{dialed ? "Done" : "Cancel"}</button>
           </div>
         </div>
       </div>

@@ -5,10 +5,11 @@ import type { Category } from "../categories/types";
 import type { Measure, Cadence } from "../bigger/measure";
 import { todayISO } from "../tasks/grouping";
 import { draftStore } from "../shared/draftStore";
-import { FormSheet, Group, Row, FieldRow, MenuRow, DeleteRow, ErrorLine, Note } from "../shared/FormSheet";
+import { FormSheet, Group, Row, FieldRow, MenuRow, DeleteRow, Note } from "../shared/FormSheet";
 import HeadMenu from "../shared/HeadMenu";
 import { Tag, Calendar } from "../shared/icons";
 import { TargetGlyph, BullseyeGlyph, RepeatGlyph, DollarGlyph } from "../shared/glyphs";
+import { DateChipsRow } from "../shared/DateChips";
 
 // NO ENTRY IS EVER LOST (the Logging Standard, rule 8; the research standard, 2026-10-19: Goal sheets had no draft store). A new goal's title is kept as it
 // is typed, reopens on the sheet, and is spent by the save that used it. Cancel is the explicit discard; a tap outside keeps it.
@@ -128,12 +129,11 @@ export default function GoalSheet({ mode, initial, categories = [], onSave, onDe
     <FormSheet title={mode === "new" ? "New Goal" : "Edit Goal"} onCancel={cancel} onDismiss={onCancel} onSave={save} saveDisabled={!valid} saveLabel={saving ? "Saving" : "Save"}>
       <Group label="Goal">
         <FieldRow tone="red" glyph={<TargetGlyph />} value={title} onChange={setTitle} placeholder="e.g. Run a half marathon"
-          ariaLabel="Goal title" error={touched && !title.trim()} right={false} />
+          ariaLabel="Goal title" why={touched && !title.trim() ? "Add a goal." : null} right={false} />
       </Group>
-      <ErrorLine text={touched && !title.trim() ? "Add a goal." : null} />
       {categories.length > 0 && (
         <>
-          <Group label="Areas It Covers">
+          <Group label="Areas It Covers" optional>
             <Row tone="blue" glyph={<Tag className="ic" />} label="Areas">
               <HeadMenu variant="value" ariaLabel="Areas" value={tags[0] ?? ""} label={areaWord} off={tags.length === 0} multi picked={tags}
                 options={[{ value: "", label: "None" }, ...categories.map((c) => ({ value: c.id, label: c.data.name, dot: c.data.color as string }))]}
@@ -148,18 +148,18 @@ export default function GoalSheet({ mode, initial, categories = [], onSave, onDe
           options={KINDS.map((k) => ({ value: k.key, label: k.label }))} onPick={(v) => setKind(v as MeasureKind)} />
         {kind === "count" && (
           <FieldRow tone="green" glyph={<RepeatGlyph />} label="How Many" value={count} onChange={setCount} placeholder="e.g. 12" inputMode="numeric"
-            ariaLabel="How many" error={touched && !countOk} />
+            ariaLabel="How many" why={touched && !countOk ? "A whole number above zero" : null} />
         )}
         {kind === "cadence" && (
           <>
             <FieldRow tone="green" glyph={<RepeatGlyph />} label="Times" value={times} onChange={setTimes} placeholder="e.g. 3" inputMode="numeric"
-              ariaLabel="How many times" error={touched && !timesOk} />
+              ariaLabel="How many times" why={touched && !timesOk ? "A whole number above zero" : null} />
             <MenuRow tone="sky" glyph={<Calendar className="ic" />} label="Per" value={per} ariaLabel="Per"
               options={[{ value: "week", label: "A Week" }, { value: "month", label: "A Month" }]} onPick={(v) => setPer(v as Cadence)} />
           </>
         )}
         {dated && (
-          <FieldRow tone="indigo" glyph={<Calendar className="ic" />} label="Wanted By" type="date" value={by} onChange={setBy} ariaLabel="Wanted by" />
+          <DateChipsRow tone="indigo" glyph={<Calendar className="ic" />} label="Wanted By" optional value={by} onChange={setBy} ariaLabel="When you want it" dateLabel="Wanted by" clearable />
         )}
       </Group>
       <Note>
@@ -172,10 +172,9 @@ export default function GoalSheet({ mode, initial, categories = [], onSave, onDe
               : "What finished looks like · Counted from real completions, never typed in"}
       </Note>
       <Group label="Money">
-        <FieldRow tone="green" glyph={<DollarGlyph />} label="Dollar Target" value={target} onChange={setTarget} placeholder="Optional" inputMode="numeric"
-          ariaLabel="Dollar target" error={touched && !targetOk} />
+        <FieldRow tone="green" glyph={<DollarGlyph />} label="Dollar Target" value={target} onChange={setTarget} optional placeholder="e.g. 5000" inputMode="numeric"
+          ariaLabel="Dollar target" why={touched && !targetOk ? "A number, or empty" : null} />
       </Group>
-      <ErrorLine text={touched && !targetOk ? "A number, or empty" : null} />
       {mode === "edit" && onDelete && (
         <Group className="xs-actions"><DeleteRow label="Delete Goal" onClick={onDelete} /></Group>
       )}

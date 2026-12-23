@@ -44,6 +44,7 @@ interface Row extends ScheduleRow {
   travelMin?: number | null;
   bufferMin?: number | null;
   gym?: boolean;
+  remindMin?: number | null;
 }
 
 function toRows(extracted: ExtractedEvent[], fallbackYear: number, existing: EventItem[], defaultCategory: string): Row[] {
@@ -180,7 +181,7 @@ export default function ScheduleUploadFlow({
         // here erased the 2 Weeks cadence toRows seeded from the matched
         // series, so Fix, Save, then Repeats imported every week.
         until: draft.until || undefined, interval: draft.recurrence === "weekly" ? (draft.interval ?? 1) : r.interval,
-        url: draft.url, notes: draft.notes, travelMin: draft.travelMin, bufferMin: draft.bufferMin, gym: draft.gym,
+        url: draft.url, notes: draft.notes, travelMin: draft.travelMin, bufferMin: draft.bufferMin, gym: draft.gym, remindMin: draft.remindMin,
       }
       : r)));
     setFixIdx(null);
@@ -225,6 +226,7 @@ export default function ScheduleUploadFlow({
           if (r.travelMin != null) await svc.editTravel(r.matchId, r.travelMin, r.bufferMin ?? null);
           if (r.url !== undefined || r.notes !== undefined) await svc.editMeeting(r.matchId, { ...(r.url !== undefined ? { url: r.url } : {}), ...(r.notes !== undefined ? { notes: r.notes } : {}) });
           if (r.gym) await svc.editGymDoor(r.matchId, true);
+          if (r.remindMin != null) await svc.editRemind(r.matchId, r.remindMin);
         } else {
           const id = await svc.createEvent(r.title, {
             date: r.date, start: r.start, end: r.end || undefined,
@@ -234,7 +236,7 @@ export default function ScheduleUploadFlow({
             // The rest of what the fix sheet set (createEvent drops the ones
             // that mean nothing here: an end on a one-off, travel with no place).
             until: r.until || undefined, interval: r.recurrence === "weekly" ? r.interval : undefined,
-            url: r.url, notes: r.notes, travelMin: r.travelMin ?? undefined, bufferMin: r.bufferMin ?? undefined, gym: r.gym,
+            url: r.url, notes: r.notes, travelMin: r.travelMin ?? undefined, bufferMin: r.bufferMin ?? undefined, gym: r.gym, remindMin: r.remindMin ?? undefined,
           });
           if (id) created.push(id);
         }
@@ -401,6 +403,7 @@ export default function ScheduleUploadFlow({
               ...(rows[fixIdx]!.travelMin != null ? { travelMin: rows[fixIdx]!.travelMin } : {}),
               ...(rows[fixIdx]!.bufferMin != null ? { bufferMin: rows[fixIdx]!.bufferMin } : {}),
               ...(rows[fixIdx]!.gym ? { gym: true } : {}),
+              ...(rows[fixIdx]!.remindMin != null ? { remindMin: rows[fixIdx]!.remindMin } : {}),
             }}
             categories={categories}
             // A staged row has no other occurrences to apply to.

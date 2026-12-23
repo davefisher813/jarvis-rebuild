@@ -3,6 +3,8 @@ import type { DecisionLinkType, DecisionLink } from "./types";
 import { FormSheet, Group, FieldRow, Strip, ErrorLine } from "../shared/FormSheet";
 import { todayISO, addDays } from "../schedule/calendar";
 import { pressable } from "../shared/pressable";
+import { useKeptDraft, useKeepDraft } from "../shared/keptDraft";
+import DraftNote from "../shared/DraftNote";
 import { titleCase } from "../shared/casing";
 
 // The capture sheet (Screen 03) and the supersede sheet (Screen 05), one
@@ -45,20 +47,24 @@ export default function DecisionCaptureSheet({
   mode?: "new" | "supersede";
   initial?: Partial<DecisionDraft>;
   attachOptions: AttachOption[];
-  onSave: (draft: DecisionDraft) => void;
+  onSave: (draft: DecisionDraft) => void | Promise<boolean | void>;
   onCancel: () => void;
 }) {
-  const [decision, setDecision] = useState(initial?.decision ?? "");
-  const [why, setWhy] = useState(initial?.why ?? "");
-  const [ruledOut, setRuledOut] = useState<string[]>(initial?.ruledOut ?? []);
-  const [ruleDraft, setRuleDraft] = useState("");
+  // M048 / fine:55: a new decision is kept as it is typed, with its time. A supersede starts from the record it replaces, so it has none.
+  const draft = useKeptDraft<{ decision: string; why: string; ruledOut: string[]; ruleDraft: string; attached: string[]; expected: string; revisit: string }>("haigen.decision.draft.v1", mode === "new" && !initial);
+  const [decision, setDecision] = useState(draft.v.decision ?? initial?.decision ?? "");
+  const [why, setWhy] = useState(draft.v.why ?? initial?.why ?? "");
+  const [ruledOut, setRuledOut] = useState<string[]>(draft.v.ruledOut ?? initial?.ruledOut ?? []);
+  const [ruleDraft, setRuleDraft] = useState(draft.v.ruleDraft ?? "");
   // C-53: multi-select. Seeded from links, or from the old triple.
   const [attached, setAttached] = useState<string[]>(
-    initial?.links?.map((l) => l.id) ?? (initial?.linkedId ? [initial.linkedId] : []),
+    draft.v.attached ?? initial?.links?.map((l) => l.id) ?? (initial?.linkedId ? [initial.linkedId] : []),
   );
-  const [expected, setExpected] = useState(initial?.expected ?? "");
-  const [revisit, setRevisit] = useState(initial?.revisitOn ?? "");
+  const [expected, setExpected] = useState(draft.v.expected ?? initial?.expected ?? "");
+  const [revisit, setRevisit] = useState(draft.v.revisit ?? initial?.revisitOn ?? "");
   const [err, setErr] = useState(false);
+  useKeepDraft(draft, { decision, why, ruledOut, ruleDraft, attached, expected, revisit });
+  const cancel = () => { draft.spend(); onCancel(); }; // the explicit discard; a tap outside keeps it
   const today = todayISO();
   const revisitMode = revisit === "" ? "none" : revisit === addDays(today, 7) ? "week" : revisit === addDays(today, 30) ? "month" : "pick";
 
@@ -90,7 +96,7 @@ export default function DecisionCaptureSheet({
     const closed = pending && !ruledOut.some((r) => r.toLowerCase() === pending.toLowerCase()) ? [...ruledOut, pending] : ruledOut;
     const picked = options.filter((o) => attached.includes(o.id));
     const first = picked[0];
-    onSave({
+    const r = onSave({
       decision: decision.trim(),
       why: why.trim() || undefined,
       ruledOut: closed.length ? closed : undefined,
@@ -101,10 +107,13 @@ export default function DecisionCaptureSheet({
       expected: expected.trim() || undefined,
       revisitOn: revisit || undefined,
     });
+    // Spent by the save that landed; a parent that answers false keeps it.
+    void Promise.resolve(r).then((ok) => { if (ok !== false) draft.spend(); }, () => undefined);
   };
 
   return (
-    <FormSheet title={mode === "supersede" ? "New Call" : "New Decision"} onCancel={onCancel} onSave={save}>
+    <FormSheet title={mode === "supersede" ? "New Call" : "New Decision"} onCancel={cancel} onDismiss={onCancel} onSave={save}>
+      <DraftNote at={draft.at} />
       <Group label="What You Decided">
         <FieldRow
           ariaLabel="What you decided"

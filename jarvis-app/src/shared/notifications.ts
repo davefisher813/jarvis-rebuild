@@ -14,6 +14,7 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import type { RoutineData } from "../routine/types";
 import { LADDER, ladderBody, type Rung } from "../schedule/countdown";
 import { addDays } from "../schedule/calendar";
+import { NO_REMINDER, remindWord } from "../schedule/eventRemind";
 import type { ReminderInfo } from "../notes/types";
 import { runsOn, effectiveTime, isDone, followUpOf, fireAt, scheduleKindOf, inQuietHours } from "../tasks/reminders";
 import { MAIL_DIGEST_BASE } from "../messages/mailDigest";
@@ -530,7 +531,7 @@ export const EVENT_REMINDER_BASE = 9100;
 // in `extra` and a tap opens THAT event rather than the Schedule tab. It is
 // optional because the builder is pure and its tests construct inputs by
 // hand; a rung without one still routes to the tab, exactly as before.
-export interface ReminderInput { id?: string; date: string; start: string; end?: string; title: string; location?: string; firstMove?: string; leaveMin?: number }
+export interface ReminderInput { id?: string; date: string; start: string; end?: string; title: string; location?: string; firstMove?: string; leaveMin?: number; /** fine:53: its own reminder, minutes before; -1 for none. */ remindMin?: number | undefined }
 export interface EventReminder { id: number; title: string; body: string; at: Date; eventId?: string }
 
 // Pure: which reminders exist for these events, from this moment. Only
@@ -546,11 +547,19 @@ export function buildEventReminders(
   // never claims to be an hour away.
   ladder: readonly number[] = LADDER,
 ): EventReminder[] {
-  const out: (EventReminder & { lead: number; leave?: boolean })[] = [];
+  const out: (EventReminder & { lead: number; leave?: boolean; own?: boolean })[] = [];
   for (const e of events) {
     if (!e.title.trim() || !/^\d{2}:\d{2}$/.test(e.start)) continue;
     const startMs = new Date(`${e.date}T${e.start}:00`).getTime();
     if (!Number.isFinite(startMs)) continue;
+    // CHOSEN PER EVENT (fine:53, Dave, 22 December 2026). One time he picked himself is one alert at that time, never the ladder as well.
+    if (e.remindMin !== undefined) {
+      const at = new Date(startMs - e.remindMin * 60000);
+      if (e.remindMin !== NO_REMINDER && at.getTime() > nowMs) {
+        out.push({ id: 0, title: e.title.trim(), body: e.remindMin === 0 ? "Starting Now" : e.location ? `${remindWord(e.remindMin).replace(" Before", "")} · ${e.location}` : `In ${remindWord(e.remindMin).replace(" Before", "")}`, at, lead: e.remindMin, own: true, eventId: e.id });
+      }
+      continue;
+    }
     const minutesUntil = (startMs - nowMs) / 60000;
     // S1-05 (2026-09-04): countdown.ts's own law says the ladder's upper
     // rungs are off by default on short events ("a fifteen-minute reminder
@@ -616,7 +625,7 @@ export function buildEventReminders(
   let kept = out;
   for (const rung of [60, 30]) {
     if (kept.length <= EVENT_REMINDER_CAP) break;
-    kept = kept.filter((r) => r.leave || r.lead !== rung);
+    kept = kept.filter((r) => r.leave || r.own || r.lead !== rung);
   }
   return kept.slice(0, EVENT_REMINDER_CAP).map((r, i) => ({ id: EVENT_REMINDER_BASE + i, title: r.title, body: r.body, at: r.at, eventId: r.eventId }));
 }

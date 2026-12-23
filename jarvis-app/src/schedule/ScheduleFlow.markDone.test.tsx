@@ -27,6 +27,8 @@ function Gate() {
 
 const openSheet = async () => {
   fireEvent.click(await screen.findByText("Send Invoice", undefined, { timeout: 4000 }));
+  // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. Detail B: a tap opens the reading sheet, and Edit opens the editor.
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   await screen.findByText("Edit Task");
 };
 

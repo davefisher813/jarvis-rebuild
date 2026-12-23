@@ -4,6 +4,7 @@ import { plateFacts, type RackConfig } from "./ramp";
 import { plateMath, weightStep, weightLabel, type LoadStyle } from "./equipment";
 import Stepper from "../shared/Stepper";
 import { lineCase } from "../shared/casing";
+import { DoneBar } from "../shared/SheetBar";
 
 // THE LOAD CALCULATOR (2026-09-14 as "Load the bar"; rebuilt 2026-09-16 after
 // Dave: "the plate calculator has to factor in all of the weight loading
@@ -57,7 +58,7 @@ export default function PlateSheet({ total, unit, rack, style, onClose }: {
     <div className="sheet-scrim" onClick={onClose}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <div className="grp"><div className="eyebrow">{title}</div></div>
+        <DoneBar title={title} onDone={onClose} />
         <div className="pad-x sheet-form">
           <div className="row">
             <div className="row-grow">
@@ -134,9 +135,7 @@ export default function PlateSheet({ total, unit, rack, style, onClose }: {
                 : "The number beside the pin, whatever the pulley does to it"}
           </div>
         </div>
-        <div className="pad-x sheet-actions">
-          <button className="btn btn-secondary btn-block" onClick={onClose}>Back to Workout</button>
-        </div>
+        <div className="xs-foot" />
       </div>
     </div>,
     document.body,

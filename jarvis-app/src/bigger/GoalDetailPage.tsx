@@ -26,6 +26,7 @@ import { TargetGlyph, ForkGlyph, FolderGlyph, DollarGlyph } from "../shared/glyp
 import { FormSheet, Group, FieldRow, Note } from "../shared/FormSheet";
 import { distanceFor, todayISO } from "../tasks/grouping";
 import { PenLine } from "../shared/icons";
+import MilestoneActualSheet from "./MilestoneActualSheet";
 import RuledSwipe from "../shared/RuledSwipe";
 import { useOptionalDecisions } from "../data/NotesProvider";
 import type { DecisionRecord } from "../decisions/types";
@@ -78,6 +79,7 @@ export default function GoalDetailPage({
   checkin = null,
   onCheckin,
   onMilestoneDone,
+  onMilestoneActual,
   onAddMilestone,
   onDeleteMilestone,
 }: {
@@ -136,6 +138,8 @@ export default function GoalDetailPage({
   onCheckin?: (word: CheckinWord) => void;
   // C-36: ticking and adding milestones, written by the flow.
   onMilestoneDone?: (id: string, done: boolean) => void;
+  /** Record what was reached and the day it was (M079). */
+  onMilestoneActual?: (id: string, actual: string, on: string) => void;
   onAddMilestone?: (text: string) => void;
   /** Swipe left on a milestone: Delete (the flow owns the Undo). Swipe right on an open one is the tick. */
   onDeleteMilestone?: (id: string) => void;
@@ -201,7 +205,10 @@ export default function GoalDetailPage({
   // clickable"). A milestone has no page of its own, so its row does its one
   // reversible verb, the tick; the key path only answers the row itself, so
   // Enter on an inner control is that control's.
-  const tick = (id: string, done: boolean) => { if (done) haptics.confirm(); else haptics.selection(); onMilestoneDone?.(id, done); };
+  // M079 (Dave, 22 December 2026: "Goal > Milestone > Record actual"): the tick is kept the moment it is made, and the sheet that follows
+  // asks what was really reached and on which day. Cancel leaves the tick, dated today.
+  const [recording, setRecording] = useState<string | null>(null);
+  const tick = (id: string, done: boolean) => { if (done) haptics.confirm(); else haptics.selection(); onMilestoneDone?.(id, done); if (done && onMilestoneActual) setRecording(id); };
   const rowKey = (fn: () => void) => (e: RKeyboardEvent) => { if (e.target === e.currentTarget) onPressKey(fn)(e); };
   const commitMs = () => { const v = msDraft.trim(); if (v && onAddMilestone) onAddMilestone(v); setMsDraft(""); setAddingMs(false); };
   // C-37: only where nothing can be measured and nothing is being worked.
@@ -349,8 +356,8 @@ export default function GoalDetailPage({
             {milestones.map((m) => (
               /* row-tap: RuledSwipe's onOpen is the row's door, and its swipe is the check's second way */
               <RuledSwipe key={m.id} label={titleCase(m.text)} className={"task-row p2 ms-row" + (m.done ? " completed" : "")}
-                rowProps={{ role: "button", tabIndex: 0, "aria-label": (m.done ? "Mark not done: " : "Mark done: ") + titleCase(m.text), onKeyDown: rowKey(() => tick(m.id, !m.done)) }}
-                onOpen={() => tick(m.id, !m.done)}
+                rowProps={{ role: "button", tabIndex: 0, "aria-label": (m.done ? (onMilestoneActual ? "What you reached: " : "Mark not done: ") : "Mark done: ") + titleCase(m.text), onKeyDown: rowKey(() => { if (m.done && onMilestoneActual) setRecording(m.id); else tick(m.id, !m.done); }) }}
+                onOpen={() => { if (m.done && onMilestoneActual) setRecording(m.id); else tick(m.id, !m.done); }}
                 onRight={m.done ? undefined : () => tick(m.id, true)}
                 onDelete={onDeleteMilestone ? () => onDeleteMilestone(m.id) : undefined}>
                 <div
@@ -365,7 +372,7 @@ export default function GoalDetailPage({
                 <KindGlyph kind="goal" />
                 <div className="task-title">
                   <span className="task-name">{titleCase(m.text)}</span>
-                  {m.done && <div className="r-k"><span className="r-goal fact good">Done {monthDay(m.done)}</span></div>}
+                  {m.done && <div className="r-k"><span className="r-goal fact good">Done {monthDay(m.done)}</span>{m.actual && <span className="fact">{m.actual}</span>}</div>}
                 </div>
               </RuledSwipe>
             ))}
@@ -382,6 +389,10 @@ export default function GoalDetailPage({
         </>
       )}
 
+      {recording && onMilestoneActual && milestones?.some((m) => m.id === recording) && (
+        <MilestoneActualSheet item={milestones.find((m) => m.id === recording)!} today={todayISO()}
+          onSave={(actual, on) => { onMilestoneActual(recording, actual, on); setRecording(null); }} onCancel={() => setRecording(null)} />
+      )}
       {target && onAddSavings && (
         <>
           {/* BOTH CAPSULES ARE ON THE HEAD (Dave 2026-10-05): Add to Savings, and the

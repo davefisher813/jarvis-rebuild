@@ -353,7 +353,8 @@ describe("BiggerPicturePage goal tiles carry the swipe's actions as an overflow"
   it("with only Delete handed in the overflow is just Delete, and with no writes there is no overflow", () => {
     draw({ onDeleteGoal: vi.fn() });
     fireEvent.click(screen.getByLabelText("More for Open the Gym"));
-    expect([...document.querySelectorAll(".action-sheet button")].map((b) => b.textContent)).toEqual(["Delete", "Cancel"]);
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    expect([...document.querySelectorAll(".sheet-actions-pair button")].map((b) => b.textContent)).toEqual(["Cancel", "Delete"]);
     cleanup();
     draw();
     expect(screen.queryByLabelText("More for Open the Gym")).toBeNull();

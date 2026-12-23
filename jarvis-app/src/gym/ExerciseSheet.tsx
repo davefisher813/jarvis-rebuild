@@ -16,6 +16,8 @@ import { readGymSettings, rackFrom } from "./settings";
 import SetStrip from "./SetStrip";
 import Stepper from "../shared/Stepper";
 import SheetBar from "../shared/SheetBar";
+import { useKeptDraft, useKeepDraft } from "../shared/keptDraft";
+import DraftNote from "../shared/DraftNote";
 import HeadMenu from "../shared/HeadMenu";
 import { Trash2, Dumbbell, Gauge, Timer, PersonStanding, Hourglass, Flame, Shuffle, StickyNote, Link2 } from "../shared/icons";
 import { searchLibrary, newExerciseKey, type LibraryEntry } from "./library";
@@ -93,6 +95,12 @@ function Tile({ tone, children }: { tone: string; children: ReactNode }) {
 // In the Session (Rest Timer, Warm-Up Ramp, Filler), Note. The header is
 // the ruled sheet bar (Cancel, the name, Save); Delete sits alone at the
 // very bottom. The set strip keeps its chips, which he approved.
+interface KeptExercise {
+  name: string; kind: MeasureKind; unit: string | undefined; timeUnit: string; sets: SetEntry[]; note: string; exerciseKey: string | undefined; restSec: number;
+  filler: boolean; ramp: boolean; muscleGroup: MuscleGroup | undefined; equipment: Equipment | ""; counted: Counted | undefined; sided: boolean;
+  condFormat: CondFormat | null; condMin: number; condInterval: number; condRest: number; condRounds: number;
+}
+
 export default function ExerciseSheet({ mode, initial, library, history, onSave, onDelete, onCancel, partner, onPairWith, alsoOnDay, record, onAdopt }: {
   mode: "new" | "edit";
   initial?: Exercise;
@@ -143,36 +151,39 @@ export default function ExerciseSheet({ mode, initial, library, history, onSave,
    *  muscles (the same reason LibraryPickSheet.onAdopt is required). */
   onAdopt?: (adopted: Adoption[]) => void;
 }) {
-  const [name, setName] = useState(initial?.name ?? "");
-  const [kind, setKind] = useState<MeasureKind>(initial?.kind ?? "weight_reps");
-  const [unit, setUnit] = useState<string | undefined>(initial?.unit ?? defaultUnit(initial?.kind ?? "weight_reps"));
-  const [timeUnit, setTimeUnit] = useState<string>(initial?.timeUnit ?? "min");
-  const [sets, setSets] = useState<SetEntry[]>(initial?.sets ?? uniformStrip(3, { r: 8 }));
-  const [note, setNote] = useState(initial?.note ?? "");
+  // M048 / fine:55 (Dave, 22 December 2026): a new exercise's setup is kept as it is filled in, with its time. One opened on a name he
+  // typed or picked is already a start of its own.
+  const kept = useKeptDraft<KeptExercise>("haigen.exercise.draft.v1", mode === "new" && !initial);
+  const [name, setName] = useState(kept.v.name ?? initial?.name ?? "");
+  const [kind, setKind] = useState<MeasureKind>(kept.v.kind ?? initial?.kind ?? "weight_reps");
+  const [unit, setUnit] = useState<string | undefined>(kept.at !== null ? kept.v.unit : initial?.unit ?? defaultUnit(initial?.kind ?? "weight_reps"));
+  const [timeUnit, setTimeUnit] = useState<string>(kept.v.timeUnit ?? initial?.timeUnit ?? "min");
+  const [sets, setSets] = useState<SetEntry[]>(kept.v.sets ?? initial?.sets ?? uniformStrip(3, { r: 8 }));
+  const [note, setNote] = useState(kept.v.note ?? initial?.note ?? "");
   const [touched, setTouched] = useState(false);
   const [armDelete, setArmDelete] = useState(false);
   // The stable identity (catalog §3.5): carried forward when the athlete
   // picks a library suggestion, kept as-is when editing an exercise that
   // already had one, and minted fresh on save otherwise.
-  const [exerciseKey, setExerciseKey] = useState<string | undefined>(initial?.exerciseKey);
+  const [exerciseKey, setExerciseKey] = useState<string | undefined>(kept.v.exerciseKey ?? initial?.exerciseKey);
   const [nameFocused, setNameFocused] = useState(false);
-  const [restSec, setRestSec] = useState(initial?.restSec ?? 0);
-  const [filler, setFiller] = useState(!!initial?.filler);
-  const [ramp, setRamp] = useState(!!initial?.ramp);
-  const [muscleGroup, setMuscleGroup] = useState<MuscleGroup | undefined>(initial?.muscleGroup);
+  const [restSec, setRestSec] = useState(kept.v.restSec ?? initial?.restSec ?? 0);
+  const [filler, setFiller] = useState(kept.v.filler ?? !!initial?.filler);
+  const [ramp, setRamp] = useState(kept.v.ramp ?? !!initial?.ramp);
+  const [muscleGroup, setMuscleGroup] = useState<MuscleGroup | undefined>(kept.v.muscleGroup ?? initial?.muscleGroup);
   // EQUIPMENT AND READING (2026-09-14), two rows where there was one. The
   // initial value runs through loadStyleOf, so an exercise saved under the
   // old single menu -- including the two options that were never equipment --
   // opens with the right answer already in both rows.
-  const [equipment, setEquipment] = useState<Equipment | "">(initial ? (loadStyleOf(initial).equipment ?? "") : "");
-  const [counted, setCounted] = useState<Counted | undefined>(initial ? loadStyleOf(initial).counted : undefined);
+  const [equipment, setEquipment] = useState<Equipment | "">(kept.v.equipment ?? (initial ? (loadStyleOf(initial).equipment ?? "") : ""));
+  const [counted, setCounted] = useState<Counted | undefined>(kept.v.counted ?? (initial ? loadStyleOf(initial).counted : undefined));
   // THE REPS AXIS (2026-09-16, Dave: "you cannot tell me the module that
   // renders when you click on an exercise has everything you need... I still
   // don't see enough options with various weight loading"). He is right: the
   // live session's own sheet has asked this since this morning and the sheet
   // that PLANS the exercise never did, so a lift could be set up here and
   // still be wrong about its reps until it was corrected at the rack.
-  const [sided, setSided] = useState<boolean>(initial ? !!loadStyleOf(initial).sided : false);
+  const [sided, setSided] = useState<boolean>(kept.v.sided ?? (initial ? !!loadStyleOf(initial).sided : false));
   const loadStyle: LoadStyle = {
     ...(equipment ? { equipment } : {}),
     ...(counted ? { counted } : {}),
@@ -192,11 +203,12 @@ export default function ExerciseSheet({ mode, initial, library, history, onSave,
   // (an AMRAP scores rounds, a For Time scores time, EMOM and Tabata count
   // the intervals they complete), so the athlete never has to know that.
   const cf0 = condFields(initial?.cond);
-  const [condFormat, setCondFormat] = useState<CondFormat | null>(cf0.format);
-  const [condMin, setCondMin] = useState<number>(cf0.min);
-  const [condInterval, setCondInterval] = useState<number>(cf0.interval);
-  const [condRest, setCondRest] = useState<number>(cf0.rest);
-  const [condRounds, setCondRounds] = useState<number>(cf0.rounds);
+  const [condFormat, setCondFormat] = useState<CondFormat | null>(kept.v.condFormat ?? cf0.format);
+  const [condMin, setCondMin] = useState<number>(kept.v.condMin ?? cf0.min);
+  const [condInterval, setCondInterval] = useState<number>(kept.v.condInterval ?? cf0.interval);
+  const [condRest, setCondRest] = useState<number>(kept.v.condRest ?? cf0.rest);
+  const [condRounds, setCondRounds] = useState<number>(kept.v.condRounds ?? cf0.rounds);
+  useKeepDraft(kept, { name, kind, unit, timeUnit, sets, note, exerciseKey, restSec, filler, ramp, muscleGroup, equipment, counted, sided, condFormat, condMin, condInterval, condRest, condRounds });
   const condBlock: CondBlock | null = condFormat ? {
     format: condFormat,
     capSec: condCap(condFormat, { minutes: condMin, intervalSec: condFormat === "tabata" ? condInterval : condFormat === "emom" ? condInterval : undefined, restSec: condRest, rounds: condRounds }),
@@ -368,6 +380,7 @@ export default function ExerciseSheet({ mode, initial, library, history, onSave,
       ...(condBlock ? { cond: condBlock } : {}),
     });
     emit(split.name);
+    kept.spend();
     // THE ADOPTION, IF THE STARTER IS STILL WHAT IS SAVED. A pick renamed to
     // something else, or moved off weight and reps, is the athlete's own lift
     // and no longer the catalog's, so the catalog's muscles do not follow it.
@@ -385,8 +398,9 @@ export default function ExerciseSheet({ mode, initial, library, history, onSave,
     <div className="sheet-scrim" onClick={onCancel}>
       <div className="card xs" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <SheetBar title={mode === "new" ? "New Exercise" : "Edit Exercise"} onCancel={onCancel} onSave={save} saveDisabled={!valid} />
+        <SheetBar title={mode === "new" ? "New Exercise" : "Edit Exercise"} onCancel={() => { kept.spend(); onCancel(); }} onSave={save} saveDisabled={!valid} />
         <div className="sheet-form">
+          <DraftNote at={kept.at} />
           {/* THE NAME is the first group, and it wears the same anatomy as
               the others (Dave 2026-09-02: "I don't like the way the container
               at the top of the exercise modal renders. Make it render like

@@ -57,7 +57,7 @@ describe("PersonSheet", () => {
   // 44px reach with the picked swatch ringed and checked.
   it("every field row has its label, and the alias placeholder is no invitation to a nonsense alias", () => {
     render(<PersonSheet mode="new" onSave={() => {}} onCancel={() => {}} />);
-    const labels = Array.from(document.body.querySelectorAll(".row .conn-name")).map((e) => e.textContent);
+    const labels = Array.from(document.body.querySelectorAll(".row .conn-name")).map((e) => (e.textContent ?? "").replace(/ Optional$/, "")); // fine:30 marks the ones that may stay empty
     for (const l of ["Name", "Also Called", "Relationship", "HAiGEN Writes", "Email", "Phone"]) expect(labels).toContain(l);
     expect(screen.queryByPlaceholderText("Mom, Linda")).toBeNull();
     expect(screen.getByLabelText("Other names for this person")).toHaveAttribute("placeholder", "Nicknames");

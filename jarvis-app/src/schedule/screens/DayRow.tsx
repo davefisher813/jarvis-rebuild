@@ -20,6 +20,7 @@ import { lineCase, titleCase } from "../../shared/casing";
 import RowCtxAction from "../../shared/RowCtxAction";
 import type { RowAction } from "../../shared/RowActionSheet";
 import { useRowMenu } from "../../shared/useRowMenu";
+import { RowMenuDoor } from "../../shared/RowMenuButton";
 import { minutesLabel } from "../../shared/duration";
 import RetimeSheet from "./RetimeSheet";
 
@@ -517,6 +518,7 @@ export default function DayRow({
         {/* THE ROW'S MOMENT (Dave 2026-10-05): the next block is a training block that has not been started, so its one
             verb surfaces as one quiet word; every other row stays clean. Same verb as the swipe. */}
         <RowCtxAction when={!!gymVerb && isNext && !isPast} label={gymVerb?.label ?? ""} ariaLabel={gymVerb ? gymVerb.label + " " + (gymDoor?.dayName ? titleCase(gymDoor.dayName) : "Training") : undefined} onAct={() => gymVerb?.run()} />
+        <RowMenuDoor menu={rowMenu} what={title} />
       </div>
       </div>
       {/* TAP THE UNTIL (B5): the same move for the other half of the block.

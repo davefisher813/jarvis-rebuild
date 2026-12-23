@@ -67,7 +67,8 @@ describe("the header", () => {
     fireEvent.click(within(document.querySelector(".note-foot-acts") as HTMLElement).getByText("Delete"));
     // The foot's Delete asks first (issue 105); the sheet's destructive button deletes.
     expect(onDeleteNote).not.toHaveBeenCalled();
-    fireEvent.click(within(document.querySelector(".action-sheet") as HTMLElement).getByText("Delete Note"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    fireEvent.click(within(document.querySelector(".sheet-actions-pair") as HTMLElement).getByText("Delete Note"));
     expect(onDeleteNote).toHaveBeenCalledTimes(1);
   });
 
@@ -160,7 +161,8 @@ describe("Copy", () => {
   it("Export opens the sheet on the note", async () => {
     render(<NoteEditor {...base} />);
     fireEvent.click(screen.getByLabelText("Export Note"));
-    expect(await screen.findByText("Export Note", { selector: ".eyebrow" })).toBeInTheDocument();
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M028, "Done at right": the sheet has its bar, and the bar holds the title.
+    expect(await screen.findByRole("dialog", { name: "Export Note" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /PDF/ })).toBeInTheDocument();
   });
 });
@@ -478,7 +480,8 @@ describe("the open note (Punch 12)", () => {
     expect(onConvertToEvent).toHaveBeenCalledTimes(1);
     fireEvent.click(buttons[2]!);
     expect(onDeleteNote, "nothing is deleted before the sheet's own Delete Note").not.toHaveBeenCalled();
-    fireEvent.click(within(document.querySelector(".action-sheet") as HTMLElement).getByText("Delete Note"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    fireEvent.click(within(document.querySelector(".sheet-actions-pair") as HTMLElement).getByText("Delete Note"));
     expect(onDeleteNote).toHaveBeenCalledTimes(1);
   });
 });

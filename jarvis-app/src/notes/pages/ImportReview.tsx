@@ -13,6 +13,7 @@ import {
 import Reimport from "./ReimportReview";
 import { U } from "./PageViews";
 import { templateDef } from "./templateDefs";
+import { FileText } from "../../shared/icons";
 import BackPill from "../../shared/BackPill";
 
 // THE CONFIRM STEP (issue #115: confirm-first, uncertain values visibly
@@ -78,7 +79,7 @@ export default function ImportReview({ page, sourceName, rows, notes, mode, onAp
       <PageHero className="hero-under-bar" title={mode === "import" ? "Bring In Rows" : "Review Changes"} lead="Look over each row before it is saved." />
       <Foot><U>{sourceName}</U></Foot>
       {mode === "import"
-        ? <FirstImport page={page} body={body} map={map} columns={columns} reported={reported} notes={notes} onApply={onApply} />
+        ? <FirstImport page={page} header={header} body={body} map={map} columns={columns} reported={reported} notes={notes} onApply={onApply} />
         : <Reimport page={page} body={body} map={map} columns={columns} reported={reported} notes={notes} onApply={onApply}
             onShowColumns={exact && !showCols ? () => setShowCols(true) : undefined} />}
       <div className="screen-foot" />
@@ -86,8 +87,8 @@ export default function ImportReview({ page, sourceName, rows, notes, mode, onAp
   );
 }
 
-function FirstImport({ page, body, map, columns, reported, notes, onApply }: {
-  page: PageData; body: string[][]; map: ColumnMap[]; columns: ReactNode; reported: string[]; notes: string[];
+function FirstImport({ page, header, body, map, columns, reported, notes, onApply }: {
+  page: PageData; header: string[]; body: string[][]; map: ColumnMap[]; columns: ReactNode; reported: string[]; notes: string[];
   onApply: (next: PageData, summary: string) => void;
 }) {
   // Rebuilt only when the columns change, so ids stay put while values are corrected.
@@ -147,6 +148,7 @@ function FirstImport({ page, body, map, columns, reported, notes, onApply }: {
       {fixing && current && (
         <FixSheet label={labelOf({ ...page, fields: [...page.fields, ...plan.newFields] }, fixing.key)} why={plan.records[fixing.index]?.flags?.[fixing.key] ?? ""}
           value={current.v[fixing.key] ?? ""}
+          source={(body[plan.from[fixing.index] ?? -1] ?? []).map((cell, i) => ({ head: header[i]?.trim() || `Column ${i + 1}`, cell: cell.trim() })).filter((c) => c.cell)}
           onSave={(v) => { setFixes((f) => ({ ...f, [fixing.index]: { ...(f[fixing.index] ?? {}), [fixing.key]: v } })); setFixing(null); }}
           onKeep={() => { setFixes((f) => ({ ...f, [fixing.index]: { ...(f[fixing.index] ?? {}), [fixing.key]: null } })); setFixing(null); }}
           onCancel={() => setFixing(null)} />
@@ -155,13 +157,19 @@ function FirstImport({ page, body, map, columns, reported, notes, onApply }: {
   );
 }
 
-function FixSheet({ label, why, value, onSave, onKeep, onCancel }: { label: string; why: string; value: string; onSave: (v: string) => void; onKeep: () => void; onCancel: () => void }) {
+function FixSheet({ label, why, value, source, onSave, onKeep, onCancel }: { label: string; why: string; value: string; source: { head: string; cell: string }[]; onSave: (v: string) => void; onKeep: () => void; onCancel: () => void }) {
   const [v, setV] = useState(value);
   return (
     <FormSheet title={"Fix " + label} onCancel={onCancel} onSave={() => onSave(v)}>
       <Group label={why}>
         <FieldRow label={label} ariaLabel={label} value={v} onChange={setV} onEnter={() => onSave(v)} />
       </Group>
+      {/* THE FILE'S OWN WORDS BESIDE WHAT WAS READ (Dave's picks, 22 December 2026): the whole row it came from, as it is written there. */}
+      {source.length > 0 && (
+        <Group label="What the File Says">
+          {source.map((c, i) => <SheetRow key={i} tone="graphite" glyph={<FileText className="ic" />} label={<U>{c.head}</U>}><span className="imp-src"><U>{c.cell}</U></span></SheetRow>)}
+        </Group>
+      )}
       <Group>
         <SheetRow label="Keep It as It Is" onClick={onKeep} />
       </Group>

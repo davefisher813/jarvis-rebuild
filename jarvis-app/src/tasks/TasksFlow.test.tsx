@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useEffect, useState } from "react";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
@@ -62,6 +62,9 @@ function localTomorrow(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+// The chosen view, tag and area are kept on the device now (fine:32, "Remember per screen"), so each case starts with none.
+beforeEach(() => { localStorage.clear(); });
+
 describe("TasksFlow snooze (LIFE-F-01)", () => {
   it("Tomorrow lands on the next local day under Asia/Tokyo", async () => {
     const prevTz = process.env.TZ;
@@ -110,6 +113,8 @@ describe("TasksFlow add a note (BROWSER-F-01)", () => {
     render(<NotesProvider userId="note-life-b01"><SeededForNote /></NotesProvider>);
     await waitFor(() => expect(rowNamed("Create Calder Invoice")).toBeInTheDocument());
     fireEvent.click(rowNamed("Create Calder Invoice"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. Detail B: a tap opens the reading sheet, and Edit opens the editor.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     await waitFor(() => expect(screen.getByText("Add a Note")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Add a Note"));
     await waitFor(() => expect(opened.length).toBe(1));
@@ -235,6 +240,8 @@ describe("TasksFlow: the task's Text door hands the sheet a real voice (UP-MIND-
     render(<NotesProvider userId="text-voice-tasks"><SeededTextPerson /></NotesProvider>);
     await waitFor(() => expect(rowNamed("Confirm the Venue")).toBeInTheDocument());
     fireEvent.click(rowNamed("Confirm the Venue"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. Detail B: a tap opens the reading sheet, and Edit opens the editor.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     fireEvent.click(await screen.findByText("Text Nadia Brandt"));
     await waitFor(() => expect(draftProps.length).toBeGreaterThan(0));
     // BEFORE the fix, MessageDraftSheet was never even passed a voice prop
@@ -391,6 +398,8 @@ describe("TasksFlow: a tap opens the sheet that holds the row's actions", () => 
     // No capsule on the list's row.
     expect(document.querySelectorAll(".task-row .pill-act")).toHaveLength(0);
     fireEvent.click(rowNamed("Renew the Passport"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. Detail B: a tap opens the reading sheet, and Edit opens the editor.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     await waitFor(() => expect(screen.getByText("Edit Task")).toBeInTheDocument());
     const lines = [...document.querySelectorAll(".xs-do .conn-name")].map((n) => n.textContent);
     expect(lines).toEqual(["Start", "Move to Tomorrow", "Mark Done"]);

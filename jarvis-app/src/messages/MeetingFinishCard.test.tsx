@@ -286,6 +286,9 @@ describe("MeetingFinishCard: reschedules and cancellations", () => {
     // Removing it is the person's own tap, in the sheet.
     fireEvent.click(screen.getByRole("button", { name: "Review Change" }));
     fireEvent.click(await screen.findByText("Delete Event"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M050, "Confirm": the first tap asks.
+    expect(deletes).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText("Delete Event", { selector: ".sheet-actions-pair button" }));
     await waitFor(() => expect(deletes).toHaveBeenCalledTimes(1));
     await waitFor(async () => expect(await svc.listEvents()).toHaveLength(0));
   });

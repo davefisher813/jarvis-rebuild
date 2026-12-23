@@ -42,7 +42,7 @@ import { inMonth, thisMonth, incomeCents, spentCents, fmtCents, ENTITY_MONEY_TX 
 import type { Goal } from "../life/types";
 import { savingsLine, savingsPct, savedTotal } from "../bigger/savings";
 import { Calendar, FolderKanban, Clock, Check as CheckGlyph } from "../shared/icons";
-import { FormSheet, Group, FieldRow, MenuRow, DeleteRow, ErrorLine } from "../shared/FormSheet";
+import { FormSheet, Group, FieldRow, MenuRow, DeleteRow } from "../shared/FormSheet";
 import { pressable } from "../shared/pressable";
 import MoneyRow, { type RowVerb } from "./MoneyRow";
 import RowActionSheet, { type RowAction } from "../shared/RowActionSheet";
@@ -122,13 +122,12 @@ function AccountSheet({ mode, initial, onSave, onDelete, onCancel }: {
     <FormSheet title={mode === "new" ? "New Account" : "Edit Account"} onCancel={onCancel} onSave={save} saveDisabled={!valid} saveLabel={saving ? "Saving" : "Save"}>
       <Group label="Account">
         <FieldRow tone="blue" glyph={<WalletGlyph />} value={name} onChange={setName} placeholder="e.g. Checking" ariaLabel="Account name"
-          error={touched && !name.trim()} right={false} />
+          why={touched && !name.trim() ? "Add the account's name" : null} right={false} />
         <FieldRow tone="green" glyph={<DollarGlyph />} label={owed ? "Owed" : "Balance"} value={balance} onChange={setBalance} placeholder="0" inputMode="numeric"
-          ariaLabel={owed ? "Amount owed in dollars" : "Balance in dollars"} error={touched && !valid && !!name.trim()} />
+          ariaLabel={owed ? "Amount owed in dollars" : "Balance in dollars"} why={touched && !valid && !!name.trim() ? "Type the amount as a number" : null} />
         <MenuRow tone="indigo" glyph={<FolderKanban className="ic" />} label="Type" value={kind} ariaLabel="Account type"
           options={ACCOUNT_KINDS.map((k) => ({ value: k, label: ACCOUNT_META[k].label }))} onPick={(v) => setKind(v as AccountKind)} />
       </Group>
-      <ErrorLine text={touched && !valid ? "Enter a name and a number." : null} />
       {mode === "edit" && onDelete && (
         <Group className="xs-actions"><DeleteRow label="Delete Account" onClick={onDelete} /></Group>
       )}
@@ -157,13 +156,12 @@ function PaydaySheet({ initial, onSave, onRemove, onCancel }: {
     <FormSheet title="Payday" onCancel={onCancel} onSave={save} saveDisabled={!valid} saveLabel={saving ? "Saving" : "Save"}>
       <Group label="Paycheck">
         <FieldRow tone="green" glyph={<DollarGlyph />} label="Amount" value={amount} onChange={setAmount} placeholder="0" inputMode="numeric"
-          ariaLabel="Paycheck in dollars" error={touched && !valid} />
-        <FieldRow tone="orange" glyph={<Calendar className="ic" />} label="Next Payday" type="date" value={next} onChange={setNext} ariaLabel="Next payday" />
+          ariaLabel="Paycheck in dollars" why={touched && !(Number(amount) > 0) ? "Add an amount above zero" : null} />
+        <FieldRow tone="orange" glyph={<Calendar className="ic" />} label="Next Payday" type="date" value={next} onChange={setNext} ariaLabel="Next payday" why={touched && !next ? "Pick the day it lands" : null} />
         <MenuRow tone="sky" glyph={<RepeatGlyph />} label="How Often" value={freq} ariaLabel="How often"
           options={[{ value: "weekly", label: "Weekly" }, { value: "biweekly", label: "Every 2 Weeks" }, { value: "monthly", label: "Monthly" }]}
           onPick={(v) => setFreq(v as PaydayFreq)} />
       </Group>
-      <ErrorLine text={touched && !valid ? "Enter the amount and the next payday." : null} />
       {onRemove && (
         <Group className="xs-actions"><DeleteRow label="Remove Payday" onClick={onRemove} /></Group>
       )}
@@ -196,11 +194,10 @@ function EnvelopeSheet({ initial, onSave, onRemove, onCancel }: {
     <FormSheet title={initial ? "Edit Set Aside" : "Set Money Aside"} onCancel={onCancel} onSave={save} saveDisabled={!valid} saveLabel={saving ? "Saving" : "Save"}>
       <Group label="Set Aside">
         <FieldRow tone="blue" glyph={<WalletGlyph />} value={name} onChange={setName} placeholder="What For" ariaLabel="What for"
-          error={touched && !name.trim()} right={false} />
+          why={touched && !name.trim() ? "Say what it is for" : null} right={false} />
         <FieldRow tone="green" glyph={<DollarGlyph />} label="Amount" value={amount} onChange={setAmount} placeholder="0" inputMode="numeric"
-          ariaLabel="Amount in dollars" error={touched && !valid && !!name.trim()} />
+          ariaLabel="Amount in dollars" why={touched && !(Number.isFinite(amt) && amt > 0) ? "Add an amount above zero" : null} />
       </Group>
-      <ErrorLine text={touched && !valid ? (!name.trim() ? "Needs a Name" : "Needs an Amount Over Zero") : null} />
       {onRemove && <Group className="xs-actions"><DeleteRow label="Remove Set Aside" onClick={onRemove} /></Group>}
     </FormSheet>
   );

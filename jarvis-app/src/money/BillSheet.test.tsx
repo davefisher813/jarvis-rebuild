@@ -70,7 +70,9 @@ describe("BillSheet: a ledger bill", () => {
       fireEvent.click(screen.getByText("Save"));
     }
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByText("Add a name and an amount.")).toBeInTheDocument();
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. fine:29, "Inline reason + how to fix": the reason sits under its own field.
+    expect(screen.getByText("Add an amount above zero")).toBeInTheDocument();
+    expect(screen.queryByText("Add the bill's name")).toBeNull();
   });
 
   it("refuses a made-up currency code before writing anything, and uppercases a good one", () => {

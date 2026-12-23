@@ -124,6 +124,8 @@ describe("TodayFlow: Undo after deleting an event (TODAY-F-11)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     await screen.findByText("Edit Event");
     fireEvent.click(screen.getByText("Delete Event"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M050, "Confirm": the first tap asks.
+    fireEvent.click(await screen.findByText("Delete Event", { selector: ".sheet-actions-pair button" }));
     await waitFor(() => expect(showToast.mock.calls.some((c) => (c[0] as { message: string }).message === "Event Deleted")).toBe(true));
     expect(await sched!.event(id)).toBeNull();
     const call = showToast.mock.calls.find((c) => (c[0] as { message: string }).message === "Event Deleted")![0] as { onAction: () => Promise<void> };
@@ -650,6 +652,30 @@ describe("TodayFlow: the failed-sweep notice proves itself (issue 102)", () => {
     );
     return { svc, stuck, today };
   }
+
+  // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M066, "Show in daily review > Choose new date".
+  it("opening the day moves nothing: the unfinished task waits in its own sheet until he picks its day", async () => {
+    const today = todayISO();
+    localStorage.clear();
+    const store = new Store(new InMemoryAdapter());
+    const mine = new TasksService(store, "sweep-none");
+    const { addDays } = await import("../schedule/calendar");
+    const id = (await mine.createTask("Call the Plumber", { due: addDays(today, -1) }))!;
+    render(
+      <NotesProvider userId="sweep-none" store={store}>
+        <GoogleSessionProvider requestToken={async () => "tok"} makeApi={() => makeFakeGoogleApi()}>
+          <TodayFlow onGoSchedule={() => {}} onGoTasks={() => {}} />
+        </GoogleSessionProvider>
+      </NotesProvider>,
+    );
+    fireEvent.click(await screen.findByText("1 Unfinished Task", undefined, { timeout: 4000 }));
+    expect((await mine.task(id))!.due).toBe(addDays(today, -1));
+    const sheet = within(screen.getByRole("dialog", { name: "1 Unfinished Task" }));
+    fireEvent.click(sheet.getByText("Tomorrow"));
+    await waitFor(async () => expect((await mine.task(id))!.due).toBe(addDays(today, 1)));
+    fireEvent.click(sheet.getByText("Tomorrow"));
+    await waitFor(async () => expect((await mine.task(id))!.due).toBe(addDays(today, -1)));
+  });
 
   it("a failed receipt whose tasks are gone shows no notice", async () => {
     await mountWithReceipt(() => ["a-task-that-no-longer-exists"]);

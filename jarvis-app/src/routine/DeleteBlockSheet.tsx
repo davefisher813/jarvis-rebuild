@@ -70,11 +70,11 @@ export default function DeleteBlockSheet({ block, pending = false, onDelete, onC
         </div></div>
         <div className="pad-x"><div className="input-hint">You can undo it right after</div></div>
 
-        <div className="pad-x sheet-actions">
+        <div className="pad-x sheet-actions sheet-actions-pair">
+          <button type="button" className="btn btn-secondary btn-block" disabled={pending} onClick={onCancel}>Cancel</button>
           <button type="button" className="btn btn-block btn-secondary destructive" disabled={pending} onClick={onDelete}>
             {pending ? "Deleting" : "Delete Block"}
           </button>
-          <button type="button" className="btn btn-tertiary btn-block" disabled={pending} onClick={onCancel}>Cancel</button>
         </div>
       </div>
     </div>,

@@ -64,7 +64,8 @@ describe("Delete Page asks first", () => {
     const stop = subscribeToast((t) => { if (t) got.push(t); });
     fireEvent.click(screen.getByLabelText("Page options"));
     fireEvent.click(screen.getByText("Delete Page"));
-    fireEvent.click(within(document.querySelector(".sheet-scrim .action-sheet") as HTMLElement).getByText("Delete Page"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    fireEvent.click(within(document.querySelector(".sheet-actions-pair") as HTMLElement).getByText("Delete Page"));
     await waitFor(() => expect(got.at(-1)?.actionLabel).toBe("Undo"), { timeout: 4000 });
     stop();
   });

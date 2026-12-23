@@ -367,7 +367,9 @@ export interface TaskData {
   // blocked always means a person said it was. Optional and additive, and
   // read through startAction.ts's blockerOf so a malformed value is simply
   // not a blocker.
-  blockedBy?: { what: string; since: string };
+  // fine:78 (Dave, 22 December 2026: "Show blocking task and shortcut"): the task it waits on, when what is in the way IS a task. `what`
+  // keeps its words, so every older reader still says something true.
+  blockedBy?: { what: string; since: string; taskId?: string };
 }
 
 export type TemplateKey =

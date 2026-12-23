@@ -11,6 +11,7 @@ import type { ParentLine } from "../../life/parent";
 import { useSwipe } from "../../shared/useSwipe";
 import type { RowAction } from "../../shared/RowActionSheet";
 import { useRowMenu } from "../../shared/useRowMenu";
+import { RowMenuDoor } from "../../shared/RowMenuButton";
 import RowCtxAction from "../../shared/RowCtxAction";
 import { CalendarPlus, Check, Trash2 } from "../../shared/icons";
 import { titleCase } from "../../shared/casing";
@@ -197,6 +198,7 @@ function AnytimeItem({ it, parent, today, onToggle, onSchedule, onDelete, onOpen
           </div>
         </div>
         <RowCtxAction when={droppable && dist?.kind === "late"} label="Drop" ariaLabel={"Give " + title + " a time"} onAct={() => onSchedule?.(it.id)} />
+        <RowMenuDoor menu={rowMenu} what={title} />
       </div>
       {sheet}
     </div>

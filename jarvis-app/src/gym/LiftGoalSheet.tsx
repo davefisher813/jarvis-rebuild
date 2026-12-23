@@ -6,6 +6,8 @@ import type { LiftMeasure, TrainingMeasure, TrainingCadence } from "./goalMeasur
 import { fieldsFor, has } from "./measures";
 import Stepper from "../shared/Stepper";
 import { lineCase } from "../shared/casing";
+import DateChips from "../shared/DateChips";
+import { OptMark } from "../shared/FormSheet";
 
 // A GOAL ON THE BAR, D12-A/C (Training Catalog V2, approved 2026-08-31). Set
 // from the gym, because this is the one sheet that knows how to pick an
@@ -159,9 +161,8 @@ export default function LiftGoalSheet({
           )}
 
           <div className="field">
-            <div className="input-label">Wanted By</div>
-            <input type="date" className="input" value={by} onChange={(e) => setBy(e.target.value)} />
-            <div className="input-hint">Optional.</div>
+            <div className="input-label">Wanted By<OptMark /></div>
+            <DateChips value={by} onChange={setBy} ariaLabel="When you want it" dateLabel="Wanted by" clearable />
           </div>
         </div>
         <div className="pad-x sheet-actions">

@@ -189,6 +189,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
     });
     setSheet({ kind: "closed" });
     if (ok) await reload();
+    return ok; // a write that did not land keeps the draft (M048)
   };
 
   const saveSupersede = async (oldId: string, draft: DecisionDraft) => {
@@ -261,7 +262,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
       return (
         <div className={pushCls} key="gone">
           <ListScreen live={live} loading={loading} loadFailed={loadFailed && loading} onRetryLoad={() => { setLoadFailed(false); void reload(); }} projCat={(id) => projCats[id]} onBack={onBack} onOpen={goRecord} onDelete={(r) => void deleteRecord(r)} onAdd={() => setSheet({ kind: "new" })} />
-          {sheet.kind === "new" && <DecisionCaptureSheet attachOptions={attachOptions} onSave={(d) => void saveNew(d)} onCancel={() => setSheet({ kind: "closed" })} />}
+          {sheet.kind === "new" && <DecisionCaptureSheet attachOptions={attachOptions} onSave={saveNew} onCancel={() => setSheet({ kind: "closed" })} />}
         </div>
       );
     }
@@ -578,7 +579,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
   return (
     <div className={pushCls} key="base">
       <ListScreen live={live} loading={loading} loadFailed={loadFailed && loading} onRetryLoad={() => { setLoadFailed(false); void reload(); }} projCat={(id) => projCats[id]} onBack={onBack} onOpen={goRecord} onDelete={(r) => void deleteRecord(r)} onAdd={() => setSheet({ kind: "new" })} />
-      {sheet.kind === "new" && <DecisionCaptureSheet attachOptions={attachOptions} onSave={(d) => void saveNew(d)} onCancel={() => setSheet({ kind: "closed" })} />}
+      {sheet.kind === "new" && <DecisionCaptureSheet attachOptions={attachOptions} onSave={saveNew} onCancel={() => setSheet({ kind: "closed" })} />}
     </div>
   );
 }

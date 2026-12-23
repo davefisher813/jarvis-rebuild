@@ -472,7 +472,9 @@ describe("Typing a receipt is the shortest way in", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add Receipt" }));
     await screen.findByText("New Receipt");
     fireEvent.click(screen.getByText("Save"));
-    expect(await screen.findByText("A vendor and an amount")).toBeInTheDocument();
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. fine:29, "Inline reason + how to fix": the reason sits under its own field.
+    expect(await screen.findByText("Say who was paid")).toBeInTheDocument();
+    expect(screen.getByText("Type an amount like 12.50")).toBeInTheDocument();
     expect(await h.current!.ledger.listReceipts()).toEqual([]);
   });
 

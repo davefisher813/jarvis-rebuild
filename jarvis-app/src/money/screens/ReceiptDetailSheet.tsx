@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FormSheet, Group, FieldRow, MenuRow, Row, DeleteRow, ErrorLine } from "../../shared/FormSheet";
+import { FormSheet, Group, FieldRow, MenuRow, Row, DeleteRow } from "../../shared/FormSheet";
 import { Calendar, FolderKanban, Link2, Paperclip, Tag } from "../../shared/icons";
 import { DollarGlyph } from "../../shared/glyphs";
 import { showToast } from "../../shared/toast";
@@ -54,15 +54,14 @@ export default function ReceiptDetailSheet({ receipt, linked, categories, attach
     <FormSheet title="Receipt" onCancel={onCancel} onSave={save} saveDisabled={!valid} saveLabel={saving ? "Saving" : "Save"}>
       <Group label="Receipt">
         <FieldRow tone="red" glyph={<Tag className="ic" />} label="Vendor" ariaLabel="Vendor" value={vendor} onChange={setVendor}
-          error={touched && !vendor.trim()} />
+          why={touched && !vendor.trim() ? "Say who was paid" : null} />
         <FieldRow tone="green" glyph={<DollarGlyph />} label="Amount" ariaLabel="Amount" value={amount} onChange={setAmount}
-          inputMode="decimal" error={touched && parseCents(amount) === null} />
+          inputMode="decimal" why={touched && parseCents(amount) === null ? "Type an amount like 12.50" : null} />
         <FieldRow tone="orange" glyph={<Calendar className="ic" />} label="Date" ariaLabel="Date" type="date" value={date}
-          onChange={setDate} error={touched && !date} />
+          onChange={setDate} why={touched && !date ? "Pick the day" : null} />
         <MenuRow tone="purple" glyph={<FolderKanban className="ic" />} label="Category" ariaLabel="Category" value={category}
           word={category || "None"} off={!category} options={options} onPick={setCategory} />
       </Group>
-      <ErrorLine text={touched && !valid ? "A vendor and an amount" : null} />
       {attachmentName && (
         <Group label="Attachment">
           {/* No "Tap to Open" under it (2026-10-05, visual catalog gate, R1):

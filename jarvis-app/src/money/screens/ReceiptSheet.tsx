@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { draftStore } from "../../shared/draftStore";
-import { FormSheet, Group, FieldRow, MenuRow, Row, ErrorLine } from "../../shared/FormSheet";
+import { FormSheet, Group, FieldRow, MenuRow, Row } from "../../shared/FormSheet";
 import { Calendar, Camera, FolderKanban, Paperclip, Sparkles, Tag } from "../../shared/icons";
 import { DollarGlyph } from "../../shared/glyphs";
 import { parseCents } from "../ledger/cents";
@@ -109,12 +109,12 @@ export default function ReceiptSheet({ title = "New Receipt", initial, attachmen
         {/* A NEW RECEIPT OPENS ON ITS VENDOR, KEYBOARD UP; RETURN ON THE AMOUNT SAVES (the Logging Standard, rules 1 and 4,
             2026-10-17). One that arrives with a vendor (an edit, a read) opens quiet. */}
         <FieldRow tone="red" glyph={<Tag className="ic" />} label="Vendor" ariaLabel="Vendor" value={vendor} onChange={setVendor}
-          placeholder="Who You Paid" error={touched && !vendor.trim()} autoFocus={!initial.vendor} enterKeyHint="next"
+          placeholder="Who You Paid" why={touched && !vendor.trim() ? "Say who was paid" : null} autoFocus={!initial.vendor} enterKeyHint="next"
           onEnter={() => document.querySelector<HTMLInputElement>('.form-sheet input[aria-label="Amount"]')?.focus()} />
         <FieldRow tone="green" glyph={<DollarGlyph />} label="Amount" ariaLabel="Amount" value={amount} onChange={setAmount}
-          placeholder="0.00" inputMode="decimal" error={touched && parseCents(amount) === null} enterKeyHint="go" onEnter={save} />
+          placeholder="0.00" inputMode="decimal" why={touched && parseCents(amount) === null ? "Type an amount like 12.50" : null} enterKeyHint="go" onEnter={save} />
         <FieldRow tone="orange" glyph={<Calendar className="ic" />} label="Date" ariaLabel="Date" type="date" value={date}
-          onChange={setDate} error={touched && !date} />
+          onChange={setDate} why={touched && !date ? "Pick the day" : null} />
         <MenuRow tone="purple" glyph={<FolderKanban className="ic" />} label="Category" ariaLabel="Category" value={category}
           word={category || "None"} off={!category}
           options={[{ value: "", label: "None" }, ...categories.map((c) => ({ value: c, label: c }))]}
@@ -124,7 +124,6 @@ export default function ReceiptSheet({ title = "New Receipt", initial, attachmen
             onChange={(v) => setCurrency(v.toUpperCase().slice(0, 3))} />
         )}
       </Group>
-      <ErrorLine text={touched && !valid ? "A vendor and an amount" : null} />
       {canAttach && (
         <>
           <Group label="Photo or File">

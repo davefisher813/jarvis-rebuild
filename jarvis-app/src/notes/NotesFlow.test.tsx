@@ -447,7 +447,8 @@ describe("NotesFlow: delete asks first", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
     expect((await svc.note(id))!.deletedAt).toBeFalsy();
     fireEvent.click(footDelete());
-    fireEvent.click(within(document.querySelector(".sheet-scrim .action-sheet") as HTMLElement).getByText("Delete Note"));
+    // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins. M029, "Actions side by side": one act and Cancel share a line.
+    fireEvent.click(within(document.querySelector(".sheet-actions-pair") as HTMLElement).getByText("Delete Note"));
     await waitFor(async () => expect((await svc.note(id))!.deletedAt).toBeTruthy(), { timeout: 4000 });
     resetToasts();
   });

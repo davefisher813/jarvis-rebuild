@@ -1,3 +1,4 @@
+import { wallIn } from "../../schedule/eventZone";
 import { decodeWords, decodeEntities, encodeWord } from "./decode";
 // Pure mappers from Google API shapes to JARVIS shapes. Deterministic: we read
 // the wall-clock straight out of the ISO string rather than converting through
@@ -7,7 +8,7 @@ export interface GCalEvent {
   id: string;
   summary?: string;
   location?: string;
-  start?: { dateTime?: string; date?: string };
+  start?: { dateTime?: string; date?: string; timeZone?: string };
   end?: { dateTime?: string; date?: string };
   // "cancelled" for an event or occurrence that has been called off. Only
   // present when the feed is asked for deleted items (PLUMB-F-07): it is
@@ -37,6 +38,8 @@ export interface MappedEvent {
   url?: string;
   notes?: string;
   attendees?: MappedAttendee[];
+  // fine:37: the zone it was made in, only when its clock differs from the calendar's.
+  zone?: string;
 }
 
 // The link you actually tap. hangoutLink first because Google fills it for
@@ -88,6 +91,8 @@ export function mapGoogleEvent(g: GCalEvent): MappedEvent | null {
   const m: MappedEvent = { title: g.summary?.trim() || "(no title)", date: sd.date, start: sd.time, gcalId: g.id };
   const endStr = g.end?.dateTime;
   if (endStr) m.end = parseWall(endStr).time;
+  const zone = g.start?.dateTime ? g.start.timeZone : undefined;
+  if (zone) { const wall = wallIn(new Date(startStr), zone); if (wall && wall !== startStr.slice(0, 16)) m.zone = zone; }
   if (g.location?.trim()) m.location = g.location.trim();
   const url = joinLink(g);
   if (url) m.url = url;

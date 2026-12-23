@@ -16,7 +16,8 @@ import { catColor } from "../../shared/categories";
 import SheetBar from "../../shared/SheetBar";
 import { rowDoor, own } from "../../shared/rowDoor";
 import HeadMenu from "../../shared/HeadMenu";
-import { fieldDoor, Strip } from "../../shared/FormSheet";
+import { fieldDoor, OptMark, Strip } from "../../shared/FormSheet";
+import { DateChipsRow } from "../../shared/DateChips";
 import { onPressKey, pressable } from "../../shared/pressable";
 import RowCtxAction from "../../shared/RowCtxAction";
 import { addDays, fmtTime } from "../../schedule/calendar";
@@ -92,13 +93,6 @@ const todayISO = () => isoOf(new Date());
 // tap (which may be a stray thumb) keeps it.
 const TASK_DRAFT = draftStore("jarvis.task.draft.v1");
 const clock = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap}`; };
-// LIFE-F-12 (2026-09-05): the presets used to add n x 86,400,000ms to local
-// midnight. On the clocks-back Sunday the local day is 25 hours long, so
-// Tomorrow and Next Week both resolved to today and This Weekend to Friday.
-// addDays (calendar.ts) steps with setDate, which counts calendar days.
-// The coming Saturday (today, when today is one) and the coming Monday.
-const weekendISO = (today: string) => { const d = new Date(today + "T00:00:00"); return addDays(today, (6 - d.getDay() + 7) % 7); };
-const nextWeekISO = (today: string) => { const d = new Date(today + "T00:00:00"); return addDays(today, ((8 - d.getDay()) % 7) || 7); };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dateWord = (iso: string) => { const d = new Date(iso + "T00:00:00"); return `${MONTHS[d.getMonth()]} ${d.getDate()}`; };
 
@@ -243,8 +237,6 @@ export default function TaskSheet({
 }) {
   const today = todayISO();
   const tomorrow = addDays(today, 1);
-  const weekend = weekendISO(today);
-  const nextWeek = nextWeekISO(today);
   // B12's fix (MoneyFlow's Account/Payday sheets), generalized: Save creates
   // a task, so two taps created two. The first valid tap latches; every tap
   // after that, while this sheet is still mounted, is a no-op.
@@ -431,7 +423,6 @@ export default function TaskSheet({
   // current list, not the specific tap that finished it, so reopening an
   // already-fully-checked task still offers it.
   const allStepsDone = steps.length > 0 && stepsDone === steps.length;
-  const dateRef = useRef<HTMLInputElement>(null);
   // A1: the if-then. Off until he opens it, because a required field on the
   // task sheet would break the three-second capture rule this app lives by.
   const [cueKind, setCueKind] = useState<CueKind>(initial?.plan?.cue.kind ?? "after");
@@ -445,40 +436,6 @@ export default function TaskSheet({
   const clash = planTouched && cueIsDetectable(draftPlan.cue)
     ? findClash(otherPlans, draftPlan.cue, selfId)
     : null;
-
-  // PICK A DATE DID NOTHING ON THURSDAYS AND SATURDAYS (found 2026-09-03 in
-  // the drift sweep; the failing test was blamed on flakiness twice before
-  // anyone read it). The mode was derived from the DATE alone, and picking
-  // "Pick a Date" seeded today+2 as a starting value. Two days a week that
-  // seed lands exactly on another option: from a Thursday, today+2 IS the
-  // weekend, and from a Saturday it IS next Monday. The derivation then
-  // reported "weekend"/"nextweek", the date row it gates never rendered,
-  // and the menu silently snapped to a preset the user had not chosen.
-  //
-  // A choice is not recoverable from its result. Picking the date wheel is
-  // an intent, so it is held as one, and the derivation is only the
-  // fallback for a due date arriving from outside (edit mode, a task whose
-  // date matches no preset). Any preset clears it, so the two never fight.
-  const [picking, setPicking] = useState(false);
-  const derivedMode = effDue === "" ? "none" : effDue === today ? "today" : effDue === tomorrow ? "tomorrow"
-    : effDue === weekend ? "weekend" : effDue === nextWeek ? "nextweek" : "pick";
-  const dueMode = picking && effDue !== "" ? "pick" : derivedMode;
-  const dueWord = dueMode === "pick" ? dateWord(effDue) : undefined;
-  const pickDue = (v: string) => {
-    if (v !== "pick") setPicking(false);
-    if (v === "none") setDue("");
-    else if (v === "today") setDue(today);
-    else if (v === "tomorrow") setDue(tomorrow);
-    else if (v === "weekend") setDue(weekend);
-    else if (v === "nextweek") setDue(nextWeek);
-    else {
-      // Pick a Date: the phone's own wheel, on the date row that appears
-      // under Due; the wheel opens itself where the browser allows.
-      setPicking(true);
-      if (dueMode !== "pick") setDue(addDays(today, 2));
-      setTimeout(() => { const el = dateRef.current; if (el) { try { (el as HTMLInputElement & { showPicker?: () => void }).showPicker?.(); } catch { /* the row itself is the fallback */ } } }, 0);
-    }
-  };
 
   const primaryName = categories.find((c) => c.id === effCategory)?.name ?? "";
   const areaWord = effCats.length === 0 ? "None" : effCats.length === 1 ? primaryName : `${primaryName} +${effCats.length - 1}`;
@@ -644,6 +601,7 @@ export default function TaskSheet({
                 /* ENTER SAVES (rule 4): a new task is written and the sheet stays for the next; an edit is written and closes. */
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (mode === "new") save(false, true); else save(); } }}
               />
+              {err && <div className="input-error xs-why" role="alert">Add a task name.</div>}
             </div>
             {/* WHAT THE WORDS SAID (rule 3), as the reminder sheet draws its own read: one strip of lit chips under the name,
                 each a fact read from the line, any tap turning the read off so the words stay as typed. */}
@@ -675,7 +633,6 @@ export default function TaskSheet({
               </div>
             </div>
           </div></div>
-          {err && <div className="input-error xs-error">Add a task name.</div>}
 
           {/* STEPS (2026-09-04, "isn't there supposed to be an option to
               assign steps to a task?"). A checklist line inside this task:
@@ -690,7 +647,7 @@ export default function TaskSheet({
               The rollup is display-only and never auto-completes the task
               -- that decision stays his, offered by Close Task below once
               every line is checked. */}
-          <div className="grp xs-grp"><div className="eyebrow">Notes</div></div>
+          <div className="grp xs-grp"><div className="eyebrow">Notes<OptMark /></div></div>
           <div className="pad-x"><div className="card xs-group task-notes">
             <MarkdownField value={notes} docKey={"task:" + (mode === "edit" ? (initial?.text ?? "") : "new")} level="compact" placeholder="Anything Worth Keeping" ariaLabel="Task notes" onChange={setNotes} />
           </div></div>
@@ -700,7 +657,7 @@ export default function TaskSheet({
               the label and its capsule: an action never sits alone in a box
               (the grey rectangle round Add a Reminder, 2026-10-05). */}
           <div className="grp xs-grp">
-            <div className="eyebrow">Checklist</div>
+            <div className="eyebrow">Checklist<OptMark /></div>
             <div className="xs-grp-acts">
               {steps.length > 0 && <div className="conn-meta">{stepsDone} of {steps.length}</div>}
               <button type="button" className="see-all pill-action" onClick={addStep}>Add Item</button>
@@ -752,27 +709,13 @@ export default function TaskSheet({
           </div></div>
           )}
 
-          <div className="grp xs-grp"><div className="eyebrow">When</div></div>
+          <div className="grp xs-grp"><div className="eyebrow">When<OptMark /></div></div>
           <div className="pad-x"><div className="card xs-group">
-            {/* DUE WEARS THE KEY (Dave 2026-10-05, Alfred's list: "Due / Today renders
-                white/gray, must be amber"). Today is amber, a day behind us is red, and
-                anything later stays the plain value. The tone is on the row; the menu's
-                own value takes it (components.css .xs-due-*). */}
-            <div className={"row xs-row" + (effDue && effDue < today ? " xs-due-red" : effDue === today ? " xs-due-warn" : "")} {...fieldDoor}>
-              <Tile tone="orange"><Clock className="ic" /></Tile>
-              <div className="conn-name">Due</div>
-              <HeadMenu variant="value" ariaLabel="Due" value={dueMode} label={dueWord} off={dueMode === "none"}
-                options={[
-                  { value: "none", label: "None" }, { value: "today", label: "Today" }, { value: "tomorrow", label: "Tomorrow" },
-                  { value: "weekend", label: "This Weekend" }, { value: "nextweek", label: "Next Week" }, { value: "pick", label: "Pick a Date" },
-                ]}
-                onPick={pickDue} />
-            </div>
-            {dueMode === "pick" && (
-              <div className="row xs-row xs-date" {...fieldDoor}>
-                <input ref={dateRef} type="date" className="xs-input" aria-label="Due date" value={due} onChange={(e) => setDue(e.target.value)} />
-              </div>
-            )}
+            {/* DATE CHIPS (M034, Dave, 22 December 2026): the likely days in plain sight, then the phone's own calendar. DUE WEARS THE KEY
+                still (Dave 2026-10-05): today is said in amber beside the name, a day behind us in red. */}
+            <DateChipsRow tone="orange" glyph={<Clock className="ic" />} label="Due" value={effDue} onChange={setDue} ariaLabel="Due" dateLabel="Due date" clearable
+              className={effDue && effDue < today ? "xs-due-red" : effDue === today ? "xs-due-warn" : ""}
+              note={effDue && effDue < today ? <span className="fact red">Late</span> : effDue === today ? <span className="fact warn">Due Today</span> : null} />
             <div className="row xs-row" {...fieldDoor}>
               <Tile tone="green"><RepeatGlyph /></Tile>
               <div className="conn-name">Repeat</div>
@@ -815,7 +758,7 @@ export default function TaskSheet({
               belongs to. */}
           {slidingNote && <div className="pad-x"><div className="facts">{slidingNote}</div></div>}
 
-          <div className="grp xs-grp"><div className="eyebrow">Where</div></div>
+          <div className="grp xs-grp"><div className="eyebrow">Where<OptMark /></div></div>
           <div className="pad-x"><div className="card xs-group">
             <div className="row xs-row" {...fieldDoor}>
               <Tile tone="blue"><Tag className="ic" /></Tile>

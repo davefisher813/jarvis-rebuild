@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+// Detail B (Dave, 22 December 2026): "Open the full record in one sheet at 76% of the viewport. Related records replace its content with
+// a one-tap return. Close always returns to the original row."
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useState } from "react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { readFileSync } from "node:fs";
+import RecordSheet, { type RecordRef, type RecordView } from "./RecordSheet";
+import { RecordDoor, taskView, eventView } from "./recordViews";
+import { askEditor, takeEditor } from "./openAs";
+import { NotesProvider } from "../data/NotesProvider";
+import { Store, InMemoryAdapter } from "@core";
+import { TasksService } from "../tasks/TasksService";
+import { ScheduleService } from "../schedule/ScheduleService";
+import { todayISO } from "../tasks/grouping";
+import { addDays } from "../schedule/calendar";
+
+beforeEach(() => { localStorage.clear(); });
+
+describe("the reading sheet", () => {
+  it("opens tall, walks to a related record and back in one tap, and Done gives the focus back to the row", () => {
+    const order: string[] = [];
+    const views: Record<string, RecordView> = {
+      a: { kind: "task", id: "a", title: "Book the Field", facts: [], edit: () => order.push("edit"), primary: { label: "Start", icon: "play", onRun: () => order.push("start") },
+        related: [{ ref: { kind: "event", id: "b" }, title: "Tryouts", why: "The Event It Is For" }] },
+      b: { kind: "event", id: "b", title: "Tryouts", facts: [], edit: () => {} },
+    };
+    function Page() {
+      const [open, setOpen] = useState<RecordRef | null>(null);
+      return <><button onClick={() => setOpen({ kind: "task", id: "a" })}>row</button>
+        {open && <RecordSheet open={open} resolve={(r) => views[r.id] ?? null} onClose={() => { order.push("close"); setOpen(null); }} />}</>;
+    }
+    render(<Page />);
+    const row = screen.getByText("row"); row.focus(); fireEvent.click(row);
+    expect(document.querySelector(".hg-sheet-tall")).not.toBeNull();
+    // The primary is the filled one, at the right of the pair, with Edit beside it.
+    expect([...document.querySelectorAll(".sheet-actions-pair button")].map((b) => b.textContent)).toEqual(["Edit", "Start"]);
+    fireEvent.click(screen.getByLabelText("Open Tryouts"));
+    expect(screen.getByRole("dialog")).toHaveAttribute("aria-label", "Tryouts");
+    fireEvent.click(screen.getByText("Book the Field", { selector: ".hg-sheet-back" }));
+    expect(screen.getByRole("dialog")).toHaveAttribute("aria-label", "Book the Field");
+    fireEvent.click(screen.getByText("Done"));
+    expect(document.activeElement).toBe(row);
+    // An action closes the sheet before it runs, so its Undo is not painted under it.
+    order.length = 0;
+    fireEvent.click(row); fireEvent.click(screen.getByText("Start"));
+    expect(order).toEqual(["close", "start"]);
+  });
+  it("is 76% of the screen", () => {
+    expect(readFileSync("src/styles/components.css", "utf8")).toMatch(/\.hg-sheet-tall[^{]*\{[^}]*76/);
+  });
+  it("a record that went away says so", () => {
+    render(<RecordSheet open={{ kind: "task", id: "x" }} resolve={() => null} onClose={() => {}} />);
+    expect(screen.getByText("It Was Moved or Deleted")).toBeInTheDocument();
+  });
+});
+
+describe("what a record says", () => {
+  const base = { today: todayISO(), events: [], people: [] };
+  it("a late task is late; a task it waits on is a record of its own (fine:78)", () => {
+    const first = { id: "f", data: { text: "get the permit", done: false } } as never;
+    const t = { id: "t", data: { text: "pour the slab", done: false, due: addDays(todayISO(), -2), blockedBy: { at: 1,  what: "get the permit", taskId: "f" } } } as never;
+    const v = taskView(t, { ...base, tasks: [first, t] }, { edit: () => {}, toggle: () => {} });
+    expect(v.facts.find((f) => f.label === "Late")?.tone).toBe("late");
+    expect(v.primary?.label).toBe("Mark Done");
+    expect(v.related?.map((r) => [r.title, r.why])).toEqual([["Get the Permit", "Waiting on This First"]]);
+  });
+  it("an event made in another zone says that clock too (fine:37), and its own reminder (fine:53)", () => {
+    const mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zone = mine === "Asia/Tokyo" ? "America/New_York" : "Asia/Tokyo";
+    const e = { id: "e", data: { title: "Call", date: todayISO(), start: "10:00", zone, remindMin: 10 } } as never;
+    const v = eventView(e, { ...base, tasks: [] }, { edit: () => {} });
+    expect(v.facts.map((f) => f.label)).toContain(zone === "Asia/Tokyo" ? "In Tokyo" : "In New York");
+    expect(v.facts.find((f) => f.label === "Reminder")?.value).toBe("10 Min Before");
+    const home = eventView({ id: "e", data: { title: "Call", date: todayISO(), start: "10:00", zone: mine } } as never, { ...base, tasks: [] }, { edit: () => {} });
+    expect(home.facts.some((f) => f.label.startsWith("In "))).toBe(false);
+  });
+});
+
+describe("the sheet the conversation opens", () => {
+  it("reads the record, marks it done, and hands Edit back so the link opens the editor once", async () => {
+    const store = new Store(new InMemoryAdapter());
+    const svc = new TasksService(store, "door");
+    const id = (await svc.createTask("call the bank", { due: todayISO() }))!;
+    await new ScheduleService(store, "door").createEvent("Golf", { date: todayISO(), start: "10:00" });
+    const onEdit = vi.fn(), onClose = vi.fn();
+    render(<NotesProvider userId="door" store={store}><RecordDoor open={{ kind: "task", id }} onEdit={onEdit} onClose={onClose} /></NotesProvider>);
+    fireEvent.click(await screen.findByText("Edit"));
+    expect(onEdit).toHaveBeenCalledWith({ kind: "task", id });
+    expect(takeEditor("task", id)).toBe(true);
+    expect(takeEditor("task", id)).toBe(false);
+    await act(async () => { fireEvent.click(screen.getByText("Mark Done")); });
+    await waitFor(async () => expect((await svc.task(id))!.done).toBe(true));
+  });
+  it("word left for one record is not taken by another", () => {
+    askEditor("event", "1");
+    expect(takeEditor("event", "2")).toBe(false);
+    expect(takeEditor("event", "1")).toBe(true);
+  });
+});

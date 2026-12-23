@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { nudgeViewport } from "./viewport";
 import SheetBar from "./SheetBar";
 import HeadMenu, { type MenuOption } from "./HeadMenu";
@@ -124,11 +124,15 @@ export function tapField(e: MouseEvent<HTMLElement>) {
     11px chevron). */
 export const fieldDoor = { onClick: tapField, "data-forwards": FIELD_SEL } as const;
 
+/** OPTIONAL, SAID (fine:30 "Mark optional fields", Dave, 22 December 2026). The one word beside a label; a field without it is one the
+    sheet needs. A group that asks for nothing at all says it once, on its own label. */
+export function OptMark() { return <>{" "}<span className="opt-mark">Optional</span></>; }
+
 /** A caps label and the card under it. */
-export function Group({ label, children, className = "" }: { label?: string; children: ReactNode; className?: string }) {
+export function Group({ label, children, className = "", optional = false }: { label?: string; children: ReactNode; className?: string; /** Nothing in the group is needed. */ optional?: boolean }) {
   return (
     <>
-      {label && <div className="grp xs-grp"><div className="eyebrow">{label}</div></div>}
+      {label && <div className="grp xs-grp"><div className="eyebrow">{label}{optional && <OptMark />}</div></div>}
       <div className={"pad-x " + className}><div className="card xs-group">{children}</div></div>
     </>
   );
@@ -195,9 +199,13 @@ export function Row({ tone, glyph, lead, label, meta, children, onClick, forward
 
 /** The row that IS an input: a typed value, at the right when it has a
     label beside it, filling the row when it is the row's only thing. */
-export function FieldRow({ tone, glyph, label, value, onChange, placeholder, type = "text", inputMode, ariaLabel, error = false, right = true, onEnter, autoComplete, enterKeyHint, autoFocus = false }: {
+export function FieldRow({ tone, glyph, label, value, onChange, placeholder, type = "text", inputMode, ariaLabel, error = false, why, optional = false, right = true, onEnter, autoComplete, enterKeyHint, autoFocus = false }: {
   tone?: string; glyph?: ReactNode; label?: string; value: string; onChange: (v: string) => void; placeholder?: string;
   type?: "text" | "date" | "time" | "url" | "email" | "tel" | "password"; inputMode?: "text" | "numeric" | "decimal"; ariaLabel: string; error?: boolean; right?: boolean;
+  /** THE REASON SITS WITH ITS FIELD (fine:29 "Inline reason + how to fix"): what is wrong and what to type, under the value. */
+  why?: string | null;
+  /** This field may be left empty, and its label says so (fine:30). */
+  optional?: boolean;
   /** What the browser may fill: "current-password" and "new-password" tell a password manager which is which. */
   autoComplete?: string;
   /** Enter in the field saves, for the sheets that are one name long, or moves on to the next field. */
@@ -209,19 +217,21 @@ export function FieldRow({ tone, glyph, label, value, onChange, placeholder, typ
       lands here and not on Cancel. A prefilled value arrives selected, so typing replaces it. */
   autoFocus?: boolean;
 }) {
+  const whyId = useId();
   return (
     <div className="row xs-row" {...fieldDoor}>
       {tone && glyph && <Tile tone={tone}>{glyph}</Tile>}
-      {label && <div className="conn-name">{label}</div>}
+      {label && <div className="conn-name">{label}{optional && <OptMark />}</div>}
       <input
-        className={"xs-input" + (label && right ? " xs-field" : "") + (error ? " input-error" : "")}
+        className={"xs-input" + (label && right ? " xs-field" : "") + (error || why ? " input-error" : "")}
         type={type}
         inputMode={inputMode}
         autoComplete={autoComplete}
         enterKeyHint={enterKeyHint}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        aria-invalid={error || undefined}
+        aria-invalid={error || !!why || undefined}
+        aria-describedby={why ? whyId : undefined}
         value={value}
         autoFocus={autoFocus}
         data-autofocus={autoFocus || undefined}
@@ -234,6 +244,7 @@ export function FieldRow({ tone, glyph, label, value, onChange, placeholder, typ
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onEnter ? (e) => { if (e.key === "Enter") onEnter(); } : undefined}
       />
+      {why && <div className="input-error xs-why" id={whyId} role="alert">{why}</div>}
     </div>
   );
 }
@@ -265,12 +276,12 @@ export function Note({ children }: { children: ReactNode }) {
 }
 
 /** A row whose value opens the dropdown. */
-export function MenuRow({ tone, glyph, label, meta, value, options, onPick, ariaLabel, off = false, word }: {
+export function MenuRow({ tone, glyph, label, meta, value, options, onPick, ariaLabel, off = false, word, optional = false }: {
   tone: string; glyph: ReactNode; label: string; meta?: ReactNode; value: string; options: MenuOption[];
-  onPick: (v: string) => void; ariaLabel: string; off?: boolean; word?: string;
+  onPick: (v: string) => void; ariaLabel: string; off?: boolean; word?: string; optional?: boolean;
 }) {
   return (
-    <Row tone={tone} glyph={glyph} label={label} meta={meta} forwardTo=".dd">
+    <Row tone={tone} glyph={glyph} label={optional ? <>{label}<OptMark /></> : label} meta={meta} forwardTo=".dd">
       <HeadMenu variant="value" ariaLabel={ariaLabel} value={value} label={word} off={off} options={options} onPick={onPick} />
     </Row>
   );
