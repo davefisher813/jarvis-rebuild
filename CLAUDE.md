@@ -20,6 +20,14 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
 - New numbers from the picks: tap 48 (`--tap-min`), section gap 20, sheets 90% and 160 ms, icons 22, page titles 30 bold, buttons 16 radius, a second button is
   words only. A kind's icon wears its family (`cat-fg-fam-*`: time, training, people, work, money, shared).
 - Where a LATER signed word and an older pick disagree, the later one stands: The Briefing has no tone under it (D5 B over depth A), F1 to F6 over menu A.
+- A task, event or person is read in one sheet first (detail B: `core/RecordSheet.tsx`, `core/recordViews.tsx`; `RecordDoor` for a page that holds no services);
+  Edit goes on to its page (`core/openAs.ts`). It carries "Ask HAiGEN About This".
+- A failure toast passes `error: true` and stays until he closes it (toast B). One action and Cancel share a line (`RowActionSheet`, `.sheet-actions-pair`).
+- An edit made offline that is older than the server's is kept and compared, never written over it (`data/keptVersions.ts`, `CachedAdapter.applyIfOlder`).
+  A delete keeps a copy for 30 days (`data/trash.ts`). Private areas stay out of search, suggestions and AI (`categories/privateAreas.ts`).
+- Training steps up after two good workouts unless the lift says one, asks before a lighter workout, and draws a best in gold. His own words in the
+  overload order (prefill, never argues twice) stand.
+- Opening the day no longer moves unfinished tasks: a card asks for the day (M066). Deleting chat lists the memories that came from it (M4).
 - Pick by pick, what is in and what cannot be finished from the app: `docs/catalog/PICK-LEDGER.md`. F7 and D6 to D12 are still not his; do not settle them.
 
 ## The remodel (Dave, 2026-12-18; Alfred's audit, 2026-12-19)

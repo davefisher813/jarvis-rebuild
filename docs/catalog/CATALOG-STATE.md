@@ -1,5 +1,7 @@
 # The catalog system, as built (22 December 2026)
 
+**23 December 2026:** all of his picks are in the build (`PICK-LEDGER.md`). Goals and Projects are plain lists, their coloured cards gone (D5 B). A line of his things is drawn on about 68 files.
+
 Dave signed three design picks in the app. This is how the app is held to them. Numbers come from `node tools/catalog-gate.mjs --report` (in `jarvis-app`), counted from the code on this date.
 
 ## 1. The orders
