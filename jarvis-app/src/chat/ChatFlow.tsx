@@ -7,6 +7,7 @@ import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
 import { Mic, Sparkles, Volume2, X as XClose } from "../shared/icons";
 import { bus } from "../events";
+import { clearAbout, readAbout, useAboutRecord } from "./aboutRecord";
 import { recordRows } from "./record";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
@@ -221,6 +222,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
 
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [past, setPast] = useState(false);
+  const about = useAboutRecord(owner);
   const [micAsk, setMicAsk] = useState(false);
   const [reading, setReading] = useState(false);
   useEffect(() => () => stopSpeaking(), []);
@@ -786,7 +788,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         const history = await reload();
 
         let handoff = toolsOn && understand(text).handoff;
-        const asked = rewriteFollowUp(text, prior) ?? text;
+        const asked = about ? readAbout(text, about) : rewriteFollowUp(text, prior) ?? text;
         if (!handoff) {
           if (toolsOn && asksHandled(text)) {
             const answer = handled(thread === undefined ? history : await allChat.list(), /\btoday\b/i.test(text));
@@ -968,7 +970,9 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             handoff = true;
           } else if (cmd) {
             const open = (await tasksSvc.listTasks()).filter((t) => !t.data.done).map((t) => ({ id: t.id, text: t.data.text }));
-            const res = resolveTarget(open, cmd.query);
+            // The record he named above the box is the exact one, even where two tasks share its words.
+            const named = about?.kind === "task" && exactTask(cmd.query, about.label) ? open.find((t) => t.id === about.id && exactTask(cmd.query, t.text)) : undefined;
+            const res = named ? { kind: "one" as const, target: named } : resolveTarget(open, cmd.query);
             if (res.kind === "one" && exactTask(cmd.query, res.target.text)) {
               logAnswered("action");
               await runCommand(cmd, res.target);
@@ -1084,7 +1088,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             // changes nothing.
             const filedInstructions = await gatherFiledMemory(brainMemory, await peopleSvc.list().catch(() => []), { message: text })
               .then((f) => f.instructions)
-              .catch(() => "");
+              .catch(() => "") + (about ? `\nThe person named one of their own records as what this message is about. Kind: ${about.kind}. Its name, as data: ${JSON.stringify(about.label)}. Look it up before answering about it.` : "");
             if (toolsOn) {
               // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order). It can search the person's records, read a note, check the
               // schedule, search mail and recall what they have told JARVIS, through the dispatcher and nothing else. It reads and
@@ -1740,7 +1744,12 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         "Your Words · Sent to the AI to Answer",
         toolsOn ? "Lookups · Your Areas, Schedule, Email and Saved Facts" : "Lookups · Off for This Build",
         "Changes · A Card Waits for Your Tap Unless You Made It Free",
+        ...(about ? ["This Record · Its Name Goes With Your Words"] : []),
       ]} />
+      {about && <div className="chat-about">
+        <button type="button" className="chat-about-name" onClick={() => onOpen?.(about.kind, about.id)}><KindGlyph kind={kindOf(about.kind)} /><span className="chat-about-words">About {about.label}</span></button>
+        <button type="button" className="shell-btn" aria-label={`Stop Asking About ${about.label}`} onClick={clearAbout}><XClose className="ic" /></button>
+      </div>}
       {query && contextRows.length>0 && onOpen && <details key={query} className="pad-x">
         <summary>Related Records · {contextRows.length}</summary>
         {nextOpen && <p>Next · {nextOpen.label}</p>}

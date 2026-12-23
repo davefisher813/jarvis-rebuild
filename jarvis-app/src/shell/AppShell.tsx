@@ -24,6 +24,7 @@ import type { MoreRoute } from "../more/routes";
 import { NavOriginProvider, originPlace, type NavOrigin } from "./navOrigin";
 import ReturnPill from "./ReturnPill";
 import TopBar from "./TopBar";
+import { useAboutAsks } from "../chat/aboutRecord";
 import Sidebar, { type SideDoors } from "./Sidebar";
 import { useWaiting } from "./useWaiting";
 import { useChat, useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings } from "../data/NotesProvider";
@@ -648,6 +649,10 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // one.
   // H-11 / R8 (Health Push B, 2026-09-12): a live gym session hides the tab
   // bar and the dock the way the note editor does; see gym/sessionChrome.ts.
+  // "Ask HAiGEN About This" on any record: the conversation comes up with that record named above the box (T1).
+  const asks = useAboutAsks();
+  const asksSeen = useRef(asks);
+  useEffect(() => { if (asksSeen.current !== asks) { asksSeen.current = asks; jump(() => { setThread(null); setActive("chat"); }); } });
   const sessionOpen = useSessionOpen();
   // A NEW SCREEN STARTS AT ITS TOP (2026-09-21, measured on a real render).
   //
