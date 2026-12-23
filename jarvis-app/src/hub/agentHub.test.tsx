@@ -105,6 +105,17 @@ function rig(withHub = true) {
 let n = 0;
 const mount = (client: RpcClient) => { n += 1; render(<NotesProvider userId={`hub-${n}-${Date.now()}`}><HubFlow onBack={() => {}} client={client} /></NotesProvider>); };
 
+// Hub A (Dave, 22 December 2026: "Where a pick and the current app disagree, the pick wins."): outcomes, Waiting For, Room, permissions.
+describe("the Hub's order", () => {
+  it("draws the Room above the AI switch and the assistants", async () => {
+    const { client } = rig();
+    mount(client);
+    const room = await screen.findByText(ROOM_WORDS.row);
+    const ai = screen.getByRole("switch", { name: "AI on or off" });
+    expect(room.compareDocumentPosition(ai) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe("the Room", () => {
   it("its row says who spoke last; it opens to the thread, his on the right, an assistant's with its name", async () => {
     const { client } = rig();

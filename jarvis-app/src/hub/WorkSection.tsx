@@ -61,8 +61,11 @@ function rulingFacts(r: Ruling) {
   return [...whenFacts(r.ruled_at).slice(0, 1), { text: r.source_kind === "direct" ? WORK_WORDS.yourWords : r.relayed_by ? WORK_WORDS.relayed(r.relayed_by) : titleCase(r.source_kind) }];
 }
 
-export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpenWork }: {
-  work: ContinuityOverview | null; onOpenQuestion?: (q: WorkQuestion) => void; onOpenRequest?: (r: WorkRequest) => void;
+export default function WorkSection({ work, part = "all", onOpenQuestion, onOpenRequest, onOpenWork }: {
+  work: ContinuityOverview | null;
+  /** The Hub draws what waits on him before the Room and the rest after it (hub A). */
+  part?: "all" | "yours" | "rest";
+  onOpenQuestion?: (q: WorkQuestion) => void; onOpenRequest?: (r: WorkRequest) => void;
   /** A piece of work opens to its proof (Phase 4), where he can also stop it (0085). */
   onOpenWork?: (w: WorkItem, tracks: TrackState[]) => void;
 }) {
@@ -126,10 +129,10 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpe
   );
   return (
     <>
-      {verified.length >= EARNED_AT && <Foot>{WORK_WORDS.earned(verified.length)}</Foot>}
-      {block(WORK_WORDS.yours, [...(work.requests ?? []).map(requestRow), ...questions.map(questionRow), ...yours.map((w) => workRow(w, true))], "yours")}
-      {block(WORK_WORDS.inHand, inHand.map((w) => workRow(w, false)), "inhand")}
-      {block(WORK_WORDS.holds, work.holds.map((h) => (
+      {part !== "rest" && verified.length >= EARNED_AT && <Foot>{WORK_WORDS.earned(verified.length)}</Foot>}
+      {part !== "rest" && block(WORK_WORDS.yours, [...(work.requests ?? []).map(requestRow), ...questions.map(questionRow), ...yours.map((w) => workRow(w, true))], "yours")}
+      {part !== "yours" && block(WORK_WORDS.inHand, inHand.map((w) => workRow(w, false)), "inhand")}
+      {part !== "yours" && block(WORK_WORDS.holds, work.holds.map((h) => (
         <div className="row" key={h.id}>
           <KindGlyph kind="decision" />
           <div className="row-grow">
@@ -138,7 +141,7 @@ export default function WorkSection({ work, onOpenQuestion, onOpenRequest, onOpe
           </div>
         </div>
       )), "holds")}
-      {block(WORK_WORDS.rulings, rulings.map((r) => (
+      {part !== "yours" && block(WORK_WORDS.rulings, rulings.map((r) => (
         <div className="row" key={r.id}>
           <KindGlyph kind="decision" />
           <div className="row-grow">
