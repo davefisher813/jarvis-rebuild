@@ -37,7 +37,7 @@ for (const { id, name, mode, m, declarations } of variants) {
     const checks: Record<string, string[]> = {
       body: [m.Canvas, m.Ink], 
       ".card": [m.Card], ".sheet-scrim > .card": [m.Card], ".tab-bar": [m.Card],
-      ".btn-primary": [m.Action, m["On action"]], ".btn-secondary": [m["Quiet button"], m.Ink],
+      ".btn-primary": [m.Action, m["On action"]], ".btn-secondary": ["none", m.Ink], // M022, Dave's pick, "Text only" (22 December 2026)
       ".quietHome": [m.Canvas,m.Ink], ".approval": [m.Card], ".action.main": [m.Action,m["On action"]],
       ".convo-send": [m.Action,m["On action"]],
       ".rest-bar-fill": [m.Action], ".sbs-cell.is-changed": [m.Action,m["On action"]],
@@ -56,7 +56,7 @@ for (const { id, name, mode, m, declarations } of variants) {
     }, {id,mode,selectors:Object.keys(checks)});
     const rgb = (hex: string) => "rgb(" + hex2rgb(hex).join(", ") + ")";
     Object.entries(checks).forEach(([selector,values],i) => {
-      expect.soft(rendered.pairs[i]?.slice(0,values.length), selector).toEqual(values.map(rgb));
+      expect.soft(rendered.pairs[i]?.slice(0,values.length), selector).toEqual(values.map((v) => v === "none" ? "rgba(0, 0, 0, 0)" : rgb(v)));
     });
     expect(rendered.signal).toBe(rgb(declarations["--hg-signal-text"] === "var(--hg-ink)" ? m.Ink : m.Signal));
     // The three picks Dave signed on 22 December 2026, measured: D3 A the name on the page's own margin with no box, D4 A large plain
