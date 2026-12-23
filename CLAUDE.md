@@ -16,7 +16,10 @@ the ones a future session would otherwise get wrong.
 - **The top bar is sharp on his phone, and the build holds it there** (Dave, 23 December 2026: "I want this fixed forever."). The blur is iOS's own, drawn over the top of the page
   above everything the app paints. A pinned, a solid and a fixed bar each reached his phone and none switched it off, so do not try that again. Measured on his 9:51 AM screenshot
   it ends about 45 points below the clock. On every iPhone (`html.ios-top`) `--top-clear` is the clock plus 46, plain page colour, and everything reads it or `--safe-top`, never the
-  raw inset. The blank strip above the bar is that, on purpose: closing it brings the blur back. Gate: `tools/bar-gate.mjs` in `npm run build`; `laws/topBarSharp.test.ts` plants each way back in and measures the app at 430.
+  raw inset. The blank strip above the bar is that, on purpose: closing it brings the blur back. Gate: `tools/bar-gate.mjs` in `npm run build`; `laws/topBarSharp.test.ts` plants each way back in and measures the app at 430. His word the same day makes it the law for every app of his ("never
+  ever ever ... at the top of another one of my fucking apps"): `docs/catalog/NO-BLUR-LAW.md` says how to put it in another app, and no header of his ships without it.
+- **The Home Screen name and mark are saved by iOS when the icon is added** (his red J named JARVIS, 23 December 2026: "This should be the haigen lol"). A deploy cannot change an icon already saved; adding it
+  again does. The mark is `/haigen-icon-*.png`, a name no old cache holds; a new mark gets a new file name (`laws/appName.test.ts`).
 
 ## The form: the conversation is the app (Dave, 2026-12-22, through Alfred). It governs over everything below that says otherwise
 

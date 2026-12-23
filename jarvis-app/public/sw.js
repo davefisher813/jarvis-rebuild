@@ -37,9 +37,9 @@
 // stable cache is renamed so the old stale /index.html entry is purged.
 const HTML_CACHE = "jarvis-html-v4";
 const ASSET_CACHE = "jarvis-assets-v5";
-const STABLE_CACHE = "jarvis-shell-v5";
+const STABLE_CACHE = "jarvis-shell-v6";
 const KEEP = [HTML_CACHE, ASSET_CACHE, STABLE_CACHE];
-const STABLE = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
+const STABLE = ["/manifest.webmanifest", "/haigen-icon-192.png", "/haigen-icon-512.png"];
 const ASSET_LIMIT = 480; // ~3 deploys of bundles (one is about 150 files; at 60 a deploy evicted its own pages); trimmed oldest-first
 
 self.addEventListener("install", (e) => {
@@ -158,8 +158,8 @@ self.addEventListener("push", (e) => {
   const opts = {
     body,
     tag: str(data && data.tag, "jarvis"),
-    icon: str(data && data.icon, "/icon-192.png"),
-    badge: str(data && data.badge, "/icon-192.png"),
+    icon: str(data && data.icon, "/haigen-icon-192.png"),
+    badge: str(data && data.badge, "/haigen-icon-192.png"),
     data: { url: str(data && data.url, "/") },
     actions: Array.isArray(data && data.actions) ? data.actions : [],
   };

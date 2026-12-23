@@ -41,14 +41,14 @@ describe("the worker never answers the version check from a cache", () => {
   });
 
   it("every other same-origin request is still handled by the worker", () => {
-    expect(ask(handler, "/icon-192.png")).toHaveBeenCalledTimes(1);
+    expect(ask(handler, "/haigen-icon-192.png")).toHaveBeenCalledTimes(1);
     expect(ask(handler, "/assets/index-abc.js")).toHaveBeenCalledTimes(1);
     expect(ask(handler, "/", "navigate")).toHaveBeenCalledTimes(1);
   });
 
   it("the stable cache is renamed, so the stale /index.html entry the old worker kept is purged on activate", () => {
     const src = readFileSync(join(process.cwd(), "public", "sw.js"), "utf8");
-    expect(src).toMatch(/STABLE_CACHE = "jarvis-shell-v5"/);
-    expect(src).not.toMatch(/jarvis-shell-v4/);
+    expect(src).toMatch(/STABLE_CACHE = "jarvis-shell-v6"/);
+    expect(src).not.toMatch(/jarvis-shell-v[45]/);
   });
 });
