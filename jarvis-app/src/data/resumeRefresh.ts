@@ -1,5 +1,6 @@
 import type { Store } from "@core";
 import { ALL_LISTS, notifyFreshLists } from "./store";
+import { PULLED } from "../shared/useTouchMoves";
 
 // UP-PLAT-06 (2026-09-06), option B, half one: PICK THE PHONE BACK UP AND IT
 // IS RIGHT.
@@ -34,6 +35,8 @@ export function wireResumeRefresh(store: Store, notify: (t: string) => void = no
     notify(ALL_LISTS);
   };
   document.addEventListener("visibilitychange", onVisible);
+  // A page pulled down from its top (shared/useTouchMoves.ts) is the same resume, asked for by hand.
+  window.addEventListener(PULLED, onVisible);
   // Safari and the WKWebView both restore a backgrounded page from the
   // back/forward cache without a visibilitychange in some paths; pageshow
   // with persisted true is that case, and it is the same resume.
@@ -41,6 +44,7 @@ export function wireResumeRefresh(store: Store, notify: (t: string) => void = no
   window.addEventListener("pageshow", onShow);
   return () => {
     document.removeEventListener("visibilitychange", onVisible);
+    window.removeEventListener(PULLED, onVisible);
     window.removeEventListener("pageshow", onShow);
   };
 }

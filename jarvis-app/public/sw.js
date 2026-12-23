@@ -40,7 +40,7 @@ const ASSET_CACHE = "jarvis-assets-v5";
 const STABLE_CACHE = "jarvis-shell-v5";
 const KEEP = [HTML_CACHE, ASSET_CACHE, STABLE_CACHE];
 const STABLE = ["/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
-const ASSET_LIMIT = 60; // ~3 deploys of bundles; trimmed oldest-first
+const ASSET_LIMIT = 480; // ~3 deploys of bundles (one is about 150 files; at 60 a deploy evicted its own pages); trimmed oldest-first
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(STABLE_CACHE).then((c) => c.addAll(STABLE)).then(() => self.skipWaiting()));

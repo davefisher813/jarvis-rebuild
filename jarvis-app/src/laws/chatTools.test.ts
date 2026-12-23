@@ -179,8 +179,12 @@ describe("writes require a card or the Dec 18 inbox grant", () => {
     expect(chat.match(/approveCard\(/g)).toHaveLength(1);
     expect(chat).toMatch(/onApprove=\{\(p\) => void approveCard\(p\)\}/);
     const cards = read(join(TOOLS_DIR, "ProposalCards.tsx"));
-    // Every call of it (not its declaration in the props) sits inside a click.
-    expect(cards.match(/onApprove\(p\)/g)!.length).toBe(cards.match(/onClick=\{\(\) => onApprove\(p\)/g)!.length);
+    // Every call of it is the card's own yes, and the card (chat/AskCard.tsx, 23 December 2026) runs a yes from a click and nowhere else.
+    expect(cards.match(/onApprove\(p\)/g)!.length).toBe(cards.match(/onYes=\{\(\) => onApprove\(p\)\}/g)!.length);
+    const card = read(join(SRC, "chat", "AskCard.tsx"));
+    expect(card.match(/onYes(?=[^,?:\s])/g)).toHaveLength(1);
+    expect(card).toContain("onClick={onYes}");
+    expect(card).not.toMatch(/useEffect|setTimeout|requestAnimationFrame|autoFocus/);
   });
 
   it("the only delegated execution rechecks the inbox rule and reserves a grant slot", () => {

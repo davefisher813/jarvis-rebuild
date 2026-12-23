@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useRef, useState, useLayoutEffect } from "react";
 import { watchScreenEntrances } from "../shared/screenEntrance";
-import { lazyWithRecovery } from "./chunkRecovery";
+import { lazyWithRecovery, warmPages } from "./chunkRecovery";
 import ErrorBoundary from "../monitoring/ErrorBoundary";
 // TODAY IS EAGER, THE REST ARE NOT (2026-08-26, build queue item 13).
 // Today is the landing tab, so its code is needed to paint the first screen
@@ -404,7 +404,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // recovery ladder), so the tap finds them already in the module cache.
   useEffect(() => {
     const t = setTimeout(() => { QuickCapture.preload(); }, 1500);
-    return () => clearTimeout(t);
+    const w = import.meta.env.PROD ? setTimeout(() => void warmPages(), 8000) : undefined;
+    return () => { clearTimeout(t); clearTimeout(w); };
   }, []);
 
   // Bootstrap: seed default categories, publish them to the resolver, optionally
@@ -783,6 +784,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     capture: () => openCapture("type"),
     setting: (r) => open(() => { setMoreRoute(r); setActive("more"); }),
     note: navigateToNote,
+    record: (kind, id) => { if (kind === "category") open(() => { brainIntent.fire(id); setActive("brain"); }); else void navigateToEntity(kind, id); },
   };
 
   return (

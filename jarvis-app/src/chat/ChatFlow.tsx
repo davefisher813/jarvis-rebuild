@@ -50,6 +50,7 @@ import { decisionWords, asksHandled, handled, inboxTitle } from "./handled";
 import { chatToolPrompt } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools } from "./tools/useChatTools";
+import AskCard from "./AskCard";
 import ProposalCards from "./tools/ProposalCards";
 import { ChooseRows, DraftPreview, NextAction, TargetLine, type HoldVerdict } from "../core/picks";
 import { chipArea } from "../shared/CatChipLine";
@@ -1116,7 +1117,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 return;
               }
               // His own move is done at once, with a receipt and an Undo (settled 2026-12-22, relayed by Alfred).
-              const ok = !pasted || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} → ${slotWords(to)}`);
+              const ok = !pasted || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} to ${slotWords(to)}`);
               if (!ok) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
               if (!await asShown(ev.id, was, ref)) return;
               const moved = (to.date === was.date || await schedule.moveDay(ev.id, to.date))
@@ -1126,7 +1127,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref });
                 return;
               }
-              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`), { kind: "action", refs: ref });
+              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was), { kind: "action", refs: ref });
               showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
                 const back = await attemptWrite(async () => {
                   const ok = (to.date === was.date || await schedule.moveDay(ev.id, was.date))
@@ -1877,28 +1878,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           </div>
         </>)}
         {/* THE CARDS: a change the model asked for, shown whole, waiting for a tap. Not stored: they last five minutes and no longer. */}
-        {approval && <div role="group" aria-label="Approval Required">
-          <div className="chat-bubble chat-jarvis"><div className="chat-text">{approval.title}<br />{approval.preview}</div></div>
-          <div className="chip-row chat-refs">
-            <button type="button" className="chip chip-act" onClick={() => approval.answer(true)}>{approval.yes ?? "Approve"}</button>
-            <button type="button" className="chip" onClick={() => approval.answer(false)}>Not Now</button>
-          </div>
-        </div>}
-        {review && review.who === owner && (
-          <div role="group" aria-label="Review Task Change">
-            <div className="chat-bubble chat-jarvis"><div className="chat-text">
-              {review.cmd.kind === "deleteTask" ? "Delete this task?" : review.cmd.kind === "reschedule" ? "Move to " + review.cmd.when + "?" : "Complete this task?"}
-              <br />{review.target.text}
-              <br />{review.before.category || "My Inbox"} · {review.before.due || "No due date"}
-            </div></div>
-            <div className="chip-row chat-refs">
-              <button type="button" className="chip chip-act" onClick={() => void runCommand(review.cmd, review.target, review)}>
-                {review.cmd.kind === "deleteTask" ? "Delete Task" : review.cmd.kind === "reschedule" ? "Move Task" : "Mark Done"}
-              </button>
-              <button type="button" className="chip" onClick={() => setReview(null)}>Not Now</button>
-            </div>
-          </div>
-        )}
+        {approval && <AskCard name="Approval Required" lines={[approval.title, ...approval.preview.split("\n")]} yes={approval.yes ?? "Approve"} danger={/^(delete|cancel)\b/i.test(approval.title)}
+          onYes={() => approval.answer(true)} onNo={() => approval.answer(false)} />}
+        {review && review.who === owner && <AskCard name="Review Task Change" danger={review.cmd.kind === "deleteTask"}
+          lines={[review.cmd.kind === "deleteTask" ? "Delete this task?" : review.cmd.kind === "reschedule" ? "Move to " + review.cmd.when + "?" : "Complete this task?",
+            review.target.text, (review.before.category || "My Inbox") + " · " + (review.before.due || "No due date")]}
+          yes={review.cmd.kind === "deleteTask" ? "Delete Task" : review.cmd.kind === "reschedule" ? "Move Task" : "Mark Done"}
+          onYes={() => void runCommand(review.cmd, review.target, review)} onNo={() => setReview(null)} />}
         {/* e · Multiple requests, A, Next action (Dave's final picks, 2026-12-18): each card stays its own approval */}
         <NextAction steps={tools.proposals} label={(card) => cardLines(card.content)[1] ?? cardLines(card.content)[0] ?? "Change"} render={(card) => <ProposalCards key={card.id}
           proposals={[card]}

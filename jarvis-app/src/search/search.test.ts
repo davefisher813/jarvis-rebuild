@@ -196,3 +196,17 @@ describe("runSearch links (Phase 0.5)", () => {
     expect(runSearch("mike and the", linked, { links: true }).tasks).toEqual([{ id: "t1", text: "Summer Roster", why: "Notes: Mike and the summer roster" }]);
   });
 });
+
+// The standard audit, 22 December 2026: words in any order, one slip forgiven, and a near miss only when nothing matches exactly.
+describe("search finds what he meant", () => {
+  const with1 = (...texts: string[]) => ({ tasks: texts.map((text, i) => ({ id: "t" + i, data: { text, done: false } })), events: [], notes: [], people: [], projects: [], accounts: [], goals: [], categories: [] }) as never;
+  const ids = (q: string, ...texts: string[]) => runSearch(q, with1(...texts)).tasks.map((t) => t.id);
+  it("takes the words in any order", () => { expect(ids("groceries weekly", "Weekly Groceries Run", "Weekly Review")).toEqual(["t0"]); });
+  it("forgives one slip in a word long enough to have one", () => {
+    expect(ids("dentsit", "Call the Dentist")).toEqual(["t0"]);
+    expect(ids("grocries", "Weekly Groceries")).toEqual(["t0"]);
+    expect(ids("gmy", "Gym Bag")).toEqual([]);
+  });
+  it("never adds near misses to a real match", () => { expect(ids("card", "Pay the Card", "Buy a Cart")).toEqual(["t0"]); });
+  it("a word that is nothing like his stays not found", () => { expect(ids("passport", "Call the Dentist")).toEqual([]); });
+});

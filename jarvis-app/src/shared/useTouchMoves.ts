@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { LAYER_SELECTOR } from "./useSheetEscape";
 import { isIosStandalone } from "./viewport";
 
-// THREE MOVES EVERY PHONE APP HAS (the standard audit, 22 December 2026; Apple's own sheets, Mail and Messages).
+// FOUR MOVES EVERY PHONE APP HAS (the standard audit, 22 December 2026; Apple's own sheets, Mail and Messages).
 //
 //   A sheet is pulled down by its top. The handle was drawn on eighty sheets and did nothing. Pulling it is the tap on the space above the
 //   sheet, so a sheet holding unsaved words still refuses it, exactly as it refuses the tap, and settles back.
@@ -12,9 +12,14 @@ import { isIosStandalone } from "./viewport";
 //
 //   The menu is pushed back to the left, the way it came.
 //
+//   Any page pulled down from its very top reads his things again. Email keeps its own, which asks the mail server too.
+//
 // One listener each, on the document, for the same reason Escape has one: the next sheet somebody writes gets it for free.
 const TOP = ".sheet-handle, .sheet-bar, .opt-bar";
 const PULL = 90;
+export const PULLED = "haigen:pulled";
+/** A thing with a finger movement of its own, or a list inside the page that is not at its top. */
+const HELD = "input, textarea, [contenteditable], canvas, .swipe-shell.open";
 /** Where a back swipe may begin, in pixels from the left. A row's own swipe starts inside the page margin, past it. */
 export const EDGE = 20;
 const TRAVEL = 70;
@@ -27,8 +32,11 @@ export function useTouchMoves(edgeBack = isIosStandalone()): void {
     let edge: { x: number; y: number } | null = null;
     let menu: { x: number; y: number; scrim: HTMLElement } | null = null;
 
+    let page: { x: number; y: number; mark: HTMLElement | null; far: boolean } | null = null;
+
     const start = (e: TouchEvent) => {
-      sheet = null; edge = null; menu = null;
+      page?.mark?.remove();
+      sheet = null; edge = null; menu = null; page = null;
       const t = e.touches[0], on = e.target;
       if (!t || e.touches.length > 1 || !(on instanceof Element)) return;
       const side = on.closest<HTMLElement>(".side-scrim");
@@ -39,10 +47,22 @@ export function useTouchMoves(edgeBack = isIosStandalone()): void {
         if (on.closest(TOP)) sheet = { card, scrim, y: t.clientY, at: Date.now(), dy: 0 };
         return;
       }
-      if (edgeBack && t.clientX <= EDGE && !document.querySelector(LAYER_SELECTOR)) edge = { x: t.clientX, y: t.clientY };
+      if (edgeBack && t.clientX <= EDGE && !document.querySelector(LAYER_SELECTOR)) { edge = { x: t.clientX, y: t.clientY }; return; }
+      const scroll = on.closest<HTMLElement>(".app-scroll");
+      if (!scroll || scroll.scrollTop > 0 || on.closest(HELD) || document.querySelector(".email-pull") || document.querySelector(LAYER_SELECTOR)) return;
+      for (let n: Element | null = on; n && n !== scroll; n = n.parentElement) if (n.scrollTop > 0 || getComputedStyle(n).touchAction === "none") return;
+      page = { x: t.clientX, y: t.clientY, mark: null, far: false };
     };
     const move = (e: TouchEvent) => {
       const t = e.touches[0];
+      if (page && t) {
+        const dy = t.clientY - page.y;
+        if (!page.mark && (dy < 8 || Math.abs(t.clientX - page.x) > dy)) { if (dy < -4 || Math.abs(t.clientX - page.x) > 12) page = null; return; }
+        page.far = dy > PULL;
+        if (!page.mark && dy > 24) { page.mark = document.createElement("div"); page.mark.className = "pull-mark"; page.mark.setAttribute("aria-hidden", "true"); document.body.append(page.mark); }
+        if (page.mark) page.mark.textContent = page.far ? "Let Go to Refresh" : "Pull to Refresh";
+        return;
+      }
       if (!sheet || !t) return;
       sheet.dy = Math.max(0, t.clientY - sheet.y);
       sheet.card.style.transition = "none";
@@ -50,6 +70,15 @@ export function useTouchMoves(edgeBack = isIosStandalone()): void {
     };
     const end = (e: TouchEvent) => {
       const t = e.changedTouches[0];
+      if (page) {
+        const { mark, far } = page;
+        page = null;
+        if (!mark || !far || e.type !== "touchend") { mark?.remove(); return; }
+        mark.textContent = navigator.onLine ? "Refreshing" : "Offline";
+        window.dispatchEvent(new Event(PULLED));
+        setTimeout(() => mark.remove(), 900);
+        return;
+      }
       if (sheet) {
         const { card, scrim, dy, at } = sheet;
         sheet = null;

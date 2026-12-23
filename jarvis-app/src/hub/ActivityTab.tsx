@@ -3,6 +3,7 @@
 // dependency raised. The feed is the server's global scope: no provisional
 // Email row ever reaches it, only the count and a door into Email.
 
+import SkeletonRows from "../shared/SkeletonRows";
 import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import { pressable } from "../shared/pressable";
@@ -95,7 +96,7 @@ export default function ActivityTab({ client, overview, refreshKey, filter, onFi
         </>
       )}
 
-      {rows === null && !error && <Foot>Loading…</Foot>}
+      {rows === null && !error && <SkeletonRows rows={3} />}
       {error && (
         <>
           <div className="pad-x"><div className="card list-card-ruled"><div className="row"><div className="conn-name">{error}</div></div></div></div>

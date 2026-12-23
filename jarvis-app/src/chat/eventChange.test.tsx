@@ -54,7 +54,7 @@ describe("a change asked at the talk bar (settled 2026-12-22: his own move is do
     await waitFor(() => expect(sched).not.toBeNull());
     const id = (await sched!.createEvent("Dinner with Marco", { date: today, start: "19:00", end: "20:30" }))!;
     send("Move dinner with Marco to 8pm");
-    expect(await screen.findByText(`Moved Dinner with Marco, Now ${slotWords({ date: today, start: "20:00" })}`)).toBeInTheDocument();
+    expect(await screen.findByText((t) => t.startsWith(`Moved Dinner with Marco, Now ${slotWords({ date: today, start: "20:00" })}`) && t.includes("Was "))).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     await waitFor(async () => expect((await sched!.event(id))!.start).toBe("20:00"));
     expect((await sched!.event(id))!.end).toBe("21:30");
@@ -83,7 +83,7 @@ describe("a change asked at the talk bar (settled 2026-12-22: his own move is do
     await waitFor(() => expect(sched).not.toBeNull());
     const id = (await sched!.createEvent("Dinner with Marco", { date: today, start: "19:00", end: "20:30" }))!;
     send("Move dinner with Marco to 8pm");
-    await screen.findByText(`Moved Dinner with Marco, Now ${slotWords({ date: today, start: "20:00" })}`);
+    await screen.findByText((t) => t.startsWith(`Moved Dinner with Marco, Now ${slotWords({ date: today, start: "20:00" })}`) && t.includes("Was "));
     await waitFor(() => expect(showToast).toHaveBeenCalled());
     (showToast.mock.calls.at(-1)![0] as { onAction: () => void }).onAction();
     expect(await screen.findByText(`Undone, Dinner with Marco Is Back to ${slotWords({ date: today, start: "19:00" })}`)).toBeInTheDocument();

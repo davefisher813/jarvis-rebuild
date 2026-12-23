@@ -681,6 +681,7 @@ export default function NotesList({
           <div className="task-row p2"><div className="task-title"><span className="task-name">No notes match &ldquo;{q.trim()}&rdquo;</span></div></div>
         </div></div>
       )}
+      {query && shown.length === 0 && !failedEmpty && <div className="notice-clear-row"><button type="button" className="row-act hub-quiet" onClick={() => setQ("")}>Clear Search</button></div>}
       {/* THEN SOMETHING NEW (issue #115, Notes home order: Search, Pinned, Recent, the area filter, then New Note, Use a
           Template, Import). What he already has leads the page; the three ways to start sit under it, in the ordinary
           views, out of the way of a search, a selection and the archive. */}

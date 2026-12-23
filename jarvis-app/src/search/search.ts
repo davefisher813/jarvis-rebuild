@@ -94,9 +94,9 @@ function snippet(s: string): string {
 // The first field that actually contains the query, said in words: the field
 // name (Title Case, it names a thing) and the user's own text after it,
 // never rewritten.
-function whyFrom(q: string, fields: [string, string | undefined][]): string | undefined {
+function whyFrom(q: Reads, fields: [string, string | undefined][]): string | undefined {
   for (const [label, value] of fields) {
-    if (value && value.toLowerCase().includes(q)) return `${label}: ${snippet(value)}`;
+    if (value && q(value)) return `${label}: ${snippet(value)}`;
   }
   return undefined;
 }
@@ -113,11 +113,49 @@ function whyFrom(q: string, fields: [string, string | undefined][]): string | un
 // this is not the Phase 1B walk over item_link.
 export interface SearchOptions { links?: boolean }
 
+// WORDS, NOT ONE EXACT PHRASE, AND ONE SLIP FORGIVEN (the standard audit of 22 December 2026: every phone's search finds "weekly groceries"
+// from "groceries weekly" and "dentist" from "dentsit"; ours found neither). Every word asked must be in the same field, in any order. Only
+// when that finds nothing at all is a near miss looked for, and only on words long enough for a near miss to mean something.
+type Reads = (text: string) => boolean;
+const WORD = /[^\p{L}\p{N}]+/u;
+
+/** One slip apart (two in a long word): a letter wrong, missing, extra, or two swapped. */
+export function nearWord(asked: string, word: string): boolean {
+  const most = asked.length >= 8 ? 2 : 1;
+  if (asked[0] !== word[0] || Math.abs(asked.length - word.length) > most) return false;
+  let before: number[] = [], last = Array.from({ length: word.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= asked.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= word.length; j++) {
+      const same = asked[i - 1] === word[j - 1] ? 0 : 1;
+      let d = Math.min(last[j]! + 1, row[j - 1]! + 1, last[j - 1]! + same);
+      if (i > 1 && j > 1 && asked[i - 1] === word[j - 2] && asked[i - 2] === word[j - 1]) d = Math.min(d, before[j - 2]! + 1);
+      row.push(d);
+    }
+    before = last; last = row;
+  }
+  return last[word.length]! <= most;
+}
+
+function reader(query: string, near: boolean): Reads {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return (text) => {
+    const t = text.toLowerCase();
+    let own: string[] | null = null;
+    return words.every((w) => t.includes(w) || (near && w.length >= 4 && (own ??= t.split(WORD)).some((x) => nearWord(w, x))));
+  };
+}
+
 export function runSearch(query: string, all: SearchInput, opts: SearchOptions = {}): SearchResults {
   const q = query.trim().toLowerCase();
   if (!q) return EMPTY;
   const data = withoutPrivate(all);
-  const has = (s: string | undefined) => !!s && s.toLowerCase().includes(q);
+  const found = searchWith(reader(q, false), data, opts);
+  return totalHits(found) ? found : searchWith(reader(q, true), data, opts);
+}
+
+function searchWith(q: Reads, data: SearchInput, opts: SearchOptions): SearchResults {
+  const has = (s: string | undefined) => !!s && q(s);
   const links = !!opts.links;
   const aliasHit = (p: Person) => (links ? (p.data.aliases ?? []).find((a) => has(a)) : undefined);
   // The contacts this query names, by name or alias only: a hit in someone's
@@ -130,14 +168,14 @@ export function runSearch(query: string, all: SearchInput, opts: SearchOptions =
   const noteHas = (d: NoteData) => has(d.title) || has(noteBlockText(d));
   // The block line that matched, so a note hit says which line put it here.
   const noteWhy = (d: NoteData) => has(d.title) ? undefined
-    : whyFrom(q, [["Note", noteBlockText(d).split(BLOCK_JOIN).find((part) => part.toLowerCase().includes(q))]]);
+    : whyFrom(q, [["Note", noteBlockText(d).split(BLOCK_JOIN).find((part) => q(part))]]);
   // TRACE-02 (2026-09-07): the label a person reads is Checklist, never
   // Steps. "No surface calls a task a step" (pick 30, laws.test.ts) has been
   // law since the project page and the Tasks tab called the same records two
   // different things; TaskSheet's own group says Checklist. This line said
   // "Steps:" because the law scanned .tsx only and a why-line lives in a .ts.
   const stepWhy = (t: TaskItem) => has(t.data.text) ? undefined
-    : whyFrom(q, [["Checklist", (t.data.steps ?? []).find((s) => s.text.toLowerCase().includes(q))?.text]]);
+    : whyFrom(q, [["Checklist", (t.data.steps ?? []).find((s) => q(s.text))?.text]]);
   return {
     events: data.events
       .filter((e) => has(e.data.title) || has(e.data.location))

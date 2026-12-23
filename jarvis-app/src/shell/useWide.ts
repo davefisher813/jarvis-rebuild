@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-/** Wide enough for the sidebar to stand beside the page (fine:20, "Split at 768 px"). The rail at 1024 (fine:19) is the stylesheet's. */
-const QUERY = "(min-width: 768px)";
+/** Wide enough for the sidebar to stand beside the page (fine:20, "Split at 768 px"), and tall enough: a phone on its side keeps the phone's layout. The rail at 1024 (fine:19) is the stylesheet's. */
+const QUERY = "(min-width: 768px) and (min-height: 500px)";
 const list = () => (typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(QUERY) : null);
 
 export function useWide(): boolean {

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { FormSheet } from "./FormSheet";
-import { useTouchMoves } from "./useTouchMoves";
+import { PULLED, useTouchMoves } from "./useTouchMoves";
 
 const App = ({ children }: { children?: React.ReactNode }) => { useTouchMoves(true); return <>{children}</>; };
 const drag = (el: Element, from: [number, number], to: [number, number]) => {
@@ -51,5 +51,33 @@ describe("a swipe in from the left edge", () => {
     boxes(); const { home } = page(false); const p = screen.getByText("Words");
     drag(p, [6, 300], [90, 500]); drag(p, [6, 300], [40, 300]); drag(p, [120, 300], [300, 300]);
     expect(home).not.toHaveBeenCalled();
+  });
+});
+
+describe("a page pulled down from its top", () => {
+  const page = (extra?: React.ReactNode) => {
+    const read = vi.fn();
+    window.addEventListener(PULLED, read);
+    render(<App>{extra}<main className="app-scroll"><p>Words</p></main></App>);
+    return { read, words: screen.getByText("Words"), done: () => window.removeEventListener(PULLED, read) };
+  };
+  it("reads his things again, and says so", () => {
+    const { read, words, done } = page();
+    drag(words, [190, 200], [195, 340]);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(document.querySelector(".pull-mark")!.textContent).toBe("Refreshing");
+    done();
+  });
+  it("a short pull, a sideways one, a page part way down and Email's own do nothing", () => {
+    const { read, words, done } = page();
+    drag(words, [190, 200], [190, 250]); drag(words, [190, 200], [330, 320]);
+    document.querySelector(".app-scroll")!.scrollTop = 40;
+    drag(words, [190, 200], [190, 340]);
+    document.querySelector(".app-scroll")!.scrollTop = 0;
+    document.body.insertAdjacentHTML("beforeend", '<div class="email-pull"></div>');
+    drag(words, [190, 200], [190, 340]);
+    document.querySelector(".email-pull")!.remove();
+    expect(read).not.toHaveBeenCalled();
+    done();
   });
 });

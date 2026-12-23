@@ -3,6 +3,7 @@
 // immutable history. Replace and Withdraw are distinct verbs with distinct
 // effects; a changed dependency is a review to do, never a rewrite done.
 
+import SkeletonRows from "../shared/SkeletonRows";
 import { KindGlyph, kindOf } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
@@ -112,7 +113,7 @@ export default function DecisionDetail({ client, itemId, overview, offline, task
   return (
     <div className="screen ruled hub">
       <PageHeader title="Decision" lead="A choice your assistants work from until you change it." back="AI Hub" onBack={onBack} />
-      {!h && !error && <Foot>Loading…</Foot>}
+      {!h && !error && <SkeletonRows rows={3} />}
       {error && (
         <>
           <div className="pad-x"><div className="card list-card-ruled"><div className="row"><div className="conn-name">{error}</div></div></div></div>

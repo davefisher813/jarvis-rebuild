@@ -83,6 +83,19 @@ export async function recoverImport<T>(load: () => Promise<T>, fx: RecoveryEffec
   }
 }
 
+// OFFLINE OPENS EVERYTHING (the standard audit, 22 December 2026): a page he had never opened was not on the phone, so with no signal it could
+// not open at all. Once the app is up and quiet, every page is fetched, one at a time, and the service worker keeps it.
+const pages: Array<() => Promise<unknown>> = [];
+let warming = false;
+export async function warmPages(gap = 250): Promise<void> {
+  const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (warming || saving || !navigator.onLine) return;
+  warming = true;
+  // By index: a page fetched here can name more pages of its own.
+  for (let i = 0; i < pages.length; i++) { await pages[i]!().catch(() => {}); await pause(gap); }
+  warming = false;
+}
+
 /** A route/tab/sheet chunk that survives a bad first load.
  *
  *  Two things React.lazy alone gets wrong (first-tap crash on Quick Capture,
@@ -114,6 +127,7 @@ export function lazyWithRecovery<T extends ComponentType<any>>(
         throw e;
       }),
     );
+  pages.push(load);
   let current = make();
   const Wrapper = (props: ComponentProps<T>) => {
     if (failedAt && Date.now() - failedAt > FRESH_IMPORT_AFTER_MS) {

@@ -41,6 +41,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { Table, TableRow, TableCell, TableHeader } from "@tiptap/extension-table";
 import { looksLikeMarkdown, parseMarkdown, textToParagraphs } from "../notes/markdown";
 import { Folding, Search, outlineOf, moveSection, sectionDoc, sectionAt, groupUnderHeading, searchState, setSearch, stepSearch, replaceCurrent, replaceAll, unfoldAll, type SearchState } from "./docExtensions";
+import { FormSheet, Group, FieldRow } from "./FormSheet";
 import { Undo2, Redo2, Bold, Italic, Strikethrough, Highlighter, Heading1, Type, List as ListIcon, ListChecks, ListOrdered, Quote, Code, Minus, Table as TableIcon, Lightbulb, Image, Paperclip, Link2, IndentIncrease, IndentDecrease, Eraser } from "./icons";
 
 export type Doc = JSONContent;
@@ -142,6 +143,15 @@ export interface DocEditorProps {
   onAI?: () => void;
 }
 
+/** What he typed as an address a link may open: the web, a mailbox or a phone number. Anything else is not a link. */
+export function linkHref(typed: string): string | null {
+  const t = typed.trim();
+  if (!t) return null;
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(t)) return t;
+  if (/^[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/i.test(t)) return "mailto:" + t;
+  return /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(t) || /\s/.test(t) ? null : "https://" + t;
+}
+
 type Menu = "format" | "list" | "insert" | null;
 
 function inlineIfOne(content: JSONContent[]): JSONContent[] {
@@ -166,6 +176,8 @@ const DocEditor = forwardRef<DocEditorHandle, DocEditorProps>(function DocEditor
   const [focused, setFocused] = useState(false);
   const focusedRef = useRef(false);
   const [menu, setMenu] = useState<Menu>(null);
+  // The link's address is asked for in the app's own sheet, never in the browser's grey box.
+  const [link, setLink] = useState<string | null>(null);
   // CLEAN PASTE (wave 2). The schema already keeps only what the document
   // knows (paragraphs, lists, headings, links, emphasis, code) and drops
   // fonts, sizes, colours and controls on its own. What is left to offer is
@@ -338,11 +350,7 @@ const DocEditor = forwardRef<DocEditorHandle, DocEditorProps>(function DocEditor
           <button type="button" className={"chip" + (on("blockquote") ? " active" : "")} aria-pressed={on("blockquote")} onClick={run((ed) => ed.chain().focus().toggleBlockquote().run())}><Quote className="ic" /> Quote</button>
           <button type="button" className={"chip" + (on("codeBlock") ? " active" : "")} aria-pressed={on("codeBlock")} onClick={run((ed) => ed.chain().focus().toggleCodeBlock().run())}><Code className="ic" /> Code</button>
           <button type="button" className="chip" onClick={run((ed) => {
-            const prev = ed.getAttributes("link").href as string | undefined;
-            const href = window.prompt("Link address", prev ?? "https://");
-            if (href === null) return;
-            if (!href.trim() || href.trim() === "https://") ed.chain().focus().unsetLink().run();
-            else ed.chain().focus().extendMarkRange("link").setLink({ href: href.trim() }).run();
+            setLink((ed.getAttributes("link").href as string | undefined) ?? "");
           })}><Link2 className="ic" /> Link</button>
           <button type="button" className="chip" onClick={run((ed) => ed.chain().focus().unsetAllMarks().clearNodes().run())}><Eraser className="ic" /> Clear Formatting</button>
           {level === "document" && <button type="button" className="chip" onClick={run((ed) => { groupUnderHeading(ed); })}><Heading1 className="ic" /> Group Under Heading</button>}
@@ -389,6 +397,13 @@ const DocEditor = forwardRef<DocEditorHandle, DocEditorProps>(function DocEditor
   return (
     <div className={"doc-editor doc-editor-" + level + (className ? " " + className : "")}>
       <EditorContent editor={editor} />
+      {link !== null && editor && <FormSheet title="Link" onCancel={() => setLink(null)} saveLabel={link.trim() ? "Save" : "Remove"} saveDisabled={!!link.trim() && !linkHref(link)} onSave={() => {
+        const href = linkHref(link);
+        if (href) editor.chain().focus().extendMarkRange("link").setLink({ href }).run(); else editor.chain().focus().extendMarkRange("link").unsetLink().run();
+        setLink(null);
+      }}>
+        <Group label="Address"><FieldRow tone="blue" glyph={<Link2 className="ic" />} value={link} onChange={setLink} placeholder="example.com" ariaLabel="Link Address" right={false} autoFocus /></Group>
+      </FormSheet>}
       {bar && typeof document !== "undefined" ? createPortal(bar, document.body) : null}
     </div>
   );

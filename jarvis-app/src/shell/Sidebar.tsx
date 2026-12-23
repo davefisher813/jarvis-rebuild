@@ -3,7 +3,8 @@ import { createPortal } from "react-dom";
 import { bus } from "../events";
 import { CoreGlyph, type CoreMark } from "../core/CorePage";
 import { EdgeMark } from "../core/picks";
-import { kindMark } from "../shared/anatomy";
+import { kindMark, kindOf } from "../shared/anatomy";
+import { useFindEverything, type Found } from "../search/everything";
 import { lineMark } from "../shared/lineIcons";
 import { filledIcon, filledSettingsIcon, Gear, MagnifyingGlass } from "../shared/filledIcons";
 import { useChat, useOptionalLedger, useOptionalNotes, useProfile, useSchedule, useTasks, useCategories } from "../data/NotesProvider";
@@ -48,6 +49,8 @@ export interface SideDoors {
   capture: () => void;
   setting: (route: MoreRoute) => void;
   note: (id: string) => void;
+  /** A thing the search found, on its own page. */
+  record: (kind: string, id: string) => void;
 }
 
 interface Line { key: string; label: string; mark?: CoreMark; edge?: string; fact?: string | undefined; open: () => void; on?: boolean }
@@ -182,10 +185,22 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const movable = sections.flatMap((s) => (s.title && s.title !== "Settings" && s.title !== "Your Chats" && s.title !== "Pinned" ? s.lines : [])).filter((l) => !FIXED.has(l.key));
   const quick = movable.find((l) => l.key === prefs.shortcut);
   const words = q.trim().toLowerCase();
+  // WHAT HE HAS, AS HE TYPES (the standard audit): his own things under the places, eight at most, and the full answer one tap away.
+  const find = useFindEverything();
+  const [things, setThings] = useState<{ of: string; hits: Found[] }>({ of: "", hits: [] });
+  useEffect(() => {
+    if (words.length < 2) { setThings({ of: "", hits: [] }); return; }
+    let on = true;
+    const t = setTimeout(() => { void find(words).then((hits) => { if (on) setThings({ of: words, hits }); }); }, 120);
+    return () => { on = false; clearTimeout(t); };
+  }, [words, find]);
   const found = words ? sections.flatMap((s) => s.lines).filter((l) => l.label.toLowerCase().includes(words)) : [];
   const search = () => { if (q.trim()) go(() => doors.ask("Search for " + q.trim()))(); };
   const drawn: Section[] = words
-    ? [{ lines: [{ key: "search", label: `Search Everything for “${q.trim()}”`, mark: lineMark("search"), open: search }, ...found] }]
+    ? [...(found.length ? [{ lines: found.slice(0, 5) }] : []),
+      ...(things.hits.length ? [{ title: "Your Things", lines: things.hits.slice(0, 8).map((h) => ({ key: h.kind + h.id, label: h.label, mark: kindMark(kindOf(h.kind)), open: go(() => doors.record(h.kind, h.id)) })) }] : []),
+      ...(things.of === words && !things.hits.length && !found.length ? [{ title: "No Match in Your Things", lines: [] }] : []),
+      { lines: [{ key: "search", label: things.hits.length > 8 ? `See All ${things.hits.length}` : `Ask HAiGEN About “${q.trim()}”`, mark: lineMark(things.hits.length > 8 ? "search" : "chat"), open: things.hits.length > 8 ? search : go(() => doors.ask(`What do you know about ${q.trim()}?`)) }] }]
     : sections.map((s, i) => ({ ...s, lines: [...s.lines.filter((l) => !prefs.hidden.includes(l.key)), ...(i === 0 && quick ? [{ ...quick, key: "quick", on: false, fact: "Shortcut" }] : [])] })).filter((s) => s.lines.length > 0);
 
   const line = (l: Line): ReactNode => (

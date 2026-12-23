@@ -4,6 +4,7 @@
 // destination opened live, Copy receipt without anything private, and
 // Delete receipt, which is a tombstone and never an undo.
 
+import SkeletonRows from "../shared/SkeletonRows";
 import { KindGlyph, kindOf } from "../shared/anatomy";
 import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
@@ -128,7 +129,7 @@ export default function ReceiptDetail({ client, actionId, offline, back, onBack,
   return (
     <div className="screen ruled hub">
       <PageHeader title="Receipt" lead="What was done, who did it, and what changed." back={back} onBack={onBack} />
-      {!d && !error && <Foot>Loading…</Foot>}
+      {!d && !error && <SkeletonRows rows={3} />}
       {error && (
         <>
           <div className="pad-x"><div className="card list-card-ruled"><div className="row"><div className="conn-name">{error}</div></div></div></div>

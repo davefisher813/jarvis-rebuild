@@ -3,10 +3,11 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ProposalCards from "./ProposalCards";
+import AskCard from "../AskCard";
 import type { Proposal, ProposalContent, ProposalState } from "./proposals";
 
-// THE CARDS IN THE THREAD (chat box order, 2026-10-24): the exact content, whole, in a JARVIS bubble; the chips that act on it outside the
-// bubble. The catalog is checked on the DOM: no dots baked into the words, no pill inside a card, Title Case controls.
+// THE CARDS IN THE THREAD (chat box order, 2026-10-24): the exact content, whole, on one card with what acts on it inside (Duet's markup, 23 December
+// 2026). The catalog is checked on the DOM: no dots baked into the words, no pill inside a card, Title Case controls.
 
 const addTask: ProposalContent = { kind: "create_task", text: "Call the plumber about the leak under the kitchen sink and the second bathroom", due: "2026-10-30", priority: "high", personId: "m1", personName: "Marco" };
 const moveTask: ProposalContent = {
@@ -49,29 +50,37 @@ describe("an open card", () => {
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
-  it("keeps to the catalog: the words in a bubble, the actions as capsules outside it, no dot baked in, no facts line, no pill inside", () => {
+  it("keeps to the catalog: one card, what acts on it inside it, the change solid and the other words only, no dot baked in, no pill", () => {
     const { container } = draw([proposal(addTask), proposal(moveTask, "open", "b"), proposal(decision, "open", "c")]);
-    expect(container.querySelectorAll(".chat-bubble.chat-jarvis")).toHaveLength(3);
-    expect(container.querySelector(".facts, .fact")).toBeNull();
+    expect(container.querySelectorAll(".ask-card")).toHaveLength(3);
+    expect(container.querySelector(".facts, .fact, .chip")).toBeNull();
     for (const t of container.querySelectorAll(".chat-text")) expect(t.textContent).not.toContain("·");
-    // The chips are siblings of the bubble, never inside it.
-    expect(container.querySelector(".chat-bubble button, .chat-bubble .chip")).toBeNull();
-    for (const row of container.querySelectorAll(".chip-row")) {
-      expect(row.previousElementSibling?.classList.contains("chat-bubble")).toBe(true);
+    for (const row of container.querySelectorAll(".ask-card > .ask-card-acts")) {
       const [act, other] = Array.from(row.querySelectorAll("button"));
-      expect(act!.className).toContain("chip chip-act");
-      expect(other!.className).toBe("chip");
+      expect(act!.className).toBe("btn btn-primary");
+      expect(other!.className).toBe("ask-card-no");
       for (const b of [act!, other!]) expect(b.textContent).toMatch(/^[A-Z][a-z]*( [A-Z][a-z]*)*$/);
     }
   });
 });
 
 describe("a card being made", () => {
-  it("keeps its place, with the chips at rest until the receipt is written", () => {
-    const { container } = draw([proposal(moveTask, "approved")]);
+  it("keeps its place, says it is working and takes no second tap", () => {
+    const { container, onApprove } = draw([proposal(moveTask, "approved")]);
     expect(container.querySelector(".chat-text")!.textContent).toContain("Call the plumber");
-    for (const b of screen.getAllByRole("button")) expect(b).toHaveClass("chip-off");
-    expect(screen.getByRole("button", { name: "Move Task" })).toHaveAttribute("aria-busy", "true");
+    const b = screen.getByRole("button", { name: "Working…" });
+    fireEvent.click(b);
+    expect(b).toBeDisabled();
+    expect(onApprove).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
+  });
+});
+
+describe("a delete", () => {
+  it("wears its own mark and colour, so it never reads as one more suggestion", () => {
+    const { container } = render(<AskCard name="Review" danger lines={["Delete this task?", "Old lineup"]} yes="Delete Task" onNo={() => {}} />);
+    expect(container.querySelector(".ask-card-title svg")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Delete Task" }).className).toBe("btn btn-danger");
   });
 });
 
