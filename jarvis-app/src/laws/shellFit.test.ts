@@ -64,6 +64,8 @@ describe("the shell is the screen's height", () => {
     expect(main.body).toMatch(/position\s*:\s*sticky/);
     expect(main.body).toMatch(/(^|;)\s*top\s*:\s*0/);
     expect(main.body).toMatch(/background\s*:\s*var\(--bg\)/);
+    // On a phone it is fixed (his second report, 23 December 2026, 1:17 AM), and the shell leaves it exactly its own height.
+    expect(readFileSync(join(__dirname, "..", "styles", "shell.css"), "utf8")).toMatch(/@media \(max-width: 767px\) \{\s*\.shell-bar \{ position: fixed; left: 0; right: 0; height: calc\(52px \+ var\(--safe-top\)\)[^}]*\}\s*\.app-shell:has\(> \.shell-bar\) \{ padding-top: calc\(52px \+ var\(--safe-top\)\); \}/);
     for (const r of bar) expect(r.body, r.sel).not.toMatch(/filter\s*:|text-shadow|will-change|(^|;)\s*transform\s*:|box-shadow\s*:(?!\s*none)|mix-blend/);
     expect(readFileSync(join(__dirname, "..", "..", "index.html"), "utf8")).not.toMatch(/status-bar-style"\s+content="black-translucent"/);
   });
