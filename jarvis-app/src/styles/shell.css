@@ -3,10 +3,17 @@
 
 /* The bar: the sidebar at one end, the mark or the place's name in the middle. It pays the clock's inset, so nothing under it does.
    IT IS PINNED AND SOLID (Dave, 22 December 2026: "Fix this blur."). iOS draws its own soft blur over the top of an installed web app
-   unless what sits at the very top is pinned and opaque; it was laid out in the column, so iOS did not count it. Same place, same look. */
+   unless what sits at the very top is pinned and opaque; it was laid out in the column, so iOS did not count it. Same place, same look.
+   FIXED ON A PHONE (Dave, 23 December 2026, 1:17 AM: still blurry). Nothing here has ever filtered, scaled or covered the bar: the blur is iOS's own
+   scroll edge effect, drawn above the page. A fixed, solid, full-width bar over the clock's inset is the one form shown on an iPhone to turn it off, and
+   only for an icon saved with the plain status bar (index.html). An icon saved with "black-translucent" keeps the effect whatever the page does. */
 .shell-bar { flex: none; position: sticky; top: 0; z-index: 41; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; min-height: 52px;
   padding: var(--safe-top) var(--s-3) 0; background: var(--bg); color: var(--tx-1); }
 .shell-bar ~ .app-scroll { --safe-top: 0px; }
+@media (max-width: 767px) {
+  .shell-bar { position: fixed; left: 0; right: 0; height: calc(52px + var(--safe-top)); padding-left: calc(var(--s-3) + var(--safe-left)); padding-right: calc(var(--s-3) + var(--safe-right)); }
+  .app-shell:has(> .shell-bar) { padding-top: calc(52px + var(--safe-top)); }
+}
 .shell-bar > .shell-btn:first-child { justify-self: start; }
 .shell-bar > .shell-btn:last-child { justify-self: end; }
 .shell-btn { position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
