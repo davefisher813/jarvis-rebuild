@@ -99,6 +99,8 @@ export interface CategoryData {
   // workHours: the category follows the Routine's work hours. v1 ships the
   // setting and the after-hours receipt; suggestion gating lands with 6.7.
   workHours?: boolean;
+  // private: kept out of search and out of what the AI reads (fine:96). See privateAreas.ts.
+  private?: boolean;
 }
 
 export interface Category {

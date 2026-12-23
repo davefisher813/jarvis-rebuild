@@ -1,12 +1,13 @@
 // H4 AGENT DETAIL (IMPLEMENTATION-SPEC.md 09, 04). Name and status, the
 // selected project, the three modes with their exact ceiling, what is
 // shared now, Share context, Revoke access. A mode change is a mode change:
-// the answer is the capability summary, never a new grant. Revoke is one
-// tap, immediate, server side, and says what it cannot do.
+// the answer is the capability summary, never a new grant. Revoke shows
+// what stops, then is immediate, server side, and says what it cannot do.
 
 import type { LineIcon } from "../shared/lineIcons";
 import { KindGlyph } from "../shared/anatomy";
 import { useEffect, useState } from "react";
+import ChangeSheet, { type ChangeLine } from "../shared/ChangeSheet";
 import OptionsSheet from "../shared/OptionsSheet";
 import { ByFreedom, type FreedomRow } from "../core/picks";
 import PageHeader from "../shared/PageHeader";
@@ -55,6 +56,7 @@ export function grantFacts(g: Pick<HubGrant, "record_count" | "fields" | "expire
 /** The device's own time zone, for a rhythm said in his clock. */
 const zone = (): string => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
 
+const LOSS_ICON: Record<HubAction, LineIcon> = { read: "read", talk: "chat", ask: "question", coordinate: "work", request: "edit" };
 const TIER_ICON: Record<HubTier, LineIcon> = { free: "check", ask: "hand", never: "off" };
 
 export default function AgentDetail({ client, connection, projects, aiAllowed, adminOff, offline, onBack, onChanged, onPreview, hubAgent = null, hubOpen = false }: {
@@ -128,7 +130,17 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
     await onChanged();
   };
 
+  // WHAT STOPS, BEFORE IT STOPS (M093 "Connection > Preview loss of access > Revoke"; fine:60 "List permissions and revoke individually";
+  // Dave, 22 December 2026: where a pick and the current app disagree, the pick wins). Turning one thing off is the tiers above; this is all of it.
+  const [losing, setLosing] = useState(false);
+  const lossLines: ChangeLine[] = [
+    ...(policy ? ACTIONS.filter((a) => policy[a] !== "never").map((a) => ({ key: a, icon: LOSS_ICON[a], label: ACTION_WORDS[a], meta: TIER_WORDS[policy[a]] })) : []),
+    ...c.grants.map((g) => ({ key: g.grant_id, icon: "project" as const, label: g.project_title ?? "Selected Records", meta: g.record_count === 1 ? "1 Shared Record" : `${g.record_count} Shared Records` })),
+    ...(keyed ? [{ key: "key", icon: "key" as const, label: "Its Key", meta: "Stops Working at Once" }] : []),
+    ...(rows.length > 0 ? [{ key: "waiting", icon: "hand" as const, label: WAITING_WORDS.head(c.display_name), meta: rows.length === 1 ? "1 Thing It Will Not Be Handed" : `${rows.length} Things It Will Not Be Handed` }] : []),
+  ];
   const revoke = async () => {
+    setLosing(false);
     if (revoked || busy || offline) return;
     setBusy("revoke");
     const r = await revokeAgent(client, c.id);
@@ -248,10 +260,12 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
           onClick={() => { if (previewWhy) { showToast({ message: previewWhy }); return; } onPreview(c.id, projectId); }}>{PREVIEW_CONTEXT}</button>
         {!revoked && <button type="button" className="row-act" disabled={busy === "key" || offline}
           onClick={() => { if (keyed) setReplaceAsk(true); else void makeKey(); }}>{busy === "key" ? "Connecting…" : keyed ? KEY_REPLACE : KEY_MAKE}</button>}
-        <button className="row-act hub-danger" disabled={revoked || busy === "revoke" || offline} onClick={() => void revoke()}>{busy === "revoke" ? "Revoking…" : REVOKE}</button>
+        <button className="row-act hub-danger" disabled={revoked || busy === "revoke" || offline} onClick={() => setLosing(true)}>{busy === "revoke" ? "Revoking…" : REVOKE}</button>
       </div>
       <Foot>{REVOKE_NOTE}</Foot>
       <div className="screen-foot" />
+      {losing && <ChangeSheet title={REVOKE} about={c.display_name} verb="Revoke" note={REVOKE_NOTE} onCancel={() => setLosing(false)} onConfirm={() => void revoke()}
+        lines={lossLines.length > 0 ? lossLines : [{ key: "all", icon: "link", label: "Its Connection to HAiGEN", meta: "Nothing Is Shared With It Now" }]} />}
       {shownKey && <KeySheet name={c.display_name} agentKey={shownKey} onDone={keyDone} />}
       {replaceAsk && <ReplaceKeySheet name={c.display_name} busy={busy === "key"} onCancel={() => setReplaceAsk(false)} onSave={() => void makeKey()} />}
       {tierFor && policy && <OptionsSheet title={ACTION_WORDS[tierFor]} onClose={() => setTierFor(null)}

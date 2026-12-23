@@ -1,6 +1,9 @@
 import type { LineIcon } from "../shared/lineIcons";
 import { useEffect, useRef, useState } from "react";
-import { useProfile } from "../data/NotesProvider";
+import { useBackup, useProfile } from "../data/NotesProvider";
+import { runBackupExport, runReadableExport } from "../backup/runExport";
+import { DeleteRow, FormSheet, Group, Note, Row as SheetRow } from "../shared/FormSheet";
+import { LineGlyph } from "../shared/lineIcons";
 import { useAuth } from "../auth/AuthProvider";
 import type { ProfileData } from "../profile/types";
 import LargeTitleNav from "../shared/LargeTitleNav";
@@ -15,6 +18,7 @@ import { Camera } from "../shared/icons";
 
 export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: { onBack: () => void; onEditProfile?: () => void; onSignOut?: () => void; also?: { label: string; icon: LineIcon; onOpen: () => void }[] }) {
   const svc = useProfile();
+  const backup = useBackup();
   const { deleteAccount } = useAuth();
   const [p, setP] = useState<ProfileData | null>(null);
   useEffect(() => { void svc.get().then(setP); }, [svc]);
@@ -51,9 +55,22 @@ export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: 
     const id = setTimeout(() => setDeleteArmed(false), 4000);
     return () => clearTimeout(id);
   }, [deleteArmed]);
+  // A COPY IS OFFERED FIRST (fine:59 "Export offer then explicit confirmation"; Dave, 22 December 2026: where a pick and the current app
+  // disagree, the pick wins). The row opens a sheet: the two files he can keep, what goes, then the same armed two-tap that was here.
+  const [deleteSheet, setDeleteSheet] = useState(false);
+  const [exporting, setExporting] = useState<"json" | "pdf" | null>(null);
+  const [kept, setKept] = useState<{ json?: string; pdf?: string }>({});
+  const keepCopy = async (as: "json" | "pdf") => {
+    if (exporting) return;
+    setExporting(as);
+    const r = await (as === "json" ? runBackupExport(backup) : runReadableExport(backup));
+    setExporting(null);
+    setKept((k) => ({ ...k, [as]: r.kind === "sent" ? "Exported" : r.kind === "failed" ? "Export Failed, Try Again" : undefined }));
+  };
+  const closeDelete = () => { setDeleteSheet(false); setDeleteArmed(false); };
   const runDelete = async () => {
     if (!deleteArmed) { setDeleteArmed(true); setDeleteError(""); return; }
-    setDeleteArmed(false);
+    closeDelete();
     setDeleteBusy(true);
     setDeleteError("");
     try {
@@ -158,17 +175,31 @@ export default function AccountPage({ onBack, onEditProfile, onSignOut, also }: 
         <div className="set-gap">
           <Card>
             <DangerRow icon="trash"
-              label={deleteBusy ? "Deleting..." : deleteArmed ? "Tap Again to Delete Account" : "Delete Account"} armed={deleteArmed}
-              onClick={() => void runDelete()}
+              label={deleteBusy ? "Deleting..." : "Delete Account"}
+              onClick={() => { setDeleteError(""); setDeleteSheet(true); }}
               disabled={deleteBusy}
             />
           </Card>
-          {deleteArmed && <Foot><span className="slip-warn">Permanent, and every note, task and event is erased</span></Foot>}
           {deleteError && <Foot><span className="slip-warn">{deleteError}</span></Foot>}
         </div>
       )}
       <AlsoHere rows={also} />
       <div className="screen-foot" />
+      {deleteSheet && (
+        <FormSheet title="Delete Account" onCancel={closeDelete} onSave={closeDelete} saveLabel="Keep It">
+          <Group label="Keep a Copy First">
+            <SheetRow lead={<LineGlyph name="export" />} label={exporting === "json" ? "Exporting..." : "Export All Data"} meta={kept.json ?? "One JSON File HAiGEN Can Import"} chev onClick={() => void keepCopy("json")} />
+            <SheetRow lead={<LineGlyph name="read" />} label={exporting === "pdf" ? "Exporting..." : "Export as PDF"} meta={kept.pdf ?? "The Same Records to Read or Print"} chev onClick={() => void keepCopy("pdf")} />
+          </Group>
+          <Group label="What Is Erased">
+            <SheetRow lead={<LineGlyph name="layers" />} label="Every Record" meta="Notes, Tasks, Events, Money, Health, and Chat" />
+            <SheetRow lead={<LineGlyph name="attach" />} label="Photos and Files" meta="Not Inside Either Export" />
+            <SheetRow lead={<LineGlyph name="link" />} label="Connected Accounts and Assistants" meta="All of Them Lose Access" />
+          </Group>
+          <Group className="xs-actions"><DeleteRow label={deleteArmed ? "Tap Again to Delete Account" : "Delete Account"} onClick={() => void runDelete()} /></Group>
+          <Note>Permanent, With No Undo</Note>
+        </FormSheet>
+      )}
       {passwordSheet && <ChangePasswordSheet onClose={() => setPasswordSheet(false)} />}
       {photoSheet && (
         <RowActionSheet

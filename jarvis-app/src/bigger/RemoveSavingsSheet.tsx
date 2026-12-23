@@ -26,11 +26,11 @@ import { savedTotal } from "./savings";
 export function removeSavingsLines(entry: SavedEntry, all: SavedEntry[] | undefined): { what: string; said: string; lead: string; before: string; after: string } {
   const total = savedTotal(all);
   return {
-    what: `Saved ${formatMoney(entry.amount)} on ${monthDay(entry.d)}`,
-    said: `${formatMoney(entry.amount)} on ${monthDay(entry.d)}`,
+    what: `Saved ${formatMoney(entry.amount, { always: true })} on ${monthDay(entry.d)}`,
+    said: `${formatMoney(entry.amount, { always: true })} on ${monthDay(entry.d)}`,
     lead: "Saved Goes from",
-    before: formatMoney(Math.max(0, total)),
-    after: formatMoney(Math.max(0, total - entry.amount)),
+    before: formatMoney(Math.max(0, total), { always: true }),
+    after: formatMoney(Math.max(0, total - entry.amount), { always: true }),
   };
 }
 

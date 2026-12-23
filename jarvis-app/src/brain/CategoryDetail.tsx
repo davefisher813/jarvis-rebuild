@@ -2541,9 +2541,9 @@ export default function CategoryDetail({
       )}
       {sheet.kind === "edit" && (
         <CategorySheet mode="edit"
-          initial={{ name: cat.data.name, color: cat.data.color, icon: cat.data.icon ?? "folder", kind: cat.data.kind, season: cat.data.season, workHours: cat.data.workHours }}
+          initial={{ name: cat.data.name, color: cat.data.color, icon: cat.data.icon ?? "folder", kind: cat.data.kind, season: cat.data.season, workHours: cat.data.workHours, private: cat.data.private }}
           onSave={async (d: CategoryDraft) => {
-            const ok = await attemptWrite(() => catsSvc.update(categoryId, { name: d.name, color: d.color, icon: d.icon, kind: d.kind, season: d.season, workHours: d.workHours }));
+            const ok = await attemptWrite(() => catsSvc.update(categoryId, { name: d.name, color: d.color, icon: d.icon, kind: d.kind, season: d.season, workHours: d.workHours, private: d.private }));
             if (!ok) return false;
             setSheet({ kind: "closed" });
             onChanged?.();

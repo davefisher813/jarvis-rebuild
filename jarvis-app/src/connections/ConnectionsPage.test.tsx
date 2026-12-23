@@ -85,8 +85,12 @@ describe("ConnectionsPage", () => {
     fireEvent.click(await screen.findByText("Connect Google"));
     fireEvent.click(await screen.findByText("me@example.com"));
     fireEvent.click(await screen.findByText("Disconnect"));
-    // Armed two-tap (2026-08-09): first tap only arms.
-    fireEvent.click(screen.getByText("Tap Again to Disconnect"));
+    // M093 / fine:60 (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins): what stops is shown first.
+    const sheet = within(await waitFor(() => { const s = document.querySelector<HTMLElement>(".form-sheet"); if (!s) throw new Error("no sheet"); return s; }));
+    expect(sheet.getByText("Reading Its Mail")).toBeInTheDocument();
+    expect(sheet.getByText("Calendar Import")).toBeInTheDocument();
+    expect(screen.queryByText("me@example.com Disconnected")).toBeNull();
+    fireEvent.click(sheet.getByRole("button", { name: "Disconnect" }));
     await waitFor(() => expect(screen.getByText("me@example.com Disconnected")).toBeInTheDocument());
     expect(screen.getByText("No Accounts Yet")).toBeInTheDocument();
   });

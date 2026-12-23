@@ -1,3 +1,5 @@
+import { HIDDEN_AMOUNT, amountsHidden } from "./amountView";
+
 export const ENTITY_ACCOUNT = "account";
 export type AccountKind = "cash" | "savings" | "investment" | "credit" | "other";
 
@@ -30,7 +32,8 @@ export const ACCOUNT_KINDS: AccountKind[] = ["cash", "savings", "investment", "c
 // The currency stays USD until there is a real place to say otherwise: a
 // profile currency is the App Store follow-up, and guessing one from the
 // device locale would relabel dollars as euros without moving the amount.
-export function formatMoney(n: number, opts: { cents?: boolean } = {}): string {
+export function formatMoney(n: number, opts: { cents?: boolean; always?: boolean } = {}): string {
+  if (!opts.always && amountsHidden()) return HIDDEN_AMOUNT;
   const cents = opts.cents || (Number.isFinite(n) && Math.round(n * 100) % 100 !== 0);
   const out = new Intl.NumberFormat("en-US", {
     style: "currency",

@@ -8,6 +8,7 @@ import { PALETTE_IDS, PALETTE_LABELS, type PaletteId } from "../appearance/palet
 import { useSettings } from "../data/NotesProvider";
 import { SETTING_APPEARANCE } from "../data/SettingsService";
 import LargeTitleNav from "../shared/LargeTitleNav";
+import { amountsHidden, setAmountsHidden } from "../money/amountView";
 import { AlsoHere, Head, Card, Menu, Foot, Row, Switch } from "./kit";
 import ChangeSheet, { type ChangeLine } from "../shared/ChangeSheet";
 import { showToast } from "../shared/toast";
@@ -81,6 +82,7 @@ export default function AppearancePage({ onBack, also }: { onBack: () => void; a
   // AppearanceProvider already applies it) and the footer says so; until then it says only what the menu does.
   const [phoneScale, setPhoneScale] = useState<number | null>(null);
   // THE TV GUIDE SCROLL (Dave 2026-12-17, "I want the option to have a tv guide scroll"). Per device; today/tvGuideOption.ts says why.
+  const [noAmounts, setNoAmounts] = useState(amountsHidden);
   const [tvScroll, setTvScroll] = useState(readTvGuideScroll);
   useEffect(() => {
     let on = true;
@@ -122,6 +124,10 @@ export default function AppearancePage({ onBack, also }: { onBack: () => void; a
       {/* THE CHOICE, SHOWN (2026-10-05, Dave "he opens the app and finds nothing": two rows on a blank page said nothing about
           what either did). The sample is a real row on the real tokens, so it is drawn at whatever the Text Size menu says and in
           whichever theme is on. It is not tappable; it is a ruler. */}
+      <Head label="Money" />
+      <Card>
+        <Switch icon="money" label="Hide Money Amounts" meta="On This Device, Until You Turn It Off" on={noAmounts} onToggle={() => { setAmountsHidden(!noAmounts); setNoAmounts(!noAmounts); }} />
+      </Card>
       <Head label="Preview" />
       {/* THE SAMPLE WEARS THE REAL ROWS (2026-10-05, the round 2 review: one bare row with no check and no glyph ended the page early).
           A task row on the task row's own anatomy (the ring, the title, its due word in the key's amber) and an event row with its

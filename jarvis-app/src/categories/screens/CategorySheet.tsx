@@ -4,6 +4,7 @@ import { suggestKind } from "../kinds";
 import { catIcon, ICON_GROUPS } from "../icons";
 import { FormSheet, Group, MenuRow, SwitchRow, Strip, DeleteRow, ErrorLine, fieldDoor } from "../../shared/FormSheet";
 import { FolderGlyph, ClockGlyph, MoonGlyph } from "../../shared/glyphs";
+import { LineGlyph } from "../../shared/lineIcons";
 import { Check } from "../../shared/icons";
 
 export interface CategoryDraft {
@@ -13,6 +14,7 @@ export interface CategoryDraft {
   kind: CategoryKind;
   season?: "paused";
   workHours?: boolean;
+  private?: boolean;
 }
 
 // THE AREA SHEET ON THE SHEET BAR (2026-09-02, the last form sheets). The
@@ -52,6 +54,7 @@ export default function CategorySheet({
   const [kind, setKind] = useState<CategoryKind>(initial?.kind ?? suggestKind(initial?.name ?? ""));
   const [season, setSeason] = useState<"paused" | undefined>(initial?.season);
   const [workHours, setWorkHours] = useState(!!initial?.workHours);
+  const [hidden, setHidden] = useState(!!initial?.private);
   const [touched, setTouched] = useState(false);
   // B12's fix (MoneyFlow's Account/Payday sheets), generalized: Save creates
   // an area, so two taps created two. The first valid tap latches.
@@ -79,6 +82,8 @@ export default function CategorySheet({
       // clears them so a paused Work category cannot haunt a renamed one.
       season: kind === "org" ? season : undefined,
       workHours: kind === "org" ? workHours : undefined,
+      // Off is written as false: an absent field is not cleared by a merge.
+      private: hidden || (initial?.private ? false : undefined),
     });
     void Promise.resolve(r).then((ok) => { if (ok === false) setSaving(false); }, () => setSaving(false));
   };
@@ -108,6 +113,11 @@ export default function CategorySheet({
             on={workHours} onToggle={() => setWorkHours((w) => !w)} ariaLabel="Work hours" />
         </Group>
       )}
+      {/* fine:96. What it does, in the row's one grey line: the area's own page and the day still show everything in it. */}
+      <Group label="Privacy">
+        <SwitchRow tone="graphite" glyph={<LineGlyph name="lock" />} label="Private Area" meta="Kept Out of Search and AI"
+          on={hidden} onToggle={() => setHidden((h) => !h)} ariaLabel="Private area" />
+      </Group>
       <Group label="Color">
         {COLOR_GROUPS.map((g) => (
           <Strip plain key={g.label}>

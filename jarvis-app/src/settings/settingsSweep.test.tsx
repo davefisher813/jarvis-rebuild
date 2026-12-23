@@ -218,7 +218,8 @@ describe("Appearance: the choice is shown, and the note belongs to the row it is
   it("draws a Preview on the real task row anatomy, with an event beside it, and no false line on Text Size", () => {
     const { container } = render(<AppearanceProvider><AppearancePage onBack={() => {}} /></AppearanceProvider>);
     // AMENDED 2026-12-17 (Dave's write-in, "I want the option to have a tv guide scroll"): the Today head with the TV Guide Scroll switch.
-    expect([...container.querySelectorAll(".sh2 .t")].map(norm)).toEqual(["Display", "Today", "Preview"]);
+    // fine:88 (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins): Hide Money Amounts sits under its own head.
+    expect([...container.querySelectorAll(".sh2 .t")].map(norm)).toEqual(["Display", "Today", "Money", "Preview"]);
     const size = screen.getByText("Text Size").closest(".row")!;
     expect(size.querySelector(".conn-meta"), "the line that contradicted the value is gone").toBeNull();
     // THE SAMPLE IS THE REAL ROWS (round 2 review): a task with its ring and its amber due word, and an event with its sky glyph.

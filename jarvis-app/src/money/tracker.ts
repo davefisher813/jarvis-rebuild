@@ -16,6 +16,7 @@
 // against a bank statement and is right for this screen, whose whole job is
 // spending: the biggest number is the one that cost the most.
 
+import { HIDDEN_AMOUNT, amountsHidden } from "./amountView";
 import type { HistoryEntry, TxSource } from "./ledger/types";
 
 export const ENTITY_MONEY_ACCOUNT = "money_account";
@@ -122,6 +123,7 @@ export const EMPTY_TRACKER: TrackerData = { accounts: [], txs: [], budgets: [], 
  * reading as the same kind of number.
  */
 export function fmtCents(cents: number): string {
+  if (amountsHidden()) return HIDDEN_AMOUNT;
   const n = Number.isFinite(cents) ? cents : 0;
   // A true minus (U+2212), never a hyphen: the round-2 review caught "-$1,145.68" drawn as a dash.
   const sign = n < 0 ? "\u2212" : "";

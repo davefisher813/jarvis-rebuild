@@ -1,6 +1,7 @@
 import type { Store, ItemData } from "@core";
 import type { EventInput } from "../events";
 import { ENTITY_CATEGORY, type Category, type CategoryData, type ColorSlot } from "./types";
+import { rememberPrivateAreas } from "./privateAreas";
 import { DEFAULT_CATEGORIES, type TemplateKey } from "./defaults";
 
 // The user's categories, backed by the engine Store. Each category is a Store
@@ -14,9 +15,11 @@ export class CategoriesService {
 
   async list(): Promise<Category[]> {
     const items = await this.store.listForUser(this.ownerId, ENTITY_CATEGORY);
-    return items
+    const cats = items
       .map((i) => ({ id: i.id, data: i.data as unknown as CategoryData }))
       .sort((a, b) => a.data.order - b.data.order);
+    rememberPrivateAreas(cats);
+    return cats;
   }
 
   async get(id: string): Promise<Category | null> {
@@ -55,6 +58,7 @@ export class CategoriesService {
     const next = { ...c.data, ...patch };
     if (typeof next.name === "string") next.name = next.name.trim();
     await this.store.update(this.ownerId, id, next as unknown as ItemData);
+    if ("private" in patch) await this.list();
     this.onEvent({ type: "entity.updated", entityType: ENTITY_CATEGORY, entityId: id });
     return true;
   }

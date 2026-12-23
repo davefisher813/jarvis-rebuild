@@ -40,8 +40,8 @@ function facts(p: PlannedSave, names: PlanNames): string[] {
   }
   // The calendar has no weekdays repeat, and the save leaves it off (applyCapture); so does the card.
   if (r.recurrence && !(p.kind === "event" && r.recurrence === "weekdays")) out.push(REPEATS[r.recurrence] ?? r.recurrence);
-  if (r.bill) out.push(formatMoney(r.bill.amount));
-  if (r.expense) out.push(formatMoney(r.expense.amountCents / 100));
+  if (r.bill) out.push(formatMoney(r.bill.amount, { always: true }));
+  if (r.expense) out.push(formatMoney(r.expense.amountCents / 100, { always: true }));
   if (r.estimateMin && p.kind === "task") out.push(`${r.estimateMin} Minutes`);
   const who = r.personId ? names.person(r.personId) : undefined;
   if (who) out.push(`With ${who}`);

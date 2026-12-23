@@ -1,11 +1,19 @@
 // SPEC MOVED (Catalog V3.1, 2026-08-18): Title Case everywhere; copy assertions updated.
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import AdminPanel from "./AdminPanel";
 import { capsulesInCards } from "../laws/catalogCheck";
 import { createAdminApi, makeSampleAdminSource, type AdminService, type AdminErrorGroup } from "./AdminService";
+
+// fine:97 "Preview affected accounts and confirm" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins): the
+// sheet names the account, and nothing is written until its button.
+const confirmFor = async (email: string, verb: string) => {
+  const sheet = within(await waitFor(() => { const s = document.querySelector<HTMLElement>(".form-sheet"); if (!s) throw new Error("no sheet"); return s; }));
+  expect(sheet.getByText(email)).toBeInTheDocument();
+  fireEvent.click(sheet.getByRole("button", { name: verb }));
+};
 
 describe("AdminPanel", () => {
   it("blocks non-admins", () => {
@@ -78,6 +86,7 @@ describe("AdminPanel", () => {
     // because it locks someone out.
     fireEvent.click(await screen.findByText("a@b.com"));
     fireEvent.click(await screen.findByText("Disable Account"));
+    await confirmFor("a@b.com", "Disable");
     await waitFor(() => expect(called).toEqual(["u1", "disabled"]));
     fireEvent.click(await screen.findByText("a@b.com"));
     expect(await screen.findByText("Enable Account")).toBeInTheDocument();
@@ -99,6 +108,7 @@ describe("AdminPanel", () => {
     render(<AdminPanel isAdmin source={src} />);
     fireEvent.click(await screen.findByText("a@b.com"));
     fireEvent.click(await screen.findByText("Disable Account"));
+    await confirmFor("a@b.com", "Disable");
     await waitFor(() => expect(screen.getByText("admin 502")).toBeInTheDocument());
     // The account is active, because nothing changed it: its sheet still offers Disable.
     fireEvent.click(screen.getByText("a@b.com"));
@@ -247,10 +257,13 @@ describe("AdminPanel: AI Allowed per account", () => {
     expect(off.getAttribute("aria-checked")).toBe("false");
 
     fireEvent.click(on);
+    expect(calls).toEqual([]);
+    await confirmFor("on@b.com", "Turn Off");
     await waitFor(() => expect(calls).toEqual([["u1", false]]));
     expect(screen.getByRole("switch", { name: "AI allowed for on@b.com" }).getAttribute("aria-checked")).toBe("false");
 
     fireEvent.click(screen.getByRole("switch", { name: "AI allowed for off@b.com" }));
+    await confirmFor("off@b.com", "Turn On");
     await waitFor(() => expect(calls).toEqual([["u1", false], ["u2", true]]));
     expect(screen.getByRole("switch", { name: "AI allowed for off@b.com" }).getAttribute("aria-checked")).toBe("true");
   });
@@ -259,6 +272,7 @@ describe("AdminPanel: AI Allowed per account", () => {
     let status = 0;
     render(<AdminPanel isAdmin source={mk({ async setUserAiAllowed() { throw new Error("admin 502"); }, async setUserStatus() { status += 1; } })} />);
     fireEvent.click(await screen.findByRole("switch", { name: "AI allowed for on@b.com" }));
+    await confirmFor("on@b.com", "Turn Off");
     expect(await screen.findByText(/admin 502/)).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "AI allowed for on@b.com" }).getAttribute("aria-checked")).toBe("true");
     expect(status).toBe(0);

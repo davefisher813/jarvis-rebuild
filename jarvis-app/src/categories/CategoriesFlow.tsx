@@ -38,11 +38,11 @@ export default function CategoriesFlow({ onBack }: { onBack: () => void }) {
     const ok = await attemptWrite(async () => {
       if (sheet.kind === "new") {
         const id = await categories.create(draft.name, draft.color, draft.icon);
-        if (id && (draft.kind !== "plain" || draft.season || draft.workHours)) {
-          await categories.update(id, { kind: draft.kind, season: draft.season, workHours: draft.workHours });
+        if (id && (draft.kind !== "plain" || draft.season || draft.workHours || draft.private)) {
+          await categories.update(id, { kind: draft.kind, season: draft.season, workHours: draft.workHours, private: draft.private });
         }
       } else if (sheet.kind === "edit") {
-        await categories.update(sheet.id, { name: draft.name, color: draft.color, icon: draft.icon, kind: draft.kind, season: draft.season, workHours: draft.workHours });
+        await categories.update(sheet.id, { name: draft.name, color: draft.color, icon: draft.icon, kind: draft.kind, season: draft.season, workHours: draft.workHours, private: draft.private });
       }
     });
     if (!ok) return false;
@@ -104,7 +104,7 @@ export default function CategoriesFlow({ onBack }: { onBack: () => void }) {
           mode={sheet.kind === "new" ? "new" : "edit"}
           initial={
             editing
-              ? { name: editing.data.name, color: editing.data.color, icon: editing.data.icon ?? "folder", kind: editing.data.kind, season: editing.data.season, workHours: editing.data.workHours }
+              ? { name: editing.data.name, color: editing.data.color, icon: editing.data.icon ?? "folder", kind: editing.data.kind, season: editing.data.season, workHours: editing.data.workHours, private: editing.data.private }
               : undefined
           }
           onSave={onSave}

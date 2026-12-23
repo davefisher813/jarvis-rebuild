@@ -4,6 +4,7 @@
 // file to the platform, and say honestly what happened. Backup's "Last
 // exported" stamp is written here, so it is right whichever door was used.
 import type { BackupService } from "./BackupService";
+import { saveFile } from "../shared/saveFile";
 import { saveBackupFile } from "./exportFile";
 
 export const LAST_EXPORT_KEY = "jarvis.backup.lastExport";
@@ -21,6 +22,20 @@ export async function runBackupExport(backup: Pick<BackupService, "exportBundle"
     if (!sent) return { kind: "cancelled" };
     const stamp = bundle.exportedAt.slice(0, 10);
     try { localStorage.setItem(LAST_EXPORT_KEY, stamp); } catch { /* cosmetic */ }
+    return { kind: "sent", count: bundle.items.length, stamp };
+  } catch {
+    return { kind: "failed" };
+  }
+}
+
+/** The same records as a PDF a person can read (fine:58). It is a copy to keep, not one to import, so it never moves the Last Exported stamp. */
+export async function runReadableExport(backup: Pick<BackupService, "exportBundle">): Promise<ExportOutcome> {
+  try {
+    const bundle = await backup.exportBundle();
+    const stamp = bundle.exportedAt.slice(0, 10);
+    const [{ readableDoc }, { buildExport }] = await Promise.all([import("./readable"), import("../notes/exportDoc")]);
+    const pdf = await buildExport("pdf", { doc: readableDoc(bundle), title: "Everything in HAiGEN", includeTitle: true, images: [], attachmentNames: [] });
+    if (!(await saveFile(pdf, `haigen-${stamp}.pdf`, { title: "HAiGEN Export" }))) return { kind: "cancelled" };
     return { kind: "sent", count: bundle.items.length, stamp };
   } catch {
     return { kind: "failed" };

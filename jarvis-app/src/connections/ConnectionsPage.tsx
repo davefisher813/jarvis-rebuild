@@ -10,12 +10,25 @@ import { googleConfigured } from "./google/config";
 import { importCalendar } from "./google/sync";
 import { Mail, CalendarDays, Link2, RotateCcw } from "../shared/icons";
 import { FormSheet, Group, SwitchRow, Row as SheetRow, DeleteRow } from "../shared/FormSheet";
+import ChangeSheet, { type ChangeLine } from "../shared/ChangeSheet";
 import RowCtxAction from "../shared/RowCtxAction";
 import { WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { pressable } from "../shared/pressable";
 import { useLeaveVia } from "../shell/navOrigin";
 import { flagOn } from "../substrate/flags";
 import PageHeader from "../shared/PageHeader";
+
+/** What this account does here that stops when it goes: only what its own switches have on. */
+export function lossLines(a: { mail: boolean; cal: boolean }): ChangeLine[] {
+  return [
+    ...(a.mail ? [
+      { key: "read", icon: "mail" as const, label: "Reading Its Mail", meta: "New Messages Stop Arriving Here" },
+      { key: "send", icon: "send" as const, label: "Sending From It", meta: "Replies, Archive, and Trash Stop Too" },
+    ] : []),
+    ...(a.cal ? [{ key: "cal", icon: "calendar" as const, label: "Calendar Import", meta: "New Google Events Stop Coming In" }] : []),
+    { key: "sign", icon: "key", label: "Its Saved Sign-In", meta: "Removed Here and Turned Off at Google" },
+  ];
+}
 
 // Settings -> Connections (multi-account, 2026-08-04). Each Google account is
 // its own row with its own feature toggles and its own disconnect. Adding an
@@ -57,12 +70,9 @@ export default function ConnectionsPage({
     return () => { on = false; };
   }, [profile]);
   const [busy, setBusy] = useState(false);
-  const [armDisc, setArmDisc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!armDisc) return;
-    const id = setTimeout(() => setArmDisc(null), 4000);
-    return () => clearTimeout(id);
-  }, [armDisc]);
+  // WHAT STOPS, BEFORE IT STOPS (M093 "Connection > Preview loss of access > Revoke"; fine:60; Dave, 22 December 2026: where a pick and
+  // the current app disagree, the pick wins). It replaces the armed second tap: the sheet names what this account does here, and Disconnect is its button.
+  const [losing, setLosing] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // THE ACCOUNT'S SHEET (Dave 2026-10-05, locked: tap a row, its sheet holds every action; no chip or pill on a row).
@@ -336,7 +346,7 @@ export default function ConnectionsPage({
         if (!a) return null;
         const signedOut = !g.tokenEmails.includes(a.email);
         return (
-          <FormSheet title="Google Account" onCancel={() => { setSheetEmail(null); setArmDisc(null); }} onSave={() => { setSheetEmail(null); setArmDisc(null); }} saveLabel="Done">
+          <FormSheet title="Google Account" onCancel={() => setSheetEmail(null)} onSave={() => setSheetEmail(null)} saveLabel="Done">
             <Group label={a.email}>
               <SwitchRow tone="teal" glyph={<Mail className="ic" />} label="Email" ariaLabel={"Email for " + a.email}
                 on={a.mail} onToggle={() => { if (!busy) void toggleFeature(a.email, "mail", !a.mail); }} />
@@ -357,19 +367,19 @@ export default function ConnectionsPage({
                   reconnectOne(a.email, signedOut);
                 }} />
             </Group>
-            {/* Armed two-tap (2026-08-09): disconnect sat one accidental tap away, styled like the harmless toggles beside it. */}
             <Group className="xs-actions">
-              <DeleteRow label={armDisc === a.email ? "Tap Again to Disconnect" : "Disconnect"}
-                onClick={() => {
-                  if (busy) return;
-                  if (armDisc !== a.email) { setArmDisc(a.email); return; }
-                  setArmDisc(null);
-                  setSheetEmail(null);
-                  void run(async () => { await g.disconnect(a.email); return a.email + " Disconnected"; });
-                }} />
+              <DeleteRow label="Disconnect" onClick={() => { if (busy) return; setSheetEmail(null); setLosing(a.email); }} />
             </Group>
           </FormSheet>
         );
+      })()}
+      {(() => {
+        const a = losing ? g.accounts.find((x) => x.email === losing) : undefined;
+        if (!a) return null;
+        return <ChangeSheet title="Disconnect" about={a.email} verb="Disconnect" lines={lossLines(a)}
+          note="Everything Already in HAiGEN Stays, and You Can Connect This Account Again"
+          onCancel={() => setLosing(null)}
+          onConfirm={() => { setLosing(null); void run(async () => { await g.disconnect(a.email); return a.email + " Disconnected"; }); }} />;
       })()}
       {status && <div className="pad-x conn-status">{status}</div>}
       {error && <div className="pad-x conn-error">{error}</div>}
