@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { PageHero } from "../../core/CorePage";
+import { FormSheet, Group, Note, Row } from "../../shared/FormSheet";
+import { KindGlyph } from "../../shared/anatomy";
 import type { ConsentGrant, HealthCategoryId } from "../types";
 import { pressable } from "../../shared/pressable";
 import { HEALTH_CATEGORIES, HEALTH_CATEGORY_LABEL, HEALTH_CATEGORY_DESC, KID_ROOM_CATEGORIES, KID_ROOM_LABEL, DEFAULT_GRANTED } from "../shareLine";
@@ -7,26 +10,34 @@ import BackPill from "../../shared/BackPill";
 
 // THE SHARE LINE (Part 7). One screen, every category, an explicit on/off
 // the ATHLETE controls. Off by default for everything except logistics.
-// Revocable at any time: this is one tap, no confirmation sheet, no "are you
-// sure", no notification framed as an accusation when it changes.
+// Revocable at any time: turning one OFF is one tap, no confirmation sheet, no
+// "are you sure", no notification framed as an accusation when it changes.
+// Turning one ON shows what would cross first and asks (M081 "Choose entries >
+// Preview > Confirm", fine:91 "Private until specific fields are granted";
+// Dave, 22 December 2026).
 //
 // THE KID'S ROOM lives on this same screen, on purpose: the strongest thing
 // this screen can say is that some rows are not switches at all. Its rows
 // carry no onClick, so there is no code path here that can ever call
 // onToggle with a Kid's Room category. src/laws/healthPrivacy.test.ts checks
 // that literally.
+const PREVIEW_MAX = 5;
 export default function ShareLineScreen({
-  grants, onToggle, onOpenWhatTheySee, onBack, backLabel = "Health",
+  grants, onToggle, previewFor, onOpenWhatTheySee, onBack, backLabel = "Health",
 }: {
   grants: ConsentGrant[];
   onToggle: (category: HealthCategoryId, granted: boolean) => void;
+  /** The entries that would cross if this category were on, newest first, as they would read. */
+  previewFor?: (category: HealthCategoryId) => string[];
   onOpenWhatTheySee: () => void;
   onBack: () => void;
   /** The screen the back returns to: the Health area the flow was opened from. */
   backLabel?: string;
 }) {
   const grantedFor = (c: HealthCategoryId) => grants.find((g) => g.category === c)?.granted ?? DEFAULT_GRANTED[c];
-  const flip = (c: HealthCategoryId) => { haptics.selection(); onToggle(c, !grantedFor(c)); };
+  const [asking, setAsking] = useState<HealthCategoryId | null>(null);
+  const flip = (c: HealthCategoryId) => { haptics.selection(); if (grantedFor(c)) onToggle(c, false); else setAsking(c); };
+  const lines = asking ? previewFor?.(asking) ?? [] : [];
 
   return (
     <div className="screen ruled health-ruled">
@@ -79,6 +90,18 @@ export default function ShareLineScreen({
           end: here it is the direct check on the promise above. */}
       <div className="pad-x"><button className="btn btn-secondary btn-block" onClick={onOpenWhatTheySee}>See What They See</button></div>
       <div className="screen-foot" />
+      {asking && (
+        <FormSheet title={"Share " + HEALTH_CATEGORY_LABEL[asking]} saveLabel="Share" onCancel={() => setAsking(null)}
+          onSave={() => { const c = asking; setAsking(null); onToggle(c, true); }}>
+          <Note>{HEALTH_CATEGORY_DESC[asking]}</Note>
+          <Group label="Your Parent Would See">
+            {lines.length === 0 ? <Row lead={<KindGlyph kind="health" />} label="Nothing Logged Yet" />
+              : lines.slice(0, PREVIEW_MAX).map((l, i) => <Row key={i} lead={<KindGlyph kind="health" />} label={l} />)}
+          </Group>
+          {lines.length > PREVIEW_MAX && <Note>{`And ${lines.length - PREVIEW_MAX} More`}</Note>}
+          <Note>New ones cross too, until you turn this off</Note>
+        </FormSheet>
+      )}
     </div>
   );
 }

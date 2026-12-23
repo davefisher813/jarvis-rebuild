@@ -97,11 +97,11 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
     return () => { on = false; };
   }, [client, c.id, hubOpen, revoked, hubAgent]);
   const saveHub = async (nextRhythm: Rhythm, nextPolicy: Record<HubAction, HubTier>) => {
-    if (offline) { showToast({ message: COMMAND_LINES.UNAVAILABLE }); return; }
+    if (offline) { showToast({ error: true, message: COMMAND_LINES.UNAVAILABLE }); return; }
     const was = { rhythm, policy };
     setRhythm(nextRhythm); setPolicy(nextPolicy);
     const r = await agentHubSet(client, c.id, nextRhythm, zone(), nextPolicy);
-    if (!r.ok) { setRhythm(was.rhythm); setPolicy(was.policy); showToast({ message: COMMAND_LINES[r.code] }); return; }
+    if (!r.ok) { setRhythm(was.rhythm); setPolicy(was.policy); showToast({ error: true, message: COMMAND_LINES[r.code] }); return; }
     await onChanged();
   };
   const pickTier = (a: HubAction, t: HubTier) => {
@@ -123,7 +123,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
     setBusy("mode");
     const r = await setMode(client, c, mode);
     setBusy(null);
-    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); return; }
+    if (!r.ok) { showToast({ error: true, message: COMMAND_LINES[r.code] }); return; }
     showToast({ message: `${MODE_LABEL[mode]} · ${modeSummary(mode).at(-1) ?? ""}` });
     await onChanged();
   };
@@ -133,19 +133,19 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
     setBusy("revoke");
     const r = await revokeAgent(client, c.id);
     setBusy(null);
-    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); return; }
+    if (!r.ok) { showToast({ error: true, message: COMMAND_LINES[r.code] }); return; }
     showToast({ message: `Revoked Access · ${c.display_name}` });
     await onChanged();
   };
 
   const makeKey = async () => {
     setReplaceAsk(false);
-    if (revoked || busy || offline) { if (offline) showToast({ message: COMMAND_LINES.UNAVAILABLE }); return; }
+    if (revoked || busy || offline) { if (offline) showToast({ error: true, message: COMMAND_LINES.UNAVAILABLE }); return; }
     setBusy("key");
     const key = makeAgentKey();
     const r = await connectWithKey(client, c.id, await agentKeyHash(key));
     setBusy(null);
-    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); return; }
+    if (!r.ok) { showToast({ error: true, message: COMMAND_LINES[r.code] }); return; }
     haptics.selection();
     setShownKey(key);
   };

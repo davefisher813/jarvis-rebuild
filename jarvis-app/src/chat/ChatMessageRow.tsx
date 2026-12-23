@@ -7,7 +7,8 @@ import RowMenuButton from "../shared/RowMenuButton";
 import { Brain } from "../shared/icons";
 import { useLongPress } from "../shared/useLongPress";
 import type { ChatMessage } from "./ChatService";
-import { placeOf } from "./oneDoor";
+import { LISTED, placeOf } from "./oneDoor";
+import { chipArea } from "../shared/CatChipLine";
 
 // ONE CHAT BUBBLE, WITH ITS OWN MENU (Brain "Log It", 2026-09-29).
 //
@@ -55,7 +56,7 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
   m: ChatMessage;
   // The provenance line's words, worked out by ChatFlow (it owns the wording).
   prov: string | null;
-  refs: { kind: string; id: string; label: string }[];
+  refs: Found[];
   onOpen?: (kind: string, id: string) => void;
   // Present only when the Brain service exists.
   onFile?: (m: ChatMessage) => void;
@@ -64,7 +65,7 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
 }) {
   // An answer FROM records (or the AI citing them) shows its evidence; a receipt and a "Which one?" keep their chips.
   const kind = m.data.provenance?.kind;
-  const grouped = kind === "records" && /^\d+ found$/i.test(m.data.text) && refs.length > 3;
+  const grouped = kind === "records" && LISTED.test(m.data.text) && refs.length > 3;
   const evidence = m.data.role === "jarvis" && (kind === "records" || kind === "ai") && m.data.text !== "Which one?";
   // F5 A: an answer that shows a place is a card with the door on it, and an answer that lists its things carries the way to their page.
   const card = m.data.provenance?.card;
@@ -122,6 +123,7 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
           <span className="answer-words"><EdgeLabel category={r.area} />{r.label}{r.sub && <span className="answer-sub">{r.sub}</span>}</span></button>)}
       </div>}
       {onOpen && grouped && <FoundGroups hits={refs} open={onOpen} />}
+      {onOpen && grouped && place && <button type="button" className="hg-line answer-place" onClick={() => onOpen(place.kind, place.id)}><KindGlyph kind={kindOf(place.id)} /><span className="hg-line-words">{place.label}</span></button>}
       {onOpen && !card && !grouped && refs.length > 0 && evidence && (<>
         <QuotedEvidence quote={refs[0]!.label} source={"Open " + kindWord(refs[0]!.kind)} onOpen={() => onOpen(refs[0]!.kind, refs[0]!.id)} />
         {refs.length > 1 && <details className="hg-evidence-more"><summary>{refs.length - 1} More {refs.length === 2 ? "Source" : "Sources"}</summary>
@@ -169,23 +171,36 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
   );
 }
 
-type Found = { id: string; kind: string; label: string };
+type Found = { id: string; kind: string; label: string; area?: string };
+const plural = (w: string) => (w === "Waiting" || w === "Schedule" ? w : w + "s");
+/** Every match, grouped by what it is, the best group open with three links and its full list one tap away (search-overflow C), narrowed
+ *  to one area where the matches live in more than one (M095, fine:31). */
 export function FoundGroups({ hits, open }: { hits: Found[]; open: (kind: string, id: string) => void }) {
-  const [active, setActive] = useState(hits[0]?.kind);
+  const [active, setActive] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const [area, setArea] = useState<string | null>(null);
+  const areas = [...new Set(hits.flatMap((h) => (h.area ? [h.area] : [])))].flatMap((id) => { const a = chipArea(id); return a ? [{ id, name: a.name }] : []; });
   const groups = new Map<string, Found[]>();
   for (const hit of hits) {
+    if (area && hit.area !== area) continue;
     const group = groups.get(hit.kind) ?? [];
     group.push(hit);
     groups.set(hit.kind, group);
   }
-  const rows = groups.get(active ?? "") ?? [];
+  const kinds = [...groups.keys()];
+  const shown = active && groups.has(active) ? active : kinds[0] ?? "";
+  const rows = groups.get(shown) ?? [];
+  const pickArea = (id: string | null) => { setArea(id); setAll(false); };
   return <div className="hg-found">
-    <div className="chip-row chat-refs">{Array.from(groups, ([k, items]) =>
-      <button type="button" className="chip" key={k} aria-pressed={k === active} onClick={() => { setActive(k); setAll(false); }}>
-        {kindWord(k)}{items.length === 1 ? "" : "s"} · {items.length}
-      </button>)}</div>
-    {rows.slice(0, all ? undefined : 3).map(r => <button type="button" className="row" key={r.kind + r.id} onClick={() => open(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.label}</button>)}
-    {rows.length > 3 && <button type="button" className="see-all" onClick={() => setAll(!all)}>{all ? "Show Less" : "Show All " + rows.length}</button>}
+    {areas.length > 1 && <div className="chip-row chat-refs" role="group" aria-label="Area">
+      <button type="button" className="chip" aria-pressed={area === null} onClick={() => pickArea(null)}>All Areas</button>
+      {areas.map((a) => <button type="button" className="chip" key={a.id} aria-pressed={area === a.id} onClick={() => pickArea(a.id)}>{a.name}</button>)}
+    </div>}
+    {(kinds.length > 1 || area) && <div className="chip-row chat-refs" role="group" aria-label="Kind">{Array.from(groups, ([k, items]) =>
+      <button type="button" className="chip" key={k} aria-pressed={k === shown} onClick={() => { setActive(k); setAll(false); }}>
+        {items.length === 1 ? kindWord(k) : plural(kindWord(k))} · {items.length}
+      </button>)}</div>}
+    {rows.slice(0, all ? undefined : 3).map((r) => <button type="button" className="row" key={r.kind + r.id} onClick={() => open(r.kind, r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.label}</button>)}
+    {rows.length > 3 && <button type="button" className="see-all" onClick={() => setAll(!all)}>{all ? "Show Less" : `Show All ${rows.length}`}</button>}
   </div>;
 }

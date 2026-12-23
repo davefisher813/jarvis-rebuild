@@ -235,7 +235,7 @@ export default function CaptureSheet({ client, candidate, row, ctx, ready, ready
     onSaved?.(current, a);
     await onChanged();
     const canUndo = !!a.item_updated_at && !a.already;
-    showToast({ message: a.safe_message, ...(canUndo ? { actionLabel: UNDO, onAction: () => void (async () => { const u = await undoCapture(client, a.action_id, a.item_updated_at!); showToast({ message: u.ok ? u.value.safe_message : lineFor(u) }); await onChanged(); })() } : {}) }, UNDO_TOAST_MS);
+    showToast({ message: a.safe_message, ...(canUndo ? { actionLabel: UNDO, onAction: () => void (async () => { const u = await undoCapture(client, a.action_id, a.item_updated_at!); showToast({ error: !u.ok, message: u.ok ? u.value.safe_message : lineFor(u) }); await onChanged(); })() } : {}) }, UNDO_TOAST_MS);
     onClose();
   };
 

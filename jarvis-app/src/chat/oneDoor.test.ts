@@ -31,6 +31,12 @@ describe("the one door", () => {
   it("answers a search with every hit as a ref the thread opens", () => {
     const r = runSearch("plumber", { tasks: [task("a", "Call the plumber")], events: [], notes: [], people: [], projects: [], accounts: [], goals: [], categories: [] });
     expect(findAnswer(r, "plumber")).toEqual({ text: "1 Found", refs: [{ kind: "task", id: "a", label: "Call the plumber" }] });
+    // Search-overflow C (Dave, 22 December 2026): the group holding the best match leads, and nothing is cut.
+    const many = runSearch("rink", { tasks: Array.from({ length: 14 }, (_, i) => task("t" + i, "Ask about the rink " + i)), events: [], notes: [], people: [], accounts: [], goals: [], categories: [],
+      projects: [{ id: "p", data: { title: "Rink", status: "active", category: "work" } }] as never });
+    const found = findAnswer(many, "rink");
+    expect(found.refs[0]).toEqual({ kind: "project", id: "p", label: "Rink", area: "work" });
+    expect(found.refs).toHaveLength(15);
     const none = runSearch("zzz", { tasks: [], events: [], notes: [], people: [], projects: [], accounts: [], goals: [], categories: [] });
     expect(findAnswer(none, "zzz").text).toBe('Nothing Matching "Zzz"');
   });
@@ -57,6 +63,8 @@ describe("the task lists and the bigger picture fold into the talk bar (remodel 
     expect(taskListAnswer("late", tasks, today)).toEqual({ text: "1 Late", refs: [{ kind: "task", id: "late", label: "Task late" }] });
     expect(taskListAnswer("due", tasks, today).refs.map((r) => r.id).sort()).toEqual(["due", "late"]);
     expect(taskListAnswer("open", tasks, today).refs).toHaveLength(4);
+    // Thirteen late are thirteen links: the list says the count and opens in full.
+    expect(taskListAnswer("late", Array.from({ length: 13 }, (_, i) => task("x" + i, "Old " + i, "2020-01-01")), today).refs).toHaveLength(13);
     expect(taskListAnswer("late", [], today)).toEqual({ text: "Nothing Late", refs: [] });
   });
   it("names goals and projects as refs to open", () => {

@@ -92,7 +92,7 @@ export default function MatchesCard({ onChanged }: { onChanged?: () => void }) {
           })(),
         });
       } else if (res.reason !== "already_linked" && res.reason !== "missing") {
-        showToast({ message: "Couldn't Link That" });
+        showToast({ error: true, message: "Couldn't Link That" });
       }
       // A stale proposal (matched elsewhere since it was drawn) just refreshes.
       await load();

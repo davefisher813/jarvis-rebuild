@@ -304,7 +304,8 @@ describe("the grouped home, populated (spec 3.1, 3.2; AC02, AC03, AC04)", () => 
     fireEvent.click(screen.getByRole("tab", { name: "All by Date" }));
     expect(rowEls().length).toBe(24);
     expect(new Set(rowEls().map(keyOfRow)).size).toBe(24);
-    for (const h of headEls()) expect(h.querySelector(".t")!.textContent).toMatch(/^(Today|Yesterday|[A-Z][a-z]{2} \d{1,2})$/);
+    // fine:36 "Today or yesterday with date" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins).
+    for (const h of headEls()) expect(h.querySelector(".t")!.textContent).toMatch(/^((Today|Yesterday), )?[A-Z][a-z]{2} \d{1,2}$/);
   });
 
   it("a section a message was moved to on this device draws it there, in time order, and only it moves", async () => {
@@ -513,7 +514,8 @@ describe("the catalog, on the whole populated home", () => {
     expect(document.querySelectorAll(".erow .pill-act, .erow .row-act, .erow .btn-sm, .erow .quiet-action").length).toBe(0);
     // The one control a row holds is the sender's circle, the door to the contact sheet (issue 112, item 14; spec 2.3: one tap target
     // for detail plus an avatar target for contact). One per row, a circle and never a pill.
-    expect(document.querySelectorAll(".erow button:not(.mav)").length).toBe(0);
+    // M024, fine:34 "Optional shortcuts with visible menu" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins): the row menu button is the second.
+    expect(document.querySelectorAll(".erow button:not(.mav):not(.row-menu-btn)").length).toBe(0);
     expect(document.querySelectorAll(".erow button.mav").length).toBe(document.querySelectorAll(".erow").length);
     for (const c of document.querySelectorAll(".email-card")) expect(c.querySelectorAll(".pill-act").length).toBeLessThanOrEqual(1);
   });

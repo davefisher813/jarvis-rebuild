@@ -166,7 +166,7 @@ describe("ChatFlow keeps the message when the store rejects (SHELL-F-17)", () =>
     await waitFor(() => expect(chatRef).toBeTruthy());
     vi.spyOn(chatRef!, "append").mockRejectedValueOnce(new Error("store down"));
     sendText("call the plumber back");
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ message: WRITE_FAILED_MESSAGE }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ error: true, message: WRITE_FAILED_MESSAGE }));
     const box = screen.getByPlaceholderText("Ask, Tell or Paste") as HTMLInputElement;
     expect(box.value).toBe("call the plumber back");
     expect(screen.queryByText("call the plumber back", { selector: ".chat-text" })).not.toBeInTheDocument();

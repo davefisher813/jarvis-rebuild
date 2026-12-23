@@ -48,6 +48,8 @@ import { attachmentBlob, attachmentText, downloadAttachment, gmailLink, isCalend
 import { loadMessage, saveMessage } from "./deviceCache";
 import { hasRemoteImages, sizeLine, whenFacts, type EmailFact } from "./format";
 import EmailFacts from "./EmailFacts";
+import { useThreadSummary } from "./useThreadSummary";
+import type { ThreadBriefAI } from "../messages/threadBrief";
 import { cleanSnippet } from "./snippet";
 import { leadFor } from "../messages/rowAnatomy";
 import "../styles/mail-rows.css";
@@ -74,7 +76,7 @@ export interface LeftInbox {
   restored: Partial<InboxRow>;
 }
 
-export default function MessageScreen({ client, token, userId, row, account, offline, categories, categoryId, onBack, onRowChanged, onLeftInbox, onFileUnder, cards, finish, moreActions, onBodyText, onCalendarFile, onReply, onCapture, onMoveToSection, sectionName, alsoIn = [], onContact }: {
+export default function MessageScreen({ client, token, userId, row, account, offline, categories, categoryId, onBack, onRowChanged, onLeftInbox, onFileUnder, cards, finish, moreActions, onBodyText, onCalendarFile, onReply, onCapture, onMoveToSection, sectionName, alsoIn = [], onContact, ai, selfEmails = [] }: {
   client: RpcClient;
   token: string | null | undefined;
   userId: string;
@@ -113,6 +115,10 @@ export default function MessageScreen({ client, token, userId, row, account, off
   sectionName?: string;
   /** The sender's circle is a button that opens the contact sheet over this one (issue 112, item 14). Absent: the circle is the plain mark it was. */
   onContact?: (who: { address: string; name: string }) => void;
+  /** The brief's AI, for the summary at the top of the message. Absent: no summary. */
+  ai?: ThreadBriefAI | null;
+  /** Every connected address, so the reading knows which words are his. */
+  selfEmails?: readonly string[];
 }) {
   const [detail, setDetail] = useState<MessageDetail | null>(() => loadMessage(userId, row.id));
   const [loading, setLoading] = useState(true);
@@ -186,6 +192,7 @@ export default function MessageScreen({ client, token, userId, row, account, off
   }, [client, row.id]);
 
   const m = detail;
+  const summary = useThreadSummary({ client, ai, userId, account: row.account, threadId: m?.thread_id ?? row.thread_id, selfEmails, ready: !loading && !!m?.has_body && !m.deleted && !offline });
   const link = useMemo(() => gmailLink(row.account, m?.thread_id ?? row.thread_id), [row.account, row.thread_id, m?.thread_id]);
   const toldRules = useRef<string | null>(null);
   useEffect(() => {
@@ -220,7 +227,7 @@ export default function MessageScreen({ client, token, userId, row, account, off
     setBusy(op);
     const r = await labelMessage(token, m.account, m.provider_id, op);
     setBusy(null);
-    if (!r.ok) { showToast({ message: `${op === "unread" ? UNREAD_FAILED : READ_FAILED} · ${lineFor(r)}` }); return; }
+    if (!r.ok) { showToast({ error: true, message: `${op === "unread" ? UNREAD_FAILED : READ_FAILED} · ${lineFor(r)}` }); return; }
     keep({ ...m, read: r.value.read, provider_labels: r.value.labels });
     onRowChanged({ id: m.id, read: r.value.read, provider_labels: r.value.labels });
   };
@@ -232,11 +239,11 @@ export default function MessageScreen({ client, token, userId, row, account, off
     setBusy(op);
     const r = await labelMessage(token, m.account, m.provider_id, op);
     setBusy(null);
-    if (!r.ok) { showToast({ message: lineFor(r) }); return; }
+    if (!r.ok) { showToast({ error: true, message: lineFor(r) }); return; }
     const undoOp = op === "archive" ? "unarchive" : "untrash";
     const undo = async (): Promise<boolean> => {
       const back = await labelMessage(token, m.account, m.provider_id, undoOp);
-      if (!back.ok) { showToast({ message: lineFor(back) }); return false; }
+      if (!back.ok) { showToast({ error: true, message: lineFor(back) }); return false; }
       showToast({ message: op === "archive" ? PUT_BACK : RESTORED });
       return true;
     };
@@ -267,7 +274,7 @@ export default function MessageScreen({ client, token, userId, row, account, off
   // failure puts the id itself in the toast so it can be read off.
   const copyId = async () => {
     const text = `${row.account} · ${row.provider_id}`;
-    try { await copyText(text); showToast({ message: COPIED_ID }); } catch { showToast({ message: `${COPY_FAILED} · ${text}` }); }
+    try { await copyText(text); showToast({ message: COPIED_ID }); } catch { showToast({ error: true, message: `${COPY_FAILED} · ${text}` }); }
   };
 
   const openGmail = () => {
@@ -347,6 +354,13 @@ export default function MessageScreen({ client, token, userId, row, account, off
               </div>
             </div>
           </div>
+
+          {summary && (
+            <div className="email-summary">
+              <div className="eyebrow">HAiGEN’s Summary</div>
+              <p>{summary}</p>
+            </div>
+          )}
 
           {finish}
 

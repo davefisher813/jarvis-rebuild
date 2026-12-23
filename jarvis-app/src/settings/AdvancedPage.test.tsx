@@ -63,7 +63,7 @@ describe("AdvancedPage: Export Data", () => {
     expect(showToast).not.toHaveBeenCalled();
     saveBackupFile.mockRejectedValueOnce(new Error("disk full"));
     fireEvent.click(screen.getByText("Export Data"));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ message: "Export Failed · Try Again" }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ error: true, message: "Export Failed · Try Again" }));
   });
 });
 

@@ -7,7 +7,7 @@
 import { KindGlyph } from "../shared/anatomy";
 import { Card, Foot, Switch } from "../settings/kit";
 import { pressable } from "../shared/pressable";
-import { ADMIN_OFF, AI_OFF, AI_OFF_STILL_WORKS, BRIEF, EMPTY_AGENTS, MODE_LABEL, STATUS_WORD, SWEEP_ROW } from "./copy";
+import { ADMIN_OFF, AI_OFF, AI_OFF_STILL_WORKS, BRIEF, EMPTY_AGENTS, MODES, MODE_LABEL, STATUS_WORD, SWEEP_ROW } from "./copy";
 import type { HubConnection } from "./hubClient";
 import HubFacts from "./HubFacts";
 import { whenFacts } from "./format";
@@ -52,7 +52,8 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
   state?: RoomState | null;
   onOpenRoom?: () => void;
 }) {
-  const live = connections.filter((c) => c.status !== "revoked");
+  // Permissions by freedom: the assistant that may do the most leads.
+  const live = connections.filter((c) => c.status !== "revoked").sort((a, b) => MODES.indexOf(b.mode) - MODES.indexOf(a.mode));
   const gone = connections.filter((c) => c.status === "revoked");
   const sayLocked = () => onToggleAI();
   const last = hub?.room.at(-1) ?? null;
@@ -62,11 +63,10 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
   const agentOf = (id: string) => hub?.agents.find((a) => a.connection_id === id) ?? null;
   return (
     <>
-      <Foot>{BRIEF}</Foot>
-      {/* Card carries its own .pad-x: wrapping it again put the card 16px in from every other card on the screen. */}
-      <Card>
-        <Switch icon="ai" label="AI" meta={adminOff ? ADMIN_OFF : aiOn ? undefined : AI_OFF} on={aiOn} onToggle={onToggleAI} ariaLabel="AI on or off" locked={adminOff || !canToggle} onLocked={sayLocked} />
-      </Card>
+      {/* THE HUB'S ORDER (hub A, "Show the last three verified jobs first, then Waiting For, Room and permissions by freedom"; Dave, 22 December
+          2026: "Where a pick and the current app disagree, the pick wins."). HubFlow draws the checked work above this; the AI switch and the
+          assistants are the permissions, so they close the page. */}
+      <WorkSection part="yours" work={work} onOpenQuestion={onOpenQuestion} onOpenRequest={onOpenRequest} onOpenWork={onOpenWork} />
 
       {/* THE ROOM (Dave, 18 Dec: "One chat room inside the app where Dave and the agents talk to each other"). Its row says the last
           word in it; before the hub is live it says when it opens. */}
@@ -81,7 +81,13 @@ export default function AgentsTab({ connections, aiOn, adminOff, canToggle, onTo
         </div>
       </div></div>}
 
-      <WorkSection work={work} onOpenQuestion={onOpenQuestion} onOpenRequest={onOpenRequest} onOpenWork={onOpenWork} />
+      <WorkSection part="rest" work={work} onOpenQuestion={onOpenQuestion} onOpenRequest={onOpenRequest} onOpenWork={onOpenWork} />
+
+      <Foot>{BRIEF}</Foot>
+      {/* Card carries its own .pad-x: wrapping it again put the card 16px in from every other card on the screen. */}
+      <Card>
+        <Switch icon="ai" label="AI" meta={adminOff ? ADMIN_OFF : aiOn ? undefined : AI_OFF} on={aiOn} onToggle={onToggleAI} ariaLabel="AI on or off" locked={adminOff || !canToggle} onLocked={sayLocked} />
+      </Card>
 
       {live.length === 0 && (
         <div className="empty-state">

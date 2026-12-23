@@ -72,6 +72,6 @@ export async function seedDemoNotes(svc: NotesService, cats: Category[]) {
     ];
     for (const [id, at] of stamps) if (id) await svc.stampEdited(id, at);
   } catch {
-    showToast({ message: "Couldn't save · Check your connection" });
+    showToast({ error: true, message: "Couldn't save · Check your connection" });
   }
 }

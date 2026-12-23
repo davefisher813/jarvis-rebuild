@@ -28,7 +28,8 @@ describe("the row's time", () => {
 describe("day groups", () => {
   it("keep the given order and split on the day", () => {
     const g = dayGroups([row("1", "2026-10-03T10:00:00"), row("2", "2026-10-03T09:00:00"), row("3", "2026-10-02T09:00:00"), row("4", "2026-09-30T09:00:00")], NOW);
-    expect(g.map((x) => [x.label, x.rows.map((r) => r.id)])).toEqual([["Today", ["1", "2"]], ["Yesterday", ["3"]], [g[2]!.label, ["4"]]]);
+    // fine:36 "Today or yesterday with date" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins).
+    expect(g.map((x) => [x.label, x.rows.map((r) => r.id)])).toEqual([["Today, Oct 3", ["1", "2"]], ["Yesterday, Oct 2", ["3"]], [g[2]!.label, ["4"]]]);
     expect(g[2]!.label).not.toMatch(/Today|Yesterday/);
   });
 });

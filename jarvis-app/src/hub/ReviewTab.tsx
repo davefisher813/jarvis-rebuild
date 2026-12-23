@@ -48,7 +48,7 @@ export default function ReviewTab({ client, overview, projectId, onPickProject, 
   const options = [...taskOptions, ...decisionOptions];
 
   const guard = (): boolean => {
-    if (offline) { showToast({ message: COMMAND_LINES.OFFLINE }); return false; }
+    if (offline) { showToast({ error: true, message: COMMAND_LINES.OFFLINE }); return false; }
     if (!projectId) { showToast({ message: PICK_PROJECT_FIRST }); return false; }
     return true;
   };
@@ -66,7 +66,7 @@ export default function ReviewTab({ client, overview, projectId, onPickProject, 
     if (!r.ok) {
       const conflicts = conflictsOf(r);
       if (conflicts.length) { setSheet((s) => (s ? { ...s, conflicts } : s)); return; }
-      showToast({ message: COMMAND_LINES[r.code] });
+      showToast({ error: true, message: COMMAND_LINES[r.code] });
       if (r.code === "SOURCE_CHANGED") { setSheet(null); await onChanged(); }
       return;
     }
@@ -80,26 +80,26 @@ export default function ReviewTab({ client, overview, projectId, onPickProject, 
     setBusy(p.id);
     const r = await keepExploration(client, projectId, text(p, "statement") || "Explore This", p.evidence_refs, p.id);
     setBusy(null);
-    showToast({ message: r.ok ? r.value.safe_message : COMMAND_LINES[r.code] });
+    showToast({ error: !r.ok, message: r.ok ? r.value.safe_message : COMMAND_LINES[r.code] });
     await onChanged();
   };
 
   const move = async (p: HubProposal, to: ProposalSegment) => {
-    if (offline) { showToast({ message: COMMAND_LINES.OFFLINE }); return; }
+    if (offline) { showToast({ error: true, message: COMMAND_LINES.OFFLINE }); return; }
     setBusy(p.id);
     const r = await classifyProposal(client, p, to);
     setBusy(null);
-    if (!r.ok) showToast({ message: COMMAND_LINES[r.code] });
+    if (!r.ok) showToast({ error: true, message: COMMAND_LINES[r.code] });
     await onChanged();
   };
 
   const dismiss = async (p: HubProposal) => {
-    if (offline) { showToast({ message: COMMAND_LINES.OFFLINE }); return; }
+    if (offline) { showToast({ error: true, message: COMMAND_LINES.OFFLINE }); return; }
     setBusy(p.id);
     const r = await dismissProposal(client, p);
     setBusy(null);
     setSheet(null);
-    if (!r.ok) showToast({ message: COMMAND_LINES[r.code] });
+    if (!r.ok) showToast({ error: true, message: COMMAND_LINES[r.code] });
     await onChanged();
   };
 

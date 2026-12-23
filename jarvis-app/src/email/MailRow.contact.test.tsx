@@ -31,6 +31,23 @@ function draw(o: Partial<Parameters<typeof MailRow>[0]> = {}, r: InboxRow = row(
   return { ...fns, parentClick, rowEl, avatar: rowEl.querySelector(".mav") as HTMLElement };
 }
 
+describe("the row's actions in sight (M024, fine:34 \"Optional shortcuts with visible menu\"; Dave, 22 December 2026)", () => {
+  it("a row that swipes ends in one named button that opens the same actions and never the message", () => {
+    const onArchive = vi.fn();
+    const { rowEl, onOpen } = draw({ onArchive, onTrash: vi.fn() });
+    expect(rowEl.querySelector(".mchev")).toBeNull();
+    fireEvent.click(rowEl.querySelector(".row-menu-btn")!);
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(within(document.querySelector(".sheet-scrim") as HTMLElement).getByText("Archive"));
+    expect(onArchive).toHaveBeenCalledTimes(1);
+  });
+  it("a row with nothing to swipe keeps its chevron and offers no menu", () => {
+    const { rowEl } = draw();
+    expect(rowEl.querySelector(".row-menu-btn")).toBeNull();
+    expect(rowEl.querySelector(".mchev")).not.toBeNull();
+  });
+});
+
 describe("with a contact sheet to open", () => {
   it("the circle is exactly one real button, named for whom it opens, and the row stays the door it was", () => {
     const { rowEl, avatar } = draw();

@@ -319,6 +319,36 @@ describe("ruling 7: Answered X of Y in the reply composer", () => {
   });
 });
 
+// THE SUMMARY ON OPEN (the Inbox pick, Dave, 22 December 2026). The thread brief's own route, cache and gate.
+describe("HAiGEN's summary at the top of an opened message", () => {
+  const ai = () => { const complete = vi.fn(async () => JSON.stringify({ summary: "Coach sent the fall roster.", replies: [] })); return { ai: { available: true, complete } as ThreadBriefAI, complete }; };
+  const thread = { thread_messages: () => [{ ...detailOf(plain), attachment_metadata: [] }] };
+
+  it("reads once, and a second open of the same message costs nothing", async () => {
+    const { ai: a, complete } = ai();
+    const r = rig(thread);
+    const ui = mount(r, { briefAI: a });
+    await openRow(/Roster/);
+    await waitFor(() => expect(document.querySelector(".email-summary")).toHaveTextContent("Coach sent the fall roster."));
+    ui.unmount();
+    mount(r, { briefAI: a });
+    await openRow(/Roster/);
+    await waitFor(() => expect(document.querySelector(".email-summary")).not.toBeNull());
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["off", "request"] as const)("on %s it never makes a reading of its own", async (level) => {
+    setAIControl({ level });
+    const { ai: a, complete } = ai();
+    mount(rig(thread), { briefAI: a });
+    await openRow(/Roster/);
+    await waitFor(() => expect(document.querySelector(".email-body")).not.toBeNull());
+    await new Promise((res) => setTimeout(res, 80));
+    expect(complete).not.toHaveBeenCalled();
+    expect(document.querySelector(".email-summary")).toBeNull();
+  });
+});
+
 // A REPLY OPENS WITH WORDS (2026-10-17, Alfred: the draft body held only "-- Dave Fisher").
 describe("the reply draft body", () => {
   const start = (draftBody: () => Promise<string>) => ({

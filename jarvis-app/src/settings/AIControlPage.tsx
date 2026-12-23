@@ -163,11 +163,11 @@ export default function AIControlPage({ onBack }: { onBack: () => void }) {
         clearBudgetBlock();
         showToast({ message: `Limit Saved \u00b7 ${formatLimit(d.budget.limitMicrousd)}` });
       } else {
-        showToast({ message: d?.error || "Limit Not Saved \u00b7 Nothing Changed" });
+        showToast({ error: true, message: d?.error || "Limit Not Saved \u00b7 Nothing Changed" });
       }
     } catch {
       setLimitText(limitToText(budget.limitMicrousd));
-      showToast({ message: "Limit Not Saved \u00b7 Nothing Changed" });
+      showToast({ error: true, message: "Limit Not Saved \u00b7 Nothing Changed" });
     } finally {
       setSaving(false);
     }

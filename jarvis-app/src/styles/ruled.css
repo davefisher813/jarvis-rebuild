@@ -1373,10 +1373,6 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
    the due chip in the kicker), autopay bills wear the repeat glyph where
    the check would be. Nothing on this page is red: a negative balance is
    a fact about the account, so it sits in quiet ink with its sign. */
-.ruled .money-hero-card > .money-hero { padding: var(--s-4) var(--s-4) var(--s-3); }
-.ruled .money-hero-card > .money-hero + .task-swipe { position: relative; border-top: 0; }
-.ruled .money-hero-card > .money-hero + .task-swipe::before { content: ""; position: absolute; left: var(--s-4); right: 0; top: 0;
-  height: 0.5px; background: var(--divider); pointer-events: none; }
 /* The hero's two quiet lines were both 13px grey, one over the number and one
    under it (2026-09-25). The line under it is a fact, so it is the fact size,
    14 (§AM F4); the one over it names the number, so it is a kicker, 11px caps
@@ -1387,8 +1383,6 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
 .ruled .money-hero-total { font-size: calc(34px * var(--type-scale)); font-weight: var(--w-bold); letter-spacing: -0.02em; line-height: 1.1;
   font-variant-numeric: tabular-nums; margin: var(--s-0h) 0 var(--s-1); }
 .ruled .money-hero-total + .money-hero-label { margin: 0; }
-.ruled .money-line { padding: 0 var(--s-4) var(--s-2); font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--tx-3); }
-.ruled .money-line b { color: var(--tx-1); font-weight: var(--w-semi); font-variant-numeric: tabular-nums; }
 /* The amount is WHITE (§AM, 2026-09-22). It "carried weight" under §AK
    V5.1 -- semibold in --tx-2 beside the type ("Investment", "Cash") in
    --tx-3 -- but those are the same hex, and V5.2 ruled that a heavier grey is
@@ -1407,20 +1401,8 @@ html[data-theme="light"] .ruled .st-warn { background: color-mix(in srgb, var(--
    "Paid Sep 1" in --tx-3: the same hex, two greys differing only by weight.
    The key gives paid green, and the amount is what was paid. */
 .ruled .task-row .money-amt.paid { color: var(--good); }
-/* THE TOTAL IS THE HEADLINE OF ITS OWN CARD (issue #108 S2, Dave 2026-10-13: "raise the Total Balance figure to headline size inside
-   the same card. Account rows stay in the same order with balances right-aligned, one step larger. Nothing else on the page
-   changes."). SCALE ONLY: the face (the design system's display list), the weight, the tracking and the tabular figures are the
-   rules above and none of them is written again here, so no letterform moves. Everything is scoped to .money-hero-card, so the
-   "Yours Until" figure (it shares .money-hero-total) keeps its 34, and bills, set-asides and Paid This Month keep their 15.
-   THE SIZE is 12vw, capped at the display token and never under the figure's old 34: 46.8 on a 390 phone, 43.2 on a 360. The page
-   gutter and the card's padding are 20 each, so 12vw is what leaves an eight-figure total room in the column. A longer total does
-   not fit at that size, and MoneyFlow tags it: nine figures take 10.5vw (.money-hero-total-mid, 40.95 on a 390 phone), ten or
-   more keep the old 34 (.money-hero-total-long). So this rule never runs a total out of the card. The account balances go
-   one step up the ramp, 15 to 17 (--t-h3); the row's own padding, gap and minimum height do not move, so the rows keep their
-   order, their rhythm and the right edge the balances already share. */
-.ruled .money-hero-card .money-hero-total { font-size: max(calc(34px * var(--type-scale)), min(var(--t-display), 12vw)); }
-.ruled .money-hero-card .money-hero-total.money-hero-total-mid { font-size: max(calc(34px * var(--type-scale)), min(var(--t-display), 10.5vw)); }
-.ruled .money-hero-card .money-hero-total.money-hero-total-long { font-size: calc(34px * var(--type-scale)); }
+/* The accounts' balances go one step up the ramp, 15 to 17 (issue #108 S2, Dave 2026-10-13). The total itself is said once, in Money's
+   opening sentence (total C, Dave, 22 December 2026), so its headline figure is gone from the card. */
 .ruled .money-hero-card .task-row .money-amt { font-size: var(--t-h3); }
 /* EVEN ROWS IN A MONEY CARD (2026-10-05, round 2: "Credit Card and Savings have no type line, so their rows are shorter and the card
    rhythm is uneven"; "OCT 17" alone made Car Insurance 4px shorter than Rent). An account row with no kind to say (a kind its
@@ -3037,14 +3019,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .hmenu-search .search-bar input { font-size: calc(16px * var(--type-scale)); }
 
 /* ===== PASS-OFF BATCH 1, Insights / Money (2026-09-26) ===== */
-/* THE BALANCE LINE WRAPS (item 15). "As You Last Entered It · Sep 18 ·
-   4 Accounts" is one line on the hero card, not a list row, so the one-line
-   list rule (the last fact gives way) is not its rule: at type scale 1.4 it
-   cut both ends mid-word. It is a wrapping .conn-meta of facts (the shape
-   the rulebook keeps for a line that must show every fact), so it takes a
-   second line and the dot rides at the end of a fact; this only keeps the
-   hero label's own size and colour on it. */
-.ruled .money-hero .money-hero-label.conn-meta { font-size: var(--t-sub); color: var(--tx-3); line-height: 1.35; }
 /* THE TRACKER ROW'S NET (item 15) never loses its last word to a sub-pixel
    shrink: the shared facts rule lets every fact shrink a little, and a
    0.2px shrink on a 220px fact is enough for an ellipsis. The number is

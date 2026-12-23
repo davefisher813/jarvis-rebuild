@@ -101,6 +101,7 @@ describe("Tracker: managing what is already there", () => {
     // And it can be removed outright, which nothing could do before.
     fireEvent.click(await screen.findByText("Apple Bill"));
     fireEvent.click(await screen.findByText("Delete Subscription"));
+    fireEvent.click(document.querySelector(".action-sheet .destructive")!); // M050: the one confirm
     await waitFor(async () => expect((await svc!.load()).subs).toHaveLength(0));
   });
 

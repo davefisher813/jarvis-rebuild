@@ -70,10 +70,10 @@ export default function SyllabusUploadFlow({
       // governed like everywhere else.
       const out = await ai.complete([message], JARVIS_VOICE);
       const found = parseSyllabusExtract(out);
-      if (!found) { showToast({ message: "Couldn't Read That · Try a Clearer Photo" }); return; }
+      if (!found) { showToast({ error: true, message: "Couldn't Read That · Try a Clearer Photo" }); return; }
       afterExtract(found, year);
     } catch {
-      showToast({ message: "Couldn't Reach HAiGEN · Try Again" });
+      showToast({ error: true, message: "Couldn't Reach HAiGEN · Try Again" });
     } finally {
       setBusy(false);
     }
@@ -85,7 +85,7 @@ export default function SyllabusUploadFlow({
       setThumb(`data:${img.mediaType};base64,${img.data}`);
       await runExtract(buildVisionMessage(SYLLABUS_EXTRACT_PROMPT, img.data, img.mediaType));
     } catch {
-      showToast({ message: "Couldn't Open That Image \u00b7 Try Another File" });
+      showToast({ error: true, message: "Couldn't Open That Image \u00b7 Try Another File" });
     }
   };
 

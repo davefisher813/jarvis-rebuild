@@ -166,11 +166,11 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     setSweeping(true);
     const r = await sweepExpiredShares(token);
     setSweeping(false);
-    showToast({ message: r.ok ? sweepLine(r.value.expired, r.value.purged) : COMMAND_LINES[r.code] });
+    showToast({ error: !r.ok, message: r.ok ? sweepLine(r.value.expired, r.value.purged) : COMMAND_LINES[r.code] });
   };
   const toggleAI = async () => {
     if (adminOff) { showToast({ message: ADMIN_OFF }); return; }
-    if (!profile) { showToast({ message: COMMAND_LINES.UNAVAILABLE }); return; }
+    if (!profile) { showToast({ error: true, message: COMMAND_LINES.UNAVAILABLE }); return; }
     const prev = ctrl;
     const next: AIControlState = aiOn ? { ...ctrl, level: "off" } : { ...ctrl, level: DEFAULT_AI_LEVEL };
     setCtrl(next); setAIControl(next);
@@ -235,7 +235,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     if (!done.ok) {
       if (decided) await settleRequest(client, r.id, "failed", undefined, done.message);
       setBusy(null);
-      if (given) showToast({ message: done.message }); else setReqError(done.message);
+      if (given) showToast({ error: true, message: done.message }); else setReqError(done.message);
       if (decided) await load();
       return;
     }
@@ -255,7 +255,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     setBusy("request");
     const d = await decideRequest(client, r.id, "decline", r.payload_hash);
     setBusy(null);
-    if (!d.ok) { if (given) showToast({ message: requestRefusal(d.code) }); else setReqError(requestRefusal(d.code)); return; }
+    if (!d.ok) { if (given) showToast({ error: true, message: requestRefusal(d.code) }); else setReqError(requestRefusal(d.code)); return; }
     setReq(null);
     showToast({ message: "Declined" });
     await load();
@@ -311,7 +311,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     setBusy("flag");
     const r = act === "seen" ? await ackFlag(client, id) : await settleFlag(client, id, act === "happened");
     setBusy(null);
-    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); return; }
+    if (!r.ok) { showToast({ error: true, message: COMMAND_LINES[r.code] }); return; }
     await load();
   };
   const stopWork = async () => {
@@ -330,7 +330,7 @@ export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: giv
     setBusy("add");
     const r = await addManualAssistant(client, name);
     setBusy(null);
-    if (!r.ok) { showToast({ message: COMMAND_LINES[r.code] }); return; }
+    if (!r.ok) { showToast({ error: true, message: COMMAND_LINES[r.code] }); return; }
     setAdding(false);
     showToast({ message: `Added Assistant · ${name}` });
     await load();

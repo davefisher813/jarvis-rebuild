@@ -408,7 +408,7 @@ export default function DeckFlow({ ai, apiFor, threads, queueSend, limitMs, onDo
         showToast(
           {
             message: note.message,
-            ...(note.action ? { actionLabel: note.action.label, onAction: () => { void note.action!.run().then((m) => showToast({ message: m }), () => showToast({ message: "Couldn't Save It \u00b7 Nothing Was Changed" })); } } : {}),
+            ...(note.action ? { actionLabel: note.action.label, onAction: () => { void note.action!.run().then((m) => showToast({ message: m }), () => showToast({ error: true, message: "Couldn't Save It \u00b7 Nothing Was Changed" })); } } : {}),
           },
           filed.status === "update" ? 12000 : 5000,
         );
@@ -448,7 +448,7 @@ export default function DeckFlow({ ai, apiFor, threads, queueSend, limitMs, onDo
       emit({ type: "action", props: { name: "email.deck.handled", kind: plan.kind } });
       advance(cleared);
     } catch (e) {
-      showToast({ message: humanError(e, "Didn't Send · Nothing Lost") });
+      showToast({ error: true, message: humanError(e, "Didn't Send · Nothing Lost") });
     } finally {
       setBusy(false);
     }
@@ -471,7 +471,7 @@ export default function DeckFlow({ ai, apiFor, threads, queueSend, limitMs, onDo
     } catch (e) {
       // Do NOT advance: Later without its task is a silent loss, and the whole
       // point of Later is that deferring never means losing.
-      showToast({ message: humanError(e, "Couldn't Save · Nothing Lost") });
+      showToast({ error: true, message: humanError(e, "Couldn't Save · Nothing Lost") });
     } finally {
       setBusy(false);
     }
@@ -485,7 +485,7 @@ export default function DeckFlow({ ai, apiFor, threads, queueSend, limitMs, onDo
     setBusy(true);
     try {
       const cleared = await archiveRemote(row.id, row.account);
-      if (!cleared) showToast({ message: "Couldn't Archive It · Still in Your Inbox" });
+      if (!cleared) showToast({ error: true, message: "Couldn't Archive It · Still in Your Inbox" });
       else receipts.current.archived += 1;
       emit({ type: "action", props: { name: "email.deck.handled", kind: "archive" } });
       advance(cleared);

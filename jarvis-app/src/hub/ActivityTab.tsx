@@ -11,7 +11,7 @@ import { activityFeed, statusLine, type FeedRow } from "../substrate/commands/re
 import { COMMAND_LINES } from "../substrate/commands/errors";
 import { EMPTY_ACTIVITY, FILTERS, emailItemsLine, type ActivityFilter } from "./copy";
 import { text, type HubOverview, type HubProposal, type RpcClient } from "./hubClient";
-import { dayLabel, timeOf } from "./format";
+import { dayHead, dayLabel, timeOf } from "./format";
 import HubFacts from "./HubFacts";
 
 // 2026-10-05 (catalog gate): a receipt row's line is the actor (its one
@@ -59,7 +59,7 @@ export default function ActivityTab({ client, overview, refreshKey, filter, onFi
   const shown = (rows ?? []).filter((r) => rowMatches(r, filter));
   const byDay: Array<{ day: string; rows: FeedRow[] }> = [];
   for (const r of shown) {
-    const day = dayLabel(r.occurred_at);
+    const day = dayHead(dayLabel(r.occurred_at), r.occurred_at);
     const last = byDay[byDay.length - 1];
     if (last && last.day === day) last.rows.push(r); else byDay.push({ day, rows: [r] });
   }

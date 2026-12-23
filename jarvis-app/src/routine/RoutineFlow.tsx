@@ -105,7 +105,7 @@ export default function RoutineFlow({ onBack, focusId, onFocusConsumed }: { onBa
     setLoadFailed(false);
     routine.get()
       .then((r) => { if (on) { setData(r); savedRef.current = r; setLoaded(true); } })
-      .catch(() => { if (!on) return; setLoadFailed(true); showToast({ message: "Couldn't Load · Check Your Connection" }); });
+      .catch(() => { if (!on) return; setLoadFailed(true); showToast({ error: true, message: "Couldn't Load · Check Your Connection" }); });
     return () => { on = false; };
   }, [routine, attempt]);
 
@@ -274,7 +274,7 @@ export default function RoutineFlow({ onBack, focusId, onFocusConsumed }: { onBa
       // The button's word flips from Save to Saved with nothing else changing; say it (Dave 2026-10-05, the review).
       showToast({ message: "Routine Saved" });
     } catch {
-      showToast({ message: "Couldn't Save · Check Your Connection" });
+      showToast({ error: true, message: "Couldn't Save · Check Your Connection" });
     }
   };
 

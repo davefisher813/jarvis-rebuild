@@ -37,8 +37,10 @@ describe("MoneyFlow", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. Checking"), { target: { value: "Savings" } });
     fireEvent.change(screen.getByPlaceholderText("0"), { target: { value: "5000" } });
     fireEvent.click(screen.getByText("Save"));
-    await waitFor(() => expect(screen.getByText("Total Balance")).toBeInTheDocument());
-    expect(screen.getAllByText("$5,000").length).toBeGreaterThanOrEqual(2);
+    await waitFor(() => expect(document.querySelector(".core-lead strong")).not.toBeNull());
+    // Total C ("Dave, 22 December 2026: where a pick and the current app disagree, the pick wins."): said once, in the opening sentence, and the account keeps its row.
+    expect(screen.getAllByText("$5,000")).toHaveLength(2);
+    expect(screen.queryByText("Total Balance")).toBeNull();
     // The balance is self-reported and the page says so, with a date. The
     // date is its own fact (§AM F3, F5): the dot between them is drawn by
     // CSS, never baked into the words.
@@ -392,7 +394,7 @@ describe("a Credit account is a debt, typed as a plain number (HMN-F-13)", () =>
     fireEvent.change(owed, { target: { value: "2000" } });
     fireEvent.click(screen.getByText("Save"));
 
-    await waitFor(() => expect(screen.getByText("Total Balance")).toBeInTheDocument());
+    await waitFor(() => expect(document.querySelector(".core-lead strong")).not.toBeNull());
     // No minus was typed anywhere, and the total went down by the debt.
     expect(screen.getAllByText("\u2212$2,000").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("$2,000")).not.toBeInTheDocument();
@@ -673,6 +675,7 @@ describe("A receipt's own sheet", () => {
     expect(await screen.findByText("Amount $5.00 to $6.50")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Delete Receipt"));
+    fireEvent.click(document.querySelector(".action-sheet .destructive")!); // M050: the one confirm
     await waitFor(async () => expect(await h.current!.ledger.listReceipts()).toEqual([]));
     expect(toasts).toContain("Receipt Deleted");
     actions[actions.length - 1]!();

@@ -92,8 +92,25 @@ describe("a bill row: one verb per state, no pill", () => {
     const sheet = await screen.findByText("Water", { selector: ".eyebrow" });
     const labels = [...sheet.closest(".card")!.querySelectorAll(".action-sheet button")].map((b) => b.textContent);
     expect(labels).toEqual(["Mark Paid", "Pay", "Edit", "Delete"]);
+    // M073, fine:89 "Review details then open bank" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins.):
+    // Pay opens the bill, and the bank's page is the bill's own link.
+    const away = vi.spyOn(window, "open");
+    fireEvent.click(screen.getByText("Pay", { selector: ".action-sheet button" }));
+    expect(await screen.findByText("Delete Bill")).toBeInTheDocument();
+    expect(away).not.toHaveBeenCalled();
+    expect(document.querySelector("a.bill-pay")).toHaveAttribute("href", "https://pay.example.com");
     fireEvent.click(screen.getByText("Cancel"));
     expect(capsulesInCards(container).filter((c) => !c.startsWith("Add"))).toEqual([]);
+  });
+
+  // M024 "Label and overflow menu", fine:34 "Optional shortcuts with visible menu" (Dave, 22 December 2026: where a pick and the current app
+  // disagree, the pick wins.).
+  it("the row's menu is in sight: one tap on it opens what a long press opens, and not the bill", async () => {
+    mount("ra-menu", async ({ ledger }) => { await addBill(ledger, { vendor: "Water", amount: 40, dueDate: day(5) }); });
+    await waitFor(() => rowOf("Water"));
+    fireEvent.click(screen.getByRole("button", { name: "More Actions for Water" }));
+    expect([...document.querySelectorAll(".action-sheet button")].map((b) => b.textContent)).toEqual(["Mark Paid", "Edit", "Delete", "Cancel"]);
+    expect(screen.queryByText("Delete Bill")).toBeNull();
   });
 
   it("a bill whose moment has come (late, or due today) quietly shows Mark Paid as text; a future bill stays clean", async () => {

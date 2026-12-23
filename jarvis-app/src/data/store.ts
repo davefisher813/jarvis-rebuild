@@ -1,5 +1,7 @@
 import { Store, InMemoryAdapter, createSupabaseAdapter, type QueuedOp, type StorePersistence } from "@core";
 import { CachedAdapter } from "./CachedAdapter";
+import { publishHeld } from "./heldRows";
+import { keepVersion } from "./keptVersions";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -47,12 +49,15 @@ export function queuePersistence(
     load(): QueuedOp[] {
       try {
         const raw = JSON.parse(storage.getItem(key) || "[]") as unknown;
-        return Array.isArray(raw) ? (raw as QueuedOp[]) : [];
+        const queue = Array.isArray(raw) ? (raw as QueuedOp[]) : [];
+        publishHeld(queue);
+        return queue;
       } catch {
         return [];
       }
     },
     save(queue: QueuedOp[]): void {
+      publishHeld(queue);
       try { storage.setItem(key, JSON.stringify(queue)); } catch { /* private mode */ }
     },
   };
@@ -68,8 +73,8 @@ export function queuePersistence(
 export function makeStore(accessToken?: string, userId?: string): Store {
   if (url && anonKey) {
     const real = createSupabaseAdapter(url, anonKey, accessToken);
-    const cached = new CachedAdapter(real, notifyFreshLists);
+    const cached = new CachedAdapter(real, notifyFreshLists, keepVersion);
     return new Store(cached, userId ? queuePersistence(userId) : undefined);
   }
-  return new Store(new InMemoryAdapter());
+  return new Store(new InMemoryAdapter(), { load: () => [], save: publishHeld });
 }

@@ -534,7 +534,7 @@ export default function NotesFlow({
         .filter((t) => !(t.data as { done?: boolean }).done)
         .map((t) => ({ id: t.id, text: (t.data as { text?: string }).text || "Untitled" })),
     );
-    if (failed) showToast({ message: "Couldn't Load · Check Your Connection" });
+    if (failed) showToast({ error: true, message: "Couldn't Load · Check Your Connection" });
   }, [schedSvc, tasksSvc, projSvc, goalSvc, peopleSvc]);
 
   // Resolves true when the editor opened, false when the id is not a note this
@@ -549,7 +549,7 @@ export default function NotesFlow({
     // passLenRef there made its next save skip the PASS_DELTA check and fire
     // an unneeded JARVIS Find call.
     const found = await svc.note(id);
-    if (!found) { showToast({ message: "Couldn't Open That Note" }); return false; }
+    if (!found) { showToast({ error: true, message: "Couldn't Open That Note" }); return false; }
     await flushDoc();
     // A TEMPLATE PAGE (issue #115) opens on its own screen: it has records, not a document.
     // THROUGH THE PAGE'S ONE DOOR (2026-10-17, issue #115: a Team Sheet opened from the list came up on New Lineup). This
@@ -733,17 +733,17 @@ export default function NotesFlow({
     const base = (await svc.note(id))?.page ?? newTeamPage();
     let kept: Awaited<ReturnType<typeof keepOriginal>> | null = null;
     try { kept = await keepOriginal(fileStore, id, base, src, Date.now()); }
-    catch (e) { showToast({ message: lineCase(e instanceof Error ? e.message : "Couldn't Read That File") }); }
+    catch (e) { showToast({ error: true, message: lineCase(e instanceof Error ? e.message : "Couldn't Read That File") }); }
     if (kept) {
       const k = kept;
       await attemptWrite(() => svc.setPage(id, k.page));
-      if (!k.stored && !k.original.text) showToast({ message: "Couldn't Keep the Original File" });
+      if (!k.stored && !k.original.text) showToast({ error: true, message: "Couldn't Keep the Original File" });
       try {
         const t = await readSource(src);
         if (t.rows.length >= 2) setPendingImport({ originalAt: k.original.at, rows: t.rows, notes: t.notes, name: k.original.name, mode: "import" });
         else showToast({ message: "No Rows in That File" });
       } catch (e) {
-        showToast({ message: lineCase(e instanceof Error ? e.message : "Couldn't Read That File") });
+        showToast({ error: true, message: lineCase(e instanceof Error ? e.message : "Couldn't Read That File") });
       }
     }
     if (!aliveRef.current) return;
@@ -823,7 +823,7 @@ export default function NotesFlow({
       if (!ok) { void fileStore.remove([stored.path]); return false; }
       return true;
     } catch (e) {
-      showToast({ message: lineCase(e instanceof Error && e.message ? e.message : "Couldn't upload that file.") });
+      showToast({ error: true, message: lineCase(e instanceof Error && e.message ? e.message : "Couldn't upload that file.") });
       return false;
     } finally {
       setUploading(false);

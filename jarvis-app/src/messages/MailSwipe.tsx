@@ -36,7 +36,8 @@ export default function MailSwipe({
    *  2026-09-21). On the web build these buttons are siblings of the row, so
    *  a screen reader reaching one heard "Delete" with nothing saying what. */
   label: string;
-  children: React.ReactNode;
+  /** The row; given as a function it is handed the way to open the same menu, for the row's visible More button (M024, fine:34). */
+  children: React.ReactNode | ((openMenu: () => void) => React.ReactNode);
 }) {
   // THE HOLD IS THE CONTEXT MENU (Dave 2026-10-05): the rail's own actions as a list, Delete last.
   const rowMenu = useRowMenu({ title: label, actions: [
@@ -74,7 +75,7 @@ export default function MailSwipe({
         style={{ transform: swipe.dx ? `translateX(${swipe.dx}px)` : undefined }}
         {...handlers}
       >
-        {children}
+        {typeof children === "function" ? children(rowMenu.open) : children}
       </div>
       {sheet}
     </div>

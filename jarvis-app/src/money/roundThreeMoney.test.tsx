@@ -158,12 +158,12 @@ describe("the Accounts column is one shape, with a true minus and even rows", ()
 
   it("a whole-dollar balance beside balances with cents shows its cents, and the debt wears U+2212, not a hyphen", async () => {
     mount("r3-accts", seedAccts);
-    await screen.findByText("Total Balance");
+    await screen.findByText("As You Last Entered It");
     expect(within(rowOf("Savings")).getByText("$18,230.00")).toBeInTheDocument();
     const debt = within(rowOf("Credit Card")).getByText("−$1,240.30");
     expect(debt.textContent).not.toContain("-");
     // The total stands in the same shape.
-    expect(document.querySelector(".money-hero-total")?.textContent).toMatch(/\.\d\d$/);
+    expect(document.querySelector(".core-lead strong")?.textContent).toMatch(/\.\d\d$/);
   });
 
   it("all whole dollars stay whole: nothing gains a .00 it never had", async () => {
@@ -171,7 +171,7 @@ describe("the Accounts column is one shape, with a true minus and even rows", ()
       await money.create({ name: "Checking", balance: 4800, kind: "cash" });
       await money.create({ name: "Savings", balance: 18000, kind: "savings" });
     });
-    await screen.findByText("Total Balance");
+    await screen.findByText("As You Last Entered It");
     expect(within(rowOf("Savings")).getByText("$18,000")).toBeInTheDocument();
   });
 });

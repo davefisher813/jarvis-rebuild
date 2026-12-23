@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { subscribeToast, hideToast, type ToastState } from "./toast";
 import { bindMeridiem } from "./casing";
+import { takeSave, type SaveTry } from "./saveRetry";
 
 // Renders the current toast docked just above the tab bar. Mounted once by the
 // app shell; reacts to showToast/hideToast from anywhere.
@@ -11,7 +12,13 @@ export default function ToastHost() {
   // rise and fade (components.css, toastIn) plays for every message, not only
   // the first one after a quiet spell (premium feel, 2026-10-10).
   const [arrival, setArrival] = useState(0);
-  useEffect(() => subscribeToast((next) => { setT(next); if (next) setArrival((n) => n + 1); }), []);
+  // An error that answers a form's Save offers that Save again while the form is open (M097, saveRetry).
+  const [retry, setRetry] = useState<SaveTry | null>(null);
+  useEffect(() => subscribeToast((next) => {
+    setT(next);
+    if (next) setArrival((n) => n + 1);
+    setRetry(next?.error && !next.onAction ? takeSave() : null);
+  }), []);
   // Keep one subscription and deadline when the top sheet changes.
   const [host, setHost] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -46,9 +53,10 @@ export default function ToastHost() {
         {/* Both, never just the label: a capsule with nothing behind it is
             a button that does nothing, which is the one thing this app does
             not ship (audit 2026-09-16). See toast.ts's hasAction. */}
-        {t.error && !t.onAction && <button className="toast-action" onClick={hideToast}>Dismiss</button>}
+        {t.error && <button className="toast-action" onClick={hideToast}>Dismiss</button>}
+        {retry?.open && <button className="toast-action" onClick={() => { hideToast(); retry.again(); }}>Retry</button>}
         {t.actionLabel && t.onAction && (
-          <button className="toast-action" onClick={() => { t.onAction!(); hideToast(); }}>{t.actionLabel}</button>
+          <button className="toast-action" onClick={() => { const run = t.onAction!; hideToast(); run(); }}>{t.actionLabel}</button>
         )}
       </div>
     </div>

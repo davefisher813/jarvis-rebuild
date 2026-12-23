@@ -280,14 +280,15 @@ describe("All by Date: the receipt is the confirmation, and the person's view is
     mount(rig());
     await waitFor(() => expect(rowEls().length).toBe(4));
     const order = rowEls().map((e) => e.getAttribute("aria-label"));
-    expect(headNames()).toEqual(["Today", "Yesterday"]);
+    // fine:36 "Today or yesterday with date" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins).
+    expect(headNames()).toEqual([expect.stringMatching(/^Today, [A-Z][a-z]{2} \d{1,2}$/), expect.stringMatching(/^Yesterday, [A-Z][a-z]{2} \d{1,2}$/)]);
     await open("o1");
     fireEvent.click(faceRow()!);
     pick("Money");
     expect(loadOverrides(USER)).toEqual({ "u-o1": "money" });
     expect(lastToast()).toMatchObject({ message: "Moved to Money", actionLabel: "Undo" });
     expect(sheetOpen()).toBe(false);
-    expect(headNames()).toEqual(["Today", "Yesterday"]);
+    expect(headNames()).toEqual([expect.stringMatching(/^Today, [A-Z][a-z]{2} \d{1,2}$/), expect.stringMatching(/^Yesterday, [A-Z][a-z]{2} \d{1,2}$/)]);
     expect(rowEls().map((e) => e.getAttribute("aria-label"))).toEqual(order);
     expect(loadView(USER)).toBe("date");
     expect(screen.getByRole("tab", { name: "All by Date" })).toHaveAttribute("aria-selected", "true");

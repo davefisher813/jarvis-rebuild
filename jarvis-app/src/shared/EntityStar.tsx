@@ -27,7 +27,7 @@ export function useRemember(entityType: string, entityId: string, title: string)
     if (r === "starred") showToast({ message: "HAiGEN Will Remember That", actionLabel: "Undo", onAction: () => void toggle(title) });
     else if (r === "unstarred") showToast({ message: "Forgotten", actionLabel: "Undo", onAction: () => void toggle(title) });
     else if (r === "full") showToast({ message: "The Brain Is Full · Prune It in What HAiGEN Knows" });
-    else showToast({ message: "Couldn't Save · Try Again" });
+    else showToast({ error: true, message: "Couldn't Save · Try Again" });
   };
   return { on, run };
 }

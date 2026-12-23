@@ -137,7 +137,7 @@ export default function BookingPage({
       if (schedule) void importBookings(schedule).catch(() => { /* next open heals it */ });
       // Two facts, said as two, because "Cancelled" over an email that never
       // sent leaves him thinking a stranger knows not to turn up.
-      showToast({ message: told ? "Cancelled \u00b7 They Have Been Emailed" : "Cancelled \u00b7 We Could Not Email Them" });
+      showToast({ error: !told, message: told ? "Cancelled \u00b7 They Have Been Emailed" : "Cancelled \u00b7 We Could Not Email Them" });
     } catch {
       setCancelErr("Could not cancel that booking.");
     } finally { setBusy(false); }
@@ -159,7 +159,7 @@ export default function BookingPage({
           : made.days > 0 ? "Your Link Is Live" : "Saved · No Hours Are Open Yet",
       });
     } catch {
-      showToast({ message: "Couldn't Reach the Booking Server \u00b7 Try Again" });
+      showToast({ error: true, message: "Couldn't Reach the Booking Server \u00b7 Try Again" });
     } finally { setBusy(false); }
   };
   const takeDown = async () => {
@@ -173,7 +173,7 @@ export default function BookingPage({
       // taking the link down cancelled meetings they already have.
       showToast({ message: "Link Taken Down \u00b7 Bookings You Have Are Kept" });
     } catch {
-      showToast({ message: "Couldn't Reach the Booking Server \u00b7 Try Again" });
+      showToast({ error: true, message: "Couldn't Reach the Booking Server \u00b7 Try Again" });
     } finally { setBusy(false); }
   };
   // COPY, AND SAY SO ONLY IF IT WORKED (2026-10-04). `navigator.clipboard?.`
@@ -184,7 +184,7 @@ export default function BookingPage({
   const copyOrShow = (text: string, done: string) => {
     copyText(text).then(
       () => showToast({ message: done }),
-      () => showToast({ message: `Couldn't Copy \u00b7 ${text}` }),
+      () => showToast({ error: true, message: `Couldn't Copy \u00b7 ${text}` }),
     );
   };
   const toggleDay = (d: number) => set({ days: s.days.includes(d) ? s.days.filter((x) => x !== d) : [...s.days, d].sort((a, b) => a - b) });

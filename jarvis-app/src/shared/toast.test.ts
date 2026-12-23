@@ -234,3 +234,39 @@ it("holds a save error through the receipt window and restores it after Undo",()
   hideToast();
   expect(seen.at(-1)).toBeNull();
 });
+
+// TOAST B, "Keep errors until resolved" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins.).
+describe("an error stays until it is resolved", () => {
+  const failed = { message: "Check Your Connection", error: true };
+  it("the flag decides, whatever the first word is, and no clock takes it down", () => {
+    showToast(failed);
+    vi.advanceTimersByTime(60_000);
+    expect(seen.at(-1)).toEqual(failed);
+    dismissForNavigation();
+    expect(seen.at(-1)).toEqual(failed);
+    hideToast();
+    expect(seen.at(-1)).toBeNull();
+  });
+  it("a newer message shows over it, and it comes back after", () => {
+    showToast(failed);
+    showToast(plain);
+    expect(seen.at(-1)).toEqual(plain);
+    vi.advanceTimersByTime(TOAST_MS);
+    expect(seen.at(-1)).toEqual(failed);
+  });
+  it("one with its own action stays too, and the same failure twice is one message", () => {
+    const retry = { ...failed, actionLabel: "Retry", onAction: () => {} };
+    showToast(failed); showToast(retry);
+    vi.advanceTimersByTime(60_000);
+    expect(seen.at(-1)).toEqual(retry);
+    hideToast();
+    expect(seen.at(-1)).toBeNull();
+  });
+  it("waits behind a live Undo without losing an earlier error", () => {
+    showToast(undo); showToast(failed); showToast({ message: "Another", error: true });
+    hideToast();
+    expect(seen.at(-1)?.message).toBe("Another");
+    hideToast();
+    expect(seen.at(-1)).toEqual(failed);
+  });
+});

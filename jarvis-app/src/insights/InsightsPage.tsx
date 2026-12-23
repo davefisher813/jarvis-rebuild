@@ -8,6 +8,7 @@ import { MUSCLE_LABEL } from "../gym/muscles";
 import type { MuscleMap } from "../gym/insights";
 import type { CallItEntry, PointAtItEntry, MealEntry, TookItEntry, CheckInEntry } from "../health/types";
 import { monthDay } from "../money/bills";
+import { clock12 } from "../shared/clock";
 import { pressable } from "../shared/pressable";
 import { lineCase } from "../shared/casing";
 import { PickSheet } from "../gym/ActionSheet";
@@ -96,6 +97,15 @@ export function chartX(dates: string[], w = CW, pad = PAD): number[] {
   return ds.map((d) => pad + (inner * (d - first)) / span);
 }
 
+/** WHEN THE NEWEST ENTRY WAS MADE (fine:90 "Show source and timestamp"; Dave, 22 December 2026). A reading typed in later for an earlier day
+ *  says its day alone: the clock on it is when it was typed, not when it happened. */
+function latestAt(logs: readonly { data: { at: number } }[]): string {
+  const at = Math.max(...logs.map((l) => l.data.at));
+  return `Latest ${monthDay(localDay(at))}, ${clock12(new Date(at))}`;
+}
+function readingWhen(d: { date: string; at: number }): string {
+  return localDay(d.at) === d.date ? latestAt([{ data: d }]) : `Latest ${monthDay(d.date)}`;
+}
 function localDay(at: number): string {
   const d = new Date(at);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -249,6 +259,9 @@ export default function InsightsPage({
   // logged nights is a number with no state, the key's white, the same ink
   // the Health tile and the Health finding give it. The card's dot is the
   // logged mark every other card here wears.
+  const sleepId = metricDefs.find((d) => d.data.presetKey === "sleep")?.id;
+  const lastSleep = metricLogs.filter((l) => l.data.metricId === sleepId && l.data.value != null && inPeriod(l.data.date, period))
+    .sort((a, b) => b.data.date.localeCompare(a.data.date))[0];
   const sleepCard = (
     <div className="pad-x"><div className="card ins-card">
       <div className="ins-head">
@@ -260,7 +273,7 @@ export default function InsightsPage({
       {overview.sleep.nights === 0 ? null : (
         <>
           <div className="ins-big">{hoursLabel(overview.sleep.avgHours!)}</div>
-          <div className="facts"><span className="fact">{lineCase(`Average across ${overview.sleep.nights} logged ${overview.sleep.nights === 1 ? "night" : "nights"} of ${period.days}`)}</span></div>
+          <div className="facts"><span className="fact">{lineCase(`Average across ${overview.sleep.nights} logged ${overview.sleep.nights === 1 ? "night" : "nights"} of ${period.days}`)}</span>{lastSleep && <span className="fact date">{readingWhen(lastSleep.data)}</span>}</div>
           {period.days <= 31 && (
             <div className="ins-nights" role="img" aria-label={`${overview.sleep.nights} of ${period.days} nights logged`}>
               {overview.sleep.byDay.map((d) => (
@@ -563,18 +576,18 @@ const musclesCard = breakdown.total === 0 ? null : (
       // And the logged version ran to three clauses, the third of which was
       // the second subtracted from the period -- a number the reader can do
       // and did not ask for.
-      rows.push({ key: def.id, title: def.data.name, logged: false, value, when: latest ? `Latest ${monthDay(latest.data.date)}` : "", context: latest ? lineCase(`${days} of ${period.days} days`) : "", category: isSleep ? "sleep" : def.data.presetKey === "bodyweight" ? "body" : "other" });
+      rows.push({ key: def.id, title: def.data.name, logged: false, value, when: latest ? readingWhen(latest.data) : "", context: latest ? lineCase(`${days} of ${period.days} days`) : "", category: isSleep ? "sleep" : def.data.presetKey === "bodyweight" ? "body" : "other" });
     }
     const effort = logs.callIt.filter((e) => inPeriod(localDay(e.data.at), period));
-    if (effort.length) rows.push({ key: "effort", title: "Session Effort", logged: false, value: `${effort[effort.length - 1]!.data.rpe}/10 Latest`, when: "", context: lineCase(`${effort.length} rated ${effort.length === 1 ? "session" : "sessions"} over ${daysIn(effort.map((e) => localDay(e.data.at)))} days`), category: "effort" });
+    if (effort.length) rows.push({ key: "effort", title: "Session Effort", logged: false, value: `${effort[effort.length - 1]!.data.rpe}/10 Latest`, when: latestAt(effort), context: lineCase(`${effort.length} rated ${effort.length === 1 ? "session" : "sessions"} over ${daysIn(effort.map((e) => localDay(e.data.at)))} days`), category: "effort" });
     const sore = logs.pointAtIt.filter((e) => inPeriod(localDay(e.data.at), period));
-    if (sore.length) rows.push({ key: "discomfort", title: "Discomfort", logged: true, when: "", value: lineCase(`${sore.length} ${sore.length === 1 ? "entry" : "entries"}`), context: [...new Set(sore.map((e) => e.data.region).filter(Boolean))].join(", ") || "Spots on the Map", category: "effort" });
+    if (sore.length) rows.push({ key: "discomfort", title: "Discomfort", logged: true, when: latestAt(sore), value: lineCase(`${sore.length} ${sore.length === 1 ? "entry" : "entries"}`), context: [...new Set(sore.map((e) => e.data.region).filter(Boolean))].join(", ") || "Spots on the Map", category: "effort" });
     const meals = logs.meals.filter((e) => inPeriod(localDay(e.data.at), period));
-    if (meals.length) rows.push({ key: "meals", title: "Meals", logged: true, when: "", value: lineCase(`${meals.length} logged`), context: lineCase(`${daysIn(meals.map((e) => localDay(e.data.at)))} of ${period.days} days`), category: "nutrition" });
+    if (meals.length) rows.push({ key: "meals", title: "Meals", logged: true, when: latestAt(meals), value: lineCase(`${meals.length} logged`), context: lineCase(`${daysIn(meals.map((e) => localDay(e.data.at)))} of ${period.days} days`), category: "nutrition" });
     const doses = logs.tookIt.filter((e) => inPeriod(localDay(e.data.at), period));
-    if (doses.length) rows.push({ key: "doses", title: "Medication", logged: true, when: "", value: lineCase(`${doses.length} ${doses.length === 1 ? "dose" : "doses"} logged`), context: lineCase(`${daysIn(doses.map((e) => localDay(e.data.at)))} of ${period.days} days`), category: "medication" });
+    if (doses.length) rows.push({ key: "doses", title: "Medication", logged: true, when: latestAt(doses), value: lineCase(`${doses.length} ${doses.length === 1 ? "dose" : "doses"} logged`), context: lineCase(`${daysIn(doses.map((e) => localDay(e.data.at)))} of ${period.days} days`), category: "medication" });
     const checks = logs.checkins.filter((e) => inPeriod(localDay(e.data.at), period));
-    if (checks.length) rows.push({ key: "checkins", title: "Check Ins", logged: true, when: "", value: lineCase(`${checks.length} logged`), context: lineCase(`${daysIn(checks.map((e) => localDay(e.data.at)))} of ${period.days} days`), category: "checkins" });
+    if (checks.length) rows.push({ key: "checkins", title: "Check Ins", logged: true, when: latestAt(checks), value: lineCase(`${checks.length} logged`), context: lineCase(`${daysIn(checks.map((e) => localDay(e.data.at)))} of ${period.days} days`), category: "checkins" });
     return rows;
   })();
   const rest = (
@@ -604,7 +617,7 @@ const musclesCard = breakdown.total === 0 ? null : (
       )}
       {/* A caveat under the list is a note below the card, the group-footer
           pattern, not a facts line of two plain greys (§AK). */}
-      <div className="pad-x"><div className="input-hint">Records, dates and counts only, with no cause read into a coincidence</div></div>
+      <div className="pad-x"><div className="input-hint">Logged by you, as records, dates and counts, with no cause read into a coincidence</div></div>
     </>
   );
 

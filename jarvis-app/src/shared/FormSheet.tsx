@@ -4,6 +4,7 @@ import { nudgeViewport } from "./viewport";
 import SheetBar from "./SheetBar";
 import HeadMenu, { type MenuOption } from "./HeadMenu";
 import { pressable } from "./pressable";
+import { endSave, noteSave, type SaveTry } from "./saveRetry";
 
 // THE FORM SHEET KIT (the sheets onto the sheet bar, 2026-09-02). Every sheet
 // that makes or edits a thing wears the exercise sheet's anatomy: the
@@ -38,6 +39,16 @@ const fieldsOf = (el: HTMLElement | null): string =>
   [...(el?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea") ?? [])]
     .map((f) => f.value).join("\u0000");
 
+/** This sheet's Save, remembered while the sheet is open so an error can offer it again (saveRetry). */
+function useSaveRetry(onSave: () => void): () => void {
+  const latest = useRef(onSave);
+  latest.current = onSave;
+  const mine = useRef<SaveTry | null>(null);
+  useEffect(() => () => endSave(mine.current), []);
+  const press = useRef(() => { mine.current = noteSave(press); latest.current(); }).current;
+  return press;
+}
+
 export function FormSheet({ title, onCancel, onDismiss, onSave, saveDisabled = false, saveLabel, children, className = "", dirty }: {
   title: string;
   onCancel: () => void;
@@ -61,6 +72,7 @@ export function FormSheet({ title, onCancel, onDismiss, onSave, saveDisabled = f
   const card = useRef<HTMLDivElement>(null);
   const opened = useRef<string | null>(null);
   useLayoutEffect(() => { opened.current = fieldsOf(card.current); }, []);
+  const save = useSaveRetry(onSave);
   const onScrim = () => {
     if (dirty === true) return;
     if (opened.current !== null && fieldsOf(card.current) !== opened.current) return;
@@ -70,7 +82,7 @@ export function FormSheet({ title, onCancel, onDismiss, onSave, saveDisabled = f
     <div className="sheet-scrim" onClick={onScrim}>
       <div ref={card} className={"card xs form-sheet " + className} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <SheetBar title={title} onCancel={onCancel} onSave={onSave} saveDisabled={saveDisabled} saveLabel={saveLabel} />
+        <SheetBar title={title} onCancel={onCancel} onSave={save} saveDisabled={saveDisabled} saveLabel={saveLabel} />
         <div className="sheet-form">
           {children}
           <div className="xs-foot" />

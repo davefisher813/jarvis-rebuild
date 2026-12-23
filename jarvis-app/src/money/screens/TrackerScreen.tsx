@@ -11,6 +11,7 @@ import NoticeCard from "../../today/NoticeCard";
 import { lineCase, titleCase } from "../../shared/casing";
 import { showToast } from "../../shared/toast";
 import { attemptWrite } from "../../shared/guard";
+import { useDeleteAsk } from "../../shared/useDeleteAsk";
 import { draftStore } from "../../shared/draftStore";
 import {
   EMPTY_TRACKER, accountParts, categoryColor, dollarsToCents, fmtCents, fmtDay, inMonth,
@@ -267,6 +268,7 @@ function Dashboard({ month, onMonth, txs, receipts, data, onSaved }: {
     setAcct(null);
     await onSaved();
   };
+  const asking = useDeleteAsk();
   const removeAcct = async (a: TrackerAccount) => {
     if (!(await attemptWrite(() => svc.removeAccount(a.id)))) return;
     setAcct(null);
@@ -332,10 +334,11 @@ function Dashboard({ month, onMonth, txs, receipts, data, onSaved }: {
         <AccountEditor
           initial={acct === "new" ? null : acct.data}
           onSave={saveAcct}
-          onDelete={acct === "new" ? undefined : () => void removeAcct(acct)}
+          onDelete={acct === "new" ? undefined : () => asking.ask({ name: acct.data.name, verb: "Delete Account", run: () => void removeAcct(acct) })}
           onCancel={() => setAcct(null)}
         />
       )}
+      {asking.sheet}
 
       {/* The label is the month the numbers are FOR: "This Month" over September's figures was wrong the day after an import. */}
       <SectionHead label={month === thisMonth() ? "This Month" : monthLabel(month).split(" ")[0]!} />
@@ -479,6 +482,8 @@ function Transactions({ data, month, receipts, bills, onSaved }: {
   };
   // Deleting a payment first frees what it was linked to (a receipt becomes
   // unmatched, a bill it paid goes back to unpaid), and Undo links them again.
+  const asking = useDeleteAsk();
+  const askRemove = (tx: TrackerTx) => asking.ask({ name: tx.data.merchant, verb: "Delete Transaction", run: () => void remove(tx) });
   const remove = async (tx: TrackerTx) => {
     let undo: (() => Promise<void>) | undefined;
     if (!(await attemptWrite(async () => { undo = await removeTxWithLinks(svc, ledger, tx); }))) return;
@@ -538,8 +543,8 @@ function Transactions({ data, month, receipts, bills, onSaved }: {
       {(shown.length > 0 || data.txs.length > 0) && <div className="pad-x"><div className="card list-card-ruled">
         {shown.map((t) => (
           // A payment's tap is its sheet (every action); the swipe and the menu are Delete, with the way back.
-          <MoneyRow key={t.id} name={titleCase(t.data.merchant)} onDelete={() => void remove(t)}
-            menu={[{ label: "Edit", onPick: () => setEditing({ kind: "edit", tx: t }) }, { label: "Delete", destructive: true, onPick: () => void remove(t) }]}
+          <MoneyRow key={t.id} id={t.id} name={titleCase(t.data.merchant)} onDelete={() => askRemove(t)}
+            menu={[{ label: "Edit", onPick: () => setEditing({ kind: "edit", tx: t }) }, { label: "Delete", destructive: true, onPick: () => askRemove(t) }]}
             onOpen={() => setEditing({ kind: "edit", tx: t })}>
             <i className="mt-dot" style={{ "--cat": categoryColor(t.data.category) } as React.CSSProperties} />
             <div className="task-title">
@@ -595,11 +600,12 @@ function Transactions({ data, month, receipts, bills, onSaved }: {
             links={tx ? { receipt, bill, billPaidByThis } : undefined}
             onUnmatch={tx ? (which) => void unmatch(tx, which) : undefined}
             onSave={(d) => void save(tx ? tx.id : null, d)}
-            onDelete={tx ? () => void remove(tx) : undefined}
+            onDelete={tx ? () => askRemove(tx) : undefined}
             onCancel={() => setEditing(null)}
           />
         );
       })()}
+      {asking.sheet}
     </>
   );
 }
@@ -1006,6 +1012,8 @@ function Subscriptions({ data, onSaved }: { data: TrackerData; onSaved: () => Pr
   // EDITING AND DELETING, WHICH THIS TAB HAD NEITHER OF (Dave 2026-09-20:
   // "just put the proper buttons in for users to manage stuff like this").
   // removeSub existed in the service from day one and was wired to nothing.
+  const asking = useDeleteAsk();
+  const askOne = (sub: TrackerSub) => asking.ask({ name: sub.data.merchantName, verb: "Delete Subscription", run: () => void removeOne(sub) });
   const removeOne = async (sub: TrackerSub) => {
     if (!(await attemptWrite(() => svc.removeSub(sub.id)))) return;
     setSheet(null);
@@ -1042,13 +1050,13 @@ function Subscriptions({ data, onSaved }: { data: TrackerData; onSaved: () => Pr
           const act = () => void flip(s);
           return (
             // The tap is the sheet; the swipe's verb is Cancel (Restart once it is cancelled) and Delete follows it.
-            <MoneyRow key={s.id} name={titleCase(s.data.merchantName)}
+            <MoneyRow key={s.id} id={s.id} name={titleCase(s.data.merchantName)}
               verb={{ label: stop ? "Cancel" : "Restart", icon: stop ? <Clock className="ic" /> : <RotateCcw className="ic" />, run: act }}
-              onDelete={() => void removeOne(s)}
+              onDelete={() => askOne(s)}
               menu={[
                 { label: stop ? "Cancel" : "Restart", onPick: act },
                 { label: "Edit", onPick: () => setSheet(s) },
-                { label: "Delete", destructive: true, onPick: () => void removeOne(s) },
+                { label: "Delete", destructive: true, onPick: () => askOne(s) },
               ]}
               onOpen={() => setSheet(s)}>
               <RowMark kind="money" />
@@ -1071,10 +1079,11 @@ function Subscriptions({ data, onSaved }: { data: TrackerData; onSaved: () => Pr
         <SubEditor
           initial={sheet === "new" ? null : sheet.data}
           onSave={saveSheet}
-          onDelete={sheet === "new" ? undefined : () => void removeOne(sheet)}
+          onDelete={sheet === "new" ? undefined : () => askOne(sheet)}
           onCancel={() => setSheet(null)}
         />
       )}
+      {asking.sheet}
     </>
   );
 }

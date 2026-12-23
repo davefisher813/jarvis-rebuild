@@ -142,7 +142,7 @@
    the page's ink and not a grey subtext. */
 .email-evidence { margin: var(--s-2) 0 var(--s-3); padding: var(--s-3); border-radius: var(--r-md); background: var(--press-3); font-size: var(--t-sub); color: var(--tx-1); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .email-sheet-acts { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2) var(--s-4) var(--s-4); }
-.email-sheet-acts .btn { width: 100%; min-height: 48px; }
+.email-sheet-acts .btn { width: 100%; min-height: var(--action-h); }
 
 /* ---- compose, review, send (slice 07) ---- */
 .email-compose .email-ccbcc { min-height: 44px; }
@@ -157,7 +157,7 @@
 /* An empty subject or body on the review screen needs the person: the key's amber, in italics. */
 .email-warn-word { color: var(--warn); font-style: italic; }
 .email-compose-acts { flex-direction: column; align-items: center; gap: var(--s-2h); padding: var(--s-2) var(--s-4) 0; }
-.email-compose-acts .btn-primary { min-width: 240px; min-height: 48px; }
+.email-compose-acts .btn-primary { min-width: 240px; min-height: var(--action-h); }
 .email-compose-acts .quiet-action { width: 100%; }
 /* A destructive quiet action (Delete on a resolved Waiting record): the same capsule, its words in the destructive red
    (.btn-danger-text's token), restated here because .quiet-action's own grey ink is declared later and would win. */
@@ -266,7 +266,8 @@
 /* Above the shell's ground and grain (glass-dark.css .app-shell::before, ::after), which paint over an unpositioned child. */
 .email-tray { position: relative; z-index: 2; flex-direction: column; align-items: stretch; gap: var(--s-1h); }
 .email-tray-acts { display: flex; gap: var(--s-2); }
-.email-tray-btn { flex: 1 1 0; min-width: 0; min-height: var(--tap-min); height: var(--tap-min); padding: 0 var(--s-1); white-space: nowrap; }
+/* The action height, 56 (M009). */
+.email-tray-btn { flex: 1 1 0; min-width: 0; min-height: var(--action-h); height: var(--action-h); padding: 0 var(--s-1); white-space: nowrap; }
 .email-tray-help { font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--tx-3); text-align: center; }
 /* THE SIGNATURE BUILDER (issue 113). The picture's plate: the bitmap fits inside it whole, never cropped; with no picture it holds the glyph. */
 .sig-pic { flex: 0 0 56px; width: 56px; height: 56px; border-radius: var(--r-sm); background-color: var(--surface-2); display: flex; align-items: center; justify-content: center; overflow: hidden; }
@@ -280,3 +281,7 @@
    wrapper draws nothing when the band is empty, so an empty Needs You costs no space. */
 .email-needs:empty { display: none; }
 .email-needs { margin-bottom: var(--s-2); }
+
+/* What the conversation says, at the top of the message (22 December 2026): words on the page, no box. */
+.email-summary { padding: 0 var(--s-4) var(--s-4); }
+.email-summary p { margin: var(--s-1) 0 0; font-size: var(--t-body); line-height: 1.5; color: var(--tx-1); overflow-wrap: anywhere; }

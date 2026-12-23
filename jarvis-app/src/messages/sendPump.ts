@@ -184,7 +184,7 @@ export async function processOutboxSend(item: OutboxItem, deps: SendDeps): Promi
     // tab renders it with Retry and Edit. The toast is for when that tab is
     // not the one on screen.
     patchOutbox(item.id, { state: "failed", error: humanError(e, "Could not send") });
-    showToast({ message: "Couldn't Send · In Your Email Outbox to Retry" });
+    showToast({ error: true, message: "Couldn't Send · In Your Email Outbox to Retry" });
   } finally {
     inFlight.delete(item.id);
   }

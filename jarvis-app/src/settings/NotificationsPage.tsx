@@ -163,7 +163,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
       if (r === "denied") showToast({ message: "Notifications Are Blocked for HAiGEN · Allow Them in Your Phone or Browser Settings" });
       else if (r === "dismissed") showToast({ message: "Not Allowed Yet · Turn It on Whenever You Are Ready" });
       else if (r === "no-key") showToast({ message: "The Server Has No Push Key Yet" });
-      else if (r === "failed") showToast({ message: "Could Not Change Alerts on This Phone · Try Again" });
+      else if (r === "failed") showToast({ error: true, message: "Could Not Change Alerts on This Phone · Try Again" });
       else if (r === "unauthenticated") showToast({ message: "Sign in Again to Set Up Alerts" });
       readWeb();
     });
@@ -174,7 +174,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
     setWebTesting(true);
     const r = await sendTestAlert(deps);
     setWebTesting(false);
-    showToast({ message: r === "sent" ? "Test Alert Sent · Lock the Phone to See It" : r === "unauthenticated" ? "Sign in Again to Send a Test" : "The Server Could Not Send a Test Alert" });
+    showToast({ error: !(r === "sent"), message: r === "sent" ? "Test Alert Sent · Lock the Phone to See It" : r === "unauthenticated" ? "Sign in Again to Send a Test" : "The Server Could Not Send a Test Alert" });
   };
   // THE REMINDERS REBUILD (push D): "morning" is one setting for the whole
   // app (every Tomorrow Morning shortcut means it), and a test send shows

@@ -1559,8 +1559,8 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     if (outcome === "moved" && openDayId === day.id) setOpenDayId(null);
     await reload();
     if (outcome === "moved") showToast({ message: `Moved to ${target.data.name}` });
-    else if (outcome === "landed") showToast({ message: `Copied to ${target.data.name} · Couldn't Remove It Here` });
-    else showToast({ message: WRITE_FAILED_MESSAGE });
+    else if (outcome === "landed") showToast({ error: true, message: `Copied to ${target.data.name} · Couldn't Remove It Here` });
+    else showToast({ error: true, message: WRITE_FAILED_MESSAGE });
   };
   const duplicateProgramAction = async (p: Program) => {
     const ok = await attemptWrite(() => svc.createProgram(duplicateProgramData(p.data)));
@@ -2683,7 +2683,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
           // the write above.
           onMerge={(keep, fold) => {
             const plan = buildPlan(keep, fold);
-            if (!plan) { showToast({ message: "Those two log differently, so their numbers cannot share one history" }); return; }
+            if (!plan) { showToast({ error: true, message: "Those two log differently, so their numbers cannot share one history" }); return; }
             setMergeState({ plan, stage: "reviewing", take: [], applied: 0 });
           }}
           onToggleFavorite={(r) => {

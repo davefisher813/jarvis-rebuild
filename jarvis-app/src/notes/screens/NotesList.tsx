@@ -17,6 +17,7 @@ import WordFit from "../../shared/WordFit";
 import { todayISO } from "../../tasks/grouping";
 import { monthDay } from "../../money/bills";
 import { pressable } from "../../shared/pressable";
+import PendingMark from "../../shared/PendingMark";
 import EntityStar, { useRemember } from "../../shared/EntityStar";
 import { titleCase } from "../../shared/casing";
 import LoadFailed from "../../shared/LoadFailed";
@@ -491,6 +492,7 @@ export default function NotesList({
               : <span className="r-goal note-preview note-preview-none">Empty Note</span>}
           </div>
         </div>
+        {!sel.active && <PendingMark id={n.id} what={n.title} />}
         {!sel.active && !n.deleted && <div className="chev"></div>}
       </div>
     );
