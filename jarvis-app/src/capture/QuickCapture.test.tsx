@@ -262,13 +262,28 @@ describe("QuickCapture receipt reads as facts (§AM)", () => {
     } finally { Date.prototype.toLocaleTimeString = orig; }
   });
 
+  it("a time that could be morning or evening is asked, and nothing is saved until one is tapped", async () => {
+    render(
+      <NotesProvider userId="u-ask-clock">
+        <QuickCapture ai={new AIService({ available: false })} onClose={() => {}} />
+      </NotesProvider>,
+    );
+    fireEvent.change(screen.getByLabelText("Paste or Type"), { target: { value: "gym tomorrow at 6:30" } });
+    fireEvent.click(screen.getByText("Capture"));
+    await waitFor(() => expect(screen.getByText("Gym, Morning or Evening?")).toBeInTheDocument());
+    expect(screen.queryByText("Saved")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "6:30 AM" }));
+    await waitFor(() => expect(screen.getByText("Saved")).toBeInTheDocument());
+    expect(receiptFacts().map((f) => f.textContent).join(" ")).toContain("6:30 AM");
+  });
+
   it("a reminder says so beside its time, and every when is small caps", async () => {
     render(
       <NotesProvider userId="u-receipt-remind">
         <QuickCapture ai={new AIService({ available: false })} onClose={() => {}} />
       </NotesProvider>,
     );
-    fireEvent.change(screen.getByLabelText("Paste or Type"), { target: { value: "remind me to water the plants at 9pm" } });
+    fireEvent.change(screen.getByLabelText("Paste or Type"), { target: { value: "remind me to water the plants every day at 9pm" } });
     fireEvent.click(screen.getByText("Capture"));
     await waitFor(() => expect(screen.getByText("Saved")).toBeInTheDocument());
 

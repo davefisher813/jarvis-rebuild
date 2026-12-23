@@ -599,7 +599,7 @@ describe("capture reads reminders, repeats, bills and people", () => {
 
   it("remind me says outright which lane it is", () => {
     const e = classifyLine("remind me to take the bins out at 7:30am", TODAY);
-    expect(e.reminder).toEqual({ time: "07:30" });
+    expect(e.reminder).toEqual({ time: "07:30", repeat: { kind: "once" }, startDate: TODAY });
     expect(e.kind).toBe("task");
   });
 

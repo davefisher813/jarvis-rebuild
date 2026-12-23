@@ -45,7 +45,7 @@ import { heldText, savedToastText } from "../shared/saved";
 import { draftStore } from "../shared/draftStore";
 import { clock12 } from "../shared/clock";
 import { chipArea } from "../shared/CatChipLine";
-import type { CaptureContext } from "../paste/deterministic";
+import type { CaptureContext, ClockPick, ParsedEntity } from "../paste/deterministic";
 import { liveRead, type LiveRead } from "./liveRead";
 
 // "Fact" is Quick Add's lane (Brain handoff 5.0): a standing truth about the
@@ -310,8 +310,14 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   const [error, setError] = useState("");
   const [dupAge, setDupAge] = useState<number | null>(null);
   type Kind3 = "task" | "event" | "note";
-  const [asking, setAsking] = useState<{ choices: readonly [Kind3, Kind3]; answer: (k: Kind3 | null) => void } | null>(null);
-  const askKind = (_line: string, choices: readonly [Kind3, Kind3]) => new Promise<Kind3 | null>((done) => { haptics.selection(); setAsking({ choices, answer: done }); });
+  const [asking, setAsking] = useState<{ question: string; choices: readonly string[]; answer: (pick: number | null) => void } | null>(null);
+  const askKind = (_line: string, choices: readonly [Kind3, Kind3]) => new Promise<Kind3 | null>((done) => { haptics.selection(); setAsking({ question: "Is This " + aOrAn(KIND_WORD[choices[0]]) + " or " + aOrAn(KIND_WORD[choices[1]]) + "?", choices: choices.map((k) => KIND_WORD[k]), answer: (i) => done(i === null ? null : choices[i]!) }); });
+  // AM or PM, asked in his own number, with the day it would land on where he did not name one.
+  const askClock = (e: ParsedEntity, picks: readonly [ClockPick, ClockPick]) => new Promise<ClockPick | null>((done) => {
+    haptics.selection();
+    setAsking({ question: e.title + ", Morning or Evening?", answer: (i) => done(i === null ? null : picks[i]!),
+      choices: picks.map((p) => [clock12(p.start), ...(p.date ? [p.date === todayISO() ? "Today" : "Tomorrow"] : [])].join(", ")) });
+  });
   // THE LIVE READ'S LISTS (rule 12): the people, projects and areas the line is read against while it is typed, read once when the sheet opens.
   // The save re-reads them fresh, so a failure here costs the live line its names and the save nothing.
   const [liveCtx, setLiveCtx] = useState<CaptureContext>({});
@@ -531,7 +537,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     // lacked, or that Money is unavailable. Said out loud, never a task.
     let billNote = "";
     const ok = await attemptWrite(() =>
-      smartPasteSave(t, { ...deps(categories, { people: ps, projects: prs }), askKind, onFactRefused: () => { refused = true; }, onBillNote: (m) => { billNote = m; } }, out));
+      smartPasteSave(t, { ...deps(categories, { people: ps, projects: prs }), askKind, askClock, onFactRefused: () => { refused = true; }, onBillNote: (m) => { billNote = m; } }, out));
     if (out.length === 0) {
       // The middle dot, not a full stop: the short-copy law forbids a
       // sentence boundary in rendered copy, and this is the exact string
@@ -916,9 +922,9 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
               // ASK, DON'T GUESS (the speech box, 2026-10-31): two big buttons, one per reading, and nothing is saved until one is
               // tapped. The direct cure for an event filed as a note.
               <div className="sheet-actions ask-kind" role="group" aria-label="Which Is It">
-                <div className="ask-kind-q">{"Is This " + aOrAn(KIND_WORD[asking.choices[0]]) + " or " + aOrAn(KIND_WORD[asking.choices[1]]) + "?"}</div>
-                {asking.choices.map((k) => (
-                  <button key={k} type="button" className="btn btn-secondary btn-block" onClick={() => { const a = asking; setAsking(null); a.answer(k); }}>{KIND_WORD[k]}</button>
+                <div className="ask-kind-q">{asking.question}</div>
+                {asking.choices.map((k, i) => (
+                  <button key={k} type="button" className="btn btn-secondary btn-block" onClick={() => { const a = asking; setAsking(null); a.answer(i); }}>{k}</button>
                 ))}
                 <button type="button" className="btn btn-tertiary btn-block" onClick={() => { const a = asking; setAsking(null); a.answer(null); }}>Cancel</button>
               </div>

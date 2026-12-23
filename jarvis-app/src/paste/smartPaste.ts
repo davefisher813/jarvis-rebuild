@@ -14,7 +14,7 @@ import type { NotesService } from "../notes/NotesService";
 import type { Category } from "../categories/types";
 import { madeBy, withInferred, type Source } from "../shared/provenance";
 import { flagOn } from "../substrate/flags";
-import { parsePaste, titleCase, type ParsedEntity } from "./deterministic";
+import { nowFor, parsePaste, titleCase, withClock, type ClockPick, type ParsedEntity } from "./deterministic";
 import { selfFact } from "./selfFact";
 import { readPrefix } from "./prefixes";
 import { personReceipt } from "./personLine";
@@ -106,6 +106,9 @@ export interface PasteDeps {
   // two big buttons and answers with his pick, or null when he backs out (nothing is saved). Absent, the model's first choice
   // stands, as it always did.
   askKind?: (line: string, choices: readonly ["task" | "event" | "note", "task" | "event" | "note"]) => Promise<"task" | "event" | "note" | null>;
+  // AM OR PM, when nobody said and the words do not settle it: both, whole, and his pick (null: he backed out, nothing is saved). Absent,
+  // the likelier one stands and is marked a guess, so a surface that shows a card first shows it.
+  askClock?: (e: ParsedEntity, picks: readonly [ClockPick, ClockPick]) => Promise<ClockPick | null>;
   // SHOWN BEFORE IT IS SAVED (Chat, 2026-12-22). Given exactly what this capture would write, after every read (the model's included) and
   // before any write. False saves nothing. Absent, a capture saves as it always did.
   confirm?: (plan: PlannedSave[]) => Promise<boolean>;
@@ -348,7 +351,15 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
     // the way this pipeline read it before these lanes existed.
     result = { kind: "task", title: titleCase(e.title) };
   } else if (e.confident) {
-    result = toCaptureResult(e, e.kind);
+    const kind = e.kind;
+    if (e.clocks) {
+      if (deps.askClock) {
+        const pick = await deps.askClock(e, e.clocks);
+        if (!pick) return null;
+        e = withClock(e, pick);
+      } else unsure = true;
+    }
+    result = toCaptureResult(e, kind);
   } else {
     // PLUMB-F-05 (2026-09-05): the model used to be handed e.title, which
     // has already been Title Cased and had its date words cut out, so it was
@@ -486,6 +497,7 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
     ...(loop ? { followUp: true } : {}),
     // "Remind me tomorrow morning" means his morning (the speech box, 2026-10-31).
     morning: morningTime(),
+    ...nowFor(deps.today),
   });
   // Read everything, show it, and only then write it, from the same readings that were shown.
   const readings = deps.confirm ? new Map<ParsedEntity, Reading>() : null;

@@ -1,4 +1,4 @@
-import { parsePaste, type CaptureContext } from "../paste/deterministic";
+import { nowFor, parsePaste, type CaptureContext } from "../paste/deterministic";
 import { readPrefix } from "../paste/prefixes";
 import type { SavedEntity } from "../paste/smartPaste";
 
@@ -41,10 +41,11 @@ export function liveRead(text: string, today: string, ctx: CaptureContext, lanes
   if (pre && pre.kind === "rule" && lanes.strands) return { entity: { id: LIVE_ID, kind: "fact", title: pre.text, rule: true }, names: {} };
   if (pre && pre.kind === "decision" && lanes.decisions) return { entity: { id: LIVE_ID, kind: "decision", title: pre.decision }, names: {} };
 
-  const { entities } = parsePaste(t, today, ctx);
+  const { entities } = parsePaste(t, today, { ...nowFor(today), ...ctx });
   if (entities.length > 1) return { entity: { id: LIVE_ID, kind: "task", title: "" }, names: {}, items: entities.length };
   const e = entities[0];
-  if (!e || !e.confident) return null;
+  // AM or PM is not known yet: it is asked when he saves, and nothing is claimed here.
+  if (!e || !e.confident || e.clocks) return null;
 
   const kind: SavedEntity["kind"] = e.bill && lanes.ledger ? "bill" : e.expense && lanes.tracker ? "expense" : e.kind;
   if (kind === "note") return null;

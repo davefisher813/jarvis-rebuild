@@ -33,7 +33,7 @@ describe("liveRead: the facts the receipt will draw, read while the line is type
   });
 
   it("a reminder reads its clock time", () => {
-    expect(read("Remind me to stretch at 6pm")!.entity.reminder).toEqual({ time: "18:00" });
+    expect(read("Remind me to stretch at 6pm")!.entity.reminder).toEqual({ time: "18:00", repeat: { kind: "once" }, startDate: TODAY });
   });
 
   it("the stated destinations read first: Remember, Never, Decision", () => {
