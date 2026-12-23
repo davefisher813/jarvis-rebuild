@@ -13,6 +13,8 @@ import { ENTITY_LEARNED_RULE } from "./types";
 import { subscribeToast, hideToast, type ToastState } from "../shared/toast";
 
 const U = "user1";
+// M1, two separate conversations. "Dave, 22 December 2026: where a pick and the current app disagree, the pick wins."
+const later = (minutes = 60) => Date.now() + minutes * 60_000;
 
 function rig() {
   const store = new Store(new InMemoryAdapter());
@@ -36,7 +38,7 @@ describe("law: two identical corrections make a rule, one does not", () => {
   it("the second identical correction creates the rule with both pieces of evidence", async () => {
     const { svc } = rig();
     await svc.recordCorrection("alias", "capture.category", "practice", "elite-squad", "You refiled practice to Elite Squad");
-    const made = await svc.recordCorrection("alias", "capture.category", "practice", "elite-squad", "You refiled practice to Elite Squad again");
+    const made = await svc.recordCorrection("alias", "capture.category", "practice", "elite-squad", "You refiled practice to Elite Squad again", later());
     expect(made).not.toBeNull();
     expect(made!.data.evidence.length).toBe(2);
     const found = await svc.resolve("capture.category", "practice");
@@ -50,7 +52,7 @@ describe("law: two identical corrections make a rule, one does not", () => {
     expect(made).toBeNull();
     expect(await svc.resolve("capture.category", "practice")).toBeNull();
     // The new signal needs its own pair.
-    const second = await svc.recordCorrection("alias", "capture.category", "practice", "orgA", "e3");
+    const second = await svc.recordCorrection("alias", "capture.category", "practice", "orgA", "e3", later());
     expect(second).not.toBeNull();
   });
 });
@@ -67,7 +69,7 @@ describe("law: the pair counts across devices, not per device", () => {
     const laptop = new LearnedRulesService(store, U);
 
     expect(await phone.recordCorrection("alias", "capture.category", "practice", "family", "On the phone")).toBeNull();
-    const made = await laptop.recordCorrection("alias", "capture.category", "practice", "family", "On the laptop");
+    const made = await laptop.recordCorrection("alias", "capture.category", "practice", "family", "On the laptop", later());
     expect(made).not.toBeNull();
     expect(made!.data.evidence).toEqual(["On the phone", "On the laptop"]);
     // And the rule is the account's, so the phone reads it too.
@@ -101,7 +103,7 @@ describe("law: the pair counts across devices, not per device", () => {
 describe("law: rules announce once, die on one contradiction, and delete cleanly", () => {
   async function makeRule(svc: LearnedRulesService) {
     await svc.recordCorrection("alias", "capture.category", "practice", "elite-squad", "e1");
-    return (await svc.recordCorrection("alias", "capture.category", "practice", "elite-squad", "e2"))!;
+    return (await svc.recordCorrection("alias", "capture.category", "practice", "elite-squad", "e2", later()))!;
   }
 
   it("first use announces, second use is silent", async () => {
@@ -125,7 +127,7 @@ describe("law: rules announce once, die on one contradiction, and delete cleanly
     const { svc, store } = rig();
     const catId = await store.create(U, "category", { name: "Elite Squad", color: "blue", order: 0 } as never);
     await svc.recordCorrection("alias", "capture.category", "practice", catId, "e1");
-    const rule = (await svc.recordCorrection("alias", "capture.category", "practice", catId, "e2"))!;
+    const rule = (await svc.recordCorrection("alias", "capture.category", "practice", catId, "e2", later()))!;
     const toasts: (ToastState | null)[] = [];
     const un = subscribeToast((t) => toasts.push(t));
     await svc.announceIfFirstUse(rule);
@@ -232,5 +234,41 @@ describe("law: create() is one tap, one step, idempotent, and reverts on delete"
     await svc.announceIfFirstUse(rule);
     expect(seen.filter(Boolean)).toEqual([]);
     un();
+  });
+});
+
+describe("two separate conversations, one a day, and ninety days (M1, M3)", () => {
+  const say = (svc: LearnedRulesService, from: string, now?: number) => svc.recordCorrection("alias", "capture.category", from, "fam", "e", now);
+  it("the same correction twice in one sitting is one correction", async () => {
+    const { svc } = rig();
+    await say(svc, "practice");
+    expect(await say(svc, "practice", later(5))).toBeNull();
+    expect(await say(svc, "practice", later(40))).not.toBeNull();
+  });
+  it("a pair more than thirty days apart starts again", async () => {
+    const { svc } = rig();
+    await say(svc, "practice");
+    expect(await say(svc, "practice", later(31 * 1440))).toBeNull();
+    expect(await say(svc, "practice", later(31 * 1440 + 60))).not.toBeNull();
+  });
+  it("one new rule a day, and the second waits rather than being lost", async () => {
+    const { svc } = rig();
+    const noon = new Date(); noon.setHours(12, 0, 0, 0); const t = noon.getTime();
+    await say(svc, "practice", t); await say(svc, "dentist", t);
+    expect(await say(svc, "practice", t + 3_600_000)).not.toBeNull();
+    expect(await say(svc, "dentist", t + 3_600_000)).toBeNull();
+    expect(await say(svc, "dentist", t + 86_400_000)).not.toBeNull();
+  });
+  it("ninety days on it answers nothing until it is kept; a rule he made himself never lapses", async () => {
+    const { store, svc } = rig();
+    await say(svc, "practice");
+    const rule = (await say(svc, "practice", later()))!;
+    await store.update(U, rule.id, { createdAt: new Date(Date.now() - 91 * 86_400_000).toISOString() } as never);
+    expect(await svc.resolve("capture.category", "practice")).toBeNull();
+    await svc.renew((await svc.list())[0]!);
+    expect((await svc.resolve("capture.category", "practice"))!.data.to).toBe("fam");
+    const own = await svc.create("tuning", "plan.cap", "day", "3", "Tapped");
+    await store.update(U, own.id, { createdAt: new Date(Date.now() - 400 * 86_400_000).toISOString() } as never);
+    expect(await svc.resolve("plan.cap", "day")).not.toBeNull();
   });
 });

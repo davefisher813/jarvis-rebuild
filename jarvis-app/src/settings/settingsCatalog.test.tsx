@@ -283,7 +283,8 @@ describe("Advanced, Backup and Brain", () => {
     const { container } = render(<NotesProvider userId="u-cat-adv"><AdvancedPage onBack={() => {}} /></NotesProvider>);
     expect(scan(container)).toEqual([]);
     fireEvent.click(screen.getByText("Delete Chat History"));
-    fireEvent.click(screen.getByText("Tap Again to Confirm"));
+    // M4, the list before the clear. "Dave, 22 December 2026: where a pick and the current app disagree, the pick wins."
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() => expect(said).toContain("Deleted 3 Messages"));
     stop();
   });

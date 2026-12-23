@@ -5,7 +5,8 @@ import "@testing-library/jest-dom";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Capacitor } from "@capacitor/core";
-import { NotesProvider, useCategories } from "../data/NotesProvider";
+import type { BrainMemoryService } from "../ai/brainMemoryService";
+import { NotesProvider, useBrainMemory, useCategories } from "../data/NotesProvider";
 import { AuthProvider } from "../auth/AuthProvider";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { GoogleSessionProvider } from "../connections/google/GoogleSession";
@@ -126,35 +127,32 @@ describe("Head and DangerRow: a destructive capsule and its armed step", () => {
   });
 });
 
-describe("Brain: the Danger Zone is the head's capsule, the confirm is solid red with a Cancel, and it relaxes by itself", () => {
-  beforeEach(() => { vi.useFakeTimers(); toast.resetToasts(); });
-  afterEach(() => { vi.useRealTimers(); });
-  const view = () => render(<NotesProvider userId="u-sweep-brain"><BrainSettingsPage onBack={() => {}} /></NotesProvider>);
+// M4, "Show affected preferences before clearing. Keep only individually selected ones". The tap-again capsule is the sheet now.
+// "Dave, 22 December 2026: where a pick and the current app disagree, the pick wins."
+describe("Brain: Erase opens the list of what goes, and only what he turns on is kept", () => {
+  beforeEach(() => { toast.resetToasts(); });
+  const file = (text: string) => brain.file({ category: "fact", state: "LEARNED", text, why: "Said in chat", source: "manual-chat", linkedItemIds: ["t1"] } as never);
+  let brain: BrainMemoryService;
+  const Grab = () => { brain = useBrainMemory(); return null; };
+  const view = () => render(<NotesProvider userId="u-sweep-brain"><Grab /><BrainSettingsPage onBack={() => {}} /></NotesProvider>);
 
-  it("arms into Cancel and Erase Now, clears a stale receipt, and auto-disarms after four seconds", () => {
-    const { container } = view();
-    toast.showToast({ message: "Brain Exported" });
-    const seen: (toast.ToastState | null)[] = [];
-    const stop = toast.subscribeToast((t) => seen.push(t));
+  it("lists each one, keeps the chosen one standing alone and erases the rest", async () => {
+    view();
+    await file("Marco prefers email"); await file("Gate code is by the door");
     fireEvent.click(screen.getByRole("button", { name: "Erase Brain Data" }));
-    expect(seen.at(-1), "the stale Brain Exported toast is gone").toBeNull();
-    stop();
-    const confirm = screen.getByRole("button", { name: "Erase Now" });
-    expect(confirm).toHaveClass("pill-armed");
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-    // never a second row under the head: both capsules ride the head's own line
-    expect(confirm.closest(".sh2")).toBe(screen.getByRole("button", { name: "Cancel" }).closest(".sh2"));
-    expect(container.querySelectorAll(".sh2 .pill-action").length).toBeLessThanOrEqual(2);
-    act(() => { vi.advanceTimersByTime(4100); });
-    expect(screen.queryByRole("button", { name: "Erase Now" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Erase Brain Data" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("switch", { name: "Keep Marco prefers email" }));
+    expect((await brain.list()).length, "nothing goes before the bar's own Erase").toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: "Erase" }));
+    await waitFor(async () => expect((await brain.list()).length).toBe(1));
+    const [kept] = await brain.list();
+    expect(kept!.data).toMatchObject({ text: "Marco prefers email", source: "brain", why: "", linkedItemIds: [] });
   });
 
-  it("Cancel puts it back", () => {
+  it("Cancel erases nothing", async () => {
     view();
     fireEvent.click(screen.getByRole("button", { name: "Erase Brain Data" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Erase Brain Data" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("button", { name: "Erase" })).toBeNull();
   });
 
   it("its messages carry no typed check mark", () => {
@@ -281,7 +279,7 @@ describe("Empty states are crafted (D9): a glyph in its type's colour, a title, 
     await waitFor(() => expect(container.querySelector(".empty-state")).not.toBeNull());
     glyphed(container.querySelector(".empty-state"));
     expect(norm(container.querySelector(".empty-title"))).toBe("Nothing Learned Yet");
-    expect(norm(container.querySelector(".empty-sub"))).toBe("A Rule Lands Here After You Correct HAiGEN Twice");
+    expect(norm(container.querySelector(".empty-sub"))).toBe("A Rule Lands Here After You Correct HAiGEN in Two Separate Conversations");
   });
 
   it("What JARVIS Learned: the long page name breaks evenly when it wraps", () => {

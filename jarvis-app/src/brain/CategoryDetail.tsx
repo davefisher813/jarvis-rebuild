@@ -1788,6 +1788,7 @@ export default function CategoryDetail({
     if (o.kind === "day") { showData("all", "all", o.date); return; }
     showData(o.kind, "7d");
   };
+  const openEvidence = (e: { from: string; to: string }) => showData("workouts", "custom", null, periodFor("custom", today, { from: e.from, to: e.to }));
   const openRecord = (r: DataRecord) => {
     const o = r.open;
     if (o.kind === "workout") { setGymWorkoutId(o.id); setGymOpen(true); return; }
@@ -1871,7 +1872,7 @@ export default function CategoryDetail({
                     the note under the card now, with commas where the
                     middots were. */}
                 {rangeRows.length > 0 && (
-                  <InsightCard evidence={hardSetEvidence(rangeRows, nowMs, hsBand ? rangeRows[0]!.range : undefined)} onExplain={explain}
+                  <InsightCard evidence={hardSetEvidence(rangeRows, nowMs, hsBand ? rangeRows[0]!.range : undefined)} onExplain={explain} onOpenRecords={openEvidence}
                     note={["Last 7 days, working sets only, warm-ups excluded.", `${rangeRows[0]!.range.source}.`].join(" ")}>
                     <div className="ins-head">
                       <span className="ins-dot hue-hl-lime" />
@@ -1960,7 +1961,7 @@ export default function CategoryDetail({
                   </InsightCard>
                 )}
                 {plateaus.map((p) => (
-                  <InsightCard key={"plateau-" + p.name} evidence={p.evidence} onExplain={explain}>
+                  <InsightCard key={"plateau-" + p.name} evidence={p.evidence} onExplain={explain} onOpenRecords={openEvidence}>
                     <div className="ins-head">
                       <span className="ins-dot hue-hl-amber" />
                       <span className="ins-t">{p.name}</span>
@@ -1988,7 +1989,7 @@ export default function CategoryDetail({
                   </InsightCard>
                 ))}
                 {correlations.map((c) => (
-                  <InsightCard key={c.exerciseName + "-" + c.metricName} evidence={c.evidence} onExplain={explain}>
+                  <InsightCard key={c.exerciseName + "-" + c.metricName} evidence={c.evidence} onExplain={explain} onOpenRecords={openEvidence}>
                     <div className="ins-head">
                       {/* A correlation is a PAIRING, which is Health's violet
                           (§AM); cyan is now, the live set. */}
@@ -2006,7 +2007,7 @@ export default function CategoryDetail({
                   <div className="input-hint">{notEnoughDaysLine(nearest)}</div>
                 )}
                 {offerLighter && (
-                  <InsightCard key="lighter" evidence={backOff?.evidence} onExplain={explain} note="Never a Prescription, Just an Offer">
+                  <InsightCard key="lighter" evidence={backOff?.evidence} onExplain={explain} onOpenRecords={openEvidence} note="Never a Prescription, Just an Offer">
                     <div className="ins-head">
                       {/* Pink is no meaning in Health's key (§AM). A lighter
                           week offered after grinds and misses is a guard,

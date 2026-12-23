@@ -2,6 +2,8 @@ import type { Store, ItemData } from "@core";
 import { ENTITY_LEARNED_RULE, type LearnedRuleData, type RuleKind } from "./types";
 import { ENTITY_CATEGORY } from "../categories/types";
 import { ProfileService } from "../profile/ProfileService";
+import type { ProfileData } from "../profile/types";
+import { inferred, needsReview, scopeWords } from "./scope";
 import { showToast } from "../shared/toast";
 
 export interface LearnedRule {
@@ -23,7 +25,14 @@ export interface LearnedRule {
 // pair already half-made is not thrown away by the upgrade.
 const PENDING_KEY = "jarvis.corrections.v1";
 
-type PendingShape = Record<string, { to: string; evidence: string[] }>;
+type PendingShape = NonNullable<ProfileData["pendingCorrections"]>;
+
+// TWO SEPARATE CONVERSATIONS (M1 "after the same explicit preference appears in 2 different conversations within 30 days. Maximum 1
+// unsolicited suggestion per day"; Dave, 22 December 2026: where a pick and the current app disagree, the pick wins). A correction made in
+// Capture or a plan carries no conversation of its own, so two of them are separate when half an hour or more lies between them: fixing the
+// same thing twice in one sitting is one correction.
+export const SEPARATE_MS = 30 * 60_000;
+const PAIR_WITHIN_MS = 30 * 86_400_000;
 
 function readLegacyPending(): PendingShape {
   try {
@@ -83,20 +92,32 @@ export class LearnedRulesService {
   // The one read consumers use. Exact scope + trigger match; a rule never
   // generalizes past its scope.
   async resolve(scope: string, from: string): Promise<LearnedRule | null> {
-    const rules = await this.list();
-    return rules.find((r) => r.data.scope === scope && r.data.from === from) ?? null;
+    const rule = await this.find(scope, from);
+    // Ninety days on, it waits for Keep or Forget and answers nothing (M3).
+    return rule && !needsReview(rule.data) ? rule : null;
+  }
+
+  private async find(scope: string, from: string): Promise<LearnedRule | null> {
+    return (await this.list()).find((r) => r.data.scope === scope && r.data.from === from) ?? null;
+  }
+
+  /** Keep, in the 90 day review: the count starts again from now. */
+  async renew(rule: LearnedRule, now: Date = new Date()): Promise<void> {
+    await this.store.update(this.ownerId, rule.id, { renewedAt: now.toISOString() } as unknown as ItemData);
   }
 
   // Record one observed correction. Two identical corrections (same scope,
-  // trigger, and resolution) create the rule; a differing correction resets
+  // trigger, and resolution) in separate conversations create the rule; a differing correction resets
   // the count, because a wobbling signal is not a pattern. Returns the rule
   // if this correction created it.
-  async recordCorrection(kind: RuleKind, scope: string, from: string, to: string, evidenceLine: string): Promise<LearnedRule | null> {
+  async recordCorrection(kind: RuleKind, scope: string, from: string, to: string, evidenceLine: string, now: number = Date.now()): Promise<LearnedRule | null> {
     // A live rule already answers this; a matching correction is nothing
     // new, and a differing one is a contradiction that kills it.
-    const existing = await this.resolve(scope, from);
+    const existing = await this.find(scope, from);
     if (existing) {
       if (existing.data.to !== to) await this.contradict(existing);
+      // Saying the same thing again is keeping it.
+      else if (needsReview(existing.data, now)) await this.renew(existing, new Date(now));
       return null;
     }
 
@@ -113,7 +134,11 @@ export class LearnedRulesService {
     const key = `${scope}\u0000${from}`;
     const pending = await this.readPending();
     const prior = pending[key];
-    if (prior && prior.to === to) {
+    const since = prior?.at ? now - Date.parse(prior.at) : null;
+    if (prior && prior.to === to && (since === null || since <= PAIR_WITHIN_MS)) {
+      if (since !== null && since < SEPARATE_MS) return null;
+      const today = new Date(now).toDateString();
+      if ((await this.list()).some((r) => inferred(r.data) && new Date(r.data.createdAt).toDateString() === today)) return null;
       delete pending[key];
       await this.writePending(pending);
       const data: LearnedRuleData = {
@@ -122,12 +147,12 @@ export class LearnedRulesService {
         from,
         to,
         evidence: [...prior.evidence, evidenceLine],
-        createdAt: new Date().toISOString(),
+        createdAt: new Date(now).toISOString(),
       };
       const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
       return { id, data };
     }
-    pending[key] = { to, evidence: [evidenceLine] };
+    pending[key] = { to, evidence: [evidenceLine], at: new Date(now).toISOString() };
     await this.writePending(pending);
     return null;
   }
@@ -148,7 +173,7 @@ export class LearnedRulesService {
   // than the generic "New rule: X means Y" announceIfFirstUse would show
   // were it to fire again the next time this rule is read.
   async create(kind: RuleKind, scope: string, from: string, to: string, evidenceLine: string): Promise<LearnedRule> {
-    const existing = await this.resolve(scope, from);
+    const existing = await this.find(scope, from);
     if (existing) return existing;
     const data: LearnedRuleData = { kind, scope, from, to, evidence: [evidenceLine], createdAt: new Date().toISOString(), announced: true };
     const id = await this.store.create(this.ownerId, ENTITY_LEARNED_RULE, data as unknown as ItemData);
@@ -194,7 +219,7 @@ export class LearnedRulesService {
     await this.store.update(this.ownerId, rule.id, { announced: true } as unknown as ItemData);
     rule.data.announced = true;
     const { from, to } = await this.spoken(rule);
-    showToast({ message: `New rule: ${from} means ${to} · Change it in Settings` });
+    showToast({ message: `New rule ${scopeWords(rule.data.scope).toLowerCase()}: ${from} means ${to} · Change it in Settings` });
   }
 
   // One contradiction kills the rule instantly. The death is a flat fact.

@@ -120,7 +120,7 @@ export interface ProfileData {
   // nothing. The rules themselves have always been rows, so their evidence
   // is one now too. Keyed by scope + NUL + trigger, emptied as each pair
   // becomes a rule. See rules/LearnedRulesService.ts.
-  pendingCorrections?: Record<string, { to: string; evidence: string[] }>;
+  pendingCorrections?: Record<string, { to: string; evidence: string[]; /** When the first one was made (M1). */ at?: string }>;
   // LEAVE BY (UP-CORE-07, 2026-09-05): how long it takes to get to a place,
   // keyed by the exact string the person typed for it. Typed once, offered
   // every time after. It rides the profile so it syncs, and it is

@@ -19,6 +19,7 @@ import ReadinessPanel, { useReadiness } from "./ReadinessPanel";
 import ReadinessSheet from "./ReadinessSheet";
 import { stateForStrand, toneForStrandState, STRAND_STATE_LABEL, bucketFor, confidenceWord, isWatching, type StrandBucket } from "./state";
 import { usedBy } from "./usedBy";
+import { onHold } from "../recall";
 import { watchingCount } from "../readiness";
 import RowStar from "../../shared/RowStar";
 import { lineCase } from "../../shared/casing";
@@ -111,7 +112,7 @@ function categoryForReadiness(key: string): StrandCategory {
   return "work_style";
 }
 
-export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, onOpenConsumed, initialFilter, focusReadinessKey }: { onBack: () => void; openId?: string;
+export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, onOpenConsumed, initialFilter, focusReadinessKey, onOpenEntity }: { onOpenEntity?: (kind: string, id: string) => void; onBack: () => void; openId?: string;
   // BRAIN-F-04 (2026-09-05): the shell's one-shot shape (shell/intents.ts).
   // Without it a fact opened from Quick Add reopened its sheet on every later
   // visit to What JARVIS Knows.
@@ -538,12 +539,14 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
           ]}
         >
           <div className="conn-meta">{`Confirmed ${monthDay(open.data.lastConfirmed)}`}</div>
+          {onHold(open, today) && <div className="conn-meta">Not Used Until You Say It Is Still True</div>}
           {/* A receipt is what happened and the day it did: one grey for the what, and the day in small caps (§AM F5), so
               the pair is not two of the same grey side by side. */}
           {(open.data.evidence ?? []).map((e, i) => (
-            <div className="strand-receipt" key={i}>
+            <div className="strand-receipt" key={i} {...(e.open && onOpenEntity ? pressable(() => { setOpenId(null); onOpenEntity(e.open!.kind, e.open!.id); }) : {})}>
               <div className="r-what conn-meta">{receiptLine(open.data.derivation, e)}</div>
               <span className="fact date">{monthDay(e.day)}</span>
+              {e.open && onOpenEntity && <span className="chev" />}
             </div>
           ))}
           {/* C-43: where this fact is read, from the static map. ONE FACT, ONE RUN (§AK, 2026-09-21): a list in one fact,

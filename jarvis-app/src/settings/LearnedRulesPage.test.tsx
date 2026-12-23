@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useEffect } from "react";
 import { describe, it, expect } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useCategories, useRules } from "../data/NotesProvider";
 import LearnedRulesPage from "./LearnedRulesPage";
@@ -50,5 +50,21 @@ describe("LearnedRulesPage resolves category ids to names", () => {
       </NotesProvider>,
     );
     await waitFor(() => expect(screen.getByText("Elite Squad Means Elite Squad")).toBeInTheDocument());
+    // M2: the section says where the rule applies.
+    expect(screen.getByText("When You Capture")).toBeInTheDocument();
+  });
+
+  it("one learned ninety days ago waits under Keep or Forget, and Keep puts it back to work (M3)", async () => {
+    let svc!: ReturnType<typeof useRules>;
+    const Grab = () => { svc = useRules(); return null; };
+    const { rerender } = render(<NotesProvider userId="u-rules-old"><Grab /></NotesProvider>);
+    await svc.restore({ kind: "alias", scope: "capture.category", from: "dentist", to: "Health", evidence: ["a", "b"], createdAt: new Date(Date.now() - 91 * 86_400_000).toISOString() });
+    rerender(<NotesProvider userId="u-rules-old"><Grab /><LearnedRulesPage onBack={() => {}} /></NotesProvider>);
+    await screen.findByText("Keep or Forget");
+    expect(await svc.resolve("capture.category", "dentist")).toBeNull();
+    fireEvent.click(screen.getByText("Dentist Means Health"));
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(screen.queryByText("Keep or Forget")).toBeNull());
+    expect(await svc.resolve("capture.category", "dentist")).not.toBeNull();
   });
 });

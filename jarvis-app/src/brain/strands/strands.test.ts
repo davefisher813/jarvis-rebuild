@@ -160,6 +160,17 @@ describe("StrandsService", () => {
     });
   });
 
+  // M3, "Suspend use 90 days after acceptance or renewal". "Dave, 22 December 2026: where a pick and the current app disagree, the pick wins."
+  it("a learned fact ninety days unconfirmed is not used until Still True; what he said himself always is", async () => {
+    await ctx.svc.accept("Gets things done mid morning", "energy", "completion_window", [], "2026-01-01");
+    await ctx.svc.add("No calls before 10", "work_style", "2026-01-01");
+    const used = async (day: string) => (await ctx.svc.active(day)).map((s) => s.data.text);
+    expect(await used("2026-03-31")).toHaveLength(2);
+    expect(await used("2026-04-01")).toEqual(["No calls before 10"]);
+    await ctx.svc.confirm((await ctx.svc.list()).find((s) => s.data.source === "watched")!, "2026-04-01");
+    expect(await used("2026-04-02")).toHaveLength(2);
+  });
+
   it("active() hides paused strands, which is what the AI reads", async () => {
     await ctx.svc.add("live one", "values", TODAY);
     await ctx.svc.add("quiet one", "values", TODAY);
