@@ -272,7 +272,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
     if (!ok) return;
     // createTask answers null on empty text without throwing, so the id, not
     // the absence of a throw, is what says a task exists.
-    if (!added) { showToast({ message: "Couldn't Add That \u00b7 Try Again" }); return; }
+    if (!added) { showToast({ error: true, message: "Couldn't Add That \u00b7 Try Again" }); return; }
     haptics.success();
     if (added === "created") showToast({ message: "Added to Your Tasks" });
     // Accepted vs dismissed is how the Brain learns what a "proper

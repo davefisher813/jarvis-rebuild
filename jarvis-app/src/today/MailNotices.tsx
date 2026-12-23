@@ -335,12 +335,12 @@ export default function MailNotices({
         markDone(n.key);
         showToast({
           message: res.message,
-          ...(res.undo ? { actionLabel: "Undo", onAction: () => { void res.undo!().then((ok) => { if (ok) unmarkDone(n.key); else showToast({ message: "Couldn't Take It Back" }); }); } } : {}),
+          ...(res.undo ? { actionLabel: "Undo", onAction: () => { void res.undo!().then((ok) => { if (ok) unmarkDone(n.key); else showToast({ error: true, message: "Couldn't Take It Back" }); }); } } : {}),
         });
       } else {
         showToast({
           message: res.message,
-          ...(res.undo ? { actionLabel: "Undo", onAction: () => { void res.undo!().then((ok) => showToast({ message: ok ? "Taken Back" : "Couldn't Take It Back" })); } } : {}),
+          ...(res.undo ? { actionLabel: "Undo", onAction: () => { void res.undo!().then((ok) => showToast({ ...(ok ? {} : { error: true }), message: ok ? "Taken Back" : "Couldn't Take It Back" })); } } : {}),
         });
       }
       if (res.openThread) onOpenThread?.(n.threadId);
@@ -359,7 +359,7 @@ export default function MailNotices({
         const done = await onTakeAct(n.act!, n.threadId);
         setBusy(null);
         if (!done) {
-          showToast({ message: "Couldn't Add It · Opening the Thread" });
+          showToast({ error: true, message: "Couldn't Add It · Opening the Thread" });
           onOpenThread?.(n.threadId);
           return;
         }
@@ -370,7 +370,7 @@ export default function MailNotices({
           showToast(
             {
               message: done.receipt,
-              ...(done.offer ? { actionLabel: done.offer.label, onAction: () => { void done.offer!.run().then((m) => { markDone(n.key); showToast({ message: m }); }, () => showToast({ message: "Couldn't Save It \u00b7 Nothing Was Changed" })); } } : {}),
+              ...(done.offer ? { actionLabel: done.offer.label, onAction: () => { void done.offer!.run().then((m) => { markDone(n.key); showToast({ message: m }); }, () => showToast({ error: true, message: "Couldn't Save It \u00b7 Nothing Was Changed" })); } } : {}),
             },
             done.offer ? 12000 : 5000,
           );
@@ -395,7 +395,7 @@ export default function MailNotices({
         // A tap that produced nothing used to say nothing (2026-08-25). The
         // act path beside this one already tells you and offers the thread.
         if (!ok) {
-          showToast({ message: "Couldn't Add It · Opening the Thread" });
+          showToast({ error: true, message: "Couldn't Add It · Opening the Thread" });
           onOpenThread?.(n.threadId);
           return;
         }
@@ -415,7 +415,7 @@ export default function MailNotices({
         setBusy(null);
         if (receipt) finish(n, receipt);
         else {
-          showToast({ message: "Couldn't Book It · Opening the Thread" });
+          showToast({ error: true, message: "Couldn't Book It · Opening the Thread" });
           onOpenThread?.(n.threadId);
         }
       })();
@@ -437,7 +437,7 @@ export default function MailNotices({
     try {
       const text = (await onDraft!(n)).trim();
       if (!text) {
-        showToast({ message: "Couldn't Draft That One · Opening It Instead" });
+        showToast({ error: true, message: "Couldn't Draft That One · Opening It Instead" });
         onOpenThread?.(n.threadId);
         return;
       }
@@ -459,7 +459,7 @@ export default function MailNotices({
       const done = await onDelete(n);
       setBusy(null);
       if (!done || !done.ok) {
-        showToast({ message: "Couldn't Delete It · Still in Your Inbox" });
+        showToast({ error: true, message: "Couldn't Delete It · Still in Your Inbox" });
         return;
       }
       markDone(n.key);
@@ -487,7 +487,7 @@ export default function MailNotices({
     const id = await onSend!(n, body.trim());
     if (!id) {
       setDrafts((d) => ({ ...d, [n.key]: { text: body, sending: false } }));
-      showToast({ message: "Couldn't Send · Nothing Was Lost" });
+      showToast({ error: true, message: "Couldn't Send · Nothing Was Lost" });
       return;
     }
     markDone(n.key);
@@ -606,7 +606,7 @@ export default function MailNotices({
                         void copyPromised(url).then(
                           // 2026-10-05: Title Case, like every other line the app writes ("Link copied" was the one lowercase toast here).
                           () => showToast({ message: "Link Copied" }),
-                          () => showToast({ message: "Couldn't Copy · Nothing on Your Clipboard" }),
+                          () => showToast({ error: true, message: "Couldn't Copy · Nothing on Your Clipboard" }),
                         );
                       }}
                     >Copy Link</button>

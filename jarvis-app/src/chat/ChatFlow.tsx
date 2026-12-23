@@ -1282,7 +1282,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         // The bubble is in the thread; what failed is reading the records
         // behind the reply (listTasks, the snapshot, a reply's own write).
         // Silence here read as "JARVIS ignored me", so it says so instead.
-        showToast({ message: "Couldn't reach your records · Try again" });
+        showToast({ error: true, message: "Couldn't reach your records · Try again" });
       }
     } finally {
       setBusy(false);

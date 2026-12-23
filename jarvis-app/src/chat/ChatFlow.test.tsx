@@ -184,7 +184,7 @@ describe("ChatFlow keeps the message when the store rejects (SHELL-F-17)", () =>
     await waitFor(() => expect(tasksRef).toBeTruthy());
     vi.spyOn(tasksRef!, "listTasks").mockRejectedValueOnce(new Error("rls"));
     sendText("Complete the plumber");
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ message: "Couldn't reach your records · Try again" }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ error: true, message: "Couldn't reach your records · Try again" }));
     expect(screen.getByText("Complete the plumber", { selector: ".chat-text" })).toBeInTheDocument();
     // Busy is released: the box takes the next message. Asserted by typing
     // one, because BROWSER-F-12 (2026-09-05) also disables Send on an EMPTY

@@ -720,7 +720,7 @@ describe("TodayFlow: the failed-sweep notice proves itself (issue 102)", () => {
     const strip = title.closest(".conn-strip") as HTMLElement;
     vi.spyOn(TasksService.prototype, "listTasks").mockRejectedValueOnce(new Error("no signal"));
     fireEvent.click(within(strip).getByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ message: "Still Couldn't Move Them" }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ error: true, message: "Still Couldn't Move Them" }));
     // Still there, still amber, and Retry is a button again (not stuck on "Retrying").
     expect(screen.getByText(FAILED_TITLE).closest(".conn-strip")).toBe(strip);
     await waitFor(() => expect(within(strip).getByRole("button", { name: "Retry" })).not.toBeDisabled());

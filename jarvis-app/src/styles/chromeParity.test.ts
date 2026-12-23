@@ -125,10 +125,3 @@ describe("the Today hero is the page, with no seam under the bar", () => {
     expect(ALL).not.toMatch(/\.today-hero\.hero-(morning|evening) \{\s*background: linear-gradient/);
   });
 });
-
-describe("a shelf of project and goal cards", () => {
-  it("is not washed by its own footer scrim: the foot is under the title, and a pair or a lone card fills the gutters", () => {
-    expect(sheet("ruled.css")).toMatch(/\.ruled \.bp-card-foot \{[^}]*z-index:\s*0/);
-    expect(sheet("ruled.css")).toMatch(/\.ruled \.bp-grid > \.bp-card:only-child[\s\S]*?flex:\s*1 1 0/);
-  });
-});

@@ -894,7 +894,7 @@ export default function TodayFlow({
       y.setDate(y.getDate() - 1);
       setPrevMood(prof?.checkin?.[todayISO(y)]?.mood);
     } catch {
-      showToast({ message: "Couldn't Load Today · Check Your Connection", actionLabel: "Retry", onAction: () => { void reload(); } });
+      showToast({ error: true, message: "Couldn't Load Today · Check Your Connection", actionLabel: "Retry", onAction: () => { void reload(); } });
     } finally {
       setLoading(false);
       if (unifiedEmail) setMailTick((n) => n + 1);
@@ -1486,7 +1486,7 @@ export default function TodayFlow({
     if (cancelled) return;
     setSheet(null);
     await reload();
-    if (ok) showToast({ message: landed ? "Added to Schedule" : "Couldn't Find That Task" }); // Title Case, as the Tasks tab says it (2026-10-05)
+    if (ok) showToast({ ...(landed ? {} : { error: true }), message: landed ? "Added to Schedule" : "Couldn't Find That Task" }); // Title Case, as the Tasks tab says it (2026-10-05)
   };
 
 
@@ -1718,7 +1718,7 @@ export default function TodayFlow({
     await reload();
     if (!ok || !res) return;
     const r = res as BreakdownResult;
-    if (r.reason === "no-ai") { showToast({ message: "Couldn't Reach HAiGEN · Try Again" }); return; }
+    if (r.reason === "no-ai") { showToast({ error: true, message: "Couldn't Reach HAiGEN · Try Again" }); return; }
     showToast({
       message: splitLine(r.made.length),
       actionLabel: "Undo",
@@ -1852,7 +1852,7 @@ export default function TodayFlow({
       moved = (await shiftFutureEvents(schedule, todayEvents, nhm, mins)).moved;
     } catch {
       await reload();
-      showToast({ message: "Couldn't Move the Whole Day · Some Events Moved", actionLabel: "Undo", onAction: undoShift });
+      showToast({ error: true, message: "Couldn't Move the Whole Day · Some Events Moved", actionLabel: "Undo", onAction: undoShift });
       return;
     }
     if (moved === 0) return;
@@ -2139,7 +2139,7 @@ export default function TodayFlow({
       setSweepReceipt(await retrySweep(tasks, today));
       await reload();
     } catch {
-      showToast({ message: "Still Couldn't Move Them" });
+      showToast({ error: true, message: "Still Couldn't Move Them" });
     }
   };
   // NOT THE EMAILS (Dave 2026-09-17: "they have their own section on the
@@ -3775,7 +3775,7 @@ export default function TodayFlow({
       await saveIcsFile(ics, picked.length === 1 ? "jarvis-reminder.ics" : "jarvis-reminders.ics");
       showToast({ message: "Opening Calendar · Tap Add to Confirm" });
     } catch {
-      showToast({ message: "Couldn't Hand It to Your Calendar · Try Again" });
+      showToast({ error: true, message: "Couldn't Hand It to Your Calendar · Try Again" });
     }
   };
 
@@ -3964,7 +3964,7 @@ export default function TodayFlow({
       ok: true,
       undo: async () => {
         const { failed } = await settleAll([n.threadId], () => api.untrashThread(n.threadId));
-        if (failed.length) showToast({ message: "Couldn't Put It Back · Still in Trash" });
+        if (failed.length) showToast({ error: true, message: "Couldn't Put It Back · Still in Trash" });
       },
     };
   };

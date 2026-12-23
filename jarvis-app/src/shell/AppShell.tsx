@@ -485,7 +485,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       } catch (e) {
         if (!on) return;
         console.error("boot", e);
-        showToast({ message: "Couldn't Load Everything · Try Again in a Moment" });
+        showToast({ error: true, message: "Couldn't Load Everything · Try Again in a Moment" });
       }
       if (!on) return;
       if (firstBoot.current) {
@@ -887,7 +887,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
           outside the tab boundary above, so a failed chunk or a render crash
           used to reach the root card. Now the sheet closes, a toast says so,
           and the next tap starts a clean import (see lazyWithRecovery). */}
-      {captureOpen && <ErrorBoundary fallback={null} onFail={() => { setCaptureOpen(false); showToast({ message: "Couldn't Open Quick Capture · Try Again" }); }}><Suspense fallback={null}><QuickCapture ai={ai} screen={active} listen={captureListen} onClose={() => { setCaptureOpen(false); setCaptureListen(false); }} onOpen={(kind, id) => void navigateToEntity(kind, id)} onAsk={(q) => { setCaptureOpen(false); askTalkBar(q); }} /></Suspense></ErrorBoundary>}
+      {captureOpen && <ErrorBoundary fallback={null} onFail={() => { setCaptureOpen(false); showToast({ error: true, message: "Couldn't Open Quick Capture · Try Again" }); }}><Suspense fallback={null}><QuickCapture ai={ai} screen={active} listen={captureListen} onClose={() => { setCaptureOpen(false); setCaptureListen(false); }} onOpen={(kind, id) => void navigateToEntity(kind, id)} onAsk={(q) => { setCaptureOpen(false); askTalkBar(q); }} /></Suspense></ErrorBoundary>}
     </div>
     </GoogleSessionProvider>
     </NavOriginProvider>
