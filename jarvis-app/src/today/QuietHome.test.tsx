@@ -37,7 +37,7 @@ it("shows the current account's next event and the expanded decision stack, and 
   expect(screen.getByText("My Task Inbox")).toBeTruthy();
   expect(store.limits.remaining).toBe(0);
   fireEvent.click(screen.getByText("Done"));
-  await screen.findByText("No actions recorded yet.");
+  await screen.findByText("HAiGEN has changed nothing yet.");
 });
 
 it("reverses the exact saved inbox change once and keeps its reversal", async () => {

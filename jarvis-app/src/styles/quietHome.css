@@ -6,9 +6,9 @@
 }
 .app-shell.quiet-shell, .quietHome {background:var(--bg);color:var(--ink);font-family:var(--f)}
 .quietHome {overflow-wrap:anywhere}
-.quietHome button {background:none;border:0;padding:0;text-align:inherit}
-.quietHome button,.quietHome input,.quietHome select{font:inherit}
-.quietHome button{cursor:pointer;color:inherit}
+.quietHome button:where(:not(.day-guide *)) {background:none;border:0;padding:0;text-align:inherit}
+.quietHome button:where(:not(.day-guide *)),.quietHome input:where(:not(.day-guide *)),.quietHome select:where(:not(.day-guide *)){font:inherit}
+.quietHome button:where(:not(.day-guide *)){cursor:pointer;color:inherit}
 .quietHome button:focus-visible,.quietHome input:focus-visible,.quietHome select:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 .quietHome .hdr{display:flex;align-items:center;justify-content:space-between;padding:var(--s-3) 0}
 .quietHome .brand{display:flex;gap:var(--s-2h);align-items:center;font-weight:650;font-size:17px;letter-spacing:.18em}

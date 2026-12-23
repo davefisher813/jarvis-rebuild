@@ -24,6 +24,7 @@ import type { MoreRoute } from "../more/routes";
 import { NavOriginProvider, originPlace, type NavOrigin } from "./navOrigin";
 import ReturnPill from "./ReturnPill";
 import TopBar from "./TopBar";
+import { useWide } from "./useWide";
 import { useAboutAsks } from "../chat/aboutRecord";
 import Sidebar, { type SideDoors } from "./Sidebar";
 import { useWaiting } from "./useWaiting";
@@ -653,6 +654,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const asks = useAboutAsks();
   const asksSeen = useRef(asks);
   useEffect(() => { if (asksSeen.current !== asks) { asksSeen.current = asks; jump(() => { setThread(null); setActive("chat"); }); } });
+  const wide = useWide();
   const sessionOpen = useSessionOpen();
   // A NEW SCREEN STARTS AT ITS TOP (2026-09-21, measured on a real render).
   //
@@ -802,7 +804,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         Brain never reviewed. Keyed on the local day, mounted where the mail
         pump is, for the same reason. */}
     <BrainPump dayKey={dayKey} />
-    <div className={"app-shell" + (active === "chat" ? " quiet-shell" : "")}>
+    {wide && showChrome && <Sidebar docked doors={sideDoors} waiting={waiting} {...(active === "chat" ? { thread } : { here: active })} onClose={closeSide} />}
+    <div className={"app-shell" + (active === "chat" ? " quiet-shell" : "") + (wide && showChrome ? " shell-split" : "")}>
       {/* The one bar of the app (shell/TopBar.tsx). A live workout and an open note own the whole screen, as they always have. */}
       {showChrome && <TopBar waiting={waiting} onMenu={() => setSide(true)}
         {...(active === "chat" ? { onNew: newChat } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
@@ -873,7 +876,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       {/* THE BOX (Dave, 2026-12-22: "The small talk bar at the bottom of the old pages is not his design and it goes."). The conversation's
           own box stands here, pinned, and nowhere else. ChatFlow draws it, because its words are Chat's. */}
       <div id="chat-dock-host" hidden={active !== "chat"} />
-      {side && <Sidebar doors={sideDoors} waiting={waiting} {...(active === "chat" ? { thread } : { here: active })} onClose={closeSide} />}
+      {side && !wide && <Sidebar doors={sideDoors} waiting={waiting} {...(active === "chat" ? { thread } : { here: active })} onClose={closeSide} />}
       {/* Each overlay wears its own boundary (audit 2026-09-29): they mount
           outside the tab boundary above, so a failed chunk or a render crash
           used to reach the root card. Now the sheet closes, a toast says so,

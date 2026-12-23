@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { bus } from "../events";
 import { CoreGlyph, type CoreMark } from "../core/CorePage";
 import { EdgeMark } from "../core/picks";
 import { kindMark } from "../shared/anatomy";
@@ -62,7 +63,9 @@ const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark }[] = [
   { label: "System and Backup", route: "system", mark: lineMark("wrench") }, { label: "About", route: "about" },
 ];
 
-export default function Sidebar({ doors, waiting, thread, here, onClose }: {
+export default function Sidebar({ doors, waiting, thread, here, docked = false, onClose }: {
+  /** On a wide screen it stands beside the page (fine:19, fine:20) instead of over it. */
+  docked?: boolean;
   doors: SideDoors;
   waiting: number;
   /** The chat that is open, when the conversation is what is on screen; undefined on a place. */
@@ -81,6 +84,7 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
   const [facts, setFacts] = useState<{ due?: string; events?: string; bills?: string }>({});
   const [prefs, setPrefs] = useState(readPrefs);
   const [arranging, setArranging] = useState(false);
+  const [stamp, setStamp] = useState(0);
   const save = (next: SidePrefs) => { setPrefs(next); try { localStorage.setItem(PREFS, JSON.stringify(next)); } catch { /* it holds for this visit */ } };
   const panel = useRef<HTMLDivElement | null>(null);
 
@@ -99,10 +103,19 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
       put(ledger?.listBills(), (b) => setFacts((f) => ({ ...f, bills: timing(b, l, today)?.title.replace(" Due", "") })));
     });
     return () => { on = false; };
-  }, [chat, tasks, schedule, cats, profile, notes, ledger]);
+  }, [chat, tasks, schedule, cats, profile, notes, ledger, stamp, thread]);
+
+  // Standing beside the page it stays true while he works: a change anywhere reads it again, once things settle.
+  useEffect(() => {
+    if (!docked) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const off = bus.subscribe(() => { clearTimeout(t); t = setTimeout(() => setStamp((n) => n + 1), 800); });
+    return () => { clearTimeout(t); off(); };
+  }, [docked]);
 
   // Focus goes in and comes back to the menu button; Escape and the page beside it both close.
   useEffect(() => {
+    if (docked) return;
     const before = document.activeElement as HTMLElement | null;
     panel.current?.focus();
     const key = (e: KeyboardEvent) => {
@@ -115,7 +128,7 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
     };
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("keydown", key); before?.focus?.(); };
-  }, [onClose]);
+  }, [onClose, docked]);
 
   const go = (f: () => void) => () => { onClose(); f(); };
   const health = areas.find((a) => a.kind === "health");
@@ -177,9 +190,7 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
     </button>
   );
 
-  return createPortal(
-    <div className="side-scrim" onClick={onClose}>
-      <div className="side" role="dialog" aria-modal="true" aria-label="Everything in HAiGEN" tabIndex={-1} ref={panel} onClick={(e) => e.stopPropagation()}>
+  const inside = <>
         <form className="side-search" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
           <MagnifyingGlass className="ic" />
           <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -197,7 +208,7 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
               </div>;
             })}
           </section>}
-          {!arranging && drawn.map((s, i) => <section key={s.title ?? i} className="side-sect" {...(s.title ? { "aria-label": s.title } : {})}>
+          {!arranging && drawn.map((s, i) => <section key={s.title ?? i} className={"side-sect" + (s.title === "Your Places" ? " side-places" : "")} {...(s.title ? { "aria-label": s.title } : {})}>
             {s.title && <div className="side-head">{s.title}</div>}
             {s.lines.map(line)}
           </section>)}
@@ -207,7 +218,11 @@ export default function Sidebar({ doors, waiting, thread, here, onClose }: {
           <button type="button" className="side-line" onClick={go(() => doors.setting("account"))}><span className="side-face" aria-hidden="true">{(who || "You").slice(0, 1).toUpperCase()}</span><span className="side-words">{who || "You"}</span></button>
           <button type="button" className="shell-btn" aria-label="Settings" onClick={go(() => doors.setting("settings"))}><Gear className="ic" weight="fill" /></button>
         </div>
-      </div>
+  </>;
+  if (docked) return <aside className="side side-docked" aria-label="Everything in HAiGEN">{inside}</aside>;
+  return createPortal(
+    <div className="side-scrim" onClick={onClose}>
+      <div className="side" role="dialog" aria-modal="true" aria-label="Everything in HAiGEN" tabIndex={-1} ref={panel} onClick={(e) => e.stopPropagation()}>{inside}</div>
     </div>,
     document.body,
   );

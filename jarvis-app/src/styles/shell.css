@@ -89,3 +89,68 @@
 .answer-sub { display: block; color: var(--tx-2); font-size: var(--t-sub); }
 .answer-place { width: auto; }
 @media (prefers-reduced-motion: reduce) { .side, .side-scrim { animation: none; } }
+
+/* expression B, "Add a 12% area tint to the lead": the lead wears the page's own family or area (selection.css draws the 12%). */
+html[data-accents] .system-planner .core-hero.core-hero { --role: var(--fam-time); }
+html[data-accents] .health-ruled .core-hero.core-hero { --role: var(--fam-training); }
+html[data-accents] .money-ruled .core-hero.core-hero { --role: var(--fam-money); }
+html[data-accents] .core-hero.role-amber { --role: var(--cat-amber); }
+html[data-accents] .core-hero.role-blue { --role: var(--cat-blue); }
+html[data-accents] .core-hero.role-brand { --role: var(--cat-brand); }
+html[data-accents] .core-hero.role-coral { --role: var(--cat-coral); }
+html[data-accents] .core-hero.role-cyan { --role: var(--cat-cyan); }
+html[data-accents] .core-hero.role-graphite { --role: var(--cat-graphite); }
+html[data-accents] .core-hero.role-green { --role: var(--cat-green); }
+html[data-accents] .core-hero.role-indigo { --role: var(--cat-indigo); }
+html[data-accents] .core-hero.role-lime { --role: var(--cat-lime); }
+html[data-accents] .core-hero.role-magenta { --role: var(--cat-magenta); }
+html[data-accents] .core-hero.role-mint { --role: var(--cat-mint); }
+html[data-accents] .core-hero.role-olive { --role: var(--cat-olive); }
+html[data-accents] .core-hero.role-orange { --role: var(--cat-orange); }
+html[data-accents] .core-hero.role-pink { --role: var(--cat-pink); }
+html[data-accents] .core-hero.role-plum { --role: var(--cat-plum); }
+html[data-accents] .core-hero.role-purple { --role: var(--cat-purple); }
+html[data-accents] .core-hero.role-red { --role: var(--cat-red); }
+html[data-accents] .core-hero.role-rose { --role: var(--cat-rose); }
+html[data-accents] .core-hero.role-rust { --role: var(--cat-rust); }
+html[data-accents] .core-hero.role-sand { --role: var(--cat-sand); }
+html[data-accents] .core-hero.role-sky { --role: var(--cat-sky); }
+html[data-accents] .core-hero.role-slate { --role: var(--cat-slate); }
+html[data-accents] .core-hero.role-teal { --role: var(--cat-teal); }
+html[data-accents] .core-hero.role-violet { --role: var(--cat-violet); }
+html[data-accents] .core-hero.role-yellow { --role: var(--cat-yellow); }
+
+/* fine:47, "Show status after 400 ms": a wait shorter than that draws nothing, so a quick page never blinks. */
+.skel-screen { animation: skelLate 1ms linear 400ms both; }
+@keyframes skelLate { from { visibility: hidden; } to { visibility: visible; } }
+
+/* One line of placeholder, however narrow the box gets. */
+.chat-box::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* fine:23, safe areas: the system's inset at the sides when the phone is turned. */
+.app-shell { padding-left: var(--safe-left); padding-right: var(--safe-right); }
+
+/* fine:21, "Stack below 360 px". */
+@media (max-width: 359px) {
+  .core-tools, .sheet-actions-pair { grid-template-columns: 1fr; }
+  .core-namerow { flex-wrap: wrap; }
+  .side { width: 92vw; }
+}
+
+/* fine:20, "Split at 768 px": the sidebar stands beside the page. */
+.side-docked { position: fixed; top: 0; bottom: 0; left: 0; z-index: 1; width: 300px; height: auto; padding-left: var(--safe-left); border-right: 1px solid var(--hg-border, var(--divider)); animation: none; }
+.app-shell.shell-split { left: 300px; padding-left: 0; }
+.shell-split .shell-bar > .shell-btn[aria-haspopup="dialog"] { visibility: hidden; }
+.shell-split > .app-scroll > *, .shell-split > #chat-dock-host > * { width: 100%; max-width: 760px; margin-inline: auto; }
+
+/* fine:19, "Navigation rail and two panes at 1024 px": the places become the rail, his chats and records the first pane, the page the second. */
+@media (min-width: 1024px) {
+  .side-docked { width: 380px; }
+  .app-shell.shell-split { left: 380px; }
+  .side-docked .side-search, .side-docked .side-scroll { margin-left: 100px; }
+  .side-docked .side-places { position: absolute; top: calc(var(--safe-top) + var(--s-2)); bottom: 64px; left: 0; width: 92px; margin: 0; padding: 0 var(--s-1); overflow-y: auto; border-right: 1px solid var(--hg-border, var(--divider)); }
+  .side-docked .side-places .side-head { display: none; }
+  .side-docked .side-places .side-line { flex-direction: column; justify-content: center; gap: 2px; min-height: 60px; padding: var(--s-1); text-align: center; }
+  .side-docked .side-places .side-words { flex: none; max-width: 100%; font-size: 11px; line-height: 1.2; white-space: normal; }
+  .side-docked .side-places .side-fact { font-size: 11px; }
+}

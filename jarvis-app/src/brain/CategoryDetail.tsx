@@ -2103,7 +2103,7 @@ export default function CategoryDetail({
             : words.next ? `Nothing is late here${next}.` : kind === "health" && brief.length > 0 ? "Here is your week in words." : "Nothing is waiting here.";
         return (
           <>
-            <section className="core-hero">
+            <section className={"core-hero" + (kind === "health" ? "" : " role-" + cat.data.color)}>
               <div className="core-micro">{kind === "health" ? "Your Health" : "Your Area"}</div>
               <h1 className="core-title">{cat.data.name}</h1>
               <p className="core-lead">{lead}</p>
