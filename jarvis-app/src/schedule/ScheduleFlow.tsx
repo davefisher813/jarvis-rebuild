@@ -1769,7 +1769,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           events={allEvents} nowHHMM={nowHHMM}
           onOpenEvent={(id, date) => openRecord({ kind: "event", id }, date)}
           onOpenPlanner={(date, m) => { setSelected(date); syncView(date); setMode(m); setPlanner(true); }}
-          onNew={() => setSheet({ mode: "new" })} onDesignPicks={() => setPicksOpen(true)} />
+          onNew={() => setSheet({ mode: "new" })} onRemove={(id, d) => void onDeleteEventRow(id, d)} onDesignPicks={() => setPicksOpen(true)} />
       ) : (
       <SchedulePage
         onBackToView={core ? () => setPlanner(false) : undefined}

@@ -4,6 +4,7 @@ import { eventsForDate, fmtTime, addDays } from "./calendar";
 import { CorePage, CoreSection, CoreLine, CoreDoor } from "../core/CorePage";
 import { kindMark } from "../shared/anatomy";
 import { lineCase } from "../shared/casing";
+import GymSwipeRow from "../gym/GymSwipeRow";
 
 // SCHEDULE, A VIEW HAiGEN OPENS FOR HIM (Alfred's audit item 15: "A view HAiGEN opens for him. The Today strip is the door,
 // changes go through the approval card, the month grid is for looking."; the remodel's finish, 2026-12-19, on Dave's walk: "the
@@ -22,7 +23,7 @@ export function scheduleLead(events: EventItem[], nowHHMM: string): string {
   return next ? `Today holds ${count}, and next is ${next.data.title} at ${clock(next.data.start)}.` : `Today held ${count}, and nothing else is scheduled.`;
 }
 
-export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew, onDesignPicks }: {
+export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew, onRemove, onDesignPicks }: {
   today: string;
   dateLong: string;
   events: EventItem[];
@@ -31,6 +32,8 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
   /** The planner, opened on a day in Day, or on the month. */
   onOpenPlanner: (date: string, mode: "day" | "month") => void;
   onNew: () => void;
+  /** Swipe left on one of today's events (the standard audit). The caller asks first, and offers the Undo. */
+  onRemove?: (id: string, date: string) => void;
   /** Design Picks, two taps from the menu (Alfred for Dave, 22 December 2026: "somewhere Dave can reach in one or two taps"). */
   onDesignPicks?: () => void;
 }) {
@@ -42,8 +45,10 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
       {day.length > 0 && (
         <CoreSection title="Today">
           {day.map((e) => (
-            <CoreLine key={e.id} mark={kindMark("event")} lead={e.data.start ? clock(e.data.start) : "All Day"} title={e.data.title} area={e.data.category ?? null}
-              facts={[e.data.location]} onOpen={() => onOpenEvent(e.id, today)} />
+            <GymSwipeRow key={e.id} name={e.data.title} deleteLabel={(e.data.recurrence ?? "none") === "none" ? "Delete" : "Skip"} {...(onRemove ? { onDelete: () => onRemove(e.id, today) } : {})}
+              menu={[{ label: "Open", onPick: () => onOpenEvent(e.id, today) }, ...(onRemove ? [{ label: (e.data.recurrence ?? "none") === "none" ? "Delete" : "Skip This Day", destructive: true, onPick: () => onRemove(e.id, today) }] : [])]}>
+            <CoreLine mark={kindMark("event")} lead={e.data.start ? clock(e.data.start) : "All Day"} title={e.data.title} area={e.data.category ?? null}
+              facts={[e.data.location]} onOpen={() => onOpenEvent(e.id, today)} /></GymSwipeRow>
           ))}
         </CoreSection>
       )}

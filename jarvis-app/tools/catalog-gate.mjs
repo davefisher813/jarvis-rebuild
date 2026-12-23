@@ -75,7 +75,8 @@ export function read(name, code) {
         const isMark = (x) => !!x && (MARK_TAG.test(tag(x)) || (cls(x).some((y) => MARK_CLS.test(y)) && !cls(x).some((y) => CHECK_CLS.test(y))));
         const checked = !!lead && cls(lead).some((x) => CHECK_CLS.test(x));
         // A check that holds the thing's own icon (a portrait, a picked glyph) says the kind itself; any other check needs one beside it.
-        const marked = isMark(lead) || (checked && (isMark(kids[1]) || (isMark(kids[2]) && CHECK_CLS.test(cls(kids[1])[0] ?? "")) || !!find(lead, (x) => MARK_TAG.test(tag(x)) || cls(x).includes("av") || (cls(x).includes("ic") && tag(x) !== "Check") || cls(x).includes("gm-slot") || /Glyph$|^ProjectPie$/.test(tag(x)))));
+        // A swipe around a CoreLine is that line, and the line is read by its own rule below.
+        const marked = isMark(lead) || (!!lead && tag(lead) === "CoreLine") || (checked && (isMark(kids[1]) || (isMark(kids[2]) && CHECK_CLS.test(cls(kids[1])[0] ?? "")) || !!find(lead, (x) => MARK_TAG.test(tag(x)) || cls(x).includes("av") || (cls(x).includes("ic") && tag(x) !== "Check") || cls(x).includes("gm-slot") || /Glyph$|^ProjectPie$/.test(tag(x)))));
         // A setting inside a sheet or a form is no thing. The same shape drawn from a list still has to be named: a list can be his.
         const control = !attr(n, "key") && !!find(n, (x) => CTRL_TAG.test(tag(x)) || cls(x).some((y) => CTRL_CLS.test(y)));
         const label = find(n, (x) => cls(x).some((y) => NAME.test(y)));

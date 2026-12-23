@@ -3,6 +3,10 @@ import { useRef, useState } from "react";
 import EntityStar, { useRemember } from "../../shared/EntityStar";
 import PendingMark from "../../shared/PendingMark";
 import RowMenuButton from "../../shared/RowMenuButton";
+import GymSwipeRow from "../../gym/GymSwipeRow";
+import { Mail, MessageSquare } from "../../shared/icons";
+import { primaryPhone } from "../contactMethods";
+import { smsLink } from "../messageDraft";
 import { useRowMenu } from "../../shared/useRowMenu";
 import type { RowAction } from "../../shared/RowActionSheet";
 import type { Person } from "../types";
@@ -30,15 +34,6 @@ const PEOPLE = (
   <PeopleGlyph />
 );
 
-// A swipe controller that does nothing: a contact row has no tray, only the held-row menu (Open, and Remember or Forget).
-const NO_SWIPE = {
-  handlers: {
-    onTouchStart: () => {}, onTouchMove: () => {}, onTouchEnd: () => {},
-    onMouseDown: () => {}, onMouseUp: () => {}, onMouseLeave: () => {}, onContextMenu: () => {},
-  },
-  closeThen: () => {},
-};
-
 // THE PERSON ROW (the area page's, 2026-09-02): the avatar in the check column, the name, the label under it in the quiet grey.
 // Each row's avatar IS its type, so rows never double up with a glyph.
 //
@@ -47,15 +42,19 @@ const NO_SWIPE = {
 // person in the gutter; the long press offers Remember and Forget.
 function PersonRow({ p, onOpen }: { p: Person; onOpen: (id: string) => void }) {
   const remember = useRemember("person", p.id, p.data.name);
+  const phone = primaryPhone(p.data), email = p.data.email;
+  // THE QUICKEST THING TO DO WITH A PERSON (the standard audit; Apple's Contacts): write to them. It opens his own Messages or Mail and sends nothing.
+  const write = phone ? { label: "Text", icon: <MessageSquare className="ic" />, run: () => { window.location.href = smsLink(phone, ""); } }
+    : email ? { label: "Email", icon: <Mail className="ic" />, run: () => { window.location.href = "mailto:" + email; } } : null;
   const actions: RowAction[] = [
     { label: "Open", onPick: () => onOpen(p.id) },
+    ...(write ? [{ label: write.label, onPick: write.run }] : []),
     ...(remember ? [{ label: remember.on ? "Forget" : "Remember", onPick: () => void remember.run() }] : []),
   ];
   const rowMenu = useRowMenu({ title: p.data.name, actions, swipeEnabled: false });
-  const { handlers, sheet } = rowMenu.bind(NO_SWIPE);
   return (
-    <>
-      <div {...pressable(() => onOpen(p.id))} {...handlers} className="task-row p2 person-row-ruled">
+    <GymSwipeRow name={p.data.name} verb={write} menu={actions}>
+      <div {...pressable(() => onOpen(p.id))} className="task-row p2 person-row-ruled">
         {/* The avatar leads and stands alone at the row's leading edge (Dave 2026-10-05, the review: the star sat tight
             against it, two competing leading items). */}
         <div className="task-check-tap"><div className={"av " + softAvatarClass(p.data.color, p.data.name)}><span>{personInitials(p.data.name)}</span></div></div>
@@ -78,8 +77,8 @@ function PersonRow({ p, onOpen }: { p: Person; onOpen: (id: string) => void }) {
         <PendingMark id={p.id} what={p.data.name} />
         {remember ? <RowMenuButton what={p.data.name} onMenu={rowMenu.open} /> : CHEV}
       </div>
-      {sheet}
-    </>
+      {rowMenu.sheet}
+    </GymSwipeRow>
   );
 }
 

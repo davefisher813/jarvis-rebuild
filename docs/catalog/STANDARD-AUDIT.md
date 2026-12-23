@@ -132,8 +132,8 @@ at all times; on a phone Return is a new line; a failure notice stays until it i
 | The two agents' conversations were three taps deep | Built 23 December: HAiGEN and Your Agents on the main screen |
 | Switches that did nothing; raw dates in Related Records; the third starter line cut off; two lists of accounts with one name | Built 23 December |
 | The link box in a note was the browser's own | Built 23 December |
-| Answers arriving word by word | Open: needs the AI route to stream |
-| The browser's own Back leaves the app | Open |
-| Pull to refresh outside Email; row swipes on Schedule and Contacts | Open |
-| Two back buttons under Brain and Settings; the mark on a Needs You row looks ticked | Taste: his to see in a render |
-| Pause on the day card is 26 points | Frozen: his word first |
+| Answers arriving word by word | Open: an answer is checked for a false "done" before it is shown, so it cannot be shown as it is written |
+| The browser's own Back leaves the app | Built with the redesign, 23 December (`shared/useBrowserBack.ts`) |
+| Pull to refresh outside Email; row swipes on Schedule and Contacts | Built with the redesign, 23 December |
+| Two back buttons under Brain and Settings; the mark on a Needs You row looks ticked | Built with the redesign: one back, and the task mark is a list |
+| Pause on the day card is 26 points | Gone from the day as it opens: plain lines have no Pause. The frozen guide keeps its own |

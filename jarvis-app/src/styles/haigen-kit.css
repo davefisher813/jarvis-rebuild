@@ -287,7 +287,7 @@ html .ruled .uchip.uchip.uchip.uchip { padding: 0; border: 0; background: none; 
 html .ruled .se-chip.se-chip.se-chip:not(button) { padding: 0; border: 0; background: none; color: var(--tx-2); box-shadow: none; }
 html .ruled.health-ruled .fact.fact:is(.lime, .cyan), html[data-accents] .money-intro.money-intro strong { color: inherit; }
 /* 5. The day's counts are one line of words, not tiles. */
-html .ruled .stat-tiles.stat-tiles { gap: 0 var(--s-4); margin-top: var(--s-2); }
+html .ruled .stat-tiles.stat-tiles { gap: 0 var(--s-3); margin-top: var(--s-2); }
 html .ruled .stat-tiles .stat-tile.stat-tile.stat-tile { display: inline-flex; flex: none; flex-direction: row; align-items: center; gap: var(--s-1h); width: auto; min-width: 0; min-height: var(--tap-min); padding: 0;
   border: 0; border-radius: 0; background: none; box-shadow: none; text-align: start; }
 html .ruled .stat-tiles .stat-tile.stat-tile .st-n { font-size: var(--t-body); }
@@ -338,3 +338,7 @@ html .week-card.week-card { padding-left: 0; padding-right: 0; }
 /* 11. The one line that starts anything an area is missing. */
 .area-add { margin-top: var(--s-5); }
 .stat-tile.day-done { color: var(--tx-1); }
+/* 12. A value is a word, a view that is open is a word underlined by weight, and a row's icon is ink wherever the row is drawn. */
+html[data-accents] .set-card.set-card .row-value.row-value { background: none; border-radius: 0; padding: 0; }
+html[data-accents] .core-tools.core-tools .core-door-on.core-door-on { background: none; }
+html .set-preview .task-check-tap > .ic[class*="cat-fg-"] { color: var(--tx-1); }

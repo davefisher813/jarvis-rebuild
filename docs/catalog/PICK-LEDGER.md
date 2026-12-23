@@ -6,6 +6,7 @@ binding record. "The final 12" is the base `BCABACCACABC`, kit picks a to l. Of 
 at once, IN); the other four are not written down anywhere this seat can read.
 
 ## The form (F1 to F6)
+Amended by Dave's redesign order, 23 December 2026: F1 A (the day as the first message) and pick c (the target line above the box) are withdrawn, and kind icons are ink (3.10). See CLAUDE.md, "The redesign".
 - [x] F1 A day as the first message, F2 A HAiGEN on the page, F3 AB sidebar, F4 A place over the conversation, F5 A answer card, F6 separate chats
 - [x] The small talk bar and the Home pill go
 

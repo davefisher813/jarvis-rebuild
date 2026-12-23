@@ -149,7 +149,7 @@ describe("CategoryDetail people kind (2026-08-10)", () => {
       return cid ? <CategoryDetail categoryId={cid} onBack={() => {}} onOpenContacts={() => {}} /> : null;
     }
     render(<NotesProvider userId="pk3"><SeededEmpty /></NotesProvider>);
-    await screen.findByText("Nothing in Friends Yet");
+    await screen.findByText("Add to Friends");
     expect(screen.queryByText("Your People")).toBeNull();
   });
 });

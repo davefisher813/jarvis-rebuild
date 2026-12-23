@@ -10,6 +10,7 @@ import { GoogleSessionProvider } from "./connections/google/GoogleSession";
 import { FailedCard } from "./monitoring/ErrorBoundary";
 import { captureError } from "./monitoring/monitor";
 import { useTouchMoves } from "./shared/useTouchMoves";
+import { useBrowserBack } from "./shared/useBrowserBack";
 import { dismissSplash } from "./shared/splash";
 import { useSheetEscape } from "./shared/useSheetEscape";
 import { useLayerFocus } from "./shared/useLayerFocus";
@@ -124,6 +125,7 @@ export default function App() {
   // auth gate on purpose: onboarding has sheets as well.
   useSheetEscape();
   useTouchMoves();
+  useBrowserBack();
   useLayerFocus();
   useFocusReveal();
   // A visitor's page has no shell to lift the launch screen for it: it stood over the booking page for ten seconds (22 December 2026).

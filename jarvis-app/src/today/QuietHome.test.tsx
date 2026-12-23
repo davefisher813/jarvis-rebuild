@@ -29,17 +29,19 @@ it("shows the current account's next event and the expanded decision stack, and 
   expect(coming?.textContent).toContain("Dentist");
   expect(coming?.textContent).toContain("Leave by 10:35 AM");
   expect(screen.getByText("Choose a venue")).toBeTruthy();
-  expect(screen.getAllByText("Review")).toHaveLength(2);
-  fireEvent.click(screen.getAllByText("Review")[0]!);
+  expect(screen.getAllByText("Tap to Review")).toHaveLength(2);
+  fireEvent.click(screen.getAllByText("Tap to Review")[0]!);
   expect(doors.visit).toHaveBeenCalledWith("chat");
-  fireEvent.click(screen.getAllByText("Not now")[0]!);
-  expect(screen.getAllByText("Review")).toHaveLength(1);
+  // Not Now is on the card in the conversation, which is where each line goes: this page only points at it.
+  expect(screen.getAllByText("Tap to Review")).toHaveLength(2);
   expect(first.state).toBe("open");
   act(() => askDayPanel("tools"));
   expect(screen.getByText("My Task Inbox")).toBeTruthy();
   expect(store.limits.remaining).toBe(0);
   fireEvent.click(screen.getByText("Done"));
-  await screen.findByText("HAiGEN has changed nothing yet.");
+  // Nothing done yet is not drawn: an empty section says nothing (Dave, 23 December 2026).
+  await waitFor(() => expect(screen.queryByText("My Task Inbox")).toBeNull());
+  expect(screen.queryByText("HAiGEN has changed nothing yet.")).toBeNull();
 });
 
 it("reverses the exact saved inbox change once and keeps its reversal", async () => {

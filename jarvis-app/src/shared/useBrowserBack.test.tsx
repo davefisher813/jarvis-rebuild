@@ -1,0 +1,46 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useBrowserBack } from "./useBrowserBack";
+import { useSheetEscape } from "./useSheetEscape";
+
+// jsdom gives no boxes, and "seen" asks for one.
+const boxes = vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+afterEach(() => { cleanup(); window.history.replaceState(null, ""); boxes.mockClear(); });
+
+function App({ page, sheet, onPage, onSheet }: { page?: boolean; sheet?: boolean; onPage?: () => void; onSheet?: () => void }) {
+  useBrowserBack(true); useSheetEscape();
+  return <><div className="app-scroll">{page && <button className="nav-back" onClick={onPage}>Back</button>}</div>{sheet && <div className="sheet-scrim" onClick={onSheet}><div className="card">A Sheet</div></div>}<p>Here</p></>;
+}
+const back = () => { window.history.replaceState(null, ""); fireEvent.popState(window, { state: null }); };
+
+describe("the browser's own Back", () => {
+  it("lays one step at the first tap, never two", () => {
+    render(<App />);
+    const n = window.history.length;
+    fireEvent.pointerDown(screen.getByText("Here"));
+    fireEvent.pointerDown(screen.getByText("Here"));
+    expect(window.history.length).toBe(n + 1);
+  });
+  it("goes back a page, and leaves a step for the next one", () => {
+    const onPage = vi.fn();
+    render(<App page onPage={onPage} />);
+    back();
+    expect(onPage).toHaveBeenCalledTimes(1);
+    expect(window.history.state).toEqual({ haigen: "step" });
+  });
+  it("closes the sheet on top before it touches the page", () => {
+    const onPage = vi.fn(), onSheet = vi.fn();
+    render(<App page sheet onPage={onPage} onSheet={onSheet} />);
+    back();
+    expect(onSheet).toHaveBeenCalledTimes(1);
+    expect(onPage).not.toHaveBeenCalled();
+  });
+  it("leaves from the conversation, where there is nothing to go back from", () => {
+    const leave = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    render(<App />);
+    back();
+    expect(leave).toHaveBeenCalledTimes(1);
+    leave.mockRestore();
+  });
+});

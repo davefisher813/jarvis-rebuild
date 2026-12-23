@@ -3,6 +3,19 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## The redesign (Dave, 2026-12-23, 12:41 AM, through Alfred). It governs over everything below that says otherwise
+
+- **The app opens on the conversation and nothing is stacked on it.** No greeting, no day card, no Needs You, no Briefing. HAiGEN | Your Agents sits inside the top bar (`TopBar`'s `front`, `FrontSwitch`).
+  Under the thread there is only the talk bar. Needs You, The Briefing (with Goals, Projects, Health and Money) and While You Were Away are one page, Needs You (`needs`, `today/QuietHome.tsx`), first in the
+  sidebar. The day is on Full Day. Text further down saying the day is the main conversation's first message (F1 A) is history. `TodayFlow jobsOnly` still runs the once-a-day jobs behind the conversation.
+- **Your Day is plain lines in time order and nothing moves on its own.** The frozen TV guide is untouched, hash and all; TV Guide Scroll (Settings, Appearance) now starts OFF, and On brings it back.
+- **One look on every screen** (`styles/haigen-kit.css`, "ONE LOOK ON EVERY SCREEN", last in the cascade on purpose): lines on the page, never boxes; one icon set, regular weight, in ink. Colour is for late, due,
+  done and an area's dot. This supersedes the family hues on kind icons (pick 3.10) and "all icons colored in" (2026-10-05). A warning is one plain line; only its icon wears the warning colour.
+- **An empty section is not drawn**; an area page ends in one "Add to ..." line. **One back** per page, in the shell's bar (`BackPill` portals into `.shell-back`).
+- **The browser's Back is the app's back** (`shared/useBrowserBack.ts`), off in the installed iPhone app. Today's lines on Schedule and every contact swipe.
+- **The header blur is iOS's own scroll edge effect**, not ours. `.shell-bar` is fixed, solid and full width on a phone. iOS reads the status bar style when the icon is added, so an icon saved while the page said
+  `black-translucent` most likely keeps the blur until it is added again. Inferred, not proven on his phone.
+
 ## The form: the conversation is the app (Dave, 2026-12-22, through Alfred). It governs over everything below that says otherwise
 
 "ALL of his picks go into the build ... Where a pick and the current app disagree, the pick wins." And: "conversation first, one screen. The app opens on one

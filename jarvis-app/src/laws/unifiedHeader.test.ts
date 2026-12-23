@@ -467,7 +467,9 @@ describe("the chassis clears the top inset once", () => {
       // life/tabs/AreasTab.tsx left this list with the remodel's finish (Alfred 2026-12-19, on Dave's walk: "the old areas page"):
       // Life is a core page (core/CorePage) with no bar, so .screen pays the inset once by itself.
       "tasks/screens/TasksPage.tsx", "tasks/screens/RemindersPage.tsx",
-      "bigger/BiggerPicturePage.tsx", "email/EmailFlow.tsx", "today/TodayPage.tsx",
+      "bigger/BiggerPicturePage.tsx", "email/EmailFlow.tsx",
+      // today/TodayPage.tsx left it too (Dave's redesign, 23 December 2026: "Text is never cut by a fixed bar"): Full Day opens on its
+      // large name like a core page, under the shell's one bar, and its own condensed bar is gone.
     ];
     for (const f of PAGES) {
       const src = read(f);
