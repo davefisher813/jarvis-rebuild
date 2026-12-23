@@ -3854,7 +3854,8 @@ describe("LAW 10: one taxonomy -- the category is the area", () => {
     expect(page, "PARA: never ship empty containers")
       .toMatch(/if \(mine\.length === 0\) return null;/);
     const maps = page.split("{sections.map((c) => {").slice(1);
-    expect(maps.length, "each lens draws its areas").toBeGreaterThanOrEqual(4);
+    // One shape per lens since 22 December 2026 (D5 B, plain lines): the coloured cards that drew the areas a second time are gone.
+    expect(maps.length, "each lens draws its areas").toBeGreaterThanOrEqual(2);
     for (const m of maps) {
       expect(m.slice(0, m.indexOf("})}")), "every area section skips an empty area")
         .toMatch(/if \(mine\.length === 0\) return null;/);
@@ -3895,21 +3896,13 @@ describe("LAW 10: one taxonomy -- the category is the area", () => {
 
   it("the section head count is a count, never a score", () => {
     const page = read(join(SRC, "bigger/BiggerPicturePage.tsx"));
-    // TWO HEAD SHAPES, ONE RULE (2026-09-18). The ruled lenses still count
-    // through catHead(c, n) -- items shown, never percent done.
+    // The lenses count through catHead(c, n) -- items shown, never percent done.
     // AMENDED 2026-09-26 (#489): the unlensed head that summed two piles is
     // deleted with its frame, so the alternative that matched it is gone and
     // the pin is the one head the page still draws.
     const cat = page.slice(page.indexOf("const catHead ="));
     expect(page, "items shown, not percent done").toMatch(/catHead\(c, mine\.length\)/);
     expect(cat.slice(0, cat.indexOf("</div>")), "and the head itself does no arithmetic").not.toMatch(/pct|%/);
-    // The card view's shelf head carries NO number, which is Apple Music's
-    // own shape (Dave: "Reference the formatting of Apple Music it's
-    // perfect") and satisfies this law the short way: a head with nothing to
-    // read cannot be read as a score. What it may never grow is one.
-    const shelves = [...page.matchAll(/<CardShelf[^>]*>/g)].map((m) => m[0]);
-    expect(shelves.length, "the card view heads its shelves").toBeGreaterThan(0);
-    for (const h of shelves) expect(h, "no number on a shelf head").not.toMatch(/pct|%|length/);
   });
 });
 
