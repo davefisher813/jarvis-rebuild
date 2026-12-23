@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {parsePlan,trend,publicCopy,definition,readPackage,ready,type Session} from "./coaching";
+import {parsePlan,trend,publicCopy,definition,readPackage,ready,replacePlan,shown,standing,type Session} from "./coaching";
 
 const x=parsePlan("Monday,Bench Press,2,8-10,100,lb,90,5,bench,private,swap,https://private")[0]!;
 const plan={id:"week",client:"Athlete",coach:"Trainer",date:"2026-12-20",lifts:[x],lighter:false};
@@ -25,4 +25,28 @@ it("rejects malformed handoffs and strips private fields from templates",()=>{
   expect(readPackage(JSON.stringify({version:definition,plan,session})).session).toEqual(session);
   expect(()=>readPackage(JSON.stringify({version:definition,plan,session:{...session,signed:"Trainer"}}))).toThrow();
   expect(JSON.stringify(publicCopy(plan))).not.toMatch(/private|swap|Trainer|Athlete|Monday|2026/);
+});
+
+// THE DESK'S PICKS (Dave, 18 December 2026, in the build by the ruling of 22 December).
+it("counts one or two good logs per lift, two unless the coach says (step B)",()=>{
+  const once={...plan,lifts:[{...x,steps:1}]};
+  expect(trend([{...log(10,"a"),plan:once}],once,0).step).toBe(true);
+  expect(trend([log(10,"a")],plan,0).step).toBe(false);
+});
+it("an amended log gives way to its signed version, and neither is lost (M088, fine:70)",()=>{
+  const a=log(10,"a"),fix:Session={...log(8,"b"),amends:"a",done:a.time,time:"2026-12-22T15:10:00.000Z"};
+  expect(standing([a,fix])).toEqual([fix]);
+  expect(standing([a,{...fix,signed:""}]).map(l=>l.id)).toContain("a");
+  expect(readPackage(JSON.stringify({version:definition,plan,session:fix})).session).toEqual(fix);
+});
+it("keeps the plan it replaces, dated, and other people's plans alone (fine:63)",()=>{
+  const next={...plan,id:"next"},other={...plan,id:"o",client:"Someone Else"};
+  const r=replacePlan([plan,other],undefined,next,"2026-12-23T09:00:00.000Z");
+  expect(r.plans).toEqual([next,other]);
+  expect(r.past).toEqual([{...plan,replaced:"2026-12-23T09:00:00.000Z"}]);
+  expect(replacePlan(r.plans,r.past,next,"2026-12-24T09:00:00.000Z").past).toEqual(r.past);
+});
+it("shows a weight in the client's unit with the number as written beside it (fine:65)",()=>{
+  expect(shown(100,"lb","lb")).toBe("100 Lb");
+  expect(shown(100,"kg","lb")).toBe("220.5 Lb (100 Kg)");
 });
