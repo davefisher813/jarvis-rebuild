@@ -124,7 +124,7 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
     const known = open.key in DOC_TOPIC
       // "aihub" joined this list in slice 09's QA (2026-10-04): the row set the key and this guard
       // closed it back to the hub a frame later, so the AI Hub read as a dead button.
-      || ["knows", "month", "routine", "decisions", "contacts", "triage", "aihub"].includes(open.key)
+      || ["knows", "month", "routine", "decisions", "contacts", "triage", "aihub", "room"].includes(open.key)
       || categories.some((c) => c.id === open.key);
     if (!known) setOpen(null);
   }, [open, catsLoaded, categories]);
@@ -207,10 +207,10 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
     if (open.key === "routine") {
       return <RoutineFlow onBack={() => closeToHub()} focusId={routineBlockId} onFocusConsumed={onRoutineBlockConsumed} />;
     }
-    if (open.key === "aihub") {
+    if (open.key === "aihub" || open.key === "room") {
       // THE AI HUB (docs/jarvis-unified, slice 04). Its Email door is the
       // shell's own email entity route; its records open their owning module.
-      return <HubFlow onBack={() => closeToHub()} onOpenEntity={onOpenEntity} onOpenEmail={onOpenEntity ? () => onOpenEntity("email", "") : undefined} />;
+      return <HubFlow key={open.key} {...(open.key === "room" ? { initialScreen: "room" as const } : {})} onBack={() => closeToHub()} onOpenEntity={onOpenEntity} onOpenEmail={onOpenEntity ? () => onOpenEntity("email", "") : undefined} />;
     }
     if (open.key === "decisions") {
       return <DecisionsFlow openId={decisionOpenId} openNonce={decisionNonce} onOpenConsumed={onDecisionConsumed}

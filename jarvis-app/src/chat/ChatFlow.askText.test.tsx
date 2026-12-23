@@ -5,7 +5,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useChat, useNotes, useTasks } from "../data/NotesProvider";
-import HomeTalk from "../today/HomeTalk";
 import ChatFlow from "./ChatFlow";
 import type { AIService } from "../ai/AIService";
 import type { ChatService } from "./ChatService";
@@ -35,26 +34,4 @@ describe("ChatFlow: a question from the speech box", () => {
     expect(await refs.tasks!.listTasks()).toHaveLength(0);
   });
 
-  it("pasted on the home box, an event is shown before it is saved, and its lines are kept", async () => {
-    const send = vi.fn();
-    const home = render(<HomeTalk send={send} mic={() => {}} />);
-    const box = home.getByLabelText("Say something to HAiGEN");
-    fireEvent.paste(box, { clipboardData: { getData: () => "Dinner with Marco tomorrow at 7pm" } });
-    fireEvent.change(box, { target: { value: "Dinner with Marco tomorrow at 7pm" } });
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(send).toHaveBeenCalledWith("Dinner with Marco tomorrow at 7pm");
-    home.unmount();
-    const chat = render(<NotesProvider userId="u-home-paste"><Grab /><ChatFlow askText={send.mock.calls[0]![0] as string} askTextNonce={2} /></NotesProvider>);
-    expect(await chat.findByRole("group", { name: "Approval Required" })).toBeInTheDocument();
-  });
-  it("the home box keeps a list on its own lines", () => {
-    const send = vi.fn();
-    const home = render(<HomeTalk send={send} mic={() => {}} />);
-    const box = home.getByLabelText("Say something to HAiGEN");
-    fireEvent.change(box, { target: { value: "Milk\nEggs" } });
-    fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
-    expect(send).not.toHaveBeenCalled();
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(send).toHaveBeenCalledWith("Milk\nEggs");
-  });
 });

@@ -1,0 +1,183 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { CoreGlyph, type CoreMark } from "../core/CorePage";
+import { EdgeMark } from "../core/picks";
+import { kindMark } from "../shared/anatomy";
+import { lineMark } from "../shared/lineIcons";
+import { filledIcon, filledSettingsIcon, Gear, MagnifyingGlass } from "../shared/filledIcons";
+import { useChat, useOptionalLedger, useOptionalNotes, useProfile, useSchedule, useTasks, useCategories } from "../data/NotesProvider";
+import type { ChatThread } from "../chat/ChatService";
+import type { MoreRoute } from "../more/routes";
+import { todayISO } from "../tasks/grouping";
+import { timing } from "../today/Remodel";
+import { effectiveKind } from "../categories/kinds";
+
+// THE POP-OUT SIDEBAR (F3 AB as pictured, in the build on Dave's ruling of 22 December 2026: "Everything else, every page and list and
+// setting, lives in the pop-out sidebar and opens from there. No digging."). The conversation and New Chat on top, his separate chats, then
+// every place with what is waiting in it, his life by area, what HAiGEN remembers, and every setting by name. One tap each, nothing folded.
+// The box at the top finds any of these lines as he types, and searches everything he has for the words.
+
+/** What a line opens. The shell holds the doors; the sidebar only names them. */
+export interface SideDoors {
+  main: () => void;
+  needs: () => void;
+  newChat: () => void;
+  chat: (id: string) => void;
+  place: (key: string) => void;
+  brain: (key: string) => void;
+  area: (id: string) => void;
+  training: (healthId: string) => void;
+  reminders: () => void;
+  ask: (question: string) => void;
+  capture: () => void;
+  setting: (route: MoreRoute) => void;
+  note: (id: string) => void;
+}
+
+interface Line { key: string; label: string; mark?: CoreMark; edge?: string; fact?: string | undefined; open: () => void; on?: boolean }
+interface Section { title?: string; lines: Line[] }
+
+const place = (key: string, hue: string): CoreMark => ({ hue, glyph: filledIcon(key) });
+const setting = (route: MoreRoute): CoreMark => ({ hue: "graphite", glyph: filledSettingsIcon(route) });
+
+const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark }[] = [
+  { label: "Account", route: "account" }, { label: "Profile", route: "profile", mark: lineMark("account") }, { label: "Notifications", route: "notifsettings" },
+  { label: "Appearance", route: "appearance" }, { label: "Feedback Style", route: "feedbackstyle" }, { label: "Training Settings", route: "training" },
+  { label: "Connections", route: "connections" }, { label: "Email Signatures", route: "emailsignatures" }, { label: "Booking", route: "booking" },
+  { label: "AI Control", route: "aicontrol" }, { label: "What HAiGEN Learned", route: "learned" }, { label: "Brain Settings", route: "brainsettings" },
+  { label: "Design Picks", route: "designpicks", mark: lineMark("palette") }, { label: "Learning Lab", route: "learninglab", mark: lineMark("lab") },
+  { label: "System and Backup", route: "system", mark: lineMark("wrench") }, { label: "About", route: "about" },
+];
+
+export default function Sidebar({ doors, waiting, thread, here, onClose }: {
+  doors: SideDoors;
+  waiting: number;
+  /** The chat that is open, when the conversation is what is on screen; undefined on a place. */
+  thread?: string | null;
+  /** The place that is open. */
+  here?: string;
+  onClose: () => void;
+}) {
+  const chat = useChat(), tasks = useTasks(), schedule = useSchedule(), cats = useCategories(), profile = useProfile();
+  const notes = useOptionalNotes(), ledger = useOptionalLedger();
+  const [q, setQ] = useState("");
+  const [threads, setThreads] = useState<ChatThread[]>([]);
+  const [areas, setAreas] = useState<{ id: string; name: string; kind: string }[]>([]);
+  const [pins, setPins] = useState<{ id: string; title: string }[]>([]);
+  const [who, setWho] = useState("");
+  const [facts, setFacts] = useState<{ due?: string; events?: string; bills?: string }>({});
+  const panel = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let on = true;
+    const put = <T,>(p: Promise<T> | undefined, f: (v: T) => void) => { void p?.then((v) => { if (on) f(v); }, () => { /* the line is still a door without its fact */ }); };
+    put(chat.threads(), setThreads);
+    put(cats.list(), (l) => setAreas(l.map((c) => ({ id: c.id, name: c.data.name, kind: effectiveKind(c.data) }))));
+    put(profile.get(), (p) => setWho(p?.name?.trim() ?? ""));
+    put(notes?.listNotes(), (l) => setPins(l.filter((n) => n.data.pinned).slice(0, 3).map((n) => ({ id: n.id, title: String(n.data.title || "Pinned Note") }))));
+    const today = todayISO();
+    put(schedule.eventsOn(today), (l) => setFacts((f) => ({ ...f, events: l.length ? `${l.length} Today` : undefined })));
+    put(tasks.listTasks(), (l) => {
+      const due = l.filter((t) => !t.data.done && !!t.data.due && t.data.due <= today).length;
+      setFacts((f) => ({ ...f, due: due ? `${due} Due` : undefined }));
+      put(ledger?.listBills(), (b) => setFacts((f) => ({ ...f, bills: timing(b, l, today)?.title.replace(" Due", "") })));
+    });
+    return () => { on = false; };
+  }, [chat, tasks, schedule, cats, profile, notes, ledger]);
+
+  // Focus goes in and comes back to the menu button; Escape and the page beside it both close.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    panel.current?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { onClose(); return; }
+      if (e.key !== "Tab" || !panel.current) return;
+      const all = panel.current.querySelectorAll<HTMLElement>("button, input");
+      const first = all[0], last = all[all.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("keydown", key); before?.focus?.(); };
+  }, [onClose]);
+
+  const go = (f: () => void) => () => { onClose(); f(); };
+  const health = areas.find((a) => a.kind === "health");
+  const at = (key: string) => here === key;
+  const sections: Section[] = [
+    { lines: [
+      { key: "main", label: "Main Conversation", mark: lineMark("chat"), fact: "Today", on: thread === null, open: go(doors.main) },
+      { key: "new", label: "New Chat", mark: lineMark("edit"), open: go(doors.newChat) },
+    ] },
+    { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
+    { title: "Your Places", lines: [
+      { key: "needs", label: "Needs You", mark: kindMark("decision"), fact: waiting ? String(waiting) : undefined, open: go(doors.needs) },
+      { key: "today", label: "Full Day and Tasks", mark: place("tasks", "red"), fact: facts.due, on: at("today"), open: go(() => doors.place("today")) },
+      { key: "schedule", label: "Schedule", mark: place("schedule", "sky"), fact: facts.events, on: at("schedule"), open: go(() => doors.place("schedule")) },
+      { key: "messages", label: "Email", mark: place("messages", "teal"), on: at("messages"), open: go(() => doors.place("messages")) },
+      { key: "money", label: "Money", mark: place("money", "green"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
+      { key: "reminders", label: "Reminders", mark: lineMark("bell"), open: go(doors.reminders) },
+      ...(health ? [{ key: "training", label: "Training", mark: kindMark("gym"), open: go(() => doors.training(health.id)) }] : []),
+      { key: "brain", label: "Brain", mark: place("brain", "purple"), on: at("brain"), open: go(() => doors.place("brain")) },
+      { key: "aihub", label: "Assistants", mark: kindMark("assistant"), open: go(() => doors.brain("aihub")) },
+      { key: "room", label: "The Room", mark: lineMark("everyone"), open: go(() => doors.brain("room")) },
+      { key: "capture", label: "Quick Capture", mark: lineMark("add"), open: go(doors.capture) },
+    ] },
+    { title: "Pinned", lines: pins.map((p) => ({ key: "pin-" + p.id, label: p.title, mark: kindMark("note"), open: go(() => doors.note(p.id)) })) },
+    { title: "Your Life", lines: [
+      ...areas.map((a) => ({ key: "area-" + a.id, label: a.name, edge: a.id, open: go(() => doors.area(a.id)) })),
+      { key: "life", label: "All Areas", mark: place("life", "blue"), on: at("life"), open: go(() => doors.place("life")) },
+      { key: "goals", label: "Goals", mark: kindMark("goal"), open: go(() => doors.ask("How are my goals?")) },
+      { key: "projects", label: "Projects", mark: kindMark("project"), open: go(() => doors.ask("How are my projects?")) },
+      { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.ask("What am I waiting on?")) },
+    ] },
+    { title: "What HAiGEN Remembers", lines: [
+      { key: "notes", label: "Notes", mark: kindMark("note"), on: at("notes"), open: go(() => doors.place("notes")) },
+      { key: "contacts", label: "Contacts", mark: kindMark("person"), open: go(() => doors.brain("contacts")) },
+      { key: "decisions", label: "Decisions", mark: kindMark("decision"), open: go(() => doors.brain("decisions")) },
+      { key: "knows", label: "What HAiGEN Knows", mark: kindMark("insight"), open: go(() => doors.brain("knows")) },
+      { key: "routine", label: "Your Routine", mark: place("routine", "graphite"), open: go(() => doors.brain("routine")) },
+      { key: "month", label: "Your Month", mark: place("month", "graphite"), open: go(() => doors.brain("month")) },
+      { key: "philosophy", label: "Philosophy", mark: place("philosophy", "graphite"), open: go(() => doors.brain("philosophy")) },
+      { key: "writing", label: "Your Writing", mark: place("writing", "graphite"), open: go(() => doors.brain("writing")) },
+      { key: "values", label: "Values", mark: place("values", "graphite"), open: go(() => doors.brain("values")) },
+    ] },
+    { title: "Settings", lines: SETTINGS.map((s) => ({ key: "set-" + s.route, label: s.label, mark: s.mark ?? setting(s.route), open: go(() => doors.setting(s.route)) })) },
+  ];
+  const words = q.trim().toLowerCase();
+  const found = words ? sections.flatMap((s) => s.lines).filter((l) => l.label.toLowerCase().includes(words)) : [];
+  const search = () => { if (q.trim()) go(() => doors.ask("Search for " + q.trim()))(); };
+  const drawn: Section[] = words
+    ? [{ lines: [{ key: "search", label: `Search Everything for “${q.trim()}”`, mark: lineMark("search"), open: search }, ...found] }]
+    : sections.filter((s) => s.lines.length > 0);
+
+  const line = (l: Line): ReactNode => (
+    <button type="button" key={l.key} className={"side-line" + (l.on ? " side-on" : "")} {...(l.on ? { "aria-current": "page" as const } : {})} onClick={l.open}>
+      {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
+      <span className="side-words">{l.label}</span>
+      {l.fact && <span className="side-fact">{l.fact}</span>}
+    </button>
+  );
+
+  return createPortal(
+    <div className="side-scrim" onClick={onClose}>
+      <div className="side" role="dialog" aria-modal="true" aria-label="Everything in HAiGEN" tabIndex={-1} ref={panel} onClick={(e) => e.stopPropagation()}>
+        <form className="side-search" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
+          <MagnifyingGlass className="ic" />
+          <input aria-label="Search Everything" placeholder="Search everything" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} />
+        </form>
+        <div className="side-scroll">
+          {drawn.map((s, i) => <section key={s.title ?? i} className="side-sect" {...(s.title ? { "aria-label": s.title } : {})}>
+            {s.title && <div className="side-head">{s.title}</div>}
+            {s.lines.map(line)}
+          </section>)}
+        </div>
+        <div className="side-foot">
+          <button type="button" className="side-line" onClick={go(() => doors.setting("account"))}><span className="side-face" aria-hidden="true">{(who || "You").slice(0, 1).toUpperCase()}</span><span className="side-words">{who || "You"}</span></button>
+          <button type="button" className="shell-btn" aria-label="Settings" onClick={go(() => doors.setting("settings"))}><Gear className="ic" weight="fill" /></button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

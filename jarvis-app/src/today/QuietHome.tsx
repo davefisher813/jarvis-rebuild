@@ -1,8 +1,7 @@
 import { HomeDoor } from "./Remodel";
-import { KindGlyph, kindMark } from "../shared/anatomy";
-import { filledIcon } from "../shared/filledIcons";
+import { KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import { useOptionalNotes, useChat, useTasks, useUserId } from "../data/NotesProvider";
+import { useChat, useTasks, useUserId } from "../data/NotesProvider";
 import { chatToolsOn, storeFor } from "../chat/tools/useChatTools";
 import { cardLines } from "../chat/tools/proposals";
 import { recordRows, undoRecord } from "../chat/record";
@@ -10,14 +9,12 @@ import type { ChatMessage } from "../chat/ChatService";
 import ToolPanel from "../chat/ToolPanel";
 import OptionsSheet from "../shared/OptionsSheet";
 import { retireOperation } from "../shared/toast";
-import { Search, MoreHorizontal } from "../shared/icons";
 import tile from "../shared/haigen-tile.png";
 import type { EventItem } from "../schedule/types";
 import { fmtTime } from "../schedule/calendar";
 import { leaveByOf } from "../schedule/leaveBy";
-import { menuDestinations } from "../shell/destinations";
 import { greetingFor } from "./greeting";
-import { CoreSheet, DecisionFirst, EdgeLabel, EdgeMark } from "../core/picks";
+import { CoreSheet, DecisionFirst } from "../core/picks";
 
 const clock = (s: string) => {
   const { time, ap } = fmtTime(s);
@@ -30,35 +27,23 @@ export interface HomeDoors {
   focus: () => void;
 }
 
-/** The menu's icons (D5 B; Alfred's live check, 22 December 2026: "The main menu lines ... have no icons"): each place's own glyph, in the
- *  colour its things wear everywhere else. */
-const MENU_HUE: Record<string, string> = { tasks: "red", life: "blue", schedule: "sky", brain: "purple", messages: "teal", money: "green" };
-const menuMark = (key: string) => ({ hue: MENU_HUE[key] ?? "graphite", glyph: filledIcon(key) });
-
-export default function QuietHome({ openNote, doors, name, date, now, time, events, search, event, problem, needs, briefing, away }: {
-  openNote?: (id: string) => void;
+// THE DAY, AS HAiGEN'S FIRST MESSAGE (F1 A, signed by Dave 2026-12-20; in the build on his ruling of 2026-12-22: "conversation first, one
+// screen. The app opens on one huge chat screen. That screen is the app."). What was the home page is the first thing HAiGEN says in the
+// main conversation, in the picture's order: what needs him, his day (the TV guide, moved here exactly as it is), the briefing, and what
+// happened while he was away. Every place it used to open from its own menu opens from the sidebar (shell/Sidebar.tsx).
+export default function QuietHome({ doors, name, date, now, time, events, event, problem, needs, briefing, away, guide }: {
+  /** His day: the TV guide, unchanged. */
+  guide?: ReactNode;
   needs?: (limit:number)=>ReactNode; briefing?:ReactNode; away?:ReactNode;
   doors: HomeDoors; name?: string | null; date: string; now: Date; time: string; events: EventItem[];
-  search?: () => void; profile?: () => void; event: (id: string) => void; problem?: ReactNode;
+  event: (id: string) => void; problem?: ReactNode;
 }) {
   const owner = useUserId();
   const chat = useChat();
   const tasks = useTasks();
   const store = owner ? storeFor(owner) : null;
   const enabled = chatToolsOn() && !!store;
-  const [panel, setPanel] = useState<"menu" | "tools" | "brief" | null>(null);
-  const notes = useOptionalNotes();
-  const [pins,setPins] = useState<{id:string;title:string}[]>([]);
-  useEffect(() => {
-    let current = true;
-    if (panel === "menu" && notes && openNote) {
-      void notes.listNotes().then(items => {
-        if (current) setPins(items.filter(item => item.data.pinned).slice(0,3)
-          .map(item => ({id:item.id,title:String(item.data.title || "Pinned Note")})));
-      }).catch(() => { if (current) setPins([]); });
-    }
-    return () => { current = false; };
-  }, [notes, panel, openNote]);
+  const [panel, setPanel] = useState<"tools" | "brief" | null>(null);
   const [history, setHistory] = useState<ChatMessage[] | null>(null);
   const [error, failed] = useState(false);
   const [all, expand] = useState(false);
@@ -116,20 +101,14 @@ export default function QuietHome({ openNote, doors, name, date, now, time, even
   const line = waiting.length === 1 ? "One decision needs you. The rest of your day is already taking shape." :
     waiting.length ? "You have " + waiting.length + " decisions waiting." : "No decisions waiting.";
   const status = error ? "Couldn’t load the conversation" : !history ? "Loading…" : "";
-  return <div className="quietHome">
+  return <div className="quietHome day-message">
     <div className="viewport">
-      <header className="hdr"><div className="brand"><img src={tile} width={32} height={30} alt="" />HAiGEN</div>
-        <div>{search && <button className="round" aria-label="Search" onClick={search}><Search size={17} /></button>}
-        <button className="round" aria-label="Menu" onClick={() => setPanel("menu")}><MoreHorizontal size={18} /></button></div>
-      </header>
-      <section className="hero">
-        <div className="micro">{date}</div>
-        <h1>{greet}{name && <>,<br />{name}</>}.</h1>
-        <p className="lead">{line}</p>
-        <button className="proof" onClick={() => setPanel("brief")}><span className="dot" />{navigator.onLine ? "Open your day briefing" : "Offline · Open your day briefing"}</button>
-      </section>
+      <div className="day-line"><span>{date}</span></div>
+      <div className="day-who"><img src={tile} width={18} height={17} alt="" />HAiGEN</div>
+      <div className="day-says"><h1>{greet}{name && <>, {name}</>}.</h1> <span>{line}</span></div>
+      <button className="proof" onClick={() => setPanel("brief")}><span className="dot" />{navigator.onLine ? "Open your day briefing" : "Offline · Open your day briefing"}</button>
       {problem}
-      <section className="sect"><h2>Needs You</h2>
+      <section className="sect" id="needs-you"><h2>Needs You</h2>
       {visible.length ? visible.map((item,index) => <section className="sect" key={item.id}>
         <div className="secthead"><span className="micro">Decision</span><span className="detail">{index === 0 && waiting.length > 1 && waiting.length + " Waiting"}</span></div>
         <div className={index===0?"approval":"secondary-decision"}>{cardLines(item.content).map((s,i) => <div key={i} className={i === 0 ? "micro" : i === 1 ? "merchant" : "detail"}>{s}</div>)}
@@ -140,17 +119,14 @@ export default function QuietHome({ openNote, doors, name, date, now, time, even
       </section>) : waiting.length > 0 && <HomeDoor kind="decision" onClick={() => defer([])}>Show Waiting Decisions</HomeDoor>}
       {needs?.(3-visible.length)}
       </section>
+      {guide && <section className="sect day-guide">
+        <div className="secthead"><h2>Your Day</h2><button className="quietbtn" onClick={doors.full}>See full day</button></div>
+        <div className="ruled">{guide}</div>
+      </section>}
       <section className="sect"><h2>The Briefing</h2>
       {next ? <button className="hg-line" onClick={() => event(upcoming[0]!.id)}><KindGlyph kind="event" /><span className="hg-line-words">{next.title}<span className="detail"><span className="core-fact">Coming Up at {clock(next.start)}</span>{leave && <span className="core-fact">Leave by {clock(leave)}</span>}</span></span></button>
         : <div className="hg-line"><KindGlyph kind="event" /><span className="hg-line-words">No More Events Today</span></div>}
       {briefing}
-      </section>
-      <section className="sect">
-        <div className="secthead"><h2>Today</h2><button className="quietbtn" onClick={doors.full}>See full day</button></div>
-        <ul className="agenda hg-marked">{upcoming.slice(0,3).map(({id,data}) => <li key={id}><span className="time">{clock(data.start)}</span>
-          <EdgeMark category={data.category} />
-          <button onClick={() => event(id)}><EdgeLabel category={data.category} />{data.title}{data.location && <span className="hint">{data.location}</span>}</button></li>)}</ul>
-        {!upcoming.length && <HomeDoor kind="event" onClick={() => doors.visit("schedule")}>Open Schedule</HomeDoor>}
       </section>
       <section className="sect" id="handled">
         <div className="secthead"><h2>While You Were Away</h2>{records.length > 1 && <button className="quietbtn" onClick={() => expand(!all)}>{all ? "Show less" : "View all " + records.length}</button>}</div>
@@ -171,14 +147,6 @@ export default function QuietHome({ openNote, doors, name, date, now, time, even
         changes={records.slice(0, 3).map(({ m, text }) => ({ key: m.id, text, when: new Date(m.data.ts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) }))}
         more={<button className="hg-steps-toggle" onClick={() => { close(); doors.full(); }}>See Full Day</button>} />
     </CoreSheet>}
-    {panel === "menu" && <OptionsSheet title="Your space" onClose={close} rows={[
-      // Tasks opens Full Day, the view "All Tasks" opens (Alfred, 22 December 2026: "Add a Tasks entry to the main menu").
-      {key:"tasks",icon:menuMark("tasks"),label:"Tasks",onClick:()=>{close();doors.full();}},
-      ...menuDestinations().map(d=>({key:d.key,icon:menuMark(d.key),label:d.label,onClick:()=>{close();doors.visit(d.key);}})),
-      {key:"aihub",icon:"ai",label:"AI Hub",onClick:()=>{close();doors.visit("aihub");}},
-      {key:"more",icon:"gear",label:"Settings",onClick:()=>{close();doors.visit("more");}},
-      ...pins.map(p=>({key:"pin-"+p.id,icon:kindMark("note"),label:p.title,onClick:()=>{close();openNote?.(p.id);}})),
-    ]} />}
     {panel === "tools" && (enabled ? <ToolPanel store={store} close={close} agents={() => doors.visit("aihub")} history={()=>{
       close(); expand(true); document.getElementById("handled")?.scrollIntoView?.();
     }} /> : <OptionsSheet title="Permissions" onClose={close} rows={[

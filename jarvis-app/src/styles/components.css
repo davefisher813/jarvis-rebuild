@@ -7154,29 +7154,6 @@ span.row-star { cursor: default; }
 .bk-form .input-label { margin-bottom: 0; }
 .bk-form .btn { margin-top: var(--s-2); }
 
-/* THE WAY HOME (2026-09-22, Dave: "make sure all modals and screens no matter
-   where they are get addressed"). Drawn by the shell while a cross-tab jump
-   is live, so closing a sheet that a jump opened never leaves you standing in
-   a tab you did not choose. Above the tab bar and the capture bar, left
-   aligned, because there is no nav bar every one of those surfaces has.
-   IT IS A CAPSULE (§AL, 2026-09-25): a control that is not the screen's
-   primary, so the label is the action red, the same red the nav back it
-   stands in for wears. Its label was white, so the one way back wore two
-   colours depending on which of the two you met. Dark takes the opaque
-   capsule fill, because --tint on surface-2 measures 3.76:1 and on the
-   capsule 4.82; light keeps its opaque white, because light's capsule fill
-   is an alpha and this floats over whatever scrolls under it. */
-.return-pill {
-  /* A ROW OF THE SHELL'S COLUMN, NOT A FLOATER (2026-10-05, D6: floating chrome never covers content). It sat
-     position: fixed over the scroll box and covered whichever row was at that height ("ean Out", the foot of the Health
-     goal card, "SUN 11"). In flow, between the scroll box and the capture bar, the scroll box is shorter by the pill's
-     own height while a jump is live and nothing is ever under it. The toast above it comes first in the column, so the
-     pill is out of its way by order; z-index keeps it over the capture bar's fade. */
-  z-index: 2; align-self: flex-start; margin-left: var(--s-4);
-  /* The capsule is painted 5px inside its 44px box, so with the box flush against the dock the paint stood 5px off it, tighter than
-     the 8pt rhythm anywhere else (round 3 review). 4px of margin makes the clear space 9px, never under 8. */
-  margin-bottom: var(--s-1);
-}
 /* THE ONE BACK CAPSULE (Dave 2026-10-18: "The labeled one should take place of the regular one everywhere"). Every back control in the
    app is this: a bar's own back (.nav-back) and the shell's way home (.return-pill) wear the same capsule, because there is one
    component (shared/BackPill). 44px to the finger, 34px to the eye: the box is the HIG minimum and the capsule is painted on

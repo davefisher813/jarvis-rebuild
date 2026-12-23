@@ -53,7 +53,7 @@
 .quietHome .compose textarea::placeholder{color:var(--muted)}
 .quietHome .compose button{flex-shrink:0;height:39px;width:39px;background:var(--accent);border:0;border-radius:50%;color:var(--accentText)}
 
-.quietHome .viewport {max-width:430px;margin:auto;padding:calc(var(--s-3) + env(safe-area-inset-top)) var(--home-space-25) var(--home-space-30)}
+.quietHome .viewport {max-width:430px;margin:auto;padding:calc(var(--s-3) + var(--safe-top)) var(--home-space-25) var(--home-space-30)}
 .quietHome .round,.quietHome .compose button {display:inline-grid;place-items:center}
 .quietHome .chat {display:block;width:100%;text-align:left}
 .quietHome .words {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}

@@ -25,7 +25,7 @@ export interface Destination {
 // What the bar shows: the short word when there is one, else the real name.
 
 export const DESTINATIONS: Destination[] = [
-  { key: "today", label: "Today", Icon: Home },
+  { key: "today", label: "Full Day", Icon: Home },
   // LIFE (ruled 2026-09-01, "Tasks becomes Focus": "The Lens plus Lineage
   // rows", tab called Life, segments Tasks / Projects / Goals). Tasks and
   // Your Life were two tabs for one tree; they are one tab with three zoom
@@ -42,16 +42,16 @@ export const DESTINATIONS: Destination[] = [
   // Anything) means one thing (2026-10-05, the round 2 review: Email drew a chat bubble and Chat drew the sparkle).
   { key: "messages", label: "Email", Icon: Mail },
   { key: "money", label: "Money", Icon: Wallet },
-  { key: "chat", label: "Chat", Icon: MessageSquare },
+  { key: "chat", label: "Conversation", Icon: MessageSquare },
 ];
 
 export const destOf = (key: string): Destination | undefined =>
   DESTINATIONS.find((d) => d.key === key);
 
-// THE MAP (remodel stage 7, Alfred's audit items 5, 19 and 26): no tab bar, no More list, no Edit Tabs. What is left of the old
-// map is the menu sheet on the stack, small ("What survives will not need a map that big"): these pages, then Settings. A page
-// with `under` lives inside another and has no door of its own; Chat is the talk bar, so it is not on the menu either.
-export const MENU_KEYS = ["life", "schedule", "brain", "messages", "money"];
+// THE MAP (Dave, 2026-12-22: "Everything else, every page and list and setting, lives in the pop-out sidebar and opens from there. No
+// digging."). shell/Sidebar.tsx draws it; these are the places it opens by their own key. A page with `under` lives inside another and is
+// listed there under that one's head. The conversation is the app, so it is the sidebar's first line, never one of its places.
+export const MENU_KEYS = ["today", "schedule", "messages", "money", "life", "brain"];
 export function menuDestinations(): Destination[] {
   return MENU_KEYS.map((k) => destOf(k)).filter((d): d is Destination => !!d && !d.under);
 }

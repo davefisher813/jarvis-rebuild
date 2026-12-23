@@ -1,5 +1,5 @@
 import { KindGlyph, kindOf } from "../shared/anatomy";
-import { HoldCard, QuotedEvidence, type HoldVerdict } from "../core/picks";
+import { EdgeLabel, EdgeMark, HoldCard, QuotedEvidence, type HoldVerdict } from "../core/picks";
 import { useRef, useState } from "react";
 import EntityStar from "../shared/EntityStar";
 import RowActionSheet from "../shared/RowActionSheet";
@@ -7,6 +7,7 @@ import RowMenuButton from "../shared/RowMenuButton";
 import { Brain } from "../shared/icons";
 import { useLongPress } from "../shared/useLongPress";
 import type { ChatMessage } from "./ChatService";
+import { placeOf } from "./oneDoor";
 
 // ONE CHAT BUBBLE, WITH ITS OWN MENU (Brain "Log It", 2026-09-29).
 //
@@ -65,6 +66,9 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
   const kind = m.data.provenance?.kind;
   const grouped = kind === "records" && /^\d+ found$/i.test(m.data.text) && refs.length > 3;
   const evidence = m.data.role === "jarvis" && (kind === "records" || kind === "ai") && m.data.text !== "Which one?";
+  // F5 A: an answer that shows a place is a card with the door on it, and an answer that lists its things carries the way to their page.
+  const card = m.data.provenance?.card;
+  const place = evidence && onOpen ? placeOf(refs) : null;
   const bubble = useRef<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState(false);
   const canFile = !!onFile && m.data.text.trim() !== "";
@@ -111,12 +115,19 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
         {...(onOpen && m.data.provenance.hold.taskId ? { onOpen: () => onOpen("task", m.data.provenance!.hold!.taskId!), record: "Open the Task" } : {})} />}
       {/* g · Sources, C, Quoted evidence: "Show one excerpt of up to 64 characters with a 3px rule and one source link." An answer
           drawn from records quotes the first record and links to it; any further records stay one tap away. */}
+      {onOpen && card && <div className="answer-card">
+        <div className="answer-card-head"><span>{card.title}</span><button type="button" className="answer-door" onClick={() => onOpen(card.door.kind, card.door.id)}>{card.door.label}</button></div>
+        {card.rows.map((r) => <button type="button" className="answer-row" key={r.kind + r.id} onClick={() => onOpen(r.kind, r.id)}>
+          <span className="answer-time">{r.time}</span><EdgeMark category={r.area} />
+          <span className="answer-words"><EdgeLabel category={r.area} />{r.label}{r.sub && <span className="answer-sub">{r.sub}</span>}</span></button>)}
+      </div>}
       {onOpen && grouped && <FoundGroups hits={refs} open={onOpen} />}
-      {onOpen && !grouped && refs.length > 0 && evidence && (<>
+      {onOpen && !card && !grouped && refs.length > 0 && evidence && (<>
         <QuotedEvidence quote={refs[0]!.label} source={"Open " + kindWord(refs[0]!.kind)} onOpen={() => onOpen(refs[0]!.kind, refs[0]!.id)} />
         {refs.length > 1 && <details className="hg-evidence-more"><summary>{refs.length - 1} More {refs.length === 2 ? "Source" : "Sources"}</summary>
           <div className="chip-row chat-refs">{refs.slice(1).map((r) => <button key={r.kind + ":" + r.id} type="button" className="chip" onClick={() => onOpen(r.kind, r.id)}>{r.label}</button>)}</div>
         </details>}
+        {place && <button type="button" className="hg-line answer-place" onClick={() => onOpen(place.kind, place.id)}><KindGlyph kind={kindOf(place.id)} /><span className="hg-line-words">{place.label}</span></button>}
       </>)}
       {onOpen && !grouped && refs.length > 0 && !evidence && (
         <div className="chip-row chat-refs">

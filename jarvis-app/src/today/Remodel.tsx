@@ -7,6 +7,7 @@ import QuestionSheet from "../hub/QuestionSheet";
 import { STATE_WORDS, flagLines, needsHim, type FlagLine } from "../hub/agentState";
 import OptionsSheet from "../shared/OptionsSheet";
 import { moveReceipts, reverseReceipt, SECTION_NAME } from "../email/sections";
+import { setAsked } from "../shell/shelfCount";
 import { dayGap, isRealDate } from "../money/ledger/dates";
 import { isPaid } from "../money/ledger/status";
 import { mergedBills } from "../money/billView";
@@ -72,6 +73,8 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
   const looks=needsHim(flagLines(state));
   const due=tasks.filter(t=>!t.data.done && !t.data.bill);
   const room=Math.max(0,limit-questions.length-looks.length);
+  const asked=questions.length+looks.length;
+  useEffect(()=>{setAsked(asked);},[asked]);
   return <>
     {looks.slice(0,limit).map(l=><button className="hg-line" key={l.id} onClick={()=>{fail("");look(l);}}><KindGlyph kind="assistant" /><span className="hg-line-words">{l.lines[0]}{l.lines[1] && <span className="detail">{l.lines[1]}</span>}</span></button>)}
     {looks.length>limit && <HomeDoor kind="assistant" onClick={hub}>{STATE_WORDS.all}</HomeDoor>}

@@ -6,7 +6,6 @@ import { storeFor } from "../chat/tools/useChatTools";
 import { hashPayload } from "../substrate/canonical";
 import type { Json } from "../substrate/contracts";
 import QuietHome from "./QuietHome";
-import HomeTalk from "./HomeTalk";
 
 vi.mock("../substrate/flags", async orig => {
   const real = await orig<typeof import("../substrate/flags")>();
@@ -61,14 +60,4 @@ it("reverses the exact saved inbox change once and keeps its reversal", async ()
   await waitFor(()=>expect(screen.queryByText("Undo")).toBeNull());
   expect(await tasks.task(task)).toBeNull();
   expect((await chat.list()).filter(m=>m.data.provenance?.operation?.state==="undone")).toHaveLength(1);
-});
-it("submits a typed turn only on Send, and the mic never submits",()=>{
-  const mic = vi.fn(), send=vi.fn();
-  render(<HomeTalk mic={mic} send={send}/>);
-  fireEvent.click(screen.getByLabelText("Voice capture"));
-  expect(mic).toHaveBeenCalledOnce();
-  fireEvent.change(screen.getByRole("textbox"),{target:{value:"What's next?"}});
-  expect(send).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByLabelText("Send"));
-  expect(send).toHaveBeenCalledWith("What's next?");
 });

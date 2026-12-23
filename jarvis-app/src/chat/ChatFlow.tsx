@@ -1,7 +1,7 @@
 import { KindGlyph, kindOf } from "../shared/anatomy";
 import { understand, exactTask } from "./understand";
 import { undoRecord } from "./record";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
@@ -46,6 +46,11 @@ import { chipArea } from "../shared/CatChipLine";
 import { cardLines } from "./tools/proposals";
 import { cleanPaste, plainBreaks, takePasted } from "./pastedWords";
 import { parkedDraft, parkDraft } from "./parkedDraft";
+import { fmtTime } from "../schedule/calendar";
+import { CoreDoor } from "../core/CorePage";
+import { lineMark } from "../shared/lineIcons";
+
+const clockWords = (t: string) => { const { time, ap } = fmtTime(t); return time + " " + ap; };
 import { subjectOf, type Proposal } from "./tools/proposals";
 import { asksForChange, looksLikeEdit, notDoneLine, screenClaims } from "./tools/turnWords";
 import { WRITE_TOOL_NAMES } from "./tools/registry";
@@ -143,7 +148,7 @@ interface PendingChoice {
   options: CommandTarget[];
 }
 
-export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onAskConsumed, askText, askTextNonce, onAskTextConsumed }: {
+export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onAskConsumed, askText, askTextNonce, onAskTextConsumed, thread, day, onDeleteThread }: {
   // UP-MIND-02 (2026-09-05): open the record an answer was built from.
   // Optional, and the chips only render when it is given: a chip that opens
   // nothing is a control that lies about being one.
@@ -163,9 +168,18 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   askText?: string;
   askTextNonce?: number;
   onAskTextConsumed?: () => void;
+  // F6 (Dave, 2026-12-20): null is the main conversation, an id is one of his separate chats. Absent, every message there is.
+  thread?: string | null;
+  /** F1 A: the day, drawn as HAiGEN's first message of the main conversation. What was said before today folds above it. */
+  day?: ReactNode;
+  /** A separate chat's own words, and the way to delete it. */
+  onDeleteThread?: () => void;
 } = {}) {
-  const chat = useChat();
+  const allChat = useChat();
+  const chat = useMemo(() => (thread === undefined ? allChat : allChat.in(thread)), [allChat, thread]);
   const owner = useUserId();
+  // Each chat keeps its own unsent words.
+  const parkKey = owner && thread ? owner + ":" + thread : owner;
   const liveOwner = useRef(owner);
   liveOwner.current = owner;
   const [review, setReview] = useState<{ cmd: ChatCommand; target: CommandTarget; before: TaskData; until: number; who: string | null } | null>(null);
@@ -195,13 +209,15 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   const toolsOn = chatToolsOn();
 
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
+  const [past, setPast] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [showExamples, setShowExamples] = useState(false);
   const [draft, setDraft] = useState("");
   // f · Returning to drafts, C, Draft preview (Dave's final picks, 2026-12-18): "Show 2 lines of text and one Resume action. Open the
   // full editor on tap." Unsent words are parked on this device for this person; coming back shows them as a preview, never sends them.
-  const [parked, setParked] = useState<string | null>(() => parkedDraft(owner));
+  const [parked, setParked] = useState<string | null>(() => parkedDraft(parkKey));
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => { if (draft.trim()) parkDraft(owner, draft); else if (parked === null) parkDraft(owner, null); }, [draft, owner, parked]);
+  useEffect(() => { if (draft.trim()) parkDraft(parkKey, draft); else if (parked === null) parkDraft(parkKey, null); }, [draft, parkKey, parked]);
   // THE SPEECH BOX (2026-10-27): Speak records, the server writes the words down, and they land in THIS box as a draft. Nothing is sent
   // by speaking; Send is the person's own tap (Logging Standard rule 10).
   const spokenBase = useRef<string | null>(null);
@@ -212,7 +228,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   // simply gone). Unsent words he had already started are never written over.
   const sending = useRef<string | null>(null);
   useEffect(() => () => {
-    if (approvalStop.current && sending.current && !parkedDraft(owner)) parkDraft(owner, sending.current);
+    if (approvalStop.current && sending.current && !parkedDraft(parkKey)) parkDraft(parkKey, sending.current);
     approvalStop.current?.();
   }, [owner]);
   const askFirst = (title: string, preview: string) => new Promise<boolean>(resolve => {
@@ -325,7 +341,15 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     return list;
   }, [chat]);
   useEffect(() => { void reload(); }, [reload]);
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [msgs.length, choice, review, approval, tools.working, tools.proposals.length]);
+  // An Undo tapped in the day message is said in this conversation too.
+  useEffect(() => (day ? chat.subscribe(() => void reload()) : undefined), [chat, reload, !!day]);
+  // THE DAY COMES FIRST (F1 A). The main conversation opens on today, not at its last line; anything said or asked from then on brings the
+  // foot into view, as it always has.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (day && !opened.current) { if (msgs.length > 0) opened.current = true; if (!tools.proposals.length && !tools.working && !choice && !review && !approval) return; }
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [msgs.length, choice, review, approval, tools.working, tools.proposals.length]);
 
   const say = async (role: "user" | "jarvis", text: string, provenance?: ChatProvenance) => {
     await chat.append({ role, text, ...(provenance ? { provenance } : {}) });
@@ -751,7 +775,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         const asked = rewriteFollowUp(text, prior) ?? text;
         if (!handoff) {
           if (toolsOn && asksHandled(text)) {
-            const answer = handled(history, /\btoday\b/i.test(text));
+            const answer = handled(thread === undefined ? history : await allChat.list(), /\btoday\b/i.test(text));
             logAnswered("records");
             await say("jarvis", answer.text, { kind: "records", refs: answer.refs });
             return;
@@ -972,9 +996,9 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             return;
           }
           if (readOpenSchedule(asked)) {
-            const a = openScheduleAnswer();
+            const a = openScheduleAnswer(await schedule.eventsOn(todayISO()).catch(() => []), clockWords);
             logAnswered("records");
-            await say("jarvis", a.text, { kind: "records", refs: a.refs });
+            await say("jarvis", a.text, { kind: "records", refs: a.refs, card: a.card });
             return;
           }
           const notesAbout = readNotes(asked);
@@ -1448,7 +1472,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
   useLayoutEffect(() => {
     const b = inputRef.current; if (!b) return;
     const page = endRef.current?.closest(".app-scroll");
-    const atFoot = !!page && page.scrollHeight - page.scrollTop - page.clientHeight < 80;
+    const atFoot = !!page && page.scrollTop > 0 && page.scrollHeight - page.scrollTop - page.clientHeight < 80;
     b.style.height = "auto";
     if (b.scrollHeight > b.clientHeight) b.style.height = `${Math.min(b.scrollHeight, 140)}px`;
     if (page && atFoot) page.scrollTop = page.scrollHeight;
@@ -1500,8 +1524,31 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
     return null;
   };
 
+  // The main conversation reads forward from today: what was said before folds into one line above the day.
+  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+  const isEarlier = (m: ChatMessage) => !!day && Date.parse(m.data.ts) < dayStart.getTime();
+  const earlier = msgs.filter(isEarlier);
+  const shown = day ? msgs.filter((m) => !isEarlier(m)) : msgs;
+  const row = (m: ChatMessage) => (
+    <ChatMessageRow
+      key={m.id}
+      m={m}
+      prov={provLine(m)}
+      refs={refsOf(m)}
+      {...(onOpen ? { onOpen } : {})}
+      {...(brainMemory ? { onFile: openMessageFiling } : {})}
+      holdCheck={checkHold}
+    />
+  );
+
   return (
-    <div className="screen ruled chat-ruled">
+    <>
+    {earlier.length > 0 && <div className="ruled chat-ruled chat-earlier">
+      <button type="button" className="chat-earlier-door" aria-expanded={past} onClick={() => setPast(!past)}>{past ? "Hide Earlier Conversation" : "Earlier Conversation"}</button>
+      {past && <div className="chat-thread">{earlier.map(row)}</div>}
+    </div>}
+    {day}
+    <div className={"screen ruled chat-ruled" + (day ? " chat-after-day" : "")}>
       {toolsOn && panel === "tools" && <ToolPanel store={tools.store} history={() => setPanel("history")} close={() => setPanel(null)} />}
       {toolsOn && panel === "history" && <OptionsSheet title="Recent Receipts" onClose={() => setPanel(null)}
         rows={[
@@ -1511,7 +1558,16 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             .reverse().map(m => ({ key: "undo" + m.id, icon: "redo" as const, label: "Undo · " + m.data.text, onClick: () => void reverseReceipt(m) })),
           ...msgs.filter(m => m.data.reads?.length).slice(-5).reverse().map(m => ({ key: m.id, icon: "read" as const, label: "Read · " + m.data.reads!.join(", ").replaceAll("_", " "), value: new Date(m.data.ts).toLocaleDateString() })),
         ]} />}
-      <PageHeader title="Chat" headActions={toolsOn && <button type="button" className="nav-action-text" onClick={() => setPanel("tools")}>Chat Tools</button>} hero={<div className="pagehead-title">HAiGEN</div>} />
+      {/* The shell's own bar names the conversation, so only a chat drawn without one (a separate chat's tools stay with it) has a head. */}
+      {thread === undefined ? <PageHeader title="Chat" headActions={toolsOn && <button type="button" className="nav-action-text" onClick={() => setPanel("tools")}>Chat Tools</button>} hero={<div className="pagehead-title">HAiGEN</div>} />
+        : thread && <div className="core-tools chat-thread-tools">
+          {toolsOn && <CoreDoor mark={lineMark("ai")} onClick={() => setPanel("tools")}>Chat Tools</CoreDoor>}
+          {msgs.length > 0 && onDeleteThread && <CoreDoor mark={lineMark("trash")} onClick={() => setDeleting(true)}>Delete This Chat</CoreDoor>}
+        </div>}
+      {deleting && onDeleteThread && <OptionsSheet title="Delete This Chat?" onClose={() => setDeleting(false)} rows={[
+        { key: "delete", icon: "trash", label: "Delete Every Message in It", onClick: () => { setDeleting(false); onDeleteThread(); } },
+        { key: "keep", icon: "back", label: "Keep It", onClick: () => setDeleting(false) },
+      ]} />}
       <div className="chat-thread">
         {/* B4 (audit 2026-08-21): Chat opened on a blank wall with a text
             field, which asks the person with the initiation problem to think
@@ -1523,7 +1579,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         {/* THE FIRST SCREEN IS CRAFTED, NOT BLANK (the review, 2026-10-05, D9): a glyph, a title, one warm line and the
             moves, stacked as full-width rows so none runs off the edge, anchored above the composer where the thumb is.
             It is the app's own empty state, and its starters are its action. */}
-        {msgs.length === 0 && (
+        {shown.length === 0 && !day && (
           <div className="empty-state empty-compact chat-empty">
             <div className="empty-icon cat-fg-purple"><Sparkles className="ic" /></div>
             <div className="empty-title">Ask HAiGEN Anything</div>
@@ -1542,17 +1598,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
             </div>
           </div>
         )}
-        {msgs.map((m) => (
-          <ChatMessageRow
-            key={m.id}
-            m={m}
-            prov={provLine(m)}
-            refs={refsOf(m)}
-            {...(onOpen ? { onOpen } : {})}
-            {...(brainMemory ? { onFile: openMessageFiling } : {})}
-            holdCheck={checkHold}
-          />
-        ))}
+        {shown.map(row)}
         {/* UP-PLAT-08: refile chips, Smart Paste's anatomy applied to bytes.
             Only on the file still in hand, and only the three places it did
             NOT go: a chip that files it where it already is does nothing and
@@ -1634,7 +1680,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         {parked && !draft && nextOpen && <div>Next · {nextOpen.label}</div>}
         {parked && !draft && <DraftPreview text={parked}
           onResume={() => { /* Whether they were pasted is not known any more, so what they save is shown first. */ pastedWords.current = parked.trim(); setDraft(parked); setParked(null); requestAnimationFrame(() => inputRef.current?.focus()); }}
-          onDiscard={() => { setParked(null); parkDraft(owner, null); }} />}
+          onDiscard={() => { setParked(null); parkDraft(parkKey, null); }} />}
         <div ref={endRef} />
       </div>
       {/* BRAIN "LOG IT": remember mode (Philosophy, Value, Fact), the words as
@@ -1677,7 +1723,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         {contextRows.length>2&&<details><summary>All Sources</summary>{contextRows.map(r=><button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.date} · {r.label}</button>)}</details>}
         {contextRows.filter(r=>r.kind==="decision").length>=2&&<><p>Existing decisions stay in place until you change them.</p><button className="chip" onClick={()=>inputRef.current?.focus()}>Answer</button></>}
       </details>}
-      {showExamples && !draft && !parked && msgs.length > 0 && (
+      {showExamples && !draft && !parked && (msgs.length > 0 || !!day) && (
         <div className="core-tools draft-examples">
           {["What’s on today?", "What’s late?", "Find my notes about "].map(text =>
             <button key={text} type="button" className="core-door" onMouseDown={e=>e.preventDefault()}
@@ -1696,7 +1742,7 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
           enterKeyHint={onPhone() ? "enter" : "send"}
           className="chat-box"
           onFocus={()=>setShowExamples(true)}
-          placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Ask, Tell or Paste"}
+          placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : day ? "Tell HAiGEN what you need…" : "Ask, Tell or Paste"}
           value={draft}
           onChange={(e) => { spokenBase.current = null; setDraft(e.target.value); }}
           onPaste={(e) => {
@@ -1765,5 +1811,6 @@ export default function ChatFlow({ onOpen, onCompose, askPersonId, askNonce, onA
         />
       )}
     </div>
+    </>
   );
 }

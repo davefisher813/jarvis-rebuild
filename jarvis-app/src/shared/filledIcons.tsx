@@ -92,4 +92,4 @@ export {
   Flask, Folder, Gauge, Gear, Globe, HandPalm, Info, Key, Layout, Lifebuoy, Lightbulb, LinkSimple, ListChecks, LockKey, MagnifyingGlass, Monitor, Moon,
   Package, Palette, Paperclip, PaperPlaneTilt, PencilSimple, PersonSimpleRun, PlayCircle, PlusCircle, Prohibit, Question, Receipt, Robot,
   RocketLaunch, Ruler, ShieldCheck, SignOut, Signature, SpeakerHigh, Stack, Sun, Tag, Target, Television, TextAa, Timer, Trash, TrendUp, UserCircle,
-  UsersThree, Vibrate, Warning, Wrench, XCircle } from "@phosphor-icons/react";
+  UsersThree, Vibrate, Warning, Wrench, XCircle, List } from "@phosphor-icons/react";

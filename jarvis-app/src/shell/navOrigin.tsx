@@ -95,9 +95,9 @@ export function useNavOrigin(): NavOriginValue {
  */
 export function useLeaveVia(label: string, own: () => void): { label: string; onBack: () => void } {
   const nav = useNavOrigin();
-  // A jump from Home is not claimed (Alfred's live check, 2026-12-19: "Every page gets the bottom back pill"): the shell's pill
-  // says Home and goes there, so this button keeps its own label and its own way, and the two never offer the same thing.
-  const live = !!nav.origin && nav.origin.key !== "today";
+  // A jump from the conversation is not claimed (Alfred's live check, 2026-12-19: "Every page gets the bottom back pill"): the shell's way back
+  // says Conversation and goes there, so this button keeps its own label and its own way, and the two never offer the same thing.
+  const live = !!nav.origin && nav.origin.key !== "chat";
   // While this page is on screen AND a jump is what opened it, the way back
   // to that page is this button; the shell's pill says Home instead.
   //

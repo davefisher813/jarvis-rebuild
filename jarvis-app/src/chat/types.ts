@@ -25,6 +25,14 @@ export interface ChatProvenance {
   /** i · Unconfirmed actions, C, Hold card (Dave's final picks, 2026-12-18): a change whose outcome could not be confirmed. What it was
    *  meant to do, so a status check can read the record and say whether it landed. Never a reason to send it again. */
   hold?: HoldExpect;
+  /** F5 A (Dave, 2026-12-20): an answer that shows a place carries the way to it. The rows are drawn on one card with the door beside its name. */
+  card?: AnswerCard;
+}
+
+export interface AnswerCard {
+  title: string;
+  door: { kind: string; id: string; label: string };
+  rows: { kind: string; id: string; label: string; time?: string; area?: string; sub?: string }[];
 }
 
 export interface HoldExpect {
@@ -43,5 +51,7 @@ export interface ChatMessageData {
   text: string;
   reads?: string[];
   ts: string; // ISO
+  /** The separate chat this belongs to (F6). Absent: the main conversation. */
+  chat?: string;
   provenance?: ChatProvenance;
 }

@@ -78,19 +78,21 @@ type Screen =
 export const OFFLINE_LINE = "Offline · Showing Saved Data";
 export const REFRESH_FAILED = "Couldn't Refresh · Showing Saved Data";
 
-export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: given, initialTab = "agents", roomPollMs = ROOM_POLL_MS }: {
+export default function HubFlow({ onBack, onOpenEntity, onOpenEmail, client: given, initialTab = "agents", initialScreen = "root", roomPollMs = ROOM_POLL_MS }: {
   onBack: () => void;
   onOpenEntity?: (kind: string, id: string) => void;
   onOpenEmail?: () => void;
   /** The session's client. A test passes a fake; undefined means the app's. */
   client?: RpcClient | null;
   initialTab?: HubTab;
+  /** The sidebar's The Room opens straight into it. */
+  initialScreen?: "root" | "room";
   /** How often the open Room reads itself again. A test passes a short one. */
   roomPollMs?: number;
 }) {
   const client: RpcClient | null = given === undefined ? supabase : given;
   const [tab, setTab] = useState<HubTab>(initialTab);
-  const [screen, setScreen] = useState<Screen>({ kind: "root" });
+  const [screen, setScreen] = useState<Screen>({ kind: initialScreen });
   const [overview, setOverview] = useState<HubOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<CommandFailure | null>(null);

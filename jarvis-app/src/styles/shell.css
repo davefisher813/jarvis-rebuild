@@ -1,0 +1,78 @@
+/* THE FORM (F1 to F6, in the build on Dave's ruling of 22 December 2026). The app's one top bar, the pop-out sidebar, the day as HAiGEN's
+   first message, and the answer card. Every colour is a palette role; every size is a step of the scale. */
+
+/* The bar: the sidebar at one end, the mark or the place's name in the middle. It pays the clock's inset, so nothing under it does. */
+.shell-bar { flex: none; position: relative; z-index: 41; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 52px;
+  padding: var(--safe-top) var(--s-3) 0; background: var(--bg); color: var(--tx-1); }
+.shell-bar ~ .app-scroll { --safe-top: 0px; }
+.shell-bar > .shell-btn:first-child { justify-self: start; }
+.shell-bar > .shell-btn:last-child { justify-self: end; }
+.shell-btn { position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.shell-btn .ic { width: 24px; height: 24px; }
+.shell-btn:active { opacity: 0.6; }
+.shell-count { position: absolute; top: 3px; right: 0; min-width: 18px; height: 18px; padding: 0 var(--s-1); display: grid; place-items: center; border-radius: var(--r-pill);
+  background: var(--accent-fill); color: var(--on-accent-fill); font-size: 11px; font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
+.shell-brand { display: flex; align-items: center; gap: var(--s-2); font-size: 17px; font-weight: var(--w-bold); letter-spacing: 0.18em; }
+.shell-brand img { border-radius: var(--r-sm); }
+.shell-back { min-width: 0; }
+.shell-title { min-width: 0; font-size: var(--t-h3); font-weight: var(--w-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme][data-palette] .shell-bar .return-pill { background: none; border: 0; box-shadow: none; font-weight: var(--w-regular); font-size: var(--t-sub); }
+.shell-bar .return-pill { max-width: 40vw; min-height: 48px; margin: 0; padding-inline: 0; color: var(--tx-1); }
+html[data-theme][data-palette] .shell-bar .return-pill::before { content: none; }
+/* A place's own bar is drawn only when it holds something of its own; its name is in the shell's bar now. */
+.shell-bar ~ .app-scroll .pagebar:not(:has(.pagebar-row > button, .pagebar-acts > *)) { display: none; }
+.shell-bar ~ .app-scroll .pagebar-title { visibility: hidden; }
+
+/* The sidebar. */
+.side-scrim { position: fixed; inset: 0; z-index: 210; background: rgba(0, 0, 0, 0.45); animation: scrimIn var(--dur-normal) var(--ease-out); }
+.side { display: flex; flex-direction: column; width: min(84vw, 360px); height: 100%; background: var(--bg); color: var(--tx-1); outline: none;
+  padding-top: calc(var(--safe-top) + var(--s-2)); animation: sideIn var(--dur-normal) var(--ease-out); }
+@keyframes sideIn { from { transform: translateX(-100%); } to { transform: none; } }
+.side-search { flex: none; display: flex; align-items: center; gap: var(--s-2); min-height: 48px; margin: 0 var(--s-3) var(--s-2); padding: 0 var(--s-4); border-radius: var(--r-pill); background: var(--hg-quiet, var(--surface-2)); color: var(--tx-2); }
+.side-search:focus-within { outline: 2px solid var(--focus-ring); }
+.side-search input { flex: 1; min-width: 0; border: 0; padding: 0; background: none; color: var(--tx-1); font: inherit; font-size: 16px; outline: none; }
+.side-search input::placeholder { color: var(--tx-2); }
+.side-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 var(--s-2) var(--s-4); }
+.side-sect + .side-sect { margin-top: var(--s-4); }
+.side-head { padding: var(--s-2) var(--s-3); font-size: 17px; font-weight: var(--w-regular); color: var(--tx-2); }
+.side-line { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 48px; padding: var(--s-1) var(--s-3); border: 0; border-radius: var(--r-card);
+  background: none; color: inherit; font: inherit; font-size: var(--t-body); text-align: left; cursor: pointer; }
+.side-line:active, .side-on { background: var(--hg-quiet, var(--surface-2)); }
+.side-on .side-words { font-weight: var(--w-bold); text-decoration: underline; text-underline-offset: 4px; }
+.side-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-fact { flex: none; font-size: var(--t-sub); color: var(--tx-2); font-variant-numeric: tabular-nums; }
+.side-edge { width: 18px; display: grid; place-items: center; flex: none; }
+.side-edge .hg-edge { height: 22px; }
+.side-foot { flex: none; display: flex; align-items: center; border-top: 1px solid var(--hg-border, var(--divider)); padding: var(--s-1) var(--s-2) calc(var(--s-1) + env(safe-area-inset-bottom, 0px)); }
+.side-face { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--hg-quiet, var(--surface-2)); font-size: var(--t-sub); font-weight: var(--w-bold); }
+
+/* The day, as the first message: a date rule, who is speaking, then what he says. */
+.quietHome.day-message .viewport { max-width: none; width: 100%; padding: var(--s-2) var(--screen-x) var(--s-4); }
+.day-line { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-2) 0 var(--s-4); color: var(--tx-2); font-size: var(--t-sub); }
+.day-line::before, .day-line::after { content: ""; flex: 1; height: 1px; background: var(--hg-border, var(--divider)); }
+.day-who { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-1); color: var(--tx-2); font-size: var(--t-sub); font-weight: var(--w-semi); }
+.day-who img { border-radius: var(--r-xs); }
+.day-says { font-size: var(--t-body); line-height: var(--lh-relaxed); }
+.quietHome.day-message .day-says h1 { display: inline; margin: 0; font-family: inherit; font-size: inherit; line-height: inherit; letter-spacing: 0; font-weight: var(--w-bold); }
+.quietHome.day-message .day-guide > .ruled { margin-inline: calc(-1 * var(--screen-x)); }
+
+/* HAiGEN writes on the page and his own words stand in a bubble (F2 A). The Room keeps its bubbles: it is several speakers. */
+.chat-ruled .chat-row-jarvis { max-width: 100%; align-items: flex-start; }
+.ruled.chat-ruled .chat-jarvis { max-width: 100%; padding: var(--s-1) 0; border-radius: 0; background: none; }
+.chat-ruled .chat-thread { padding-inline: var(--screen-x); gap: var(--s-4); }
+.app-shell .screen.chat-after-day { min-height: 0; padding-top: 0; }
+.app-shell .screen.chat-after-day .chat-thread { flex: none; overflow: visible; padding-block: 0; }
+.chat-earlier { flex: none; }
+.chat-earlier-door { display: block; width: 100%; min-height: 48px; border: 0; background: none; color: var(--tx-2); font: inherit; font-size: var(--t-sub); cursor: pointer; }
+.chat-thread-tools { padding: var(--s-2) var(--screen-x) 0; }
+
+/* The answer card (F5 A): its name, the way to the whole page, and the rows. */
+.answer-card { width: min(100%, 420px); margin-top: var(--s-2); padding: var(--s-1) var(--s-4) var(--s-2); border: 1px solid var(--hg-border, var(--divider)); border-radius: var(--r-card); }
+.answer-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 48px; font-size: 17px; }
+.answer-door { min-height: 48px; padding: 0; border: 0; background: none; color: var(--tx-1); font: inherit; font-size: var(--t-sub); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.answer-row { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 56px; padding: var(--s-2) 0; border: 0; border-top: 1px solid var(--hg-border, var(--divider)); background: none; color: inherit; font: inherit; font-size: var(--t-body); text-align: left; cursor: pointer; }
+.answer-time { flex: none; width: 68px; color: var(--tx-2); font-size: var(--t-sub); font-variant-numeric: tabular-nums; }
+.answer-words { min-width: 0; overflow-wrap: anywhere; }
+.answer-sub { display: block; color: var(--tx-2); font-size: var(--t-sub); }
+.answer-place { width: auto; }
+@media (prefers-reduced-motion: reduce) { .side, .side-scrim { animation: none; } }

@@ -1,8 +1,6 @@
-import HomeTalk from "../today/HomeTalk";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { watchScreenEntrances } from "../shared/screenEntrance";
 import { lazyWithRecovery } from "./chunkRecovery";
-import VoiceBar from "./VoiceBar";
 import ErrorBoundary from "../monitoring/ErrorBoundary";
 // TODAY IS EAGER, THE REST ARE NOT (2026-08-26, build queue item 13).
 // Today is the landing tab, so its code is needed to paint the first screen
@@ -12,6 +10,7 @@ import ErrorBoundary from "../monitoring/ErrorBoundary";
 // them costs a skeleton frame on first visit and saves everyone the bytes
 // on every cold load.
 import TodayFlow from "../today/TodayFlow";
+import type { HomeDoors } from "../today/QuietHome";
 const MoreFlow = lazyWithRecovery(() => import("../more/MoreFlow"));
 // LIFE (2026-09-01): Tasks and Your Life are one tab. LifeFlow owns the
 // segment and mounts TasksFlow or BiggerPictureFlow under it.
@@ -24,7 +23,10 @@ import { DESTINATIONS } from "./destinations";
 import type { MoreRoute } from "../more/routes";
 import { NavOriginProvider, originPlace, type NavOrigin } from "./navOrigin";
 import ReturnPill from "./ReturnPill";
-import { useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings } from "../data/NotesProvider";
+import TopBar from "./TopBar";
+import Sidebar, { type SideDoors } from "./Sidebar";
+import { useWaiting } from "./useWaiting";
+import { useChat, useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings } from "../data/NotesProvider";
 import { useAuth, useOptionalSession } from "../auth/AuthProvider";
 import { useAdminAiGate } from "../ai/useAdminAiGate";
 import { onNotificationTap, registerNotificationActions, ACTION_DONE, ACTION_TOMORROW, ACTION_SNOOZE, BANNER_SNOOZE_MIN } from "../shared/notifications";
@@ -100,6 +102,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const people = usePeople();
   const decisions = useDecisions();
   const gym = useGym();
+  const chatSvc = useChat();
   const sealSvc = useOptionalSeal();
   // The demo's bills are seeded into Money's ledger, not as tasks.
   const ledgerSvc = useOptionalLedger();
@@ -120,8 +123,15 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const refreshStatus = useRef(connStatus.refresh);
   refreshStatus.current = connStatus.refresh;
 
-  const [fullDay, setFullDay] = useState(false);
-  const [active, setActive] = useState<string>("today");
+  // THE CONVERSATION IS THE APP (Dave, 2026-12-22: "conversation first, one screen. The app opens on one huge chat screen. That screen is
+  // the app. Everything else, every page and list and setting, lives in the pop-out sidebar and opens from there."). "chat" is the root;
+  // every other key is a place that opens full screen over it (F4 A) with the way back at its top left.
+  const [active, setActive] = useState<string>("chat");
+  // F6: null is the main conversation, an id is one of his separate chats. Kept while he is in a place, so back lands in the chat he left.
+  const [thread, setThread] = useState<string | null>(null);
+  const [side, setSide] = useState(false);
+  const closeSide = useCallback(() => setSide(false), []);
+  const waiting = useWaiting();
   // AN AREA OPENED FROM LIFE IS LIFE'S PAGE (Dave 2026-10-05, the round-2 review: on Health, Work or Family reached from Life's
   // Areas list the bar lit More and left Life grey). The page itself is Brain's CategoryDetail, so `active` is "brain", which is
   // no tab; this remembers that Life opened it so the bar keeps Life lit, and forgets it the moment the shell leaves Brain.
@@ -144,23 +154,19 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // an app-wide history stack. `jump` is the one door every CROSS-TAB
   // navigation goes through; a tab tap is a new root and clears it.
   const [origin, setOrigin] = useState<NavOrigin | null>(null);
-  const placeRef = useRef<{ key: string; seg: LifeSegment | undefined }>({ key: "today", seg: undefined });
+  const placeRef = useRef<{ key: string; seg: LifeSegment | undefined }>({ key: "chat", seg: undefined });
   const jump = (run: () => void) => {
     const { key } = placeRef.current;
     const d = DESTINATIONS.find((x) => x.key === key);
-    // Home, every time (Alfred's live check, 2026-12-19: the pill read "Today" and "Home" by turns for the same way back).
-    setOrigin({ key, label: key === "today" ? "Home" : d?.label ?? (key === "more" ? "Settings" : "Back") });
+    setOrigin({ key, label: d?.label ?? (key === "more" ? "Settings" : "Back") });
     run();
   };
   const clearAllRef = useRef<() => void>(() => {});
-  // HOME, WHERE NOTHING JUMPED YOU (remodel stage 7): the tab bar was the way back to Today from a page reached without a jump.
-  // With it gone, the return pill says Home there and does what the Today tab did: a new root, every pending intent cleared.
+  // THE CONVERSATION, FROM ANYWHERE: a new root, every pending intent cleared, in the chat he was last in.
   const goHome = () => {
     clearAllRef.current();
     setOrigin(null);
-    setFullDay(false);
-    setRootNonce((n) => n + 1);
-    setActive("today");
+    setActive("chat");
   };
   // How many mounted pages are offering the way home through their own back
   // control. While one is, the shell's return pill stands down rather than
@@ -178,8 +184,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const navBack = (): boolean => {
     const o = origin;
     if (!o) return false;
-    // Back to Home is Home: the same root the Home pill opens.
-    if (o.key === "today") { goHome(); return true; }
+    // Back to the conversation is the conversation: the same root the way back opens.
+    if (o.key === "chat") { goHome(); return true; }
     setOrigin(null);
     clearAllRef.current();
     setActive(o.key);
@@ -217,6 +223,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // THE REMINDERS REBUILD (push C): a reminder banner's Open lands on the
   // reminder itself, on Today, when it has no linked item to open instead.
   const reminderIntent = useOneShot<string>();
+  /** The sidebar's Reminders line: the whole list. */
+  const remindersIntent = useOneShot<true>();
   /** Opens Focus, from anywhere: the bolt, or the Tasks list. */
   const focusIntent = useOneShot<boolean>();
   // Push D: a reminder linked to a health log opens that log on the Health
@@ -264,13 +272,13 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // SHELL-F-21: which account the Money tab should open.
   const accountIntent = useOneShot<string>();
   // Every intent the shell owns, for the one place that cancels them all.
-  const allIntents = [brainIntent, gymIntent, routineBlockIntent, taskIntent, projectIntent, eventIntent, goalIntent, personIntent, noteIntent, mailIntent, draftIntent, composeIntent, chatAskIntent, chatQuestionIntent, decisionIntent, factIntent, accountIntent];
+  const allIntents = [remindersIntent, brainIntent, gymIntent, routineBlockIntent, taskIntent, projectIntent, eventIntent, goalIntent, personIntent, noteIntent, mailIntent, draftIntent, composeIntent, chatAskIntent, chatQuestionIntent, decisionIntent, factIntent, accountIntent];
   // Going back closes whatever the jump opened, so the tab you return to is
   // the tab, not the tab with a stranger's sheet still on top of it.
   clearAllRef.current = () => { for (const i of allIntents) i.clear(); };
   // THE LIFE LISTS FOLD (remodel stage 2b, Alfred's audit item 10: "anything else is a question for the talk bar"). The doors that
   // opened the Tasks page on a filter, or the Goals list, ask the question the list answered, in the conversation.
-  const askTalkBar = (q: string) => jump(() => { chatQuestionIntent.fire(q); setActive("chat"); });
+  const askTalkBar = (q: string) => jump(() => { setThread(null); chatQuestionIntent.fire(q); setActive("chat"); });
   const navigateToNote = (id: string) => jump(() => { noteIntent.fire(id); setActive("notes"); });
   // B3-4 (2026-09-04): search does full text over note bodies and hands its
   // hits to this function with kind "note" (SearchFlow.tsx's open("note", id)),
@@ -294,6 +302,15 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     if (kind === "task") { taskIntent.fire(targetId); goLife("tasks"); }
     else if (kind === "project") { projectIntent.fire(targetId); goLife("projects"); }
     else if (kind === "event") { eventIntent.fire(targetId); setActive("schedule"); }
+    // The way to the page an answer came from (F5 A).
+    else if (kind === "place") {
+      if (targetId === "task") setActive("today");
+      else if (targetId === "event") setActive("schedule");
+      else if (targetId === "note") setActive("notes");
+      else if (targetId === "waiting" || targetId === "thread") setActive("messages");
+      else if (targetId === "bill" || targetId === "account") setActive("money");
+      else { brainIntent.fire(targetId === "person" ? "contacts" : "decisions"); setActive("brain"); }
+    }
     // Schedule as a view (remodel stage 5, audit item 15): HAiGEN opens it when he asks for his week.
     else if (kind === "schedule") { setActive("schedule"); }
     else if (kind === "goal") { goalIntent.fire(targetId); goLife("goals"); }
@@ -345,7 +362,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // Tasks list's own control -- opens Focus, which is still global: being
   // stuck happens wherever you are.
   // THE ONE DOOR (remodel stage 1, Alfred's audit item 3): "What should I do now" is the talk bar's job, so every Focus door asks Chat.
-  const openFocus = () => jump(() => { chatQuestionIntent.fire("What should I do now?"); setActive("chat"); });
+  const openFocus = () => askTalkBar("What should I do now?");
 
 
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -468,7 +485,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       }
       if (!on) return;
       if (firstBoot.current) {
-        setActive("today");
+        setActive("chat");
         firstBoot.current = false;
       }
       setReady(true);
@@ -535,12 +552,13 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // the open is written to its history.
   const openFromBanner = async (taskId: string) => {
     const t = await tasks.task(taskId);
-    if (!t?.reminder) { setActive("today"); return; }
+    if (!t?.reminder) { setActive("chat"); return; }
     void tasks.logReminderEvent(taskId, "notificationOpened");
     const link = t.reminder.linkedItem;
     if (link) { void navigateToEntity(link.type === "contact" ? "person" : link.type, link.id); return; }
     reminderIntent.fire(taskId);
-    setActive("today");
+    setThread(null);
+    setActive("chat");
   };
 
   // TOMORROW, through the one push path. Auto-Sweep moves a task with
@@ -575,7 +593,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       if (tap.actionId === ACTION_SNOOZE && tap.taskId) { void snoozeFromBanner(tap.taskId); return; }
       if (tap.kind === "reminder") {
         if (tap.taskId) void openFromBanner(tap.taskId);
-        else setActive("today");
+        else setActive("chat");
         return;
       }
       if (tap.kind === "event") {
@@ -583,7 +601,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         setActive("schedule");
         return;
       }
-      if (tap.kind === "morning" || tap.kind === "evening") setActive("today");
+      if (tap.kind === "morning" || tap.kind === "evening") setActive("today"); // the check-ins are asked on Full Day
       // THE CONNECTION INCIDENT (Spec 3): the Email tab, where the banner is. It re-proves the status on arrival.
       if (tap.kind === "connection") { void refreshStatus.current(true); setActive("messages"); }
     });
@@ -645,9 +663,27 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // the two it answers for. `instant` because this is not a movement the
   // person made and animating it would look like a glitch.
   const scroller = useRef<HTMLDivElement>(null);
+  // THE CONVERSATION KEEPS ITS PLACE (M051): back from a place lands where he was reading, not at the top of the day. The day message fills
+  // in as its reads land, so the place is put back as the page grows, and stops the moment he touches it.
+  const kept = useRef<Record<string, number>>({});
+  const spot = active + ":" + (thread ?? "");
   useEffect(() => {
-    scroller.current?.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-  }, [active, sessionOpen, rootNonce]);
+    const box = scroller.current;
+    if (!box) return;
+    const want = active === "chat" ? kept.current[spot] ?? 0 : 0;
+    box.scrollTo?.({ top: want, behavior: "instant" as ScrollBehavior });
+    const keep = () => { kept.current[spot] = box.scrollTop; };
+    let settling = want > 0 && typeof ResizeObserver !== "undefined";
+    const stop = () => { settling = false; keep(); };
+    const ro = settling ? new ResizeObserver(() => { if (settling && box.scrollTop < want) box.scrollTop = want; }) : null;
+    if (ro && box.firstElementChild) ro.observe(box.firstElementChild);
+    const t = setTimeout(stop, settling ? 2500 : 0);
+    const onScroll = () => { if (!settling) keep(); };
+    box.addEventListener("scroll", onScroll, { passive: true });
+    box.addEventListener("touchstart", stop, { passive: true });
+    box.addEventListener("wheel", stop, { passive: true });
+    return () => { clearTimeout(t); ro?.disconnect(); box.removeEventListener("scroll", onScroll); box.removeEventListener("touchstart", stop); box.removeEventListener("wheel", stop); };
+  }, [active, spot, sessionOpen, rootNonce]);
   // THE FIRST OPEN (Dave 2026-10-11, visual catalog, Motion): the first time a screen opens in a launch its cards rise
   // and fade in; never again on a visit. See shared/screenEntrance.ts.
   const activeRef = useRef(active);
@@ -657,8 +693,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     return watchScreenEntrances(scroller.current, () => activeRef.current);
   }, [ready]);
   const showChrome = active === "notes" ? notesChrome : !sessionOpen;
-  const home = active === "today" && !fullDay && showChrome;
-  const showCapture = showChrome && active !== "chat";
+  const main = active === "chat" && thread === null;
 
   // The boot splash (index.html) stays up until the shell is actually ready,
   // then fades. This is the first real UI of a signed-in launch.
@@ -689,6 +724,44 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
 
   // The place a jump would return TO is the place you are standing in now.
   placeRef.current = { key: originPlace(active, areaFromLife), seg: lifeSegment };
+
+  // THE DAY (F1 A): the same flow twice, never at once. In the main conversation it is HAiGEN's first message; as a place it is Full Day.
+  const dayFlow = (home: HomeDoors | undefined) => <TodayFlow home={home} remindersOpen={remindersIntent.value} remindersNonce={remindersIntent.nonce} onRemindersOpened={remindersIntent.clear} onOpenAgents={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })} onReviewChat={() => jump(() => { setThread(null); setActive("chat"); })} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => askTalkBar("What's due today?")} onGoTasksAll={() => askTalkBar("What's open?")} onGoTasksOverdue={() => askTalkBar("What's late?")} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
+          /* UP-MIND-24 (2026-09-05): the meeting line's two taps. Both go to
+             screens that already answer the question: the person's own card
+             for what is open, and Chat for what you told them. */
+          onOpenPerson={(personId) => void navigateToEntity("person", personId)}
+          onAskSaid={(personId) => jump(() => { setThread(null); chatAskIntent.fire(personId); setActive("chat"); })} onGoBigger={(goalId?: string) => { if (goalId) jump(() => { goalIntent.fire(goalId); goLife("goals"); }); else askTalkBar("How are my goals?"); }} />;
+  const dayDoors: HomeDoors = {
+    full: () => jump(() => setActive("today")),
+    focus: openFocus,
+    visit: (k) => {
+      // A decision is reviewed where it stands, at the foot of this same conversation.
+      if (k === "chat") { const box = scroller.current; box?.scrollTo?.({ top: box.scrollHeight, behavior: "smooth" }); return; }
+      jump(() => { if (k === "aihub") { brainIntent.fire("aihub"); setActive("brain"); return; } if (k === "more") setMoreRoute(null); setActive(k); });
+    },
+  };
+  const newChat = () => { setOrigin(null); setThread(crypto.randomUUID()); setActive("chat"); };
+  // A line of the sidebar is a fresh start: the place opens at its own root with the way back to the conversation, never to the last place.
+  const open = (run: () => void) => { clearAllRef.current(); setOrigin(null); setMoreRoute(null); setRootNonce((n) => n + 1); run(); };
+  const sideDoors: SideDoors = {
+    main: () => { setThread(null); goHome(); },
+    needs: () => {
+      setThread(null); goHome();
+      setTimeout(() => document.getElementById("needs-you")?.scrollIntoView?.({ block: "start" }), 300);
+    },
+    newChat,
+    chat: (id) => { setOrigin(null); setThread(id); setActive("chat"); },
+    place: (k) => open(() => setActive(k)),
+    brain: (k) => open(() => { brainIntent.fire(k); setActive("brain"); }),
+    area: (id) => open(() => { brainIntent.fire(id); setActive("brain"); }),
+    training: (id) => open(() => { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); }),
+    reminders: () => open(() => { remindersIntent.fire(true); setActive("today"); }),
+    ask: askTalkBar,
+    capture: () => openCapture("type"),
+    setting: (r) => open(() => { setMoreRoute(r); setActive("more"); }),
+    note: navigateToNote,
+  };
 
   return (
     <NavOriginProvider value={{ origin, back: navBack, claim, claimed: claims > 0, clear: clearOrigin }}>
@@ -724,7 +797,10 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         Brain never reviewed. Keyed on the local day, mounted where the mail
         pump is, for the same reason. */}
     <BrainPump dayKey={dayKey} />
-    <div className={"app-shell" + (home ? " quiet-shell" : "")}>
+    <div className={"app-shell" + (active === "chat" ? " quiet-shell" : "")}>
+      {/* The one bar of the app (shell/TopBar.tsx). A live workout and an open note own the whole screen, as they always have. */}
+      {showChrome && <TopBar waiting={waiting} onMenu={() => setSide(true)}
+        {...(active === "chat" ? { onNew: newChat } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
       <div className="app-scroll" ref={scroller}>
         {/* key remounts the flow per tab; no transition class: tab switches
             are instant, like native iOS (RDB, Dave 2026-07-29) */}
@@ -744,24 +820,19 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
             every once-per-open job (the sweep, the autopay roll, the spot,
             the Day Loop draft, Fresh Start, the mail dismissals) runs for
             the new day instead of yesterday's. See shell/useDayKey.ts. */}
-        {active === "today" && <TodayFlow home={home ? {
-          full: () => { setFullDay(true); if (scroller.current) scroller.current.scrollTop = 0; },
-          focus: openFocus, visit: k => jump(() => { if (k === "aihub") { brainIntent.fire("aihub"); setActive("brain"); return; } if (k === "more") setMoreRoute(null); setActive(k); }),
-        } : undefined} onOpenAgents={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })} onReviewChat={() => jump(() => setActive("chat"))} key={dayKey} focusOpen={focusIntent.value === true} focusNonce={focusIntent.nonce} onFocusOpened={focusIntent.clear} onStartNow={(id) => jump(() => { startIntent.fire(id); goLife("tasks"); })} reminderOpenId={reminderIntent.value} reminderNonce={reminderIntent.nonce} onReminderOpened={reminderIntent.clear} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onGoSchedule={() => jump(() => setActive("schedule"))} onGoTasks={() => askTalkBar("What's due today?")} onGoTasksAll={() => askTalkBar("What's open?")} onGoTasksOverdue={() => askTalkBar("What's late?")} onProfile={() => { setMoreRoute("account"); setActive("more"); }} onEditRoutine={goToRoutine} onGoEmail={(threadId?: string, draftId?: string) => jump(() => { if (threadId) mailIntent.fire(threadId); else mailIntent.clear(); if (draftId) draftIntent.fire(draftId); else draftIntent.clear(); setActive("messages"); })} onGoEmailFocus={(focus) => jump(() => { emailFocusIntent.fire(focus); setActive("messages"); })} onGoConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenNote={navigateToNote} onOpenProject={(id) => void navigateToEntity("project", id)} onRestoreSpot={(kind, id) => { if (kind === "note") navigateToNote(id); else if (kind === "gym") { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); } else void navigateToEntity(kind, id); }}
-          /* UP-MIND-24 (2026-09-05): the meeting line's two taps. Both go to
-             screens that already answer the question: the person's own card
-             for what is open, and Chat for what you told them. */
-          onOpenPerson={(personId) => void navigateToEntity("person", personId)}
-          onAskSaid={(personId) => jump(() => { chatAskIntent.fire(personId); setActive("chat"); })} onGoBigger={(goalId?: string) => { if (goalId) jump(() => { goalIntent.fire(goalId); goLife("goals"); }); else askTalkBar("How are my goals?"); }} />}
+        {active === "today" && dayFlow(undefined)}
         {active === "life" && <LifeFlow segment={lifeSegment} segmentNav={lifeNav} taskOpenId={taskIntent.value} taskNonce={taskIntent.nonce} onTaskOpened={taskIntent.clear} startOpenId={startIntent.value} startNonce={startIntent.nonce} onStartConsumed={startIntent.clear} projectOpenId={projectIntent.value} projectNonce={projectIntent.nonce} onProjectOpened={projectIntent.clear} goalOpenId={goalIntent.value} goalNonce={goalIntent.nonce} onGoalOpened={goalIntent.clear} onOpenNote={navigateToNote} onWhatNow={openFocus} onOpenDecision={(id) => void navigateToEntity("decision", id)} onGoEmail={(threadId) => jump(() => { mailIntent.fire(threadId); setActive("messages"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenCategory={(id) => { setAreaFromLife(true); void navigateToEntity("category", id); }} />}
         {active === "schedule" && <ScheduleFlow core onEditRoutine={goToRoutine} openId={eventIntent.value} openNonce={eventIntent.nonce} onOpenConsumed={eventIntent.clear} onNavigate={(kind, id) => void navigateToEntity(kind, id)} onFocus={openFocus} />}
         {active === "brain" && <BrainFlow openKey={brainIntent.value} openNonce={brainIntent.nonce} onKeyConsumed={brainIntent.clear} routineBlockId={routineBlockIntent.value} onRoutineBlockConsumed={routineBlockIntent.clear} personOpenId={personIntent.value} personNonce={personIntent.nonce} onPersonConsumed={personIntent.clear} decisionOpenId={decisionIntent.value} decisionNonce={decisionIntent.nonce} onDecisionConsumed={decisionIntent.clear} factOpenId={factIntent.value} factNonce={factIntent.nonce} onFactConsumed={factIntent.clear} onOpenNote={navigateToNote} onOpenNotes={() => jump(() => setActive("notes"))} onOpenProject={(id) => void navigateToEntity("project", id)} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenMoney={() => jump(() => setActive("money"))} autoOpenGym={gymIntent.value === true} gymNonce={gymIntent.nonce} onGymConsumed={gymIntent.clear} healthLogKey={healthLogIntent.value} healthLogNonce={healthLogIntent.nonce} onHealthLogConsumed={healthLogIntent.clear} />}
         {active === "notes" && <NotesFlow seed={seedDemo} onChrome={(c) => setNotesChrome(c.tabBar)} onNavigate={navigateToEntity} openId={noteIntent.value} openNonce={noteIntent.nonce} onOpenConsumed={noteIntent.clear} />}
 
-        {active === "messages" && flagOn("email_intake_v1") && <EmailFlow briefAI={ai} openId={mailIntent.value} openNonce={mailIntent.nonce} onOpenConsumed={mailIntent.clear} focus={emailFocusIntent.value} focusNonce={emailFocusIntent.nonce} onFocusConsumed={emailFocusIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenModule={(m) => jump(() => { if (m === "Money") setActive("money"); else if (m === "Tasks") { chatQuestionIntent.fire("What's open?"); setActive("chat"); } else if (m === "Schedule") setActive("schedule"); })} />}
+        {active === "messages" && flagOn("email_intake_v1") && <EmailFlow briefAI={ai} openId={mailIntent.value} openNonce={mailIntent.nonce} onOpenConsumed={mailIntent.clear} focus={emailFocusIntent.value} focusNonce={emailFocusIntent.nonce} onFocusConsumed={emailFocusIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenModule={(m) => jump(() => { if (m === "Money") setActive("money"); else if (m === "Tasks") { setThread(null); chatQuestionIntent.fire("What's open?"); setActive("chat"); } else if (m === "Schedule") setActive("schedule"); })} />}
         {active === "messages" && !flagOn("email_intake_v1") && <MessagesFlow ai={ai} demoMail={seedDemo} openThreadId={mailIntent.value} threadNonce={mailIntent.nonce} onThreadConsumed={mailIntent.clear} openDraftId={draftIntent.value} draftNonce={draftIntent.nonce} onDraftConsumed={draftIntent.clear} composeNonce={composeIntent.nonce} onComposeConsumed={composeIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenTask={(id) => void navigateToEntity("task", id)} />}
         {active === "money" && <MoneyFlow inTabBar onOpenTask={(id) => void navigateToEntity("task", id)} onOpenEntity={(k, id) => void navigateToEntity(k, id)} openAccountId={accountIntent.value} openNonce={accountIntent.nonce} onOpenConsumed={accountIntent.clear} />}
         {active === "chat" && <ChatFlow
+          key={thread ?? "main"}
+          thread={thread}
+          {...(main ? { day: dayFlow(dayDoors) } : { onDeleteThread: () => { const id = thread; if (!id) return; void attemptWrite(() => chatSvc.deleteThread(id)).then((ok) => { if (ok) { setThread(null); showToast({ message: "Chat Deleted" }); } }); } })}
           askPersonId={chatAskIntent.value}
           askNonce={chatAskIntent.nonce}
           onAskConsumed={chatAskIntent.clear}
@@ -794,23 +865,15 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
           it is content plus the safe-area inset, so any number here would be
           wrong on some device. */}
       <div id="select-bar-host" />
-      {/* The way home from anything a jump opened: see ReturnPill. It stands
-          down while a workout session is open (Dave 2026-09-26): the session
-          owns the bottom edge (§AB R8), and the pill floated over its set list. */}
-      {!sessionOpen && <ReturnPill home={home ? undefined : goHome} />}
-      {/* Chat's own box stands here, where the talk bar stands on the other pages (Alfred, 22 December 2026: "Make it the same box as the talk
-          bar, pinned at the bottom"). ChatFlow draws it, because its words are Chat's. */}
+      {/* THE BOX (Dave, 2026-12-22: "The small talk bar at the bottom of the old pages is not his design and it goes."). The conversation's
+          own box stands here, pinned, and nowhere else. ChatFlow draws it, because its words are Chat's. */}
       <div id="chat-dock-host" />
-      {home && <HomeTalk key={session?.user.id} mic={() => openCapture("voice")}
-        send={text => jump(() => { chatQuestionIntent.fire(text); setActive("chat"); })} />}
-      {showCapture && !home && (
-        <VoiceBar screen={active} onTap={() => jump(() => setActive("chat"))} onMic={() => openCapture("voice")} />
-      )}
+      {side && <Sidebar doors={sideDoors} waiting={waiting} {...(active === "chat" ? { thread } : { here: active })} onClose={closeSide} />}
       {/* Each overlay wears its own boundary (audit 2026-09-29): they mount
           outside the tab boundary above, so a failed chunk or a render crash
           used to reach the root card. Now the sheet closes, a toast says so,
           and the next tap starts a clean import (see lazyWithRecovery). */}
-      {captureOpen && <ErrorBoundary fallback={null} onFail={() => { setCaptureOpen(false); showToast({ message: "Couldn't Open Quick Capture · Try Again" }); }}><Suspense fallback={null}><QuickCapture ai={ai} screen={active} listen={captureListen} onClose={() => { setCaptureOpen(false); setCaptureListen(false); }} onOpen={(kind, id) => void navigateToEntity(kind, id)} onAsk={(q) => { setCaptureOpen(false); jump(() => { chatQuestionIntent.fire(q); setActive("chat"); }); }} /></Suspense></ErrorBoundary>}
+      {captureOpen && <ErrorBoundary fallback={null} onFail={() => { setCaptureOpen(false); showToast({ message: "Couldn't Open Quick Capture · Try Again" }); }}><Suspense fallback={null}><QuickCapture ai={ai} screen={active} listen={captureListen} onClose={() => { setCaptureOpen(false); setCaptureListen(false); }} onOpen={(kind, id) => void navigateToEntity(kind, id)} onAsk={(q) => { setCaptureOpen(false); askTalkBar(q); }} /></Suspense></ErrorBoundary>}
     </div>
     </GoogleSessionProvider>
     </NavOriginProvider>

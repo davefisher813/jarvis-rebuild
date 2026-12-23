@@ -23,7 +23,6 @@ import type { Category } from "../categories/types";
 import { createElement, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import VoiceBar from "../shell/VoiceBar";
 import Connections from "../notes/screens/Connections";
 import LinkPicker from "../notes/screens/LinkPicker";
 import { mapGoogleEvent, mapGmailMessage } from "../connections/google/map";
@@ -80,16 +79,6 @@ export const CHECKS: Check[] = [
       eq(feed[0]!.kind, "overdue", "overdue first"); eq(feed[1]!.kind, "due_today", "due today second"); } },
   { group: "JARVIS Suggestions", name: "parse array/cap2/junk", run: () => { eq(JSON.stringify(parseSuggestions('["a","b"]')), '["a","b"]', "array"); eq(parseSuggestions('```json\n["a","b","c"]\n```').length, 2, "cap2"); eq(parseSuggestions("no").length, 0, "junk"); } },
   { group: "Backup", name: "export then import round-trips", run: async () => { const a = store(); await a.create("u", "task", { text: "x" } as never); const b = await new BackupService(a, "u").exportBundle(); eq(b.items.length, 1, "export"); const s2 = store(); const r = await new BackupService(s2, "u2").importBundle(b); eq(r.imported, 1, "import count"); eq(r.unsupportedTypes.length, 0, "no unsupported types"); eq((await s2.listForUser("u2")).length, 1, "restored"); } },
-  { group: "UI", name: "Voice bar opens capture, no fake voice", run: () => {
-      let tapped = 0;
-      const m = mount(createElement(VoiceBar, { onTap: () => { tapped++; } }));
-      const btn = m.div.querySelector("button")!;
-      ok(!!btn, "button rendered");
-      eq(btn.getAttribute("aria-label"), "Quick capture", "honest aria");
-      ok(!/talk|voice|speak|microphone/i.test(btn.textContent || ""), "no voice wording");
-      btn.click();
-      eq(tapped, 1, "tap opens capture");
-      m.unmount(); } },
   // (The old "Messages shows coming-soon" check died with the placeholder:
   // Messages is a real email surface now. Audit 2026-08-10.)
   { group: "UI", name: "Note Connections renders real link + add/remove", run: () => {

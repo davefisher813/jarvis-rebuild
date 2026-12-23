@@ -24,6 +24,7 @@ import DaySheet from "./DaySheet";
 import { tomorrowISO, nowHHMM, daySummary, dayRing, todaysTasks } from "./todayData";
 import { eventsOnceOnToday, onceById } from "./onceOnToday";
 import PendingReviews from "../chat/PendingReviews";
+import YourDay from "./YourDay";
 import TodayPage from "./TodayPage";
 import MailNotices, { type MailActResult } from "./MailNotices";
 import ReportFlow, { reportSeen, markReportSeen } from "../review/ReportPage";
@@ -280,6 +281,9 @@ export default function TodayFlow({
   onGoBigger,
   reminderOpenId,
   reminderNonce,
+  remindersOpen,
+  remindersNonce,
+  onRemindersOpened,
   onReminderOpened,
   onOpenEntity,
   focusOpen,
@@ -298,6 +302,10 @@ export default function TodayFlow({
   /** The reminders rebuild (push C): a banner's Open, and the door to any linked record. */
   reminderOpenId?: string;
   reminderNonce?: number;
+  /** The sidebar's Reminders: open the whole list. */
+  remindersOpen?: boolean;
+  remindersNonce?: number;
+  onRemindersOpened?: () => void;
   onReminderOpened?: () => void;
   onOpenEntity?: (kind: string, id: string) => void;
   onGoSchedule: () => void;
@@ -1039,6 +1047,7 @@ export default function TodayFlow({
   // Focus and the Reminders page are screens of their own on top of Today: a receipt from the screen underneath goes when
   // either opens or closes (2026-10-05, see shared/screenChange.ts).
   useEffect(() => { noteScreenChange(); }, [upNextOpen, remHome]);
+  useEffect(() => { if (remindersOpen) { setRemHome(true); onRemindersOpened?.(); } }, [remindersOpen, remindersNonce, onRemindersOpened]);
   const [remOpenId, setRemOpenId] = useState<string | null>(null);
   // BUG (Dave 2026-09-16, "I can't click on them on the Today page to edit
   // them"): RemindersFlow (pageless) was mounted on `remOpenId && (...)`, the
@@ -4374,7 +4383,7 @@ export default function TodayFlow({
   if (remHome) {
     return (
       <RemindersFlow
-        chrome={{ back: "Today", onBack: () => { setRemHome(false); setRemOpenId(null); } }}
+        chrome={{ back: "Full Day", onBack: () => { setRemHome(false); setRemOpenId(null); } }}
         onOpenEntity={onOpenEntity}
         openId={remOpenId ?? undefined}
         onOpened={() => setRemOpenId(null)}
@@ -4447,12 +4456,16 @@ export default function TodayFlow({
     });
   };
 
+  const gymDoorOf = (e: EventItem) => {
+        const d = gymDoor.doorFor(e);
+        return d && liveNow && liveGym?.doorEventId === e.id ? { ...d, onResume: () => onRestoreSpot?.("gym", gymCatId ?? "") } : d;
+  };
   const moneyTiming = timing(ledgerBills,taskItems,today);
   const lifeBrief = briefLife(goalList, projList, taskItems, samples, Date.now());
   return (
     <>
     <RowChipWordsContext.Provider value={rowChipWords}>
-    {home ? <QuietHome openNote={onOpenNote} key={userId} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
+    {home ? <QuietHome key={userId} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
       needs={limit=><Needs owner={userId} limit={limit} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={onOpenTask} hub={()=>home.visit("aihub")} more={home.full}/>}
       briefing={<>
         {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}><KindGlyph kind="money" /><span className="hg-line-words">{moneyTiming.title} · {moneyTiming.sub}</span></button>}
@@ -4465,7 +4478,23 @@ export default function TodayFlow({
         <Group title="Checked work" kind="assistant" rows={verifiedWork} open={()=>home.visit("aihub")}/>
         <Away owner={userId} done={doneToday(taskItems,samples,dayStart,dayEnd)} open={onOpenTask}/>
       </>}
-      events={todayEvents} search={onSearch} profile={onProfile} event={onOpenEvent}
+      guide={<YourDay
+        events={evening ? todayEvents.filter((e) => e.data.start >= nhm) : todayEvents}
+        proposed={proposedDay} footer={draftFooter} primary={draftPrimary} nowHead={!evening ? nowSection : undefined}
+        locked={blocked} now={nhm} nowLabel={fmtTime(nhm).time}
+        onSeeAll={onGoSchedule} onNewEvent={() => setNewEventOpen(true)}
+        onPlanDay={() => void openPlan("today")} onPlanTomorrow={evening ? () => void openPlan("tomorrow") : undefined}
+        onRunningLate={onRunningLate} onClearPlan={draftStanding ? dismissDraft : undefined}
+        onFocus={evening ? undefined : () => setUpNextOpen(true)}
+        onOpenEvent={onOpenEvent} onEditRoutine={onEditRoutine} onOpenBlock={onOpenBlock}
+        skippedBlocks={skippedBlocks} onBackToNormal={(id: string) => void backToNormalFor(id)}
+        blendMap={blendMap} title={evening ? "Tonight" : "Your Day"} emptyText={evening ? "Nothing Else Tonight" : "Nothing Scheduled Today"}
+        conflicts={conflicts} attachMap={attachMap} firstMoveMap={firstMoveMap}
+        onShift={onShift} onMoveTo={onMoveTo} onSetEnd={onSetEnd} onSkipToday={onSkipToday} onPushTomorrow={onPushTomorrow}
+        onDeleteEvent={(id: string) => void onDeleteEventRow(id)} onDeleteBlock={(id: string) => void onDeleteBlockRow(id)}
+        onShiftBlock={onShiftBlock} onRetimeBlock={onRetimeBlock} onResizeBlock={onResizeBlock} gymDoorFor={gymDoorOf}
+      />}
+      events={todayEvents} event={onOpenEvent}
       problem={problems.length > 0 ? <ProblemRow problems={problems} /> : null} /> : <TodayPage
       pendingReviews={flagOn("chat_tools_v1") && onReviewChat ? <PendingReviews open={onReviewChat} /> : null}
       greeting={name ? `${greetingFor(now)}, ${name}` : greetingFor(now)}
@@ -4522,10 +4551,7 @@ export default function TodayFlow({
       blendMap={blendMap}
       // THE DOOR HE WALKED IN THROUGH READS RESUME (2026-09-19): the block
       // that started this session offers the way back, not a second Start.
-      gymDoorFor={(e) => {
-        const d = gymDoor.doorFor(e);
-        return d && liveNow && liveGym?.doorEventId === e.id ? { ...d, onResume: () => onRestoreSpot?.("gym", gymCatId ?? "") } : d;
-      }}
+      gymDoorFor={gymDoorOf}
       onStartTask={onStartNow}
       onSeeAllMail={!mailEmpty && !mailResidual && onGoEmail ? () => onGoEmail() : undefined}
       mailEmpty={mailEmpty}

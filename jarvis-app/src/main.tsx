@@ -44,6 +44,7 @@ import "./styles/quietHome.css";
 import "./styles/corePage.css";
 import "./styles/palettes.css"; // after every sheet that sets a neutral token: the palette is the last word on neutrals (quiet-5, 2026-12-18)
 import "./styles/selection.css";
+import "./styles/shell.css"; // the form: the one top bar, the sidebar, the day as a message, the answer card
 import "./styles/haigen-kit.css"; // last: retires the old glass skin and draws the tinted header on every page (quiet-5, 2026-12-18)
 
 initMonitoring();
@@ -158,7 +159,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 if (typeof document !== "undefined") {
   const syncSheetOpen = () => {
     document.body.classList.toggle("sheet-open", !!document.querySelector(".sheet-scrim"));
-    document.body.classList.toggle("overlay-open", !!document.querySelector(".sheet-scrim, .hmenu-scrim"));
+    document.body.classList.toggle("overlay-open", !!document.querySelector(".sheet-scrim, .hmenu-scrim, .side-scrim"));
     // 2026-09-09: the root wears it too, read straight off the body so there
     // is one decision and not two. Body overflow is supposed to propagate to
     // the viewport while the root is `visible`, and on iOS that has not always

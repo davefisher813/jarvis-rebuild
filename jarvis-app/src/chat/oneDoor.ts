@@ -1,6 +1,7 @@
 import type { TaskItem } from "../tasks/TasksService";
 import { pickNext, reasonFor, rankOpen } from "../upnext/upnext";
 import { totalHits, type SearchResults } from "../search/search";
+import type { AnswerCard } from "./types";
 import { lineCase } from "../shared/casing";
 
 // THE ONE DOOR (the remodel, stage 1; Alfred's audit on Dave's order, 2026-12-19). The Focus sheet ("What should I do now") and
@@ -149,4 +150,27 @@ export function readOpenSchedule(raw: string): boolean {
   const q = raw.trim().toLowerCase().replace(/[?.!]+$/, "");
   return /^(?:show|open|pull up|see)\s+(?:me\s+)?(?:my\s+|the\s+)?(?:week|calendar|schedule|month)$/.test(q);
 }
-export const openScheduleAnswer = (): { text: string; refs: Ref[] } => ({ text: "Your Schedule", refs: [{ kind: "schedule", id: "week", label: "Your Week, Month and Day" }] });
+type EventLike = { id: string; data: { title: string; start: string; end?: string; category?: string; location?: string } };
+
+/** "Show my week" (F5 A, Dave 2026-12-20: HAiGEN answers with a card, "and gives access to open the full thing"): today's events on one
+ *  card, and the way to the whole Schedule beside its name. */
+export function openScheduleAnswer(events: readonly EventLike[] = [], clock: (t: string) => string = (t) => t): { text: string; refs: Ref[]; card: AnswerCard } {
+  const rows = [...events].sort((a, b) => a.data.start.localeCompare(b.data.start));
+  return {
+    text: rows.length === 0 ? "Nothing on today, then your week." : `${rows.length} ${rows.length === 1 ? "thing" : "things"} today, then your week.`,
+    refs: [{ kind: "schedule", id: "week", label: "Your Week, Month and Day" }],
+    card: {
+      title: "Today",
+      door: { kind: "schedule", id: "week", label: "Open Schedule" },
+      rows: rows.slice(0, 6).map((e) => ({ kind: "event", id: e.id, label: e.data.title, time: clock(e.data.start), ...(e.data.category ? { area: e.data.category } : {}), ...(e.data.location ? { sub: e.data.location } : {}) })),
+    },
+  };
+}
+
+/** The page a records answer came from, when it named more than one of its things: the answer carries the way there (F5 A). */
+export function placeOf(refs: readonly Ref[]): Ref | null {
+  if (refs.length < 2 || refs.some((r) => r.kind !== refs[0]!.kind)) return null;
+  const PLACE: Record<string, string> = { task: "All Tasks", event: "Schedule", note: "Notes", waiting: "Email", thread: "Email", bill: "Money", account: "Money", person: "Contacts", decision: "Decisions" };
+  const label = PLACE[refs[0]!.kind];
+  return label ? { kind: "place", id: refs[0]!.kind, label } : null;
+}
