@@ -106,6 +106,12 @@ import { planCard, plainInboxTask, planLines, savesRightAway, typedEvents } from
 import { POWER_NEVER, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast, takeLastUndo } from "../shared/toast";
+import { readSpokenSet, reportedLift, setWords, unlikelySet } from "../capture/spokenSet";
+import { readSetCorrection } from "../capture/setCorrection";
+import { forgetSet, recallSet, rememberSet } from "../capture/lastSet";
+import { amendLogged, logSpokenSet, removeLogged } from "../capture/logSpokenSet";
+import { composeLibrary } from "../gym/library";
+import { STARTER_EXERCISES, normalizeExerciseName } from "../gym/starterLibrary";
 import type { ChatMessage } from "./ChatService";
 import { hashPayload } from "../substrate/canonical";
 import type { Json } from "../substrate/contracts";
@@ -999,6 +1005,67 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return true;
   };
 
+  // A SET HE SAYS IS LOGGED, IN THE CONVERSATION (10/10 item 23; found by typing Astra's sentence into the real app, which answered
+  // "Saved for later"). The same engine as the capture box (capture/spokenSet, setCorrection, logSpokenSet): a lift he names with its
+  // numbers is a line the app is sure of, so it never goes to the model. Right after one, "Actually six" changes that set where it
+  // sits and "Scratch that" takes it back. An unlikely number asks first. Any other line he sends ends the correction window, so
+  // "undo" two messages later is never about the set.
+  const sayASet = async (text: string): Promise<boolean> => {
+    if (!gymSvc) return false;
+    const last = recallSet();
+    const fix = last ? readSetCorrection(text, last.set) : null;
+    const receipt = (words: string, undo?: () => Promise<void>, undone?: string) => {
+      void say("jarvis", words, { kind: "action" });
+      if (undo) showToast({ message: words, actionLabel: "Undo", onAction: () => { void attemptWrite(undo).then((ok) => { if (ok && undone) void say("jarvis", undone, { kind: "action" }); }); } });
+    };
+    if (last && fix) {
+      if (fix.kind === "undo") {
+        const gone: { ok: boolean } = { ok: false };
+        if (!(await attemptWrite(async () => { gone.ok = await removeLogged(last.logged, gymSvc); }))) return true;
+        forgetSet();
+        receipt(gone.ok ? `Took Back ${setWords(last.set, last.logged.name)}` : "That Set Is Gone · Nothing Changed");
+        return true;
+      }
+      let patch: { w?: number; r?: number };
+      if (fix.kind === "ask") {
+        const pick = await askWhich(`${fix.n} Reps or ${fix.n} ${last.set.unit}?`, setWords(last.set, last.logged.name), `${fix.n} Reps`, `${fix.n} ${last.set.unit}`);
+        if (!pick) { receipt("Nothing Changed"); return true; }
+        patch = pick === "yes" ? { r: fix.n } : { w: fix.n };
+      } else patch = { ...(fix.w !== undefined ? { w: fix.w } : {}), ...(fix.r !== undefined ? { r: fix.r } : {}) };
+      const next = { ...last.set, ...patch };
+      if (unlikelySet(next) && !(await askFirst(`Log ${setWords(next, last.logged.name)}?`, "That Is an Unusual Number", "Log It"))) { receipt("Nothing Changed"); return true; }
+      const got: { back: (() => Promise<void>) | null } = { back: null };
+      if (!(await attemptWrite(async () => { got.back = await amendLogged(last.logged, patch, () => gymSvc); }))) return true;
+      const back = got.back;
+      if (!back) { forgetSet(); receipt("That Set Is Gone · Nothing Changed"); return true; }
+      rememberSet({ ...last, set: next, at: Date.now() });
+      receipt(`Changed to ${setWords(next, last.logged.name)}`, async () => { await back(); rememberSet({ ...last, at: Date.now() }); }, `Back to ${setWords(last.set, last.logged.name)}`);
+      return true;
+    }
+    forgetSet();
+    if (!/\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b/i.test(text)) return false;
+    const [progs, works] = await Promise.all([gymSvc.listPrograms().catch(() => []), gymSvc.listWorkouts().catch(() => [])]);
+    const library = composeLibrary(progs, works);
+    const set = readSpokenSet(text, [...library.map((e) => e.name), ...STARTER_EXERCISES.map((e) => e.name)]);
+    if (!set || !(reportedLift(text, set) || /^log (?:a |one )?set[.,: ]/i.test(text))) return false;
+    let heaviest = 0;
+    for (const w of works) for (const ex of w.data.exercises) if (normalizeExerciseName(ex.name) === normalizeExerciseName(set.name)) for (const e of ex.sets) {
+      if (e.w !== undefined && !e.warmup) heaviest = Math.max(heaviest, ex.unit === "kg" ? e.w * 2.2046 : e.w);
+    }
+    if (unlikelySet(set, heaviest ? { w: heaviest } : null) && !(await askFirst(`Log ${setWords(set, set.name)}?`, heaviest ? `Your Heaviest Is ${Math.round(heaviest)} lb` : "That Is an Unusual Number", "Log It"))) {
+      receipt("Not Logged · Nothing Changed");
+      return true;
+    }
+    const got: { done: Awaited<ReturnType<typeof logSpokenSet>> } = { done: null };
+    if (!(await attemptWrite(async () => { got.done = await logSpokenSet(set, { gym: gymSvc, library, today: todayISO() }); }))) return true;
+    const done = got.done;
+    if (!done) { receipt("Couldn't Log That Set · Open Training to Log It"); return true; }
+    rememberSet({ text, set, logged: done, at: Date.now() });
+    const words = setWords(set, done.name);
+    receipt(`Logged ${words}${done.where === "quick" ? " to Quick Log" : ""}`, async () => { forgetSet(); await done.undo(); }, `Took Back ${words}`);
+    return true;
+  };
+
   const readFirst = async (text: string): Promise<boolean> => {
     const up = tools.store.list().filter((p) => p.state === "open");
     if ((up.length || review) && readNeverMind(text)) {
@@ -1411,6 +1478,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (say_?.files.length) { await withFiles(say_, history); return; }
         if (!pasted && await toTheTeam(text, history, about)) return;
         if (turn.current !== mine) return;
+        if (!pasted && !about && await sayASet(text)) return;
         if (await readFirst(text)) return;
         void sideBySide(text);
 

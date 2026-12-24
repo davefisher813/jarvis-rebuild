@@ -28,7 +28,7 @@ import { DICTATION_HINT } from "../shared/Dictate";
 import RecordingCard from "./RecordingCard";
 import SaySheet from "./SaySheet";
 import { chipsFor, countCapture } from "./examples";
-import { readSpokenSet, reportedLift, unlikelySet, type SpokenSet } from "./spokenSet";
+import { readSpokenSet, reportedLift, setWords, unlikelySet, type SpokenSet } from "./spokenSet";
 import { amendLogged, logWorkoutRows, logSpokenSet, removeLogged, type SetLogged } from "./logSpokenSet";
 import type { SetEntry } from "../gym/types";
 import { pasteSeenAge, readRecentCaptures, dropCapture, type RecentCapture } from "../paste/captureLog";
@@ -198,15 +198,6 @@ type Saved = SavedEntity & { removed?: boolean };
 const STARTER_NAMES = STARTER_EXERCISES.map((e) => e.name);
 const KIND_WORD: Record<"task" | "event" | "note", string> = { task: "Task", event: "Event", note: "Note" };
 const aOrAn = (w: string): string => (/^[AEIOU]/.test(w) ? "an " : "a ") + w;
-
-// "Deadlift 405 lb × 5", "Kettlebell Swing 3 × 10 at 53 lb": the set as it will be written, in the gym's own words.
-function setWords(s: SpokenSet, name: string): string {
-  const w = s.w !== undefined ? `${s.w} ${s.unit}` : "";
-  const r = s.r !== undefined ? String(s.r) : "";
-  const kind = s.kind === "warmup" ? " Warm-Up" : s.kind === "drop" ? " Drop Set" : "";
-  if (s.sets > 1) return `${name}${kind} ${s.sets} × ${r || "?"}${w ? " at " + w : ""}`;
-  return `${name}${kind} ${w && r ? `${w} × ${r}` : w || `${r} Reps`}`.trim();
-}
 
 function fmtRecent(ts: number): string {
   const d = new Date(ts);

@@ -130,3 +130,12 @@ export function unlikelySet(set: Pick<SpokenSet, "w" | "r" | "unit">, best?: { w
   if (lb !== undefined && best && best.w >= 20 && lb > best.w * 2) return "best";
   return null;
 }
+
+// "Deadlift 405 lb × 5", "Kettlebell Swing 3 × 10 at 53 lb": the set as it will be written, in the gym's own words.
+export function setWords(s: SpokenSet, name: string): string {
+  const w = s.w !== undefined ? `${s.w} ${s.unit}` : "";
+  const r = s.r !== undefined ? String(s.r) : "";
+  const kind = s.kind === "warmup" ? " Warm-Up" : s.kind === "drop" ? " Drop Set" : "";
+  if (s.sets > 1) return `${name}${kind} ${s.sets} × ${r || "?"}${w ? " at " + w : ""}`;
+  return `${name}${kind} ${w && r ? `${w} × ${r}` : w || `${r} Reps`}`.trim();
+}
