@@ -994,18 +994,20 @@ describe("QuickCapture: Return captures and the box stays", () => {
     expect(box.value).toBe("Renew the domain");
   });
 
+  // 24 December 2026 (10/10 item 29): a draft is kept under the account that typed it. This remounted as a different account each time
+  // and expected the words back, which is the leak. The same account remounts now.
   it("a half-typed line comes back after a remount, and the save spends it", async () => {
     const first = mount("u-draft-1");
     fireEvent.change(screen.getByLabelText("Paste or Type"), { target: { value: "Dentist Thurs" } });
     first.unmount();
-    const second = mount("u-draft-2");
+    const second = mount("u-draft-1");
     const box = screen.getByLabelText("Paste or Type") as HTMLTextAreaElement;
     expect(box.value).toBe("Dentist Thurs");
     fireEvent.change(box, { target: { value: "Renew the domain" } });
     fireEvent.click(screen.getByText("Capture"));
     await waitFor(() => expect(screen.getByText("Renew the Domain")).toBeInTheDocument());
     second.unmount();
-    mount("u-draft-3");
+    mount("u-draft-1");
     expect((screen.getByLabelText("Paste or Type") as HTMLTextAreaElement).value).toBe("");
   });
 

@@ -1,4 +1,6 @@
 import { clearPreload } from "../data/preloadCache";
+import { clearUnownedDrafts } from "../shared/draftStore";
+import { forgetSet } from "../capture/lastSet";
 import { clearAllMailCache } from "../messages/mailCache";
 import { forgetAllCodes } from "../messages/notificationActions";
 import { clearRecentErrors } from "../monitoring/monitor";
@@ -192,6 +194,9 @@ const IDENTITY_KEYS: readonly string[] = [
 // was signed in. Used by signOut and by deleteAccount.
 export function clearSignedOutData(storage: Pick<Storage, "removeItem"> = localStorage): void {
   clearLocalData(storage);
+  // What was typed and never saved, under no account's name, and the set a correction would reach (10/10 item 29).
+  clearUnownedDrafts();
+  forgetSet();
   for (const key of IDENTITY_KEYS) {
     try { storage.removeItem(key); } catch { /* ignore */ }
   }

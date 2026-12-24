@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { setDraftOwner } from "../shared/draftStore";
 import { NotesService } from "../notes/NotesService";
 import { TasksService } from "../tasks/TasksService";
 import { ScheduleService } from "../schedule/ScheduleService";
@@ -122,6 +123,10 @@ export function NotesProvider({
   store?: Store;
   children: ReactNode;
 }) {
+  // What is typed and not yet saved is kept under this account's name (shared/draftStore.ts). Named in the render itself, because a
+  // sheet reads its draft in its own first render; the effect names it again after a change of account and clears it on the way out.
+  setDraftOwner(userId);
+  useEffect(() => { setDraftOwner(userId); return () => setDraftOwner(null); }, [userId]);
   const { store, trash, notes, tasks, schedule, categories, profile, people, brainDocs, areas, goals, projects, money, tracker, ledger, backup, routine, gym, metrics, health, rules, chat, decisions, brainMemory, strands, seal, files, fileStore } = useMemo(() => {
     const store = givenStore ?? makeStore(accessToken, userId, accessToken ? () => freshToken(userId, accessToken) : undefined);
     // The bytes: Supabase Storage when signed in, the demo's shelf otherwise.
