@@ -117,6 +117,8 @@ export default async function handler(req: Request): Promise<Response> {
     intake: intakeFromRows,
     // The same build string the app reads; record.push is on only when vyzn_sync_v1 is in it.
     flags: parseFlags(process.env.VITE_JARVIS_FLAGS),
+    // The stop switch for writes (10/10 item 30): set HAIGEN_WRITES_STOPPED=1 on the deploy and no assistant starts a change.
+    writesStopped: process.env.HAIGEN_WRITES_STOPPED === "1",
   };
 
   const url = new URL(req.url);

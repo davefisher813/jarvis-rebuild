@@ -24,7 +24,7 @@ import { authorize, type Operation } from "../authz/engine";
 import type { Flag } from "../flagList";
 import type { AgentCapability, AgentMode } from "../contracts";
 import {
-  ACTION_OF, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError,
+  ACTION_OF, GOES_ON_WHEN_STOPPED, LIMITS, PARAM_SCHEMAS, PROTOCOL_ERRORS, PROTOCOL_VERSION, REQUEST_SCHEMA, isErrorCode, protocolError,
   type AgentMethod, type ErrorCode, type ProtocolError,
 } from "./protocol";
 
@@ -47,6 +47,8 @@ export interface GatewayDeps {
   intake?: (rows: unknown, nowMs: number, after?: unknown) => unknown;
   /** The build flags this deploy has on. Absent means none: record.push answers UNAVAILABLE. */
   flags?: ReadonlySet<Flag>;
+  /** The stop switch for writes (protocol.ts, STARTS_A_CHANGE). True: no assistant starts a change on this deploy. */
+  writesStopped?: boolean;
 }
 
 /** The intake for one connection. Never throws and never fails its caller: what cannot be read is said as unavailable, never as empty. */
@@ -125,6 +127,13 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   const rate = await deps.rpc("agent_rate_take", { p_connection: agent.connection_id, p_cost: 1 });
   if (rate.error) return fail("UNAVAILABLE", cid);
   if (rate.data !== true) return fail("RATE_LIMITED", cid, { "retry-after": "5" });
+
+  // 3b. The stop switch for writes. Refused before the payload is even read and before any function runs: nothing is started,
+  // nothing is half done, and an assistant hears the stop rather than a complaint about its payload.
+  if (deps.writesStopped && !GOES_ON_WHEN_STOPPED.includes(method)) {
+    await deps.rpc("access_denied_record", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_method: method, p_code: "WRITES_STOPPED" }).then(() => undefined, () => undefined);
+    return fail("WRITES_STOPPED", cid);
+  }
 
   // 4. The params, strictly, and no authority anywhere in a payload.
   const pv = validate(params, PARAM_SCHEMAS[method]);

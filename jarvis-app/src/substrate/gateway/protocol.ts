@@ -103,6 +103,8 @@ export const ERROR_CODES = [
   "CLAIM_SUPERSEDED", "STALLED", "UNCERTAIN", "NOT_HOLDING", "BUSY",
   // 0085: a job Dave stopped, and assistants answering each other past the turn budget.
   "WORK_CANCELLED", "TURN_BUDGET",
+  // The stop switch (10/10 item 30): this deploy takes no new change from an assistant. Reading, the Room and questions go on.
+  "WRITES_STOPPED",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -141,6 +143,7 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   BUSY: { status: 409, safe_message: "You are at capacity. Finish or release a claim before taking urgent work.", retryable: true },
   WORK_CANCELLED: { status: 409, safe_message: "This job was cancelled. Stop here; what is already done stays recorded.", retryable: false },
   TURN_BUDGET: { status: 409, safe_message: "Assistants have gone back and forth too long without the owner. Stop, or write to Dave.", retryable: false },
+  WRITES_STOPPED: { status: 503, safe_message: "Changes are stopped for now. Reading, the Room and questions still work. Start nothing; try again later.", retryable: true },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -483,6 +486,24 @@ export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   checkpoint: "coordinate", "ruling.record": "coordinate", "hold.record": "coordinate", stage: "coordinate",
   request: "request", "request.withdraw": "request",
 };
+
+// THE STOP SWITCH FOR WRITES (10/10 item 30, Astra: "Roll out gradually with a stop switch for writes. Preserve reading and capture
+// during rollback."). With the switch on (HAIGEN_WRITES_STOPPED=1 on the deploy, read by api/agent.ts), the door refuses every method
+// that STARTS a change to his things or an action in the world, before any function runs. Everything else goes on: an assistant
+// still reads, talks in the Room, asks, keeps its own continuity, and settles an action it had already begun, so that the ledger
+// reconciles. His own capture never passes this door at all. Every method is in exactly one of the two lists, and a law holds
+// that (stopSwitch.test.ts): a new method that nobody classified fails the build instead of slipping past the switch.
+export const STARTS_A_CHANGE: readonly AgentMethod[] = [
+  "request", "proposal.submit", "draft.submit", "record.push", "effect.begin", "offer.urgent", "context.issue", "review.link",
+];
+export const GOES_ON_WHEN_STOPPED: readonly AgentMethod[] = [
+  "capabilities", "context.preview", "action.status", "connection.revoke",
+  "inbox", "resume", "rules.resolve", "board", "checkpoint", "ruling.record", "hold.record",
+  "claim", "release", "handoff.offer", "handoff.accept", "handoff.decline", "ask", "answer", "question.applied",
+  "preflight", "request.status", "request.withdraw", "stage",
+  "checkin", "room.post", "room.read", "room.wait", "room.ack",
+  "claim.start", "effect.settle", "wake.open", "intake", "intake.answer", "intake.section",
+];
 
 export const REQUEST_SCHEMA: Schema = {
   type: "object",
