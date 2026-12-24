@@ -30,8 +30,8 @@ const W1 = "30000000-0000-4000-8000-000000000001", W2 = "30000000-0000-4000-8000
 const item = (id: string, over: Partial<WaitingItem["data"]> = {}): WaitingItem => ({ id, rev: "1", data: { title: "Reply on the Pledge", waitingFor: "a reply", counterpartyDisplay: "Dana Park", status: "open",
   startedAt: new Date(Date.now() - 7 * 86_400_000).toISOString(), followUpOn: TODAY, threadId: "t-" + id, account: "me@mine.org", ...over } } as unknown as WaitingItem);
 const fresh = () => [{ id: "a1", address: "me@mine.org", state: "connected", last_sync_at: new Date().toISOString(), sync_state: "current" }];
-const draw = (list: WaitingItem[], openWaiting = vi.fn()) => {
-  render(<Needs limit={5} tasks={[]} open={() => {}} owner="user-1" hub={() => {}} more={() => {}} waiting={{ list: async () => list } as unknown as WaitingService} today={TODAY} openWaiting={openWaiting} />);
+const draw = (list: WaitingItem[], openWaiting = vi.fn(), limit = 5) => {
+  render(<Needs limit={limit} tasks={[]} open={() => {}} owner="user-1" hub={() => {}} more={() => {}} waiting={{ list: async () => list } as unknown as WaitingService} today={TODAY} openWaiting={openWaiting} />);
   return openWaiting;
 };
 const lines = () => [...document.querySelectorAll(".hg-line[data-follow]")].map((l) => l.textContent);
@@ -98,8 +98,10 @@ describe("the line says what was found", () => {
     await waitFor(() => expect(lines()).toEqual(["Reply on the PledgeCan’t Verify a Reply"]));
   });
 
-  it("late ones lead, and past three the rest go behind one door", async () => {
-    draw([item(W1), item(W2, { title: "Signed Lease", followUpOn: addDays(TODAY, -3) }), item(W3, { title: "Invoice" }), item("30000000-0000-4000-8000-000000000004", { title: "Quote" })]);
+  // Changed with 10/10 item 18 (24 December 2026): follow-ups had their own cap of three. Needs You is one ranked queue now, with the
+  // page's one limit, so what does not fit goes behind the door at that limit, whatever kind it is.
+  it("late ones lead, and past the page's limit the rest go behind one door", async () => {
+    draw([item(W1), item(W2, { title: "Signed Lease", followUpOn: addDays(TODAY, -3) }), item(W3, { title: "Invoice" }), item("30000000-0000-4000-8000-000000000004", { title: "Quote" })], vi.fn(), 3);
     await waitFor(() => expect(lines()).toHaveLength(3));
     expect(lines()[0]).toBe("Signed LeaseFollow Up Is Late");
     expect(document.querySelector(".hg-line[data-follow] .fact")!.className).toBe("fact red");

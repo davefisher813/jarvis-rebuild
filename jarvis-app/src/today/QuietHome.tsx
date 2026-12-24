@@ -45,7 +45,8 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   first?: { title: string; open: () => void } | null;
   /** Opens a pinned note. */
   note?: (id: string) => void;
-  needs?: (limit:number)=>ReactNode; briefing?:ReactNode; away?:ReactNode;
+  /** `more.above`: what this page already drew a line for, so the list does not say it again. `more.onLead`: the list's most pressing line. */
+  needs?: (limit:number, more?:{above:readonly string[];onLead:(lead:{title:string;open:()=>void}|null)=>void})=>ReactNode; briefing?:ReactNode; away?:ReactNode;
   doors: HomeDoors; name?: string | null; date: string; now: Date; time: string; events: EventItem[];
   event: (id: string) => void; problem?: ReactNode;
 }) {
@@ -103,6 +104,10 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const shown = all ? records : fresh.slice(0, 3);
   const { order, up, reset } = useDayOrder();
   const clash = imminentClash(events, time);
+  // ONE LEAD (10/10 item 18): a collision leads; then the list's own most pressing line; then his next task (his Today pick).
+  const [pressing, setPressing] = useState<{ title: string; open: () => void } | null>(null);
+  const above = clash ? [`clash:${[clash.first.id, clash.second.id].sort().join("+")}`] : [];
+  const lead = clash ? { title: `${clash.second.data.title} Overlaps ${clash.first.data.title}`, open: () => event(clash.second.id) } : pressing ?? first ?? null;
   const grantEnds = enabled ? store.limits.ends : 0;
   const grantSoon = grantEnds > 0 && grantEnds - Date.now() < 86400000;
   const notes = useOptionalNotes();
@@ -135,7 +140,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
       {waiting.map((item) => { const l = cardLines(item.content);
         return <button className="hg-line" key={item.id} onClick={openChat}><KindGlyph kind="decision" /><span className="hg-line-words">{l[1] ?? l[0]}<span className="detail"><span className="core-fact">{l[1] ? l[0] : "Decision"}</span><span className="core-fact">Tap to Review</span></span></span></button>; })}
       {parked}
-      {needs?.(Math.max(3, 8 - waiting.length))}
+      {needs?.(Math.max(3, 8 - waiting.length), { above, onLead: setPressing })}
       </section>,
     brief: <section className="sect"><h2>The Briefing</h2>
       {pins.map((p) => <button key={p.id} className="hg-line" onClick={() => note?.(p.id)}><KindGlyph kind="note" /><span className="hg-line-words">{p.title}<span className="detail">Pinned</span></span></button>)}
@@ -156,7 +161,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   };
   return <div className="screen core-page quietHome needs-page">
     <PageHero title="Needs You" kicker={<><span className="core-fact">{date}</span>{!navigator.onLine && <span className="core-fact">Offline</span>}</>}
-      lead={<>{greet}{name && <>, {name}</>}. {line}{first && <> Start with <button className="day-first" onClick={first.open}>{first.title}</button>.</>}</>} />
+      lead={<>{greet}{name && <>, {name}</>}. {line}{lead && <> Start with <button className="day-first" onClick={lead.open}>{lead.title}</button>.</>}</>} />
     <div className="needs-body">
       {problem}
       {order.map((k) => <Fragment key={k}>{parts[k]}</Fragment>)}

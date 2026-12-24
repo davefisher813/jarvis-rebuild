@@ -4,12 +4,12 @@ import { bus } from "../events";
 import { chatToolsOn, storeFor } from "../chat/tools/useChatTools";
 import { todaysTasks } from "../today/todayData";
 import { todayISO } from "../tasks/grouping";
-import { useAsked } from "./shelfCount";
+import { useAsked, useListed } from "./shelfCount";
 
 /** How many things need him, for the mark on the menu: open cards, questions and flags from his assistants, and what is due. It is the same
  *  list Needs You draws, counted where every page can see it. */
 export function useWaiting(): number {
-  const tasks = useTasks(), owner = useUserId(), asked = useAsked();
+  const tasks = useTasks(), owner = useUserId(), asked = useAsked(), listed = useListed();
   const [due, setDue] = useState(0);
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const store = owner && chatToolsOn() ? storeFor(owner) : null;
@@ -23,5 +23,8 @@ export function useWaiting(): number {
   }, [tasks]);
   useEffect(() => (store ? store.subscribe(tick) : undefined), [store]);
   const cards = store ? store.list().filter((p) => p.state === "open" && p.expiresAt > Date.now() && store.allowed(p)).length : 0;
-  return cards + asked + due;
+  // The free grant about to lapse is a line on the page too.
+  const ends = store ? store.limits.ends : 0;
+  const grant = ends > 0 && ends - Date.now() < 86_400_000 ? 1 : 0;
+  return cards + grant + asked + (listed ?? due);
 }

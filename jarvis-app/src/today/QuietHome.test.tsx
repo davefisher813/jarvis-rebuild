@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { it, expect, vi } from "vitest";
+import { useEffect } from "react";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NotesProvider, useChat, useTasks } from "../data/NotesProvider";
 import { storeFor } from "../chat/tools/useChatTools";
@@ -64,4 +65,35 @@ it("reverses the exact saved inbox change once and keeps its reversal", async ()
   await waitFor(()=>expect(screen.queryByText("Undo")).toBeNull());
   expect(await tasks.task(task)).toBeNull();
   expect((await chat.list()).filter(m=>m.data.provenance?.operation?.state==="undone")).toHaveLength(1);
+});
+
+// 10/10 ITEM 18 (Astra: "Show the conflict first ... one lead ... explain why now"). The page's opening sentence names one thing to start
+// with: a collision when there is one, then the list's own most pressing line, then his next task (his Today pick, "one next action").
+it("the opening sentence leads with a collision, then the list's most pressing line, then his next task", () => {
+  const first = { title: "File the Permit", open: vi.fn() };
+  const hero = () => document.querySelector(".core-hero")!.textContent ?? "";
+  const quiet = { ...props, events: [] as typeof props.events, first };
+  const a = render(<NotesProvider userId="quiet-lead"><QuietHome {...quiet} /></NotesProvider>);
+  expect(hero()).toContain("Start with File the Permit.");
+  a.unmount();
+
+  // The list hands up something more pressing than a task: it is named instead.
+  const open = vi.fn();
+  // The list tells the page once, as the real one does: from an effect keyed to the line, never on every draw.
+  function Lead({ tell }: { tell: (l: { title: string; open: () => void } | null) => void }) { useEffect(() => { tell({ title: "Send the Invoice Now or Friday?", open }); }, []); return null; }
+  const b = render(<NotesProvider userId="quiet-lead"><QuietHome {...quiet} parked={<button className="hg-line">Parked</button>}
+    needs={(_limit, more) => <Lead tell={more!.onLead} />} /></NotesProvider>);
+  return waitFor(() => expect(hero()).toContain("Start with Send the Invoice Now or Friday?.")).then(() => {
+    fireEvent.click(screen.getByRole("button", { name: "Send the Invoice Now or Friday?" }));
+    expect(open).toHaveBeenCalled();
+    b.unmount();
+
+    // Two events that overlap inside the next two hours lead everything, and the list is told so it does not say it again.
+    const clash = [{ id: "e1", data: { category: "", date: "2026-12-18", start: "09:30", end: "11:00", title: "Board Call" } }, { id: "e2", data: { category: "", date: "2026-12-18", start: "10:00", end: "10:30", title: "Dentist" } }];
+    let told: readonly string[] = [];
+    render(<NotesProvider userId="quiet-lead"><QuietHome {...quiet} events={clash as never} needs={(_l, more) => { told = more?.above ?? []; return null; }} /></NotesProvider>);
+    expect(hero()).toContain("Start with Dentist Overlaps Board Call.");
+    expect(told).toEqual(["clash:e1+e2"]);
+    expect(document.querySelector("#needs-you button.hg-line")!.textContent).toBe("Dentist Overlaps Board CallStarts at 10:00 AM");
+  });
 });

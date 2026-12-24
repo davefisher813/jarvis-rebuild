@@ -1,13 +1,13 @@
 import { KindGlyph, type RowKind } from "../shared/anatomy";
 import MailJobs from "../email/MailJobs";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase } from "../auth/supabaseClient";
 import { ackFlag, answerQuestion, questionSeen, roomState, settleFlag, type RoomState, type WorkQuestion, type RpcClient } from "../hub/hubClient";
 import QuestionSheet from "../hub/QuestionSheet";
 import { STATE_WORDS, flagLines, needsHim, type FlagLine } from "../hub/agentState";
 import OptionsSheet from "../shared/OptionsSheet";
 import { moveReceipts, reverseReceipt, SECTION_NAME } from "../email/sections";
-import { setAsked } from "../shell/shelfCount";
+import { setAsked, setListed } from "../shell/shelfCount";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { currentStatus, enableWebPush, type WebPushStatus } from "../shared/webPush";
 import { showToast } from "../shared/toast";
@@ -22,9 +22,10 @@ import type { WaitingService } from "../substrate/waiting/WaitingService";
 import { recheckStale, watchWaiting } from "../email/followUpRead";
 import { promptFact } from "../email/followUp";
 import { tokenOf } from "./EmailToday";
-
-/** How many follow-up lines Needs You draws before the rest go behind one door. */
-const FOLLOW_CAP=3;
+import { fit, pressing, rankNeeds, type Need } from "./needsQueue";
+import { urgencyFor } from "../tasks/grouping";
+import { todayISO } from "../tasks/grouping";
+import { shortDate } from "../shared/dateFormat";
 
 export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[], today:string) {
   const due=mergedBills(ledger,tasks,today).filter(b=>{
@@ -38,7 +39,18 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
   return {title:due.length+" Bill"+(due.length===1?"":"s")+" Due",sub:(due.length===1?"Due ":"Next ")+date};
 }
 
-export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting,addressesOf}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
+/** A line of the queue, with what a tap on it does. */
+type Line=Need&{open:()=>void;follow?:string};
+const DAY_MS=86_400_000;
+
+export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,countOnly,also}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
+  /** NEEDS YOU EARNS ITS SPACE (10/10 item 18). `above`: the things the page already drew a line for over this list (a clash), so what an
+   *  assistant raised about the same thing is not said twice. `onLead`: the line that leads when it is a decision on a clock or trouble
+   *  that must show, for the page's opening sentence. */
+  above?:readonly string[];onLead?:(lead:{title:string;open:()=>void}|null)=>void;
+  /** ONE COUNT FROM EVERY WAY IN (item 19). `countOnly`: the list runs and draws nothing, behind the conversation, so the mark beside
+   *  Needs You is the page's own number before he opens it. `also`: lines the page draws beside this list (trouble he set aside). */
+  countOnly?:boolean;also?:number;
   /** FOLLOW-UP THAT STOPS ITSELF (10/10 item 13). What he is waiting on, and the day; each open record gets at most one line here. */
   waiting?:WaitingService|null;today?:string;openWaiting?:(id:string)=>void;addressesOf?:(contactId:string)=>readonly string[]}) {
   const [follow,setFollow]=useState<{id:string;title:string;fact:{text:string;tone:"warn"|"red"}}[]>([]);
@@ -131,13 +143,34 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
     fail(""); look(null);
     setState(s=>s && {...s,flags:s.flags.filter(f=>f.id!==id)});
   }
-  // ONE PROMPT PER THING (item 13): what an assistant flagged about a record that already has its own line above is that same thing, said twice.
-  const prompted=new Set(follow.map(f=>f.id));
-  const raised=raisedAll.filter(f=>!(kindOfKey(f.key)==="waiting" && prompted.has(recordOfKey(f.key) ?? "")));
+  // ONE QUEUE (item 18). Every line that could stand here is one shape, says what it is about and why now, and is ranked once: a
+  // collision, then his decisions on a clock and trouble that must show, then what is late or due, then the rest.
   const looks=needsHim(flagLines(state));
   const due=tasks.filter(t=>!t.data.done && !t.data.bill);
-  const room=Math.max(0,limit-questions.length-looks.length);
-  const asked=questions.length+looks.length+(quietPhone?1:0)+(raised.length?1:0)+follow.length;
+  const day=today ?? todayISO(), now=Date.now();
+  const dayStart=new Date(day+"T00:00:00").getTime(), dayEnd=dayStart+DAY_MS-1;
+  const lines:Line[]=[];
+  if(quietPhone) lines.push({key:"phone",about:"phone",cls:"blocker",kind:"assistant",title:"This Phone Is Not Getting Pings",why:"Tap to Turn On Alerts",always:true,list:"phone",open:turnOn});
+  for(const f of follow) lines.push({key:"follow:"+f.id,about:"waiting:"+f.id,cls:"consequence",kind:"mail",title:f.title,why:f.fact.text,tone:f.fact.tone,due:f.fact.tone==="red" ? dayStart : dayEnd,list:"follow",follow:f.id,open:()=>openWaiting?.(f.id)});
+  // An action nobody can check holds its job until he says which way it went; the watchdog stopping is trouble that must show.
+  for(const l of looks) lines.push({key:"flag:"+l.id,about:"flag:"+l.id,cls:l.act==="settle" ? "decision" : "blocker",kind:"assistant",title:l.lines[0],...(l.lines[1] ? {why:l.lines[1]} : {}),
+    ...(l.act==="settle" ? {blocks:true} : {}),...(l.id==="watchdog" ? {always:true} : {}),list:"look",open:()=>{fail("");look(l);}});
+  for(const q of questions) { const at=q.deadline ? Date.parse(q.deadline) : NaN, held=(q.blocked_work?.length ?? 0)>0;
+    const why=!Number.isNaN(at) ? (at<now ? "Answer Was Due " : "Answer by ")+shortDate(new Date(at).toLocaleDateString("en-CA")) : held ? "Work Is Waiting on It" : undefined;
+    lines.push({key:"question:"+q.id,about:"question:"+q.id,cls:"decision",kind:"decision",title:q.question,...(why ? {why} : {}),...(!Number.isNaN(at) && at<now ? {tone:"red" as const} : {}),
+      ...(!Number.isNaN(at) ? {due:at} : {}),...(held ? {blocks:true} : {}),list:"question",open:()=>{fail("");ask(q);void questionSeen(client,q.id);}}); }
+  for(const t of due) { const u=urgencyFor(t.data,day), late=u?.kind==="overdue" && t.data.due ? Math.round((dayStart-new Date(t.data.due+"T00:00:00").getTime())/DAY_MS) : 0;
+    lines.push({key:"task:"+t.id,about:"task:"+t.id,cls:"consequence",kind:"task",title:t.data.text,...(late>0 ? {why:`Late ${late} Day${late===1?"":"s"}`,tone:"red" as const,due:dayStart-late*DAY_MS} : u?.kind==="today" ? {why:"Due Today",tone:"warn" as const,due:dayEnd} : {}),
+      list:"task",open:()=>open(t.id)}); }
+  // ONE LINE PER THING: what an assistant raised about something that already has its own line here, or just above, is that same thing.
+  const said=new Set<string>([...(above ?? []),...lines.map(l=>l.about),...due.map(t=>"reminder:"+t.id)]);
+  const raised=raisedAll.filter(f=>!said.has(f.key));
+  if(raised.length) lines.push({key:"raised",about:"raised",cls:"blocker",kind:"assistant",title:raisedHead(raised.length),why:[...new Set(raised.map(r=>r.by))].join(", "),always:true,list:"raised",open:()=>{fail("");setRaisedOpen(true);}});
+  const {queue}=rankNeeds(lines,now);
+  const byKey=new Map(lines.map(l=>[l.key,l]));
+  const {shown,left}=fit(queue,limit);
+  const listedTasks=queue.filter(n=>n.list==="task").length;
+  const asked=queue.length-listedTasks+(above?.length ?? 0)+(also ?? 0);
   const titleOf=(id:string)=>tasks.find(t=>t.id===id)?.data.text;
   const clearRaised=(gone:RaisedFinding[])=>{
     const keys=gone.map(g=>g.key);
@@ -150,17 +183,21 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
     if(id && (kind==="task"||kind==="reminder") && tasks.some(t=>t.id===id)) open(id); else if(kind==="question"||kind==="request"||kind==="flag") hub();
   };
   useEffect(()=>{setAsked(asked);},[asked]);
+  useEffect(()=>{setListed(listedTasks);},[listedTasks]);
+  useEffect(()=>()=>setListed(null),[]);
+  // The line that leads, when it is more pressing than his next task: the page's opening sentence names it.
+  const lead=queue[0] && pressing(queue[0],now) ? byKey.get(queue[0].key)! : null;
+  const leadOpen=useRef<()=>void>(()=>{});
+  leadOpen.current=lead?.open ?? (()=>{});
+  useEffect(()=>{onLead?.(lead ? {title:lead.title,open:()=>leadOpen.current()} : null);},[lead?.key,lead?.title]);
+  if(countOnly) return null;
   return <>
-    {quietPhone && <button className="hg-line" onClick={turnOn}><KindGlyph kind="assistant" /><span className="hg-line-words">This Phone Is Not Getting Pings<span className="detail">Tap to Turn On Alerts</span></span></button>}
-    {raised.length>0 && <button className="hg-line" onClick={()=>{fail("");setRaisedOpen(true);}}><KindGlyph kind="assistant" /><span className="hg-line-words">{raisedHead(raised.length)}<span className="detail">{[...new Set(raised.map(r=>r.by))].join(", ")}</span></span></button>}
-    {follow.slice(0,FOLLOW_CAP).map(f=><button className="hg-line" key={f.id} data-follow={f.id} onClick={()=>openWaiting?.(f.id)}><KindGlyph kind="mail" /><span className="hg-line-words">{f.title}<span className="detail"><span className={"fact "+f.fact.tone}>{f.fact.text}</span></span></span></button>)}
-    {follow.length>FOLLOW_CAP && <HomeDoor kind="mail" onClick={more} left={follow.length-FOLLOW_CAP}>All You’re Waiting On</HomeDoor>}
-    {looks.slice(0,limit).map(l=><button className="hg-line" key={l.id} onClick={()=>{fail("");look(l);}}><KindGlyph kind="assistant" /><span className="hg-line-words">{l.lines[0]}{l.lines[1] && <span className="detail">{l.lines[1]}</span>}</span></button>)}
-    {looks.length>limit && <HomeDoor kind="assistant" onClick={hub} left={looks.length-limit}>{STATE_WORDS.all}</HomeDoor>}
-    {questions.slice(0,Math.max(0,limit-looks.length)).map(q=><button className="hg-line" key={q.id} onClick={()=>{fail("");ask(q);void questionSeen(client,q.id);}}><KindGlyph kind="decision" /><span className="hg-line-words">{q.question}</span></button>)}
-    {questions.length>Math.max(0,limit-looks.length) && <HomeDoor kind="decision" onClick={hub} left={questions.length-Math.max(0,limit-looks.length)}>All Questions</HomeDoor>}
-    {due.slice(0,room).map(t=><button className="hg-line" key={t.id} onClick={()=>open(t.id)}><KindGlyph kind="task" /><span className="hg-line-words">{t.data.text}</span></button>)}
-    {due.length>room && <HomeDoor kind="task" onClick={more} left={due.length-room}>All Tasks</HomeDoor>}
+    {shown.map(n=>{ const l=byKey.get(n.key)!; return <button className="hg-line" key={n.key} {...(l.follow ? {"data-follow":l.follow} : {})} onClick={l.open}><KindGlyph kind={n.kind} /><span className="hg-line-words">{n.title}
+      {n.why && <span className="detail">{n.tone ? <span className={"fact "+n.tone}>{n.why}</span> : n.why}</span>}</span></button>; })}
+    {!!left.follow && <HomeDoor kind="mail" onClick={more} left={left.follow}>All You’re Waiting On</HomeDoor>}
+    {!!left.look && <HomeDoor kind="assistant" onClick={hub} left={left.look}>{STATE_WORDS.all}</HomeDoor>}
+    {!!left.question && <HomeDoor kind="decision" onClick={hub} left={left.question}>All Questions</HomeDoor>}
+    {!!left.task && <HomeDoor kind="task" onClick={more} left={left.task}>All Tasks</HomeDoor>}
     {looking && <OptionsSheet title={looking.lines[0]} onClose={()=>look(null)} rows={[
       ...(looking.act==="settle" ? [{key:"yes",icon:"check" as const,label:STATE_WORDS.happened,onClick:()=>void settle(looking.id,"happened")},{key:"no",icon:"cancel" as const,label:STATE_WORDS.didNot,onClick:()=>void settle(looking.id,"didNot")}]
         : looking.act==="ack" ? [{key:"seen",icon:"check" as const,label:STATE_WORDS.gotIt,onClick:()=>void settle(looking.id,"seen")}] : []),
