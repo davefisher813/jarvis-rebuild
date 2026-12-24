@@ -203,6 +203,39 @@ Built 24 December 2026, item by item against her pass-when lines.
   only for events made on the Schedule sheet.
 - The glance test, VoiceOver and a real iPhone, as above.
 
-## Groups 05 and 06
+## Group 05, prove the system in real work
 
-Not started as groups. The workout redesign (item 23) waits on Dave's sign-off of the renders.
+Built 24 December 2026. Astra's items 23 to 27. Report: `TEN-OF-TEN-GROUP-05-REPORT.md`.
+
+| Item | What it is now | Where | Held by |
+| --- | --- | --- | --- |
+| 23 A set by voice | The engine, in both doors. A lift named with its numbers is logged from the one chat box and from the capture box: the kind of set is heard ("warm-up", "drop set"), a variant said in front of a lift is kept ("Front Hack Squat"), one receipt. Right after it, "Actually six" changes that set where it sits and Undo puts it back; "Scratch that" takes back that set and no other. An unlikely number (nobody lifts it, or twice his heaviest) asks first. The same spoken words inside ten seconds are one set; typed twice is two. In a workout, a set logged from the box no longer leaves its words in the box. The workout PAGES are not changed. | `capture/spokenSet.ts`, `setCorrection.ts`, `lastSet.ts`, `logSpokenSet.ts`, `ChatFlow.sayASet`, `QuickCapture.tsx` | `capture/voiceSet.test.tsx`, `chat/ChatFlow.set.test.tsx` |
+| 24 Coach and client record | Verified on the desk that exists, and one hole closed. Three asked, two done and a swap reads the same on both phones after the file crosses, with no third set; a signed session keeps the plan it was done against. New: Stop Sharing, which closes the only door a session leaves by and says what was already sent stays with the coach. | `gym/TrainingDesk.tsx`, `gym/coaching.ts` | `gym/TrainingDesk.test.tsx` (three new) |
+| 25 A person's whole thread | Verified, and one check added. A drafted message that states an amount found in neither what he asked for nor that person's open records says so in one line before he sends it; the model is also told to supply none. Two people fitting a name are asked about ("Which one?", each with its area). His notes about a person are not in what the model is sent. Nothing is sent from the sheet. | `people/draftFacts.ts`, `MessageDraftSheet.tsx`, `messageDraft.ts` | `people/draftFacts.test.tsx` |
+| 26 Capture beyond typing | The same invoice twice. An exact repeat is still one record and the file that came with it is now kept on it. The same vendor and day under two totals was saved twice in silence: both rows say Two Totals, the save says so, each sheet links the other. Worked out at read time, nothing merged. Words in an attachment are read as four fields and nothing else. | `money/ledger/sameInvoice.ts`, `LedgerService.addReceipt`, `ReceiptsSection.tsx`, `ReceiptDetailSheet.tsx` | `money/ledger/sameInvoice.test.ts`, `MoneyFlow.test.tsx` |
+| 27 Unfinished work obvious | A tracker account saved with the balance left blank says No Balance Yet and is never drawn as $0.00. A project in The Briefing names its next step, or says it has none. | `money/tracker.ts` (`balanceWords`), `TrackerScreen.tsx`, `today/stackLife.ts` | `money/doubleTap.test.tsx`, `today/stackLife.test.ts` |
+
+### Where his record won over her spec
+
+- **Item 23, the page.** "Lead with the current lift ... Poppins, black, white and gold, solid header." His order is that he signs the
+  workout renders before a live workout page is replaced. The engine is built; no workout page moved.
+- **Item 24, sync.** She asks for records synced across devices with revocation. His desk (picks M085 to M089) is a file he sends
+  himself, by consent given first: "Nothing is sent until you share a signed session yourself." That stands. Revocation is therefore
+  stopping the next send, and a file already sent is a copy the coach holds.
+- **Item 27, one order on every area.** Her "what needs me, what's next, what happened" on every area is a change to page form. No
+  area page was reordered: that is design, and her own rule is no redesign round ahead of interaction fixes.
+
+### Not done, said plainly
+
+- Gym noise and a real microphone: the reader is tested on words, not on sound. A phone run is the proof.
+- The correction window lives in memory for five minutes. A reload forgets it, on purpose.
+- Item 24: no account-to-account sync, by his record above.
+- Item 25: the amount check reads money only, not dates. The chat's own draft sheet checks against what he asked for and not
+  against the person's records. Mail history is not searched for a donation's amount.
+- Item 26: on an iPhone, a Home Screen web app cannot be a share destination, so "share a link or a photo to HAiGEN" from another
+  app needs the native app. Attach in the chat box is the door that exists. A deleted receipt leaves its second copy as a file.
+- Item 27: area pages are not reordered. Goals do not name a next step yet, only projects.
+
+## Group 06
+
+Not started.
