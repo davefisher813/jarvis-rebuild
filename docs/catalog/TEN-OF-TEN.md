@@ -229,6 +229,8 @@ Built 24 December 2026. Astra's items 23 to 27. Report: `TEN-OF-TEN-GROUP-05-REP
 
 - Gym noise and a real microphone: the reader is tested on words, not on sound. A phone run is the proof.
 - The correction window lives in memory for five minutes. A reload forgets it, on purpose.
+  Since Dot's review (24 December): it is also this conversation's own. "Actually six" said in another chat, or in the chat after a
+  set from the capture box, changes nothing and is read as a new line. A second set arriving makes the newest one the subject.
 - Item 24: no account-to-account sync, by his record above.
 - Item 25: the amount check reads money only, not dates. The chat's own draft sheet checks against what he asked for and not
   against the person's records. Mail history is not searched for a donation's amount.

@@ -53,7 +53,7 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 ## Real work (10/10 group 05, built 2026-12-24). Record: `docs/catalog/TEN-OF-TEN.md`, "Group 05"
 
 - **A set he says is the app's own line, in both doors** (`ChatFlow.sayASet`, `QuickCapture`; engine in `capture/spokenSet.ts`, `setCorrection.ts`, `lastSet.ts`, `logSpokenSet.ts`).
-  Right after one, "Actually six" changes THAT set (`amendLogged`, by set id, never a snapshot) and any other line ends the window. An unlikely number asks first (`unlikelySet`).
+  Right after one, "Actually six" changes THAT set (`amendLogged`, by set id, never a snapshot) and any other line ends the window. The window belongs to the place the receipt was shown (`LastSet.where`). An unlikely number asks first (`unlikelySet`).
   A kept set holds ids, never a service: the provider rebuilds services. The workout PAGES still wait on his sign-off of the renders.
 - **The coach desk is a file he sends himself** (his picks M085 to M089). Stop Sharing stops the next send; never promise to pull back a file already sent. No account sync.
 - **A draft states no amount nothing backs** (`people/draftFacts.ts`): said in one line under the draft, which is left as it is. The sheet still holds no service.
