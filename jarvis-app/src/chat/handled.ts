@@ -5,7 +5,11 @@ import type { ChatProvenance } from "./types";
 // reminder, capture and model routes. Never parse a quoted or partial transcript.
 export function inboxTitle(text: string): string | null {
   const match = /^(?:(?:haigen|jarvis)[, ]+)?(?:please |can you |could you )?(?:add|put|save) (?:a |this )?task (?:to|in|into) (?:my |the )?(?:task )?inbox\b(.*)$/i.exec(text.trim());
-  if (!match) return null;
+  if (!match) {
+    // "Add buy stamps to my inbox": the same request with the thing said first.
+    const other = /^(?:(?:haigen|jarvis)[, ]+)?(?:please |can you |could you )?(?:add|put|save) (?!(?:a |this )?task\b)(.+?) (?:to|in|into|on) my (?:task )?(?:inbox|tasks|task list|to-?do list)[.!]*$/i.exec(text.trim());
+    return other ? other[1]!.trim() : null;
+  }
   if (/^[\s.,:!?]*$/.test(match[1]!)) return "";
   return match[1]!.replace(/^[\s,:\p{Pd}]+/u, "").replace(/^to\s+/i, "").trim();
 }

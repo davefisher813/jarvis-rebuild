@@ -11,8 +11,9 @@ export type EventChange = { kind: "move"; query: string; when: string } | { kind
 
 /** "move X to Y", "push X to Y", "reschedule X to Y", "cancel X". The day or time is read later, against the event it names. */
 export function readEventChange(raw: string): EventChange | null {
-  const t = raw.trim().replace(/[.!?]+$/, "");
-  const move = t.match(/^(?:move|push|bump|reschedule|shift)\s+(?:my\s+|the\s+)?(.+?)\s+to\s+(.+)$/i);
+  // How he asked comes off first: "can you move the dinner with Marco to 8:30pm" was answered "that one needs AI" (10/10 item 07).
+  const t = raw.trim().replace(/[.!?]+$/, "").replace(/^(?:(?:hey|ok|okay)[,\s]+)?(?:haigen[,:]?\s+)?(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?/i, "").replace(/[,\s]+(?:please|thanks)$/i, "");
+  const move = t.match(/^(?:move|push|bump|reschedule|shift|change|switch)\s+(?:my\s+|the\s+)?(.+?)\s+to\s+(.+)$/i);
   if (move) return { kind: "move", query: move[1]!.trim(), when: move[2]!.trim() };
   const cancel = t.match(/^(?:cancel|call off)\s+(?:my\s+|the\s+)?(.+)$/i);
   if (cancel) return { kind: "cancel", query: cancel[1]!.trim() };

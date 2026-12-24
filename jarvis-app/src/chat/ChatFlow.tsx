@@ -56,7 +56,7 @@ import { chatToolPrompt } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools } from "./tools/useChatTools";
 import AskCard from "./AskCard";
-import { classifyLine } from "../paste/deterministic";
+import { classifyLine, plainWords } from "../paste/deterministic";
 import ProposalCards from "./tools/ProposalCards";
 import { ChooseRows, NextAction, type HoldVerdict } from "../core/picks";
 import { chipArea } from "../shared/CatChipLine";
@@ -336,6 +336,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const lastCapture = useRef<{ entity: Awaited<ReturnType<typeof smartPasteSave>>[number]; at: number } | null>(null);
   // The event he just moved, for "actually 5:30" to move again. Any other turn clears it.
   const lastMove = useRef<{ id: string; title: string; at: number } | null>(null);
+  // The line he was just asked "What time?" about (10/10 item 07: one short question for the missing detail).
+  const needTime = useRef<{ text: string; at: number } | null>(null);
   const [choice, setChoice] = useState<PendingChoice | null>(null);
   // UP-MIND-04 (2026-09-05): the last question this conversation actually
   // answered, and the records it cited. "And tomorrow?" resolves against
@@ -1161,8 +1163,26 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         // "Actually 5:30" right after a move is the same event again, and money he says he spent goes to his tracker: the AI has no hands for either.
         const again = lastMove.current && Date.now() - lastMove.current.at < 10 * 60_000 ? readMoveAgain(text) : null, moved_ = lastMove.current;
         lastMove.current = null;
+        // "What time?" answered with a clock and nothing else: the line he was asked about, read again with its time. Anything else
+        // he says instead is read for itself, and the question is dropped.
+        const owedTime = needTime.current;
+        needTime.current = null;
+        if (owedTime && !pasted && Date.now() - owedTime.at < 5 * 60_000) {
+          const at = /^(?:at\s+)?(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.?|p\.m\.?)?|noon|midnight)$/i.exec(text.trim().replace(/[.!]+$/, ""));
+          if (at) { await send(`${owedTime.text.replace(/[.!?]+$/, "")} at ${at[1]}`); return; }
+        }
         const paid = !!tracker && text.length <= 200 && !text.includes("\n") && !looksLikeQuestion(text) && !!classifyLine(text, todayISO()).expense;
         let handoff = toolsOn && !again && !paid && understand(text).handoff;
+        // WITH THE AI OUT OF REACH, ONE THING IS STILL READ (10/10 items 07 and 11). The model takes a line whole when it can be asked
+        // (the conversation catalog, 20 December): "Finish ...", a "don't" and an "and" all go to it. When it cannot, those lines only
+        // waited in the chat for a retry, so "Finish the monthly report" could be neither ticked off nor added, and "Buy milk, eggs and
+        // bread" and "Don't forget to buy stamps" were not saved. Here a line stays a handoff only if it holds more than one thing to
+        // do (a second verb, "then", "also") or is unsure once how he asked is off it. One thing goes on to the readers below.
+        if (handoff && !ai.available) {
+          const plain = plainWords(text);
+          const second = /[;\n&]|\b(?:then|also|plus|afterwards|followed by)\b|(?:\band|,)\s+(?:please\s+|can you\s+)?(?:add|move|send|call|text|remind|mark|complete|delete|cancel|log|tell|pay|email|book|schedule|put|save|record|buy|get|pick|drop|finish|check|review|order|sign|submit|follow|confirm|fix|renew|make|take|bring|clean|wash|write|ask|go|do|set|start|stop|give|show|find|read|print|mail|ship|update|change|push|reschedule|note)\b/i.test(plain);
+          if (!second && !understand(plain.replace(/^finish\b/i, "do").replace(/\band\b|,/gi, " ")).handoff) handoff = false;
+        }
         const asked = about ? readAbout(text, about) : rewriteFollowUp(text, prior) ?? text;
         if (!handoff) {
           if (toolsOn && asksHandled(text)) {
@@ -1333,6 +1353,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               })(); } });
               return;
             }
+            // A CHANGE TO SOMETHING THAT IS NOT THERE IS NEVER A NEW EVENT (10/10 item 07: zero wrong writes). "Cancel yoga Friday at 6"
+            // with no yoga on his calendar was saved as an event called Cancel Yoga, and "change dinner to 7:30" as one called Change
+            // Dinner To. A line that asks for a move or a cancel, names nothing of his and would otherwise be filed as an event, is told so.
+            if (!again && hit.kind === "none" && taskHit.kind === "none") {
+              const would = classifyLine(text, todayISO());
+              if (would.kind === "event") {
+                logAnswered("action");
+                await say("jarvis", "I can’t find that on your calendar · Nothing changed", { kind: "records" });
+                return;
+              }
+            }
           }
           const cmd = parseCommand(asked);
           // UP-MIND-22: a draft resolves against PEOPLE, not against open
@@ -1360,7 +1391,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               await runCommand(cmd, res.target);
               return;
             }
-            handoff = true;
+            // "Finish" and "complete" also open a task's own name. With no model to ask: the whole line being one of his tasks, or its
+            // words naming exactly one, puts that task to him on the review card (never ticked on a guess); several are a chooser; and
+            // one that names none of his goes on to be read as a new thing to do. Every other command with no exact task waits for the AI.
+            const titled = cmd.kind === "complete" && !ai.available && /^\s*(?:finish|complete)\b/i.test(asked);
+            if (!titled) handoff = true;
+            else {
+              const whole = open.filter((t) => exactTask(asked.replace(/[.!]+$/, ""), t.text));
+              const one = whole.length === 1 ? whole[0]! : res.kind === "one" ? res.target : null;
+              if (one) { logAnswered("action"); await runCommand(cmd, one); return; }
+              if (res.kind === "choose") { await say("jarvis", "Which one?", { kind: "records" }); setChoice({ command: cmd, options: res.options }); return; }
+            }
           }
         }
 
@@ -1440,7 +1481,16 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         // With the tools on, a sentence that opens by changing something that exists ("move the plumber to Friday") is not a new task and
         // is not a question the rules can read: it goes straight to the model, which finds the task and puts the change on a card.
         const editAsk = toolsOn && ai.available && looksLikeEdit(asked);
-        if (looksLikeQuestion(asked) || editAsk || chatter || handoff || (toolsOn && ai.available && !paid)) {
+        // CLEAR LOCAL REQUESTS FIRST (his pick B, 20 December 2026: "Resolve clear local requests first. Send unrecognized online input
+        // through the tool dispatcher."; 10/10 item 07). With the AI on, every line the readers above did not take went to the model,
+        // and the model has no hands for his calendar, a reminder or a note: "Dinner with Sam Friday at 7" came back as talk. A line the
+        // app's own reader is sure of, with a day and a time, a reminder, a repeat or a stated note, is read here and filed through the
+        // card and his tiers, the same as with the AI off. A question, a change to something that exists, more than one thing in a
+        // line and pasted words are never taken this way.
+        const mine_ = pasted || text.length > 200 || text.includes("\n") ? null : classifyLine(text, todayISO());
+        const clear = !!mine_ && mine_.confident && !handoff && !chatter && !looksLikeEdit(asked) && !looksLikeEdit(plainWords(text)) && !looksLikeQuestion(plainWords(text))
+          && (mine_.kind === "event" ? !!(mine_.date && mine_.start) : mine_.kind === "note" || !!mine_.reminder || !!mine_.recurrence);
+        if (!clear && (looksLikeQuestion(asked) || editAsk || chatter || handoff || (toolsOn && ai.available && !paid))) {
           const ans = handoff || editAsk || chatter || !looksLikeQuestion(asked) ? null : await answerQuestion(asked, await snapshot());
           if (ans) {
             // The turn that a follow-up will resolve against next.
@@ -1569,6 +1619,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           return;
         }
 
+        // ONE SHORT QUESTION FOR THE MISSING DETAIL (10/10 item 07). A meeting with a day and no clock could only be filed as a task
+        // due that day or handed back unread. With no model to ask it, the app asks the one thing missing, and his answer finishes it.
+        if (!ai.available && mine_ && mine_.kind === "task" && !mine_.confident && mine_.date && !mine_.start && !mine_.recurrence
+            && /\b(?:coffee|lunch|dinner|breakfast|brunch|drinks|meeting|meet(?:ing)? with|appointment|appt|call with|session|practice|game|interview|party|flight|haircut|dentist|doctor|class|lesson)\b/i.test(mine_.title)) {
+          needTime.current = { text, at: Date.now() };
+          await say("jarvis", "What time? · Nothing saved yet", { kind: "records" });
+          return;
+        }
         if (toolsOn && !ai.available && looksLikeEdit(asked)) {
           setRetryText(text);
           await say("jarvis", "I couldn't read that without the AI · Nothing was saved", { kind: "records" });

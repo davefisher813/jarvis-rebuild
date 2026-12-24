@@ -283,6 +283,29 @@ export interface CaptureContext {
   morning?: string;
 }
 
+// WHAT HE IS ASKING FOR, WITHOUT HOW HE ASKED (10/10 item 07). "Can you add dentist next Wednesday at 9am" was filed as an event
+// called "Can You Add Dentist", and "don't forget to buy stamps" as a task called "Don't Forget to Buy Stamps". The asking words come
+// off before anything is read; `raw` and a note's body keep the line as he wrote it. Only a lead-in is cut, never a word inside.
+const POLITE = /^(?:(?:hey|hi|ok|okay|yo)[,\s]+)?(?:haigen[,:]?\s+)?(?:(?:please|pls)[,\s]+)?(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:(?:please|pls)\s+)?)?/i;
+// A bare "Need to ..." is left as he wrote it: it is how he titles a thing ("Need to Follow Up with Mike About Summer Roster", the first
+// magic loop's own sentence), where "I need to", "don't forget to" and "todo:" are him talking to the app.
+const MUST = /^(?:i\s+(?:need|have|got|want)\s+to|i(?:'ve|\s+have)\s+got\s+to|i\s+gotta|i\s+should|i\s+must|don'?t\s+(?:let\s+me\s+)?forget\s+to|remember\s+to|to-?do\s*[:\-]|task\s*[:\-])\s+(?=\S)/i;
+const ON_CALENDAR = /^(?:add|put|schedule|book|set\s+up|create|make|pencil\s+in)\s+(?:an?\s+|the\s+|my\s+)?(.+?)\s+(?:to|on|in|into)\s+(?:my\s+|the\s+)?(?:calendar|schedule)\b[,\s]*/i;
+export function plainWords(line: string): string {
+  let t = line.trim();
+  const polite = t.replace(POLITE, "");
+  if (polite && polite !== t) t = polite.replace(/\s*(?:please|pls)?\s*\?+$/i, "").trim() || t;
+  // "... tomorrow at 10am please", "... thanks": the asking words at the end go the same way.
+  t = t.replace(/[,\s]+(?:please|pls|thanks|thank you|thx)[.!]*$/i, "").trim() || t;
+  t = t.replace(MUST, "");
+  const cal = ON_CALENDAR.exec(t);
+  if (cal) t = (cal[1] + " " + t.slice(cal[0].length)).trim();
+  return t || line.trim();
+}
+// "Schedule a haircut Tuesday 3pm" is a haircut. Read only on a line that already holds a day and a time, so "Book a flight" stays a thing to do.
+// "I have a dentist appointment tomorrow at 9am" is a dentist appointment, the same way.
+const TO_SCHEDULE = /^(?:(?:schedule|book|set\s+up|pencil\s+in|add)\s+(?:an?\s+|the\s+|my\s+)?|(?:i\s+have|i(?:'|\u2019)?ve\s+got|i\s+got|there(?:'|\u2019)?s|we\s+have)\s+(?:an?\s+|the\s+|my\s+)?)(?=\S)/i;
+
 const REPEAT_RE = new RegExp(
   "\\b(?:every\\s+(day|morning|night|weekday|weekdays|week|month|" + WEEKDAYS.join("|") + ")|(daily|nightly|weekly|monthly))\\b",
 );
@@ -306,9 +329,14 @@ export function resolveRepeat(lower: string): { recurrence: Recurrence; days?: n
   return matchRepeat(lower);
 }
 
+// "MONTHLY REPORT" NAMES THE REPORT (10/10 item 07, Astra's own case: "Finish the monthly report" was filed as "Finish the Report",
+// repeating every month). A bare weekly, monthly, daily or nightly is a repeat only where it stands as one: at the end of the line,
+// or before a day, a time or a word that leads to one. In front of the thing it describes it is part of that thing's name.
+const REPEAT_STANDS = /^\s*(?:$|[,.;!)]|(?:on|at|by|from|starting|until|till|for|in|each|every|before|after|and|\d|mon|tue|wed|thu|fri|sat|sun|morning|night|evening|afternoon|today|tomorrow|tonight)\b)/;
 function matchRepeat(lower: string): RepeatHit | null {
   const m = lower.match(REPEAT_RE);
   if (!m) return null;
+  if (m[2] && !REPEAT_STANDS.test(lower.slice(m.index! + m[0].length))) return null;
   const word = (m[1] ?? m[2] ?? "").toLowerCase();
   if (word === "day" || word === "morning" || word === "night" || word === "daily" || word === "nightly") {
     return { recurrence: "daily", text: m[0] };
@@ -353,7 +381,7 @@ export function readExpense(t: string, spans: string[]): { amountCents: number; 
     .replace(/[.\u2026]{2,}/g, " ");
   // Glue words at either end are not the payee.
   for (let i = 0; i < 6; i++) {
-    const next = rest.replace(/^[\s,.:;!-]+|[\s,.:;!-]+$/g, "").replace(/^(?:on|at|for|to|via|with|the|a|an|my|our)\s+/i, "").replace(/\s+(?:already|today|ok|okay)$/i, "");
+    const next = rest.replace(/^[\s,.:;!-]+|[\s,.:;!-]+$/g, "").replace(/^(?:on|at|for|to|via|with|the|a|an|my|our)\s+/i, "").replace(/\s+(?:already|today|yesterday|ok|okay)$/i, "").replace(/^yesterday\b/i, "");
     if (next === rest) break;
     rest = next;
   }
@@ -408,7 +436,12 @@ function matchProject(raw: string, projects: { id: string; title: string }[]): s
 }
 
 // The imperative openers that make a line read as a to-do.
-const TASK_OPENERS = /^(call|email|text|send|pay|buy|book|schedule|renew|cancel|fix|finish|check|review|remember to|pick up|drop off|order|sign|submit|follow up|confirm)\b/i;
+const TASK_OPENERS = /^(call|email|text|send|pay|buy|book|schedule|renew|cancel|fix|finish|check|review|remember to|pick up|drop off|order|sign|submit|follow up|confirm|complete|return|clean|wash|mow|water|feed|walk|pack|print|mail|ship|replace|install|grab|get|bring|take|cook|register|ask|tell|forward|message)\b/i;
+// AN OPENER WITH NOTHING TO DO IT TO IS NOT A THING TO DO (10/10 item 07). "Finish" alone was saved as a task called Finish and
+// "send it" as one called Send It; "tell me a joke" and "send me my schedule" are asked of the app. None of these is sure.
+const NO_OBJECT = /^\S+(?:\s+(?:up|off|out))?(?:\s+(?:it|that|this|them|those|these|one))?[.!]*$/i;
+const ASKED_OF_THE_APP = /^\S+\s+me\b/i;
+const sureOpener = (t: string) => TASK_OPENERS.test(t) && !NO_OBJECT.test(t.trim()) && !ASKED_OF_THE_APP.test(t.trim());
 // Phase 0.5: "Need to follow up with Mike" puts the to-do mid line. Only these
 // four phrases (follow up spelt open, hyphenated or closed), and only with
 // "with" after them, so the line names someone.
@@ -441,12 +474,15 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "7pm" and "$42"; the reads below see the second spelling. `orig` is what he wrote or said, kept verbatim in `raw` and in a
   // note's body (copied text is never rewritten).
   const orig = line.trim();
-  const t = normalizeSpoken(orig);
+  const t = plainWords(normalizeSpoken(orig));
   const lower = t.toLowerCase();
   const remindLead = REMIND_RE.test(t);
   // A reminder needs a clock, and "remind me tomorrow morning" names one: the part of the day, read only on this lane.
   const timeHit: TimeHit | null = matchTime(lower) ?? (remindLead ? partOfDayTime(lower, ctx.morning) : null);
-  const dayHit = matchDay(lower, today, timeHit !== null) ?? matchMonthDay(lower, today);
+  const anyDay = matchDay(lower, today, timeHit !== null) ?? matchMonthDay(lower, today);
+  // "EMAIL JOSH ABOUT FRIDAY" IS ABOUT FRIDAY (10/10 item 07): a day that is what the thing is about is not when it is due. It was
+  // filed as "Email Josh About", due Friday. With a clock beside it the day is a time again ("call Kim about the trip Friday at 5").
+  const dayHit = anyDay && !timeHit && new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:this\\s+|next\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`).test(lower) ? null : anyDay;
   const date = dayHit?.iso ?? null;
   const time = timeHit?.hhmm ?? null;
   const repeat = matchRepeat(lower);
@@ -504,17 +540,20 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // still a bill (owed), and a line without all three words is read as it
   // always was. The day is only the one he named; none means today.
   const spent = readExpense(t, [dayHit?.text, timeHit?.text].filter(Boolean) as string[]);
+  // "Spent 30 on gas yesterday" was filed today, at a place called Gas Yesterday.
+  const saidYesterday = /\byesterday\b/i.test(t);
+  const dayBefore = (d: string) => { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() - 1); return iso(x); };
   if (spent) {
     const merchant = titleCase(spent.merchant);
     return {
       kind: "task",
       title: merchant,
       expense: { amountCents: spent.amountCents, merchant },
-      date: date ?? today,
+      date: date ?? (saidYesterday ? dayBefore(today) : today),
       confident: true,
       raw: orig,
       ...who,
-      inferred: date ? who.inferred : [...who.inferred, "date"],
+      inferred: date || saidYesterday ? who.inferred : [...who.inferred, "date"],
     };
   }
 
@@ -547,7 +586,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "Remind me every Monday at 6:30" is a reminder on Mondays, never an event (22 December 2026).
   const weekly = !!repeat && repeat.recurrence !== "monthly";
   if (time && date && !(remindMe && weekly)) {
-    return { kind: "event", title: titleCase(words), date, start: time, ...eventExtra(time), ...(repeat ? { recurrence: repeat.recurrence } : {}), ...clocks(true), confident: true, raw: orig, ...who };
+    return { kind: "event", title: titleCase(words.replace(TO_SCHEDULE, "") || words), date, start: time, ...eventExtra(time), ...(repeat ? { recurrence: repeat.recurrence } : {}), ...clocks(true), confident: true, raw: orig, ...who };
   }
   // QUICK ADD (handoff 5.0): a standing fact about the user, before the
   // to-do reads. It sits here and not lower because "I never work out on
@@ -645,7 +684,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // Phase 0.5: the follow up opener never claims prose (a pasted message is
   // copied text, kept verbatim), a question (the model may know better), or
   // someone else's doing (followUpOpener above).
-  if (TASK_OPENERS.test(t) || (ctx.followUp && !prose && !/\?\s*$/.test(t) && followUpOpener(t, spans))) {
+  if (sureOpener(t) || (ctx.followUp && !prose && !/\?\s*$/.test(t) && followUpOpener(t, spans))) {
     return { kind: "task", title: titleCase(words), ...(date ? { date } : {}), ...(repeat ? { recurrence: repeat.recurrence } : {}), ...taskExtra, confident: true, raw: orig, ...who };
   }
   // A REPEAT WITH NO CLOCK ("water the plants every week"): the repeat is the
@@ -682,14 +721,18 @@ function stripDateWords(t: string, spans: string[]): string {
   // Longest first: "every monday" goes whole, not "monday" out of the middle of it.
   for (const span of [...spans].sort((a, b) => b.length - a.length)) {
     const esc = span.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    out = out.replace(new RegExp(`(?:\\b(?:at|on|from)\\s+)?${esc}\\.?`, "i"), " ");
+    // The word that led to the day goes with it: "send the invoice by Friday" was left as "Send the Invoice By".
+    out = out.replace(new RegExp(`(?:\\b(?:at|on|from|by|before|until|till|due|due on|due by|for|this|next)\\s+)?${esc}\\.?`, "i"), " ");
   }
+  const cut = out !== t;
   out = out
     .replace(/\s{2,}/g, " ")
     .replace(/\s+([,.!?])/g, "$1")
     .trim()
     .replace(/[,.\s]+$/, "")
     .replace(/^\s*(at|on)\s+/i, "");
+  // And one left hanging at the end by a day and a time taken out together ("... on the calendar for").
+  if (cut) out = out.replace(/\s+(?:at|on|by|before|until|till|due|for|is due)$/i, "").trim() || out;
   if (!out) out = t.trim();
   return out;
 }

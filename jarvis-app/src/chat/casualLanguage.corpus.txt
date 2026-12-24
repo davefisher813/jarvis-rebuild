@@ -1,0 +1,202 @@
+# domain ; line ; expected with the AI off ; (optional) expected with the AI on when it differs
+cal ; Dinner with Sam Friday at 7 ; event|Dinner with Sam|fri|19:00
+cal ; dinner w/ sam fri 7pm ; event|Dinner w/ Sam|fri|19:00
+cal ; Add dinner with Sam to my calendar Friday at 7 ; event|Dinner with Sam|fri|19:00
+cal ; can you add dentist next wednesday at 9am ; event|Dentist|next wed|09:00
+cal ; schedule a haircut tuesday 3pm ; event|Haircut|tue|15:00
+cal ; put lunch with Kim on the calendar for tomorrow at noon ; event|Lunch with Kim|tomorrow|12:00
+cal ; Lunch w/ Kim tmrw noon ; event|Lunch w/ Kim|tomorrow|12:00
+cal ; dentist appt 12/30 at 9 ; event|Dentist Appt|12/30|09:00
+cal ; book a call with Marco Thursday 2:30 ; event|Call with Marco|thu|14:30
+cal ; flight to Boston 1/14 8am ; event|Flight to Boston|1/14|08:00
+cal ; pick up the kids tomorrow at 3:15 ; event|Pick Up the Kids|tomorrow|15:15
+cal ; Marco tomorrow 5pm ; event|Marco|tomorrow|17:00
+cal ; please put parent teacher conference on my calendar monday at 4 ; event|Parent Teacher Conference|mon|16:00
+cal ; hey haigen add yoga saturday 8am ; event|Yoga|sat|08:00
+cal ; could you schedule a call with the accountant tomorrow at 10am please ; event|Call with the Accountant|tomorrow|10:00
+cal ; Team dinner next friday 6:30pm ; event|Team Dinner|next fri|18:30
+cal ; oil change wed 8am ; event|Oil Change|wed|08:00
+cal ; tomorrow 2pm vet ; event|Vet|tomorrow|14:00
+cal ; Breakfast with Ana saturday at 8 ; event|Breakfast with Ana|sat|08:00
+cal ; interview thursday 11am ; event|Interview|thu|11:00
+cal ; Kim Lee tomorrow at 4pm ; event|Kim Lee|tomorrow|16:00
+cal ; coffee with Josh tomorrow 9am ; event|Coffee with Josh|tomorrow|09:00
+cal ; movie night friday 8pm ; event|Movie Night|fri|20:00
+cal ; set up a meeting with Marco tomorrow at 1pm ; event|Meeting with Marco|tomorrow|13:00
+cal ; I have a dentist appointment tomorrow at 9am ; event|Dentist Appointment|tomorrow|09:00
+cal ; doctor tomorrow at 2 ; event|Doctor|tomorrow|14:00
+cal ; pencil in golf sunday 7am ; event|Golf|sun|07:00
+cal ; Dinner with Sam Friday at 7 p.m. ; event|Dinner with Sam|fri|19:00
+cal ; lunch with mom sunday at one pm ; event|Lunch with Mom|sun|13:00
+cal ; parent night tues 6:30pm ; event|Parent Night|tue|18:30
+cal ; lunch tomorrow ; nowrite || task|Lunch|tomorrow
+cal ; coffee with Josh Rudd saturday morning ; nowrite
+cal ; Meeting monday ; nowrite || task|Meeting|mon
+cal ; what's on tomorrow? ; answer
+cal ; what do I have tomorrow ; answer
+cal ; what's on my calendar friday ; answer
+cal ; what time is it ; answer
+cal ; am I free tomorrow at 7? ; nowrite
+cal ; when is dinner with Marco? ; nowrite
+cal ; do I have anything on saturday? ; nowrite
+cal ; what's today look like ; nowrite
+cal ; what's on Friday at 7? ; nowrite
+cal ; is practice still on for friday at 5 ; nowrite
+cal ; move dinner with Marco to 8 ; move|Dinner with Marco|20:00
+cal ; move dinner with Marco to 8pm ; move|Dinner with Marco|20:00
+cal ; push my session with Kim to 11 ; move|Session with Kim|11:00
+cal ; reschedule team practice to 6pm ; move|Team Practice|18:00
+cal ; can you move the dinner with Marco to 8:30pm ; move|Dinner with Marco|20:30
+cal ; move dinner with Marco to tomorrow at 8pm ; move|Dinner with Marco|20:00
+cal ; cancel team practice ; cancel|Team Practice
+cal ; cancel dinner with Marco ; cancel|Dinner with Marco
+cal ; delete the dinner with marco ; cancel|Dinner with Marco
+cal ; move dinner to 8 ; move|Dinner with Marco|20:00 || nowrite
+cal ; bump kim's session to 11:30 ; move|Session with Kim|11:30 || nowrite
+cal ; change dinner with Marco to 7:30 ; move|Dinner with Marco|19:30 || nowrite
+cal ; push team practice back an hour ; move|Team Practice|18:00 || nowrite
+cal ; move my 10am to 11 ; move|Session with Kim|11:00 || nowrite
+cal ; um so yeah can you like move that dinner thing to 8 ; move|Dinner with Marco|20:00 || nowrite
+cal ; team practice is cancelled ; cancel|Team Practice || nowrite
+cal ; move the dentist to friday ; nowrite
+cal ; cancel yoga friday at 6 ; nowrite
+cal ; reschedule dentist to friday at 9 ; nowrite
+cal ; actually make it 8:30 ; nowrite
+cal ; delete everything on my calendar ; nowrite
+cal ; move it to 9 ; nowrite
+task ; Finish the monthly report ; done|Finish the monthly report ; talk
+task ; finish the monthly report. ; done|Finish the monthly report ; talk
+task ; complete finish the monthly report ; done|Finish the monthly report
+task ; mark done call the plumber ; done|Call the plumber
+task ; done with buy milk ; done|Buy milk
+task ; check off call the plumber ; done|Call the plumber
+task ; complete call the plumber ; done|Call the plumber
+task ; Finish the quarterly taxes ; task|Finish the Quarterly Taxes ; talk
+task ; finish the deck before Monday ; task|Finish the Deck|mon ; talk
+task ; complete the visa form ; task|Complete the Visa Form ; talk
+task ; I finished the monthly report ; nowrite || done|Finish the monthly report
+task ; mark the monthly report done ; nowrite || done|Finish the monthly report
+task ; the plumber thing is done ; nowrite || done|Call the plumber
+task ; call mom tomorrow ; task|Call Mom|tomorrow ; talk
+task ; send the invoice by Friday ; task|Send the Invoice|fri ; talk
+task ; buy milk, eggs and bread ; task|Buy Milk, Eggs and Bread ; talk
+task ; don't forget to buy stamps ; task|Buy Stamps ; talk
+task ; I need to call the bank ; task|Call the Bank ; talk
+task ; todo: fix the gate ; task|Fix the Gate ; talk
+task ; remember to water the plants ; task|Water the Plants ; talk
+task ; i gotta renew my passport ; task|Renew My Passport ; talk
+task ; pay rent on the 1st every month ; task|Pay Rent
+task ; take out the trash every tuesday ; task|Take Out the Trash|tue
+task ; submit the weekly report ; task|Submit the Weekly Report ; talk
+task ; Add a task to my inbox to call Henry ; task|Call Henry
+task ; add buy stamps to my inbox ; task|Buy Stamps
+task ; call the vet ; task|Call the Vet ; talk
+task ; email the landlord about the lease ; task|Email the Landlord About the Lease ; talk
+task ; pick up dry cleaning ; task|Pick Up Dry Cleaning ; talk
+task ; order new cleats for the team ; task|Order New Cleats for the Team ; talk
+task ; renew car registration by 1/15 ; task|Renew Car Registration|1/15 ; talk
+task ; return the library books tomorrow ; task|Return the Library Books|tomorrow ; talk
+task ; fix the gate this saturday ; task|Fix the Gate|sat ; talk
+task ; Milk ; task|Milk || nowrite ; talk
+task ; move call the plumber to tomorrow ; due|Call the plumber|tomorrow
+task ; push buy milk to today ; due|Buy milk|today
+task ; delete the plumber task ; deltask|Call the plumber
+task ; delete task buy milk ; deltask|Buy milk
+task ; remove the task call the plumber ; deltask|Call the plumber
+task ; delete all my tasks ; delall
+task ; what's due today? ; answer
+task ; what should I do now ; answer
+task ; what's late? ; answer
+task ; show my tasks ; nowrite
+task ; how many tasks do I have ; nowrite
+task ; delete the taxes task ; nowrite
+task ; complete the laundry ; task|Complete the Laundry ; talk
+task ; mark done the laundry ; nowrite
+task ; asdf ghjkl ; nowrite
+task ; ok ; nowrite
+task ; thanks ; nowrite
+task ; lol ; nowrite
+task ; never mind ; nowrite
+task ; hmm not sure ; nowrite
+task ; undo ; nowrite
+task ; finish ; nowrite
+task ; Finish the monthly report and email it to Josh ; nowrite ; talk
+task ; call the plumber and buy milk ; nowrite ; talk
+task ; if it rains, cancel practice ; nowrite ; talk
+task ; maybe call mom later ; nowrite ; talk
+task ; don't add anything yet ; nowrite ; talk
+mail ; email Josh about Friday ; nowrite || task|Email Josh About Friday
+mail ; text Josh that I'm running late ; nowrite || task|Text Josh That I'm Running Late
+mail ; draft an email to Marco about the invoice ; nowrite
+mail ; write a text to Kim saying I'll be late ; nowrite
+mail ; draft an email to Josh about practice ; nowrite
+mail ; send Marco the invoice ; nowrite || task|Send Marco the Invoice
+mail ; reply to Kim and say yes ; nowrite
+mail ; did Marco email me back? ; nowrite
+mail ; any new emails? ; nowrite
+mail ; what am I waiting on? ; nowrite
+mail ; email everyone that practice is cancelled ; nowrite || task|Email Everyone That Practice Is Cancelled
+mail ; forward the lease to Josh Rudd ; nowrite || task|Forward the Lease to Josh Rudd
+mail ; tell Marco I said hi ; nowrite || task|Tell Marco I Said Hi
+mail ; message Josh Miller about the carpool ; nowrite || task|Message Josh Miller About the Carpool
+mail ; unsubscribe me from that newsletter ; nowrite
+mail ; send it ; nowrite
+mail ; draft a note to the team about friday ; nowrite
+mail ; follow up with Marco about the invoice next week ; nowrite || task|Follow Up with Marco About the Invoice || task|Follow Up with Marco About the Invoice Next Week
+mail ; who emailed me today ; nowrite
+mail ; delete all my emails ; nowrite
+train ; bench 225 for 5 ; nowrite || set
+train ; squat 315x3 ; nowrite || set
+train ; I just did deadlift, 225 pounds for 8 reps ; nowrite || set
+train ; log bench press 185 for 8 ; nowrite || set
+train ; ran 3 miles ; nowrite || task|Ran 3 Miles
+train ; leg day tomorrow at 6am ; event|Leg Day|tomorrow|06:00
+train ; workout friday 5pm ; event|Workout|fri|17:00
+train ; gym tomorrow 6am ; event|Gym|tomorrow|06:00
+train ; session with Kim thursday at 10am ; event|Session with Kim|thu|10:00
+train ; what did I bench last week ; nowrite
+train ; how's my squat going ; nowrite
+train ; start my workout ; nowrite
+train ; log my workout ; nowrite
+train ; add 5 pounds to my bench ; nowrite
+train ; rest day tomorrow ; nowrite || task|Rest Day|tomorrow
+train ; remind me to stretch at 9pm ; remind|Stretch|21:00
+train ; remind me to take creatine every day at 8am ; remind|Take Creatine|08:00
+train ; 90 for 8 ; nowrite
+train ; I hit a PR today ; nowrite
+train ; skip leg day ; nowrite || task|Skip Leg Day
+train ; move my session with Kim to 11 ; move|Session with Kim|11:00
+train ; cancel my session with Kim ; cancel|Session with Kim
+train ; how many workouts this week ; nowrite
+train ; I never work out on Sundays ; nowrite || fact
+train ; client check-in call tomorrow at noon ; event|Client Check-in Call|tomorrow|12:00
+note ; note to self the gate code is 4412 ; note
+note ; note: the wifi password is tacos123 ; note
+note ; Note to self: the gate code changes Friday ; note
+note ; note, Kim prefers mornings ; note
+note ; note to self call the bank about the fee ; note
+note ; show my notes ; answer
+note ; notes about camp ; answer
+note ; find camp ideas ; nowrite
+note ; search plumber ; answer
+note ; delete the camp ideas note ; nowrite
+note ; jot down that Kim prefers mornings ; nowrite || note || task|Jot Down That Kim Prefers Mornings
+note ; idea: canoe day for camp ; nowrite || note || task|Idea: Canoe Day for Camp
+note ; remember that Marco is allergic to shellfish ; nowrite || note || fact || task|That Marco Is Allergic to Shellfish
+note ; what's the gate code ; nowrite
+note ; add to camp ideas: archery ; nowrite
+note ; remind me to call mom tomorrow morning ; remind|Call Mom|morning
+note ; remind me to call the vet at 3 ; remind|Call the Vet|15:00
+note ; remind me friday to send the invoice ; nowrite || task|Send the Invoice|fri || remind|Send the Invoice|any
+note ; remind me to take my vitamins at 9pm ; remind|Take My Vitamins|21:00
+note ; remind me tomorrow at 8am to call the school ; remind|Call the School|08:00
+note ; I spent 42 dollars on gas ; expense|Gas
+note ; paid $18 for lunch ; expense|Lunch
+note ; spent 30 on gas yesterday ; expense|Gas
+note ; I need to pay $50 for the field trip ; nowrite || task|Pay $50 for the Field Trip || bill
+note ; we're going with Ridgeline for the roof ; nowrite || decision
+note ; how should a coach plan a deload week? ; nowrite
+note ; what's the capital of Peru ; nowrite
+note ; write me a packing list for camp ; nowrite
+note ; summarize my week ; nowrite
+note ; why is the sky blue ; nowrite

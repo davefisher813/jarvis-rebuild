@@ -20,6 +20,9 @@ const WORD = Object.keys(NUM).join("|");
 
 export function normalizeSpoken(line: string): string {
   let t = line;
+  // HOW A PHONE IS TYPED ON (10/10 item 07): "tmrw", "2nite". Read as the day they stand for; `raw` keeps what he wrote, and a
+  // shorthand that is not a day or a time ("w/") is his spelling and stays in the title.
+  t = t.replace(/\b(?:tmrw|tmw|tmr|tomm?or+ow|tomorow|2morrow|2moro)\b/gi, "tomorrow").replace(/\b(?:2nite|tonite)\b/gi, "tonight");
   // "7 p.m.", "7 p. m.", "7 P.M" -> "7 pm". Only after a digit or a number
   // word, so "a.m." elsewhere in a sentence is left alone.
   t = t.replace(/(\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|o'?clock|fifteen|thirty|forty[- ]five))\s*([ap])\.\s?m\b\.?/gi, (_m, a: string, b: string) => `${a} ${b.toLowerCase()}m`);

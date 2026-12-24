@@ -44,7 +44,9 @@ export function readPrefix(line: string): Prefix | null {
   if (!t || t.length > 200 || /\n/.test(t)) return null;
 
   const rem = t.match(/^remember\s*[:,]?\s+(.+?)[.!]?$/i);
-  if (rem) {
+  // "Remember to water the plants" is a thing to do, not a thing to know: it was kept as a memory reading "to water the plants"
+  // (10/10 item 07). "Remember: ..." and "Remember that ..." still say where the line goes.
+  if (rem && !/^remember\s+to\s+\S/i.test(t)) {
     const text = rem[1]!.trim();
     if (!text) return null;
     const person = namesSomeone(text);
