@@ -1343,7 +1343,37 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return true;
   };
   const planRun = useRef<{ text: string; steps: PlanStep[]; states: StepState[]; eventId: string; was: EventItem["data"]; to: { date: string; start: string; end?: string } | null; personId: string | null; at: number } | null>(null);
-  const runPlan = async (text: string, steps: PlanStep[], pasted: boolean) => {
+  // What stands on nothing is done whatever became of the rest (Dot, 24 December 2026), and once: the words it was saved for are kept for
+  // as long as the rest of the same line can still be tried again.
+  const reminded = useRef<{ text: string; at: number } | null>(null);
+  const runPlan = async (text: string, all: PlanStep[], pasted: boolean) => {
+    const own = all.find((s): s is Extract<PlanStep, { kind: "remind" }> => s.kind === "remind");
+    if (!own) { await runChain(text, all, pasted, null); return; }
+    const chain = all.filter((s) => s !== own);
+    try { await runChain(text, chain, pasted, own.words); }
+    finally {
+      const had = reminded.current;
+      if (!(had && had.text === text && Date.now() - had.at < 10 * 60_000)) await saveReminder(text, own.words);
+      if (planRun.current === null) reminded.current = null;
+    }
+  };
+  const saveReminder = async (text: string, words: string) => {
+    let left = false;
+    let saved: Awaited<ReturnType<typeof smartPasteSave>> = [];
+    const cats = await catsSvc.list().catch(() => []);
+    const made = await attemptWrite(async () => {
+      saved = await smartPasteSave(words, { ai, gather, tasks: tasksSvc, schedule, notes, categories: cats, today: todayISO(), onUnread: () => {},
+        confirm: async (plan) => { const card = planCard(plan, { area: () => undefined, person: () => undefined }); const yes = await askFirst(card.title, card.preview); left = !yes; return yes; } });
+    });
+    if (left) { await say("jarvis", standing([{ kind: "remind", words }], ["refused"]), { kind: "records" }); return; }
+    if (!made || !saved.length) { await say("jarvis", "Reminder not saved · Say it again on its own", { kind: "error" }); return; }
+    reminded.current = { text, at: Date.now() };
+    const proof = await proofOf(saved.map((x) => () => tasksSvc.task(x.id)));
+    await say("jarvis", `Reminder saved: ${saved[0]!.title}`, { kind: "action", refs: saved.map((x) => ({ kind: x.kind, id: x.id, label: x.title })), ...(proof ? { proof } : {}) });
+    const kept = saved;
+    showToast({ message: "Reminder Saved", actionLabel: "Undo", onAction: () => { void attemptWrite(async () => { for (const x of kept) await undoSaved(x, { tasks: tasksSvc, schedule, notes }); if (reminded.current?.text === text) reminded.current = null; }); } });
+  };
+  const runChain = async (text: string, steps: PlanStep[], pasted: boolean, beside: string | null) => {
     const today = todayISO();
     const change = (steps[0] as Extract<PlanStep, { kind: "change" }>).change;
     const tell = steps.find((s): s is Extract<PlanStep, { kind: "tell" }> => s.kind === "tell");
@@ -1379,8 +1409,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       run = { text, steps, states: steps.map(() => "waiting" as StepState), eventId: ev.id, was, to, personId: person?.id ?? null, at: Date.now() };
       const first = person?.data.name.split(/\s+/)[0] ?? "";
       // The one summary: every step, in order, and what each waits on.
-      await say("jarvis", `${steps.length} Steps · Each Waits on the One Before\n` + steps.map((s, i) => `${i + 1}. ` + (s.kind === "change"
-        ? (to ? `Move ${was.title} to ${slotWords(to)}` : `Cancel ${was.title}`) : s.kind === "tell" ? `Draft a message to ${person!.data.name} · You send it` : `Watch for ${first}’s reply`)).join("\n"),
+      await say("jarvis", `${steps.length + (beside ? 1 : 0)} Steps · ${beside ? "The Reminder Waits on Nothing" : "Each Waits on the One Before"}\n` + steps.map((s, i) => `${i + 1}. ` + (s.kind === "change"
+        ? (to ? `Move ${was.title} to ${slotWords(to)}` : `Cancel ${was.title}`) : s.kind === "tell" ? `Draft a message to ${person!.data.name} · You send it` : `Watch for ${first}’s reply`)).join("\n") + (beside ? `\n${steps.length + 1}. ${beside.charAt(0).toUpperCase() + beside.slice(1)}` : ""),
         { kind: "records", refs: [...ref, ...(person ? [{ kind: "person", id: person.id, label: person.data.name }] : [])] });
       const stop = async (state: StepState, why: string) => {
         run!.states = run!.states.map((_, i) => (i === 0 ? state : "held"));
@@ -1468,7 +1498,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       } else run.states[watchAt] = "refused";
     }
     planRun.current = null;
-    await say("jarvis", standing(steps, run.states), { kind: "records" });
+    if (steps.length > 1) await say("jarvis", standing(steps, run.states), { kind: "records" });
   };
 
   const send = async (retryOf?: string, say_?: Saying) => {
@@ -1527,7 +1557,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           if (at) { await send(`${owedTime.text.replace(/[.!?]+$/, "")} at ${at[1]}`); return; }
         }
         // One sentence, more than one thing, all of them the app's own to do: the plan, with the AI on or off.
-        const steps = pasted ? null : readPlan(text);
+        const steps = pasted ? null : readPlan(text, todayISO());
         if (steps) { await runPlan(text, steps, pasted); return; }
         // A COMMITMENT HE MENTIONS IS A SUGGESTION UNTIL HE SAYS SO (10/10 item 12). Read from his own typed words, never from a paste.
         const promise = pasted ? null : readCommitment(text);

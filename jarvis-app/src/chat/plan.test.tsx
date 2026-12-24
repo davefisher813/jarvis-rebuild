@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { NotesProvider, usePeople, useSchedule, useStore } from "../data/NotesProvider";
+import { NotesProvider, usePeople, useSchedule, useStore, useTasks } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
 import { readPlan, standing, tellWords } from "./plan";
 import { powerKey, type Power } from "./power";
@@ -23,8 +23,8 @@ vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
 const toast = vi.hoisted(() => ({ show: vi.fn() }));
 vi.mock("../shared/toast", () => ({ showToast: (o: unknown) => toast.show(o) }));
 
-let sched: ReturnType<typeof useSchedule> | null = null, people: ReturnType<typeof usePeople> | null = null, store: ReturnType<typeof useStore> = null;
-function Grab() { sched = useSchedule(); people = usePeople(); store = useStore(); return null; }
+let sched: ReturnType<typeof useSchedule> | null = null, people: ReturnType<typeof usePeople> | null = null, store: ReturnType<typeof useStore> = null, tasks: ReturnType<typeof useTasks> | null = null;
+function Grab() { sched = useSchedule(); people = usePeople(); store = useStore(); tasks = useTasks(); return null; }
 let n = 0, user = "";
 const TOMORROW = addDays(todayISO(), 1);
 const open = async (power: Partial<Power>, email: string | null = "kim@example.com") => {
@@ -52,9 +52,9 @@ beforeEach(() => { cleanup(); sched = null; ai.available = false; toast.show.moc
 
 describe("a line read into ordered steps", () => {
   it("reads a change, a message about it and a watch, in that order", () => {
-    expect(readPlan(LINE)).toEqual([{ kind: "change", change: { kind: "move", query: "session with Kim", when: "11" } }, { kind: "tell", who: null }, { kind: "watch" }]);
-    expect(readPlan("cancel team practice and tell Marco")).toEqual([{ kind: "change", change: { kind: "cancel", query: "team practice" } }, { kind: "tell", who: "Marco" }]);
-    expect(readPlan("Move the session with Kim to 11am then notify the client, and tell me when she replies")!.map((s) => s.kind)).toEqual(["change", "tell", "watch"]);
+    expect(readPlan(LINE, todayISO())).toEqual([{ kind: "change", change: { kind: "move", query: "session with Kim", when: "11" } }, { kind: "tell", who: null }, { kind: "watch" }]);
+    expect(readPlan("cancel team practice and tell Marco", todayISO())).toEqual([{ kind: "change", change: { kind: "cancel", query: "team practice" } }, { kind: "tell", who: "Marco" }]);
+    expect(readPlan("Move the session with Kim to 11am then notify the client, and tell me when she replies", todayISO())!.map((s) => s.kind)).toEqual(["change", "tell", "watch"]);
   });
   it.each([
     "move my session with Kim to 11",                      // one thing: the reader it always had
@@ -64,9 +64,9 @@ describe("a line read into ordered steps", () => {
     "move my session with Kim to 11, tell her, tell Marco", // two messages
     "move my session with Kim to 11 and tell me",
     "should I move my session with Kim to 11 and tell her?",
-  ])("is not a plan: %s", (line) => expect(readPlan(line)).toBeNull());
+  ])("is not a plan: %s", (line) => expect(readPlan(line, todayISO())).toBeNull());
   it("says where a plan stands from its steps' own states", () => {
-    const steps = readPlan(LINE)!;
+    const steps = readPlan(LINE, todayISO())!;
     expect(standing(steps, ["done", "failed", "held"])).toBe("Moved · Message unsent · Reply not watched");
     expect(standing(steps, ["refused", "held", "held"])).toBe("Not moved · Message unsent · Reply not watched");
     expect(standing(steps, ["done", "done", "done"])).toBe("Moved · Message drafted, not sent · Watching for the reply");
@@ -185,6 +185,64 @@ describe("Astra's pass test, in the conversation", () => {
     expect(await start(id)).toBe("10:00");
     expect(takeComposeDraft()).toMatchObject({ to: "kim@example.com", subject: "Session with Kim, no change after all" });
   });
+
+  // DOT'S FOLLOW-UP (24 December 2026): a reminder said in the same breath is not about the move, so nothing that happens to the move
+  // takes it away from him.
+  const WITH = LINE.replace(" and watch for a reply", " and remind me tomorrow at 9am to bring the contract");
+  const reminders = async () => (await tasks!.listTasks()).filter((t) => t.data.reminder);
+  const approve = async () => fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+
+  it("the move fails and the reminder is still his: held steps are the ones that hang on it", async () => {
+    const { id } = await open({ eventMove: "free" });
+    vi.spyOn(sched!, "editTime").mockRejectedValue(new Error("server"));
+    await type(WITH);
+    await screen.findByText(/^3 Steps · The Reminder Waits on Nothing/);
+    await screen.findByText(/^Not moved · Message unsent/);
+    await approve();
+    await screen.findByText(/^Reminder saved: Bring the Contract/);
+    expect(await start(id)).toBe("10:00");
+    expect(takeComposeDraft()).toBeNull();
+    expect(await reminders()).toHaveLength(1);
+  });
+
+  it("the move refused, and the event not found, each leave the reminder standing", async () => {
+    await open({ eventMove: "never" });
+    await type(WITH);
+    await screen.findByText(/^Not moved/);
+    await approve();
+    await screen.findByText(/^Reminder saved/);
+    expect(await reminders()).toHaveLength(1);
+    cleanup(); sched = null;
+    await open({ eventMove: "free" });
+    await type("Move my yoga class to 11 and remind me tomorrow at 9am to bring the contract");
+    await screen.findByText("I can’t find that on your calendar · Nothing changed");
+    await approve();
+    await screen.findByText(/^Reminder saved/);
+    expect(await reminders()).toHaveLength(1);
+  });
+
+  it("a retry of the message never saves the reminder twice, and Not Now on the reminder leaves the move alone", async () => {
+    const { id } = await open({ eventMove: "free" }, null);
+    await type(WITH);
+    await screen.findByText(/^Moved · Message unsent/);
+    await approve();
+    await screen.findByText(/^Reminder saved/);
+    fireEvent.click(await screen.findByRole("button", { name: "Try Again" }));
+    await waitFor(() => expect(screen.getAllByText(/^Moved · Message unsent/)).toHaveLength(2));
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
+    expect(await reminders()).toHaveLength(1);
+    cleanup(); sched = null;
+    const two = await open({ eventMove: "free" });
+    await type(WITH);
+    await screen.findByText("Moved · Message drafted, not sent");
+    fireEvent.click(await screen.findByRole("button", { name: "Not Now" }));
+    await screen.findByText("Reminder not saved");
+    expect(await start(two.id)).toBe("11:00");
+    expect(await reminders()).toHaveLength(0);
+    expect(id).not.toBe("");
+  });
+
+  it.each(["Move my session with Kim to 11 and remind me when she replies", "Move my session with Kim to 11 and remind me to call her"])("is left to the reader it had: %s", (l) => expect(readPlan(l, todayISO())).toBeNull());
 
   it("runs the same with the AI on: the model is not asked to do what the app can", async () => {
     ai.available = true;

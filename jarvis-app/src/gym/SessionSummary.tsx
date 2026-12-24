@@ -34,7 +34,7 @@ export default function SessionSummary({ workout, summary, backLabel, onBack, on
   return (
     <>
       <div className="nav-bar"><BackPill label={backLabel} onClick={onBack} /></div>
-      <CorePage className="ruled health-ruled sum-page" kicker={weekdayLongDate(workout.data.date)} title={summary.title} lead={summary.lead}
+      <CorePage className="ruled health-ruled" kicker={weekdayLongDate(workout.data.date)} title={summary.title} lead={summary.lead}
         tools={<>
           {onTalk && <CoreDoor mark={lineMark("chat")} onClick={onTalk}>Talk It Over</CoreDoor>}
           <CoreDoor mark={lineMark("edit")} onClick={onEdit}>Edit Workout</CoreDoor>
@@ -53,7 +53,7 @@ export default function SessionSummary({ workout, summary, backLabel, onBack, on
           {summary.flagged && <CoreLine mark={lineMark("timer")} title="Check How Long This Took" facts={[`${spanLabel(Math.round((workout.data.endedAt - workout.data.startedAt - (workout.data.pausedMs ?? 0)) / 60000))} Recorded`]} onOpen={onEdit} />}
           {onRate && <CoreLine mark={lineMark("gauge")} title="How Hard It Was" onOpen={onRate} />}
           {onSore && <CoreLine mark={lineMark("warning")} title="Where It Hurts" onOpen={onSore} />}
-          <CoreLine mark={lineMark("words")} title={note || "Add a Note"} {...(note ? { facts: ["Your Note"], label: `Your note: ${note}. Edit` } : {})} onOpen={() => setWriting(note ?? "")} />
+          <CoreLine mark={lineMark("words")} title={note || "Add a Note"} {...(note ? { facts: ["Your Note"], label: `Edit Your Note, ${note}` } : {})} onOpen={() => setWriting(note ?? "")} />
         </CoreSection>
       </CorePage>
       {writing !== null && (

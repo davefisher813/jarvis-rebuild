@@ -9,13 +9,20 @@
 // HIS RECORD GOVERNS THE MESSAGE (the chat's hands, 24 October 2026: "a send is never the agent's: it ends in the composer"). The
 // message step writes a draft and parks it in Compose. Nothing here sends. Until he sends it himself the plan says the message is
 // not sent, in those words.
+//
+// A REMINDER IS NOT ABOUT THE CHANGE (Dot's follow-up to item 09, 24 December 2026): "move Kim to 11, let her know and remind me Friday at
+// 9 to bring the contract" is one chain and one thing beside it. The reminder waits on nothing: a move that is refused or fails still
+// leaves him his reminder, asked for on its own card, and a retry never saves it twice.
 import { readEventChange, type EventChange } from "./eventChange";
+import { classifyLine } from "../paste/deterministic";
 
 export type PlanStep =
   | { kind: "change"; change: EventChange }
   /** `who` is the name he said; null is "the client", "her", "them": whoever the event is with. */
   | { kind: "tell"; who: string | null }
-  | { kind: "watch" };
+  | { kind: "watch" }
+  /** His own words for a reminder with a time in it. It hangs on no other step. */
+  | { kind: "remind"; words: string };
 
 const SPLIT = /\s*(?:,\s*(?:and\s+then\s+|and\s+|then\s+)?|;\s*|\s+and\s+then\s+|\s+then\s+|\s+and\s+)/i;
 const THEM = /^(?:(?:the|my)\s+)?(?:client|customer|other\s+(?:person|side)|them|him|her|everyone\s+(?:in\s+it|invited))$/i;
@@ -23,11 +30,11 @@ const TELL = /^(?:please\s+)?(?:notify|tell|email|text|message|ping|let)\s+(.+?)
 const WATCH = /^(?:please\s+)?(?:(?:watch|wait|look(?:\s+out)?|listen|keep\s+(?:an\s+)?(?:eye|watch)(?:\s+out)?)\s+for\s+(?:a\s+|the\s+|an\s+|any\s+|their\s+|his\s+|her\s+)?(?:reply|response|answer)(?:\s+from\s+\S.*)?|track\s+(?:the\s+|a\s+|their\s+|his\s+|her\s+)?(?:reply|response|answer)|(?:tell|let)\s+me(?:\s+know)?\s+(?:if|when)\s+(?:they|he|she)\s+(?:repl(?:y|ies)|answers?|responds?|writes?\s+back|gets?\s+back(?:\s+to\s+me)?))$/i;
 
 /** The steps a line asks for, in order, or null when it is not a plan the app can run whole. */
-export function readPlan(raw: string): PlanStep[] | null {
+export function readPlan(raw: string, today: string): PlanStep[] | null {
   const text = raw.trim().replace(/[.!]+$/, "");
   if (!text || text.length > 240 || /[\n?]/.test(text)) return null;
   const parts = text.split(SPLIT).map((p) => p.trim()).filter(Boolean);
-  if (parts.length < 2 || parts.length > 3) return null;
+  if (parts.length < 2 || parts.length > 4) return null;
   const change = readEventChange(parts[0]!);
   if (!change) return null;
   const steps: PlanStep[] = [{ kind: "change", change }];
@@ -38,8 +45,15 @@ export function readPlan(raw: string): PlanStep[] | null {
       steps.push({ kind: "watch" });
       continue;
     }
+    if (/^(?:please\s+|also\s+)*remind\s+me\b/i.test(part)) {
+      const words = part.replace(/^(?:please\s+|also\s+)+/i, "");
+      // One the app can read whole, clock and all. "Remind me when she replies" and one with no time are left to the reader they had.
+      if (/^remind\s+me\s+(?:when|if|once|after|before|unless)\b/i.test(words) || steps.some((s) => s.kind === "remind") || !classifyLine(words, today).reminder) return null;
+      steps.push({ kind: "remind", words });
+      continue;
+    }
     const tell = TELL.exec(part);
-    if (!tell || steps.some((s) => s.kind !== "change")) return null;
+    if (!tell || steps.some((s) => s.kind !== "change" && s.kind !== "remind")) return null;
     const who = tell[1]!.trim();
     if (/^me$/i.test(who)) return null;
     steps.push({ kind: "tell", who: THEM.test(who) ? null : who });
@@ -60,6 +74,7 @@ export function standing(steps: PlanStep[], states: StepState[]): string {
   return steps.map((s, i) => {
     const st = states[i]!;
     if (s.kind === "change") return st === "done" ? (s.change.kind === "move" ? "Moved" : "Cancelled") : s.change.kind === "move" ? "Not moved" : "Not cancelled";
+    if (s.kind === "remind") return st === "done" ? "Reminder saved" : "Reminder not saved";
     if (s.kind === "tell") return st === "done" ? "Message drafted, not sent" : "Message unsent";
     return st === "done" ? "Watching for the reply" : "Reply not watched";
   }).join(" · ");
