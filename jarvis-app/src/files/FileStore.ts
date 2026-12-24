@@ -18,6 +18,8 @@ export interface FileStore {
   upload(entityId: string, file: File, opts?: { table?: boolean }): Promise<StoredFile>;
   /** A URL the page can show or open, or null when the file cannot be read. */
   url(path: string): Promise<string | null>;
+  /** A link somebody else can open for `seconds`: only for a file he has sent them. */
+  link(path: string, seconds: number): Promise<string | null>;
   /** Best effort; a missing file is not an error. */
   remove(paths: string[]): Promise<void>;
   /** Everything under {uid}/{entityId}/: what a deleted note leaves behind. */
@@ -48,6 +50,11 @@ export class SupabaseFileStore implements FileStore {
     // broken image at the hour mark.
     this.urls.set(path, { url: data.signedUrl, until: Date.now() + (SIGNED_FOR - 60) * 1000 });
     return data.signedUrl;
+  }
+
+  async link(path: string, seconds: number): Promise<string | null> {
+    const { data, error } = await this.client.storage.from(BUCKET).createSignedUrl(path, seconds);
+    return error ? null : data?.signedUrl ?? null;
   }
 
   async remove(paths: string[]): Promise<void> {
@@ -84,6 +91,8 @@ export class MemoryFileStore implements FileStore {
   async url(path: string): Promise<string | null> {
     return this.shelf.get(path) ?? null;
   }
+
+  async link(path: string): Promise<string | null> { return this.url(path); }
 
   async remove(paths: string[]): Promise<void> {
     for (const p of paths) {

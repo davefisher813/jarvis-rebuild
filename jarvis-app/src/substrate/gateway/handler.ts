@@ -65,8 +65,8 @@ export interface GatewayResponse {
 
 const AGENT_TOKEN_PREFIX = "jarvis_agent_";
 
-function fail(code: ErrorCode, correlationId: string, extra?: Record<string, string>): GatewayResponse {
-  const err: ProtocolError = protocolError(code, correlationId);
+function fail(code: ErrorCode, correlationId: string, extra?: Record<string, string>, say?: string): GatewayResponse {
+  const err: ProtocolError = protocolError(code, correlationId, say);
   return { status: PROTOCOL_ERRORS[code].status, body: err, ...(extra ? { headers: extra } : {}) };
 }
 
@@ -84,13 +84,16 @@ interface ResolvedAgent {
 export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps): Promise<GatewayResponse> {
   const cid = deps.correlationId();
   if (req.method !== "POST") return { status: 405, body: protocolError("INVALID_PAYLOAD", cid) };
-  if (new TextEncoder().encode(req.bodyText).length > LIMITS.requestBytes) return fail("INVALID_PAYLOAD", cid);
+  const bytes = new TextEncoder().encode(req.bodyText).length;
+  const tooBig = (max: number) => fail("INVALID_PAYLOAD", cid, undefined, `The request is over its limit of ${max} bytes.`);
+  if (bytes > LIMITS.roomRequestBytes) return tooBig(LIMITS.roomRequestBytes);
 
   let body: unknown;
   try { body = JSON.parse(req.bodyText); } catch { return fail("INVALID_PAYLOAD", cid); }
   const shape = validate(body, REQUEST_SCHEMA);
   if (!shape.ok) return fail("INVALID_PAYLOAD", cid);
   const { method, params = {} } = body as { method: AgentMethod; params?: unknown };
+  if (method !== "room.post" && bytes > LIMITS.requestBytes) return tooBig(LIMITS.requestBytes);
 
   // 2. The token. Only its hash ever touches the database.
   const auth = req.authorization ?? "";
@@ -111,7 +114,11 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
 
   // 4. The params, strictly, and no authority anywhere in a payload.
   const pv = validate(params, PARAM_SCHEMAS[method]);
-  if (!pv.ok) return fail("INVALID_PAYLOAD", cid);
+  if (!pv.ok) {
+    const said = method === "room.post" ? (params as { body?: unknown } | null)?.body : undefined;
+    const long = typeof said === "string" && said.length > LIMITS.roomBody;
+    return fail("INVALID_PAYLOAD", cid, undefined, long ? `A Room message holds up to ${LIMITS.roomBody} characters; this one has ${said.length}.` : undefined);
+  }
   // Every record of a push and its data count as a payload: a `status` or `approved` anywhere inside is refused whole.
   const smuggled = carriesAuthority((params as { payload?: unknown }).payload) ?? carriesAuthority((params as { draft?: unknown }).draft)
     ?? carriesAuthority((params as { records?: unknown }).records);
@@ -218,6 +225,22 @@ async function takeRoom(deps: GatewayDeps, owner: string, conn: string): Promise
 function markSeen(deps: GatewayDeps, owner: string, conn: string, at: unknown): Promise<void> {
   if (typeof at !== "string") return Promise.resolve();
   return deps.rpc("continuity_room_seen", { p_owner: owner, p_connection: conn, p_at: at }).then(() => undefined, () => undefined);
+}
+
+/** A database 0090 has not reached refuses a body over 4000 characters with a bare INVALID_PAYLOAD. This names it, in the database's own
+ *  measure (characters after its trim of spaces, not UTF-16 units), and only when length is the one thing left that it refuses that way:
+ *  the seat and the purpose were checked above, which leaves a time outside its window, and then the plain refusal stands. */
+function heldAtOldLimit(r: RpcResult, p: Record<string, unknown>, cid: string, deps: GatewayDeps): GatewayResponse | null {
+  if (r.error || errorOf(r.data) !== "INVALID_PAYLOAD" || typeof p.body !== "string") return null;
+  const chars = Array.from(p.body.replace(/^ +| +$/g, "")).length;
+  if (chars <= LIMITS.roomBodyBefore) return null;
+  if (p.as_of !== undefined) {
+    const now = (deps.now ? deps.now() : new Date()).getTime();
+    const asOf = Date.parse(String(p.as_of));
+    // a minute inside the database's window on both sides, so two clocks that differ never make this line untrue
+    if (!(asOf <= now && asOf > now - 7 * 86_400_000 + 60_000)) return null;
+  }
+  return fail("INVALID_PAYLOAD", cid, undefined, `This Room still holds ${LIMITS.roomBodyBefore} characters a message; this one has ${chars}.`);
 }
 
 const newestAt = (list: unknown): unknown => (Array.isArray(list) ? (list.at(-1) as { at?: unknown } | undefined)?.at : undefined);
@@ -421,9 +444,10 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
         p_owner: owner, p_connection: conn, p_seat: p.seat ?? "", p_body: p.body, p_to: p.to ?? null, p_work: p.work_id ?? null,
         p_purpose: p.purpose ?? "information", p_as_of: p.as_of ?? null, p_reply_to: p.reply_to ?? null,
       });
-      if (!r.error && r.data && typeof r.data === "object") return answer(r, cid, 201);
+      if (!r.error && r.data && typeof r.data === "object") return heldAtOldLimit(r, p, cid, deps) ?? answer(r, cid, 201);
       if (p.seat !== undefined || p.purpose !== undefined || p.as_of !== undefined || p.reply_to !== undefined) return fail("UNAVAILABLE", cid);
-      return answer(await deps.rpc("continuity_room_post", { p_owner: owner, p_connection: conn, p_body: p.body, p_to: p.to ?? null, p_work: p.work_id ?? null }), cid, 201);
+      const plain = await deps.rpc("continuity_room_post", { p_owner: owner, p_connection: conn, p_body: p.body, p_to: p.to ?? null, p_work: p.work_id ?? null });
+      return heldAtOldLimit(plain, p, cid, deps) ?? answer(plain, cid, 201);
     }
     case "room.ack": {
       const r = await deps.rpc("continuity_room_ack", { p_owner: owner, p_connection: conn, p_seat: p.seat ?? "", p_ids: p.ids });

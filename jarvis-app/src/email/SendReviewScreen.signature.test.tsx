@@ -21,7 +21,7 @@ const review = (signature?: Review["exact"]["signature"]): Review => ({
   },
   warnings: [], verb: "Send", draft_revision: 2,
 });
-const store: FileStore = { upload: async () => { throw new Error("no"); }, url: async (p) => "https://files.test/" + p, remove: async () => undefined, removeAll: async () => undefined };
+const store: FileStore = { upload: async () => { throw new Error("no"); }, link: async () => null, url: async (p) => "https://files.test/" + p, remove: async () => undefined, removeAll: async () => undefined };
 const view = (r: Review, fileStore: FileStore | null = store) => render(<SendReviewScreen review={r} offline={false} now={() => NOW} sending={false} failure={null} fileStore={fileStore} onEdit={noop} onSend={noop} onReviewAgain={noop} />);
 
 afterEach(() => cleanup());

@@ -47,7 +47,35 @@ export function vendorCode(status: number): TranscribeCode {
   return "TRANSCRIBE_REJECTED";
 }
 
+/** An edge function must start answering within 25 s, and a five minute clip on a weak signal can take longer than that. */
+const START_BY_MS = 15_000;
+
+/** The answer as it is when it is quick. Past START_BY_MS the reply starts, spaces hold it open, and the same JSON (words or a refusal's code) ends it. */
 export async function transcribeRequest(req: Request, who: TranscribeCaller): Promise<Response> {
+  const work = transcribe(req, who);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const quick = await Promise.race([work, new Promise<null>((r) => { timer = setTimeout(() => r(null), START_BY_MS); })]);
+  clearTimeout(timer);
+  if (quick) return quick;
+  let beat: ReturnType<typeof setInterval> | undefined;
+  const enc = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(c) {
+      let open = true;
+      const put = (t: string) => { try { if (open) c.enqueue(enc.encode(t)); } catch { open = false; } };
+      put(" ");
+      beat = setInterval(() => put(" "), 5_000);
+      const last = await work.catch(() => refuse("TRANSCRIBE_BUSY"));
+      put(await last.text());
+      clearInterval(beat);
+      try { if (open) c.close(); } catch { /* he left */ }
+    },
+    cancel() { clearInterval(beat); },
+  });
+  return new Response(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+
+async function transcribe(req: Request, who: TranscribeCaller): Promise<Response> {
   const key = process.env.TRANSCRIBE_API_KEY;
   if (!key) return refuse("TRANSCRIBE_NOT_CONFIGURED");
 

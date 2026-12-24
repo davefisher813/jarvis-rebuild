@@ -98,6 +98,15 @@ const StoreContext = createContext<Store | null>(null);
 const SettingsContext = createContext<SettingsService | null>(null);
 const TrashContext = createContext<TrashService | null>(null);
 
+// The signed-in session's token now, for a request the server turned away as expired. Never another account's.
+async function freshToken(userId: string, dead: string): Promise<string | null> {
+  if (!supabase) return null;
+  let s = (await supabase.auth.getSession()).data.session;
+  // Not expired by this phone's clock, yet refused: ask for a new one outright.
+  if (s?.access_token === dead) s = (await supabase.auth.refreshSession()).data.session;
+  return s?.user.id === userId ? s.access_token : null;
+}
+
 export function NotesProvider({
   userId,
   accessToken,
@@ -114,14 +123,15 @@ export function NotesProvider({
   children: ReactNode;
 }) {
   const { store, trash, notes, tasks, schedule, categories, profile, people, brainDocs, areas, goals, projects, money, tracker, ledger, backup, routine, gym, metrics, health, rules, chat, decisions, brainMemory, strands, seal, files, fileStore } = useMemo(() => {
-    const store = givenStore ?? makeStore(accessToken, userId);
+    const store = givenStore ?? makeStore(accessToken, userId, accessToken ? () => freshToken(userId, accessToken) : undefined);
+    // The bytes: Supabase Storage when signed in, the demo's shelf otherwise.
+    const fileStore = supabase && accessToken ? new SupabaseFileStore(supabase, userId) : new MemoryFileStore(userId);
     return {
       store,
       // Before any service holds the store: what they delete leaves a copy (M050).
       trash: withTrash(store, accessToken ? supabase : null, userId),
       files: new FilesService(store, userId, (e) => emit(e)),
-      // The bytes: Supabase Storage when signed in, the demo's shelf otherwise.
-      fileStore: supabase && accessToken ? new SupabaseFileStore(supabase, userId) : new MemoryFileStore(userId),
+      fileStore,
       rules: new LearnedRulesService(store, userId),
       notes: new NotesService(store, userId, (e) => emit(e)),
       tasks: new TasksService(store, userId, (e) => emit(e)),
@@ -141,7 +151,7 @@ export function NotesProvider({
       gym: new GymService(store, userId, (e) => emit(e)),
       metrics: new MetricsService(store, userId, (e) => emit(e)),
       health: new HealthService(store, userId, (e) => emit(e)),
-      chat: new ChatService(store, userId),
+      chat: new ChatService(store, userId, undefined, (id) => fileStore.removeAll(id)),
       decisions: new DecisionService(store, userId, (e) => emit(e)),
       brainMemory: new BrainMemoryService(store, userId, (e) => emit(e)),
       strands: new StrandsService(store, userId, (e) => emit(e)),

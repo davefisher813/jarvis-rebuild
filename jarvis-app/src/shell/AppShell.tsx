@@ -31,10 +31,12 @@ import { useAboutAsks } from "../chat/aboutRecord";
 import Sidebar, { type SideDoors } from "./Sidebar";
 import FrontSwitch from "./FrontSwitch";
 import { useAgentsUnread } from "../hub/useAgentsUnread";
+import { openOutbox } from "../box/outbox";
+import { newChatId } from "../box/keep";
 import type { RpcClient } from "../hub/hubClient";
 import { askDayPanel } from "../today/dayPanels";
 import { useWaiting } from "./useWaiting";
-import { useChat, useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings } from "../data/NotesProvider";
+import { useChat, useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings, useFileStore, useUserId } from "../data/NotesProvider";
 import { useAuth, useOptionalSession } from "../auth/AuthProvider";
 import { useAdminAiGate } from "../ai/useAdminAiGate";
 import { onNotificationTap, registerNotificationActions, ACTION_DONE, ACTION_TOMORROW, ACTION_SNOOZE, BANNER_SNOOZE_MIN } from "../shared/notifications";
@@ -120,6 +122,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // The admin switch for this account (Dave 2026-09-30): asked of the server on
   // mount and on every return to the foreground. See ai/useAdminAiGate.ts.
   const session = useOptionalSession();
+  const userId = useUserId(), fileStore = useFileStore();
   useAdminAiGate(session?.access_token);
   // THE LOUD CONNECTION ANNOUNCEMENT (Foundation Fix Spec 3). The shell outlives every screen, so it is the one place that reads the
   // proven status for the life of the session: it posts the one incident notification, takes it down on recovery, and marks the
@@ -690,6 +693,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   useEffect(() => { if (asking) setWithAgents(false); }, [asking]);
   const agents = active === "chat" && withAgents && !asking;
   const agentsUnread = useAgentsUnread(supabase as unknown as RpcClient | null, agents);
+  // What he sent his agents goes on sending whatever page he is on, and from where it was when the app was closed.
+  useEffect(() => { if (supabase) openOutbox(userId, supabase as unknown as RpcClient, fileStore); }, [userId, fileStore]);
   const spot = active + ":" + (agents ? "agents" : thread ?? "");
   // Before paint: the old page's place has to be let go of before the shorter new page drags the scroll to its top and that is taken for him.
   useLayoutEffect(() => {
@@ -767,7 +772,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       jump(() => { if (k === "aihub") { brainIntent.fire("aihub"); setActive("brain"); return; } if (k === "more") setMoreRoute(null); setActive(k); });
     },
   };
-  const newChat = () => { setOrigin(null); setWithAgents(false); setThread(crypto.randomUUID()); setActive("chat"); };
+  const newChat = () => { setOrigin(null); setWithAgents(false); setThread(newChatId(userId)); setActive("chat"); };
   // A line of the sidebar is a fresh start: the place opens at its own root with the way back to the conversation, never to the last place.
   const open = (run: () => void) => { clearAllRef.current(); setOrigin(null); setMoreRoute(null); setRootNonce((n) => n + 1); run(); };
   const sideDoors: SideDoors = {

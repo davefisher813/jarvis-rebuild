@@ -255,9 +255,12 @@ export const readNeverMind = (raw: string): boolean =>
 
 // ---- A VERY LONG LINE ----
 
-const LONG = 9000;
+/** What fits beside his records: a turn with tools (api/ai.ts AI_MAX_TOOL_INPUT_BYTES), and a plain call (AI_MAX_INPUT_BYTES). */
+export const FIT_TOOLS = 100_000, FIT_PLAIN = 9000;
+/** Refused as too large all the same (413): the next sizes to try, in order. */
+export const FIT_STEPS: readonly number[] = [50_000, 9000, 3000];
 /** A long message in a size the AI takes: a repeated line or phrase once with its count, then, if it is still too long, its start and end. */
-export function fitForAI(text: string, room = LONG): { text: string; cut: boolean } {
+export function fitForAI(text: string, room = FIT_PLAIN): { text: string; cut: boolean } {
   if (text.length <= room) return { text, cut: false };
   const seen = new Map<string, number>();
   const bits = text.split(/(?<=[.!?\n])\s*/).map((s) => s.trim()).filter(Boolean);

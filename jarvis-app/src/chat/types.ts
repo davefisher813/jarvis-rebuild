@@ -54,6 +54,8 @@ export interface ChatMessageData {
   role: "user" | "jarvis";
   text: string;
   reads?: string[];
+  /** What he sent with the words. `path` is where it is in his storage, once it is there. */
+  files?: { name: string; mime: string; path?: string }[];
   ts: string; // ISO
   /** The bare record of a change whose chat was deleted (R1). It is never drawn in a conversation. */
   receipt?: true;

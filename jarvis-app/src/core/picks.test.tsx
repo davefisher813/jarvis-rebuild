@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
-import { ByFreedom, ChooseRows, DecisionFirst, DraftPreview, EXCERPT_MAX, HOLD_CHECKS_MS, HoldCard, NextAction, QuotedEvidence, excerpt } from "./picks";
-import { parkDraft, parkedDraft } from "../chat/parkedDraft";
+import { ByFreedom, ChooseRows, DecisionFirst, EXCERPT_MAX, HOLD_CHECKS_MS, HoldCard, NextAction, QuotedEvidence, excerpt } from "./picks";
 
 // Each test holds one of Dave's final picks (edition quiet-5, 2026-12-18) to its own words.
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); });
@@ -27,24 +26,6 @@ describe("the AI-core picks", () => {
     expect(screen.getAllByTestId("card")).toHaveLength(1);
     fireEvent.click(screen.getByText("See All Steps"));
     expect(screen.getAllByTestId("card")).toHaveLength(3);
-  });
-
-  it("f Draft preview: the words and one Resume; nothing sends", () => {
-    const resume = vi.fn();
-    render(<DraftPreview text={"line one\nline two\nline three"} onResume={resume} onDiscard={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    expect(resume).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("button", { name: /send/i })).toBeNull();
-  });
-
-  it("f the parked draft belongs to one person and is cleared by an empty box", () => {
-    parkDraft("u1", "Call Henry about");
-    expect(parkedDraft("u1")).toBe("Call Henry about");
-    expect(parkedDraft("u2")).toBeNull();
-    parkDraft("u1", "");
-    expect(parkedDraft("u1")).toBeNull();
-    parkDraft("u1", "old", Date.now() - 25 * 3600e3);
-    expect(parkedDraft("u1")).toBeNull();
   });
 
   it("g Quoted evidence: one excerpt of up to 64 characters and one source link", () => {

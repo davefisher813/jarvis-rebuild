@@ -65,7 +65,7 @@ describe("the Room draws it", () => {
     const { rerender } = render(<RoomScreen {...props} agents={[agent("a", "Dot")]} />);
     fireEvent.click(screen.getByText("To Everyone"));
     fireEvent.click(screen.getAllByText("Dot").at(-1)!);
-    const box = screen.getByPlaceholderText("Message Your Assistants");
+    const box = screen.getByPlaceholderText("Message Dot");
     fireEvent.change(box, { target: { value: "just for you" } });
     rerender(<RoomScreen {...props} agents={[agent("a", "Dot", { status: "revoked" })]} />);
     expect(screen.queryByText("To Everyone")).toBeNull();

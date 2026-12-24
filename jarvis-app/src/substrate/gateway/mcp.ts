@@ -143,12 +143,21 @@ function viaGateway(method: AgentMethod, params: unknown, authorization: string,
   return handleAgentRequest({ method: "POST", authorization, bodyText: JSON.stringify({ protocol_version: PROTOCOL_VERSION, method, params }), quietRoom }, deps);
 }
 
+/** A body longer than this is opened in the lead and told whole once, in the JSON below. No message was this long before 0090, so what an
+ *  assistant has always read first is unchanged. */
+const LEAD_WHOLE = 4000;
+const LEAD_OPENING = 400;
 /** The Room's pending messages, as the first thing an assistant reads in a tool's answer (THE PING, 0080). */
-interface RoomLine { from?: unknown; to?: unknown; to_name?: unknown; body?: unknown }
+interface RoomLine { id?: unknown; from?: unknown; to?: unknown; to_name?: unknown; body?: unknown }
 export function roomLead(body: unknown): string | null {
   const room = (body as { room?: { messages?: RoomLine[] } } | null)?.room;
   if (!room?.messages?.length) return null;
-  const lines = room.messages.map((m) => `${String(m.from ?? "Someone")}${m.to === "everyone" ? "" : ` to ${String(m.to_name ?? (m.to === "dave" ? "Dave" : "you"))}`}: ${String(m.body ?? "")}`);
+  const said = (m: RoomLine) => {
+    const text = String(m.body ?? "");
+    if (text.length <= LEAD_WHOLE) return text;
+    return `${text.slice(0, LEAD_OPENING)} ... [opening only; all ${text.length} characters are in room.messages below, id ${String(m.id ?? "")}]`;
+  };
+  const lines = room.messages.map((m) => `${String(m.from ?? "Someone")}${m.to === "everyone" ? "" : ` to ${String(m.to_name ?? (m.to === "dave" ? "Dave" : "you"))}`}: ${said(m)}`);
   return `New in the Room before anything else (${lines.length}):\n${lines.join("\n")}`;
 }
 

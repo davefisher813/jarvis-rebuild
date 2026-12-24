@@ -1,4 +1,4 @@
-import type { Store, Item, ItemData } from "@core";
+import { isDuplicateKey, type Store, type Item, type ItemData } from "@core";
 import { ENTITY_CHAT, type ChatMessageData } from "./types";
 
 export interface ChatMessage {
@@ -47,7 +47,7 @@ function savingFor(store: Store, owner: string): Map<string, Said> {
 // said before this is the main conversation. The service as given reads and writes them all (receipts and Undo look across every chat);
 // `in(null)` is the main conversation and `in(id)` one chat.
 export class ChatService {
-  constructor(private store: Store, private ownerId: string, private thread?: string | null) {
+  constructor(private store: Store, private ownerId: string, private thread?: string | null, private dropFiles?: (messageId: string) => Promise<void>) {
     this.listeners = earsFor(store, ownerId);
   }
 
@@ -57,7 +57,7 @@ export class ChatService {
     return () => { this.listeners.delete(listener); };
   }
 
-  in(thread: string | null): ChatService { return new ChatService(this.store, this.ownerId, thread); }
+  in(thread: string | null): ChatService { return new ChatService(this.store, this.ownerId, thread, this.dropFiles); }
 
   async list(): Promise<ChatMessage[]> {
     const saving = savingFor(this.store, this.ownerId), kept = LAST.get(this.store);
@@ -111,6 +111,7 @@ export class ChatService {
         await this.store.create(this.ownerId, ENTITY_CHAT, { role: "jarvis", receipt: true, text, ts: d.ts, provenance: { kind: "action", operation: op } } as unknown as ItemData);
       }
       await this.store.delete(this.ownerId, i.id);
+      if (d.files?.length) void this.dropFiles?.(i.id).catch(() => {});
     }
     this.listeners.forEach(fn => fn());
   }
@@ -128,19 +129,27 @@ export class ChatService {
     if (await this.store.update(this.ownerId, messageId, { reads: [...prior, ...reads] }) === false) throw new Error("Receipt unavailable");
   }
 
-  /** `id`: the page has drawn the line already under this id, so the saved one is the same line and never a second. */
-  async append(data: Omit<ChatMessageData, "ts">, id: string = crypto.randomUUID()): Promise<string> {
+  /** `id`: the page has drawn the line already under this id, so the saved one is the same line and never a second. `settled`: the save itself has answered, which
+   *  can be after this one has. */
+  async append(data: Omit<ChatMessageData, "ts">, id: string = crypto.randomUUID(), settled?: (saved: boolean) => void): Promise<string> {
     const full: ChatMessageData = { ...data, ...(this.thread ? { chat: this.thread } : {}), ts: new Date().toISOString() };
     // SAID IS SAID (23 December 2026). His words, and the answer to them, are in the conversation at once and do not wait on the network: a
     // save that has not come back in a moment goes on behind them. One the server refuses is taken out again and is the caller's to say.
     const saving = savingFor(this.store, this.ownerId);
     const said: Said = { data: full, saved: false };
     saving.set(id, said);
-    const write = this.store.create(this.ownerId, ENTITY_CHAT, full as unknown as ItemData, id).then((v) => { said.saved = true; return v; });
-    write.catch(() => { saving.delete(id); this.listeners.forEach(fn => fn()); });
+    const write = this.store.create(this.ownerId, ENTITY_CHAT, full as unknown as ItemData, id)
+      // Our own id is there already: an earlier try landed and its answer was lost.
+      .catch((e: unknown) => { if (isDuplicateKey(e)) return id; throw e; }).then((v) => { said.saved = true; settled?.(true); return v; });
+    write.catch(() => { saving.delete(id); settled?.(false); this.listeners.forEach(fn => fn()); });
     await within(write, SAID_WAIT_MS, () => id);
     this.listeners.forEach(fn => fn());
     return id;
+  }
+
+  /** What he sent with a line, once the bytes are in his storage. */
+  async keepFiles(id: string, files: NonNullable<ChatMessageData["files"]>): Promise<void> {
+    await this.store.update(this.ownerId, id, { files } as unknown as ItemData);
   }
 
   /** The same line, said more truly ("Sent to Alfred" becomes "Alfred has it"). */

@@ -58,7 +58,7 @@ function genId(): string {
 // first attempt's response was lost to the network, or a second drain got
 // there first) comes back with this; the row exists under the id we asked
 // for, which is exactly the outcome the queue wanted.
-function isDuplicateKey(e: unknown): boolean {
+export function isDuplicateKey(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { code?: unknown }).code === "23505";
 }
 

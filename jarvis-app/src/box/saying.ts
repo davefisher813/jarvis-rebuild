@@ -1,0 +1,55 @@
+// WHAT HE SAID TO HAiGEN, UNTIL IT IS SAVED (Dave, 23 December 2026: "I can't even send messages"). Send is live while an answer is on the way, so a line
+// can wait its turn; and a line whose save is refused, or is still going when iOS closes the app, is not lost. Each one is on this phone from the tap until
+// the conversation holds it. One list per conversation, outside the page, so leaving the page stops nothing.
+import { newId, readBox, keepBox, type BoxFile } from "./keep";
+
+export interface Saying {
+  id: string; text: string; files: BoxFile[]; pasted: string | null; at: number;
+  /** next: waiting its turn. saving: said, and the save has not answered. again: the app closed on that save. failed: his to send again. */
+  state: "next" | "saving" | "again" | "failed";
+}
+const KEY = "haigen.saying.v1:";
+/** An app opened hours later does not run an old line by itself. */
+const STALE_MS = 10 * 60_000;
+const NONE: Saying[] = [];
+const lists = new Map<string, Saying[]>();
+const ears = new Set<() => void>();
+export const hearSaying = (f: () => void) => { ears.add(f); return () => { ears.delete(f); }; };
+
+export function saying(key: string | null): Saying[] {
+  if (!key) return NONE;
+  let list = lists.get(key);
+  if (!list) {
+    try {
+      const kept = JSON.parse(localStorage.getItem(KEY + key) ?? "[]") as Saying[];
+      list = (Array.isArray(kept) ? kept : []).map((s) => ({ ...s, state: s.state === "saving" ? "again" : s.state === "next" && Date.now() - s.at > STALE_MS ? "failed" : s.state }));
+    } catch { list = []; }
+    lists.set(key, list);
+  }
+  return list;
+}
+const put = (key: string, list: Saying[]) => {
+  lists.set(key, list);
+  try { if (list.length) localStorage.setItem(KEY + key, JSON.stringify(list)); else localStorage.removeItem(KEY + key); } catch { /* still in memory */ }
+  ears.forEach((f) => f());
+};
+export function sayNext(key: string, m: { text: string; files?: BoxFile[]; pasted?: string | null }): Saying {
+  const s: Saying = { id: newId(), text: m.text, files: m.files ?? [], pasted: m.pasted ?? null, at: Date.now(), state: "next" };
+  put(key, [...saying(key), s]);
+  return s;
+}
+export const setSaying = (key: string, id: string, state: Saying["state"]) => put(key, saying(key).map((s) => (s.id === id ? { ...s, state, ...(state === "next" ? { at: Date.now() } : {}) } : s)));
+export const saidIt = (key: string, id: string) => { if (saying(key).some((s) => s.id === id)) put(key, saying(key).filter((s) => s.id !== id)); };
+/** For tests: as if the app had been closed. */
+export const forgetSaying = () => { lists.clear(); };
+
+/** Unsent words from before this box, moved into it once and never dropped for being old. */
+export function bringOver(owner: string | null | undefined, key: string | null): void {
+  if (!owner || !key) return;
+  const old = "jarvis.chat.parked.v1:" + owner;
+  try {
+    const v = JSON.parse(localStorage.getItem(old) ?? "null") as { text?: string } | null;
+    if (v?.text?.trim() && !readBox(key).text.trim()) keepBox(key, { text: v.text, files: [] });
+    localStorage.removeItem(old);
+  } catch { /* nothing to bring */ }
+}

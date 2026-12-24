@@ -8,8 +8,9 @@
 // first one that actually fits, so the guess is verified, not assumed.
 //
 // BUDGET leaves headroom below the proxy's default cap for the JSON envelope
-// and prompt text that travel alongside the image data in the same request.
-export const IMAGE_BYTE_BUDGET = 480_000;
+// and prompt text that travel alongside the image data in the same request, and stays
+// under the proxy's own cap on one image (MAX_IMAGE_B64 in api/ai.ts), which answers a flat 400.
+export const IMAGE_BYTE_BUDGET = 440_000;
 
 export interface EncodedImage { data: string; mediaType: string }
 

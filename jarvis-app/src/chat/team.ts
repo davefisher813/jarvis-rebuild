@@ -43,8 +43,9 @@ const FIGHT = "(?:brainstorm|challeng\\w*|debat\\w*|argu\\w*|fight\\w*|push back
 
 /** What a line has to do with his agents, or null. A name in passing ("Schedule Tasks for Alfred") is not a line to that agent. */
 export function readTeam(raw: string, members: readonly Member[]): TeamLine | null {
-  const t = raw.trim().replace(/[’]/g, "'").replace(/\s+/g, " ");
-  if (!t || t.length > 3000 || !members.length || COMMAND.test(t)) return null;
+  // Who a long message is for is said at the start of it.
+  const t = raw.trim().slice(0, 600).replace(/[’]/g, "'").replace(/\s+/g, " ");
+  if (!t || !members.length || COMMAND.test(t)) return null;
   const is = (p: string) => new RegExp(p, "i").test(t);
   const by = members.map((m) => ({ m, n: "(?:" + [m.name, ...(m.also ?? [])].map(esc).join("|") + ")" }));
   const N = "(?:" + by.map((b) => b.n).join("|") + ")";
@@ -72,9 +73,9 @@ export function readTeam(raw: string, members: readonly Member[]): TeamLine | nu
 export function carry(text: string, before: string | null): string {
   const t = text.trim();
   const leans = t.split(/\s+/).length <= 8 || /\b(?:this|that|it|these|those|ideas?|list|them)\b/i.test(t);
-  if (!before || !leans) return t.slice(0, 3900);
+  if (!before || !leans) return t;
   const quoted = before.trim();
-  return (t.slice(0, 2000) + "\n\nHAiGEN had just said this to him in his chat:\n\"" + (quoted.length > 1700 ? quoted.slice(0, 1700).trimEnd() + "…" : quoted) + "\"").slice(0, 3990);
+  return t + "\n\nHAiGEN had just said this to him in his chat:\n\"" + (quoted.length > 1700 ? quoted.slice(0, 1700).trimEnd() + "…" : quoted) + "\"";
 }
 
 export const TEAM_WORDS = {

@@ -101,7 +101,7 @@ describe("H1 Agents", () => {
     // shares are on its detail page, not a second and third grey here.
     expect(screen.getByText("Help Me")).toBeInTheDocument();
     expect(screen.getByText("Connected")).toBeInTheDocument();
-    expect(calls.map((c) => c.fn).slice(0, 2)).toEqual(["decision_dependencies_check", "hub_overview"]);
+    expect(calls.map((c) => c.fn).filter((f) => f !== "agent_hub_overview").slice(0, 2)).toEqual(["decision_dependencies_check", "hub_overview"]);
     fireEvent.click(screen.getByText("Add Assistant"));
     fireEvent.change(screen.getByLabelText("Assistant name"), { target: { value: "ChatGPT" } });
     fireEvent.click(sheetSave());

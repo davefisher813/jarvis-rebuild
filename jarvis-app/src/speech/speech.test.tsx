@@ -4,11 +4,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { useRef, useState } from "react";
+import { StrictMode, useRef, useState } from "react";
 import Dictate from "../shared/Dictate";
-import { spokenInto } from "../shared/useDictation";
+import { spokenInto, useDictation, type Dictation } from "../shared/useDictation";
+import { forgetReload, safeToReload } from "../shared/reloadWhenSafe";
 import { transcribeAudio, TranscribeError } from "./transcribeClient";
-import { audioExtension, transcribeLine } from "./wire";
+import { MAX_AUDIO_BYTES, MAX_RECORD_SECONDS, audioExtension, clipSeconds, transcribeLine, transcribeWaitMs } from "./wire";
 
 vi.mock("../data/store", () => ({ backendConfigured: true }));
 vi.mock("../auth/AuthProvider", () => ({ useOptionalSession: () => ({ access_token: "tok" }) }));
@@ -22,7 +23,7 @@ class FakeRecorder {
   ondataavailable: ((e: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
   onerror: (() => void) | null = null;
-  constructor(public stream: unknown) { FakeRecorder.last = this; }
+  constructor(public stream: unknown, public opts: { audioBitsPerSecond?: number } = {}) { FakeRecorder.last = this; }
   start() { this.state = "recording"; }
   stop() {
     this.state = "inactive";
@@ -156,16 +157,37 @@ describe("Speak records, and the words land in the draft", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
-  it("a second tap that lands while the microphone is still being granted still stops it", async () => {
+  it("a second tap while the phone is still asking gives up at once, and a grant that comes later records nothing", async () => {
     let grant: (s: unknown) => void = () => {};
     plant(() => new Promise((r) => { grant = r; }));
-    serverSays({ text: "quick one" });
+    const f = serverSays({ text: "never" });
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: "Speak" }));
     fireEvent.click(screen.getByRole("button", { name: "Listening" }));
+    expect(screen.getByRole("button", { name: "Speak" })).toBeInTheDocument();
     await act(async () => { grant({ getTracks: () => [track] }); });
     await settle();
-    expect(screen.getByLabelText("Message")).toHaveValue("quick one");
+    expect(track.stop).toHaveBeenCalled();
+    expect(f).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Speak" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Message")).toHaveValue("");
+  });
+
+  it("speaks again after giving up, and the first grant does not open a second recording", async () => {
+    const grants: ((s: unknown) => void)[] = [];
+    plant(() => new Promise((r) => { grants.push(r); }));
+    serverSays({ text: "second time" });
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+    fireEvent.click(screen.getByRole("button", { name: "Listening" }));
+    fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+    const old = { stop: vi.fn() };
+    await act(async () => { grants[0]!({ getTracks: () => [old] }); });
+    expect(old.stop).toHaveBeenCalled();
+    await act(async () => { grants[1]!({ getTracks: () => [track] }); });
+    fireEvent.click(screen.getByRole("button", { name: "Listening" }));
+    await settle();
+    expect(screen.getByLabelText("Message")).toHaveValue("second time");
   });
 
   it("drops the words and releases the microphone when the screen is left mid-recording", async () => {
@@ -177,6 +199,115 @@ describe("Speak records, and the words land in the draft", () => {
     unmount();
     expect(track.stop).toHaveBeenCalled();
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+// Dave taps another page while he is talking: his words are finished and handed on, not thrown away.
+describe("words that arrive after the screen was left", () => {
+  let d: Dictation;
+  const Box = ({ onText, onLate }: { onText: (w: string) => void; onLate?: (w: string) => void }) => { d = useDictation({ onText, onLate }); return null; };
+  const words = vi.fn(), late = vi.fn();
+  beforeEach(() => { words.mockReset(); late.mockReset(); forgetReload(); });
+
+  it("stops a recording in hand and hands its words on, and a new build waits for them", async () => {
+    plant();
+    let release: (r: Response) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => { release = r; })));
+    const { unmount } = render(<StrictMode><Box onText={words} onLate={late} /></StrictMode>);
+    expect(safeToReload()).toBe(true);
+    act(() => d.start());
+    await settle();
+    expect(safeToReload()).toBe(false);
+    unmount();
+    await settle();
+    expect(track.stop).toHaveBeenCalled();
+    expect(safeToReload()).toBe(false);
+    release(new Response(JSON.stringify({ text: "said on the way out" })));
+    await settle();
+    expect(late.mock.calls).toEqual([["said on the way out"]]);
+    expect(words).not.toHaveBeenCalled();
+    expect(safeToReload()).toBe(true);
+  });
+
+  it("lets a request already on its way finish", async () => {
+    plant();
+    let release: (r: Response) => void = () => {}, signal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", vi.fn((_u: string, i: RequestInit) => { signal = i.signal ?? undefined; return new Promise<Response>((r) => { release = r; }); }));
+    const { unmount } = render(<Box onText={words} onLate={late} />);
+    act(() => d.start());
+    await settle();
+    act(() => d.stop());
+    await settle();
+    unmount();
+    expect(signal!.aborted).toBe(false);
+    release(new Response(JSON.stringify({ text: "late" })));
+    await settle();
+    expect(late.mock.calls).toEqual([["late"]]);
+  });
+
+  it("without onLate the request is dropped, as before, and the reload is let go", async () => {
+    plant();
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", vi.fn((_u: string, i: RequestInit) => { signal = i.signal ?? undefined; return new Promise<Response>(() => {}); }));
+    const { unmount } = render(<Box onText={words} />);
+    act(() => d.start());
+    await settle();
+    act(() => d.stop());
+    await settle();
+    unmount();
+    expect(signal!.aborted).toBe(true);
+    expect(safeToReload()).toBe(true);
+  });
+
+  it("a microphone granted after the screen was left records nothing", async () => {
+    let grant: (s: unknown) => void = () => {};
+    plant(() => new Promise((r) => { grant = r; }));
+    const f = serverSays({ text: "never" });
+    const { unmount } = render(<Box onText={words} onLate={late} />);
+    act(() => d.start());
+    unmount();
+    grant({ getTracks: () => [track] });
+    await settle();
+    expect(track.stop).toHaveBeenCalled();
+    expect(f).not.toHaveBeenCalled();
+    expect(safeToReload()).toBe(true);
+  });
+
+  it("a request that never answers ends in Try Again, and the kept clip works", async () => {
+    plant();
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+      render(<Box onText={words} />);
+      await act(async () => { d.start(); await vi.advanceTimersByTimeAsync(0); });
+      await act(async () => { d.stop(); await vi.advanceTimersByTimeAsync(0); });
+      expect(d.status).toBe("transcribing");
+      await act(async () => { await vi.advanceTimersByTimeAsync(46_000); });
+      expect([d.status, d.error, d.canRetry]).toEqual(["error", "Voice Is Busy · Try Again", true]);
+      serverSays({ text: "second try" });
+      await act(async () => { d.retry(); await vi.advanceTimersByTimeAsync(0); });
+      expect(words.mock.calls).toEqual([["second try", true]]);
+    } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("a long clip", () => {
+  it("fits under the server's cap at 64 kbps, and is cut short on a phone that ignores the rate asked for", () => {
+    expect((MAX_RECORD_SECONDS * 64_000) / 8).toBeLessThan(MAX_AUDIO_BYTES);
+    expect(clipSeconds(undefined)).toBe(300);
+    expect(clipSeconds(64_000)).toBe(300);
+    expect((clipSeconds(192_000) * 192_000) / 8).toBeLessThan(MAX_AUDIO_BYTES);
+  });
+  it("records at 32 kbps", async () => {
+    plant();
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+    await settle();
+    expect((FakeRecorder.last as unknown as { opts: { audioBitsPerSecond: number } }).opts.audioBitsPerSecond).toBe(32_000);
+  });
+  it("is given longer to be written down", () => {
+    expect(transcribeWaitMs(0)).toBe(45_000);
+    expect(transcribeWaitMs(1_200_000)).toBe(105_000);
   });
 });
 
@@ -192,6 +323,26 @@ describe("the client call", () => {
     await expect(transcribeAudio(blob, { token: "t", fetchImpl: busy as unknown as typeof fetch })).rejects.toMatchObject({ code: "TRANSCRIBE_BUSY", retryable: true });
     const down = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
     await expect(transcribeAudio(blob, { token: "t", fetchImpl: down as unknown as typeof fetch })).rejects.toBeInstanceOf(TranscribeError);
+  });
+  const answers = (r: Response) => transcribeAudio(blob, { token: "t", fetchImpl: (async () => r) as unknown as typeof fetch });
+  it("an answer that breaks off is busy, never nothing heard, and a refusal inside a long answer is still a refusal", async () => {
+    await expect(answers(new Response('  {"te'))).rejects.toMatchObject({ code: "TRANSCRIBE_BUSY" });
+    await expect(answers(new Response('   {"error":"x","code":"TRANSCRIBE_RATE"}'))).rejects.toMatchObject({ code: "TRANSCRIBE_RATE" });
+    await expect(answers(new Response('   {"text":" hi "}'))).resolves.toBe("hi");
+  });
+  it("times out a body that never ends, as busy and not as an abort; only the caller's own abort is one", async () => {
+    vi.useFakeTimers();
+    try {
+      const stuck = new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(" ")); } }));
+      const said = expect(answers(stuck)).rejects.toMatchObject({ name: "TranscribeError", code: "TRANSCRIBE_BUSY" });
+      await vi.advanceTimersByTimeAsync(45_100);
+      await said;
+    } finally { vi.useRealTimers(); }
+    const ctl = new AbortController();
+    const hears = ((_u: string, i: RequestInit) => new Promise((_, no) => i.signal!.addEventListener("abort", () => no(new DOMException("x", "AbortError"))))) as unknown as typeof fetch;
+    const p = transcribeAudio(blob, { token: "t", fetchImpl: hears, signal: ctl.signal });
+    ctl.abort();
+    await expect(p).rejects.toMatchObject({ name: "AbortError" });
   });
 });
 

@@ -1,10 +1,10 @@
 import { holdReload } from "../shared/reloadWhenSafe";
 import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
-import { dayAskAnswer, deleteCard, fitForAI, nextAskAnswer, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete, type DeleteAsk } from "./readLine";
+import { dayAskAnswer, deleteCard, fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, nextAskAnswer, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete, type DeleteAsk } from "./readLine";
 import { understand, exactTask } from "./understand";
 import { undoRecord } from "./record";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, useMemo } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
@@ -28,7 +28,6 @@ import { askSaid } from "../messages/saidWhat";
 import { fullThreadsFor, SENT_BODY_CAP } from "../messages/sentBodies";
 import { cleanBody } from "../messages/bodyText";
 import { namePatterns } from "../people/mentions";
-import { usePickFile, PICK_ANY } from "../shared/usePickFile";
 import { routeFile, parseRouteAnswer, ROUTE_PROMPT, DESTINATION_LABEL, isPdf, type FileDestination } from "../files/route";
 import { fileStem, sizeLabel } from "../files/types";
 import { buildVisionMessage } from "../ai/AIService";
@@ -59,19 +58,19 @@ import { chatToolsOn, useChatTools } from "./tools/useChatTools";
 import AskCard from "./AskCard";
 import { classifyLine } from "../paste/deterministic";
 import ProposalCards from "./tools/ProposalCards";
-import { ChooseRows, DraftPreview, NextAction, type HoldVerdict } from "../core/picks";
+import { ChooseRows, NextAction, type HoldVerdict } from "../core/picks";
 import { chipArea } from "../shared/CatChipLine";
 import { cardLines } from "./tools/proposals";
-import { cleanPaste, plainBreaks, takePasted } from "./pastedWords";
-import { parkedDraft, parkDraft } from "./parkedDraft";
+import { LOOK_PROMPT } from "./lookPrompt";
+import { takePasted } from "./pastedWords";
+import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
+import { chatBegun, fileOf, keepBox, readBox, dropFile } from "../box/keep";
+import { bringOver, hearSaying, saidIt, saying, sayNext, setSaying, type Saying } from "../box/saying";
 import { fmtTime } from "../schedule/calendar";
 import { CoreDoor } from "../core/CorePage";
 import { lineMark } from "../shared/lineIcons";
 
 // The one line before the first microphone prompt (M053), kept on this device.
-const MIC_KEY = "jarvis.mic.explained.v1";
-const micKnown = () => { try { return localStorage.getItem(MIC_KEY) === "1"; } catch { return true; } };
-const knowMic = () => { try { localStorage.setItem(MIC_KEY, "1"); } catch { /* it is explained again next time */ } };
 
 /** What is said today in the main conversation, or everything in a separate chat. */
 const shownOf = (msgs: ChatMessage[], today: boolean) => { if (!today) return msgs; const d = new Date(); d.setHours(0, 0, 0, 0); return msgs.filter((m) => Date.parse(m.data.ts) >= d.getTime()); };
@@ -135,9 +134,6 @@ import { capturePeople } from "../paste/captureContext";
 // is Smart Paste's anatomy applied to bytes.
 
 // The paperclip. Same 24px stroke grammar as SEND below it.
-const CLIP = (
-  <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
-);
 
 // UP-MIND-04 (2026-09-05): the last six stored messages as alternating
 // turns, ending with what was just typed. Trimmed from the FRONT, so the
@@ -146,6 +142,8 @@ const CLIP = (
 // is not one.
 /** The longest a turn may wait on his records, and on the AI, before it says so. */
 const TURN_MS = 15_000, ASK_MS = 60_000;
+// A long answer comes in up to five parts, each its own request.
+const ASK_TOOLS_MS = 150_000, HISTORY_TOOLS = 60_000;
 const HISTORY_TURNS = 6;
 const HISTORY_CHARS = 6000;
 
@@ -155,6 +153,7 @@ const readCorrectionOrCommand = (text: string) => !!parseCommand(text) || !!read
 export function recentTurns(
   stored: { data: { role: "user" | "jarvis"; text: string; provenance?: { kind: string; who?: string } } }[],
   latest: string,
+  room = HISTORY_CHARS,
 ): { role: "user" | "assistant"; content: string }[] {
   // 2026-10-24: a turn that FAILED is on screen and in the store, but it is not something JARVIS said, so it never rides back to the
   // model as if it were (it would read its own "the AI is out of credit" as part of the conversation).
@@ -163,10 +162,17 @@ export function recentTurns(
   const prior = (said[said.length - 1]?.data.role === "user" ? said.slice(0, -1) : said)
     .slice(-HISTORY_TURNS)
     .map((m) => ({ role: m.data.role === "user" ? "user" as const : "assistant" as const, content: m.data.provenance?.kind === "team" ? `[From ${m.data.provenance.who ?? "an agent"}] ${m.data.text}` : m.data.text }));
-  while (prior.length && (prior[0]!.role !== "user" || prior.reduce((n, t) => n + t.content.length, 0) > HISTORY_CHARS)) {
-    prior.shift();
+  // The newest turns first. One too long for what is left keeps its end, so "go on" after a long answer still has the answer behind it.
+  const kept: typeof prior = [];
+  let left = room;
+  for (let i = prior.length - 1; i >= 0 && left > 0; i--) {
+    const t = prior[i]!;
+    if (t.content.length <= left) { kept.unshift(t); left -= t.content.length; continue; }
+    if (left >= 400) kept.unshift({ ...t, content: "…" + t.content.slice(-left) });
+    break;
   }
-  return [...prior, { role: "user" as const, content: latest }];
+  while (kept.length && kept[0]!.role !== "user") kept.shift();
+  return [...kept, { role: "user" as const, content: latest }];
 }
 
 interface PendingChoice {
@@ -211,6 +217,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const owner = useUserId();
   // Each chat keeps its own unsent words.
   const parkKey = owner && thread ? owner + ":" + thread : owner;
+  const boxKey = "chat:" + (parkKey ?? "local");
+  useState(() => bringOver(parkKey, boxKey));
+  const said_ = useSyncExternalStore(hearSaying, () => saying(boxKey));
   const liveOwner = useRef(owner);
   liveOwner.current = owner;
   const [review, setReview] = useState<{ cmd: ChatCommand; target: CommandTarget; before: TaskData; until: number; who: string | null } | null>(null);
@@ -249,20 +258,18 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const [record, setRecord] = useState<RecordRef | null>(null);
   const open = useCallback((kind: string, id: string) => { if (kind === "task" || kind === "event" || kind === "person") setRecord({ kind, id }); else goTo?.(kind, id); }, [goTo]);
   const onOpen = goTo ? open : undefined;
-  const [micAsk, setMicAsk] = useState(false);
   const [reading, setReading] = useState(false);
   useEffect(() => () => stopSpeaking(), []);
   const [deleting, setDeleting] = useState(false);
-  const [draft, setDraft] = useState("");
-  // f · Returning to drafts, C, Draft preview (Dave's final picks, 2026-12-18): "Show 2 lines of text and one Resume action. Open the
-  // full editor on tap." Unsent words are parked on this device for this person; coming back shows them as a preview, never sends them.
-  const [parked, setParked] = useState<string | null>(() => parkedDraft(parkKey));
-  const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => { if (draft.trim()) parkDraft(parkKey, draft); else if (parked === null) parkDraft(parkKey, null); }, [draft, parkKey, parked]);
-  // THE SPEECH BOX (2026-10-27): Speak records, the server writes the words down, and they land in THIS box as a draft. Nothing is sent
-  // by speaking; Send is the person's own tap (Logging Standard rule 10).
-  const spokenBase = useRef<string | null>(null);
-  const dictation = useDictation({ onText: (words, final) => setDraft((cur) => spokenInto(spokenBase, cur, words, final)) });
+  // THE BOX (box/ChatBox.tsx) holds his words; this screen hears of them when he sends. Unsent words are in it again when he comes back.
+  const box = useRef<ChatBoxHandle>(null);
+  // Something he picked for the box (an old message to change, a starter). Words already there are never lost to it.
+  const putInBox = (text: string) => {
+    const was = box.current?.draft();
+    if (!box.current?.give({ text }, true)) return;
+    box.current.focus();
+    if (was && (was.text.trim() || was.files.length) && was.text !== text) showToast({ message: "Your Unsent Words Were Set Aside", actionLabel: "Undo", onAction: () => { box.current?.give(was, true); } });
+  };
   const [approval, setApproval] = useState<{ title: string; preview: string; yes?: string; answer: (accept: boolean) => void } | null>(null);
   const approvalStop = useRef<(() => void) | null>(null);
   // A card still waiting when he leaves Chat saves nothing, and his words go back where unsent words wait (22 December 2026: the card was
@@ -273,7 +280,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // Something he asked for that this app cannot do, waiting for the details it asked him for.
   const errand = useRef<{ task: string; at: number } | null>(null);
   useEffect(() => () => {
-    if (approvalStop.current && sending.current && !parkedDraft(parkKey)) parkDraft(parkKey, sending.current);
+    if (approvalStop.current && sending.current && !readBox(boxKey).text.trim()) keepBox(boxKey, { text: sending.current, files: [] });
     approvalStop.current?.();
   }, [owner]);
   const askFirst = (title: string, preview: string, yes?: string) => new Promise<boolean>(resolve => {
@@ -442,8 +449,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   // DRAWN THE MOMENT IT IS SAID (Dave's recording, 23 December 2026: his words sat in the box for half a second after Send). The line is on the page
   // before the save is asked for, under the id it is saved with, so nothing is drawn twice.
-  const draw = (data: Omit<ChatMessage["data"], "ts">): string => {
-    const id = crypto.randomUUID();
+  const draw = (data: Omit<ChatMessage["data"], "ts">, id: string = crypto.randomUUID()): string => {
     setMsgs((list) => [...list, { id, data: { ...data, ts: new Date().toISOString() } }]);
     return id;
   };
@@ -554,11 +560,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       .then((c) => voiceToText(c, { styleRule: false, channel: "text" }))
       .catch(() => "");
     let body = "";
+    const stop = new AbortController(), limit = setTimeout(() => stop.abort(), ASK_MS);
+    asking.current = true;
     try {
       body = (await ai.complete(
         [{ role: "user", content: cmd.about || `Draft an email to ${person.data.name}.` }],
         draftSystemPrompt(person.data, "direct", cmd.about || undefined, { medium: "email", voice }),
-        { kind: "message", pin: "messageDrafts", tier: "write" },
+        { kind: "message", pin: "messageDrafts", tier: "write", signal: stop.signal },
       )).trim();
     } catch (e) {
       // Say what actually failed (credit, AI off, a dropped connection); only a failure a second try can fix offers Try Again.
@@ -566,7 +574,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (f.retryable && retryWith) setRetryText(retryWith);
       await say("jarvis", `${f.text} · Nothing was written`, { kind: "error" });
       return;
-    }
+    } finally { clearTimeout(limit); }
     if (!body) {
       await say("jarvis", "Couldn't draft that one · Nothing was written", { kind: "records" });
       return;
@@ -708,30 +716,21 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (!p) return;
       // The box is FILLED, not fired: the user still taps Send, which is the
       // same rule the starter chips follow.
-      setDraft(`What did I tell ${p.data.name} about `);
+      putInBox(`What did I tell ${p.data.name} about `);
     })();
      
   }, [askPersonId, askNonce]);
 
+  // Asked from somewhere else (Quick Capture, a door): said here in his name, and whatever he has in the box stays in it.
   const askedText = useRef<string>("");
-  const pendingAsk = useRef<string | null>(null);
   useEffect(() => {
     if (!askText) return;
     const key = askText + "|" + (askTextNonce ?? 0);
     if (askedText.current === key) return;
     askedText.current = key;
     onAskTextConsumed?.();
-    pendingAsk.current = askText;
-    pastedWords.current = takePasted();
-    setDraft(askText);
-
+    sayNext(boxKey, { text: askText.trim(), pasted: takePasted() });
   }, [askText, askTextNonce]);
-  useEffect(() => {
-    if (pendingAsk.current === null || busy || draft !== pendingAsk.current) return;
-    pendingAsk.current = null;
-    void send();
-
-  }, [draft, busy]);
 
   // THE CARDS (2026-10-24, chat box order). Outside the Dec 18 personal inbox grant, require a tap. the hook's approve checks the
   // card is still open, inside its five minutes and the very content this tap drew, and only then makes it. The receipt in the thread comes
@@ -878,7 +877,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const last = [...history].reverse().find((m) => m.data.role === "jarvis" && m.data.provenance?.kind !== "error");
     const before = last?.data.provenance?.kind === "ai" && Date.now() - Date.parse(last.data.ts) < 6 * 3600_000 ? last.data.text : null;
     // Two of them can share a connection, so the one he named is named in the words too.
-    const asked = await team.post((to?.seat && !new RegExp("\\b" + to.name + "\\b", "i").test(text) ? to.name + ": " : "") + carry(text, before), to);
+    const asked = await team.post((to?.seat && !new RegExp("\\b" + to.name + "\\b", "i").test(text) ? to.name + ": " : "") + carry(text, before), to, [...history].reverse().find((m) => m.data.role === "user" && m.data.text === text)?.id);
     if (!asked) { setRetryText(text); await say("jarvis", TEAM_WORDS.unreached, { kind: "error" }); return true; }
     logAnswered("action");
     const words = TEAM_WORDS.sent(asked.name);
@@ -1074,21 +1073,26 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const pastedWords = useRef<string | null>(null);
   // The turn being answered. One that has run out of time is let go of, and says nothing more over the next.
   const turn = useRef(0);
-  const overCard = useRef<string | null>(null);
-  // `line`: said over a card, sent once the card has closed. It is new, unlike Try Again's.
-  const send = async (retryOf?: string, line?: string) => {
-    const text = retryOf ?? line ?? draft.trim();
-    if (!text) return;
-    if (busy) {
-      // A CARD NEVER HOLDS THE CONVERSATION (23 December 2026). It used to keep Send off until it was answered or five minutes had gone by. What
-      // he says next is his answer: the card's change is not made, and his line is read.
-      if (!approvalStop.current) return;
-      if (retryOf === undefined) setDraft("");
-      if (readNeverMind(text)) await chat.append({ role: "user", text }).catch(() => {});
-      else overCard.current = text;
-      approvalStop.current?.();
-      return;
+  /** The tap. It always takes the words: they are on the phone and in the thread before anything is asked of the network. */
+  const tap = (m: Sent) => {
+    atFoot.current = true;
+    setBack(false);
+    const s = sayNext(boxKey, m);
+    chatBegun(owner, thread);
+    // A CARD NEVER HOLDS THE CONVERSATION (23 December 2026): what he says next is his answer. The card's change is not made, and his line is read.
+    if (busy && approvalStop.current) {
+      if (readNeverMind(m.text) && !m.files.length) {
+        setSaying(boxKey, s.id, "saving");
+        void chat.append({ role: "user", text: m.text }, s.id, (ok) => (ok ? saidIt(boxKey, s.id) : setSaying(boxKey, s.id, "failed"))).catch(() => {});
+      }
+      approvalStop.current();
     }
+  };
+  // `retryOf` answers a line that is in the thread already. `say_` is one he has just sent (box/saying.ts).
+  const send = async (retryOf?: string, say_?: Saying) => {
+    const text = retryOf ?? (say_ ? say_.text || say_.files.map((f) => f.name).join(", ") : "");
+    if (!text || busy) return;
+    if (say_) pastedWords.current = say_.pasted;
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;
     sending.current = text;
@@ -1110,22 +1114,20 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       void say("jarvis", "I couldn't reach your records in time · Check your connection and try again", { kind: "error" }).catch(() => {});
     }, TURN_MS);
     try {
-      // SHELL-F-17 (2026-09-05): the box used to empty BEFORE the first
-      // write, inside a try/finally with no catch, so a store that rejected
-      // (a real error, not the queued offline path) left no bubble, no toast
-      // and no text: the message was gone. The user's bubble is stored first,
-      // guarded; the draft clears only once it is. A failure leaves the words
-      // in the box with the standard toast, ready for another tap.
-      if (retryOf === undefined) {
-        const id = draw({ role: "user", text });
-        setDraft("");
-        const stored = await attemptWrite(() => chat.append({ role: "user", text }, id));
-        // Refused: the line comes off the page and the words are back in the box, unless he has started on something else.
-        if (!stored) { setMsgs((list) => list.filter((m) => m.id !== id)); setDraft((now) => now || text); return; }
+      if (say_) {
+        setSaying(boxKey, say_.id, "saving");
+        const files = say_.files.map((f) => ({ name: f.name, mime: f.mime }));
+        const line = { role: "user" as const, text, ...(files.length ? { files } : {}) };
+        const stored = await attemptWrite(() => chat.append(line, draw(line, say_.id), (ok) => (ok ? saidIt(boxKey, say_.id) : setSaying(boxKey, say_.id, "failed"))));
+        // Refused: the line comes off the page and goes back to him (the effect below).
+        if (!stored) { setMsgs((list) => list.filter((m) => m.id !== say_.id)); setSaying(boxKey, say_.id, "failed"); return; }
       }
       try {
         const history = await reload();
+        if (turn.current !== mine) return;
+        if (say_?.files.length) { await withFiles(say_, history); return; }
         if (!pasted && await toTheTeam(text, history)) return;
+        if (turn.current !== mine) return;
         if (await readFirst(text)) return;
         void sideBySide(text);
 
@@ -1142,26 +1144,29 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             await say("jarvis", answer.text, { kind: "records", refs: answer.refs });
             return;
           }
-          const words = toolsOn ? decisionWords(text) : null;
+          // Longer than one record holds: the AI reads it whole and says it shorter. With the AI off he is told.
+          const canShorten = ai.available && effectiveLevel(getAIControl()) !== "off";
+          const fits = (w: string | null, max: number) => (w && w.length > max && canShorten ? null : w);
+          const words = toolsOn ? fits(decisionWords(text), 300) : null;
           if (words !== null) {
             if (!words || words.length > 300) {
-              setDraft(text);
+              box.current?.give({ text });
               await say("jarvis", words ? "Use up to 300 characters for the decision" : "What did you decide?", { kind: "records" });
               return;
             }
             lastCapture.current = null;
             const result = await tools.decision(words);
             if (result.state !== "proposed") {
-              setDraft(text);
+              box.current?.give({ text });
               await say("jarvis", "Couldn’t prepare the decision · Nothing saved", { kind: "error" });
             }
             return;
           }
-          const title = toolsOn ? inboxTitle(text) : null;
+          const title = toolsOn ? fits(inboxTitle(text), 200) : null;
           if (title !== null) {
             lastCapture.current = null;
             if (!title || title.length > 200) {
-              setDraft(text);
+              box.current?.give({ text });
               await say("jarvis", title ? "Use up to 200 characters for the task" : "What should the task say?", { kind: "records" });
               return;
             }
@@ -1169,7 +1174,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             const result = await tools.inbox(title);
             if (result.state === "proposed") await maybeFree(result.proposalId, version);
             if (result.state !== "proposed") {
-              setDraft(text);
+              box.current?.give({ text });
               await say("jarvis", "Couldn’t prepare the task · Nothing added", { kind: "error" });
             }
             return;
@@ -1427,13 +1432,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           setThinking(stop);
           asking.current = true;
           let ranOut = false;
-          const limit = setTimeout(() => { ranOut = true; stop.abort(); }, ASK_MS);
+          const limit = setTimeout(() => { ranOut = true; stop.abort(); }, toolsOn ? ASK_TOOLS_MS : ASK_MS);
           try {
             // Brain Manual v1: the user's question drives the assembler's
             // keyword retrieval inside gather. Voice samples stay out of
             // chat context.
             // A very long line looks for its records by its opening, and goes to the AI in a size it takes.
-            const fit = fitForAI(text);
+            const fit = fitForAI(text, toolsOn ? FIT_TOOLS : FIT_PLAIN);
             const ctx = await gather(undefined, { message: text.slice(0, 2000) });
             // Brain Manual v1: the citation rule rides the instructions
             // block, after the cache breakpoint. The filed context above is
@@ -1455,11 +1460,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               };
               const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), reading, stop.signal);
               // Too much to send at once: once more by itself and shorter, before he is told anything.
-              const turn = await ask(recentTurns(history, fit.text)).catch((e) => {
-                if (stop.signal.aborted || !tooLong(e)) throw e;
-                fit.cut = true;
-                return ask(recentTurns([], fitForAI(text, 3000).text));
-              });
+              const smaller = async (e: unknown, sent: number): Promise<Awaited<ReturnType<typeof ask>>> => {
+                const room = FIT_STEPS.find((n) => n < sent);
+                if (stop.signal.aborted || !tooLong(e) || !room) throw e;
+                const less = fitForAI(text, room);
+                fit.cut = fit.cut || less.cut;
+                return ask(recentTurns([], less.text)).catch((again) => smaller(again, room));
+              };
+              const turn = await ask(recentTurns(history, fit.text, HISTORY_TOOLS)).catch((e) => smaller(e, Math.min(fit.text.length + 1, FIT_TOOLS + 1)));
               setPrior({ question: asked });
               logAnswered("ai");
               // WHAT THE TURN ACTUALLY DID. The cards it put up, and where each stands now (the person may have tapped one while the model was
@@ -1492,6 +1500,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 await say("jarvis", turn.text, { kind: "ai", ...(cited.length ? { refs: cited } : {}) });
               }
               if (fit.cut) await say("jarvis", "I read the start and the end of that · The middle was too long", { kind: "records" });
+              if (turn.cut) await say("jarvis", "That answer stopped short · Say go on for the rest", { kind: "records" });
               return;
             }
             const raw = await ai.complete(
@@ -1667,18 +1676,31 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       }
     } finally {
       clearTimeout(clock);
-      if (turn.current === mine) setBusy(false);
+      if (turn.current === mine) { asking.current = false; setBusy(false); }
     }
   };
   const sendRef = useRef(send);
   sendRef.current = send;
-  // The line he said over a card, once the card's own turn has ended.
+  // One at a time, in the order he sent them.
+  const next = said_.find((x) => x.state === "next");
+  useEffect(() => { if (!busy && next) void sendRef.current(undefined, next); }, [busy, next?.id]);
+  // Not saved: the words and files go back in the box, where the arrow is the retry. If he has started on something else, the line waits in the thread.
+  const [back, setBack] = useState(false);
   useEffect(() => {
-    if (busy || !overCard.current) return;
-    const text = overCard.current;
-    overCard.current = null;
-    void sendRef.current(undefined, text);
-  }, [busy]);
+    const s = said_.find((x) => x.state === "failed");
+    if (s && box.current?.give({ text: s.text, files: s.files, pasted: s.pasted })) { saidIt(boxKey, s.id); setBack(true); }
+  }, [said_, boxKey]);
+  // The app was closed while a line was being saved. It is in the conversation already, or it is saved now under the same id; it is not run again by itself.
+  useEffect(() => {
+    for (const s of saying(boxKey).filter((x) => x.state === "again")) {
+      setSaying(boxKey, s.id, "saving");
+      void (async () => {
+        if (!(await chat.list()).some((m) => m.id === s.id)) await chat.append({ role: "user", text: s.text || s.files.map((f) => f.name).join(", ") }, s.id);
+        saidIt(boxKey, s.id);
+        if ((await reload()).at(-1)?.id === s.id && s.text) setRetryText(s.text);
+      })().catch(() => setSaying(boxKey, s.id, "failed"));
+    }
+  }, [boxKey]);
 
   // ---- FILES (UP-PLAT-08, 2026-09-06) ----
 
@@ -1800,30 +1822,55 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return fileToNote(file, why);
   };
 
-  // The whole journey for one picked file. The draft text rides along as a
-  // signal, because "here is the receipt from lunch" is the strongest thing
-  // the router can read, and it is NOT consumed: it stays in the box, so a
-  // person who meant to send it as a message still can.
-  const onPickedFile = async (file: File) => {
-    if (attaching) return;
-    setAttaching(true);
-    const said = draft.trim();
+  /** One question about one picture, answered from the picture. It changes nothing. */
+  const lookAt = async (file: File, asked: string, before: ChatMessage[], n: string) => {
+    const stop = new AbortController();
+    setThinking(stop);
+    let ranOut = false;
+    const limit = setTimeout(() => { ranOut = true; stop.abort(); }, ASK_MS);
     try {
-      await say("user", said ? `${said} · ${file.name}` : file.name);
-      const decided = routeFile({ name: file.name, mime: file.type, text: said });
-      const to = decided?.to ?? await askWhere(file, said);
-      // 2026-10-04: an Undo is a function, and setState given a function
-      // CALLS it as an updater, so every receipt and note filed here was
-      // taken straight back the moment it was filed. Held inside an object
-      // with its file, it is stored (and never handed to setState bare).
-      const undo = await deliver(file, to, decided?.why ?? "Read from the file itself");
-      setLastUndo(undo ? { file, undo } : null);
+      const img = await encodeImageForVision(file);
+      const raw = await ai.complete([...recentTurns(before, "").filter((m) => m.content), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", signal: stop.signal });
+      const read = screenClaims(raw, tools.tally([]), true).text.trim();
+      if (!read) throw new Error("");
+      logAnswered("ai");
+      await say("jarvis", n + read, { kind: "ai" });
     } catch (e) {
-      // Never a silent failure: the bytes did not land and the thread says so.
-      await say("jarvis", e instanceof Error && e.message ? e.message : "Couldn't save that file", { kind: "records" });
-    } finally {
-      setAttaching(false);
+      if (stop.signal.aborted && !ranOut) { await say("jarvis", "Stopped", { kind: "records" }); return; }
+      const f = chatFailure(e);
+      await say("jarvis", ranOut ? "That took too long · The picture is still here" : f.text, { kind: "error" });
+    } finally { clearTimeout(limit); setThinking(null); }
+  };
+  // WHAT HE SENT WITH HIS WORDS (23 December 2026: it was filed the moment it was picked, and the words stayed behind in the box). A question about a picture
+  // is answered from the picture. Anything his words or its name place is filed there, and a file with neither is read once to see where it belongs.
+  const withFiles = async (s: Saying, history: ChatMessage[]) => {
+    asking.current = true;
+    const files: File[] = [];
+    for (const f of s.files) { const got = await fileOf(f); if (got) files.push(got); }
+    if (files.length < s.files.length) await say("jarvis", "One of those files isn’t on this phone any more · Attach it again", { kind: "error" });
+    if (!files.length) return;
+    // The picture stays in the conversation.
+    const seen = files.every((f) => f.type.startsWith("image/")) && ai.available && effectiveLevel(getAIControl()) !== "off";
+    const placed = routeFile({ name: files[0]!.name, mime: files[0]!.type, text: s.text });
+    if (s.text && seen && (looksLikeQuestion(s.text) || !placed)) {
+      // The picture he asked about stays in the conversation. A filed one is kept where it was filed, and its receipt says where.
+      if (fileStore) void Promise.all(files.map((f) => fileStore.upload(s.id, f))).then((up) => chat.keepFiles(s.id, up.map((u) => ({ name: u.name, mime: u.mime, path: u.path })))).then(() => { s.files.forEach((f) => dropFile(f.id)); return reload(); }).catch(() => {});
+      for (const [i, f] of files.entries()) await lookAt(f, s.text, history.slice(0, -1), files.length > 1 ? `Picture ${i + 1} of ${files.length} · ` : "");
+      setLastFile(files[0]!); setLastTo(null); setLastUndo(null);
+      return;
     }
+    for (const file of files) {
+      setLastFile(file);
+      try {
+        const decided = routeFile({ name: file.name, mime: file.type, text: s.text });
+        const undo = await deliver(file, decided?.to ?? await askWhere(file, s.text), decided?.why ?? "Read from the file itself");
+        // Held in an object with its file: setState calls a bare function.
+        setLastUndo(undo ? { file, undo } : null);
+      } catch (e) {
+        await say("jarvis", e instanceof Error && e.message ? e.message : "Couldn't save that file", { kind: "error" });
+      }
+    }
+    s.files.forEach((f) => dropFile(f.id));
   };
 
   // Refile: the same file, somewhere else, without picking it again. Only
@@ -1849,11 +1896,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     }
   };
 
-  // 2026-10-05: a pick while one is still being filed is dropped here, before
-  // lastFile moves: onPickedFile used to return early AFTER setLastFile, so
-  // the chips offered Move to for a file that was never delivered.
-  const picker = usePickFile((f) => { if (attaching) return; setLastFile(f); void onPickedFile(f); });
-
   // UP-MIND-02 (2026-09-05): every record an answer used has been stored on
   // the bubble since Chat shipped (types.ts ChatProvenance.refs) and nothing
   // ever rendered them, so "when is the dentist" answered with a date and
@@ -1876,36 +1918,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return "unknown";
   };
 
-  // The box grows with what is in it, up to about six lines.
-  // The box grows upward, as the talk bar does. A thread that stood at its foot stays there, so the last message is never pushed out of sight.
-  useLayoutEffect(() => {
-    const b = inputRef.current; if (!b) return;
-    const page = endRef.current?.closest(".app-scroll");
-    const atFoot = !!page && page.scrollTop > 0 && page.scrollHeight - page.scrollTop - page.clientHeight < 80;
-    b.style.height = "auto";
-    if (b.scrollHeight > b.clientHeight) b.style.height = `${Math.min(b.scrollHeight, 140)}px`;
-    if (page && atFoot) page.scrollTop = page.scrollHeight;
-  }, [draft]);
   // The composer stands in the shell's own footer, under the way home, where the talk bar stands on every other page. No shell (a test), no
   // host: it is drawn at the foot of the screen.
   const [dock, setDock] = useState<HTMLElement | null>(() => document.getElementById("chat-dock-host"));
   useLayoutEffect(() => { setDock(document.getElementById("chat-dock-host")); }, []);
-  // A phone has no Shift key, so Return is a new line there and the arrow sends. On a computer Enter still sends.
-  const onPhone = () => window.innerWidth < 760 || (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
-  // NOTHING IS LOOKED UP WHILE HE TYPES (Dave's recording, 23 December 2026: "This chat is EXTREMELY glitchy"). Related Records stood above the box
-  // and was emptied and searched again on every key, so the box changed height and the whole thread jumped under his thumbs. It is gone: nothing
-  // stands under the thread but the talk bar. What it was for is said after he sends (sideBySide) or when he comes back to parked words (below).
-  const [nextOpen, setNextOpen] = useState<string | null>(null);
-  useEffect(() => {
-    if (!parked) { setNextOpen(null); return; }
-    let alive = true;
-    const words = parked.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
-    void tasksSvc.listTasks().then((all) => { if (alive) setNextOpen(all.find((t) => !t.data.done && words.some((w) => t.data.text.toLowerCase().includes(w)))?.data.text ?? null); }).catch(() => {});
-    return () => { alive = false; };
-  }, [parked, tasksSvc]);
   const lastAnswer = [...shownOf(msgs, main)].reverse().find((m) => m.data.role === "jarvis" && m.data.text.trim())?.data.text;
-  // resume A: what was completed is the last receipt, never a task whose words happen to match.
-  const lastDone = recordRows(msgs).find((r) => r.m.data.provenance?.operation?.state === "saved");
   const refsOf = (m: ChatMessage) => (m.data.role === "jarvis" ? m.data.provenance?.refs ?? [] : []);
 
   const provLine = (m: ChatMessage): string | null => {
@@ -1936,8 +1953,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const askedBefore = newestAnswer?.data.provenance?.kind === "ai" ? [...shown].reverse().find((m) => m.data.role === "user")?.data.text ?? null : null;
   // A KEY REDRAWS THE BOX, NEVER THE THREAD: the lines are kept as drawn until the conversation itself changes. What a line can do is read from
   // `now`, so a kept line never acts on an old page.
-  const now = useRef({ send, openMessageFiling, checkHold, onOpen });
-  now.current = { send, openMessageFiling, checkHold, onOpen };
+  const now = useRef({ send, openMessageFiling, checkHold, onOpen, putInBox, tap });
+  now.current = { send, openMessageFiling, checkHold, onOpen, putInBox, tap };
+  const onSend = useCallback((m: Sent) => now.current.tap(m), []);
+  const onStop = useCallback(() => thinking?.abort(), [thinking]);
   const hold = useCallback((m: ChatMessage) => now.current.checkHold(m), []);
   const row = (m: ChatMessage) => (
     <ChatMessageRow
@@ -1947,7 +1966,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       refs={refsOf(m)}
       {...(onOpen ? { onOpen: (k: string, id: string) => now.current.onOpen?.(k, id) } : {})}
       {...(brainMemory ? { onFile: (x: ChatMessage) => now.current.openMessageFiling(x) } : {})}
-      {...(m.data.role === "user" ? { onEdit: (x: ChatMessage) => { setDraft(x.data.text); requestAnimationFrame(() => inputRef.current?.focus()); } } : {})}
+      {...(m.data.role === "user" ? { onEdit: (x: ChatMessage) => now.current.putInBox(x.data.text) } : {})}
       {...(m.id === newestAnswer?.id && !busy ? { onAgain: askedBefore ? () => void now.current.send(askedBefore) : null } : {})}
       holdCheck={hold}
     />
@@ -1980,13 +1999,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           {toolsOn && <CoreDoor mark={lineMark("ai")} onClick={() => setPanel("tools")}>Chat Tools</CoreDoor>}
           {msgs.length > 0 && onDeleteThread && <CoreDoor mark={lineMark("trash")} onClick={() => setDeleting(true)}>Delete This Chat</CoreDoor>}
         </div>}
-      {/* M053: the microphone is explained before the phone asks for it, once. */}
-      {micAsk && <OptionsSheet title="Talk Instead of Typing" onClose={() => setMicAsk(false)} rows={[
-        { key: "why", icon: "sound", label: "Your Phone Will Ask to Use the Microphone" },
-        { key: "what", icon: "text", label: "Your Words Land in This Box to Check First" },
-        { key: "go", icon: "check", label: "Start Talking", onClick: () => { knowMic(); setMicAsk(false); dictation.start(); } },
-        { key: "no", icon: "cancel", label: "Not Now", onClick: () => setMicAsk(false) },
-      ]} />}
       {record && goTo && <RecordDoor open={record} onEdit={(r) => goTo(r.kind, r.id)} onClose={() => setRecord(null)} />}
       {deleting && onDeleteThread && <OptionsSheet title="Delete This Chat?" onClose={() => setDeleting(false)} rows={[
         { key: "delete", icon: "trash", label: "Delete Every Message in It", onClick: () => { setDeleting(false); onDeleteThread(); } },
@@ -2017,7 +2029,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 { label: "Complete…", fill: "Complete " },
                 { label: "Move… to Tomorrow", fill: "Move " },
               ].map((c) => (
-                <button type="button" className="chip chat-starter" key={c.label} onClick={() => setDraft(c.fill)}>{c.label}</button>
+                <button type="button" className="chip chat-starter" key={c.label} onClick={() => putInBox(c.fill)}>{c.label}</button>
               ))}
             </div>
           </div>
@@ -2033,7 +2045,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               .filter((d) => d !== lastTo)
               .map((d) => (
                 <div className="chip" role="button" tabIndex={0} key={d} onClick={() => void refile(d)}>
-                  Move to {DESTINATION_LABEL[d]}
+                  {lastTo ? "Move to" : "Save to"} {DESTINATION_LABEL[d]}
                 </div>
               ))}
           </div>
@@ -2089,11 +2101,19 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           <p>You’ve decided this two ways · Both stand until you change one</p>
           {clash.map((d) => <button type="button" key={d.id} className="hg-line" onClick={() => onOpen("decision", d.id)}><KindGlyph kind="decision" /><span className="hg-line-words"><span>{d.label}</span></span></button>)}
         </div>}
-        {parked && !draft && lastDone && <div>Completed · {lastDone.text}</div>}
-        {parked && !draft && nextOpen && <div>Next · {nextOpen}</div>}
-        {parked && !draft && <DraftPreview text={parked}
-          onResume={() => { /* Whether they were pasted is not known any more, so what they save is shown first. */ pastedWords.current = parked.trim(); setDraft(parked); setParked(null); requestAnimationFrame(() => inputRef.current?.focus()); }}
-          onDiscard={() => { setParked(null); parkDraft(parkKey, null); }} />}
+        {/* Said while an answer was on the way, or not saved yet. */}
+        {said_.filter((x) => (x.state === "next" && (busy || x !== next)) || x.state === "failed").map((x) => <div key={x.id} className="chat-row chat-row-user chat-row-wait" data-state={x.state}>
+          <div className="chat-bubble chat-user"><div className="chat-text">{[x.text, ...x.files.map((f) => f.name)].filter(Boolean).join("\n")}</div></div>
+          <div className="chat-wait-line"><span className={x.state === "failed" ? "fact warn" : "fact"}>{x.state === "failed" ? "Not Sent" : "Next"}</span>
+            {x.state === "failed" && <button type="button" className="chip chip-act" onClick={() => setSaying(boxKey, x.id, "next")}>Try Again</button>}
+            <button type="button" className="chip" onClick={() => { saidIt(boxKey, x.id); x.files.forEach((f) => dropFile(f.id)); }}>{x.state === "failed" ? "Discard" : "Take Back"}</button></div>
+        </div>)}
+        {shown.length === 0 && main && !busy && !approval && !review && !choice && !tools.proposals.length && (
+          <div className="core-tools draft-examples">
+            {[["What’s on today?"], ["What’s late?"], ["Find a note", "Find my notes about "]].map(([label, words = label!]) =>
+              <button key={label} type="button" className="core-door" onMouseDown={(e) => e.preventDefault()} onClick={() => putInBox(words)}>{label}</button>)}
+          </div>
+        )}
         <div ref={endRef} />
       </div>
       {/* BRAIN "LOG IT": remember mode (Philosophy, Value, Fact), the words as
@@ -2121,65 +2141,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       )}
       {((bar: ReactNode) => dock ? createPortal(bar, dock) : bar)(<div className="ruled chat-dock">
       {(fresh || (away && shown.length > 0)) && <div className="chat-jump"><button type="button" className="chip" onClick={toFoot}>{fresh ? "New Answer" : "Latest"}<ArrowDown className="ic" /></button></div>}
-      {dictation.status === "error" && dictation.error && <div className="input-error chat-voice-why" role="alert">{dictation.error}</div>}
+      {back && <div className="input-error chat-voice-why" role="status">Not Sent · Your Words Are in the Box</div>}
       {about && <div className="chat-about">
         <button type="button" className="chat-about-name" onClick={() => onOpen?.(about.kind, about.id)}><KindGlyph kind={kindOf(about.kind)} /><span className="chat-about-words">About {about.label}</span></button>
         <button type="button" className="shell-btn" aria-label={`Stop Asking About ${about.label}`} onClick={clearAbout}><XClose className="ic" /></button>
       </div>}
-      {!draft && !parked && shown.length === 0 && main && !busy && !approval && !review && !choice && !tools.proposals.length && (
-        <div className="core-tools draft-examples">
-          {[["What’s on today?"], ["What’s late?"], ["Find a note", "Find my notes about "]].map(([label, words = label!]) =>
-            <button key={label} type="button" className="core-door" onMouseDown={e=>e.preventDefault()}
-              onClick={()=>{setDraft(words);inputRef.current?.focus();}}>{label}</button>)}
-        </div>
-      )}
-      <div className="quietHome inputbar chat-bar"><div className="compose">
-        {/* UP-PLAT-08 (2026-09-06): the attach button. One picker, the
-            phone's own sheet (camera, library, Files), same seam Money and
-            Notes already use. */}
-        {picker.input}
-        <button type="button" className="chat-attach" aria-label="Attach a File" onClick={() => picker.open(PICK_ANY)} disabled={attaching || busy}>{CLIP}</button>
-        <textarea
-          ref={inputRef}
-          rows={1}
-          enterKeyHint={onPhone() ? "enter" : "send"}
-          className="chat-box"
-          placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : main && !shown.length ? "Tell HAiGEN what you need…" : "Ask, Tell or Paste"}
-          value={draft}
-          onChange={(e) => { spokenBase.current = null; setDraft(e.target.value); }}
-          onPaste={(e) => {
-            const raw = e.clipboardData.getData("text");
-            const text = plainBreaks(raw);
-            pastedWords.current = cleanPaste(text);
-            if (text === raw) return;
-            // Notes and some web pages break lines with marks a text box draws as nothing, so the lines ran together. Paste real new lines.
-            e.preventDefault();
-            const b = e.currentTarget, at = b.selectionStart + text.length;
-            spokenBase.current = null;
-            setDraft(b.value.slice(0, b.selectionStart) + text + b.value.slice(b.selectionEnd));
-            requestAnimationFrame(() => b.setSelectionRange(at, at));
-          }}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey || !onPhone())) { e.preventDefault(); void send(); } }}
-        />
-        {/* M035: the speak icon beside the voice icon. It reads HAiGEN's last answer aloud, and is there only when there is one to read. */}
-        {canSpeak() && lastAnswer && draft.trim() === "" && dictation.status === "idle" && (
-          <button type="button" className="chat-attach chat-speak" aria-label={reading ? "Stop Reading" : "Read the Answer Aloud"} aria-pressed={reading}
-            onClick={() => { if (reading) { stopSpeaking(); setReading(false); } else { setReading(true); speak(lastAnswer, () => setReading(false)); } }}>{reading ? <XClose className="ic" /> : <Volume2 className="ic" />}</button>
-        )}
-        {/* One button, as on the talk bar: the mic while the box is empty (or he is speaking), the arrow once there are words. */}
-        {thinking && draft.trim() === "" && <button type="button" key="stop" className="chat-send chat-stop" aria-label="Stop" onClick={() => thinking.abort()}><span className="chat-stop-mark" /></button>}
-        {dictation.supported && !(thinking && draft.trim() === "") && (draft.trim() === "" || dictation.status === "listening" || dictation.status === "transcribing") ? (
-          <button
-            type="button" key="mic"
-            aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
-            aria-pressed={dictation.status === "listening"}
-            disabled={busy || dictation.status === "transcribing"}
-            onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (micKnown()) dictation.start(); else setMicAsk(true); }}
-          ><Mic size={18} /></button>
-        ) : (
-          thinking && draft.trim() === "" ? null : <button type="button" key="send" className="chat-send" aria-label="Send" onMouseDown={(e) => e.preventDefault()} onClick={() => void send()} disabled={(busy && !approval) || draft.trim() === ""}>↑</button>
-        )}
-      </div></div>
+      {/* M035: it reads HAiGEN's last answer aloud, and is there only when there is one to read. */}
+      <ChatBox key={boxKey} ref={box} boxKey={boxKey} label="Message HAiGEN" placeholder={main && !shown.length ? "Tell HAiGEN what you need…" : "Ask, Tell or Paste"} onSend={onSend}
+        onStop={thinking ? onStop : undefined} aside={canSpeak() && lastAnswer ? <button type="button" className="chat-attach chat-speak" aria-label={reading ? "Stop Reading" : "Read the Answer Aloud"} aria-pressed={reading}
+          onClick={() => { if (reading) { stopSpeaking(); setReading(false); } else { setReading(true); speak(lastAnswer, () => setReading(false)); } }}>{reading ? <XClose className="ic" /> : <Volume2 className="ic" />}</button> : null} />
       </div>)}
       {/* UP-PLAT-08: the two distillation flows the app already has, handed
           the file the person attached. Nothing is written until they have

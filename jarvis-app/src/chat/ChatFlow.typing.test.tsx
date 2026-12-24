@@ -15,7 +15,7 @@ const room = vi.hoisted(() => ({ hub: vi.fn(), post: vi.fn(), ladder: vi.fn() })
 vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
 vi.mock("../auth/supabaseClient", async (real) => ({ ...(await real<object>()), supabase: {} }));
 vi.mock("../data/realtimeSync", async (real) => ({ ...(await real<object>()), wireRealtime: () => () => {} }));
-vi.mock("../hub/hubClient", async (real) => ({ ...(await real<object>()), agentHub: room.hub, roomPost: room.post, roomLadder: room.ladder, roomState: async () => ({ ok: true, value: { seats: [], flags: [] } }) }));
+vi.mock("../hub/hubClient", async (real) => ({ ...(await real<object>()), agentHub: room.hub, roomPostOnce: room.post, roomLadder: room.ladder, roomState: async () => ({ ok: true, value: { seats: [], flags: [] } }) }));
 
 const AGENTS = [["c-a", "Alfred CLI"], ["c-c", "Claude"], ["c-d", "Dot"]].map(([connection_id, display_name]) => ({ connection_id, display_name, status: "connected" }));
 let said: object[] = [];
@@ -89,7 +89,7 @@ describe("a problem he reports goes to his team", () => {
     await send("This chat is EXTREMELY glitchy too");
     await wait(500);
     expect(room.post).toHaveBeenCalledTimes(1);
-    expect(room.post.mock.calls[0]!.slice(1)).toEqual(["This chat is EXTREMELY glitchy too", null]);
+    expect(room.post.mock.calls[0]!.slice(1, 3)).toEqual(["This chat is EXTREMELY glitchy too", null]);
     expect(thread().textContent).toContain("Sent to your whole team");
     expect([ai.complete.mock.calls.length, ai.completeTurn.mock.calls.length]).toEqual([0, 0]);
     expect(await tasks.listTasks()).toHaveLength(1);

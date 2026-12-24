@@ -50,6 +50,7 @@ function rig(o: { answer?: (fn: string, a: Record<string, unknown>) => unknown }
   } };
   const store = {
     upload: vi.fn(async (entity: string, file: File) => ({ path: `u1/${entity}/k1-${file.name}`, name: file.name, mime: file.type, bytes: file.size })),
+    link: vi.fn(async () => null),
     url: vi.fn(async (p: string) => "https://files.test/" + p),
     remove: vi.fn(async () => undefined),
     removeAll: vi.fn(async () => undefined),

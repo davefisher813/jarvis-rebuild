@@ -70,9 +70,9 @@ export function queuePersistence(
 // local dev and the self-contained demo build (data resets on reload, no
 // network; the demo gets no persisted queue any more than it gets a
 // persisted cache -- restarting it is supposed to reset everything).
-export function makeStore(accessToken?: string, userId?: string): Store {
+export function makeStore(accessToken?: string, userId?: string, fresh?: () => Promise<string | null>): Store {
   if (url && anonKey) {
-    const real = createSupabaseAdapter(url, anonKey, accessToken);
+    const real = createSupabaseAdapter(url, anonKey, accessToken, fresh);
     const cached = new CachedAdapter(real, notifyFreshLists, keepVersion);
     return new Store(cached, userId ? queuePersistence(userId) : undefined);
   }

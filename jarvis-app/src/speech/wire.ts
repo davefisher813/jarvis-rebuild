@@ -10,9 +10,21 @@
 export const TRANSCRIBE_HEADER = "x-jarvis-transcribe";
 
 /** Longest recording, in seconds. The recorder stops itself here; the server's byte cap is the second fence. */
-export const MAX_RECORD_SECONDS = 90;
-/** The server refuses more audio than this (bytes). 90 seconds of phone audio is well under it. */
+export const MAX_RECORD_SECONDS = 300;
+/** The server refuses more audio than this (bytes). The longest clip at 64 kbps is 2.4 MB, twice what the recorder asks for. */
 export const MAX_AUDIO_BYTES = 3_000_000;
+/** What the recorder asks for: plenty for a voice, and small enough that a long clip goes up on a weak signal. */
+export const AUDIO_BITS_PER_SECOND = 32_000;
+
+/** How long a clip may run at the rate the phone actually records, so one that ignores the rate asked for still fits under the byte cap. */
+export function clipSeconds(bitsPerSecond: number | undefined, most = MAX_RECORD_SECONDS): number {
+  return bitsPerSecond && bitsPerSecond > 0 ? Math.min(most, Math.floor((MAX_AUDIO_BYTES * 8 * 0.95) / bitsPerSecond)) : most;
+}
+
+/** How long the words may take, by the size of the clip: 45 s, and a second more for every 20 KB (a weak signal's pace). */
+export function transcribeWaitMs(bytes: number): number {
+  return 45_000 + Math.ceil(Math.max(0, bytes) / 20);
+}
 
 export type TranscribeCode =
   | "TRANSCRIBE_NOT_CONFIGURED"

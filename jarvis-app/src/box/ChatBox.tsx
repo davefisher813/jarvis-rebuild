@@ -1,0 +1,169 @@
+import { forwardRef, memo, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
+import { Mic, X as XClose } from "../shared/icons";
+import OptionsSheet from "../shared/OptionsSheet";
+import { spokenInto, useDictation } from "../shared/useDictation";
+import { cleanPaste, plainBreaks } from "../chat/pastedWords";
+import { ALLOWED_UPLOAD_TYPES, UPLOAD_TOO_BIG_MESSAGE, MAX_UPLOAD_BYTES } from "../shared/fileStorage";
+import { dropFile, fileOf, hearBox, keepBox, keepFile, lateWords, readBox, type BoxDraft, type BoxFile } from "./keep";
+
+// THE CHAT BOX, ONE FOR BOTH CONVERSATIONS (Dave, 23 December 2026: "I want this chat box full audited and improved to the max. It should have all of the
+// specs that muse has."). What he can count on, held by box/*.test.tsx and laws/chatBox.test.ts:
+//  - Send is live whenever something is in the box. What happens to it after the tap is the conversation's work, never the box's.
+//  - A key redraws this box and nothing else: the words live here, not in the conversation.
+//  - It grows with the words by layout alone (a copy of the words in the same grid cell), so nothing is measured and nothing above it is pushed and put back.
+//  - Everything in it is on the phone as it is typed (box/keep.ts).
+
+export interface Sent { text: string; files: BoxFile[]; /** The pasted (or kept) words among them, if any. */ pasted: string | null }
+export interface ChatBoxHandle {
+  /** Everything in it. */
+  draft: () => BoxDraft;
+  /** Empty box: the words go in. Words there already: they stand, and these are not lost (false). */
+  give: (d: Partial<BoxDraft>, force?: boolean) => boolean;
+  focus: () => void;
+}
+const MIC_KEY = "jarvis.mic.explained.v1";
+const micKnown = () => { try { return localStorage.getItem(MIC_KEY) === "1"; } catch { return true; } };
+const knowMic = () => { try { localStorage.setItem(MIC_KEY, "1"); } catch { /* it is explained again next time */ } };
+/** A phone has no Shift key, so Return is a new line there and the arrow sends. On a computer Enter sends. */
+export const onPhone = () => window.innerWidth < 760 || (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
+const CLIP = <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>;
+const TEXTY = /\.(txt|md|csv|tsv|json|log)$/i;
+export const MAX_FILES = 10;
+
+function FileChip({ f, onDrop }: { f: BoxFile; onDrop: () => void }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!/^image\//.test(f.mime)) return;
+    let url: string | null = null, on = true;
+    void fileOf(f).then((b) => { if (b && on && typeof URL.createObjectURL === "function") { url = URL.createObjectURL(b); setSrc(url); } });
+    return () => { on = false; if (url) URL.revokeObjectURL(url); };
+  }, [f]);
+  return <span className="box-file">
+    {src ? <img src={src} alt={f.name} /> : <span className="box-file-name">{f.name}</span>}
+    <button type="button" aria-label={`Remove ${f.name}`} onMouseDown={(e) => e.preventDefault()} onClick={onDrop}><XClose className="ic" /></button>
+  </span>;
+}
+
+interface Props {
+  /** Whose box: what is typed is kept under it. Null keeps nothing (nobody is signed in). */
+  boxKey: string | null;
+  label: string;
+  placeholder: string;
+  /** Who it is for, kept with the words so a private line never comes back addressed to everyone. */
+  to?: BoxDraft["to"];
+  /** The tap. False: not taken, and everything stays in the box. */
+  onSend: (s: Sent) => boolean | void;
+  /** There is something in it, or there is not. Told only when that changes. */
+  onFilled?: (filled: boolean) => void;
+  /** An answer is on the way and he can stop it: the button an empty box shows. */
+  onStop?: (() => void) | undefined;
+  /** Beside the mic while the box is empty. */
+  aside?: ReactNode;
+}
+
+const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey, label, placeholder, to = null, onSend, onFilled, onStop, aside }, handle) {
+  const [draft, setDraft] = useState<BoxDraft>(() => {
+    const kept = readBox(boxKey);
+    // Whether kept words were pasted is known only if it was written down; unsure counts as pasted, so what they would save is shown first.
+    return kept.text.trim() ? { ...kept, pasted: kept.pasted ?? kept.text.trim() } : kept;
+  });
+  const now = useRef(draft); now.current = draft;
+  const [why, setWhy] = useState<string | null>(null);
+  const [micAsk, setMicAsk] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const base = useRef<string | null>(null);
+  const change = (next: BoxDraft) => { now.current = next; setDraft(next); keepBox(boxKey, { ...next, to }); };
+  const words = (text: string) => change({ ...now.current, text, pasted: now.current.pasted && text.includes(now.current.pasted) ? now.current.pasted : null });
+  useEffect(() => { keepBox(boxKey, { ...now.current, to }); }, [boxKey, to?.id]);
+
+  const dictation = useDictation({ onText: (said, final) => words(spokenInto(base, now.current.text, said, final)), onLate: (said) => lateWords(boxKey, said) });
+  useEffect(() => (boxKey ? hearBox(boxKey, (said) => words(spokenInto(base, now.current.text, said, true))) : undefined), [boxKey]);
+  const hearing = dictation.status === "listening" || dictation.status === "transcribing";
+  const filled = draft.text.trim() !== "" || draft.files.length > 0;
+  const tell = useRef(onFilled); tell.current = onFilled;
+  useEffect(() => { tell.current?.(filled); }, [filled]);
+
+  useImperativeHandle(handle, () => ({
+    draft: () => now.current,
+    give: (d, force = false) => {
+      const empty = !now.current.text.trim() && now.current.files.length === 0;
+      if (!empty && !force) return false;
+      base.current = null;
+      change({ text: d.text ?? "", files: d.files ?? [], pasted: d.pasted ?? null });
+      return true;
+    },
+    focus: () => area.current?.focus(),
+  }));
+
+  const take = (list: File[]) => {
+    setWhy(null);
+    for (const f of list) {
+      const mime = f.type || (/\.(heic|heif)$/i.test(f.name) ? "image/heic" : /\.pdf$/i.test(f.name) ? "application/pdf" : "");
+      if (/^text\//.test(mime) || mime === "application/json" || TEXTY.test(f.name)) {
+        // A text file is words: they go in the box, where he can see and change them.
+        void f.text().then((t) => { const add = `${f.name}\n${plainBreaks(t).trim()}`; const was = now.current.text; change({ ...now.current, text: was.trim() ? `${was}\n\n${add}` : add, pasted: add }); }, () => setWhy(`Couldn’t Read ${f.name}`));
+        continue;
+      }
+      if (f.size > MAX_UPLOAD_BYTES) { setWhy(UPLOAD_TOO_BIG_MESSAGE); continue; }
+      if (!ALLOWED_UPLOAD_TYPES.includes(mime) && !/^image\//.test(mime)) { setWhy("Pictures, PDFs and Text Files Only"); continue; }
+      if (now.current.files.length >= MAX_FILES) { setWhy(`${MAX_FILES} Files at a Time`); break; }
+      change({ ...now.current, files: [...now.current.files, keepFile(mime === f.type ? f : new File([f], f.name, { type: mime }))] });
+    }
+  };
+  const drop = (id: string) => { dropFile(id); change({ ...now.current, files: now.current.files.filter((f) => f.id !== id) }); };
+  const send = () => {
+    const d = now.current, text = d.text.trim();
+    if (!text && d.files.length === 0) return;
+    if (dictation.status === "listening") dictation.stop();
+    if (onSend({ text, files: d.files, pasted: d.pasted && text.includes(d.pasted) ? d.pasted : null }) === false) return;
+    base.current = null;
+    setWhy(null);
+    change({ text: "", files: [] });
+  };
+
+  const line = why ?? (dictation.status === "error" ? dictation.error : null);
+  return <>
+    {line && <div className="input-error chat-voice-why" role="alert">{line}{!why && dictation.canRetry && <button type="button" className="chip" onMouseDown={(e) => e.preventDefault()} onClick={dictation.retry}>Try Again</button>}</div>}
+    {draft.files.length > 0 && <div className="box-files">{draft.files.map((f) => <FileChip key={f.id} f={f} onDrop={() => drop(f.id)} />)}</div>}
+    <div className="quietHome inputbar chat-bar"><div className="compose">
+      <input ref={picker} className="visually-hidden-input" type="file" multiple tabIndex={-1} aria-hidden="true" accept="image/*,application/pdf,text/*,.csv,.md,.json"
+        onChange={(e) => { take([...(e.target.files ?? [])]); e.target.value = ""; }} />
+      <button type="button" className="chat-attach" aria-label="Attach a File" onMouseDown={(e) => e.preventDefault()} onClick={() => picker.current?.click()}>{CLIP}</button>
+      <div className="chat-grow" data-words={draft.text + " "}>
+        <textarea ref={area} rows={1} className="chat-box" aria-label={label} enterKeyHint={onPhone() ? "enter" : "send"} value={draft.text}
+          placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : placeholder}
+          onChange={(e) => { base.current = null; words(e.target.value); }}
+          onPaste={(e) => {
+            const files = [...(e.clipboardData.files ?? [])];
+            const raw = e.clipboardData.getData("text");
+            // A picture copied from a page brings its address along as text; the picture is what he meant.
+            if (files.length) { e.preventDefault(); take(files); return; }
+            const text = plainBreaks(raw);
+            const b = e.currentTarget, whole = b.value.slice(0, b.selectionStart) + text + b.value.slice(b.selectionEnd), at = b.selectionStart + text.length;
+            if (!text) return;
+            e.preventDefault();
+            base.current = null;
+            change({ ...now.current, text: whole, pasted: cleanPaste(text) });
+            requestAnimationFrame(() => { b.setSelectionRange(at, at); if (at === whole.length) b.scrollTop = b.scrollHeight; });
+          }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey || !onPhone())) { e.preventDefault(); send(); } }} />
+      </div>
+      {!filled && !hearing && aside}
+      {!filled && !hearing && onStop ? <button type="button" key="stop" className="chat-send chat-stop" aria-label="Stop" onClick={onStop}><span className="chat-stop-mark" /></button>
+        : dictation.supported ? <button type="button" key="mic" disabled={dictation.status === "transcribing"} aria-pressed={dictation.status === "listening"}
+          {...(filled && !hearing ? { className: "chat-attach" } : {})} onMouseDown={(e) => e.preventDefault()} aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
+          onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (micKnown()) dictation.start(); else setMicAsk(true); }}><Mic size={18} /></button>
+        : null}
+      {/* The arrow keeps the keyboard up: the press never takes the focus off the words. */}
+      {(filled || (!dictation.supported && !onStop)) && <button type="button" key="send" className="chat-send" aria-label="Send" disabled={!filled} onMouseDown={(e) => e.preventDefault()} onClick={send}>↑</button>}
+    </div></div>
+    {micAsk && <OptionsSheet title="Talk Instead of Typing" onClose={() => setMicAsk(false)} rows={[
+      { key: "why", icon: "sound", label: "Your Phone Will Ask to Use the Microphone" },
+      { key: "what", icon: "text", label: "Your Words Land in This Box to Check First" },
+      { key: "go", icon: "check", label: "Start Talking", onClick: () => { knowMic(); setMicAsk(false); dictation.start(); } },
+      { key: "no", icon: "cancel", label: "Not Now", onClick: () => setMicAsk(false) },
+    ]} />}
+  </>;
+}));
+export default ChatBox;

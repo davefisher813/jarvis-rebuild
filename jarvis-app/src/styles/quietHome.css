@@ -63,6 +63,24 @@
 .quietHome.inputbar {flex:none;z-index:3;padding:var(--s-2) var(--home-space-18) calc(var(--home-space-16) + env(safe-area-inset-bottom));margin:0}
 .quietHome .compose {max-width:394px;margin:auto}
 .quietHome .compose textarea {font-size:16px}
+/* The box is as tall as a copy of its words in the same cell, so a key measures nothing and moves nothing above it. */
+.chat-bar .compose {align-items:flex-end}
+.chat-grow {position:relative;flex:1;min-width:0}
+.chat-grow::after {content:attr(data-words);display:block;visibility:hidden;min-height:39px;max-height:min(240px,calc(var(--vv-h,100dvh) * .34));overflow:hidden}
+.chat-grow::after,.quietHome .chat-grow textarea.chat-box {box-sizing:border-box;padding:8px 0;font:inherit;font-size:16px;line-height:1.4;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;letter-spacing:normal}
+.quietHome .chat-grow textarea.chat-box {position:absolute;inset:0;height:100%;overflow-y:auto}
+.box-files {display:flex;gap:var(--s-2);overflow-x:auto;padding:var(--s-2) var(--screen-x) 0}
+.box-file {position:relative;flex:none;display:flex;align-items:center;height:64px;max-width:200px;border-radius:var(--r-inner);background:var(--surface-2);color:var(--tx-1)}
+.box-file img {height:64px;width:64px;object-fit:cover;border-radius:inherit}
+.box-file-name {padding:0 48px 0 var(--s-3);font-size:var(--t-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.box-file button {position:absolute;top:0;right:0;width:44px;height:44px;display:grid;place-items:start end;padding:4px;border:0;background:transparent;color:var(--tx-1)}
+.box-file button .ic {width:22px;height:22px;padding:4px;border-radius:50%;background:var(--bg);color:var(--tx-1)}
+.chat-row-wait {flex-direction:column;align-items:flex-end}
+.chat-wait-line {display:flex;align-items:center;gap:var(--s-2)}
+.chat-bubble .room-file {display:block;color:inherit;text-decoration:underline;overflow-wrap:anywhere}
+.chat-bubble .room-file img {display:block;max-width:100%;max-height:260px;border-radius:var(--r-inner);margin:var(--s-1) 0}
+/* Said over the thread's foot, never in the dock: a read that fails while he types moves nothing. */
+.room-fresh {position:absolute;right:0;bottom:100%;left:0;display:flex;justify-content:center;padding:var(--s-1) 0;pointer-events:none;background:var(--bg)}
 @media(max-width:420px) {
  .quietHome .viewport {padding-inline:var(--home-space-22)}
  .quietHome h1 {font-size:38px}

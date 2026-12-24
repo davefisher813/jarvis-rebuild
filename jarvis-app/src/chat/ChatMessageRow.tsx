@@ -12,6 +12,8 @@ import MessageText from "./MessageText";
 import { useLongPress } from "../shared/useLongPress";
 import type { ChatMessage } from "./ChatService";
 import { LISTED, placeOf } from "./oneDoor";
+import { useFileStore } from "../data/NotesProvider";
+import { useFileUrl } from "../files/useFileUrl";
 import { chipArea } from "../shared/CatChipLine";
 
 // ONE CHAT BUBBLE, WITH ITS OWN MENU (Brain "Log It", 2026-09-29).
@@ -115,7 +117,8 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
       } : {})}
     >
       {kind === "team" && <div className="chat-who">{m.data.provenance?.who}</div>}
-      <div className="chat-text"><MessageText text={shownText} {...(mine ? {} : { marks: true })} /></div>
+      {m.data.files?.map((f, i) => <RowFile key={f.path ?? f.name + i} f={f} />)}
+      {!(m.data.files?.length && m.data.text === m.data.files.map((f) => f.name).join(", ")) && <div className="chat-text"><MessageText text={shownText} {...(mine ? {} : { marks: true })} /></div>}
       {long && <button type="button" className="answer-door chat-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show Less" : "Read All"}</button>}
       {/* C-50: an AI answer can be remembered; the star leads its
           provenance line and writes the answer's first line. */}
@@ -191,6 +194,13 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
       )}
     </div>
   );
+}
+
+/** What he sent with the line. Until the bytes are in his storage it is its name. */
+function RowFile({ f }: { f: { name: string; mime: string; path?: string } }) {
+  const src = useFileUrl(useFileStore(), f.path);
+  if (!src) return <div className="chat-text">{f.name}</div>;
+  return <a className="room-file" href={src} target="_blank" rel="noreferrer">{f.mime.startsWith("image/") ? <img src={src} alt={f.name} loading="lazy" /> : f.name}</a>;
 }
 
 type Found = { id: string; kind: string; label: string; area?: string };

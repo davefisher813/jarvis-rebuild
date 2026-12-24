@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
 import { encodeImageForVision, IMAGE_BYTE_BUDGET } from "./imageEncode";
 
 // SHARED-F-23 (2026-09-05): the encoder had no test at all, which is how its
@@ -84,4 +85,10 @@ describe("encodeImageForVision", () => {
     // Last resort really is the smallest and lowest: 480px at 0.4.
     expect(attempts[attempts.length - 1]).toEqual({ maxDim: 480, quality: 0.4 });
   });
+});
+
+it("a photo the app calls small enough is one the proxy takes", () => {
+  const cap = Number(/const MAX_IMAGE_B64 = (\d+)/.exec(readFileSync("api/ai.ts", "utf8"))![1]);
+  expect(cap).toBeGreaterThan(0);
+  expect(IMAGE_BYTE_BUDGET).toBeLessThan(cap);
 });

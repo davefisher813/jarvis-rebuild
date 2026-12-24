@@ -99,7 +99,7 @@ function rig(withHub = true) {
     ...(withHub ? {
       agent_hub_overview: () => hub,
       agent_waiting: () => waiting,
-      room_post: (a) => ({ ...room[0]!, id: "m9", body: a.p_body }),
+      room_post_once: (a) => ({ ...room[0]!, id: "m9", body: a.p_body }),
       agent_hub_set: (a) => ({ connection_id: a.p_connection, rhythm: a.p_rhythm, timezone: a.p_timezone, policy: a.p_policy, last_checkin_at: null, next_due_at: null, late: false }),
     } : {}),
   };
@@ -141,16 +141,16 @@ describe("the Room", () => {
     const box = await screen.findByPlaceholderText(ROOM_WORDS.placeholder);
     fireEvent.change(box, { target: { value: "  Hold the release until Monday  " } });
     fireEvent.click(screen.getByLabelText("Send"));
-    await waitFor(() => expect(calls.some((c) => c.fn === "room_post")).toBe(true));
-    expect(calls.find((c) => c.fn === "room_post")!.args).toEqual({ p_body: "Hold the release until Monday", p_to: null });
+    await waitFor(() => expect(calls.some((c) => c.fn === "room_post_once")).toBe(true));
+    expect(calls.find((c) => c.fn === "room_post_once")!.args).toEqual({ p_body: "Hold the release until Monday", p_to: null, p_key: expect.any(String) });
 
     fireEvent.click(screen.getByLabelText(ROOM_WORDS.pickTo));
     fireEvent.click((await screen.findAllByText("Alfred")).at(-1)!);
     expect(screen.getByText("To Alfred")).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText(ROOM_WORDS.placeholder), { target: { value: "Your turn" } });
+    fireEvent.change(screen.getByPlaceholderText(ROOM_WORDS.message("Alfred")), { target: { value: "Your turn" } });
     fireEvent.click(screen.getByLabelText("Send"));
-    await waitFor(() => expect(calls.filter((c) => c.fn === "room_post").length).toBe(2));
-    expect(calls.filter((c) => c.fn === "room_post")[1]!.args).toEqual({ p_body: "Your turn", p_to: "c2" });
+    await waitFor(() => expect(calls.filter((c) => c.fn === "room_post_once").length).toBe(2));
+    expect(calls.filter((c) => c.fn === "room_post_once")[1]!.args).toEqual({ p_body: "Your turn", p_to: "c2", p_key: expect.any(String) });
   });
 
   it("stays current while open: a new message appears without leaving, and nothing is read once it closes", async () => {

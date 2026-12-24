@@ -1,6 +1,6 @@
 // THE RECORDER (speech box, 2026-10-27). One recording at a time, from the microphone to a Blob. It knows nothing about words: the
 // hook (shared/useDictation) sends the Blob to the server and puts what comes back in a draft.
-import { MAX_RECORD_SECONDS } from "./wire";
+import { AUDIO_BITS_PER_SECOND, clipSeconds } from "./wire";
 
 export interface Recording {
   /** Stops and resolves with the clip (null if nothing was captured). Safe to call twice. */
@@ -33,7 +33,7 @@ export async function startRecording(opts: { maxSeconds?: number; onAutoStop?: (
   const mime = pickMimeType();
   let rec: MediaRecorder;
   try {
-    rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: AUDIO_BITS_PER_SECOND });
   } catch (e) {
     stream.getTracks().forEach((t) => t.stop());
     throw e;
@@ -52,7 +52,7 @@ export async function startRecording(opts: { maxSeconds?: number; onAutoStop?: (
     rec.onerror = () => { release(); resolve(null); };
   });
   const halt = () => { try { if (rec.state !== "inactive") rec.stop(); else release(); } catch { release(); } };
-  const timer: ReturnType<typeof setTimeout> | null = setTimeout(() => { halt(); opts.onAutoStop?.(); }, (opts.maxSeconds ?? MAX_RECORD_SECONDS) * 1000);
+  const timer: ReturnType<typeof setTimeout> | null = setTimeout(() => { halt(); opts.onAutoStop?.(); }, clipSeconds(rec.audioBitsPerSecond, opts.maxSeconds) * 1000);
   rec.start();
   return {
     stop: () => { finished ??= (halt(), done); return finished; },

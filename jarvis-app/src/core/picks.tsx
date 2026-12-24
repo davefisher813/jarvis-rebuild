@@ -43,17 +43,6 @@ export function NextAction<T>({ steps, render, label }: { steps: readonly T[]; r
   </div>;
 }
 
-/** f · Returning to drafts, C, Draft preview: "Show 2 lines of text and one Resume action. Open the full editor on tap." Nothing sends
- *  from here: Resume puts the words back in the box, and only Send sends. */
-export function DraftPreview({ text, onResume, onDiscard }: { text: string; onResume: () => void; onDiscard: () => void }): ReactNode {
-  return <div className="hg-draft" role="group" aria-label="Unsent Draft">
-    <div className="hg-draft-k">Unsent Draft</div>
-    <div className="hg-draft-text">{text}</div>
-    <div className="hg-draft-acts"><button type="button" className="btn btn-primary btn-sm" onClick={onResume}>Resume</button>
-      <button type="button" className="hg-draft-discard" onClick={onDiscard}>Discard</button></div>
-  </div>;
-}
-
 /** g · Sources, C, Quoted evidence: "Show one excerpt of up to 64 characters with a 3px rule and one source link." */
 export const EXCERPT_MAX = 64;
 export function excerpt(s: string): string {

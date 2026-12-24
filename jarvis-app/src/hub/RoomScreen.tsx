@@ -9,17 +9,16 @@
 // waiting card's words opens its full card (F5: the card carries the way to the full page). The cards come from 0082 (room_jobs).
 
 import { kindMark } from "../shared/anatomy";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import SkeletonRows from "../shared/SkeletonRows";
 import PageHeader from "../shared/PageHeader";
 import { CoreGlyph, CoreSection } from "../core/CorePage";
 import OptionsSheet from "../shared/OptionsSheet";
-import { showToast } from "../shared/toast";
 import { COMMAND_LINES } from "../substrate/commands/errors";
 import HubFacts from "./HubFacts";
 import { HUB_TITLE } from "./copy";
-import { roomPost, type HubAgent, type RoomMessage, type RoomState, type RpcClient, type WorkRequest } from "./hubClient";
+import { type HubAgent, type RoomMessage, type RoomState, type RpcClient, type WorkRequest } from "./hubClient";
 import { JOB_WORDS, doneCard, doneToday, waitingCard } from "./jobWords";
 import type { JobUndo } from "../chat/tools/jobUndo";
 import { ROOM_WORDS, bubbleWho, byDay } from "./hubWords";
@@ -27,16 +26,12 @@ import { useKeepFoot } from "../shared/useKeepFoot";
 import { clock12 } from "../shared/clock";
 import { STATE_WORDS, flagLines, whoLines } from "./agentState";
 import type { RoomFreshness } from "./useRoomRefresh";
-
-/** On a phone Return is a new line and only the arrow sends, as in the conversation. */
-const coarse = () => window.innerWidth < 760 || (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
-
-const SEND = (
-  <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
-);
-
-/** Words he had not sent when he went to the other conversation: they are in the box when he is back. */
-let unsent = "";
+import ChatBox, { type ChatBoxHandle } from "../box/ChatBox";
+import { readBox } from "../box/keep";
+import { STILL_MS, hearOutbox, openOutbox, outbox, post, take, tryAgain, type Outgoing } from "../box/outbox";
+import { joinParts, splitBody, type RoomFile } from "../box/roomBody";
+import { useFileStore, useUserId } from "../data/NotesProvider";
+import { useFileUrl } from "../files/useFileUrl";
 
 /** What the Room's job cards act through: the Hub's own request handlers, so a card here and the card on the Hub are one path. */
 export interface RoomJobActions {
@@ -71,37 +66,57 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   onFlag?: (id: string, act: "happened" | "didNot" | "seen") => void;
 }) {
   const live = agents.filter((a) => a.status !== "revoked");
-  const [dock, setDock] = useState<HTMLElement | null>(null);
-  useEffect(() => { if (front) setDock(document.getElementById("chat-dock-host")); }, [!!front]);
-  const [draft, setDraft] = useState(front ? unsent : "");
-  const [to, setTo] = useState<string | null>(null);
+  const [dock, setDock] = useState<HTMLElement | null>(() => (front ? document.getElementById("chat-dock-host") : null));
+  useLayoutEffect(() => { if (front) setDock(document.getElementById("chat-dock-host")); }, [!!front]);
+  const owner = useUserId() ?? "local";
+  const store = useFileStore();
+  const boxKey = `room:${owner}`;
+  // Who it is for is kept with the words (box/keep.ts): a private line never comes back addressed to everyone.
+  const [picked, setPicked] = useState(() => readBox(boxKey).to ?? null);
+  const to = picked?.id ?? null;
+  const setTo = (id: string | null, name = live.find((a) => a.connection_id === id)?.display_name ?? "One Assistant") => setPicked(id === null ? null : { id, name });
   const [picking, setPicking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [askTo, setAskTo] = useState(false);
+  const box = useRef<ChatBoxHandle>(null);
   const end = useRef<HTMLDivElement>(null);
   const toAgent = live.find((a) => a.connection_id === to) ?? null;
   // A private message never falls back to Everyone (Astra, blocker 6): whoever it was for is gone, so it is not sent, and his words stay.
-  const toGone = to !== null && !toAgent;
+  const toGone = to !== null && !toAgent && !closed;
+
+  // WHAT HE SENT, UNTIL IT IS THERE (box/outbox.ts). The list does the sending; this draws it. A message the Room now holds is the Room's to draw.
+  const sent = useSyncExternalStore(hearOutbox, outbox);
+  const changed = useRef(onChanged); changed.current = onChanged;
+  useEffect(() => { openOutbox(owner, client, store, () => void changed.current()); }, [owner, client, store]);
+  const held = useMemo(() => new Set(room.map((m) => m.id)), [room]);
+  useEffect(() => { for (const o of sent) if (o.state === "sent" && o.msg && held.has(o.msg)) take(o.id); }, [sent, held]);
+  const mine = sent.filter((o) => !(o.msg && held.has(o.msg)));
+  // A send that failed goes back in the box, and the arrow is the retry. If he has started on something else it waits in the thread with its own.
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    const o = sent.find((x) => x.state === "failed");
+    if (!o || o.parts || !box.current?.give({ text: o.text, files: o.files.map(({ line: _line, ...f }) => f) })) return;
+    setTo(o.to, o.toName ?? undefined); setBack(true); take(o.id);
+  }, [sent]);
 
   // At the front a new message never pulls him down while he reads (useKeepFoot); his own always shows.
   useKeepFoot(end, !!front);
-  const said = room.filter((m) => m.from_kind === "user").length;
-  useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [front ? said : room.length]);
-  useEffect(() => { if (front) unsent = draft; }, [!!front, draft]);
+  // The first messages, and his own when he sends one. Never a count: the Room hands over its last hundred, and the one that drops off is not news.
+  const newest = mine.at(-1)?.id;
+  useLayoutEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [room.length > 0, newest]);
 
-  const send = async () => {
-    const body = draft.trim();
-    if (!body || busy) return;
-    if (offline) { showToast({ error: true, message: COMMAND_LINES.UNAVAILABLE }); return; }
-    if (toGone) { showToast({ message: ROOM_WORDS.gone }); setPicking(true); return; }
-    setBusy(true);
-    const r = await roomPost(client, body, toAgent ? toAgent.connection_id : null);
-    setBusy(false);
-    if (!r.ok) { showToast({ error: true, message: COMMAND_LINES[r.code] }); return; }
-    setDraft("");
-    await onChanged();
-  };
+  const name = toAgent?.display_name ?? (closed ? picked?.name : null) ?? null;
+  // Still opening, or out of reach: the box is there all the same, and what he sends waits its turn.
+  const people = live.length > 0 || !picked ? live.map((a) => ({ id: a.connection_id, name: a.display_name })) : [picked];
+  const target = useRef({ to, name, toGone }); target.current = { to, name, toGone };
+  const send = useCallback((m: { text: string; files: Outgoing["files"] }) => {
+    const t = target.current;
+    if (t.toGone) { setAskTo(true); setPicking(true); return false; }
+    setBack(false); setAskTo(false);
+    post({ text: m.text, files: m.files, to: t.to, toName: t.name });
+    return true;
+  }, []);
 
-  const days = byDay(room);
+  const days = useMemo(() => byDay(joinParts(room)), [room]);
   const now = new Date();
   const who = whoLines(live, state, now);
   const flags = flagLines(state, now);
@@ -186,7 +201,7 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
           </div>
         )}
         {waiting.length > 0 && whoSection}
-        {days.length === 0 && (closed === "loading" ? <SkeletonRows rows={4} /> : closed ? (
+        {days.length === 0 && mine.length === 0 && (closed === "loading" ? <SkeletonRows rows={4} /> : closed ? (
           <div className="empty-state">
             <div className="empty-title">{closed.line}</div>
             <button type="button" className="btn btn-secondary" onClick={closed.retry}>Retry</button>
@@ -197,45 +212,25 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
             <div className="empty-sub">{ROOM_WORDS.emptySub}</div>
           </div>
         ))}
-        {days.map((d) => (
-          <div key={d.day} className="hub-room-day">
-            <div className="day-divide">{d.day}</div>
-            {d.msgs.map((m) => {
-              const mine = m.from_kind === "user";
-              return (
-                <div key={m.id} className={"hub-room-msg " + (mine ? "mine" : "theirs")}>
-                  <div className={"chat-bubble " + (mine ? "chat-user" : "chat-jarvis")}><div className="chat-text">{m.body}</div></div>
-                  {/* Who and when sit under the bubble, never on its fill: the grey on his Mono bubble would not read. */}
-                  <HubFacts facts={[{ text: bubbleWho(m) ?? "" }, { text: clock12(new Date(m.at)), tone: "date" }]} />
-                </div>
-              );
-            })}
-          </div>
-        ))}
+        {days.map((d) => <RoomDay key={d.day} day={d.day} msgs={d.msgs} />)}
+        {mine.map((o) => <Going key={o.id} o={o} offline={offline} />)}
         <div ref={end} />
       </div>
-      {!(front && live.length === 0) && ((bar: ReactNode) => dock ? createPortal(bar, dock) : bar)(<div className={"" + (front ? "ruled chat-dock hub-room-front" : "chat-inputbar hub-room-bar")}>
+      {!(front && live.length === 0 && !closed) && ((bar: ReactNode) => dock ? createPortal(bar, dock) : bar)(<div className={"" + (front ? "ruled chat-dock hub-room-front" : "chat-dock hub-room-bar")}>
         {fresh && (fresh.behind || !fresh.live) && (
-          <div role="status"><HubFacts wrap={false} facts={fresh.behind
+          <div role="status" {...(front ? { className: "room-fresh" } : {})}><HubFacts wrap={false} facts={fresh.behind
             ? [{ text: STATE_WORDS.notCurrent, tone: "warn" }, fresh.readAt !== null && { text: STATE_WORDS.lastRead(clock12(new Date(fresh.readAt))) }]
             : [{ text: STATE_WORDS.slow }]} /></div>
         )}
-        {front && !toGone ? live.length > 0 && <div className="chip-row hub-room-who" role="group" aria-label={ROOM_WORDS.pickTo}>
-          {[{ id: null as string | null, name: ROOM_WORDS.everyone as string }, ...live.map((a) => ({ id: a.connection_id as string | null, name: a.display_name }))].map((a) =>
-            <button key={a.id ?? "everyone"} type="button" className={"chip" + (to === a.id ? " active" : "")} aria-pressed={to === a.id} onClick={() => setTo(a.id)}>{a.name}</button>)}
+        {askTo && toGone && <div className="input-error chat-voice-why" role="alert">{ROOM_WORDS.gone}</div>}
+        {back && !askTo && <div className="input-error chat-voice-why" role="status">{ROOM_WORDS.back}</div>}
+        {front && !toGone ? <div className="chip-row hub-room-who" role="group" aria-label={ROOM_WORDS.pickTo}>
+          {[{ id: null as string | null, name: ROOM_WORDS.everyone as string }, ...people].map((a) =>
+            <button key={a.id ?? "everyone"} type="button" className={"chip" + (to === a.id ? " active" : "")} aria-pressed={to === a.id} onMouseDown={(e) => e.preventDefault()} onClick={() => setTo(a.id)}>{a.name}</button>)}
         </div> : <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0 && !toGone}>
           {toAgent ? ROOM_WORDS.to(toAgent.display_name) : toGone ? ROOM_WORDS.chooseTo : ROOM_WORDS.toEveryone}
         </button>}
-        {front ? <div className="quietHome inputbar chat-bar"><div className="compose">
-          <textarea rows={1} className="chat-box" aria-label={ROOM_WORDS.placeholder} placeholder={ROOM_WORDS.placeholder} value={draft} maxLength={4000} enterKeyHint={coarse() ? "enter" : "send"}
-            onChange={(e) => { setDraft(e.target.value); const b = e.target; b.style.height = "auto"; b.style.height = `${Math.min(b.scrollHeight, 140)}px`; }}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey || !coarse())) { e.preventDefault(); void send(); } }} />
-          <button type="button" className="chat-send" aria-label="Send" onClick={() => void send()} disabled={busy || draft.trim() === ""}>↑</button>
-        </div></div> : <div className="hub-room-line">
-          <input className="input" placeholder={ROOM_WORDS.placeholder} value={draft} maxLength={4000}
-            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void send(); }} />
-          <button className="convo-send chat-send" aria-label="Send" onClick={() => void send()} disabled={busy || draft.trim() === ""}>{SEND}</button>
-        </div>}
+        <ChatBox ref={box} boxKey={boxKey} to={picked} label={ROOM_WORDS.placeholder} placeholder={name ? ROOM_WORDS.message(name) : ROOM_WORDS.placeholder} onSend={send} />
       </div>)}
       {picking && <OptionsSheet title={ROOM_WORDS.pickTo} onClose={() => setPicking(false)} rows={[
         { key: "everyone", icon: "everyone", label: ROOM_WORDS.everyone, value: to === null ? "Chosen" : undefined, onClick: () => { setTo(null); setPicking(false); } },
@@ -243,6 +238,46 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
       ]} />}
     </div>
   );
+}
+
+/** One day of the thread. It is drawn again only when its messages change, never because of the box. */
+const RoomDay = memo(function RoomDay({ day, msgs }: { day: string; msgs: RoomMessage[] }) {
+  return <div className="hub-room-day">
+    <div className="day-divide">{day}</div>
+    {msgs.map((m) => {
+      const mine = m.from_kind === "user", { text, files } = splitBody(m.body);
+      return <div key={m.id} className={"hub-room-msg " + (mine ? "mine" : "theirs")}>
+        <div className={"chat-bubble " + (mine ? "chat-user" : "chat-jarvis")}>
+          {text && <div className="chat-text">{text}</div>}
+          {files.map((f) => <SentFile key={f.url} f={f} />)}
+        </div>
+        {/* Who and when sit under the bubble, never on its fill: the grey on his Mono bubble would not read. */}
+        <HubFacts facts={[{ text: bubbleWho(m) ?? "" }, { text: clock12(new Date(m.at)), tone: "date" }]} />
+      </div>;
+    })}
+  </div>;
+}, (a, b) => a.day === b.day && a.msgs.length === b.msgs.length && a.msgs.every((m, i) => m.id === b.msgs[i]!.id && m.body === b.msgs[i]!.body));
+
+function SentFile({ f }: { f: RoomFile }) {
+  const src = useFileUrl(useFileStore(), f.path ?? undefined) ?? f.url;
+  return <a className="room-file" href={src} target="_blank" rel="noreferrer">{f.picture ? <img src={src} alt={f.name} loading="lazy" /> : f.name}</a>;
+}
+
+/** One he has sent that the Room does not hold yet. */
+function Going({ o, offline }: { o: Outgoing; offline: boolean }) {
+  const [slow, setSlow] = useState(() => Date.now() - o.at >= STILL_MS);
+  useEffect(() => {
+    if (slow) return;
+    const t = setTimeout(() => setSlow(true), Math.max(0, STILL_MS - (Date.now() - o.at)));
+    return () => clearTimeout(t);
+  }, [slow, o.at]);
+  const line = o.state === "failed" ? ROOM_WORDS.notSent : offline && o.state === "waiting" ? ROOM_WORDS.waiting : o.state === "sent" ? ROOM_WORDS.sent : slow ? ROOM_WORDS.still : ROOM_WORDS.sending;
+  return <div className="hub-room-msg mine" data-state={o.state}>
+    <div className="chat-bubble chat-user"><div className="chat-text">{[o.text, ...o.files.map((f) => f.name)].filter(Boolean).join("\n")}</div></div>
+    <HubFacts facts={[o.toName && { text: ROOM_WORDS.to(o.toName) }, { text: line, ...(o.state === "failed" ? { tone: "warn" as const } : {}) }]} />
+    {o.state === "failed" && <div className="chip-row chat-refs"><button type="button" className="chip chip-act" onClick={() => tryAgain(o.id)}>Try Again</button>
+      <button type="button" className="chip" onClick={() => take(o.id)}>Discard</button></div>}
+  </div>;
 }
 
 /** Nobody connected yet: what this side is for, and the one step that starts it. */

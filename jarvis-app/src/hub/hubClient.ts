@@ -385,6 +385,21 @@ export function agentHub(client: RpcClient): Promise<CommandResult<AgentHub>> {
 export function roomPost(client: RpcClient, body: string, to: string | null): Promise<CommandResult<RoomMessage>> {
   return callCommand<RoomMessage>(client, "room_post", { p_body: body.trim(), p_to: to });
 }
+/** His message under a key of its own (0090), so one that is sent twice lands once. A database without it takes the plain post, and is not asked again. */
+let onceMissing = false;
+export async function roomPostOnce(client: RpcClient, body: string, to: string | null, key: string, plain: typeof roomPost = roomPost): Promise<CommandResult<RoomMessage>> {
+  if (onceMissing) return plain(client, body, to);
+  let missing = false;
+  const r = await callCommand<RoomMessage>({ rpc: async (fn, args) => {
+    const a = await client.rpc(fn, args);
+    const e = a.error as { code?: unknown; message?: unknown } | null;
+    missing = e?.code === "PGRST202" || e?.code === "42883";
+    return a;
+  } }, "room_post_once", { p_body: body.trim(), p_to: to, p_key: key });
+  if (!missing) return r;
+  onceMissing = true;
+  return plain(client, body, to);
+}
 /** The delivery record of each recent message: who it was for, and whether they have it (0083). */
 export interface RoomLadder { at: string; messages: { id: string; at: string; to: { name: string; seat: string; state: "queued" | "delivered" | "acknowledged" | "answered" }[] }[] }
 export function roomLadder(client: RpcClient, since: string): Promise<CommandResult<RoomLadder>> {

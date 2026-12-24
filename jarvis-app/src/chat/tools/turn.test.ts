@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { citedRefs, runToolTurn, type TurnDeps } from "./turn";
+import { MAX_CONTINUES, citedRefs, joinParts, runToolTurn, type TurnDeps } from "./turn";
 import { MAX_CALLS_PER_TURN, MAX_STEPS, type Outcome, type ToolContext, type ToolImpl } from "./dispatcher";
 import { WRAP_UP } from "./toolPrompt";
 import type { AIBlock, AIMessage, AITurn } from "../../ai/AIService";
@@ -152,6 +152,81 @@ describe("the ceiling is in code", () => {
     const r = await runToolTurn(HISTORY, deps(step, { maxSteps: 2 }));
     expect(step).toHaveBeenCalledTimes(2);
     expect(r.ended).toBe("cap");
+  });
+});
+
+describe("an answer longer than one reply comes back whole", () => {
+  const part = (text: string): AITurn => ({ text, toolCalls: [], stop: "max_tokens" });
+
+  it("asks for the rest and joins it, a word cut in half written once", async () => {
+    const { step, seen } = script([part("The plan has three pa"), part("parts. First, call the plu"), say("plumber.\n\nThen rest.")]);
+    const r = await runToolTurn(HISTORY, deps(step));
+    expect(r).toEqual({ text: "The plan has three parts. First, call the plumber.\n\nThen rest.", outcomes: [], steps: 1, ended: "answered" });
+    // Each request ends on his side, carries the answer so far once, and never a word nobody finished.
+    expect(seen[2]!.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(seen[2]![1]!.content).toBe("The plan has three parts. First, call the");
+  });
+
+  it("a long answer rebuilt from cuts at every place is the same answer", async () => {
+    const whole = "Monday:\n\n- Squat, 5 x 5\n- Bench press\n\n    indented code here\n\nHe had had enough. " + Array.from({ length: 40 }, (_, i) => `word${i}`).join(" ") + ".";
+    for (let at = 12; at < whole.length - 1; at++) {
+      let sent = 0;
+      const step = async (messages: AIMessage[]): Promise<AITurn> => {
+        if (sent++ === 0) return part(whole.slice(0, at));
+        const so = messages[1]!.content as string;
+        expect(whole.startsWith(so)).toBe(true);
+        return say(whole.slice(so.length).trimStart());
+      };
+      const got = (await runToolTurn(HISTORY, deps(step))).text;
+      expect(got, `cut at ${at}`).toBe(whole);
+    }
+  });
+
+  it("drops what the model says twice at the seam, and keeps what the answer repeats itself", () => {
+    expect(joinParts("call the plumber and then ", "and then the bank")).toBe("call the plumber and then the bank");
+    expect(joinParts("He had ", "had enough", "had")).toBe("He had had enough");
+    expect(joinParts("one two ", "two three", "thr")).toBe("one two three");
+    expect(joinParts("  }\n  ", "}\n}")).toBe("  }\n  }\n}");
+    expect(joinParts("https://x.test/abcdefghijk", "abcdefghijklm")).toBe("https://x.test/abcdefghijklm");
+    expect(joinParts("今日の予定は三つ", "あります")).toBe("今日の予定は三つあります");
+  });
+
+  it("stops after four, and says it is still short", async () => {
+    let n = 0;
+    const step = vi.fn(async () => part(`${n ? "end " : ""}a${n} b${n++} end `));
+    const r = await runToolTurn(HISTORY, deps(step));
+    expect(step).toHaveBeenCalledTimes(1 + MAX_CONTINUES);
+    expect(r).toMatchObject({ ended: "answered", cut: true, steps: 1 });
+    expect(r.text).toBe("a0 b0 end a1 b1 end a2 b2 end a3 b3 end a4 b4 end");
+  });
+
+  it("does not spend a lookup: every step is still there after a long answer's parts", async () => {
+    let n = 0;
+    const step = vi.fn(async () => (n++ === 0 ? part("Let me look at ") : ask([c(n)], "everything")));
+    const r = await runToolTurn(HISTORY, deps(step));
+    expect(step).toHaveBeenCalledTimes(MAX_STEPS + 1);
+    expect(r.outcomes).toHaveLength(MAX_STEPS - 1);
+  });
+
+  it("a long answer that then looks something up keeps its words, and its call runs", async () => {
+    const { step } = script([part("Here is the whole plan, up "), ask([c(1)], "up to the end."), say("The plumber is open.")]);
+    const r = await runToolTurn(HISTORY, deps(step));
+    expect(r.text).toBe("Here is the whole plan, up to the end.\n\nThe plumber is open.");
+    expect(r.outcomes).toHaveLength(1);
+  });
+
+  it("a part that fails keeps what was written; his Stop ends the turn; nothing is asked twice", async () => {
+    const fails = (e: unknown) => { let n = 0; return vi.fn(async () => { if (n++ === 0) return part("The first half is he"); throw e; }); };
+    const down = fails(new Error("503"));
+    expect(await runToolTurn(HISTORY, deps(down))).toMatchObject({ text: "The first half is he", ended: "answered", cut: true });
+    expect(down).toHaveBeenCalledTimes(2);
+    await expect(runToolTurn(HISTORY, deps(fails(new DOMException("stop", "AbortError"))))).rejects.toThrow("stop");
+  });
+
+  it("a finished answer is never asked to go on", async () => {
+    const { step } = script([say("Done.")]);
+    await runToolTurn(HISTORY, deps(step));
+    expect(step).toHaveBeenCalledTimes(1);
   });
 });
 

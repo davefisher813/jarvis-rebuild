@@ -1,8 +1,10 @@
 // THE LINE BETWEEN THIS CHAT AND HIS AGENTS (chat/team.ts says why). It reads the register when the chat opens, sends his words to the Room under his own
 // sign-in, says "has it" only when the server's own delivery record says so, and brings each answer back into the chat it was asked from. It reads
 // when the chat opens, when he comes back to it, when a Room message lands, and a few times just after he sends; never on a standing timer.
+import { postWhole } from "../box/outbox";
+import { newId } from "../box/keep";
 import { useCallback, useEffect, useRef } from "react";
-import { agentHub, roomLadder, roomPost, roomState, type RoomMessage, type RpcClient } from "../hub/hubClient";
+import { agentHub, roomLadder, roomState, type RoomMessage, type RpcClient } from "../hub/hubClient";
 import { canListen } from "../hub/useRoomRefresh";
 import type { ChatMessage, ChatService } from "./ChatService";
 import { answersTo, KNOWN, rosterOf, TEAM_WORDS, type Asked, type Member } from "./team";
@@ -88,13 +90,13 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
   }, [client, read]);
 
   /** Sends his words. Null when they did not go: the caller says so and offers another try. */
-  const post = useCallback(async (body: string, to: Member | null): Promise<Asked | null> => {
+  const post = useCallback(async (body: string, to: Member | null, key: string = newId()): Promise<Asked | null> => {
     if (!client) return null;
     let who = to;
     // Known by name while the register was out of reach: it has to answer now, or the words stay here.
     if (to && !to.connection) { const now = await read(); who = now.reached ? now.members.find((m) => m.name === to.name) ?? null : null; if (!who) return null; }
-    const sent = await roomPost(client, body, who?.connection ?? null).catch(() => null);
-    return sent?.ok ? { id: sent.value.id, at: sent.value.at, to: who?.connection ?? null, name: who?.name ?? null } : null;
+    const sent = await postWhole(client, body, who?.connection ?? null, key).catch(() => null);
+    return sent ? { id: sent.id, at: sent.at, to: who?.connection ?? null, name: who?.name ?? null } : null;
   }, [client, read]);
 
   /** The first half minute after he sends: has it landed, and did they answer. */

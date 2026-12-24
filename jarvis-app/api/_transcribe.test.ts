@@ -57,6 +57,28 @@ describe("the speech door", () => {
     expect(init.body.get("language")).toBe("en");
   });
 
+  // An edge function that says nothing for 25 s is cut off, and a five minute clip can take longer.
+  it("starts answering a long clip before it has the words, and the words or the refusal end the same answer", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const [vendor, end] of [[reply({ text: "a long story" }), { text: "a long story" }], [reply({}, 500), { code: "TRANSCRIBE_BUSY" }]] as const) {
+        stub({});
+        const quick = globalThis.fetch;
+        vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+          if (!url.includes("audio/transcriptions")) return quick(url, init);
+          await new Promise((r) => setTimeout(r, 40_000));
+          return vendor;
+        }));
+        const started = Date.now();
+        const asked = transcribeRequest(clip(), who).then((r) => { expect(Date.now() - started).toBeLessThan(25_000); return r; });
+        await vi.advanceTimersByTimeAsync(16_000);
+        const body = (await asked).json();
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(await body).toMatchObject(end);
+      }
+    } finally { vi.useRealTimers(); }
+  });
+
   it("answers silence with empty words, not a failure", async () => {
     stub({ vendor: reply({ text: "" }) });
     const r = await transcribeRequest(clip(), who);

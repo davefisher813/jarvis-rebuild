@@ -3,6 +3,18 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## The 10/10 program and the one chat box (Dave through Alfred, 2026-12-24). The program's record is `docs/catalog/TEN-OF-TEN.md`
+
+Astra's 31 items in six groups are the build order; his picks, tiers and design law govern, and where her spec and his record disagree his record wins and the report says so.
+- **There is one chat box** (`src/box/ChatBox.tsx`), in the main conversation and the Room ("I can't even send messages ... I want this chat box full audited and improved to the max"). Do not build a second
+  one. Send is off only when the box is empty, never because something else is going. A tap takes the words into a list on the phone (`box/outbox.ts` for the Room, `box/saying.ts` for the main
+  conversation) and the list does the sending, one at a time, each try with a time limit.
+- The draft, who it was for and its files are kept per account and conversation (`box/keep.ts`, no expiry). This replaces pick f's Draft Preview and Resume by his later word.
+- The box's height is a copy of its words in the same grid cell (`.chat-grow::after`). Never measure it in script and never draw a line above it on a key.
+- A failed Room send returns to the box as it was addressed; with newer words in the box it stays in the thread with Try Again. A recipient who is gone never falls back to Everyone.
+- 0090 (Room messages to 50000, `room_post_once`) is not applied live; the app sends a long message as numbered parts until it is. Record: `docs/catalog/AGENT-ROOM-LONG.md`.
+- Proof of a typing or sending change is a run of the real app at phone width, and it says that Chromium is not his iPhone.
+
 ## The redesign (Dave, 2026-12-23, 12:41 AM, through Alfred). It governs over everything below that says otherwise
 
 - **The app opens on the conversation and nothing is stacked on it.** No greeting, no day card, no Needs You, no Briefing. HAiGEN | Your Agents sits inside the top bar (`TopBar`'s `front`, `FrontSwitch`).

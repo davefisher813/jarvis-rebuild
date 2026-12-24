@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { FakeBudget } from "./fakeBudgetRpc";
+import { maxCostMicrousd } from "./aiBudget";
+import { FIT_TOOLS } from "../chat/readLine";
+import { IMAGE_BYTE_BUDGET } from "../shared/imageEncode";
+import { utf8Bytes } from "../chat/tools/wire";
 import { TOOL_NAMES, wireTools } from "../chat/tools/registry";
 
 // THE PROXY AND THE MODEL'S TOOLS (chat box order, 2026-10-24). The app names the tools it wants; the proxy looks each up in the
@@ -197,11 +201,42 @@ describe("the size of a tool turn, in bytes", () => {
 
   it("a tool turn has the larger envelope, for the results it carries", async () => {
     expect((await handler(post({ ...CALL, messages: big(40_000) }))).status).toBe(200);
-    expect((await handler(post({ ...CALL, messages: big(70_000) }))).status).toBe(413);
+    expect((await handler(post({ ...CALL, messages: big(390_000) }))).status).toBe(200);
+    expect((await handler(post({ ...CALL, messages: big(400_001) }))).status).toBe(413);
   });
 
-  it("counts bytes, not characters: 25,000 characters that are three bytes each is past the cap", async () => {
-    expect((await handler(post({ ...CALL, messages: big(25_000, "…") }))).status).toBe(413);
+  it("counts bytes, not characters: 140,000 characters that are three bytes each is past the cap", async () => {
+    expect((await handler(post({ ...CALL, messages: big(140_000, "…") }))).status).toBe(413);
+  });
+
+  it("his longest message fits whole with his records and a turn's results beside it, in any script", async () => {
+    const res = await handler(post({ ...CALL, system: "r".repeat(60_000), messages: big(FIT_TOOLS, "…") }));
+    expect(res.status).toBe(200);
+    expect((sent[0]!.messages as { content: string }[])[0]!.content).toHaveLength(FIT_TOOLS);
+  });
+
+  it("nothing passes 600,000, whatever the tool cap is set to", async () => {
+    vi.stubEnv("AI_MAX_TOOL_INPUT_BYTES", "9000000");
+    vi.resetModules();
+    const h = (await import("../../api/ai")).default;
+    expect((await h(post({ ...CALL, messages: big(600_001) }))).status).toBe(413);
+  });
+
+  it("holds the most a request that size can cost, and refuses in the budget's words when less is left", async () => {
+    await handler(post({ ...CALL, messages: big(FIT_TOOLS) }));
+    const most = maxCostMicrousd({ model: "claude-sonnet-5-5", textBytes: utf8Bytes(JSON.stringify(sent[0])), imageCount: 0, usesCache: false, usesTools: true, maxTokens: 1024 })!;
+    expect([...budget.reservations.values()][0]!.reserved).toBe(most);
+    budget.limit = budget.spent + most - 1;
+    const res = await handler(post({ ...CALL, messages: big(FIT_TOOLS) }));
+    expect(res.status).toBe(402);
+    expect(await res.json()).toMatchObject({ code: "AI_BUDGET_REQUEST_TOO_LARGE" });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("an image at the app's budget still goes, with tools and with a long message", async () => {
+    const image = { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "A".repeat(IMAGE_BYTE_BUDGET) } };
+    const res = await handler(post({ ...CALL, messages: [{ role: "user", content: [image, { type: "text", text: "x".repeat(FIT_TOOLS) }] }] }));
+    expect(res.status).toBe(200);
   });
 
   it("the cap is set by the environment, documented in .env.example", async () => {

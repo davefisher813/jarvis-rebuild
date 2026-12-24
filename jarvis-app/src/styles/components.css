@@ -2978,13 +2978,9 @@ button {
 .chat-who { font-size: var(--t-sub); font-weight: var(--w-semi); color: var(--tx-1); margin-bottom: var(--s-1); }
 .chat-more { display: block; min-height: 44px; padding: 0; }
 .chat-clash { padding-top: var(--s-2); } .chat-clash > p { margin: 0 0 var(--s-1); font-size: var(--t-body); color: var(--tx-1); }
-.chat-dock:has(.chat-jump) { z-index: 2; }
-.chat-dock .draft-examples { margin: 0; padding-block: 0; }
-.chat-dock .draft-examples > button { flex: none; }
-.chat-dock summary { line-height: 44px; font-size: var(--t-sub); color: var(--tx-2); }
-.chat-dock details { max-height: 32dvh; overflow-y: auto; }
+.chat-dock:has(.chat-jump, .room-fresh) { z-index: 2; }
+.chat-thread .draft-examples { margin: 0; padding-inline: 0; }
 .quietHome.inputbar.chat-bar { background: transparent; }
-.chat-bar .chat-box { max-height: 140px; overflow-y: auto; }
 .chat-bar .compose { padding-left: var(--s-2); }
 .chat-bar .compose button { position: relative; display: grid; place-items: center; }
 .chat-bar .compose button::after { content: ""; position: absolute; inset: -3px; }

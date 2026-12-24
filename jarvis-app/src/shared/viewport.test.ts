@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { trackVisualViewport, isIosStandalone, markStandalone } from "./viewport";
+import { trackVisualViewport, isIosStandalone, markStandalone, bandNow, scrolls, keepKeys, keptKeys } from "./viewport";
 
 // The keyboard, as iOS reports it: the visual viewport shrinks and slides down
 // the page, and nothing about window.innerHeight or the layout changes.
@@ -225,5 +225,139 @@ describe("markStandalone", () => {
     expect(isIosStandalone()).toBe(false);
     markStandalone();
     expect(document.documentElement.classList.contains("ios-standalone")).toBe(false);
+  });
+});
+
+// THE BOX DOES NOT SLIDE WHEN THE KEYS COME AND GO (Dave's recording, 23 December 2026).
+describe("the band, decided", () => {
+  const s = { page: 844, seen: 844, top: 0, typing: true, guess: null, held: null };
+  it.each([
+    ["nothing focused", { ...s, typing: false, seen: 500 }, { h: 844, top: 0, bot: 0, up: false }],
+    ["focused, no keys", s, { h: 844, top: 0, bot: 0, up: false }],
+    ["the keys measured", { ...s, seen: 508, top: 310 }, { h: 508, top: 310, bot: 26, up: true }],
+    ["remembered keys, before any reading", { ...s, guess: 336 }, { h: 508, top: 0, bot: 336, up: true }],
+    ["a true reading beats the guess", { ...s, guess: 336, seen: 480 }, { h: 480, top: 0, bot: 364, up: true }],
+    ["the keys are still leaving", { ...s, typing: false, seen: 508, held: 508 }, null],
+    ["the keys have gone", { ...s, typing: false, seen: 700, held: 508 }, { h: 844, top: 0, bot: 0, up: false }],
+  ])("%s", (_n, state, want) => expect(bandNow(state)).toEqual(want));
+});
+
+describe("the remembered keyboard", () => {
+  beforeEach(() => localStorage.clear());
+  it("is kept per width and way up, and refuses nonsense", () => {
+    keepKeys(390, 844, 336);
+    expect([keptKeys(390, 844), keptKeys(844, 390), keptKeys(430, 932)]).toEqual([336, null, null]);
+    keepKeys(844, 390, 380); // taller than any keyboard could be, that way up
+    expect(keptKeys(844, 390)).toBeNull();
+    keepKeys(390, 844, null);
+    expect(keptKeys(390, 844)).toBeNull();
+    localStorage.setItem("haigen.kb.v1", "{oops");
+    expect(keptKeys(390, 844)).toBeNull();
+  });
+});
+
+describe("a chat box and its keys", () => {
+  const W = window.innerWidth;
+  const shell = () => {
+    document.body.innerHTML = '<div class="app-shell"><div class="shell-bar"></div><div class="app-scroll"><p>words</p></div><div id="chat-dock-host"><textarea class="chat-box"></textarea></div></div>';
+    return document.querySelector<HTMLTextAreaElement>(".chat-box")!;
+  };
+  const up = () => document.documentElement.classList.contains("kb-up");
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  let stop = () => {};
+  beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
+  afterEach(() => { stop(); vi.useRealTimers(); });
+  const go = () => { const k = fakeViewport(844, 0); install(k.vv); stop = trackVisualViewport(); return k; };
+
+  it("measures the keys once, then takes their place at the very moment of the next focus", async () => {
+    const box = shell(), k = go();
+    box.focus();
+    expect(up(), "nothing remembered yet").toBe(false);
+    k.move(508, 0);
+    await wait(400);
+    expect(keptKeys(W, 844)).toBe(336);
+    box.blur();
+    k.move(844, 0);
+    await wait(500);
+    expect(up()).toBe(false);
+    box.focus();
+    expect([up(), read().h], "no frame has passed").toEqual([true, "508px"]);
+    k.move(490, 0);
+    await wait(40);
+    expect(read().h, "the true reading").toBe("490px");
+    await wait(600);
+    expect([up(), keptKeys(W, 844)]).toEqual([true, 354]);
+  });
+
+  it("gives the room back when no keyboard comes, and does not guess again", async () => {
+    keepKeys(W, 844, 336);
+    const box = shell(); go();
+    box.focus();
+    expect(up()).toBe(true);
+    await wait(450);
+    expect(up()).toBe(true);
+    await wait(100);
+    expect([up(), read().h, keptKeys(W, 844)]).toEqual([false, "844px", null]);
+  });
+
+  it("guesses for the conversation's box only", () => {
+    keepKeys(W, 844, 336);
+    go();
+    focusAField();
+    expect(up()).toBe(false);
+  });
+
+  it("holds the band while the keys leave, lets go when they have, and never waits past 350 ms", async () => {
+    const box = shell(), k = go();
+    box.focus(); k.move(508, 0); await wait(40);
+    box.blur(); await wait(100);
+    expect([up(), read().h]).toEqual([true, "508px"]);
+    k.move(844, 0); await wait(40);
+    expect([up(), read().h]).toEqual([false, "844px"]);
+    box.focus(); k.move(508, 0); await wait(40);
+    box.blur(); await wait(400); // no word from iOS that they went
+    expect([up(), read().h]).toEqual([false, "844px"]);
+  });
+
+  const drag = (on: Element, dx: number, dy: number, held = 0) => {
+    const ev = (type: string, x: number, y: number, at: number) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(e, { touches: { value: [{ clientX: x, clientY: y }] }, timeStamp: { value: at } });
+      on.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    ev("touchstart", 100, 100, 1000);
+    return ev("touchmove", 100 + dx, 100 + dy, 1010 + held);
+  };
+  const size = (el: Element, o: Record<string, number>) => { for (const [n, v] of Object.entries(o)) Object.defineProperty(el, n, { configurable: true, writable: true, value: v }); };
+
+  it("a drag on what cannot scroll moves nothing, and only while the keys are up", async () => {
+    const box = shell(), k = go(), bar = document.querySelector(".shell-bar")!, p = document.querySelector("p")!, list = document.querySelector<HTMLElement>(".app-scroll")!;
+    expect(drag(bar, 0, 30)).toBe(false);
+    box.focus(); k.move(508, 0); await wait(40);
+    expect([drag(bar, 0, 30), drag(box, 0, 30), drag(p, 0, 30)], "the list is shorter than the band").toEqual([true, true, true]);
+    list.style.overflowY = "auto";
+    size(list, { scrollHeight: 900, clientHeight: 400, scrollTop: 200 });
+    // A list that scrolls is never stopped, whichever way the first twitch went: one stopped move ends the scroll for the whole drag on iOS.
+    expect([drag(p, 0, 30), drag(p, 0, -30), drag(p, 30, 0), drag(p, 1, 0)]).toEqual([false, false, false, false]);
+    size(list, { scrollTop: 500 });
+    expect([drag(p, 0, -30), drag(p, 0, 30)], "at its end the list holds it itself").toEqual([false, false]);
+    expect(drag(box, 0, 30, 600), "a held press is moving the cursor").toBe(false);
+    document.querySelector(".app-shell")!.insertAdjacentHTML("beforeend", '<div class="sheet-scrim"><b>x</b></div>');
+    expect(drag(document.querySelector("b")!, 0, 30)).toBe(false);
+    document.querySelector("#chat-dock-host")!.setAttribute("hidden", "");
+    expect(drag(bar, 0, 30), "another page is not fitted to the band").toBe(false);
+    document.querySelector("#chat-dock-host")!.removeAttribute("hidden");
+    box.blur(); k.move(844, 0); await wait(400);
+    expect(drag(bar, 0, 30)).toBe(false);
+  });
+
+  it("a row that scrolls either way counts as something that scrolls", () => {
+    shell();
+    const root = document.querySelector(".app-shell")!, row = document.querySelector<HTMLElement>(".shell-bar")!;
+    expect(scrolls(row, root)).toBe(false);
+    row.style.overflowX = "auto";
+    size(row, { scrollWidth: 600, clientWidth: 300, scrollLeft: 0 });
+    expect(scrolls(row, root)).toBe(true);
   });
 });

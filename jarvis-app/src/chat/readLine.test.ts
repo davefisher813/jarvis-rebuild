@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayAskAnswer, deleteCard, fitForAI, neverFiled, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete } from "./readLine";
+import { FIT_PLAIN, FIT_STEPS, FIT_TOOLS, dayAskAnswer, deleteCard, fitForAI, neverFiled, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete } from "./readLine";
 import { clockForModel, dayPlus, isoOf } from "../ai/clock";
 import { chatSystemPrompt } from "./chatPrompt";
 import { chatToolPrompt } from "./tools/toolPrompt";
@@ -109,6 +109,16 @@ describe("a very long line", () => {
     expect(f.text.endsWith("END")).toBe(true);
     expect(fitForAI("short")).toEqual({ text: "short", cut: false });
   });
+});
+
+it("a long message goes whole where there is room, and steps down only when it is refused", () => {
+  const page = Array.from({ length: 14_000 }, (_, i) => `word${i}`).join(" ").slice(0, FIT_TOOLS);
+  expect(page.length).toBe(100_000);
+  expect(fitForAI(page, FIT_TOOLS)).toEqual({ text: page, cut: false });
+  expect(fitForAI(page + "x", FIT_TOOLS).cut).toBe(true);
+  expect(fitForAI(page).text.length).toBeLessThan(FIT_PLAIN + 300);
+  for (const room of FIT_STEPS) expect(fitForAI(page, room).text.length).toBeLessThan(room + 300);
+  expect([FIT_TOOLS, ...FIT_STEPS]).toEqual([100_000, 50_000, 9000, 3000]);
 });
 
 describe("looking back, and taking it back", () => {

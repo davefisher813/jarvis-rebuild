@@ -76,7 +76,7 @@ export function flagLines(state: RoomState | null, now: Date = new Date()): Flag
       act: f.kind === "uncertain_effect" ? "settle" : f.acknowledged_at ? "none" : "ack",
     };
   });
-  if (state.watchdog.overdue) out.unshift({ id: "watchdog", lines: [STATE_WORDS.stopped, STATE_WORDS.stoppedSub], at: "", act: "none" });
+  if (state.watchdog?.overdue) out.unshift({ id: "watchdog", lines: [STATE_WORDS.stopped, STATE_WORDS.stoppedSub], at: "", act: "none" });
   return out;
 }
 

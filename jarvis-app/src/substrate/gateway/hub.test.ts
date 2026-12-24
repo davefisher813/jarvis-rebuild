@@ -57,7 +57,7 @@ describe("the hub's methods", () => {
     await handleAgentRequest(post("room.read", { since: "2026-12-19T12:00:00Z" }), deps);
     expect(calls.at(-1)).toEqual({ fn: "continuity_room_read", args: { p_owner: OWNER, p_connection: CONN, p_since: "2026-12-19T12:00:00Z", p_limit: 50 } });
     expect((await handleAgentRequest(post("room.post", { body: "" }), deps)).status).toBe(422);
-    expect((await handleAgentRequest(post("room.post", { body: "x".repeat(4001) }), deps)).status).toBe(422);
+    expect((await handleAgentRequest(post("room.post", { body: "x".repeat(50001) }), deps)).status).toBe(422);
     expect((await handleAgentRequest(post("room.read", { since: "yesterday" }), deps)).status).toBe(422);
   });
 

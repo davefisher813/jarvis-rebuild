@@ -59,6 +59,7 @@ const sendText = (text: string) => {
 
 const attach = (file: File) => {
   fireEvent.change(document.querySelector("input[type=file]")!, { target: { files: [file] } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 // jsdom's File has no arrayBuffer(); give it the one the browser has.
 const pdf = (name: string) => {
@@ -238,7 +239,8 @@ describe("Chat > Move to after a delivery that failed", () => {
     expect(names).toEqual(["lunch-receipt.pdf", "memo.pdf"]);
   });
 
-  it("a pick made while one is still being filed is dropped, so Move to stays on the file that was filed", async () => {
+  // 23 December 2026: the box never waits on a send, so a second file sent while the first is being filed waits its turn and is filed after it.
+  it("a file sent while one is still being filed waits its turn, and each is filed once", async () => {
     renderChat("u-chat-overlap");
     await waitFor(() => expect(filesRef && storeRef).toBeTruthy());
     let release: () => void = () => undefined;
@@ -250,13 +252,8 @@ describe("Chat > Move to after a delivery that failed", () => {
     attach(pdf("memo.pdf"));
     await act(async () => { release(); });
     await waitFor(() => expect(toastNamed("Filed to Money")).toBeTruthy());
-    // Only the first file was ever delivered, and nothing else was filed.
+    await waitFor(async () => expect(await notesRef!.listNotes()).toHaveLength(1));
     expect((await filesRef!.list("money")).map((r) => r.data.name)).toEqual(["lunch-receipt.pdf"]);
-    expect(await notesRef!.listNotes()).toHaveLength(0);
-    // Move to acts on the receipt: it leaves Money rather than copying a memo
-    // nobody filed.
-    fireEvent.click(await screen.findByText("Move to Notes"));
-    await waitFor(async () => expect(await filesRef!.list("money")).toHaveLength(0));
-    expect((await notesRef!.listNotes()).map((n) => n.data.title)).toEqual(["Lunch receipt"]);
+    expect((await notesRef!.listNotes()).map((n) => n.data.title)).toEqual(["Memo"]);
   });
 });

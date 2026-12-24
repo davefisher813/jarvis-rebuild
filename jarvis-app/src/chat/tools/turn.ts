@@ -31,6 +31,8 @@ export interface TurnResult {
   steps: number;
   /** answered: the model finished in words. cap: it kept asking until the budget was spent. empty: it finished with nothing to say. */
   ended: "answered" | "cap" | "empty";
+  /** The answer still stops short: it used every continuation, or one of them failed. */
+  cut?: boolean;
 }
 
 /** Explicit user requests use the same validation and proposal store as model calls. */
@@ -42,19 +44,82 @@ export function proposeDecision(decision: string, deps: TurnDeps["dispatch"]) {
   return dispatch({ id: "local_decision", name: "capture_decision", input: { decision } }, { ...deps, budget: newBudget() });
 }
 
+/** Further calls one turn may make to finish an answer that ran out of room. */
+export const MAX_CONTINUES = 4;
+const CONTINUE = "Continue your answer from exactly where it was cut off, starting with the very next word: repeat nothing, and add no introduction";
+
+/** The text without its last word. A cut can fall inside a word, on its end or in the space after it, and nothing says which, so that word is written again. */
+function wholeWords(text: string): string {
+  const last = /\S*\s*$/.exec(text.slice(-80))![0].length;
+  // No space near the end (a long link, or writing that uses none): the cut is taken as it stands.
+  return last === 80 || !text.slice(0, text.length - last).trim() ? text : text.slice(0, text.length - last);
+}
+
+/** Two parts of one answer as one: words said again at the seam are kept once, and the space between them is neither lost nor doubled.
+ *  `dropped` is the last word the first part had begun, which the second was to start with. */
+export function joinParts(head: string, next: string, dropped = ""): string {
+  const spaced = /\s$/.test(head);
+  // Indentation after a line break belongs to the next part; any other space there is a second copy.
+  const rest = !spaced ? next : head.endsWith("\n") ? next.replace(/^\s*\n/, "") : next.trimStart();
+  if (!spaced) {
+    for (let n = Math.min(200, head.length, rest.length); n >= 8; n--) if (head.endsWith(rest.slice(0, n))) return head + rest.slice(n);
+    return head + rest;
+  }
+  // It picked up at the dropped word, as asked: what follows is the answer's own, a repeated line included.
+  if (dropped && rest.trimStart().startsWith(dropped)) return head + rest;
+  const a = [...head.slice(-2000).matchAll(/\S+/g)], b = rest.trimStart().split(/\s+/, 60);
+  for (let n = Math.min(a.length, b.length, 60); n > 0; n--) {
+    const from = a.length - n;
+    // A repeated bracket, bullet or number is the answer's own.
+    if (!a.slice(from).every((w, i) => w[0] === b[i]) || !/\p{L}/u.test(b.slice(0, n).join(""))) continue;
+    // The first copy goes, so the spacing the second was written with stands.
+    return head.slice(0, head.length - Math.min(2000, head.length) + a[from]!.index!) + rest.trimStart();
+  }
+  return head + rest;
+}
+
+const stopped = (e: unknown) => (e as { name?: unknown } | null)?.name === "AbortError";
+
 export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise<TurnResult> {
   const messages: AIMessage[] = [...history];
   const outcomes: Outcome[] = [];
   const budget = newBudget();
+  let left = MAX_CONTINUES;
+  // A long answer that went on to look something up: its words so far, which the last step's words follow.
+  let before = "";
+  // One step, its answer whole. Each part is its own request, reserved and settled like any other.
+  const ask = async (): Promise<{ turn: AITurn; text: string; joined: boolean; cut: boolean }> => {
+    let turn = await deps.step([...messages]);
+    let text = turn.text, joined = false;
+    while (turn.stop === "max_tokens" && turn.toolCalls.length === 0 && text.trim()) {
+      if (left-- <= 0) return { turn, text, joined, cut: true };
+      const head = wholeWords(text);
+      let next: AITurn;
+      try {
+        next = await deps.step([...messages, { role: "assistant", content: head.trimEnd() }, { role: "user", content: CONTINUE }]);
+      } catch (e) {
+        // What was written is paid for and is his; only his own Stop, or the time limit, ends the turn.
+        if (stopped(e)) throw e;
+        return { turn, text, joined, cut: true };
+      }
+      if (!next.text.trim() && next.toolCalls.length === 0) return { turn: next, text, joined, cut: next.stop === "max_tokens" };
+      if (next.text.trim()) text = joinParts(head, next.text, text.slice(head.length).trim());
+      joined = true;
+      turn = next;
+    }
+    return { turn, text, joined, cut: false };
+  };
   const max = Math.max(1, Math.min(deps.maxSteps ?? MAX_STEPS, MAX_STEPS));
   try {
     for (let step = 1; step <= max; step++) {
       // A copy: the step's caller may keep what it was handed, and this array grows as the turn goes on.
-      const turn = await deps.step([...messages]);
-      const text = turn.text.trim();
-      if (turn.toolCalls.length === 0) return { text, outcomes, steps: step, ended: text ? "answered" : "empty" };
+      const { turn, text: said, joined, cut } = await ask();
+      const text = said.trim();
+      const whole = [before, text].filter(Boolean).join("\n\n");
+      if (turn.toolCalls.length === 0) return { text: whole, outcomes, steps: step, ended: whole ? "answered" : "empty", ...(cut ? { cut } : {}) };
       // The last step may not ask for more: nothing it asks for would be run, and the conversation it would need cannot be sent.
-      if (step === max) return { text, outcomes, steps: step, ended: "cap" };
+      if (step === max) return joined || before ? { text: whole, outcomes, steps: step, ended: "answered", cut: true } : { text, outcomes, steps: step, ended: "cap" };
+      if (joined) before = whole;
 
       // The model's own turn goes back exactly as it asked (a text block only when there is text: an empty one is refused upstream).
       const asked: AIBlock[] = [

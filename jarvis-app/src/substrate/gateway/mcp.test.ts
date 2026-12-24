@@ -58,7 +58,7 @@ describe("the MCP door's tools", () => {
   it("describe exactly what the gateway accepts: required, optional, limits, patterns, unions", () => {
     const post = jsonSchemaOf(PARAM_SCHEMAS["room.post"]) as { properties: Record<string, Record<string, unknown>>; required: string[] };
     expect(post.required).toEqual(["body"]);
-    expect(post.properties.body).toMatchObject({ type: "string", maxLength: 4000 });
+    expect(post.properties.body).toMatchObject({ type: "string", maxLength: 50000 });
     const wait = jsonSchemaOf(PARAM_SCHEMAS["room.wait"]) as { properties: Record<string, Record<string, unknown>> };
     expect(wait.properties.wait_seconds).toEqual({ type: "integer", minimum: 0, maximum: 20 });
     expect(new RegExp(String(wait.properties.since!.pattern)).test("2026-12-21T12:00:00Z")).toBe(true);

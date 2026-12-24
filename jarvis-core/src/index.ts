@@ -12,8 +12,8 @@ export type {
 } from "./core/types.js";
 export type { DataAdapter } from "./core/adapter.js";
 export { InMemoryAdapter } from "./core/inMemoryAdapter.js";
-export { SupabaseAdapter, createSupabaseAdapter } from "./core/supabaseAdapter.js";
-export { Store, UUID_RE, isNetworkError } from "./core/store.js";
+export { SupabaseAdapter, createSupabaseAdapter, limitedFetch } from "./core/supabaseAdapter.js";
+export { Store, UUID_RE, isDuplicateKey, isNetworkError } from "./core/store.js";
 export type { StorePersistence, SyncState } from "./core/store.js";
 export { mergePatch, stripNulls, toWire } from "./core/patch.js";
 export { REQUIREMENTS, STEPS } from "./core/spec.js";

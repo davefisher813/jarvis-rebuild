@@ -294,13 +294,36 @@ export function limitedFetch(inner: typeof fetch = fetch, ms: number = REQUEST_M
   }) as typeof fetch;
 }
 
+// AN EXPIRED SIGN-IN DOES NOT LOSE THE SEND. The token is fixed when the client is built, so the first request after an hour in the background
+// went out with a dead one. A 401 is turned away before anything is written, so that one request, and no other answer, is sent once more
+// with a fresh token.
+export type FreshToken = () => Promise<string | null>;
+export function renewingFetch(inner: typeof fetch, fresh: FreshToken, ms: number = REQUEST_MS): typeof fetch {
+  return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const res = await inner(input, init);
+    // A body already read as a stream cannot be sent twice.
+    if (res.status !== 401 || input instanceof Request || (init?.body != null && typeof init.body !== "string")) return res;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const token = await Promise.race([
+      fresh().catch(() => null),
+      new Promise<null>((done) => { timer = setTimeout(() => done(null), ms); }),
+    ]).finally(() => clearTimeout(timer));
+    const headers = new Headers(init?.headers);
+    if (!token || headers.get("Authorization") === `Bearer ${token}`) return res;
+    headers.set("Authorization", `Bearer ${token}`);
+    return inner(input, { ...init, headers });
+  }) as typeof fetch;
+}
+
 export function createSupabaseAdapter(
   url: string,
   anonKey: string,
-  accessToken?: string
+  accessToken?: string,
+  fresh?: FreshToken
 ): SupabaseAdapter {
+  const limited = limitedFetch((...a) => fetch(...a));
   const client = createClient(url, anonKey, {
-    global: { fetch: limitedFetch((...a) => fetch(...a)), ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}) },
+    global: { fetch: fresh ? renewingFetch(limited, fresh) : limited, ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}) },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return new SupabaseAdapter(client);

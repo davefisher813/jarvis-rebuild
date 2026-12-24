@@ -42,6 +42,8 @@ const MODEL = process.env.AI_MODEL || "claude-sonnet-4-6";
 // model; classification and extraction stay on the default. Unset, both tiers
 // are the same model, so this costs nothing until AI_MODEL_WRITE is set.
 const WRITE_MODEL = process.env.AI_MODEL_WRITE || MODEL;
+// Not raised for a long answer: this function answers only when the whole reply is in, and the edge gives it about 25 s to begin. The app
+// asks for the rest in further calls (chat/tools/turn.ts).
 const MAX_TOKENS = 1024;
 
 export default async function handler(req: Request): Promise<Response> {
@@ -85,8 +87,9 @@ export default async function handler(req: Request): Promise<Response> {
   const raw = await req.text();
   const maxInput = parseInt(process.env.AI_MAX_INPUT_BYTES || "32768", 10);
   const maxVision = parseInt(process.env.AI_MAX_VISION_BYTES || "600000", 10);
-  // A tool turn carries the tool results of its earlier steps, so it gets a larger envelope than a plain question. Counted in BYTES.
-  const maxToolInput = parseInt(process.env.AI_MAX_TOOL_INPUT_BYTES || "65536", 10);
+  // A tool turn carries the tool results of its earlier steps, and a message of his up to 100,000 characters
+  // (chat/readLine FIT_TOOLS), so it gets a larger envelope than a plain question. Counted in BYTES; maxVision above still bounds it.
+  const maxToolInput = parseInt(process.env.AI_MAX_TOOL_INPUT_BYTES || "400000", 10);
   if (raw.length > maxVision) return json({ error: "Request too large" }, 413);
   let body: { messages?: unknown; system?: unknown; tier?: unknown; kind?: unknown; background?: unknown; schema?: unknown; tools?: unknown; pin?: unknown; requestId?: unknown };
   try {

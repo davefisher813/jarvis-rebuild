@@ -3,6 +3,7 @@ import { useOptionalSession } from "../auth/AuthProvider";
 import { backendConfigured } from "../data/store";
 import { recordingSupported, startRecording, type Recording } from "../speech/recorder";
 import { TranscribeError, transcribeAudio } from "../speech/transcribeClient";
+import { holdReload } from "./reloadWhenSafe";
 
 // DICTATION INTO THE DRAFT (the Logging Standard, 2026-10-17). Speak used to
 // focus the field and point at the keyboard's own mic, and where the field was
@@ -114,10 +115,15 @@ function micErrorCode(e: unknown): string {
   return "";
 }
 
-export function useDictation({ onText, lang = "en-US" }: {
+let lateNo = 0;
+
+export function useDictation({ onText, onLate, lang = "en-US" }: {
   /** The words so far: `final` false is the phrase still being said and will be
    *  replaced by the next call; `final` true is a phrase that is done and stays. */
   onText: (text: string, final: boolean) => void;
+  /** Words that arrive after the screen was left. Given, leaving stops the recording and lets it be written down, and the words come here (nothing
+   *  heard or a failure says nothing). Absent, leaving throws the clip away. */
+  onLate?: ((words: string) => void) | undefined;
   lang?: string;
 }): Dictation {
   const session = useOptionalSession();
@@ -134,32 +140,40 @@ export function useDictation({ onText, lang = "en-US" }: {
   const rec = useRef<Recognizer | null>(null);
   const clip = useRef<Recording | null>(null);
   const starting = useRef(false);
-  const stopWanted = useRef(false); // a second tap that landed while the microphone was still being granted
-  const working = useRef(false); // the clip is being turned into words: a new recording waits
+  const attempt = useRef(0); // moved on when he gives up on the microphone prompt, so a grant that comes later opens nothing
+  const work = useRef<Promise<void> | null>(null); // the clip is being turned into words: a new recording waits
   const gone = useRef(false);
   const abort = useRef<AbortController | null>(null);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
+  const onLateRef = useRef(onLate);
+  onLateRef.current = onLate;
+  const land = useCallback((words: string, final: boolean) => {
+    if (!gone.current) onTextRef.current(words, final);
+    else if (final) onLateRef.current?.(words);
+  }, []);
+  const begin = useCallback((job: Promise<void>) => {
+    work.current = job;
+    void job.finally(() => { if (work.current === job) work.current = null; });
+  }, []);
 
   const fail = useCallback((line: string) => { if (!gone.current) { setError(line); setStatus("error"); } }, []);
 
-  // The recording path: stop the clip, send it, put the words in the draft. Leaving the screen drops the words.
+  // The recording path: stop the clip, send it, put the words in the draft. Leaving the screen drops the words, unless onLate takes them.
   const send = useCallback(async (blob: Blob) => {
-    working.current = true;
     setStatus("transcribing");
     setCanRetry(false);
     const ctl = new AbortController();
     abort.current = ctl;
     try {
       const words = await transcribeAudio(blob, { token: tokenRef.current, signal: ctl.signal });
-      if (gone.current) return;
       if (!words) { fail(dictationErrorLine("no-speech")); return; }
       kept.current = null;
       setError(null);
       setStatus("idle");
-      onTextRef.current(words, true);
+      land(words, true);
     } catch (e) {
-      if (gone.current || (e instanceof DOMException && e.name === "AbortError")) return;
+      if (gone.current) return;
       // Keep the clip: a network that blinked or a server that was busy is not a reason to say the sentence again. A
       // missing key or a refused level is, so those are not offered again.
       const again = e instanceof TranscribeError ? e.retryable : true;
@@ -168,52 +182,52 @@ export function useDictation({ onText, lang = "en-US" }: {
       fail(e instanceof TranscribeError ? e.message : dictationErrorLine(""));
     } finally {
       abort.current = null;
-      working.current = false;
     }
-  }, [fail]);
+  }, [fail, land]);
 
-  const finishRecording = useCallback(async () => {
+  const finishRecording = useCallback(() => {
     const r = clip.current;
     if (!r) return;
     clip.current = null;
     setStream(null);
     setStartedAt(null);
-    working.current = true;
     setStatus("transcribing");
-    const blob = await r.stop();
-    if (gone.current) { working.current = false; return; }
-    if (!blob) { working.current = false; fail(dictationErrorLine("no-speech")); return; }
-    await send(blob);
-  }, [fail, send]);
+    begin((async () => {
+      const blob = await r.stop();
+      if (gone.current && !onLateRef.current) return;
+      if (!blob) { fail(dictationErrorLine("no-speech")); return; }
+      await send(blob);
+    })());
+  }, [begin, fail, send]);
 
   const retry = useCallback(() => {
     const b = kept.current;
-    if (!b || working.current) return;
-    void send(b);
-  }, [send]);
+    if (!b || work.current) return;
+    begin(send(b));
+  }, [begin, send]);
 
   const stop = useCallback(() => {
-    if (clip.current) { void finishRecording(); return; }
-    if (starting.current) { stopWanted.current = true; return; }
+    if (clip.current) { finishRecording(); return; }
+    // The phone is still asking for the microphone: nothing was said yet, so there is nothing to keep, and the prompt may never answer.
+    if (starting.current) { attempt.current++; starting.current = false; setStatus("idle"); return; }
     rec.current?.stop();
   }, [finishRecording]);
 
   const startRecorded = useCallback(() => {
-    if (clip.current || starting.current || working.current) return;
+    if (clip.current || starting.current || work.current) return;
     starting.current = true;
-    stopWanted.current = false;
+    const mine = ++attempt.current;
     setError(null);
     setStatus("listening");
-    startRecording({ onAutoStop: () => { void finishRecording(); } }).then(
+    startRecording({ onAutoStop: finishRecording }).then(
       (r) => {
+        if (mine !== attempt.current) { r.cancel(); return; }
         starting.current = false;
-        if (gone.current) { r.cancel(); return; }
         clip.current = r;
         setStream(r.stream ?? null);
         setStartedAt(Date.now());
-        if (stopWanted.current) { stopWanted.current = false; void finishRecording(); }
       },
-      (e: unknown) => { starting.current = false; fail(dictationErrorLine(micErrorCode(e))); },
+      (e: unknown) => { if (mine !== attempt.current) return; starting.current = false; fail(dictationErrorLine(micErrorCode(e))); },
     );
   }, [fail, finishRecording]);
 
@@ -234,10 +248,10 @@ export function useDictation({ onText, lang = "en-US" }: {
         if (!item) continue;
         const words = (item[0]?.transcript ?? "").trim();
         if (!words) continue;
-        if (item.isFinal) onTextRef.current(words, true);
+        if (item.isFinal) land(words, true);
         else interim = interim ? interim + " " + words : words;
       }
-      if (interim) onTextRef.current(interim, false);
+      if (interim) land(interim, false);
     };
     r.onerror = (e) => {
       // "aborted" is our own stop, not a failure to report.
@@ -253,20 +267,38 @@ export function useDictation({ onText, lang = "en-US" }: {
     setError(null);
     setStatus("listening");
     try { r.start(); } catch { rec.current = null; setError(dictationErrorLine("")); setStatus("error"); }
-  }, [lang, canRecord, startRecorded]);
+  }, [lang, canRecord, startRecorded, land]);
+
+  // A new build waits while he is talking or his words are being written down.
+  // And while a clip that failed is still waiting on Try Again: it is the only copy of what he said.
+  const hearing = status === "listening" || status === "transcribing" || canRetry;
+  useEffect(() => {
+    if (!hearing) return;
+    holdReload("dictation", true);
+    return () => holdReload("dictation", false);
+  }, [hearing]);
 
   // Leaving the screen ends the session; words that have nowhere to land are dropped.
   useEffect(() => {
     gone.current = false;
     return () => {
       gone.current = true;
+      attempt.current++;
+      starting.current = false;
+      if (onLateRef.current) {
+        rec.current?.stop();
+        finishRecording();
+        const job = work.current, key = `dictation-late-${++lateNo}`;
+        if (job) { holdReload(key, true); void job.finally(() => holdReload(key, false)); }
+        return;
+      }
       rec.current?.abort();
       rec.current = null;
       clip.current?.cancel();
       clip.current = null;
       abort.current?.abort();
     };
-  }, []);
+  }, [finishRecording]);
 
   return { status, error, supported, start, stop, stream, startedAt, canRetry, retry };
 }

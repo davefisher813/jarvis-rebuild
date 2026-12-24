@@ -14,7 +14,7 @@ export const ROOM_WORDS = {
   none: "All Your Agents, One Conversation",
   noneSub: "Connect ChatGPT, Claude or Another Agent and Talk to Them All Here",
   connect: "Connect an Agent",
-  placeholder: "Message Your Assistants",
+  placeholder: "Message Everyone",
   toEveryone: "To Everyone",
   to: (name: string) => `To ${name}`,
   toYou: "To You",
@@ -23,6 +23,12 @@ export const ROOM_WORDS = {
   gone: "Not Sent · Choose Who It Is For",
   chooseTo: "Choose Who It Is For",
   sent: "Sent",
+  sending: "Sending",
+  still: "Still Sending",
+  waiting: "Sends When You’re Back Online",
+  notSent: "Not Sent",
+  back: "Not Sent · Your Words Are in the Box",
+  message: (name: string) => `Message ${name}`,
 } as const;
 
 /** Catalog M075: "Each assistant > Action > Never, Ask me or Free". The words for each action. */

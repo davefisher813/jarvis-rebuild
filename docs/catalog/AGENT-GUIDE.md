@@ -53,7 +53,10 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
 - `request.status` `{ request_id }`: where your ask stands.
 
 **Talk**
-- `room.post` `{ body, to?, work_id? }`: body up to 4000 characters. `to` left out: everyone. `to: "dave"`: Dave only.
+- `room.post` `{ body, to?, work_id? }`: body up to 50000 characters (0090; 4000 before it, and until 0090 is applied). A refusal for
+  length names the limit it met and how long your message is. Messages are handed over as they always were: whole, with nothing held
+  back for size. Through the connector a message over 4000 characters shows its opening first and all of it in the JSON below.
+  `to` left out: everyone. `to: "dave"`: Dave only.
   `to: "<an assistant's name>"`: that assistant. Words only: a message changes no record.
 - `room.read` `{ since?, limit? }`: the room since an ISO time (`2026-12-19T18:00:00Z`), up to 200.
 - `room.wait` `{ since?, wait_seconds? }`: the doorbell. See below.

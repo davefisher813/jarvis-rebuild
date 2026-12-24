@@ -52,6 +52,11 @@ export type AgentMethod = (typeof AGENT_METHODS)[number];
 /** Request body caps (API-AND-VALIDATION.md "Request limits"). */
 export const LIMITS = {
   requestBytes: 65536,
+  /** A Room message goes whole (0090), so room.post alone may carry a larger request; 50000 characters is up to 200000 bytes. */
+  roomRequestBytes: 262144,
+  roomBody: 50000,
+  /** What a Room message held before 0090, and still holds on a database 0090 has not reached. */
+  roomBodyBefore: 4000,
   contextBytes: 32768,
   contextRecords: 50,
   proposalBytes: 16384,
@@ -141,9 +146,10 @@ export function isErrorCode(x: unknown): x is ErrorCode {
 
 export interface ProtocolError { code: ErrorCode; safe_message: string; retryable: boolean; correlation_id: string }
 
-export function protocolError(code: ErrorCode, correlationId: string): ProtocolError {
+/** `say` replaces the safe line where the refusal can name the limit it met. */
+export function protocolError(code: ErrorCode, correlationId: string, say?: string): ProtocolError {
   const e = PROTOCOL_ERRORS[code];
-  return { code, safe_message: e.safe_message, retryable: e.retryable, correlation_id: correlationId };
+  return { code, safe_message: say ?? e.safe_message, retryable: e.retryable, correlation_id: correlationId };
 }
 
 const uuid: Schema = { type: "uuid" };
@@ -422,7 +428,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
   "room.post": {
     type: "object",
     fields: {
-      body: text(4000), to: text(120), work_id: uuid, seat: SEAT,
+      body: text(LIMITS.roomBody), to: text(120), work_id: uuid, seat: SEAT,
       purpose: { type: "string", enum: ["information", "question", "assignment", "decision", "correction", "cancellation"] },
       as_of: { type: "string", min: 10, max: 40, pattern: ISO_AT }, reply_to: uuid,
     },
@@ -465,7 +471,7 @@ export const REQUEST_SCHEMA: Schema = {
   fields: {
     protocol_version: { type: "integer", min: 1, max: 1 },
     method: { type: "string", enum: AGENT_METHODS },
-    params: { type: "json", maxBytes: LIMITS.requestBytes },
+    params: { type: "json", maxBytes: LIMITS.roomRequestBytes },
   },
   optional: ["params"],
 };

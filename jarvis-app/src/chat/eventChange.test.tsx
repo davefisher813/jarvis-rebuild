@@ -100,7 +100,7 @@ describe("a change asked at the talk bar (settled 2026-12-22: his own move is do
     view.unmount();
     render(<NotesProvider userId="ev-leave"><Grab /><ChatFlow /></NotesProvider>);
     expect((await screen.findAllByText(/Cancel dinner with Marco/)).length).toBeGreaterThan(0);
-    expect(await import("./parkedDraft").then((m) => m.parkedDraft("ev-leave"))).toBe("Cancel dinner with Marco");
+    expect((screen.getByRole("textbox", { name: "Message HAiGEN" }) as HTMLTextAreaElement).value).toBe("Cancel dinner with Marco");
     if (await sched!.event(id)) expect((await sched!.event(id))!.start).toBe("19:00");
   });
 

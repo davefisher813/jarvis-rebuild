@@ -90,6 +90,7 @@ const OK: Record<string, string> = {
   "chat/ChatFlow.tsx · fileStore.remove": "best-effort blob cleanup AFTER a guarded filesSvc.remove; the record is already gone",
   "chat/ChatFlow.tsx · fileStore.removeAll": "same, after a guarded notes.deleteNote",
   "chat/ChatFlow.tsx · notes.createNote": "the precondition of fileToNote, which throws on purpose so its caller can report; the rest of the body is inside a try",
+  "data/NotesProvider.tsx · fileStore.removeAll": "handed to ChatService.drop, which catches it: the pictures of a chat whose messages are already deleted",
   "gym/GymFlow.tsx · svc.saveWorkout": "handed to flushPending, whose drain() wraps every save in its own try and leaves a failure queued; an offline queue that threw would empty itself",
   "gym/GymFlow.tsx · svc.updateProgram": "passed as a callback INTO moveDayBetweenPrograms, which returns an outcome the caller reads; the guard belongs to the result, not the reference",
 };

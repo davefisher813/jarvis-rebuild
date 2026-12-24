@@ -47,6 +47,77 @@ export function nudgeViewport(): void {
   try { vv.dispatchEvent(new Event("resize")); } catch { /* an old webview */ }
 }
 
+// THE BOX DOES NOT SLIDE WHEN THE KEYS COME AND GO (23 December 2026). iOS says how tall the keyboard is only once it is up, and by then it has slid
+// the whole page to bring the box into view. So a chat box takes the band the keyboard left last time the moment it is focused, and iOS finds nothing
+// to move. The true reading replaces it as soon as there is one. On the way out the band is held until the keys have really gone.
+
+/** Less than this is a browser bar or a hardware keyboard's strip, not a keyboard. */
+const KEYS_MIN = 120;
+const KB_KEY = "haigen.kb.v1";
+const GUESS_MS = 500;
+const HOLD_MS = 350;
+
+const kbSlot = (w: number, h: number) => `${w}${w > h ? "l" : "p"}`;
+const kbRead = (): Record<string, unknown> => {
+  try { const v: unknown = JSON.parse(localStorage.getItem(KB_KEY) ?? "{}"); return v && typeof v === "object" ? v as Record<string, unknown> : {}; } catch { return {}; }
+};
+/** The keyboard measured last on a screen this wide, held this way up, or null. */
+export function keptKeys(w: number, h: number): number | null {
+  const n = kbRead()[kbSlot(w, h)];
+  return typeof n === "number" && n > KEYS_MIN && n < h * 0.75 ? n : null;
+}
+/** Null forgets it: the last guess was wrong (a keyboard on a desk), so the next focus waits for a true reading. */
+export function keepKeys(w: number, h: number, keys: number | null): void {
+  const all = kbRead(), slot = kbSlot(w, h);
+  if ((all[slot] ?? null) === keys) return;
+  if (keys === null) delete all[slot]; else all[slot] = keys;
+  try { localStorage.setItem(KB_KEY, JSON.stringify(all)); } catch { /* private mode: the page slides, as it always did */ }
+}
+
+export interface Band { h: number; top: number; bot: number; up: boolean }
+/** The visible band for what is known now, or null to leave the one that stands. `guess` is a remembered keyboard still waiting for its reading;
+ *  `held` is how tall the visible part was when the box lost focus, while its keys are still leaving. */
+export function bandNow(s: { page: number; seen: number; top: number; typing: boolean; guess: number | null; held: number | null }): Band | null {
+  if (!s.typing) return s.held !== null && s.seen <= s.held + 1 ? null : { h: s.page, top: 0, bot: 0, up: false };
+  // While the keys are still rising the reading is part way there: the remembered height stands, so the box never dips under the coming keys.
+  if (s.guess !== null && s.page - s.seen < s.guess) return { h: s.page - s.guess, top: s.top, bot: Math.max(0, s.guess - s.top), up: true };
+  return { h: s.seen, top: s.top, bot: Math.max(0, s.page - s.top - s.seen), up: s.page - s.seen > KEYS_MIN };
+}
+
+/** Is the finger on something that scrolls at all? */
+export function scrolls(from: Element | null, shell: Element): boolean {
+  for (let el = from; el && el !== shell; el = el.parentElement) {
+    const css = getComputedStyle(el);
+    if ((el.scrollHeight - el.clientHeight > 1 && /auto|scroll/.test(css.overflowY)) || (el.scrollWidth - el.clientWidth > 1 && /auto|scroll/.test(css.overflowX))) return true;
+  }
+  return false;
+}
+
+/** While the keys are up, a drag on something that does not scroll moves nothing. Returns the stopper. */
+function holdPage(shell: HTMLElement): () => void {
+  let at = 0, words = false, free: boolean | null = null;
+  const down = (e: TouchEvent) => {
+    const t = e.touches[0];
+    if (t) { at = e.timeStamp; words = false; free = null; }
+  };
+  const move = (e: TouchEvent) => {
+    const t = e.touches[0], from = e.target instanceof Element ? e.target : null;
+    if (!t || e.touches.length > 1 || !e.cancelable || words) return;
+    // Only the conversation is fitted to the band. Anywhere else, moving the page is how he reaches what the keys cover.
+    if (!shell.querySelector("#chat-dock-host:not([hidden])") || from?.closest(".sheet-scrim, .side-scrim, [role=dialog]")) return;
+    // A press held on the words and then dragged is the phone moving the cursor or picking words out.
+    if (from?.closest("textarea, input") && at && e.timeStamp - at > 400) { words = true; return; }
+    at = 0;
+    // Decided once, by what is under the finger and never by which way a first twitch went: stopping one move on a list ends its scroll for the whole
+    // drag on iOS. Something that scrolls is left alone. A drag on the bar, the box or a thread too short to scroll moves nothing.
+    if (free === null) free = scrolls(from, shell);
+    if (!free) e.preventDefault();
+  };
+  shell.addEventListener("touchstart", down, { passive: true });
+  shell.addEventListener("touchmove", move, { passive: false });
+  return () => { shell.removeEventListener("touchstart", down); shell.removeEventListener("touchmove", move); };
+}
+
 /** Mirror the visual viewport into --vv-h, --vv-top and --vv-bot. Returns the
  *  stopper. */
 export function trackVisualViewport(): () => void {
@@ -78,21 +149,46 @@ export function trackVisualViewport(): () => void {
     if (!el || !(el instanceof HTMLElement)) return false;
     return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
   };
+  let guess: number | null = null, held: number | null = null;
+  let guessing: ReturnType<typeof setTimeout> | undefined, holding: ReturnType<typeof setTimeout> | undefined, measuring: ReturnType<typeof setTimeout> | undefined;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  let loose: (() => void) | null = null;
+  const endGuess = () => { guess = null; clearTimeout(guessing); clearTimeout(settling); };
+  const endHold = () => { held = null; clearTimeout(holding); };
+  const keysUp = (on: boolean) => {
+    root.classList.toggle("kb-up", on);
+    if (!on) { loose?.(); loose = null; return; }
+    if (loose) return;
+    const shell = document.querySelector<HTMLElement>(".app-shell");
+    if (shell) loose = holdPage(shell);
+  };
+  const chatBox = (el: EventTarget | null) => el instanceof HTMLElement && el.matches("textarea.chat-box");
+  /** The keyboard's height once it has stopped moving, kept for the next focus. A pinched page shrinks the band too, so it is never that. */
+  const measure = () => {
+    clearTimeout(measuring);
+    if (guess !== null || !chatBox(document.activeElement)) return;
+    measuring = setTimeout(() => {
+      const keys = Math.round(window.innerHeight - vv.height);
+      if (keys > KEYS_MIN && (vv.scale ?? 1) <= 1.01 && chatBox(document.activeElement)) keepKeys(window.innerWidth, window.innerHeight, keys);
+    }, 300);
+  };
   const write = () => {
     queued = false;
-    if (!typing()) {
-      root.style.setProperty("--vv-h", window.innerHeight + "px");
-      root.style.setProperty("--vv-top", "0px");
-      root.style.setProperty("--vv-bot", "0px");
-      root.classList.remove("kb-up");
-      return;
-    }
+    const on = typing();
+    const keys = window.innerHeight - vv.height;
+    // The guess ends when the keys have arrived at about that height, or have stopped somewhere else.
+    if (!on || (guess !== null && keys >= guess - 8)) endGuess();
+    else if (guess !== null && keys > KEYS_MIN) { clearTimeout(settling); settling = setTimeout(() => { endGuess(); sync(); }, 120); }
+    const b = bandNow({ page: window.innerHeight, seen: vv.height, top: vv.offsetTop, typing: on, guess, held });
+    if (!b) return;
+    endHold();
     // THE KEYBOARD IS UP (Dave's recording, 23 December 2026). iOS slides the whole app up behind it, so the top bar left the screen and the
     // messages ran under the clock, where iOS blurs them. The conversation fits itself to the visible band instead (html.kb-up, components.css).
-    root.classList.toggle("kb-up", window.innerHeight - vv.height > 120);
-    root.style.setProperty("--vv-h", vv.height + "px");
-    root.style.setProperty("--vv-top", vv.offsetTop + "px");
-    root.style.setProperty("--vv-bot", Math.max(0, window.innerHeight - vv.offsetTop - vv.height) + "px");
+    keysUp(b.up);
+    root.style.setProperty("--vv-h", b.h + "px");
+    root.style.setProperty("--vv-top", b.top + "px");
+    root.style.setProperty("--vv-bot", b.bot + "px");
+    if (b.up) measure();
   };
   // The keyboard animates in, so resize and scroll both fire several times a
   // frame. One write per frame is enough and keeps the sheet off the main
@@ -112,23 +208,51 @@ export function trackVisualViewport(): () => void {
   // the home-screen app being resumed, which is the case that fires no
   // navigation at all (see main.tsx's note on the same problem).
   const settle = () => { sync(); setTimeout(sync, 350); };
-  document.addEventListener("focusout", settle);
-  document.addEventListener("focusin", sync);
+  // Coming back, or turning the phone over, is read fresh: a guess or a held band belongs to the screen as it was.
+  const fresh = () => { endGuess(); endHold(); settle(); };
+  // On focus and never on the press: a box that moves between finger down and finger up is a box the tap misses.
+  const onFocus = (e: FocusEvent) => {
+    endHold();
+    if (chatBox(e.target) && !root.classList.contains("kb-up")) {
+      const w = window.innerWidth, h = window.innerHeight;
+      guess = keptKeys(w, h);
+      if (guess !== null) {
+        clearTimeout(guessing);
+        guessing = setTimeout(() => { endGuess(); if (h - vv.height <= KEYS_MIN) keepKeys(w, h, null); sync(); }, GUESS_MS);
+        write(); // now, not next frame: iOS looks for the box as soon as this returns
+        return;
+      }
+    }
+    sync();
+  };
+  const onBlur = (e: FocusEvent) => {
+    endGuess();
+    if (chatBox(e.target) && root.classList.contains("kb-up") && window.innerHeight - vv.height > KEYS_MIN) {
+      held = vv.height;
+      clearTimeout(holding);
+      // The end is required: iOS does not always say the keys have gone, and a band that waits for it stands for minutes (21 September).
+      holding = setTimeout(() => { endHold(); sync(); }, HOLD_MS);
+    }
+    settle();
+  };
+  document.addEventListener("focusout", onBlur);
+  document.addEventListener("focusin", onFocus);
   window.addEventListener("resize", sync);
-  window.addEventListener("pageshow", settle);
-  window.addEventListener("orientationchange", settle);
-  document.addEventListener("visibilitychange", settle);
+  window.addEventListener("pageshow", fresh);
+  window.addEventListener("orientationchange", fresh);
+  document.addEventListener("visibilitychange", fresh);
   write();
   return () => {
-    root.classList.remove("kb-up");
+    endGuess(); endHold(); clearTimeout(measuring);
+    keysUp(false);
     vv.removeEventListener("resize", sync);
     vv.removeEventListener("scroll", sync);
-    document.removeEventListener("focusout", settle);
-    document.removeEventListener("focusin", sync);
+    document.removeEventListener("focusout", onBlur);
+    document.removeEventListener("focusin", onFocus);
     window.removeEventListener("resize", sync);
-    window.removeEventListener("pageshow", settle);
-    window.removeEventListener("orientationchange", settle);
-    document.removeEventListener("visibilitychange", settle);
+    window.removeEventListener("pageshow", fresh);
+    window.removeEventListener("orientationchange", fresh);
+    document.removeEventListener("visibilitychange", fresh);
   };
 }
 

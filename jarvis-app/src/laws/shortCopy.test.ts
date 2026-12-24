@@ -110,6 +110,8 @@ const EXEMPT_FILES = new Set([
   // rendered string lives in MoneyFlow.tsx, which this law scans normally.
   "money/receiptExtract.ts",
   "brain/docs/BrainDocPage.tsx",
+  // 23 December 2026: what goes in front of a question about a picture he sent. Written for the model, never rendered.
+  "chat/lookPrompt.ts",
   // TRACK 3 (2026-09-19): the booking confirmation and cancellation EMAILS.
   // Not rendered anywhere: these strings are the body of a message that lands
   // in a stranger's mail client, and this law is about UI copy, where a second

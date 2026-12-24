@@ -36,7 +36,7 @@ import { usePushDepth } from "../shared/pushNav";
 import { showToast } from "../shared/toast";
 import { attemptWrite } from "../shared/guard";
 import { supabase } from "../auth/supabaseClient";
-import { useAccessToken, useOptionalProfile, useOptionalTasks } from "../data/NotesProvider";
+import { useAccessToken, useOptionalProfile, useOptionalTasks, useUserId } from "../data/NotesProvider";
 import { getAIControl, setAIControl } from "../ai/levelStore";
 import { useAdminAiBlocked } from "../ai/useAdminAiGate";
 import { DEFAULT_AI_LEVEL, type AIControlState } from "../ai/aiGate";
@@ -78,6 +78,9 @@ type Screen =
 export const OFFLINE_LINE = "Offline · Showing Saved Data";
 export const REFRESH_FAILED = "Couldn't Refresh · Showing Saved Data";
 
+const NO_ROOM: AgentHub["room"] = [], NO_AGENTS: AgentHub["agents"] = [];
+let lastHub: { owner: string; hub: AgentHub } | null = null;
+
 export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, client: given, initialTab = "agents", initialScreen = "root", front, roomPollMs = ROOM_POLL_MS }: {
   /** The page that opened it, named by that page. */
   back?: string;
@@ -106,7 +109,10 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const [filter, setFilter] = useState<ActivityFilter>("all");
   const [refreshKey, setRefreshKey] = useState(0);
   const [work, setWork] = useState<ContinuityOverview | null>(null);
-  const [hub, setHub] = useState<AgentHub | null>(null);
+  // The Room beside the conversation opens on what it held last, so the box and the people are there at once and a read brings the rest.
+  const owner = useUserId();
+  const [hub, setHub] = useState<AgentHub | null>(() => (front && owner && lastHub && lastHub.owner === owner ? lastHub.hub : null));
+  useEffect(() => { if (hub && owner) lastHub = { owner, hub }; }, [hub, owner]);
   // The Room's job cards (0082). Without it the Room draws the waiting cards from the overview and no Done Today.
   const [jobs, setJobs] = useState<RoomJobs | null>(null);
   // The one state (0084, 0085): who is here and what needs a look. Without it the Room and the Hub draw as they did before.
@@ -126,15 +132,17 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const load = useCallback(async (check = false) => {
     if (!client) { setLoading(false); setError(failure("UNAVAILABLE")); return; }
     setLoading(true);
+    // The Room waits for nothing but its own read.
+    // A read that fails keeps what is shown: throwing it away took the box, his words and the keyboard off the screen.
+    const room = agentHub(client).then((h) => { if (h.ok) setHub(h.value); return h; });
     if (check) await checkDependencies(client);
     // The agent layer's scoreboard (0074) beside the overview. A deploy without the migration answers an error: the section is
     // simply not drawn, and nothing else on the Hub depends on it.
     // The hub (0078): the room, each assistant's check-in and tiers. Without it the Room says it opens once assistants are connected.
-    const [r, w, h, j, s] = await Promise.all([hubOverview(client), continuityOverview(client), agentHub(client), roomJobs(client), roomState(client)]);
-    setState(s.ok ? s.value : null);
-    setJobs(j.ok ? j.value : null);
+    const [r, w, , j, s] = await Promise.all([hubOverview(client), continuityOverview(client), room, roomJobs(client), roomState(client)]);
+    if (s.ok) setState(s.value);
+    if (j.ok) setJobs(j.value);
     setWork(w.ok ? w.value : null);
-    setHub(h.ok ? h.value : null);
     if (r.ok) {
       setOverview(shownOverview(r.value));
       setError(null);
@@ -372,8 +380,10 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
     return <div className={pushCls}><DecisionDetail client={client} itemId={screen.itemId} overview={overview} offline={offline} taskOptions={taskOptions}
       onBack={() => setScreen({ kind: "root" })} onChanged={changed} onOpenItem={openItem} /></div>;
   }
-  if (client && hub && screen.kind === "room") {
-    return <div className={pushCls}><RoomScreen {...(front ? { front } : {})} client={client} room={hub.room} agents={hub.agents} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed}
+  // One place on the page whether it is open yet or not, so the box he is typing in is never taken down and put back.
+  if (client && (hub || front) && screen.kind === "room") {
+    return <div className={pushCls}><RoomScreen {...(front ? { front } : {})} client={client} room={hub?.room ?? NO_ROOM} agents={hub?.agents ?? NO_AGENTS} offline={offline} onBack={() => setScreen({ kind: "root" })} onChanged={changed}
+      closed={hub ? null : loading ? "loading" : { line: offline ? OFFLINE_LINE : COMMAND_LINES[error?.code ?? "UNAVAILABLE"], retry: () => void load(true) }}
       state={state} fresh={fresh} onFlag={(id, act) => void flagAct(id, act)}
       jobs={{ waiting: jobs?.waiting ?? work?.requests ?? [], settled: jobs?.settled ?? [], busy,
         onApprove: (r) => void roomApprove(r), onDecline: (r) => void declineRequest(r), onOpen: openRequest, onUndo: (r, u) => void roomUndo(r, u) }} />
@@ -384,9 +394,8 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
     return <div className={pushCls}><ReceiptDetail client={client} actionId={screen.actionId} offline={offline} back={HUB_TITLE} onBack={() => setScreen({ kind: "root" })} onChanged={changed} onOpenItem={openItem} /></div>;
   }
 
-  // Beside the conversation only the Room is ever drawn: opening, unreachable, or with nobody connected yet, it says so in its own place.
-  if (front) return <RoomScreen front={front} client={client as RpcClient} room={[]} agents={[]} offline={offline} onBack={onBack} onChanged={changed}
-    closed={!client ? null : loading ? "loading" : error || !hub ? { line: offline ? OFFLINE_LINE : COMMAND_LINES[error?.code ?? "UNAVAILABLE"], retry: () => void load(true) } : null} />;
+  // Nobody is signed in to anything: the Room says what it is for.
+  if (front) return <RoomScreen front={front} client={client as unknown as RpcClient} room={NO_ROOM} agents={NO_AGENTS} offline={offline} onBack={onBack} onChanged={changed} />;
 
   return (
     <div className={"screen ruled hub " + pushCls}>
