@@ -78,9 +78,9 @@ export function carry(text: string, before: string | null): string {
 }
 
 export const TEAM_WORDS = {
-  sent: (n: string | null) => (n ? `Sent to ${n} · The answer will show up here` : "Sent to your whole team · What they say will show up here"),
-  has: (n: string | null) => (n ? `${n} has it · The answer will show up here` : "Your team has it · What they say will show up here"),
-  unseen: (n: string | null) => (n ? `Waiting for ${n} in the Room · Not picked up yet · The answer will show up here` : "Waiting in the Room · Not picked up yet · What they say will show up here"),
+  sent: (who: string | null) => (who ? `Sent to ${who} · The answer will show up here` : "Sent to your whole team · What they say will show up here"),
+  has: (who: string | null) => (who ? `${who} has it · The answer will show up here` : "Your team has it · What they say will show up here"),
+  unseen: (who: string | null) => (who ? `Waiting for ${who} in the Room · Not picked up yet · The answer will show up here` : "Waiting in the Room · Not picked up yet · What they say will show up here"),
   unreached: "I couldn’t reach your agents · This hasn’t gone to them yet",
 } as const;
 

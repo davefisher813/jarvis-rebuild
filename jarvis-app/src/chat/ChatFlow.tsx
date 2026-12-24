@@ -1,3 +1,4 @@
+import { holdReload } from "../shared/reloadWhenSafe";
 import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
 import { dayAskAnswer, deleteCard, fitForAI, nextAskAnswer, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete, type DeleteAsk } from "./readLine";
@@ -301,6 +302,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return false;
   };
   const [busy, setBusy] = useState(false);
+  // An update never lands on an answer that is on its way (shared/reloadWhenSafe.ts).
+  useEffect(() => { holdReload("chat", busy); return () => holdReload("chat", false); }, [busy]);
   // 2026-10-24: the words of a turn that failed in a way asking again can fix (the provider was busy, the connection dropped). Set only
   // then: a failure that retrying cannot fix (out of credit, AI turned off) leaves nothing to tap, because there is nothing to retry.
   const [retryText, setRetryText] = useState<string | null>(null);

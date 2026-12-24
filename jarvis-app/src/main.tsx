@@ -14,6 +14,7 @@ import { hideKeyboardAccessoryBar } from "./native/keyboard";
 import { trackVisualViewport, markStandalone } from "./shared/viewport";
 import { checkBuild } from "./shared/buildCheck";
 import { reloadOnWorkerUpdate } from "./shared/serviceWorkerReload";
+import { reloadWhenSafe } from "./shared/reloadWhenSafe";
 
 // POPPINS, THE APP'S TYPEFACE (Dave 2026-12-17, ruling 6, "Poppins, his catalog pick (M002)"). Self-hosted from @fontsource so the face is the
 // same on every device and offline; each file is fetched only when a line of that weight and style is drawn. The four weights are the four
@@ -95,7 +96,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   // A first visit is claimed by its first worker without a reload; only a
   // worker that replaces another reloads (shared/serviceWorkerReload.ts).
-  reloadOnWorkerUpdate(navigator.serviceWorker, () => window.location.reload());
+  reloadOnWorkerUpdate(navigator.serviceWorker, () => reloadWhenSafe(() => window.location.reload()));
   // AND IT ASKS AGAIN EVERY TIME THE APP COMES BACK TO THE FRONT
   // (2026-09-16, Dave: "I don't see any difference... it's been the same push
   // forever").
@@ -128,7 +129,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     if (now - lastCheck < UPDATE_EVERY_MS) return;
     lastCheck = now;
     void reg?.update().catch(() => { /* offline: the next foreground retries */ });
-    void checkBuild({ fetchImpl: fetch.bind(window), reload: () => window.location.reload(), moduleUrl: import.meta.url });
+    void checkBuild({ fetchImpl: fetch.bind(window), reload: () => reloadWhenSafe(() => window.location.reload()), moduleUrl: import.meta.url });
   };
   const watch = (reg: ServiceWorkerRegistration | null) => {
     check(reg);
