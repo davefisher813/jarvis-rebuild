@@ -22,6 +22,8 @@ export interface ChatBoxHandle {
   focus: () => void;
 }
 const MIC_KEY = "jarvis.mic.explained.v1";
+/** How long after a send the mic, standing where the arrow was, does not take a tap. A double tap lands inside it; a person reaching for the mic does not. */
+export const SEND_BEAT_MS = 600;
 const micKnown = () => { try { return localStorage.getItem(MIC_KEY) === "1"; } catch { return true; } };
 const knowMic = () => { try { localStorage.setItem(MIC_KEY, "1"); } catch { /* it is explained again next time */ } };
 /** A phone has no Shift key, so Return is a new line there and the arrow sends. On a computer Enter sends. */
@@ -112,6 +114,11 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     }
   };
   const drop = (id: string) => { dropFile(id); change({ ...now.current, files: now.current.files.filter((f) => f.id !== id) }); };
+  // A SECOND TAP ON SEND IS NOT A TAP ON THE MIC (10/10 item 30, found by the release journeys). The moment the words go the box is
+  // empty and the microphone stands exactly where the arrow was, so a double tap sent the message and then started a recording (or, the
+  // first time, opened the microphone's explainer over the thread). For a beat after a send the mic does not take a tap. Send itself is
+  // never held: it is off only when the box is empty.
+  const sentAt = useRef(0);
   const send = () => {
     const d = now.current, text = d.text.trim();
     if (!text && d.files.length === 0) return;
@@ -120,6 +127,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     base.current = null;
     setWhy(null);
     change({ text: "", files: [] });
+    sentAt.current = Date.now();
   };
 
   const line = why ?? (dictation.status === "error" ? dictation.error : null);
@@ -153,7 +161,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
       {!filled && !hearing && onStop ? <button type="button" key="stop" className="chat-send chat-stop" aria-label="Stop" onClick={onStop}><span className="chat-stop-mark" /></button>
         : dictation.supported ? <button type="button" key="mic" disabled={dictation.status === "transcribing"} aria-pressed={dictation.status === "listening"}
           {...(filled && !hearing ? { className: "chat-attach" } : {})} onMouseDown={(e) => e.preventDefault()} aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
-          onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (micKnown()) dictation.start(); else setMicAsk(true); }}><Mic size={18} /></button>
+          onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (Date.now() - sentAt.current < SEND_BEAT_MS) return; else if (micKnown()) dictation.start(); else setMicAsk(true); }}><Mic size={18} /></button>
         : null}
       {/* The arrow keeps the keyboard up: the press never takes the focus off the words. */}
       {(filled || (!dictation.supported && !onStop)) && <button type="button" key="send" className="chat-send" aria-label="Send" disabled={!filled} onMouseDown={(e) => e.preventDefault()} onClick={send}>↑</button>}

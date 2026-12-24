@@ -176,6 +176,14 @@ export async function disableWebPush(deps: PushDeps): Promise<boolean> {
   return ok;
 }
 
+/** SIGN-OUT (10/10 item 29): a phone nobody is signed in on gets nobody's pings. The browser's subscription outlived the session, so the
+ *  last person's alerts kept arriving on a shared phone. Only when alerts are on here, and never longer than three seconds: a service
+ *  worker that is not there must not hold the sign-out. Needs You says the phone is not getting pings when they sign in again. */
+export async function signOutWebPush(deps: PushDeps): Promise<void> {
+  if (!readStore().on) return;
+  await Promise.race([disableWebPush(deps).catch(() => false), new Promise((r) => setTimeout(r, 3000))]);
+}
+
 // Clemenza, condition 2: iOS can drop a subscription. On a standalone open,
 // if the switch was on and permission is still granted but the browser holds
 // no subscription, re-subscribe ONCE per app session. A failure sets the

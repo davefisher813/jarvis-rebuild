@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { signOutWebPush } from "../shared/webPush";
 import { clearSignedOutData } from "../settings/clearLocalData";
 import { clearUndo } from "../shared/undoStack";
 import type { Session } from "@supabase/supabase-js";
@@ -240,6 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // While the session still exists: this account stops being addressable at
         // this phone (native/push.ts). Best effort, never blocks the sign-out.
         await unregisterRemotePush();
+        await signOutWebPush({ getToken: () => session?.access_token });
         await supabase?.auth.signOut();
         writeRecovery(false);
         setRecovery(false);

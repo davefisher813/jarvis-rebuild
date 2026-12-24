@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from "react";
+import { arrive } from "./data/phoneOwner";
 import { lazyWithRecovery } from "./shell/chunkRecovery";
 import { useAuth } from "./auth/AuthProvider";
 import { NotesProvider, useProfile } from "./data/NotesProvider";
@@ -169,6 +170,13 @@ export default function App() {
   const resume = typeof window === "undefined" ? null : takePendingConnect(window.location.origin);
   if (resume) {
     window.location.replace(resume);
+    return null;
+  }
+
+  // Whose phone this is now (data/phoneOwner.ts): what the last account left unsent is set aside before anything can read it, and an
+  // account that follows another in the same tab starts from a clean page.
+  if (arrive(session.user.id) === "reload") {
+    window.location.reload();
     return null;
   }
 
