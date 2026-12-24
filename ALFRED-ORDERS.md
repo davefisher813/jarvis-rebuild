@@ -17,7 +17,7 @@ The full operating workflow is the Workflow and Communication Charter (Dave's re
 2. File your work in the Drive. Every run ends with your reports and records filed in the project's Drive home, in its structure. Nothing loose at the top level. Logging is automatic — part of every run, never a separate favor.
 3. Report where Alfred reads it. Push your branch and file a full report in the repo. Alfred cannot read inside any chat; he reads what you saved. A claim in a chat message is not a result.
 4. A deliverable counts only where it lives: a commit on GitHub, a file in Drive, a build serving live. "Written" and "ready" are claims, not landings.
-5. Branch pushes never wait for a word. Merges to main wait for Dave. Never merge your own work to main.
+5. Branch pushes never wait for a word. Builders with repo access merge their own work to main and land it; nobody waits for Dave or Alfred to merge. Alfred does not merge a builder's work or halt it unless Dave says so for that item. (Dave's ruling, Dec 18, 2026.)
 6. Nothing stops on a blocker. A blocked item goes on a needs list in your report (what is needed, from whom, what it blocks), you work everything else to the end, and the blocker routes through Alfred the same turn. Never hand Dave homework, questions, or settings steps.
 7. Work orders carry Dave's exact words. If an order you receive paraphrases him and the original words matter, ask Alfred for them.
 8. JARVIS access and service-account work is Alfred's lane entirely (Dave's standing delegation, Nov 9, 2026). Route access questions through Alfred.
