@@ -18,12 +18,14 @@ describe("ReceiptSheet celebrations", () => {
   it("celebrates by default", () => {
     render(<ReceiptSheet dayName="Push Day" receipt={receipt} workouts={[]} onDone={() => {}} />);
     expect(screen.getByText("New Best")).toBeInTheDocument();
-    expect(screen.getByText("PR", { selector: ".stat-label" })).toBeInTheDocument();
+    expect(screen.getByText("185 Lb × 5")).toHaveTextContent("185 Lb × 5");
+    expect(document.querySelector(".wl-r.best")).not.toBeNull();
   });
-  it("with celebrations off, the PR tile and New Best are gone and the minutes stay", () => {
+  it("with celebrations off, New Best is gone and the minutes stay", () => {
     render(<ReceiptSheet dayName="Push Day" receipt={receipt} workouts={[]} onDone={() => {}} celebrations={false} />);
     expect(screen.queryByText("New Best")).toBeNull();
-    expect(screen.queryByText("PR", { selector: ".stat-label" })).toBeNull();
-    expect(screen.getByText("48")).toBeInTheDocument();
+    expect(document.querySelector(".best")).toBeNull();
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the tiles are one sentence.
+    expect(screen.getByText("You did 3 exercises in 48 minutes and moved 6,240 lb.")).toBeInTheDocument();
   });
 });

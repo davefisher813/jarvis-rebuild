@@ -183,16 +183,16 @@ describe("LAW: the workout colour code", () => {
 // chip or a dot cannot slide back to a hue that means something else.
 // ---------------------------------------------------------------------------
 describe("LAW: the workout colour code, on the program page, the day page and the chart", () => {
-  it("TEAL is last time on the Up Next card: its Last chip, never the done green; its count is neutral", () => {
-    const flow = read("gym/GymFlow.tsx");
-    expect(flow, "the Last chip wears the last-time teal").toMatch(/className="se-chip se-chip-last"><em>Last<\/em>\{agoPhrase/);
-    expect(flow, "and no longer the done green").not.toMatch(/se-chip-done"><em>Last<\/em>/);
-    expect(flow, "a count of exercises has no state, so the neutral chip").toMatch(/className="se-chip se-chip-when">\{nextDay\.exercises\.length\}/);
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the Up Next card is gone; Training is the next workout, and last time stands
+  // where he acts on it, on the day's own list below and on the page he logs on. No line of Training wears a colour.
+  it("Training's lines are in the page's ink: no hue on a count or a number", () => {
+    expect(read("gym/TrainingHome.tsx")).not.toMatch(/se-chip|cyan|lime|amber|\bbest\b/);
+    expect(read("gym/GymFlow.tsx"), "and the last-time teal is never the done green").not.toMatch(/se-chip-done"><em>Last<\/em>/);
   });
 
   it("TEAL is last time on the day page's list: each row's Last fact, after the grey prescription", () => {
     const flow = read("gym/GymFlow.tsx");
-    expect(flow).toMatch(/\{last && <span className="fact cyan">\{`Last \$\{lineCase\(last\)\}`\}<\/span>\}/);
+    expect(flow).toMatch(/\{last && <span className="fact cyan">\{`Last \$\{last\}`\}<\/span>\}/);
     // The read is the session's own (prs.lastSessionFor), this day's session first.
     expect(flow).toMatch(/lastSessionFor\(workouts, e, e\.kind, \{ preferDayId: openDay\.id \}\)/);
   });

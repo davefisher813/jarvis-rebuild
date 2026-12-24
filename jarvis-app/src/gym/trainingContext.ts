@@ -58,7 +58,7 @@ export function trainingLines(input: TrainingContextInput): string[] {
   const { program, workouts, today, dow, rack } = input;
   const lines: string[] = [];
 
-  const next = nextDayFor(program, workouts, dow);
+  const next = nextDayFor(program, workouts, dow, today);
   if (next) {
     const est = estimateDay(next.day, workouts, rack);
     const when = next.when === "today" ? " today"

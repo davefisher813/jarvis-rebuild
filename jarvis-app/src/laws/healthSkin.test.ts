@@ -329,8 +329,9 @@ describe("HEALTH law 6: every browsing row wears the one anatomy", () => {
     expect(COMPONENTS_CSS, "the middot is the CSS's, never a string's")
       .toMatch(/\.fact \+ \.fact::before \{ content: "\\00B7"/);
     // Every row file that shows a value shows it as a fact.
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): GymLine draws them.
     for (const f of ROWS) {
-      expect(read(join(SRC, f)), `${f} has no .facts line at all`).toMatch(/className="facts"/);
+      expect(read(join(SRC, f)), `${f} has no .facts line at all`).toMatch(/className="facts"|<GymLine[\s\S]*?facts=\{\[/);
     }
   });
 

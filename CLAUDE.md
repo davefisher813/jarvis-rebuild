@@ -92,6 +92,10 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - Every number he says is checked before it is believed (`gym/heardSet.ts`): 15 or 50, pounds or kilos, twice his best, another lift in this workout. What it can't place, it asks.
 - One page, three sizes of number, one filled button (`gym/LiveParts.tsx`, `styles/liveLog.css`). What is about the day, not the set, stands one Back away (`gym/WholeWorkout.tsx`).
 - Everything it says aloud is in `gym/spokenLines.ts`. Not proven anywhere yet: a loud gym, and voice in the app on his Home Screen.
+- **Training is the next workout, by name** (`gym/TrainingHome.tsx`): its exercises with the number each opens at, read from `gym/opening.ts` like the page he logs on, one Start, then the rest of the
+  gym as plain lines. The program is a page one line in; with several weeks, or no exercises yet, the program is the page. A day trained today is not offered again today (`gym/nextDay.ts`, `today`).
+- Every line on these pages is `gym/GymLine.tsx`: icon, name, facts, and the number he came for at the right. A sentence never opens on a digit (`gym/homeWords.ts`).
+- **The finish is a page that asks** (`gym/ReceiptSheet.tsx`): the plan beside what he did, filled where they differ. Nothing is written until Save Workout or a way to keep it; Keep Going goes back.
 - **Every main menu line opens its page and is the one line lit** (`shell/whereOpen.ts`, `shell/menuOpens.test.tsx`). A new page behind the menu names its place with `useNamesPlace`.
 
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")

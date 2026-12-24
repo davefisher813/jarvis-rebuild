@@ -1,3 +1,4 @@
+import { todayISO } from "../tasks/grouping";
 import { missedDays } from "../gym/pins";
 import { kindMark } from "../shared/anatomy";
 import { useMemo, useState, type ReactNode } from "react";
@@ -113,7 +114,7 @@ export default function HealthBody({
   const [changeOpen, setChangeOpen] = useState(false);
   const [nextOpen, setNextOpen] = useState(false);
   const dow = todayDow();
-  const next = nextDayFor(program, workouts, dow);
+  const next = nextDayFor(program, workouts, dow, todayISO());
   const est = next ? estimateDay(next.day, workouts, rackFrom(readGymSettings())).min : 0;
   const when = gymEvent
     ? `${isEvening ? "Tonight" : "Today"} ${fmtTime(gymEvent.start).time}\u00a0${fmtTime(gymEvent.start).ap}`

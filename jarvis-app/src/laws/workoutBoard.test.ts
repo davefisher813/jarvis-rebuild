@@ -50,9 +50,9 @@ const SHEET = ".sheet-scrim > .card.wo-sheet";
 describe("LAW: the workout board's geometry", () => {
   it("the six screens carry the scope: the session, the day, History, the exercise page, the hub, Doing Today", () => {
     expect(read("gym/SessionScreen.tsx")).toContain('className="screen ruled health-ruled screen-session wo-screen wl-page"');
-    expect(read("gym/GymFlow.tsx")).toContain('<div className="screen ruled health-ruled wo-screen">');
-    expect(read("gym/HistoryScreen.tsx")).toContain('className="screen ruled health-ruled wo-screen screen-history"');
-    expect(read("gym/LiftDetailScreen.tsx")).toContain('className="screen ruled health-ruled wo-screen"');
+    expect(read("gym/GymFlow.tsx")).toContain('<div className="screen ruled health-ruled wo-screen gym-page">');
+    expect(read("gym/HistoryScreen.tsx")).toContain('className="screen ruled health-ruled wo-screen screen-history gym-page"');
+    expect(read("gym/LiftDetailScreen.tsx")).toContain('className="screen ruled health-ruled wo-screen gym-page lift-page"');
     expect(read("brain/CategoryDetail.tsx")).toContain('kind === "health" ? " health-ruled wo-screen" : " area-ruled"');
     expect(read("gym/FitSheet.tsx")).toContain('className="card wo-sheet"');
   });

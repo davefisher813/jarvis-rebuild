@@ -22,7 +22,7 @@ const receipt: Receipt = { minutes: 37, exercises: 7, volume: 12400, volumeUnit:
 beforeEach(() => { localStorage.clear(); cleanup(); });
 
 describe("ReceiptSheet: the note survives a kill", () => {
-  it("writes per keystroke, restores on remount, and Done carries the restored words", () => {
+  it("writes per keystroke, restores on remount, and Save Workout carries the restored words", () => {
     const store = receiptDraftStore(1000);
     const first = render(<ReceiptSheet dayName="Pull" receipt={receipt} workouts={[]} onDone={() => {}} noteDraft={store} />);
     fireEvent.change(screen.getByLabelText("Workout note"), { target: { value: "Left shoulder" } });
@@ -33,10 +33,10 @@ describe("ReceiptSheet: the note survives a kill", () => {
     const onDone = vi.fn();
     render(<ReceiptSheet dayName="Pull" receipt={receipt} workouts={[]} onDone={onDone} noteDraft={store} />);
     expect(screen.getByLabelText("Workout note")).toHaveValue("Left shoulder pinched on rows");
-    fireEvent.click(screen.getByText("Done", { selector: "button" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Workout" }));
     expect(onDone).toHaveBeenCalledWith("Left shoulder pinched on rows");
   });
-  it("without a store the sheet opens empty, as before", () => {
+  it("without a store the page opens empty, as before", () => {
     render(<ReceiptSheet dayName="Pull" receipt={receipt} workouts={[]} onDone={() => {}} />);
     expect(screen.getByLabelText("Workout note")).toHaveValue("");
   });

@@ -1,8 +1,11 @@
-import { KindGlyph } from "../shared/anatomy";
-import { PageHero } from "../core/CorePage";
+import { CoreSection, PageHero } from "../core/CorePage";
+import { LineGlyph } from "../shared/lineIcons";
+import GymLine from "./GymLine";
+import { historyLead } from "./homeWords";
+import SwipeDelete from "../shared/SwipeDelete";
 import { useMemo, useState } from "react";
 import type { Workout, MeasureKind } from "./types";
-import { exerciseHistory, trendLine, doneCount, sessionGroups } from "./history";
+import { exerciseHistory, lastShort, trendFrom, doneCount, sessionGroups } from "./history";
 import { liftSessions, chartValue } from "./chartData";
 import { sameLiftAnyKind } from "./identity";
 import { monthDay } from "../money/bills";
@@ -13,10 +16,7 @@ import { todayISO } from "../tasks/grouping";
 import SkeletonRows from "../shared/SkeletonRows";
 import ActionSheet from "./ActionSheet";
 import { isSessionPR } from "./prs";
-import { Check } from "../shared/icons";
 import BackPill from "../shared/BackPill";
-
-const CHEV = <div className="chev" />;
 
 /** The door's own visual: the last few workouts as bars from zero, no axis, no labels -- the row already says the trend in words
  *  (trendLine); this just makes "there's a chart in here" legible before you tap. Bars, not a line: M033, "Vertical bars". */
@@ -64,7 +64,7 @@ export function GymLoadState({ status, what, onRetry }: { status: "loading" | "f
   );
 }
 
-export default function HistoryScreen({ workouts, status = "ready", onRetry, onBack, backLabel = "Training", onOpenLift, onOpenWorkout, onSameAsLastTime, onLogPast, mode: modeProp, onMode }: {
+export default function HistoryScreen({ workouts, status = "ready", onRetry, onBack, backLabel = "Training", onOpenLift, onOpenWorkout, onSameAsLastTime, onLogPast, onDelete, start, mode: modeProp, onMode }: {
   workouts: Workout[]; onBack: () => void;
   /** The page the back returns to, said by the gym (its program page). */
   backLabel?: string;
@@ -89,6 +89,10 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
    *  screen that lists what was logged. Absent, the action is not drawn. */
   onSameAsLastTime?: () => void;
   onLogPast?: () => void;
+  /** A workout logged by mistake goes from here (Dave 2026-09-10); absent, the row only opens. */
+  onDelete?: (workout: Workout) => void;
+  /** The next workout, offered while there is no history to read. */
+  start?: { label: string; onStart: () => void };
 }) {
   const [logOpen, setLogOpen] = useState(false);
   const [modeState, setModeState] = useState<"lifts" | "sessions">(modeProp ?? "lifts");
@@ -101,12 +105,12 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
    *  before that workout, the same read the session's PR mark makes. */
   const prWorkouts = useMemo(() => {
     const sorted = [...workouts].sort((a, b) => a.data.date.localeCompare(b.data.date) || a.data.startedAt - b.data.startedAt);
-    const out = new Set<string>();
+    const out = new Map<string, number>();
     sorted.forEach((w, i) => {
       const before = sorted.slice(0, i);
       for (const ex of w.data.exercises) {
         if (ex.skipped) continue;
-        if (ex.sets.some((_, k) => isSessionPR(before, ex, ex.kind, ex.sets, k))) { out.add(w.id); break; }
+        if (ex.sets.some((_, k) => isSessionPR(before, ex, ex.kind, ex.sets, k))) out.set(w.id, (out.get(w.id) ?? 0) + 1);
       }
     });
     return out;
@@ -137,7 +141,7 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
   }, [workouts]);
 
   return (
-    <div className="screen ruled health-ruled wo-screen screen-history">
+    <div className="screen ruled health-ruled wo-screen screen-history gym-page">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
         <div className="nav-title" />
@@ -145,7 +149,7 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
           <button type="button" className="nav-action-text" onClick={() => setLogOpen(true)}>Log</button>
         )}
       </div>
-      <PageHero className="hero-under-bar" title="History" lead="Every workout you logged, by exercise or by day." />
+      <PageHero className="hero-under-bar" title="Workout History" lead={historyLead(workouts, todayISO())} />
       {logOpen && (
         <ActionSheet
           title="Log a Workout"
@@ -159,116 +163,73 @@ export default function HistoryScreen({ workouts, status = "ready", onRetry, onB
 
       <div className="pad-x">
         <div className="segmented">
-          <button type="button" className={"seg" + (mode === "lifts" ? " active" : "")} onClick={() => setMode("lifts")}>Exercises</button>
           <button type="button" className={"seg" + (mode === "sessions" ? " active" : "")} onClick={() => setMode("sessions")}>Workouts</button>
+          <button type="button" className={"seg" + (mode === "lifts" ? " active" : "")} onClick={() => setMode("lifts")}>Exercises</button>
         </div>
       </div>
 
       {status !== "ready" && workouts.length === 0 ? (
         <GymLoadState status={status} what="Your History" onRetry={onRetry ?? (() => {})} />
+      ) : workouts.length === 0 ? (
+        // Nothing yet is not a dead end: the two ways to put something here (picture 22).
+        <div className="gym-lines">
+          {start && <GymLine icon="barbell" title={start.label} facts={["Today's Plan"]} onOpen={start.onStart} />}
+          {onLogPast && <GymLine icon="calendar" title="Log a Past Workout" facts={["One You Already Did"]} onOpen={onLogPast} />}
+          {!start && !onLogPast && <div className="empty-state"><div className="empty-title">No Workouts Yet</div></div>}
+        </div>
       ) : mode === "sessions" ? (
-        groups.length === 0 ? (
-          <div className="empty-state"><div className="empty-title">No Workouts Yet</div>
-            <div className="empty-sub">Finish a Workout and It Shows Up Here</div></div>
-        ) : (
-          groups.map((g) => {
-            const week = g.label === "This Week" || g.label === "Last Week";
-            const open = week || openMonths.has(g.label);
-            return (
-            <div key={g.label}>
-              {/* A grey eyebrow over each group (the board, screen 4); the count is the month's own row. */}
-              <div className="sh2 sh2-quiet"><span className="t">{g.label}</span></div>
-              <div className="pad-x"><div className="card list-card-ruled">
-                {!week && (
-                  <div className="row" role="button" tabIndex={0} aria-expanded={open} onClick={() => toggleMonth(g.label)}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleMonth(g.label); } }}>
-                    <KindGlyph kind="gym" />
-                    <div className="row-grow"><div className="conn-name">{lineCase(`${g.rows.length} ${g.rows.length === 1 ? "workout" : "workouts"}`)}</div></div>
-                    {CHEV}
-                  </div>
-                )}
-                {open && g.rows.map((r) => (
-                  <div className="row" role="button" tabIndex={0} key={r.workout.id} aria-label={"Open " + workoutTitle(r.workout.data.dayName) + " " + monthDay(r.date)}
-                    onClick={() => onOpenWorkout?.(r.workout)}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpenWorkout?.(r.workout); } }}>
-                    <KindGlyph kind="gym" />
-                    <div className="row-grow">
-                      {/* ONE ROW SHAPE (the board): a green check (done), the name, a gold PR mark where a record fell,
-                          then the date and the set count in the one grey, the length white on the right, the chevron. */}
-                      <div className="conn-name truncate">
-                        <Check className="ic hist-done" aria-label="Done" />
-                        {workoutTitle(r.workout.data.dayName)}
-                        {prWorkouts.has(r.workout.id) && <span className="se-pr">PR</span>}
-                      </div>
-                      <div className="facts">
-                        <span className="fact date">{monthDay(r.date)}</span>
-                        <span className="fact">{lineCase(`${r.sets} ${r.sets === 1 ? "set" : "sets"}`)}</span>
-                        {durationOf(r.workout.data).flagged && <span className="fact">Worth Reviewing</span>}
-                      </div>
-                    </div>
-                    {/* The length is a number with no state: white, flagged or not; the word for a flag is on the line (2026-10-16). */}
-                    <div className="row-value"><span className="fact"><b>{spanLabel(durationOf(r.workout.data).flagged ? durationOf(r.workout.data).activeMin : r.minutes)}</b></span></div>
-                    {onOpenWorkout && CHEV}
-                  </div>
-                ))}
-              </div></div>
-            </div>
-            );
-          })
-        )
+        groups.map((g, gi) => {
+          // The newest group is always open: a page of history never opens on nothing but a count.
+          const week = g.label === "This Week" || g.label === "Last Week" || gi === 0;
+          const open = week || openMonths.has(g.label);
+          return (
+            <CoreSection key={g.label} title={g.label}>
+              {!week && (
+                <button type="button" className="core-line wl-lift" aria-expanded={open} onClick={() => toggleMonth(g.label)}>
+                  <LineGlyph name="calendar" />
+                  <span className="wl-t"><b>{lineCase(`${g.rows.length} ${g.rows.length === 1 ? "workout" : "workouts"}`)}</b></span>
+                  <span className="wl-r">{open ? "Hide" : "Show"}</span>
+                </button>
+              )}
+              {open && g.rows.map((r) => {
+                const d = durationOf(r.workout.data), bests = prWorkouts.get(r.workout.id) ?? 0, name = workoutTitle(r.workout.data.dayName);
+                const line = <GymLine icon="barbell" title={name} label={"Open " + name + " " + monthDay(r.date)} best right={bests > 0 ? `${bests} ${bests === 1 ? "Best" : "Bests"}` : ""}
+                  facts={[monthDay(r.date), lineCase(`${r.sets} ${r.sets === 1 ? "set" : "sets"}`), spanLabel(d.flagged ? d.activeMin : r.minutes), d.flagged && "Worth Reviewing"]}
+                  {...(onOpenWorkout ? { onOpen: () => onOpenWorkout(r.workout) } : {})} />;
+                return onDelete
+                  ? <SwipeDelete key={r.workout.id} label={r.workout.data.dayName} onDelete={() => onDelete(r.workout)}>{line}</SwipeDelete>
+                  : <div key={r.workout.id}>{line}</div>;
+              })}
+            </CoreSection>
+          );
+        })
       ) : rows.length === 0 ? (
         <div className="empty-state"><div className="empty-title">No Numbers Yet</div>
           {/* B14: not a button, because history is earned in the gym, but the
               bare title read as broken instead of as new. */}
           <div className="empty-sub">Log a Set in Any Workout and It Shows Up Here</div></div>
       ) : (
-        <>
-        {/* THE TRAINING SURFACE ONTO THE RULINGS (2026-09-03): every list on a
-            ruled screen is a card, and the two lists here read alike -- Done
-            Work already had its head, so the lifts get theirs ("if one should,
-            all should", the Schedule heads ruling). */}
-        <div className="sh2 sh2-quiet"><span className="t">Exercises</span></div>
-        <div className="pad-x"><div className="card list-card-ruled">
+        <CoreSection title="Exercises">
           {rows.map((r) => (
-            <div className="row" role="button" tabIndex={0} key={(r.exerciseKey ?? r.name) + r.kind}
+            <button type="button" className="core-line wl-lift" key={(r.exerciseKey ?? r.name) + r.kind}
               onClick={() => onOpenLift({ name: r.name, exerciseKey: r.exerciseKey, kind: r.kind, unit: r.unit, timeUnit: r.timeUnit })}>
-              <KindGlyph kind="gym" />
-              <div className="row-grow">
-                <div className="conn-name truncate">{liftTitle(r.name)}</div>
-                {/* Row meta is quiet sentence case app-wide (gym
-                    reformat 2026-08-31); eyebrows are kickers, not
-                    sublines. */}
-                {/* KILL THE GREY SUBTEXT (Dave 2026-09-10): the trend is the
-                    whole reason this row exists, so it wears the reading hue
-                    rather than the same grey as the name above it. */}
-                <div className="facts"><span className="fact cyan">{trendLine(r)}</span></div>
-              </div>
+              <LineGlyph name="barbell" />
+              {/* The trend is the whole reason this line exists, so it wears the reading hue (Dave 2026-09-10). */}
+              <span className="wl-t"><b>{liftTitle(r.name)}</b><small>
+                <span className="fact">{lineCase(`${r.sessions} ${r.sessions === 1 ? "workout" : "workouts"}`)}</span>
+                {trendFrom(r) && <span className="fact cyan">{trendFrom(r)}</span>}
+              </small></span>
               <TrendBars workouts={workouts} name={r.name} exerciseKey={r.exerciseKey} kind={r.kind} />
-              {/* The session count is a number with no state, so it is the key's white (§AM);
-                  it wore the done green, which means done (Dave 2026-10-16). */}
-              <div className="row-value"><span className="fact"><b>{r.sessions}</b></span></div>
-              {CHEV}
-            </div>
+              <span className="wl-r">{lastShort(r)}</span>
+            </button>
           ))}
-        </div></div>
-        </>
+        </CoreSection>
       )}
 
       {mode === "lifts" && doneRows.length > 0 && (
-        <>
-          <div className="sh2 sh2-quiet"><span className="t">Done Work</span></div>
-          <div className="pad-x"><div className="card list-card-ruled">
-            {doneRows.map((d) => (
-              <div className="row" key={d.key}>
-                <KindGlyph kind="gym" />
-                <div className="row-grow">
-                  <div className="conn-name truncate">{liftTitle(d.name)}</div>
-                  <div className="facts"><span className="fact lime">{d.n > 1 ? lineCase(`${d.n} times`) : "Done"}</span></div>
-                </div>
-              </div>
-            ))}
-          </div></div>
-        </>
+        <CoreSection title="Done Work">
+          {doneRows.map((d) => <GymLine key={d.key} icon="check" title={liftTitle(d.name)} facts={[d.n > 1 ? lineCase(`${d.n} times`) : "Done"]} />)}
+        </CoreSection>
       )}
       <div className="screen-foot" />
     </div>

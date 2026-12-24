@@ -15,7 +15,7 @@ import { MUSCLE_LABEL, type MuscleGroup } from "./muscles";
 import { JOINT_LABEL, jointOf } from "./compound";
 import { identityLine, valueLine, BATCH_LABEL, type Chip, type Classification } from "./classify";
 import { lineCase, liftTitle } from "../shared/casing";
-import { agoPhrase } from "./summary";
+import { agoPhrase, agoPhraseLower } from "./summary";
 import { todayISO } from "../tasks/grouping";
 import { shortDate } from "../shared/dateFormat";
 import InsightEvidence from "../brain/InsightEvidence";
@@ -251,13 +251,14 @@ export default function LiftDetailScreen({
   const moved = gain && gain.delta !== 0 ? gainLine(gain, "word") : null;
 
   return (
-    <div className="screen ruled health-ruled wo-screen">
+    <div className="screen ruled health-ruled wo-screen gym-page lift-page">
       <div className="nav-bar">
         <BackPill label={backLabel} onClick={onBack} />
         <div className="nav-title" />
         <span className="nav-action"></span>
       </div>
-      <PageHero className="hero-under-bar" title={liftTitle(name)} lead="Your best, your progress and what comes next." />
+      <PageHero className="hero-under-bar" title={liftTitle(name)} lead={sessions.length === 0 ? "Log it once and its numbers live here."
+        : `Last trained ${agoPhraseLower(sessions[sessions.length - 1]!.date, todayIso)}.${moved ? ` ${moved}.` : ""}`} />
 
       {sessions.length === 0 ? (
         <div className="empty-state">

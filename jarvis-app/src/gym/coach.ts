@@ -124,7 +124,7 @@ export function readCoach(programs: Program[], workouts: Workout[], today: strin
         return w ? recap(w) : none;
       }
       if (NEXT.test(t)) {
-        const n = nextDayFor(active, all, todayDow(new Date(today + "T12:00:00")));
+        const n = nextDayFor(active, all, todayDow(new Date(today + "T12:00:00")), today);
         if (!n) return { text: active ? "Your program runs over several weeks · Open Training to pick the day" : "No program yet · Open Training to make one, or say a set to log it", refs: [] };
         const lines = n.day.exercises.slice(0, 12).map((ex) => {
           const s = suggestFor(all, ex, suggestOptionsFor(ex, { dayId: n.day.id, today }));
@@ -144,7 +144,7 @@ export function readCoach(programs: Program[], workouts: Workout[], today: strin
     const session = (w: Workout) => `- ${JSON.stringify(w.data.dayName)} ${w.data.date}, ${sum(w).lead} ` + w.data.exercises.map((e) => `${JSON.stringify(e.name)}: ${e.skipped || e.sets.every((s) => s.skipped) ? "skipped" : setsOf(e.sets, e)}`).join("; ");
     const named = about ? all.find((w) => w.id === about) : undefined;
     const recent = [...all].reverse().filter((w) => w !== named).slice(0, SESSIONS);
-    const n = nextDayFor(active, all, todayDow(new Date(today + "T12:00:00")));
+    const n = nextDayFor(active, all, todayDow(new Date(today + "T12:00:00")), today);
     const s = trainingSummary(all, today);
     const parts = [
       ...(named ? ["THE WORKOUT THIS MESSAGE IS ABOUT:", session(named)] : []),

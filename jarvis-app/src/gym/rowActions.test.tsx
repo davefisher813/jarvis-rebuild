@@ -48,31 +48,32 @@ async function mountFlow() {
   await waitFor(() => expect(gym).toBeTruthy());
   await act(async () => { await gym!.createProgram(PROGRAM); });
   view.rerender(<NotesProvider userId={user}><Grab /><GymFlow onBack={() => {}} /></NotesProvider>);
-  await screen.findByText("Push", { selector: ".conn-name.truncate" }, { timeout: 4000 });
+  await screen.findByRole("button", { name: "Start Push" }, { timeout: 4000 });
   return view;
 }
 
 describe("the program page", () => {
-  it("a day is a clean row: swipe left is Start then Delete, and Add Day is the Days head's capsule", async () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the program is a page one line in from Training, and
+  // what changes it is a list of lines under its days.
+  const toProgram = async () => { fireEvent.click(await screen.findByRole("button", { name: /^Block/ })); };
+  it("a day is a clean row: swipe left is Start then Delete, and Add a Day is a line under the days", async () => {
     const { container } = await mountFlow();
-    const add = screen.getByRole("button", { name: "Add Day" });
-    expect(add.closest(".sh2"), "Add Day lives in the head").not.toBeNull();
+    await toProgram();
+    const add = screen.getByRole("button", { name: "Add a Day" });
     expect(add.closest(".card")).toBeNull();
     expect(container.querySelector(".row-create"), "no create row at the foot of any list").toBeNull();
-    const tray = (name: string) => [...screen.getByText(name, { selector: ".conn-name.truncate" }).closest(".task-swipe")!.querySelectorAll(":scope > button")].map((b) => b.getAttribute("aria-label"));
+    const tray = (name: string) => [...screen.getByText(name, { selector: ".wl-t b" }).closest(".task-swipe")!.querySelectorAll(":scope > button")].map((b) => b.getAttribute("aria-label"));
     expect(tray("Push")).toEqual(["Start Push", "Delete Push"]);
     // A day with nothing in it has nothing to start: it never invents a verb, and Delete is all it holds.
     expect(tray("Rest Day")).toEqual(["Delete Rest Day"]);
     expect(capsulesInCards(container)).toEqual([]);
   });
 
-  // AMENDED 2026-10-16 (Dave's approved board, screen 2): Add Exercise is one of the three neutral pills in the row
-  // under the exercise card, never a row in the card.
-  it("a day with exercises opens its screen, where Add is a pill under the card and the card holds only rows", async () => {
+  it("a day with exercises opens its page, where Add Exercise is a line under them", async () => {
     const { container } = await mountFlow();
-    fireEvent.click(screen.getByText("Push", { selector: ".conn-name.truncate" }));
+    await toProgram();
+    fireEvent.click(screen.getByText("Push", { selector: ".wl-t b" }));
     const add = await screen.findByRole("button", { name: "Add Exercise" });
-    expect(add.closest(".day-acts"), "Add Exercise lives in the pill row under the card").not.toBeNull();
     expect(add.closest(".card")).toBeNull();
     expect(container.querySelector(".row-create:not(.row-create-bare)"), "the two doors are not rows in the card").toBeNull();
     expect(capsulesInCards(container)).toEqual([]);

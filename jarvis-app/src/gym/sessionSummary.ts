@@ -124,13 +124,13 @@ export function sessionSummary(o: SummaryInput): SessionSummary {
     if (!p) return;
     const s = suggestFor(all, p.ex, o.options(p.ex, { dayId: w.data.dayId, today, ...(p.backOff ? { backOffWeek: true } : {}) }));
     if (!s) return;
-    const open = lineCase(formatSet(p.ex, inUnit(p.ex.kind, s.next, p.ex.unit, p.ex.unit)));
+    const open = lineCase(formatSet(p.ex, s.next));
     next.push({ key, name, facts: s.kind === "stall" ? ["Your Call on the Day", s.reason[1]!] : [open, s.reason[1]!] });
     lighter ||= !!s.lighter;
   });
 
   const dow = todayDow(new Date(today + "T12:00:00"));
-  const coming = after.length === 0 ? nextDayFor(o.active, all, dow) : null;
+  const coming = after.length === 0 ? nextDayFor(o.active, all, dow, today) : null;
   const upNext = coming && coming.day.exercises.length > 0
     ? { dayId: coming.day.id, name: workoutTitle(coming.day.name), facts: ["Next Workout", ...(coming.when ? [lineCase(coming.when)] : []), lineCase(plural(coming.day.exercises.length, "exercise"))] }
     : null;

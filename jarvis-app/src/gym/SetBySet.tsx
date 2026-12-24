@@ -1,5 +1,5 @@
 import type { SetEntry, SetLog, WorkoutExercise } from "./types";
-import { formatSet } from "./measures";
+import { formatSet, shortSet } from "./measures";
 import { lineCase, liftTitle } from "../shared/casing";
 
 // PICK k, SET BY SET (Dave's final picks, 2026-12-19, "My pick. See exactly
@@ -19,7 +19,7 @@ const working = (s: SetEntry) => !s.warmup && !s.drop && !s.skipped;
 const same = (a: SetLog, b: SetLog) =>
   (a.w ?? null) === (b.w ?? null) && (a.r ?? null) === (b.r ?? null) && (a.v ?? null) === (b.v ?? null) && (a.t ?? null) === (b.t ?? null);
 
-export interface SetCell { key: string; text: string; changed: boolean; kind: "work" | "warm" | "drop" }
+export interface SetCell { key: string; /** Said in full, for a screen reader. */ text: string; /** What the cell draws: "275 × 5". */ mark: string; changed: boolean; kind: "work" | "warm" | "drop" }
 
 /** One cell per logged set, in order. A working set is compared against the
  *  planned working set at the same position; a set past the plan is changed;
@@ -30,11 +30,11 @@ export function setCells(e: WorkoutExercise): SetCell[] {
   const fx = { kind: e.kind, unit: e.unit, timeUnit: e.timeUnit, sided: e.sided };
   let n = 0;
   return e.sets.filter((s) => !s.skipped).map((s) => {
-    const text = lineCase(formatSet(fx, s));
-    if (s.warmup) return { key: s.id, text, changed: false, kind: "warm" };
-    if (s.drop) return { key: s.id, text, changed: false, kind: "drop" };
+    const text = lineCase(formatSet(fx, s)), mark = shortSet(fx, s);
+    if (s.warmup) return { key: s.id, text, mark, changed: false, kind: "warm" };
+    if (s.drop) return { key: s.id, text, mark, changed: false, kind: "drop" };
     const p = plan[n++];
-    return { key: s.id, text, changed: plan.length > 0 && (!p || !same(p, s)), kind: "work" };
+    return { key: s.id, text, mark, changed: plan.length > 0 && (!p || !same(p, s)), kind: "work" };
   });
 }
 
@@ -44,8 +44,10 @@ export function planFacts(e: WorkoutExercise): string[] {
   const plan = (e.plan ?? []).filter(working);
   if (plan.length === 0) return [];
   const fx = { kind: e.kind, unit: e.unit, timeUnit: e.timeUnit, sided: e.sided };
-  const words = plan.map((s) => lineCase(formatSet(fx, s)));
+  const words = plan.map((s) => shortSet(fx, s));
   if (words.every((w) => w === words[0])) return [plan.length === 1 ? "1 Set" : `${plan.length} Sets`, words[0]!];
+  // Only the reps change: the weight is said once ("275 × 5, 5, 3").
+  if (e.kind === "weight_reps" && plan.every((s) => s.w && s.r && s.w === plan[0]!.w)) return [`${plan[0]!.w} \u00d7 ${plan.map((s) => s.r).join(", ")}`];
   return words;
 }
 
@@ -82,7 +84,7 @@ export default function SetBySet({ exercises, inset = true }: { exercises: Worko
               {cells.map((c) => (
                 <li key={c.key} className={"sbs-cell" + (c.changed ? " is-changed" : "") + (c.kind !== "work" ? " is-" + c.kind : "")}
                   aria-label={c.text + (c.changed ? ", Changed" : "") + (c.kind === "warm" ? ", Warm-Up" : c.kind === "drop" ? ", Drop" : "")}>
-                  {c.text}
+                  {c.mark}
                 </li>
               ))}
             </ol>

@@ -1,5 +1,5 @@
 import type { Workout, SetLog, MeasureKind } from "./types";
-import { beats, formatSet, scoreOf, inUnit } from "./measures";
+import { shortSet, beats, formatSet, scoreOf, inUnit } from "./measures";
 import { sameLift, sameLiftAnyKind, type LiftLike } from "./identity";
 import { daysBetween } from "../upnext/upnext";
 import { lineCase } from "../shared/casing";
@@ -104,6 +104,20 @@ export function trendLine(row: HistoryRow): string {
   const arrow = `${formatSet(ex, shown(row.first))} → ${formatSet(ex, shown(row.last))}`;
   return lineCase(weeks >= 2 ? `${arrow} over ${weeks} weeks` : arrow);
 }
+
+/** The same trend for a line whose right-hand edge already says the latest set (24 December 2026): where it started, or that it holds.
+ *  "From 160 × 8 Over 8 Weeks", "Same for 4 Weeks". Whichever way the number moved it only says where it came from. */
+export function trendFrom(row: HistoryRow): string | null {
+  if (row.sessions === 1) return null;
+  const ex = { kind: row.kind, unit: row.unit, timeUnit: row.timeUnit };
+  const at = (e: { set: SetLog; unit?: string }) => shortSet(ex, inUnit(row.kind, e.set, e.unit, row.unit));
+  const weeks = Math.round(daysBetween(row.first.date, row.last.date) / 7);
+  if (at(row.first) === at(row.last)) return weeks >= 2 ? `Same for ${weeks} Weeks` : null;
+  return `From ${at(row.first)}${weeks >= 2 ? ` Over ${weeks} Weeks` : ""}`;
+}
+
+/** The latest set, in the lift's own unit. */
+export const lastShort = (row: HistoryRow): string => shortSet({ kind: row.kind, unit: row.unit, timeUnit: row.timeUnit }, inUnit(row.kind, row.last.set, row.last.unit, row.unit));
 
 /**
  * THE `done` BLIND SPOT FIX (catalog §4.8): "you've done this 14 times" for

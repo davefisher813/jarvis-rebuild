@@ -21,7 +21,7 @@ import { liftTitle, lineCase, workoutTitle } from "../shared/casing";
 import { spanLabel } from "../shared/duration";
 import { REST_FLOOR_SEC } from "./pacing";
 import GymSwipeRow from "./GymSwipeRow";
-import { logButtonLabel, entryNoun, formatSet, fieldsFor, inUnit, isLoggable, notLoggableWhy } from "./measures";
+import { shortSet, logButtonLabel, entryNoun, formatSet, fieldsFor, inUnit, isLoggable, notLoggableWhy } from "./measures";
 import { fieldsOf, withDraft, type SetDraft } from "./nextSet";
 import { newSetId, blankEntry, duplicateEntry, entryFrom, uniformStrip } from "./strip";
 import { bestBefore, isSessionPR, lastHeader, lastWarmupsFor } from "./prs";
@@ -1202,7 +1202,6 @@ export default function SessionScreen({
     if (fx.kind === "weight_reps" && sets.every((x) => x.w && x.r)) return sets.map((x) => `${x.w} × ${x.r}`).join(", ");
     return sets.map((x) => lineCase(formatSet(fx, x))).join(", ");
   };
-  const short = (ex: Pick<Exercise, "kind" | "unit" | "timeUnit">, x: SetLog) => (ex.kind === "weight_reps" && x.w && x.r ? `${x.w} × ${x.r}` : lineCase(formatSet(ex, x)));
   const nums = workNumbers(logged);
   const setName = warm ? "Warm-Up" : `Set ${count.nowNo}`;
   const partWord = (label: string) => label;
@@ -1246,7 +1245,7 @@ export default function SessionScreen({
     ? restAfter(said.reduce<Record<string, number>>((m, x) => { const id = live.exercises[x.idx]!.exerciseId; return { ...m, [id]: (m[id] ?? 0) + 1 }; }, { ...loggedByExerciseId }), dayEx.find((e) => e.id === live.exercises[said[said.length - 1]!.idx]!.exerciseId) ?? me) : 0;
   const bestWord = (() => { const b = said ? bestHere(said[0]!.idx) : bestHere(idx); return b ? `Your Best Here Is ${Math.round(b * 10) / 10}` : ""; })();
   const nextEx = nextIdx >= 0 ? live.exercises[nextIdx]! : null;
-  const nextNumbers = nextEx ? (() => { const { o } = liftAt(nextIdx); return o.workSeed && !liftAt(nextIdx).ex.cond ? short(nextEx, o.workSeed) : ""; })() : "";
+  const nextNumbers = nextEx ? (() => { const { o } = liftAt(nextIdx); return o.workSeed && !liftAt(nextIdx).ex.cond ? shortSet(nextEx, o.workSeed) : ""; })() : "";
   /** After a superset: the next lift that is not in it and has work left. */
   const afterIdx = members.length > 1 ? live.exercises.findIndex((e, i) => i > idx && !e.skipped && !members.some((m) => m.id === e.exerciseId) && !setCount(e.sets, plannedFor(e)).complete) : -1;
   const planNext = planGhosts[warm ? 0 : 1];
@@ -1263,7 +1262,7 @@ export default function SessionScreen({
     const plain = lineCase(formatSet({ ...ex, sided: loadStyleOf(ex).sided }, e, { bodyweight: true }));
     return (
       <SetLine key={e.id} name={name} lit={!!changing} best={best && !e.skipped} openLabel={`${name}, ${plain}, Tap to Edit`}
-        value={e.skipped ? "Skipped" : e.done && !e.w && !e.r && !e.v ? "Done" : short(ex, e)} onOpen={() => { if (i !== idx) onMove(i); setOpenSetId(e.id); }}
+        value={e.skipped ? "Skipped" : e.done && !e.w && !e.r && !e.v ? "Done" : shortSet(ex, e)} onOpen={() => { if (i !== idx) onMove(i); setOpenSetId(e.id); }}
         note={mine ? receipt.note : e.moved === "grind" ? "Grind" : e.moved === "missed" ? "Missed" : undefined} onUndo={mine && !wait ? receipt.undo : undefined} />
     );
   };
@@ -1298,11 +1297,11 @@ export default function SessionScreen({
           : wait.kind === "reps" ? <span><b>{`I Got ${wait.sets[0]!.set.w}, How Many Reps?`}</b></span>
           : wait.kind === "unit" ? <span><b>{`This Lift Is in ${unit === "kg" ? "Kilos" : "Pounds"}, Which Did You Mean?`}</b></span>
           : wait.kind === "which" ? <span><b>{`Is ${wait.n} the Reps or the Weight?`}</b></span>
-          : wait.kind === "fix" ? <span><b>{`Change It to ${short(liftAt(wait.idx).ex, { ...live.exercises[wait.idx]!.sets.find((x) => x.id === wait.id), ...wait.to })}?`}</b></span>
+          : wait.kind === "fix" ? <span><b>{`Change It to ${shortSet(liftAt(wait.idx).ex, { ...live.exercises[wait.idx]!.sets.find((x) => x.id === wait.id), ...wait.to })}?`}</b></span>
           : wait.kind === "off" ? <span><b>Take This Set Off?</b></span>
           : why === "never" ? <span><b>That Can’t Be Right</b>{bestWord && <span className="wl-br">{bestWord}</span>}</span>
           : why === "best" ? <span><b>That’s Over Twice Your Best</b>{bestWord && <span className="wl-br">{bestWord}</span>}</span>
-          : why === "far" ? <span><b>{pending && saidLift === "" ? `That’s Far From ${short(exercise, pending)}` : "That’s Far From the Plan"}</b><span className="wl-br">{`I Heard “${wait.heard}”`}</span></span>
+          : why === "far" ? <span><b>{pending && saidLift === "" ? `That’s Far From ${shortSet(exercise, pending)}` : "That’s Far From the Plan"}</b><span className="wl-br">{`I Heard “${wait.heard}”`}</span></span>
           : wait.heard ? <span>I Heard <b>{`“${wait.heard}”`}</b></span> : null}
       </div>
       <Pair>
@@ -1342,7 +1341,7 @@ export default function SessionScreen({
     <NumberPad onKey={typeKey}>
       {!loggable && <div className="wl-hint" role="status">{notLoggableWhy(exercise.kind, pending)}</div>}
       <div className="wl-row">
-        <button type="button" className="wl-btn go" aria-label={"Save, " + logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)} onClick={() => log()} disabled={!loggable}>{pending && loggable ? `Save ${short(exercise, pending)}` : "Save"}</button>
+        <button type="button" className="wl-btn go" aria-label={"Save, " + logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)} onClick={() => log()} disabled={!loggable}>{pending && loggable ? `Save ${shortSet(exercise, pending)}` : "Save"}</button>
         <button type="button" className="wl-btn" onClick={closePad}>Not Yet</button>
       </div>
     </NumberPad>
@@ -1360,8 +1359,8 @@ export default function SessionScreen({
           : exercise.kind === "done" ? <button type="button" className="wl-btn go" onClick={() => log()}>{logButtonLabel(exercise, pending, warm)}</button>
           : online ? <>{talkButton(both ? "Say Your Sets" : warm ? "Say Your Warm-Up" : "Say Your Set")}{busyTalk && talk.state !== "writing" ? <StopTalk onClick={talk.hush} />
               : both ? <DidIt words="Did It" small={turnIdxs.length === 2 ? "Both" : `All ${turnIdxs.length}`} label="Did It, All of This Round" onClick={didBoth} disabled={!bothReady} />
-              : <DidIt words="Did It" {...(loggable && pending ? { small: short(exercise, pending) } : {})} label={`Did It, ${logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)}`} onClick={() => log()} disabled={!loggable} />}</>
-          : <><button type="button" className="wl-did wide" aria-label={`Did It, ${logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)}`} disabled={!loggable} onClick={() => log()}><span>{pending && loggable ? `Did ${short(exercise, pending)}` : "Did It"}</span></button>
+              : <DidIt words="Did It" {...(loggable && pending ? { small: shortSet(exercise, pending) } : {})} label={`Did It, ${logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)}`} onClick={() => log()} disabled={!loggable} />}</>
+          : <><button type="button" className="wl-did wide" aria-label={`Did It, ${logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)}`} disabled={!loggable} onClick={() => log()}><span>{pending && loggable ? `Did ${shortSet(exercise, pending)}` : "Did It"}</span></button>
               <button type="button" className="wl-did" onClick={fixNumbers}>Type</button></>}
       </div>
     </>
@@ -1426,7 +1425,7 @@ export default function SessionScreen({
         return {
           key: e.exerciseId + i, name: liftTitle(e.name), on: i === idx, ...(labels.get(e.exerciseId) ? { pair: labels.get(e.exerciseId)! } : {}),
           facts: work.length ? setsLine(e, work) : planned ? lineCase(`${planned} ${entryNoun(e.kind, planned !== 1)}`) : "", ...(m ? { muscle: MUSCLE_LABEL[m] } : {}),
-          state: e.skipped ? "Skipped" : c.complete ? "Done" : work.length ? lineCase(`${c.done} of ${c.target} sets`) : o ? short(e, o) : "", complete: c.complete && !e.skipped,
+          state: e.skipped ? "Skipped" : c.complete ? "Done" : work.length ? lineCase(`${c.done} of ${c.target} sets`) : o ? shortSet(e, o) : "", complete: c.complete && !e.skipped,
           open: () => { onMove(i); setWhole(false); },
           ...(onSetLoad && e.kind === "weight_reps" ? { equipment: { word: st.equipment ? EQUIPMENT_LABEL[st.equipment] : "Not Set", open: () => setLoadAt(i) } } : {}),
           ...(onRemoveExercise && live.exercises.length > 1 ? { remove: () => onRemoveExercise(i) } : {}),
@@ -1495,7 +1494,7 @@ export default function SessionScreen({
               {warmDone.length > 0 && (
                 <div className="wl-set">
                   <span className="wl-ok wl-blank" aria-hidden="true" /><span className="wl-n">Warm-Up</span>
-                  <span className="wl-warm">{warmDone.map((e) => <button type="button" className="wl-v" key={e.id} aria-label={`Warm-Up, ${lineCase(formatSet(exercise, e, { bodyweight: true }))}, Tap to Edit`} onClick={() => setOpenSetId(e.id)}>{short(exercise, e)}</button>)}</span>
+                  <span className="wl-warm">{warmDone.map((e) => <button type="button" className="wl-v" key={e.id} aria-label={`Warm-Up, ${lineCase(formatSet(exercise, e, { bodyweight: true }))}, Tap to Edit`} onClick={() => setOpenSetId(e.id)}>{shortSet(exercise, e)}</button>)}</span>
                   {receipt && warmDone[warmDone.length - 1]!.id === receipt.ids[receipt.ids.length - 1] && !wait && <button type="button" className="wl-link" onClick={receipt.undo}>Undo</button>}
                 </div>
               )}
@@ -1525,7 +1524,7 @@ export default function SessionScreen({
               <Field title={field.kind === "rows" ? "What I Heard" : outOf} state="Not Saved Yet">
                 <div className="wl-two">
                   {field.kind === "rows" ? field.rows.map((r, i) => <div key={i}>{`${r.load} × ${r.reps}`}<small>{liftTitle(r.name)}{r.sets > 1 ? `, ${r.sets} Sets` : ""}</small></div>)
-                    : said!.map((s) => <div key={s.idx}>{short(liftAt(s.idx).ex, s.set)}<small>{liftTitle(liftAt(s.idx).ex.name)}</small></div>)}
+                    : said!.map((s) => <div key={s.idx}>{shortSet(liftAt(s.idx).ex, s.set)}<small>{liftTitle(liftAt(s.idx).ex.name)}</small></div>)}
                 </div>
                 {question}
               </Field>
@@ -1543,7 +1542,7 @@ export default function SessionScreen({
                 {both && !field && !typed && (
                   <div className="wl-two">
                     <div><small>{liftTitle(exercise.name)}</small><button type="button" className="wl-link" aria-label={"Just This One, " + logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)} disabled={!loggable} onClick={() => log()}>Just This One</button></div>
-                    {mates.map((m) => <div key={m.i}><button type="button" className="wl-v" onClick={() => onMove(m.i)} aria-label={`Change ${liftTitle(m.ex.name)}`}>{m.o.workSeed ? short(m.ex, m.o.workSeed) : "–"}</button><small>{liftTitle(m.ex.name)}</small></div>)}
+                    {mates.map((m) => <div key={m.i}><button type="button" className="wl-v" onClick={() => onMove(m.i)} aria-label={`Change ${liftTitle(m.ex.name)}`}>{m.o.workSeed ? shortSet(m.ex, m.o.workSeed) : "–"}</button><small>{liftTitle(m.ex.name)}</small></div>)}
                   </div>
                 )}
                 {field ? question : !typed && (
@@ -1551,7 +1550,7 @@ export default function SessionScreen({
                     {counted.map((c) => <span className="fact" key={c}>{c}</span>)}
                     {nowExtra}
                     {nowLast && !nowMatchesLast && (
-                      <button type="button" className="set-last-act" aria-label={`Use ${lineCase(formatSet(lastHit!.fx, nowLast))}, Same as Last Time`} onClick={() => putDraft({ ...fieldsOf(entryFrom(nowLast)), warm: false })}><span className="act">{`Use Last, ${short(lastHit!.fx, nowLast)}`}</span></button>
+                      <button type="button" className="set-last-act" aria-label={`Use ${lineCase(formatSet(lastHit!.fx, nowLast))}, Same as Last Time`} onClick={() => putDraft({ ...fieldsOf(entryFrom(nowLast)), warm: false })}><span className="act">{`Use Last, ${shortSet(lastHit!.fx, nowLast)}`}</span></button>
                     )}
                     {exercise.kind === "weight_reps" && !parts.some((p) => p.key === "w") && <button type="button" className="set-last-act" onClick={() => { setWeightOpen(true); requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".wl-in")?.focus()); }}><span className="act">Add Weight</span></button>}
                   </div>
@@ -1574,7 +1573,7 @@ export default function SessionScreen({
             {members.length > 1
               ? (afterIdx >= 0 || !both) && <button type="button" onClick={() => (afterIdx >= 0 ? onMove(afterIdx) : onFinish())}>Then <b>{afterIdx >= 0 ? liftTitle(live.exercises[afterIdx]!.name) : "Finish"}</b></button>
               : planNext && planNextSet && exercise.kind !== "done"
-              ? <button type="button" aria-label={`Set ${planNextNo}, ${lineCase(formatSet(exercise, planNextSet))}, Tap to Edit`} onClick={() => setOpenPlanId(planNext.id)}>Then <b>{`Set ${planNextNo}`}</b> {short(exercise, planNextSet)}</button>
+              ? <button type="button" aria-label={`Set ${planNextNo}, ${lineCase(formatSet(exercise, planNextSet))}, Tap to Edit`} onClick={() => setOpenPlanId(planNext.id)}>Then <b>{`Set ${planNextNo}`}</b> {shortSet(exercise, planNextSet)}</button>
               : <button type="button" onClick={goNext}>Then <b>{nextEx ? liftTitle(nextEx.name) : "Finish"}</b> {nextNumbers}</button>}
             {members.length <= 1 && logged.length > 0 && planNext && <button type="button" className="wl-link" onClick={goNext}>{nextLabel}</button>}
           </div>

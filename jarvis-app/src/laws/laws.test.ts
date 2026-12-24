@@ -2960,9 +2960,12 @@ describe("LAW: a back-off week is never called deload and never rendered red", (
     expect(bad, "a back-off week is a lighter plan, never a status painted red").toEqual([]);
   });
 
-  it("the back-off tag uses the app's existing neutral pill, not a new red one", () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): it is a word among the week's facts, and part of the week's own sentence.
+  it("the back-off tag is a plain word on the week's line, not a coloured pill", () => {
     const src = read(join(SRC, "gym/GymFlow.tsx"));
-    expect(src, "back-off reads through .pill-subdued (the app's neutral pill)").toMatch(/backOff[\s\S]{0,80}pill-subdued|pill-subdued[\s\S]{0,80}week-back-off/);
+    expect(src).toMatch(/w\.backOff && "Back-Off"/);
+    expect(src).toMatch(/activeWeek\.backOff \? ", a lighter week"/);
+    expect(src).not.toMatch(/pill-subdued|week-back-off/);
   });
 });
 
@@ -4419,14 +4422,13 @@ describe("LAW 15: the gym speaks one grammar", () => {
   // head, never inside a card"). SUPERSEDED the .row-create affordance for these three: the one affordance they wear
   // is the section head's `see-all pill-action` capsule now, on the head of the list they add to. The law keeps its
   // job (every create wears the SAME affordance) and gains the ruling's half: none of them is a row in a list.
-  it("every create on the program page is the one head capsule", () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): a create is a line of the same list as everything else that changes the page,
+  // under the days or the exercises it adds to ("Change It"), and still never a dressed row inside them.
+  it("every create on the program page is one plain line", () => {
     const src = read(join(SRC, "gym", "GymFlow.tsx"));
-    for (const label of ["Add Day", "Add Week", "Add Exercise"]) {
-      // Same line: the arrow handler's => sits between the class and the
-      // label, so the gap crosses anything but a newline.
-      expect(src).toMatch(new RegExp('className="see-all pill-action"[^\\n]*>' + label.replace(/ /g, "\\s+"))); // eslint-disable-line
-      expect(src, label + " is a row in a list again").not.toMatch(new RegExp('className="row-create"[^\\n]*>' + label.replace(/ /g, "\\s+"))); // eslint-disable-line
-    }
+    for (const label of ["Add a Day", "Add a Week", "Bring One In"]) expect(src).toMatch(new RegExp('icon: "[a-z]+"[^\\n]*title: "' + label + '"'));
+    expect(src).toContain('<GymLine icon="add" title="Add Exercise"');
+    expect(src).not.toMatch(/className="row-create"[^\n]*>Add/);
     // The retired dresses stay retired.
     expect(src).not.toMatch(/onClick=\{\(\) => setUploadOpen\(true\)\}>\s*<div className="row-grow"/);
     for (const f of ["GymFlow.tsx", "SessionScreen.tsx", "SetStrip.tsx", "RestTimer.tsx", "ExerciseSheet.tsx"]) {
@@ -4434,30 +4436,20 @@ describe("LAW 15: the gym speaks one grammar", () => {
     }
   });
 
-  // THE OTHER HALF OF THE SAME RULING. Three red verbs down one card and the
-  // one the athlete came for was first only by luck (Dave's Program
-  // screenshot, 2026-09-16). What creates something OTHER than the thing the
-  // list is made of belongs behind one head action.
-  it("and what creates something other than a day is behind Manage, not in the list", () => {
+  // THE OTHER HALF OF THE SAME RULING (2026-09-16): what creates something other than the thing the list is made of never stands in the list.
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): Manage, a menu of two, is gone; both stand under the days, in ink.
+  it("and what creates something other than a day is under the days, not among them", () => {
     const src = read(join(SRC, "gym", "GymFlow.tsx"));
-    for (const label of ["Upload a Program", "Add a Week"]) {
-      expect(src, `${label} is back in a list`).not.toMatch(new RegExp('className="row-create"[^\\n]*>' + label.replace(/ /g, "\\s+"))); // eslint-disable-line
-    }
-    // AMENDED 2026-09-26 (pass-off): Manage is the head CAPSULE now
-    // (className="see-all pill-action"), the same 34px form Reorder wears
-    // beside it, because two head actions on one head wear one form (the
-    // lead's settlement: "Reorder and Manage are both 34px head capsules on
-    // one line"). The law still requires Manage on BOTH layouts' heads; it
-    // no longer pins the bare-text class, which was the defect.
-    const manage = '<button className="see-all pill-action" onClick=\\{\\(\\) => setManageOpen\\(true\\)\\}>Manage<\\/button>';
-    expect(src, "both layouts' heads offer it").toMatch(new RegExp(manage + "[\\s\\S]*" + manage));
-    expect(src, "Manage is never the bare-text head link beside a capsule").not.toMatch(/<button className="see-all" onClick=\{\(\) => setManageOpen\(true\)\}>Manage<\/button>/);
-    expect(src, "and the sheet carries both actions").toMatch(/title="Manage Program"/);
+    expect(src).not.toMatch(/Manage Program|setManageOpen/);
+    const change = src.slice(src.indexOf('<Doors title="Change It"'));
+    expect(change).toContain('title: "Add a Week"');
+    expect(src.lastIndexOf('title: "Bring One In"')).toBeGreaterThan(src.lastIndexOf('<Doors title="Change It"'));
   });
 
-  it("the gym's long-press rows lay out as rows (the chevron never wraps under the text)", () => {
+  it("the gym's long-press rows lay out as rows (the menu never wraps under the text)", () => {
     const src = read(join(SRC, "gym", "GymFlow.tsx"));
-    const wrappers = src.match(/className="row-grow row-press"/g) ?? [];
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): a day and an exercise are the page's own line; a program in the switcher keeps the row.
+    const wrappers = src.match(/className=(?:"row-grow row-press"|"core-line wl-lift row-press"|\{"core-line wl-lift row-press")/g) ?? [];
     expect(wrappers.length).toBeGreaterThanOrEqual(3);
     const css = read(join(SRC, "styles", "components.css"));
     expect(css).toMatch(/\.row-press \{[^}]*display: flex/);

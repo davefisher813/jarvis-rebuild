@@ -31,18 +31,19 @@ describe("ReceiptSheet: How It Went", () => {
         onDone={onDone} onRateSession={onRateSession} onLogSoreSpot={onLogSoreSpot} />,
     );
     expect(screen.getByText("How It Went")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Rate It, 1 to 10"));
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): each says that it saves on the way.
+    fireEvent.click(screen.getByText("Save and Rate It"));
     // Each opens a full screen, so the sheet has to be out of the way first.
     expect(onDone).toHaveBeenCalled();
     expect(onRateSession).toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Something Hurts"));
+    fireEvent.click(screen.getByText("Save and Say What Hurts"));
     expect(onLogSoreSpot).toHaveBeenCalled();
   });
 
   it("says nothing about either when the caller has no health module to open", () => {
     render(<ReceiptSheet dayName="Pull Day 1" receipt={receipt} workouts={[]} onDone={() => {}} />);
     expect(screen.queryByText("How It Went")).not.toBeInTheDocument();
-    expect(screen.queryByText("Rate It, 1 to 10")).not.toBeInTheDocument();
+    expect(screen.queryByText("Save and Rate It")).not.toBeInTheDocument();
   });
 
   // CLEAN ROWS (Dave 2026-10-05, locked: no pill in a row). Rate It and Something Hurts were capsule rows, and the goal's
@@ -55,8 +56,7 @@ describe("ReceiptSheet: How It Went", () => {
         onRateSession={() => {}} onLogSoreSpot={() => {}} />,
     );
     expect(capsulesInCards(document.body)).toEqual([]);
-    const rate = screen.getByText("Rate It, 1 to 10").closest(".row")!;
-    expect(rate.querySelector(".chev")).not.toBeNull();
+    expect(screen.getByRole("button", { name: /^Save and Rate It/ })).toHaveClass("core-line");
     const goal = screen.getByRole("button", { name: "Mark Done: Bench 225" });
     expect(goal.querySelector(".pill-act")).toBeNull();
     fireEvent.click(goal);

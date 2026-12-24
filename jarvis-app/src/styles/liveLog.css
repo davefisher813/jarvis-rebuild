@@ -162,3 +162,44 @@ html .wl-lift.done .core-line-glyph.core-line-glyph.core-line-glyph.core-line-gl
   .wl-pair { gap: var(--s-2); }
   .wl-btn { font-size: calc(15px * var(--type-scale)); padding: var(--s-2); }
 }
+
+/* THE PAGES AROUND THE WORKOUT (gym/TrainingHome.tsx, the program and the day in gym/GymFlow.tsx, 24 December 2026). The same lines on
+   the page's own margin, and one filled button. */
+.gym-page { font-variant-numeric: tabular-nums; }
+.gym-lines { padding: 0 var(--screen-x); display: flex; flex-direction: column; }
+.gym-lines .core-line.wl-lift { border-bottom: 1px solid var(--hg-border); }
+.gym-start { padding: var(--s-5) var(--screen-x) 0; }
+.gym-start .wl-btn { width: 100%; min-height: 60px; font-size: calc(18px * var(--type-scale)); }
+.gym-start + .gym-start { padding-top: var(--s-3); }
+.wl-lift .wl-r.best { color: var(--hl-best-ink); font-weight: var(--w-bold); }
+.wl-lift .fact { color: inherit; display: inline-block; }
+html .wl-lift .fact.cyan { display: block; color: var(--hl-cyan-ink); }
+/* The dot closes a fact instead of opening the next, so a line that wraps never starts with one. */
+html .wl-lift .fact.fact::before { content: none; }
+.wl-lift .fact:not(:last-child)::after { content: "\00B7"; padding: 0 var(--s-1h); }
+.wl-lift .fact:has(+ .cyan)::after { content: none; }
+.wl-lift .wl-r > span { white-space: nowrap; }
+/* A list that can be put in order draws the same lines: its own card and row padding stand down. */
+html[data-theme][data-palette] .gym-lines .reorder-list { background: none; box-shadow: none; border: 0; border-radius: 0; padding: 0; overflow: visible; }
+html[data-theme][data-palette] .gym-page .gym-lines .reorder-list .row.reorder-row { padding: 0; min-height: 0; border: 0; }
+.gym-lines .reorder-list .row.reorder-row::before, .gym-lines .reorder-list .row.reorder-row::after { content: none; }
+.gym-lines .wl-lift .facts { flex-wrap: wrap; overflow: visible; }
+.gym-lines .reorder-row > .wl-lift { flex: 1 1 auto; min-width: 0; }
+html[data-theme][data-palette] .gym-lines .core-line.wl-lift.row-press { padding: var(--s-2) 0; background: var(--hg-canvas); }
+.gym-lines .row-menu { flex: none; }
+/* The finish: the plan on the left, what he did beside it (gym/ReceiptSheet.tsx over gym/SetBySet.tsx). */
+.gym-finish > .wl-body { padding-top: 0; }
+.gym-foot { height: 120px; flex: none; }
+.gym-beside { margin-top: var(--s-4); }
+.gym-beside-h { display: grid; grid-template-columns: 116px 1fr; gap: var(--s-3); padding-bottom: var(--s-2); border-bottom: 1px solid var(--hg-border); font-size: calc(14px * var(--type-scale)); font-weight: var(--w-semi); color: var(--hg-secondary); }
+html[data-theme] .gym-beside .card.sbs { margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+html[data-theme] .gym-beside .sbs-ex { display: grid; grid-template-columns: 116px 1fr; gap: var(--s-1) var(--s-3); padding: var(--s-2h) 0; border: 0; border-bottom: 1px solid var(--hg-border); }
+.gym-beside .sbs-name { grid-column: 1 / -1; font-size: calc(17px * var(--type-scale)); font-weight: var(--w-regular); }
+.gym-beside .sbs-skipped .sbs-name { grid-column: 1; }
+.gym-beside .sbs-plan { display: block; margin: 0; padding-top: var(--s-1h); color: var(--hg-secondary); font-size: calc(14px * var(--type-scale)); }
+.gym-beside .sbs-plan-k { display: none; }
+.gym-beside .sbs-cells { grid-column: 2; margin: 0; align-items: flex-start; align-content: flex-start; }
+/* One exercise (gym/LiftDetailScreen.tsx): its numbers and bars start on the page's own margin, like every line above and below them. */
+html[data-theme][data-palette] .lift-page.gym-page .pad-x > .card.pad { padding-inline: 0; }
+.gym-page .core-lines .task-swipe, .gym-page .core-lines .task-swipe .swipe-row { border: 0; box-shadow: none; }
+.gym-page .core-lines .task-swipe::before, .gym-page .core-lines .task-swipe::after { content: none; }

@@ -48,8 +48,8 @@ async function mount(user: string, program: typeof PROGRAM = PROGRAM) {
 describe("GymFlow: the week sheet names the back-off chips for what they are", () => {
   it("New Week offers Normal Week and Back-Off Week under Week Type, never Load", async () => {
     await mount("gym-week-type-new");
-    fireEvent.click(await screen.findByText("Manage", undefined, { timeout: 4000 }));
-    fireEvent.click(await screen.findByText("Add a Week"));
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): Manage was a menu of two; both are lines now.
+    fireEvent.click(await screen.findByText("Add a Week", undefined, { timeout: 4000 }));
     await waitFor(() => expect(screen.getByText("New Week")).toBeInTheDocument());
     expect(screen.getByText("Week Type")).toBeInTheDocument();
     expect(screen.getByText("Back-Off Week")).toBeInTheDocument();
@@ -59,7 +59,7 @@ describe("GymFlow: the week sheet names the back-off chips for what they are", (
   it("Duplicate and Bump asks for the same Week Type, since only the steppers change a weight", async () => {
     await mount("gym-week-type-bump", TWO_WEEKS as unknown as typeof PROGRAM);
     // The stored flag is shown back as an amber fact on the week's line (no pill in a row, Dave 2026-10-05).
-    expect(await screen.findByText(/, Back-Off$/, { selector: ".fact" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText("Back-Off", { selector: ".fact" }, { timeout: 4000 })).toBeInTheDocument();
     fireEvent.click(await screen.findByText("Week 1"));
     fireEvent.click(await screen.findByText(/Duplicate Week 1/));
     await waitFor(() => expect(screen.getByText("Add to Every Weight")).toBeInTheDocument());

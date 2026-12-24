@@ -33,13 +33,9 @@ describe("HistoryScreen: Lifts / Sessions", () => {
     expect(screen.getByText("This Week")).toBeInTheDocument();
     expect(screen.getByText("Last Week")).toBeInTheDocument();
     expect(screen.getByText("August")).toBeInTheDocument();
-    // AMENDED 2026-09-26 (pass-off item 11): the length is the row's
-    // right-hand column, a white <b> in a .row-value (a measured number
-    // with no state), and the sets read "12 Sets" by the whole casing rule.
-    const len = screen.getByText("47 Min");
-    expect(len.tagName).toBe("B");
-    expect(len.closest(".row-value")).not.toBeNull();
-    expect(len.closest(".fact")).not.toHaveClass("amber");
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the date, the sets and the length are one line of facts; the right-hand edge is
+    // kept for a new best.
+    expect([...screen.getByRole("button", { name: /^Open Push Day/ }).querySelectorAll(".fact")].map((f) => f.textContent)).toEqual(["Sep 12", "12 Sets", "47 Min"]);
     // AMENDED 2026-10-16 (the board, screen 4): set counts stay neutral grey; nothing lime.
     expect(screen.getByText("12 Sets")).toHaveClass("fact");
     expect(screen.getByText("12 Sets")).not.toHaveClass("lime");
@@ -60,6 +56,23 @@ describe("HistoryScreen: Lifts / Sessions", () => {
     render(<HistoryScreen workouts={[]} onBack={() => {}} onOpenLift={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Workouts" }));
     expect(screen.getByText("No Workouts Yet")).toBeInTheDocument();
+  });
+
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): with nothing logged, the page offers the ways to put something here.
+  it("with nothing logged it offers the next workout and one he already did", () => {
+    const onStart = vi.fn(), onLogPast = vi.fn();
+    render(<HistoryScreen workouts={[]} onBack={() => {}} onOpenLift={() => {}} onLogPast={onLogPast} start={{ label: "Start Push Day", onStart }} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Start Push Day/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Log a Past Workout/ }));
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onLogPast).toHaveBeenCalledTimes(1);
+  });
+
+  it("a workout logged by mistake can go from its line", () => {
+    const onDelete = vi.fn();
+    render(<HistoryScreen workouts={workouts} mode="sessions" onBack={() => {}} onOpenLift={() => {}} onOpenWorkout={() => {}} onDelete={onDelete} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Push Day" }));
+    expect(onDelete).toHaveBeenCalledWith(workouts[0]);
   });
 });
 
@@ -90,7 +103,8 @@ describe("History before the workouts have loaded", () => {
 
   it("once loaded, an empty history is the honest empty state", () => {
     render(<HistoryScreen workouts={[]} status="ready" onBack={() => {}} onOpenLift={() => {}} />);
-    expect(screen.getByText("No Numbers Yet")).toBeInTheDocument();
+    expect(screen.getByText("No Workouts Yet")).toBeInTheDocument();
+    expect(screen.getByText(/^Each workout you log will show/)).toBeInTheDocument();
   });
 });
 
@@ -113,19 +127,19 @@ describe("History's Log action", () => {
     render(<HistoryScreen workouts={ws} onBack={() => {}} onOpenLift={() => {}} />);
     expect(screen.queryByRole("button", { name: "Log" })).toBeNull();
   });
-  it("the session count is the key's white, never the done green (the colour code)", () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the latest set stands at the right, the count is a fact.
+  it("an exercise's line says how often and its latest set, with nothing in the done green (the colour code)", () => {
     render(<HistoryScreen workouts={ws} onBack={() => {}} onOpenLift={() => {}} />);
-    expect(document.querySelector(".pill-good")).toBeNull();
-    const count = screen.getByText("1", { selector: ".row-value .fact b" });
-    expect(count).toBeInTheDocument();
+    expect(document.querySelector(".pill-good, .lime")).toBeNull();
+    const line = screen.getByText("Bench").closest(".wl-lift")!;
+    expect(line.querySelector(".fact")).toHaveTextContent("1 Workout");
+    expect(line.querySelector(".wl-r")).toHaveTextContent("135 × 5");
   });
 });
 
-// THE BOARD, SCREEN 4 (Dave's approved mockup board, 2026-10-16): grey eyebrows
-// for This Week and Last Week, the older month folded to a summary row, and one
-// row shape: a green check, the name, a gold PR mark where a record fell, the
-// date and sets in grey, the length white on the right, a chevron.
-describe("History: the board's order and colours", () => {
+// AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): large plain section names, the older month folded to one line, and one line
+// shape: the name, then the date, the sets and the length in the one grey, and a new best in gold at the right.
+describe("History: its order and colours", () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(T0); });
   afterEach(() => { vi.useRealTimers(); });
   const ws = [
@@ -134,24 +148,20 @@ describe("History: the board's order and colours", () => {
     workout("w3", "2026-08-20", "Legs", 52, 1),
     workout("w4", "2026-08-12", "Legs", 40, 9),
   ];
-  it("groups under eyebrows, folds the month, and each row reads the same way", () => {
+  it("groups under heads, folds the month, and each row reads the same way", () => {
     const { container } = render(<HistoryScreen workouts={ws} onBack={() => {}} onOpenLift={() => {}} onOpenWorkout={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Workouts" }));
-    expect([...container.querySelectorAll(".sh2 .t")].map((e) => e.textContent)).toEqual(["This Week", "Last Week", "August"]);
+    expect([...container.querySelectorAll(".core-h2 span")].map((e) => e.textContent)).toEqual(["This Week", "Last Week", "August"]);
     // The month is one summary row until tapped.
     expect(screen.queryByRole("button", { name: /^Open Legs/ })).toBeNull();
     fireEvent.click(screen.getByText("2 Workouts"));
     expect(screen.getAllByRole("button", { name: /^Open Legs/ })).toHaveLength(2);
-    // The row: green check, name, PR (the 200 lb bench beat the 135 before it), grey date and sets, white length, chevron.
+    // The 200 lb bench beat the 135 before it, so its line ends in a best.
     const pull = screen.getByRole("button", { name: /^Open Pull Day/ });
-    expect(pull.querySelector(".hist-done")).not.toBeNull();
-    expect(pull.querySelector(".se-pr")).toHaveTextContent("PR");
-    expect([...pull.querySelectorAll(".facts .fact")].map((f) => f.textContent)).toEqual(["Sep 12", "1 Set"]);
-    expect(pull.querySelector(".facts .fact.lime")).toBeNull();
-    expect(pull.querySelector(".row-value .fact b")).toHaveTextContent("1h 6m");
-    expect(pull.querySelector(".chev")).not.toBeNull();
+    expect([...pull.querySelectorAll(".fact")].map((f) => f.textContent)).toEqual(["Sep 12", "1 Set", "1h 6m"]);
+    expect(pull.querySelector(".wl-r.best")).toHaveTextContent("1 Best");
     // A workout with no record carries no mark, and nothing on the list is lime.
-    expect(screen.getByRole("button", { name: /^Open Push Day/ }).querySelector(".se-pr")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Open Push Day/ }).querySelector(".wl-r")).toBeNull();
     expect(container.querySelector(".fact.lime, .pill-good")).toBeNull();
   });
 });

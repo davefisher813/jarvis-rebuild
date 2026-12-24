@@ -64,7 +64,7 @@ export default function EmptyWorkoutScreen({ speech, library, classStore, histor
 
   return (
     <div className="screen ruled health-ruled screen-session">
-      {speech&&<WorkoutMic {...speech} index={-1} />}
+      {speech&&<WorkoutMic label="Say Your Set" {...speech} index={-1} />}
       <div className="nav-bar">
         <button type="button" className="nav-action-text nav-action-quiet" onClick={onCancel}>Cancel</button>
         <div className="nav-title truncate">New Workout</div>

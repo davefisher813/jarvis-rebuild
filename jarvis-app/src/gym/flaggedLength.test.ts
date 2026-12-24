@@ -45,16 +45,9 @@ describe("a length worth reviewing says so where it is read", () => {
     // the flag reaching the browsing rows, which is unchanged.
     expect(flow).toMatch(/function minutesFact\(w: WorkoutData\)/);
     expect(flow).toMatch(/d\.flagged[\s\S]{0,200}fact amber/);
-    // AMENDED 2026-09-26 (pass-off item 11): the Recent row states the
-    // length in its right-hand column (minutesValue, the same durationOf),
-    // and the workout head keeps the facts form. Both still read the flag.
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the browsing row is History's, and it says the word beside the length.
     expect(flow.match(/\{minutesFact\(w\.data\)\}/g)?.length, "the workout head").toBe(1);
-    expect(flow.match(/\{minutesValue\(w\.data\)\}/g)?.length, "the Recent row").toBe(1);
-    expect(flow).toMatch(/function minutesValue\(w: WorkoutData\)[\s\S]{0,400}d\.flagged[\s\S]{0,200}fact amber/);
-    // The word that explains the amber rides the Recent row's sub line.
-    expect(flow).toMatch(/durationOf\(w\.data\)\.flagged && <span className="fact">Worth Reviewing<\/span>/);
-    // And no row states the minutes without going through it.
-    expect(flow).not.toMatch(/se-chip-budget">\{mins\}/);
+    expect(src("HistoryScreen.tsx")).toMatch(/d\.flagged \? d\.activeMin : r\.minutes\), d\.flagged && "Worth Reviewing"/);
   });
 
   // The Health log's own row (health/log.ts) was asserted here until that file

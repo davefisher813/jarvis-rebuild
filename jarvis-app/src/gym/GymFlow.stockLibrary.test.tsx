@@ -101,8 +101,9 @@ describe("4: the create sheet's typeahead reaches the catalog", () => {
 
 describe("5: the day-fill picker takes picks and a typed name", () => {
   const openFill = async () => {
-    const rows = await screen.findAllByText("Push", { selector: ".row-grow .conn-name, .row-grow *" }, { timeout: 4000 });
-    fireEvent.click(rows[0]!);
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): Training opens on the next workout; any of its exercises opens the day.
+    await screen.findByRole("button", { name: "Start Push" }, { timeout: 4000 });
+    fireEvent.click(document.querySelector(".gym-lines .wl-lift")!);
     fireEvent.click(await screen.findByRole("button", { name: "Add Exercise" }));
     fireEvent.click(await screen.findByText("Add from Your Exercises"));
   };

@@ -34,7 +34,7 @@ export const PICKS: Pick[] = [
     ],
   },
   {
-    id: "d4", part: "sect", title: "The Section Head", ask: "How Should a Section Be Named?", usedOn: 86, ours: "A",
+    id: "d4", part: "sect", title: "The Section Head", ask: "How Should a Section Be Named?", usedOn: 96, ours: "A",
     why: "You Can Find a Section While Scrolling Fast",
     options: [
       { key: "A", name: "Large Words", rule: "A section is named in large plain words", tradeoff: "A Page With Many Sections Gets Longer" },

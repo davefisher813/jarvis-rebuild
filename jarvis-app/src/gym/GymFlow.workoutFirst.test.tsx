@@ -98,7 +98,8 @@ describe("Start Workout with no program", () => {
 
 const finishToReceipt = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Finish" }, { timeout: 4000 }));
-  return (await screen.findByText("Workout Complete")).closest(".sheet-scrim") as HTMLElement;
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the finish is a page, and its button says what it does.
+  return (await screen.findByRole("heading", { name: /^Finish .*\?$/ })).closest(".gym-finish") as HTMLElement;
 };
 
 describe("after the workout, the program emerges from it", () => {
@@ -167,12 +168,12 @@ describe("the Program Suggestion, on the third similar workout", () => {
     "ek-dips": { primary: ["triceps"], secondary: [], tags: [] },
   } });
 
-  it("is offered on Done, and Create Program saves it under the suggested name", async () => {
+  it("is offered on Save Workout, and Create Program saves it under the suggested name", async () => {
     classify();
     writeLive(liveScratch());
     const { gym } = await mount(seedTwo);
     const receipt = await finishToReceipt();
-    fireEvent.click(within(receipt).getByRole("button", { name: "Done" }));
+    fireEvent.click(within(receipt).getByRole("button", { name: "Save Workout" }));
     const sheet = (await screen.findByText("Looks Like a Push Day")).closest(".sheet-scrim") as HTMLElement;
     expect(within(sheet).getByText("3 Similar Workouts")).toHaveClass("fact", "lime");
     // One fact per muscle he classified, the dot drawn by CSS.
@@ -192,7 +193,7 @@ describe("the Program Suggestion, on the third similar workout", () => {
     writeLive(liveScratch());
     const { gym } = await mount(seedTwo);
     const receipt = await finishToReceipt();
-    fireEvent.click(within(receipt).getByRole("button", { name: "Done" }));
+    fireEvent.click(within(receipt).getByRole("button", { name: "Save Workout" }));
     const sheet = (await screen.findByText("Looks Like a Push Day")).closest(".sheet-scrim") as HTMLElement;
     const create = within(sheet).getByText("Create Program");
     fireEvent.click(create);
@@ -206,7 +207,7 @@ describe("the Program Suggestion, on the third similar workout", () => {
     writeLive(liveScratch());
     const { gym } = await mount(seedTwo);
     const receipt = await finishToReceipt();
-    fireEvent.click(within(receipt).getByRole("button", { name: "Done" }));
+    fireEvent.click(within(receipt).getByRole("button", { name: "Save Workout" }));
     const sheet = (await screen.findByText("Looks Like a Push Day")).closest(".sheet-scrim") as HTMLElement;
     fireEvent.click(within(sheet).getByText("Not Now"));
     await waitFor(async () => expect((await gym.listWorkouts()).length).toBe(3), { timeout: 4000 });
@@ -220,7 +221,7 @@ describe("the Program Suggestion, on the third similar workout", () => {
     writeLive(liveScratch());
     const { gym } = await mount(seedTwo);
     const receipt = await finishToReceipt();
-    fireEvent.click(within(receipt).getByRole("button", { name: "Done" }));
+    fireEvent.click(within(receipt).getByRole("button", { name: "Save Workout" }));
     await waitFor(async () => expect((await gym.listWorkouts()).length).toBe(3), { timeout: 4000 });
     expect(screen.queryByText("Looks Like a Push Day")).toBeNull();
   });
@@ -228,7 +229,7 @@ describe("the Program Suggestion, on the third similar workout", () => {
 
 it("puts speech first on an empty workout and records the reviewed lifts together",async()=>{
   await mount(async()=>{});
-  const speak=await screen.findByRole("button",{name:"Speak Set"}, {timeout:4000});
+  const speak=await screen.findByRole("button",{name:"Say Your Set"}, {timeout:4000});
   expect(document.querySelector(".screen-session button")).toBe(speak);
   fireEvent.click(speak);
   fireEvent.change(screen.getByLabelText("Dictate With Keyboard"),{target:{value:"Bench press 135 for 8 then deadlift 225 for 5"}});

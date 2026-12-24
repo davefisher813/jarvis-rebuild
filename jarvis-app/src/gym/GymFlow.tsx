@@ -1,19 +1,23 @@
 import { KindGlyph } from "../shared/anatomy";
-import { CoreDoor, PageHero } from "../core/CorePage";
-import { lineMark } from "../shared/lineIcons";
+import { CoreSection, PageHero } from "../core/CorePage";
+import { LineGlyph } from "../shared/lineIcons";
+import GymLine from "./GymLine";
+import TrainingHome, { Doors, type Door } from "./TrainingHome";
+import { countOf, homeLead, homeLifts, weekLead } from "./homeWords";
+import { weekdayLongDate } from "../shared/dateFormat";
 import {STARTER_EXERCISES} from "./starterLibrary";
 import type {SpokenRow,VoiceLift} from "./spokenWorkout";
 import TrainingDesk from "./TrainingDesk";
 import { useUserId } from "../data/NotesProvider";
 import { NAME_FIELD } from "../shared/nameField";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useGym, useOptionalSchedule, useOptionalCategories, useOptionalGoals, useOptionalMetrics, useStore } from "../data/NotesProvider";
 import { flagOn } from "../substrate/flags";
 import { heldText, savedToastText } from "../shared/saved";
 import { todayISO } from "../tasks/grouping";
 import { monthDay, dayPhrase } from "../money/bills";
-import { agoPhrase, agoPhraseLower, workoutMinutes } from "./summary";
+import { agoPhrase, agoPhraseLower, mondayOf, workoutMinutes } from "./summary";
 import { durationOf } from "../insights/analytics";
 import { setGroupToday, sessionExercises, ungroupToday } from "./liveGroups";
 import { setSessionOpen } from "./sessionChrome";
@@ -22,7 +26,7 @@ import { readHealthSettings } from "../health/settings";
 import { ENTITY_PROGRAM, ENTITY_WORKOUT, type DayBlock, type Exercise, type Program, type ProgramDay, type ProgramWeek, type Workout, type SetEntry, type WorkoutExercise, type WorkoutData, type MeasureKind } from "./types";
 import { useFreshLists } from "../data/useFreshLists";
 import { recordSpot } from "../restore/whereYouWere";
-import { targetLine, formatSet, planChip, planChipText } from "./measures";
+import { planShort, shortSet, targetLine, formatSet, planChip, planChipText } from "./measures";
 import { applySuggestion, type Suggestion } from "./progression";
 import { receiptFor, lastSessionFor, type Receipt } from "./prs";
 import { effectiveKind } from "../categories/kinds";
@@ -46,7 +50,7 @@ import {
   nextCopyName, duplicateExercise, duplicateDay, duplicateProgramData,
   moveExerciseToDay, copyExerciseToDays, moveDayBetweenPrograms, applyExerciseEdit, duplicateDayFresh,
 } from "./edit";
-import { pinLabel, todayDow, pinnedTo, nextPinnedDay, WEEKDAY_ABBR, WEEKDAY_FULL } from "./pins";
+import { pinLabel, todayDow, pinnedTo, WEEKDAY_ABBR, WEEKDAY_FULL } from "./pins";
 import { nextDayFor, SCRATCH_DAY_ID, SCRATCH_DAY_NAME } from "./nextDay";
 import { muscleMapFrom } from "./insights";
 import type { MuscleGroup } from "./muscles";
@@ -349,129 +353,29 @@ function WorkoutMetaSheet({ initialName, initialDate, onSave, onCancel }: {
   );
 }
 
-// LONG-PRESS = THE WHOLE MENU (catalog §3.12). Each row is its own small
-// component so useLongPress's hooks attach to a stable per-row instance --
-// calling a hook from inside a plain renderRow callback (invoked directly by
-// ReorderList's own render) would attach a variable number of hooks to
-// ReorderList itself, which is exactly the bug rules-of-hooks exists to
-// catch. Same shape as SetStrip's SetChipRow.
-// ROW META IS A QUIET .conn-meta LINE, TITLE CASE SINCE 2026-09-26 (the
-// 2026-08-31 gym reformat; Dave, from
-// the 5 Day Program screenshot: "Styling is random and doesn't align").
-// Every gym row wrote its second line as an .eyebrow -- 11px SHOUTING CAPS
-// -- while the app's primary lists (Tasks rows, Today's rows, the category
-// page) write row meta as .conn-meta. One grammar now, across every gym
-// surface and the health page's Training card; eyebrows go back to being
-// kickers (SET N, sheet titles, card leads).
-/**
- * GYM-F-26 (2026-09-05, fork option A). Catalog §3.12 chose long-press as the
- * WHOLE menu and added no fallback, so nothing on a day, exercise or program
- * row hinted that holding it opened anything, and VoiceOver and keyboard users
- * could not reach Duplicate, Move, Copy, Pair, Archive or Restore at all
- * (shared/useLongPress.ts is pointer, touch and contextmenu only). One visible
- * door: the same trailing pill on every row, opening the same ActionSheet.
- * A real button, so Enter and Space are free and the label is announced.
- */
-/** YOUR LIFTS, AS A ROW AND NOT A CARD (Dave 2026-09-17: "Your lifts / all
- *  programs breaks the rule of stand alone small pill. Combine them into a
- *  nice clean container that matches other containers in the health
- *  section").
- *
- *  Two one-row cards, half a screen apart, each holding a single navigational
- *  door, is the floating-pill shape this app spent the 2026-08-31 count-pill
- *  wave getting rid of. They are the same KIND of thing -- a door to a list
- *  you keep, with its count on it -- so they belong in one grouped card, which
- *  is the Apple Health language every other shelf on these screens already
- *  speaks. Extracted so the program branch can put it under All Programs and
- *  the no-program branch can still show it on its own. */
-function LiftsRow({ count, onOpen }: { count: number; onOpen: () => void }) {
-  return (
-    <div {...pressable(onOpen)} className="row">
-      <KindGlyph kind="gym" />
-      <div className="row-grow">
-        <div className="conn-name">Your Exercises</div>
-      </div>
-      {/* A CHIP ON THE ROW, NOT A LINE UNDER IT (Dave 2026-09-18: "your lifts
-          subtext should be a chip"; health polish 2026-09-16 before it: "Your
-          Lifts: trailing 24 exercises").
+// LONG-PRESS = THE WHOLE MENU (catalog §3.12). Each row is its own small component so useLongPress's hooks attach to a stable per-row
+// instance: called from inside a plain renderRow callback they would attach a changing number of hooks to ReorderList itself.
 
-          It was a clause explaining what the door leads to, which is what the
-          door is for, and it made this row two lines tall while All Programs
-          beside it was one. The count is the only thing it ever said, so it
-          says it in the trailing slot, in the capsule the ruled skin already
-          draws for a small fact on a row. */}
-      <div className="row-value"><span className="fact"><b>{lineCase(count + (count === 1 ? " exercise" : " exercises"))}</b></span></div>
-      {CHEV}
-    </div>
-  );
-}
-
-function DayRow({ day, onOpen, onPin, onMenu, doneWord, current = false }: { day: ProgramDay; onOpen: () => void; onPin?: () => void; onMenu: () => void;
-  /** 2026-09-14 (the reference's "Completed Monday"): the weekday of this
-   *  day's last session when it was inside the last week. */
-  doneWord?: string | null;
-  /** A session on this day is open now. */
-  current?: boolean;
+/** ONE DAY OF THE PROGRAM (24 December 2026, picture 02): done this week, next, or still to come, said by its icon, its line and the word
+ *  on the right. The day's pins stand in the facts; its moves are the row's one menu. An empty day says nothing (§AK, 2026-09-26). */
+function DayRow({ day, onOpen, onMenu, done, state, facts, on = false }: { day: ProgramDay; onOpen: () => void; onMenu: () => void;
+  /** Trained this week. */
+  done?: boolean;
+  /** The word on the right: Done, Today, Next, Live. */
+  state?: string;
+  facts: string[];
+  /** The one that is next, or open now. */
+  on?: boolean;
 }) {
   const hold = useLongPress({ onLongPress: onMenu });
   return (
-    <div className="row-grow row-press" role="button" tabIndex={0} onClick={onOpen} {...hold}>
-      <KindGlyph kind="gym" />
-      <div className="row-grow">
-        <div className="conn-name truncate">{workoutTitle(day.name)}</div>
-        {/* KILL THE GREY SUBTEXT (Dave 2026-09-10). "6 exercises" under every
-            day in the same grey turned the one number that distinguishes them
-            into wallpaper. (An empty day's "Empty" went on 2026-09-26: see
-            below.) */}
-      {/* ONE ROW ANATOMY (Dave 2026-09-16, on the Exercises page: "This looks
-          good. But it's not consistent throughout. Uniform everything so it
-          looks like a real app. Everything should follow rules").
-
-          The rule was already written: .facts is "the row's second line as
-          facts, not a sentence" (G3, G6), the CSS draws the middot so no
-          string carries one, and K.3 governs the hues. Every other list in
-          this app obeys it -- All Data, Insights, the Exercises page he
-          approved. The gym invented a second answer for the same job, filled
-          .se-chip capsules in a .r-k slot, so two lists a scroll apart said
-          the same kind of thing in two different shapes.
-
-          Capsules are not gone; they keep the job they are actually for, on
-          the Exercises page (a classification you can tap) and on a card's
-          face. What they stop doing is standing in for a row's values. */}
-      {/* AN EMPTY DAY SAYS NOTHING (§AK, 2026-09-26). It used to say
-          "Empty", a placeholder in the row's one grey; a day with no lifts
-          now shows its name alone, and the line appears with the first
-          lift or a state worth stating. */}
-      {(day.exercises.length > 0 || current || doneWord) && (
-        <div className="facts">
-          {day.exercises.length > 0 && <span className="fact">{lineCase(`${day.exercises.length} ${day.exercises.length === 1 ? "exercise" : "exercises"}`)}</span>}
-          {current && <span className="fact st cyan">Live</span>}
-          {!current && doneWord && <span className="fact lime">{doneWord}</span>}
-        </div>
-      )}
+    <div className={"core-line wl-lift row-press" + (on ? " on" : "") + (done ? " done" : "")} role="button" tabIndex={0} onClick={onOpen} {...hold}>
+      <LineGlyph name={done ? "check" : "barbell"} />
+      <div className="wl-t">
+        <b>{workoutTitle(day.name)}</b>
+        {facts.length > 0 && <small>{facts.map((f) => <span className="fact" key={f}>{f}</span>)}</small>}
       </div>
-      {/* PINS, D4: the weekday claim is a FACT on this row, not a verb.
-          (2026-09-16, the polish handoff: "Move Pin Days into day options;
-          preserve accessible direct access in the day screen Schedule row.")
-
-          Every day carried a red "Pin Days" capsule until it was pinned, so a
-          five-day program showed five red verbs down the right edge, each one
-          the loudest thing on its row and none of them the thing you came to
-          do. It was also a THIRD trailing control beside the menu and the
-          chevron, on a row the app's own arity rule gives one.
-
-          Setting a pin was never lost and is not moved here: the row's own
-          options already carried "Pin Days..." before this change, and the
-          day screen keeps its Schedule row. What survives on the row is the
-          claim itself, once made, in the quiet ink a fact wears. */}
-      {day.pinDays?.length ? <div className="row-value"><span className="fact">{pinLabel(day.pinDays)}</span></div> : null}
-      {/* ONE TRAILING CONTROL (2026-09-16, Dave's Push Day 1 screenshot). The
-          row wore a menu AND a chevron, which is the arity rule's two, and the
-          two say the same thing twice: the row opens on tap like every
-          .row-press row in the app, and the chevron is the decoration of that
-          while the menu is a real door. The two program rows in this same file
-          have carried the menu alone since GYM-F-26; this is the rest of the
-          file catching up to them. */}
+      {state && <span className="wl-r">{state}</span>}
       <RowMenuButton onMenu={onMenu} what={day.name} />
     </div>
   );
@@ -502,97 +406,34 @@ function minutesFact(w: WorkoutData) {
     : <span className="fact">{spanLabel(workoutMinutes(w))}</span>;
 }
 
-/** THE SAME LENGTH AS A LIST ROW'S TRAILING VALUE (pass-off item 11,
- *  2026-09-26: "find a better way to display this section"). On a browsing
- *  row the minutes were the middle fact of three, so nothing lined up down
- *  the list and the number you scan for sat mid-line. It is the row's
- *  right-hand column now, so every length shares one right edge (§H.3): a
- *  measured length is white (§AM, a number with no state), and a length
- *  worth a look keeps the amber the head's fact wears, with the word for it
- *  on the row's sub line (the caller says "Worth Reviewing" there, so the
- *  colour never travels without its reason). Same threshold, same
- *  durationOf, so the row and the head can never disagree. */
-function minutesValue(w: WorkoutData) {
-  const d = durationOf(w);
-  return d.flagged
-    ? <div className="row-value"><span className="fact amber" aria-label={`${d.activeMin} minutes recorded, worth reviewing`}>{spanLabel(d.activeMin)}</span></div>
-    : <div className="row-value"><span className="fact"><b>{spanLabel(workoutMinutes(w))}</b></span></div>;
-}
-
+/** ONE EXERCISE OF A DAY (24 December 2026, picture 03): its name, how many sets and how long between them, and on the right what each
+ *  set asks for. Last time keeps its teal (Dave 2026-10-17 on this page: "There's no color"). His own note stands under it, quoted. */
 function ExerciseRow({ exercise, pairLabel, last, onOpen, onMenu }: {
   exercise: Exercise;
   pairLabel?: string;
-  /** LAST TIME, IN TEAL (Dave 2026-10-17 on the day page: "There's no color"). The exercise's last logged working
-   *  set on this day, the same read the Active Workout's rows make (prs.lastSessionFor), as "275 Lb × 8"; absent
-   *  when nothing has been logged. The prescription stays the row's one grey; this is the code's teal beside it. */
+  /** The exercise's last logged working set, this day's own session first (prs.lastSessionFor). Absent when nothing has been logged. */
   last?: string | null;
   onOpen: () => void;
   onMenu: () => void;
 }) {
   const hold = useLongPress({ onLongPress: onMenu });
   const plan = planChip(exercise);
+  const ask = planShort(exercise);
+  const kind = [exercise.ramp ? "Ramp" : "", exercise.filler ? "Filler" : ""].filter(Boolean);
   return (
-    <div className="row-grow row-press" role="button" tabIndex={0} onClick={onOpen} {...hold}>
-      <KindGlyph kind="gym" />
-      <div className="row-grow">
-        {/* THE PREVIEW IS THE SPEC (2026-09-01), RECOLOURED BY THE KEY
-            (§AM, 2026-09-25): the pairing tag wears Health's violet, the ink
-            the key gives a pair; a ramp and a filler share the one neutral
-            tag, set apart by fill and caps -- marked facts, not more prose in
-            the name. The tag classes say what the tag IS (a pair, a quiet
-            tag), never a colour, so the name cannot bring a retired colour
-            back. */}
-        <div className="conn-name truncate">
-          {pairLabel && <span className="xtag xtag-pair">{pairLabel}</span>}
-          {liftTitle(exercise.name)}
-          {exercise.ramp && <span className="xtag xtag-dim xtag-after">Ramp</span>}
-          {exercise.filler && <span className="xtag xtag-dim xtag-after">Filler</span>}
-        </div>
-        {/* THE PLAN IS THE ROW'S VALUE, NOT A SENTENCE UNDER ITS NAME
-            (2026-09-16, Dave's Push Day 1 screenshot: "the titles of exercise,
-            it looks the same as what's under it. So it just all blends
-            together and you can't read anything. There's no hierarchy").
-
-            He is right by arithmetic: this line was .conn-meta, 15px at the
-            body weight in the secondary ink, sitting under a .conn-name that
-            was 17px at the SAME weight in white. Two pixels and one step of
-            grey apart, so a name and its numbers read as one block of text.
-            The title took its weight (jarvis-design-system.css); the numbers
-            take the bounded value slot every other list in this app already
-            puts its counts in -- the day row, the session list, the recent
-            row. A chip has an edge, so the eye lands on the name first and
-            finds the number second, which is the order they matter in.
-
-            Rest rides beside it as its own fact rather than a clause glued on
-            with a middot, and only when there is one. It is a length with no
-            state that cannot be tapped, so it is a white <b> (§AM: caps change
-            nothing on digits): the athlete's quoted note below stays the row's
-            one grey, and a plain grey rest beside it would be a second (§AK). */}
-        {/* THE COUNT LEADS, AND THE NOUN IS QUIET (2026-09-16, Dave asked for
-            the sets to start the line, with a faded bold grey for the word).
-            The line used to carry two multiplication signs doing two
-            different jobs: the first meant three of these, the second meant
-            this weight for this many. The first is a word now, in the ink a
-            label wears, so the two numbers a person scans for are the two
-            things in colour. */}
-        {/* PRESCRIPTIONS IN GREY, NEVER TEAL (Dave's approved board 2026-10-16,
-            screen 2): "3 Sets · 275 Lb × 5" is the row's one grey line, the
-            count and the target as two facts with the CSS's dot between them.
-            A rest stays a white length beside it, when there is one. */}
-        <div className="facts" aria-label={planChipText(exercise)}>
+    <div className="core-line wl-lift row-press" role="button" tabIndex={0} onClick={onOpen} {...hold}>
+      <LineGlyph name={pairLabel ? "link" : "barbell"} />
+      <div className="wl-t">
+        <b>{pairLabel ? `${pairLabel} ` : ""}{liftTitle(exercise.name)}</b>
+        <small className="facts" aria-label={planChipText(exercise)}>
           <span className="fact">{lineCase(`${plan.count} ${plan.noun}`)}</span>
-          {plan.target && <span className="fact">{lineCase(plan.target)}</span>}
-          {exercise.restSec ? <span className="fact"><b>{`${mmss(exercise.restSec)} Rest`}</b></span> : null}
-          {/* Teal is last time (the colour code, 2026-10-16), the way the session's planned rows read "Target … · Last …". */}
-          {last && <span className="fact cyan">{`Last ${lineCase(last)}`}</span>}
-        </div>
-        {/* The athlete's own note echoes on the row, quoted (preview
-            anatomy) -- reference, never coaching. */}
+          {kind.map((k) => <span className="fact" key={k}>{k}</span>)}
+          {exercise.restSec ? <span className="fact">{`${mmss(exercise.restSec)} Rest`}</span> : null}
+          {last && <span className="fact cyan">{`Last ${last}`}</span>}
+        </small>
         {exercise.note && <div className="row-ghost">&ldquo;{exercise.note}&rdquo;</div>}
       </div>
-      {/* The chevron (the board): the row opens the exercise; its menu is the long-press, and a screen reader reaches
-          the same moves through the exercise sheet. */}
-      {CHEV}
+      {ask && <span className="wl-r">{ask}</span>}
     </div>
   );
 }
@@ -959,7 +800,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   // something else entirely: a whole program, and a week. Three red verbs down
   // one card, and the one the athlete came for was first only by luck. Add Day
   // keeps the slot; the other two are behind one head action.
-  const [manageOpen, setManageOpen] = useState(false);
+  const [programOpen, setProgramOpen] = useState(false);
   /** The day screen's Add Exercise: from your lifts, or a new one. */
   const [addExOpen, setAddExOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(!!startHistory);
@@ -1111,7 +952,9 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
 
   const program = (activeProgramId ? programs.find((p) => p.id === activeProgramId) : undefined) ?? programs[0] ?? null;
   // THE GYM'S OWN HOME is the program page, titled with the program (or "Training" with none): the label of every back that lands on it.
-  const homeLabel = program ? program.data.name : "Training";
+  // THE PAGE UNDER EVERYTHING IS TRAINING (24 December 2026): the next workout, by name. The program is a page of its own, one line in.
+  const homeLabel = "Training";
+  const programLabel = program ? workoutTitle(program.data.name) : "Training";
   const weeks = program?.data.weeks ?? [];
   const multiWeek = weeks.length > 1;
   const activeWeek = multiWeek ? (weeks.find((w) => w.id === openWeekId) ?? null) : (weeks[0] ?? null);
@@ -2196,6 +2039,9 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     />
   ) : null;
 
+  // THE FINISH IS A PAGE (24 December 2026): while it is up it is the only thing up. Keep Going puts the workout back exactly as it was,
+  // because a workout lives on the phone, not on the screen that draws it.
+  if (receipt) return receiptEl;
   if (uploadOpen) {
     return <UploadFlow ai={ai} onSave={(p) => void saveUploaded(p)} onCancel={() => setUploadOpen(false)} />;
   }
@@ -2332,12 +2178,15 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   // H-32: a session row opens the workout's own screen (the branch above
   // this one), and closing it lands back on History.
   if (historyOpen && !viewWorkout) {
+    const first = workouts.length === 0 ? nextDayFor(program, workouts, todayDow(), todayISO())?.day : null;
     return (
       <>
         <HistoryScreen workouts={workouts} status={loadStatus} onRetry={() => { setLoadFailed(false); void reload(); }}
           onBack={() => setHistoryOpen(false)} backLabel={homeLabel} onOpenLift={(row) => setLiftDetailFor(row)}
           onOpenWorkout={(w) => setViewWorkout(w)}
           onSameAsLastTime={workouts.length > 0 ? repeatLast : undefined} onLogPast={askLogPast}
+          onDelete={(w) => void removeWorkoutNow(w.id, w.data.dayName)}
+          {...(first && first.exercises.length > 0 ? { start: { label: `Start ${workoutTitle(first.name)}`, onStart: () => { setHistoryOpen(false); requestStart(first); } } } : {})}
           mode={historyMode} onMode={setHistoryMode} />
         {logPastEl}
         {backdateEl}
@@ -3476,10 +3325,9 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   // the pins; unpinned programs keep the current rotation." A day pinned to
   // today wins outright; a program with pins but none today offers the
   // soonest pinned day; a program with no pins at all keeps rotating.
-  const pinnedToday = singleWeek ? pinnedTo(singleWeek.days, todayDow()) : null;
-  const upcomingPin = singleWeek && !pinnedToday ? nextPinnedDay(singleWeek.days, todayDow()) : null;
   // One derivation, shared with the Health page's hero (gym/nextDay.ts).
-  const nextDay = nextDayFor(program, workouts, todayDow())?.day ?? null;
+  const coming = nextDayFor(program, workouts, todayDow(), todayISO());
+  const nextDay = coming?.day ?? null;
   const nextEst = nextDay ? estimateDay(nextDay, workouts, rackFrom(readGymSettings())).min : 0;
   // THIS day's last session, not the newest of any day. See the Up Next card.
   const lastNextDay = nextDay ? lastWorkoutForDay(nextDay.id) : null;
@@ -3964,22 +3812,25 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     const openDay = activeWeek.days.find((d) => d.id === openDayId) ?? null;
     if (openDay) {
       const labels = groupLabels(openDay.exercises);
+      const dayBack = multiWeek && openWeekId ? activeWeek.label : programOpen || !(nextDay && nextDay.exercises.length > 0) ? programLabel : homeLabel;
       const lastForDay = lastWorkoutForDay(openDay.id);
       /** The row's teal Last fact: the last logged session's first working set, this day's own session first. */
       const lastLine = (e: Exercise): string | null => {
         const hit = lastSessionFor(workouts, e, e.kind, { preferDayId: openDay.id });
-        return hit && hit.sets[0] ? formatSet(hit.fx, hit.sets[0]) : null;
+        return hit && hit.sets[0] ? shortSet(hit.fx, hit.sets[0]) : null;
       };
       return (
         <>
           {/* .wo-screen: the board's geometry for the program day (screen 2), scoped in ruled.css. */}
-          <div className="screen ruled health-ruled wo-screen">
+          <div className="screen ruled health-ruled wo-screen gym-page">
             <div className="nav-bar">
-              <BackPill label={multiWeek && openWeekId ? activeWeek.label : homeLabel} onClick={() => setOpenDayId(null)} />
+              <BackPill label={dayBack} onClick={() => setOpenDayId(null)} />
               <div className="nav-title" />
               <button className="nav-action-text" onClick={() => setSheet({ kind: "day", weekId: activeWeek.id, dayId: openDay.id })}>Edit</button>
             </div>
-            <PageHero className="hero-under-bar" title={openDay.name} lead="What this day asks of you, in order." />
+            <PageHero className="hero-under-bar" kicker={programLabel} title={workoutTitle(openDay.name)}
+              lead={openDay.exercises.length === 0 ? "Add the first exercise and it's ready to train."
+                : homeLead(openDay, { dayId: openDay.id, date: todayISO(), history: workouts, settings: readGymSettings(), ...(activeWeek.backOff ? { backOffWeek: true } : {}) }, { minutes: estimateDay(openDay, workouts, rackFrom(readGymSettings())).min })} />
             {/* THE BLOCKS (D3-C): what readies the body rather than one
                 lift. A checklist with its own minutes, skippable as a unit,
                 and those minutes count toward what D5 fits against. */}
@@ -3989,14 +3840,10 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
               minutes={openDay.warmUpMin}
               onEdit={() => setSheet({ kind: "block", weekId: activeWeek.id, dayId: openDay.id, which: "warmUp" })}
             />
-            {/* THE LIST, THEN ITS THREE PILLS (Dave's approved board 2026-10-16,
-                screen 2): one card of exercise rows under the warm-up, with
-                Superset, Reorder and Add Exercise as a row of neutral pills
-                beneath it, not a head above it. The doors behind Add Exercise
-                are the two of 2026-10-05 (the picker first, then New
-                Exercise), or straight to a new exercise when there is no
-                library to pick from. */}
-            {openDay.exercises.length > 0 && <div className="pad-x list-card"><div className="card list-card-ruled">
+            {/* THE EXERCISES, THEN WHAT CAN BE DONE TO THEM (24 December 2026, picture 03): the same plain lines the rest of the gym
+                draws. Add Exercise says what it adds (Dave 2026-10-09); a superset is a thing he can see (2026-09-21), and neither it
+                nor Reorder is offered for a day with one exercise. */}
+            <div className="gym-lines">
               <ReorderList
                 ids={openDay.exercises.map((e) => e.id)}
                 onReorder={(ids) => void reorderExercises(activeWeek.id, openDay.id, ids)}
@@ -4015,25 +3862,12 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
                   );
                 }}
               />
-            </div></div>}
-            <div className="pad-x day-acts">
-              {openDay.exercises.length > 1 && (
-                <>
-                  {/* A SUPERSET IS A THING YOU DO, SO IT IS A BUTTON YOU CAN SEE (Dave, 2026-09-21). Beside Reorder because they
-                      are the same kind of move; hidden for a day with one exercise, which has nothing to pair. */}
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPicker({ kind: "supersetDay", weekId: activeWeek.id, dayId: openDay.id })}>
-                    Superset
-                  </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReorderTarget((t) => (t === "exercises" ? null : "exercises"))}>
-                    {reorderTarget === "exercises" ? "Done" : "Reorder"}
-                  </button>
-                </>
-              )}
-              {/* "Add Exercise" on the face (Dave 2026-10-09, pass-off item 11: "Add" alone did not say what it adds). */}
-              <button type="button" className="btn btn-secondary btn-sm"
-                onClick={() => (library.length > 0 ? setAddExOpen(true) : setSheet({ kind: "exercise", weekId: activeWeek.id, dayId: openDay.id }))}>
-                Add Exercise
-              </button>
+              <GymLine icon="add" title="Add Exercise"
+                onOpen={() => (library.length > 0 ? setAddExOpen(true) : setSheet({ kind: "exercise", weekId: activeWeek.id, dayId: openDay.id }))} />
+              {openDay.exercises.length > 1 && <>
+                <GymLine icon="link" title="Superset" facts={["Two or Three, Back to Back"]} onOpen={() => setPicker({ kind: "supersetDay", weekId: activeWeek.id, dayId: openDay.id })} />
+                <GymLine icon="sync" title={reorderTarget === "exercises" ? "Done Reordering" : "Reorder"} onOpen={() => setReorderTarget((t) => (t === "exercises" ? null : "exercises"))} />
+              </>}
             </div>
             {/* THE COOL-DOWN SITS RIGHT UNDER THE EXERCISES (Dave 2026-10-16, T),
                 mirroring the warm-up above them: the two blocks frame the
@@ -4046,23 +3880,16 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
               onEdit={() => setSheet({ kind: "block", weekId: activeWeek.id, dayId: openDay.id, which: "coolDown" })}
             />
             {(live ?? parkedLive) && (
-              <div className="pad-x">
-                <button className="btn btn-secondary btn-block" onClick={() => enterSession(readLive() ?? live ?? parkedLive)}>Return to Current Workout</button>
-              </div>
+              <div className="gym-start"><button type="button" className="wl-btn" onClick={() => enterSession(readLive() ?? live ?? parkedLive)}>Return to Current Workout</button></div>
             )}
-            {openDay.exercises.length > 0 && (
-              <div className="pad-x gym-log">
-                <button className="btn btn-primary btn-launch btn-block btn-lg" onClick={() => requestStart(openDay)}>Start {openDay.name}</button>
-                {/* REAL BUTTONS, SIDE BY SIDE (the board): Same as Last Time (catalog §3.13, the fastest possible entry,
-                    pre-filled with what happened last time) and Log a Past Workout (catalog §3.8: the phone was in a locker). */}
-                <div className="btn-row">
-                  {lastForDay && (
-                    <button className="btn btn-secondary" onClick={() => startDay(openDay, { sameAsLastTime: true })}>Same as Last Time</button>
-                  )}
-                  <button className="btn btn-secondary" onClick={() => setBackdateDay(openDay)}>Log a Past Workout</button>
-                </div>
-              </div>
-            )}
+            {openDay.exercises.length > 0 && <>
+              <div className="gym-start"><button type="button" className="wl-btn go" onClick={() => requestStart(openDay)}>{`Start ${workoutTitle(openDay.name)}`}</button></div>
+              {/* Same as Last Time (catalog §3.13) is the fastest way in; Log a Past Workout (§3.8) is for the phone left in a locker. */}
+              <Doors title="Other Ways to Log" doors={[
+                ...(lastForDay ? [{ key: "same", icon: "redo" as const, title: "Same as Last Time", facts: [agoPhrase(lastForDay.data.date, todayISO())], onOpen: () => startDay(openDay, { sameAsLastTime: true }) }] : []),
+                { key: "past", icon: "calendar", title: "Log a Past Workout", onOpen: () => setBackdateDay(openDay) },
+              ]} />
+            </>}
             {/* 2026-09-14 (the reference's day plan): an edit here reaches the
                 next session; a logged session keeps the numbers it logged.
                 BEHIND A LABELLED DISCLOSURE since the health polish pass
@@ -4081,17 +3908,10 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
                 editor's door; no pin is a legal, honest state, and the row
                 says what it means (rotation keeps its job) rather than
                 "None" (§AK, 2026-09-26). */}
-            <div className="sh2 sh2-quiet"><span className="t">Schedule</span></div>
-            <div className="pad-x"><div className="card list-card-ruled">
-              <div className="row" role="button" tabIndex={0} onClick={() => setPicker({ kind: "pinDays", weekId: activeWeek.id, day: openDay })}>
-                <KindGlyph kind="gym" />
-                <div className="row-grow">
-                  <div className="conn-name">Pinned Days</div>
-                  <div className="conn-meta">{openDay.pinDays?.length ? pinLabel(openDay.pinDays) : "Rotation decides"}</div>
-                </div>
-                {CHEV}
-              </div>
-            </div></div>
+            <CoreSection title="Schedule">
+              <GymLine icon="calendar" title="Pinned Days" facts={[openDay.pinDays?.length ? pinLabel(openDay.pinDays) : "Rotation Decides"]}
+                onOpen={() => setPicker({ kind: "pinDays", weekId: activeWeek.id, day: openDay })} />
+            </CoreSection>
             <div className="screen-foot" />
           </div>
           {addExOpen && (
@@ -4121,26 +3941,13 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
       <>
         <div className="screen ruled health-ruled">
           <div className="nav-bar">
-            <BackPill label={homeLabel} onClick={() => setOpenWeekId(null)} />
+            <BackPill label={programLabel} onClick={() => setOpenWeekId(null)} />
             <div className="nav-title" />
             <button className="nav-action-text" onClick={() => openWeekSheet(activeWeek.id)}>Edit</button>
           </div>
-          <PageHero className="hero-under-bar" title={activeWeek.label} lead="The days in this week of your program." />
-          {activeWeek.backOff && (
-            <div className="pad-x"><span className="pill pill-subdued">Back-Off Week</span></div>
-          )}
-          {/* THE ADD IS THE HEAD'S (Dave 2026-10-05, locked): Add Day was a row at the foot of the card. */}
-          <div className="sh2 sh2-quiet"><span className="t">Days</span>
-            <span className="sec-left">
-              {activeWeek.days.length > 1 && (
-                <button className="see-all pill-action" onClick={() => setReorderTarget((t) => (t === "days" ? null : "days"))}>
-                  {reorderTarget === "days" ? "Done" : "Reorder"}
-                </button>
-              )}
-              <button className="see-all pill-action" onClick={() => setSheet({ kind: "day", weekId: activeWeek.id })}>Add Day</button>
-            </span>
-          </div>
-          <div className="pad-x list-card"><div className="card list-card-ruled">
+          <PageHero className="hero-under-bar" title={activeWeek.label}
+            lead={activeWeek.days.length === 0 ? "Add the first day and it's ready to train." : `${countOf(activeWeek.days.length, "day")}${activeWeek.backOff ? ", a lighter week" : ""}.`} />
+          <div className="gym-lines">
             <ReorderList
               ids={activeWeek.days.map((d) => d.id)}
               onReorder={(ids) => void reorderDays(activeWeek.id, ids)}
@@ -4149,9 +3956,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
                 const d = activeWeek.days.find((x) => x.id === id);
                 if (!d) return null;
                 return (
-                  // SWIPE TO DELETE A DAY (Dave 2026-09-10: "It's way too hard
-                  // to delete stuff especially"). Off while the list is in
-                  // reorder mode, because two gestures on one row is neither.
+                  // SWIPE TO DELETE A DAY (Dave 2026-09-10: "It's way too hard to delete stuff especially"). Off while reordering.
                   <GymSwipeRow
                     name={d.name}
                     verb={d.exercises.length > 0 ? { label: "Start", icon: <Forward className="ic" />, run: () => requestStart(d) } : null}
@@ -4161,18 +3966,21 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
                   >
                     <DayRow
                       day={d}
+                      facts={[...(d.pinDays?.length ? [pinLabel(d.pinDays)] : []), ...(d.exercises.length > 0 ? [lineCase(`${d.exercises.length} ${d.exercises.length === 1 ? "exercise" : "exercises"}`)] : [])]}
+                      {...((live ?? parkedLive)?.dayId === d.id ? { state: "Live", on: true } : {})}
                       onOpen={() => { setReorderTarget(null); setOpenDayId(d.id); }}
-                      onPin={() => setPicker({ kind: "pinDays", weekId: activeWeek.id, day: d })}
                       onMenu={() => setRowMenu({ kind: "day", weekId: activeWeek.id, day: d })}
                     />
                   </GymSwipeRow>
                 );
               }}
             />
-          </div></div>
-          <div className="pad-x">
-            <button className="btn btn-secondary btn-block" onClick={() => setSheet({ kind: "bump", weekId: activeWeek.id })}>Duplicate {activeWeek.label} & Bump</button>
           </div>
+          <Doors title="Change It" doors={[
+            { key: "day", icon: "add", title: "Add a Day", onOpen: () => setSheet({ kind: "day", weekId: activeWeek.id }) },
+            ...(activeWeek.days.length > 1 ? [{ key: "order", icon: "sync" as const, title: reorderTarget === "days" ? "Done Reordering" : "Reorder Days", onOpen: () => setReorderTarget((t) => (t === "days" ? null : "days")) }] : []),
+            { key: "copy", icon: "layers", title: `Duplicate ${activeWeek.label} & Bump`, onOpen: () => setSheet({ kind: "bump", weekId: activeWeek.id }) },
+          ]} />
           <div className="screen-foot" />
         </div>
         {sheetEl()}
@@ -4185,337 +3993,29 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   }
 
   if (desk && owner) return <TrainingDesk key={owner} owner={owner} back={()=>setDesk(false)} />;
-  return (
+
+  // ---- the pages around the workout (24 December 2026, the redesign Dave asked for: "a new design") ----
+  const parkedSets = parkedLive ? parkedLive.exercises.reduce((c, e) => c + e.sets.filter((x) => !x.skipped).length, 0) : 0;
+  // GYM-F-14 (2026-09-05): a session parked with Back is one tap away, and says what is in it. Before the first set it says nothing.
+  const openLine: Door | null = parkedLive ? {
+    key: "open", icon: "play", title: `Resume ${workoutTitle(parkedLive.dayName)}`, onOpen: () => enterSession(readLive() ?? parkedLive),
+    ...(parkedSets > 0 ? { facts: [lineCase(`${parkedSets} ${parkedSets === 1 ? "set" : "sets"} logged`)] } : {}),
+  } : null;
+  const newest = [...workouts].sort((a, b) => b.data.date.localeCompare(a.data.date) || b.data.startedAt - a.data.startedAt)[0];
+  /** The rest of the gym, under whatever this page leads with. BROWSER-F-11 (2026-09-05): history and exercises are his with or without
+   *  a program, so they stand here either way. */
+  const more: Door[] = [
+    ...(workouts.length > 0 || loadStatus === "failed" ? [{ key: "history", icon: "history" as const, title: "Workout History", onOpen: () => { setHistoryMode("sessions"); setHistoryOpen(true); },
+      ...(newest ? { facts: [`Last: ${workoutTitle(newest.data.dayName)}, ${agoPhrase(newest.data.date, todayISO())}`] } : {}) }] : []),
+    ...(library.length > 0 ? [{ key: "lifts", icon: "trend" as const, title: "Your Exercises", right: String(shownCount), onOpen: () => setLibraryOpen(true) }] : []),
+    ...(owner ? [
+      { key: "coach", icon: "words" as const, title: "AI Coach Chat", onOpen: openCoach },
+      { key: "desk", icon: "everyone" as const, title: "Coach and Client", onOpen: () => setDesk(true) },
+    ] : []),
+  ];
+  const shell = (page: ReactNode) => (
     <>
-      <div className="screen ruled health-ruled">
-        <div className="nav-bar">
-          <BackPill label={backLabel} onClick={onBack} />
-          <div className="nav-title" />
-          {program && <button className="nav-action-text" onClick={() => openProgramSheet(program)}>Edit</button>}
-        </div>
-        <PageHero className="hero-under-bar" title={homeLabel} lead="Your program, and the next day to train." />
-
-        {owner && <div className="pad-x"><div className="core-tools core-head-doors">
-          <CoreDoor mark={lineMark("words")} onClick={openCoach}>AI Coach Chat</CoreDoor>
-          <CoreDoor mark={lineMark("everyone")} onClick={() => setDesk(true)}>Coach and Client</CoreDoor>
-        </div></div>}
-        {/* GYM-F-14 (2026-09-05): a session parked with Back used to be
-            invisible until the next refresh dragged the athlete back into it.
-            It is one tap away instead, and says what is in it. */}
-        {parkedLive && (
-          <div className="pad-x"><div className="card list-card-ruled">
-            <div className="row" role="button" tabIndex={0} onClick={() => enterSession(readLive() ?? parkedLive)}>
-              <KindGlyph kind="gym" />
-              <div className="row-grow">
-                <div className="conn-name truncate">Resume {workoutTitle(parkedLive.dayName)}</div>
-                {/* A count once there is one; before the first set the row
-                    says nothing (§AK: a placeholder is not a fact). */}
-                {(() => {
-                  const n = parkedLive.exercises.reduce((c, e) => c + e.sets.filter((x) => !x.skipped).length, 0);
-                  return n > 0 ? <div className="conn-meta">{`${n} ${n === 1 ? "set" : "sets"} logged`}</div> : null;
-                })()}
-              </div>
-              {CHEV}
-            </div>
-          </div></div>
-        )}
-
-        {loadStatus !== "ready" && !program ? (
-          // No Program Yet is only true once the programs have loaded.
-          <GymLoadState status={loadStatus} what="Your Training" onRetry={() => { setLoadFailed(false); void reload(); }} />
-        ) : !program ? (
-          // BROWSER-F-11: with history below it, the empty state is a card at
-          // the top of a real page rather than the whole screen.
-          <div className={"empty-state" + (recent.length > 0 ? " empty-compact" : "")}>
-            <div className="empty-icon">{DUMBBELL}</div>
-            <div className="empty-title">No Program Yet</div>
-            <button className="btn btn-primary btn-launch" onClick={() => openProgramSheet()}>Create a Program</button>
-            {ai.available && <button className="btn btn-secondary" onClick={() => setUploadOpen(true)}>Upload One Instead</button>}
-            {/* GYM-F-11 (2026-09-05): archiving your only program landed you
-                here, and the switcher (the only place the Archived shelf and
-                its Restore live) hung off the Program row, which this branch
-                does not render. The way back was to create a throwaway
-                program, restore the real one, then delete the throwaway. The
-                shelf gets its own door out here whenever there is anything
-                on it. */}
-            {allPrograms.some((p) => p.data.archived) && (
-              <button className="btn btn-secondary" onClick={() => setSwitcherOpen(true)}>Restore an Archived Program</button>
-            )}
-          </div>
-        ) : (
-          <>
-            {/* ONE SYSTEM ON THIS PAGE (Dave 2026-08-31, 5 Day Program
-                screenshot: "Styling is random and doesn't align. Even one
-                page has different styled sections."). This page now speaks
-                only the app's inset-grouped language -- quiet sh2 head, one
-                grouped card per section, row-create for every in-list create,
-                eyebrow+title+meta anatomy on the one feature card -- the
-                same grammar Today and Tasks already settled on, which is
-                itself the Apple Health/Fitness grouped-card language the
-                design system was benchmarked against (2026-08-31 research:
-                mirror Apple Health; execute with ADA-lineage restraint). */}
-            {/* MULTIPLE PROGRAMS & ARCHIVE (catalog §3.11): always reachable,
-                even with just one program today, so creating a second one
-                and archiving a retired block are never a hunt. The switcher
-                is a grouped row like everything else -- it floated bare in
-                pad-x before, the page's one row outside any card. THE SEASON
-                LINK (catalog §4.7) rides its meta line: strictly a fact,
-                never a prescription -- the day a game lands on, nothing
-                about what to do with the lift. It floated too. */}
-            {/* SAY IT ONCE (health polish 2026-09-16, rule 6: "navigation
-                title '5 Day Program' should not be followed by 'PROGRAM' and
-                another identically named card"). The nav title IS the
-                program's name, so the head said the category and the row
-                said the name again: the same words three deep before a
-                single fact. The head is gone and the row says what it opens
-                -- the switcher's own shelf, whose eyebrow is Programs -- so
-                the only thing repeated on this screen is nothing. The row
-                itself stays, per catalog §3.11: the switcher and the
-                Archived shelf are always reachable. */}
-            {/* ONE SHELF, TWO DOORS (Dave 2026-09-17). See LiftsRow. */}
-            <div className="pad-x"><div className="card list-card-ruled">
-              <div className="row" role="button" tabIndex={0} onClick={() => setSwitcherOpen(true)}>
-                <KindGlyph kind="gym" />
-                <div className="row-grow">
-                  <div className="conn-name truncate">All Programs</div>
-                  {(programs.length > 1 || program.data.inSeason) && (
-                    <div className="facts">
-                      {/* §AM (2026-09-26): the count has no state, so it is
-                          a white <b>; the game's date is a neutral date, so
-                          small caps. "In-Season" keeps the one grey. */}
-                      {programs.length > 1 && <span className="fact"><b>{`${programs.length} Active`}</b></span>}
-                      {program.data.inSeason && (nextGame
-                        ? <span className="fact date">{`Next Game ${monthDay(nextGame.date)}`}</span>
-                        : <span className="fact">In-Season</span>)}
-                    </div>
-                  )}
-                </div>
-                {CHEV}
-              </div>
-              {library.length > 0 && <LiftsRow count={shownCount} onOpen={() => setLibraryOpen(true)} />}
-            </div></div>
-
-            {nextDay && nextDay.exercises.length > 0 && (
-              // The launch card wears the offer anatomy the First Step card
-              // settled (eyebrow says WHAT the card is; the old "Next: X"
-              // folded that into the title).
-              // THE TONE MOVES TO THE LABEL (2026-09-16, the polish handoff:
-              // "Up Next card has compact count and estimate", and its rule 1
-              // against large filled slabs). The whole card wore the blue
-              // performance wash, which on a black page is the brightest
-              // rectangle on the screen -- louder than the red Start inside
-              // it, so the card shouted and its own verb whispered. The
-              // eyebrow keeps the blue, which is where the identity was doing
-              // real work; the card is the app's own.
-              <div className="pad-x"><div className="card pad">
-                <div className="eyebrow eyebrow-blue">Up Next</div>
-                <div className="conn-name">{nextDay.name}</div>
-                {/* D4: when a pin chose this day, the meta says so; D5: the
-                    estimate rides along once there is anything to price.
-
-                    LAST TRAINED MEANS THIS DAY (2026-09-16, found proofing the
-                    polish pass). It read recent[0] -- the newest workout of
-                    ANY day -- so the Up Next card for Push Day 1 said "last
-                    trained three days ago" when three days ago was Leg Day.
-                    lastWorkoutForDay has answered this correctly since
-                    GYM-F-11 and simply was not asked.
-
-                    AND IT IS CHIPS, NOT A CLAUSE (Dave, all pass: "grey
-                    subtext all over the place"). Five facts joined by middots
-                    in one grey line is the shape every other card on these
-                    screens stopped using in September; polish rule 3 asks for
-                    one short readable line, and four aligned chips read in a
-                    glance where a sentence has to be parsed. */}
-                <div className="se-chips">
-                  {/* A count has no state, so the neutral chip: teal is last time and nothing else (the colour code, 2026-10-16). */}
-                  <span className="se-chip se-chip-when">{nextDay.exercises.length}<em>{nextDay.exercises.length === 1 ? "Exercise" : "Exercises"}</em></span>
-                  {nextEst > 0 && <span className="se-chip se-chip-est"><em>Est</em>{spanLabel(nextEst)}</span>}
-                  {(pinnedToday === nextDay || upcomingPin?.day === nextDay) && (
-                    <span className="se-chip se-chip-pin"><em>Pinned</em>{pinnedToday === nextDay
-                      ? "Today"
-                      : upcomingPin!.inDays === 1 ? "Tomorrow" : WEEKDAY_ABBR[(todayDow() + upcomingPin!.inDays) % 7]}</span>
-                  )}
-                  {/* LAST TIME IS TEAL (the colour code, 2026-10-16; Alfred's production check of 96604de found this
-                      "LAST Tuesday" in the done green). It wore lime since 2026-09-18 as a completion fact; the code
-                      gives last time one hue everywhere, and green means done. */}
-                  {lastNextDay && <span className="se-chip se-chip-last"><em>Last</em>{agoPhrase(lastNextDay.data.date, todayISO())}</span>}
-                </div>
-                {/* row-tap: the launch card's verb line, filled edge to edge by its one Start button */}
-                <div className="offer-row">
-                  <button className="btn btn-primary btn-launch btn-block" onClick={() => requestStart(nextDay)}>Start {nextDay.name}</button>
-                </div>
-              </div></div>
-            )}
-
-            {multiWeek ? (
-              <>
-                <div className="sh2 sh2-quiet"><span className="t">Weeks</span>
-                  <span className="sec-left">
-                    <button className="see-all pill-action" onClick={() => openWeekSheet()}>Add Week</button>
-                    <button className="see-all pill-action" onClick={() => setManageOpen(true)}>Manage</button>
-                  </span>
-                </div>
-                <div className="pad-x"><div className="card list-card-ruled">
-                  {weeks.map((w) => (
-                    <div className="row" role="button" tabIndex={0} key={w.id} onClick={() => setOpenWeekId(w.id)}>
-                      <KindGlyph kind="gym" />
-                      <div className="row-grow">
-                        <div className="conn-name truncate">{w.label}</div>
-                        {/* ONE FACT, THE ROW'S ONE GREY (Dave 2026-10-05): Back-Off was a pill on the name. A lighter week is a plan, so it stays neutral. */}
-                        <div className="facts">
-                          <span className="fact">{`${w.days.length} ${w.days.length === 1 ? "Day" : "Days"}${w.backOff ? ", Back-Off" : ""}`}</span>
-                        </div>
-                      </div>
-                      {CHEV}
-                    </div>
-                  ))}
-                </div></div>
-              </>
-            ) : (
-              <>
-                <div className="sh2 sh2-quiet"><span className="t">Days</span>
-                  <span className="sec-left">
-                    {singleWeek && singleWeek.days.length > 1 && (
-                      <button className="see-all pill-action" onClick={() => setReorderTarget((t) => (t === "days" ? null : "days"))}>
-                        {reorderTarget === "days" ? "Done" : "Reorder"}
-                      </button>
-                    )}
-                    {singleWeek && <button className="see-all pill-action" onClick={() => setSheet({ kind: "day", weekId: singleWeek.id })}>Add Day</button>}
-                    <button className="see-all pill-action" onClick={() => setManageOpen(true)}>Manage</button>
-                  </span>
-                </div>
-                {/* A program with no day yet draws its head and the Add only: no empty plate (rule 12). */}
-                {singleWeek && singleWeek.days.length > 0 && <div className="pad-x list-card"><div className="card list-card-ruled">
-                  {singleWeek && (
-                    <ReorderList
-                      ids={singleWeek.days.map((d) => d.id)}
-                      onReorder={(ids) => void reorderDays(singleWeek.id, ids)}
-                      handles={reorderTarget === "days"}
-                      renderRow={(id) => {
-                        const d = singleWeek.days.find((x) => x.id === id);
-                        if (!d) return null;
-                        return (
-                          // CLEAN ROW, ONE QUICK VERB (Dave 2026-10-05, locked): swipe left Starts the day, then Delete.
-                          <GymSwipeRow
-                            name={d.name}
-                            verb={d.exercises.length > 0 ? { label: "Start", icon: <Forward className="ic" />, run: () => requestStart(d) } : null}
-                            enabled={reorderTarget !== "days"}
-                            ownsPress
-                            onDelete={() => void removeDayNow(singleWeek.id, d.id)}
-                          >
-                            <DayRow
-                              day={d}
-                              doneWord={doneWordFor(d.id)}
-                              current={(live ?? parkedLive)?.dayId === d.id}
-                              onOpen={() => { setReorderTarget(null); setOpenDayId(d.id); }}
-                              onPin={() => setPicker({ kind: "pinDays", weekId: singleWeek.id, day: d })}
-                              onMenu={() => setRowMenu({ kind: "day", weekId: singleWeek.id, day: d })}
-                            />
-                          </GymSwipeRow>
-                        );
-                      }}
-                    />
-                  )}
-                </div></div>}
-              </>
-            )}
-          </>
-        )}
-
-        {/* BROWSER-F-11 (2026-09-05, fork option A): your history is yours
-            whether or not a program exists. Recent and the History pill used
-            to live inside the `program` branch, so a store with fourteen
-            logged workouts showed "No Program Yet" and nothing else, while
-            the Health page above it said "Last session Push Day · Aug 28".
-            Creating any program, even an empty one, made them appear. */}
-        {/* UP-ATH-21 (2026-09-06): Your Lifts. buildLibrary has known every
-            exercise the athlete has ever used since the library shipped and
-            nothing rendered it outside an autocomplete, so there was no way
-            to see the list, rename one, or fold the duplicates a free-text
-            library grows. Offered whenever there is a library to look at. */}
-        {/* With a program, this row rides the shelf under All Programs. With
-            no program there is no shelf to ride, and a library is still worth
-            reaching, so it keeps its own card down here. */}
-        {!program && library.length > 0 && (
-          <div className="pad-x"><div className="card list-card-ruled">
-            <LiftsRow count={shownCount} onOpen={() => setLibraryOpen(true)} />
-          </div></div>
-        )}
-        {recent.length > 0 && (
-          <>
-            {/* NOT A PILL (health polish 2026-09-16, rule 2: "Recent header:
-                View history, a text action, no standalone pill"). It wore the
-                home-page head pill from the 2026-08-31 count-pill wave, which
-                put a capsule round a link that only navigates -- and a capsule
-                in this app means a verb that acts on the row it sits in. It is
-                the head's own .see-all now, like every other section head, and
-                it says the verb rather than repeating the noun beside it. */}
-            <div className="sh2 sh2-quiet"><span className="t">Recent</span><button className="see-all" onClick={() => setHistoryOpen(true)}>View History</button></div>
-            <div className="pad-x"><div className="card list-card-ruled">
-              {recent.map((w) => {
-                const logged = w.data.exercises.filter((e) => e.sets.some((s) => !s.skipped)).length;
-                const total = w.data.exercises.length;
-                return (
-                  // Tappable since 2026-08-09: these rows were inert, which
-                  // made a mislogged workout permanent. The detail sheet
-                  // carries the delete.
-                  // ...and to delete a mislogged session, which until now
-                  // meant opening it and finding the delete inside (Dave
-                  // 2026-09-10).
-                  <SwipeDelete key={w.id} label={w.data.dayName} onDelete={() => void removeWorkoutNow(w.id, w.data.dayName)}
-                    menu={[{ label: "Open", onPick: () => { setViewWorkout(w); setWorkoutDraft(w.data.exercises); } }]}>
-                    <div className="row" role="button" tabIndex={0} onClick={() => { setViewWorkout(w); setWorkoutDraft(w.data.exercises); }}>
-                      <KindGlyph kind="gym" />
-                      <div className="row-grow">
-                        <div className="conn-name truncate">{workoutTitle(w.data.dayName)}</div>
-                        {/* Partial work is stated as the fact it is: never a
-                            percentage, never a shortfall. */}
-                        {/* Three facts, three chips, aligned -- the date, the
-                            minutes, and how much of the plan was actually
-                            logged. It was one grey sentence joined by middots
-                            and the completeness fact was the last thing on it. */}
-                        {/* §AM (2026-09-26): the date is a neutral past date,
-                            so small caps rather than Health's "now" cyan; a
-                            partial count has no state, so it is a white <b>.
-                            Pass-off item 11 (2026-09-26): the length left the
-                            sub line for the row's right column (minutesValue),
-                            so the line holds the date and the completion, and
-                            the row's one grey is "Worth Reviewing" when the
-                            length earned it, or nothing. */}
-                        <div className="facts">
-                          <span className="fact date">{monthDay(w.data.date)}</span>
-                          {logged === total
-                            ? <span className="fact lime">{lineCase(`${total} ${total === 1 ? "exercise" : "exercises"}`)}</span>
-                            : <span className="fact"><b>{lineCase(`${logged} of ${total} exercises`)}</b></span>}
-                          {durationOf(w.data).flagged && <span className="fact">Worth Reviewing</span>}
-                        </div>
-                      </div>
-                      {minutesValue(w.data)}
-                      {CHEV}
-                    </div>
-                  </SwipeDelete>
-                );
-              })}
-            </div></div>
-          </>
-        )}
-        <div className="screen-foot" />
-      </div>
-
-      {manageOpen && (
-        <ActionSheet
-          title="Manage Program"
-          actions={[
-            // GYM-F-17 (2026-09-05): the upload door only ever lived in the
-            // single-week Days card, so once a program went multi-week a
-            // second coach's sheet had no entry point at all. One door for
-            // both layouts is what that fix was reaching for.
-            ...(ai.available ? [{ label: "Upload a Program", onClick: () => setUploadOpen(true) }] : []),
-            { label: "Add a Week", onClick: () => openWeekSheet() },
-          ]}
-          onClose={() => setManageOpen(false)}
-        />
-      )}
+      {page}
       {sheetEl()}
       {rowMenuEl()}
       {pickerEl()}
@@ -4526,6 +4026,108 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
       {backdateEl}
       {receiptEl}
     </>
+  );
+  const days = singleWeek?.days ?? [];
+  const at = (day: ProgramDay) => ({ dayId: day.id, date: todayISO(), history: workouts, settings: readGymSettings() });
+
+  if (!program) {
+    // No Program Yet is only true once the programs have loaded.
+    if (loadStatus !== "ready") return shell(
+      <TrainingHome backLabel={backLabel} onBack={onBack} title={homeLabel} lead="Your program and your workouts live here." open={openLine} more={more}>
+        <GymLoadState status={loadStatus} what="Your Training" onRetry={() => { setLoadFailed(false); void reload(); }} />
+      </TrainingHome>,
+    );
+    return shell(
+      <TrainingHome backLabel={backLabel} onBack={onBack} title={homeLabel} lead="Your program and every workout you log will live here." open={openLine} more={more}
+        doors={[
+          { key: "make", icon: "add", title: "Create a Program", facts: ["Name It, Then Add Its Days"], onOpen: () => openProgramSheet() },
+          ...(ai.available ? [{ key: "bring", icon: "file" as const, title: "Bring One In", facts: ["A Photo or Pasted Words"], onOpen: () => setUploadOpen(true) }] : []),
+          { key: "just", icon: "barbell", title: "Just Work Out", facts: ["Say Each Set, It Writes the Workout"], onOpen: () => requestStart({ id: SCRATCH_DAY_ID, name: SCRATCH_DAY_NAME, exercises: [] }) },
+          // GYM-F-11 (2026-09-05): archiving the only program lands here, so the shelf keeps a door out here.
+          ...(allPrograms.some((p) => p.data.archived) ? [{ key: "archived", icon: "redo" as const, title: "Restore an Archived Program", onOpen: () => setSwitcherOpen(true) }] : []),
+        ]} />,
+    );
+  }
+
+  // The next workout leads. With nothing to lead with (a program of several weeks, where the catalog leaves "which day" to him, or a day
+  // with no exercises yet), the program itself is the page.
+  const leads = nextDay && nextDay.exercises.length > 0 ? nextDay : null;
+  // "tomorrow" and "today" as they are, any other day by its whole name.
+  const when = !leads || !coming?.when ? null : WEEKDAY_FULL[(WEEKDAY_ABBR as readonly string[]).indexOf(coming.when)] ?? coming.when;
+  if (leads && !programOpen) {
+    return shell(
+      <TrainingHome backLabel={backLabel} onBack={onBack} kicker={weekdayLongDate(todayISO())} title={workoutTitle(leads.name)}
+        lead={homeLead(leads, at(leads), { minutes: nextEst, when })}
+        lifts={homeLifts(leads, at(leads))} onDay={() => setOpenDayId(leads.id)} open={openLine}
+        start={{ label: `Start ${workoutTitle(leads.name)}`, onStart: () => requestStart(leads) }}
+        more={[
+          { key: "program", icon: "calendar", title: programLabel, facts: [lineCase(`${days.length} ${days.length === 1 ? "day" : "days"}`)], onOpen: () => { setReorderTarget(null); setProgramOpen(true); } },
+          ...more,
+        ]} />,
+    );
+  }
+
+  const monday = mondayOf(todayISO());
+  const others = allPrograms.filter((p) => p.id !== program.id).length;
+  // THE SEASON LINK (catalog §4.7): strictly a fact, the day a game lands on, never what to do about it.
+  const season = program.data.inSeason && nextGame ? ` Next game ${monthDay(nextGame.date)}.` : "";
+  return shell(
+    <div className="screen ruled health-ruled wo-screen gym-page">
+      <div className="nav-bar">
+        <BackPill label={leads ? homeLabel : backLabel} onClick={leads ? () => { setReorderTarget(null); setProgramOpen(false); } : onBack} />
+        <div className="nav-title" />
+        <button className="nav-action-text" onClick={() => openProgramSheet(program)}>Edit</button>
+      </div>
+      <PageHero className="hero-under-bar" title={programLabel}
+        lead={(multiWeek ? `${countOf(weeks.length, "week")}, each with its own days.` : weekLead(days.map((d) => d.id), workouts, todayISO())) + season} />
+        <div className="gym-lines">
+          {!leads && openLine && <GymLine icon={openLine.icon} title={openLine.title} facts={openLine.facts ?? []} on onOpen={openLine.onOpen} />}
+          {multiWeek
+            // A lighter week is a plan, so it stays neutral (Dave 2026-10-05).
+            ? weeks.map((w) => <GymLine key={w.id} icon="calendar" title={w.label} facts={[lineCase(`${w.days.length} ${w.days.length === 1 ? "day" : "days"}`), w.backOff && "Back-Off"]} onOpen={() => setOpenWeekId(w.id)} />)
+            : <ReorderList
+                ids={days.map((d) => d.id)}
+                onReorder={(ids) => void reorderDays(singleWeek!.id, ids)}
+                handles={reorderTarget === "days"}
+                renderRow={(id) => {
+                  const d = days.find((x) => x.id === id);
+                  if (!d) return null;
+                  const last = lastWorkoutForDay(d.id);
+                  const done = !!last && last.data.date >= monday;
+                  const now = (live ?? parkedLive)?.dayId === d.id;
+                  const next = !now && leads === d;
+                  return (
+                    // CLEAN ROW, ONE QUICK VERB (Dave 2026-10-05, locked): swipe left Starts the day, then Delete.
+                    <GymSwipeRow
+                      name={d.name}
+                      verb={d.exercises.length > 0 ? { label: "Start", icon: <Forward className="ic" />, run: () => requestStart(d) } : null}
+                      enabled={reorderTarget !== "days"}
+                      ownsPress
+                      onDelete={() => void removeDayNow(singleWeek!.id, d.id)}
+                    >
+                      <DayRow
+                        day={d} done={done} on={now || next}
+                        {...(now ? { state: "Live" } : next ? { state: when === "today" ? "Today" : "Next" } : done ? { state: "Done" } : {})}
+                        facts={done ? [agoPhrase(last!.data.date, todayISO()), ...(durationOf(last!.data).flagged ? [] : [spanLabel(workoutMinutes(last!.data))])]
+                          : [...(d.pinDays?.length ? [pinLabel(d.pinDays)] : []), ...(d.exercises.length > 0 ? [lineCase(`${d.exercises.length} ${d.exercises.length === 1 ? "exercise" : "exercises"}`)] : [])]}
+                        onOpen={() => { setReorderTarget(null); setOpenDayId(d.id); }}
+                        onMenu={() => setRowMenu({ kind: "day", weekId: singleWeek!.id, day: d })}
+                      />
+                    </GymSwipeRow>
+                  );
+                }}
+              />}
+        </div>
+        <Doors title="Change It" doors={[
+          ...(singleWeek ? [{ key: "day", icon: "add" as const, title: "Add a Day", onOpen: () => setSheet({ kind: "day", weekId: singleWeek.id }) }] : []),
+          ...(days.length > 1 ? [{ key: "order", icon: "sync" as const, title: reorderTarget === "days" ? "Done Reordering" : "Reorder Days", onOpen: () => setReorderTarget((t) => (t === "days" ? null : "days")) }] : []),
+          { key: "week", icon: "calendar", title: "Add a Week", onOpen: () => openWeekSheet() },
+          { key: "programs", icon: "layers", title: "Your Programs", facts: [others > 0 ? "Switch, Add or Archive" : "Add Another"], right: String(others + 1), onOpen: () => setSwitcherOpen(true) },
+          ...(ai.available ? [{ key: "bring", icon: "file" as const, title: "Bring One In", facts: ["A Photo or Pasted Words"], onOpen: () => setUploadOpen(true) }] : []),
+        ]} />
+        {!leads && <Doors title="More" doors={more} />}
+      <div className="screen-foot" />
+    </div>,
   );
 }
 

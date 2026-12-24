@@ -32,21 +32,21 @@ function open() {
 }
 
 describe("ReceiptSheet: the typed note survives every way out", () => {
-  it("Done carries it (the control case)", () => {
+  it("Save Workout carries it (the control case)", () => {
     const onDone = open();
-    fireEvent.click(screen.getByText("Done", { selector: "button" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Workout" }));
     expect(onDone).toHaveBeenCalledWith("Left shoulder pinched on rows");
   });
 
   it("Rate It carries it", () => {
     const onDone = open();
-    fireEvent.click(screen.getByText("Rate It, 1 to 10"));
+    fireEvent.click(screen.getByText("Save and Rate It"));
     expect(onDone).toHaveBeenCalledWith("Left shoulder pinched on rows");
   });
 
   it("Something Hurts carries it", () => {
     const onDone = open();
-    fireEvent.click(screen.getByText("Something Hurts"));
+    fireEvent.click(screen.getByText("Save and Say What Hurts"));
     expect(onDone).toHaveBeenCalledWith("Left shoulder pinched on rows");
   });
 });
@@ -58,12 +58,12 @@ describe("ReceiptSheet: units and counts follow the number rule (2026-10-05)", (
     { exerciseId: "x", name: "Band Pull-Aparts", kind: "done", sets: [{ id: "s1", done: true }] },
   ] } }) as never;
 
-  it("the volume tile reads 'Lb Moved' and an exercise done three times reads 'Done 3 Times'", () => {
+  it("the volume is said in his unit and an exercise done three times reads 'Done 3 Times'", () => {
     const { container } = render(
       <ReceiptSheet dayName="Pull Day 1" receipt={{ ...receipt, doneNames: ["Band Pull-Aparts"] }} workouts={[done("a"), done("b"), done("c")]} onDone={() => {}} onRateSession={() => {}} onLogSoreSpot={() => {}} />,
     );
-    const labels = Array.from(document.querySelectorAll(".stat-label")).map((l) => l.textContent);
-    expect(labels).toContain("Lb Moved");
-    expect(Array.from(container.ownerDocument.querySelectorAll(".conn-meta")).map((m) => m.textContent)).toContain("Done 3 Times");
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): a sentence, not tiles.
+    expect(container.querySelector(".core-lead")).toHaveTextContent("You did 7 exercises in 37 minutes and moved 12,400 lb.");
+    expect(Array.from(container.querySelectorAll(".fact")).map((m) => m.textContent)).toContain("Done 3 Times");
   });
 });

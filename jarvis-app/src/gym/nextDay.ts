@@ -28,15 +28,17 @@ export interface NextDay {
   when: "today" | "tomorrow" | string | null;
 }
 
-export function nextDayFor(program: Program | null, workouts: Workout[], dow: number): NextDay | null {
+export function nextDayFor(program: Program | null, workouts: Workout[], dow: number, today?: string): NextDay | null {
   if (!program) return null;
   const weeks = program.data.weeks;
   if (weeks.length !== 1) return null;
   const week = weeks[0]!;
   if (week.days.length === 0) return null;
   const pinnedToday = pinnedTo(week.days, dow);
-  if (pinnedToday) return { day: pinnedToday, when: "today" };
-  const upcoming = nextPinnedDay(week.days, dow);
+  // Trained already today, it is not what comes next (24 December 2026: Training offered the workout he had just finished).
+  const trained = pinnedToday && today ? workouts.some((w) => w.data.date === today && w.data.dayId === pinnedToday.id) : false;
+  if (pinnedToday && !trained) return { day: pinnedToday, when: "today" };
+  const upcoming = nextPinnedDay(week.days, dow, trained ? 1 : 0);
   if (upcoming) return { day: upcoming.day, when: upcoming.inDays === 1 ? "tomorrow" : (WEEKDAY_ABBR[(dow + upcoming.inDays) % 7] ?? null) };
   // The rotation reads the newest session of any program, as the gym page
   // always has; a session from another program simply restarts at day one.

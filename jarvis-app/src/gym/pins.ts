@@ -41,12 +41,12 @@ export function pinnedTo(days: ProgramDay[], dow: number): ProgramDay | null {
  * many days away it is. Null when no day carries a pin -- the rotation keeps
  * its job. Ties go to the earlier day in the program.
  */
-export function nextPinnedDay(days: ProgramDay[], dow: number): { day: ProgramDay; inDays: number } | null {
+export function nextPinnedDay(days: ProgramDay[], dow: number, from = 0): { day: ProgramDay; inDays: number } | null {
   let best: { day: ProgramDay; inDays: number } | null = null;
   for (const d of days) {
     if (d.exercises.length === 0 || !d.pinDays?.length) continue;
     for (const pin of d.pinDays) {
-      const inDays = ((pin - dow) % 7 + 7) % 7;
+      const at = ((pin - dow) % 7 + 7) % 7, inDays = at < from ? at + 7 : at;
       if (!best || inDays < best.inDays) best = { day: d, inDays };
     }
   }

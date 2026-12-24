@@ -117,7 +117,7 @@ describe("BrainFlow: a live-session deep-link lands in the gym, not the category
     // GymFlow's own empty state (no program seeded here) proves the gym
     // mounted immediately -- the ordinary health page's log section
     // never gets a chance to render.
-    await waitFor(() => expect(screen.getByText("No Program Yet")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Create a Program")).toBeInTheDocument());
     expect(screen.queryByText("Today's Log")).not.toBeInTheDocument();
   });
 

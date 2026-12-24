@@ -54,10 +54,10 @@ async function mount(seed?: (gym: GymService) => Promise<void>, program: Program
   view.rerender(<NotesProvider userId={user}><Grab /><GymFlow onBack={() => {}} /></NotesProvider>);
   return { gym: gym! as GymService };
 }
+// AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): Training opens on the next workout, so
+// the day is one tap in from any of its exercises, and the Exercises count stands under it.
 const openDay = async () => {
-  // The Days card lists the day before Recent lists its workout; the first "Push" is the day row.
-  const rows = await screen.findAllByText("Push", { selector: ".row-grow .conn-name, .row-grow *" }, { timeout: 4000 });
-  fireEvent.click(rows[0]!);
+  fireEvent.click(await screen.findByRole("button", { name: /^Bench Press/ }, { timeout: 4000 }));
   await screen.findByText("Add Exercise");
 };
 
@@ -66,10 +66,10 @@ describe("P: the program page's exercise count is the Exercises page's default v
     writeGymSettings({ ...readGymSettings(), classByKey: { "ek-curl": { primary: [], secondary: [], tags: [], archived: true } } });
     const { gym } = await mount();
     const row = await screen.findByText("Your Exercises", undefined, { timeout: 4000 });
-    const count = row.closest(".row")!.querySelector(".row-value .fact b")!;
+    const count = row.closest(".wl-lift")!.querySelector(".wl-r")!;
     const programs = await gym.listPrograms(true);
     expect(shownLibraryCount(programs, [], seedsFromSettings(readGymSettings()))).toBe(2);
-    expect(count).toHaveTextContent("2 Exercises");
+    expect(count).toHaveTextContent(/^2$/);
   });
 });
 
@@ -85,7 +85,7 @@ describe("R: a program edit shows at once", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
     expect(held).toHaveBeenCalledTimes(1);
     // On screen already, with the write still in flight.
-    expect(screen.getByText("Zercher Squat", { selector: ".conn-name" })).toBeInTheDocument();
+    expect(screen.getByText("Zercher Squat", { selector: ".wl-t b" })).toBeInTheDocument();
     held.mockRestore();
   });
 
@@ -97,7 +97,7 @@ describe("R: a program edit shows at once", () => {
     fireEvent.click(await screen.findByText("New Exercise"));
     fireEvent.change(await screen.findByLabelText("Exercise name"), { target: { value: "Zercher Squat" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
-    await waitFor(() => expect(screen.queryByText("Zercher Squat", { selector: ".conn-name" })).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Zercher Squat", { selector: ".wl-t b" })).toBeNull());
     expect(failed).toHaveBeenCalled();
     failed.mockRestore();
   });
@@ -117,28 +117,28 @@ describe("T: the day page's blocks and its log actions", () => {
     // The same action in the same place on both.
     expect(warm.querySelector(".row .see-all")).toHaveTextContent("Add");
     expect(cool.querySelector(".row .see-all")).toHaveTextContent("Add");
-    // THE BOARD'S ORDER (Dave's approved board 2026-10-16, screen 2): warm-up, the list, its three pills, the cool-down,
-    // Start with the two buttons, then the rest (the pins, the disclosure). No Exercises head.
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): warm-up, the exercises, what can be done
+    // to them, the cool-down, Start, then the other ways to log, the disclosure and the pins. No Exercises head.
     const all = Array.from(document.body.querySelectorAll("*"));
     const at = (el: Element) => all.indexOf(el);
-    const list = screen.getByText("Bench Press", { selector: ".conn-name" }).closest(".list-card")!;
-    const acts = document.querySelector(".day-acts")!;
+    const list = screen.getByText("Bench Press", { selector: ".wl-t b" }).closest(".reorder-list")!;
+    const add = screen.getByRole("button", { name: "Add Exercise" });
     const about = screen.getByText("About Changes to This Workout");
     const start = screen.getByRole("button", { name: "Start Push" });
-    expect(screen.queryByText("Exercises", { selector: ".sh2 .t" })).toBeNull();
+    expect(screen.queryByText("Exercises", { selector: ".core-h2 span" })).toBeNull();
     expect(at(warm)).toBeLessThan(at(list));
-    expect(at(list)).toBeLessThan(at(acts));
-    expect(at(acts)).toBeLessThan(at(cool));
+    expect(at(list)).toBeLessThan(at(add));
+    expect(at(add)).toBeLessThan(at(cool));
     expect(at(cool)).toBeLessThan(at(start));
     expect(at(start)).toBeLessThan(at(about));
-    // Three neutral pills, none red.
-    expect([...acts.querySelectorAll(".btn")].map((b) => b.textContent)).toEqual(["Superset", "Reorder", "Add Exercise"]);
-    for (const b of acts.querySelectorAll(".btn")) expect(b).toHaveClass("btn-secondary");
-    // Prescriptions in grey, never teal: the plan line is two plain facts.
-    const row = screen.getByText("Bench Press", { selector: ".conn-name" }).closest(".row-press")!;
-    expect([...row.querySelectorAll(".facts .fact")].map((f) => f.textContent)).toEqual(["1 Set", "185 Lb × 5"]);
+    expect([...list.closest(".gym-lines")!.querySelectorAll(":scope > button b")].map((b) => b.textContent)).toEqual(["Add Exercise", "Superset", "Reorder"]);
+    // One filled button on the page, and it starts the workout.
+    expect([...document.querySelectorAll(".wl-btn.go")].map((b) => b.textContent)).toEqual(["Start Push"]);
+    // The sets are said in grey, and what each asks for stands at the right.
+    const row = screen.getByText("Bench Press", { selector: ".wl-t b" }).closest(".row-press")!;
+    expect([...row.querySelectorAll(".facts .fact")].map((f) => f.textContent)).toEqual(["1 Set"]);
+    expect(row.querySelector(".wl-r")).toHaveTextContent("185 × 5");
     expect(row.querySelector(".fact.cyan")).toBeNull();
-    expect(row.querySelector(".chev"), "a chevron ends the row").not.toBeNull();
   });
 
   // LAST TIME IN TEAL ON THE LIST (Dave 2026-10-17, scrolling this list: "There's no color"). After the grey
@@ -147,13 +147,13 @@ describe("T: the day page's blocks and its log actions", () => {
   it("a row with history carries a teal Last fact after the grey plan; a row without carries none", async () => {
     await mount(async (gym) => { await gym.saveWorkout(PAST); });
     await openDay();
-    const bench = screen.getByText("Bench Press", { selector: ".conn-name" }).closest(".row-press")!;
-    expect([...bench.querySelectorAll(".facts .fact")].map((f) => f.textContent)).toEqual(["1 Set", "185 Lb × 5", "Last 185 Lb × 5"]);
+    const bench = screen.getByText("Bench Press", { selector: ".wl-t b" }).closest(".row-press")!;
+    expect([...bench.querySelectorAll(".facts .fact")].map((f) => f.textContent)).toEqual(["1 Set", "Last 185 × 5"]);
     const last = bench.querySelector(".facts .fact:last-child")!;
     expect(last).toHaveClass("fact", "cyan");
     // The prescription stays the row's one grey: nothing before the Last fact wears a tone.
-    for (const f of [...bench.querySelectorAll(".facts .fact")].slice(0, 2)) expect(f.className).toBe("fact");
-    const curls = screen.getByText("Cable Curls", { selector: ".conn-name" }).closest(".row-press")!;
+    for (const f of [...bench.querySelectorAll(".facts .fact")].slice(0, 1)) expect(f.className).toBe("fact");
+    const curls = screen.getByText("Cable Curls", { selector: ".wl-t b" }).closest(".row-press")!;
     expect(curls.querySelector(".fact.cyan")).toBeNull();
   });
 
@@ -168,18 +168,15 @@ describe("T: the day page's blocks and its log actions", () => {
     expect(screen.getByText("Stretch")).toBeInTheDocument();
   });
 
-  it("Same as Last Time and Log a Past Workout are real secondary buttons under Start", async () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): they were two buttons beside each other; they
+  // are two lines under Start, so the page has one button.
+  it("Same as Last Time and Log a Past Workout stand together under Start", async () => {
     await mount(async (gym) => { await gym.saveWorkout(PAST); });
     await openDay();
-    const same = await screen.findByRole("button", { name: "Same as Last Time" });
+    const same = await screen.findByRole("button", { name: /^Same as Last Time/ });
     const past = screen.getByRole("button", { name: "Log a Past Workout" });
-    for (const b of [same, past]) {
-      expect(b).toHaveClass("btn", "btn-secondary");
-      expect(b).not.toHaveClass("row-create");
-    }
-    // Side by side under Start (the board).
-    expect(same.closest(".btn-row")).toBe(past.closest(".btn-row"));
-    expect(same.closest(".gym-log")).toBe(past.closest(".gym-log"));
-    expect(screen.getByRole("button", { name: "Start Push" }).closest(".gym-log")).toBe(same.closest(".gym-log"));
+    expect(same.closest(".core-sect")).toBe(past.closest(".core-sect"));
+    expect(screen.getByRole("heading", { name: "Other Ways to Log" }).closest(".core-sect")).toBe(same.closest(".core-sect"));
+    expect(screen.getByRole("button", { name: "Start Push" }).compareDocumentPosition(same) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

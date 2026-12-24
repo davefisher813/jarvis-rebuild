@@ -113,7 +113,7 @@ describe("GYM-F-11: the archived shelf has a door from the empty state", () => {
   const flow = src("GymFlow.tsx");
 
   it("the no-program branch offers Restore an Archived Program when the shelf has anything on it", () => {
-    expect(flow).toMatch(/allPrograms\.some\(\(p\) => p\.data\.archived\) && \(\s*<button className="btn btn-secondary" onClick=\{\(\) => setSwitcherOpen\(true\)\}>Restore an Archived Program<\/button>/);
+    expect(flow).toMatch(/allPrograms\.some\(\(p\) => p\.data\.archived\) \? \[\{[^}]*title: "Restore an Archived Program", onOpen: \(\) => setSwitcherOpen\(true\) \}\]/);
   });
 
   it("the switcher itself renders outside the program branch, so that door actually opens", () => {
@@ -152,12 +152,11 @@ describe("GYM-F-14: a parked session stays parked", () => {
   });
 
   it("the parked session is one tap away on the program page", () => {
-    expect(flow).toMatch(/\{parkedLive && \(/);
-    // AMENDED 2026-09-17: the day's name now goes through workoutTitle on
-    // the way to the screen (Dave: "all workout titles should be title cased
-    // as well"). What this test is about -- that the parked session names
-    // itself on the program page -- is unchanged.
-    expect(flow).toContain("Resume {workoutTitle(parkedLive.dayName)}");
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): one line at the top of Training, and of the program when it is the page.
+    expect(flow).toMatch(/const openLine: Door \| null = parkedLive \?/);
+    expect(flow).toContain("`Resume ${workoutTitle(parkedLive.dayName)}`");
+    expect(flow.match(/open=\{openLine\}/g) ?? []).toHaveLength(3);
+    expect(flow).toContain("!leads && openLine && <GymLine");
   });
 });
 
@@ -258,12 +257,10 @@ describe("GYM-F-17: an uploaded program is a program", () => {
   // coach's sheet must have an entry point whatever shape the program is in
   // -- so it reads the head action both layouts render and the sheet behind
   // it, rather than counting rows in a card.
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): Manage is gone; Bring One In is a line of the program page in both
+  // layouts, and of the page a person with no program sees.
   it("the upload door is reachable from both layouts", () => {
-    // AMENDED 2026-09-26 (pass-off item 10): Manage is the 34px head
-    // capsule ("see-all pill-action"), the same form Reorder wears beside it.
-    const heads = flow.match(/<button className="see-all pill-action" onClick=\{\(\) => setManageOpen\(true\)\}>Manage<\/button>/g) ?? [];
-    expect(heads.length, "one in the Days head, one in the Weeks head").toBe(2);
-    expect(flow).toMatch(/label: "Upload a Program", onClick: \(\) => setUploadOpen\(true\)/);
+    expect(flow.match(/title: "Bring One In"[^}]*onOpen: \(\) => setUploadOpen\(true\)/g) ?? []).toHaveLength(2);
   });
 });
 
@@ -335,34 +332,12 @@ describe("GYM-F-26: every row menu has a visible door", () => {
     const rendered = body.replace(/\/\*[\s\S]*?\*\//g, "");
     expect(rendered, "last time stays off this row").not.toMatch(/Last:/);
     expect(rendered, "and so does any grey line under the title").not.toMatch(/className="conn-meta"/);
-    // AMENDED hours later the same day (Dave, on the Exercises page: "This
-    // looks good. But it's not consistent throughout"). The plan is still the
-    // row's value in its own slot; what changed is the slot -- .facts, which
-    // is the house contract every other list already obeyed, instead of the
-    // filled capsule the gym had invented for the same job.
-    expect(rendered).toMatch(/<div className="facts"/);
-    // AMENDED 2026-09-16: the count leads the line and the noun wears the
-    // quiet ink, so the chip is drawn from parts instead of one string. The
-    // string survives as the label a screen reader speaks.
-    // AMENDED 2026-10-16 (Dave's approved board, screen 2): the prescription is the row's grey line, "3 Sets · 275 Lb × 5",
-    // the count and the target as two facts with the CSS's dot between them; never teal.
-    expect(rendered).toMatch(/<div className="facts" aria-label=\{planChipText\(exercise\)\}>/);
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): what each set asks for is the number at the right; the count, the rest and
+    // last time are the facts under the name, and the whole plan is still what a screen reader hears.
+    expect(rendered).toMatch(/<small className="facts" aria-label=\{planChipText\(exercise\)\}>/);
     expect(rendered).toMatch(/<span className="fact">\{lineCase\(`\$\{plan\.count\} \$\{plan\.noun\}`\)\}<\/span>/);
-    expect(rendered).toMatch(/\{plan\.target && <span className="fact">\{lineCase\(plan\.target\)\}<\/span>\}/);
-    // AMENDED 2026-09-26 (§AK, sweep #265/#619, settled by the lead): the
-    // athlete's quoted note is the row's one grey, so the rest cannot be a
-    // second plain grey run. "1:30 rest" is a length with no state that
-    // cannot be tapped, so it is a white <b> inside its fact -- not small
-    // caps (.fact.date is for a neutral date or time of day), and not grey.
-    expect(rendered, "rest is its own fact, only when there is one, and a white length")
-      // Casing sweep 1 (2026-09-26): Title Case by the whole rule (§H2), units spelled "Min".
-      .toMatch(/exercise\.restSec \? <span className="fact"><b>\{`\$\{mmss\(exercise\.restSec\)\} Rest`\}<\/b><\/span> : null/);
-    expect(rendered, "and never the small-caps date primitive").not.toMatch(/className="fact date">\{`\$\{mmss/);
-    expect(rendered, "and no capsule stands in for a value here")
-      .not.toMatch(/se-chip/);
-    // The Settings toggle keeps every home that is about last time.
-    expect(src("SessionScreen.tsx"), "the session header still obeys it")
-      .toMatch(/const showLast = readGymSettings\(\)\.showLast/);
+    expect(rendered).toMatch(/\{ask && <span className="wl-r">\{ask\}<\/span>\}/);
+    expect(rendered).toMatch(/exercise\.restSec \? <span className="fact">/);
   });
 
   it("the exercise sheet's suggestion rows answer the keyboard too", () => {
@@ -378,21 +353,11 @@ describe("GYM-F-26: every row menu has a visible door", () => {
 describe("BROWSER-F-11: history does not need a program", () => {
   const flow = src("GymFlow.tsx");
 
-  it("Recent and History render outside both branches", () => {
-    const i = flow.indexOf("{recent.length > 0 && (");
-    const branchEnd = flow.indexOf('        {!program ? (');
-    expect(i).toBeGreaterThan(branchEnd);
-    // the block that closes the program branch comes BEFORE the Recent block
-    expect(flow.lastIndexOf("          </>\n        )}\n", i)).toBeGreaterThan(branchEnd);
-    // The label is "View History" since the health polish pass (2026-09-16):
-    // the head action lost its capsule and says the verb, because a pill in
-    // this app means a verb that acts on its own row and this one navigates.
-    // What this law is actually about is the PLACEMENT above, not the words;
-    // the door is matched here only so a rename cannot quietly delete it.
-    expect(flow).toMatch(/setHistoryOpen\(true\)\}>View History<\/button>/);
-  });
-
-  it("the empty state goes compact once there is history under it", () => {
-    expect(flow).toContain('className={"empty-state" + (recent.length > 0 ? " empty-compact" : "")}');
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the days' own Recent list is Workout History, one line that both the
+  // page with a program and the page without one end on.
+  it("Workout History stands on the page with or without a program", () => {
+    expect(flow).toMatch(/const more: Door\[\] = \[\s*\.\.\.\(workouts\.length > 0/);
+    expect(flow.indexOf("const more: Door[]")).toBeLessThan(flow.indexOf("if (!program) {\n    // No Program Yet"));
+    expect((flow.match(/more=\{more\}/g) ?? []).length + (flow.match(/doors=\{more\}/g) ?? []).length + (flow.match(/^ {10}\.\.\.more,/gm) ?? []).length).toBe(4);
   });
 });

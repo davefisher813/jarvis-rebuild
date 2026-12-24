@@ -439,3 +439,16 @@ export function beats(
  *  above. Re-exported through measures so a caller that already imports the
  *  measure layer does not need a second import to ask one question. */
 export { loadStyleOf };
+
+/** The set in as few marks as it takes, for the right-hand edge of a line: "275 × 5". Any other kind of set says itself in full. */
+export const shortSet = (ex: Pick<Exercise, "kind" | "unit" | "timeUnit">, x: SetLog): string =>
+  (ex.kind === "weight_reps" && x.w && x.r ? `${x.w} \u00d7 ${x.r}` : lineCase(formatSet(ex, x)));
+
+/** A plan in as few marks as it takes: "275 × 5" when every set asks the same, "60 × 10, 10, 8" when only the reps change. Anything else is
+ *  the count alone, which is the honest answer (planChip). */
+export function planShort(ex: Exercise): string {
+  const work = ex.sets.filter((x) => !x.warmup);
+  if (work.length === 0 || !hasTarget({ kind: ex.kind, sets: work })) return "";
+  if (isUniformStrip(ex.kind, work)) return shortSet(ex, work[0]!);
+  return ex.kind === "weight_reps" && work.every((x) => x.w && x.r && x.w === work[0]!.w) ? `${work[0]!.w} \u00d7 ${work.map((x) => x.r).join(", ")}` : "";
+}

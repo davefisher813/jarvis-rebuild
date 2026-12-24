@@ -38,7 +38,8 @@ describe("a toast does not survive a change of screen", () => {
 
     // A receipt from Today, seen for a while, then the person goes to Brain.
     act(() => showToast({ message: "Moved Rent to Tomorrow", actionLabel: "Undo", onAction: () => {} }));
-    expect(screen.getByText("Moved Rent to Tomorrow")).toBeInTheDocument();
+    // The host hears the store in an effect, so on a slow machine it draws a beat after the bar does (GitHub's run, 24 December 2026).
+    expect(await screen.findByText("Moved Rent to Tomorrow")).toBeInTheDocument();
     await act(async () => { await wait(TOAST_NAV_GRACE_MS + 100); });
     await visit("Brain");
     await waitFor(() => expect(screen.queryByText("Moved Rent to Tomorrow")).toBeNull());

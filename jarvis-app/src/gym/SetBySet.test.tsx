@@ -22,7 +22,9 @@ const row: WorkoutExercise = { exerciseId: "rw", name: "row", kind: "weight_reps
 
 describe("Set by Set (pick k)", () => {
   it("keeps the original prescription above the strip", () => {
-    expect(planFacts(squat)).toEqual(["3 Sets", "90 Lb × 8"]);
+    expect(planFacts(squat)).toEqual(["3 Sets", "90 × 8"]);
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): a weight that never changes is said once.
+    expect(planFacts({ ...squat, plan: [{ id: "a", w: 90, r: 8 }, { id: "b", w: 90, r: 6 }] })).toEqual(["90 × 8, 6"]);
     expect(planFacts({ ...squat, plan: undefined })).toEqual([]);
   });
 
@@ -41,6 +43,6 @@ describe("Set by Set (pick k)", () => {
     expect(screen.getAllByText("Skipped")).toHaveLength(1);
     expect(container.querySelectorAll(".sbs-cell")).toHaveLength(5);
     expect(container.querySelectorAll(".sbs-cell.is-changed")).toHaveLength(2);
-    expect(screen.getByLabelText("Plan: 3 Sets, 90 Lb × 8")).toBeTruthy();
+    expect(screen.getByLabelText("Plan: 3 Sets, 90 × 8")).toBeTruthy();
   });
 });

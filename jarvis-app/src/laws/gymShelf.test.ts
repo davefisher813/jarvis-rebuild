@@ -24,25 +24,17 @@ const GYM_FLOW = read("gym/GymFlow.tsx");
 // Two one-row cards, half a screen apart, each holding a single door: that is
 // the floating-pill shape the 2026-08-31 count-pill wave was supposed to end.
 // ---------------------------------------------------------------------------
-describe("the program screen's doors share one shelf", () => {
-  it("renders Your Lifts inside the All Programs card", () => {
-    // The shelf: the All Programs row, then the lifts row, then the card
-    // closes. If someone pulls LiftsRow back out into its own card, the row
-    // stops being adjacent to All Programs and this goes red.
-    const shelf = /All Programs<\/div>[\s\S]{0,900}?<LiftsRow[\s\S]{0,120}?<\/div><\/div>/;
-    expect(shelf.test(GYM_FLOW), "All Programs and Your Lifts are not in one card").toBe(true);
+// AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): there is no shelf and no card. The gym's doors are
+// lines of one list, "More", that every page with something under it ends on, so no door can float alone.
+describe("the gym's doors are one list", () => {
+  it("history, exercises, the coach and the desk are lines of the same list", () => {
+    const more = GYM_FLOW.slice(GYM_FLOW.indexOf("const more: Door[] = ["), GYM_FLOW.indexOf("const shell = "));
+    for (const t of ["Workout History", "Your Exercises", "AI Coach Chat", "Coach and Client"]) expect(more).toContain(`title: "${t}"`);
+    expect(read("gym/TrainingHome.tsx")).toContain('<Doors title="More" doors={more} />');
   });
 
-  it("spends one LiftsRow, so the two branches cannot drift apart", () => {
-    // With a program it rides the shelf; with none there is no shelf to ride
-    // and it keeps its own card. Both spend the same component.
-    expect(GYM_FLOW.match(/<LiftsRow\b/g) ?? []).toHaveLength(2);
-    expect(GYM_FLOW).toContain("{!program && library.length > 0 && (");
-  });
-
-  it("gives the shelf's rows facts, not a hand-joined sentence", () => {
-    // G3: the CSS draws the middot, so no string carries one. The All
-    // Programs meta line used to `.join(" · ")` its own.
+  it("gives the lines facts, not a hand-joined sentence", () => {
+    // G3: the CSS draws the middot, so no string carries one.
     expect(GYM_FLOW).not.toContain('.filter(Boolean).join(" · ")');
   });
 });
@@ -58,7 +50,7 @@ describe("every place a workout names itself is cased", () => {
     ["gym/GymFlow.tsx", [
       "workoutTitle(day.name)",
       "workoutTitle(program.data.name)",
-      "workoutTitle(w.data.dayName)",
+      "workoutTitle(newest.data.dayName)",
       "workoutTitle(parkedLive.dayName)",
     ]],
     ["gym/HistoryScreen.tsx", ["workoutTitle(r.workout.data.dayName)"]],
@@ -127,7 +119,7 @@ describe("casing a lift's name never reaches a comparison", () => {
     const SITES: [string, string][] = [
       ["gym/LibraryPage.tsx", '<div className="ex-name">{liftTitle(r.name)}</div>'],
       ["gym/LibraryPickSheet.tsx", "{liftTitle(entry.name)}"],
-      ["gym/HistoryScreen.tsx", '<div className="conn-name truncate">{liftTitle(r.name)}</div>'],
+      ["gym/HistoryScreen.tsx", '<b>{liftTitle(r.name)}</b>'],
       ["gym/LiftDetailScreen.tsx", "{liftTitle(name)}"],
       ["gym/SessionScreen.tsx", "{liftTitle(exercise.name)}"],
       ["gym/ReceiptSheet.tsx", "{liftTitle(p.name)}"],
@@ -211,13 +203,11 @@ describe("a swiped row is the width of the list it is in", () => {
 // never a second line, but it is a `.fact` now, not a capsule: a row's count is
 // a fact, and a capsule on a row is a command.
 describe("the shelf's count is a fact on the row", () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the count is the line's right-hand number, and nothing stands under the name.
   it("puts the exercise count in the trailing slot, not on a second line", () => {
-    const lifts = GYM_FLOW.slice(GYM_FLOW.indexOf("function LiftsRow"), GYM_FLOW.indexOf("function DayRow"));
-    // AMENDED 2026-09-26 (Batch 1 casing): the count is cased by lineCase,
-    // the whole rule's formatter, not the old number-lead helper.
-    expect(lifts, "the count is a fact in the trailing slot").toMatch(/className="row-value"><span className="fact"><b>\{lineCase\(count/);
-    expect(lifts, "and it is not a capsule").not.toMatch(/ex-chip|pill-act|row-act/);
-    expect(lifts, "and there is no facts line left under the name").not.toMatch(/className="facts"/);
+    const line = /\{ key: "lifts"[^}]*\}/.exec(GYM_FLOW)?.[0] ?? "";
+    expect(line).toContain('right: String(shownCount)');
+    expect(line).not.toMatch(/facts:|ex-chip|pill-act|row-act/);
   });
 });
 
@@ -258,19 +248,13 @@ describe("a card that cannot compare does not explain comparison", () => {
 // weekday (doneWord) is the day the day was DONE this week, so it keeps the
 // done green; the two are no longer one fact in two colours, they are two
 // facts in the code's two colours. workoutColourCode.test.ts pins the chip.
-describe("the day you last trained is lime wherever it appears", () => {
-  it("gives the Up Next card the colour the day rows already use", () => {
-    expect(GYM_FLOW, "the last-trained chip is not the neutral date chip")
-      .toMatch(/className="se-chip se-chip-last"><em>Last<\/em>\{agoPhrase/);
-    expect(GYM_FLOW, "and the day row's weekday it matches is lime")
-      .toContain('<span className="fact lime">{doneWord}</span>');
-    const css = read("styles/ruled.css");
-    // The chip is WORDS, so it reads the ink twin (2026-09-22): the same
-    // lime in dark, a lime that clears AA on white in light. Still lime
-    // wherever it appears, which is what this law is about.
-    expect(css).toMatch(/\.ruled\.health-ruled \.se-chip-done \{ color: var\(--hl-lime-ink\)/);
-    // .se-chip-when stays grey: it carries plain dates, and on the session
-    // screen it sits beside .se-chip-best, which is already lime.
-    expect(css).toMatch(/\.se-chip-when[^{]*\{ color: var\(--tx-3\)/);
+// AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the Up Next card and its chips are gone. A day trained this week says so
+// three ways that never disagree: a green check, the day it was trained, and Done.
+describe("a day trained this week reads as done", () => {
+  it("wears the check, the day and the word together", () => {
+    expect(GYM_FLOW).toContain('<LineGlyph name={done ? "check" : "barbell"} />');
+    expect(GYM_FLOW).toMatch(/: done \? \{ state: "Done" \}/);
+    expect(GYM_FLOW).toMatch(/facts=\{done \? \[agoPhrase\(last!\.data\.date/);
+    expect(read("styles/liveLog.css")).toMatch(/\.wl-lift\.done \.core-line-glyph[^{]*\{ color: var\(--good\)/);
   });
 });
