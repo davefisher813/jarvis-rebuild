@@ -66,17 +66,25 @@ html[data-accents] .area-tiles .st-goal .st-n {color:var(--tone-achievement-ink)
 html[data-accents] .area-tiles .st-warn .st-n {color:var(--tone-attention-ink)}
 html[data-accents] .training-desk section:first-of-type {background:color-mix(in srgb,var(--tone-training) 12%,var(--hg-canvas))}
 
-/* Keep the logging action ahead of the navigation throughout the session. */
-.workout-mic {
-  position: sticky;
-  top: 0;
-  z-index: 41;
-  flex-shrink: 0;
-  padding: var(--s-2) var(--s-4);
-  background: var(--hg-canvas);
-  color: var(--hg-ink);
+/* TALK IS ALWAYS ON THE SCREEN (Dave's recording of 23 December 2026, 8:30 PM: Speak Set was pinned to the page's top, so a scroll slid it under the
+   clock and the keyboard pushed it off the screen). It stands over the Log bar, in thumb reach, above the keys. It is still first in the page, so a
+   screen reader meets it first. Law: laws/micReach.test.ts. */
+.workout-mic { padding: var(--s-2) var(--s-4); background: var(--hg-canvas); color: var(--hg-ink); }
+.workout-mic-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--logbar-clear, calc(var(--vv-bot, 0px) + max(0px, var(--safe-bottom, 0px) - var(--vv-bot, 0px))));
+  z-index: 6;
 }
-.workout-mic + .nav-bar { position: static; }
+.screen:has(> .workout-mic-dock) { padding-bottom: calc(104px + var(--vv-bot, 0px) + var(--mic-h, 72px)); }
+.ruled.health-ruled .se-foot { height: calc(var(--logbar-clear, 92px) + var(--mic-h, 0px)); }
+/* Nothing of the page shows between Speak Set and Log. */
+.ruled.health-ruled.screen:has(> .workout-mic-dock) .logbar { background: var(--hg-canvas); padding-top: 0; }
+/* The bar already clears the clock; the page under it does not leave the same strip a second time. */
+.ruled.health-ruled.screen-session:has(> .nav-bar) { padding-top: 0; }
+/* With the keys up the two side doors step aside, so what he is typing stays in sight. */
+html.kb-up .screen-session .logbar-row { display: none; }
 .workout-readback { max-height: 24dvh; overflow: auto; overscroll-behavior: contain; padding-block: var(--s-2); }
 .clock-speech {
   position: absolute;

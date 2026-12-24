@@ -1,13 +1,14 @@
 import {Mic} from "../shared/icons";
 import {useEffect,useRef,useState} from "react";
+import {useBarClearance} from "../shared/useBarClearance";
 import {useDictation} from "../shared/useDictation";
 import {describeRows,spokenWorkout,type SpokenRow,type VoiceLift} from "./spokenWorkout";
 
 // The microphone is mounted before navigation. Its first tap starts audio
 // in the user gesture. Only a final transcript may prepare a confirmation.
-export default function WorkoutMic({lifts,index,single,save,fallback,onBusy,label="Speak Set"}:{
+export default function WorkoutMic({lifts,index,single,save,fallback,onBusy,label="Speak Set",docked=true}:{
   lifts:VoiceLift[]; index:number; single?:(words:string)=>void;
-  save?:(rows:SpokenRow[])=>boolean; fallback?:()=>void; onBusy?:(v:boolean)=>void; label?:string;
+  save?:(rows:SpokenRow[])=>boolean; fallback?:()=>void; onBusy?:(v:boolean)=>void; label?:string; docked?:boolean;
 }){
   const [pending,setPending]=useState<SpokenRow[]>([]);
   const [typed,type]=useState<string|null>(null);
@@ -27,9 +28,11 @@ export default function WorkoutMic({lifts,index,single,save,fallback,onBusy,labe
     if(mic.status==="listening")mic.stop();
     accept(words);
   }});
+  // It stands over the Log bar, so the page and the receipt make room for it (selection.css, --mic-h).
+  const bar=useBarClearance(docked?"mic":"mic-face");
   const listening=mic.status==="listening", busy=mic.status==="transcribing";
   useEffect(()=>{onBusy?.(listening||busy||pending.length>0||!!hint)},[onBusy,listening,busy,pending,hint]);
-  return <div className="workout-mic">
+  return <div className={"workout-mic"+(docked?" workout-mic-dock":"")} ref={bar}>
     <button type="button" className="btn btn-primary btn-block" disabled={busy} aria-pressed={listening} onClick={()=>{
       if(listening){mic.stop();return}
       setPending([]);hintAt("");consumed.current=false;

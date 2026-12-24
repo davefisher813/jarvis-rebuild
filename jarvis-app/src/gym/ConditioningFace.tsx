@@ -156,7 +156,7 @@ export default function ConditioningFace({ name, cond, onFinish, onCancel }: {
   const body = (
     <div className={"cond-face" + (phase === "lead" ? " lead" : "") + (iv?.phase === "rest" ? " rest" : "")} role="dialog" aria-label={`${COND_LABEL[cond.format]} clock`}>
       <div className="clock-speech">
-        <WorkoutMic lifts={[]} index={0} label={own?"Speak Finish":"Speak Round or Finish"} single={words=>{
+        <WorkoutMic docked={false} lifts={[]} index={0} label={own?"Speak Finish":"Speak Round or Finish"} single={words=>{
           const action=words.trim().toLowerCase().replace(/[.!]$/,"");
           request(action==="finish"?"Finish":!own&&action==="round"?"Round":"Try Again");
         }}/>
