@@ -10,6 +10,7 @@ export const INTAKE_HOW: string[] = [
   "A finding another assistant holds is theirs. One assistant raises a thing, once.",
   "Urgent and his to act on: post it to Dave in the Room. That pings his phone. Everything else goes in one message, not several.",
   "UNAVAILABLE means it could not be read. It never means there is nothing there.",
+  "A block shows every urgent finding and twelve at most otherwise. When it says more, there is more: call intake with after set to its next, until more is 0.",
   "You change none of his things from here. A change is a request he approves.",
 ];
 

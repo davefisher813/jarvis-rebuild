@@ -29,6 +29,9 @@ Each finding: `key` (record kind and id), `rev` (the record's revision), `title`
 
 - **One truth, two readers.** The blocks are computed by the app's own modules (`occursOn`, `overlapsOn`, `viewOf`, `urgencyFor`), in
   `jarvis-app/src/intake/build.ts`. An assistant sees his day by the same rules his screens draw it. No recurrence is re-invented in SQL.
+- **A cap never hides an urgent thing** (Dot's note, 24 December). A block carries twelve at a time, but every urgent finding (happening
+  now, a clash, late, missed today, a flag) is in the first read whatever the count. What did not fit is counted in `more` and read with
+  `intake` and `after` set to the block's `next`, twelve at a time, until `more` is 0. A full block never reads as clear.
 - **Unavailable is never empty.** With no time zone, `now` and `late_and_due` say `unavailable` and why; a database that cannot be read
   says so; a cut read says it may be short. His phone saves his time zone on open (`owner_clock_set`).
 - **One assistant raises a thing, once.** `intake.answer` with a finding's key and rev: `raised`, `handled`, `not_mine`, `later` (with a

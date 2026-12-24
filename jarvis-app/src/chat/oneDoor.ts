@@ -2,13 +2,17 @@ import type { TaskItem } from "../tasks/TasksService";
 import { pickNext, reasonFor, rankOpen } from "../upnext/upnext";
 import { totalHits, type SearchResults } from "../search/search";
 import type { AnswerCard } from "./types";
-import { lineCase } from "../shared/casing";
+import { lineCase, titleCase } from "../shared/casing";
+import { shortDate } from "../shared/dateFormat";
+import type { Found as FoundAll } from "../search/find";
+import type { Coverage } from "../search/coverage";
 
 // THE ONE DOOR (the remodel, stage 1; Alfred's audit on Dave's order, 2026-12-19). The Focus sheet ("What should I do now") and
 // the Search sheet fold into the talk bar: "Asking is searching now. The talk bar does it." Both are read here from the records,
 // before any model, so the talk bar answers them with AI off, the same way the old sheets did.
 
-type Ref = { kind: string; id: string; label: string; area?: string };
+/** `sub` is the exact line that put a thing in an answer, with the field it came from; `when` is its day. */
+type Ref = { kind: string; id: string; label: string; area?: string; sub?: string; when?: string };
 
 /** "What should I do now", "what now", "what's next for me", "what should I work on". */
 export function readWhatNow(raw: string): boolean {
@@ -64,8 +68,21 @@ export function findAnswer(r: SearchResults, query: string): { text: string; ref
   return { text: n === 1 ? "1 Found" : `${n} Found`, refs: groups.flat() };
 }
 
+/** ONE SEARCH (10/10 item 17): the ranked answer. The group holding the best match leads, best first inside it; every hit carries the
+ *  exact line that matched and its day; what the search could not cover is said beside the count, and in full when nothing was found.
+ *  A name two contacts fit is asked about, and neither one's records are shown until he says which. */
+export function foundAnswer(f: FoundAll, query: string, cover: Coverage = { always: [], onMiss: [] }): { text: string; refs: Ref[] } {
+  if (f.ask) return { text: `${lineCase(`${f.ask.people.length} fit “${f.ask.said}”`)} · ${f.ask.people.map((p) => titleCase(p.name)).join(", ")} · Say Which`, refs: f.ask.people.map((p) => ({ kind: "person", id: p.id, label: p.name })) };
+  if (f.hits.length === 0) return { text: [lineCase(`Nothing matching "${query}"`), ...cover.always, ...cover.onMiss].join(" · "), refs: [] };
+  const order: string[] = [];
+  for (const h of f.hits) if (!order.includes(h.kind)) order.push(h.kind);
+  const refs = order.flatMap((k) => f.hits.filter((h) => h.kind === k)).map((h): Ref => ({ kind: h.kind, id: h.id, label: h.label, ...(h.area ? { area: h.area } : {}),
+    ...(h.line ? { sub: h.line } : {}), ...(h.date ? { when: shortDate(h.date) } : {}) }));
+  return { text: [f.hits.length === 1 ? "1 Found" : `${f.hits.length} Found`, ...cover.always].join(" · "), refs };
+}
+
 /** An answer that lists its things: the thread draws it as groups with three links and the way to the full list, so nothing is cut. */
-export const LISTED = /^\d+ (found|late|due today|open|waiting|notes?|goals?|projects?)$/i;
+export const LISTED = /^\d+ (found|late|due today|open|waiting|notes?|goals?|projects?)(?: · .+)?$/i;
 
 // THE TASK LISTS FOLD IN TOO (remodel stage 2b; Alfred's audit item 10: "anything else is a question for the talk bar"). The Tasks
 // page's three filters a door on Today opened (due today, late, everything open) are asked here, and answered from the records with

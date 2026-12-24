@@ -449,7 +449,8 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
   },
   "room.ack": { type: "object", fields: { ids: uuids(200), seat: SEAT }, optional: ["seat"] },
   "wake.open": { type: "object", fields: { wake: { type: "string", min: 32, max: 32, pattern: /^[0-9a-f]{32}$/ } } },
-  intake: { type: "object", fields: {} },
+  // `after` is a block's own `next` ("late_and_due:12"): the findings a capped block did not carry, twelve at a time.
+  intake: { type: "object", fields: { after: { type: "string", min: 3, max: 24, pattern: /^(now|late_and_due|idle|waiting_on_him):\d{1,5}$/ } }, optional: ["after"] },
   "intake.answer": {
     type: "object",
     fields: {

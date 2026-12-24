@@ -117,7 +117,47 @@ further 28 allow it beside a write, for a line a person might mean two ways.
 - A saved-for-later line run by the model depends on the model honouring the note that says when it was said.
 - 0094 (a card under Never goes stale) is not applied live.
 
-## Groups 03 to 06
+## Group 03, close the loop across people and agents
 
-Not started as groups. Already in the build from earlier orders: the Room's delivery record and claims (items 14 and 15). Each is still
-to be run against her pass-when tests before its group is called landed. The workout redesign (item 23) waits on Dave's sign-off of the renders.
+Built 24 December 2026, item by item against her pass-when lines.
+
+| Item | What it is now | Held by |
+|---|---|---|
+| 12 A commitment with an end condition | Three states in plain speech, read from records he already has (`chat/commitments.ts`): what he is waiting on is a Waiting record, what he owes is his own task with that person on it, a job handed to an assistant is its work item. "Who owes me something this week?" is answered from them, with the AI on or off, and each line opens what it rests on in one tap. "Kim owes me the contract by Friday" and "I owe Dana the budget by Monday" are tracked on a card. Handled keeps what closed it (`WaitingService.resolve` takes the evidence). A draft is never a reply. | `chat/commitments.test.tsx` (18) |
+| 13 Follow-up that stops itself | `email/followUp.ts`, `email/followUpRead.ts`: a due follow-up is checked against its own thread and its own person before it is put to him. A real reply shows "They Replied" and stops the nudge; an automatic reply and a vague one are told apart and neither closes it; mail read more than 20 minutes ago is read again first, and if it cannot be, the line says "Cannot Verify", never "No Reply". One line for one thing across mail, tasks and the Room. | `email/followUp.test.ts` (26), `today/NeedsFollowUp.test.tsx` (9) |
+| 14 A dependable handoff | No new migration. Her scenario is run start to end on a real Postgres over the whole chain: an agent crashes after it acts and before it reports, the job is recovered with its proof, the action is not done twice, a seen question stays open, a second seat on the same connection gets its own ping, a stale claim is refused on every side effect. | `tests/handoff.sh` (29 checks) |
+| 15 Reachability people can trust | Holding is said only off a wait the server sees now; a scheduled assistant reads "Scheduled, Not Live"; urgent work goes to one live seat, then the next, then to him once at 60 seconds; repeated failures are one incident; a killed listener is caught and the knock is the other route. The phone now measures its own arrivals (`hub/roomTiming.ts`): 400 samples kept, and no 95th is quoted under 200. | `tests/reach.sh` (22 checks), `hub/roomTiming.test.ts` (10) |
+| 16 Decisions that survive a new chat | A decision has a scope (who or which area it is for), the day it starts, and can be revoked and put back (`decisions/scope.ts`, `chat/rules.ts`). "What did I decide about receipts for Kim?" picks the narrowest one in force, says what it set aside, and asks when two apply in different places. "Why did you do that?" answers from the last thing done in this chat, with a link. "Revoke that" is a card; a revoked decision leaves his answers, search, and what the AI is told, and stays on the Decisions page under No Longer in Force. | `decisions/scope.test.ts` (13), `chat/rules.test.tsx` (15), `decisions/DecisionsFlow.revoke.test.tsx` (2), `tests/revoke.sh` (12 checks) |
+| 17 One place to find anything | One finder (`search/find.ts`) ranks tasks, events, notes, contacts, projects, goals, decisions, files, facts, Waiting, bills, receipts, mail the app holds, and his own earlier lines in the conversation. Each hit carries the exact line that matched with the field it came from, and its day. A query that names a contact never returns a record linked to somebody else; a name two contacts fit is asked about first. What was not covered is said (`search/coverage.ts`). The sidebar's as-you-type list reads through the same finder. | `search/find.test.ts` (18, the fifty known answers), `chat/findAll.test.tsx` (7) |
+
+Also in this group, from Dot's note on the intake: a block's cap of twelve no longer holds back anything urgent. Every late, clashing,
+happening-now or flagged finding is in the first read; the rest wait behind `next`, twelve at a time (`intake/build.ts`, `intake` takes `after`).
+
+### What her numbers do and do not measure here
+
+- **Item 17, fifty known answers:** 50 of 50 with the answer in the first three rows he sees, zero results linked to another client, over
+  a fixed set of records in the test. It measures the finder. It does not measure his real data, and mail is only what the app already holds.
+- **Item 15, 200 deliveries a route, p95 under 1 second and under 2 on the phone:** NOT measured. It needs the real HAiGEN, his phone and
+  0092 applied. What exists is the sampler on the phone, the server's ledger, and the local proofs above. `PING-STATE.md` has each leg.
+- **Item 13's replay** (early, late, unrelated, out-of-office, ambiguous, disconnected) runs in tests against made-up mail, not his inbox.
+
+### Where his record won
+
+- **Nothing closes on its own.** Her item 13 says "cancel pending prompts on confirmed resolution". A reply shows "They Replied" and the
+  nudge stops; the Waiting record is closed by him. No answer changes a record of his (the intake's rule, and the 18 December ruling).
+- **A name in the words never picks a person** (27 October). Two contacts fitting a name are asked about, in search and in a decision's scope.
+- **Search-overflow C** (his pick) stays the form of a search answer: the best group open, three links, Show All. Item 17 adds the line and the day to each row.
+- **A decision's scope is set on its page**, never guessed from the words he typed in chat.
+- **Revoking is a card** (an unlisted effect, 18 December ruling), with Undo.
+
+### Not done, said plainly
+
+- 0095 (a revoked decision leaves an assistant's project brief) is not applied live. Until it is, a revoked decision still rides there.
+- Other separate chats are not searched: no route opens one message inside another chat.
+- The Needs You follow-up line was proven in tests, not seen in a browser: local mode has no connected mailbox.
+- Item 15's live numbers, as above.
+- Item 14 and 15 were proven on a local Postgres with every migration in the repository, not on the live database.
+
+## Groups 04 to 06
+
+Not started as groups. The workout redesign (item 23) waits on Dave's sign-off of the renders.

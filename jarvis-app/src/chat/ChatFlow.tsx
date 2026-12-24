@@ -23,11 +23,15 @@ import { recordRows } from "./record";
 import { weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
-import { readWhatNow, whatNowAnswer, readFind, findAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer, readWaiting, waitingAnswer, readNotes, notesAnswer, readOpenSchedule, openScheduleAnswer } from "./oneDoor";
+import { readWhatNow, whatNowAnswer, readFind, foundAnswer, readTaskList, taskListAnswer, readBigger, biggerAnswer, readWaiting, waitingAnswer, readNotes, notesAnswer, readOpenSchedule, openScheduleAnswer } from "./oneDoor";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { briefLife } from "../today/stackLife";
 import { readSamples } from "../shared/timeSense";
 import { runSearch } from "../search/search";
+import { docsOf, find } from "../search/find";
+import { coverageOf } from "../search/coverage";
+import { useEverything } from "../search/everything";
+import { searchMail } from "./searchMail";
 import { useOptionalGoogle } from "../connections/google/GoogleSession";
 import { lastContactFor } from "../people/lastContact";
 import { askSaid } from "../messages/saidWhat";
@@ -246,6 +250,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const ledger = useOptionalLedger(), tracker = useOptionalTracker();
   const money = { ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}) };
   const decisionsSvc = useOptionalDecisions();
+  const everything = useEverything();
   const learnedList = useLearnedList();
   const goalsSvc = useOptionalGoals();
   // Waiting folds into the talk bar (remodel stage 3): the same store Today and Email read.
@@ -270,7 +275,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const about = useAboutRecord(owner);
   // DETAIL B: a task, an event or a person named in the conversation opens in the one reading sheet, over it, and Close comes back to this line.
   const [record, setRecord] = useState<RecordRef | null>(null);
-  const open = useCallback((kind: string, id: string) => { if (kind === "task" || kind === "event" || kind === "person" || kind === "waiting" || kind === "job") setRecord({ kind, id }); else goTo?.(kind, id); }, [goTo]);
+  const open = useCallback((kind: string, id: string) => {
+    // A line he said earlier in this conversation is the conversation itself: it is brought into view where it stands.
+    if (kind === "said") { document.querySelector(`[data-mid="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center" }); return; }
+    if (kind === "task" || kind === "event" || kind === "person" || kind === "waiting" || kind === "job") setRecord({ kind, id }); else goTo?.(kind, id); }, [goTo]);
   // His assistants' jobs, for a commitment's sheet and for "who owes me": each with the newest proof on record. Null when out of reach.
   const readJobs = useCallback(async () => {
     if (!supabase) return null;
@@ -1748,15 +1756,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           }
           const findWords = readFind(asked);
           if (findWords) {
-            const none = () => [] as never[];
-            const [t, e, n, p, pr, g, c, dec, st] = await Promise.all([
-              tasksSvc.listTasks().catch(none), schedule.listEvents().catch(none), notes.listNotes().catch(none), peopleSvc.list().catch(none),
-              projectsSvc ? projectsSvc.list().catch(none) : Promise.resolve([]), goalsSvc ? goalsSvc.list().catch(none) : Promise.resolve([]),
-              catsSvc.list().catch(none), decisionsSvc ? decisionsSvc.list().catch(none) : Promise.resolve([]),
-              strands ? strands.list().catch(none) : Promise.resolve([]),
-            ]);
-            const found = runSearch(findWords, { tasks: t, events: e, notes: n, people: p, projects: pr, accounts: [], goals: g, categories: c, decisions: dec, strands: st }, { links: flagOn("memory_v1") });
-            const a = findAnswer(found, findWords);
+            // ONE SEARCH (10/10 item 17): every list of his through one read and one ranker, his mail asked where it lives, what he said
+            // in this conversation, and what could not be covered said beside the answer.
+            const [all, mail, thread] = await Promise.all([everything(true), searchMail(supabase as unknown as RpcClient | null, findWords), chat.list().catch(() => [])]);
+            // His own earlier lines here, never the question itself, a search or a question.
+            const said = thread.slice(0, -1).filter((m) => m.data.role === "user" && !m.data.receipt && !readFind(m.data.text) && !looksLikeQuestion(m.data.text));
+            const found = find(findWords, docsOf({ ...all.src, mail: mail.rows, said }), all.src.people);
+            const a = foundAnswer(found, findWords, coverageOf(all.unread, mail.accounts, mail.searched, todayISO()));
             logAnswered("records");
             await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
             return;

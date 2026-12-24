@@ -34,7 +34,7 @@ const NOT_TOOLS: readonly AgentMethod[] = ["connection.revoke", "record.push"];
 
 const SAY: Partial<Record<AgentMethod, string>> = {
   checkin: "Start here, every time; it leads with `intake`, which is what is on Dave's schedule in the next day, what is late or due, what has sat idle and what waits on him; go through the intake first and answer each finding in your lane with intake_answer; then everything waiting for you (Room messages, questions, answers, handoffs, decided requests, your work) and the tiers Dave set for you.",
-  intake: "Read the intake again without checking in (now, late and due, idle, waiting on him, and your own section lines); a block that says unavailable could not be read, which is never the same as empty.",
+  intake: "Read the intake again without checking in (now, late and due, idle, waiting on him, and your own section lines); a block that says unavailable could not be read, which is never the same as empty; a block whose `more` is above 0 holds more than it showed, read with `after` set to that block's `next`.",
   "intake.answer": "Answer one intake finding by its key and rev: raised (you told Dave), handled, not_mine, later (with `until`), no_action (with `reason`), looking (yours for 30 minutes while you work on it) or unavailable (with `reason`); one assistant holds a finding, and if another already does you are told who; it changes none of his things.",
   "intake.section": "Set the lines of your own section, the things you check for Dave at every check-in (at most 6 short lines); they come back to you under `yours`, and Dave can read them.",
   "room.post": "Post a message in the Room, the conversation Dave and his assistants share; leave `to` out to speak to everyone, or name one assistant or Dave.",

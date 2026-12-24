@@ -44,19 +44,19 @@ export interface GatewayDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Turns the rows the database hands over (0093, intake_rows) into the intake an assistant reads. Handed in by the edge wrapper, because
    *  it is built with the app's own calendar and reminder rules and the substrate imports none of the app. Absent: the intake says unavailable. */
-  intake?: (rows: unknown, nowMs: number) => unknown;
+  intake?: (rows: unknown, nowMs: number, after?: unknown) => unknown;
   /** The build flags this deploy has on. Absent means none: record.push answers UNAVAILABLE. */
   flags?: ReadonlySet<Flag>;
 }
 
 /** The intake for one connection. Never throws and never fails its caller: what cannot be read is said as unavailable, never as empty. */
-async function intakeFor(deps: GatewayDeps, owner: string, conn: string): Promise<unknown> {
+async function intakeFor(deps: GatewayDeps, owner: string, conn: string, after?: unknown): Promise<unknown> {
   const no = (reason: string) => ({ state: "unavailable", reason });
   if (!deps.intake) return no("This server does not build the intake");
   try {
     const r = await deps.rpc("intake_rows", { p_owner: owner, p_connection: conn });
     if (r.error) return no("His day could not be read just now; this is not the same as nothing being there");
-    return deps.intake(r.data, (deps.now?.() ?? new Date()).getTime());
+    return deps.intake(r.data, (deps.now?.() ?? new Date()).getTime(), after);
   } catch { return no("His day could not be read just now; this is not the same as nothing being there"); }
 }
 
@@ -456,7 +456,7 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       return { ...out, body: { intake, ...(out.body as Record<string, unknown>), receipt: ROOM_RECEIPT } };
     }
     case "intake":
-      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, intake: await intakeFor(deps, owner, conn) } };
+      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, intake: await intakeFor(deps, owner, conn, p.after) } };
     case "intake.answer": {
       const r = await deps.rpc("intake_answer", { p_owner: owner, p_connection: conn, p_key: p.key, p_rev: p.rev, p_disposition: p.disposition, p_reason: p.reason ?? null, p_until: p.until ?? null });
       return answer(r, cid);

@@ -55,7 +55,7 @@ function selectionInside(el: HTMLElement | null): boolean {
   return !!sel.anchorNode && el.contains(sel.anchorNode);
 }
 
-const KIND_WORDS: Record<string, string> = { category: "Area", fact: "Fact", account: "Account", file: "File", task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill", waiting: "Waiting", schedule: "Schedule" };
+const KIND_WORDS: Record<string, string> = { category: "Area", fact: "Fact", account: "Account", file: "File", task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill", waiting: "Waiting", schedule: "Schedule", thread: "Email", receipt: "Receipt", said: "Chat Line", job: "Job" };
 const kindWord = (k: string) => KIND_WORDS[k] ?? "Record";
 
 export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, holdCheck, onEdit, onAgain }: {
@@ -77,7 +77,8 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
   const kind = m.data.provenance?.kind;
   // The Room is a place, not a record: one plain door to it, never quoted as evidence.
   const room = given.find((r) => r.kind === "room"), refs = given.filter((r) => r !== room);
-  const grouped = kind === "records" && LISTED.test(m.data.text) && refs.length > 3;
+  // A search answer is always drawn as its list, however short: each hit shows the line that matched and its day (10/10 item 17).
+  const grouped = kind === "records" && LISTED.test(m.data.text) && (refs.length > 3 || refs.some((r) => r.sub || r.when));
   const evidence = m.data.role === "jarvis" && (kind === "records" || kind === "ai") && m.data.text !== "Which one?";
   // F5 A: an answer that shows a place is a card with the door on it, and an answer that lists its things carries the way to their page.
   const card = m.data.provenance?.card;
@@ -204,7 +205,7 @@ function RowFile({ f }: { f: { name: string; mime: string; path?: string } }) {
   return <a className="room-file" href={src} target="_blank" rel="noreferrer">{f.mime.startsWith("image/") ? <img src={src} alt={f.name} loading="lazy" /> : f.name}</a>;
 }
 
-type Found = { id: string; kind: string; label: string; area?: string };
+type Found = { id: string; kind: string; label: string; area?: string; sub?: string; when?: string };
 const plural = (w: string) => (w === "Waiting" || w === "Schedule" ? w : w + "s");
 /** Every match, grouped by what it is, the best group open with three links and its full list one tap away (search-overflow C), narrowed
  *  to one area where the matches live in more than one (M095, fine:31). */
@@ -233,7 +234,9 @@ export function FoundGroups({ hits, open }: { hits: Found[]; open: (kind: string
       <button type="button" className="chip" key={k} aria-pressed={k === shown} onClick={() => { setActive(k); setAll(false); }}>
         {items.length === 1 ? kindWord(k) : plural(kindWord(k))} · {items.length}
       </button>)}</div>}
-    {rows.slice(0, all ? undefined : 3).map((r) => <button type="button" className="row" key={r.kind + r.id} onClick={() => open(r.kind, r.id)}><KindGlyph kind={kindOf(r.kind)} />{r.label}</button>)}
+    {rows.slice(0, all ? undefined : 3).map((r) => <button type="button" className="row" key={r.kind + r.id} onClick={() => open(r.kind, r.id)}><KindGlyph kind={kindOf(r.kind)} />
+      {/* The day, then the exact line that matched with the field it came from. A hit found by its own name says nothing more. */}
+      {r.sub || r.when ? <span className="hg-line-words"><span>{r.label}</span><span className="facts rep-facts">{r.when && <span className="fact date">{r.when}</span>}{r.sub && <span className="fact">{r.sub}</span>}</span></span> : r.label}</button>)}
     {rows.length > 3 && <button type="button" className="see-all" onClick={() => setAll(!all)}>{all ? "Show Less" : `Show All ${rows.length}`}</button>}
   </div>;
 }

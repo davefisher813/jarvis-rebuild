@@ -145,11 +145,50 @@ describe("one assistant raises a thing, once", () => {
 });
 
 describe("the shape every assistant gets", () => {
-  it("a block carries twelve and counts the rest; nothing is dropped unsaid", () => {
-    const many = Array.from({ length: BLOCK_CAP + 5 }, (_, k) => item("task", { text: `Task ${k}`, due: plus(-1 - k) }));
+  // Dot's note (24 December 2026): a cap must never hide an urgent thing behind a count, and a capped block must never read as clear.
+  it("every urgent finding is shown past twelve; the rest wait behind a cursor, twelve at a time, and nothing is dropped", () => {
+    const lateOnes = Array.from({ length: BLOCK_CAP + 5 }, (_, k) => item("task", { text: `Late ${k}`, due: plus(-1 - k) }));
+    const dueToday = Array.from({ length: 30 }, (_, k) => item("task", { text: `Today ${k}`, due: today }));
+    const all = rows([...lateOnes, ...dueToday]);
+    const b = buildIntake(all, NOW).blocks.late_and_due;
+    // All seventeen late ones, though the cap is twelve; none of today's fit, and all thirty are counted and reachable.
+    expect(b.findings).toHaveLength(17);
+    expect(b.findings.every((f) => f.urgent && f.why.startsWith("Late"))).toBe(true);
+    expect(b).toMatchObject({ more: 30, next: "late_and_due:0" });
+    const seen = new Set(b.findings.map((f) => f.key));
+    let next = b.next, reads = 0;
+    while (next) {
+      const page = buildIntake(all, NOW, next).blocks.late_and_due;
+      expect(page.findings.length).toBeLessThanOrEqual(BLOCK_CAP);
+      for (const f of page.findings) { expect(seen.has(f.key), "read twice: " + f.key).toBe(false); seen.add(f.key); }
+      next = page.next; reads++;
+      if (!next) expect(page.more).toBe(0);
+    }
+    expect(reads).toBe(3);
+    expect(seen.size).toBe(47);
+  });
+  it("with few urgent, the rest fill what is left of twelve", () => {
+    const many = [item("task", { text: "Late", due: plus(-2) }), ...Array.from({ length: 20 }, (_, k) => item("task", { text: `Today ${k}`, due: today }))];
     const b = buildIntake(rows(many), NOW).blocks.late_and_due;
     expect(b.findings).toHaveLength(BLOCK_CAP);
-    expect(b.more).toBe(5);
+    expect(b.findings[0]).toMatchObject({ title: "Late", urgent: true });
+    expect(b).toMatchObject({ more: 9, next: "late_and_due:11" });
+    const page = buildIntake(rows(many), NOW, b.next).blocks.late_and_due;
+    expect(page.findings).toHaveLength(9);
+    expect(page.more).toBe(0);
+    expect(page.next).toBeUndefined();
+  });
+  it("a cursor pages its own block only, a bad one is no cursor, and one past the end is empty with nothing more", () => {
+    const many = Array.from({ length: 20 }, (_, k) => item("task", { text: `Today ${k}`, due: today }));
+    const first = buildIntake(rows(many), NOW);
+    expect(buildIntake(rows(many), NOW, "idle:12").blocks.late_and_due).toEqual(first.blocks.late_and_due);
+    for (const bad of ["late_and_due", "late_and_due:-1", "everything:0", 12, null, "late_and_due:12; drop"]) expect(buildIntake(rows(many), NOW, bad).blocks.late_and_due).toEqual(first.blocks.late_and_due);
+    expect(buildIntake(rows(many), NOW, "late_and_due:500").blocks.late_and_due).toMatchObject({ state: "ok", findings: [], more: 0 });
+  });
+  it("a block that fits says no more and offers no cursor", () => {
+    const b = buildIntake(rows([item("task", { text: "One", due: today })]), NOW).blocks.late_and_due;
+    expect(b.more).toBe(0);
+    expect("next" in b).toBe(false);
   });
   it("the routine is said every time, with the assistant's own section lines, and a title is one clean line", () => {
     const i = buildIntake(rows([item("task", { text: "  Call\n the   Bank  ", due: today })], { section: [" Recruiting and work email ", ""] }), NOW);

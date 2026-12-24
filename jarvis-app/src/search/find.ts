@@ -1,0 +1,217 @@
+// ONE PLACE TO FIND ANYTHING (10/10 item 17, 24 December 2026). Astra: "Use one search across authorized messages, people, plans, files,
+// history and receipts. Link records by stable identity. Return the useful answer plus the exact supporting line, date and source. Ask
+// before joining ambiguous identities ... zero cross-client results ... Show unknown or incomplete coverage on missing evidence."
+//
+// Every kind of record is flattened to one shape (a name, its typed fields, a day, the people it is linked to by id) and ranked by one
+// scorer, so the best match leads whatever it is. A query that names a contact is about that contact: a record linked by id to somebody
+// else is never returned for it, however well its words fit, and two contacts fitting the name are asked about before either one's
+// records are shown. Each hit carries the exact line that matched, with the field it came from, and its day. Private areas never get
+// here: the caller builds the records through `withoutPrivate`. Pure: no reads, no clock, no AI.
+import type { SearchInput } from "./search";
+import { nearWord, noteBlockText } from "./search";
+import type { NoteData } from "../notes/types";
+import { emailsOf } from "../people/contactMethods";
+import { linksOf } from "../decisions/types";
+import { effectiveDay } from "../decisions/scope";
+
+export interface Doc {
+  kind: string; id: string; label: string;
+  /** What was typed into it besides its name: the field's name, then the words. */
+  fields: [string, string][];
+  date?: string; area?: string;
+  /** The contacts it is linked to BY ID. Absent: linked to nobody. */
+  people?: string[];
+  /** Already matched where it lives (mail, searched on the server): it is a hit even when the words here do not show why. */
+  matched?: boolean;
+}
+export interface Hit { kind: string; id: string; label: string; area?: string; line?: string; date?: string; score: number }
+export interface Found {
+  hits: Hit[];
+  /** The contact the query is about, when it names exactly one. */
+  who?: { id: string; name: string };
+  /** A name two or more contacts fit, with more asked than the name: nothing is joined until he says which. */
+  ask?: { said: string; people: { id: string; name: string }[] };
+}
+
+interface WaitingLike { id: string; data: { title: string; waitingFor?: string; counterpartyDisplay?: string; said?: string; contactId?: string; followUpOn?: string; dueOn?: string; startedAt: string; status: string } }
+interface BillLike { id: string; data: { vendor: string; amountCents: number; dueDate?: string } }
+interface ReceiptLike { id: string; data: { vendor: string; amountCents: number; transactionDate: string; category?: string } }
+interface MailLike { thread_id: string; subject: string; from_name: string; from_address: string; snippet: string; internal_date: string }
+interface SaidLike { id: string; data: { role: string; text: string; ts: string } }
+export interface Sources extends SearchInput { waiting?: readonly WaitingLike[]; bills?: readonly BillLike[]; receipts?: readonly ReceiptLike[]; mail?: readonly MailLike[]; said?: readonly SaidLike[] }
+
+const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
+const day = (s: string | undefined | null): string | undefined => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : undefined);
+// Only real words: a record saved by an older build can hold something else under a field's name.
+const some = (pairs: [string, unknown][]): [string, string][] => pairs.filter((p): p is [string, string] => typeof p[1] === "string" && !!p[1].trim());
+const ids = (...x: (string | undefined | null)[]): string[] | undefined => { const l = x.filter((v): v is string => !!v); return l.length ? l : undefined; };
+const opt = <K extends string, V>(k: K, v: V | undefined): { [P in K]?: V } => (v === undefined ? {} : { [k]: v } as { [P in K]?: V });
+
+/** Every record as one shape. The caller has already taken private areas out. */
+export function docsOf(s: Sources): Doc[] {
+  const byMail = new Map<string, string>();
+  for (const p of s.people) for (const m of emailsOf(p.data)) byMail.set(m.value.trim().toLowerCase(), p.id);
+  const docs: Doc[] = [];
+  for (const t of s.tasks) docs.push({ kind: "task", id: t.id, label: t.data.text, fields: some([["Notes", t.data.notes], ...(t.data.steps ?? []).map((x): [string, string] => ["Checklist", x.text])]),
+    ...opt("date", day(t.data.due)), ...opt("area", t.data.category || undefined), ...opt("people", ids(t.data.personId)) });
+  for (const e of s.events) docs.push({ kind: "event", id: e.id, label: e.data.title, fields: some([["Location", e.data.location], ["Notes", (e.data as { notes?: string }).notes]]),
+    ...opt("date", day(e.data.date)), ...opt("area", e.data.category || undefined), ...opt("people", ids((e.data as { personId?: string }).personId)) });
+  for (const n of s.notes) {
+    const d = n.data as unknown as NoteData;
+    docs.push({ kind: "note", id: n.id, label: d.title || "Untitled", fields: noteBlockText(d).split(" ␟ ").filter((x) => x.trim()).map((x): [string, string] => ["Note", x]),
+      ...opt("date", day((d as { updatedAt?: string }).updatedAt)), ...opt("area", d.category || undefined), ...opt("people", ids(...(d.connections ?? []).filter((c) => c.kind === "person").map((c) => c.targetId))) });
+  }
+  for (const p of s.people) docs.push({ kind: "person", id: p.id, label: p.data.name, people: [p.id], ...opt("area", p.data.categoryIds?.[0]),
+    fields: some([...(p.data.aliases ?? []).map((a): [string, string] => ["Also Called", a]), ["Phone", p.data.phone], ["Email", p.data.email], ["Relationship", p.data.relationship], ["Notes", p.data.notes]]) });
+  for (const p of s.projects) docs.push({ kind: "project", id: p.id, label: p.data.title, fields: [], ...opt("area", p.data.category || undefined) });
+  for (const g of s.goals) docs.push({ kind: "goal", id: g.id, label: g.data.title, fields: [], ...opt("area", g.data.tags?.[0]) });
+  for (const c of s.categories) docs.push({ kind: "category", id: c.id, label: c.data.name, fields: [], area: c.id });
+  for (const a of s.accounts) docs.push({ kind: "account", id: a.id, label: a.data.name, fields: [] });
+  for (const d of s.decisions ?? []) docs.push({ kind: "decision", id: d.id, label: d.data.decision, fields: some([["Why", d.data.why], ...(d.data.ruledOut ?? []).map((x): [string, string] => ["Ruled Out", x])]),
+    date: effectiveDay(d.data), ...opt("area", linksOf(d.data).find((l) => l.type === "org")?.id), ...opt("people", ids(...linksOf(d.data).filter((l) => l.type === "person").map((l) => l.id))) });
+  for (const f of s.files ?? []) docs.push({ kind: "file", id: f.id, label: f.data.name, fields: [], ...opt("date", day((f.data as { createdAt?: string }).createdAt)) });
+  for (const x of s.strands ?? []) docs.push({ kind: "fact", id: x.id, label: x.data.text, fields: [] });
+  for (const w of s.waiting ?? []) docs.push({ kind: "waiting", id: w.id, label: w.data.title, fields: some([["Waiting For", w.data.waitingFor], ["From", w.data.counterpartyDisplay], ["What You Said", w.data.said]]),
+    ...opt("date", day(w.data.followUpOn ?? w.data.dueOn ?? w.data.startedAt)), ...opt("people", ids(w.data.contactId)) });
+  for (const b of s.bills ?? []) docs.push({ kind: "bill", id: b.id, label: b.data.vendor, fields: [["Amount", money(b.data.amountCents)]], ...opt("date", day(b.data.dueDate)) });
+  for (const r of s.receipts ?? []) docs.push({ kind: "receipt", id: r.id, label: r.data.vendor, fields: some([["Amount", money(r.data.amountCents)], ["Category", r.data.category]]), ...opt("date", day(r.data.transactionDate)) });
+  const threads = new Set<string>();
+  for (const m of s.mail ?? []) {
+    if (threads.has(m.thread_id)) continue;
+    threads.add(m.thread_id);
+    docs.push({ kind: "thread", id: m.thread_id, label: m.subject || "No Subject", matched: true, fields: some([["From", m.from_name || m.from_address], ["Email", m.snippet]]),
+      ...opt("date", day(m.internal_date)), ...opt("people", ids(byMail.get(m.from_address.trim().toLowerCase()))) });
+  }
+  for (const m of s.said ?? []) if (m.data.role === "user" && m.data.text.trim()) docs.push({ kind: "said", id: m.id, label: m.data.text.trim().split("\n")[0]!.slice(0, 90), fields: m.data.text.length > 90 || m.data.text.includes("\n") ? [["You Said", m.data.text]] : [], ...opt("date", day(m.data.ts)) });
+  return docs;
+}
+
+const SMALL = new Set(["a", "an", "the", "my", "of", "on", "to", "for", "in", "at", "and", "or", "with", "about", "from", "is", "was", "did", "i", "me", "that", "this", "s"]);
+const WORD = /[^\p{L}\p{N}@.$]+/u;
+const stem = (w: string): string => (w.length > 3 && w.endsWith("ies") ? w.slice(0, -3) + "y" : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+const wordsOf = (s: string): string[] => s.toLowerCase().replace(/[’']/g, "").split(WORD).map((w) => w.replace(/^[.]+|[.]+$/g, "")).filter(Boolean);
+/** What is asked, as words: small words dropped unless that leaves nothing. */
+export function askedWords(query: string): string[] {
+  const all = wordsOf(query);
+  const kept = all.filter((w) => !SMALL.has(w));
+  return [...new Set((kept.length ? kept : all).map(stem))];
+}
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const dateWords = (d: string | undefined): string[] => (d ? [MONTHS[Number(d.slice(5, 7)) - 1] ?? "", d.slice(0, 4)] : []).filter(Boolean);
+
+/** How a word asked sits in a set of words: 2 the word itself, 1 the start of one (or one slip apart, when `near`), 0 not there. */
+function sits(w: string, words: readonly string[], near: boolean): number {
+  let best = 0;
+  for (const x of words) {
+    const s = stem(x);
+    if (s === w || x === w) return 2;
+    if (best === 0 && ((w.length >= 2 && x.startsWith(w)) || (near && w.length >= 4 && nearWord(w, x)))) best = 1;
+  }
+  return best;
+}
+
+interface PersonLike { id: string; data: { name: string; aliases?: string[] } }
+/** The contacts the words name. A whole name or alias, said as written, is that contact alone; short of that, every contact one of
+ *  whose names (first, last, or an alias) is a word asked. `used` are the words that were the name. */
+export function namedIn(query: string, people: readonly PersonLike[]): { people: PersonLike[]; used: string[]; said: string } {
+  const q = " " + wordsOf(query).join(" ") + " ";
+  const whole: { p: PersonLike; n: string }[] = [];
+  for (const p of people) for (const n of [p.data.name, ...(p.data.aliases ?? [])]) { const w = wordsOf(n).join(" "); if (w && q.includes(" " + w + " ")) whole.push({ p, n: w }); }
+  if (whole.length > 0) {
+    // The longest name said wins: "Kim Lee" is not also every other Kim.
+    const top = Math.max(...whole.map((x) => x.n.split(" ").length));
+    const best = whole.filter((x) => x.n.split(" ").length === top);
+    const multi = top > 1;
+    const chosen = [...new Map(best.map((x) => [x.p.id, x.p])).values()];
+    // A one-word whole name ("Mom", or a contact saved as just "Kim") still has to be told from others who share the word.
+    const sharing = multi ? chosen : [...new Map(people.filter((p) => [p.data.name, ...(p.data.aliases ?? [])].some((n) => wordsOf(n).includes(best[0]!.n))).map((p) => [p.id, p])).values()];
+    return { people: sharing, used: best[0]!.n.split(" ").map(stem), said: best[0]!.n };
+  }
+  const asked = wordsOf(query).filter((w) => !SMALL.has(w));
+  for (const w of asked) {
+    const fit = people.filter((p) => [p.data.name, ...(p.data.aliases ?? [])].some((n) => wordsOf(n).includes(w)));
+    if (fit.length > 0) return { people: fit, used: [stem(w)], said: w };
+  }
+  return { people: [], used: [], said: "" };
+}
+
+const KIND_ORDER = ["person", "task", "event", "waiting", "note", "decision", "project", "goal", "thread", "bill", "receipt", "file", "fact", "account", "category", "said"];
+const snippet = (s: string): string => { const one = s.replace(/\s+/g, " ").trim(); if (one.length <= 72) return one; const cut = one.slice(0, 72), sp = cut.lastIndexOf(" "); return (sp > 36 ? cut.slice(0, sp) : cut) + "..."; };
+
+function score(doc: Doc, words: readonly string[], phrase: string, near: boolean): { score: number; line?: string } | null {
+  const label = wordsOf(doc.label);
+  const fields = doc.fields.map(([name, text]) => ({ name, text, words: wordsOf(text) }));
+  const dates = dateWords(doc.date);
+  let total = 0, inLabel = 0, real = 0;
+  const per = fields.map(() => 0);
+  for (const w of words) {
+    const l = sits(w, label, near);
+    let f = 0;
+    fields.forEach((x, i) => { const v = sits(w, x.words, near); if (v) per[i]! += v; f = Math.max(f, v); });
+    const d = sits(w, dates, false);
+    // A word that is the NAME of a field it has ("dentist phone" finds the dentist and shows the phone). It counts only beside a real match.
+    const n = !l && !f && !d ? fields.findIndex((x) => sits(w, wordsOf(x.name), false) === 2) : -1;
+    if (!l && !f && !d && n < 0) { if (!doc.matched) return null; continue; }
+    if (l) { inLabel++; total += l === 2 ? 6 : 4; real++; } else if (f) { total += f === 2 ? 3 : 2; real++; } else if (d) { total += 1; real++; } else { total += 1; per[n]! += 3; }
+  }
+  if (real === 0 && !doc.matched) return null;
+  if (words.length > 0 && inLabel === words.length) total += 5;
+  if (phrase.includes(" ")) { if (doc.label.toLowerCase().includes(phrase)) total += 6; else if (fields.some((x) => x.text.toLowerCase().includes(phrase))) total += 3; }
+  if (wordsOf(doc.label).join(" ") === words.join(" ")) total += 4;
+  if (doc.matched && total === 0) total = 1;
+  // The line that says why: the field holding most of what was asked, when the name alone did not hold it all.
+  let line: string | undefined;
+  if (inLabel < words.length || doc.matched) {
+    const best = per.indexOf(Math.max(0, ...per));
+    const at = per[best]! > 0 ? best : doc.matched ? fields.findIndex((x) => x.name === "Email") : -1;
+    if (at >= 0) line = `${fields[at]!.name}: ${snippet(fields[at]!.text)}`;
+  }
+  return { score: total, ...(line ? { line } : {}) };
+}
+
+/** Is a record about this contact? Linked by id: yes. Linked by id to others only: never. Linked to nobody: only when it says the name. */
+function isOf(doc: Doc, person: PersonLike, used: readonly string[]): boolean {
+  if (doc.people?.length) return doc.people.includes(person.id);
+  const text = wordsOf(doc.label + " " + doc.fields.map((f) => f[1]).join(" ")).map(stem);
+  return used.every((w) => text.includes(w));
+}
+
+/** Everything the words find, best first. */
+export function find(query: string, docs: readonly Doc[], people: readonly PersonLike[]): Found {
+  const q = query.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q) return { hits: [] };
+  const named = namedIn(q, people);
+  const words = askedWords(q);
+  const rest = words.filter((w) => !named.used.includes(w));
+  // A name two contacts fit, with more asked than the name: ask. The name alone finds the contacts themselves, below.
+  if (named.people.length > 1 && rest.length > 0) return { hits: [], ask: { said: named.said, people: named.people.map((p) => ({ id: p.id, name: p.data.name })) } };
+  const who = named.people.length === 1 && rest.length > 0 ? named.people[0]! : null;
+  // The name alone: the contact, and what is linked to them by id even where their name is not in its words.
+  const solo = named.people.length === 1 && rest.length === 0 ? named.people[0]! : null;
+  const run = (near: boolean): Hit[] => {
+    const out: Hit[] = [];
+    for (const doc of docs) {
+      if (who && !isOf(doc, who, named.used)) continue;
+      let s = score(doc, who ? rest : words, who ? rest.join(" ") : q, near);
+      if (solo && doc.kind !== "person" && doc.people?.includes(solo.id) && !s) s = { score: 3, line: `About: ${solo.data.name}` };
+      if (!s || s.score <= 0) continue;
+      out.push({ kind: doc.kind, id: doc.id, label: doc.label, score: s.score + (who && doc.people?.includes(who.id) ? 2 : 0),
+        ...opt("area", doc.area), ...opt("line", s.line), ...opt("date", doc.date) });
+    }
+    // A line he typed that BECAME a record is that record, not a second hit: a chat line is dropped when it holds every word of
+    // something else found. A line that made nothing (a code he only said) stays, and says where it is.
+    const made = out.filter((h) => h.kind !== "said").map((h) => wordsOf(h.label).filter((w) => !SMALL.has(w)));
+    const kept = out.filter((h) => {
+      if (h.kind !== "said") return true;
+      const doc = docs.find((d) => d.kind === "said" && d.id === h.id);
+      const said = wordsOf((doc?.label ?? "") + " " + (doc?.fields ?? []).map((f) => f[1]).join(" "));
+      return !made.some((label) => label.length > 0 && label.every((w) => said.includes(w)));
+    }).map((h) => (h.kind === "said" && !h.line ? { ...h, line: "In This Chat" } : h));
+    // His records lead; a line he only said comes after them, however well its words fit.
+    return kept.sort((a, b) => Number(a.kind === "said") - Number(b.kind === "said") || b.score - a.score || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || (b.date ?? "").localeCompare(a.date ?? "") || a.label.localeCompare(b.label));
+  };
+  let hits = run(false);
+  if (hits.length === 0) hits = run(true);
+  return { hits, ...(who ? { who: { id: who.id, name: who.data.name } } : {}) };
+}

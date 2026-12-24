@@ -1,4 +1,5 @@
 import { KindGlyph, kindOf } from "../shared/anatomy";
+import { fieldDoor } from "../shared/FormSheet";
 import { PageHero } from "../core/CorePage";
 import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import FiledRows from "../brain/manual/FiledRows";
@@ -457,7 +458,8 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
                   <Chev />
                 </div>
                 {fromOpen && (
-                  <div className="row">
+                  // Row tap (Dave 2026-09-15): the form row focuses its date field, and says so in the DOM.
+                  <div className="row" {...fieldDoor}>
                     <input type="date" className="input" aria-label="In Force From" value={d.effectiveOn ?? ""}
                       onChange={(e) => { void patch(record.id, { effectiveOn: e.target.value || undefined }); setFromOpen(false); }} />
                     <RowCtxAction when={!!d.effectiveOn} label="Clear" ariaLabel="Clear In Force From" onAct={() => { void patch(record.id, { effectiveOn: undefined }); setFromOpen(false); }} />

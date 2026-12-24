@@ -26,6 +26,18 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - **A line the AI could not read is kept on the answer that says so** (`provenance.later`, written with `appendSaved` before it is shown) and is never run against a
   day other than the one he said it on (`chat/later.ts`). No Try Again is offered for such a line.
 
+## Closing the loop (10/10 group 03, built 2026-12-24). Record: `docs/catalog/TEN-OF-TEN.md`, "Group 03"
+
+- **What is owed is read from records he already has** (`chat/commitments.ts`): a Waiting record, his own task with a person on it, an assistant's work item. No new store. A draft is never a reply.
+- **A follow-up is checked before it is put to him** (`email/followUp.ts`, `followUpRead.ts`): stale mail is read again first (`recheckStale`, never a timer in `email/*`), and what cannot be checked says "Cannot Verify", never "No Reply".
+  A reply stops the nudge and closes nothing: he closes a Waiting record.
+- **A decision has a scope, a start day, and can be revoked** (`decisions/scope.ts`; `DecisionService.list()` is in force only). The narrowest one in force wins; two in different places are asked about. Revoke is a card.
+  Scope is set on the decision's page, never guessed from chat words. 0095 (revoked leaves an assistant's brief) is not applied live.
+- **There is one finder** (`search/find.ts`), for the conversation and the sidebar. A record linked by id to another contact is never returned for a named one; two contacts fitting a name are asked about.
+  Every hit carries its line and its day; a list or mailbox that was not covered is said (`search/coverage.ts`). A failed read is never an empty list.
+- **An intake block never caps an urgent finding**; the rest are read with `next` (`intake` takes `after`).
+- No 95th is quoted under 200 samples (`hub/roomTiming.ts`). Her live delivery numbers are not measured yet; do not claim them.
+
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 
 It sits at the top with the chat box. The record, leg by leg, proven and not, is `docs/catalog/PING-STATE.md`; rewrite it when a leg changes.

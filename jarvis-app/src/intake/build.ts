@@ -24,8 +24,17 @@ import { INTAKE_HOW, INTAKE_SAYS } from "./words";
 export { INTAKE_HOW };
 
 export const INTAKE_VERSION = 1;
-/** How many findings a block carries. The rest are counted in `more`, never dropped silently. */
+/** How many findings a block carries at a time. An URGENT finding is never held back by it (Dot's note, 24 December 2026: a cap must
+ *  not hide the thirteenth late thing behind a count): every urgent one is in the first read, the rest fill what is left of twelve, and
+ *  what did not fit is counted in `more` and read twelve at a time with `next`. Nothing is dropped, and a full block never reads as clear. */
 export const BLOCK_CAP = 12;
+export type BlockName = "now" | "late_and_due" | "idle" | "waiting_on_him";
+const BLOCKS: readonly BlockName[] = ["now", "late_and_due", "idle", "waiting_on_him"];
+/** Where a later read of one block starts: `"late_and_due:12"`. Anything else is no cursor. */
+export function readCursor(after: unknown): { block: BlockName; from: number } | null {
+  const m = typeof after === "string" ? /^([a-z_]+):(\d{1,5})$/.exec(after) : null;
+  return m && (BLOCKS as readonly string[]).includes(m[1]!) ? { block: m[1] as BlockName, from: Number(m[2]) } : null;
+}
 /** Untouched this long is idle (the app's own Set Aside number, tasks/lifecycle.ts). */
 export const IDLE_DAYS = 14;
 
@@ -46,8 +55,11 @@ export interface Finding {
   why: string;
   /** Another assistant is on it right now: leave it, unless that claim runs out. */
   held?: { by: string; disposition: Disposition };
+  /** Never held back by the cap: happening now, a clash, late, missed today, trouble that needs his eye. */
+  urgent?: true;
 }
-export interface Block { state: "ok" | "unavailable"; reason?: string; findings: Finding[]; more: number; settled: number }
+/** `more` is how many findings are not in this read; `next` is what to pass as `after` to read the following twelve. */
+export interface Block { state: "ok" | "unavailable"; reason?: string; findings: Finding[]; more: number; settled: number; next?: string }
 export interface Intake {
   version: number; as_of: string; timezone: string | null;
   blocks: { now: Block; late_and_due: Block; idle: Block; waiting_on_him: Block };
@@ -87,7 +99,7 @@ function standing(f: Finding, answers: Map<string, IntakeAnswer>): "show" | "set
   return "settled";
 }
 
-function block(found: Finding[], answers: Map<string, IntakeAnswer>): Block {
+function block(name: BlockName, found: Finding[], answers: Map<string, IntakeAnswer>, page: { block: BlockName; from: number } | null): Block {
   const out: Finding[] = [];
   let settled = 0;
   for (const f of found) {
@@ -95,7 +107,16 @@ function block(found: Finding[], answers: Map<string, IntakeAnswer>): Block {
     if (s === "settled") settled++;
     else out.push(s === "show" ? f : s);
   }
-  return { state: "ok", findings: out.slice(0, BLOCK_CAP), more: Math.max(0, out.length - BLOCK_CAP), settled };
+  // Every urgent finding, in the order found, then the rest up to twelve in all. What did not fit waits behind `next`, in order.
+  const urgent = out.filter((f) => f.urgent), rest = out.filter((f) => !f.urgent);
+  const room = Math.max(0, BLOCK_CAP - urgent.length);
+  if (page && page.block === name) {
+    // A later read: the rest only, twelve at a time, from where the read before it stopped. Past the end is empty, with nothing more.
+    const from = Math.max(room, page.from), slice = rest.slice(from, from + BLOCK_CAP), left = Math.max(0, rest.length - from - slice.length);
+    return { state: "ok", findings: slice, more: left, settled, ...(left > 0 ? { next: `${name}:${from + slice.length}` } : {}) };
+  }
+  const left = Math.max(0, rest.length - room);
+  return { state: "ok", findings: [...urgent, ...rest.slice(0, room)], more: left, settled, ...(left > 0 ? { next: `${name}:${room}` } : {}) };
 }
 const unavailable = (reason: string): Block => ({ state: "unavailable", reason, findings: [], more: 0, settled: 0 });
 
@@ -105,7 +126,8 @@ const asEvent = (i: IntakeItem): EventItem | null => {
 };
 const asTask = (i: IntakeItem): TaskItem => ({ id: i.id, data: { done: false, ...(i.data as object) } as TaskData } as TaskItem);
 
-export function buildIntake(rows: IntakeRows, nowMs: number): Intake {
+export function buildIntake(rows: IntakeRows, nowMs: number, after?: unknown): Intake {
+  const page = readCursor(after);
   const answers = new Map(rows.answers.map((a) => [a.key, a]));
   const rev = new Map(rows.items.map((i) => [i.id, i.rev]));
   const wall = rows.timezone ? wallClock(nowMs, rows.timezone) : null;
@@ -128,7 +150,7 @@ export function buildIntake(rows: IntakeRows, nowMs: number): Intake {
         const start = toMin(e.data.start), end = start + durationOf(e.data);
         if (!keep(start, end)) continue;
         const leave = typeof e.data.travelMin === "number" && e.data.travelMin > 0 && start - e.data.travelMin >= 0 ? ` · Leave by ${clock(`${String(Math.floor((start - e.data.travelMin) / 60)).padStart(2, "0")}:${String((start - e.data.travelMin) % 60).padStart(2, "0")}`)}` : "";
-        found.push({ key: `event:${e.id}`, rev: rev.get(e.id) ?? "", kind: "event", title: one(e.data.title), when: `${word} ${clock(e.data.start)}${leave}`, why: date === today && start <= nowMin ? "Happening Now" : "On His Schedule" });
+        found.push({ key: `event:${e.id}`, rev: rev.get(e.id) ?? "", kind: "event", title: one(e.data.title), when: `${word} ${clock(e.data.start)}${leave}`, why: date === today && start <= nowMin ? "Happening Now" : "On His Schedule", ...(date === today && start <= nowMin ? { urgent: true as const } : {}) });
       }
     };
     upcoming(today, "Today", (_s, end) => end > nowMin);
@@ -136,14 +158,14 @@ export function buildIntake(rows: IntakeRows, nowMs: number): Intake {
     for (const [date, word] of [[today, "Today"], [tomorrow, "Tomorrow"]] as const) {
       for (const o of overlapsOn(events, date)) {
         const [a, b] = [o.a.id, o.b.id].sort();
-        found.unshift({ key: `clash:${a}+${b}`, rev: `${rev.get(a!) ?? ""}+${rev.get(b!) ?? ""}`, kind: "clash", title: `${one(o.a.data.title, 70)} and ${one(o.b.data.title, 70)}`, when: `${word} ${clock(o.b.data.start)}`, why: `Overlap by ${o.byMin} Min` });
+        found.unshift({ key: `clash:${a}+${b}`, rev: `${rev.get(a!) ?? ""}+${rev.get(b!) ?? ""}`, kind: "clash", title: `${one(o.a.data.title, 70)} and ${one(o.b.data.title, 70)}`, when: `${word} ${clock(o.b.data.start)}`, why: `Overlap by ${o.byMin} Min`, urgent: true });
       }
     }
     for (const r of reminders) {
       const v = viewOf(asTask(r), today, wall.time);
       if (v && !v.done && !v.unscheduled && !v.missed) found.push({ key: `reminder:${r.id}`, rev: r.rev, kind: "reminder", title: one(v.text), when: `Today ${clock(v.time)}`, why: "Reminder Still to Come" });
     }
-    now = block(found, answers);
+    now = block("now", found, answers, page);
 
     // LATE AND DUE: by the same rule the task list uses. A daily that slipped is today's, never late.
     const due: (Finding & { rank: number })[] = [];
@@ -153,13 +175,13 @@ export function buildIntake(rows: IntakeRows, nowMs: number): Intake {
       const u = urgencyFor(d, today);
       if (!u || (u.kind !== "overdue" && u.kind !== "today")) continue;
       const lateBy = daysBetween(d.due, today);
-      due.push({ key: `task:${t.id}`, rev: t.rev, kind: "task", title: one(d.text), when: u.kind === "overdue" ? `Due ${d.due}` : "Due Today", why: u.kind === "overdue" ? `Late ${days(lateBy)}` : "Due Today", rank: u.kind === "overdue" ? -lateBy : 1 });
+      due.push({ key: `task:${t.id}`, rev: t.rev, kind: "task", title: one(d.text), when: u.kind === "overdue" ? `Due ${d.due}` : "Due Today", why: u.kind === "overdue" ? `Late ${days(lateBy)}` : "Due Today", rank: u.kind === "overdue" ? -lateBy : 1, ...(u.kind === "overdue" ? { urgent: true as const } : {}) });
     }
     for (const r of reminders) {
       const v = viewOf(asTask(r), today, wall.time);
-      if (v && v.missed && !v.letGo) due.push({ key: `reminder:${r.id}`, rev: r.rev, kind: "reminder", title: one(v.text), when: `Today ${clock(v.time)}`, why: "Missed Today", rank: 0 });
+      if (v && v.missed && !v.letGo) due.push({ key: `reminder:${r.id}`, rev: r.rev, kind: "reminder", title: one(v.text), when: `Today ${clock(v.time)}`, why: "Missed Today", rank: 0, urgent: true });
     }
-    late = block(due.sort((a, b) => a.rank - b.rank).map(({ rank: _rank, ...f }) => f), answers);
+    late = block("late_and_due", due.sort((a, b) => a.rank - b.rank).map(({ rank: _rank, ...f }) => f), answers, page);
   }
 
   // IDLE: what has sat untouched. Needs no clock of his: it is counted from when the record last changed.
@@ -190,10 +212,11 @@ export function buildIntake(rows: IntakeRows, nowMs: number): Intake {
     if (!(started >= IDLE_DAYS) || (follow && follow > today)) continue;
     idle.push({ key: `waiting:${w.id}`, rev: w.rev, kind: "waiting", title: one(w.data.title), when: one(w.data.counterpartyDisplay, 60) || undefined, why: `Waiting ${days(started)}`, age: started });
   }
-  const idleBlock = block(idle.sort((a, b) => b.age - a.age).map(({ age: _age, ...f }) => f), answers);
+  const idleBlock = block("idle", idle.sort((a, b) => b.age - a.age).map(({ age: _age, ...f }) => f), answers, page);
 
   // WAITING ON HIM: his questions, his approvals, trouble that needs his eye.
-  const waiting = block(rows.waiting.map((w) => ({ key: w.key, rev: w.rev, kind: w.kind, title: one(w.title), why: w.kind === "question" ? "A Question for Him" : w.kind === "request" ? "Waiting on His OK" : "Needs His Eye" })), answers);
+  const waiting = block("waiting_on_him", rows.waiting.map((w): Finding => ({ key: w.key, rev: w.rev, kind: w.kind, title: one(w.title), why: w.kind === "question" ? "A Question for Him" : w.kind === "request" ? "Waiting on His OK" : "Needs His Eye",
+    ...(w.kind === "flag" ? { urgent: true as const } : {}) })), answers, page);
 
   for (const b of [now, late, idleBlock]) if (cut && b.state === "ok") b.reason = cut;
   return { version: INTAKE_VERSION, as_of: rows.as_of, timezone: rows.timezone, blocks: { now, late_and_due: late, idle: idleBlock, waiting_on_him: waiting }, yours: rows.section.map((l) => one(l)).filter(Boolean).slice(0, 6), how: INTAKE_HOW };
@@ -214,9 +237,9 @@ export function readRows(data: unknown): IntakeRows | { blocked: string } | null
 }
 
 /** For the gateway: the rows as the database handed them, to what an assistant reads. A refusal is said plainly; junk is unavailable. */
-export function intakeFromRows(data: unknown, nowMs: number): Intake | { state: "off" | "unavailable"; reason: string } {
+export function intakeFromRows(data: unknown, nowMs: number, after?: unknown): Intake | { state: "off" | "unavailable"; reason: string } {
   const rows = readRows(data);
   if (!rows) return { state: "unavailable", reason: INTAKE_SAYS.unreadable };
   if ("blocked" in rows) return { state: "off", reason: rows.blocked === "day" ? INTAKE_SAYS.dayOff : INTAKE_SAYS.readOff };
-  return buildIntake(rows, nowMs);
+  return buildIntake(rows, nowMs, after);
 }

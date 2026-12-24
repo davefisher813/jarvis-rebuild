@@ -224,7 +224,10 @@ describe("the connector sign-in (OAuth, PKCE, stateless)", () => {
     expect((await exchange(form({ code_verifier: "x".repeat(50) }), "application/x-www-form-urlencoded", null, SECRET, now)).status).toBe(400);
     expect((await exchange(form({ redirect_uri: "https://chatgpt.com/x" }), "application/x-www-form-urlencoded", null, SECRET, now)).status).toBe(400);
     expect((await exchange(form({ client_id: "hgc_other.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }), "application/x-www-form-urlencoded", null, SECRET, now)).status).toBe(400);
-    expect((await exchange(form({ code: code.slice(0, -2) + "AA" }), "application/x-www-form-urlencoded", null, SECRET, now)).status).toBe(400);
+    // A changed code. The change is made ten characters in from the end and to a different letter for certain: the last character of a
+    // base64 signature carries spare bits, so swapping the tail for "AA" could leave the same bytes and pass (seen once, 24 December 2026).
+    const at = code.length - 10, forged = code.slice(0, at) + (code[at] === "A" ? "B" : "A") + code.slice(at + 1);
+    expect((await exchange(form({ code: forged }), "application/x-www-form-urlencoded", null, SECRET, now)).status).toBe(400);
     const later = () => new Date(now().getTime() + 6 * 60 * 1000);
     expect((await exchange(form({}), "application/x-www-form-urlencoded", null, SECRET, later)).body).toMatchObject({ error: "invalid_grant" });
     expect((await exchange(form({}), "application/x-www-form-urlencoded", null, "another-secret", now)).status).toBe(400);

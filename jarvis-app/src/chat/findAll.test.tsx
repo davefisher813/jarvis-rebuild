@@ -1,0 +1,177 @@
+// @vitest-environment jsdom
+// 10/10 ITEM 17 (Astra), in the real conversation: "Return the useful answer plus the exact supporting line, date and source ... Open the
+// original within two taps. Show unknown or incomplete coverage on missing evidence." The fifty known answers are search/find.test.ts.
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup, act, within } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { InMemoryAdapter, Store } from "@core";
+import { NotesProvider, useChat, usePeople, useTasks, useSchedule, useNotes } from "../data/NotesProvider";
+import ChatFlow from "./ChatFlow";
+import { powerKey } from "./power";
+import { writeMirror } from "../data/SettingsService";
+import { addDays, todayISO } from "../schedule/calendar";
+import { shortDate } from "../shared/dateFormat";
+import type { AIService } from "../ai/AIService";
+
+const scrolled = vi.fn();
+Element.prototype.scrollIntoView = function (this: Element) { scrolled(this.getAttribute("data-mid")); };
+const ai = vi.hoisted(() => ({ available: false, complete: vi.fn(), completeTurn: vi.fn() }));
+vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
+vi.mock("../shared/toast", () => ({ showToast: () => {} }));
+const db = vi.hoisted(() => ({ client: null as object | null }));
+vi.mock("../auth/supabaseClient", async (real) => ({ ...(await real<object>()), get supabase() { return db.client; } }));
+vi.mock("../data/realtimeSync", async (real) => ({ ...(await real<object>()), wireRealtime: () => () => {} }));
+const mail = vi.hoisted(() => ({ accounts: vi.fn(), search: vi.fn() }));
+vi.mock("../email/emailClient", async (real) => ({ ...(await real<object>()), listAccounts: mail.accounts, searchCached: mail.search }));
+vi.mock("../hub/hubClient", async (real) => ({ ...(await real<object>()), continuityOverview: async () => ({ ok: true, value: { items: [], holds: [], rulings: [] } }),
+  agentHub: async () => ({ ok: true, value: { agents: [], room: [] } }), roomLadder: async () => ({ ok: true, value: { messages: [] } }), roomState: async () => ({ ok: true, value: { seats: [], flags: [] } }) }));
+
+const TODAY = todayISO();
+let tasks: ReturnType<typeof useTasks> | null = null, people: ReturnType<typeof usePeople> | null = null, chat: ReturnType<typeof useChat> | null = null;
+let sched: ReturnType<typeof useSchedule> | null = null, notes: ReturnType<typeof useNotes> | null = null;
+function Grab() { tasks = useTasks(); people = usePeople(); chat = useChat(); sched = useSchedule(); notes = useNotes(); return null; }
+const goTo = vi.fn();
+let n = 0;
+const open = async () => {
+  const user = "find-" + ++n;
+  writeMirror(powerKey(user), { value: { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
+  render(<NotesProvider userId={user} store={new Store(new InMemoryAdapter())}><Grab /><ChatFlow onOpen={goTo} /></NotesProvider>);
+  await waitFor(() => expect(chat).not.toBeNull());
+};
+const type = async (text: string) => {
+  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+};
+const rows = () => [...([...document.querySelectorAll(".hg-found")].at(-1)?.querySelectorAll("button.row") ?? [])] as HTMLElement[];
+const row = (id: string, o: Partial<{ subject: string; from_name: string; from_address: string; snippet: string; internal_date: string }>) => ({ id, account_id: "a", account: "me@x.example", provider_id: id, thread_id: "th-" + id,
+  internal_date: "2026-03-03T09:00:00Z", from_address: "kim@lee.example", from_name: "Kim Lee", subject: "Invoice 2231", snippet: "Attached is the invoice for March", has_body: true, attachment_metadata: [], provider_labels: [], source_hash: "", read: true, ...o });
+
+beforeEach(() => { cleanup(); tasks = null; chat = null; ai.available = false; ai.complete.mockReset(); goTo.mockReset(); scrolled.mockReset(); localStorage.clear(); db.client = null;
+  mail.accounts.mockReset().mockResolvedValue({ ok: true, value: [] }); mail.search.mockReset().mockResolvedValue({ ok: true, value: { rows: [], coverage: "cached", q: "", window: 0 } }); });
+
+describe("one search, in the conversation", () => {
+  it("the hit, the exact line that matched with its field, and its day; the record opens in one tap and its page in two", async () => {
+    await open();
+    const day = addDays(TODAY, 3);
+    const id = (await sched!.createEvent("Dinner with Marco", { date: day, start: "19:00", location: "Lupa on Third" }))!;
+    await type("search lupa");
+    expect(await screen.findByText("1 Found")).toBeInTheDocument();
+    const [hit] = rows();
+    expect(within(hit!).getByText("Dinner with Marco")).toBeInTheDocument();
+    expect(within(hit!).getByText("Location: Lupa on Third")).toBeInTheDocument();
+    expect(within(hit!).getByText(shortDate(day))).toBeInTheDocument();
+    // One tap: the event, read in its sheet. Two: its own page.
+    fireEvent.click(hit!);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getAllByText(/Dinner with Marco/i).length).toBeGreaterThan(0);
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Edit/ }));
+    expect(goTo).toHaveBeenCalledWith("event", id);
+    expect(ai.complete).not.toHaveBeenCalled();
+  });
+
+  it("his mail is asked where it lives, and a message found opens its thread", async () => {
+    db.client = {};
+    mail.accounts.mockResolvedValue({ ok: true, value: [{ id: "a", address: "me@x.example", state: "connected", last_sync_at: new Date().toISOString() }] });
+    mail.search.mockResolvedValue({ ok: true, value: { rows: [row("m1", {})], coverage: "cached", q: "invoice", window: 90 } });
+    await open();
+    await type("search invoice");
+    expect(await screen.findByText("1 Found")).toBeInTheDocument();
+    expect(mail.search.mock.calls[0]![1]).toBe("invoice");
+    const [hit] = rows();
+    expect(within(hit!).getByText("Invoice 2231")).toBeInTheDocument();
+    expect(within(hit!).getByText("Email: Attached is the invoice for March")).toBeInTheDocument();
+    expect(within(hit!).getByText("Mar 3")).toBeInTheDocument();
+    fireEvent.click(hit!);
+    expect(goTo).toHaveBeenCalledWith("thread", "th-m1");
+  });
+
+  it("a name two contacts fit: asked which, nothing of either shown, and no mail joined to it", async () => {
+    db.client = {};
+    mail.accounts.mockResolvedValue({ ok: true, value: [{ id: "a", address: "me@x.example", state: "connected", last_sync_at: new Date().toISOString() }] });
+    mail.search.mockResolvedValue({ ok: true, value: { rows: [row("m1", {})], coverage: "cached", q: "", window: 90 } });
+    await open();
+    const lee = (await people!.create({ name: "Kim Lee", group: "contacts" } as never))!, park = (await people!.create({ name: "Kim Park", group: "contacts" } as never))!;
+    await tasks!.createTask("Send contract", { personId: lee });
+    await tasks!.createTask("Send contract", { personId: park });
+    await type("search kim contract");
+    expect(await screen.findByText("2 Fit “Kim” · Kim Lee, Kim Park · Say Which")).toBeInTheDocument();
+    expect(rows()).toEqual([]);
+    // Said in full, it is hers alone.
+    await type("search kim park contract");
+    expect(await screen.findByText("1 Found")).toBeInTheDocument();
+    // A hit found by its own name, with no day, has nothing more to say: it is drawn as the one record with its door.
+    fireEvent.click(await screen.findByRole("button", { name: "Open Task" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getAllByText(/Send contract/i).length).toBeGreaterThan(0);
+    // Hers, not the other Kim's.
+    expect(within(sheet).getAllByText(/Kim Park/).length).toBeGreaterThan(0);
+    expect(within(sheet).queryByText(/Kim Lee/)).toBeNull();
+  });
+
+  it("nothing found says what was not covered, and a found answer says only what makes it incomplete", async () => {
+    // Signed out or offline: mail could not be asked.
+    await open();
+    await type("search zzzz");
+    expect(await screen.findByText('Nothing Matching "Zzzz" · Mail Not Searched')).toBeInTheDocument();
+    cleanup();
+
+    // Signed in with no mailbox.
+    db.client = {};
+    await open();
+    await tasks!.createTask("Renew passport", {});
+    await type("search zzzz");
+    expect(await screen.findByText(/^Nothing Matching "Zzzz" · Mail Not Connected$/)).toBeInTheDocument();
+    await type("search passport");
+    expect(await screen.findByText("1 Found")).toBeInTheDocument();
+    cleanup();
+
+    // A mailbox last read two days ago, and one that needs signing in again.
+    const old = addDays(TODAY, -2);
+    mail.accounts.mockResolvedValue({ ok: true, value: [{ id: "a", address: "me@x.example", state: "connected", last_sync_at: old + "T08:00:00Z" }, { id: "b", address: "w@x.example", state: "reauth", last_sync_at: null }] });
+    await open();
+    await tasks!.createTask("Renew passport", {});
+    await type("search passport");
+    expect(await screen.findByText(`1 Found · 1 Mailbox Not Connected · Mail Read to ${shortDate(old)}`)).toBeInTheDocument();
+    cleanup();
+
+    // Mail that does not answer inside its limit is said as not searched; the rest of the answer still comes.
+    mail.accounts.mockResolvedValue({ ok: true, value: [{ id: "a", address: "me@x.example", state: "connected", last_sync_at: new Date().toISOString() }] });
+    mail.search.mockResolvedValue({ ok: false, error: { code: "X", message: "down" } });
+    await open();
+    await tasks!.createTask("Renew passport", {});
+    await type("search passport");
+    expect(await screen.findByText("1 Found · Mail Not Searched")).toBeInTheDocument();
+  });
+
+  it("what he saved a moment ago is found: the conversation reads fresh, never from a held copy", async () => {
+    await open();
+    await tasks!.createTask("Renew passport", {});
+    await type("search passport");
+    expect(await screen.findByText("1 Found")).toBeInTheDocument();
+    await tasks!.createTask("Passport photos", {});
+    await type("search passport");
+    expect(await screen.findByText("2 Found")).toBeInTheDocument();
+  });
+
+  it("a list that could not be read is named, never taken for empty", async () => {
+    await open();
+    await tasks!.createTask("Renew passport", {});
+    vi.spyOn(notes!, "listNotes").mockRejectedValue(new Error("offline"));
+    await type("search passport");
+    expect(await screen.findByText("1 Found · Couldn’t Read Notes")).toBeInTheDocument();
+  });
+
+  it("a line he said earlier here is found, and a tap brings it back into view", async () => {
+    await open();
+    await chat!.appendSaved({ role: "user", text: "The alarm code is 9921" }, "said-1");
+    await chat!.appendSaved({ role: "jarvis", text: "Saved for later", provenance: { kind: "records" } }, "ans-1");
+    await type("search alarm code");
+    expect(await screen.findByText("1 Found")).toBeInTheDocument();
+    const [hit] = rows();
+    expect(within(hit!).getByText("The alarm code is 9921")).toBeInTheDocument();
+    scrolled.mockReset();
+    fireEvent.click(hit!);
+    expect(scrolled).toHaveBeenCalledWith("said-1");
+    expect(goTo).not.toHaveBeenCalled();
+  });
+});
