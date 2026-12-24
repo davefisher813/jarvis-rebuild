@@ -13,7 +13,8 @@ describe("the stack carries Life (remodel stage 2)", () => {
     const tasks = [task("a", { projectId: "p1", done: true }), task("b", { projectId: "p1" }), task("c", { projectId: "p3", done: true })];
     const out = briefLife([], [project("p1"), project("p2"), project("p3"), project("p4", "done")], tasks, [], Date.now());
     const byId = Object.fromEntries(out.projects.map((r) => [r.id, r.facts]));
-    expect(byId.p1).toEqual(["1 of 2 Done"]);
+    // 24 December 2026 (10/10 item 27): a project with work left also names its next step, the task its own page names.
+    expect(byId.p1).toEqual(["1 of 2 Done", "Next: B"]);
     expect(byId.p2).toEqual(["No Tasks Yet"]);
     expect(byId.p3).toEqual(["All 1 Done"]);
     expect(byId.p4).toBeUndefined();

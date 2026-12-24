@@ -1,7 +1,8 @@
 import type { TaskItem } from "../tasks/TasksService";
 import type { Project } from "../projects/types";
 import type { Goal } from "../life/types";
-import { lineCase } from "../shared/casing";
+import { lineCase, titleCase } from "../shared/casing";
+import { nextActionOf } from "../bigger/related";
 import { liveGoals, reachOf } from "../bigger/reach";
 import { rankProjects, type Progress } from "../bigger/progress";
 
@@ -24,6 +25,12 @@ function progressFacts(p: Progress | null): string[] {
   return [lineCase(`${p.done} of ${p.total} done`)];
 }
 
+function nextFact(tasks: TaskItem[], projectId: string, p: Progress | null): string[] {
+  if (!p || p.done === p.total) return [];
+  const next = nextActionOf(tasks, projectId);
+  return [next ? "Next: " + titleCase(next.data.text) : "No Next Step"];
+}
+
 export function briefLife(goals: Goal[], projects: Project[], tasks: TaskItem[], samples: { id?: string; t: number }[], now: number, each = BRIEF_EACH): BriefLife {
   const goalRows = liveGoals(goals)
     .slice()
@@ -35,7 +42,10 @@ export function briefLife(goals: Goal[], projects: Project[], tasks: TaskItem[],
     .map((r) => ({
       id: r.project.id,
       title: r.project.data.title,
-      facts: [...progressFacts(r.progress), ...(r.stalled ? ["Stalled"] : [])],
+      // A PROJECT SAYS ITS NEXT STEP (10/10 item 27, Astra: "Give goals and projects a next action"): the same task the project's own
+      // page names (bigger/related.nextActionOf). A project with work left and nothing open has no next step, and says so, because
+      // that is what stuck looks like.
+      facts: [...progressFacts(r.progress), ...(r.stalled ? ["Stalled"] : []), ...nextFact(tasks, r.project.id, r.progress)],
     }));
   return { goals: goalRows, projects: projectRows };
 }
