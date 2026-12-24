@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SessionScreen from "./SessionScreen";
+import { KeptSession, cta, setsIn, undo } from "./livePage.test.kit";
 import type { Exercise, SetEntry, Workout } from "./types";
 import type { LiveSession } from "./liveSession";
 
@@ -48,37 +49,43 @@ function renderScreen(over: Partial<Parameters<typeof SessionScreen>[0]> = {}) {
   );
 }
 
+// AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the set lands as its own line on
+// the page with Undo beside it, so nothing floats over the talk row. The same promises, read where he reads them.
+function renderKept(over: Partial<Parameters<typeof SessionScreen>[0]> = {}) {
+  return render(<KeptSession onAdopt={() => {}} live={live()} exercise={exercise} dayExercises={[exercise]} programDay={{ id: "d1", name: "Push", exercises: [exercise] }}
+    history={[]} library={[]} onLog={() => {}} onSetLogged={() => {}} onSkip={() => {}} onMove={() => {}} onSwap={() => {}} onAddMidSession={() => {}}
+    onFit={() => {}} onFinish={() => {}} onBack={() => {}} {...over} />);
+}
+
 describe("logging a set in the live session", () => {
   beforeEach(() => { vi.mocked(showToast).mockClear(); });
 
   // AMENDED 2026-09-26 (workout logging): the button and the receipt are
   // cased by the whole rule, "225 Lb × 5".
   it("says what was logged, in the exercise's own units", () => {
-    renderScreen();
-    fireEvent.click(screen.getByRole("button", { name: "Log 225 Lb × 5" }));
-    expect(vi.mocked(showToast).mock.calls[0]![0].message).toBe("Logged 225 Lb × 5");
+    renderKept();
+    fireEvent.click(cta());
+    expect(screen.getByRole("button", { name: "Set 2, 225 Lb × 5, Tap to Edit" })).toBeInTheDocument();
+    expect(undo().closest(".wl-set")).toHaveTextContent("Set 2225 × 5Undo");
+    expect(showToast).not.toHaveBeenCalled();
   });
 
   it("offers an Undo that puts the strip back exactly as it was before the tap", () => {
     const onSetLogged = vi.fn();
-    renderScreen({ onSetLogged });
-    fireEvent.click(screen.getByRole("button", { name: "Log 225 Lb × 5" }));
-    const toast = vi.mocked(showToast).mock.calls[0]![0];
-    expect(toast.actionLabel).toBe("Undo");
-    toast.onAction!();
+    renderKept({ onSetLogged });
+    fireEvent.click(cta());
+    fireEvent.click(undo());
     expect(onSetLogged).toHaveBeenCalledWith(logged, 0);
-    // A snapshot, not a toggle: tapping it twice, or late, lands on the same
-    // answer rather than removing a second set (SHARED-F-03).
-    toast.onAction!();
-    expect(onSetLogged).toHaveBeenLastCalledWith(logged, 0);
+    // Used once, it is gone, so a second tap can never take a second set (SHARED-F-03).
+    expect(setsIn()).toEqual(["Set 1 225 × 5"]);
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
   it("the Undo names the exercise it belongs to, so a late tap cannot land on another one", () => {
     const onSetLogged = vi.fn();
-    renderScreen({ onSetLogged });
-    fireEvent.click(screen.getByRole("button", { name: "Log 225 Lb × 5" }));
-    expect(vi.mocked(showToast).mock.calls[0]![0].onAction).toBeTypeOf("function");
-    vi.mocked(showToast).mock.calls[0]![0].onAction!();
+    renderKept({ onSetLogged });
+    fireEvent.click(cta());
+    fireEvent.click(undo());
     expect(onSetLogged.mock.calls[0]![1]).toBe(0);
   });
 });
@@ -103,8 +110,8 @@ describe("the accept rides the set's receipt", () => {
   // Prefill (Dave, 2026-10-17): the step is already in the fields, and
   // logging it untouched is the accept.
   const logStep = () => {
-    fireEvent.click(screen.getByRole("button", { name: "Log 280 Lb × 6" }));
-    return vi.mocked(showToast).mock.calls[0]![0];
+    fireEvent.click(screen.getByRole("button", { name: /, Log 280 Lb × 6$/ }));
+    return undo();
   };
 
   beforeEach(() => { localStorage.clear(); vi.mocked(showToast).mockClear(); });
@@ -113,15 +120,14 @@ describe("the accept rides the set's receipt", () => {
     const onSetLogged = vi.fn();
     const restorePlan = vi.fn();
     const onAcceptSuggestion = vi.fn(() => restorePlan);
-    renderScreen({ live: fresh(), exercise: plan, dayExercises: [plan], programDay: { id: "d1", name: "Push", exercises: [plan] }, history: [allTop], onSetLogged, onAcceptSuggestion });
-    const toast = logStep();
+    renderKept({ live: fresh(), exercise: plan, dayExercises: [plan], programDay: { id: "d1", name: "Push", exercises: [plan] }, history: [allTop], onSetLogged, onAcceptSuggestion });
+    const back = logStep();
     expect(onAcceptSuggestion).toHaveBeenCalledTimes(1);
-    expect(toast.message).toBe("Logged 280 Lb × 6 · Plan Moved");
-    expect(toast.actionLabel).toBe("Undo");
-    // No second receipt for the move: one action, one toast.
-    expect(vi.mocked(showToast)).toHaveBeenCalledTimes(1);
+    expect(back.closest(".wl-set")).toHaveTextContent("Plan Moved");
+    // No second receipt for the move: one action, one line.
+    expect(showToast).not.toHaveBeenCalled();
     expect(restorePlan).not.toHaveBeenCalled();
-    toast.onAction!();
+    fireEvent.click(back);
     expect(onSetLogged).toHaveBeenCalledWith([], 0);
     expect(restorePlan).toHaveBeenCalledTimes(1);
   });
@@ -129,10 +135,10 @@ describe("the accept rides the set's receipt", () => {
   it("when nothing moved (the lift is not in this day's plan) the receipt says only what was logged", () => {
     const onSetLogged = vi.fn();
     const onAcceptSuggestion = vi.fn(() => null);
-    renderScreen({ live: fresh(), exercise: plan, dayExercises: [plan], programDay: { id: "d1", name: "Push", exercises: [plan] }, history: [allTop], onSetLogged, onAcceptSuggestion });
+    renderKept({ live: fresh(), exercise: plan, dayExercises: [plan], programDay: { id: "d1", name: "Push", exercises: [plan] }, history: [allTop], onSetLogged, onAcceptSuggestion });
     const toast = logStep();
-    expect(toast.message).toBe("Logged 280 Lb × 6");
-    toast.onAction!();
+    expect(toast.closest(".wl-set")).not.toHaveTextContent("Plan Moved");
+    fireEvent.click(toast);
     expect(onSetLogged).toHaveBeenCalledWith([], 0);
   });
 });

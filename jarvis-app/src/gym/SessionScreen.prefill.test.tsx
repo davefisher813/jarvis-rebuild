@@ -34,17 +34,17 @@ describe("the prefill", () => {
 
   it("opens the first set at last week's numbers, not the plan's", () => {
     renderAt(live([]));
-    expect(screen.getByRole("button", { name: /^Log 225 Lb × 5/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /, Log 225 Lb × 5/ })).toBeInTheDocument();
   });
 
   it("does so with Show Last switched off", () => {
     writeGymSettings({ ...readGymSettings(), showLast: false });
     renderAt(live([]));
-    expect(screen.getByRole("button", { name: /^Log 225 Lb × 5/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /, Log 225 Lb × 5/ })).toBeInTheDocument();
   });
 
   it("then opens every later set at the set before", () => {
     renderAt(live([{ id: "x1", w: 230, r: 6 }]));
-    expect(screen.getByRole("button", { name: /^Log 230 Lb × 6/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /, Log 230 Lb × 6/ })).toBeInTheDocument();
   });
 });

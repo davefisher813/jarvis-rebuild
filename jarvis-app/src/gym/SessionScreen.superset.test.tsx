@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SessionScreen from "./SessionScreen";
+import { KeptSession, openMore, openWorkout, undo } from "./livePage.test.kit";
 import type { Exercise, SetEntry } from "./types";
 import type { LiveSession } from "./liveSession";
 
@@ -55,23 +56,27 @@ function renderScreen(over: Partial<Parameters<typeof SessionScreen>[0]> = {}) {
   );
 }
 
+const rowOf = (name: string) => screen.getAllByText(new RegExp(`${name}$`)).map((e) => e.closest(".wl-lift")).find(Boolean) as HTMLElement;
+/** The partner's turn, one tap away under the lift's name. */
+const turn = (name: string) => within(screen.getByRole("group", { name: "Superset" })).getByRole("button", { name: new RegExp(name) });
+
 describe("a superset in the live session", () => {
   beforeEach(() => { vi.mocked(showToast).mockClear(); });
 
   it("shows the A1 / A2 marks on the This Session list, as the pair capsule", () => {
     renderScreen();
     // AMENDED 2026-09-27: the marks also ride the switcher under the title.
-    expect(screen.getAllByText("A1").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("A2").length).toBeGreaterThanOrEqual(1);
-    const rowOf = (name: string) => screen.getAllByText(name).map((e) => e.closest(".list-card-ruled .row")).find(Boolean);
-    expect(rowOf("Barbell Row")).toHaveClass("se-grp");
-    expect(rowOf("Dumbbell Curl")).not.toHaveClass("se-grp");
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the list is the Whole Workout page, behind the back button.
+    openWorkout();
+    expect(rowOf("Bench Press")).toHaveTextContent("A1");
+    expect(rowOf("Barbell Row")).toHaveTextContent("A2");
+    expect(rowOf("Dumbbell Curl")).not.toHaveTextContent(/A\d/);
   });
 
-  it("offers the partner's turn as the bar's secondary, and goes there", () => {
+  it("offers the partner's turn, and goes there", () => {
     const onMove = vi.fn();
     renderScreen({ onMove, live: live([{ id: "x1", w: 225, r: 5 }], []) });
-    const next = screen.getByRole("button", { name: "Next: A2" });
+    const next = turn("Barbell Row");
     fireEvent.click(next);
     expect(onMove).toHaveBeenCalledWith(1);
   });
@@ -79,12 +84,12 @@ describe("a superset in the live session", () => {
   it("comes back to A1 once the partner has caught up, and walks the day once the pair is done", () => {
     const onMove = vi.fn();
     const { unmount } = renderScreen({ onMove, exercise: b, live: live([{ id: "x1", w: 225, r: 5 }], [{ id: "y1", w: 135, r: 8 }], 1) });
-    fireEvent.click(screen.getByRole("button", { name: "Next: A1" }));
+    fireEvent.click(turn("Bench Press"));
     expect(onMove).toHaveBeenCalledWith(0);
     unmount();
     const onMove2 = vi.fn();
     renderScreen({ onMove: onMove2, exercise: b, live: live([{ id: "x1", w: 225, r: 5 }, { id: "x2", w: 225, r: 5 }], [{ id: "y1", w: 135, r: 8 }, { id: "y2", w: 135, r: 8 }], 1) });
-    fireEvent.click(screen.getByRole("button", { name: "Next Exercise" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Next/ }));
     expect(onMove2).toHaveBeenCalledWith(2);
   });
 
@@ -92,9 +97,8 @@ describe("a superset in the live session", () => {
     const onFit = vi.fn();
     // c paired with a for today; a set of c leaves a behind: no rest.
     const { unmount } = renderScreen({ onFit, exercise: c, live: live([], [], 2, { a: "gt", c: "gt" }) });
-    const rowOf = (name: string) => screen.getAllByText(name).map((e) => e.closest(".list-card-ruled .row")).find(Boolean);
-    expect(rowOf("Dumbbell Curl")).toHaveClass("se-grp");
-    fireEvent.click(screen.getByRole("button", { name: /^Log 35 Lb × 10/ }));
+    expect(within(screen.getByRole("group", { name: "Superset" })).getByRole("button", { name: /A2\s*Dumbbell Curl/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /, Log 35 Lb × 10/ }));
     expect(onFit).not.toHaveBeenCalled();
     unmount();
     // a's set closes the round: rest at the shortest rest among a (90) and c (60).
@@ -105,7 +109,7 @@ describe("a superset in the live session", () => {
       { exerciseId: "b", name: "Barbell Row", kind: "weight_reps", unit: "lb", sets: [] },
       { exerciseId: "c", name: "Dumbbell Curl", kind: "weight_reps", unit: "lb", sets: [{ id: "z1", w: 35, r: 10 }] },
     ] } });
-    fireEvent.click(screen.getByRole("button", { name: /^Log 225 Lb × 5/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Log 225 Lb × 5/ }));
     const ends = (onFit2.mock.calls[0]![0] as { restEndsAt: number }).restEndsAt;
     expect(ends - now).toBeGreaterThanOrEqual(59_000);
     expect(ends - now).toBeLessThanOrEqual(61_000);
@@ -122,7 +126,8 @@ describe("a superset in the live session", () => {
     const onGroupToday = vi.fn();
     const onGroupProgram = vi.fn();
     renderScreen({ exercise: c, live: live([], [], 2), onGroupToday, onGroupProgram });
-    fireEvent.click(screen.getByRole("button", { name: /^Superset\s*Add$/ }));
+    openMore();
+    fireEvent.click(screen.getByRole("button", { name: "Superset" }));
     expect(sheet().getByText("Superset")).toBeInTheDocument();
     // One pick is not a superset: the button says what is missing.
     expect(sheet().getByRole("button", { name: "Pick at Least Two" })).toBeDisabled();
@@ -134,10 +139,11 @@ describe("a superset in the live session", () => {
     expect(onGroupProgram).not.toHaveBeenCalled();
   });
 
-  it("the This Session head carries the same door, and three picks make a tri-set", () => {
+  it("the Whole Workout page carries the same door, and three picks make a tri-set", () => {
     const onGroupToday = vi.fn();
     const onGroupProgram = vi.fn();
     renderScreen({ exercise: c, live: live([], [], 2), onGroupToday, onGroupProgram });
+    openWorkout();
     fireEvent.click(screen.getByRole("button", { name: "Superset" }));
     fireEvent.click(sheet().getByText("Bench Press"));
     fireEvent.click(sheet().getByText("Barbell Row"));
@@ -149,6 +155,7 @@ describe("a superset in the live session", () => {
   it("a lift the day does not have groups for today without the question", () => {
     const onGroupToday = vi.fn();
     renderScreen({ exercise: c, onGroupToday, onGroupProgram: vi.fn(), dayExercises: [a, b], live: live([], [], 2) });
+    openWorkout();
     fireEvent.click(screen.getByRole("button", { name: "Superset" }));
     fireEvent.click(sheet().getByText("Bench Press"));
     fireEvent.click(sheet().getByRole("button", { name: "Superset These Two" }));
@@ -159,7 +166,8 @@ describe("a superset in the live session", () => {
   it("breaking a program pair asks today or every day; a today-only pair is simply released", () => {
     const onUngroup = vi.fn();
     const { unmount } = renderScreen({ onUngroup, onGroupToday: vi.fn() });
-    fireEvent.click(screen.getByRole("button", { name: /^Superset\s*Edit$/ }));
+    openMore();
+    fireEvent.click(screen.getByRole("button", { name: "Edit the Superset" }));
     fireEvent.click(sheet().getByRole("button", { name: "Break Up the Superset" }));
     expect(screen.getByText("Break Up the Superset")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Every Pull Day" }));
@@ -167,7 +175,8 @@ describe("a superset in the live session", () => {
     unmount();
     const onUngroup2 = vi.fn();
     renderScreen({ onUngroup: onUngroup2, onGroupToday: vi.fn(), exercise: c, live: live([], [], 2, { a: "gt", c: "gt" }) });
-    fireEvent.click(screen.getByRole("button", { name: /^Superset\s*Edit$/ }));
+    openMore();
+    fireEvent.click(screen.getByRole("button", { name: "Edit the Superset" }));
     fireEvent.click(sheet().getByRole("button", { name: "Break Up the Superset" }));
     expect(onUngroup2).toHaveBeenCalledWith("today");
   });
@@ -175,12 +184,12 @@ describe("a superset in the live session", () => {
   it("goes to the next lift in the superset on its own when a set lands, and Undo comes back", () => {
     const onMove = vi.fn();
     const onSetLogged = vi.fn();
-    renderScreen({ onMove, onSetLogged });
-    fireEvent.click(screen.getByRole("button", { name: /^Log 225 Lb × 5/ }));
+    render(<KeptSession onAdopt={() => {}} live={live([], [])} exercise={a} dayExercises={[a, b, c]} programDay={day} history={[]} library={[]}
+      onLog={() => {}} onSetLogged={onSetLogged} onSkip={() => {}} onMove={onMove} onSwap={() => {}} onAddMidSession={() => {}} onFit={() => {}} onFinish={() => {}} onBack={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: /, Log 225 Lb × 5/ }));
     expect(onMove).toHaveBeenCalledWith(1);
-    const toast = vi.mocked(showToast).mock.calls.at(-1)![0] as { message: string; onAction: () => void };
-    expect(toast.message).toMatch(/Now Barbell Row$/);
-    toast.onAction();
+    expect(screen.getByRole("heading", { name: "Barbell Row" })).toBeInTheDocument();
+    fireEvent.click(undo());
     expect(onSetLogged).toHaveBeenCalledWith([], 0);
     expect(onMove).toHaveBeenLastCalledWith(0);
   });
@@ -188,12 +197,12 @@ describe("a superset in the live session", () => {
   it("stays put when the partner has nothing left, and moves nowhere outside a superset", () => {
     const onMove = vi.fn();
     const { unmount } = renderScreen({ onMove, live: live([{ id: "x1", w: 225, r: 5 }], [{ id: "y1", w: 135, r: 8 }, { id: "y2", w: 135, r: 8 }]) });
-    fireEvent.click(screen.getByRole("button", { name: /^Log 225 Lb × 5/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Log 225 Lb × 5/ }));
     expect(onMove).not.toHaveBeenCalled();
     unmount();
     const onMove2 = vi.fn();
     renderScreen({ onMove: onMove2, exercise: c, live: live([], [], 2) });
-    fireEvent.click(screen.getByRole("button", { name: /^Log 35 Lb × 10/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Log 35 Lb × 10/ }));
     expect(onMove2).not.toHaveBeenCalled();
   });
 
@@ -206,18 +215,22 @@ describe("a superset in the live session", () => {
     expect(onMove).toHaveBeenCalledWith(1);
   });
 
-  it("the More sheet does not repeat the superset; the chip and the list head are its doors", () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the chips under the set are gone, so More is the lift's own
+  // door to its superset, and the Whole Workout page is the day's.
+  it("the More sheet holds the superset once, and the Whole Workout page is the other door", () => {
     renderScreen({ onGroupToday: () => {}, onUngroup: () => {} });
     fireEvent.click(screen.getByRole("button", { name: "More" }));
-    expect(screen.queryByText(/Superset/i, { selector: ".sheet-actions button" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /Superset/ })).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Swap Exercise" })).toBeInTheDocument();
   });
 });
 
 describe("cancelling a workout", () => {
-  it("the top bar's Cancel cancels, after asking, and Keep Going changes nothing", () => {
+  it("Cancel Workout is on the Whole Workout page, away from the set, and cancels after asking, and Keep Going changes nothing", () => {
     const onCancel = vi.fn();
     renderScreen({ onCancel, live: live([{ id: "x1", w: 225, r: 5 }], []) });
+    expect(screen.queryByRole("button", { name: "Cancel Workout" })).toBeNull();
+    openWorkout();
     fireEvent.click(screen.getByRole("button", { name: "Cancel Workout" }));
     expect(screen.getByText("Cancel Pull Day? 1 Set Will Not Be Saved")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Keep Going" }));
@@ -230,6 +243,7 @@ describe("cancelling a workout", () => {
 
   it("is absent where the caller cannot cancel", () => {
     renderScreen();
+    openWorkout();
     expect(screen.queryByRole("button", { name: "Cancel Workout" })).toBeNull();
   });
 });

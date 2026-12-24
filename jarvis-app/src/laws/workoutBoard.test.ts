@@ -49,7 +49,7 @@ const SHEET = ".sheet-scrim > .card.wo-sheet";
 
 describe("LAW: the workout board's geometry", () => {
   it("the six screens carry the scope: the session, the day, History, the exercise page, the hub, Doing Today", () => {
-    expect(read("gym/SessionScreen.tsx")).toContain('className="screen ruled health-ruled screen-session wo-screen"');
+    expect(read("gym/SessionScreen.tsx")).toContain('className="screen ruled health-ruled screen-session wo-screen wl-page"');
     expect(read("gym/GymFlow.tsx")).toContain('<div className="screen ruled health-ruled wo-screen">');
     expect(read("gym/HistoryScreen.tsx")).toContain('className="screen ruled health-ruled wo-screen screen-history"');
     expect(read("gym/LiftDetailScreen.tsx")).toContain('className="screen ruled health-ruled wo-screen"');
@@ -175,20 +175,19 @@ describe("LAW: the workout board's geometry", () => {
     expect(body(RULED, `${SCOPE} .h-bar`)).toMatch(/font-size:\s*calc\(10px \* var\(--type-scale\)\)/);
   });
 
-  it("the session: the name 34 / 800 on the page, boxed 26 / 800 fields over 11 / 700 units, 7px dots 5 apart", () => {
-    expect(read("gym/SessionScreen.tsx")).toContain('className="card pad se-head"');
-    expect(body(RULED, `${SCOPE} .se-head`)).toMatch(/background:\s*transparent/);
-    const name = body(RULED, `${SCOPE} .se-head .p3-q`);
-    expect(name).toMatch(/font-size:\s*calc\(34px \* var\(--type-scale\)\)/);
-    expect(name).toMatch(/line-height:\s*1;/);
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the board's boxed 26px fields, its dots and its four Details
+  // chips made way for his signed pictures 05 to 18. Three sizes of number and nothing beside them: the set, the rest, the sets that are in.
+  it("the session: the set he is on up to 92, the rest clock 44, the sets that are in 17, buttons 72 tall", () => {
+    const LIVE = readFileSync(join(SRC, "styles/liveLog.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(body(LIVE, ".wl-size")).toMatch(/font-size:\s*clamp\(56px, 21\.4vw, 92px\)/);
+    expect(body(LIVE, ".wl-rest-t > .wl-clock")).toMatch(/font-size:\s*calc\(44px \* var\(--type-scale\)\)/);
+    expect(body(LIVE, ".wl-set")).toMatch(/font-size:\s*calc\(17px \* var\(--type-scale\)\)/);
+    expect(body(LIVE, ".wl-talk")).toMatch(/min-height:\s*72px/);
+    expect(body(LIVE, ".wl-did")).toMatch(/min-height:\s*72px/);
+    // The set strip keeps the board's boxed fields where it is still drawn: the program's own exercise sheet and a finished workout.
     expect(read("gym/SetStrip.tsx")).toContain('<span className="se-field">');
     expect(body(RULED, `${SCOPE} .se-grid .set-field`)).toMatch(/font-size:\s*calc\(26px \* var\(--type-scale\)\)/);
     expect(body(RULED, `${SCOPE} .se-field`)).toMatch(/padding:\s*var\(--s-3\)/);
-    expect(body(RULED, `${SCOPE} .se-dots`)).toMatch(/gap:\s*5px/);
-    expect(body(RULED, ".ruled.health-ruled .se-dot")).toMatch(/width:\s*7px/);
-    // The Details chips: a grid of four, 8 apart, a 10 kicker over a 14 / 600 value.
-    expect(body(RULED, `${SCOPE} .card.se-facts`)).toMatch(/grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/);
-    expect(bodies(RULED, `${SCOPE} .se-facts .se-chip em`)).toMatch(/font-size:\s*calc\(10px \* var\(--type-scale\)\)/);
   });
 
   it("Doing Today: a 22 / 800 title, pills 12 / 600 at 7 by 11", () => {

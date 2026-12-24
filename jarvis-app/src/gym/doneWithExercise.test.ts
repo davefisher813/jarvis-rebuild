@@ -55,8 +55,9 @@ describe("an exercise can be finished on purpose", () => {
   // the screen. "Add a Set" opens one more Now row, prefilled with the set
   // before, and the red button logs it like every other set.
   it("keeps another set one tap away, as the secondary", () => {
-    expect(SESSION).toContain('<button className="btn btn-secondary btn-lg" onClick={() => setExtraOpen(true)}>Add a Set</button>');
-    expect(SESSION).toContain('<button className="btn btn-secondary btn-lg" onClick={() => setClockOpen(true)}>Run It Again</button>');
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): it is a word on the finished set's own field, and the way on is the button.
+    expect(SESSION).toContain('<button type="button" className="wl-link" onClick={() => setExtraOpen(true)}>Add a Set</button>');
+    expect(SESSION).toContain('"Start the Clock" : "Run It Again"');
   });
 
   it("leaves a skipped exercise alone", () => {
@@ -119,7 +120,8 @@ describe("the way on is offered before the plan runs out", () => {
   // counts as "the plan is not done" for the bar, so the pair reads the same
   // while it is open.
   it("appears as soon as there is anything worth keeping", () => {
-    expect(SESSION).toContain("{(!planComplete || extraOpen) && logged.length > 0 && !cond && (");
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the same way on, a word beside the next planned set.
+    expect(SESSION).toContain('{members.length <= 1 && logged.length > 0 && planNext && <button type="button" className="wl-link" onClick={goNext}>{nextLabel}</button>}');
   });
 
   it("is the same destination as the one after the plan completes", () => {
@@ -127,24 +129,22 @@ describe("the way on is offered before the plan runs out", () => {
     // goNext, to the partner's turn, the next exercise, or the finish.
     const goes = SESSION.match(/onClick=\{goNext\}/g) ?? [];
     expect(goes.length, "the mid-plan one and the plan-complete one").toBeGreaterThanOrEqual(2);
-    const says = SESSION.match(/\{nextLabel\}/g) ?? [];
-    expect(says.length).toBeGreaterThanOrEqual(2);
+    expect(SESSION).toContain("{nextLabel}");
+    expect(SESSION).toContain("{nextStep}");
   });
 
   it("stays SECONDARY until the plan is done, then they swap", () => {
     // The 2026-09-17 ruling is unchanged: until the plan is complete logging
     // is the common move, so moving on does not take the primary.
-    expect(SESSION).toContain(`{(!planComplete || extraOpen) && logged.length > 0 && !cond && (
-            <button className="btn btn-secondary btn-lg" onClick={goNext}>{nextLabel}</button>`);
-    expect(SESSION).toContain(`{planComplete && !extraOpen
-            ? <button className="btn btn-primary btn-launch btn-lg"`);
+    expect(SESSION).toContain('className="wl-link" onClick={goNext}>{nextLabel}');
+    expect(SESSION).toContain('planComplete && !extraOpen ? <><button type="button" className="wl-btn go" onClick={goNext}>{nextStep}</button>');
   });
 
   // AMENDED 2026-09-26 (workout logging): Skip lives in the More sheet, and
   // only while nothing is logged, since skipping discards the sets done.
   it("is not offered with nothing logged, where Skip is the honest word", () => {
     // An exercise you did none of IS skipped, and that line exists for it.
-    expect(SESSION).toContain("logged.length > 0 && !cond");
+    expect(SESSION).toContain("logged.length > 0 && planNext && <button");
     expect(SESSION).toContain('...(logged.length === 0 ? [{ label: "Skip This Exercise", onClick: onSkip }] : []),');
   });
 });

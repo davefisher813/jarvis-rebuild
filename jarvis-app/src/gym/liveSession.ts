@@ -120,8 +120,11 @@ export function readLive(store: Storage2 = browserStorage()): LiveSession | null
   }
 }
 
-export function writeLive(s: LiveSession, store: Storage2 = browserStorage()): void {
-  store.write(LIVE_KEY, JSON.stringify(s));
+/** False when the phone would not keep it (its storage is full or closed). The stores swallow a refused write, so it is read back. */
+export function writeLive(s: LiveSession, store: Storage2 = browserStorage()): boolean {
+  const text = JSON.stringify(s);
+  store.write(LIVE_KEY, text);
+  return store.read(LIVE_KEY) === text;
 }
 
 export function clearLive(store: Storage2 = browserStorage()): void {

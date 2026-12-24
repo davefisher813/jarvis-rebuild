@@ -79,7 +79,7 @@ describe("a converted set in the live session", () => {
 
   it("tapping a logged row, flipping the switch and saving writes warmup: true to that set alone", () => {
     const onSetLogged = renderIt();
-    fireEvent.click(screen.getByLabelText("Set 1 · Done, 135 lb × 8, tap to edit"));
+    fireEvent.click(screen.getByLabelText("Set 1, 135 Lb × 8, Tap to Edit"));
     fireEvent.click(toggle());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSetLogged).toHaveBeenCalledTimes(1);
@@ -93,10 +93,10 @@ describe("a converted set in the live session", () => {
     render(<SessionScreen onAdopt={() => {}} live={flipped} exercise={ex} dayExercises={[ex]} programDay={{ id: "d1", name: "Push", exercises: [ex] }}
       history={[]} library={[]} onLog={() => {}} onSetLogged={() => {}} onSkip={() => {}} onMove={() => {}} onSwap={() => {}}
       onAddMidSession={() => {}} onFit={() => {}} onFinish={() => {}} onBack={() => {}} />);
-    expect(screen.getByLabelText("Warm-Up · Done, 135 lb × 8, tap to edit")).toBeInTheDocument();
+    expect(screen.getByLabelText("Warm-Up, 135 Lb × 8, Tap to Edit")).toBeInTheDocument();
     // The 225 that was Set 2 is Set 1 now, and the Now card is Set 2.
-    expect(screen.getByLabelText("Set 1 · Done, 225 lb × 5, tap to edit")).toBeInTheDocument();
-    expect(screen.getByText("Now · Set 2")).toBeInTheDocument();
+    expect(screen.getByLabelText("Set 1, 225 Lb × 5, Tap to Edit")).toBeInTheDocument();
+    expect(screen.getByText("Set 2 of 3")).toBeInTheDocument();
     expect(scoreOf("weight_reps", flipped.exercises[0]!.sets[0]!, "lb")).toBeNull();
     expect(setVolume("weight_reps", flipped.exercises[0]!.sets[0]!, "lb")).toBe(0);
     expect(scoreOf("weight_reps", logged[0]!, "lb")).not.toBeNull();

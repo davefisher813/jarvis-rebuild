@@ -45,7 +45,7 @@ describe("rule 4: Return accepts and logs", () => {
     renderScreen({ onLog });
     const weight = screen.getByLabelText("Set 2 Weight");
     fireEvent.change(weight, { target: { value: "230" } });
-    expect(screen.getByRole("button", { name: "Log 230 Lb × 5" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /, Log 230 Lb × 5$/ })).toBeInTheDocument();
     fireEvent.keyDown(weight, { key: "Enter" });
     expect(onLog).toHaveBeenCalledTimes(1);
     expect(onLog.mock.calls[0]![0]).toMatchObject({ w: 230, r: 5, state: "reported" });
@@ -56,14 +56,14 @@ describe("addendum 1: the Log button stamps reported", () => {
   it("the big button's entry is reported, and the strip's old entries are left as they were", () => {
     const onLog = vi.fn();
     renderScreen({ onLog });
-    fireEvent.click(screen.getByRole("button", { name: "Log 225 Lb × 5" }));
+    fireEvent.click(screen.getByRole("button", { name: /, Log 225 Lb × 5$/ }));
     expect(onLog.mock.calls[0]![0].state).toBe("reported");
     expect(logged[0]!.state, "a legacy entry is never back-stamped").toBeUndefined();
   });
 });
 
 describe("rule 8: nothing typed is lost", () => {
-  it("writes the draft per keystroke, restores it on remount with the cursor in it but not selected, and the log spends it", () => {
+  it("writes the draft per keystroke, restores it on remount, and the log spends it", () => {
     const store = nowDraftStore(1000, "e1");
     const first = renderScreen();
     fireEvent.change(screen.getByLabelText("Set 2 Weight"), { target: { value: "23" } });
@@ -73,17 +73,13 @@ describe("rule 8: nothing typed is lost", () => {
     // The app is killed mid-typing.
     first.unmount();
     const onLog = vi.fn();
-    const select = vi.spyOn(HTMLInputElement.prototype, "select");
     renderScreen({ onLog });
     const weight = screen.getByLabelText("Set 2 Weight");
-    expect(weight).toHaveValue(235);
-    // The cursor is there (Dave 2026-10-17), but his own half-typed number is
-    // not selected, so one key does not wipe it.
-    expect(weight).toHaveFocus();
-    expect(select, "mid-typing, so not pre-selected").not.toHaveBeenCalled();
-    select.mockRestore();
-    expect(screen.getByRole("button", { name: "Log 235 Lb × 5" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Log 235 Lb × 5" }));
+    expect(weight).toHaveValue("235");
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the page opens ready to listen, so nothing holds the cursor.
+    expect(weight).not.toHaveFocus();
+    expect(screen.getByRole("button", { name: /, Log 235 Lb × 5$/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /, Log 235 Lb × 5$/ }));
     expect(onLog.mock.calls[0]![0]).toMatchObject({ w: 235, r: 5 });
     expect(readNowDraft(store), "the log spent it").toBeNull();
   });

@@ -47,7 +47,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 const ALL = walk(SRC);
-const isTest = (f: string) => /\.test\.(ts|tsx)$/.test(f);
+const isTest = (f: string) => /\.test\.(kit\.)?(ts|tsx)$/.test(f);
 const isBench = (f: string) => f.includes("/bench/") || f.includes("/testpanel/");
 const COMPONENTS = ALL.filter((f) => f.endsWith(".tsx") && !isTest(f) && !isBench(f));
 const SOURCES = ALL.filter((f) => /\.(ts|tsx)$/.test(f) && !isTest(f) && !isBench(f));
@@ -979,6 +979,9 @@ describe("LAW: one filled red per screen", () => {
       // the law still catches any PANEL that tries to wear it.
       ".ruled .card .pill-act.pill-go",
       // (The Tasks list's door to Focus left this list on 2026-10-05: it is a quiet capsule in the head now, no longer a fill.)
+      // 24 December 2026 (the workout redesign, Dave: "a new design"): the one button that listens, and the way on in the same place when
+      // the lift is done. One filled thing on the page at a time; the law reads the selector, and the page draws one or the other.
+      ".wl-talk", ".wl-btn.go",
       ".bench-act.prim", ".chip.chip-on",
       // Small round controls whose whole body is the control.
       ".ob-check-row", ".convo-send",

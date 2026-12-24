@@ -30,7 +30,7 @@ describe("RestTimer", () => {
   it("catches up after the app was suspended: the clock moved, no ticks fired, visibilitychange re-reads it", () => {
     render(<RestTimer endsAt={T0 + 120_000} onDismiss={() => {}} />);
     expect(screen.getByText("2:00")).toBeInTheDocument();
-    expect(screen.getByText("Resting")).toBeInTheDocument();
+    expect(screen.getByText("Rest")).toBeInTheDocument();
     // The phone locks for 90 seconds: wall clock advances, timers do not.
     vi.setSystemTime(T0 + 90_000);
     act(() => { document.dispatchEvent(new Event("visibilitychange")); });

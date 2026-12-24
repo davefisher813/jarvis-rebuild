@@ -5,6 +5,7 @@ import "@testing-library/jest-dom";
 import ExerciseSheet from "./ExerciseSheet";
 import LoadSheet from "./LoadSheet";
 import SessionScreen from "./SessionScreen";
+import { openMore, openWorkout } from "./livePage.test.kit";
 import MusclePickSheet, { tapMuscle, MAX_SECONDARY } from "./MusclePickSheet";
 import type { Exercise } from "./types";
 import type { LiveSession } from "./liveSession";
@@ -123,20 +124,25 @@ describe("the logging view and its exercise list", () => {
 
   it("shows the primary and secondary muscles on the exercise, each a door to its picker", () => {
     renderScreen();
-    const primary = screen.getByRole("button", { name: "Primary Chest" });
-    expect(primary).toHaveClass("se-chip", "se-chip-when", "se-chip-door");
-    fireEvent.click(screen.getByRole("button", { name: "Secondary Shoulders, Triceps" }));
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the facts about the lift are in More, off the page he logs on.
+    openMore();
+    expect(screen.getByRole("button", { name: "Primary, Chest" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Secondary, Shoulders, Triceps" }));
     expect(screen.getByText("Secondary", { selector: ".sheet-bar-title" })).toBeInTheDocument();
   });
 
-  it("puts a tappable equipment chip on every row of the list, and it answers for that row", () => {
+  it("a long press on any lift in the list opens its equipment, and it answers for that row", () => {
     const onSetLoad = vi.fn();
     renderScreen({ onSetLoad });
-    const list = document.querySelector(".list-card-ruled")!;
-    expect(within(list as HTMLElement).getByRole("button", { name: "Equipment for Bench Press: Barbell" })).toHaveClass("se-chip-pair", "se-chip-door");
+    openWorkout();
+    const lift = (name: string) => screen.getAllByText(name).map((e) => e.closest(".wl-lift")).find(Boolean) as HTMLElement;
+    fireEvent.contextMenu(lift("Bench Press"));
+    expect(screen.getByRole("button", { name: "Equipment, Barbell" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.contextMenu(lift("Chest Flys"));
     // The row that is not on screen opens the selector for itself, and the
     // tap does not walk the session to it.
-    fireEvent.click(within(list as HTMLElement).getByRole("button", { name: "Equipment for Chest Flys: Not Set" }));
+    fireEvent.click(screen.getByRole("button", { name: "Equipment, Not Set" }));
     expect(screen.getByText("Chest Flys", { selector: ".sheet-bar-title" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Equipment Selectorized Machine" }));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
@@ -146,8 +152,9 @@ describe("the logging view and its exercise list", () => {
   it("an untouched row says nothing about its state, and its muscle is the row's one grey", () => {
     renderScreen();
     expect(screen.queryByText("To Do")).toBeNull();
-    const list = document.querySelector(".list-card-ruled")!;
-    expect(within(list as HTMLElement).getByText("Chest", { selector: ".fact" })).toBeInTheDocument();
+    openWorkout();
+    expect(screen.queryByText("To Do")).toBeNull();
+    expect(within(screen.getByRole("group", { name: "This Workout" })).getByText("Chest", { selector: ".fact" })).toBeInTheDocument();
   });
 
   it("reaches the exercise's history from the More sheet", () => {

@@ -44,31 +44,29 @@ describe("D2: last time is wired everywhere sets render", () => {
     // AMENDED 2026-09-27 (Dave: "default to the week prior"): the same
     // calls, preferring the last session of THIS workout day (lastOpts).
     expect(s).toContain("lastHeader(history, exercise, exercise.kind, lastOpts)");
-    expect(s).toContain("lastSessionFor(history, exercise, exercise.kind, lastOpts)");
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): what a lift opens at is one function (opening.ts), so the page can
+    // open the partner's lift of a superset by the same rules; the calls moved there with it.
+    expect(src("opening.ts")).toContain("lastSessionFor(history, exercise, exercise.kind, { preferDayId: live.dayId })");
     expect(s).toContain("const lastOpts = { preferDayId: live.dayId };");
     // And the prefill reads the hit whatever Show Last says; only the chips
     // and Match ask the setting.
-    expect(s).toContain("lastSession: seedHit?.sets ?? null");
+    expect(src("opening.ts")).toContain("lastSession: seedHit?.sets ?? null");
     // KILL THE GREY SUBTEXT (Dave 2026-09-10): the header was one grey
     // run-on -- every set from last time, the date, then the best -- so the
     // number that matters mid-lift was the last thing on a wrapped line. Same
     // three facts, three chips, best leading in the ramp's ink.
-    expect(s).toContain("se-chip-best");
     // AMENDED 2026-09-26 (workout logging): cased by the whole rule.
-    expect(s).toMatch(/\{lineCase\(header\.best\)\}/);
-    // AMENDED 2026-10-17 (Dave's approved board): last time is its date on
-    // the teal chip, and every set of that session as its own teal chip.
-    expect(s).toMatch(/<em>Last<\/em>\{monthDay\(header\.date\)\}/);
-    expect(s).toMatch(/lastHit\.sets\.map\(\(s\) => <span className="se-chip se-chip-last"/);
-    expect(s).toContain("onMatchLast={lastHit");
+    // AMENDED 24 December 2026: one line under the name says last time, whole. The best is on Exercise History and on the set that beats it.
+    expect(s).toContain("`Last Time ${setsLine(lastHit.fx, lastHit.sets)}`");
+    expect(s).toContain("isSessionPR(history, ex, ex.kind,");
     // AMENDED 2026-09-26 (workout logging, Dave: only the red button logs):
     // Match puts last time's numbers IN THE FIELDS, and the bar writes them.
     // AMENDED 2026-09-29: and lands the card on the Work side (warm: false),
     // since last time's numbers are working sets.
     // AMENDED 2026-10-17 (Logging Standard rule 8): the draft's one writer is
     // putDraft, which also stores it so a kill loses nothing.
-    expect(s).toContain("putDraft({ ...fieldsOf(entryFrom(src)), warm: false })");
-    expect(s, "Match no longer writes a set on its own").not.toContain("onLog(entryFrom(src))");
+    expect(s).toContain("putDraft({ ...fieldsOf(entryFrom(nowLast)), warm: false })");
+    expect(s, "Match no longer writes a set on its own").not.toContain("onLog(entryFrom(");
   });
 
   it("the exercise sheet shows the same per-position reference while planning", () => {
@@ -170,7 +168,8 @@ describe("GYM-F-16: only the lift that is really in the plan moves the plan", ()
   const flow = src("GymFlow.tsx");
 
   it("acceptSuggestion checks identity, not just the slot id", () => {
-    expect(flow).toMatch(/const behind = entry \? programExerciseFor\(entry, day\) : undefined;\s*\n\s*if \(!behind \|\| behind\.id !== ex\.id\)/);
+    expect(flow).toContain("const was = entry ? programExerciseFor(entry, day) : undefined;");
+    expect(flow).toContain("if (was) by.set(was.id, { was, sug: m.sug });");
     // The old guard trusted the slot id alone.
     expect(flow).not.toContain("!day.exercises.some((e) => e.id === ex.id)");
   });
@@ -181,8 +180,9 @@ describe("GYM-F-16: only the lift that is really in the plan moves the plan", ()
   // what was logged. The receipt claims "Plan Moved" only when a restore came
   // back, so a swapped or added exercise is never told its plan moved.
   it("a swapped or added exercise moves nothing and hands back no restore, and the receipt does not claim a move", () => {
-    expect(flow).toMatch(/if \(!behind \|\| behind\.id !== ex\.id\) return null;/);
-    expect(src("SessionScreen.tsx")).toMatch(/const said = undoAccept \? `\$\{logged1\} \\u00b7 Plan Moved` : logged1;/);
+    expect(flow).toContain("if (by.size === 0) return null;");
+    // AMENDED 24 December 2026: the receipt is the set's own line, and says so only when a restore came back.
+    expect(src("SessionScreen.tsx")).toContain('...(undoAccept ? { note: "Plan Moved" } : {})');
   });
 });
 

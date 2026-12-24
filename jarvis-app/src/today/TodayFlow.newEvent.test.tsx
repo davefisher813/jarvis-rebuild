@@ -66,7 +66,9 @@ describe("TodayFlow: New Event", () => {
     );
     await waitFor(() => expect(container.querySelector(".skel-screen")).toBeNull());
     await openNewEvent();
-    fireEvent.click(screen.getByText("Cancel"));
+    // The sheet's own Cancel. Late in the day New Event stands on the day's head and the menu the helper opened has one too (24 December 2026:
+    // this passed all afternoon and failed after 10 at night).
+    fireEvent.click(document.querySelector(".sheet-bar-cancel")!);
     expect(document.querySelector(".sheet-bar-title")).toBeNull();
     expect(await sched!.eventsOn(todayISO())).toEqual([]);
   });

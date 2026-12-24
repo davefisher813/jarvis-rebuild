@@ -1,33 +1,37 @@
 import SwipeAway from "../shared/SwipeAway";
 import { KindGlyph } from "../shared/anatomy";
-import WorkoutMic from "./WorkoutMic";
-import type { SpokenRow, VoiceLift } from "./spokenWorkout";
-import { useEffect, useRef, useState } from "react";
+import { openingFor } from "./opening";
+import { SAID, askAgain, askChange, askFar, askReps, askRows, askSave, askTakeOff, askTwin, askUnit } from "./spokenLines";
+import { SPOKEN_SAVE, type SpokenSave } from "./spokenSave";
+import { useSetTalk } from "./useSetTalk";
+import { oddSet, readHeard, twinReps, type SaidSet } from "./heardSet";
+import { BigNumbers, DidIt, Field, LiveIcon, Marks, NumberPad, Pair, SetLine, StopTalk, TalkButton, useOnline, type NumKey, type NumPart } from "./LiveParts";
+import WholeWorkout from "./WholeWorkout";
+import { describeRows, type SpokenRow, type VoiceLift } from "./spokenWorkout";
+import { Fragment, useEffect, useRef, useState } from "react";
 import BackPill from "../shared/BackPill";
 import { EQUIPMENT_LABEL, loadCalcFor, loadStyleOf, plateMath, styleSummary, weightLabel, weightStep, type LoadStyle } from "./equipment";
 import { MUSCLE_LABEL } from "./muscles";
 import MusclePickSheet, { type MusclePick } from "./MusclePickSheet";
 import type { Exercise, MeasureKind, ProgramDay, SetEntry, SetLog, Workout } from "./types";
 import { elapsedMs, type LiveSession } from "./liveSession";
-import { nowDraftStore, readNowDraft, writeNowDraft } from "./sessionDrafts";
+import { nowDraftStore, readNowDraft, waitStore, writeNowDraft } from "./sessionDrafts";
 import { overBudgetMin, nextLever, projectFinishMs, estimateDaySec, type FitPlan } from "./fit";
 import { liftTitle, lineCase, workoutTitle } from "../shared/casing";
 import { spanLabel } from "../shared/duration";
 import { REST_FLOOR_SEC } from "./pacing";
 import GymSwipeRow from "./GymSwipeRow";
-import { logButtonLabel, entryNoun, formatSet, fieldsFor, isLoggable, notLoggableWhy } from "./measures";
+import { logButtonLabel, entryNoun, formatSet, fieldsFor, inUnit, isLoggable, notLoggableWhy } from "./measures";
 import { fieldsOf, withDraft, type SetDraft } from "./nextSet";
-import { nextSetEntry } from "./nextSet";
 import { newSetId, blankEntry, duplicateEntry, entryFrom, uniformStrip } from "./strip";
-import { isSessionPR, lastHeader, lastSessionFor, lastWarmupsFor } from "./prs";
+import { bestBefore, isSessionPR, lastHeader, lastWarmupsFor } from "./prs";
 import { readGymSettings, rackFrom, overloadApplyOf, type CreatedLift } from "./settings";
 import { readHealthSettings } from "../health/settings";
 import { rackIn, rampFor, scaleWarmups, startsInWarmUp, warmupSeed } from "./ramp";
 import { readClassStore, type Classification } from "./classify";
 import { exerciseFromEntry } from "./fromLibrary";
-import { suggestFor, inSessionAdjust, fillable, planRangeOf, stallAnswer, type Suggestion, type SuggestOptions } from "./progression";
+import { suggestFor, fillable, planRangeOf, stallAnswer, type Suggestion } from "./progression";
 import { StallQuestion, LighterQuestion } from "./PlanQuestion";
-import { suggestOptionsFor } from "./suggestOptions";
 import HowSuggestionsSheet from "./HowSuggestionsSheet";
 import VoiceSetSheet from "./VoiceSetSheet";
 import { groupLabels, fillerFor, nextInGroup, nextTurnInGroup, groupOf, roundRestFor } from "./groups";
@@ -35,8 +39,7 @@ import { isLiveGroup, sessionExercises } from "./liveGroups";
 import { useBarClearance } from "../shared/useBarClearance";
 import type { LibraryEntry } from "./library";
 import { newExerciseKey } from "./library";
-import SetStrip from "./SetStrip";
-import RestTimer from "./RestTimer";
+import RestTimer, { RestLine } from "./RestTimer";
 import ConditioningFace from "./ConditioningFace";
 import CondReceipt from "./CondReceipt";
 import { condResultEntry } from "./conditioning";
@@ -139,6 +142,7 @@ export default function SessionScreen({
   // is marked Back-Off in the program, so rule 4 applies whatever the log
   // says. GymFlow reads it off the week that holds the live day.
   backOffWeek = false,
+  spokenSave = SPOKEN_SAVE,
 }: {
   live: LiveSession;
   exercise: Exercise;
@@ -148,7 +152,11 @@ export default function SessionScreen({
   dayExercises: Exercise[];
   history: Workout[];
   library: LibraryEntry[];
-  onLog: (s: SetEntry) => void;
+  /** Writes one set on the lift at `at` (the one on screen when absent). False when the phone could not keep it: the page then keeps
+   *  the numbers, says so, and starts no rest. `anyway` keeps it in the open app when the phone's storage will not take it. */
+  onLog: (s: SetEntry, at?: number, anyway?: boolean) => boolean | void;
+  /** Asks first, or saves and reads back (gym/spokenSave.ts). A prop so both are tested. */
+  spokenSave?: SpokenSave;
   /** UP-ATH-04 (2026-09-06): `at` names the exercise the strip belongs to,
    *  which matters for an Undo taken LATE. Every write here is same-exercise
    *  and the caller's own live index answered for it until the toast made a
@@ -218,7 +226,7 @@ export default function SessionScreen({
    *  the plan back exactly as it was before the accept, or null when nothing
    *  moved (the lift is not in this day's plan). The set's one receipt
    *  carries one Undo, and that Undo reverts the set and the move together. */
-  onAcceptSuggestion?: (s: Suggestion) => (() => void) | null;
+  onAcceptSuggestion?: (s: Suggestion, at?: number, also?: { sug: Suggestion; at: number }[]) => (() => void) | null;
   /** The live day's program week is a back-off week (ProgramWeek.backOff),
    *  handed to the progression engine as its backOffWeek option. */
   backOffWeek?: boolean;
@@ -296,7 +304,7 @@ export default function SessionScreen({
    *  extra set used to be written on the spot, from a number nowhere on the
    *  screen. It opens the same Now row every other set is logged from, so
    *  the fields say what is about to land and the button says the same. */
-  const [extraOpen, setExtraOpen] = useState(false);
+  const [extraAsked, setExtraOpen] = useState(false);
   /** What the Now row's two fields say this moment, as the strings they
    *  hold, or null before a key is pressed (then the seed stands). Cleared on
    *  every write, and by the effect below when the athlete moves to another
@@ -323,19 +331,19 @@ export default function SessionScreen({
   // trained the lift, before any other day's session (prs.ts).
   const lastOpts = { preferDayId: live.dayId };
   const header = showLast ? lastHeader(history, exercise, exercise.kind, lastOpts) : null;
-  // THE PREFILL DOES NOT ASK THE SETTING (2026-09-27, Dave: "autofill ...
-  // should default to the week prior"). Show Last is a switch for what the
-  // screen SAYS -- the Last chips and Match. It was also silently deciding
-  // what the fields opened at, so with it off the first set fell back to the
-  // plan's template and never to what he actually lifted.
-  const seedHit = lastSessionFor(history, exercise, exercise.kind, lastOpts);
+  // A STALL HE ANSWERED ON A LIFT THE PROGRAM DOES NOT HOLD (a swap, an add):
+  // nothing is kept on a plan, so this screen remembers it for the workout.
+  const [stallDone, setStallDone] = useState<string | null>(null);
+  const gymSettings = readGymSettings();
+  // WHAT THIS LIFT OPENS ITS NEXT SET AT (gym/opening.ts): the plan less the trim, his place in it, last time's session for this
+  // workout day (whatever Show Last says), the step and its reason, and the numbers. Two lifts taking turns ask it twice.
+  const openingOf = (ex: Exercise, exerciseId: string, sets: SetEntry[]) => openingFor({
+    live, exercise: ex, exerciseId, logged: sets, history, settings: gymSettings, backOffWeek, stallDone: stallDone === exerciseId,
+  });
+  const opening = openingOf(exercise, current.exerciseId, logged);
+  const { planEx, workLogged, count, seedHit, suggestOpts, suggestion, seededWork, prefillStep, workSeed } = opening;
+  const prefillOn = overloadApplyOf(gymSettings) === "prefill";
   const lastHit = showLast ? seedHit : null;
-  // THE TRIM (D5-C). A trimmed lift plans fewer sets for THIS session only:
-  // the ghosts shrink from the end, the program keeps every set it had
-  // (LAW 17), and the big button can still log past the trim -- the lever
-  // shortens the plan, never the athlete's ceiling.
-  const trimCount = live.trims?.[exercise.id] ?? 0;
-  const planEx = trimCount > 0 ? { ...exercise, sets: exercise.sets.slice(0, Math.max(0, exercise.sets.length - trimCount)) } : exercise;
   // THE RAMP (D3-A). Derived from the exercise's own first working weight,
   // never stored, so an edited plan re-ramps for free. AS OF 2026-09-29 IT IS
   // A SUGGESTION, NOT ROWS (Dave: "way too complicated... some automode"). It
@@ -344,44 +352,9 @@ export default function SessionScreen({
   // ramp's 160 and 225 sitting on screen. Now it only decides what the Now
   // card opens with: the next step above the heaviest warm-up logged, until
   // the first working set lands or the ramp runs out (ramp.ts).
-  const gymSettings = readGymSettings();
   /** THE RACK IN THIS LIFT'S UNIT (2026-10-17, defect G): what the weight
    *  field steps by on anything plates go on. */
   const exRack = rackIn(rackFrom(gymSettings), exercise.unit);
-  // Part 3 wave 2: a drop segment is not a working set, so it never advances
-  // the athlete's place in the plan.
-  const workLogged = logged.filter((s) => !s.warmup && !s.drop).length;
-  // ONE COUNT (pass-off item 9): the head's "N of M Sets", the Now row's set
-  // number and whether the plan is done all read this, so they cannot
-  // disagree (stateWord.setCount). `workLogged` above is the PLACE in the plan
-  // (a skipped set holds its place); this is what was lifted.
-  const count = setCount(logged, planEx.sets.length);
-  // THE PROGRESSION ENGINE (section 10, PROGRESSIVE OVERLOAD, 2026-10-17; was
-  // D6-A): one published rule, autoregulated double progression
-  // (progression.ts), offered before the first working set, with its reason
-  // citing his own last sets. Accepting logs it AND moves the plan; left
-  // alone it changes nothing at all.
-  // 2026-09-26: it rides INSIDE the Now row as one line, so it never moves the
-  // row when it goes; it goes with the first working set, and the program
-  // moves only if that set is logged at the suggested numbers.
-  //
-  // ONCE SET ONE IS LOGGED (rule 7, 2026-10-17), the same line reads set one
-  // against its target and offers the rest of the sets a drop or, for a
-  // seasoned lifter whose top set was easy, a little more (inSessionAdjust).
-  // It fills the fields through Use like the first; the program never moves
-  // on it (the accept below is gated to the first working set).
-  const suggestOpts: SuggestOptions = {
-    ...suggestOptionsFor(exercise, { dayId: live.dayId, today: live.date, ...(backOffWeek ? { backOffWeek: true } : {}) }),
-    // His answer to a proposed lighter workout, kept on the live session.
-    ...(live.lighter?.[current.exerciseId] ?? live.lighter?.week ? { lighter: live.lighter?.[current.exerciseId] ?? live.lighter?.week } : {}),
-  };
-  const read = workLogged === 0
-    ? suggestFor(history, exercise, suggestOpts)
-    : inSessionAdjust(history, exercise, logged, suggestOpts);
-  // A STALL HE ANSWERED ON A LIFT THE PROGRAM DOES NOT HOLD (a swap, an add):
-  // nothing is kept on a plan, so this screen remembers it for the workout.
-  const [stallDone, setStallDone] = useState<string | null>(null);
-  const suggestion = read?.kind === "stall" && stallDone === current.exerciseId ? null : read;
   // THE NOW CARD SHOWS WHAT WILL ACTUALLY BE LOGGED (2026-09-21). It used to
   // show planEx.sets[workLogged] -- the template -- while the big red button
   // named plannedEntryAt() merged with a draft that every write cleared. Two
@@ -411,10 +384,6 @@ export default function SessionScreen({
   // instead, because the app never argues twice. "suggest", a stored value
   // only, opens where the screen did before: last session's set at this
   // position (or the plan), with the step beside it as Suggested and Use.
-  const seededWork = nextSetEntry({ plan: planEx, logged, lastSession: seedHit?.sets ?? null });
-  const prefillOn = overloadApplyOf(gymSettings) === "prefill";
-  const prefillStep = prefillOn && (workLogged === 0 || workLogged === 1) && fillable(suggestion) && !suggestion.declined;
-  const workSeed = prefillStep ? { ...(seededWork ?? blankEntry()), ...suggestion.next } : seededWork;
   // THE WARM-UPS CLIMB TO THE STEP (2026-10-17, item 5 behind Dave's prefill
   // answer). The computed ramp is built under the weight the first set opens
   // at; his own warm-ups from last time stay his, and only one that would sit
@@ -457,6 +426,9 @@ export default function SessionScreen({
   // The Now row is on the screen whenever a set can be logged: the plan's
   // next set, the extra set once the plan is done and Log Another Set was
   // tapped, or the first set of a lift that planned none.
+  // A LIFT WITH NO PLAN IS NEVER "ALL IN" (24 December 2026): there is no number to reach, so the page stays ready for one more set, and
+  // the way on stands beside it as it does everywhere else.
+  const extraOpen = extraAsked || (planEx.sets.length === 0 && logged.length > 0 && exercise.kind !== "done");
   const showNow = !exercise.cond && !current.skipped && exercise.kind !== "done" && (planGhosts.length > 0 || extraOpen || (planEx.sets.length === 0 && logged.length === 0));
   // The rows after it show the Now row's numbers (Dave's own "set before"
   // rule carried forward, so a row never changes numbers the moment it
@@ -484,7 +456,6 @@ export default function SessionScreen({
   const [openPlanId, setOpenPlanId] = useState<string | null>(null);
   /** LOG BY VOICE, AS A TEST (2026-10-17, Alfred's ruling on Dave's "Whatever
    *  is standard"): the direct session button to VoiceSetSheet. */
-  const [heard,hear] = useState<string>();
   const [voiceOpen, setVoiceOpen] = useState(false);
   /** START REST BY HAND (2026-10-17, defect J): the More sheet's picks. */
   const [restPickOpen, setRestPickOpen] = useState(false);
@@ -679,22 +650,21 @@ export default function SessionScreen({
   // no rest: the session offers that member, and the rest comes once the
   // round is complete, at the round rest the program set or, failing that,
   // the shortest rest among the members -- which is what the fit sheet's
-  // superset lever has priced since D5-C (fit.ts). Counted from the live log
-  // plus the set that just landed, since this runs in the same tick as the
-  // log. Outside a group the lift's own rest runs after every set.
-  const startRest = () => {
-    if (exercise.kind === "done") return;
-    if (members.length > 1) {
-      const after = { ...loggedByExerciseId, [exercise.id]: (loggedByExerciseId[exercise.id] ?? 0) + 1 };
-      if (nextInGroup(me, dayEx, after)) return;
-      const stated = members.map((m) => m.restSec ?? 0).filter((r) => r > 0);
-      const roundRest = roundRestFor(me, dayEx) || (stated.length ? Math.min(...stated) : 0);
-      if (roundRest <= 0) return;
-      const eff = live.restCut ? Math.max(REST_FLOOR_SEC, roundRest - 30) : roundRest;
-      onFit({ restEndsAt: Date.now() + eff * 1000, restStartedAt: Date.now() });
-      return;
-    }
-    if (restSecEff > 0) onFit({ restEndsAt: Date.now() + restSecEff * 1000, restStartedAt: Date.now() });
+  // superset lever has priced since D5-C (fit.ts). `after` is the count with
+  // the sets that just landed in it, and `who` the last of them. Outside a
+  // group the lift's own rest runs after every set. Seconds, 0 for none.
+  const restAfter = (after: Record<string, number>, who: Exercise = me, warmSet = false): number => {
+    if (exercise.kind === "done" || cond) return 0;
+    if (members.length <= 1) return restSecEff;
+    if (warmSet || nextInGroup(who, dayEx, after)) return 0;
+    const stated = members.map((m) => m.restSec ?? 0).filter((r) => r > 0);
+    const round = roundRestFor(me, dayEx) || (stated.length ? Math.min(...stated) : 0);
+    return round <= 0 ? 0 : live.restCut ? Math.max(REST_FLOOR_SEC, round - 30) : round;
+  };
+  /** The rest counts from when the set ended, which for a spoken one was before it was confirmed. */
+  const startRest = (from: number, sec: number) => {
+    if (sec > 0 && from + sec * 1000 > Date.now()) onFit({ restEndsAt: from + sec * 1000, restStartedAt: from });
+    else if (restEndsAt != null) endRest();
   };
   const endRest = () => onFit({ restEndsAt: undefined, restStartedAt: undefined });
   // UP-ATH-03 (2026-09-06): what the lock screen says when the rest lands,
@@ -748,34 +718,16 @@ export default function SessionScreen({
   const nextLabel = pairNextLiveIdx >= 0 ? `Next: ${labels.get(pairNextId!) ?? ""}`.trim() : nextIdx >= 0 ? "Next Exercise" : "Finish Workout";
   const goNext = () => (nextIdx >= 0 ? onMove(nextIdx) : onFinish());
 
-  // UP-ATH-04 (2026-09-06): every Log Set gets the app's standard receipt
-  // with an Undo, the same shape the swipe-delete above already has. A
-  // fat-fingered tap on a gym floor cost a swipe and a hunt through the strip
-  // before this. The Undo writes the strip as it was BEFORE this tap (the
-  // snapshot rule, SHARED-F-03), against the exercise it belongs to, so
-  // tapping it twice, or late, or after moving to the pair partner lands on
-  // the same answer.
+  // UP-ATH-04 (2026-09-06): every set that is logged can be taken back in one
+  // tap, against the lift it belongs to (the snapshot rule, SHARED-F-03), so
+  // a late tap lands on the same answer. ONE UNDO, BOTH WRITES (2026-10-17,
+  // Logging Standard rule 5): a first set logged at the suggested numbers
+  // also moves the program's plan, and the Undo puts both back.
   //
-  // ONE RECEIPT, ONE UNDO, BOTH WRITES (2026-10-17, Logging Standard rule 5).
-  // Logging the first set at the suggested numbers also moves the program's
-  // plan (the accept below), and that move used to announce itself on a
-  // second toast with no Undo while this one put back only the set: the
-  // plan stayed moved. The accept hands back the way to restore the plan,
-  // the receipt says the plan moved, and its one Undo reverts both. A second
-  // receipt would be a second thing to tap for one action.
-  const receiptForLog = (entry: SetEntry, movedTo?: string, undoAccept?: (() => void) | null) => {
-    const before = logged;
-    const at = idx;
-    const logged1 = exercise.kind === "done" ? `${liftTitle(exercise.name)} Logged` : `Logged ${entry.warmup ? "Warm-Up " : ""}${lineCase(formatSet(exercise, entry, { bodyweight: true }))}`;
-    const said = undoAccept ? `${logged1} \u00b7 Plan Moved` : logged1;
-    showToast({
-      // In a superset the receipt says where the session just went, so the
-      // screen changing under his thumb is never a surprise.
-      message: movedTo ? `${said} \u00b7 Now ${movedTo}` : said,
-      actionLabel: "Undo",
-      onAction: () => { onSetLogged(before, at); undoAccept?.(); if (movedTo) onMove(at); },
-    });
-  };
+  // IT IS ON THE SET (24 December 2026, the new page). It was a toast that
+  // left after five seconds; it is a word on the set's own line now and
+  // stays until the next set is in, so there is no clock on a second look.
+  const [receipt, setReceipt] = useState<{ ids: string[]; note?: string; undo: () => void } | null>(null);
   // WHAT THE FIELDS SAY, RIGHT NOW (2026-09-16, Dave, mid-session: "when you
   // do see it, it just defaults to like whatever it originally was. So it'll
   // just say log eight reps when I put in a bunch of other info").
@@ -800,6 +752,7 @@ export default function SessionScreen({
     if (draftOwner.current === owner) putDraft(null);
     else { draftOwner.current = owner; setDraft(readNowDraft(nowStore)); }
     setExtraOpen(false);
+    setTyping(null);
   }, [current.exerciseId, exercise.name, exercise.kind, workLogged]);
 
   /** THE WORK | WARM-UP PILL (2026-09-29). One tap, and the fields open at the
@@ -811,71 +764,250 @@ export default function SessionScreen({
     putDraft({ ...fieldsOf(toWarm ? warmSeed : workSeed), warm: toWarm });
   };
 
-  /** THE ONE WRITER (2026-09-26). The big red button and the tick on the
-   *  Now row both land here, and it writes `pending`: the same entry the
-   *  fields show and the button names. */
   /** CAN THE BUTTON WRITE (2026-10-17, defects B and H): the same answer
    *  disables the button and guards the write, so an empty set never lands. */
   const loggable = isLoggable(exercise.kind, style, pending);
-  const log = () => {
-    if (exercise.kind === "done") { const e: SetEntry = { id: newSetId(), done: true, state: "reported" }; onLog(e); receiptForLog(e); return; }
-    if (!loggable) return;
-    // THE PILL DECIDES THE FLAG (2026-09-29): what the button names is what is
-    // written, warm-up or work.
-    // Logged by his hand, so reported (Logging Standard addendum 1), and that
-    // holds for a prefill logged untouched: on screen it was suggested; once
-    // he logs it, it is his (Dave, 2026-10-17).
+  /** Any lift of the session as this page knows it: the one on screen, or a partner taking its turn. */
+  const liftAt = (i: number): { ex: Exercise; o: typeof opening } => {
+    const entry = live.exercises[i]!;
+    if (i === idx) return { ex: exercise, o: opening };
+    const base = dayEx.find((e) => e.id === entry.exerciseId)!;
+    const ex: Exercise = { ...base, ...loadStyleOf(entry.equipment ? entry : base), ...(entry.plan ? { sets: entry.plan } : {}) };
+    return { ex, o: openingOf(ex, entry.exerciseId, entry.sets) };
+  };
+  /** One set about to be written on one lift. `accept` is the step it was logged at, which moves the program's plan. */
+  type Job = { idx: number; entry: SetEntry; accept?: Suggestion };
+  const jobFor = (i: number, numbers: SetLog, how: { warm: boolean; performedAt?: number; heard?: SetEntry["heard"] }): Job => {
+    const { ex, o } = liftAt(i);
+    const sug = o.suggestion;
+    const first = !how.warm && o.workLogged === 0;
+    // Logged by his hand or his word, so reported (Logging Standard addendum
+    // 1), and that holds for a prefill logged untouched (Dave, 2026-10-17).
     // A CHANGED STEP IS HIS BASELINE (never argues twice): the first working
     // set carries the step the app filled in, or offered again after he
     // changed it once, whenever he logs a different weight, so the next
     // session offers that step instead of filling it in.
-    const stepHere = !warm && workLogged === 0 && prefillOn && fillable(suggestion) && suggestion.next.w !== undefined;
-    const turnedDown = stepHere && (pending?.w ?? 0) > 0 && Math.abs((pending?.w ?? 0) - suggestion.next.w!) >= 0.05;
+    const turnedDown = first && prefillOn && fillable(sug) && sug.next.w !== undefined && (numbers.w ?? 0) > 0 && Math.abs((numbers.w ?? 0) - sug.next.w) >= 0.05;
+    // D6-A, the accept (2026-09-26): the program's plan moves only when the
+    // first working set is logged AT the suggested numbers.
+    const accepts = first && fillable(sug) && (numbers.w ?? undefined) === sug.next.w && (numbers.r ?? undefined) === sug.next.r;
     // WHAT THE TWO-IN-A-ROW COUNTS READ BACK (System Picks "step" B and
     // "block" B): the range this lift was planned in, and that a proposed
     // lighter workout was passed over, on the first working set only.
-    const accepts = !warm && workLogged === 0 && fillable(suggestion) && (pending?.w ?? undefined) === suggestion.next.w && (pending?.r ?? undefined) === suggestion.next.r;
-    const firstWork = !warm && workLogged === 0 && suggestOpts.mode !== "manual" && (exercise.kind === "weight_reps" || exercise.kind === "reps");
-    const planRange = firstWork ? (accepts ? suggestion.range : planRangeOf(exercise)) : null;
-    const passed = firstWork && (!!suggestion?.lighter || (suggestOpts.lighter === "no" && !!suggestFor(history, exercise, { ...suggestOpts, lighter: undefined })?.lighter));
-    const e: SetEntry = {
-      ...(pending ?? blankEntry()), id: newSetId(), ...(warm ? { warmup: true } : {}), state: "reported",
-      ...(turnedDown ? { declined: { ...suggestion.next } } : {}),
-      ...(planRange ? { planRange: { ...planRange } } : {}),
-      ...(passed ? { passedLighter: true as const } : {}),
+    const reads = first && o.suggestOpts.mode !== "manual" && (ex.kind === "weight_reps" || ex.kind === "reps");
+    const planRange = reads ? (accepts && sug ? sug.range : planRangeOf(ex)) : null;
+    const passed = reads && (!!sug?.lighter || (o.suggestOpts.lighter === "no" && !!suggestFor(history, ex, { ...o.suggestOpts, lighter: undefined })?.lighter));
+    return {
+      idx: i,
+      entry: {
+        ...numbers, id: newSetId(), ...(how.warm ? { warmup: true } : {}), state: "reported",
+        ...(turnedDown && sug ? { declined: { ...sug.next } } : {}),
+        ...(planRange ? { planRange: { ...planRange } } : {}),
+        ...(passed ? { passedLighter: true as const } : {}),
+        ...(how.performedAt !== undefined ? { performedAt: how.performedAt } : {}),
+        ...(how.heard ? { heard: how.heard } : {}),
+      },
+      ...(accepts && sug ? { accept: sug } : {}),
     };
-    // D6-A, the accept (2026-09-26): the program's plan moves only when the
-    // first working set is logged AT the suggested numbers. Under prefill
-    // (Dave, 2026-10-17) that is the step logged as it was filled in: an
-    // untouched prefill counts as accepting it and updates the plan going
-    // forward. Use puts them back after an edit; nothing else writes.
-    // What comes back is the way to put the plan back, for the receipt's Undo.
-    const undoAccept = accepts
-      ? onAcceptSuggestion?.(suggestion) ?? null
-      : null;
-    onLog(e);
-    putDraft(null);
-    if (warm) {
-      // A warm-up is not a turn in a superset and not a round: it rests like
-      // the old ramp row did on a single lift, and hands nothing over.
-      if (members.length <= 1) startRest();
-      receiptForLog(e);
-      return;
+  };
+  /** THE ONE WRITER (2026-09-26). Did It, Save on the number pad, a spoken set that was confirmed and a typed sentence all land here.
+   *  Nothing moves until the phone has kept the set: no rest, no next lift, no cleared numbers. `at` is when the set ended. */
+  const write = (jobs: Job[], at: number, anyway = false): boolean => {
+    const before = new Map(jobs.map((j) => [j.idx, live.exercises[j.idx]!.sets]));
+    for (const j of jobs) {
+      if (onLog(j.entry, j.idx, anyway) === false) {
+        for (const [i, sets] of before) if (jobs[0] !== j) onSetLogged(sets, i);
+        setWait((w) => ({ kind: "failed", at, jobs, tries: w?.kind === "failed" ? w.tries + 1 : 1 }));
+        return false;
+      }
     }
-    startRest();
+    const steps = jobs.flatMap((j) => (j.accept ? [{ sug: j.accept, at: j.idx }] : []));
+    const undoAccept = steps.length ? onAcceptSuggestion?.(steps[0]!.sug, steps[0]!.at, steps.slice(1)) ?? null : null;
+    putDraft(null); setWait(null); closePad(); setMiss(null);
+    const after = { ...loggedByExerciseId };
+    for (const j of jobs) if (!j.entry.warmup) { const id = live.exercises[j.idx]!.exerciseId; after[id] = (after[id] ?? 0) + 1; }
+    const lastJob = jobs[jobs.length - 1]!;
+    const who = dayEx.find((e) => e.id === live.exercises[lastJob.idx]!.exerciseId) ?? me;
+    startRest(at, restAfter(after, who, !!lastJob.entry.warmup));
     // BACK AND FORTH, ON ITS OWN (2026-09-27, Dave: "it does not
     // automatically go back and forth from exercises during supersets"). In a
     // group the next member's turn is taken for him the moment a set lands:
     // A1, then A2, then A3, then back to A1 for the next round. The rest runs
-    // as it did (after the round), and a member with nothing left is passed
-    // over. The Undo on the receipt puts him back on this lift.
-    const after = { ...loggedByExerciseId, [exercise.id]: (loggedByExerciseId[exercise.id] ?? 0) + 1 };
-    const turnId = members.length > 1 ? nextTurnInGroup(me, dayEx, after) : null;
+    // after the round, and a member with nothing left is passed over. Undo
+    // puts him back on this lift.
+    const turnId = members.length > 1 && !lastJob.entry.warmup ? nextTurnInGroup(who, dayEx, after) : null;
     const turnIdx = turnId ? live.exercises.findIndex((x) => x.exerciseId === turnId && !x.skipped) : -1;
     const moved = turnIdx >= 0 && turnIdx !== idx;
     if (moved) onMove(turnIdx);
-    receiptForLog(e, moved ? liftTitle(live.exercises[turnIdx]!.name) : undefined, undoAccept);
+    setReceipt({
+      ids: jobs.map((j) => j.entry.id), ...(undoAccept ? { note: "Plan Moved" } : {}),
+      undo: () => { for (const [i, sets] of before) onSetLogged(sets, i); undoAccept?.(); if (moved) onMove(idx); endRest(); setReceipt(null); },
+    });
+    return true;
   };
+  /** What the fields say, written (Did It, Enter, Save). A set that was waiting keeps the moment it ended. */
+  const log = (sure = false) => {
+    if (exercise.kind === "done") { write([{ idx, entry: { id: newSetId(), done: true, state: "reported" } }], Date.now()); return; }
+    if (!loggable || !pending) return;
+    const { id: _id, ...numbers } = pending;
+    const spoke = wait && "sets" in wait ? wait : null;
+    const at = spoke?.at ?? Date.now();
+    const why = sure ? null : oddSet(pending, { kind: exercise.kind, unit: exercise.unit, best: bestHere(idx), warm });
+    if (why) { setTyping(null); setWait({ kind: "set", at, sets: [{ idx, set: numbers, warm }], why, ...(spoke ? { heard: spoke.heard, fixed: true } : {}) }); return; }
+    write([jobFor(idx, numbers, { warm, ...(spoke ? { performedAt: at, heard: "fixed" as const } : {}) })], at);
+  };
+  /** His heaviest on a lift, today counted, in the lift's own unit: what a number that looks wrong is held against. */
+  const bestHere = (i: number): number | null => {
+    const { ex } = liftAt(i);
+    if (ex.kind !== "weight_reps") return null;
+    const b = bestBefore(history, ex, ex.kind);
+    const was = b ? inUnit(ex.kind, b.set, b.unit, ex.unit).w ?? 0 : 0;
+    const best = Math.max(was, ...live.exercises[i]!.sets.filter((x) => !x.skipped).map((x) => x.w ?? 0));
+    return best > 0 ? best : null;
+  };
+
+  // A SET THAT IS NOT SAVED YET (M084 as he signed it: ask first. The Room, 24 December 2026). One at a time, on the page and in the
+  // store, so a killed app opens on it again. `at` is when he stopped talking; the rest is shown from it while the set waits, and a
+  // fix or a second try never starts it again. Only "save it", or the button, keeps the set: silence, a "yes" and a dropped signal
+  // do not. Cancel is the one way it goes.
+  type Said = { idx: number; set: SaidSet; warm?: boolean };
+  type Wait = { at: number; heard?: string; fixed?: boolean } & (
+    | { kind: "set"; sets: Said[]; why?: ReturnType<typeof oddSet> }
+    | { kind: "twin"; sets: Said[]; pair: [number, number] }
+    | { kind: "reps"; sets: Said[] }
+    | { kind: "unit"; sets: Said[]; said: "lb" | "kg" }
+    | { kind: "rows"; rows: SpokenRow[] }
+    | { kind: "fix"; idx: number; id: string; to: { w?: number; r?: number } }
+    | { kind: "off"; idx: number; id: string }
+    | { kind: "which"; idx: number; id: string; n: number }
+    | { kind: "failed"; jobs: Job[]; tries: number });
+  const waiting = waitStore(live.startedAt);
+  const [wait, putWait] = useState<Wait | null>(() => {
+    try { const w = JSON.parse(waiting.read() || "null") as Wait | null; return w && typeof w.at === "number" && w.kind !== "failed" ? w : null; } catch { return null; }
+  });
+  const setWait = (next: Wait | null | ((w: Wait | null) => Wait)) => putWait((was) => {
+    const w = typeof next === "function" ? next(was) : next;
+    if (w && w.kind !== "failed") waiting.write(JSON.stringify(w)); else waiting.clear();
+    return w;
+  });
+  /** What was heard and could not be read as anything here. */
+  const [miss, setMiss] = useState<string | null>(null);
+  /** The number the pad is typing into. */
+  const [typing, setTyping] = useState<{ key: NumKey; fresh: boolean } | null>(null);
+  const closePad = () => {
+    setTyping(null);
+    const on = document.activeElement;
+    if (on instanceof HTMLElement && on.classList.contains("wl-in")) on.blur();
+  };
+  /** Add Weight, on a lift that takes none. */
+  const [weightOpen, setWeightOpen] = useState(false);
+  /** He tried to move on with a set still waiting. */
+  const [held, setHeld] = useState(false);
+  useEffect(() => { if (!wait) setHeld(false); }, [wait]);
+
+  /** The set the words "actually six" are about: the last one kept, on whichever lift that was. */
+  const lastKept = (): { idx: number; entry: SetEntry } | null => {
+    const id = receipt?.ids[receipt.ids.length - 1];
+    if (id) for (let i = 0; i < live.exercises.length; i++) { const e = live.exercises[i]!.sets.find((x) => x.id === id); if (e) return { idx: i, entry: e }; }
+    const e = [...logged].reverse().find((x) => !x.skipped);
+    return e ? { idx, entry: e } : null;
+  };
+  const aloud = (i: number, set: SetLog) => {
+    const { ex } = liftAt(i);
+    if (ex.kind === "weight_reps") return set.w ? `${set.w} for ${set.r}` : `${set.r} ${set.r === 1 ? "rep" : "reps"}`;
+    return formatSet(ex, set).replace("×", "for");
+  };
+  /** Heard, read back, and waiting. */
+  const weigh = (sets: Said[], heard: string, at: number, fixed: boolean) => {
+    const one = sets.length === 1 ? sets[0]! : null;
+    const base = { sets, heard, at, ...(fixed ? { fixed: true } : {}) };
+    const planned = (s: Said) => (s.warm ? (s.idx === idx ? warmSeed : null) : s.idx === idx && !warm ? pending : liftAt(s.idx).o.workSeed);
+    const named = (s: Said) => (sets.length > 1 || s.idx !== idx ? `${liftTitle(liftAt(s.idx).ex.name)}, ` : "");
+    if (one && one.set.r === undefined && one.set.w !== undefined) { setWait({ kind: "reps", ...base }); talk.ask(askReps(one.set.w)); return; }
+    const twin = one && !one.warm ? twinReps(one.set.r, planned(one)?.r) : null;
+    if (one && twin && !fixed) { setWait({ kind: "twin", ...base, pair: twin }); talk.ask(askTwin(twin)); return; }
+    let why: ReturnType<typeof oddSet> = null;
+    for (const s of sets) { const { ex } = liftAt(s.idx); why ??= oddSet(s.set, { kind: ex.kind, unit: ex.unit, best: bestHere(s.idx), planned: planned(s) ?? null, spoken: true, ...(s.warm ? { warm: true } : {}) }); }
+    const line = sets.map((s) => named(s) + (s.warm ? "warm-up, " : "") + aloud(s.idx, s.set)).join(", then ");
+    if (spokenSave === "saves" && !why) {
+      if (write(sets.map((s) => jobFor(s.idx, s.set, { warm: !!s.warm, performedAt: at, heard: fixed ? "fixed" : "right" })), at)) talk.say(SAID.savedLine(line));
+      return;
+    }
+    setWait({ kind: "set", ...base, ...(why ? { why } : {}) });
+    talk.ask(why === "never" ? askAgain(line) : why ? askFar(line) : askSave(line));
+  };
+  /** Keeps what is waiting. */
+  const keep = (voice = false) => {
+    if (!wait) return;
+    let ok = false;
+    if (wait.kind === "failed") ok = write(wait.jobs, wait.at);
+    else if (wait.kind === "set" && wait.why !== "never") {
+      ok = write(wait.sets.map((s) => jobFor(s.idx, s.set, { warm: !!s.warm, ...(wait.heard !== undefined ? { performedAt: wait.at, heard: wait.fixed ? "fixed" as const : "right" as const } : {}) })), wait.at);
+    } else if (wait.kind === "rows") { ok = onWorkout?.(wait.rows) ?? false; if (ok) setWait(null); }
+    else if (wait.kind === "fix" || wait.kind === "off") {
+      const sets = live.exercises[wait.idx]!.sets, was = sets.find((x) => x.id === wait.id), at = wait.idx;
+      if (was) {
+        const to = wait.kind === "fix" ? { ...was, ...wait.to, ...(was.performedAt !== undefined ? { heard: "fixed" as const } : {}) } : null;
+        onSetLogged(to ? sets.map((x) => (x.id === was.id ? to : x)) : sets.filter((x) => x.id !== was.id), at);
+        const said = to && to.r !== was.r && to.w === was.w ? `It Said ${was.r}` : to ? `It Said ${lineCase(formatSet(liftAt(at).ex, was))}` : undefined;
+        if (to) setReceipt({ ids: [was.id], ...(said ? { note: said } : {}), undo: () => { onSetLogged(sets, at); setReceipt(null); } });
+        else { setReceipt(null); showToast({ message: "Set Taken Off", actionLabel: "Undo", onAction: () => onSetLogged(sets, at) }); }
+      }
+      setWait(null); ok = true;
+    }
+    if (ok && voice) talk.say(SAID.saved);
+  };
+  const drop = () => { talk.hush(); setWait(null); setMiss(null); };
+  const pickReps = (r: number) => { if (wait && "sets" in wait) weigh([{ ...wait.sets[0]!, set: { ...wait.sets[0]!.set, r } }], wait.heard ?? "", wait.at, true); };
+
+  const hear = (words: string, { endedAt, answer }: { endedAt: number; answer: boolean }) => {
+    setMiss(null); setTyping(null);
+    const kept = lastKept();
+    const open = wait && "sets" in wait ? wait : null;
+    const one = open?.sets.length === 1 ? open.sets[0]! : null;
+    const turns = members.length > 1 ? turnIdxs.length : 1;
+    const h = readHeard(words, {
+      exercise: { kind: exercise.kind, unit: exercise.unit, timeUnit: exercise.timeUnit }, planned: warm ? warmSeed : pending,
+      last: one ? one.set : kept?.entry ?? null, turns, lifts: speechLifts ?? live.exercises, index: idx,
+    });
+    // The words are about the set that waits, so its moment stands; a new set has its own.
+    const at = open ? open.at : endedAt;
+    switch (h.kind) {
+      case "save": if (wait && !(open && open.kind !== "set")) keep(true); else setMiss(words); return;
+      case "yes": if (wait?.kind === "failed") keep(true); else if (wait) talk.say(SAID.notYes); else setMiss(words); return;
+      case "no": if (wait) drop(); return;
+      case "undo": if (open) { drop(); return; } if (kept) { setWait({ kind: "off", idx: kept.idx, id: kept.entry.id, at, heard: words }); talk.ask(askTakeOff(aloud(kept.idx, kept.entry))); } return;
+      case "fix":
+        if (one) { weigh([{ ...one, set: { ...one.set, ...(h.w !== undefined ? { w: h.w } : {}), ...(h.r !== undefined ? { r: h.r } : {}) } }], words, at, true); return; }
+        if (kept) { const to = { ...(h.w !== undefined ? { w: h.w } : {}), ...(h.r !== undefined ? { r: h.r } : {}) }; setWait({ kind: "fix", idx: kept.idx, id: kept.entry.id, to, at, heard: words }); talk.ask(askChange(aloud(kept.idx, { ...kept.entry, ...to }))); }
+        return;
+      case "which": if (kept && !one) setWait({ kind: "which", idx: kept.idx, id: kept.entry.id, n: h.n, at, heard: words }); else setMiss(words); return;
+      case "go":
+        if (wait) { talk.say(SAID.first); return; }
+        if (h.to === "rest") { if (restEndsAt != null) endRest(); } else if (h.to === "finish") onFinish(); else goNext();
+        return;
+      case "planned": if (exercise.kind === "done" || !loggable || !pending) { setMiss(words); return; } weigh([{ idx, set: numbersOf(pending), ...(warm ? { warm: true } : {}) }], words, at, false); return;
+      case "same": if (kept && kept.idx === idx) weigh([{ idx, set: numbersOf(kept.entry), ...(kept.entry.warmup ? { warm: true } : {}) }], words, at, false); else setMiss(words); return;
+      case "weight": if (open && (open.kind === "reps" || open.kind === "twin")) { pickReps(h.w); return; } weigh([{ idx, set: { w: h.w } }], words, at, !!open); return;
+      case "unit": setWait({ kind: "unit", sets: [{ idx, set: h.set }], said: h.said, heard: words, at }); talk.say(askUnit(exercise.unit)); return;
+      case "lifts": setWait({ kind: "rows", rows: h.rows, heard: words, at }); talk.ask(askRows(h.rows)); return;
+      case "sets": {
+        // A lone number answers the question that was asked.
+        if (open && (open.kind === "reps" || open.kind === "twin") && h.sets.length === 1 && h.sets[0]!.w === (pending?.w ?? undefined) && !/\b(?:for|by|x|at)\b/.test(words)) { pickReps(h.sets[0]!.r!); return; }
+        const sets = h.sets.map((set, i): Said => {
+          const at0 = h.sets.length > 1 ? turnIdxs[i]! : idx;
+          const w = set.w === undefined && set.r !== undefined && at0 === idx ? pending?.w : set.w;
+          // On the warm-up side a set is a warm-up until it is the work's own weight.
+          const isWarm = !!h.warm || (h.sets.length === 1 && warm && !((w ?? 0) >= (workSeed?.w ?? Infinity) * 0.95));
+          return { idx: at0, set: { ...set, ...(w !== undefined ? { w } : {}) }, ...(isWarm ? { warm: true } : {}) };
+        });
+        weigh(sets, words, at, !!open && (answer || open.kind !== "set" || !!open.why));
+        return;
+      }
+      default: setMiss(words); if (wait) talk.say(SAID.missed);
+    }
+  };
+  const talk = useSetTalk({ onHeard: hear });
   // LOG A DROP (Part 3 wave 2). A segment right after the last working set,
   // opened at that set's own numbers so the only thing to change is the
   // weight he actually dropped to (the chip is a tap away, and the brief's
@@ -885,9 +1017,9 @@ export default function SessionScreen({
   const logDrop = () => {
     if (!lastWorkForDrop) return;
     const e: SetEntry = { ...duplicateEntry(lastWorkForDrop), drop: true, state: "reported" };
-    onLog(e);
     const before = logged;
-    showToast({ message: "Logged a Drop \u00b7 Tap It to Set the Weight", actionLabel: "Undo", onAction: () => onSetLogged(before, idx) });
+    if (onLog(e) === false) { setWait({ kind: "failed", at: Date.now(), jobs: [{ idx, entry: e }], tries: 1 }); return; }
+    setReceipt({ ids: [e.id], note: "Tap It to Set the Weight", undo: () => { onSetLogged(before, idx); setReceipt(null); } });
   };
 
   /** THE MORE SHEET'S LINES (2026-09-26): every secondary move on this lift,
@@ -903,7 +1035,13 @@ export default function SessionScreen({
     // ever started a timer. One line, four picks, the same deadline the
     // automatic rest writes.
     ...(!cond && restEndsAt == null ? [{ label: "Start Rest", onClick: () => setRestPickOpen(true) }] : []),
-    ...(onAdjustTime ? [{ label: "Adjust Time", onClick: onAdjustTime }] : []),
+    // WHAT IT LOADS WITH, WHAT IT TRAINS, WHAT IT IS PAIRED WITH: the lift's own facts, each a door (they were chips under the set).
+    ...(onSetLoad ? [{ label: `Equipment, ${style.equipment ? styleSummary(style) : "Not Set"}`, onClick: () => setLoadAt(idx) }] : []),
+    ...(muscles && onSetMuscles ? [
+      { label: `Primary, ${muscles.primary.map((m) => MUSCLE_LABEL[m]).join(", ") || "Not Set"}`, onClick: () => setMuscleRole("primary") },
+      { label: `Secondary, ${muscles.secondary.map((m) => MUSCLE_LABEL[m]).join(", ") || "None"}`, onClick: () => setMuscleRole("secondary") },
+    ] : []),
+    ...(!!onGroupToday && pickable.length >= 2 ? [{ label: pairLabel ? "Edit the Superset" : "Superset", onClick: () => setPickOpen(true) }] : []),
     ...(onOpenHistory ? [{ label: "Exercise History", onClick: onOpenHistory }] : []),
     { label: "Swap Exercise", onClick: () => setSwapOpen(true) },
     ...(onUpdateProgram ? [{ label: "Also Update the Program", onClick: onUpdateProgram }] : []),
@@ -1037,339 +1175,203 @@ export default function SessionScreen({
       actionLabel: "Undo", onAction: () => { undo?.(); setStallDone(null); putDraft(null); },
     });
   };
-  // THE CURSOR IN THE NOW CARD (Dave, 2026-10-17, answers 1 and 6): focused
-  // and ready to type on every new set, lift and side, the number selected
-  // while it is still the app's, so changing it is type and Return; numbers
-  // he was already typing (a draft brought back after a kill) keep the
-  // cursor without being selected. Not while any sheet of this screen is up.
+  const numbersOf = ({ w, r, v, t, extra }: SetLog): SetLog => ({ ...(w !== undefined ? { w } : {}), ...(r !== undefined ? { r } : {}), ...(v !== undefined ? { v } : {}), ...(t !== undefined ? { t } : {}), ...(extra !== undefined ? { extra } : {}) });
+  /** Whose sets the page asks for: this lift, then the partners still owed one this round. */
+  const turnIdxs = members.length > 1 && !cond && !current.skipped
+    ? [idx, ...[...members.slice(members.findIndex((m) => m.id === exercise.id) + 1), ...members.slice(0, members.findIndex((m) => m.id === exercise.id))]
+      .filter((m) => (loggedByExerciseId[m.id] ?? 0) <= (loggedByExerciseId[exercise.id] ?? 0) && (m.sets.length === 0 || (loggedByExerciseId[m.id] ?? 0) < m.sets.length))
+      .map((m) => live.exercises.findIndex((x) => x.exerciseId === m.id && !x.skipped)).filter((i) => i >= 0 && i !== idx)]
+    : [idx];
+  const online = useOnline();
+  /** The whole workout, a page of its own behind the back button. */
+  const [whole, setWhole] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  // Another lift, or the page behind, opens at its top.
+  useEffect(() => { top.current?.closest(".app-scroll")?.scrollTo?.({ top: 0 }); }, [idx, whole]);
   const untouched = !draft || (["w", "r", "v", "t"] as const).every((k) => (draft[k] ?? "") === (fieldsOf(seed)[k] ?? ""));
-  const sheetUp = openSetId !== null || openPlanId !== null || restPickOpen || addPickOpen || addName !== null || pickOpen || scopeAsk !== null || breakAsk || cancelAsk || swapOpen || platesOpen || clockOpen || howOpen || voiceOpen || moreOpen || loadAt !== null || muscleRole !== null;
-  const nowFocus = showNow && !sheetUp ? { key: `${exercise.id}:${logged.length}:${warm ? "warm" : "work"}`, select: untouched } : undefined;
-  /** Match hides once the fields already say what last time did. */
-  const nowLast = lastHit && !warm ? lastAt(logged.length) : undefined;
-  const nowMatchesLast = !!nowLast && (nowLast.w ?? 0) === (pending?.w ?? 0) && (nowLast.r ?? 0) === (pending?.r ?? 0);
+  /** Use Last hides once the fields already say it. */
+  const nowLast = lastHit && !warm ? lastHit.sets[workLogged] : undefined;
+  const nowMatchesLast = !!nowLast && (nowLast.w ?? 0) === (pending?.w ?? 0) && (nowLast.r ?? 0) === (pending?.r ?? 0) && (nowLast.v ?? 0) === (pending?.v ?? 0) && (nowLast.t ?? 0) === (pending?.t ?? 0);
 
-  return (
-    // .wo-screen: the board's geometry (Dave's approved board 2026-10-16; the 2026-10-17 correction "the spacing and
-    // format is all messed up"), scoped to the six workout screens in ruled.css.
-    <div className="screen ruled health-ruled screen-session wo-screen">
-      {!clockOpen && <WorkoutMic key={current.exerciseId+":"+idx} index={current.skipped?-1:idx} lifts={speechLifts??live.exercises}
-        single={current.skipped?undefined:words=>{hear(/^log\b/i.test(words.trim())?words:"Log "+words);setVoiceOpen(true)}}
-        fallback={current.skipped?undefined:()=>{hear(undefined);setVoiceOpen(true)}} save={onWorkout}/>}
-      <div className="nav-bar">
-        {/* CANCEL WORKOUT IS AS FAR FROM LOG AS THE SCREEN ALLOWS (Dave
-            2026-10-09, pass-off item 12: "Cancel Workout sits right above the
-            Log button"). It is the top bar's leading word, as on mockup 4,
-            and still asks first; Pause beside Finish is the way out that
-            keeps the workout, which is all the back chevron here ever did. */}
-        {onCancel
-          ? <button type="button" className="nav-action-text nav-action-quiet" aria-label="Cancel Workout" onClick={() => setCancelAsk(true)}>Cancel</button>
-          : <BackPill label={backLabel} onClick={onBack} />}
-        <div className="nav-title truncate">{workoutTitle(live.dayName)}</div>
-        {/* H-27: Pause beside Finish. Both quiet; the one filled control on
-            this screen is the Log bar's. */}
-        <div className="nav-actions">
-          <button className="nav-action-text nav-action-quiet" onClick={onPause ?? onBack}>Pause</button>
-          <button className="nav-action-text" onClick={onFinish}>Finish</button>
-        </div>
+  // ---- what the page says -------------------------------------------------
+  const unit = exercise.unit ?? "";
+  /** "535 × 5, 5, 5" when the weight held, each set whole when it did not. */
+  const setsLine = (fx: { kind: MeasureKind; unit?: string; timeUnit?: string }, sets: SetEntry[]) => {
+    const w = sets[0]?.w;
+    if (fx.kind === "weight_reps" && w && sets.every((x) => x.w === w && x.r)) return `${w} × ${sets.map((x) => x.r).join(", ")}`;
+    if (fx.kind === "weight_reps" && sets.every((x) => x.w && x.r)) return sets.map((x) => `${x.w} × ${x.r}`).join(", ");
+    return sets.map((x) => lineCase(formatSet(fx, x))).join(", ");
+  };
+  const short = (ex: Pick<Exercise, "kind" | "unit" | "timeUnit">, x: SetLog) => (ex.kind === "weight_reps" && x.w && x.r ? `${x.w} × ${x.r}` : lineCase(formatSet(ex, x)));
+  const nums = workNumbers(logged);
+  const setName = warm ? "Warm-Up" : `Set ${count.nowNo}`;
+  const partWord = (label: string) => label;
+  const parts: NumPart[] = [...fieldsFor(exercise.kind, { ...style, unit: exercise.unit, rack: exRack })].sort((a, b) => (a.key === "w" ? -1 : b.key === "w" ? 1 : 0))
+    // A lift that takes no weight shows its reps alone; More, or saying "plus 25", adds some.
+    .filter((f) => !(f.key === "w" && !fields.w && !!seed?.r && typing?.key !== "w" && !weightOpen))
+    .map((f) => ({ key: f.key, label: `${setName} ${partWord(f.label)}`, ...(f.key === "w" ? { unit } : f.key === "r" ? {} : { unit: f.key === "t" ? exercise.timeUnit ?? "min" : unit }) }));
+  if (parts.length === 1 && parts[0]!.key === "r") parts[0]!.unit = exercise.kind === "rounds" ? "Rounds" : "Reps";
+  const counted = fieldsFor(exercise.kind, { ...style, unit: exercise.unit }).map((f) => f.label).filter((l) => !/^(?:Weight|Reps|Rounds|Time|Distance|Height)$/.test(l));
+  const roundNo = Math.min(...turnIdxs.map((i) => setCount(live.exercises[i]!.sets, 0).done)) + 1;
+  const both = turnIdxs.length > 1 && !warm;
+  const mates = both ? turnIdxs.slice(1).map((i) => ({ i, ...liftAt(i) })) : [];
+  const bothReady = both && loggable && mates.every((m) => isLoggable(m.ex.kind, loadStyleOf(m.ex), m.o.workSeed));
+  const didBoth = () => {
+    if (!pending) return;
+    const at = Date.now();
+    write([jobFor(idx, numbersOf(pending), { warm: false }), ...mates.map((m) => jobFor(m.i, numbersOf(m.o.workSeed!), { warm: false }))], at);
+  };
+  const typeKey = (k: string) => {
+    if (!typing) return;
+    const was = typing.fresh ? "" : fields[typing.key] ?? "";
+    const next = k === "del" ? (fields[typing.key] ?? "").slice(0, -1) : k === "." && !was ? "0." : was + k;
+    if (!/^\d{0,5}(\.\d{0,2})?$/.test(next)) return;
+    putDraft({ ...fields, [typing.key]: next, warm });
+    setTyping({ ...typing, fresh: false });
+  };
+  const openPad = (key: NumKey) => {
+    if (wait && "sets" in wait && wait.sets.length === 1 && wait.sets[0]!.idx === idx) putDraft({ ...fieldsOf({ id: "", ...wait.sets[0]!.set }), warm: !!wait.sets[0]!.warm });
+    talk.hush();
+    setTyping((t) => (t?.key === key ? t : { key, fresh: true }));
+  };
+  const fixNumbers = () => {
+    openPad(exercise.kind === "weight_reps" ? "w" : parts[0]!.key);
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".wl-in")?.focus());
+  };
+  const said = wait && "sets" in wait ? wait.sets : null;
+  const shownSaid = said?.length === 1 ? fieldsOf({ id: "", ...said[0]!.set }) : null;
+  const saidParts: NumPart[] = said?.length === 1 && liftAt(said[0]!.idx).ex.kind === "weight_reps" && said[0]!.set.w
+    ? [{ key: "w", label: `${setName} Weight`, ...(wait?.kind === "unit" ? {} : { unit }) }, { key: "r", label: `${setName} Reps` }] : parts;
+  const waitRest = wait && wait.kind !== "failed" && said && !said[0]!.warm
+    ? restAfter(said.reduce<Record<string, number>>((m, x) => { const id = live.exercises[x.idx]!.exerciseId; return { ...m, [id]: (m[id] ?? 0) + 1 }; }, { ...loggedByExerciseId }), dayEx.find((e) => e.id === live.exercises[said[said.length - 1]!.idx]!.exerciseId) ?? me) : 0;
+  const bestWord = (() => { const b = said ? bestHere(said[0]!.idx) : bestHere(idx); return b ? `Your Best Here Is ${Math.round(b * 10) / 10}` : ""; })();
+  const nextEx = nextIdx >= 0 ? live.exercises[nextIdx]! : null;
+  const nextNumbers = nextEx ? (() => { const { o } = liftAt(nextIdx); return o.workSeed && !liftAt(nextIdx).ex.cond ? short(nextEx, o.workSeed) : ""; })() : "";
+  /** After a superset: the next lift that is not in it and has work left. */
+  const afterIdx = members.length > 1 ? live.exercises.findIndex((e, i) => i > idx && !e.skipped && !members.some((m) => m.id === e.exerciseId) && !setCount(e.sets, plannedFor(e)).complete) : -1;
+  const planNext = planGhosts[warm ? 0 : 1];
+  const planNextNo = count.nowNo + (warm ? 0 : 1);
+  const planNextSet: SetEntry | null = planNext ? (() => { const { w: _w, r: _r, ...rest } = planNext; return { ...rest, ...(ahead?.w ? { w: ahead.w } : planNext.w ? { w: planNext.w } : {}), ...(ahead?.r ? { r: ahead.r } : planNext.r ? { r: planNext.r } : {}) }; })() : null;
+  const leave = (go: () => void) => { if (wait) { setMiss(null); talk.say(SAID.first); setHeld(true); return; } go(); };
+  const back = backLabel;
+  // ---- the lines of sets that are in ---------------------------------------
+  const lineFor = (i: number, e: SetEntry, name: string) => {
+    const { ex } = i === idx ? { ex: exercise } : liftAt(i);
+    const mine = receipt && receipt.ids[receipt.ids.length - 1] === e.id;
+    const changing = wait && "id" in wait && wait.id === e.id;
+    const best = celebrations && !e.warmup && isSessionPR(history, ex, ex.kind, live.exercises[i]!.sets, live.exercises[i]!.sets.indexOf(e));
+    const plain = lineCase(formatSet({ ...ex, sided: loadStyleOf(ex).sided }, e, { bodyweight: true }));
+    return (
+      <SetLine key={e.id} name={name} lit={!!changing} best={best && !e.skipped} openLabel={`${name}, ${plain}, Tap to Edit`}
+        value={e.skipped ? "Skipped" : e.done && !e.w && !e.r && !e.v ? "Done" : short(ex, e)} onOpen={() => { if (i !== idx) onMove(i); setOpenSetId(e.id); }}
+        note={mine ? receipt.note : e.moved === "grind" ? "Grind" : e.moved === "missed" ? "Missed" : undefined} onUndo={mine && !wait ? receipt.undo : undefined} />
+    );
+  };
+  const warmDone = logged.filter((e) => e.warmup);
+  const setLines = members.length > 1
+    ? (() => {
+        // Round by round: A1 then A2, each with the drops that followed it.
+        const rows = members.flatMap((m, turn) => {
+          const i = live.exercises.findIndex((x) => x.exerciseId === m.id), label = labels.get(m.id) ?? "";
+          let round = 0;
+          return i < 0 ? [] : live.exercises[i]!.sets.filter((x) => !x.warmup).map((e) => ({ i, turn, e, round: e.drop ? round : ++round, name: `${label} ${e.drop ? "Drop" : `Set ${round}`}` }));
+        });
+        return rows.sort((x, y) => x.round - y.round || x.turn - y.turn).map((r) => lineFor(r.i, r.e, r.name));
+      })()
+    : logged.map((e, i) => (e.warmup ? null : lineFor(idx, e, e.drop ? "Drop" : `Set ${nums[i]}`)));
+
+  // ---- the set he is on, in every state it can be in -------------------------
+  const typed = typing !== null;
+  const outOf = members.length > 1 ? `Round ${roundNo}${me.sets.length ? ` of ${me.sets.length}` : ""}` : warm ? "Warm-Up" : count.target > 0 && count.nowNo <= count.target ? `Set ${count.nowNo} of ${count.target}` : `Set ${count.nowNo}`;
+  const typeable = parts.map((p) => p.key);
+  const saidLift = said && said[0]!.idx !== idx ? `${liftTitle(liftAt(said[0]!.idx).ex.name)}, ` : "";
+  const field = !wait || wait.kind === "fix" || wait.kind === "off" || wait.kind === "which" || (wait.kind === "failed" && (wait.jobs.length > 1 || wait.jobs[0]!.idx !== idx)) ? null : wait;
+  const showing: SetLog | null = field?.kind === "failed" ? field.jobs[0]!.entry : null;
+  const inField = showNow && !typed && field?.kind !== "rows" && !(said && said.length > 1);
+  const choice = (label: string, go: () => void, primary = false, name?: string) => <button type="button" className={"wl-btn" + (primary ? " go" : "")} onClick={go} {...(name ? { "aria-label": name } : {})}>{label}</button>;
+  const why = field?.kind === "set" ? field.why : null;
+  const question = !wait ? null : (
+    <>
+      <div className="wl-cap">
+        {wait.kind === "failed" ? <span><b>That Didn’t Save</b> <span className="wl-br">Your Numbers Are Still Here</span></span>
+          : wait.kind === "twin" ? <span><b>{`Was That ${wait.pair[0]} or ${wait.pair[1]}?`}</b></span>
+          : wait.kind === "reps" ? <span><b>{`I Got ${wait.sets[0]!.set.w}, How Many Reps?`}</b></span>
+          : wait.kind === "unit" ? <span><b>{`This Lift Is in ${unit === "kg" ? "Kilos" : "Pounds"}, Which Did You Mean?`}</b></span>
+          : wait.kind === "which" ? <span><b>{`Is ${wait.n} the Reps or the Weight?`}</b></span>
+          : wait.kind === "fix" ? <span><b>{`Change It to ${short(liftAt(wait.idx).ex, { ...live.exercises[wait.idx]!.sets.find((x) => x.id === wait.id), ...wait.to })}?`}</b></span>
+          : wait.kind === "off" ? <span><b>Take This Set Off?</b></span>
+          : why === "never" ? <span><b>That Can’t Be Right</b>{bestWord && <span className="wl-br">{bestWord}</span>}</span>
+          : why === "best" ? <span><b>That’s Over Twice Your Best</b>{bestWord && <span className="wl-br">{bestWord}</span>}</span>
+          : why === "far" ? <span><b>{pending && saidLift === "" ? `That’s Far From ${short(exercise, pending)}` : "That’s Far From the Plan"}</b><span className="wl-br">{`I Heard “${wait.heard}”`}</span></span>
+          : wait.heard ? <span>I Heard <b>{`“${wait.heard}”`}</b></span> : null}
       </div>
+      <Pair>
+        {wait.kind === "failed" ? <>{choice("Try Again", () => keep(), true)}{wait.tries > 1 && choice("Keep It Open", () => { write(wait.jobs, wait.at, true); }, false, "Keep It in the Open App")}</>
+          : wait.kind === "twin" ? wait.pair.map((n) => <Fragment key={n}>{choice(String(n), () => pickReps(n), false, `${n} Reps`)}</Fragment>)
+          : wait.kind === "reps" ? choice(pending?.r ? `${pending.r} Reps` : "Type the Reps", () => (pending?.r ? pickReps(pending.r) : fixNumbers()))
+          : wait.kind === "unit" ? (() => {
+              const s = wait.sets[0]!.set, as = inUnit("weight_reps", { w: s.w! }, wait.said, unit || "lb").w!;
+              const pick = (w: number) => weigh([{ idx: wait.sets[0]!.idx, set: { ...s, w } }], wait.heard ?? "", wait.at, true);
+              return <>{choice(lineCase(`${s.w} ${unit || "lb"}`), () => pick(s.w!))}{choice(lineCase(`${s.w} ${wait.said}, so ${as}`), () => pick(as))}</>;
+            })()
+          : wait.kind === "which" ? <>{choice(`${wait.n} Reps`, () => setWait({ kind: "fix", idx: wait.idx, id: wait.id, to: { r: wait.n }, at: wait.at }))}{choice(lineCase(`${wait.n} ${unit}`), () => setWait({ kind: "fix", idx: wait.idx, id: wait.id, to: { w: wait.n }, at: wait.at }))}</>
+          : why ? <>{choice("Fix the Number", fixNumbers, true)}{why !== "never" && choice("It’s Right", () => keep())}</>
+          : choice("Save It", () => keep(), true)}
+      </Pair>
+    </>
+  );
 
-      {/* LOG IT LATER (catalog §3.8): a backdated session says so, plainly,
-          so there is never a doubt about which day this is landing on. */}
-      {live.backdated && (
-        <div className="pad-x"><div className="eyebrow">Logging for {monthDay(live.date)}</div></div>
-      )}
+  const example = both ? `${pending ? aloud(idx, pending) : "130 for 12"}, then ${mates[0]!.o.workSeed ? aloud(mates[0]!.i, mates[0]!.o.workSeed) : "180 for 12"}`
+    : loggable && pending ? aloud(idx, pending) : exercise.kind === "weight_reps" ? "135 for 10" : exercise.kind === "reps" ? "12 Reps" : "45 Seconds";
+  const nextStep = nextEx ? `Next: ${liftTitle(nextEx.name)}` : "Finish Workout";
+  const canTalk = !cond && !current.skipped && exercise.kind !== "done";
+  const busyTalk = talk.state !== "off";
+  const hint = held ? <b>Save or Cancel This Set First</b>
+    : talk.error && !busyTalk ? <>{talk.error}{talk.canRetry && <> <button type="button" className="wl-link" onClick={talk.retry}>Send It Again</button></>}</>
+    : talk.state === "listening" ? "Stops by Itself When You Do"
+    : talk.state === "answering" ? "Silence Never Saves"
+    : miss ? <>{`I Heard “${miss}”, Say It Like `}<b>“{example}”</b></>
+    : wait?.kind === "unit" || wait?.kind === "which" ? "Tap the One You Meant" : wait ? <>Say <b>{wait.kind === "failed" ? "“Try Again”" : wait.kind === "twin" ? `“${wait.pair[0]}”` : wait.kind === "reps" ? "“5 Reps”" : why === "never" ? `“${example}”` : "“Save It”"}</b>{wait.kind === "failed" ? "" : " or Say It Again"}</>
+    : !online && canTalk ? <>Talking Needs a Signal, Tap <b>Did It</b> or a Number</>
+    : !loggable && showNow ? notLoggableWhy(exercise.kind, pending)
+    : planComplete && !extraOpen ? null
+    : showNow ? <>Say <b>“{example}”</b>{both ? "" : ", or Tap a Number"}</> : null;
 
-      {/* .se-head: on the board this is no card at all, the progress line and the name sit on the page (screen 1); the
-          .wo-screen rules take the card's chrome off it. */}
-      <div className="pad-x"><div className="card pad se-head">
-        {/* WHERE YOU ARE, AS A PICTURE (Dave 2026-09-10: "you barely added
-            color... I also said to kill grey subtext throughout and you did
-            none of that"). "Exercise 1 of 7" was a grey caps line doing the
-            work a progress meter does in every training app ever shipped. It
-            is a run of dots now -- filled for finished, ringed for the one
-            you are on, hollow for what is left -- with the count beside it.
-            Nothing is added that was not already true; it is the same fact,
-            drawn instead of spelled. */}
-        <div className="se-prog">
-          <span className="se-dots" aria-label={`Exercise ${idx + 1} of ${live.exercises.length}`}>
-            {live.exercises.map((e, i) => (
-              <i key={e.exerciseId + i} className={"se-dot" + (i === idx ? " on" : e.skipped ? " skip" : e.sets.length > 0 ? " done" : "")} />
-            ))}
-          </span>
-          {/* ONE PROGRESS LINE (Dave's board, 2026-10-17; defect O): the dots,
-              the position, the clock and the sets, once each. The "1/3"
-              count and the meter that said the same things again are gone.
-              H-52: the clock is time actually in the gym; parked time is
-              excluded, and once there is any the position fact says so on
-              screen, not only in the clock's VoiceOver label. */}
-          <span className="facts se-elapsed">
-            <span className="fact">{`Exercise ${idx + 1} of ${live.exercises.length}`}{(live.pausedMs ?? 0) > 0 ? ", Paused Time Excluded" : ""}</span>
-            <ElapsedClock live={live} />
-            {plannedTotal > 0 && <span className="fact lime">{lineCase(`${loggedTotal} of ${plannedTotal} sets`)}</span>}
-          </span>
-          {pairLabel && <span className="se-chip se-chip-pair">{pairLabel}</span>}
-          {gameLine && <span className="se-chip se-chip-game">{gameLine}</span>}
-        </div>
-        {/* D5-C: the projected finish rides the header the whole session --
-            amber only when actually over, never red (time pressure is a
-            warning, not a verb). Two facts, so two chips, aligned: a sentence
-            joined by a middot made the reader parse a clause to find a clock. */}
-        {finishMs != null && (
-          <div className="se-chips">
-            <span className={"se-chip" + (over != null && over >= 3 ? " se-chip-over" : " se-chip-time")}>
-              <em>Finish</em>{clock(finishMs)}
-            </span>
-            <span className="se-chip se-chip-budget"><em>Budget</em>{clock(live.startedAt + (live.budgetMin ?? 0) * 60_000)}</span>
-          </div>
-        )}
-        <div className="p3-q">{liftTitle(exercise.name)}</div>
-        {/* THE SUPERSET, ONE TAP BETWEEN ITS LIFTS (2026-09-27, Dave: "or at
-            least have a button to easily swap"). Every member of this lift's
-            group, labelled and named, the one on screen filled; tap another
-            and the session goes there. The rotation does this on its own
-            after each set; this is for when he wants to go out of turn. */}
-        {members.length > 1 && (
-          <div className="se-chips se-turns" role="group" aria-label="Superset">
-            {members.map((m) => {
-              const li = live.exercises.findIndex((x) => x.exerciseId === m.id);
-              const on = m.id === exercise.id;
-              return (
-                <button type="button" key={m.id} className={"se-chip se-chip-pair se-chip-door" + (on ? " on" : "")} aria-pressed={on}
-                  onClick={() => { if (!on && li >= 0) onMove(li); }}>
-                  <em>{labels.get(m.id) ?? ""}</em>{liftTitle(m.name)}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div></div>
-
-      {/* THE CATCH-UP BANNER (D5-C): "Fall behind and one quiet banner
-          offers the next lever." One offer, one loosener, no ceremony. */}
-      {over != null && over >= 3 && (
-        <div className="pad-x"><SwipeAway id={"gym.over:" + live.startedAt} sign={String(Math.floor(over / 15))} label={lineCase(`${spanLabel(over)} over`)} className="catchup banner-warn">
-          <div className="grow">
-            <div className="catchup-t">{lineCase(`${spanLabel(over)} over`)}</div>
-            {lever && (
-              <div className="facts">
-                <span className="fact">{leverName}</span>
-                {leverSave > 0 && <span className="fact est">{`Saves ${spanLabel(leverSave)}`}</span>}
-              </div>
-            )}
-          </div>
-          {lever && <button className="pill-act" onClick={applyLever}>{leverVerb}</button>}
-          <button className="pill-act pill-quiet" onClick={() => onFit({ budgetMin: (live.budgetMin ?? 0) + 5 })}>+5 Min</button>
-        </SwipeAway></div>
-      )}
-
-      {/* THE SUGGESTION (D6-A) rides inside the Now row now (2026-09-26,
-          `nowExtra` above): never a silent edit, the offer still names its
-          evidence behind Why, and Use only fills the fields. */}
-
-      {/* GROUPS (catalog §4.2) and SUPERSET FLOW (D8-C): whose turn it is
-          rides the log bar's own Next button now ("Next · A2", 2026-09-26),
-          not a red line of its own up here. */}
-
-      {/* Music Tier 1 (addendum item 5): the gym context's remembered link. */}
-      <div className="pad-x chip-row">
-        <MusicChip context="gym" />
+  const talkButton = (label: string, small = false) => <TalkButton talk={talk.supported ? talk : { ...talk, start: () => setVoiceOpen(true) }} label={label} small={small} />;
+  const dock = typed ? (
+    <NumberPad onKey={typeKey}>
+      {!loggable && <div className="wl-hint" role="status">{notLoggableWhy(exercise.kind, pending)}</div>}
+      <div className="wl-row">
+        <button type="button" className="wl-btn go" aria-label={"Save, " + logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)} onClick={() => log()} disabled={!loggable}>{pending && loggable ? `Save ${short(exercise, pending)}` : "Save"}</button>
+        <button type="button" className="wl-btn" onClick={closePad}>Not Yet</button>
       </div>
-
-      {clockOpen && cond && (
-        <ConditioningFace
-          name={exercise.name}
-          cond={cond}
-          onFinish={(r) => { onLog(condResultEntry(exercise, r.elapsed, r.splits)); setClockOpen(false); }}
-          onCancel={() => setClockOpen(false)}
-        />
-      )}
-
-      {/* One head grammar across the gym pages (reformat 2026-08-31): the
-          quiet sh2, same as the program page's Days and Recent. */}
-      {/* AND IT SAYS WHICH LIFT (2026-09-16, Dave mid-set: "if I'm trying to
-          log something, I don't even know what I'm logging, whether it's the
-          exercise before or the exercise after"). The head said SETS. The
-          exercise's name was a screen above it, past the warm-up card, the
-          suggestion card and the superset row, and the list of every OTHER
-          exercise in the session sits directly below the strip -- so the one
-          place the athlete actually types a number was the one place nothing
-          named the lift. The name takes the head and the noun rides the count,
-          which is where the noun was doing its work anyway. */}
-      <div className="sh2 sh2-quiet"><span className="t">{exercise.name}</span>
-        {!cond && !current.skipped && planEx.sets.length > 0 && <span className="n">{lineCase(`${count.done} of ${count.target} ${noun}`)}</span>}
-        {/* ONE OVERFLOW FOR THE LIFT'S OTHER MOVES (2026-09-26). The head
-            action slot every gym page already uses (Manage on the program
-            page), the capsule rung, and the app's own row-action sheet. */}
-        {!current.skipped && moreActions.length > 0 && (
-          <button type="button" className="pill-act se-more" aria-haspopup="dialog" onClick={() => setMoreOpen(true)}>More</button>
-        )}</div>
-      <div className="pad-x">
-        {current.skipped ? (
-          <div className="card list-card-ruled"><div className="row"><div className="row-grow"><div className="conn-name">Skipped</div></div></div></div>
-        ) : cond ? (
-          <CondReceipt
-            exercise={exercise}
-            entries={logged}
-            onChange={changeSets}
-            lastLine={header ? `Last: ${header.last} on ${monthDay(header.date)}` : null}
-          />
-        ) : (
-          <SetStrip
-            kind={exercise.kind}
-            unit={exercise.unit}
-            timeUnit={exercise.timeUnit}
-            style={style}
-            entries={logged}
-            ghost={ghost}
-            // The Now row is the only row that logs, by the red button, and
-            // that is log() (2026-09-26). A warm-up is a side of it, not a row
-            // of its own (2026-09-29).
-            editableGhosts
-            nowDraft={fields}
-            onNowDraft={(d) => putDraft({ ...d, warm })}
-            // Return in a field is the Log button (Logging Standard rule 4).
-            onNowLog={log}
-            nowFocus={nowFocus}
-            nowWarm={warm}
-            onNowMode={flipMode}
-            nowNo={count.nowNo}
-            rack={exRack}
-            nowExtra={nowExtra}
-            nowMatchesLast={nowMatchesLast}
-            onOpenSet={setOpenSetId}
-            onOpenGhost={openGhostAt}
-            canAdd={false}
-            onChange={changeSets}
-            prAt={celebrations ? (i) => isSessionPR(history, exercise, exercise.kind, logged, i) : undefined}
-            moveTracking
-            lastFor={lastHit ? (i) => { const s = lastAt(i); return s ? lineCase(formatSet(lastHit.fx, s)) : null; } : undefined}
-            // Match puts last time's numbers IN THE FIELDS (2026-09-26); the
-            // tick or the bar then logs them like any other set, so there is
-            // one door that writes and it always shows its number first.
-            onMatchLast={lastHit ? (i) => { const src = lastAt(i); if (src) putDraft({ ...fieldsOf(entryFrom(src)), warm: false }); } : undefined}
-          />
-        )}
+    </NumberPad>
+  ) : (
+    <>
+      <div className="wl-hint" role="status">{hint}</div>
+      <div className="wl-row">
+        {current.skipped ? <button type="button" className="wl-btn go" onClick={goNext}>{nextStep}</button>
+          : cond ? <>
+              <button type="button" className={"wl-btn" + (planComplete ? "" : " go")} onClick={() => setClockOpen(true)}>{logged.length === 0 ? "Start the Clock" : "Run It Again"}</button>
+              {logged.length > 0 && <button type="button" className={"wl-btn" + (planComplete ? " go" : "")} onClick={goNext}>{nextStep}</button>}
+            </>
+          : wait ? <>{online && talkButton("Say It Again")}<button type="button" className="wl-did" onClick={drop}>Cancel</button></>
+          : planComplete && !extraOpen ? <><button type="button" className="wl-btn go" onClick={goNext}>{nextStep}</button>{canTalk && online && talkButton("Say It", true)}</>
+          : exercise.kind === "done" ? <button type="button" className="wl-btn go" onClick={() => log()}>{logButtonLabel(exercise, pending, warm)}</button>
+          : online ? <>{talkButton(both ? "Say Your Sets" : warm ? "Say Your Warm-Up" : "Say Your Set")}{busyTalk && talk.state !== "writing" ? <StopTalk onClick={talk.hush} />
+              : both ? <DidIt words="Did It" small={turnIdxs.length === 2 ? "Both" : `All ${turnIdxs.length}`} label="Did It, All of This Round" onClick={didBoth} disabled={!bothReady} />
+              : <DidIt words="Did It" {...(loggable && pending ? { small: short(exercise, pending) } : {})} label={`Did It, ${logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)}`} onClick={() => log()} disabled={!loggable} />}</>
+          : <><button type="button" className="wl-did wide" aria-label={`Did It, ${logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)}`} disabled={!loggable} onClick={() => log()}><span>{pending && loggable ? `Did ${short(exercise, pending)}` : "Did It"}</span></button>
+              <button type="button" className="wl-did" onClick={fixNumbers}>Type</button></>}
       </div>
+    </>
+  );
 
-      {askLighter && <LighterQuestion key={"l" + current.exerciseId} proposal={askLighter} onAnswer={answerLighter} />}
-      {askStall && <StallQuestion key={"s" + current.exerciseId} suggestion={askStall} unit={exercise.unit} onAnswer={answerStall} />}
-
-      {/* REST TIMER + FILLER (catalog §4.3, §4.2). RIGHT UNDER THE NOW CARD
-          (Dave 2026-10-17, defect J; was under the whole list since
-          2026-09-26). Nothing ABOVE the Now row changes height when a set
-          lands, and this sits below it, so the row does not jump; it is in
-          sight while he rests instead of a screen down. key={restEndsAt}
-          remounts the timer clean on every new deadline instead of it trying
-          to track which set it belongs to. */}
-      {restEndsAt != null && (
-        <RestTimer
-          key={restEndsAt}
-          endsAt={restEndsAt}
-          startedAt={live.restStartedAt}
-          fillerName={filler?.name}
-          onLogFiller={filler && fillerLiveIdx >= 0 ? () => { onMove(fillerLiveIdx); endRest(); } : undefined}
-          onDismiss={endRest}
-          notifyLine={restNotify ? restLine : undefined}
-          onExtend={() => { onFit({ restEndsAt: restEndsAt + 30_000 }); showToast({ message: "Rest Extended 30 Sec" }); }}
-        />
-      )}
-
-      {/* THE LIFT'S FACTS AND DOORS, UNDER THE WORK (Dave 2026-10-17, section
-          8: the working set and the Log button sit at the top, above history,
-          chips and warm-up blocks). What it trains, what it loads with, the
-          superset door, and last time's numbers were the header's; they are
-          the card under the strip now, and the header keeps the position, the
-          clock and the name. */}
-      {/* THE SECONDARY ZONE (Dave's board, 2026-10-17): Details, the four
-          chips, the warm-up card, then Best and Last. All of it under the
-          work and the Log bar. */}
-      {!current.skipped && (muscles || onSetLoad || style.equipment || header || showWarm) && (
-        <div className="pad-x"><div className="eyebrow se-details">Details</div></div>
-      )}
-      {(muscles || onSetLoad || style.equipment) && !current.skipped && (
-        <div className="pad-x"><div className="card pad se-facts">
-        {/* WHAT IT TRAINS, ON THE EXERCISE (Dave 2026-10-09, mockup 3:
-            "equipment selector + secondary muscles"). Neutral chips, not
-            lime: on this screen lime means logged, and a muscle is not. Each
-            is a door to its own picker (mockup 8). The words are the mockup's:
-            Primary and Secondary. */}
-        {muscles && (
-          <div className="se-chips">
-            {muscles.primary.length === 0 && muscles.secondary.length === 0 ? (
-              <button type="button" className="se-chip se-chip-when se-chip-door" disabled={!onSetMuscles} onClick={() => setMuscleRole("primary")}>
-                <em>Muscles</em>Not Set
-              </button>
-            ) : (
-              <>
-                <button type="button" className="se-chip se-chip-when se-chip-door" disabled={!onSetMuscles} onClick={() => setMuscleRole("primary")}>
-                  <em>Primary</em>{muscles.primary.length ? muscles.primary.map((m) => MUSCLE_LABEL[m]).join(", ") : "Not Set"}
-                </button>
-                <button type="button" className="se-chip se-chip-when se-chip-door" disabled={!onSetMuscles} onClick={() => setMuscleRole("secondary")}>
-                  <em>Secondary</em>{muscles.secondary.length ? muscles.secondary.map((m) => MUSCLE_LABEL[m]).join(", ") : "None"}
-                </button>
-              </>
-            )}
-          </div>
-        )}
-        {/* Part 3 wave 5: the equipment convention, on the session too. */}
-        {/* 2026-09-14: the chip names the reading, not just the hardware, so
-            mid-set there is no doubt whether the number on the button is one
-            dumbbell or the pair. "Load" was the old word for it; the row it
-            mirrors is called Equipment now. */}
-        {/* A DOOR, AND IT IS THERE WHEN NOTHING HAS BEEN SAID (2026-09-16).
-            The chip rendered only once an equipment existed, so the lift that
-            most needed the question -- the unclassified one, whose strip was
-            stepping by 5 and calling its number "Weight" -- was the one with
-            no way to answer it. It asks now, and answering is one tap from
-            the rack. */}
-        {onSetLoad ? (
-          <div className="se-chips">
-            <button type="button" className="se-chip se-chip-pair se-chip-door" onClick={() => setLoadAt(idx)}>
-              <em>{style.equipment ? weightLabel(style) : "Equipment"}</em>
-              {style.equipment ? styleSummary(style) : "Not Set"}
-            </button>
-            {/* The per-side reading is said by the Now row's own field
-                ("Reps Per Side") and set in the Equipment sheet, so it is
-                no longer a second chip here (2026-09-26). */}
-            {/* SUPERSET, WHERE THE LIFT IS (Dave, 2026-09-21: "There's also
-                no superset buttons anywhere in the workout pages"; kept on
-                the screen 2026-09-26). One chip, two states: Add pairs this
-                lift with the next in the session, Break Up undoes it, and
-                each asks whether it is for today or for every one of this
-                day. It is the ONLY superset door; the More sheet does not
-                repeat it. */}
-            {supersetChip && (
-              <button type="button" className="se-chip se-chip-pair se-chip-door" onClick={supersetChip}>
-                <em>Superset</em>{pairLabel ? "Edit" : "Add"}
-              </button>
-            )}
-          </div>
-        ) : style.equipment && (
-          <div className="se-chips"><span className="se-chip se-chip-pair"><em>{weightLabel(style)}</em>{styleSummary(style)}</span></div>
-        )}
-        {/* THE HISTORY, AS FACTS RATHER THAN A PARAGRAPH. This was one grey
-            run-on: every set from last time, then the date, then the best,
-            all joined by middots and wrapping to three lines. Best is the
-            number that matters mid-lift, so it leads, in the ramp's ink; last
-            time and its date follow as their own chips. */}
-        </div></div>
-      )}
-
-      {/* THE WARM-UP, in session (D3-C): the day's own checklist, checked
-          off block by block, skippable as one unit. Shows on the first
-          exercise until it is done or waved off. */}
-      {/* AND IT WEARS ITS COLOUR IN HERE TOO (Dave, 2026-09-16: "you actually
-          took the color out of warm up and cool down sections"). The workout
-          DAY has drawn the warm amber and the fading blue since his
-          2026-09-13 ruling; this checklist, the one he actually stands in
-          front of at the rack, has been plain grey the whole time. Nothing
-          took the colour out of it -- it never had it, and the day screen
-          beside it did, which is worse than either answer on its own. Same
-          two classes, same tones, same eyebrow. */}
-      {/* THE SKIP IS THE GROUP'S LABEL ROW'S (Dave 2026-10-05, locked): Skip the Warm-Up and Skip the Cool-Down were rows at the
-          foot of their cards. Each card's label row carries it at the right, the one capsule a group's actions wear. */}
-      {showWarm && (
+  // THE WARM-UP AND THE COOL-DOWN (D3-C; Dave 2026-09-16: "you actually took the color out of warm up and cool down sections"): the
+  // day's own checklists, each in its own tone, each with its Skip on the label row (Dave 2026-10-05). On the Whole Workout page.
+  const blocks = (
+    <div className="wl-blocks">
+      {warmBlocks.length > 0 && !live.warmSkipped && (
         <div className="pad-x"><div className="card list-card-ruled banner-warn">
           <div className="grp"><div className="eyebrow eyebrow-warn">Warm-Up{programDay?.warmUpMin ? ` · ${spanLabel(programDay.warmUpMin)}` : ""}</div>
             <button type="button" className="see-all pill-action" aria-label="Skip the Warm-Up" onClick={() => onFit({ warmSkipped: true })}>Skip</button>
@@ -1389,31 +1391,7 @@ export default function SessionScreen({
           })}
         </div></div>
       )}
-
-      {/* BEST AND LAST (Dave's board, 2026-10-17): the standing best in the
-          best's purple, last time's date in teal, and every set of that
-          session as its own teal chip. Under the warm-up card, where history
-          belongs: nothing the lifter reads mid-set. */}
-      {(header || exercise.note) && !current.skipped && (
-        <div className="pad-x"><div className="card pad se-hist">
-          {header && (
-            <div className="se-chips">
-              {header.best && <span className="se-chip se-chip-best"><em>Best</em>{lineCase(header.best)}</span>}
-              <span className="se-chip se-chip-last"><em>Last</em>{monthDay(header.date)}</span>
-            </div>
-          )}
-          {header && lastHit && lastHit.sets.length > 0 && (
-            <div className="se-chips">
-              {lastHit.sets.map((s) => <span className="se-chip se-chip-last" key={s.id}>{lineCase(formatSet(lastHit.fx, s))}</span>)}
-            </div>
-          )}
-          {exercise.note && <div className="se-note">{exercise.note}</div>}
-        </div></div>
-      )}
-
-      {/* THE COOL-DOWN (D3-C): offered when the work is done, skippable as
-          a unit. Skipping here is the same lever the fit sheet offers. */}
-      {showCool && (
+      {coolBlocks.length > 0 && !live.skipCool && !live.coolSkipped && (
         <div className="pad-x"><div className="card list-card-ruled banner-cool">
           <div className="grp"><div className="eyebrow eyebrow-cool">Cool-Down{programDay?.coolDownMin ? ` · ${spanLabel(programDay.coolDownMin)}` : ""}</div>
             <button type="button" className="see-all pill-action" aria-label="Skip the Cool-Down" onClick={() => onFit({ coolSkipped: true })}>Skip</button>
@@ -1433,163 +1411,196 @@ export default function SessionScreen({
           })}
         </div></div>
       )}
+    </div>
+  );
 
-      {/* SUPERSET, WHERE THE LIFTS ARE (2026-09-27, Dave: "It needs to be easy
-          and obvious"). The list of every lift in the session carries the
-          door on its own head, the capsule rung every gym page uses. */}
-      {/* Superset and Add Exercise ride the Log bar's second row now (Dave's
-          board, 2026-10-17), not this head. */}
-      <div className="sh2 sh2-quiet"><span className="t">This Workout</span></div>
-      <div className="pad-x"><div className="card list-card-ruled">
-        {live.exercises.map((e, i) => (
-          // RED IS A VERB: "you are here" is a fact, not an action, so the
-          // current exercise marks itself with weight and a quiet Now pill,
-          // never a red name (spec sweep 2026-09-01).
-          <GymSwipeRow key={e.exerciseId + i} name={liftTitle(e.name)} enabled={!!onRemoveExercise && live.exercises.length > 1}
-            onDelete={onRemoveExercise && live.exercises.length > 1 ? () => onRemoveExercise(i) : undefined} deleteLabel="Remove"
-            menu={onRemoveExercise && live.exercises.length > 1 ? [{ label: "Remove From This Workout", destructive: true, onPick: () => onRemoveExercise(i) }] : []}>
-          <div className={"row" + (labels.has(e.exerciseId) ? " se-grp" : "")} role="button" tabIndex={0} onClick={() => onMove(i)}>
-            <KindGlyph kind="gym" />
-            <div className="row-grow">
-              <div className="conn-name truncate">{liftTitle(e.name)}</div>
-              {/* THREE STATES, THREE COLOURS, NO SENTENCE (Dave 2026-09-10:
-                  "kill grey subtext throughout"). "3 Logged" / "Not started" /
-                  "Skipped" were the same grey, so the one thing this list is
-                  for -- seeing at a glance what is done -- took reading seven
-                  lines of identical text. Done is lime, skipped is amber,
-                  untouched is a hollow outline that says To Do. */}
-              {/* ONE ROW ANATOMY (2026-09-16): the three states keep their
-                  three colours, which is the whole point of this list; what
-                  changes is that they are facts on the row's own second line
-                  like every other list in the app, not filled capsules this
-                  screen invented for itself. */}
-              {/* A SUPERSET READS AS ONE (2026-09-26, Dave: "Superset linking
-                  between exercises is broken"). The list never said which
-                  lifts were paired. The A1/A2 mark rides the facts line in
-                  the pair hue on its own fill, and the row wears the same
-                  hue as a rule down its edge, so the members read as a
-                  group at a glance; the state fact stays the row's one grey. */}
-              <div className="facts">
-                {labels.has(e.exerciseId) && <span className="se-chip se-chip-pair">{labels.get(e.exerciseId)}</span>}
-                {/* WHAT IT TRAINS AND WHAT IT IS LIFTED WITH (Dave 2026-10-09,
-                    mockup 6, "Chest, Dumbbell"). The equipment is the violet
-                    door the header's own equipment chip has always been, so it
-                    can be answered from the list without leaving the exercise
-                    on screen (item 5); the muscle is the row's one grey, after
-                    the chip so the facts line draws its own dot. */}
-                {onSetLoad && e.kind === "weight_reps" && (() => {
-                  const st = i === idx ? style : loadStyleOf(e);
-                  return (
-                    <button type="button" className="se-chip se-chip-pair se-chip-door"
-                      aria-label={`Equipment for ${liftTitle(e.name)}: ${st.equipment ? EQUIPMENT_LABEL[st.equipment] : "Not Set"}`}
-                      onClick={(ev) => { ev.stopPropagation(); setLoadAt(i); }}>
-                      {st.equipment ? EQUIPMENT_LABEL[st.equipment] : <><em>Equipment</em>Not Set</>}
-                    </button>
-                  );
-                })()}
-                {(() => { const m = rowMuscle(e); return m ? <span className="fact">{MUSCLE_LABEL[m]}</span> : null; })()}
-                {/* ONLY A STATE THAT MEANS SOMETHING (Dave 2026-10-09, item
-                    10: "Every row says TO DO in gray, that's noise"). Logged
-                    and skipped say so; untouched says nothing. */}
-                {e.skipped
-                  ? <span className="fact st amber">Skipped</span>
-                  : e.sets.length > 0
-                    ? <span className="fact lime">{lineCase(`${e.sets.length} ${e.sets.length === 1 ? "set" : "sets"}`)}</span>
-                    : null}
-              </div>
-            </div>
-            {/* NOW is the one row you are standing on. It was .pill-subdued,
-                which is the app's neutral grey pill, so it read as a disabled
-                control rather than a position. It takes the ramp's cyan. */}
-            {i === idx ? <span className="se-now">Now</span> : CHEV}
-          </div>
-          </GymSwipeRow>
-        ))}
-      </div></div>
-      {/* THE FOOT IS THE LOG BAR'S OWN HEIGHT (2026-09-21, the first audit
-          ever run inside a session). .screen-foot is 32px and the log bar is
-          nearer 90 -- a 56px button, its padding, and whatever the home
-          indicator is still asking for -- so the last set row and the Add
-          Exercise button sat permanently behind it. No number typed here
-          could be right for every text size and every phone, so the bar
-          measures itself and this reads what it found. */}
-      <div className="screen-foot se-foot" />
+  const page = whole ? (
+    <WholeWorkout
+      title={workoutTitle(live.dayName)} back={back} onBack={onBack} onClose={() => setWhole(false)} closeTo={liftTitle(exercise.name)}
+      onFinish={() => leave(onFinish)} onPause={onPause ?? onBack} {...(onCancel ? { onCancel: () => setCancelAsk(true) } : {})}
+      done={loggedTotal} total={plannedTotal} {...(finishMs != null ? { finish: clock(finishMs), budget: clock(live.startedAt + (live.budgetMin ?? 0) * 60_000) } : {})}
+      lifts={live.exercises.map((e, i) => {
+        const work = e.sets.filter((x) => !x.warmup && !x.skipped), planned = plannedFor(e), c = setCount(e.sets, planned);
+        const l = !e.skipped && !c.complete ? liftAt(i) : null, o = l && !l.ex.cond ? l.o.workSeed : null;
+        const st = i === idx ? style : loadStyleOf(e), m = rowMuscle(e);
+        return {
+          key: e.exerciseId + i, name: liftTitle(e.name), on: i === idx, ...(labels.get(e.exerciseId) ? { pair: labels.get(e.exerciseId)! } : {}),
+          facts: work.length ? setsLine(e, work) : planned ? lineCase(`${planned} ${entryNoun(e.kind, planned !== 1)}`) : "", ...(m ? { muscle: MUSCLE_LABEL[m] } : {}),
+          state: e.skipped ? "Skipped" : c.complete ? "Done" : work.length ? lineCase(`${c.done} of ${c.target} sets`) : o ? short(e, o) : "", complete: c.complete && !e.skipped,
+          open: () => { onMove(i); setWhole(false); },
+          ...(onSetLoad && e.kind === "weight_reps" ? { equipment: { word: st.equipment ? EQUIPMENT_LABEL[st.equipment] : "Not Set", open: () => setLoadAt(i) } } : {}),
+          ...(onRemoveExercise && live.exercises.length > 1 ? { remove: () => onRemoveExercise(i) } : {}),
+        };
+      })}
+      onAdd={() => (library.length > 0 ? setAddPickOpen(true) : setAddName(""))} onSwap={() => setSwapOpen(true)} swapName={liftTitle(exercise.name)}
+      {...(canSuperset ? { onSuperset: () => setPickOpen(true) } : {})} {...(onAdjustTime ? { onTime: onAdjustTime } : {})}>
+      {blocks}
+    </WholeWorkout>
+  ) : (
+    <>
+      <div className="nav-bar">
+        {/* THE BACK BUTTON IS THE WHOLE WORKOUT (the new pages, picture 16): every lift, what is done, and the moves that are about the
+            day (add, swap, superset, short on time, cancel) are a page behind it, so this one holds the set and nothing else. */}
+        <BackPill label={workoutTitle(live.dayName)} onClick={() => { setTyping(null); setWhole(true); }} />
+        <div className="nav-title"><ElapsedClock live={live} /></div>
+        <div className="nav-actions"><button type="button" className="nav-action-text" onClick={() => leave(onFinish)}>Finish</button></div>
+      </div>
+      <Marks lifts={live.exercises.map((e, i) => { const c = setCount(e.sets, plannedFor(e)); return { done: c.done, total: c.target, on: i === idx, skipped: !!e.skipped }; })}
+        label={`Exercise ${idx + 1} of ${live.exercises.length}${plannedTotal ? `, ${loggedTotal} of ${plannedTotal} Sets` : ""}`} />
 
-      {/* THE LOG BAR (H-11 / R8, Health Push B, 2026-09-12): one bar owning
-          the bottom edge with the one primary, the note editor's geometry;
-          the shell has stepped its tab bar and dock aside (gym/sessionChrome). */}
-      {!current.skipped && (
-        // THE FIRST TOUCH ON LOG MUST NOT MOVE THE BAR (2026-10-17, defect D).
-        // The bar rides the visual viewport; with the keyboard up, a press on
-        // Log blurred the field first, the keys collapsed, the bar jumped
-        // down, and the click landed on the stepper under where Log had been.
-        // Keeping the pointer-down from taking focus keeps the keyboard, the
-        // bar and the button where they were until the click lands.
-        <div className="logbar" ref={logbarRef} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
-          <div className="logbar-main">
-          {/* THE SECOND HALF OF THE BAR (2026-09-17). Once the plan is done,
-              logging another set is the unusual move and moving on is the
-              common one, so they swap places: the extra set keeps a secondary
-              button (it is still one tap, nothing is taken away) and the
-              primary becomes what you actually meant. It says where it goes,
-              because "Done" alone on the last exercise of a session would be
-              a button that silently ends the workout. */}
-          {planComplete && !extraOpen && (
-            cond
-              ? <button className="btn btn-secondary btn-lg" onClick={() => setClockOpen(true)}>Run It Again</button>
-              : <button className="btn btn-secondary btn-lg" onClick={() => setExtraOpen(true)}>Add a Set</button>
-          )}
-          {/* DONE IS NOT THE SAME AS FINISHING THE PLAN (Dave, 2026-09-21: "I
-              still can't make an exercise as done during a workout").
-              The way on only appeared once every planned set was logged. Stop
-              at two of three because that is genuinely all you have in you,
-              and the only exit was Skip This Exercise -- a row far down the
-              screen, and the wrong word: skipped means you did none of it,
-              and it would have thrown away the two sets you did do.
-              So the way on is always there once there is anything to keep.
-              It stays SECONDARY until the plan is complete, because until
-              then logging is still the common move and moving on is the
-              exception; after it they swap, which is the 2026-09-17 ruling
-              and is unchanged. Inside a superset it names the partner's
-              turn ("Next · A2") and goes there (2026-09-26). */}
-          {(!planComplete || extraOpen) && logged.length > 0 && !cond && (
-            <button className="btn btn-secondary btn-lg" onClick={goNext}>{nextLabel}</button>
-          )}
-          {planComplete && !extraOpen
-            ? <button className="btn btn-primary btn-launch btn-lg" onClick={goNext}>{nextLabel}</button>
-            : cond
-              ? <button className="btn btn-primary btn-launch btn-lg" onClick={() => setClockOpen(true)}>
-                  {logged.length === 0 ? "Start the Clock" : "Run It Again"}
-                </button>
-              : <button className="btn btn-primary btn-launch btn-lg" onClick={log} disabled={!loggable}>
-                  {logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)}
-                </button>}
-          </div>
-          {/* A DIM BUTTON SAYS WHY (Dave, 2026-10-24: logging is never blocked silently): the one thing missing, in words, right under it. */}
-          {!cond && exercise.kind !== "done" && (!planComplete || extraOpen) && notLoggableWhy(exercise.kind, pending) && (
-            <div className="logbar-why" role="status">{notLoggableWhy(exercise.kind, pending)}</div>
-          )}
-          {/* THE ROW UNDER LOG (Dave's board, 2026-10-17): Superset and Add
-              Exercise, the two moves on the whole workout, as the capsules
-              every non-primary control is (§AL). "Add Exercise" on the face
-              (Dave 2026-10-09, pass-off item 11). */}
-          <div className="logbar-row">
-            {canSuperset && <button type="button" className="pill-act se-sup" aria-haspopup="dialog" onClick={() => setPickOpen(true)}>Superset</button>}
-            <button type="button" className="pill-act se-add" onClick={() => (library.length > 0 ? setAddPickOpen(true) : setAddName(""))}>Add Exercise</button>
-          </div>
+      <div className="wl-body">
+        {!online && <div className="wl-off"><LiveIcon name="cloud" /><span>No Signal, Your Sets Are Safe on This Phone</span></div>}
+        {/* LOG IT LATER (catalog §3.8): a backdated session says which day it lands on. */}
+        {(live.backdated || gameLine) && <div className="wl-kick">{[live.backdated ? `Logging for ${monthDay(live.date)}` : "", gameLine ?? ""].filter(Boolean).map((t) => <span className="fact" key={t}>{t}</span>)}</div>}
+        <h1 className="wl-name p3-q">{liftTitle(exercise.name)}</h1>
+        <div className="wl-lead">
+          <span>{header && lastHit?.sets.length ? `Last Time ${setsLine(lastHit.fx, lastHit.sets)}` : showLast ? "Your First Time on This One" : ""}</span>
+          {!current.skipped && <button type="button" className="wl-link se-more" aria-haspopup="dialog" onClick={() => setMoreOpen(true)}>More</button>}
         </div>
-      )}
+        {exercise.note && !current.skipped && <div className="wl-kick">{exercise.note}</div>}
+        {/* THE SUPERSET, ONE TAP BETWEEN ITS LIFTS (2026-09-27, Dave: "or at least have a button to easily swap"). */}
+        {members.length > 1 && (
+          <div className="wl-then se-turns" role="group" aria-label="Superset">
+            {members.map((m) => { const li = live.exercises.findIndex((x) => x.exerciseId === m.id), on = m.id === exercise.id; return <button type="button" key={m.id} aria-pressed={on} onClick={() => { if (!on && li >= 0) onMove(li); }}>{labels.get(m.id) ?? ""} {on ? <b>{liftTitle(m.name)}</b> : liftTitle(m.name)}</button>; })}
+          </div>
+        )}
 
+        {/* THE CATCH-UP LINE (D5-C): "Fall behind and one quiet banner offers the next lever." One offer, one loosener. */}
+        {over != null && over >= 3 && !wait && !typed && (
+          <SwipeAway id={"gym.over:" + live.startedAt} sign={String(Math.floor(over / 15))} label={lineCase(`${spanLabel(over)} over`)} className="catchup banner-warn">
+            <div className="grow">
+              <div className="catchup-t">{lineCase(`${spanLabel(over)} over`)}</div>
+              {lever && <div className="facts"><span className="fact">{leverName}</span>{leverSave > 0 && <span className="fact est">{`Saves ${spanLabel(leverSave)}`}</span>}</div>}
+            </div>
+            {lever && <button className="pill-act" onClick={applyLever}>{leverVerb}</button>}
+            <button className="pill-act pill-quiet" onClick={() => onFit({ budgetMin: (live.budgetMin ?? 0) + 5 })}>+5 Min</button>
+          </SwipeAway>
+        )}
+        {(showWarm || showCool) && !wait && !typed && <button type="button" className="wl-lift" onClick={() => setWhole(true)}><LiveIcon name="motion" /><span className="wl-t"><b>{showWarm ? "Warm-Up First" : "Cool-Down Next"}</b><small>{(showWarm ? warmBlocks : coolBlocks).map((b) => b.name).join(", ")}</small></span></button>}
+
+        {clockOpen && cond && (
+          <ConditioningFace
+            name={exercise.name}
+            cond={cond}
+            onFinish={(r) => { onLog(condResultEntry(exercise, r.elapsed, r.splits)); setClockOpen(false); }}
+            onCancel={() => setClockOpen(false)}
+          />
+        )}
+
+        {current.skipped ? <Field title="Skipped Today" calm>{null}</Field> : cond ? (
+          <CondReceipt exercise={exercise} entries={logged} onChange={changeSets} lastLine={header ? `Last: ${header.last} on ${monthDay(header.date)}` : null} />
+        ) : (
+          <>
+            <div className="wl-sets">
+              {warmDone.length > 0 && (
+                <div className="wl-set">
+                  <span className="wl-ok wl-blank" aria-hidden="true" /><span className="wl-n">Warm-Up</span>
+                  <span className="wl-warm">{warmDone.map((e) => <button type="button" className="wl-v" key={e.id} aria-label={`Warm-Up, ${lineCase(formatSet(exercise, e, { bodyweight: true }))}, Tap to Edit`} onClick={() => setOpenSetId(e.id)}>{short(exercise, e)}</button>)}</span>
+                  {receipt && warmDone[warmDone.length - 1]!.id === receipt.ids[receipt.ids.length - 1] && !wait && <button type="button" className="wl-link" onClick={receipt.undo}>Undo</button>}
+                </div>
+              )}
+              {setLines}
+            </div>
+
+            {wait && (wait.kind === "fix" || wait.kind === "off" || wait.kind === "which") && <Field title={wait.kind === "off" ? "Not Changed Yet" : "Fix the Last Set"} state="Not Saved Yet">{question}</Field>}
+
+            {/* REST (catalog §4.3, §4.2; the second largest thing on the page). key={restEndsAt} remounts it on a new deadline. While a
+                spoken set waits, its rest is shown running from when he finished, with no sound and no buttons. */}
+            {waitRest > 0 && wait ? <RestLine endsAt={wait.at + waitRest * 1000} startedAt={wait.at} />
+              : restEndsAt != null && !typed && (
+              <RestTimer
+                key={restEndsAt}
+                endsAt={restEndsAt}
+                startedAt={live.restStartedAt}
+                fillerName={filler?.name}
+                onLogFiller={filler && fillerLiveIdx >= 0 ? () => { onMove(fillerLiveIdx); endRest(); } : undefined}
+                onDismiss={endRest}
+                notifyLine={restNotify ? restLine : undefined}
+                onExtend={() => onFit({ restEndsAt: restEndsAt + 30_000 })}
+              />
+            )}
+
+            {wait?.kind === "failed" && !field && <Field title="Not Saved" state="Still Here">{question}</Field>}
+            {field && (field.kind === "rows" || (said && said.length > 1)) ? (
+              <Field title={field.kind === "rows" ? "What I Heard" : outOf} state="Not Saved Yet">
+                <div className="wl-two">
+                  {field.kind === "rows" ? field.rows.map((r, i) => <div key={i}>{`${r.load} × ${r.reps}`}<small>{liftTitle(r.name)}{r.sets > 1 ? `, ${r.sets} Sets` : ""}</small></div>)
+                    : said!.map((s) => <div key={s.idx}>{short(liftAt(s.idx).ex, s.set)}<small>{liftTitle(liftAt(s.idx).ex.name)}</small></div>)}
+                </div>
+                {question}
+              </Field>
+            ) : (showNow || field) && (
+              <Field title={saidLift + (field && saidLift ? "One Set" : outOf)} state={field ? (field.kind === "failed" ? "Not Saved" : "Not Saved Yet") : typed ? "Typing" : talk.state === "listening" ? "Listening" : talk.state === "writing" ? "Writing It Down" : "Planned"}
+                action={!field && !busyTalk && exercise.kind === "weight_reps" && !(members.length > 1) ? (
+                  <span className="se-mode" role="group" aria-label="Set type"><button type="button" className="wl-link" onClick={() => flipMode(!warm)}>{warm ? "Work Set" : "Warm-Up"}</button></span>
+                ) : undefined}>
+                <BigNumbers
+                  parts={shownSaid && !typed ? saidParts : parts} values={typed ? fields : field?.kind === "failed" ? fieldsOf({ ...showing!, id: "" }) : shownSaid ?? fields}
+                  guess={!field && untouched && !typed} small={both} on={typing?.key ?? null}
+                  onOpen={openPad} onChange={(k, v) => { putDraft({ ...fields, [k]: v, warm }); setTyping({ key: k, fresh: false }); }} onEnter={() => log()}
+                  onLeave={() => setTyping((t) => (t && typeable.includes(t.key) ? null : t))}
+                />
+                {both && !field && !typed && (
+                  <div className="wl-two">
+                    <div><small>{liftTitle(exercise.name)}</small><button type="button" className="wl-link" aria-label={"Just This One, " + logButtonLabel({ ...exercise, sided: style.sided }, pending, warm)} disabled={!loggable} onClick={() => log()}>Just This One</button></div>
+                    {mates.map((m) => <div key={m.i}><button type="button" className="wl-v" onClick={() => onMove(m.i)} aria-label={`Change ${liftTitle(m.ex.name)}`}>{m.o.workSeed ? short(m.ex, m.o.workSeed) : "–"}</button><small>{liftTitle(m.ex.name)}</small></div>)}
+                  </div>
+                )}
+                {field ? question : !typed && (
+                  <div className="wl-cap">
+                    {counted.map((c) => <span className="fact" key={c}>{c}</span>)}
+                    {nowExtra}
+                    {nowLast && !nowMatchesLast && (
+                      <button type="button" className="set-last-act" aria-label={`Use ${lineCase(formatSet(lastHit!.fx, nowLast))}, Same as Last Time`} onClick={() => putDraft({ ...fieldsOf(entryFrom(nowLast)), warm: false })}><span className="act">{`Use Last, ${short(lastHit!.fx, nowLast)}`}</span></button>
+                    )}
+                    {exercise.kind === "weight_reps" && !parts.some((p) => p.key === "w") && <button type="button" className="set-last-act" onClick={() => { setWeightOpen(true); requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".wl-in")?.focus()); }}><span className="act">Add Weight</span></button>}
+                  </div>
+                )}
+              </Field>
+            )}
+            {planComplete && !extraOpen && !field && (
+              <Field title={exercise.kind === "done" ? "Done" : lineCase(`All ${count.done} ${entryNoun(exercise.kind, count.done !== 1)} in`)} calm
+                action={<button type="button" className="wl-link" onClick={() => setExtraOpen(true)}>Add a Set</button>}>{null}</Field>
+            )}
+            {!wait && !typed && askLighter && <LighterQuestion key={"l" + current.exerciseId} proposal={askLighter} onAnswer={answerLighter} />}
+            {!wait && !typed && askStall && <StallQuestion key={"s" + current.exerciseId} suggestion={askStall} unit={exercise.unit} onAnswer={answerStall} />}
+          </>
+        )}
+
+        {/* WHAT COMES AFTER: the next planned set (a tap changes it for today), and the way on, there as soon as there is anything to keep
+            (Dave, 2026-09-21: "I still can't make an exercise as done during a workout"). */}
+        {!typed && !wait && !current.skipped && !cond && !(planComplete && !extraOpen) && (
+          <div className="wl-then">
+            {members.length > 1
+              ? (afterIdx >= 0 || !both) && <button type="button" onClick={() => (afterIdx >= 0 ? onMove(afterIdx) : onFinish())}>Then <b>{afterIdx >= 0 ? liftTitle(live.exercises[afterIdx]!.name) : "Finish"}</b></button>
+              : planNext && planNextSet && exercise.kind !== "done"
+              ? <button type="button" aria-label={`Set ${planNextNo}, ${lineCase(formatSet(exercise, planNextSet))}, Tap to Edit`} onClick={() => setOpenPlanId(planNext.id)}>Then <b>{`Set ${planNextNo}`}</b> {short(exercise, planNextSet)}</button>
+              : <button type="button" onClick={goNext}>Then <b>{nextEx ? liftTitle(nextEx.name) : "Finish"}</b> {nextNumbers}</button>}
+            {members.length <= 1 && logged.length > 0 && planNext && <button type="button" className="wl-link" onClick={goNext}>{nextLabel}</button>}
+          </div>
+        )}
+        <div className="wl-foot se-foot" />
+      </div>
+
+      {/* THE LOG BAR (H-11 / R8, Health Push B, 2026-09-12): one bar owning the bottom edge. THE FIRST TOUCH ON IT MUST NOT MOVE IT
+          (2026-10-17, defect D): keeping the pointer-down from taking focus keeps the cursor and the bar where they were. */}
+      <div className="logbar" ref={logbarRef} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>{dock}</div>
+    </>
+  );
+
+  return (
+    <div className="screen ruled health-ruled screen-session wo-screen wl-page" ref={top}>
+      {page}
       {howOpen && <HowSuggestionsSheet onClose={() => setHowOpen(false)} />}
       {voiceOpen && (
         // The sheet closes before it hands the set over, so the receipt's
         // Undo is never painted behind its scrim. The write is the big
         // button's: the set, the rest, the one receipt with Undo.
-        <VoiceSetSheet initialWords={heard} name={liftTitle(exercise.name)} kind={exercise.kind} unit={exercise.unit} timeUnit={exercise.timeUnit} sided={style.sided}
+        <VoiceSetSheet name={liftTitle(exercise.name)} kind={exercise.kind} unit={exercise.unit} timeUnit={exercise.timeUnit} sided={style.sided}
           lastSet={[...logged].reverse().find((x) => !x.warmup)}
           draftScope={{ startedAt: live.startedAt, exerciseId: exercise.id }}
           onClose={() => setVoiceOpen(false)}
-          onLog={(e) => { onLog(e); putDraft(null); if (!cond && !e.warmup && !e.drop) startRest(); receiptForLog(e); }} />
+          onLog={(e) => write([{ idx, entry: e }], Date.now())} />
       )}
       {moreOpen && (
         <ActionSheet title={liftTitle(exercise.name)} actions={moreActions} onClose={() => setMoreOpen(false)} />

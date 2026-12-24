@@ -96,23 +96,21 @@ describe("LAW: the workout colour code", () => {
     expect(lift).not.toContain('className="pill pill-good">PR');
   });
 
-  it("RED is now: the current set's ring, kicker, dot, position count and the Now pill", () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the page he logs on left this code's dots, count and Now pill
+  // behind. There the set he is on wears the palette's one gold, a saved set the green, and a button that erases the red (last case).
+  it("RED is now, where the strip is still drawn: the current set's ring and kicker", () => {
     expect(body(RULED, ".ruled.health-ruled .setrow-now")).toMatch(/box-shadow:\s*inset 0 0 0 1\.5px var\(--sys-red\)/);
     expect(colour(RULED, ".ruled.health-ruled .se-kick.now")).toBe("var(--sys-red)");
-    expect(background(RULED, ".ruled.health-ruled .se-dot.on")).toBe("var(--sys-red)");
-    expect(colour(RULED, ".ruled.health-ruled .se-count")).toBe("var(--sys-red)");
-    expect(background(RULED, ".ruled.health-ruled .se-now")).toBe("var(--sys-red)");
     expect(colour(RULED, ".ruled.health-ruled .fact.now")).toBe("var(--sys-red)");
     // Nothing that means now wears the September cyan any more.
-    for (const sel of [".ruled.health-ruled .setrow-now", ".ruled.health-ruled .se-kick.now", ".ruled.health-ruled .se-dot.on", ".ruled.health-ruled .se-count", ".ruled.health-ruled .se-now"]) {
+    for (const sel of [".ruled.health-ruled .setrow-now", ".ruled.health-ruled .se-kick.now"]) {
       expect(body(RULED, sel), sel).not.toMatch(/--hl-cyan/);
     }
   });
 
-  it("GREEN is done: the done chip, the done kicker, the done dot, the Done pill", () => {
+  it("GREEN is done: the done chip, the done kicker, the Done pill", () => {
     expect(colour(RULED, ".ruled.health-ruled .se-chip-done")).toBe("var(--hl-lime-ink)");
     expect(colour(RULED, ".ruled.health-ruled .se-kick.done")).toBe("var(--hl-lime-ink)");
-    expect(background(RULED, ".ruled.health-ruled .se-dot.done")).toBe("var(--hl-lime)");
     expect(colour(RULED, ".ruled.health-ruled .pill-good")).toBe("var(--hl-lime-ink)");
     // A count of sessions is not done: History's session count is the key's white, not the done pill.
     expect(read("gym/HistoryScreen.tsx")).not.toContain('className="pill pill-good">{r.sessions}');
@@ -124,7 +122,6 @@ describe("LAW: the workout colour code", () => {
     // The base chip is neutral; the projected finish is an estimate (sky); the rest clock and the meta emphasis are white.
     expect(colour(RULED, ".ruled.health-ruled .se-chip")).toBe("var(--tx-2)");
     expect(colour(RULED, ".ruled.health-ruled .se-chip-time")).toBe("var(--est-ink)");
-    expect(colour(RULED, ".ruled.health-ruled .rest-clock")).toBe("var(--tx-1)");
     expect(colour(RULED, ".ruled.health-ruled .conn-meta b")).toBe("var(--tx-1)");
     expect(colour(RULED, ".ruled.health-ruled .se-kick")).toBe("var(--tx-2)");
     // Every rule in the health block that reads the cyan token is a last-time rule or the fact variant that carries it.
@@ -136,12 +133,21 @@ describe("LAW: the workout colour code", () => {
     }
   });
 
+  it("the page he logs on: gold is the set he is on and a new best, green a set that is saved, and every colour is a role", () => {
+    const LIVE = read("styles/liveLog.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(background(LIVE, ".wl-marks u.n")).toBe("var(--hg-signal)");
+    expect(body(LIVE, ".wl-field")).toMatch(/border:\s*2px solid var\(--hg-signal\)/);
+    expect(colour(LIVE, ".wl-v.best"), "M091, the palette's achievement gold").toBe("var(--hl-best-ink)");
+    expect(colour(LIVE, ".wl-ok")).toBe("var(--good)");
+    expect(LIVE, "no colour of its own").not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
+  });
+
   it("AMBER is warm-up, and only warm-up, on the set strip and the session", () => {
     // The warm-up card and its eyebrow keep the amber.
     expect(body(RULED, ".ruled.health-ruled .eyebrow.eyebrow-warn")).toMatch(/--hl-amber-ink/);
     expect(body(RULED, ".ruled.health-ruled .card.banner-warn:has(.eyebrow-warn)")).toMatch(/--hl-amber-tint/);
-    // Nothing that is not warm-up wears it: the drop kicker, the up-next kicker, the skipped dot, the plates, the guard, the grind, the over chip.
-    for (const sel of [".ruled.health-ruled .se-kick.drop", ".ruled.health-ruled .se-kick.se-kick-next", ".ruled.health-ruled .se-dot.skip",
+    // Nothing that is not warm-up wears it: the drop kicker, the up-next kicker, the plates, the guard, the grind, the over chip.
+    for (const sel of [".ruled.health-ruled .se-kick.drop", ".ruled.health-ruled .se-kick.se-kick-next",
       ".ruled.health-ruled .se-plate", ".ruled.health-ruled .se-guard", ".ruled.health-ruled .se-guard em", ".ruled.health-ruled .chip.mv.mv-grind",
       ".ruled.health-ruled .chip.mv.mv-grind.active", ".ruled.health-ruled .se-chip-over"]) {
       expect(body(RULED, sel), sel).not.toMatch(/--hl-amber/);

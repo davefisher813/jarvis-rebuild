@@ -2169,32 +2169,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
   transform: rotate(45deg); margin-left: var(--s-0h); order: 9; }
 .ruled.health-ruled .se-chip-door::after { content: ""; position: absolute; inset: -11px -4px; }
 
-
-/* WHERE YOU ARE, DRAWN. Filled for finished, ringed for the current one,
-   hollow for what is left -- the shape every training app uses because it is
-   read in a glance and a caps sentence is not. */
-.ruled.health-ruled .se-prog { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
-.ruled.health-ruled .se-dots { display: inline-flex; align-items: center; gap: var(--s-1h); }
-.ruled.health-ruled .se-dot { width: 7px; height: 7px; border-radius: var(--r-circle); background: var(--press-3); display: block; }
-.ruled.health-ruled .se-dot.done { background: var(--hl-lime); }
-/* A skipped exercise is neither done nor warm-up: a quiet dot (2026-10-16; it was amber). */
-.ruled.health-ruled .se-dot.skip { background: var(--tx-4); }
-/* The ring around NOW stays; the 8px bloom behind it does not (R5).
-   NOW IS RED (Dave 2026-10-16): the current exercise's dot and position count wear the key's red. */
-.ruled.health-ruled .se-dot.on { background: var(--sys-red); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sys-red) var(--late-wash), transparent); }
-.ruled.health-ruled .se-count { font-size: var(--t-caption); font-weight: var(--w-bold);
-  color: var(--sys-red); font-variant-numeric: tabular-nums; }
-.ruled.health-ruled .se-count em { font-style: normal; color: var(--tx-3); font-weight: var(--w-medium); }
-
-/* NOW is a position, so it is lit rather than subdued: a red fill (Dave
-   2026-10-16: red is now and action). The key's system red, not the accent
-   fill, which the one-filled-red law keeps for the control you tap; black on
-   it in dark (6.2:1), white on the deeper light red (5.3:1). */
-.ruled.health-ruled .se-now { flex-shrink: 0; font-size: var(--t-micro); font-weight: var(--w-bold);
-  letter-spacing: 0.07em; text-transform: uppercase; padding: var(--s-1) var(--s-2h); border-radius: var(--r-pill);
-  color: var(--on-fill-dark); background: var(--sys-red); }
-[data-theme="light"] .ruled.health-ruled .se-now { color: #fff; }
-
 /* The set kicker. SET 1 was the same grey as everything under it. */
 .ruled.health-ruled .se-kick, .sheet-scrim > .card .se-kick { font-size: var(--t-micro); font-weight: var(--w-bold);
   letter-spacing: 0.09em; text-transform: uppercase; color: var(--tx-2); margin-bottom: var(--s-0h);
@@ -2309,20 +2283,12 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    scrolled clear of it, which is the other half of Dave's "I don't even know
    what I'm logging". */
 .ruled.health-ruled.screen-session { padding-bottom: calc(104px + var(--vv-bot, 0px)); }
-.ruled.health-ruled .se-elapsed { margin: var(--s-1h) 0 var(--s-0h); }
 .ruled.health-ruled .nav-action-quiet { color: var(--tx-2); font-weight: var(--w-medium); }
 /* The catch-up banner (H-28): the minutes over, then the change and its saving. */
 .ruled.health-ruled .catchup-t { font-size: var(--t-body); font-weight: var(--w-semi); color: var(--tx-1); }
 /* The rest timer's capsules (H-18). */
 .ruled.health-ruled .rest-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-1h); margin-top: var(--s-2); }
 .ruled.health-ruled .rest-acts .pill-act { align-self: auto; max-width: none; }
-
-/* THE REST CLOCK IS THE SCREEN. It is read from across a rack with a bar on
-   your back, so it is 56px and tabular -- the figures must not shuffle
-   sideways as the seconds tick. It was cyan (R4); teal means last time now
-   (2026-10-16), and a count with no state is the key's white. */
-.ruled.health-ruled .rest-clock { font-size: calc(56px * var(--type-scale)); font-weight: var(--w-bold);
-  letter-spacing: -0.02em; line-height: 1; color: var(--tx-1); text-align: center; }
 
 /* THE LOG BAR (R8). One sticky bar owning the bottom edge of a live session,
    with exactly one primary on it, which is the note editor's .editor-bar
@@ -2454,12 +2420,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
   padding: var(--s-1) var(--s-2h); border-radius: var(--r-pill); }
 .ruled.health-ruled .se-plate-k, .sheet-scrim > .card .se-plate-k { font-size: var(--t-micro); font-weight: var(--w-bold);
   letter-spacing: 0.09em; text-transform: uppercase; color: var(--tx-2); margin-top: var(--s-1h); }
-
-/* An exercise note is the athlete's own words, so it is italic and shaded
-   rather than another grey fact line. At the fact size (§AM F4, 2026-09-25);
-   it was 13px. */
-.ruled.health-ruled .se-note { font-size: var(--t-sub); font-style: italic;
-  color: var(--tx-quiet); margin-top: var(--s-2); }
 
 /* HOW IT MOVED: three steps, at rest AND when picked. A dot carries the hue
    while the chip is unpicked, so the scale is readable before anything is
@@ -3340,16 +3300,10 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 /* THE SUGGESTION'S REASON IS A FACTS LINE OF ITS OWN (section 10): what he
    did, what it meant, the step, the reps to expect; the Use and Why verbs sit
    under it on the next row of the same block. */
-/* THE LIFT'S FACTS CARD UNDER THE STRIP (section 8): its first chip row sits
-   on the card's own padding, not a margin of its own. */
-.ruled.health-ruled .se-facts > .se-chips:first-child { margin-top: 0; }
 /* THE LOG BAR IS TWO ROWS (Dave's board, 2026-10-17): the filled Log and its
    partner on the first, Superset and Add Exercise as equal capsules on the
    second. The bar's own rule (position, top, translateY) is untouched. */
 .ruled.health-ruled .logbar { flex-direction: column; align-items: stretch; }
-.ruled.health-ruled .logbar-main { display: flex; justify-content: center; gap: var(--s-2); }
-.ruled.health-ruled .logbar-row { display: flex; justify-content: center; gap: var(--s-2); margin-top: var(--s-2); }
-.ruled.health-ruled .logbar-row .pill-act { flex: 1 1 0; max-width: none; align-self: auto; justify-content: center; text-align: center; }
 /* THE NOW CARD'S ONE SMALL LINE (the board): last time, the suggestion and its
    verbs on one wrapping line; the Why panel takes the whole width under it. */
 .ruled.health-ruled .se-nowline { flex-wrap: wrap; overflow: visible; row-gap: var(--s-0h); margin-top: var(--s-1h); }
@@ -3358,11 +3312,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled .se-nowline > .se-sugg-why { flex-basis: 100%; }
 .ruled.health-ruled .se-sugg-why > .facts { flex-wrap: wrap; overflow: visible; }
 .ruled.health-ruled .se-sugg-why > .facts > .fact { flex: 0 1 auto; white-space: normal; overflow: visible; text-overflow: clip; }
-/* The one progress line: the facts sit beside the dots. */
-.ruled.health-ruled .se-prog > .se-elapsed { margin: 0; min-width: 0; flex: 1 1 auto; }
-/* The secondary zone's eyebrow and its history card's two chip rows. */
-.ruled.health-ruled .se-details { margin-top: var(--s-4); }
-.ruled.health-ruled .se-hist > .se-chips + .se-chips { margin-top: var(--s-1h); }
 
 /* ---------- THE BOARD'S GEOMETRY, MEASURED (Dave's approved board 2026-10-16; his 2026-10-17
    correction on the phone: "The spacing and format is all messed up. It's not scaled accordingly
@@ -3442,13 +3391,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled.wo-screen .lift-top .se-chips { margin-top: var(--s-3); column-gap: var(--s-1h); }
 .ruled.health-ruled.wo-screen .lift-top .se-chips .se-chip { padding: 7px 11px; font-size: calc(12px * var(--type-scale)); font-weight: var(--w-medium); }
 /* ---- Screen 1, the Active Workout ---- */
-/* The progress line and the name sit on the page, not in a card. */
-.ruled.health-ruled.wo-screen .se-head { background: transparent; border: 0; box-shadow: none; padding: 0;
-  -webkit-backdrop-filter: none; backdrop-filter: none; }
-.ruled.health-ruled.wo-screen .se-prog { gap: var(--s-2); }
-.ruled.health-ruled.wo-screen .se-dots { gap: 5px; }
-.ruled.health-ruled.wo-screen .se-head .p3-q { font-size: calc(34px * var(--type-scale)); font-weight: var(--w-bold); line-height: 1;
-  letter-spacing: -0.02em; margin: var(--s-0h) 0 0; }
 /* The Now card: 14 inside, 16 corners (its red ring is the colour code's); a planned set row 12 by 14, corners 12,
    with a solid soft edge; the kicker of a planned row 14 / 700 in the row's own ink and the line under it the grey. */
 .ruled.health-ruled.wo-screen .set-chip-ghost, .ruled.health-ruled.wo-screen .set-chip { min-height: 0; padding: var(--s-3) var(--s-3h);
@@ -3467,20 +3409,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
   line-height: 1; color: var(--tx-1); }
 .ruled.health-ruled.wo-screen .se-field .se-grid-u { margin-top: var(--s-0h); font-weight: var(--w-semi); letter-spacing: 0.06em; }
 .ruled.health-ruled.wo-screen .se-nowline { margin-top: var(--s-2h); line-height: 1.5; }
-/* Details: the eyebrow over a grid of four chips, 8 apart, each a 10 kicker over a 14 / 600 value, 8 inside, no card
-   around them. */
-.ruled.health-ruled.wo-screen .se-details { margin-top: var(--s-3h); padding-top: var(--s-3h); border-top: 1px solid var(--divider); }
-.ruled.health-ruled.wo-screen .card.se-facts { background: transparent; border: 0; box-shadow: none; padding: 0;
-  -webkit-backdrop-filter: none; backdrop-filter: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
-.ruled.health-ruled.wo-screen .se-facts > .se-chips { display: contents; }
-.ruled.health-ruled.wo-screen .se-facts .se-chip { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-0h);
-  padding: var(--s-2); border-radius: var(--r-sm); border: 1px solid var(--field-bd); font-size: calc(14px * var(--type-scale));
-  font-weight: var(--w-medium); white-space: normal; min-width: 0; max-width: none; overflow-wrap: anywhere; }
-.ruled.health-ruled.wo-screen .se-facts .se-chip em { font-size: calc(10px * var(--type-scale)); letter-spacing: 0.07em;
-  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* The door's chevron sits in the chip's top corner rather than as a third line under the value. */
-.ruled.health-ruled.wo-screen .se-facts .se-chip-door { padding-right: var(--s-2); }
-.ruled.health-ruled.wo-screen .se-facts .se-chip-door::before { position: absolute; right: var(--s-2); top: var(--s-2h); margin: 0; }
 /* The warm-up and cool-down cards, on the day and in the session: the eyebrow row, then the items at 700, 14 inside, no
    rows of their own and no hairlines. The board spaces the items 8 and 3 apart on the day (screen 2) and 10 and 4 apart
    in the session, under the Skip capsule (screen 1); each card follows its own screen. */
@@ -3495,19 +3423,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled.wo-screen .list-card-ruled > .row:has(> .row-grow > .eyebrow) ~ .row::before { content: none; }
 .ruled.health-ruled.wo-screen .grp > .see-all.pill-action { min-height: 0; padding: 5px var(--s-2h); font-size: calc(12px * var(--type-scale)); }
 .ruled.health-ruled.wo-screen .grp > .see-all.pill-action::after { inset: -10px 0; }
-/* Best and Last: the two as eyebrow over value, left and right, then last time's sets as 12 / 600 chips with 8 corners. */
-.ruled.health-ruled.wo-screen .se-hist { padding: var(--s-3h); }
-.ruled.health-ruled.wo-screen .se-hist > .se-chips:first-child { margin-top: 0; justify-content: space-between; flex-wrap: nowrap; }
-.ruled.health-ruled.wo-screen .se-hist > .se-chips:first-child > .se-chip { flex-direction: column; align-items: flex-start; gap: var(--s-0h);
-  padding: 0; background: transparent; font-size: calc(16px * var(--type-scale)); font-weight: var(--w-semi); white-space: nowrap; }
-.ruled.health-ruled.wo-screen .se-hist > .se-chips:first-child > .se-chip-last { align-items: flex-end; }
-.ruled.health-ruled.wo-screen .se-hist > .se-chips:first-child > .se-chip em { color: inherit; letter-spacing: 0.08em; }
-.ruled.health-ruled.wo-screen .se-hist > .se-chips + .se-chips { margin-top: var(--s-2h); column-gap: var(--s-1h); row-gap: var(--s-1h); }
-.ruled.health-ruled.wo-screen .se-hist > .se-chips + .se-chips > .se-chip { font-size: calc(12px * var(--type-scale)); font-weight: var(--w-medium);
-  padding: 5px var(--s-2); border-radius: var(--r-sm); }
-/* The Log bar: the red button, then Superset and Add Exercise as 14 / 600 neutrals with 12 corners, 8 apart. */
-.ruled.health-ruled.wo-screen .logbar-row .pill-act { min-height: 0; padding: var(--s-3); font-size: calc(14px * var(--type-scale));
-  font-weight: var(--w-medium); border-radius: var(--r-field); border-top: 2px solid transparent; border-bottom: 2px solid transparent; margin-block: -2px; }
 /* ---- Screen 3, Doing Today ---- */
 .sheet-scrim > .card.wo-sheet .pad-x { padding-left: 16px; padding-right: 16px; }
 .sheet-scrim > .card.wo-sheet .fit-head { padding-top: var(--s-2); padding-bottom: 0; }
@@ -3558,7 +3473,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    action a 44px box, a field a 44px floor, and the sheet's inner card no corners. */
 .ruled.health-ruled.wo-screen .row:has(> .row-press) { padding: 0; }
 .ruled.health-ruled.wo-screen .row > .row-press { padding: 11px var(--s-3h); }
-.ruled.health-ruled.wo-screen .logbar-row .pill-act { line-height: 1.2; }
 .ruled.health-ruled.wo-screen .list-card-ruled > .row:has(> .row-grow > .eyebrow) > .see-all { min-height: 0; padding: 0;
   line-height: 1.2; position: relative; }
 .ruled.health-ruled.wo-screen .list-card-ruled > .row:has(> .row-grow > .eyebrow) > .see-all::after { content: ""; position: absolute; inset: -14px -8px; }
@@ -3635,10 +3549,6 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
 .ruled.health-ruled.wo-screen .h-hero-go > .facts > .fact, .ruled.health-ruled.wo-screen .h-hero-go > .facts > .fact + .fact::before {
   color: inherit; white-space: normal; overflow: visible; }
 .ruled.health-ruled.wo-screen .h-hero-cta .day-acts { margin-top: 0; }
-
-/* ---- A DIM LOG BUTTON SAYS WHY (Dave 2026-10-24: logging is never blocked silently) ----
-   One line under the button, the row's one grey, centred like the capsules beneath it. */
-.ruled.health-ruled .logbar-why { text-align: center; margin-top: var(--s-2); font-size: var(--t-sub); color: var(--tx-2); }
 
 /* THE REPEATS CARD STANDS APART FROM THE DAY ABOVE IT (2026-10-30, the sweep's screen audit). At the foot of Month it sat flush
    under the day's schedule card, two card edges touching with no space between them. One 12px step, the gap between cards. */

@@ -1,3 +1,4 @@
+import { useNamesPlace } from "../shell/whereOpen";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BrainPage, { type BrainCategory } from "./BrainPage";
 import type { TopMemo } from "./BrainTop";
@@ -60,6 +61,9 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
   const [open, setOpen] = useState<{ key: string; name: string } | null>(
     openKey ? { key: openKey, name: "" } : null,
   );
+
+  // The menu beside the page lights the line that is open, not the tab it lives in.
+  useNamesPlace(open ? (categories.some((c) => c.id === open.key) ? "area-" + open.key : open.key) : null, 1);
 
   // A person tapped through from an area page, kept separately from the
   // shell's intent so an explicit tap always wins over a stale link.

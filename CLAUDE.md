@@ -83,6 +83,17 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
   (`gym/pins.todayDow`), never `getDay()`; the program is `currentProgram`, never the first. With Health private, no training or health number reaches the AI (`categories/privateAreas.ts`).
 - A plan's reminder waits on nothing: it is saved on its own card whatever the other steps do (`chat/plan.ts`, `remind`).
 
+## The workout, redesigned (Dave, 24 December 2026, through Alfred: "Have duet do it", a new design)
+
+- **He logs by talking, and it asks first** (M084; the team settled A or B on his word, "Run it by the other agents in haigen. You all can figure it out"). `gym/spokenSave.ts` is the
+  one switch: `"asks"`. The set is read back, then the mic opens once: only "save it" or the button saves. Silence, "yes" and a timeout save nothing, and the answer belongs to that one waiting set.
+  `"saves"` stays in the code, off, until he says otherwise. `gym/SessionScreen.spoken.test.tsx` holds every line of it.
+- **Rest counts from the end of his words** (`performedAt`), is only shown while the set waits, and is written with the set. No alert and no moving on until the set is stored; a fix never restarts it.
+- Every number he says is checked before it is believed (`gym/heardSet.ts`): 15 or 50, pounds or kilos, twice his best, another lift in this workout. What it can't place, it asks.
+- One page, three sizes of number, one filled button (`gym/LiveParts.tsx`, `styles/liveLog.css`). What is about the day, not the set, stands one Back away (`gym/WholeWorkout.tsx`).
+- Everything it says aloud is in `gym/spokenLines.ts`. Not proven anywhere yet: a loud gym, and voice in the app on his Home Screen.
+- **Every main menu line opens its page and is the one line lit** (`shell/whereOpen.ts`, `shell/menuOpens.test.tsx`). A new page behind the menu names its place with `useNamesPlace`.
+
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 
 It sits at the top with the chat box. The record, leg by leg, proven and not, is `docs/catalog/PING-STATE.md`; rewrite it when a leg changes.
@@ -695,10 +706,8 @@ the most sense", "Whatever is standard") and Alfred ruled. Do not reopen.
   `SetEntry.declined`; the same step next session is offered with Use, never
   filled in (`Suggestion.declined`), until he takes it. Changed reps at the
   step's weight is not an override.
-- **The Now card's first field is focused** on every new set, lift and side,
-  its number selected while it is still the app's; a restored draft keeps
-  the cursor unselected; never under an open sheet. iOS may hold the keyboard
-  until a tap unless the native webview allows programmatic focus to raise it.
+- **Nothing holds the cursor when a set opens** (24 December 2026, the workout redesign; it replaces his 17 October answer, "the first field
+  is focused", because he talks first now). A tap on a number opens the pad; a draft he left keeps its numbers.
 - **Warm-ups under the step**: the computed ramp is built under the prefilled
   top; his own warm-ups stay his, and only one at or over a lighter top moves.
 - **One exercise library**: stock starters and his own together on the

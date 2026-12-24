@@ -22,6 +22,9 @@ const PLACED: Record<string, string> = {
   ".sheet-form .xs-input": "row: .row holding an .xs-input",
   ".email-compose .xs-input": "row: .row holding an .xs-input",
   ".ruled .set-field": "row: .row holding a .set-field (a .set-field-well has its own fill); in a set box, frame: .se-field",
+  // 24 December 2026 (the workout redesign, Dave: "a new design"): the numbers on the workout page have no box to ring, so the line under the
+  // number is the field's shape and the ring is drawn there (liveLog.css, .wl-in:focus-visible).
+  ".wl-in": "line: under its own number",
   ".xs-pick-in": "row: .row holding a picker's invisible input",
 };
 // Not fields: a document's writing surface keeps its caret and line mark (components.css, "a document looks like a form").

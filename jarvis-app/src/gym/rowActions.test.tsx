@@ -17,6 +17,7 @@ import type { GymService } from "./GymService";
 import type { Exercise, ProgramData, SetEntry, Workout } from "./types";
 import GymFlow from "./GymFlow";
 import SessionScreen from "./SessionScreen";
+import { openWorkout } from "./livePage.test.kit";
 import SetStrip from "./SetStrip";
 import ClassifySheet from "./ClassifySheet";
 import GymSwipeRow from "./GymSwipeRow";
@@ -105,16 +106,17 @@ describe("the live session", () => {
   // button for the top bar's leading slot.
   // AMENDED 2026-10-17 (Dave's approved board): Add Exercise and Superset
   // are the capsule row under the Log button, not This Workout's head.
-  it("Add Exercise is the Log bar's capsule row and Cancel Workout is the top bar's, far from Log", () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the page he logs on holds the set, and nothing that ends the workout.
+  // The moves about the day are rows on the Whole Workout page, behind the back button.
+  it("the page he logs on holds no Add and no Cancel; both are on the Whole Workout page, Cancel last", () => {
     const { container } = renderScreen();
-    const add = screen.getByRole("button", { name: "Add Exercise" });
-    expect(add).toHaveTextContent("Add Exercise");
-    expect(add.closest(".logbar-row")).not.toBeNull();
-    expect(add.className).toContain("pill-act");
-    expect(add.closest(".card")).toBeNull();
-    const cancel = screen.getByRole("button", { name: "Cancel Workout" });
-    expect(cancel.closest(".nav-bar")).not.toBeNull();
-    expect(cancel).toHaveTextContent("Cancel");
+    expect(screen.queryByRole("button", { name: "Add Exercise" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel Workout" })).toBeNull();
+    expect(capsulesInCards(container)).toEqual([]);
+    openWorkout();
+    expect(screen.getByRole("button", { name: "Add Exercise" }).closest(".card")).toBeNull();
+    const moves = [...container.querySelectorAll(".wl-lift[aria-label]")].map((b) => b.getAttribute("aria-label"));
+    expect(moves.at(-1)).toBe("Cancel Workout");
     expect(container.querySelector(".btn-danger-text"), "nothing destructive at the foot").toBeNull();
     expect(container.querySelector(".row-create")).toBeNull();
     expect(capsulesInCards(container)).toEqual([]);
@@ -123,6 +125,7 @@ describe("the live session", () => {
   it("the warm-up's skip is its label row's, not a row at the foot of its card", () => {
     const onFit = vi.fn();
     const { container } = renderScreen({ onFit });
+    openWorkout();
     const skip = screen.getByRole("button", { name: "Skip the Warm-Up" });
     expect(skip.parentElement!.className).toBe("grp");
     expect(container.querySelector(".card .row-create")).toBeNull();

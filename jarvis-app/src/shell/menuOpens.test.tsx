@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+//
+// EVERY LINE OF THE MAIN MENU OPENS ITS PAGE, AND THE MENU SAYS WHERE HE IS (Alfred's walk of the wide layout, 24 December 2026: "Training
+// in the far-left rail doesn't open Training"). It did open, and the menu beside it went on lighting Brain, so it read as if the tap had
+// done nothing. On a wide screen the menu stays beside the page, so this walks it line by line: the page's own name is on the screen, and
+// the one line lit is the one he pressed.
+import { describe, it, expect, afterAll, beforeAll } from "vitest";
+import { render, fireEvent, waitFor } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { NotesProvider } from "../data/NotesProvider";
+import { AppearanceProvider } from "../appearance/AppearanceProvider";
+import { AuthProvider } from "../auth/AuthProvider";
+import AppShell from "./AppShell";
+
+Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
+(Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
+const was = window.matchMedia;
+beforeAll(() => { window.matchMedia = ((q: string) => ({ matches: /min-width/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null })) as never; });
+afterAll(() => { window.matchMedia = was; });
+
+/** The line, and what the page says when it is open: its own name, or the words only that page has. */
+const PLACES: [string, RegExp][] = [
+  ["Needs You", /^Needs You$/], ["Schedule", /^Schedule$/], ["Email", /^Email$/], ["Money", /^Money$/],
+  ["Reminders", /^Reminders$/], ["Training", /^(Training|No Program Yet)$/], ["AI Coach Chat", /Ask About Your Training/], ["Brain", /^Brain$/], ["Assistants", /^(AI Hub|Assistants)$/],
+  ["The Room", /One Conversation|Connect an Agent/], ["Full Day and Tasks", /^Full Day$/], ["All Areas", /^(Areas|All Areas|Life)$/], ["Goals", /^Goals$/], ["Projects", /^Projects$/],
+  ["Notes", /^Notes$/], ["Contacts", /^Contacts$/], ["Decisions", /^Decisions$/], ["What HAiGEN Knows", /What HAiGEN Knows/], ["Your Routine", /Your Routine/],
+  ["Insights", /Insights/], ["Life Philosophy", /Life Philosophy/], ["How You Write", /How You Write/], ["Values", /Values/], ["Main Conversation", /./],
+];
+const line = (label: string) => [...document.querySelectorAll<HTMLElement>(".side-line")].find((l) => l.querySelector(".side-words")?.textContent === label);
+const lit = () => [...document.querySelectorAll(".side-line[aria-current=page] .side-words")].map((n) => n.textContent);
+/** The words of the page itself, never the menu's own. */
+const page = () => [...document.querySelectorAll<HTMLElement>(".app-shell *")].filter((n) => !n.children.length && !n.closest(".side, .side-line, nav[aria-label='Menu']")).map((n) => n.textContent?.trim() ?? "");
+
+describe("the main menu", () => {
+  it("opens every page it names, and lights that line and no other", async () => {
+    render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-menu-opens"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+    await waitFor(() => expect(line("Training"), "the menu has its areas, and Training with them").toBeTruthy(), { timeout: 8000 });
+    for (const [label, says] of PLACES) {
+      const l = line(label);
+      expect(l, `${label} is in the menu`).toBeTruthy();
+      fireEvent.click(l!);
+      await waitFor(() => {
+        expect(lit(), `${label} is the one line lit`).toEqual([label]);
+        expect(page().some((t) => says.test(t)), `${label} opened its page: ${page().filter(Boolean).slice(0, 12).join(" | ")}`).toBe(true);
+      }, { timeout: 8000 });
+    }
+  }, 120_000);
+});

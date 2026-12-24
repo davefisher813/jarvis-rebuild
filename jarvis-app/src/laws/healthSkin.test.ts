@@ -439,16 +439,16 @@ describe("HEALTH law 5: the shell hides its chrome while a session is live", () 
 
   it("and the strip's own head names the lift being logged", () => {
     const screen = read(join(SRC, "gym/SessionScreen.tsx"));
-    expect(screen, "the set strip's head takes the exercise's name")
-      .toMatch(/<div className="sh2 sh2-quiet"><span className="t">\{exercise\.name\}<\/span>/);
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the lift's name is the page's own head, over last time.
+    expect(screen, "the page is headed by the lift").toContain('<h1 className="wl-name p3-q">{liftTitle(exercise.name)}</h1>');
     // AMENDED 2026-09-26 (Batch 1 casing): the noun is no longer lowercased
     // on its way in; the line is Title Case through lineCase ("2 of 5 Sets").
     // AMENDED 2026-10-10 (pass-off item 9): the count is the one the Now row's
     // number and the header read (stateWord.setCount), so "0 of 3 Sets" and
     // "Now · Set 1" can never disagree; a skipped set comes off the target.
     expect(screen, "and the noun rides the count, so neither fact is lost")
-      .toMatch(/lineCase\(`\$\{count\.done\} of \$\{count\.target\} \$\{noun\}`\)/);
-    expect(screen, "and the count is the shared one").toMatch(/const count = setCount\(logged, planEx\.sets\.length\)/);
+      .toMatch(/`Set \$\{count\.nowNo\} of \$\{count\.target\}`/);
+    expect(read(join(SRC, "gym/opening.ts")), "and the count is the shared one").toMatch(/count: setCount\(logged, planEx\.sets\.length\)/);
   });
 });
 

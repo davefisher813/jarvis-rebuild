@@ -25,7 +25,7 @@ vi.mock("../shared/toast", () => ({ showToast: (t: { message: string; actionLabe
 const mic = vi.hoisted(() => ({ onText: null as null | ((words: string, final: boolean) => void) }));
 vi.mock("../shared/useDictation", async (orig) => ({
   ...(await orig<typeof import("../shared/useDictation")>()),
-  useDictation: (o: { onText: (words: string, final: boolean) => void }) => { mic.onText = o.onText; return { status: "idle", error: null, supported: true, start: () => {}, stop: () => {}, stream: null, startedAt: null, canRetry: false, retry: () => {} }; },
+  useDictation: (o: { onText: (words: string, final: boolean) => void }) => { mic.onText = o.onText; return { status: "idle", error: null, supported: true, start: () => {}, stop: () => {}, cancel: () => {}, stream: null, startedAt: null, canRetry: false, retry: () => {} }; },
 }));
 
 const NAMES = STARTER_EXERCISES.map((e) => e.name);

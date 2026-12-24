@@ -5603,8 +5603,6 @@ html[data-outline-layers] .tab-bar { outline: 2px solid var(--warn); outline-off
 /* REST TIMER + FILLER (gym catalog §4.3, §4.2). An inline card on the
    session screen, not a blocking sheet -- the countdown keeps running while
    the athlete does whatever is next. */
-.rest-timer { text-align: center; }
-.rest-clock { font-variant-numeric: tabular-nums; margin: var(--s-1) 0; }
 .rest-filler-btn { text-align: center; }
 /* The receipt's note (H-30, Health Push B, 2026-09-12): one quiet field on
    the sheet's own surface. The sheet is a portal, so this is unscoped. */
@@ -7257,7 +7255,6 @@ span.row-star { cursor: default; }
    a second grey), and the member row wears the same hue as a rule down its
    edge. An inset shadow rather than a border, so the text edge does not
    move on a grouped row (one text edge per card). */
-.ruled.health-ruled .row.se-grp { box-shadow: inset 3px 0 0 var(--hl-violet); }
 .ruled.health-ruled .facts > .se-chip { align-self: center; margin-right: var(--s-2); }
 /* The Up Next rows after the Now row are the plan, read and not tapped:
    no pointer, the dashed edge alone says "not yet". */
@@ -7268,13 +7265,6 @@ span.row-star { cursor: default; }
    trailing at 2; the capsule's own -5px block margin keeps the head's
    height, and centring beats the head's baseline for a filled pill. */
 .ruled.health-ruled .sh2 .pill-act.se-more { order: 2; align-self: center; margin-left: var(--s-2); }
-/* THE SUPERSET CAPSULE on This Session's head (Dave 2026-09-27: "It needs to
-   be easy and obvious"): the same trailing capsule as More, on the list of
-   lifts it groups. */
-.ruled.health-ruled .sh2 .pill-act.se-sup { order: 2; align-self: center; margin-left: auto; }
-/* AND ITS ADD EXERCISE beside it (Dave 2026-10-05, locked: a section's add is its head's capsule); alone, it takes the edge. */
-.ruled.health-ruled .sh2 .pill-act.se-add { order: 2; align-self: center; margin-left: auto; }
-.ruled.health-ruled .sh2 .pill-act.se-sup + .pill-act.se-add { margin-left: var(--s-2); }
 /* AND THE TWO RIDE ONE CLUSTER (pass-off item 11, 2026-10-10). With the add saying Add Exercise on its face, the title, the
    leader and both capsules no longer fit one line at 390, and the title was cut to "This ...". The cluster takes the
    head's own answer for more capsules than room (A HEAD WITH MORE CAPSULES THAN ROOM, below): one row when it fits, its own

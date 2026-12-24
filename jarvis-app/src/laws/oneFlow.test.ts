@@ -25,9 +25,10 @@ describe("§AN: one logging flow", () => {
     expect(screen, "the label names the pending entry, not the plan").toMatch(/logButtonLabel\([^)]*pending/);
   });
 
-  it("secondary moves live behind one labelled More capsule, not a bare ···", () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the same labelled door, a word on the line under the name.
+  it("secondary moves live behind one labelled More, not a bare ···", () => {
     const screen = read("gym/SessionScreen.tsx");
-    expect(screen).toMatch(/className="pill-act se-more"[\s\S]{0,160}?>More</);
+    expect(screen).toMatch(/className="wl-link se-more"[\s\S]{0,160}?>More</);
     expect(screen, "the capsule announces the sheet it opens").toMatch(/se-more" aria-haspopup="dialog"/);
   });
 
@@ -42,23 +43,26 @@ describe("§AN: one logging flow", () => {
   it("a superset is picked, not guessed: two or three lifts from the session, from two obvious doors", () => {
     const screen = read("gym/SessionScreen.tsx");
     expect(screen, "the picker is the multi-pick sheet, two at least").toMatch(/<PickSheet[\s\S]{0,200}?multi[\s\S]{0,60}?minPick=\{2\}/);
-    expect(screen, "This Session's head carries the door").toMatch(/className="pill-act se-sup"[\s\S]{0,120}?>Superset</);
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the doors are the lift's own More, and the Whole Workout page.
+    expect(screen, "the lift's More carries the door").toMatch(/label: pairLabel \? "Edit the Superset" : "Superset", onClick: \(\) => setPickOpen\(true\)/);
+    expect(read("gym/WholeWorkout.tsx"), "and so does the whole workout").toMatch(/onSuperset && row\("link", "Superset"/);
     expect(screen, "the old pair-with-the-next-lift guess is gone").not.toMatch(/linkNext/);
     expect(read("gym/liveGroups.ts"), "and the write is the exact group").toMatch(/export function setGroupToday\(/);
   });
 
   it("a set in a superset moves the session to the next member's turn on its own", () => {
     const screen = read("gym/SessionScreen.tsx");
-    const log = screen.slice(screen.indexOf("const log = () => {"), screen.indexOf("// LOG A DROP"));
-    expect(log).toMatch(/nextTurnInGroup\(me, dayEx, after\)/);
+    const log = screen.slice(screen.indexOf("const write = ("), screen.indexOf("const log = ("));
+    expect(log).toMatch(/nextTurnInGroup\(who, dayEx, after\)/);
     expect(log).toMatch(/if \(moved\) onMove\(turnIdx\)/);
-    expect(screen, "and a switcher goes to any member in one tap").toMatch(/className="se-chips se-turns" role="group" aria-label="Superset"/);
+    expect(screen, "and a switcher goes to any member in one tap").toMatch(/className="wl-then se-turns" role="group" aria-label="Superset"/);
   });
 
   it("the prefill reads last session whatever Show Last says, this workout day first", () => {
-    const screen = read("gym/SessionScreen.tsx");
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): opening.ts, one function for the lift on screen and its partner.
+    const screen = read("gym/opening.ts");
     expect(screen).toMatch(/nextSetEntry\(\{ plan: planEx, logged, lastSession: seedHit\?\.sets \?\? null \}\)/);
-    expect(screen).toMatch(/const seedHit = lastSessionFor\(history, exercise, exercise\.kind, lastOpts\)/);
+    expect(screen).toMatch(/const seedHit = lastSessionFor\(history, exercise, exercise\.kind, \{ preferDayId: live\.dayId \}\)/);
   });
 
   it("a started workout can be cancelled, after asking, with Undo", () => {
@@ -66,7 +70,10 @@ describe("§AN: one logging flow", () => {
     // AMENDED 2026-10-10 (pass-off item 12: "Cancel Workout sits right above
     // the Log button"): the door is the top bar's leading word, as on mockup
     // 4, as far from Log as the screen goes, and it still asks first.
-    expect(screen).toMatch(/aria-label="Cancel Workout" onClick=\{\(\) => setCancelAsk\(true\)\}>Cancel<\/button>/);
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): it is the last line of the Whole Workout page, so no thumb on the
+    // logging page is near it, and it still asks first.
+    expect(screen).toMatch(/onCancel: \(\) => setCancelAsk\(true\)/);
+    expect(read("gym/WholeWorkout.tsx")).toMatch(/onCancel && row\("trash", "Cancel Workout"/);
     expect(screen, "and nothing destructive sits over the log bar").not.toMatch(/btn-danger-text" onClick=\{\(\) => setCancelAsk/);
     expect(screen, "the confirm's way out is not a second Cancel").toMatch(/dismissLabel="Keep Going"/);
     const flow = read("gym/GymFlow.tsx");
@@ -78,16 +85,17 @@ describe("§AN: one logging flow", () => {
 
   // DAVE, 2026-09-29: "Edit the warm up feature. It is way too complicated...
   // I should also be EASILY able to mark sets as warm ups and vice versa."
-  it("the warm-up is a side of the Now card: no ramp rows, a Work | Warm-Up pill, one flag", () => {
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the field says which side it is on, and one word beside it goes to the other.
+  it("the warm-up is a side of the set he is on: no ramp rows, one word to switch, one flag", () => {
     const screen = read("gym/SessionScreen.tsx");
     expect(screen, "the ramp is not counted off by how many warm-ups are logged").not.toMatch(/rampLeft|rampLogged/);
     // AMENDED 2026-10-17 (Dave 2026-10-15, defect I): the ramp module also
     // reads his own prior warm-ups, so the call carries them; the session
     // still decides the side through that one module.
     expect(screen, "the session decides the side through the ramp module").toMatch(/startsInWarmUp\(ramp, logged, priorWarmups\)/);
-    expect(screen, "the pill flips the side").toMatch(/onNowMode=\{flipMode\}/);
+    expect(screen, "the word flips the side").toMatch(/onClick=\{\(\) => flipMode\(!warm\)\}/);
     expect(screen, "and the button and the write follow it").toMatch(/logButtonLabel\([^)]*pending, warm\)/);
-    expect(screen).toMatch(/\.\.\.\(warm \? \{ warmup: true \} : \{\}\)/);
+    expect(screen).toMatch(/\.\.\.\(how\.warm \? \{ warmup: true \} : \{\}\)/);
     const strip = read("gym/SetStrip.tsx");
     expect(strip, "no warm-up row logs on tap any more").not.toMatch(/onLogGhost/);
     expect(strip).toMatch(/className="segmented se-mode" role="group" aria-label="Set type"/);

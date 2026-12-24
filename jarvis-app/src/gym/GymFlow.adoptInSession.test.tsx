@@ -18,6 +18,7 @@ import { readLive, writeLive, type LiveSession } from "./liveSession";
 import { readGymSettings } from "./settings";
 import { todayISO } from "../tasks/grouping";
 import GymFlow from "./GymFlow";
+import { openMore, openWorkout } from "./livePage.test.kit";
 
 vi.mock("../shared/toast", () => ({ showToast: () => {}, hideToast: () => {} }));
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
@@ -53,8 +54,9 @@ describe("GymFlow: a starter adopted from the session's Add Exercise", () => {
   it("keeps its primary and secondaries in GymSettings after another lift is classified", async () => {
     await mount();
     // The program (and so the library) has loaded once the Now card reads the plan.
-    await screen.findByRole("button", { name: "Log 185 Lb × 5" }, { timeout: 4000 });
+    await screen.findByRole("button", { name: /, Log 185 Lb × 5$/ }, { timeout: 4000 });
     // Add Exercise, the library first: the catalog's Deadlift is a starter.
+    openWorkout();
     fireEvent.click(screen.getByRole("button", { name: "Add Exercise" }));
     fireEvent.change(screen.getByLabelText("Search Exercises"), { target: { value: "deadlift" } });
     fireEvent.click(screen.getByText("Deadlift"));
@@ -65,7 +67,9 @@ describe("GymFlow: a starter adopted from the session's Add Exercise", () => {
     expect(adopted()).toMatchObject({ primary: ["back"], secondary: ["glutes", "hamstrings", "forearms"] });
     // Now classify ANOTHER lift: the session is still on Bench Press, whose
     // header chip opens the muscle sheet; Chest, Done writes the class store.
-    fireEvent.click(screen.getByRole("button", { name: /^Muscles/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Back to Bench Press/ }));
+    openMore();
+    fireEvent.click(screen.getByRole("button", { name: /^Primary, / }));
     fireEvent.click(await screen.findByRole("button", { name: "Chest" }));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect((readGymSettings().classByKey?.["ek-bench"] as { primary: string[] } | undefined)?.primary).toEqual(["chest"]));

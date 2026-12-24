@@ -1,0 +1,164 @@
+/* THE PAGE HE LOGS ON (gym/LiveParts.tsx, 24 December 2026; Dave handed the workout redesign over that day, "a new design").
+   Three sizes of number and nothing else competes: the set he is on is read from the floor, the rest clock from the bench, the sets
+   that are done from the hand. One filled thing on the page, the button that listens. The gold outline is the set he is on and the
+   gold ink a new best (the palette's own); green is a set that is saved. Palette roles only, so every palette and both modes are drawn from here. */
+.wl-page.screen { min-height: 100dvh; background: var(--hg-canvas); color: var(--hg-ink); padding-bottom: 0; font-variant-numeric: tabular-nums; }
+.wl-page .nav-bar { background: var(--hg-canvas); }
+.wl-page .nav-bar .nav-title { color: var(--hg-secondary); font-weight: var(--w-medium); font-size: calc(15px * var(--type-scale)); }
+.wl-page .nav-bar .nav-title .fact { color: inherit; }
+.wl-marks { display: flex; gap: var(--s-2); padding: var(--s-2) var(--screen-x) 0; }
+.wl-marks b { flex: 1; display: flex; gap: 4px; min-width: 0; }
+.wl-marks b.off { opacity: .35; }
+.wl-marks u { flex: 1; height: 4px; border-radius: var(--r-xxs); background: var(--hg-border); }
+.wl-marks u.d { background: var(--hg-ink); }
+.wl-marks u.n { background: var(--hg-signal); }
+.wl-body { display: flex; flex-direction: column; padding: var(--s-4) var(--screen-x) var(--s-4); }
+.wl-music { margin-top: var(--s-5); }
+.wl-foot { height: var(--logbar-clear, 160px); flex: none; }
+.wl-kick { color: var(--hg-secondary); font-size: calc(14px * var(--type-scale)); line-height: 1.45; }
+.wl-name { font-family: var(--f-display); font-size: var(--t-h1); font-weight: var(--w-bold); letter-spacing: -.01em; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.wl-lead { display: flex; align-items: baseline; gap: var(--s-3); margin-top: var(--s-1); color: var(--hg-secondary); font-size: calc(16px * var(--type-scale)); line-height: 1.45; }
+.wl-lead > span { flex: 1; min-width: 0; }
+.wl-link { flex: none; min-height: 44px; margin: -11px 0; padding: 0; border: 0; background: none; color: var(--hg-ink); font: inherit; font-size: calc(15px * var(--type-scale));
+  font-weight: var(--w-medium); text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; cursor: pointer; }
+.wl-page :is(button, input):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.wl-ic, .wl-ic .ic { width: 22px; height: 22px; flex: none; display: inline-flex; }
+.wl-off { display: flex; align-items: center; gap: var(--s-2h); margin-bottom: var(--s-3); padding-bottom: var(--s-2h); border-bottom: 1px solid var(--hg-border); font-size: calc(15px * var(--type-scale)); line-height: 1.4; }
+.wl-off > span:last-child { min-width: 0; }
+
+/* The sets that are in. */
+.wl-sets { margin-top: var(--s-2); }
+.wl-set { display: flex; align-items: center; gap: var(--s-3); min-height: 46px; border-bottom: 1px solid var(--hg-border); font-size: calc(17px * var(--type-scale)); }
+.wl-set.lit { border: 2px solid var(--hg-signal); background: var(--wl-wash); border-radius: var(--r-card); margin: var(--s-1h) -10px 0; padding: var(--s-1h) var(--s-2); }
+.wl-ok { width: 22px; height: 22px; flex: none; color: var(--good); stroke-width: 2.4; }
+.wl-blank { visibility: hidden; }
+.wl-n { flex: none; min-width: 70px; max-width: 96px; color: var(--hg-secondary); font-size: calc(15px * var(--type-scale)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-v { min-width: 0; padding: 0; border: 0; background: none; color: var(--hg-ink); font: inherit; font-weight: var(--w-semi); text-align: start; white-space: nowrap; }
+button.wl-v { min-height: 44px; cursor: pointer; }
+.wl-warm { display: flex; flex-wrap: wrap; column-gap: var(--s-3); }
+.wl-warm button.wl-v { font-weight: var(--w-regular); font-size: calc(16px * var(--type-scale)); }
+.wl-set > .wl-link { margin-left: auto; }
+.wl-best { white-space: nowrap; }
+.wl-note, .wl-best { font-size: calc(14px * var(--type-scale)); color: var(--hg-secondary); min-width: 0; }
+.wl-v.best, .wl-best { color: var(--hl-best-ink); font-weight: var(--w-bold); }
+
+/* The set he is on. */
+.wl-page { --wl-wash: color-mix(in srgb, var(--hg-signal) 8%, transparent); }
+.wl-field { margin-top: var(--s-4); padding: var(--s-4); border: 2px solid var(--hg-signal); border-radius: var(--r-card); background: var(--wl-wash); }
+.wl-field.calm { border: 1px solid var(--hg-border); background: none; padding: var(--s-4); }
+.wl-fh { display: flex; align-items: center; gap: var(--s-3); font-size: calc(16px * var(--type-scale)); line-height: 1.5; }
+.wl-fh b { flex: 1; min-width: 0; font-weight: var(--w-semi); }
+.wl-fh span { color: var(--hg-secondary); font-size: calc(15px * var(--type-scale)); }
+.wl-page .wl-field .wl-fh .se-mode { display: flex; flex: none; width: auto; margin: 0; padding: 0; min-height: 0; background: none; }
+.wl-big { display: flex; flex-wrap: wrap; align-items: baseline; margin: var(--s-3) 0 var(--s-2h); font-family: var(--f-display); font-weight: var(--w-bold); letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
+.wl-num { display: inline-flex; align-items: baseline; }
+.wl-size { display: inline-grid; font-size: clamp(56px, 21.4vw, 92px); line-height: 1.06; }
+/* The field is as wide as its number: the hidden copy sizes it, so no digit is ever cut. */
+.wl-size::after { content: attr(data-v); grid-area: 1 / 1; visibility: hidden; white-space: pre; padding-right: .04em; }
+.wl-in { grid-area: 1 / 1; width: 100%; font: inherit; line-height: inherit; letter-spacing: inherit; color: var(--hg-ink); border: 0; border-radius: 0; background: none; padding: 0; margin: 0; min-width: 0; appearance: none; caret-color: transparent; cursor: pointer; }
+html[data-theme] .wl-page .wl-in.wl-in:is(:focus, :focus-visible) { outline: none !important; box-shadow: 0 5px 0 0 var(--hg-signal) !important; }
+.wl-in::placeholder { color: var(--hg-secondary); opacity: .6; }
+.wl-in::selection { background: transparent; color: inherit; }
+.wl-big.guess .wl-in:not(.on) { color: var(--hg-secondary); }
+.wl-in.on { box-shadow: 0 5px 0 0 var(--hg-signal); }
+.wl-x { font-size: .43em; font-size: clamp(26px, 9.2vw, 40px); font-weight: var(--w-medium); color: var(--hg-secondary); margin: 0 clamp(6px, 2.6vw, 13px); letter-spacing: 0; }
+.wl-lb { font-size: calc(18px * var(--type-scale)); font-weight: var(--w-medium); letter-spacing: 0; color: var(--hg-secondary); margin-left: var(--s-1h); }
+.wl-big.m .wl-size { font-size: clamp(46px, 17vw, 74px); }
+.wl-big.s .wl-size { font-size: clamp(38px, 14vw, 62px); }
+.wl-cap { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s-2); color: var(--hg-secondary); font-size: calc(16px * var(--type-scale)); line-height: 1.45; }
+.wl-cap:empty { display: none; }
+.wl-br { display: block; }
+.wl-cap b { color: var(--hg-ink); font-weight: var(--w-semi); }
+.wl-cap .fact, .wl-cap .fact.est, .wl-cap .ins-sub, .wl-cap .ins-k { color: inherit; font-size: inherit; font-weight: inherit; }
+.wl-page .wl-cap .set-last-act { min-height: 44px; margin: -11px 0; padding: 0; border: 0; background: none; color: var(--hg-ink); font: inherit; }
+.wl-page .wl-cap .set-last-act .act { margin-left: 0; color: inherit; font-size: calc(15px * var(--type-scale)); font-weight: var(--w-medium); text-decoration: underline; text-underline-offset: 4px; }
+.wl-two { display: flex; flex-direction: column; margin: var(--s-2h) 0; }
+.wl-two > div, .wl-two .wl-v { white-space: nowrap; }
+.wl-two > div { display: flex; align-items: baseline; gap: var(--s-2h); padding: var(--s-1) 0; font-family: var(--f-display); font-weight: var(--w-bold); font-size: calc(34px * var(--type-scale)); line-height: 1.2; letter-spacing: -.02em; }
+.wl-two small { font-size: calc(16px * var(--type-scale)); font-weight: var(--w-medium); letter-spacing: 0; color: var(--hg-secondary); }
+.wl-pair { display: flex; gap: var(--s-3); margin-top: var(--s-3h); }
+.wl-btn { flex: 1; min-width: 0; min-height: 54px; padding: var(--s-2) var(--s-3); border: 1.5px solid var(--hg-ink); border-radius: var(--r-card); background: none; color: var(--hg-ink); font: inherit; font-size: calc(17px * var(--type-scale)); font-weight: var(--w-semi); line-height: 1.25; cursor: pointer; }
+.wl-btn.go { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent-fill); }
+.wl-btn:disabled, .wl-talk:disabled, .wl-did:disabled { opacity: .5; }
+
+/* The rest: the second largest number on the page, over a strip that empties. */
+.wl-rest { margin-top: var(--s-4); }
+.wl-rest-t { display: flex; align-items: center; gap: var(--s-3); }
+.wl-rest-t > span { flex: none; min-width: 70px; color: var(--hg-secondary); font-size: calc(16px * var(--type-scale)); }
+.wl-rest-t > .wl-clock { flex: 1; font-family: var(--f-display); font-size: calc(44px * var(--type-scale)); font-weight: var(--w-bold); line-height: 1.1; letter-spacing: -.02em; }
+.wl-rest-t > .wl-link { margin: 0; }
+
+/* What comes after. */
+.wl-then { display: flex; align-items: baseline; gap: var(--s-3); margin-top: var(--s-3); color: var(--hg-secondary); font-size: calc(15px * var(--type-scale)); }
+.wl-then > button { min-height: 44px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.wl-then > button:first-child { flex: 1; min-width: 0; }
+.wl-then.se-turns { margin-top: 0; column-gap: var(--s-4); }
+.wl-then.se-turns > button:first-child { flex: none; }
+.wl-then b { color: var(--hg-ink); font-weight: var(--w-medium); }
+
+/* A question about the plan (gym/PlanQuestion.tsx) stands on the page in the page's own buttons. */
+html[data-theme] .screen.wl-page .wl-body .btn.btn-secondary:not(.btn-sm) { border: 1.5px solid var(--hg-ink); border-radius: var(--r-card); background: none; min-height: 48px; margin-bottom: var(--s-2); }
+html[data-theme] .screen.wl-page .wl-body .btn.btn-secondary:not(.btn-sm)::after { content: none; }
+
+/* The buttons, always under his thumb. */
+.ruled.health-ruled.wl-page .logbar { display: block; background: var(--hg-canvas); border-top: 1px solid var(--hg-border); padding: var(--s-3) var(--screen-x) calc(var(--s-3) + max(0px, var(--safe-bottom, env(safe-area-inset-bottom, 0px)) - var(--vv-bot, 0px))); }
+.wl-hint { min-height: 22px; margin-bottom: var(--s-2h); text-align: center; color: var(--hg-secondary); font-size: calc(15px * var(--type-scale)); line-height: 1.45; }
+.wl-hint b { color: var(--hg-ink); font-weight: var(--w-semi); }
+.wl-hint .wl-link { color: var(--hg-ink); }
+.wl-row { display: flex; gap: var(--s-3); }
+.wl-talk { flex: 1; min-width: 0; min-height: 72px; display: flex; align-items: center; justify-content: center; gap: var(--s-3); border: 0; border-radius: var(--r-card); background: var(--accent-fill); color: var(--on-accent-fill); font: inherit; font-size: calc(19px * var(--type-scale)); font-weight: var(--w-semi); cursor: pointer; }
+.wl-talk .ic { width: 28px; height: 28px; flex: none; }
+.wl-talk.s { flex: none; width: 112px; flex-direction: column; gap: var(--s-0h); border: 1.5px solid var(--hg-ink); background: none; color: var(--hg-ink); font-size: calc(15px * var(--type-scale)); }
+.wl-talk.s .ic { width: 22px; height: 22px; }
+.wl-wave { display: flex; align-items: center; gap: 4px; height: 32px; }
+.wl-wave i { width: 4px; border-radius: var(--r-xxs); background: currentColor; transition: height .08s linear; }
+.wl-did { flex: none; width: 112px; min-height: 72px; padding: var(--s-1) var(--s-1h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-0h); border: 1.5px solid var(--hg-ink); border-radius: var(--r-card); background: none; color: var(--hg-ink); font: inherit; font-size: calc(15px * var(--type-scale)); font-weight: var(--w-semi); line-height: 1.3; cursor: pointer; }
+.wl-did > span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.wl-did .ic { width: 20px; height: 20px; }
+.wl-sq { width: 14px; height: 14px; border-radius: var(--r-xxs); background: currentColor; }
+.wl-did small { font-size: calc(14px * var(--type-scale)); font-weight: var(--w-regular); }
+.wl-row > .wl-did.wide { flex: 1; width: auto; }
+.wl-row > .wl-btn { min-height: 72px; border-radius: var(--r-card); font-size: calc(18px * var(--type-scale)); }
+.wl-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); margin-bottom: var(--s-3); }
+.wl-keys button { min-height: 52px; border: 0; border-radius: var(--r-card); background: var(--hg-quiet); color: var(--hg-ink); font: inherit; font-size: 24px; font-weight: var(--w-medium); cursor: pointer; touch-action: manipulation; }
+.wl-keys button:active { background: var(--hg-border); }
+.wl-pad .wl-btn { min-height: 56px; border-radius: var(--r-card); }
+
+/* The whole workout. */
+.wl-list { display: flex; flex-direction: column; margin-top: var(--s-2); }
+.wl-lift { display: flex; align-items: center; gap: var(--s-2h); width: 100%; min-height: 57px; padding: var(--s-2) 0; border: 0; border-bottom: 1px solid var(--hg-border); background: var(--hg-canvas); color: var(--hg-ink); font: inherit; text-align: start; cursor: pointer; }
+.wl-list .core-line.wl-lift, .core-sect .core-line.wl-lift { border-bottom: 1px solid var(--hg-border); }
+.wl-lift .wl-t { flex: 1; min-width: 0; }
+.wl-lift .wl-t b { display: block; font-weight: var(--w-regular); font-size: calc(17px * var(--type-scale)); line-height: 1.35; overflow-wrap: anywhere; }
+.wl-lift.on .wl-t b { font-weight: var(--w-semi); }
+.wl-lift .wl-t small { display: block; color: var(--hg-secondary); font-size: calc(14px * var(--type-scale)); line-height: 1.45; }
+.wl-lift .wl-r { flex: none; max-width: 42%; color: var(--hg-secondary); font-size: calc(16px * var(--type-scale)); text-align: end; }
+.wl-lift.on .wl-r { color: var(--hg-ink); font-weight: var(--w-semi); }
+.wl-lift.late .wl-t b { color: var(--sys-red); }
+html .wl-lift .core-line-glyph.core-line-glyph.core-line-glyph.core-line-glyph { color: inherit; }
+html .wl-lift.done .core-line-glyph.core-line-glyph.core-line-glyph.core-line-glyph { color: var(--good); }
+.wl-page .wl-body .core-sect { padding: 0; }
+.wl-blocks { margin-top: var(--s-4); }
+.wl-blocks .wl-bh { display: flex; align-items: baseline; justify-content: space-between; }
+/* A small phone keeps every number and loses only air. */
+@media (max-height: 720px) {
+  .wl-body { padding-top: var(--s-2h); }
+  .wl-size { font-size: clamp(44px, 16vw, 56px); }
+  .wl-field { margin-top: var(--s-2h); padding: var(--s-2h) var(--s-3h); }
+  .wl-rest { margin-top: var(--s-2h); }
+  .wl-clock { font-size: 32px; }
+  .wl-talk, .wl-did, .wl-row > .wl-btn { min-height: 60px; }
+  .wl-keys button { min-height: 44px; }
+}
+@media (max-width: 350px) {
+  .wl-talk { font-size: calc(17px * var(--type-scale)); gap: var(--s-2); }
+  .wl-talk .ic { width: 22px; height: 22px; }
+  .wl-did, .wl-talk.s { width: 98px; }
+  .wl-n, .wl-rest-t > span { min-width: 54px; }
+  .wl-rest-t { gap: var(--s-2); }
+  .wl-rest-t > .wl-clock { font-size: 30px; }
+  .wl-set { gap: var(--s-2); }
+  .wl-row > .wl-btn { font-size: calc(16px * var(--type-scale)); padding-inline: var(--s-1h); }
+  .wl-pair { gap: var(--s-2); }
+  .wl-btn { font-size: calc(15px * var(--type-scale)); padding: var(--s-2); }
+}

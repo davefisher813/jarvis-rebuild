@@ -56,7 +56,7 @@ function renderScreen(over: Partial<Parameters<typeof SessionScreen>[0]> = {}, e
   );
 }
 
-const cta = () => screen.getByRole("button", { name: /^Log/ });
+const cta = () => screen.getByRole("button", { name: /, Log/ });
 const allTop = session("2026-10-10", [{ id: "h1", w: 275, r: 8 }, { id: "h2", w: 275, r: 8 }, { id: "h3", w: 275, r: 8 }]);
 
 beforeEach(() => { localStorage.clear(); });
@@ -65,8 +65,8 @@ describe("the program week's Back-Off flag reaches the engine", () => {
   it("with backOffWeek the first set opens on a lighter week, and the reason says why", () => {
     renderScreen({ history: [allTop], backOffWeek: true });
     // Prefill (Dave, 2026-10-17): the fields hold it; the line says why.
-    expect(cta()).toHaveTextContent("Log 245 Lb × 6");
-    expect(screen.getByText("Back-Off Week", { selector: ".se-nowline .fact" })).toBeInTheDocument();
+    expect(cta()).toHaveAccessibleName(/, Log 245 Lb × 6$/);
+    expect(screen.getByText("Back-Off Week", { selector: ".wl-cap .fact" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Why" }));
     expect(screen.getByText("Lighter Week 245 × 6, 2 Sets, Nothing to Failure", { selector: ".fact" })).toBeInTheDocument();
     expect(screen.getByText("2 Sets", { selector: ".fact" })).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe("the program week's Back-Off flag reaches the engine", () => {
 
   it("without it the same log steps", () => {
     renderScreen({ history: [allTop] });
-    expect(cta()).toHaveTextContent("Log 280 Lb × 6");
+    expect(cta()).toHaveAccessibleName(/, Log 280 Lb × 6$/);
   });
 });
 
@@ -83,8 +83,8 @@ describe("rule 7: once set one is logged, the rest of the sets are read against 
     const onAcceptSuggestion = vi.fn();
     const onLog = vi.fn();
     renderScreen({ onAcceptSuggestion, onLog }, bench(), [{ id: "l1", w: 275, r: 6 }]);
-    expect(cta()).toHaveTextContent("Log 260 Lb × 8");
-    expect(screen.getByText("2 Reps Short of 8", { selector: ".se-nowline .fact" })).toBeInTheDocument();
+    expect(cta()).toHaveAccessibleName(/, Log 260 Lb × 8$/);
+    expect(screen.getByText("2 Reps Short of 8", { selector: ".wl-cap .fact" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Why" }));
     expect(screen.getByText("Set 1 275 × 6", { selector: ".fact" })).toBeInTheDocument();
     expect(screen.getByText("Drop to 260 × 8 for the Rest", { selector: ".fact" })).toBeInTheDocument();
@@ -124,8 +124,8 @@ describe("rule 2: Each Set on Its Own, from the gym store", () => {
       session("2026-10-10", [{ id: "h1", w: 275, r: 8 }, { id: "h2", w: 275, r: 8 }, { id: "h3", w: 275, r: 6 }]),
     ];
     renderScreen({ history: h });
-    expect(cta()).toHaveTextContent("Log 280 Lb × 6");
-    expect(screen.getByText("Sets 1 and 2 at the Top of 6 to 8", { selector: ".se-nowline .fact" })).toBeInTheDocument();
+    expect(cta()).toHaveAccessibleName(/, Log 280 Lb × 6$/);
+    expect(screen.getByText("Sets 1 and 2 at the Top of 6 to 8", { selector: ".wl-cap .fact" })).toBeInTheDocument();
   });
 });
 

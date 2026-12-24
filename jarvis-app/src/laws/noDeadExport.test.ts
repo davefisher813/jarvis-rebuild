@@ -56,7 +56,7 @@ const walk = (dir: string): string[] =>
 
 describe("LAW: an export that only its own test calls is half a feature", () => {
   it("every exported function in gym/ has a caller that is not a test", () => {
-    const files = walk(join(SRC, "gym")).filter((f) => !/\.test\.tsx?$/.test(f));
+    const files = walk(join(SRC, "gym")).filter((f) => !/\.test\.(kit\.)?tsx?$/.test(f));
     const sources = walk(SRC)
       .filter((f) => !/\.test\.tsx?$/.test(f))
       .map((f) => [f, readFileSync(f, "utf8")] as const);

@@ -21,6 +21,12 @@ const RECEIPT_KEY = "jarvis.gym.receipt.draft.v1";
 // typed and not yet confirmed, per exercise like the Now card's numbers.
 const VOICE_KEY = "jarvis.gym.voice.draft.v1";
 
+// A spoken set that is not saved yet (24 December 2026). One a session.
+const WAIT_KEY = "jarvis.gym.wait.draft.v1";
+
+/** The spoken set that waits for "save it", so a killed app still has it. */
+export function waitStore(sessionStartedAt: number): DraftStore { return draftStore(`${WAIT_KEY}:${sessionStartedAt}`); }
+
 /** The Now card's draft for one exercise in one session. */
 export function nowDraftStore(sessionStartedAt: number, exerciseId: string): DraftStore {
   return draftStore(`${NOW_KEY}:${sessionStartedAt}:${exerciseId}`);
@@ -60,7 +66,7 @@ export function clearSessionDrafts(): void {
     const gone: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && [NOW_KEY, RECEIPT_KEY, VOICE_KEY].some((p) => k.startsWith(p + ":"))) gone.push(k);
+      if (k && [NOW_KEY, RECEIPT_KEY, VOICE_KEY, WAIT_KEY].some((p) => k.startsWith(p + ":"))) gone.push(k);
     }
     for (const k of gone) localStorage.removeItem(k);
   } catch { /* private mode: there was nothing stored to clear */ }

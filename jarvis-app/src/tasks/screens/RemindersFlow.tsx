@@ -1,3 +1,4 @@
+import { useNamesPlace } from "../../shell/whereOpen";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { useTasks, useProfile, useNotes, useDecisions, usePeople, useSchedule, useCategories } from "../../data/NotesProvider";
@@ -45,6 +46,7 @@ export default function RemindersFlow({ chrome, onOpenEntity, openId, onOpened, 
    * the sheet opened, but dismissing it left you on Reminders, not Today). */
   pageless?: boolean;
 }) {
+  useNamesPlace(pageless ? null : "reminders", 1);
   const tasks = useTasks();
   const profile = useProfile();
   const notesSvc = useNotes();

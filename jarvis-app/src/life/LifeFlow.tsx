@@ -1,3 +1,4 @@
+import { useNamesPlace } from "../shell/whereOpen";
 import { useEffect, useState } from "react";
 import TasksFlow from "../tasks/TasksFlow";
 import BiggerPictureFlow from "../bigger/BiggerPictureFlow";
@@ -57,6 +58,7 @@ export default function LifeFlow({
   // AREAS LIVE ON LIFE (remodel stage 7, Alfred's audit item 19: "What survives moves to its real home"): the Settings row that
   // reordered and edited them is gone, and its page opens from the Areas head here.
   const [managing, setManaging] = useState(false);
+  useNamesPlace(list ?? bigger?.lens ?? null, 1);
   useEffect(() => {
     if (segment === "projects" && projectOpenId) setBigger({ lens: "projects", nav: segmentNav ?? 0 });
     else if (segment === "goals" && goalOpenId) setBigger({ lens: "goals", nav: segmentNav ?? 0 });

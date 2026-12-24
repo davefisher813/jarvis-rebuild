@@ -84,7 +84,6 @@ html[data-accents] .training-desk section:first-of-type {background:color-mix(in
 /* The bar already clears the clock; the page under it does not leave the same strip a second time. */
 .ruled.health-ruled.screen-session:has(> .nav-bar) { padding-top: 0; }
 /* With the keys up the two side doors step aside, so what he is typing stays in sight. */
-html.kb-up .screen-session .logbar-row { display: none; }
 .workout-readback { max-height: 24dvh; overflow: auto; overscroll-behavior: contain; padding-block: var(--s-2); }
 .clock-speech {
   position: absolute;

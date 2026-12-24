@@ -236,5 +236,6 @@ it("puts speech first on an empty workout and records the reviewed lifts togethe
   expect(readLive()?.exercises).toHaveLength(0);
   fireEvent.click(screen.getByText("Log Sets"));
   expect(readLive()?.exercises.map(e=>[e.name,e.sets[0]?.w,e.sets[0]?.r])).toEqual([["Bench Press",135,8],["Deadlift",225,5]]);
-  expect(document.querySelector(".screen-session button")).toHaveAccessibleName("Speak Set");
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the talk button is the thumb's now, at the bottom of the page.
+  expect(document.querySelector(".logbar button")).toHaveAccessibleName("Say Your Set");
 });

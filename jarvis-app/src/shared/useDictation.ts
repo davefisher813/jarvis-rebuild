@@ -43,6 +43,8 @@ export interface Dictation {
   supported: boolean;
   start: () => void;
   stop: () => void;
+  /** Ends it and throws away what was recorded: nothing is sent and no words come. */
+  cancel: () => void;
   /** The live microphone while recording (null otherwise), for the waveform (2026-10-31). */
   stream: MediaStream | null;
   /** When the recording started (ms), for the timer. */
@@ -213,6 +215,20 @@ export function useDictation({ onText, onLate, lang = "en-US" }: {
     rec.current?.stop();
   }, [finishRecording]);
 
+  const cancel = useCallback(() => {
+    attempt.current++;
+    starting.current = false;
+    clip.current?.cancel();
+    clip.current = null;
+    rec.current?.abort();
+    kept.current = null;
+    setCanRetry(false);
+    setStream(null);
+    setStartedAt(null);
+    setError(null);
+    setStatus((s) => (s === "transcribing" || s === "unsupported" ? s : "idle"));
+  }, []);
+
   const startRecorded = useCallback(() => {
     if (clip.current || starting.current || work.current) return;
     starting.current = true;
@@ -300,7 +316,7 @@ export function useDictation({ onText, onLate, lang = "en-US" }: {
     };
   }, [finishRecording]);
 
-  return { status, error, supported, start, stop, stream, startedAt, canRetry, retry };
+  return { status, error, supported, start, stop, cancel, stream, startedAt, canRetry, retry };
 }
 
 /** Appends spoken words to a draft held in React state. `held` remembers the

@@ -1,3 +1,4 @@
+import { usePlaceOpen } from "./whereOpen";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { bus } from "../events";
@@ -140,7 +141,9 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
 
   const go = (f: () => void) => () => { onClose(); f(); };
   const health = areas.find((a) => a.kind === "health");
-  const at = (key: string) => here === key;
+  // The page inside a tab (Training, Contacts, an area) says which line it is; with none open the tab does.
+  const openPlace = usePlaceOpen();
+  const at = (key: string) => here !== undefined && (openPlace ?? here) === key;
   const sections: Section[] = [
     { lines: [
       { key: "main", label: "Main Conversation", mark: lineMark("chat"), on: thread === null, open: go(doors.main) },
@@ -205,13 +208,13 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       { lines: [{ key: "search", label: things.hits.length > 8 ? `See All ${things.hits.length}` : `Ask HAiGEN About “${q.trim()}”`, mark: lineMark(things.hits.length > 8 ? "search" : "chat"), open: things.hits.length > 8 ? search : go(() => doors.ask(`What do you know about ${q.trim()}?`)) }] }]
     : sections.map((s, i) => ({ ...s, lines: [...s.lines.filter((l) => !prefs.hidden.includes(l.key)), ...(i === 0 && quick ? [{ ...quick, key: "quick", on: false, fact: "Shortcut" }] : [])] })).filter((s) => s.lines.length > 0);
 
-  const line = (l: Line): ReactNode => (
-    <button type="button" key={l.key} className={"side-line" + (l.on ? " side-on" : "")} {...(l.on ? { "aria-current": "page" as const } : {})} onClick={l.open}>
+  const line = (l: Line): ReactNode => { const on = l.on || at(l.key); return (
+    <button type="button" key={l.key} className={"side-line" + (on ? " side-on" : "")} {...(on ? { "aria-current": "page" as const } : {})} onClick={l.open}>
       {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
       <span className="side-words">{l.label}</span>
       {l.fact && <span className="side-fact">{l.fact}</span>}
     </button>
-  );
+  ); };
 
   const inside = <>
         <form className="side-search" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>

@@ -153,6 +153,12 @@ export interface SetEntry extends SetLog {
    *  "block" B). On the first working set only; the proposal's count starts
    *  again from here. */
   passedLighter?: true;
+  /** WHEN THE SET ENDED (24 December 2026). A spoken set waits to be confirmed; `at` is when it was kept, this is when he stopped
+   *  talking, and the rest is counted from it. Only on a set that was spoken. */
+  performedAt?: number;
+  /** HOW A SPOKEN SET CAME TO BE KEPT: as it was heard, or after he fixed it. What tells us how good the listening is. The words are not
+   *  kept, and never the recording. Only on a set that was spoken. */
+  heard?: "right" | "fixed";
 }
 
 // EQUIPMENT lives in its own file now (gym/equipment.ts, 2026-09-14), because

@@ -54,7 +54,9 @@ describe("deleting a logged set in the live session", () => {
   it("offers an Undo that puts the whole strip back exactly as it was", () => {
     const onSetLogged = vi.fn();
     renderScreen(onSetLogged);
-    fireEvent.click(screen.getByRole("button", { name: "Delete set 2" }));
+    // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): a set that is in is one line; a tap opens its sheet, where Delete is.
+    fireEvent.click(screen.getByRole("button", { name: /^Set 2, / }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete This Set" }));
     expect(onSetLogged).toHaveBeenCalledWith([logged[0]]);
 
     const toast = vi.mocked(showToast).mock.calls[0]![0];
@@ -72,7 +74,7 @@ describe("deleting a logged set in the live session", () => {
     const onSetLogged = vi.fn();
     renderScreen(onSetLogged);
     // H-17 / R9 (2026-09-12): a logged chip's kicker says its state.
-    fireEvent.click(screen.getByRole("button", { name: /^Set 1 · Done, / }));
+    fireEvent.click(screen.getByRole("button", { name: /^Set 1, / }));
     fireEvent.change(screen.getByLabelText("Set 1 reps"), { target: { value: "6" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSetLogged).toHaveBeenCalledTimes(1);
@@ -83,7 +85,7 @@ describe("deleting a logged set in the live session", () => {
   it("the Set sheet's own Delete takes the standard receipt with Undo", () => {
     const onSetLogged = vi.fn();
     renderScreen(onSetLogged);
-    fireEvent.click(screen.getByRole("button", { name: /^Set 2 · Done, / }));
+    fireEvent.click(screen.getByRole("button", { name: /^Set 2, / }));
     fireEvent.click(screen.getByRole("button", { name: "Delete This Set" }));
     expect(onSetLogged).toHaveBeenCalledWith([logged[0]]);
     expect(vi.mocked(showToast).mock.calls[0]![0]).toMatchObject({ message: "Set Deleted", actionLabel: "Undo" });

@@ -46,6 +46,7 @@ import "./styles/corePage.css";
 import "./styles/palettes.css"; // after every sheet that sets a neutral token: the palette is the last word on neutrals (quiet-5, 2026-12-18)
 import "./styles/selection.css";
 import "./styles/shell.css"; // the form: the one top bar, the sidebar, the day as a message, the answer card
+import "./styles/liveLog.css"; // the page he logs a workout on (24 December 2026)
 import "./styles/haigen-kit.css"; // last: retires the old glass skin and draws the tinted header on every page (quiet-5, 2026-12-18)
 
 initMonitoring();

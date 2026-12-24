@@ -11,6 +11,7 @@ import type { Exercise, ProgramData } from "./types";
 import { readLive, writeLive, type LiveSession } from "./liveSession";
 import { todayISO } from "../tasks/grouping";
 import GymFlow from "./GymFlow";
+import { openWorkout } from "./livePage.test.kit";
 
 vi.mock("../shared/toast", () => ({ showToast: vi.fn(), hideToast: () => {} }));
 import { showToast } from "../shared/toast";
@@ -50,6 +51,7 @@ describe("GymFlow: remove an exercise from today", () => {
   it("the row's Remove drops it from the live session only, with a receipt whose Undo puts it back with its sets", async () => {
     await mount();
     const programId = readLive()!.programId;
+    openWorkout();
     fireEvent.click(await screen.findByRole("button", { name: "Remove Barbell Row" }));
     await waitFor(() => expect(readLive()!.exercises.map((e) => e.exerciseId)).toEqual(["e1"]));
     const receipt = toastWith(/Removed/)!;
@@ -63,6 +65,7 @@ describe("GymFlow: remove an exercise from today", () => {
 
   it("the last exercise on the day cannot be swiped away", async () => {
     await mount();
+    openWorkout();
     fireEvent.click(await screen.findByRole("button", { name: "Remove Barbell Row" }));
     await waitFor(() => expect(readLive()!.exercises).toHaveLength(1));
     expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();

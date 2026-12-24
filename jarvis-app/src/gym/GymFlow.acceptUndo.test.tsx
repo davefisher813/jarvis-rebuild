@@ -17,6 +17,7 @@ import type { Exercise, ProgramData, WorkoutData } from "./types";
 import { readLive, writeLive, type LiveSession } from "./liveSession";
 import { todayISO } from "../tasks/grouping";
 import GymFlow from "./GymFlow";
+import { undo } from "./livePage.test.kit";
 
 vi.mock("../shared/toast", () => ({ showToast: vi.fn(), hideToast: () => {} }));
 import { showToast } from "../shared/toast";
@@ -60,24 +61,21 @@ const planOf = async (gym: GymService) => {
   const [p] = await gym.listPrograms(true);
   return p!.data.weeks[0]!.days[0]!.exercises[0]!;
 };
-const toastWith = (re: RegExp) => vi.mocked(showToast).mock.calls.map((c) => c[0]).find((t) => re.test(t.message));
 
 describe("GymFlow: Undo on the set that accepted a suggestion", () => {
   it("logging the suggested set moves the plan, and the one receipt's Undo puts back the set and the plan", async () => {
     const { gym } = await mount();
     // Prefill (Dave, 2026-10-17): the step is already in the fields, and
     // logging it untouched is the accept.
-    fireEvent.click(await screen.findByRole("button", { name: "Log 280 Lb × 6" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /, Log 280 Lb × 6$/ }, { timeout: 4000 }));
     // The set is logged and the plan moved, stepped to 280 × 6 with its range kept.
     await waitFor(async () => expect((await planOf(gym)).sets.map((s) => [s.w, s.r])).toEqual([[280, 6], [280, 6], [280, 6]]), { timeout: 4000 });
     expect((await planOf(gym)).repRange).toEqual({ low: 6, high: 8 });
     expect(readLive()!.exercises[0]!.sets.map((s) => [s.w, s.r])).toEqual([[280, 6]]);
-    // One receipt for the one action, naming both writes, with one Undo.
-    const receipt = toastWith(/^Logged/)!;
-    expect(receipt.message).toBe("Logged 280 Lb × 6 · Plan Moved");
-    expect(receipt.actionLabel).toBe("Undo");
-    expect(vi.mocked(showToast).mock.calls.filter((c) => /plan/i.test(c[0].message)), "no second receipt for the move").toHaveLength(1);
-    await act(async () => { receipt.onAction!(); });
+    // One receipt for the one action, naming both writes, with one Undo. AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): it is the set's own line.
+    expect(undo().closest(".wl-set")).toHaveTextContent("Plan Moved");
+    expect(vi.mocked(showToast).mock.calls.filter((c) => /plan/i.test(c[0].message)), "no second receipt for the move").toHaveLength(0);
+    await act(async () => { fireEvent.click(undo()); });
     // The plan is exactly what it was before the accept, and the set is gone.
     await waitFor(async () => expect(await planOf(gym)).toEqual(BENCH), { timeout: 4000 });
     expect(readLive()!.exercises[0]!.sets).toEqual([]);

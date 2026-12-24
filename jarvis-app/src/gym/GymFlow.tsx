@@ -17,6 +17,7 @@ import { agoPhrase, agoPhraseLower, workoutMinutes } from "./summary";
 import { durationOf } from "../insights/analytics";
 import { setGroupToday, sessionExercises, ungroupToday } from "./liveGroups";
 import { setSessionOpen } from "./sessionChrome";
+import { useNamesPlace } from "../shell/whereOpen";
 import { readHealthSettings } from "../health/settings";
 import { ENTITY_PROGRAM, ENTITY_WORKOUT, type DayBlock, type Exercise, type Program, type ProgramDay, type ProgramWeek, type Workout, type SetEntry, type WorkoutExercise, type WorkoutData, type MeasureKind } from "./types";
 import { useFreshLists } from "../data/useFreshLists";
@@ -867,6 +868,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   // The freshest session, updated synchronously by `update` below so two
   // writes in one event handler compose (see patchLive).
   const liveRef = useRef<LiveSession | null>(live);
+  useNamesPlace("training", 2);
   liveRef.current = live;
   // GYM-F-14 (2026-09-05): Back PARKS a session, it does not end it, and
   // `reload` is also the resume path (it reads the live session straight back
@@ -1802,7 +1804,10 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   // (the snapshot rule, SHARED-F-03), written back into the day as the
   // records stand at the moment of the tap (recordsRef), so a late Undo
   // touches this lift and nothing else on the day. Null means nothing moved.
-  const acceptSuggestion = (ex: Exercise, sug: Suggestion): (() => void) | null => {
+  //
+  // MORE THAN ONE AT ONCE (24 December 2026): two lifts taking turns can be logged in one tap, so the moves are one write to the day
+  // and one restore. Two writes built off the same program would each start from the old one and the second would drop the first.
+  const acceptSuggestions = (moves: { sug: Suggestion; at: number }[]): (() => void) | null => {
     if (!program || !live) return null;
     const week = program.data.weeks.find((w) => w.days.some((d) => d.id === live.dayId));
     const day = week?.days.find((d) => d.id === live.dayId);
@@ -1812,25 +1817,25 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     // (liveSession.ts:169-177), and this handler trusted that id as a program
     // identity. Swap Bench for DB Press, accept DB Press's suggestion, and the
     // toast said "DB Press plan moved to 55 lb x 10" while the program's BENCH
-    // strip was what changed. The set is logged either way (SessionScreen logs
-    // it and raises the receipt); only a lift that really is this program
-    // exercise moves the program's own plan. (The "nothing moved" toast this
-    // once raised was never seen: the receipt, an action toast, replaced it
-    // in the same tick.)
-    const entry = live.exercises[live.idx];
-    const behind = entry ? programExerciseFor(entry, day) : undefined;
-    if (!behind || behind.id !== ex.id) return null;
-    const was = behind;
+    // strip was what changed. The set is logged either way; only a lift that
+    // really is this program exercise moves the program's own plan.
+    const by = new Map<string, { was: Exercise; sug: Suggestion }>();
+    for (const m of moves) {
+      const entry = live.exercises[m.at];
+      const was = entry ? programExerciseFor(entry, day) : undefined;
+      if (was) by.set(was.id, { was, sug: m.sug });
+    }
+    if (by.size === 0) return null;
     const programId = program.id;
     void saveDays(week.id, week.days.map((d) => (d.id !== day.id ? d : {
-      ...d, exercises: d.exercises.map((e) => (e.id === ex.id ? applySuggestion(e, sug) : e)),
+      ...d, exercises: d.exercises.map((e) => { const m = by.get(e.id); return m ? applySuggestion(e, m.sug) : e; }),
     })));
     return () => {
       const now = recordsRef.current.programs.find((p) => p.id === programId) ?? program;
       const w = now.data.weeks.find((x) => x.id === week.id);
       if (!w) return;
       void saveDays(week.id, w.days.map((d) => (d.id !== day.id ? d : {
-        ...d, exercises: d.exercises.map((e) => (e.id === was.id ? was : e)),
+        ...d, exercises: d.exercises.map((e) => by.get(e.id)?.was ?? e),
       })));
     };
   };
@@ -3235,7 +3240,18 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         // about the set itself.
         speechLifts={speechLifts}
         onWorkout={appendSpokenSets}
-        onLog={(s: SetEntry) => { patchLive((l) => logSet(l, l.idx, s)); emit({ type: "health.logged", props: { kind: "set_logged" } }); }}
+        // A SET IS IN WHEN THE PHONE HAS IT (24 December 2026). The write is tried first; if the phone's storage refuses, nothing on
+        // the page moves and the session is told, so it can keep the numbers and say so. `anyway` is his choice to go on without it.
+        onLog={(s: SetEntry, at?: number, anyway?: boolean) => {
+          const cur = liveRef.current;
+          if (!cur) return false;
+          const next = { ...logSet(cur, at ?? cur.idx, s), lastActivityAt: Date.now() };
+          if (!writeLive(next) && !anyway) return false;
+          liveRef.current = next;
+          setLive(next);
+          emit({ type: "health.logged", props: { kind: "set_logged" } });
+          return true;
+        }}
         onSetLogged={(sets: SetEntry[], at?: number) => patchLive((l) => setLoggedSets(l, at ?? l.idx, sets))}
         // UNDO ON SKIP AND SWAP (Logging Standard rule 5, 2026-10-17: no
         // confirmation inside a logging flow, a receipt with an Undo that
@@ -3378,7 +3394,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         // D6-A, with the way back (2026-10-17): the accept hands the session
         // a function that restores the plan as it was, so the set's one
         // receipt undoes the set and the program move together.
-        onAcceptSuggestion={(sug) => acceptSuggestion(exercise, sug)}
+        onAcceptSuggestion={(sug, at, also) => acceptSuggestions([{ sug, at: at ?? live.idx }, ...(also ?? [])])}
         // Part 3 wave 5 (Dave's 10a): only a swapped or added entry offers it.
         // AND ONLY UNTIL IT IS THERE (2026-09-26): an added lift the day now
         // holds (by key, or by name and kind) is not offered again, since a

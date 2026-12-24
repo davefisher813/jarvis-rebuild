@@ -62,6 +62,9 @@ export function duplicateEntry(e: SetEntry): SetEntry {
   delete copy.declined;
   delete copy.planRange;
   delete copy.passedLighter;
+  // When and how a set was spoken belong to that set.
+  delete copy.performedAt;
+  delete copy.heard;
   return copy;
 }
 

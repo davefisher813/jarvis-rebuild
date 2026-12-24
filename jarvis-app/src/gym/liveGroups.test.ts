@@ -111,7 +111,7 @@ describe("the superset chip's two writes", () => {
     const sess = read("gym/SessionScreen.tsx");
     expect(sess).toContain("const dayEx = sessionExercises(live.exercises, dayExercises, live.groups);");
     for (const call of ["groupLabels(dayEx)", "groupOf(me, dayEx)", "fillerFor(me, dayEx)",
-                        "roundRestFor(me, dayEx)", "nextInGroup(me, dayEx"]) {
+                        "roundRestFor(me, dayEx)", "nextInGroup(who, dayEx"]) {
       expect(sess, call).toContain(call);
     }
   });

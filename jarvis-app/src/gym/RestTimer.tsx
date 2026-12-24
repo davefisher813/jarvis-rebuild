@@ -106,30 +106,40 @@ export default function RestTimer({ endsAt, startedAt, fillerName, onLogFiller, 
   const totalMs = startedAt != null && endsAt > startedAt ? endsAt - startedAt : mountLeftRef.current;
   const left = over ? 0 : Math.min(1, (remaining * 1000) / totalMs);
 
-  // PICK l, THE PROGRESS STRIP (Dave's final picks, 2026-12-19: "Use a 7px
-  // countdown strip with remaining time, then the editable next set"). One
-  // line, the time left in it, a 7px strip that empties as the rest runs. It
-  // sits under the Now card (defect J), so the set above never moves.
+  // PICK l, THE PROGRESS STRIP (Dave's final picks, 2026-12-19: a 7px countdown strip with remaining time). The time is the second
+  // largest number on the page since 24 December 2026, so it reads from a bench.
   return (
-    <div className="pad-x"><div className="card pad rest-timer rest-strip">
-      <div className="rest-line">
-        <span className="rest-facts">
-          <span className="rest-word">{over ? "Rest Over" : "Resting"}</span>
-          <span className="rest-clock">{mmss(remaining)}</span>
-        </span>
-        <span className="rest-acts">
-          <button className={"pill-act" + (over ? "" : " pill-quiet")} onClick={onDismiss}>{over ? "Continue" : "Skip Rest"}</button>
-        </span>
+    <div className="wl-rest">
+      <div className="wl-rest-t">
+        <span>{over ? "Rest Over" : "Rest"}</span>
+        <b className="wl-clock">{mmss(remaining)}</b>
+        {!over && onExtend && <button type="button" className="wl-link" onClick={onExtend}>+30 Sec</button>}
+        <button type="button" className="wl-link" aria-label={over ? "Continue" : "Skip Rest"} onClick={onDismiss}>{over ? "Continue" : "Skip"}</button>
       </div>
-      <div className="rest-bar" role="progressbar" aria-label="Rest Left" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(left * 100)}>
-        <span className="rest-bar-fill" style={{ width: `${left * 100}%` }} />
-      </div>
-      {!over && (onExtend || fillerName) && (
-        <div className="rest-more">
-          {onExtend && <button className="pill-act pill-quiet" onClick={onExtend}>+30 Sec</button>}
-          {fillerName && <button className="pill-act pill-quiet rest-filler-btn" onClick={onLogFiller}>Or Do {fillerName}</button>}
-        </div>
-      )}
-    </div></div>
+      <Strip left={left} />
+      {!over && fillerName && <button type="button" className="wl-link rest-filler-btn" onClick={onLogFiller}>Or Do {fillerName}</button>}
+    </div>
+  );
+}
+
+function Strip({ left }: { left: number }) {
+  return (
+    <div className="rest-bar" role="progressbar" aria-label="Rest Left" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(left * 100)}>
+      <i className="rest-bar-fill" style={{ width: `${left * 100}%` }} />
+    </div>
+  );
+}
+
+/** The rest of a set that is not saved yet, counted from when it ended (the Room, 24 December 2026). It makes no sound, tells the lock
+ *  screen nothing and has no buttons: those come with the set. */
+export function RestLine({ endsAt, startedAt }: { endsAt: number; startedAt: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
+  const remaining = restRemainingSec(endsAt, now);
+  return (
+    <div className="wl-rest">
+      <div className="wl-rest-t"><span>Rest</span><b className="wl-clock">{mmss(remaining)}</b></div>
+      <Strip left={Math.min(1, (remaining * 1000) / Math.max(1, endsAt - startedAt))} />
+    </div>
   );
 }

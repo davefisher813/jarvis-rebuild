@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SessionScreen from "./SessionScreen";
+import { KeptSession, setsIn, undo } from "./livePage.test.kit";
 import type { Exercise, SetEntry } from "./types";
 import type { LiveSession } from "./liveSession";
 
@@ -53,20 +54,20 @@ describe("rest after the round", () => {
     const onFit = vi.fn();
     // Bench has logged nothing, Row nothing: Bench set 1 leaves Row behind.
     const { unmount } = renderScreen({ onFit });
-    fireEvent.click(screen.getByRole("button", { name: /^Log 225 Lb × 5/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Log 225 Lb × 5/ }));
     expect(onFit).not.toHaveBeenCalled();
     unmount();
     // Bench 1 and Row 1 logged; Bench set 2 still leaves Row (1) behind.
     const onFit2 = vi.fn();
     const { unmount: u2 } = renderScreen({ onFit: onFit2, live: live([{ id: "x1", w: 225, r: 5 }], [{ id: "y1", w: 135, r: 8 }]) });
-    fireEvent.click(screen.getByRole("button", { name: /^Log 225 Lb × 5/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Log 225 Lb × 5/ }));
     expect(onFit2).not.toHaveBeenCalled();
     u2();
     // Row has both its sets; Bench's third completes the last round: rest.
     const onFit3 = vi.fn();
     const now = Date.now();
     renderScreen({ onFit: onFit3, live: live([{ id: "x1", w: 225, r: 5 }, { id: "x2", w: 225, r: 5 }], [{ id: "y1", w: 135, r: 8 }, { id: "y2", w: 135, r: 8 }]) });
-    fireEvent.click(screen.getByRole("button", { name: /^Log 225 Lb × 5/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Log 225 Lb × 5/ }));
     expect(onFit3).toHaveBeenCalledTimes(1);
     const ends = (onFit3.mock.calls[0]![0] as { restEndsAt: number }).restEndsAt;
     expect(ends - now).toBeGreaterThanOrEqual(119_000);
@@ -81,14 +82,14 @@ describe("rest after the round", () => {
     const plainA = { ...a, roundRestSec: undefined, restSec: 120 };
     // Bench leaves Row behind: no rest.
     const { unmount } = renderScreen({ onFit, exercise: plainA, dayExercises: [plainA, b], programDay: { ...day, exercises: [plainA, b] } });
-    fireEvent.click(screen.getByRole("button", { name: /^Log 225 Lb × 5/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Log 225 Lb × 5/ }));
     expect(onFit).not.toHaveBeenCalled();
     unmount();
     // Row's set closes the round: rest at the shortest stated rest, Row's 90.
     const onFit2 = vi.fn();
     const now = Date.now();
     renderScreen({ onFit: onFit2, exercise: b, dayExercises: [plainA, b], programDay: { ...day, exercises: [plainA, b] }, live: live([{ id: "x1", w: 225, r: 5 }], [], 1) });
-    fireEvent.click(screen.getByRole("button", { name: /^Log 135 Lb × 8/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Log 135 Lb × 8/ }));
     expect(onFit2).toHaveBeenCalledTimes(1);
     const ends = (onFit2.mock.calls[0]![0] as { restEndsAt: number }).restEndsAt;
     expect(ends - now).toBeGreaterThanOrEqual(89_000);
@@ -111,7 +112,19 @@ describe("Log a Drop", () => {
     expect(e).toMatchObject({ w: 225, r: 5, drop: true });
     expect(e.id).not.toBe("x1");
     expect(onFit).not.toHaveBeenCalled();
-    expect(vi.mocked(showToast).mock.calls[0]![0]).toMatchObject({ message: "Logged a Drop · Tap It to Set the Weight", actionLabel: "Undo" });
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): the receipt is the drop's own line, and Undo sits on it.
+  it("lands as its own line that says what to do next, with Undo beside it", () => {
+    const onSetLogged = vi.fn();
+    render(<KeptSession onAdopt={() => {}} live={live([{ id: "x1", w: 225, r: 5 }], [])} exercise={a} dayExercises={[a, b]} programDay={day} history={[]} library={[]}
+      onLog={() => {}} onSetLogged={onSetLogged} onSkip={() => {}} onMove={() => {}} onSwap={() => {}} onAddMidSession={() => {}} onFit={() => {}} onFinish={() => {}} onBack={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log a Drop" }));
+    expect(undo().closest(".wl-set")).toHaveTextContent("Tap It to Set the Weight");
+    fireEvent.click(undo());
+    expect(onSetLogged).toHaveBeenLastCalledWith([{ id: "x1", w: 225, r: 5 }], 0);
   });
 
   it("is not offered before any working set", () => {
@@ -122,7 +135,7 @@ describe("Log a Drop", () => {
 
   it("a logged drop reads as Drop on the strip and never takes a set number", () => {
     renderScreen({ live: live([{ id: "x1", w: 225, r: 5 }, { id: "x2", w: 185, r: 8, drop: true }], []) });
-    expect(screen.getByText("Drop · Done")).toBeInTheDocument();
-    expect(screen.queryByText("Set 2 · Done")).toBeNull();
+    expect(setsIn().some((s) => /Drop 185 × 8/.test(s)), setsIn().join(" | ")).toBe(true);
+    expect(setsIn().some((s) => /^Set 2/.test(s))).toBe(false);
   });
 });

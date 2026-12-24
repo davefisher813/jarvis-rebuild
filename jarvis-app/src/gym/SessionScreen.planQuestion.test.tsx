@@ -52,7 +52,7 @@ describe("a stall is his to decide", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onAcceptSuggestion).toHaveBeenCalledWith(expect.objectContaining({ kind: "hold", next: { w: 265, r: 6 }, range: { low: 6, high: 8 }, settles: "2026-10-10" }));
     expect(screen.queryByText("Two Workouts Under the Target")).toBeNull();
-    expect(screen.getByRole("button", { name: "Log 265 Lb × 6" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /, Log 265 Lb × 6$/ })).toBeInTheDocument();
   });
 });
 
@@ -60,15 +60,15 @@ describe("a lighter workout is proposed, never filled in", () => {
   const up = [255, 260, 265, 270, 275].map((w, i) => past(`2026-09-${String(5 + i * 5).padStart(2, "0")}`, w, [8, 8, 8]));
   it("Go Lighter fills it; nothing does before that", () => {
     mount(up);
-    expect(screen.queryByRole("button", { name: "Log 245 Lb × 6" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /, Log 245 Lb × 6$/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Go Lighter" }));
-    expect(screen.getByRole("button", { name: "Log 245 Lb × 6" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /, Log 245 Lb × 6$/ })).toBeInTheDocument();
     expect(screen.queryByText("A Lighter Workout?")).toBeNull();
   });
   it("training as planned is remembered on the first set, so it is not asked at the next workout", () => {
     const { logged } = mount(up);
     fireEvent.click(screen.getByRole("button", { name: "Train as Planned" }));
-    fireEvent.click(screen.getByRole("button", { name: /^Log \d/ }));
+    fireEvent.click(screen.getByRole("button", { name: /, Log \d/ }));
     expect(logged.sets[0]).toMatchObject({ passedLighter: true, planRange: { low: 6, high: 8 } });
   });
 });
