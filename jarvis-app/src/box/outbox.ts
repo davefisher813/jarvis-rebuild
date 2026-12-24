@@ -17,6 +17,8 @@ export interface Outgoing {
   /** The message it became, until the Room draws it. */
   msg?: string;
   why?: string;
+  /** Three seconds on and still not there: the line under it says so. The list keeps the time, so the page draws and runs no clock. */
+  slow?: boolean;
 }
 // A try gets ten seconds. Then the Room is read for it by its id before anything is sent again.
 export const TRY_MS = 10_000;
@@ -49,7 +51,7 @@ export function openOutbox(owner: string | null, client: RpcClient | null, store
     who = owner;
     let kept: Outgoing[] = [];
     try { kept = owner ? JSON.parse(localStorage.getItem(KEY + owner) ?? "[]") as Outgoing[] : []; } catch { kept = []; }
-    list = (Array.isArray(kept) ? kept : []).map((o) => ({ ...o, state: o.state === "failed" || Date.now() - o.at > STALE_MS ? "failed" : "waiting" }));
+    list = (Array.isArray(kept) ? kept : []).map((o) => ({ ...o, state: o.state === "failed" || Date.now() - o.at > STALE_MS ? "failed" : "waiting", slow: true }));
     ears.forEach((f) => f());
   }
   line = client ? { client, store, ...(onSent ? { onSent } : line?.onSent ? { onSent: line.onSent } : {}) } : null;
@@ -63,10 +65,12 @@ if (typeof window !== "undefined") {
 export function post(m: { text: string; files: BoxFile[]; to: string | null; toName: string | null }): string {
   const id = newId();
   save([...list, { id, ...m, at: Date.now(), state: "waiting", tries: 0 }]);
+  watch(id);
   void work();
   return id;
 }
-export function tryAgain(id: string): void { patch(id, { state: "waiting", tries: 0, why: undefined }); void work(); }
+const watch = (id: string) => setTimeout(() => { const o = list.find((x) => x.id === id); if (o && !o.slow && (o.state === "waiting" || o.state === "sending")) patch(id, { slow: true }); }, STILL_MS);
+export function tryAgain(id: string): void { patch(id, { state: "waiting", tries: 0, why: undefined, slow: false }); watch(id); void work(); }
 /** Taken out of the list: he is editing it again, or the Room draws it now. */
 export function take(id: string): Outgoing | null {
   const o = list.find((x) => x.id === id) ?? null;

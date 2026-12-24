@@ -28,7 +28,7 @@ import { STATE_WORDS, flagLines, whoLines } from "./agentState";
 import type { RoomFreshness } from "./useRoomRefresh";
 import ChatBox, { type ChatBoxHandle } from "../box/ChatBox";
 import { readBox } from "../box/keep";
-import { STILL_MS, hearOutbox, openOutbox, outbox, post, take, tryAgain, type Outgoing } from "../box/outbox";
+import { hearOutbox, openOutbox, outbox, post, take, tryAgain, type Outgoing } from "../box/outbox";
 import { joinParts, splitBody, type RoomFile } from "../box/roomBody";
 import { useFileStore, useUserId } from "../data/NotesProvider";
 import { useFileUrl } from "../files/useFileUrl";
@@ -265,13 +265,7 @@ function SentFile({ f }: { f: RoomFile }) {
 
 /** One he has sent that the Room does not hold yet. */
 function Going({ o, offline }: { o: Outgoing; offline: boolean }) {
-  const [slow, setSlow] = useState(() => Date.now() - o.at >= STILL_MS);
-  useEffect(() => {
-    if (slow) return;
-    const t = setTimeout(() => setSlow(true), Math.max(0, STILL_MS - (Date.now() - o.at)));
-    return () => clearTimeout(t);
-  }, [slow, o.at]);
-  const line = o.state === "failed" ? ROOM_WORDS.notSent : offline && o.state === "waiting" ? ROOM_WORDS.waiting : o.state === "sent" ? ROOM_WORDS.sent : slow ? ROOM_WORDS.still : ROOM_WORDS.sending;
+  const line = o.state === "failed" ? ROOM_WORDS.notSent : offline && o.state === "waiting" ? ROOM_WORDS.waiting : o.state === "sent" ? ROOM_WORDS.sent : o.slow ? ROOM_WORDS.still : ROOM_WORDS.sending;
   return <div className="hub-room-msg mine" data-state={o.state}>
     <div className="chat-bubble chat-user"><div className="chat-text">{[o.text, ...o.files.map((f) => f.name)].filter(Boolean).join("\n")}</div></div>
     <HubFacts facts={[o.toName && { text: ROOM_WORDS.to(o.toName) }, { text: line, ...(o.state === "failed" ? { tone: "warn" as const } : {}) }]} />

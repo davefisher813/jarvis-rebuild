@@ -113,12 +113,20 @@ describe("a delete by name", () => {
 
 describe("a long message", () => {
   const long = "please read this whole test message carefully ".repeat(1500);
-  it("reaches the AI, in a size it takes", async () => {
+  // 24 December 2026 ("Long messages go whole. No cutting, no silent limit."): 69,000 characters reach the AI as he wrote them.
+  it("reaches the AI whole", async () => {
     open();
     await ask(long);
     await waitFor(() => expect(ai.completeTurn).toHaveBeenCalled());
+    expect(JSON.stringify(ai.completeTurn.mock.calls[0]![0])).toContain(long.trim());
+    await waitFor(async () => expect(await last()).toBe("ok"));
+  });
+  it("past what the AI takes at once, it goes in a size it takes", async () => {
+    open();
+    await ask(long + long);
+    await waitFor(() => expect(ai.completeTurn).toHaveBeenCalled());
     const sent = JSON.stringify(ai.completeTurn.mock.calls[0]![0]);
-    expect(sent.length).toBeLessThan(10000);
+    expect(sent.length).toBeLessThan(110_000);
     expect(sent).toMatch(/repeated \d+ times/);
     await waitFor(async () => expect(await last()).toBe("ok"));
   });
