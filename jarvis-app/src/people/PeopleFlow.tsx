@@ -829,7 +829,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
           />
         )}
         {msg && (
-          <MessageDraftSheet person={current} ai={ai} about={msg.about} voice={msgVoice} onClose={() => setMsg(null)} />
+          <MessageDraftSheet person={current} ai={ai} about={msg.about} voice={msgVoice} known={still.map((m) => m.title)} onClose={() => setMsg(null)} />
         )}
         {sheetEl}
       </div>

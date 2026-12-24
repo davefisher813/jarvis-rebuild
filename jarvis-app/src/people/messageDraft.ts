@@ -48,6 +48,8 @@ export function draftSystemPrompt(
     audience,
     TONE_RULE[tone],
     about ? `What the message needs to say: ${about}` : "No topic was given: draft a short, natural check-in that fits the relationship. Do not invent events, plans, or facts.",
+    // 10/10 item 25: the model fills a gap with a plausible number unless told not to; the sheet checks it in code as well.
+    about ? "State an amount of money, a date or a figure only if it is in what the message needs to say. Never supply one yourself; say it without the number instead." : "",
     "Reply with ONLY the message text. No quotes, no preamble, no sign-off unless the register calls for one.",
     opts.voice?.trim() ? "\nWrite it as this person would write it:\n" + opts.voice.trim() : "",
   ].filter(Boolean).join("\n");

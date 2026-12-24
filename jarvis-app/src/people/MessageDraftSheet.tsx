@@ -5,6 +5,7 @@ import type { AIService } from "../ai/AIService";
 import { draftSystemPrompt, smsLink, DRAFT_TONES, TONE_LABEL, type DraftTone } from "./messageDraft";
 import { personInitials, avatarClass } from "./types";
 import { onPressKey } from "../shared/pressable";
+import { unbackedLine } from "./draftFacts";
 
 // Messages Drafting (addendum item 3, approved preview 2026-08-15). The
 // draft exists at open; the textarea IS the edit surface; Open in Messages
@@ -18,6 +19,7 @@ export default function MessageDraftSheet({
   ai,
   about,
   voice: userVoice,
+  known,
   onClose,
 }: {
   person: Person;
@@ -29,6 +31,9 @@ export default function MessageDraftSheet({
   // What the message needs to say, when the opening surface knows (a task,
   // an event, a lateness). Absent = a natural check-in.
   about?: string;
+  /** This person's own records as lines (what is still open with them, what he promised), gathered by the caller. An amount the
+   *  draft states is checked against these and against `about` (people/draftFacts.ts). Absent, only `about` backs an amount. */
+  known?: readonly string[];
   onClose: () => void;
 }) {
   const [tone, setTone] = useState<DraftTone>("direct");
@@ -86,6 +91,7 @@ export default function MessageDraftSheet({
     void draft(t);
   };
 
+  const loose = text.trim() ? unbackedLine(text, [about ?? "", ...(known ?? [])]) : null;
   return createPortal(
     <div className="sheet-scrim" onClick={onClose}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
@@ -111,6 +117,8 @@ export default function MessageDraftSheet({
               onChange={(e) => setText(e.target.value)}
             />
           </div>
+          {/* An amount nothing backs is said, in one line, and the draft is left as it is: it is his message (10/10 item 25). */}
+          {loose && <div className="input-error xs-why" role="alert">{loose}</div>}
           <div className="sheet-actions">
             {/* The preview's "you hit send there" line is the DESIGN, not
                 copy: permanent helper text is banned, so the sheet just
