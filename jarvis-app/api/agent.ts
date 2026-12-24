@@ -24,6 +24,7 @@ import { authorizationServerMetadata, describeRequest, exchange, issueCode, prot
 
 // THE KNOCK (0087): the scheduled worker behind this route, reached by header, with the clock's own secret and never an assistant's key.
 import { KNOCK_WORKER, runKnocks } from "./_knockWorker";
+import { PING_WORKER, runPings, takeReceipt } from "./_pingWorker";
 
 const DOORS = ["mcp", "prm", "asm", "register", "token", "code", "describe"] as const;
 type Door = (typeof DOORS)[number];
@@ -82,6 +83,26 @@ export default async function handler(req: Request): Promise<Response> {
       mail: { from: process.env.JARVIS_WAKE_EMAIL_FROM || "", to: process.env.JARVIS_WAKE_EMAIL_TO || "" } });
     console.log("[knock]", out.status, JSON.stringify(out.body));
     return json(out.body, out.status);
+  }
+
+  // Dave's ping (0092): the database calls this the moment something lands for him. The sending key pair is WEB_PUSH_PUBLIC_KEY and
+  // WEB_PUSH_PRIVATE_KEY; unset, every ping is written down as NOT_SET_UP and nothing is sent.
+  const pingSecret = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (req.headers.get("x-jarvis-worker") === PING_WORKER) {
+    if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const auth = req.headers.get("authorization") ?? "";
+    const out = await runPings(auth.startsWith("Bearer ") ? auth.slice(7) : "", { rpc, fetch, secret: pingSecret, now: () => Date.now(),
+      vapid: { publicKey: process.env.WEB_PUSH_PUBLIC_KEY || "", privateKey: process.env.WEB_PUSH_PRIVATE_KEY || "", subject: process.env.WEB_PUSH_SUBJECT || "https://jarvis-rebuild.vercel.app" } });
+    console.log("[ping]", out.status, JSON.stringify(out.body));
+    return json(out.body, out.status);
+  }
+  // The phone's receipt for a ping: posted by the service worker the moment the alert is on the screen. No sign-in, one ping, one key.
+  const got = new URL(req.url).searchParams.get("got");
+  if (got !== null) {
+    if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const q = new URL(req.url).searchParams;
+    const out = await takeReceipt(got, q.get("k") ?? "", q.get("o") === "1", { rpc, secret: pingSecret });
+    return json(out.body, out.status, { "cache-control": "no-store" });
   }
 
   const deps = {

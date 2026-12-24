@@ -32,6 +32,8 @@ import Sidebar, { type SideDoors } from "./Sidebar";
 import FrontSwitch from "./FrontSwitch";
 import { useAgentsUnread } from "../hub/useAgentsUnread";
 import { openOutbox } from "../box/outbox";
+import { usePhonePings } from "../push/usePhonePings";
+import { openTrace } from "../box/trace";
 import { newChatId } from "../box/keep";
 import type { RpcClient } from "../hub/hubClient";
 import { askDayPanel } from "../today/dayPanels";
@@ -694,7 +696,11 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const agents = active === "chat" && withAgents && !asking;
   const agentsUnread = useAgentsUnread(supabase as unknown as RpcClient | null, agents);
   // What he sent his agents goes on sending whatever page he is on, and from where it was when the app was closed.
-  useEffect(() => { if (supabase) openOutbox(userId, supabase as unknown as RpcClient, fileStore); }, [userId, fileStore]);
+  useEffect(() => { if (supabase) { openTrace(userId, supabase as unknown as RpcClient); openOutbox(userId, supabase as unknown as RpcClient, fileStore); } }, [userId, fileStore]);
+  // A tap on a ping lands where it pointed (24 December 2026): the Room for a message, the Hub for a question, a request or trouble.
+  usePhonePings(session?.access_token, (where) => {
+    if (where === "room") { goHome(); setWithAgents(true); } else jump(() => { brainIntent.fire("aihub"); setActive("brain"); });
+  });
   const spot = active + ":" + (agents ? "agents" : thread ?? "");
   // Before paint: the old page's place has to be let go of before the shorter new page drags the scroll to its top and that is taken for him.
   useLayoutEffect(() => {

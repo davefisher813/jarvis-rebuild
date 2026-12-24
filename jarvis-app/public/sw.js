@@ -160,17 +160,25 @@ self.addEventListener("push", (e) => {
     tag: str(data && data.tag, "jarvis"),
     icon: str(data && data.icon, "/haigen-icon-192.png"),
     badge: str(data && data.badge, "/haigen-icon-192.png"),
-    data: { url: str(data && data.url, "/") },
+    data: { url: str(data && data.url, "/"), ping: str(data && data.ping, ""), k: str(data && data.k, "") },
     actions: Array.isArray(data && data.actions) ? data.actions : [],
   };
-  e.waitUntil(self.registration.showNotification(title, opts));
+  // The receipt (24 December 2026, "The ping system has to be flawless"): once the alert is on the screen this phone says so, and the server
+  // stamps the time. A push service saying yes is only "sent"; this is arrival. It never holds up or replaces the alert itself.
+  e.waitUntil(self.registration.showNotification(title, opts).then(() => receipt(opts.data, false)));
 });
+
+function receipt(d, opened) {
+  if (!d || !d.ping || !d.k) return Promise.resolve();
+  return fetch("/api/agent?got=" + encodeURIComponent(d.ping) + "&k=" + encodeURIComponent(d.k) + (opened ? "&o=1" : ""), { method: "POST", keepalive: true }).catch(() => undefined);
+}
 
 // A tap lands somewhere: the open app, told where to go, or a new window at
 // the url the payload named. Never nowhere.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || "/";
+  e.waitUntil(receipt(e.notification.data, true));
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {

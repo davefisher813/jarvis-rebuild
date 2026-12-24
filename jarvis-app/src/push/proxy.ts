@@ -42,6 +42,9 @@ export interface PushEnv {
   SUPABASE_ANON_KEY?: string;
   /** The build's flag string (VITE_JARVIS_FLAGS), parsed here with the pure parser. */
   FLAGS?: string;
+  /** This app's own sending key (24 December 2026). Set, a device is registered in this app's own database, for that one person, and the
+   *  second server is out of the path of a ping. Public by design: it is handed to the browser to subscribe. */
+  WEB_PUSH_PUBLIC_KEY?: string;
 }
 
 export interface FetchResponse { ok: boolean; status: number; json: () => Promise<unknown>; text?: () => Promise<string> }
@@ -88,8 +91,74 @@ async function whoIs(req: Request, env: PushEnv, fetchImpl: FetchLike): Promise<
   return me.id || null;
 }
 
+// THE APP'S OWN DOOR (24 December 2026; Dave: "The ping system has to be flawless though."). With the app's own sending key set, a phone is
+// registered here, in the person's own rows (migration 0092), and every ping to it can be counted from asked to arrived. Each call is made AS
+// THE PERSON (their bearer, the anon key), so the database decides whose device it is and this file holds no secret for it.
+//   GET    /api/push              the public key
+//   GET    /api/push?ping=<id>    what became of one test ping: its state and how long it took to arrive
+//   GET    /api/push?board=1      his own count of the last day's pings to his phones: numbers only
+//   POST   /api/push              {subscription}: register this device
+//   DELETE /api/push              {endpoint}: remove it
+//   POST   /api/push?test=1       one real ping down the true path; answers its id
+async function ownDoor(req: Request, env: PushEnv, fetchImpl: FetchLike): Promise<Response> {
+  const url = new URL(req.url);
+  const method = req.method.toUpperCase();
+  const ping = url.searchParams.get("ping");
+  const wantsBoard = url.searchParams.get("board") === "1";
+  if (method === "GET" && ping === null && !wantsBoard) return json({ publicKey: env.WEB_PUSH_PUBLIC_KEY ?? null });
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+    console.error("[push] not configured: missing SUPABASE_URL or SUPABASE_ANON_KEY");
+    return json({ error: "Push is not configured on the server", missing: ["SUPABASE_URL", "SUPABASE_ANON_KEY"].filter((k) => !env[k as "SUPABASE_URL"]) }, 503);
+  }
+  const userId = await whoIs(req, env, fetchImpl);
+  if (!userId) return json({ error: "Unauthorized" }, 401);
+  const bearer = (req.headers.get("authorization") || "").slice("Bearer ".length);
+  const asPerson = async (fn: string, args: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
+    const r = await fetchImpl(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: { "content-type": "application/json", apikey: String(env.SUPABASE_ANON_KEY), Authorization: `Bearer ${bearer}` }, body: JSON.stringify(args) });
+    if (!r.ok) return null;
+    const body = await readJson(r);
+    return isObject(body) ? body : null;
+  };
+  if (method === "GET" && wantsBoard) {
+    // His own count of the last day's pings to his phones (0092, ping_board): numbers only.
+    const board = await asPerson("ping_board", { p_hours: 24 });
+    const phone = board && isObject(board.phone) ? board.phone : null;
+    if (!phone) return json({ error: "The server did not answer" }, 502);
+    const n = (k: string): number | null => (typeof phone[k] === "number" ? (phone[k] as number) : null);
+    return json({ pings: n("pings") ?? 0, sent: n("sent") ?? 0, got: n("got") ?? 0, failed: n("failed") ?? 0, skipped: n("skipped") ?? 0, missed: n("missed") ?? 0, p50_ms: n("p50_ms"), p95_ms: n("p95_ms"), max_ms: n("max_ms") });
+  }
+  if (method === "GET") {
+    if (!/^[0-9a-f-]{36}$/i.test(ping ?? "")) return json({ error: "Not found" }, 404);
+    const st = await asPerson("owner_ping_status", { p_ping: ping });
+    if (!st) return json({ error: "The server did not answer" }, 502);
+    return json({ state: typeof st.state === "string" ? st.state : "unknown", ms: typeof st.ms === "number" ? st.ms : null, code: typeof st.code === "string" ? st.code : null });
+  }
+  if (method === "POST" && url.searchParams.get("test") === "1") {
+    const made = await asPerson("owner_ping_test", {});
+    if (!made) return json({ ok: false, code: "UNAVAILABLE" }, 502);
+    return json({ ok: made.ok === true, id: typeof made.id === "string" ? made.id : null, code: typeof made.code === "string" ? made.code : null }, made.ok === true ? 200 : 409);
+  }
+  if (method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as { subscription?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } } };
+    const sub = body.subscription;
+    if (!sub?.endpoint || !sub.keys?.p256dh || !sub.keys.auth) return json({ error: "A subscription with an endpoint and its keys is required" }, 400);
+    const set = await asPerson("push_device_set", { p_endpoint: sub.endpoint, p_p256dh: sub.keys.p256dh, p_auth: sub.keys.auth });
+    if (!set || set.ok !== true) return json({ error: "The server refused the subscription" }, 502);
+    return json({ ok: true, token: "own" });
+  }
+  if (method === "DELETE") {
+    const body = (await req.json().catch(() => ({}))) as { endpoint?: string };
+    if (!body.endpoint) return json({ error: "endpoint is required" }, 400);
+    const gone = await asPerson("push_device_drop", { p_endpoint: body.endpoint });
+    return json({ ok: gone?.ok === true }, gone?.ok === true ? 200 : 502);
+  }
+  return json({ error: "Method not allowed" }, 405);
+}
+
 export async function handlePush(req: Request, deps: { env: PushEnv; fetchImpl: FetchLike }): Promise<Response> {
   const { env, fetchImpl } = deps;
+  // The backend inbox pull is the one job that still needs the second server; everything about a phone goes through the app's own door.
+  if (env.WEB_PUSH_PUBLIC_KEY && String(env.WEB_PUSH_PUBLIC_KEY).trim() && new URL(req.url).searchParams.get("inbox") !== "pull") return ownDoor(req, env, fetchImpl);
   const missing = missingEnv(env);
   if (missing.length) {
     // Loud and specific. The name is the whole message; the value is never

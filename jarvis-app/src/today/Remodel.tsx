@@ -8,6 +8,9 @@ import { STATE_WORDS, flagLines, needsHim, type FlagLine } from "../hub/agentSta
 import OptionsSheet from "../shared/OptionsSheet";
 import { moveReceipts, reverseReceipt, SECTION_NAME } from "../email/sections";
 import { setAsked } from "../shell/shelfCount";
+import { useOptionalSession } from "../auth/AuthProvider";
+import { currentStatus, enableWebPush, type WebPushStatus } from "../shared/webPush";
+import { showToast } from "../shared/toast";
 import { dayGap, isRealDate } from "../money/ledger/dates";
 import { isPaid } from "../money/ledger/status";
 import { mergedBills } from "../money/billView";
@@ -34,6 +37,21 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
   const [busy,wait]=useState(false);
   const [error,fail]=useState("");
   const client=supabase as unknown as RpcClient;
+  // A phone that is not set to get pings is trouble of its own (Dave, 24 December 2026: "The ping system has to be flawless"; a failure shows
+  // itself instead of going quiet). Said only where it can be mended with one tap: the installed app, alerts off, assistants connected.
+  const session=useOptionalSession();
+  const [phone,setPhone]=useState<WebPushStatus|null>(null);
+  useEffect(()=>{ let live=true; void currentStatus({getToken:()=>undefined}).then(p=>{if(live) setPhone(p);},()=>{}); return ()=>{live=false;}; },[]);
+  const quietPhone=phone==="off" && !!state && state.seats.length>0;
+  const turnOn=()=>{
+    // The permission dialog opens only from the tap itself, so the ask is the first thing the tap does.
+    const asked=enableWebPush({getToken:()=>session?.access_token});
+    void asked.then(r=>{
+      if(r==="on") { setPhone("on"); showToast({message:"This Phone Gets Pings Now"}); }
+      else if(r==="denied") { setPhone("denied"); showToast({error:true,message:"Alerts Are Blocked · Allow Them in iPhone Settings"}); }
+      else if(r!=="dismissed") showToast({error:true,message:"Couldn't Turn On Alerts · Try Again"});
+    });
+  };
   useEffect(()=>{
     if(!supabase || owner==="local") return;
     let live=true;
@@ -73,9 +91,10 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
   const looks=needsHim(flagLines(state));
   const due=tasks.filter(t=>!t.data.done && !t.data.bill);
   const room=Math.max(0,limit-questions.length-looks.length);
-  const asked=questions.length+looks.length;
+  const asked=questions.length+looks.length+(quietPhone?1:0);
   useEffect(()=>{setAsked(asked);},[asked]);
   return <>
+    {quietPhone && <button className="hg-line" onClick={turnOn}><KindGlyph kind="assistant" /><span className="hg-line-words">This Phone Is Not Getting Pings<span className="detail">Tap to Turn On Alerts</span></span></button>}
     {looks.slice(0,limit).map(l=><button className="hg-line" key={l.id} onClick={()=>{fail("");look(l);}}><KindGlyph kind="assistant" /><span className="hg-line-words">{l.lines[0]}{l.lines[1] && <span className="detail">{l.lines[1]}</span>}</span></button>)}
     {looks.length>limit && <HomeDoor kind="assistant" onClick={hub} left={looks.length-limit}>{STATE_WORDS.all}</HomeDoor>}
     {questions.slice(0,Math.max(0,limit-looks.length)).map(q=><button className="hg-line" key={q.id} onClick={()=>{fail("");ask(q);void questionSeen(client,q.id);}}><KindGlyph kind="decision" /><span className="hg-line-words">{q.question}</span></button>)}

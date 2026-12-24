@@ -15,7 +15,7 @@ through conversation; no invented scores; no cosmetic rounds ahead of interactio
 | 02 Two in flight | A tap takes the words at once, frozen with who they were for and their own id, written to the phone before the box clears. A late answer touches only its own message. Sends go one at a time, in order. | `src/box/outbox.ts` (Room), `src/box/saying.ts` (main) |
 | 03 A send with an answer | The bubble is drawn at the next paint. Still Sending at 3 s. At 10 s the Room is read for the message before anything is sent again. A send that fails goes back into the box, addressed as it was, or stays in the thread with Try Again and Discard if the box holds newer words. Send is never off while there are words. A recipient who is gone never becomes Everyone. | `outbox.ts`, `hub/RoomScreen.tsx` |
 | 04 Where he was | The draft, who it was for and anything attached are kept per account and per conversation, with no expiry. Another account on the same phone sees none of it. A message more than an hour old (ten minutes in the main conversation) is held for him and never sent by itself. Resumed words always ask before they save. | `src/box/keep.ts` |
-| 05 See failures first | Not built in this landing. | next |
+| 05 See failures first | Every send leaves a trail under its own id: tap, kept on the phone, tried, saved by the server, shown. Times and codes only; no column can hold a word. 0091 flags a send stuck past a minute by the step it stopped at, counts three failures in ten minutes as one flag, clears on recovery, and a monitor that stops raises its own flag through the watchdog. A probe posts and dedupes a message nobody owns every five minutes and rolls it back. Record: `SEND-TRACE.md`. | built, not applied live |
 
 Also in this group: long messages go whole (Room 50000 characters once 0090 is applied; until then the app sends one long message as
 numbered parts and draws them as one), pictures and files paste and attach in the box, the mic stays beside Send, a late dictation lands in
@@ -48,6 +48,20 @@ in" ran with 9. The p95 figures need a far larger sample on his phone.
 
 Apply 0089, then 0090 (`docs/catalog/AGENT-ROOM-LONG.md`). Without 0090 the app works as above; with it a repeated send is refused by the
 database itself and a long message is one message.
+
+## The ping system (Dave, 24 December: "The ping system has to be flawless though. We really, really have to focus on that.")
+
+Moved to the top with the chat box by his word. The record, leg by leg, with what is proven and what is not, is `PING-STATE.md`. Built this
+day: his phone's leg (0092, the app's own web push sender, a receipt from the phone, the board, the failures that show). Not live until
+Alfred applies 0092, starts its clock and sets the key pair. Dot waking and the original Duet chat waking are written there as not working.
+
+## Two builds from his order of 24 December: settings from scratch, and the automatic intake
+
+"What would be the absolute best settings we can fucking have?" and "when an agent goes into HAiGEN there's a handful of things it
+automatically does initially, right away." Brainstormed in the Room first, by his rule. What the team settled for the intake: one server
+built snapshot at check-in (now, late and due, idle, waiting on him, yours), each block stamped with its source and freshness, unavailable
+never shown as empty, every finding answered and claimed once, one digest line to him. Settings: his sign-off on phone renders comes before
+a live settings page is replaced.
 
 ## Dave's ruling of 24 December, for item 08 and every permission question after it
 

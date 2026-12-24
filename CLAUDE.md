@@ -15,6 +15,17 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - 0090 (Room messages to 50000, `room_post_once`) is not applied live; the app sends a long message as numbered parts until it is. Record: `docs/catalog/AGENT-ROOM-LONG.md`.
 - Proof of a typing or sending change is a run of the real app at phone width, and it says that Chromium is not his iPhone.
 
+## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
+
+It sits at the top with the chat box. The record, leg by leg, proven and not, is `docs/catalog/PING-STATE.md`; rewrite it when a leg changes.
+- **Flawless is his word for:** every ping lands, fast, on the real target, proven from the receiving side, and a failure shows itself. No polling dressed up as instant. A leg that cannot be made so is written down as not working, with what would fix it.
+- **Sent is never arrived.** His phone's leg (0092, `api/_pingWorker.ts`, `src/push/webPushSend.ts`): a ping is owed the moment a message to him, a question, a request or a flag lands; the database kicks the sender at once (five seconds
+  is the retry, not the path); the push service's yes is `sent`; only the phone's own receipt from `public/sw.js` makes it `got`. The ledger holds ids and times, never a word.
+- With `WEB_PUSH_PUBLIC_KEY` set, `/api/push` is the app's own door; unset, the old second-server path answers as before. Never post to a device address that is not a real push service (`isPushService`).
+- A phone not set to get pings says so in Needs You ("This Phone Is Not Getting Pings", one tap). Never a line above the box.
+- 0091 (send trace) and 0092 are not applied live; the app deploys before either. 0091's flags are drawn on no screen and owe no ping.
+- An assistant acks a Room message at once, before thinking: a late ack is an unconfirmed message on the board.
+
 ## How much power the app and the agents have is the USER'S setting (Dave, 2026-12-24, through Alfred). It governs every permission question
 
 "That in my opinion is settings, like the amount of power the user allows the app and the AI agents to have, that's what it should boil down to. I don't want to fucking decide that for people."

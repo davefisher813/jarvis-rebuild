@@ -301,3 +301,86 @@ describe("the backend inbox pull", () => {
     expect(deletes(calls).every((u) => ids.slice(50).some((id) => u.endsWith(id)))).toBe(true);
   });
 });
+
+// THE APP'S OWN DOOR (24 December 2026; Dave: "The ping system has to be flawless though."). With the app's own sending key set, a phone is
+// registered in the person's own rows and the second server is out of the path of a ping.
+describe("with the app's own sending key, a phone registers here", () => {
+  const OWN: PushEnv = { SUPABASE_URL: "https://supa.example", SUPABASE_ANON_KEY: "anon-key", WEB_PUSH_PUBLIC_KEY: "BOWNKEY" };
+  const sub = { endpoint: "https://web.push.apple.com/abc", keys: { p256dh: "P256", auth: "AUTH" } };
+  const rpc = (fn: string, body: unknown, ok = true) => ({ [`https://supa.example/rest/v1/rpc/${fn}`]: () => ({ ok, body }) });
+
+  it("hands out its own public key with no caller and no second server", async () => {
+    const { f, calls } = fakeFetch({});
+    const res = await handlePush(req("GET", "/api/push", undefined, false), { env: OWN, fetchImpl: f });
+    expect(await res.json()).toEqual({ publicKey: "BOWNKEY" });
+    expect(calls).toHaveLength(0);
+  });
+  it("registers the device as the person: their bearer, the anon key, and nothing secret", async () => {
+    const { f, calls } = fakeFetch({ ...authOk, ...rpc("push_device_set", { ok: true, devices: 1 }) });
+    const res = await handlePush(req("POST", "/api/push", { subscription: sub }), { env: OWN, fetchImpl: f });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, token: "own" });
+    const call = calls.find((c) => c.url.endsWith("/rpc/push_device_set"))!;
+    expect(JSON.parse(call.init!.body!)).toEqual({ p_endpoint: sub.endpoint, p_p256dh: "P256", p_auth: "AUTH" });
+    expect(call.init!.headers).toMatchObject({ apikey: "anon-key", Authorization: "Bearer jwt-abc" });
+    expect(calls.some((c) => c.url.includes("backend.example"))).toBe(false);
+  });
+  it("his own count of the last day: the phone's numbers, and nothing about anyone's seats", async () => {
+    const board = { hours: 24, seats: [{ name: "Dot" }], knocks: {}, phone: { devices: 1, pings: 12, sent: 12, got: 11, failed: 0, skipped: 0, missed: 0, p50_ms: 1400, p95_ms: 2900, max_ms: 3000, last_got_at: "x" } };
+    const { f, calls } = fakeFetch({ ...authOk, ...rpc("ping_board", board) });
+    const res = await handlePush(req("GET", "/api/push?board=1"), { env: OWN, fetchImpl: f });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ pings: 12, sent: 12, got: 11, failed: 0, skipped: 0, missed: 0, p50_ms: 1400, p95_ms: 2900, max_ms: 3000 });
+    expect(JSON.parse(calls.find((c) => c.url.endsWith("/rpc/ping_board"))!.init!.body!)).toEqual({ p_hours: 24 });
+    const none = fakeFetch({ ...authOk, ...rpc("ping_board", { error: "AUTH_REQUIRED" }) });
+    expect((await handlePush(req("GET", "/api/push?board=1"), { env: OWN, fetchImpl: none.f })).status).toBe(502);
+  });
+  it("refuses a caller who is not signed in, and a subscription without its keys, before the database is asked", async () => {
+    const out = fakeFetch({});
+    expect((await handlePush(req("POST", "/api/push", { subscription: sub }, false), { env: OWN, fetchImpl: out.f })).status).toBe(401);
+    const { f, calls } = fakeFetch({ ...authOk });
+    expect((await handlePush(req("POST", "/api/push", { subscription: { endpoint: sub.endpoint } }), { env: OWN, fetchImpl: f })).status).toBe(400);
+    expect(calls.some((c) => c.url.includes("/rpc/"))).toBe(false);
+  });
+  it("the database refusing a device is a failure, never a quiet yes", async () => {
+    const { f } = fakeFetch({ ...authOk, ...rpc("push_device_set", {}, false) });
+    expect((await handlePush(req("POST", "/api/push", { subscription: sub }), { env: OWN, fetchImpl: f })).status).toBe(502);
+  });
+  it("removes a device as the person", async () => {
+    const { f, calls } = fakeFetch({ ...authOk, ...rpc("push_device_drop", { ok: true }) });
+    const res = await handlePush(req("DELETE", "/api/push", { endpoint: sub.endpoint }), { env: OWN, fetchImpl: f });
+    expect(res.status).toBe(200);
+    expect(JSON.parse(calls.find((c) => c.url.endsWith("/rpc/push_device_drop"))!.init!.body!)).toEqual({ p_endpoint: sub.endpoint });
+  });
+  it("a test is one real ping down the true path, and answers its id", async () => {
+    const { f } = fakeFetch({ ...authOk, ...rpc("owner_ping_test", { ok: true, id: "11111111-1111-4111-8111-111111111111" }) });
+    const res = await handlePush(req("POST", "/api/push?test=1"), { env: OWN, fetchImpl: f });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, id: "11111111-1111-4111-8111-111111111111", code: null });
+  });
+  it("a test with no device, or over the limit, says which and is not a success", async () => {
+    const { f } = fakeFetch({ ...authOk, ...rpc("owner_ping_test", { ok: false, code: "NO_DEVICE" }) });
+    const res = await handlePush(req("POST", "/api/push?test=1"), { env: OWN, fetchImpl: f });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ ok: false, id: null, code: "NO_DEVICE" });
+  });
+  it("says what became of a test ping, to its owner only, and refuses a thing that is no id", async () => {
+    const { f, calls } = fakeFetch({ ...authOk, ...rpc("owner_ping_status", { state: "got", ms: 1240, code: null }) });
+    const res = await handlePush(req("GET", "/api/push?ping=11111111-1111-4111-8111-111111111111"), { env: OWN, fetchImpl: f });
+    expect(await res.json()).toEqual({ state: "got", ms: 1240, code: null });
+    expect(calls.find((c) => c.url.endsWith("/rpc/owner_ping_status"))!.init!.headers).toMatchObject({ Authorization: "Bearer jwt-abc" });
+    expect((await handlePush(req("GET", "/api/push?ping=nope"), { env: OWN, fetchImpl: f })).status).toBe(404);
+    expect((await handlePush(req("GET", "/api/push?ping=11111111-1111-4111-8111-111111111111", undefined, false), { env: OWN, fetchImpl: f })).status).toBe(401);
+  });
+  it("the backend inbox pull still goes the old way, and still needs the old variables", async () => {
+    const { f } = fakeFetch({ ...authOk });
+    const res = await handlePush(req("POST", "/api/push?inbox=pull"), { env: OWN, fetchImpl: f });
+    expect(res.status).toBe(503);
+  });
+  it("without the app's own key nothing changed: the old door answers", async () => {
+    const { f, calls } = fakeFetch({ "https://backend.example/api/push/vapid-key": () => ({ ok: true, body: { publicKey: "BOLD" } }) });
+    const res = await handlePush(req("GET", "/api/push", undefined, false), { env: ENV, fetchImpl: f });
+    expect(await res.json()).toEqual({ publicKey: "BOLD" });
+    expect(calls[0]!.url).toContain("backend.example");
+  });
+});

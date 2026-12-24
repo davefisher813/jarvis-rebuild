@@ -78,7 +78,9 @@ export function isStandalone(w: Window = window): boolean {
 const STORE_KEY = "jarvis.webpush.v1";
 const RETRY_KEY = "jarvis.webpush.retry.v1";
 
-interface Stored { on?: boolean; endpoint?: string; token?: string }
+/** `key` is the sending key this device subscribed under. A subscription made under another key can never be sent to, so a change of key
+ *  (24 December 2026: the app sends its own pings now) is a reason to subscribe again, quietly, with the permission already given. */
+interface Stored { on?: boolean; endpoint?: string; token?: string; key?: string }
 
 function readStore(): Stored {
   try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}") as Stored; } catch { return {}; }
@@ -140,12 +142,14 @@ export async function enableWebPush(deps: PushDeps): Promise<EnableResult> {
   try {
     const reg = await registration();
     let sub = await reg.pushManager.getSubscription();
+    // A subscription made under an older key is dead weight: the push service refuses anything signed with the new one.
+    if (sub && readStore().key !== key) { try { await sub.unsubscribe(); } catch { /* subscribe below says if it is still in the way */ } sub = null; }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) as BufferSource });
     const f = deps.fetchImpl ?? fetch;
     const r = await f(apiUrl("/api/push"), { method: "POST", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ subscription: sub.toJSON() }) });
     if (!r.ok) return "failed";
     const body = (await r.json()) as { token?: string };
-    writeStore({ on: true, endpoint: sub.endpoint, token: body.token });
+    writeStore({ on: true, endpoint: sub.endpoint, token: body.token, key });
     return "on";
   } catch {
     return "failed";
@@ -186,7 +190,12 @@ export async function resubscribeIfNeeded(deps: PushDeps, w: Window = window): P
   try {
     const reg = await registration();
     const existing = await reg.pushManager.getSubscription();
-    if (existing) return "kept";
+    // Kept only when it was made under the key the server sends with today. One look at the key per app session.
+    if (existing) {
+      const stored = readStore();
+      const key = await fetchKey(deps).catch(() => null);
+      if (key === null || (stored.key === key && stored.endpoint === existing.endpoint)) return "kept";
+    }
     try { w.sessionStorage.setItem(RETRY_KEY, "1"); } catch { /* see above */ }
     const r = await enableWebPush(deps);
     return r === "on" ? "resubscribed" : "failed";
@@ -196,16 +205,59 @@ export async function resubscribeIfNeeded(deps: PushDeps, w: Window = window): P
   }
 }
 
+/** The id of the last test ping, when the server gave one: `testArrival` asks what became of it. */
+let lastTest: string | null = null;
+
 export async function sendTestAlert(deps: PushDeps): Promise<"sent" | "failed" | "unauthenticated"> {
   const token = deps.getToken();
   if (!token) return "unauthenticated";
+  lastTest = null;
   try {
     const f = deps.fetchImpl ?? fetch;
     const r = await f(apiUrl("/api/push?test=1"), { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    if (r.ok) { const body = (await r.json().catch(() => ({}))) as { id?: string | null }; lastTest = typeof body.id === "string" ? body.id : null; }
     return r.ok ? "sent" : "failed";
   } catch {
     return "failed";
   }
+}
+
+export interface Arrival { state: "got" | "sent" | "failed" | "waiting" | "unknown"; ms: number | null }
+
+/** Did the test alert reach THIS phone, and how long did it take (24 December 2026)? The phone's own receipt is the only proof, so this asks
+ *  the server for it, a few times over `waitMs`, and says what it found. "unknown" is an older server that keeps no receipt. */
+export async function testArrival(deps: PushDeps, waitMs = 12_000, pause: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<Arrival> {
+  const token = deps.getToken();
+  const id = lastTest;
+  if (!token || !id) return { state: "unknown", ms: null };
+  const f = deps.fetchImpl ?? fetch;
+  let seen: Arrival = { state: "waiting", ms: null };
+  for (let waited = 0; waited <= waitMs; waited += 1000) {
+    try {
+      const r = await f(apiUrl(`/api/push?ping=${encodeURIComponent(id)}`), { headers: { Authorization: `Bearer ${token}` } });
+      if (r.ok) {
+        const b = (await r.json()) as { state?: string; ms?: number | null };
+        if (b.state === "got") return { state: "got", ms: typeof b.ms === "number" ? b.ms : null };
+        if (b.state === "failed" || b.state === "skipped") return { state: "failed", ms: null };
+        seen = { state: b.state === "sent" ? "sent" : "waiting", ms: null };
+      }
+    } catch { /* asked again below */ }
+    await pause(1000);
+  }
+  return seen;
+}
+
+/** The last day's pings to his phones, counted by the server off each phone's own receipt. Null where there is nothing to say. */
+export interface PhoneBoard { pings: number; sent: number; got: number; failed: number; skipped: number; missed: number; p50_ms: number | null; p95_ms: number | null; max_ms: number | null }
+export async function phoneBoard(deps: PushDeps): Promise<PhoneBoard | null> {
+  const token = deps.getToken();
+  if (!token) return null;
+  try {
+    const r = await (deps.fetchImpl ?? fetch)(apiUrl("/api/push?board=1"), { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) return null;
+    const b = (await r.json()) as Partial<PhoneBoard>;
+    return typeof b.pings === "number" && typeof b.got === "number" ? (b as PhoneBoard) : null;
+  } catch { return null; }
 }
 
 // For the page: the current status, asking the server about the key only when

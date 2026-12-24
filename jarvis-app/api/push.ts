@@ -27,6 +27,8 @@ export default async function handler(req: Request): Promise<Response> {
       SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY,
       // The build flags, for the backend inbox pull (POST /api/push?inbox=pull is 404 without vyzn_sync_v1).
       FLAGS: process.env.VITE_JARVIS_FLAGS,
+      // The app's own sending key, public half. Set (with WEB_PUSH_PRIVATE_KEY, read only by api/agent.ts), phones register in this app's database.
+      WEB_PUSH_PUBLIC_KEY: process.env.WEB_PUSH_PUBLIC_KEY,
     },
     fetchImpl: (url, init) => fetch(url, init),
   });

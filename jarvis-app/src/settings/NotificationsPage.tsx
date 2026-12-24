@@ -15,7 +15,7 @@ import { fmtTime } from "../schedule/calendar";
 import { showToast } from "../shared/toast";
 import { attemptWrite } from "../shared/guard";
 import { useAccessToken } from "../data/NotesProvider";
-import { currentStatus, enableWebPush, disableWebPush, sendTestAlert, resubscribeIfNeeded, reasonFor, switchLocked, type WebPushStatus } from "../shared/webPush";
+import { currentStatus, enableWebPush, disableWebPush, sendTestAlert, testArrival, phoneBoard, resubscribeIfNeeded, reasonFor, switchLocked, type PhoneBoard, type WebPushStatus } from "../shared/webPush";
 
 // WHY THE SWITCH IS LOCKED, AS A META LINE (2026-10-05, Dave "I am sick of
 // this"). shared/webPush.reasonFor is written for a toast: sentences, and for
@@ -31,6 +31,23 @@ const WEB_META: Partial<Record<WebPushStatus, string>> = {
   "no-key": "Alerts Aren't Ready on This Phone Yet",
 };
 const webMeta = (status: WebPushStatus): string | undefined => WEB_META[status];
+
+/** What a test alert came to, in the toast's words. Seconds to one decimal: it is a time he can feel, not a lab number. */
+export function arrivalToast(a: { state: string; ms: number | null }): { error: boolean; message: string } {
+  if (a.state === "got") return { error: false, message: a.ms === null ? "Arrived on This Phone" : `Arrived on This Phone in ${(Math.max(a.ms, 100) / 1000).toFixed(1)} Seconds` };
+  if (a.state === "failed") return { error: true, message: "The Test Alert Could Not Be Sent · Turn Alerts Off and On" };
+  if (a.state === "sent" || a.state === "waiting") return { error: true, message: "Sent · This Phone Has Not Confirmed It Yet" };
+  return { error: false, message: "Test Alert Sent · Lock the Phone to See It" };
+}
+
+/** The last day's alerts to his phones, in a line: how many arrived out of how many were owed, and the usual time. Counted off each phone's
+ *  own receipt, so "arrived" is never a guess. Nothing owed in the day draws nothing. */
+export function boardLine(b: PhoneBoard | null): { value: string; meta: string | undefined } | null {
+  if (!b || b.pings + b.missed < 1) return null;
+  const owed = b.pings + b.missed;
+  const secs = (ms: number) => (Math.max(ms, 100) / 1000).toFixed(1);
+  return { value: `${b.got} of ${owed} Arrived`, meta: b.p50_ms === null ? undefined : b.p95_ms === null || b.got < 2 ? `Usually ${secs(b.p50_ms)} Seconds` : `Usually ${secs(b.p50_ms)} Seconds · Slowest ${secs(b.max_ms ?? b.p95_ms)}` };
+}
 
 // THE NOTE UNDER THE ALERTS ROW SAYS ONLY WHAT THE ROW DOES NOT (2026-10-05, the round 2 review: "Add JARVIS to Your Home
 // Screen First" on the row and the same instruction in full, in italics, an inch below it, on the first card of the page).
@@ -189,12 +206,24 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
     });
   };
   const [webTesting, setWebTesting] = useState(false);
+  const [board, setBoard] = useState<PhoneBoard | null>(null);
+  const readBoard = useCallback(() => { void phoneBoard(deps).then(setBoard, () => {}); }, [deps]);
+  useEffect(() => { if (web === "on") readBoard(); }, [web, readBoard]);
   const sendWebTest = async () => {
     if (webTesting) return;
     setWebTesting(true);
     const r = await sendTestAlert(deps);
+    if (r !== "sent") {
+      setWebTesting(false);
+      showToast({ error: true, message: r === "unauthenticated" ? "Sign in Again to Send a Test" : "The Server Could Not Send a Test Alert" });
+      return;
+    }
+    // 24 December 2026 ("The ping system has to be flawless"): a test is proven by this phone's own receipt, with the time it took. Sent is
+    // not arrived, so a test that never reports back says so and stays up.
+    const a = await testArrival(deps);
     setWebTesting(false);
-    showToast({ error: !(r === "sent"), message: r === "sent" ? "Test Alert Sent · Lock the Phone to See It" : r === "unauthenticated" ? "Sign in Again to Send a Test" : "The Server Could Not Send a Test Alert" });
+    showToast(arrivalToast(a));
+    readBoard();
   };
   // THE REMINDERS REBUILD (push D): "morning" is one setting for the whole
   // app (every Tomorrow Morning shortcut means it), and a test send shows
@@ -221,6 +250,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
             <Switch icon="device" label="Alerts on This Phone" meta={web === null ? "Checking" : webMeta(web)} on={web === "on"} locked={web === null || webBusy || switchLocked(web)} onToggle={toggleWeb} ariaLabel="Alerts on This Phone"
               onLocked={() => { if (web !== null && switchLocked(web)) showToast({ message: reasonFor(web) }); }} />
             {web === "on" && <Row icon="send" label={webTesting ? "Sending" : "Send a Test Alert"} meta="Arrives in a Few Seconds" onClick={() => void sendWebTest()} disabled={webTesting} chev />}
+            {web === "on" && boardLine(board) && <Row icon="clock" label="Alerts in the Last Day" value={boardLine(board)!.value} meta={boardLine(board)!.meta} />}
           </Card>
           {webNote(web) && <Foot>{webNote(web)}</Foot>}
         </>

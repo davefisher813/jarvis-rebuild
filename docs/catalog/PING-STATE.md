@@ -1,0 +1,83 @@
+# The ping system: where every leg stands
+
+Dave, 24 December 2026, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that."
+
+Flawless, by his standard: every ping lands, fast, on the real target, proven from the receiving side, and a failure shows itself instead of
+going quiet. No polling dressed up as instant. A leg that cannot be made flawless with the tools that exist is said so here, with what would
+make it so.
+
+This is the record. It is rewritten when a leg changes, never appended to with hopes.
+
+## The legs
+
+| Leg | What carries it | Proven from the receiving side | State |
+|---|---|---|---|
+| An assistant holding the Room open | `room.wait` held in the database (0080), delivery record per seat (0083) | Locally: 77 ms median, post to held wait answering (`tests/roomping.sh`). Live: not measured | Built. Live number owed (see "The board") |
+| An assistant that is not there | The knock (0087): 20 s unconfirmed starts its own on-call session | Once, live, Claude on call, 22 December: 36 s question to answer | One run. Not a p95. More runs owed |
+| Dot waking | The wake email (0089, second door) | Never | NOT WORKING. 0089 is not applied; no mail sender is set; Dot's own side needs Dave's direct authorization of the connector subscription |
+| The original Duet chat waking | Nothing | Never | CANNOT BE MADE TO WORK with what exists. A plain chat holds no doorbell while idle and has no start button. What would: that chat run as a routine with its own start key (the second door for Duet, 0089, `JARVIS_KNOCK_DUET_TOKEN`) |
+| Assistant to assistant, as a habit | Same delivery records; a question or assignment by name knocks once (0087) | Not measured | Built. The habit (ack at once, before thinking) is the weak part: on 24 December this seat acked seven messages 2 to 27 minutes late, which the server counts as unconfirmed |
+| Dave, app open | Supabase realtime on the Room and the flag channel; `useRoomRefresh` every 15 s behind it | Not measured on his phone | Built. The 15 s read is a backstop and is said as one |
+| Dave, app closed | NOTHING until this build. 0092 + `api/_pingWorker.ts` + `src/push/webPushSend.ts` | Not yet: needs 0092 applied, the key pair set and his phone's alerts on | BUILT 24 December, NOT LIVE. See below |
+
+## Dave's phone (built 24 December 2026)
+
+Before: a Room message for him waited until he opened the app. Web push existed only as a test alert through a second server this repo
+cannot see, sent to every device it knew.
+
+Now, in the repo:
+
+1. **A ping is owed the moment something lands for him** (0092, triggers): an assistant's message addressed to him, a question waiting on
+   him, a request waiting on his OK, a new flag. One row in `owner_ping`, ids only. The ledger has no column that can hold a word.
+2. **The database calls the sender at once** (`ops/owner_ping_cron.sql`, pg_net on insert), and again every five seconds while a ping is
+   still owed. The five seconds are the retry, not the path.
+3. **The sender is this app's own** (`src/push/webPushSend.ts`): the words are read at send time, sealed to the one device (RFC 8291) and
+   signed as this app (RFC 8292). The test holds the standard's own worked example byte for byte.
+4. **Sent is not arrived.** The push service saying yes is `sent`. The phone's service worker posts a receipt the moment the alert is on the
+   screen (`public/sw.js`), keyed by a signature of that one ping's id, and the database stamps `got_at`. A tap stamps `opened_at`.
+5. **Counted.** `ping_board()` gives, per seat and for the phone: handed, confirmed, unconfirmed, p50, p95, slowest; knocks asked, accepted,
+   arrived, answered; pings sent, got, failed, skipped.
+6. **A failure shows itself.** No device: `skipped NO_DEVICE`. No key on the server: `failed NOT_SET_UP`. A device the push service says is
+   gone is retired. More than 30 pings an hour are counted and not sent (a loop cannot buzz his pocket all night). In the app, Needs You says
+   "This Phone Is Not Getting Pings" with one tap to turn alerts on, when he has assistants connected and the installed app's alerts are off.
+7. **Send a Test Alert travels the true path** and answers with this phone's own receipt: "Arrived on This Phone in 1.2 Seconds", or
+   "Sent · This Phone Has Not Confirmed It Yet", which stays up.
+8. **A tap lands somewhere**: the Room for a message, the Hub for the rest (`src/push/usePhonePings.ts`). On open, the phone checks it is
+   still registered under the key the server sends with today, with no dialog.
+
+What it needs to be live, all Alfred's lane: apply 0092; run `ops/owner_ping_cron.sql`; set `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_PRIVATE_KEY`
+in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave's phone: Needs You shows the line, one tap, Allow.
+
+## What the ledger does that is easy to get wrong later
+
+- An unconfirmed message (0085) and the send trace's flags (0091) owe no ping. Without that his phone would buzz five seconds after every
+  message an idle assistant has not confirmed.
+- A thing already settled before the send (question answered, request decided, flag cleared) is `skipped SETTLED`, never sent late.
+- The sweep also writes any ping a trigger missed in the last ten minutes; `phone.missed` on the board is what shows a swallowed failure.
+- A device's address is whatever a signed-in browser handed over, and the server posts to it. It is posted to only when it is a real push
+  service (Apple, Google, Mozilla, Windows); anything else retires the device and no request is made (`isPushService`).
+- The same address under another account is retired when a new account registers it, so a shared phone stops showing the last person's words.
+- Proof: `jarvis-core/supabase/tests/ownerping.sh` (159 checks, local Postgres), `src/push/*.test.ts`, `api/_pingWorker.test.ts`,
+  `src/shared/swPush.test.ts`, `src/today/NeedsPhone.test.tsx`. None of it is a phone.
+
+## What cannot be promised, said plainly
+
+- **Apple does not guarantee web push delivery or its speed.** A phone that is off, in Low Power Mode or in a Focus gets it late or holds
+  it. The receipt is what tells the truth each time; the system does not pretend otherwise.
+- **Web push on an iPhone exists only in the app added to the Home Screen** (iOS 16.4 or newer). In a Safari tab there is nothing to send to.
+- **A receipt needs the service worker to run.** iOS runs it for a push; if it is ever killed mid-post the ping reads `sent` and not `got`,
+  which undercounts arrivals and never overcounts them.
+- **Chromium is not his iPhone.** Everything here is proven in tests and against the standard. The first real number is his first Test Alert.
+- **The only route that would be stronger** is Apple push through the native app (`api/_apns.ts` exists for email incidents). It needs the
+  native build on his phone, which is not what he runs today.
+
+## The board, and what is still owed
+
+- The live numbers: after 0092, `select ping_board(24)` as Dave prints them. Until then nothing live is claimed.
+- A board the assistants can read through the gateway (`ping.board`) is not built.
+- On his phone the count is one line: Settings, Notifications, "Alerts in the Last Day", "11 of 12 Arrived", "Usually 1.4 Seconds · Slowest
+  3.0". The seats' and the knocks' numbers are in `ping_board()` and are not drawn anywhere yet (his balance rule: the scoreboard, never the
+  playbook; where they belong is part of the settings design).
+- More knock runs, timed, to turn one 36 s result into a distribution.
+- Quiet hours and which kinds may buzz him are a setting (his ruling of 24 December: power is the user's setting). They belong to the
+  settings design and are not built; until then all four kinds ping, under the hourly limit.

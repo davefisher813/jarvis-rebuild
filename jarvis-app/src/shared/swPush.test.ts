@@ -26,9 +26,10 @@ function loadWorker() {
     location: { origin: "https://app.example" },
   };
   const caches = { open: async () => ({ addAll: async () => {}, match: async () => undefined, put: async () => {}, keys: async () => [] }), keys: async () => [], delete: async () => true, match: async () => undefined };
+  const fetched = vi.fn(async (_u: string, _i?: unknown) => new Response(""));
   // eslint-disable-next-line @typescript-eslint/no-implied-eval
-  new Function("self", "caches", "fetch", "Response", "URL", "setTimeout", src)(self, caches, async () => new Response(""), Response, URL, setTimeout);
-  return { listeners, showNotification, clients };
+  new Function("self", "caches", "fetch", "Response", "URL", "setTimeout", src)(self, caches, fetched, Response, URL, setTimeout);
+  return { listeners, showNotification, clients, fetched };
 }
 
 function pushEvent(payload: unknown, parseable = true) {
@@ -102,5 +103,47 @@ describe("the worker shows every push", () => {
     expect(postMessage).toHaveBeenCalledWith({ type: "jarvis:open", url: "/today" });
     expect(focus).toHaveBeenCalled();
     expect(clients.openWindow).not.toHaveBeenCalled();
+  });
+});
+
+// 24 December 2026 (Dave: "The ping system has to be flawless"). A push service saying yes is only "sent". Arrival is this phone saying so.
+describe("the worker tells the server a ping arrived", () => {
+  const PING = { title: "Dot", body: "Practice moved", tag: "message:x", url: "/?open=room", ping: "11111111-1111-4111-8111-111111111111", k: "abcDEF_-0123" };
+  it("posts the receipt after the alert is on the screen, with the ping's id and key and no words", async () => {
+    const { listeners, showNotification, fetched } = loadWorker();
+    const order: string[] = [];
+    showNotification.mockImplementation(async () => { order.push("shown"); });
+    fetched.mockImplementation(async () => { order.push("receipt"); return new Response(""); });
+    const { e, settle } = pushEvent(PING);
+    listeners.get("push")!(e);
+    await settle();
+    expect(order).toEqual(["shown", "receipt"]);
+    const [url, init] = fetched.mock.calls[0] as unknown as [string, { method: string }];
+    expect(url).toBe("/api/agent?got=11111111-1111-4111-8111-111111111111&k=abcDEF_-0123");
+    expect(init.method).toBe("POST");
+    expect(url).not.toContain("Practice");
+  });
+  it("a push with no ping id posts nothing, and still shows", async () => {
+    const { listeners, showNotification, fetched } = loadWorker();
+    const { e, settle } = pushEvent({ title: "Morning Brief", body: "Three things" });
+    listeners.get("push")!(e);
+    await settle();
+    expect(showNotification).toHaveBeenCalledTimes(1);
+    expect(fetched).not.toHaveBeenCalled();
+  });
+  it("a receipt that cannot be posted never breaks the alert", async () => {
+    const { listeners, showNotification, fetched } = loadWorker();
+    fetched.mockImplementation(async () => { throw new Error("offline"); });
+    const { e, settle } = pushEvent(PING);
+    listeners.get("push")!(e);
+    await expect(settle()).resolves.toBeTruthy();
+    expect(showNotification).toHaveBeenCalledTimes(1);
+  });
+  it("a tap says it was opened", async () => {
+    const { listeners, fetched } = loadWorker();
+    const waits: Promise<unknown>[] = [];
+    listeners.get("notificationclick")!({ notification: { close: () => {}, data: { url: "/?open=room", ping: PING.ping, k: PING.k } }, waitUntil: (p: Promise<unknown>) => { waits.push(p); } });
+    await Promise.all(waits);
+    expect((fetched.mock.calls[0] as unknown as [string])[0]).toBe("/api/agent?got=11111111-1111-4111-8111-111111111111&k=abcDEF_-0123&o=1");
   });
 });
