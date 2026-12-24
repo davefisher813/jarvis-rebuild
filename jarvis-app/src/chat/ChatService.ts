@@ -128,11 +128,12 @@ export class ChatService {
     if (await this.store.update(this.ownerId, messageId, { reads: [...prior, ...reads] }) === false) throw new Error("Receipt unavailable");
   }
 
-  async append(data: Omit<ChatMessageData, "ts">): Promise<string> {
+  /** `id`: the page has drawn the line already under this id, so the saved one is the same line and never a second. */
+  async append(data: Omit<ChatMessageData, "ts">, id: string = crypto.randomUUID()): Promise<string> {
     const full: ChatMessageData = { ...data, ...(this.thread ? { chat: this.thread } : {}), ts: new Date().toISOString() };
     // SAID IS SAID (23 December 2026). His words, and the answer to them, are in the conversation at once and do not wait on the network: a
     // save that has not come back in a moment goes on behind them. One the server refuses is taken out again and is the caller's to say.
-    const saving = savingFor(this.store, this.ownerId), id = crypto.randomUUID();
+    const saving = savingFor(this.store, this.ownerId);
     const said: Said = { data: full, saved: false };
     saving.set(id, said);
     const write = this.store.create(this.ownerId, ENTITY_CHAT, full as unknown as ItemData, id).then((v) => { said.saved = true; return v; });

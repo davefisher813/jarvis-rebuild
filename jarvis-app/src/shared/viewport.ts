@@ -84,8 +84,12 @@ export function trackVisualViewport(): () => void {
       root.style.setProperty("--vv-h", window.innerHeight + "px");
       root.style.setProperty("--vv-top", "0px");
       root.style.setProperty("--vv-bot", "0px");
+      root.classList.remove("kb-up");
       return;
     }
+    // THE KEYBOARD IS UP (Dave's recording, 23 December 2026). iOS slides the whole app up behind it, so the top bar left the screen and the
+    // messages ran under the clock, where iOS blurs them. The conversation fits itself to the visible band instead (html.kb-up, components.css).
+    root.classList.toggle("kb-up", window.innerHeight - vv.height > 120);
     root.style.setProperty("--vv-h", vv.height + "px");
     root.style.setProperty("--vv-top", vv.offsetTop + "px");
     root.style.setProperty("--vv-bot", Math.max(0, window.innerHeight - vv.offsetTop - vv.height) + "px");
@@ -116,6 +120,7 @@ export function trackVisualViewport(): () => void {
   document.addEventListener("visibilitychange", settle);
   write();
   return () => {
+    root.classList.remove("kb-up");
     vv.removeEventListener("resize", sync);
     vv.removeEventListener("scroll", sync);
     document.removeEventListener("focusout", settle);

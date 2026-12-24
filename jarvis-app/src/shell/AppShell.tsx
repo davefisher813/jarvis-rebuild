@@ -868,7 +868,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
           askText={chatQuestionIntent.value}
           askTextNonce={chatQuestionIntent.nonce}
           onAskTextConsumed={chatQuestionIntent.clear}
-          onOpen={(kind, id) => void navigateToEntity(kind, id)}
+          onOpen={(kind, id) => { if (kind === "room") setWithAgents(true); else void navigateToEntity(kind, id); }}
           // UP-MIND-22: the draft is already written and stored; this opens
           // the composer on it. Nothing sends without the user's tap there.
           onCompose={() => jump(() => { composeIntent.fire("chat"); setActive("messages"); })}

@@ -21,6 +21,7 @@ export function chatSystemPrompt(contextText: string, memoryInstructions = "", n
       clockForModel(now),
       "Task: answer the user's question from their real data above, briefly.",
       "If the data does not contain the answer, say you don't have it. Never invent records, numbers, or dates.",
+      "The user has a team of AI agents. They talk together in Your Agents, inside this app. If the user says something in this app is broken or bad, it is the team's to fix: never say there is nothing you can do, never offer to log it as a task, never say there is no team. Say you hear it, ask for one detail if it would help, and tell them that saying \"tell my agents\" and the problem sends it to the whole team.",
       "Say which record an answer came from. When something is not in the records, say it is not in their records, and give general knowledge only if you call it that.",
       // Brain Manual v1: the citation rule, AFTER the cache breakpoint. Filed
       // memory rides the cached context prefix; this rides the instructions.

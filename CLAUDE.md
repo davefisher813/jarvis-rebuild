@@ -56,6 +56,10 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
 - **A question gets an answer, never an explainer and never a hang** (Dave, 23 December 2026, 12:27 AM: "What the fucn is rhis", "It's just froze", "Why does it even exist"). The "To HAiGEN · Your Space" line
   and its panel (`TargetLine`, his pick c of 18 December) are deleted by his later word: nothing stands under the thread but the talk bar. A request that never answers is timed out as the network failing
   (`limitedFetch`, jarvis-core), what is said is drawn before it is saved (`ChatService.append`), a turn past 15 s says so with Try Again, and a card up never turns Send off. `chat/ChatFlow.freeze.test.tsx` holds all of it.
+- **Typing moves nothing, and a problem he reports is the team's** (Dave, 23 December 2026, on video: "This chat is EXTREMELY glitchy too"; "When I say there's a problem ALL of you need to brainstorm in here
+  and come up with a solution."). A key redraws the box and nothing else: no record is read and no line stands above the box (Related Records is gone; conflict B's two decisions show in the thread after he
+  sends). With the keyboard up the conversation fits the visible band (`html.kb-up`), or iOS slides the bar off and the thread runs into its blur. What he sends is drawn before it is saved. A line saying the
+  app is broken is read in code (`chat/readProblem.ts`) and posted to the Room in his words, never answered with a shrug or a task card; his life's problems never go there. Tests: `ChatFlow.typing.test.tsx`, `topBarSharp.test.ts`.
 - **Every notice swipes away** (Dave, same night; `shared/SwipeAway.tsx`, law `laws/swipeAway.test.ts`): out of view only, never a yes or a no, back when its condition changes or
   after a day, and trouble dismissed on Home waits as a line in Needs You.
 - **The top bar is pinned and solid** ("Fix this blur."). That alone never stopped the blur; see the redesign's note above.

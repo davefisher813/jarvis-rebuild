@@ -103,7 +103,7 @@ export function RowMark({ kind }: { kind: RowKind }) { return <div className="ta
 const STORED: Record<string, RowKind> = {
   task: "task", reminder: "reminder", waiting: "mail", email: "mail", event: "event", schedule: "event", calendar: "event", note: "note", import: "note",
   bill: "money", expense: "money", account: "money", person: "person", project: "project", goal: "goal", decision: "decision", manual: "decision",
-  chat: "assistant", fact: "insight", category: "project", file: "file",
+  chat: "assistant", room: "assistant", fact: "insight", category: "project", file: "file",
 };
 export function kindOf(stored: string): RowKind { return STORED[stored.toLowerCase()] ?? "note"; }
 

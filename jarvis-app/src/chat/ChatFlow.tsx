@@ -41,6 +41,9 @@ import { useAIContext, todayISO, gatherFiledMemory } from "../ai/useAIContext";
 import { contextToText } from "../ai/context";
 import { chatSystemPrompt } from "./chatPrompt";
 import { chatFailure } from "./failureWords";
+import { readProblem } from "./readProblem";
+import { agentHub, roomPost, type RpcClient } from "../hub/hubClient";
+import { supabase } from "../auth/supabaseClient";
 import OptionsSheet from "../shared/OptionsSheet";
 import ToolPanel from "./ToolPanel";
 import { eligible, ownInbox } from "./tools/freedom";
@@ -431,10 +434,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     // The chips under an answer (Try Again, Save as Task) are drawn once the turn is over, so the foot is brought up for them too.
   }, [msgs.length, choice, review, approval, !!thinking, tools.working, tools.proposals.length, !busy && !!(retryText || unread)]);
 
+  // DRAWN THE MOMENT IT IS SAID (Dave's recording, 23 December 2026: his words sat in the box for half a second after Send). The line is on the page
+  // before the save is asked for, under the id it is saved with, so nothing is drawn twice.
+  const draw = (data: Omit<ChatMessage["data"], "ts">): string => {
+    const id = crypto.randomUUID();
+    setMsgs((list) => [...list, { id, data: { ...data, ts: new Date().toISOString() } }]);
+    return id;
+  };
   const say = async (role: "user" | "jarvis", text: string, provenance?: ChatProvenance) => {
     if (role === "user") atFoot.current = true;
     if (role === "jarvis") spoke.current = true;
-    await chat.append({ role, text, ...(provenance ? { provenance } : {}) });
+    await chat.append({ role, text, ...(provenance ? { provenance } : {}) }, draw({ role, text, ...(provenance ? { provenance } : {}) }));
     await reload();
   };
 
@@ -828,6 +838,35 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   // THE LINES THAT MUST NEVER BECOME A RECORD (chat/readLine.ts; Dave, 22 December 2026). Read first, on every road: tools on or off, the AI
   // there or not. Each one ends in words or a card. True means the line is dealt with.
+  // conflict B: two of his decisions are put side by side when both are about what he just said, two of its words at least. Read once, from what he
+  // sent, and drawn in the thread under it.
+  const [clash, setClash] = useState<{ id: string; label: string }[]>([]);
+  const sideBySide = async (text: string) => {
+    setClash([]);
+    const words = [...new Set(text.toLowerCase().split(/\W+/).filter((w) => w.length > 3))];
+    if (words.length < 2 || !decisionsSvc) return;
+    const all = await decisionsSvc.list().catch(() => []);
+    const both = all.filter((d) => words.filter((w) => d.data.decision.toLowerCase().includes(w)).length >= 2);
+    setClash(both.length >= 2 ? both.slice(0, 2).map((d) => ({ id: d.id, label: d.data.decision })) : []);
+  };
+
+  // A PROBLEM HE REPORTS IS THE TEAM'S (chat/readProblem.ts). His words go to the Room, where his agents are, as he said them, and he is told where they
+  // went. With no agents, or no way to reach them, it says that plainly: never a shrug and never a task card.
+  const toTheTeam = async (text: string): Promise<boolean> => {
+    if (!readProblem(text)) return false;
+    const client = supabase as unknown as RpcClient | null;
+    if (!client) return false;
+    const room = [{ kind: "room", id: "room", label: "Open Your Agents" }];
+    const hub = await agentHub(client).catch(() => null);
+    if (!hub?.ok) { setRetryText(text); await say("jarvis", "I couldn’t reach your agents, so this hasn’t gone to them yet.", { kind: "error" }); return true; }
+    if (!hub.value.agents.some((a) => a.status === "active")) return false;
+    const sent = await roomPost(client, text, null).catch(() => null);
+    if (!sent?.ok) { setRetryText(text); await say("jarvis", "I couldn’t reach your agents, so this hasn’t gone to them yet.", { kind: "error" }); return true; }
+    logAnswered("action");
+    await say("jarvis", "That’s with your whole team now, in your words. They’ll work it out in Your Agents.", { kind: "records", refs: room });
+    return true;
+  };
+
   const readFirst = async (text: string): Promise<boolean> => {
     const up = tools.store.list().filter((p) => p.state === "open");
     if ((up.length || review) && readNeverMind(text)) {
@@ -1058,13 +1097,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       // guarded; the draft clears only once it is. A failure leaves the words
       // in the box with the standard toast, ready for another tap.
       if (retryOf === undefined) {
-        const stored = await attemptWrite(() => chat.append({ role: "user", text }));
-        if (!stored) return;
+        const id = draw({ role: "user", text });
         setDraft("");
+        const stored = await attemptWrite(() => chat.append({ role: "user", text }, id));
+        // Refused: the line comes off the page and the words are back in the box, unless he has started on something else.
+        if (!stored) { setMsgs((list) => list.filter((m) => m.id !== id)); setDraft((now) => now || text); return; }
       }
       try {
         const history = await reload();
+        if (!pasted && await toTheTeam(text)) return;
         if (await readFirst(text)) return;
+        void sideBySide(text);
 
         // "Actually 5:30" right after a move is the same event again, and money he says he spent goes to his tracker: the AI has no hands for either.
         const again = lastMove.current && Date.now() - lastMove.current.at < 10 * 60_000 ? readMoveAgain(text) : null, moved_ = lastMove.current;
@@ -1813,7 +1856,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return "unknown";
   };
 
-  const [contextRows,setContextRows]=useState<{id:string;kind:string;label:string;date:string;done?:boolean;rule?:boolean}[]>([]);
   // The box grows with what is in it, up to about six lines.
   // The box grows upward, as the talk bar does. A thread that stood at its foot stays there, so the last message is never pushed out of sight.
   useLayoutEffect(() => {
@@ -1830,34 +1872,20 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   useLayoutEffect(() => { setDock(document.getElementById("chat-dock-host")); }, []);
   // A phone has no Shift key, so Return is a new line there and the arrow sends. On a computer Enter still sends.
   const onPhone = () => window.innerWidth < 760 || (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
-  const query=(draft||parked||"").trim().toLowerCase();
-  useEffect(()=>{
-    if(!query||!onOpen)return;
-    let alive=true;
-    const refresh=async()=>{
-      const [decisions,tasks,items]=await Promise.all([decisionsSvc?.list()??[],tasksSvc.listTasks(),notes.listNotes()]);
-      if(!alive)return;
-      setContextRows([
-        ...decisions.map(d=>({id:d.id,kind:"decision",label:d.data.decision,date:d.data.updatedAt,rule:!!d.data.ruleStrandId})),
-        ...tasks.map(t=>({id:t.id,kind:"task",label:t.data.text,date:t.data.due??"",done:t.data.done})),
-        ...items.map(n=>({id:n.id,kind:"note",label:typeof n.data.title==="string"?n.data.title:"",date:typeof n.serverTime==="number"&&Number.isFinite(new Date(n.serverTime).valueOf())?new Date(n.serverTime).toISOString().slice(0,10):""}))
-      ].filter(r=>r.label.toLowerCase().includes(query)||query.split(/\s+/).some(w=>w.length>3&&r.label.toLowerCase().includes(w)))
-       .sort((a,b)=>b.date.localeCompare(a.date)));
-    };
-    setContextRows([]);
-    const timer=setTimeout(()=>void refresh().catch(()=>{}),200);
-    const sync=()=>{setContextRows([]);void refresh().catch(()=>{})};
-    window.addEventListener("focus",sync);
-    const unsub=bus.subscribe(()=>{void refresh().catch(()=>{});});
-    return ()=>{alive=false;clearTimeout(timer);unsub();window.removeEventListener("focus",sync)};
-  },[owner,query,decisionsSvc,tasksSvc,notes,onOpen]);
+  // NOTHING IS LOOKED UP WHILE HE TYPES (Dave's recording, 23 December 2026: "This chat is EXTREMELY glitchy"). Related Records stood above the box
+  // and was emptied and searched again on every key, so the box changed height and the whole thread jumped under his thumbs. It is gone: nothing
+  // stands under the thread but the talk bar. What it was for is said after he sends (sideBySide) or when he comes back to parked words (below).
+  const [nextOpen, setNextOpen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!parked) { setNextOpen(null); return; }
+    let alive = true;
+    const words = parked.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+    void tasksSvc.listTasks().then((all) => { if (alive) setNextOpen(all.find((t) => !t.data.done && words.some((w) => t.data.text.toLowerCase().includes(w)))?.data.text ?? null); }).catch(() => {});
+    return () => { alive = false; };
+  }, [parked, tasksSvc]);
   const lastAnswer = [...shownOf(msgs, main)].reverse().find((m) => m.data.role === "jarvis" && m.data.text.trim())?.data.text;
   // resume A: what was completed is the last receipt, never a task whose words happen to match.
   const lastDone = recordRows(msgs).find((r) => r.m.data.provenance?.operation?.state === "saved");
-  // conflict B: two of his decisions are put side by side only when both are about the same words he is typing, two of them at least.
-  const heavy = [...new Set(query.split(/\W+/).filter((w) => w.length > 3))];
-  const clashing = contextRows.filter((r) => r.kind === "decision" && heavy.filter((w) => r.label.toLowerCase().includes(w)).length >= 2);
-  const nextOpen=contextRows.find(r=>r.done===false);
   const refsOf = (m: ChatMessage) => (m.data.role === "jarvis" ? m.data.provenance?.refs ?? [] : []);
 
   const provLine = (m: ChatMessage): string | null => {
@@ -1886,25 +1914,35 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // would come out the same, and asking twice for a change could make it twice.
   const newestAnswer = shown.at(-1)?.data.role === "jarvis" ? shown.at(-1) : undefined;
   const askedBefore = newestAnswer?.data.provenance?.kind === "ai" ? [...shown].reverse().find((m) => m.data.role === "user")?.data.text ?? null : null;
+  // A KEY REDRAWS THE BOX, NEVER THE THREAD: the lines are kept as drawn until the conversation itself changes. What a line can do is read from
+  // `now`, so a kept line never acts on an old page.
+  const now = useRef({ send, openMessageFiling, checkHold, onOpen });
+  now.current = { send, openMessageFiling, checkHold, onOpen };
+  const hold = useCallback((m: ChatMessage) => now.current.checkHold(m), []);
   const row = (m: ChatMessage) => (
     <ChatMessageRow
       key={m.id}
       m={m}
       prov={provLine(m)}
       refs={refsOf(m)}
-      {...(onOpen ? { onOpen } : {})}
-      {...(brainMemory ? { onFile: openMessageFiling } : {})}
+      {...(onOpen ? { onOpen: (k: string, id: string) => now.current.onOpen?.(k, id) } : {})}
+      {...(brainMemory ? { onFile: (x: ChatMessage) => now.current.openMessageFiling(x) } : {})}
       {...(m.data.role === "user" ? { onEdit: (x: ChatMessage) => { setDraft(x.data.text); requestAnimationFrame(() => inputRef.current?.focus()); } } : {})}
-      {...(m.id === newestAnswer?.id && !busy ? { onAgain: askedBefore ? () => void send(askedBefore) : null } : {})}
-      holdCheck={checkHold}
+      {...(m.id === newestAnswer?.id && !busy ? { onAgain: askedBefore ? () => void now.current.send(askedBefore) : null } : {})}
+      holdCheck={hold}
     />
   );
+  const today = dayStart.getTime();
+   
+  const lines = useMemo(() => shown.map(row), [msgs, today, busy, main, !!onOpen, !!brainMemory]);
+   
+  const earlierLines = useMemo(() => (past ? earlier.map(row) : null), [past, msgs, today, busy, !!onOpen, !!brainMemory]);
 
   return (
     <>
     {earlier.length > 0 && <div className="ruled chat-ruled chat-earlier">
       <button type="button" className="chat-earlier-door" aria-expanded={past} onClick={() => setPast(!past)}>{past ? "Hide Earlier Conversation" : "Earlier Conversation"}</button>
-      {past && <div className="chat-thread">{earlier.map(row)}</div>}
+      {past && <div className="chat-thread">{earlierLines}</div>}
     </div>}
     <div className={"screen ruled chat-ruled" + (main ? " chat-main" : "")}>
       {toolsOn && panel === "tools" && <ToolPanel store={tools.store} history={() => setPanel("history")} close={() => setPanel(null)} />}
@@ -1964,7 +2002,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             </div>
           </div>
         )}
-        {shown.map(row)}
+        {lines}
         {/* UP-PLAT-08: refile chips, Smart Paste's anatomy applied to bytes.
             Only on the file still in hand, and only the three places it did
             NOT go: a chip that files it where it already is does nothing and
@@ -2027,8 +2065,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             <button type="button" className="chip" onClick={() => setEmailDraft(null)}>Discard</button>
           </div>
         )}
+        {clash.length > 1 && !busy && onOpen && <div className="chat-clash">
+          <p>You’ve decided this two ways. Both stand until you change one.</p>
+          {clash.map((d) => <button type="button" key={d.id} className="hg-line" onClick={() => onOpen("decision", d.id)}><KindGlyph kind="decision" /><span className="hg-line-words"><span>{d.label}</span></span></button>)}
+        </div>}
         {parked && !draft && lastDone && <div>Completed · {lastDone.text}</div>}
-        {parked && !draft && nextOpen && <div>Next · {nextOpen.label}</div>}
+        {parked && !draft && nextOpen && <div>Next · {nextOpen}</div>}
         {parked && !draft && <DraftPreview text={parked}
           onResume={() => { /* Whether they were pasted is not known any more, so what they save is shown first. */ pastedWords.current = parked.trim(); setDraft(parked); setParked(null); requestAnimationFrame(() => inputRef.current?.focus()); }}
           onDiscard={() => { setParked(null); parkDraft(parkKey, null); }} />}
@@ -2064,14 +2106,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         <button type="button" className="chat-about-name" onClick={() => onOpen?.(about.kind, about.id)}><KindGlyph kind={kindOf(about.kind)} /><span className="chat-about-words">About {about.label}</span></button>
         <button type="button" className="shell-btn" aria-label={`Stop Asking About ${about.label}`} onClick={clearAbout}><XClose className="ic" /></button>
       </div>}
-      {query && contextRows.length>0 && onOpen && <details key={query} className="pad-x">
-        <summary>Related Records · {contextRows.length}</summary>
-        {nextOpen && <p>Next · {nextOpen.label}</p>}
-        {contextRows.slice(0,clashing.length>=2?2:3).map(r=>
-          <button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} /><span className="hg-line-words"><span>{r.label}</span>{(r.rule||r.date)&&<span className="facts">{r.rule&&<span className="fact">Direct Rule</span>}{r.date&&<span className="fact">{weekdayLongDate(r.date.slice(0,10))}</span>}</span>}</span></button>)}
-        {contextRows.length>2&&<details><summary>All Sources</summary>{contextRows.map(r=><button key={r.kind+r.id} className="hg-line" onClick={()=>onOpen(r.kind,r.id)}><KindGlyph kind={kindOf(r.kind)} /><span className="hg-line-words"><span>{r.label}</span>{r.date&&<span className="facts"><span className="fact">{weekdayLongDate(r.date.slice(0,10))}</span></span>}</span></button>)}</details>}
-        {clashing.length>=2&&<><p>Existing decisions stay in place until you change them.</p><button className="chip" onClick={()=>inputRef.current?.focus()}>Answer</button></>}
-      </details>}
       {!draft && !parked && shown.length === 0 && main && !busy && !approval && !review && !choice && !tools.proposals.length && (
         <div className="core-tools draft-examples">
           {[["What’s on today?"], ["What’s late?"], ["Find a note", "Find my notes about "]].map(([label, words = label!]) =>

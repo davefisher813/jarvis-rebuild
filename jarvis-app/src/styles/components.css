@@ -76,6 +76,12 @@ html.ios-standalone { --app-h: min(100lvh, calc(100dvh + env(safe-area-inset-top
 } }
 html.ios-standalone, html.ios-standalone body { min-height: var(--app-h); }
 .app-shell { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h); display: flex; flex-direction: column; background: var(--bg); color: var(--tx-1); }
+/* WITH THE KEYBOARD UP THE CONVERSATION STANDS IN WHAT HE CAN SEE (23 December 2026): from the top of the visible band to the keys, so its bar stays
+   on the screen, nothing said runs under the clock and the whole box is above the keyboard. Both conversations, HAiGEN and Your Agents. */
+html.kb-up .app-shell:has(> #chat-dock-host:not([hidden])) { top: var(--vv-top, 0px); height: var(--vv-h, var(--app-h)); }
+html.kb-up .app-shell:has(> #chat-dock-host:not([hidden])) > .shell-bar.shell-bar { top: var(--vv-top, 0px); }
+/* The keys already cover the home indicator, so the box keeps no room for it. */
+html.kb-up #chat-dock-host .inputbar.chat-bar.chat-bar { padding-bottom: var(--s-2h); }
 /* The bar is never squeezed by the column: its height is its own content, always whole. */
 .app-shell > .tab-bar { flex-shrink: 0; }
 .app-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
@@ -2969,6 +2975,7 @@ button {
    Attach is the quiet circle; the mic and the arrow are the filled one. */
 /* Over the page's own ground, under anything a screen opens over itself; its scope list rises over the thread while it is open. */
 .chat-dock { flex: none; position: relative; z-index: 0; }
+.chat-clash { padding-top: var(--s-2); } .chat-clash > p { margin: 0 0 var(--s-1); font-size: var(--t-body); color: var(--tx-1); }
 .chat-dock:has(.chat-jump) { z-index: 2; }
 .chat-dock .draft-examples { margin: 0; padding-block: 0; }
 .chat-dock .draft-examples > button { flex: none; }

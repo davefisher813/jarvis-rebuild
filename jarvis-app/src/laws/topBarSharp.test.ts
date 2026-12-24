@@ -102,6 +102,30 @@ describe("the real app on an iPhone's screen, 430 wide", () => {
     expect(v.soft).toEqual([]);
   });
 
+  // Dave's recording, 23 December 2026: with the keyboard up iOS slid the whole app up, the bar left the screen and his messages ran under the
+  // clock into the blur. The keys are played here by the visual viewport an iPhone reports: 510 points showing, slid 310 down.
+  it("keeps the bar and the whole box in what shows above the keyboard, and gives the room back after", async () => {
+    const box = page.locator("#chat-dock-host textarea");
+    await box.focus();
+    const keys = (up: boolean) => page.evaluate((on) => {
+      const vv = window.visualViewport!;
+      for (const [k, v] of [["height", on ? 510 : window.innerHeight], ["offsetTop", on ? 310 : 0]] as const) Object.defineProperty(vv, k, { configurable: true, get: () => v });
+      vv.dispatchEvent(new Event("resize"));
+    }, up);
+    const where = () => page.evaluate(() => { const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(); return { bar: r(".shell-bar").top, box: r("#chat-dock-host").bottom, thread: r(".app-scroll").top }; });
+    await keys(true);
+    await page.waitForFunction(() => document.documentElement.classList.contains("kb-up"));
+    const up = await where();
+    expect(up.bar).toBe(310);
+    expect((await look()).top - 310).toBeGreaterThanOrEqual(CLOCK + BAND);
+    expect(up.box).toBeLessThanOrEqual(820);
+    expect(up.thread).toBeGreaterThanOrEqual(310 + CLOCK + BAND);
+    await keys(false);
+    await box.blur();
+    await page.waitForFunction(() => !document.documentElement.classList.contains("kb-up"));
+    expect((await where()).bar).toBe(0);
+  });
+
   it("holds on a place opened from the sidebar, and in the sidebar itself", async () => {
     await page.locator('.shell-bar [aria-label^="Menu"]').click();
     const side = page.getByRole("dialog");
