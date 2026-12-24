@@ -43,7 +43,7 @@ import { chatSystemPrompt, teamForModel } from "./chatPrompt";
 import { chatFailure } from "./failureWords";
 import { readProblem } from "./readProblem";
 import type { RpcClient } from "../hub/hubClient";
-import { carry, readTeam, saidWords, TEAM_WORDS, whoWords } from "./team";
+import { canWords, carry, readTeam, saidWords, TEAM_WORDS, whoWords, type Ability } from "./team";
 import { useTeam } from "./useTeam";
 import { clock12 } from "../shared/clock";
 import { supabase } from "../auth/supabaseClient";
@@ -862,14 +862,34 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   // HIS AGENTS (chat/team.ts), and A PROBLEM HE REPORTS IS THEIRS (chat/readProblem.ts). His words go to the Room as he said them, to the one he named or to all
   // of them; he is told where they went and what came of it, and the answer is brought back here. Never a records search, a shrug or a task card.
-  const team = useTeam(supabase as unknown as RpcClient | null, chat, reload);
-  const toTheTeam = async (text: string, history: ChatMessage[]): Promise<boolean> => {
+  const team = useTeam(supabase as unknown as RpcClient | null, chat, reload, owner);
+  const toTheTeam = async (text: string, history: ChatMessage[], about?: { kind: string } | null): Promise<boolean> => {
     const now = await team.known();
-    if (!now.members.length) return false;
-    const line = readTeam(text, now.members) ?? (readProblem(text) ? { kind: "all" as const } : null);
+    // An account with no sign-in has no register to ask: nothing here is for agents. One whose register answered with nobody, or did
+    // not answer, still has its lines about "my agents" read, so the answer is an honest none or an honest unknown and never a guess.
+    if (!supabase) return false;
+    const line = readTeam(text, now.members) ?? (now.members.length && readProblem(text) ? { kind: "all" as const } : null);
     if (!line) return false;
     lastCapture.current = null;
     const room = [{ kind: "room", id: "room", label: "Open Your Agents" }];
+    if (line.kind === "can") {
+      // WHO CAN DO THIS (10/10 item 06): answered from his tiers as the server holds them now, read fresh, never from an earlier read.
+      const fresh = await team.read();
+      // "This" is the record he named above the box: a task is a change an assistant may ask for; a calendar event is never theirs.
+      const what: Ability | null = line.what === "this" ? (about?.kind === "event" ? "calendar" : "request") : line.what;
+      const member = line.member ? fresh.members.find((m) => m.name === line.member!.name) : undefined;
+      logAnswered("records");
+      await say("jarvis", line.member && fresh.reached && !member ? `${line.member.name} is not one of your agents now` : canWords(fresh.members, what, fresh.reached, member), { kind: "records", refs: room });
+      return true;
+    }
+    if (!now.members.length && (line.kind === "who" || line.kind === "all")) {
+      const fresh = await team.read();
+      if (!fresh.members.length) {
+        logAnswered("records");
+        await say("jarvis", fresh.reached ? TEAM_WORDS.none : TEAM_WORDS.unknown, { kind: "records", refs: room });
+        return true;
+      }
+    }
     if (line.kind === "who" || line.kind === "said") {
       const fresh = await team.read();
       const at = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "at " + clock12(iso) : weekdayLongDate(iso.slice(0, 10)));
@@ -879,6 +899,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       return true;
     }
     const to = line.kind === "one" ? line.member : null;
+    // One he has not revoked whose connection is down: said, and his words stay in the box, rather than posted where nobody reads.
+    if (to && to.standing === "unreachable" && to.words === "Not Connected") { setRetryText(text); await say("jarvis", TEAM_WORDS.off(to.name), { kind: "error", refs: room }); return true; }
     const last = [...history].reverse().find((m) => m.data.role === "jarvis" && m.data.provenance?.kind !== "error");
     const before = last?.data.provenance?.kind === "ai" && Date.now() - Date.parse(last.data.ts) < 6 * 3600_000 ? last.data.text : null;
     // Two of them can share a connection, so the one he named is named in the words too.
@@ -1131,7 +1153,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const history = await reload();
         if (turn.current !== mine) return;
         if (say_?.files.length) { await withFiles(say_, history); return; }
-        if (!pasted && await toTheTeam(text, history)) return;
+        if (!pasted && await toTheTeam(text, history, about)) return;
         if (turn.current !== mine) return;
         if (await readFirst(text)) return;
         void sideBySide(text);
@@ -1456,7 +1478,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // changes nothing.
             const filedInstructions = await gatherFiledMemory(brainMemory, await peopleSvc.list().catch(() => []), { message: text.slice(0, 2000) })
               .then((f) => f.instructions)
-              .catch(() => "") + "\n" + teamForModel((await team.known()).members) + (about ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
+              .catch(() => "") + "\n" + await team.known().then((t) => teamForModel(t.members, t.reached)) + (about ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
             if (toolsOn) {
               // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order). It can search the person's records, read a note, check the
               // schedule, search mail and recall what they have told JARVIS, through the dispatcher and nothing else. It reads and

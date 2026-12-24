@@ -7,23 +7,44 @@ import { useCallback, useEffect, useRef } from "react";
 import { agentHub, roomLadder, roomState, type RoomMessage, type RpcClient } from "../hub/hubClient";
 import { canListen } from "../hub/useRoomRefresh";
 import type { ChatMessage, ChatService } from "./ChatService";
-import { answersTo, KNOWN, rosterOf, TEAM_WORDS, type Asked, type Member } from "./team";
+import { answersTo, rosterOf, TEAM_WORDS, type Asked, type Member } from "./team";
 
 /** `reached`: whether the register answered. Out of reach is not the same as having no agents. */
 export interface Team { members: Member[]; room: RoomMessage[]; reached: boolean }
 const NONE: Team = { members: [], room: [], reached: true };
 const LOOKS = [1_500, 4_000, 10_000, 25_000];
 
-export function useTeam(client: RpcClient | null, chat: ChatService, reload: () => Promise<unknown>) {
+// WHO THIS ACCOUNT'S AGENTS WERE, THE LAST TIME THE REGISTER ANSWERED (10/10 item 06). With the register out of reach the names still mean
+// who they meant, for THIS account: the names were once written into the code, which told every account it had Dave's four. Names and
+// connections only: how each stands and what each may do are never kept, so an old list is never read as a present state or a power.
+const lastKey = (userId: string) => `haigen.team.v1:${userId}`;
+export function lastRoster(userId: string | null): Member[] {
+  if (!userId) return [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(lastKey(userId)) ?? "null") as { members?: unknown } | null;
+    if (!raw || !Array.isArray(raw.members)) return [];
+    return raw.members.filter((m): m is Member => !!m && typeof (m as Member).name === "string")
+      .map((m) => ({ name: m.name, connection: null, ...(m.also ? { also: m.also } : {}), ...(m.role ? { role: m.role } : {}), ...(m.seat ? { seat: true } : {}) }));
+  } catch { return []; }
+}
+function keepRoster(userId: string | null, members: readonly Member[]) {
+  if (!userId) return;
+  try { localStorage.setItem(lastKey(userId), JSON.stringify({ members: members.map((m) => ({ name: m.name, ...(m.also ? { also: m.also } : {}), ...(m.role ? { role: m.role } : {}), ...(m.seat ? { seat: true } : {}) })) })); } catch { /* private mode */ }
+}
+
+export function useTeam(client: RpcClient | null, chat: ChatService, reload: () => Promise<unknown>, userId: string | null = null) {
   const team = useRef<Team | null>(null), first = useRef<Promise<Team> | null>(null);
   const live = useRef(true), busy = useRef(false), again = useRef(false);
 
   const read = useCallback(async (): Promise<Team> => {
     if (!client) return NONE;
     const [h, s] = await Promise.all([agentHub(client).catch(() => null), roomState(client).catch(() => null)]);
-    if (!h?.ok || !Array.isArray(h.value?.agents)) return team.current ? { ...team.current, reached: false } : { members: KNOWN, room: [], reached: false };
-    return (team.current = { members: rosterOf(h.value, s?.ok ? s.value : null), room: h.value.room ?? [], reached: true });
-  }, [client]);
+    // Out of reach: who they were, with nothing said about how they stand or what they may do now.
+    if (!h?.ok || !Array.isArray(h.value?.agents)) return { members: (team.current?.members ?? lastRoster(userId)).map(({ standing: _s, words: _w, may: _m, here: _h, ...m }) => m), room: team.current?.room ?? [], reached: false };
+    team.current = { members: rosterOf(h.value, s?.ok ? s.value : null), room: h.value.room ?? [], reached: true };
+    keepRoster(userId, team.current.members);
+    return team.current;
+  }, [client, userId]);
 
   /** What this chat asked them that is still open, and what is owed back to it. One pass at a time, so nothing is brought twice. */
   const sync = useCallback(async () => {
@@ -86,8 +107,8 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
     if (team.current) return team.current;
     const first_ = first.current ?? (first.current = read());
     const got = await Promise.race([first_, new Promise<null>((r) => setTimeout(() => r(null), 2_500))]).catch(() => null);
-    return got ?? { members: KNOWN, room: [], reached: false };
-  }, [client, read]);
+    return got ?? { members: lastRoster(userId), room: [], reached: false };
+  }, [client, read, userId]);
 
   /** Sends his words. Null when they did not go: the caller says so and offers another try. */
   const post = useCallback(async (body: string, to: Member | null, key: string = newId()): Promise<Asked | null> => {

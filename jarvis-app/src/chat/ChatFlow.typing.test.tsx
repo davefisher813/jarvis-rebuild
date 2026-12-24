@@ -176,6 +176,99 @@ describe("the front door knows his team", () => {
     expect([ai.complete.mock.calls.length, ai.completeTurn.mock.calls.length]).toEqual([0, 0]);
   });
 
+  // 10/10 ITEM 06 (Astra): "Rename a seat, revoke one, add another and ask Who can do this? from Home and Room. Answers match the server.
+  // An unavailable roster produces an honest unknown. A revoked agent gets no context."
+  const tiers = (request: string) => ({ read: "free", talk: "free", ask: "free", coordinate: "free", request });
+  const full = (id: string, name: string, request = "ask", status = "connected") => ({ connection_id: id, display_name: name, status, rhythm: { every: "none" }, timezone: "UTC", policy: tiers(request), last_checkin_at: null, next_due_at: null, late: false });
+  const serves = (agents: object[]) => room.hub.mockImplementation(async () => ({ ok: true, value: { agents, room: said } }));
+  const quiet = () => expect([room.post.mock.calls.length, ai.complete.mock.calls.length, ai.completeTurn.mock.calls.length]).toEqual([0, 0, 0]);
+
+  it("answers who can do a thing from his tiers as the server holds them, and follows a rename, a revoke and an add", async () => {
+    serves([full("c-d", "Dot"), full("c-c", "Duet", "never")]);
+    await start();
+    await send("Who can change my tasks?");
+    await wait(500);
+    expect(thread().textContent).toContain("Dot can ask to add or change a task · You approve each one");
+    expect(thread().textContent).toContain("Duet is set to Never for that");
+    // He renames one, revokes one and adds one, on the Hub. The next answer is read fresh.
+    serves([full("c-d", "Tyrion"), full("c-c", "Duet", "never", "revoked"), full("c-g", "Gemini")]);
+    await send("who can change my tasks");
+    await wait(500);
+    expect(thread().textContent).toContain("Tyrion and Gemini can ask to add or change a task · You approve each one");
+    // The revoked one is nobody now: a line to it is not posted to anyone.
+    await send("Ask Duet what he thinks");
+    await wait(1_500);
+    expect(room.post).not.toHaveBeenCalled();
+    await send("What can Gemini do?");
+    await wait(500);
+    expect(thread().textContent).toContain("Gemini can post in the Room");
+    expect(thread().textContent).toContain("No assistant can delete, send, spend or change your calendar");
+    expect(ai.complete.mock.calls.length).toBe(0);
+  });
+
+  it("what no assistant is offered is said so, with no AI asked", async () => {
+    serves([full("c-d", "Dot")]);
+    await start();
+    await send("which of my agents can delete things?");
+    await wait(500);
+    expect(thread().textContent).toContain("None of your agents can delete anything · That is not offered to an assistant");
+    quiet();
+  });
+
+  it("an agents list that cannot be read is an honest unknown, never the last list and never a guess", async () => {
+    serves([full("c-d", "Dot")]);
+    await start();
+    await wait(300);
+    room.hub.mockResolvedValue({ ok: false, code: "UNAVAILABLE" });
+    await send("Who can change my tasks?");
+    await wait(500);
+    expect(thread().textContent).toContain("I can’t reach your agents list right now · I won’t guess");
+    expect(thread().textContent).not.toContain("Dot can");
+    quiet();
+  });
+
+  it("an account whose list never answered names nobody, and one with no agents is told so", async () => {
+    localStorage.clear(); // a phone that has never read this account's list
+    room.hub.mockResolvedValue({ ok: false, code: "UNAVAILABLE" });
+    await start();
+    await send("Who are my agents?");
+    await wait(3_500);
+    const t = thread().textContent!;
+    expect(t).toContain("I can’t reach your agents list right now");
+    for (const name of ["Alfred", "P1", "Duet", "Dot"]) expect(t).not.toContain(name);
+    serves([]);
+    await send("who are my agents");
+    await wait(500);
+    expect(thread().textContent).toContain("No assistants are connected yet · Add one in Your Agents");
+    quiet();
+  });
+
+  it("with the list out of reach, the names this account had still mean who they meant, and nothing is said of how they stand", async () => {
+    serves([full("c-d", "Dot"), full("c-g", "Gemini")]);
+    await start();
+    await wait(300);
+    cleanup();
+    room.hub.mockResolvedValue({ ok: false, code: "UNAVAILABLE" });
+    await start();
+    await send("Who is Gemini?");
+    await wait(3_500);
+    const t = thread().textContent!;
+    expect(t).toContain("Gemini is one of your agents");
+    expect(t).toContain("I can’t reach the Room right now · This may be out of date");
+    expect(t).not.toContain("Here Now");
+    expect(t).not.toContain("Away");
+  });
+
+  it("one whose connection is down is not posted to, and his words stay for another try", async () => {
+    serves([full("c-d", "Dot", "ask", "unavailable")]);
+    await start();
+    await send("Ask Dot to check the build");
+    await wait(500);
+    expect(thread().textContent).toContain("Dot is not connected right now · Nothing was sent");
+    expect(room.post).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+  });
+
   it("tells the model who they are, so it can never say there is no team", async () => {
     await start();
     await send("How should a coach plan a deload week for a client?");

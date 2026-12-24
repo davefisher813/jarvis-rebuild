@@ -33,6 +33,7 @@ import { mark } from "../box/trace";
 import { joinParts, splitBody, type RoomFile } from "../box/roomBody";
 import { useFileStore, useUserId } from "../data/NotesProvider";
 import { useFileUrl } from "../files/useFileUrl";
+import { keepRoomAnswer, roomAnswers, roomCan } from "./roomCan";
 
 /** What the Room's job cards act through: the Hub's own request handlers, so a card here and the card on the Hub are one path. */
 export interface RoomJobActions {
@@ -110,15 +111,20 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   // Still opening, or out of reach: the box is there all the same, and what he sends waits its turn.
   const people = live.length > 0 || !picked ? live.map((a) => ({ id: a.connection_id, name: a.display_name })) : [picked];
   const target = useRef({ to, name, toGone }); target.current = { to, name, toGone };
+  // WHO CAN DO THIS (hub/roomCan.ts): his words go to the Room as always, and the app answers beside them from his tiers as read here.
+  const [answers, setAnswers] = useState(() => roomAnswers(owner));
+  const known = useRef({ agents, room, state: state ?? null, behind: !!fresh?.behind }); known.current = { agents, room, state: state ?? null, behind: !!fresh?.behind };
   const send = useCallback((m: { text: string; files: Outgoing["files"] }) => {
     const t = target.current;
     if (t.toGone) { setAskTo(true); setPicking(true); return false; }
     setBack(false); setAskTo(false);
     post({ text: m.text, files: m.files, to: t.to, toName: t.name });
+    const k = known.current, can = m.text.trim() ? roomCan(m.text, k.agents, k.room, k.state, !k.behind) : null;
+    if (can) setAnswers(keepRoomAnswer(owner, can));
     return true;
-  }, []);
+  }, [owner]);
 
-  const days = useMemo(() => byDay(joinParts(room)), [room]);
+  const days = useMemo(() => byDay([...joinParts(room), ...answers].sort((x, y) => x.at.localeCompare(y.at))), [room, answers]);
   const now = new Date();
   const who = whoLines(live, state, now);
   const flags = flagLines(state, now);

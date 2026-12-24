@@ -20,12 +20,12 @@ const BEFORE_THE_TIER = new Set(["agent_resolve_token", "agent_rate_take", "agen
  *  asks the Talk tier again inside the database (`jarvis_hub_agent(..., 'talk')`), which is where Never on talk silences it. */
 const THE_LEAD = new Set(["continuity_room_deliver", "continuity_room_take"]);
 
-function rig(tiers: Partial<Record<HubAction, string>> = {}, opts: { tierFails?: boolean; owed?: unknown[] } = {}) {
+function rig(tiers: Partial<Record<HubAction, string>> = {}, opts: { tierFails?: boolean; owed?: unknown[]; status?: string } = {}) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   const deps: GatewayDeps = {
     rpc: async (fn, args): Promise<RpcResult> => {
       calls.push({ fn, args });
-      if (fn === "agent_resolve_token") return { data: { connection_id: CONN, owner_id: OWNER, status: "connected", mode: "help_me", verified_capabilities: ["read_context", "propose"], auth_epoch: 1, display_name: "Claude" }, error: null };
+      if (fn === "agent_resolve_token") return { data: { connection_id: CONN, owner_id: OWNER, status: opts.status ?? "connected", mode: "help_me", verified_capabilities: ["read_context", "propose"], auth_epoch: 1, display_name: "Claude" }, error: null };
       if (fn === "agent_rate_take") return { data: true, error: null };
       // As the database answers a lead for a connection whose talk is Never: a refusal, and no messages.
       if (THE_LEAD.has(fn)) return tiers.talk === "never" ? { data: { error: "POLICY_NEVER" }, error: null } : { data: { messages: opts.owed ?? [] , cursor: "c" }, error: null };
@@ -186,6 +186,30 @@ describe("what an assistant cannot ask for at all", () => {
       const res = await handleAgentRequest(post("request", { request_id: "op-1", operation: "task.create", payload: { text: "x", ...extra } }), deps);
       expect(res.status).toBe(422);
       expect(ran(calls)).toEqual([]);
+    }
+  });
+});
+
+// 10/10 ITEM 06 (Astra): "A revoked agent gets no context." Its key still names it, so the door knows who is asking, and that is all it
+// learns: no method runs, no Room message is handed over, and the answer carries nothing of his.
+describe("a revoked assistant", () => {
+  for (const m of AGENT_METHODS) {
+    it(`${m} answers 410 and runs nothing`, async () => {
+      const { deps, calls } = rig({}, { status: "revoked", owed: [{ id: "m1", body: "the plan for Friday" }] });
+      const res = await handleAgentRequest(post(m, SAMPLE[ACTION_OF[m as keyof typeof ACTION_OF] as HubAction]?.method === m ? SAMPLE[ACTION_OF[m as keyof typeof ACTION_OF] as HubAction].params : {}), deps);
+      expect(res.status).toBe(410);
+      expect(calls.map((c) => c.fn)).toEqual(["agent_resolve_token"]);
+      expect(JSON.stringify(res.body)).not.toContain("Friday");
+      expect(res.body).not.toHaveProperty("room");
+    });
+  }
+  it("is refused at /mcp as well, with the sign-in asked for again", async () => {
+    for (const t of MCP_TOOLS) {
+      const { deps, calls } = rig({}, { status: "revoked", owed: [{ id: "m1", body: "the plan for Friday" }] });
+      const res = await handleMcpRequest(mcp(t.name, {}), deps);
+      expect(res.status).toBe(401);
+      expect(calls.map((c) => c.fn).filter((f) => f !== "agent_resolve_token")).toEqual([]);
+      expect(JSON.stringify(res.body ?? "")).not.toContain("Friday");
     }
   });
 });

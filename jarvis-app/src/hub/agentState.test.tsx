@@ -81,6 +81,36 @@ describe("the Room draws it", () => {
     expect(sent).toEqual([]);
     expect(box).toHaveValue("just for you");
   });
+  // 10/10 item 06 (Astra): "ask Who can do this? from Home and Room. Answers match the server."
+  it("answers who can do a thing beside his message, from the tiers this Room read, and still sends his words", async () => {
+    localStorage.clear(); // the test above leaves a draft addressed to one assistant; this one speaks to Everyone
+    const sent: [string, Record<string, unknown>][] = [];
+    const client = { rpc: async (fn: string, a: Record<string, unknown>) => { sent.push([fn, a]); return { data: { id: "m1", at: new Date().toISOString(), body: a.p_body }, error: null }; } } as unknown as RpcClient;
+    const tiers = (request: "ask" | "never") => ({ read: "free", talk: "free", ask: "free", coordinate: "free", request }) as HubAgent["policy"];
+    const props = { client, room: [], offline: false, onBack: () => {}, onChanged: () => {} };
+    const ask = async (text: string) => {
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
+      await act(async () => { fireEvent.click(screen.getByLabelText("Send")); await new Promise((r) => setTimeout(r, 30)); });
+    };
+    const { rerender } = render(<RoomScreen {...props} agents={[agent("a", "Dot", { policy: tiers("ask") }), agent("b", "Duet", { policy: tiers("never") })]} />);
+    await ask("Who can change my tasks?");
+    expect(document.body.textContent).toContain("Dot can ask to add or change a task · You approve each one");
+    expect(document.body.textContent).toContain("Duet is set to Never for that");
+    expect(document.body.textContent).toContain("HAiGEN to You");
+    expect(sent.some(([, a]) => a.p_body === "Who can change my tasks?")).toBe(true);
+    // One revoked and one added: the next answer is the new roster's, and the revoked one is in it nowhere.
+    rerender(<RoomScreen {...props} agents={[agent("a", "Dot", { status: "revoked", policy: tiers("ask") }), agent("b", "Duet", { policy: tiers("ask") }), agent("c", "Gemini", { policy: tiers("ask") })]} />);
+    await ask("who can post in the room");
+    expect(document.body.textContent).toContain("Duet and Gemini can post in the Room");
+    // A Room that cannot show it is current does not answer from its last read.
+    rerender(<RoomScreen {...props} fresh={{ behind: true, live: true, readAt: Date.now() }} agents={[agent("b", "Duet", { policy: tiers("ask") })]} />);
+    await ask("which of my agents can delete things?");
+    expect(document.body.textContent).toContain("I can’t reach your agents list right now · I won’t guess");
+    // A line that asks nothing about power draws no answer.
+    const before = document.querySelectorAll(".hub-room-msg.theirs").length;
+    await ask("Who can drive Saturday?");
+    expect(document.querySelectorAll(".hub-room-msg.theirs").length).toBe(before);
+  });
   it("says it is not current only when it is not", () => {
     room({ fresh: { behind: false, live: true, readAt: Date.now() } });
     expect(screen.queryByRole("status")).toBeNull();
