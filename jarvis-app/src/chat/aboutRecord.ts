@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { COACH_THREAD } from "./coachThread";
 
 // THE OPEN RECORD AS WHAT THE CHAT IS ABOUT (T1 and T3; Dave, 2026-12-22, all of his picks). "Ask HAiGEN About This" on a record names it above
 // the box. It stays with the unsent words, changes only when he names another record or takes it off, and is dropped when a different person
@@ -23,7 +24,12 @@ const put = (v: Kept | null) => {
 };
 const subscribe = (f: () => void) => { heard.add(f); return () => { heard.delete(f); }; };
 
-export const askAbout = (owner: string, r: AboutRecord) => { opened += 1; put({ ...r, owner }); };
+// A workout is talked over in the coach's own chat (24 December 2026); everything else in the main conversation.
+let where: string | null = null;
+export const askThread = () => where;
+export const askAbout = (owner: string, r: AboutRecord) => { opened += 1; where = r.kind === "workout" ? COACH_THREAD : null; put({ ...r, owner }); };
+/** The coach chat, with nothing named. */
+export const openCoach = () => { opened += 1; where = COACH_THREAD; put(null); };
 export const clearAbout = () => { if (now) put(null); };
 export function useAboutRecord(owner: string | null): AboutRecord | null {
   const v = useSyncExternalStore(subscribe, () => now);

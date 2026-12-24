@@ -1,5 +1,6 @@
 import { isDuplicateKey, type Store, type Item, type ItemData } from "@core";
 import { ENTITY_CHAT, type ChatMessageData } from "./types";
+import { COACH_THREAD } from "./coachThread";
 
 export interface ChatMessage {
   id: string;
@@ -75,13 +76,13 @@ export class ChatService {
       .sort((a, b) => a.data.ts.localeCompare(b.data.ts));
   }
 
-  /** His separate chats, the one used last first. */
+  /** His separate chats, the one used last first. The coach's has its own line in the sidebar, so it is not listed twice. */
   async threads(): Promise<ChatThread[]> {
     const items = await this.store.listForUser(this.ownerId, ENTITY_CHAT);
     const by = new Map<string, ChatMessageData[]>();
     for (const i of items) {
       const d = i.data as unknown as ChatMessageData;
-      if (d.chat) by.set(d.chat, [...(by.get(d.chat) ?? []), d]);
+      if (d.chat && d.chat !== COACH_THREAD) by.set(d.chat, [...(by.get(d.chat) ?? []), d]);
     }
     return Array.from(by, ([id, rows]) => {
       const sorted = rows.sort((a, b) => a.ts.localeCompare(b.ts));

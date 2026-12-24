@@ -19,7 +19,7 @@ import type { GymDoorView } from "../schedule/screens/DayRow";
 import type { Program, Workout } from "./types";
 import { doorInfoFor } from "./door";
 import { readGymSettings, rackFrom } from "./settings";
-import { readActiveProgramId } from "./GymFlow";
+import { readActiveProgramId } from "./activeProgram";
 import { useOptionalGym } from "../data/NotesProvider";
 
 export interface OpenedDoor { eventId: string; budgetMin?: number }

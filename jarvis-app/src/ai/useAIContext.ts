@@ -6,7 +6,9 @@ import {
   useOptionalStrands, useOptionalDecisions, useOptionalSeal, useOptionalMetrics, useOptionalGym, useOptionalNotes,
   useOptionalBrainMemory, useOptionalLedger,
 } from "../data/NotesProvider";
-import { withoutPrivate } from "../categories/privateAreas";
+import { currentProgram } from "../gym/activeProgram";
+import { todayDow } from "../gym/pins";
+import { healthIsPrivate, withoutPrivate } from "../categories/privateAreas";
 import type { StrandsService } from "../brain/strands/StrandsService";
 import type { DecisionService } from "../decisions/DecisionService";
 import type { NotesService } from "../notes/NotesService";
@@ -366,7 +368,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   // refusals it keeps: no score, no verdict, and silence below three days.
   let pulseLinesOut: string[] = [];
   try {
-    if (s.metrics) {
+    if (s.metrics && !healthIsPrivate(allAreas)) {
       const [defs, logs] = await Promise.all([s.metrics.listDefs(), s.metrics.listLogs()]);
       pulseLinesOut = pulseLines(defs, logs, today);
     }
@@ -378,10 +380,12 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   // render; see gym/trainingContext.ts for the refusals it keeps.
   let trainingLinesOut: string[] = [];
   try {
-    if (s.gym) {
+    // A private Health area keeps its workouts and numbers out of what the AI reads (fine:96), as it keeps its tasks and notes out.
+    if (s.gym && !healthIsPrivate(allAreas)) {
       const [programs, workouts] = await Promise.all([s.gym.listPrograms(), s.gym.listWorkouts()]);
-      const program = programs.find((p) => !p.data.archived) ?? null;
-      const dow = new Date(today + "T12:00:00").getDay();
+      const program = currentProgram(programs);
+      // Pins count from Monday. Handing them the calendar's own Sunday-first number told the AI the wrong day's workout until 24 December 2026.
+      const dow = todayDow(new Date(today + "T12:00:00"));
       // THE SEASON LINK, same read GymFlow's own does: gated on the athlete
       // having said which category means a game, so this never guesses one.
       let nextGame: string | null = null;

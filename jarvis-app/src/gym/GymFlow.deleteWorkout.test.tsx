@@ -42,7 +42,7 @@ describe("GymFlow: Delete Workout", () => {
     const { rerender } = render(<NotesProvider userId="gym-keep-workout"><Grab /></NotesProvider>);
     await waitFor(() => expect(gym).toBeTruthy());
     await act(async () => { id = (await gym!.saveWorkout(DATA))!; });
-    rerender(<NotesProvider userId="gym-keep-workout"><Grab /><GymFlow startWorkoutId={id} onBack={() => {}} /></NotesProvider>);
+    rerender(<NotesProvider userId="gym-keep-workout"><Grab /><GymFlow startWorkoutId={id} startWorkoutEdit onBack={() => {}} /></NotesProvider>);
     fireEvent.click(await screen.findByRole("button", { name: "Delete Workout" }, { timeout: 4000 }));
     fireEvent.click(screen.getByRole("button", { name: "Keep It" }));
     expect(screen.queryByText("Delete This Workout?")).toBeNull();
@@ -64,7 +64,7 @@ describe("GymFlow: Delete Workout", () => {
     rerender(
       <NotesProvider userId="gym-del-workout">
         <Grab />
-        <GymFlow startWorkoutId={id} onBack={() => {}} />
+        <GymFlow startWorkoutId={id} startWorkoutEdit onBack={() => {}} />
       </NotesProvider>,
     );
 

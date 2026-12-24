@@ -1,4 +1,5 @@
 import type { Category } from "./types";
+import { effectiveKind } from "./kinds";
 
 // A PRIVATE AREA STAYS OUT OF SEARCH AND OUT OF WHAT THE AI READS (fine:96 "Exclude private spaces unless unlocked"; Dave, 22 December
 // 2026: where a pick and the current app disagree, the pick wins). The mark is one field on the area. Its own page, its lists and the day
@@ -26,6 +27,9 @@ export function inPrivateArea(data: object): boolean {
   const d = data as { category?: unknown; categoryIds?: unknown; tags?: unknown };
   return [d.category, ...(Array.isArray(d.categoryIds) ? d.categoryIds : []), ...(Array.isArray(d.tags) ? d.tags : [])].some((x) => typeof x === "string" && known().has(x));
 }
+
+/** His training and his health numbers carry no area of their own; they live in the Health area, so its mark is theirs. */
+export const healthIsPrivate = (cats: readonly Pick<Category, "data">[]): boolean => cats.some((c) => c.data.private === true && effectiveKind(c.data) === "health");
 
 type Rows = readonly { id: string; data: object }[];
 interface Lists { categories?: Rows; projects?: Rows; tasks?: Rows; events?: Rows; notes?: Rows; people?: Rows; goals?: Rows; decisions?: Rows }

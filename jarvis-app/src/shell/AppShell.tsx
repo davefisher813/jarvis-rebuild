@@ -27,7 +27,9 @@ import ReturnPill from "./ReturnPill";
 import TopBar from "./TopBar";
 import { useWide } from "./useWide";
 import { answerSearchAll } from "../shared/searchAll";
-import { useAboutAsks } from "../chat/aboutRecord";
+import { askThread, useAboutAsks } from "../chat/aboutRecord";
+import { COACH_THREAD } from "../chat/coachThread";
+import { effectiveKind } from "../categories/kinds";
 import Sidebar, { type SideDoors } from "./Sidebar";
 import FrontSwitch from "./FrontSwitch";
 import { useAgentsUnread } from "../hub/useAgentsUnread";
@@ -224,6 +226,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // page itself, not by BrainFlow: the flag has to survive until the page it
   // belongs to is mounted.
   const gymIntent = useOneShot<true>();
+  const workoutIntent = useOneShot<string>();
   // Which protected block to land straight into editing, when the tap that
   // opened the routine screen was ON a specific block (Today, Schedule).
   const routineBlockIntent = useOneShot<string>();
@@ -290,7 +293,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // SHELL-F-21: which account the Money tab should open.
   const accountIntent = useOneShot<string>();
   // Every intent the shell owns, for the one place that cancels them all.
-  const allIntents = [remindersIntent, brainIntent, gymIntent, routineBlockIntent, taskIntent, projectIntent, eventIntent, goalIntent, personIntent, noteIntent, mailIntent, draftIntent, composeIntent, chatAskIntent, chatQuestionIntent, decisionIntent, factIntent, accountIntent];
+  const allIntents = [remindersIntent, brainIntent, gymIntent, workoutIntent, routineBlockIntent, taskIntent, projectIntent, eventIntent, goalIntent, personIntent, noteIntent, mailIntent, draftIntent, composeIntent, chatAskIntent, chatQuestionIntent, decisionIntent, factIntent, accountIntent];
   // Going back closes whatever the jump opened, so the tab you return to is
   // the tab, not the tab with a stranger's sheet still on top of it.
   clearAllRef.current = () => { for (const i of allIntents) i.clear(); };
@@ -348,6 +351,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     // one value today, files/types.ts: "money", so the Money tab IS the
     // file's page, and a second scope needs a map here).
     else if (kind === "email") { mailIntent.fire(targetId); setActive("messages"); }
+    // A workout the coach answered from: its own Session Summary, inside the Health area that holds it.
+    else if (kind === "workout") { void categories.list().then((l) => { const h = l.find((c) => effectiveKind(c.data) === "health"); if (h) { workoutIntent.fire(targetId); brainIntent.fire(h.id); setActive("brain"); } }); }
     else if (kind === "healthItem") { healthLogIntent.fire(targetId); setActive("brain"); }
     else if (kind === "file") { setActive("money"); }
     // MONEY LEDGER: a bill opens its own page in Money (the id rides the same
@@ -670,7 +675,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // "Ask HAiGEN About This" on any record: the conversation comes up with that record named above the box (T1).
   const asks = useAboutAsks();
   const asksSeen = useRef(asks);
-  useEffect(() => { if (asksSeen.current !== asks) { asksSeen.current = asks; jump(() => { setThread(null); setActive("chat"); }); } });
+  useEffect(() => { if (asksSeen.current !== asks) { asksSeen.current = asks; jump(() => { setWithAgents(false); setThread(askThread()); setActive("chat"); }); } });
   const wide = useWide();
   const askRef = useRef(askTalkBar);
   askRef.current = askTalkBar;
@@ -797,6 +802,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     brain: (k) => k === "room" ? open(() => { setThread(null); setWithAgents(true); setActive("chat"); }) : open(() => { brainIntent.fire(k); setActive("brain"); }),
     area: (id) => open(() => { brainIntent.fire(id); setActive("brain"); }),
     training: (id) => open(() => { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); }),
+    coach: () => { setOrigin(null); setWithAgents(false); setThread(COACH_THREAD); setActive("chat"); },
     reminders: () => open(() => { remindersIntent.fire(true); setActive("today"); }),
     ask: askTalkBar,
     capture: () => openCapture("type"),
@@ -868,7 +874,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         {active === "chat" && dayFlow(undefined, true)}
         {active === "life" && <LifeFlow list={lifeList} segment={lifeSegment} segmentNav={lifeNav} taskOpenId={taskIntent.value} taskNonce={taskIntent.nonce} onTaskOpened={taskIntent.clear} startOpenId={startIntent.value} startNonce={startIntent.nonce} onStartConsumed={startIntent.clear} projectOpenId={projectIntent.value} projectNonce={projectIntent.nonce} onProjectOpened={projectIntent.clear} goalOpenId={goalIntent.value} goalNonce={goalIntent.nonce} onGoalOpened={goalIntent.clear} onOpenNote={navigateToNote} onWhatNow={openFocus} onOpenDecision={(id) => void navigateToEntity("decision", id)} onGoEmail={(threadId) => jump(() => { mailIntent.fire(threadId); setActive("messages"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenCategory={(id) => { setAreaFromLife(true); void navigateToEntity("category", id); }} />}
         {active === "schedule" && <ScheduleFlow core onEditRoutine={goToRoutine} openId={eventIntent.value} openNonce={eventIntent.nonce} onOpenConsumed={eventIntent.clear} onNavigate={(kind, id) => void navigateToEntity(kind, id)} onFocus={openFocus} />}
-        {active === "brain" && <BrainFlow openKey={brainIntent.value} openNonce={brainIntent.nonce} onKeyConsumed={brainIntent.clear} routineBlockId={routineBlockIntent.value} onRoutineBlockConsumed={routineBlockIntent.clear} personOpenId={personIntent.value} personNonce={personIntent.nonce} onPersonConsumed={personIntent.clear} decisionOpenId={decisionIntent.value} decisionNonce={decisionIntent.nonce} onDecisionConsumed={decisionIntent.clear} factOpenId={factIntent.value} factNonce={factIntent.nonce} onFactConsumed={factIntent.clear} onOpenNote={navigateToNote} onOpenNotes={() => jump(() => setActive("notes"))} onOpenProject={(id) => void navigateToEntity("project", id)} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenMoney={() => jump(() => setActive("money"))} autoOpenGym={gymIntent.value === true} gymNonce={gymIntent.nonce} onGymConsumed={gymIntent.clear} healthLogKey={healthLogIntent.value} healthLogNonce={healthLogIntent.nonce} onHealthLogConsumed={healthLogIntent.clear} />}
+        {active === "brain" && <BrainFlow openKey={brainIntent.value} openNonce={brainIntent.nonce} onKeyConsumed={brainIntent.clear} routineBlockId={routineBlockIntent.value} onRoutineBlockConsumed={routineBlockIntent.clear} personOpenId={personIntent.value} personNonce={personIntent.nonce} onPersonConsumed={personIntent.clear} decisionOpenId={decisionIntent.value} decisionNonce={decisionIntent.nonce} onDecisionConsumed={decisionIntent.clear} factOpenId={factIntent.value} factNonce={factIntent.nonce} onFactConsumed={factIntent.clear} onOpenNote={navigateToNote} onOpenNotes={() => jump(() => setActive("notes"))} onOpenProject={(id) => void navigateToEntity("project", id)} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenMoney={() => jump(() => setActive("money"))} autoOpenGym={gymIntent.value === true} gymNonce={gymIntent.nonce} onGymConsumed={gymIntent.clear} openWorkoutId={workoutIntent.value} workoutNonce={workoutIntent.nonce} onWorkoutConsumed={workoutIntent.clear} healthLogKey={healthLogIntent.value} healthLogNonce={healthLogIntent.nonce} onHealthLogConsumed={healthLogIntent.clear} />}
         {active === "notes" && <NotesFlow seed={seedDemo} onChrome={(c) => setNotesChrome(c.tabBar)} onNavigate={navigateToEntity} openId={noteIntent.value} openNonce={noteIntent.nonce} onOpenConsumed={noteIntent.clear} />}
 
         {active === "messages" && flagOn("email_intake_v1") && <EmailFlow briefAI={ai} openId={mailIntent.value} openNonce={mailIntent.nonce} onOpenConsumed={mailIntent.clear} focus={emailFocusIntent.value} focusNonce={emailFocusIntent.nonce} onFocusConsumed={emailFocusIntent.clear} onOpenConnections={() => jump(() => { setMoreRoute("connections"); setActive("more"); })} onOpenEntity={(kind, id) => void navigateToEntity(kind, id)} onOpenModule={(m) => jump(() => { if (m === "Money") setActive("money"); else if (m === "Tasks") { setThread(null); chatQuestionIntent.fire("What's open?"); setActive("chat"); } else if (m === "Schedule") setActive("schedule"); })} />}

@@ -11,6 +11,7 @@ import { evidenceText } from "../brain/explainInsight";
 import { backOffSignal, estimateEvidence, hardSetEvidence, hardSetRows, muscleMapFromProgram } from "../gym/insights";
 import { liftSessions } from "../gym/chartData";
 import { trainingLines } from "../gym/trainingContext";
+import { coachInstructions, readCoach } from "../gym/coach";
 import type { Program, ProgramData, SetEntry, Workout, WorkoutData } from "../gym/types";
 
 // A WORKOUT NOTE NEVER REACHES THE AI (2026-12-22). What he writes about a session, or about a lift, is his. The AI is told that he trained,
@@ -58,6 +59,17 @@ describe("a workout note never reaches the AI", () => {
     const rows = hardSetRows(workouts, muscleMapFromProgram(prog));
     const evidence = [back!.evidence, hardSetEvidence(rows), estimateEvidence(liftSessions(workouts, { name: "Bench Press" }, "weight_reps"))];
     expect(lines.join("\n") + evidence.map(evidenceText).join("\n")).not.toContain(MARK);
+  });
+
+  // THE COACH CHAT AND THE SESSION SUMMARY'S READINGS (24 December 2026): the log goes to the model as names, numbers and days, and no note.
+  it("nor does the coach's log, its instructions, or an answer it reads from the log", () => {
+    const workouts = Array.from({ length: 12 }, (_, i) => ({ id: `w${i}`, data: session(i) })) as Workout[];
+    const scene = readCoach([{ id: "p", data: program } as Program], workouts, todayISO());
+    const pack = scene.pack("w3");
+    expect(pack).toContain('"Bench Press"');
+    const answers = ["how was my last workout?", "what's next?", "how is my bench doing?", "how was my week?", "am I stuck on anything?"].map((q) => scene.answer(q, { here: true }));
+    expect(answers.every(Boolean)).toBe(true);
+    expect(coachInstructions(pack) + JSON.stringify(answers)).not.toContain(MARK);
   });
 
   it("nor does the month's seal, the record or its line", () => {

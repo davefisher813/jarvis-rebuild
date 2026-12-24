@@ -173,7 +173,7 @@ describe("a created lift hands its plan back when it is picked", () => {
 describe("a lift added to a finished workout", () => {
   async function open() {
     return mount(
-      (id) => <GymFlow startWorkoutId={id} onBack={() => {}} />,
+      (id) => <GymFlow startWorkoutId={id} startWorkoutEdit onBack={() => {}} />,
       async (gym) => (await gym.saveWorkout(FINISHED))!,
     );
   }

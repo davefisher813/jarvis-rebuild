@@ -169,3 +169,7 @@ html[data-theme] .email-note.quiet:has(> .core-line-glyph) .quiet-action.quiet-a
 .pagehead-row:has(> .pagehead-titlebox > .core-hero) { position: relative; }
 .pagehead-row:has(> .pagehead-titlebox > .core-hero) > .pagehead-titlebox { flex: 1 1 100%; }
 .pagehead-row > .pagehead-titlebox:has(> .core-hero) + .pagehead-acts { position: absolute; top: var(--s-4); right: var(--screen-x); }
+
+/* SESSION SUMMARY (gym/SessionSummary.tsx, 24 December 2026): the set strips stand on the page, not in a card, and a best is the one gold word. */
+html[data-theme][data-palette] .core-lines > .card.sbs { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0; }
+.core-best { color: var(--hl-gold-ink); font-size: 12px; font-weight: 600; margin-left: var(--s-1); white-space: nowrap; }

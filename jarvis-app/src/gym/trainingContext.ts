@@ -30,7 +30,7 @@ export interface TrainingContextInput {
   program: Program | null;
   workouts: Workout[];
   today: string; // local ISO day
-  dow: number;   // 0 = Sunday, JS getDay
+  dow: number;   // 0 = Monday, pins.todayDow
   rack: RackConfig;
   /** The Season Link's answer: the next game inside the coming week, when
    *  the program is in-season AND the athlete has said which category means

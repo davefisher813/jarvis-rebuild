@@ -1,5 +1,6 @@
 import { KindGlyph } from "../shared/anatomy";
-import { PageHero } from "../core/CorePage";
+import { CoreDoor, PageHero } from "../core/CorePage";
+import { lineMark } from "../shared/lineIcons";
 import {STARTER_EXERCISES} from "./starterLibrary";
 import type {SpokenRow,VoiceLift} from "./spokenWorkout";
 import TrainingDesk from "./TrainingDesk";
@@ -58,6 +59,11 @@ import ProgramSuggestSheet from "./ProgramSuggestSheet";
 import { appendWorkoutToDay, dayFromWorkout, isScratch, suggestProgram, workoutOnDay, type ProgramSuggestion } from "./patterns";
 import SessionScreen from "./SessionScreen";
 import SetBySet from "./SetBySet";
+import { readActiveProgramId, writeActiveProgramId } from "./activeProgram";
+import SessionSummary from "./SessionSummary";
+import { sessionSummary } from "./sessionSummary";
+import { suggestOptionsFor } from "./suggestOptions";
+import { askAbout, openCoach } from "../chat/aboutRecord";
 import ReceiptSheet from "./ReceiptSheet";
 import { receiptDraftStore } from "./sessionDrafts";
 import UploadFlow from "./UploadFlow";
@@ -119,7 +125,6 @@ function gameClock(hhmm: string): string {
   return h12 + (m === "00" ? "" : ":" + m) + (h < 12 ? " AM" : " PM");
 }
 
-const ACTIVE_PROGRAM_KEY = "jarvis.gym.activeProgram.v1";
 
 let seq = 0;
 const nid = (p: string) => `${p}${Date.now().toString(36)}${seq++}`;
@@ -130,13 +135,6 @@ function findDay(weeks: ProgramWeek[], dayId: string): ProgramDay | undefined {
     if (d) return d;
   }
   return undefined;
-}
-
-export function readActiveProgramId(): string | null {
-  try { return localStorage.getItem(ACTIVE_PROGRAM_KEY); } catch { return null; }
-}
-function writeActiveProgramId(id: string): void {
-  try { localStorage.setItem(ACTIVE_PROGRAM_KEY, id); } catch { /* private mode */ }
 }
 
 function NameSheet({ title, initial, placeholder, backOff, season, gameCategory, onSave, onDelete, onCancel }: {
@@ -767,7 +765,7 @@ function BlockSheet({ title, blocks, minutes, onSave, onCancel }: {
 // The gym track: programs in the user's own words, weeks as the time axis,
 // the set strip as the same object in the plan and in the live session, the
 // in-gym loop, live PRs, and an honest receipt.
-export default function GymFlow({ onBack, backLabel = "Health", door, startDayId, startDoorEventId, startBudgetMin, areaId, startLibrary, startLift, startHistory, startWorkoutId, startSameAsLast, startBackdate, onRateSession, onLogSoreSpot }: {
+export default function GymFlow({ onBack, backLabel = "Health", door, startDayId, startDoorEventId, startBudgetMin, areaId, startLibrary, startLift, startHistory, startWorkoutId, startWorkoutEdit, startSameAsLast, startBackdate, onRateSession, onLogSoreSpot }: {
   /** 2026-09-14: open straight onto Your Lifts. The Health page's coverage
    *  card names untagged lifts and has to be able to hand you the screen
    *  that fixes them, rather than describing where it is. */
@@ -777,6 +775,8 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   startLift?: { name: string; exerciseKey?: string; kind: MeasureKind; unit?: string; timeUnit?: string };
   startHistory?: "lifts" | "sessions";
   startWorkoutId?: string;
+  /** It opens in its editor, not its summary: the caller sent him to fix something in it. */
+  startWorkoutEdit?: boolean;
   onBack: () => void;
   /** The screen onBack returns to, said by whoever mounted the gym (the Health area's name, Schedule, Today): three places do, so the
    *  gym cannot know. Every back inside the gym names its own destination from here or from the gym's own screens. */
@@ -1745,11 +1745,12 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   // screen of its own to land on) never sees it.
   const [workoutHandled, setWorkoutHandled] = useState(false);
   const [workoutFromOutside, setWorkoutFromOutside] = useState(false);
+  const [editOnly, setEditOnly] = useState(false);
   useEffect(() => {
     if (!startWorkoutId || workoutHandled || !loaded) return;
     setWorkoutHandled(true);
     const w = workouts.find((x) => x.id === startWorkoutId);
-    if (w) { setViewWorkout(w); setWorkoutDraft(w.data.exercises); setWorkoutFromOutside(true); }
+    if (w) { setViewWorkout(w); if (startWorkoutEdit) { setWorkoutDraft(w.data.exercises); setEditOnly(true); } setWorkoutFromOutside(true); }
   }, [startWorkoutId, workoutHandled, loaded, workouts]);
 
   // THE DOOR OPENS (D4-C): mounted from the calendar's gym block. The
@@ -2001,7 +2002,10 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
       } catch { /* offline: the workout is safe, the stamp can wait */ }
     }
     await reload();
-    leaveIfStartedOutside();
+    // THE PAGE A FINISHED WORKOUT OPENS ON (24 December 2026): its Session Summary, read back from what was saved. It may still be on its way
+    // to the server, so it is shown from the workout itself until the list has it. Back goes where finishing always went.
+    if (startedOutside.current) { startedOutside.current = false; setWorkoutFromOutside(true); }
+    setViewWorkout({ id: "", data });
   };
   // Done on the receipt: a workout that keeps repeating is offered as a
   // program first; anything else is saved as it is.
@@ -2327,7 +2331,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
       <>
         <HistoryScreen workouts={workouts} status={loadStatus} onRetry={() => { setLoadFailed(false); void reload(); }}
           onBack={() => setHistoryOpen(false)} backLabel={homeLabel} onOpenLift={(row) => setLiftDetailFor(row)}
-          onOpenWorkout={(w) => { setViewWorkout(w); setWorkoutDraft(w.data.exercises); }}
+          onOpenWorkout={(w) => setViewWorkout(w)}
           onSameAsLastTime={workouts.length > 0 ? repeatLast : undefined} onLogPast={askLogPast}
           mode={historyMode} onMode={setHistoryMode} />
         {logPastEl}
@@ -2748,15 +2752,43 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
       </>
     );
   }
+  // SESSION SUMMARY (24 December 2026): a saved workout reads back first, and Edit goes on to the editor below.
+  if (viewWorkout && !workoutDraft) {
+    // As it stands now: an edit, a note or the upload landing is drawn on the next read.
+    const w = workouts.find((x) => x.id === viewWorkout.id) ?? workouts.find((x) => x.data.startedAt === viewWorkout.data.startedAt) ?? viewWorkout;
+    const saved = (): boolean => { if (w.id) return true; showToast({ message: "Still Saving · Try Again in a Moment" }); return false; };
+    const summary = sessionSummary({ workout: w, workouts, programs: allPrograms, active: program ?? null, today: todayISO(), celebrations, options: suggestOptionsFor });
+    return (
+      <SessionSummary
+        workout={w}
+        summary={summary}
+        backLabel={workoutFromOutside ? backLabel : historyOpen ? "History" : homeLabel}
+        onBack={() => { setViewWorkout(null); if (workoutFromOutside) { setWorkoutFromOutside(false); onBack(); } }}
+        onEdit={() => { if (saved()) { setViewWorkout(w); setWorkoutDraft(w.data.exercises); } }}
+        {...(owner ? { onTalk: () => { if (saved()) askAbout(owner, { kind: "workout", id: w.id, label: `${workoutTitle(w.data.dayName)}, ${monthDay(w.data.date)}` }); } } : {})}
+        onNote={async (note) => {
+          if (!saved()) return false;
+          const ok = await attemptWrite(() => svc.updateWorkout(w.id, { note }));
+          await reload();
+          return ok;
+        }}
+        {...(onRateSession ? { onRate: onRateSession } : {})}
+        {...(onLogSoreSpot ? { onSore: onLogSoreSpot } : {})}
+        {...(summary.upNext && program ? { onOpenNext: () => { setViewWorkout(null); setWorkoutFromOutside(false); setHistoryOpen(false); setOpenDayId(summary.upNext!.dayId); } } : {})}
+      />
+    );
+  }
   if (viewWorkout && workoutDraft) {
     const w = viewWorkout;
     const dirty = JSON.stringify(workoutDraft) !== JSON.stringify(w.data.exercises);
-    const closeWorkout = () => {
-      setViewWorkout(null); setWorkoutDraft(null);
+    // Back from the editor is the summary it was opened from; deleted, or opened straight into the editor, there is none to go to.
+    const closeWorkout = (gone = false) => {
+      setWorkoutDraft(null);
+      if (gone || editOnly) { setViewWorkout(null); setEditOnly(false); }
       setWorkoutMetaOpen(false); setWorkoutExMenu(null); setWorkoutExRename(null); setWorkoutAddOpen(false);
       setWorkoutPickOpen(false); setWorkoutAddName(""); setDeleteAsk(false);
       // Named on the way in: the way out is the caller's page.
-      if (workoutFromOutside) { setWorkoutFromOutside(false); onBack(); }
+      if (workoutFromOutside && (gone || editOnly)) { setWorkoutFromOutside(false); onBack(); }
     };
     const patchDraft = (fn: (d: WorkoutExercise[]) => WorkoutExercise[]) => setWorkoutDraft((d) => (d ? fn(d) : d));
     /** The session's own two facts, written straight through rather than held
@@ -2778,7 +2810,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     return (
       <div className="screen ruled health-ruled">
         <div className="nav-bar">
-          <BackPill label={workoutFromOutside ? backLabel : historyOpen ? "History" : homeLabel} onClick={closeWorkout} />
+          <BackPill label={editOnly ? (workoutFromOutside ? backLabel : homeLabel) : "Summary"} onClick={() => closeWorkout()} />
           <div className="nav-title" />
           {/* The name and the date are what history is read by, and a session
               logged from memory the next morning gets both wrong. */}
@@ -2921,7 +2953,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
                 const ok = await attemptWrite(() => svc.removeWorkout(w.id));
                 await reload();
                 if (!ok) return;
-                closeWorkout();
+                closeWorkout(true);
                 showToast({
                   message: "Workout deleted",
                   actionLabel: "Undo",
@@ -4147,7 +4179,10 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         </div>
         <PageHero className="hero-under-bar" title={homeLabel} lead="Your program, and the next day to train." />
 
-        {owner && <div className="pad-x"><button className="btn btn-secondary" onClick={()=>setDesk(true)}>Coach and Client</button></div>}
+        {owner && <div className="pad-x"><div className="core-tools core-head-doors">
+          <CoreDoor mark={lineMark("words")} onClick={openCoach}>AI Coach Chat</CoreDoor>
+          <CoreDoor mark={lineMark("everyone")} onClick={() => setDesk(true)}>Coach and Client</CoreDoor>
+        </div></div>}
         {/* GYM-F-14 (2026-09-05): a session parked with Back used to be
             invisible until the next refresh dragged the athlete back into it.
             It is one tap away instead, and says what is in it. */}

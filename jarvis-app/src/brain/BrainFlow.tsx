@@ -31,7 +31,7 @@ const DOC_TOPIC: Record<string, string> = {
 // The Brain tab. The hub is built. Contacts opens the one people list (the
 // Inner Circle / Adversarial rows were cut 2026-08-03); the doc rows open a
 // lightweight placeholder for now. "Your Categories" is populated live.
-export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBlockId, onRoutineBlockConsumed, personOpenId, personNonce, onPersonConsumed, decisionOpenId, decisionNonce, onDecisionConsumed, factOpenId, factNonce, onFactConsumed, onOpenNote, onOpenNotes, onOpenProject, onOpenMoney, onOpenEntity, autoOpenGym, gymNonce, onGymConsumed, healthLogKey, healthLogNonce, onHealthLogConsumed }: { openKey?: string;
+export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBlockId, onRoutineBlockConsumed, personOpenId, personNonce, onPersonConsumed, decisionOpenId, decisionNonce, onDecisionConsumed, factOpenId, factNonce, onFactConsumed, onOpenNote, onOpenNotes, onOpenProject, onOpenMoney, onOpenEntity, autoOpenGym, gymNonce, onGymConsumed, openWorkoutId, workoutNonce, onWorkoutConsumed, healthLogKey, healthLogNonce, onHealthLogConsumed }: { openKey?: string;
   // BRAIN-F-03 (2026-09-05): the nonce and the callback, the shape
   // shell/intents.ts describes. Without them openKey was read once in the
   // useState below, so a deep link that arrived while the Brain tab was
@@ -49,6 +49,8 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
   factOpenId?: string; factNonce?: number; onFactConsumed?: () => void;
   onOpenNote?: (id: string) => void; /** The Notes row: the notes library, which moved here (stage 4). */ onOpenNotes?: () => void; onOpenProject?: (id: string) => void; onOpenMoney?: () => void; onOpenEntity?: (kind: string, id: string) => void;
   autoOpenGym?: boolean; gymNonce?: number; onGymConsumed?: () => void;
+  /** A workout named from outside (the coach's answer): its Session Summary. */
+  openWorkoutId?: string; workoutNonce?: number; onWorkoutConsumed?: () => void;
   /** Push D: open the health area with this log (a ShortcutKey) already open. */
   healthLogKey?: string; healthLogNonce?: number; onHealthLogConsumed?: () => void } = {}) {
   const cats = useCategories();
@@ -248,6 +250,9 @@ export default function BrainFlow({ openKey, openNonce, onKeyConsumed, routineBl
           autoOpenGym={autoOpenGym}
           gymNonce={gymNonce}
           onGymConsumed={onGymConsumed}
+          openWorkoutId={openWorkoutId}
+          workoutNonce={workoutNonce}
+          onWorkoutConsumed={onWorkoutConsumed}
           autoOpenLog={healthLogKey}
           logNonce={healthLogNonce}
           onLogConsumed={onHealthLogConsumed}

@@ -9,6 +9,7 @@ import { lineMark } from "../shared/lineIcons";
 import { filledIcon, filledSettingsIcon, Gear, MagnifyingGlass } from "../shared/filledIcons";
 import { useChat, useOptionalLedger, useOptionalNotes, useProfile, useSchedule, useTasks, useCategories } from "../data/NotesProvider";
 import type { ChatThread } from "../chat/ChatService";
+import { COACH_THREAD } from "../chat/coachThread";
 import type { MoreRoute } from "../more/routes";
 import { todayISO } from "../tasks/grouping";
 import { timing } from "../today/Remodel";
@@ -43,6 +44,7 @@ export interface SideDoors {
   brain: (key: string) => void;
   area: (id: string) => void;
   training: (healthId: string) => void;
+  coach: () => void;
   reminders: () => void;
   list: (key: "goals" | "projects") => void;
   ask: (question: string) => void;
@@ -152,7 +154,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       { key: "messages", label: "Email", mark: place("messages", "fam-people"), on: at("messages"), open: go(() => doors.place("messages")) },
       { key: "money", label: "Money", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
       { key: "reminders", label: "Reminders", mark: lineMark("bell"), open: go(doors.reminders) },
-      ...(health ? [{ key: "training", label: "Training", mark: kindMark("gym"), open: go(() => doors.training(health.id)) }] : []),
+      ...(health ? [{ key: "training", label: "Training", mark: kindMark("gym"), open: go(() => doors.training(health.id)) }, { key: "coach", label: "AI Coach Chat", mark: lineMark("words"), on: thread === COACH_THREAD, open: go(doors.coach) }] : []),
       { key: "brain", label: "Brain", mark: place("brain", "fam-shared"), on: at("brain"), open: go(() => doors.place("brain")) },
       { key: "aihub", label: "Assistants", mark: kindMark("assistant"), open: go(() => doors.brain("aihub")) },
       { key: "room", label: "The Room", mark: lineMark("everyone"), open: go(() => doors.brain("room")) },

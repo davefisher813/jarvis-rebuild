@@ -124,7 +124,8 @@ describe("after the workout, the program emerges from it", () => {
     expect(w!.data.dayId).toBe(day.id);
     expect(w!.data.exercises.map((e) => e.exerciseId)).toEqual(day.exercises.map((e) => e.id));
     expect(readLive()).toBeNull();
-    // Started from Health, so it goes back there.
+    // It reads back first (Session Summary, 24 December 2026); started from Health, its back goes there.
+    fireEvent.click(await screen.findByRole("button", { name: "Health" }));
     await waitFor(() => expect(onBack).toHaveBeenCalled());
   });
 

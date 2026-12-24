@@ -124,6 +124,18 @@ describe("the recorded journeys, in the real app at 390 wide", () => {
     await seen("Not Logged · Nothing Changed");
   }, 90_000);
 
+  it("HIS TRAINING: a question about his last workout is read from the log, opens its summary, and back is the conversation", async () => {
+    await say("Bench press 185 for 8");
+    await seen(/Logged Bench Press 185 lb × 8/);
+    await say("How was my last workout?");
+    await seen(/Bench Press 185 Lb × 8, First Time Logged/);
+    await tap("Open Workout");
+    await page.getByRole("heading", { name: "What You Did" }).waitFor({ timeout: 15_000 });
+    await seen("Add a Note");
+    await tap("Conversation");
+    await box().waitFor({ timeout: 15_000 });
+  }, 60_000);
+
   it("OFFLINE: what he tells it is kept on the phone and says so", async () => {
     await context.setOffline(true);
     try {

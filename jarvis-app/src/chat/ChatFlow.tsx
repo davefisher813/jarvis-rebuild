@@ -19,6 +19,9 @@ import { useLearnedList } from "./useLearnedList";
 import { weekdayShortDate } from "../shared/dateFormat";
 import type { RecordRef } from "../core/RecordSheet";
 import { clearAbout, readAbout, useAboutRecord } from "./aboutRecord";
+import { COACH_THREAD } from "./coachThread";
+import { COACH_PRIVATE, COACH_UNREAD, coachInstructions, coachScene } from "../gym/coach";
+import { healthIsPrivate } from "../categories/privateAreas";
 import { recordRows } from "./record";
 import { weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
@@ -167,6 +170,8 @@ const TURN_MS = 15_000, ASK_MS = 60_000;
 const ASK_TOOLS_MS = 150_000, HISTORY_TOOLS = 60_000;
 const HISTORY_TURNS = 6;
 const HISTORY_CHARS = 6000;
+/** Marks an answer read from his training log, so it can be left out of what the model is sent while his Health area is private. */
+const TRAINING = "training";
 
 const tooLong = (e: unknown) => (isProviderError(e) && e.code === "AI_PROVIDER_TOO_LARGE") || /\(413\)/.test(e instanceof Error ? e.message : "");
 const readCorrectionOrCommand = (text: string) => !!parseCommand(text) || !!readEventChange(text) || !!correctionLead(text) || inboxTitle(text) !== null || decisionWords(text) !== null;
@@ -242,6 +247,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   useState(() => bringOver(parkKey, boxKey));
   const said_ = useSyncExternalStore(hearSaying, () => saying(boxKey));
   useEffect(() => { for (const x of said_) mark(x.id, "shown"); }, [said_]);
+  // THE AI COACH CHAT (24 December 2026): the same conversation and the same box, kept in one chat of its own that reads his training log.
+  const coach = thread === COACH_THREAD;
   const liveOwner = useRef(owner);
   liveOwner.current = owner;
   const [review, setReview] = useState<{ cmd: ChatCommand; target: CommandTarget; before: TaskData; until: number; who: string | null } | null>(null);
@@ -1073,6 +1080,24 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return true;
   };
 
+  // HIS TRAINING, ANSWERED FROM HIS LOG, with the AI on or off (gym/coach.ts). In the coach chat a short "What's next?" means training; anywhere
+  // else only a question about his own lifting is read here. The scene hands back words, never a workout, so no note of his is in reach.
+  const coachSays = async (text: string, aboutId?: string | null): Promise<boolean> => {
+    if (!gymSvc || (!coach && !/\?|^(?:how|what|when|show|recap|sum)/i.test(text.trim()))) return false;
+    const a = await coachScene(gymSvc, todayISO()).then((s) => s.answer(text, { here: coach, about: aboutId ?? null }), () => null);
+    if (!a) return false;
+    setPrior({ question: text, refs: a.refs });
+    logAnswered("records");
+    await say("jarvis", a.text, { kind: "records", who: TRAINING, ...(a.refs.length ? { refs: a.refs } : {}) });
+    return true;
+  };
+  /** What the model is told in the coach chat: how to speak, and the log as data. A private Health area gives it none of the log. */
+  const trainingHidden = async () => healthIsPrivate(await catsSvc.list());
+  const toSend = async (list: ChatMessage[]) => (list.some((m) => m.data.provenance?.who === TRAINING) && await trainingHidden().catch(() => true) ? list.filter((m) => m.data.provenance?.who !== TRAINING) : list);
+  const coachWords = async (aboutId?: string | null): Promise<string> => {
+    if (!gymSvc) return coachInstructions("");
+    return await trainingHidden() ? COACH_PRIVATE : coachInstructions((await coachScene(gymSvc, todayISO())).pack(aboutId));
+  };
   const readFirst = async (text: string): Promise<boolean> => {
     const up = tools.store.list().filter((p) => p.state === "open");
     if ((up.length || review) && readNeverMind(text)) {
@@ -1486,6 +1511,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (!pasted && await toTheTeam(text, history, about)) return;
         if (turn.current !== mine) return;
         if (!pasted && !about && await sayASet(text)) return;
+        if (!pasted && await coachSays(text, about?.kind === "workout" ? about.id : null)) return;
         if (await readFirst(text)) return;
         void sideBySide(text);
 
@@ -1989,7 +2015,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // changes nothing.
             const filedInstructions = await gatherFiledMemory(brainMemory, await peopleSvc.list().catch(() => []), { message: text.slice(0, 2000) })
               .then((f) => f.instructions)
-              .catch(() => "") + "\n" + await team.known().then((t) => teamForModel(t.members, t.reached)) + (about ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
+              .catch(() => "") + "\n" + await team.known().then((t) => teamForModel(t.members, t.reached)) + (coach ? "\n" + await coachWords(about?.kind === "workout" ? about.id : null).catch(() => COACH_UNREAD) : "") + (about && about.kind !== "workout" ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
             if (toolsOn) {
               // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order). It can search the person's records, read a note, check the
               // schedule, search mail and recall what they have told JARVIS, through the dispatcher and nothing else. It reads and
@@ -2009,7 +2035,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 fit.cut = fit.cut || less.cut;
                 return ask(recentTurns([], less.text)).catch((again) => smaller(again, room));
               };
-              const turn = await ask(recentTurns(history, fit.text, HISTORY_TOOLS)).catch((e) => smaller(e, Math.min(fit.text.length + 1, FIT_TOOLS + 1)));
+              const turn = await ask(recentTurns(await toSend(history), fit.text, HISTORY_TOOLS)).catch((e) => smaller(e, Math.min(fit.text.length + 1, FIT_TOOLS + 1)));
               setPrior({ question: asked });
               logAnswered("ai");
               // WHAT THE TURN ACTUALLY DID. The cards it put up, and where each stands now (the person may have tapped one while the model was
@@ -2051,7 +2077,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // Capped hard: the proxy refuses an input over 32 KB
               // (api/ai.ts:61) and the context block below is already most
               // of one prompt.
-              recentTurns(history, fit.text),
+              recentTurns(await toSend(history), fit.text),
               chatSystemPrompt(contextToText(ctx), filedInstructions),
               { kind: "chat", background: false, signal: stop.signal },
             );
@@ -2406,7 +2432,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const limit = setTimeout(() => { ranOut = true; stop.abort(); }, ASK_MS);
     try {
       const img = await encodeImageForVision(file);
-      const raw = await ai.complete([...recentTurns(before, "").filter((m) => m.content), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", signal: stop.signal });
+      const raw = await ai.complete([...recentTurns(await toSend(before), "").filter((m) => m.content), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", signal: stop.signal });
       const read = screenClaims(raw, tools.tally([]), true).text.trim();
       if (!read) throw new Error("");
       logAnswered("ai");
@@ -2594,7 +2620,19 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         {/* THE FIRST SCREEN IS CRAFTED, NOT BLANK (the review, 2026-10-05, D9): a glyph, a title, one warm line and the
             moves, stacked as full-width rows so none runs off the edge, anchored above the composer where the thumb is.
             It is the app's own empty state, and its starters are its action. */}
-        {shown.length === 0 && !main && (
+        {shown.length === 0 && coach && (
+          <div className="empty-state empty-compact chat-empty">
+            <div className="empty-icon"><KindGlyph kind="gym" /></div>
+            <div className="empty-title">Ask About Your Training</div>
+            <div className="empty-sub">Answers Come From Your Own Log</div>
+            <div className="chat-starter-list">
+              {["How was my last workout?", "What's next?", "Am I stuck on anything?", "How was my week?"].map((q) => (
+                <button type="button" className="chip chat-starter" key={q} onClick={() => putInBox(q)}>{titleCase(q)}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {shown.length === 0 && !main && !coach && (
           <div className="empty-state empty-compact chat-empty">
             <div className="empty-icon cat-fg-purple"><Sparkles className="ic" /></div>
             <div className="empty-title">Ask HAiGEN Anything</div>
@@ -2736,7 +2774,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         <button type="button" className="shell-btn" aria-label={`Stop Asking About ${about.label}`} onClick={clearAbout}><XClose className="ic" /></button>
       </div>}
       {/* M035: it reads HAiGEN's last answer aloud, and is there only when there is one to read. */}
-      <ChatBox key={boxKey} ref={box} boxKey={boxKey} label="Message HAiGEN" placeholder={main && !shown.length ? (newHere ? FIRST_WIN_HINT : "Tell HAiGEN what you need…") : "Ask, Tell or Paste"} onSend={onSend}
+      <ChatBox key={boxKey} ref={box} boxKey={boxKey} label="Message HAiGEN" placeholder={main && !shown.length ? (newHere ? FIRST_WIN_HINT : "Tell HAiGEN what you need…") : coach ? "Ask Your Coach" : "Ask, Tell or Paste"} onSend={onSend}
         onStop={thinking ? onStop : undefined} aside={canSpeak() && lastAnswer ? <button type="button" className="chat-attach chat-speak" aria-label={reading ? "Stop Reading" : "Read the Answer Aloud"} aria-pressed={reading}
           onClick={() => { if (reading) { stopSpeaking(); setReading(false); } else { setReading(true); speak(lastAnswer, () => setReading(false)); } }}>{reading ? <XClose className="ic" /> : <Volume2 className="ic" />}</button> : null} />
       </div>)}

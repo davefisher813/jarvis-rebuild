@@ -1,3 +1,4 @@
+import { currentProgram } from "../gym/activeProgram";
 import { isIn } from "../tasks/categories";
 import { promptsDue, shownNow, snoozedForADay } from "../tasks/contextPrompts";
 import ContextPromptSheet from "../tasks/screens/ContextPromptSheet";
@@ -34,7 +35,7 @@ import { categoryRecord, type RecordEntry } from "../categories/record";
 import { DayDivide, kindMark, RowMark, KindGlyph } from "../shared/anatomy";
 import { Plus } from "../shared/icons";
 import BackPill from "../shared/BackPill";
-import { useLeaveVia } from "../shell/navOrigin";
+import { useLeaveVia, useNavOrigin } from "../shell/navOrigin";
 import { eventLog } from "../events";
 import { completionSamples } from "../events/completions";
 import { areaWords } from "../life/areaWords";
@@ -197,6 +198,9 @@ export default function CategoryDetail({
   autoOpenGym,
   gymNonce,
   onGymConsumed,
+  openWorkoutId,
+  workoutNonce,
+  onWorkoutConsumed,
   autoOpenLog,
   logNonce,
   onLogConsumed,
@@ -221,6 +225,10 @@ export default function CategoryDetail({
   // consumes it.
   gymNonce?: number;
   onGymConsumed?: () => void;
+  /** A workout to open on arrival, on its Session Summary. */
+  openWorkoutId?: string;
+  workoutNonce?: number;
+  onWorkoutConsumed?: () => void;
   /** Push D: a health log to open on arrival (a ShortcutKey), from a reminder's link. */
   autoOpenLog?: string;
   logNonce?: number;
@@ -229,6 +237,7 @@ export default function CategoryDetail({
   // THE ONE BACK (Dave 2026-10-18): this page opens from the Brain hub; Life's Areas lens, a search hit or a notice jump here and the
   // back names where that came from (useLeaveVia), so there is one labeled pill on the page and the shell's own stands down.
   const leave = useLeaveVia("Brain", onBack);
+  const nav = useNavOrigin();
   const tasksSvc = useTasks();
   const schedule = useSchedule();
   const notesSvc = useNotes();
@@ -289,6 +298,10 @@ export default function CategoryDetail({
   const [gymLift, setGymLift] = useState<LiftId | null>(null);
   const [gymHistory, setGymHistory] = useState<"lifts" | "sessions" | null>(null);
   const [gymWorkoutId, setGymWorkoutId] = useState<string | null>(null);
+  // Sent here to fix its length: the editor, not the summary.
+  const [gymWorkoutEdit, setGymWorkoutEdit] = useState(false);
+  // Opened over this page from somewhere else (the coach's answer): its back goes there, not to Health.
+  const [gymVia, setGymVia] = useState(false);
   // ALL DATA (2026-09-14, item 8): the filters and the scroll position live
   // here, so coming back from a record lands where he left.
   const [allDataFilter, setAllDataFilter] = useState<RecordFilter & { range: RangeKey | "all" }>(() => ({ category: "all", range: "30d", period: periodFor("30d", todayISO()), date: null, query: "" }));
@@ -306,6 +319,14 @@ export default function CategoryDetail({
     onGymConsumed?.();
      
   }, [autoOpenGym, gymNonce]);
+  useEffect(() => {
+    if (!openWorkoutId) return;
+    setGymWorkoutId(openWorkoutId);
+    setGymWorkoutEdit(false);
+    setGymVia(true);
+    setGymOpen(true);
+    onWorkoutConsumed?.();
+  }, [openWorkoutId, workoutNonce]);
   // The Health hero's Start names the day; the gym walks into it (2026-09-02).
   const [gymStartDay, setGymStartDay] = useState<string | null>(null);
   // 2026-09-14: Have Less Time? on the hero hands the gym a budget with the day.
@@ -834,12 +855,14 @@ export default function CategoryDetail({
   if (gymOpen) {
     return (
       <GymFlow
-        backLabel={cat?.data.name ?? "Health"}
+        backLabel={gymVia && nav.origin ? (nav.origin.key === "chat" ? "Conversation" : nav.origin.label) : cat?.data.name ?? "Health"}
         areaId={categoryId}
         startLibrary={gymLibrary}
         startLift={gymLift ?? undefined}
         startHistory={gymHistory ?? undefined}
+        key={gymWorkoutId ?? "gym"}
         startWorkoutId={gymWorkoutId ?? undefined}
+        startWorkoutEdit={gymWorkoutEdit}
         startDayId={gymStartDay ?? undefined}
         startBudgetMin={gymStartBudget ?? undefined}
         startSameAsLast={gymQuick === "repeat"}
@@ -852,7 +875,7 @@ export default function CategoryDetail({
         // history and put it there").
         onRateSession={() => setHealthScreen("callIt")}
         onLogSoreSpot={() => setHealthScreen("pointAtIt")}
-        onBack={() => { setGymOpen(false); setGymLibrary(false); setGymLift(null); setGymHistory(null); setGymWorkoutId(null); setGymStartDay(null); setGymStartBudget(null); setGymQuick(null); void reload(); }}
+        onBack={() => { setGymOpen(false); setGymLibrary(false); setGymLift(null); setGymHistory(null); setGymWorkoutId(null); setGymWorkoutEdit(false); setGymVia(false); setGymStartDay(null); setGymStartBudget(null); setGymQuick(null); void reload(); if (gymVia) nav.back(); }}
       />
     );
   }
@@ -1828,7 +1851,7 @@ export default function CategoryDetail({
     if (o.kind === "sleep") { showData("sleep", "7d"); return; }
     if (o.kind === "sets") { showData("sets", "7d"); return; }
     if (o.kind === "assign") { setAssignOpen(muscleBreakdown(workouts, muscleMap, weekPeriod).untagged); return; }
-    if (o.kind === "duration") { setGymWorkoutId(o.workoutId); setGymOpen(true); return; }
+    if (o.kind === "duration") { setGymWorkoutId(o.workoutId); setGymWorkoutEdit(true); setGymOpen(true); return; }
     setHealthView("insights");
   };
   // LOG SOMETHING: every logger, then his metrics, then the library.
@@ -2192,7 +2215,7 @@ export default function CategoryDetail({
         />
       ) : kind === "health" ? (
         <HealthBody
-          program={programs[0] ?? null}
+          program={currentProgram(programs)}
           libraryPrograms={libraryPrograms}
           workouts={workouts}
           overview={weekOverview}

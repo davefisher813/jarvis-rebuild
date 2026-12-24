@@ -107,7 +107,7 @@ describe("the finished-workout screen is fully editable", () => {
 
   it("closes every sheet it opened when the screen closes", () => {
     for (const s of ["setWorkoutMetaOpen(false)", "setWorkoutExMenu(null)", "setWorkoutExRename(null)", "setWorkoutAddOpen(false)"]) {
-      expect(FLOW.slice(FLOW.indexOf("const closeWorkout = () => {"), FLOW.indexOf("const patchDraft")), s).toContain(s);
+      expect(FLOW.slice(FLOW.indexOf("const closeWorkout = (gone = false) => {"), FLOW.indexOf("const patchDraft")), s).toContain(s);
     }
   });
 });

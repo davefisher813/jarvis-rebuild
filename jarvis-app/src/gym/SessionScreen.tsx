@@ -20,13 +20,14 @@ import { fieldsOf, withDraft, type SetDraft } from "./nextSet";
 import { nextSetEntry } from "./nextSet";
 import { newSetId, blankEntry, duplicateEntry, entryFrom, uniformStrip } from "./strip";
 import { isSessionPR, lastHeader, lastSessionFor, lastWarmupsFor } from "./prs";
-import { readGymSettings, rackFrom, overloadApplyOf, overloadTargetsOf, type CreatedLift } from "./settings";
+import { readGymSettings, rackFrom, overloadApplyOf, type CreatedLift } from "./settings";
 import { readHealthSettings } from "../health/settings";
 import { rackIn, rampFor, scaleWarmups, startsInWarmUp, warmupSeed } from "./ramp";
 import { readClassStore, type Classification } from "./classify";
 import { exerciseFromEntry } from "./fromLibrary";
 import { suggestFor, inSessionAdjust, fillable, planRangeOf, stallAnswer, type Suggestion, type SuggestOptions } from "./progression";
 import { StallQuestion, LighterQuestion } from "./PlanQuestion";
+import { suggestOptionsFor } from "./suggestOptions";
 import HowSuggestionsSheet from "./HowSuggestionsSheet";
 import VoiceSetSheet from "./VoiceSetSheet";
 import { groupLabels, fillerFor, nextInGroup, nextTurnInGroup, groupOf, roundRestFor } from "./groups";
@@ -370,20 +371,7 @@ export default function SessionScreen({
   // It fills the fields through Use like the first; the program never moves
   // on it (the accept below is gated to the first working set).
   const suggestOpts: SuggestOptions = {
-    mode: readHealthSettings().progression,
-    // The session the Last header names, this workout day's own first
-    // (2026-09-29), so "Last" and "Suggested" are built on the same lift.
-    preferDayId: live.dayId,
-    // The smallest real jump: a PAIR of the smallest plates on anything you
-    // load plates onto (2026-09-14), the stack's own step on a machine, and
-    // the engine's 2.5 default for anything that named no equipment.
-    ...(plateMath(style).offer ? { smallestJump: Math.min(...exRack.plates) * 2 } : style.equipment ? { smallestJump: weightStep(style, exercise.unit) } : {}),
-    ...(style.equipment ? { equipmentLabel: styleSummary(style) } : {}),
-    // The program week's word, the sets setting, and the day the week is
-    // counted from (section 10, 2026-10-17).
-    ...(backOffWeek ? { backOffWeek: true } : {}),
-    targets: overloadTargetsOf(gymSettings),
-    today: live.date,
+    ...suggestOptionsFor(exercise, { dayId: live.dayId, today: live.date, ...(backOffWeek ? { backOffWeek: true } : {}) }),
     // His answer to a proposed lighter workout, kept on the live session.
     ...(live.lighter?.[current.exerciseId] ?? live.lighter?.week ? { lighter: live.lighter?.[current.exerciseId] ?? live.lighter?.week } : {}),
   };

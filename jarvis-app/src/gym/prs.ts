@@ -146,7 +146,9 @@ export function receiptFor(
     // everything before it.
     let bestOfSession: SetLog | null = null;
     const exStyle = loadStyleOf(ex);
-    for (const s of logged) if (!bestOfSession || beats(ex.kind, s, bestOfSession, {}, { of: exStyle, than: exStyle })) bestOfSession = s;
+    // A warm-up or a drop holds no best (scoreOf), so it cannot stand first and shut the real sets out: a lift warmed up for never earned its
+    // record until 24 December 2026.
+    for (const s of logged) if (scoreOf(ex.kind, s, ex.unit, exStyle) && (!bestOfSession || beats(ex.kind, s, bestOfSession, {}, { of: exStyle, than: exStyle }))) bestOfSession = s;
     if (bestOfSession && isPR(history, ex, ex.kind, bestOfSession)) {
       const prior = bestBefore(history, ex, ex.kind, ex.kind === "distance_time" ? { sameDistanceAs: bestOfSession.v ?? 0 } : {});
       prs.push({

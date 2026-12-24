@@ -44,8 +44,8 @@ describe("GymFlow: a session named on the way in goes back to its caller", () =>
     const { id, rerender } = await seeded("gym-back-origin-workout");
     const onBack = vi.fn();
     rerender(<GymFlow startWorkoutId={id} onBack={onBack} />);
-    // The session's own screen, not the program page that is up first.
-    await screen.findByRole("button", { name: "Delete Workout" }, { timeout: 4000 });
+    // The session's own screen, not the program page that is up first: its Session Summary since 24 December 2026, with the editor behind Edit.
+    await screen.findByRole("heading", { name: "What You Did" }, { timeout: 4000 });
     // The one back control names where it goes: out of the flow, to the caller (Health when no one named it).
     const back = screen.getByRole("button", { name: "Health" });
     expect(onBack).not.toHaveBeenCalled();
@@ -65,6 +65,25 @@ describe("GymFlow: a session named on the way in goes back to its caller", () =>
     await act(async () => { fireEvent.click(back); });
     expect(onBack).not.toHaveBeenCalled();
     expect(await screen.findByText("1 Workout")).toBeInTheDocument();
+  });
+
+  it("the editor opens from the summary and goes back to it", async () => {
+    const { id, rerender } = await seeded("gym-back-origin-edit");
+    const onBack = vi.fn();
+    rerender(<GymFlow startWorkoutId={id} onBack={onBack} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Workout" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Summary" }));
+    expect(await screen.findByRole("heading", { name: "What You Did" })).toBeInTheDocument();
+    expect(onBack).not.toHaveBeenCalled();
+  });
+
+  it("sent in to fix its length, it opens in the editor and goes back to its caller", async () => {
+    const { id, rerender } = await seeded("gym-back-origin-fix");
+    const onBack = vi.fn();
+    rerender(<GymFlow startWorkoutId={id} startWorkoutEdit onBack={onBack} />);
+    await screen.findByRole("button", { name: "Delete Workout" }, { timeout: 4000 });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Health" })); });
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   it("Back on a lift opened from Insights leaves the flow", async () => {

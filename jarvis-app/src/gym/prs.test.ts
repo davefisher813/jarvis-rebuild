@@ -201,3 +201,11 @@ describe("bestBefore breaks a tie on weight by reps", () => {
     expect(isPR([], "Box Jump", "height", {})).toBe(false);
   });
 });
+
+describe("a warm-up logged first (24 December 2026)", () => {
+  it("does not hide the new best the working sets made", () => {
+    const lift = (sets: WorkoutExercise["sets"]) => ({ exerciseId: "b", name: "Bench Press", kind: "weight_reps", unit: "lb", sets }) as WorkoutExercise;
+    const before = [{ id: "a", data: { programId: "", dayId: "d", dayName: "Push", date: "2026-01-01", startedAt: 1, endedAt: 2, exercises: [lift([{ id: "1", w: 180, r: 8 }])] } }] as Workout[];
+    expect(receiptFor([lift([{ id: "2", w: 95, r: 8, warmup: true }, { id: "3", w: 185, r: 8 }])], before, 0, 60_000).prs).toEqual([{ name: "Bench Press", text: "185 lb × 8", from: "180 lb × 8" }]);
+  });
+});
