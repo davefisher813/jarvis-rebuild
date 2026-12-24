@@ -31,7 +31,7 @@ const ACTIONS: HubAction[] = ["read", "talk", "ask", "coordinate", "request"];
 const TIERS = new Set<unknown>(["never", "ask", "free"]);
 const STANDING: Record<string, Standing> = {
   "Here Now": "here", "Here, on a Job": "here", "Here, Message Not Confirmed": "here", "Can’t Be Reached": "unreachable",
-  "Gone Quiet": "late", "Scheduled": "scheduled", "Away": "waiting",
+  "Gone Quiet": "late", "Scheduled": "scheduled", "Scheduled, Not Live": "scheduled", "Away": "waiting",
 };
 
 /** Who he has, from the register alone: every assistant he has not revoked, each seat on a shared connection, how each stands and what

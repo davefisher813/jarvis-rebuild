@@ -14,6 +14,8 @@ import { RecordDoor, type JobProof } from "../core/recordViews";
 import { continuityOverview } from "../hub/hubClient";
 import { STAGE_WORDS } from "../hub/stages";
 import { readOwes, owesAnswer, readCommitment } from "./commitments";
+import { readRule, readRevoke, readWhy, ruleAnswer, whyAnswer, lastRuleIn, revokePreview } from "./rules";
+import { useLearnedList } from "./useLearnedList";
 import { weekdayShortDate } from "../shared/dateFormat";
 import type { RecordRef } from "../core/RecordSheet";
 import { clearAbout, readAbout, useAboutRecord } from "./aboutRecord";
@@ -244,6 +246,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const ledger = useOptionalLedger(), tracker = useOptionalTracker();
   const money = { ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}) };
   const decisionsSvc = useOptionalDecisions();
+  const learnedList = useLearnedList();
   const goalsSvc = useOptionalGoals();
   // Waiting folds into the talk bar (remodel stage 3): the same store Today and Email read.
   const waitingStore = useStore();
@@ -1653,6 +1656,38 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         }
 
         if (!handoff) {
+          // WHAT HE DECIDED, AND WHY THE APP DID A THING (10/10 item 16): from his records, so a new chat answers as an old one does.
+          const ruleWords = readRule(asked);
+          const revoking = ruleWords ? null : readRevoke(asked);
+          if ((ruleWords || revoking) && decisionsSvc) {
+            const none = () => [] as never[];
+            const [all, people, areas] = await Promise.all([decisionsSvc.listAll().catch(none), peopleSvc.list().catch(none), catsSvc.list().catch(none)]);
+            const a = ruleWords || revoking?.topic ? ruleAnswer((ruleWords ?? revoking!.topic)!, { decisions: all, people, areas }, todayISO()) : null;
+            if (ruleWords) {
+              logAnswered("records");
+              await say("jarvis", a!.text, { kind: "records", ...(a!.card ? { card: a!.card } : {}) });
+              return;
+            }
+            // A revoke means one record: the one named and found, or the one the last answer here rested on. Anything else is asked.
+            const id = a ? a.rule?.id ?? null : lastRuleIn(await chat.list().catch(() => []));
+            const target = id ? all.find((d) => d.id === id && !d.data.revokedAt && !d.data.supersededById) ?? null : null;
+            if (!target) { await say("jarvis", a && !a.rule ? a.text : "Which decision? · Ask What You Decided First", { kind: "records", ...(a?.card ? { card: a.card } : {}) }); return; }
+            if (!await askFirst("Revoke This Decision?", revokePreview(target), "Revoke")) return;
+            const ok = await attemptWrite(() => decisionsSvc.revoke(target.id));
+            if (!ok) { await say("jarvis", "Couldn’t revoke it · Nothing changed", { kind: "error" }); return; }
+            logAnswered("action");
+            await say("jarvis", `Revoked · ${titleCase(target.data.decision)}`, { kind: "action", refs: [{ kind: "decision", id: target.id, label: target.data.decision }] });
+            showToast({ message: "Revoked", actionLabel: "Undo", onAction: () => void attemptWrite(() => decisionsSvc.unrevoke(target.id)).then((back) => { if (back) void say("jarvis", `Back in Force · ${titleCase(target.data.decision)}`, { kind: "action", refs: [{ kind: "decision", id: target.id, label: target.data.decision }] }); }) });
+            return;
+          }
+          if (readWhy(asked)) {
+            const [thread, learned, areas] = await Promise.all([chat.list().catch(() => []), learnedList(), catsSvc.list().catch(() => [])]);
+            // His question is the newest line; what was done is looked for before it.
+            const a = whyAnswer(thread.slice(0, -1), learned, (id) => areas.find((c) => c.id === id)?.data.name ?? null);
+            logAnswered("records");
+            await say("jarvis", a.text, { kind: "records", ...(a.refs?.length ? { refs: a.refs } : {}) });
+            return;
+          }
           // 1a. THE ONE DOOR (remodel stage 1): the Focus and Search sheets folded into the talk bar, read from the records.
           if (readWhatNow(asked)) {
             const a = whatNowAnswer(await tasksSvc.listTasks(), todayISO());

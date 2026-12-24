@@ -78,7 +78,7 @@ export const NOT_A_THING: Record<string, Partial<Record<keyof typeof NOT_A_THING
   "brain/HealthBody.tsx": { message: ["Nothing to Read Yet"] },
   "capture/SaySheet.tsx": { action: ["{ex}"] },
   "connect/ConnectAssistant.tsx": { message: ["Loading","{problem}"] },
-  "decisions/DecisionsFlow.tsx": { action: ["<RuleAdder onAdd={(v) => void patch(record.id, { ruledOut: [...(d.rule","Shows on Today"], fact: ["<div className=\"row-stack\"><div className=\"facts\"><span className=\"fac","<div className=\"row-stack\"><div className=\"facts\"><span className=\"fac"] },
+  "decisions/DecisionsFlow.tsx": { action: ["<RuleAdder onAdd={(v) => void patch(record.id, { ruledOut: [...(d.rule","Shows on Today","In Force From"], fact: ["<div className=\"row-stack\"><div className=\"facts\"><span className=\"fac","<div className=\"row-stack\"><div className=\"facts\"><span className=\"fac"] },
   "email/AccountStatusSheet.tsx": { fact: ["{label}"] },
   "email/ComposeScreen.tsx": { action: ["{CC_BCC}","{ATTACH}"] },
   "email/DraftsScreen.tsx": { message: ["{lineFor(error)}"], action: ["{RETRY}"] },

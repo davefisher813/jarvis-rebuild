@@ -24,8 +24,28 @@ export class DecisionService {
   async list(): Promise<DecisionRecord[]> {
     const rows = await this.all();
     return rows
-      .filter((r) => !r.data.supersededById)
+      .filter((r) => !r.data.supersededById && !r.data.revokedAt)
       .sort((a, b) => b.data.createdAt.localeCompare(a.data.createdAt));
+  }
+
+  // REVOKED (10/10 item 16): out of force by his word, kept whole. list() leaves these out, and every reader of his decisions (the page,
+  // search, the AI's context, the conflict line in chat) reads list(), so a revoke is one write and nothing downstream has to be told.
+  async listRevoked(): Promise<DecisionRecord[]> {
+    const rows = await this.all();
+    return rows.filter((r) => !!r.data.revokedAt && !r.data.supersededById).sort((a, b) => (b.data.revokedAt ?? "").localeCompare(a.data.revokedAt ?? ""));
+  }
+
+  async revoke(id: string, at: string = new Date().toISOString()): Promise<boolean> {
+    const cur = await this.get(id);
+    if (!cur || cur.data.revokedAt) return false;
+    return this.update(id, { revokedAt: at });
+  }
+
+  /** Back in force, exactly as it was. */
+  async unrevoke(id: string): Promise<boolean> {
+    const cur = await this.get(id);
+    if (!cur || !cur.data.revokedAt) return false;
+    return this.update(id, { revokedAt: undefined });
   }
 
   // Every record, superseded included. The Replaces block reads through this.

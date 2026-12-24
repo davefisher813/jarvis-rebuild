@@ -51,6 +51,11 @@ export interface DecisionRecordData {
   revisitOn?: string;
   revisitState?: RevisitState;
   confirmedAt?: string; // ISO datetime stamped by Still Good
+  // IN FORCE (10/10 item 16, 24 December 2026). `effectiveOn` is the local day it starts; absent, it started the day it was recorded.
+  // `revokedAt` is when he took it out of force: the record and its reason are kept, and it is in no list, search or AI context until
+  // he puts it back. Where it applies is its homes (`links`): an area, a person, a project. A decision with no home applies everywhere.
+  effectiveOn?: string;
+  revokedAt?: string;
   // The supersede chain. A reversal links, it never deletes.
   supersedesId?: string;
   supersededById?: string;

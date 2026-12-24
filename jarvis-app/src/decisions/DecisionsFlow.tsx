@@ -7,6 +7,7 @@ import PageHeader, { BarAction } from "../shared/PageHeader";
 import InlineEdit from "../shared/InlineEdit";
 import MarkdownField from "../shared/MarkdownField";
 import DecisionCaptureSheet, { type AttachOption, type DecisionDraft } from "./DecisionCaptureSheet";
+import { startsLater } from "./scope";
 import { ENTITY_DECISION, linksOf, OUTCOME_LABEL, SOURCE_LABEL, type DecisionLink, type DecisionRecord, type OutcomeWord } from "./types";
 import type { DecisionSourceKind } from "./types";
 
@@ -122,6 +123,10 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
 
   const [live, setLive] = useState<DecisionRecord[]>([]);
   const [all, setAll] = useState<DecisionRecord[]>([]);
+  // REVOKED (10/10 item 16): out of force by his word and kept whole. They sit under their own head at the foot of the list, so one can be
+  // read and put back, and they are in no other list, search or AI context.
+  const [revoked, setRevoked] = useState<DecisionRecord[]>([]);
+  const [fromOpen, setFromOpen] = useState(false);
   const [attachOptions, setAttachOptions] = useState<AttachOption[]>([]);
   const [projCats, setProjCats] = useState<Record<string, string | undefined>>({});
   const [loading, setLoading] = useState(true);
@@ -146,6 +151,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
     try {
       const [rows, everything] = await Promise.all([svc.list(), svc.listAll()]);
       setLive(rows);
+      setRevoked(everything.filter((r) => !!r.data.revokedAt && !r.data.supersededById));
       setAll(everything);
       setLoading(false);
       setLoadFailed(false);
@@ -191,6 +197,15 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
     setSheet({ kind: "closed" });
     if (ok) await reload();
     return ok; // a write that did not land keeps the draft (M048)
+  };
+
+  // Revoke, and its way back. Neither deletes: the record, its reason and its history stay. The Undo is the other one.
+  const setForce = async (r: DecisionRecord, on: boolean) => {
+    setMenu("closed");
+    const ok = await attemptWrite(() => (on ? svc.unrevoke(r.id) : svc.revoke(r.id)));
+    if (!ok) { showToast({ message: on ? "Couldn’t Put It Back" : "Couldn’t Revoke It", error: true }); return; }
+    await reload();
+    showToast({ message: on ? "Back in Force" : "Revoked", actionLabel: "Undo", onAction: () => void attemptWrite(() => (on ? svc.revoke(r.id) : svc.unrevoke(r.id))).then(() => reload()) });
   };
 
   const saveSupersede = async (oldId: string, draft: DecisionDraft) => {
@@ -262,7 +277,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
       // Deleted or unknown id: land on the list instead of a dead screen.
       return (
         <div className={pushCls} key="gone">
-          <ListScreen live={live} loading={loading} loadFailed={loadFailed && loading} onRetryLoad={() => { setLoadFailed(false); void reload(); }} projCat={(id) => projCats[id]} onBack={onBack} onOpen={goRecord} onDelete={(r) => void deleteRecord(r)} onAdd={() => setSheet({ kind: "new" })} />
+          <ListScreen live={live} revoked={revoked} loading={loading} loadFailed={loadFailed && loading} onRetryLoad={() => { setLoadFailed(false); void reload(); }} projCat={(id) => projCats[id]} onBack={onBack} onOpen={goRecord} onDelete={(r) => void deleteRecord(r)} onAdd={() => setSheet({ kind: "new" })} />
           {sheet.kind === "new" && <DecisionCaptureSheet attachOptions={attachOptions} onSave={saveNew} onCancel={() => setSheet({ kind: "closed" })} />}
         </div>
       );
@@ -305,7 +320,9 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
                     display={titleCase}
                     focused={editing}
                     onSave={(v) => { if (v && v !== d.decision) void patch(record.id, { decision: v }); }}
-                  />} lead={`You decided this on ${fmtShort(d.createdAt)}.`} />
+                  />} lead={d.revokedAt ? `You revoked this on ${fmtShort(d.revokedAt)}, and it is kept here out of force.`
+                    : startsLater(d, todayISO()) ? `You decided this on ${fmtShort(d.createdAt)}, to start ${fmtShort(d.effectiveOn!)}.`
+                    : `You decided this on ${fmtShort(d.createdAt)}.`} />
               </>
             }
           />
@@ -420,6 +437,30 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
                       onChange={(e) => { void patch(record.id, { revisitOn: e.target.value || undefined }); setRevisitOpen(false); }} />
                     {/* Clear is the row's one quiet verb, as text (Dave 2026-10-05: no capsule on a row). */}
                     <RowCtxAction when={!!d.revisitOn} label="Clear" ariaLabel="Clear Revisit Date" onAct={() => { void patch(record.id, { revisitOn: undefined }); setRevisitOpen(false); }} />
+                  </div>
+                )}
+              </div></div>
+            </>
+          )}
+
+          {/* IN FORCE (10/10 item 16): the day it starts, when he set one or is editing. With none it started the day it was recorded,
+              which the sentence under the title already says, so the section is not drawn. */}
+          {(editing || d.effectiveOn) && (
+            <>
+              <div className="sh2 sh2-quiet"><span className="t">In Force</span></div>
+              <div className="pad-x"><div className="card">
+                <div className="row" {...pressable(() => setFromOpen(!fromOpen))}>
+                  <div className="row-grow">
+                    <div className="conn-name">In Force From</div>
+                    <div className="facts"><span className="fact date">{fmtShort(d.effectiveOn ?? d.createdAt)}</span></div>
+                  </div>
+                  <Chev />
+                </div>
+                {fromOpen && (
+                  <div className="row">
+                    <input type="date" className="input" aria-label="In Force From" value={d.effectiveOn ?? ""}
+                      onChange={(e) => { void patch(record.id, { effectiveOn: e.target.value || undefined }); setFromOpen(false); }} />
+                    <RowCtxAction when={!!d.effectiveOn} label="Clear" ariaLabel="Clear In Force From" onAct={() => { void patch(record.id, { effectiveOn: undefined }); setFromOpen(false); }} />
                   </div>
                 )}
               </div></div>
@@ -548,7 +589,9 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
           <RowActionSheet
             title="Decision"
             actions={[
-              { label: "Change It", onPick: () => setSheet({ kind: "supersede", oldId: record.id }) },
+              ...(d.revokedAt
+                ? [{ label: "Put It Back in Force", onPick: () => void setForce(record, true) }]
+                : [{ label: "Change It", onPick: () => setSheet({ kind: "supersede", oldId: record.id }) }, { label: "Revoke It", onPick: () => void setForce(record, false) }]),
               ...(strands && !d.ruleStrandId ? [{ label: "Make It a Rule", onPick: () => void makeRule(record) }] : []),
               // A decision is the reasoning nobody can rebuild, so the delete stands behind its own confirm (button audit 2026-09-19).
               { label: "Delete Decision", destructive: true, onPick: () => setMenu("confirm") },
@@ -579,7 +622,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
   // ---- Screen 01 / 06: the list and its empty state ----------------------
   return (
     <div className={pushCls} key="base">
-      <ListScreen live={live} loading={loading} loadFailed={loadFailed && loading} onRetryLoad={() => { setLoadFailed(false); void reload(); }} projCat={(id) => projCats[id]} onBack={onBack} onOpen={goRecord} onDelete={(r) => void deleteRecord(r)} onAdd={() => setSheet({ kind: "new" })} />
+      <ListScreen live={live} revoked={revoked} loading={loading} loadFailed={loadFailed && loading} onRetryLoad={() => { setLoadFailed(false); void reload(); }} projCat={(id) => projCats[id]} onBack={onBack} onOpen={goRecord} onDelete={(r) => void deleteRecord(r)} onAdd={() => setSheet({ kind: "new" })} />
       {sheet.kind === "new" && <DecisionCaptureSheet attachOptions={attachOptions} onSave={saveNew} onCancel={() => setSheet({ kind: "closed" })} />}
     </div>
   );
@@ -597,8 +640,10 @@ function RuleAdder({ onAdd }: { onAdd: (v: string) => void }) {
   );
 }
 
-function ListScreen({ live, loading, loadFailed, onRetryLoad, projCat, onBack, onOpen, onDelete, onAdd }: {
+function ListScreen({ live, revoked, loading, loadFailed, onRetryLoad, projCat, onBack, onOpen, onDelete, onAdd }: {
   live: DecisionRecord[];
+  /** Out of force by his word, kept. Drawn under their own head; with none the head is not drawn. */
+  revoked: DecisionRecord[];
   loading: boolean;
   /** The first read failed and nothing is on screen: shared/LoadFailed with Retry, where the page sat blank. */
   loadFailed: boolean;
@@ -623,7 +668,7 @@ function ListScreen({ live, loading, loadFailed, onRetryLoad, projCat, onBack, o
         actions={<BarAction label="Add" onClick={onAdd}>{PLUS}</BarAction>}
       />
       {loadFailed && <LoadFailed what="Your Decisions" onRetry={onRetryLoad} />}
-      {!loading && live.length === 0 && filed === 0 && (
+      {!loading && live.length === 0 && revoked.length === 0 && filed === 0 && (
         <div className="empty-state">
           <div className="empty-icon">{DECISION_ICO}</div>
           <div className="empty-title">Worth Remembering</div>
@@ -697,6 +742,25 @@ function ListScreen({ live, loading, loadFailed, onRetryLoad, projCat, onBack, o
             );
           })}
         </div></div>
+      )}
+      {/* NO LONGER IN FORCE (10/10 item 16): what he revoked. Kept so it can be read and put back; a tap opens it, and its page's menu
+          puts it back. No swipe here: a revoked decision has one action and it is not a delete. */}
+      {revoked.length > 0 && (
+        <>
+          <div className="sh2 sh2-quiet"><span className="t">No Longer in Force</span></div>
+          <div className="pad-x"><div className="card list-card-ruled">
+            {revoked.map((r) => (
+              <div key={r.id} {...pressable(() => onOpen(r.id))} className="row dec-row">
+                <div className={"lib-ico " + DECISION_TONE}>{DECISION_ICO}</div>
+                <div className="row-grow">
+                  <div className="conn-name dec-name">{titleCase(r.data.decision)}</div>
+                  <div className="facts"><span className="fact date">{"Revoked " + fmtShort(r.data.revokedAt!)}</span></div>
+                </div>
+                <Chev />
+              </div>
+            ))}
+          </div></div>
+        </>
       )}
       <FiledRows categories={["decision"]} rowClass="row dec-row" onCount={setFiled} />
       <div className="screen-foot" />
