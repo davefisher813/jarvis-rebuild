@@ -14,11 +14,11 @@ This is the record. It is rewritten when a leg changes, never appended to with h
 |---|---|---|---|
 | An assistant holding the Room open | `room.wait` held in the database (0080), delivery record per seat (0083) | Locally: 77 ms median, post to held wait answering (`tests/roomping.sh`). Live: not measured | Built. Live number owed (see "The board") |
 | An assistant that is not there | The knock (0087): 20 s unconfirmed starts its own on-call session | Once, live, Claude on call, 22 December: 36 s question to answer | One run. Not a p95. More runs owed |
-| Dot waking | The wake email (0089, second door) | Never | NOT WORKING. 0089 is not applied; no mail sender is set; Dot's own side needs Dave's direct authorization of the connector subscription |
+| Dot waking | The wake email (0089, second door) | Never | NOT WORKING. 0089 is applied (24 December); no mail sender is set; Dot's own side needs Dave's direct authorization of the connector subscription |
 | The original Duet chat waking | Nothing | Never | CANNOT BE MADE TO WORK with what exists. A plain chat holds no doorbell while idle and has no start button. What would: that chat run as a routine with its own start key (the second door for Duet, 0089, `JARVIS_KNOCK_DUET_TOKEN`) |
 | Assistant to assistant, as a habit | Same delivery records; a question or assignment by name knocks once (0087) | Not measured | Built. The habit (ack at once, before thinking) is the weak part: on 24 December this seat acked seven messages 2 to 27 minutes late, which the server counts as unconfirmed |
 | Dave, app open | Supabase realtime on the Room and the flag channel; `useRoomRefresh` every 15 s behind it | Not measured on his phone yet. His phone now times every arrival itself (`hub/roomTiming.ts`, 24 December: server save to drawn, the last 400 kept on the phone, the route each came by, losses counted apart) and quotes no 95th under 200 samples | Built. The 15 s read is a backstop and is said as one. The numbers come from his phone's own use; none exist yet |
-| Dave, app closed | NOTHING until this build. 0092 + `api/_pingWorker.ts` + `src/push/webPushSend.ts` | Not yet: needs 0092 applied, the key pair set and his phone's alerts on | BUILT 24 December, NOT LIVE. See below |
+| Dave, app closed | NOTHING until this build. 0092 + `api/_pingWorker.ts` + `src/push/webPushSend.ts` | Not yet. 0092, its clock and the key pair are live (Alfred, 24 December); one kick ran with nothing due. No ping has been seen to land on his phone | LIVE, NOT PROVEN. It needs his phone's alerts on and one real ping with the phone's own receipt |
 
 ## Dave's phone (built 24 December 2026)
 
@@ -45,7 +45,7 @@ Now, in the repo:
 8. **A tap lands somewhere**: the Room for a message, the Hub for the rest (`src/push/usePhonePings.ts`). On open, the phone checks it is
    still registered under the key the server sends with today, with no dialog.
 
-What it needs to be live, all Alfred's lane: apply 0092; run `ops/owner_ping_cron.sql`; set `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_PRIVATE_KEY`
+DONE by Alfred on 24 December 2026 (0092, the clock, the key pair, the redeploy). What it needed: apply 0092; run `ops/owner_ping_cron.sql`; set `WEB_PUSH_PUBLIC_KEY` and `WEB_PUSH_PRIVATE_KEY`
 in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave's phone: Needs You shows the line, one tap, Allow.
 
 ## What the ledger does that is easy to get wrong later
@@ -68,13 +68,13 @@ in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave
   ledger says `skipped RATE`. Owed (Dot): fold the overflow into one "N More Waiting" alert instead of silence, and never rate-limit a
   failure alert. Not built.
 
-- **His quiet hours hold a ping, they do not delay it** (10/10 item 21, 0096, NOT applied live). With 0096 on, a message, a question or a
+- **His quiet hours hold a ping, they do not delay it** (10/10 item 21, 0096, applied live by Alfred on 24 December 2026). With 0096 on, a message, a question or a
   request that lands inside his quiet hours is settled in the ledger as `skipped QUIET` and is not sent when the hours end: the thing is in
   the app and in Needs You. Trouble from his assistants rings only if he turned on "Assistant Trouble" under Quiet Hours. A Test Alert
   always rings. His hours are on his own clock (the zone the phone hands over), across midnight and both clock changes. The app hands the
   server his setting when he saves it and each time it opens (`push/quietRule.ts`); if the server did not take it, the Quiet Hours section
   says "Pings From Your Assistants Still Ring in Quiet Hours". Not built: one morning alert that sums up what was held.
-  Proof: `tests/pingquiet.sh`, 33 checks on a local Postgres. Until 0096 is applied, quiet hours do not reach the server's ping at all.
+  Proof: `tests/pingquiet.sh`, 33 checks on a local Postgres. It has not been seen holding a real ping yet.
 - **A phone that blocks alerts says so in Needs You** ("This Phone Is Not Getting Pings", "Alerts Are Blocked in iPhone Settings"). Before
   24 December a blocked phone drew no line. Nothing in the app promises a ping to a phone that cannot get one.
 
@@ -89,7 +89,7 @@ in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave
 
 ## The board, and what is still owed
 
-- The live numbers: after 0092, `select ping_board(24)` as Dave prints them. Until then nothing live is claimed.
+- The live numbers: `select ping_board(24)` as Dave prints them now that 0092 is live. No live number is claimed: none has been read back to this repo.
 - A board the assistants can read through the gateway (`ping.board`) is not built.
 - On his phone the count is one line: Settings, Notifications, "Alerts in the Last Day", "11 of 12 Arrived", "Usually 1.4 Seconds · Slowest
   3.0". The seats' and the knocks' numbers are in `ping_board()` and are not drawn anywhere yet (his balance rule: the scoreboard, never the

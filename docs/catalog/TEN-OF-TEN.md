@@ -15,9 +15,9 @@ through conversation; no invented scores; no cosmetic rounds ahead of interactio
 | 02 Two in flight | A tap takes the words at once, frozen with who they were for and their own id, written to the phone before the box clears. A late answer touches only its own message. Sends go one at a time, in order. | `src/box/outbox.ts` (Room), `src/box/saying.ts` (main) |
 | 03 A send with an answer | The bubble is drawn at the next paint. Still Sending at 3 s. At 10 s the Room is read for the message before anything is sent again. A send that fails goes back into the box, addressed as it was, or stays in the thread with Try Again and Discard if the box holds newer words. Send is never off while there are words. A recipient who is gone never becomes Everyone. | `outbox.ts`, `hub/RoomScreen.tsx` |
 | 04 Where he was | The draft, who it was for and anything attached are kept per account and per conversation, with no expiry. Another account on the same phone sees none of it. A message more than an hour old (ten minutes in the main conversation) is held for him and never sent by itself. Resumed words always ask before they save. | `src/box/keep.ts` |
-| 05 See failures first | Every send leaves a trail under its own id: tap, kept on the phone, tried, saved by the server, shown. Times and codes only; no column can hold a word. 0091 flags a send stuck past a minute by the step it stopped at, counts three failures in ten minutes as one flag, clears on recovery, and a monitor that stops raises its own flag through the watchdog. A probe posts and dedupes a message nobody owns every five minutes and rolls it back. Record: `SEND-TRACE.md`. | built, not applied live |
+| 05 See failures first | Every send leaves a trail under its own id: tap, kept on the phone, tried, saved by the server, shown. Times and codes only; no column can hold a word. 0091 flags a send stuck past a minute by the step it stopped at, counts three failures in ten minutes as one flag, clears on recovery, and a monitor that stops raises its own flag through the watchdog. A probe posts and dedupes a message nobody owns every five minutes and rolls it back. Record: `SEND-TRACE.md`. | built, applied live 24 December (Alfred) |
 
-Also in this group: long messages go whole (Room 50000 characters once 0090 is applied; until then the app sends one long message as
+Also in this group: long messages go whole (Room 50000 characters now that 0090 is applied, 24 December; before it the app sent one long message as
 numbered parts and draws them as one), pictures and files paste and attach in the box, the mic stays beside Send, a late dictation lands in
 the draft, and the keyboard's last height is applied on focus so the box does not slide.
 
@@ -52,8 +52,8 @@ database itself and a long message is one message.
 ## The ping system (Dave, 24 December: "The ping system has to be flawless though. We really, really have to focus on that.")
 
 Moved to the top with the chat box by his word. The record, leg by leg, with what is proven and what is not, is `PING-STATE.md`. Built this
-day: his phone's leg (0092, the app's own web push sender, a receipt from the phone, the board, the failures that show). Not live until
-Alfred applies 0092, starts its clock and sets the key pair. Dot waking and the original Duet chat waking are written there as not working.
+day: his phone's leg (0092, the app's own web push sender, a receipt from the phone, the board, the failures that show). Live since 24 December
+(Alfred: 0092, its clock, the key pair); no ping has been proven on his phone. Dot waking and the original Duet chat waking are written there as not working.
 
 ## Two builds from his order of 24 December: settings from scratch, and the automatic intake
 
@@ -64,7 +64,7 @@ never shown as empty, every finding answered and claimed once, one digest line t
 a live settings page is replaced.
 
 - **The intake is built** (24 December; `AGENT-INTAKE.md`): 0093, the reading in `jarvis-app/src/intake/`, `checkin` leading with it,
-  "See Your Day at Check-In" on each assistant's page, one line in Needs You. Not applied live; Alfred applies 0093 and runs
+  "See Your Day at Check-In" on each assistant's page, one line in Needs You. Applied live 24 December; Alfred applied 0093 and ran
   `ops/intake_day_on.sql` for Dave's account.
 - **Settings is designed and rendered, not signed** (`SETTINGS-DESIGN.md`, artifact "HAiGEN Settings, for Sign-Off"). Nothing live moved.
 
@@ -115,7 +115,7 @@ further 28 allow it beside a write, for a line a person might mean two ways.
 - The message goes by email only. A contact with no email holds the step and says so.
 - "On This Phone" stays on a receipt after the change has gone up; the receipt is not rewritten.
 - A saved-for-later line run by the model depends on the model honouring the note that says when it was said.
-- 0094 (a card under Never goes stale) is not applied live.
+- 0094 (a card under Never goes stale) is applied live (Alfred, 24 December).
 
 ## Group 03, close the loop across people and agents
 
@@ -152,7 +152,7 @@ happening-now or flagged finding is in the first read; the rest wait behind `nex
 
 ### Not done, said plainly
 
-- 0095 (a revoked decision leaves an assistant's project brief) is not applied live. Until it is, a revoked decision still rides there.
+- 0095 (a revoked decision leaves an assistant's project brief) is applied live (Alfred, 24 December). `tests/revoke.sh` also covers a handoff that was already waiting when he revoked.
 - Other separate chats are not searched: no route opens one message inside another chat.
 - The Needs You follow-up line was proven in tests, not seen in a browser: local mode has no connected mailbox.
 - Item 15's live numbers, as above.
@@ -197,7 +197,7 @@ Built 24 December 2026, item by item against her pass-when lines.
 
 ### Not done, said plainly
 
-- 0096 is not applied live. Until it is, quiet hours do not reach the server's ping.
+- 0096 is applied live (Alfred, 24 December). It has not been seen holding a real ping yet.
 - A held ping is not summed up in a morning alert. It is in the app and in Needs You.
 - A typed line never makes a repeating event (a repeat is filed as a reminder, group 02), so Just This One and Every One are reached
   only for events made on the Schedule sheet.
@@ -285,4 +285,4 @@ A regression was planted to prove the stop (the beat set to zero): four of eight
   main (a repository setting) would make it a lock. There is no percentage rollout: one production deploy, every earlier deploy kept
   and one step back. The stop switch takes effect on a redeploy, about a minute. Migration rollback is rehearsed against a local
   database in 44 proof scripts (apply, roll back, apply), never on live.
-- Item 31: not started. It needs 0091, 0092 and 0093 live, then his word to start.
+- Item 31: not started. 0091, 0092 and 0093 are live; a ping landing on his phone is not proven, and the start is his word.

@@ -98,6 +98,8 @@ his thread already shows is noise. They are for whoever keeps the app running.
 
 ## Alfred's steps
 
+APPLIED LIVE by Alfred on 24 December 2026, with its clock: the first watch and probe were clean and no flag was open. The steps, kept for a rebuild:
+
 Deploy the app first (see "On his phone"). 0090 must be applied: 0091 stops without `room_post_once`.
 
 **1. Apply.** Paste `jarvis-core/supabase/migrations/0091_send_trace.sql` from main into the SQL Editor and run it once. It is one

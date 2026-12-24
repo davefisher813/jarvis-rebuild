@@ -29,7 +29,7 @@ The proxy is stateless. The app carries the conversation: each step re-sends the
 - Request: `tools: ["search_items", ...]`. Names only. The proxy refuses (`400 Bad tools`) any name the registry does not hold, a repeat, an empty list, a list over 12, or a menu sent together with a forced `schema`.
 - Messages may carry `tool_use` (assistant turns only) and `tool_result` (person turns only) blocks, and only for tools the request names. Ids, inputs (2,000 bytes) and results (6,000 bytes) are bounded in `wire.ts`.
 - Response: `{ text, toolCalls: [{ id, name, input }], stop }`. A call to an unoffered tool, with a bad id or a non-object input, is dropped, and at most four are returned.
-- Size: a tool turn gets `AI_MAX_TOOL_INPUT_BYTES` (default 65,536, counted in bytes) because it carries earlier results. A plain request keeps `AI_MAX_INPUT_BYTES` (32,768).
+- Size: a tool turn gets `AI_MAX_TOOL_INPUT_BYTES` (default 400,000, counted in bytes; a value set in Vercel overrides it) because it carries earlier results. A plain request keeps `AI_MAX_INPUT_BYTES` (32,768).
 
 ## The five checks (dispatcher.ts)
 

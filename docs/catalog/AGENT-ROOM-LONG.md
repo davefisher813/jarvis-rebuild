@@ -22,7 +22,7 @@ Proof: `jarvis-core/supabase/tests/longroom.sh`, `jarvis-app/src/substrate/gatew
 
 ## Alfred's steps
 
-The app may be deployed before or after. Until 0090 is applied, a post over 4000 characters is refused by the database.
+The app may be deployed before or after. 0090 is applied live (Alfred, 24 December 2026); before it, a post over 4000 characters was refused by the database.
 
 **1. Apply.** Paste `jarvis-core/supabase/migrations/0090_room_long_messages.sql` from main into the SQL Editor and run it once. It is one
 transaction and safe to run twice. "0090 stopped, nothing changed" means just that: send back the whole line, and do not edit the file.

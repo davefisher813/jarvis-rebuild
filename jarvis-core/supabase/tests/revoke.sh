@@ -50,6 +50,29 @@ check "put back in force, it is handed over again (under a new hash: the record'
 q -c "update item set data = data || '{\"supersededById\":\"40000000-0000-0000-0000-0000000000ff\"}' where id='$DEC'" >/dev/null
 check "a replaced decision is still left out, as 0045 had it" "false" "$(has "$(prev)" $DEC)"
 q -c "update item set data = data - 'supersededById' where id='$DEC'" >/dev/null
+
+echo "-- work already on its way when he revokes (Dot, the Room, 24 December 2026)"
+CONN=50000000-0000-0000-0000-00000000000a; RECV=50000000-0000-0000-0000-0000000000b9; SVC=service_role
+q -c "insert into agent_connection (id, owner_id, provider_key, display_name, status, transport, verified_capabilities, capability_verified_at, mode, remote_subject) values ('$RECV','$A','gemini','Receiver','connected','https','{read_context}',now(),'read_only','sub-recv')" >/dev/null
+QH=$(prev | jget manifest_hash)
+pk() { q -c "select count(*) from context_package where owner_id='$A'"; }; PK0=$(pk)
+check "he approves the exact brief, the decision in it" "true" "$([ -n "$(as_user $A authenticated "select scope_grant_create('$JOB','$QH','once')" | jget grant_id)" ] && echo true || echo false)"
+W=$(as_user $A $SVC "select continuity_checkpoint('$A','$CONN',null,null,'{\"title\":\"Book the trip\",\"goal\":\"Booked\",\"proof_required\":\"A confirmation\"}')" | jget work_id)
+HO=$(as_user $A $SVC "select continuity_handoff_offer('$A','$CONN','$W','$RECV','{\"objective\":\"Book the trip\"}')" | jget handoff_id)
+check "and the work is handed on, waiting to be taken" "36" "${#HO}"
+q -c "update item set data = data || jsonb_build_object('revokedAt', now()::text) where id='$DEC'" >/dev/null
+check "revoked while it waits: the brief he approved can no longer be handed out" STALE_SCOPE "$(as_user $A $SVC "select context_issue('$JOB','$QH','{}','{}',null,'$A','$CONN')" | jget error)"
+check "no package was written for it" "$PK0" "$(pk)"
+AC=$(as_user $A $SVC "select continuity_handoff_accept('$A','$RECV','$HO',(select revision from work_item where id='$W'),true,'Read the brief again')")
+check "the receiver can still take the work" accepted "$(echo "$AC" | jget status)"
+check "and what it resumes from does not name the revoked decision" "false" "$(as_user $A $SVC "select continuity_resume('$A','$RECV','$W',0)" | grep -q "$DEC" && echo true || echo false)"
+check "nor does the brief it reads next" "false" "$(has "$(prev)" $DEC)"
+q -c "alter function jarvis_context_rows(uuid,uuid,uuid[],text[]) rename to jarvis_context_rows_away" >/dev/null
+NOW=$(as_user $A $SVC "select context_issue('$JOB','$QH','{}','{}',null,'$A','$CONN')" || true)
+check "if the decisions cannot be read at all, nothing is handed out" "refused|$PK0" "$(case "$NOW" in *package_id*) echo handed;; *) echo refused;; esac)|$(pk)"
+q -c "alter function jarvis_context_rows_away(uuid,uuid,uuid[],text[]) rename to jarvis_context_rows" >/dev/null
+q -c "update item set data = data - 'revokedAt' where id='$DEC'" >/dev/null
+
 check "grants did not move: anon cannot call the reader" "false" "$(q -c "select has_function_privilege('anon', 'jarvis_context_rows(uuid,uuid,uuid[],text[])', 'execute')" | sed 's/^f$/false/; s/^t$/true/')"
 
 echo "-- the rollback, then 0095 again"

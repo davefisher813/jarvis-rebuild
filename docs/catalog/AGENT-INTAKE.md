@@ -65,4 +65,4 @@ Each finding: `key` (record kind and id), `rev` (the record's revision), `title`
   itself is not in the snapshot.
 - An event row opens nothing from the sheet yet (a task or reminder opens its record).
 - "Untouched" is counted from the record's last change of any kind, so a background write can make a stale thing look fresh.
-- Nothing is live until Alfred applies 0093. Until then every check-in says the intake is unavailable, in those words.
+- Live since 24 December 2026: Alfred applied 0093 and turned his day on for his five assistants. This seat's own check-in then read the real intake. A check-in that cannot read it says so, in those words.

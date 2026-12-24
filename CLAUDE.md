@@ -12,7 +12,7 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - The draft, who it was for and its files are kept per account and conversation (`box/keep.ts`, no expiry). This replaces pick f's Draft Preview and Resume by his later word.
 - The box's height is a copy of its words in the same grid cell (`.chat-grow::after`). Never measure it in script and never draw a line above it on a key.
 - A failed Room send returns to the box as it was addressed; with newer words in the box it stays in the thread with Try Again. A recipient who is gone never falls back to Everyone.
-- 0090 (Room messages to 50000, `room_post_once`) is not applied live; the app sends a long message as numbered parts until it is. Record: `docs/catalog/AGENT-ROOM-LONG.md`.
+- 0090 (Room messages to 50000, `room_post_once`) is applied live (Alfred, 2026-12-24). Record: `docs/catalog/AGENT-ROOM-LONG.md`.
 - Proof of a typing or sending change is a run of the real app at phone width, and it says that Chromium is not his iPhone.
 
 ## The front door (10/10 group 02, built 2026-12-24). Record: `docs/catalog/TEN-OF-TEN.md`, "Group 02"
@@ -32,7 +32,7 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - **A follow-up is checked before it is put to him** (`email/followUp.ts`, `followUpRead.ts`): stale mail is read again first (`recheckStale`, never a timer in `email/*`), and what cannot be checked says "Cannot Verify", never "No Reply".
   A reply stops the nudge and closes nothing: he closes a Waiting record.
 - **A decision has a scope, a start day, and can be revoked** (`decisions/scope.ts`; `DecisionService.list()` is in force only). The narrowest one in force wins; two in different places are asked about. Revoke is a card.
-  Scope is set on the decision's page, never guessed from chat words. 0095 (revoked leaves an assistant's brief) is not applied live.
+  Scope is set on the decision's page, never guessed from chat words. 0095 (revoked leaves an assistant's brief) is applied live (Alfred, 2026-12-24).
 - **There is one finder** (`search/find.ts`), for the conversation and the sidebar. A record linked by id to another contact is never returned for a named one; two contacts fitting a name are asked about.
   Every hit carries its line and its day; a list or mailbox that was not covered is said (`search/coverage.ts`). A failed read is never an empty list.
 - **An intake block never caps an urgent finding**; the rest are read with `next` (`intake` takes `after`).
@@ -46,7 +46,7 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
   A repeating event always asks "Just This One" or "Every One", at any power level: which one he meant is not known.
 - **No all-clear on a source that was not read** (`shared/freshness.ts`, one table of how old each source may be, by purpose). Needs You says "that HAiGEN can see" and which source, as of when.
   Money has no connector: its numbers are stamped with the day he typed them.
-- **Quiet hours reach the server's ping** (0096, `push/quietRule.ts`). A held ping is not sent later. Quiet Hours is drawn for any phone that gets alerts, not only the native app. 0096 is not applied live.
+- **Quiet hours reach the server's ping** (0096, `push/quietRule.ts`). A held ping is not sent later. Quiet Hours is drawn for any phone that gets alerts, not only the native app. 0096 is applied live (Alfred, 2026-12-24).
 - **A sheet is a dialog and a picked chip is pressed** (`shared/sheetDialog.ts`, `aria-pressed`). A new sheet needs nothing; a new chip that shows a choice carries `aria-pressed`.
 - **The route and state walk** is `tools/route-states.mjs`: the sidebar's own lines, four passes. It replaces the tab-bar walk in `visual-audit.mjs`, which can no longer find its way. Record: `docs/catalog/STATE-COVERAGE.md`.
 
@@ -73,6 +73,16 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - **The mic takes no tap for a beat after a send** (`SEND_BEAT_MS`): it stands where the arrow was. Send is never held.
 - The 14-day test (`docs/catalog/FOURTEEN-DAY-TEST.md`) has not started; its start is his word. Raw counts only, on no screen.
 
+## One left edge, the coach and the summary (Dave, 2026-12-24). Record: `docs/catalog/VISUAL-2026-12-24.md`
+
+"I want you all to click through the app and do visual critiques. Then I want you all to decide on visual updates in all aspects to upload into the app."
+- **Every line's mark stands on the page margin (22)**, its words at 54, its hairline the width of the line (`haigen-kit.css` rule 14, last in the cascade). A list never adds padding of its own.
+  A head control goes in `headActions` (the name's line); `actions` is only for what must stay in reach while he scrolls (Done while selecting, Save when there is something to save).
+- The sidebar's word for a page is the page's own name. An area page never says nothing is waiting over something on today's calendar.
+- **AI Coach Chat is a thread (`coach`) in the one box**, answered from his log in code first (`gym/coach.ts`). Finish lands on Session Summary. Pins count from Monday = 0
+  (`gym/pins.todayDow`), never `getDay()`; the program is `currentProgram`, never the first. With Health private, no training or health number reaches the AI (`categories/privateAreas.ts`).
+- A plan's reminder waits on nothing: it is saved on its own card whatever the other steps do (`chat/plan.ts`, `remind`).
+
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 
 It sits at the top with the chat box. The record, leg by leg, proven and not, is `docs/catalog/PING-STATE.md`; rewrite it when a leg changes.
@@ -81,7 +91,7 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
   is the retry, not the path); the push service's yes is `sent`; only the phone's own receipt from `public/sw.js` makes it `got`. The ledger holds ids and times, never a word.
 - With `WEB_PUSH_PUBLIC_KEY` set, `/api/push` is the app's own door; unset, the old second-server path answers as before. Never post to a device address that is not a real push service (`isPushService`).
 - A phone not set to get pings says so in Needs You ("This Phone Is Not Getting Pings", one tap). Never a line above the box.
-- 0091 (send trace) and 0092 are not applied live; the app deploys before either. 0091's flags are drawn on no screen and owe no ping.
+- 0091 (send trace) and 0092 are applied live with their clocks (Alfred, 2026-12-24); no ping has been proven to land on his phone yet. 0091's flags are drawn on no screen and owe no ping.
 - An assistant acks a Room message at once, before thinking: a late ack is an unconfirmed message on the board.
 
 ## The automatic intake (Dave, 2026-12-24, through Alfred: "I don't see anybody going and looking at the schedule and then bringing it to my attention, ever.")
@@ -91,7 +101,7 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
 - One assistant raises a thing, once (`intake.answer`, by key and rev). No answer changes a record of his. Everything raised reaches him as ONE line in Needs You.
 - Seeing his day is his switch per assistant ("See Your Day at Check-In"). The migration gives it to nobody; `ops/intake_day_on.sql` turns it on for ONE owner's assistants, by his order. Never backfill a power level across accounts.
 - Sentences an assistant reads and no screen draws live in `intake/words.ts`, which the short-copy law names. A string the app draws never goes there.
-- 0093 is not applied live. Until it is, every check-in says the intake could not be read, in those words.
+- 0093 is applied live (Alfred, 2026-12-24), his day turned on for his own five assistants. A check-in that cannot read the intake says so, in those words.
 - Settings from scratch is designed and waits on his sign-off (`docs/catalog/SETTINGS-DESIGN.md`). Replace no live settings page before he signs.
 
 ## How much power the app and the agents have is the USER'S setting (Dave, 2026-12-24, through Alfred). It governs every permission question
@@ -102,7 +112,7 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
 - Do not make his level the default for other people, and do not bring him a basic permission question of this kind: the team decides it inside the settings frame.
 - Built (10/10 item 08): his own typed event add and move are two per-user tiers (`chat/power.ts`, set on the Permissions sheet under "Your own words"). An account made from 24 December 2026 starts at Ask Me;
   an older one keeps what the app did for it. Never write his id or email to give him his level, and never add a hard-coded power level. The table of every cell and its test: `docs/catalog/POWER-MATRIX.md`.
-- 0094 (a card under Never goes stale) is not applied live.
+- 0094 (a card under Never goes stale) is applied live (Alfred, 2026-12-24).
 
 ## The redesign (Dave, 2026-12-23, 12:41 AM, through Alfred). It governs over everything below that says otherwise
 
@@ -168,7 +178,7 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
 - **Every notice swipes away** (Dave, same night; `shared/SwipeAway.tsx`, law `laws/swipeAway.test.ts`): out of view only, never a yes or a no, back when its condition changes or
   after a day, and trouble dismissed on Home waits as a line in Needs You.
 - **The top bar is pinned and solid** ("Fix this blur."). That alone never stopped the blur; see the redesign's note above.
-- 0089 (a seat can be named; second doors for Duet and Dot): `docs/catalog/AGENT-KNOCK.md`. Not applied live yet; Dot's door waits on a mail sender.
+- 0089 (a seat can be named; second doors for Duet and Dot): `docs/catalog/AGENT-KNOCK.md`. Applied live (Alfred, 2026-12-24); Dot's door waits on a mail sender.
 - Pick by pick, what is in and what cannot be finished from the app: `docs/catalog/PICK-LEDGER.md`. F7 and D6 to D12 are still not his; do not settle them.
 
 ## The remodel (Dave, 2026-12-18; Alfred's audit, 2026-12-19)

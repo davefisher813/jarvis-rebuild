@@ -24,10 +24,10 @@ This is the record of that table: each cell, the test that holds it, and the cel
    - **What it cannot reach.** A cancel, pasted words, a guessed reading, a reminder, a note, anything an assistant proposes: all still
      ask at every tier. The setting can only make the app ask as much as before, or more.
    - **Never** answers in the thread: "Adding Events From Chat Is Set to Never · Change It in AI Permissions". Nothing is saved.
-2. **A card under Never goes stale** (migration 0094, not applied live). An assistant asks while its tier is Ask Me; he sets that
+2. **A card under Never goes stale** (migration 0094, applied live by Alfred on 24 December 2026). An assistant asks while its tier is Ask Me; he sets that
    assistant's asks to Never; the card it filed before could still be approved. Now the tap is refused as POLICY_NEVER, the card is
    marked stale with reason `never`, nothing changes, and the assistant reads the reason on its own request. The app says "Set to Never
-   for This Assistant". Until 0094 is applied the old behaviour stands: his own tap on the exact payload still approves it.
+   for This Assistant". Before 0094 his own tap on the exact payload still approved it.
 3. **The whole agent table is walked by one test** (`substrate/gateway/tierMatrix.test.ts`, 162 checks, a revoked connection included), so a new method or action
    cannot arrive outside it.
 
@@ -86,7 +86,7 @@ Stale: a move or cancel approved after the event changed elsewhere, or was delet
 | No field in a payload is authority | `tierMatrix.test.ts`, `gateway/handler.test.ts` (S21), `tests/execution.sh` |
 | A woken session is the same key under the same tiers | `tierMatrix.test.ts`, `api/_knockWorker.test.ts`, `tests/knock.sh` |
 | Stale at his tap: other payload, seven days, used twice, newer ruling, hold, record changed | `tests/execution.sh`, `hub/RequestSheet.test.tsx` |
-| Stale at his tap: the assistant's asks set to Never while the card waited | `tests/requestnever.sh` (20 checks, local Postgres), `hub/RequestSheet.test.tsx`. Live only after 0094 |
+| Stale at his tap: the assistant's asks set to Never while the card waited | `tests/requestnever.sh` (20 checks, local Postgres), `hub/RequestSheet.test.tsx`. 0094 is live |
 | Only his own ruling is direct; an agent cannot approve on its own word | `tests/continuity.sh`, `tests/verification.sh` |
 
 ### 5. Words that claim a power
