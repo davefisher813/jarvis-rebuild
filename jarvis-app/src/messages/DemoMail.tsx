@@ -134,9 +134,9 @@ export default function DemoMail({ onConnect }: { onConnect?: () => void }) {
           none, so it is the live page's empty state. The demo never shows an
           anatomy the app does not have. */}
       <div className="pad-x msg-chips msg-views">
-        <button className={"chip" + (view === "triage" ? " on" : "")} onClick={() => setView("triage")}>For You</button>
-        <button className={"chip" + (view === "all" ? " on" : "")} onClick={() => setView("all")}>All</button>
-        <button className={"chip" + (view === "drafts" ? " on" : "")} onClick={() => setView("drafts")}>Drafts</button>
+        <button className={"chip" + (view === "triage" ? " on" : "")} aria-pressed={view === "triage"} onClick={() => setView("triage")}>For You</button>
+        <button className={"chip" + (view === "all" ? " on" : "")} aria-pressed={view === "all"} onClick={() => setView("all")}>All</button>
+        <button className={"chip" + (view === "drafts" ? " on" : "")} aria-pressed={view === "drafts"} onClick={() => setView("drafts")}>Drafts</button>
       </div>
 
       {view === "all" && (<>

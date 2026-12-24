@@ -178,7 +178,7 @@ export default function ProposedRow({
                 <button
                   key={d}
                   type="button"
-                  className={"chip" + (mins === d ? " chip-on" : "")}
+                  className={"chip" + (mins === d ? " chip-on" : "")} aria-pressed={mins === d}
                   aria-label={`${block.text}: ${d} minutes`}
                   onClick={() => onDuration(d)}
                 >

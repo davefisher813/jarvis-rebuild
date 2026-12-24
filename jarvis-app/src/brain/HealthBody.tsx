@@ -206,6 +206,7 @@ export default function HealthBody({
         <div className="h-bars core-bars" role="group" aria-label="Workouts by day">
           {overview.days.map((d) => (
             <button type="button" key={d.date} className={"h-bar" + (d.workouts > 0 ? " on" : "") + (d.date === today ? " today" : "")}
+              {...(d.date === today ? { "aria-current": "date" as const } : {})}
               aria-label={`${weekdayShort(d.date)} ${monthDay(d.date)}${d.workouts > 0 ? `, ${d.workouts} ${d.workouts === 1 ? "workout" : "workouts"}` : ""}`}
               onClick={() => onOpenRecords({ kind: "day", date: d.date })}>
               <i style={{ height: d.workouts > 0 ? `${30 + Math.round((d.activeMin / maxMin) * 12)}px` : undefined }} />

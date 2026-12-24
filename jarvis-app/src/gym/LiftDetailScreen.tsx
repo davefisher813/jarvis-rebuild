@@ -430,7 +430,7 @@ export default function LiftDetailScreen({
               <div className="pad-x"><div className="card pad">
                 <div className="chip-row">
                   {shown.map((d, i) => (
-                    <div key={d.id} className={"chip" + (i === metricIdx ? " active" : "")} role="button" tabIndex={0} onClick={() => setMetricIdx(i)}>{d.data.name}</div>
+                    <div key={d.id} className={"chip" + (i === metricIdx ? " active" : "")} aria-pressed={i === metricIdx} role="button" tabIndex={0} onClick={() => setMetricIdx(i)}>{d.data.name}</div>
                   ))}
                 </div>
                 {lane && <Bars vals={laneVals.map((v) => v ?? 0)} />}

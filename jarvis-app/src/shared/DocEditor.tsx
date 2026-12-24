@@ -346,7 +346,7 @@ const DocEditor = forwardRef<DocEditorHandle, DocEditorProps>(function DocEditor
           <button type="button" className={"chip" + (on("highlight") ? " active" : "")} aria-pressed={on("highlight")} onClick={run((ed) => ed.chain().focus().toggleHighlight().run())}><Highlighter className="ic" /> Highlight</button>
           <button type="button" className={"chip" + (on("heading", { level: 1 }) ? " active" : "")} aria-pressed={on("heading", { level: 1 })} onClick={run((ed) => ed.chain().focus().toggleHeading({ level: 1 }).run())}><Heading1 className="ic" /> Heading</button>
           <button type="button" className={"chip" + (on("heading", { level: 2 }) ? " active" : "")} aria-pressed={on("heading", { level: 2 })} onClick={run((ed) => ed.chain().focus().toggleHeading({ level: 2 }).run())}>Subheading</button>
-          <button type="button" className={"chip" + (on("paragraph") && !on("blockquote") && !on("callout") ? " active" : "")} onClick={run((ed) => ed.chain().focus().setParagraph().run())}><Type className="ic" /> Text</button>
+          <button type="button" className={"chip" + (on("paragraph") && !on("blockquote") && !on("callout") ? " active" : "")} aria-pressed={!!(on("paragraph") && !on("blockquote") && !on("callout"))} onClick={run((ed) => ed.chain().focus().setParagraph().run())}><Type className="ic" /> Text</button>
           <button type="button" className={"chip" + (on("blockquote") ? " active" : "")} aria-pressed={on("blockquote")} onClick={run((ed) => ed.chain().focus().toggleBlockquote().run())}><Quote className="ic" /> Quote</button>
           <button type="button" className={"chip" + (on("codeBlock") ? " active" : "")} aria-pressed={on("codeBlock")} onClick={run((ed) => ed.chain().focus().toggleCodeBlock().run())}><Code className="ic" /> Code</button>
           <button type="button" className="chip" onClick={run((ed) => {
@@ -369,7 +369,7 @@ const DocEditor = forwardRef<DocEditorHandle, DocEditorProps>(function DocEditor
         <div className="doc-kmenu" role="group" aria-label="Insert">
           <button type="button" className="chip" onClick={run((ed) => ed.chain().focus().setHorizontalRule().run())}><Minus className="ic" /> Divider</button>
           <button type="button" className="chip" onClick={run((ed) => ed.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run())}><TableIcon className="ic" /> Table</button>
-          <button type="button" className={"chip" + (on("callout") ? " active" : "")} onClick={run((ed) => ed.chain().focus().toggleCallout().run())}><Lightbulb className="ic" /> Callout</button>
+          <button type="button" className={"chip" + (on("callout") ? " active" : "")} aria-pressed={!!(on("callout"))} onClick={run((ed) => ed.chain().focus().toggleCallout().run())}><Lightbulb className="ic" /> Callout</button>
           {onInsertPhoto && <button type="button" className="chip" onClick={() => { setMenu(null); onInsertPhoto(); }}><Image className="ic" /> Photo</button>}
           {onInsertFile && <button type="button" className="chip" onClick={() => { setMenu(null); onInsertFile(); }}><Paperclip className="ic" /> File</button>}
           {insertExtra}

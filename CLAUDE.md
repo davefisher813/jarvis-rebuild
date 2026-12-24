@@ -38,6 +38,18 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - **An intake block never caps an urgent finding**; the rest are read with `next` (`intake` takes `after`).
 - No 95th is quoted under 200 samples (`hub/roomTiming.ts`). Her live delivery numbers are not measured yet; do not claim them.
 
+## A quiet day (10/10 group 04, built 2026-12-24). Record: `docs/catalog/TEN-OF-TEN.md`, "Group 04"
+
+- **Needs You is one ranked queue** (`today/needsQueue.ts`): a conflict, then a decision on a clock or red trouble, then what is late or due, then the rest. One thing is one line, whoever raised it
+  (`about`). His record governs the form: lines, never a lead card; the page's first sentence names the lead. The mark in the menu is the same count from every way in (`shell/shelfCount.ts`).
+- **A clash is checked in real instants** (`schedule/reality.ts`), never by the clock on the wall, and it counts the drive he typed. A chat move into a clash says so and offers ONE repair with what it costs.
+  A repeating event always asks "Just This One" or "Every One", at any power level: which one he meant is not known.
+- **No all-clear on a source that was not read** (`shared/freshness.ts`, one table of how old each source may be, by purpose). Needs You says "that HAiGEN can see" and which source, as of when.
+  Money has no connector: its numbers are stamped with the day he typed them.
+- **Quiet hours reach the server's ping** (0096, `push/quietRule.ts`). A held ping is not sent later. Quiet Hours is drawn for any phone that gets alerts, not only the native app. 0096 is not applied live.
+- **A sheet is a dialog and a picked chip is pressed** (`shared/sheetDialog.ts`, `aria-pressed`). A new sheet needs nothing; a new chip that shows a choice carries `aria-pressed`.
+- **The route and state walk** is `tools/route-states.mjs`: the sidebar's own lines, four passes. It replaces the tab-bar walk in `visual-audit.mjs`, which can no longer find its way. Record: `docs/catalog/STATE-COVERAGE.md`.
+
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 
 It sits at the top with the chat box. The record, leg by leg, proven and not, is `docs/catalog/PING-STATE.md`; rewrite it when a leg changes.

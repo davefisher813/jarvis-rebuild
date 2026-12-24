@@ -238,6 +238,31 @@ describe("NotificationsPage, on the web", () => {
     expect(document.body.textContent).not.toMatch(/Notifications (screen|Tab)/);
   });
 
+  // 10/10 ITEM 21 (Astra: "Honor quiet hours and an explicit urgent bypass."). The phone he uses is the Home Screen app, whose pings the
+  // server sends. Quiet hours were drawn only in the native app, so that phone could not be given any.
+  it("a phone getting pings can set quiet hours, and the one thing it can let through is trouble from his assistants", async () => {
+    vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
+    vi.spyOn(webPush, "currentStatus").mockResolvedValue("on");
+    vi.spyOn(webPush, "phoneBoard").mockResolvedValue(null as never);
+    render(<NotesProvider userId="u-web-quiet"><NotificationsPage onBack={() => {}} /></NotesProvider>);
+    fireEvent.click(await screen.findByRole("switch", { name: "Quiet Hours" }));
+    expect(await screen.findByLabelText("Quiet From")).toHaveValue("21:00");
+    expect(screen.getByLabelText("Quiet To")).toHaveValue("08:00");
+    // Only the kind this phone can get: the six the native app schedules are not offered here.
+    const bypass = screen.getByRole("switch", { name: "Assistant Trouble in Quiet Hours" });
+    expect(bypass).toHaveAttribute("aria-checked", "false");
+    for (const name of ["Reminders in Quiet Hours", "Events in Quiet Hours", "Rest Timer in Quiet Hours"]) expect(screen.queryByRole("switch", { name }), name).toBeNull();
+    fireEvent.click(bypass);
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Assistant Trouble in Quiet Hours" })).toHaveAttribute("aria-checked", "true"));
+  });
+  it("a phone not getting pings is not offered quiet hours for them", async () => {
+    vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
+    vi.spyOn(webPush, "currentStatus").mockResolvedValue("off");
+    render(<NotesProvider userId="u-web-noquiet"><NotificationsPage onBack={() => {}} /></NotesProvider>);
+    await waitFor(() => expect(screen.getByText(/iOS will ask to allow notifications/)).toBeInTheDocument());
+    expect(screen.queryByRole("switch", { name: "Quiet Hours" })).toBeNull();
+  });
+
   it("draws the three real ones on the phone app", async () => {
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
     vi.spyOn(notifications, "notificationPermissionState").mockResolvedValue("granted");

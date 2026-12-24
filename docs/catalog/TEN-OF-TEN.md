@@ -158,6 +158,51 @@ happening-now or flagged finding is in the first read; the rest wait behind `nex
 - Item 15's live numbers, as above.
 - Item 14 and 15 were proven on a local Postgres with every migration in the repository, not on the live database.
 
-## Groups 04 to 06
+## Group 04, give Dave a quiet day
+
+Built 24 December 2026, item by item against her pass-when lines.
+
+| Item | What it is now | Held by |
+|---|---|---|
+| 18 Needs You earns its space | One ranked queue (`today/needsQueue.ts`). A conflict is first, then a decision on a clock or red trouble, then what is late or due, then the rest. Each line says why now ("Late 2 Days", "Blocks Dot", "Overlaps Dinner at 6:00 PM"). The same thing raised by two sources is one line, and the stronger wording is kept. A thing settled anywhere is gone everywhere on the next look and does not come back on a refresh. Each list past the limit is a door with its count. | `today/needsQueue.test.ts` (her seed: 30 signals, 1 conflict, 5 duplicates, 7 routine), `today/NeedsQueue.test.tsx` |
+| 19 One Home and three building blocks | Verified and one hole closed: the count beside Needs You in the menu was fed only once the page had been opened, so questions and flags were missing from it until then. It is now computed behind the conversation with the same code as the page (`shell/shelfCount.ts`, `Needs countOnly`). Same order, same count, same actions from the menu, the top bar's mark and the page. | `today/NeedsQueue.test.tsx` ("one count from every way in"), `today/QuietHome.test.tsx` |
+| 20 A day that reflects reality | A clash is worked out in real instants (`schedule/reality.ts`): time zones, both clock changes, the skipped hour, and the drive he typed are counted. A chat move into a clash says what it overlaps, on the card and on the receipt, then offers one repair with what it costs ("60 Min Later"). A repeating event always asks Just This One or Every One, each with its preview and its own Undo. The next commitment and a promise with no day are in The Briefing. An agent still cannot write to the calendar: its change is a card. | `schedule/reality.test.ts`, `chat/realDay.test.tsx`, `today/dayHelpers.test.ts`, `today/stackLife.test.ts` |
+| 21 Freshness and quiet notifications | One table of how old each source may be, by purpose (`shared/freshness.ts`). Needs You never says nothing needs him on a source it did not read: it says "that HAiGEN can see", which source, and as of when. His quiet hours now reach the ping the server sends (0096): held pings are settled as QUIET and not sent later, trouble rings only if he let it through, a test always rings. Quiet Hours is drawn for any phone that gets alerts (it was native only, and his phone is the Home Screen app). A phone that blocks alerts has its line in Needs You. Mail trouble was already one alert per incident; that is now pinned in her words. | `shared/freshness.test.ts`, `push/quietRule.test.ts`, `tests/pingquiet.sh` (33 checks), `connections/incidentLedger.test.ts` (five retries, one alert, reconnect clears), `today/NeedsPhone.test.tsx`, `settings/NotificationsPage.test.tsx` |
+| 22 One visual system in every state | The route inventory is read from the running app's own sidebar and every route is rendered in four passes (`tools/route-states.mjs`). Two things it found were real and are fixed for the whole app: a sheet did not tell a screen reader it was a dialog (67 of 86 places), and a picked chip only looked picked (39 places). | `docs/catalog/STATE-COVERAGE.md`, `shared/sheetDialog.test.ts` |
+
+### What her tests do and do not measure here
+
+- **Item 18's seed** is run against the ranking and the real Needs You list in tests, with made-up signals. "Resolve in Room and watch Home
+  and the source agree" is held by a test where the flag is settled on the server's side and the page drops it on its next look; it was
+  not run against the live Room, which I cannot sign in to.
+- **Item 19's five-second glance test with ten people** is NOT done. It needs people. What stands in for it is the sentence the page opens
+  with, which names the next decision or says there is none.
+- **Item 20's daylight-saving case** is a London series against a New York day across the March 2026 gap, and the skipped hour, as fixed
+  dates handed to pure functions. The day view still draws such a series at its written clock on the weeks the zones disagree; the
+  clash check and its words are right, the drawing is not changed.
+- **Item 21, "disconnect mail and Money":** Money has no connector to disconnect. Its balances are typed by him and stamped with that day.
+  Mail's part is held in tests; local mode has no mailbox, so it was not seen in a browser.
+- **Item 22, "real phones, VoiceOver":** not done and cannot be from here. The walk is Chromium at 390 x 844 and 375 x 667, large text
+  at 1.4, and offline. Loading, a server error and a denied permission cannot be reached from outside a local build.
+
+### Where his record won
+
+- **"Show one lead card and a count"** (18). His redesign of 23 December: lines on the page, never boxes. The lead is the first line, and
+  the page's opening sentence names it ("Start with Pay Ticket").
+- **"One Home ... the Today guide with scrolling on"** (19). His later words: the app opens on the conversation with nothing stacked on it,
+  Needs You is its own page, and TV Guide Scroll starts off (On brings it back). The frozen guide is untouched.
+- **"No agent calendar write before approval"** stands as built. His own exact typed move still saves at once at his level, even into a
+  clash: the flag and the one repair come after, with Undo. A repeat asks at any level, because which one he meant is not known.
+- **"and smaller"** (22). 320 is not a supported width (Dave, 20 September 2026). The smaller pass is 375 x 667.
+
+### Not done, said plainly
+
+- 0096 is not applied live. Until it is, quiet hours do not reach the server's ping.
+- A held ping is not summed up in a morning alert. It is in the app and in Needs You.
+- A typed line never makes a repeating event (a repeat is filed as a reminder, group 02), so Just This One and Every One are reached
+  only for events made on the Schedule sheet.
+- The glance test, VoiceOver and a real iPhone, as above.
+
+## Groups 05 and 06
 
 Not started as groups. The workout redesign (item 23) waits on Dave's sign-off of the renders.

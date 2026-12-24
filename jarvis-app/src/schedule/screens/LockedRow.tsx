@@ -239,7 +239,7 @@ export default function LockedRow({
                 <button
                   key={d}
                   type="button"
-                  className={"chip" + (mins === d ? " chip-on" : "")}
+                  className={"chip" + (mins === d ? " chip-on" : "")} aria-pressed={mins === d}
                   aria-label={l.label + ": " + d + " minutes"}
                   onClick={() => { setSizing(false); onResize(l.s + d); }}
                 >{durLabel(d)}</button>

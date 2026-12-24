@@ -81,7 +81,7 @@ export function MetricLogSheet({ def, date, initial, goalLine, onSetGoal, onSave
             <div className="field">
               <div className="chip-row">
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <div key={n} className={"chip" + (scale === n ? " active" : "")} role="button" tabIndex={0} onClick={() => setScale(n)}>{n}</div>
+                  <div key={n} className={"chip" + (scale === n ? " active" : "")} aria-pressed={scale === n} role="button" tabIndex={0} onClick={() => setScale(n)}>{n}</div>
                 ))}
               </div>
               {!scalePicked && <div className="input-hint">Pick a number to save.</div>}

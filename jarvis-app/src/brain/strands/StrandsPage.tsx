@@ -578,7 +578,7 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
               {(adding || (open && editing)) && (
                 <div className="field"><div className="input-label">Where It Belongs</div>
                   <div className="chip-row">{CATS.map((c) => (
-                    <button key={c} className={"chip" + (cat === c ? " active" : "")} onClick={() => setCat(c)}>{STRAND_CATEGORY_LABEL[c]}</button>
+                    <button key={c} className={"chip" + (cat === c ? " active" : "")} aria-pressed={cat === c} onClick={() => setCat(c)}>{STRAND_CATEGORY_LABEL[c]}</button>
                   ))}</div>
                 </div>
               )}

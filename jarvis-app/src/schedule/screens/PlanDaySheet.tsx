@@ -601,11 +601,11 @@ export default function PlanDaySheet({
           <div className="chip-row">
             {onTarget ? (
               <>
-                <button type="button" className={"chip" + (target === "today" ? " chip-on" : "")} onClick={() => onTarget("today")}>Today</button>
-                <button type="button" className={"chip" + (target === "tomorrow" ? " chip-on" : "")} onClick={() => onTarget("tomorrow")}>Tomorrow</button>
+                <button type="button" className={"chip" + (target === "today" ? " chip-on" : "")} aria-pressed={target === "today"} onClick={() => onTarget("today")}>Today</button>
+                <button type="button" className={"chip" + (target === "tomorrow" ? " chip-on" : "")} aria-pressed={target === "tomorrow"} onClick={() => onTarget("tomorrow")}>Tomorrow</button>
               </>
             ) : null}
-            <button type="button" className={"chip" + (doneBy ? " chip-on" : "")} onClick={() => setDoneByOpen((v) => !v)}>
+            <button type="button" className={"chip" + (doneBy ? " chip-on" : "")} aria-pressed={!!(doneBy)} onClick={() => setDoneByOpen((v) => !v)}>
               {doneByLabel}
             </button>
           </div>
@@ -879,7 +879,7 @@ export default function PlanDaySheet({
                                 <button
                                   key={d}
                                   type="button"
-                                  className={"chip" + (dur === d ? " chip-on" : "")}
+                                  className={"chip" + (dur === d ? " chip-on" : "")} aria-pressed={dur === d}
                                   aria-label={`${t.text}: ${d} minutes`}
                                   onClick={() => setDur(t.id, d)}
                                 >

@@ -126,7 +126,7 @@ export default function WindowsSheet({
                       <button
                         key={m}
                         type="button"
-                        className={"chip" + (edLen === m ? " on" : "")}
+                        className={"chip" + (edLen === m ? " on" : "")} aria-pressed={edLen === m}
                         aria-label={"Window " + (i + 1) + ": " + m + " minutes"}
                         onClick={() => setEdLen(m)}
                       >

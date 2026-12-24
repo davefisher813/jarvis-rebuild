@@ -543,7 +543,7 @@ export default function DayRow({
                 <button
                   key={d}
                   type="button"
-                  className={"chip" + (mins === d ? " chip-on" : "")}
+                  className={"chip" + (mins === d ? " chip-on" : "")} aria-pressed={mins === d}
                   aria-label={e.data.title + ": " + d + " minutes"}
                   onClick={() => { setSizing(false); const end = endFor(e.data.start,d); review({label:"End at " + end,commit:()=>onSetEnd(end)}); }}
                 >{durLabel(d)}</button>

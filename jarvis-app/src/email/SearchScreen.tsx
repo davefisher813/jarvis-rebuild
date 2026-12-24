@@ -138,17 +138,17 @@ export default function SearchScreen({ client, token, accounts, labels, offline,
         </div>
         {live.length > 1 && (
           <div className="chip-row" role="group" aria-label="Accounts">
-            <button className={"chip" + (state.scope === null ? " active" : "")} onClick={() => void run(draft, null)}>{ALL_ACCOUNTS}</button>
+            <button className={"chip" + (state.scope === null ? " active" : "")} aria-pressed={state.scope === null} onClick={() => void run(draft, null)}>{ALL_ACCOUNTS}</button>
             {live.map((a) => (
-              <button key={a.id} className={"chip" + (state.scope === a.address ? " active" : "")} onClick={() => void run(draft, a.address)}>{labels[a.address] ?? a.address}</button>
+              <button key={a.id} className={"chip" + (state.scope === a.address ? " active" : "")} aria-pressed={state.scope === a.address} onClick={() => void run(draft, a.address)}>{labels[a.address] ?? a.address}</button>
             ))}
           </div>
         )}
         {categories.length > 0 && state.rows.length > 0 && (
           <div className="chip-row" role="group" aria-label={AREAS_LABEL}>
-            <button className={"chip" + (categoryId === null ? " active" : "")} onClick={() => onCategory(null)}>{ALL_CHIP}</button>
+            <button className={"chip" + (categoryId === null ? " active" : "")} aria-pressed={categoryId === null} onClick={() => onCategory(null)}>{ALL_CHIP}</button>
             {categories.map((c) => (
-              <button key={c.id} className={"chip" + (categoryId === c.id ? " active" : "")} onClick={() => onCategory(c.id)}>{c.data.name}</button>
+              <button key={c.id} className={"chip" + (categoryId === c.id ? " active" : "")} aria-pressed={categoryId === c.id} onClick={() => onCategory(c.id)}>{c.data.name}</button>
             ))}
           </div>
         )}

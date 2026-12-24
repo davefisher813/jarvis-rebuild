@@ -68,6 +68,16 @@ in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave
   ledger says `skipped RATE`. Owed (Dot): fold the overflow into one "N More Waiting" alert instead of silence, and never rate-limit a
   failure alert. Not built.
 
+- **His quiet hours hold a ping, they do not delay it** (10/10 item 21, 0096, NOT applied live). With 0096 on, a message, a question or a
+  request that lands inside his quiet hours is settled in the ledger as `skipped QUIET` and is not sent when the hours end: the thing is in
+  the app and in Needs You. Trouble from his assistants rings only if he turned on "Assistant Trouble" under Quiet Hours. A Test Alert
+  always rings. His hours are on his own clock (the zone the phone hands over), across midnight and both clock changes. The app hands the
+  server his setting when he saves it and each time it opens (`push/quietRule.ts`); if the server did not take it, the Quiet Hours section
+  says "Pings From Your Assistants Still Ring in Quiet Hours". Not built: one morning alert that sums up what was held.
+  Proof: `tests/pingquiet.sh`, 33 checks on a local Postgres. Until 0096 is applied, quiet hours do not reach the server's ping at all.
+- **A phone that blocks alerts says so in Needs You** ("This Phone Is Not Getting Pings", "Alerts Are Blocked in iPhone Settings"). Before
+  24 December a blocked phone drew no line. Nothing in the app promises a ping to a phone that cannot get one.
+
 - **Apple does not guarantee web push delivery or its speed.** A phone that is off, in Low Power Mode or in a Focus gets it late or holds
   it. The receipt is what tells the truth each time; the system does not pretend otherwise.
 - **Web push on an iPhone exists only in the app added to the Home Screen** (iOS 16.4 or newer). In a Safari tab there is nothing to send to.

@@ -152,7 +152,7 @@ export default function LiftGoalSheet({
               </div>
               <div className="row field-gap"><div className="row-grow"><div className="conn-name">{lineCase(`${times} workouts`)}</div></div><Stepper value={times} step={1} min={1} label="Workouts" onChange={setTimes} /></div>
               <div className="field-gap">
-                <div className={"chip" + (scoped ? " active" : "")} role="button" tabIndex={0} onClick={() => setScoped((s) => !s)}>
+                <div className={"chip" + (scoped ? " active" : "")} aria-pressed={!!(scoped)} role="button" tabIndex={0} onClick={() => setScoped((s) => !s)}>
                   {scoped ? `Only ${exercise}` : "Any Workout Counts"}
                 </div>
               </div>

@@ -3611,9 +3611,9 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                   label is ever clipped behind the controls. */}
               {mailAccts.length > 1 && (
                 <div className="msg-chips rule-scope">
-                  <button className={"chip" + (!rule.account ? " on" : "")} onClick={(e) => { e.stopPropagation(); setRules(setRuleAccount(sender, undefined)); mirrorMail(); }}>All</button>
+                  <button className={"chip" + (!rule.account ? " on" : "")} aria-pressed={!!(!rule.account)} onClick={(e) => { e.stopPropagation(); setRules(setRuleAccount(sender, undefined)); mirrorMail(); }}>All</button>
                   {mailAccts.map((a) => (
-                    <button key={a.email} className={"chip" + (rule.account === a.email.toLowerCase() ? " on" : "")} onClick={(e) => { e.stopPropagation(); setRules(setRuleAccount(sender, a.email)); mirrorMail(); }}>
+                    <button key={a.email} className={"chip" + (rule.account === a.email.toLowerCase() ? " on" : "")} aria-pressed={!!(rule.account === a.email.toLowerCase())} onClick={(e) => { e.stopPropagation(); setRules(setRuleAccount(sender, a.email)); mirrorMail(); }}>
                       {acctLabel(a.email)}
                     </button>
                   ))}
@@ -3964,7 +3964,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
               <div className="msg-chips compose-from" aria-label="From">
                 <span className="compose-from-label">From</span>
                 {accts.map((a) => (
-                  <button key={a.email} className={"chip" + (from === a.email ? " on" : "")} onClick={() => setDraft({ ...draft, account: a.email })}>
+                  <button key={a.email} className={"chip" + (from === a.email ? " on" : "")} aria-pressed={from === a.email} onClick={() => setDraft({ ...draft, account: a.email })}>
                     {acctLabel(a.email)}
                   </button>
                 ))}
@@ -4051,9 +4051,9 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                 <div className="conn-meta">{chaseDays === 0 ? "Off" : `In ${chaseDays} days`}</div>
               </div>
               <div className="msg-chips">
-                <button className={"chip" + (chaseDays === 0 ? " on" : "")} onClick={(e) => { e.stopPropagation(); setChaseDays(0); }}>Off</button>
+                <button className={"chip" + (chaseDays === 0 ? " on" : "")} aria-pressed={chaseDays === 0} onClick={(e) => { e.stopPropagation(); setChaseDays(0); }}>Off</button>
                 {CHASE_DAYS.map((d) => (
-                  <button key={d} className={"chip" + (chaseDays === d ? " on" : "")} onClick={(e) => { e.stopPropagation(); setChaseDays(d); }}>{d}d</button>
+                  <button key={d} className={"chip" + (chaseDays === d ? " on" : "")} aria-pressed={chaseDays === d} onClick={(e) => { e.stopPropagation(); setChaseDays(d); }}>{d}d</button>
                 ))}
               </div>
             </div></div>
@@ -4427,7 +4427,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                   return (
                     <button
                       key={b}
-                      className={"chip" + (current === b ? " on" : "")}
+                      className={"chip" + (current === b ? " on" : "")} aria-pressed={current === b}
                       onClick={() => {
                         setRules(saveRule(senderEmail, b));
                         mirrorMail();
@@ -4452,6 +4452,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                   <button
                     key={p.id}
                     className={"chip" + (links[thread.id]?.id === p.id ? " on" : "")}
+                    aria-pressed={links[thread.id]?.id === p.id}
                     onClick={() => {
                       const on = links[thread.id]?.id === p.id;
                       // EMAIL-F-19 (2026-09-05): the link carries the thread's
@@ -4477,7 +4478,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
             <span className="conn-meta">{isVip(lastMsg(thread).fromEmail, vips) ? "Always gets through" : vipLine(vips.length)}</span>
             <div className="msg-chips">
               <button
-                className={"chip" + (isVip(lastMsg(thread).fromEmail, vips) ? " on" : "")}
+                className={"chip" + (isVip(lastMsg(thread).fromEmail, vips) ? " on" : "")} aria-pressed={!!(isVip(lastMsg(thread).fromEmail, vips))}
                 onClick={() => {
                   // B3-7 (2026-09-04): a capped toggle is neither an add nor
                   // a removal; saying so, honestly, beats a lying "back to
@@ -4900,9 +4901,9 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
       )}
       {g.accounts.length > 1 && (!forYou || acctFilter !== null) && (
         <div className="pad-x msg-chips">
-          <button className={"chip" + (acctFilter === null ? " on" : "")} onClick={() => setAcctFilter(null)}>All Accounts</button>
+          <button className={"chip" + (acctFilter === null ? " on" : "")} aria-pressed={acctFilter === null} onClick={() => setAcctFilter(null)}>All Accounts</button>
           {g.accounts.filter((a) => a.mail).map((a) => (
-            <button key={a.email} className={"chip" + (acctFilter === a.email ? " on" : "")} onClick={() => setAcctFilter(a.email)}>
+            <button key={a.email} className={"chip" + (acctFilter === a.email ? " on" : "")} aria-pressed={acctFilter === a.email} onClick={() => setAcctFilter(a.email)}>
               {acctLabel(a.email)}
             </button>
           ))}
@@ -4910,10 +4911,10 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
       )}
       <div className="pad-x msg-chips msg-views">
         {ai.available && (
-          <button className={"chip" + (filter === "triage" ? " on" : "")} onClick={() => setFilter("triage")}>For You</button>
+          <button className={"chip" + (filter === "triage" ? " on" : "")} aria-pressed={filter === "triage"} onClick={() => setFilter("triage")}>For You</button>
         )}
-        <button className={"chip" + (filter === "all" ? " on" : "")} onClick={() => setFilter("all")}>All</button>
-        <button className={"chip" + (filter === "drafts" ? " on" : "")} onClick={() => setFilter("drafts")}>
+        <button className={"chip" + (filter === "all" ? " on" : "")} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All</button>
+        <button className={"chip" + (filter === "drafts" ? " on" : "")} aria-pressed={filter === "drafts"} onClick={() => setFilter("drafts")}>
           {/* E-25: the real count, or 25+ once any account hit its cap. */}
           Drafts {draftsLoaded && drafts.length > 0 ? "(" + (draftsCapped ? "25+" : drafts.length) + ")" : ""}
         </button>
@@ -6002,7 +6003,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           <div className="eyebrow">Give Me</div>
           <div className="msg-chips">
             {PRESETS.map((m) => (
-              <button key={m} className={"chip" + (minutes === m ? " on" : "")}
+              <button key={m} className={"chip" + (minutes === m ? " on" : "")} aria-pressed={minutes === m}
                 onClick={() => { setMinutes(saveMinutes(m)); setMinutesText(String(m)); }}>{minutesLabel(m)}</button>
             ))}
             {/* EMAIL-F-26 (2026-09-05): "Drain minutes field snaps to 5

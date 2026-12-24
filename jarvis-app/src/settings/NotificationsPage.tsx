@@ -282,6 +282,11 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
         <Card>
           <Switch icon="lock" label="Show Titles and Names" meta="Off Says Only What Kind It Is" on={prefs.lockDetails === true} onToggle={() => void set({ lockDetails: !prefs.lockDetails })} />
         </Card>
+      </>}
+      {/* QUIET HOURS ARE FOR ANY PHONE THAT GETS ALERTS (10/10 item 21). They were drawn only in the native app, and the phone he uses is
+          the Home Screen app, whose pings the server sends: it could not be given quiet hours at all. Each kind is offered only where
+          it can ring: the phone app schedules the first six itself, and trouble from his assistants is the server's ping. */}
+      {(native || web === "on") && <>
         <Head label="Quiet Hours" />
         <Card>
           <Switch icon="quiet" label="Quiet Hours" on={prefs.quietHours === true} onToggle={() => void set({ quietHours: !prefs.quietHours })} />
@@ -296,7 +301,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
         {prefs.quietHours && <>
           <Head label="Still Rings in Quiet Hours" />
           <Card>
-            {RINGS.map((r) => {
+            {RINGS.filter((r) => (r.kind === "trouble" ? web === "on" : native)).map((r) => {
               const allow = prefs.quietAllow ?? DEFAULT_ALLOW;
               const on = allow.includes(r.kind);
               return <Switch key={r.kind} icon={r.icon} label={r.label} ariaLabel={r.label + " in Quiet Hours"} on={on} onToggle={() => void set({ quietAllow: on ? allow.filter((k) => k !== r.kind) : [...allow, r.kind] })} />;

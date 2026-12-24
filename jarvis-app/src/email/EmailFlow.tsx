@@ -1495,9 +1495,9 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         )}
         {inbox && view === "date" && !selecting && chips.length > 0 && (
           <div className="chip-row" role="group" aria-label={AREAS_LABEL}>
-            <button className={"chip" + (chip === null ? " active" : "")} onClick={() => setChip(null)}>{ALL_CHIP} <span className="email-chip-n">{accountRows.length}</span></button>
+            <button className={"chip" + (chip === null ? " active" : "")} aria-pressed={chip === null} onClick={() => setChip(null)}>{ALL_CHIP} <span className="email-chip-n">{accountRows.length}</span></button>
             {chips.map((c) => (
-              <button key={c.id} className={"chip" + (chip === c.id ? " active" : "")} onClick={() => setChip(c.id)}>{c.data.name} <span className="email-chip-n">{counts[c.id]}</span></button>
+              <button key={c.id} className={"chip" + (chip === c.id ? " active" : "")} aria-pressed={chip === c.id} onClick={() => setChip(c.id)}>{c.data.name} <span className="email-chip-n">{counts[c.id]}</span></button>
             ))}
           </div>
         )}

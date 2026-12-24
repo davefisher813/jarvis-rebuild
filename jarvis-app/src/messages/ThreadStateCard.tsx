@@ -155,8 +155,8 @@ export default function ThreadStateCard({
         <div className="msg-stands-fix">
           <span className="conn-meta">Sorted wrong?</span>
           <div className="msg-chips msg-override">
-            <button className={"chip" + (override === "needs_you" ? " on" : "")} onClick={() => { haptics.selection(); onOverride(override === "needs_you" ? null : "needs_you"); }}>Needs Me</button>
-            <button className={"chip" + (override === "worth_knowing" ? " on" : "")} onClick={() => { haptics.selection(); onOverride(override === "worth_knowing" ? null : "worth_knowing"); }}>Not for Me</button>
+            <button className={"chip" + (override === "needs_you" ? " on" : "")} aria-pressed={override === "needs_you"} onClick={() => { haptics.selection(); onOverride(override === "needs_you" ? null : "needs_you"); }}>Needs Me</button>
+            <button className={"chip" + (override === "worth_knowing" ? " on" : "")} aria-pressed={override === "worth_knowing"} onClick={() => { haptics.selection(); onOverride(override === "worth_knowing" ? null : "worth_knowing"); }}>Not for Me</button>
           </div>
         </div>
       )}

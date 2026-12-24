@@ -32,6 +32,7 @@ import Sidebar, { type SideDoors } from "./Sidebar";
 import FrontSwitch from "./FrontSwitch";
 import { useAgentsUnread } from "../hub/useAgentsUnread";
 import { openOutbox } from "../box/outbox";
+import { watchSheets } from "../shared/sheetDialog";
 import { usePhonePings } from "../push/usePhonePings";
 import { saveOwnerClock } from "../intake/ownerSide";
 import { openTrace } from "../box/trace";
@@ -701,6 +702,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // His own clock, for the intake his assistants read at check-in (0093): "today" is his, never a server's guess.
   useEffect(() => { if (supabase && session && userId) void saveOwnerClock(supabase as unknown as RpcClient, userId); }, [userId, session]);
   // A tap on a ping lands where it pointed (24 December 2026): the Room for a message, the Hub for a question, a request or trouble.
+  // Every sheet says it is a dialog (10/10 item 22; shared/sheetDialog.ts).
+  useEffect(() => watchSheets(), []);
   usePhonePings(session?.access_token, (where) => {
     if (where === "room") { goHome(); setWithAgents(true); } else jump(() => { brainIntent.fire("aihub"); setActive("brain"); });
   });
