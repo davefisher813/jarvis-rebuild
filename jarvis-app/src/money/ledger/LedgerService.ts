@@ -16,7 +16,7 @@ import {
 
 type Emit = (e: { type: "entity.created" | "entity.updated" | "entity.deleted"; entityType: string; entityId: string }) => void;
 
-export type AddResult = { ok: true; id: string; duplicate: boolean } | { ok: false; errors: string[] };
+export type AddResult = { ok: true; id: string; duplicate: boolean; /** The file that came with a repeat was kept on the existing record. */ keptFile?: boolean } | { ok: false; errors: string[] };
 export type WriteResult = { ok: true } | { ok: false; reason: string };
 
 // THE LEDGER'S STORE (spec sections 3 to 5).
@@ -198,7 +198,20 @@ export class LedgerService {
       history: [entry(by, typeof source === "string" ? "created" : "created from an email", undefined, this.now)],
     };
     const dup = findDuplicate(await this.listReceipts(), data.fingerprint);
-    if (dup) return { ok: true, id: dup.id, duplicate: true };
+    if (dup) {
+      // ONE PURCHASE, ONE RECORD, EVERY SOURCE KEPT (10/10 item 26): the same receipt arriving as a second file is still one
+      // record, and the second file is kept on it rather than thrown away.
+      const had = [dup.data.attachmentFileId, ...(dup.data.alsoFileIds ?? [])];
+      if (attachmentFileId && !had.includes(attachmentFileId)) {
+        const next: ReceiptData = dup.data.attachmentFileId
+          ? { ...dup.data, alsoFileIds: [...(dup.data.alsoFileIds ?? []), attachmentFileId], history: [...dup.data.history, entry(by, "another copy attached", undefined, this.now)] }
+          : { ...dup.data, attachmentFileId, history: [...dup.data.history, entry(by, "file attached", undefined, this.now)] };
+        await this.store.update(this.ownerId, dup.id, next as unknown as ItemData);
+        this.onEvent({ type: "entity.updated", entityType: ENTITY_MONEY_RECEIPT, entityId: dup.id });
+        return { ok: true, id: dup.id, duplicate: true, keptFile: true };
+      }
+      return { ok: true, id: dup.id, duplicate: true };
+    }
     const made = await this.store.create(this.ownerId, ENTITY_MONEY_RECEIPT, data as unknown as ItemData, id);
     this.onEvent({ type: "entity.created", entityType: ENTITY_MONEY_RECEIPT, entityId: made });
     return { ok: true, id: made, duplicate: false };

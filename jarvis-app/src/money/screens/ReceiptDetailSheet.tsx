@@ -14,7 +14,7 @@ import HistoryList from "./HistoryList";
 // back, and read its history. The edit writes through correctReceipt, which
 // records what changed.
 
-export default function ReceiptDetailSheet({ receipt, linked, categories, attachmentName, attachmentUrl, onSave, onUnmatch, onDelete, onCancel }: {
+export default function ReceiptDetailSheet({ receipt, linked, categories, attachmentName, attachmentUrl, also = [], others = [], onOther, onSave, onUnmatch, onDelete, onCancel }: {
   receipt: Receipt;
   /** The payment this receipt is matched to, when it still exists. */
   linked: TrackerTx | undefined;
@@ -23,6 +23,11 @@ export default function ReceiptDetailSheet({ receipt, linked, categories, attach
   attachmentName: string | undefined;
   /** A ready URL, resolved ahead of the tap so opening it stays inside the tap. */
   attachmentUrl: string | null;
+  /** More files of this same receipt (a PDF and a photo of one invoice), each with its ready URL (10/10 item 26). */
+  also?: { name: string; url: string | null }[];
+  /** Other receipts from the same vendor on the same day, with their totals: the likely duplicates, linked, never merged. */
+  others?: { id: string; amount: string; differs: boolean }[];
+  onOther?: (id: string) => void;
   onSave: (c: { vendor: string; amount: string; transactionDate: string; category: string }) => Promise<boolean>;
   onUnmatch: () => void;
   onDelete: () => void;
@@ -42,10 +47,11 @@ export default function ReceiptDetailSheet({ receipt, linked, categories, attach
     setSaving(true);
     void onSave({ vendor, amount, transactionDate: date, category }).then((ok) => { if (!ok) setSaving(false); }, () => setSaving(false));
   };
-  const open = () => {
-    if (!attachmentUrl) { showToast({ error: true, message: "Couldn't Open That File · Try Again in a Moment" }); return; }
-    window.open(attachmentUrl, "_blank", "noopener");
+  const openUrl = (url: string | null) => {
+    if (!url) { showToast({ error: true, message: "Couldn't Open That File · Try Again in a Moment" }); return; }
+    window.open(url, "_blank", "noopener");
   };
+  const open = () => openUrl(attachmentUrl);
   // A category the record already has stays pickable even if no other record uses it.
   const names = category && !categories.includes(category) ? [category, ...categories] : categories;
   const options = [{ value: "", label: "None" }, ...names.map((c) => ({ value: c, label: c }))];
@@ -68,6 +74,12 @@ export default function ReceiptDetailSheet({ receipt, linked, categories, attach
               the row IS the open, with its chevron, and a line that states
               the action the row already is says nothing. */}
           <Row tone="indigo" glyph={<Paperclip className="ic" />} label={attachmentName} onClick={open} chev />
+          {also.map((f, i) => <Row key={i} tone="indigo" glyph={<Paperclip className="ic" />} label={f.name} onClick={() => openUrl(f.url)} chev />)}
+        </Group>
+      )}
+      {others.length > 0 && (
+        <Group label={others.some((o) => o.differs) ? "Same Vendor and Day · Totals Differ" : "Same Vendor and Day"}>
+          {others.map((o) => <Row key={o.id} tone="green" glyph={<DollarGlyph />} label={o.amount} onClick={() => onOther?.(o.id)} chev />)}
         </Group>
       )}
       <Group label="Match">

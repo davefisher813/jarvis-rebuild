@@ -84,6 +84,8 @@ export interface ReceiptData {
   category?: string;
   /** A `user_file` row id for the photo or file. */
   attachmentFileId?: string;
+  /** More files of the same receipt (a PDF and a photo of one invoice): each source is kept, on the one record (10/10 item 26). */
+  alsoFileIds?: string[];
   linkedTransactionId?: string;
   source: ReceiptSource;
   fingerprint: string;

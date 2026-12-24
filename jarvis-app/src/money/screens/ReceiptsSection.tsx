@@ -15,6 +15,7 @@ import { monthDay } from "../bills";
 import { categoryChoices, lastCategoryFor } from "../categoryDefault";
 import { ENTITY_MONEY_RECEIPT, type Receipt } from "../ledger/types";
 import { legacyFiles, newestFirst } from "../receiptList";
+import { otherCopies, totalsDiffer } from "../ledger/sameInvoice";
 import { draftFromRead, readReceiptFile } from "../receiptRead";
 import { ENTITY_MONEY_TX, fmtCents, type TrackerBudget, type TrackerTx } from "../tracker";
 import { useLedgerEvents } from "../useLedgerEvents";
@@ -163,11 +164,15 @@ export default function ReceiptsSection() {
     if (!wrote || !result) { await takeBack(); return false; }
     if (!result.ok) { await takeBack(); showToast({ message: "Check the Vendor and Amount" }); return false; }
     if (result.duplicate) {
-      // One purchase, one record: the second save changes nothing.
-      await takeBack();
-      showToast({ message: "Already Saved" });
+      // One purchase, one record. A second FILE of it (the PDF after the photo) is kept on that record; with no new file the
+      // second save changes nothing.
+      if (result.keptFile) showToast({ message: "Already Saved · This Copy Kept With It" });
+      else { await takeBack(); showToast({ message: "Already Saved" }); }
     } else {
-      showToast({ message: "Receipt Saved" });
+      // The same vendor and day under a different total is said at once, and on both rows after (ledger/sameInvoice.ts).
+      const all = await ledger.listReceipts().catch(() => [] as Receipt[]);
+      const mine = all.find((r) => r.id === (result as { id: string }).id);
+      showToast({ message: mine && totalsDiffer(all, mine) ? "Receipt Saved · Total Differs From Another Copy" : "Receipt Saved" });
     }
     setSheet(null);
     await load();
@@ -284,6 +289,7 @@ export default function ReceiptsSection() {
                         free-text category goes last, the one that shrinks. */}
                     <div className="facts">
                       <span className="fact date">{monthDay(r.data.transactionDate)}</span>
+                      {totalsDiffer(receipts, r) && <span className="fact warn">Two Totals</span>}
                       {r.data.linkedTransactionId && <span className="fact good">Matched</span>}
                       {r.data.category && <span className="fact">{lineCase(r.data.category)}</span>}
                     </div>
@@ -351,6 +357,9 @@ export default function ReceiptsSection() {
           categories={categories}
           attachmentName={attachedFile?.data.name}
           attachmentUrl={attachedFile ? urls[attachedFile.id] ?? null : null}
+          also={(open.data.alsoFileIds ?? []).flatMap((id) => { const f = files.find((x) => x.id === id); return f ? [{ name: f.data.name, url: urls[f.id] ?? null }] : []; })}
+          others={otherCopies(receipts, open).map((o) => ({ id: o.id, amount: fmtCents(o.data.amountCents), differs: o.data.amountCents !== open.data.amountCents || o.data.currency !== open.data.currency }))}
+          onOther={(id) => setSheet({ kind: "detail", id })}
           onSave={(c) => saveEdit(open, c)}
           onUnmatch={() => void unmatch(open)}
           onDelete={() => askRecord(open)}

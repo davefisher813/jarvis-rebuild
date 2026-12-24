@@ -548,7 +548,10 @@ describe("Take a Photo and Attach a File open the picker inside the tap", () => 
     expect(screen.queryByText("Files")).toBeNull();
   });
 
-  it("a duplicate save does not leave its second photo behind", async () => {
+  // CHANGED 24 December 2026 (10/10 item 26, Astra: "Link likely duplicates, preserve the source"). This test held that the photo
+  // that came with a repeat was thrown away. The rule it protected still stands, no file is left loose: the photo is now kept ON the
+  // one record instead of deleted, because the second source of a receipt is worth keeping.
+  it("a duplicate save keeps its photo on the one record, never as a loose file", async () => {
     listenToasts();
     const clicks: HTMLInputElement[] = [];
     vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) { clicks.push(this); });
@@ -566,9 +569,14 @@ describe("Take a Photo and Attach a File open the picker inside the tap", () => 
     fireEvent.change(screen.getByLabelText("Vendor"), { target: { value: "Corner Cafe" } });
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "12.50" } });
     fireEvent.click(screen.getByText("Save"));
-    await waitFor(() => expect(toasts).toContain("Already Saved"));
-    expect(await h.current!.ledger.listReceipts()).toHaveLength(1);
-    expect(await h.current!.files.list("money")).toEqual([]);
+    await waitFor(() => expect(toasts).toContain("Already Saved · This Copy Kept With It"));
+    const kept = await h.current!.ledger.listReceipts();
+    expect(kept).toHaveLength(1);
+    const stored = await h.current!.files.list("money");
+    expect(stored).toHaveLength(1);
+    expect(kept[0]!.data.attachmentFileId).toBe(stored[0]!.id);
+    // It shows through the record, not again as a loose file.
+    expect(screen.queryByText("Files")).toBeNull();
   });
 
   it("Cancel closes the sheet without opening a picker", async () => {

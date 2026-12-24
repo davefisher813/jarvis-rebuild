@@ -15,6 +15,7 @@ export function newestFirst(receipts: Receipt[]): Receipt[] {
  *  records existed. A file a record names is shown through that record, and a
  *  row still uploading (no path yet) is not a file yet. */
 export function legacyFiles(files: UserFile[], receipts: Receipt[]): UserFile[] {
-  const used = new Set(receipts.map((r) => r.data.attachmentFileId).filter((x): x is string => !!x));
+  // A second copy kept on a receipt (alsoFileIds) is shown through that receipt too, never as a loose file beside it.
+  const used = new Set(receipts.flatMap((r) => [r.data.attachmentFileId, ...(r.data.alsoFileIds ?? [])]).filter((x): x is string => !!x));
   return files.filter((f) => !used.has(f.id) && f.data.path !== "");
 }
