@@ -26,6 +26,10 @@ export interface ChatProvenance {
   asked?: { id: string; at: string; to: string | null; name: string | null; has?: boolean };
   operation?: { id: string; tool: "create_task" | "update_task" | "capture_decision" | "delete_task"; state: "saved" | "undone" };
   refs?: { kind: string; id: string; label: string; area?: string }[];
+  /** A line kept for when the AI is back (10/10 item 11; chat/later.ts): his words, when he said them and what he was looking at. */
+  later?: import("./later").Later;
+  /** The saved-for-later line (its message id) this one picks up or drops. Written before anything is done with it. */
+  laterDone?: string;
   /** How far a change got (10/10 item 10). Absent: read back from his records and the same as what was meant. `queued`: kept on this
    *  phone and not on the server yet. `uncertain`: written, and the read-back did not show it. `version` is the record as read back. */
   proof?: { state: "confirmed" | "queued" | "uncertain"; version?: string };

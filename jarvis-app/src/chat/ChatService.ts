@@ -147,6 +147,15 @@ export class ChatService {
     return id;
   }
 
+  /** WRITTEN FIRST, SHOWN AFTER (10/10 item 11: "Show Saved for later only after durable persistence"). For a line whose own words say
+   *  something is saved: it is not in the conversation until the write has landed, on the server or in the phone's own queue. Throws when it does not. */
+  async appendSaved(data: Omit<ChatMessageData, "ts">, id: string = crypto.randomUUID()): Promise<string> {
+    const full: ChatMessageData = { ...data, ...(this.thread ? { chat: this.thread } : {}), ts: new Date().toISOString() };
+    await this.store.create(this.ownerId, ENTITY_CHAT, full as unknown as ItemData, id).catch((e: unknown) => { if (isDuplicateKey(e)) return id; throw e; });
+    this.listeners.forEach(fn => fn());
+    return id;
+  }
+
   /** What he sent with a line, once the bytes are in his storage. */
   async keepFiles(id: string, files: NonNullable<ChatMessageData["files"]>): Promise<void> {
     await this.store.update(this.ownerId, id, { files } as unknown as ItemData);

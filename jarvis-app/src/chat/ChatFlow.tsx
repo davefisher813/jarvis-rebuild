@@ -103,6 +103,7 @@ import type { SheetCategory } from "../tasks/screens/TaskSheet";
 import { emit } from "../events";
 import { composeDraftHolds, putComposeDraft } from "./composeDraft";
 import { readPlan, standing, tellWords, type PlanStep, type StepState } from "./plan";
+import { LATER_STILL, LATER_WORDS, laterLines, laterOpen, readLater } from "./later";
 import { draftSystemPrompt } from "../people/messageDraft";
 import { voiceToText } from "../ai/context";
 import MessageDraftSheet from "../people/MessageDraftSheet";
@@ -485,6 +486,35 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     await reload();
   };
 
+  // SAVED FOR LATER (10/10 item 11; chat/later.ts). The line is written into his conversation first, with when he said it, and the
+  // words "Saved for later" are shown only once that write has landed. One that cannot be written says so and gives him his words back.
+  const hhmm = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const saveLater = async (text: string, aboutIt?: { kind: string; id: string; label: string } | null) => {
+    spoke.current = true;
+    if (laterOpen(await chat.list().catch(() => [])).some((l) => l.later.text === text)) { await say("jarvis", LATER_STILL, { kind: "records" }); return true; }
+    try {
+      await chat.appendSaved({ role: "jarvis", text: LATER_WORDS, provenance: { kind: "records",
+        later: { text, saidAt: new Date().toISOString(), day: todayISO(), clock: hhmm(), ...(aboutIt ? { about: { kind: aboutIt.kind, id: aboutIt.id, label: aboutIt.label } } : {}) } } });
+      await reload();
+      return true;
+    } catch {
+      putInBox(text);
+      await say("jarvis", "Couldn’t save that for later · Your words are back in the box", { kind: "error" });
+      return false;
+    }
+  };
+  // The oldest line still waiting, once the AI can be asked again. One at a time, and never while something else is up.
+  const laterDoing = useRef(new Set<string>());
+  const answerLater = async (id: string, text: string, run: string | null, how: "do" | "box" | "drop") => {
+    if (laterDoing.current.has(id) || busy) return;
+    laterDoing.current.add(id);
+    // Written down BEFORE anything is done with it: it cannot be offered, or done, a second time.
+    try { await chat.appendSaved({ role: "jarvis", text: how === "drop" ? "Dropped · Nothing was saved" : how === "box" ? "Back in the box · Say it again with the new day" : "Picked back up", provenance: { kind: "records", laterDone: id } }); }
+    catch { laterDoing.current.delete(id); showToast({ error: true, message: WRITE_FAILED_MESSAGE }); return; }
+    await reload();
+    if (how === "box") putInBox(text);
+    if (how === "do" && run) await sendRef.current(run);
+  };
   // UP-MIND-05 (2026-09-05): Chat emitted nothing at all, so the box that
   // answers, acts and captures taught the Brain nothing about any of it.
   // WHICH LANE answered is the whole payload: no question, no answer, no
@@ -856,6 +886,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (applied.id) made = { id: applied.id };
     });
     if (!ok || !made) return;
+    // Filed by hand: the same words are no longer waiting for the AI, or they would be offered again and saved twice.
+    for (const l of laterOpen(await chat.list().catch(() => [])).filter((x) => x.later.text === text)) await chat.appendSaved({ role: "jarvis", text: "Filed by hand", provenance: { kind: "records", laterDone: l.id } }).catch(() => {});
     const entity = { id: (made as { id: string }).id, kind, title: titleCase(text.trim()), raw: text.trim() } as const;
     haptics.confirm();
     await say("jarvis", `Saved: ${entity.title}`, { kind: "action", refs: [{ kind, id: entity.id, label: entity.title }] });
@@ -1657,8 +1689,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           }
           // 3. Grounded AI for the questions the rules cannot read.
           if (!ai.available) {
-            if (handoff) setRetryText(text);
-            await say("jarvis", handoff ? "Saved in chat · Try again when connected" : navigator.onLine ? "That one needs AI, and AI isn't on right now" : "I can answer that when you're back online", { kind: "records" });
+            // More than one thing, or a change only the model can read: kept for later with the day he said it. A question is not.
+            if (handoff) { await saveLater(text, about); return; }
+            await say("jarvis", navigator.onLine ? "That one needs AI, and AI isn't on right now" : "I can answer that when you're back online", { kind: "records" });
             return;
           }
           const stop = new AbortController();
@@ -1781,8 +1814,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           return;
         }
         if (toolsOn && !ai.available && looksLikeEdit(asked)) {
-          setRetryText(text);
-          await say("jarvis", "I couldn't read that without the AI · Nothing was saved", { kind: "records" });
+          await saveLater(text, about);
           return;
         }
         // 4. Everything else is a capture: the Smart Paste pipeline, verbatim.
@@ -1854,9 +1886,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (saved.length === 0 && unreadLines.length > 0) {
           // THE BRAIN CANNOT RUN: SAY SO, AND OFFER THE MANUAL PATH. Try Again where a second try can work, and for one line the two
           // chips that let the person say what it is.
-          setRetryText(text);
-          if (unreadLines.length === 1) setUnread(text);
-          await say("jarvis", "I couldn't read that without the AI · Nothing was saved", { kind: "records" });
+          // Kept for later, and still his to file by hand right now: the two chips save it as it is.
+          if (await saveLater(text, about) && unreadLines.length === 1) setUnread(text);
           return;
         }
         if (saved.length === 0) {
@@ -2326,6 +2357,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         {/* THE CARDS: a change the model asked for, shown whole, waiting for a tap. Not stored: they last five minutes and no longer. */}
         {approval && <AskCard name="Approval Required" lines={[approval.title, ...approval.preview.split("\n")]} yes={approval.yes ?? "Approve"} danger={/^(delete|cancel)\b/i.test(approval.title)}
           onYes={() => approval.answer(true)} onNo={() => approval.answer(false)} />}
+        {/* SAVED FOR LATER, BROUGHT BACK (10/10 item 11): the oldest waiting line, with the day it meant. A day that has passed is never acted on. */}
+        {(() => {
+          const w = ai.available && !busy && !approval && !review && !choice ? laterOpen(msgs)[0] : undefined;
+          if (!w) return null;
+          const r = readLater(w.later, todayISO(), hhmm());
+          return <AskCard name="Saved for Later" lines={laterLines(w.later, r)} yes={r.stale ? "Say It Again" : "Do It Now"} no="Drop It"
+            onYes={() => void answerLater(w.id, w.later.text, r.run, r.stale ? "box" : "do")} onNo={() => void answerLater(w.id, w.later.text, null, "drop")} />;
+        })()}
         {review && review.who === owner && <AskCard name="Review Task Change" danger={review.cmd.kind === "deleteTask"}
           lines={[review.cmd.kind === "deleteTask" ? "Delete this task?" : review.cmd.kind === "reschedule" ? "Move to " + review.cmd.when + "?" : "Complete this task?",
             review.target.text, (review.before.category || "My Inbox") + " · " + (review.before.due || "No due date")]}

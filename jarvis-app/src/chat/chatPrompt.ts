@@ -46,3 +46,6 @@ export function teamForModel(members: readonly Member[], reached = true): string
     "If the user says something in this app is broken or bad, it is the team's to fix. Never say there is nothing you can do, and never offer to log it as a task.",
   ].join("\n");
 }
+
+/** For a line kept while the AI was out of reach and run later (10/10 item 11; chat/later.ts). The model reads it; no screen draws it. */
+export const saidThen = (when: string) => `(I said this on ${when}. Read any day or time in it from then. If that has passed, ask me before doing anything.)`;

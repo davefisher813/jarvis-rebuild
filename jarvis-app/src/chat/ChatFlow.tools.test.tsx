@@ -508,7 +508,8 @@ describe("the routing", () => {
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = (await tasksRef!.listTasks()).length;
     await ask(MOVE);
-    await screen.findByText("I couldn't read that without the AI · Nothing was saved");
+    // Kept for when the AI is back (10/10 item 11, 24 December 2026), where it used to say nothing was saved. Still no task.
+    await screen.findByText("Saved for later · I’ll bring it back when the AI is on");
     expect(screen.queryByText(/^Saved: /)).toBeNull();
     expect((await tasksRef!.listTasks()).length).toBe(before);
     expect(ai.completeTurn).not.toHaveBeenCalled();
@@ -863,7 +864,10 @@ it("keeps a failed offline handoff intact with no guessed write", async () => {
   const id = await setUpPlumber("offline-hand-off");
   const line = "Complete call the plumber and text Alex";
   await ask(line);
-  await screen.findByRole("button", { name: "Try Again" });
+  // 10/10 item 11 (24 December 2026): kept in the conversation with the day he said it, in place of a Try Again that read it against another day.
+  await screen.findByText("Saved for later · I’ll bring it back when the AI is on");
+  expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+  expect((await chatRef!.list()).filter(m => m.data.provenance?.later?.text === line)).toHaveLength(1);
   expect((await chatRef!.list()).filter(m => m.data.text === line)).toHaveLength(1);
   expect((await tasksRef!.task(id))!.done).toBe(false);
 });

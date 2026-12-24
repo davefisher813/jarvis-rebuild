@@ -200,3 +200,5 @@ note ; what's the capital of Peru ; nowrite
 note ; write me a packing list for camp ; nowrite
 note ; summarize my week ; nowrite
 note ; why is the sky blue ; nowrite
+mail ; tell Marco about the plan tomorrow ; nowrite || task|Tell Marco About the Plan|tomorrow
+cal ; tell me what's on tomorrow ; answer

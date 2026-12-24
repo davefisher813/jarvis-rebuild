@@ -167,6 +167,8 @@ export function readDayAsk(raw: string, now: Date = new Date()): DayAsk | null {
   if (q.length > 90) return null;
   const asks = /^(?:what|what's|whats|do|am|is|are|show|tell|give|how|any|anything|my|when am|pull up|open|see|read)\b/.test(q);
   if (!asks || !new RegExp(`\\b${SUBJECT}\\b`).test(q)) return null;
+  // "Tell me what's on tomorrow" asks the app. "Tell Marco about the plan tomorrow" was answered with tomorrow's schedule (10/10 item 07).
+  if (/^(?:tell|give)\b(?! me\b)/.test(q)) return null;
   // One named thing on a day ("what time is dinner tomorrow"), an email, a task list or money is some other question.
   if (/\b(?:email|mail|due|tasks?|spend|weather|note|notes|workout|who|why|where|time is|date|goals?|projects?)\b/.test(q) || /\bwhat time\b/.test(q)) return null;
   const today = isoOf(now);

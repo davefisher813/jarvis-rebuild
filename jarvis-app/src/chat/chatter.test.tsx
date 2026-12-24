@@ -95,16 +95,19 @@ describe("in the chat box", () => {
     expect(await taskCount()).toBe(before);
   });
 
-  it("with the brain unable to run, an unreadable line is handed back, not saved as a task", async () => {
+  // 10/10 item 11 (24 December 2026) changed what is said, not what is saved: the line is kept for when the AI is back, with the day
+  // he said it, where it used to wait on a Try Again that read it against whatever day it was tapped on. Still never a task.
+  it("with the brain unable to run, an unreadable line is kept for later, not saved as a task", async () => {
     ai.available = false;
     renderChat("u-j01-off");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
     await say("summer roster stuff");
-    expect(await screen.findByText("I couldn't read that without the AI · Nothing was saved")).toBeInTheDocument();
+    expect(await screen.findByText("Saved for later · I’ll bring it back when the AI is on")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
     expect(screen.queryByText(/^Saved: /)).toBeNull();
-    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Save as Task" })).toBeInTheDocument();
   });
 
   it("an AI call that fails mid-capture is the same: said, and nothing saved", async () => {
