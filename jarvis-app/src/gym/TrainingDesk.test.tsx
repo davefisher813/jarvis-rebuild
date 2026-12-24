@@ -116,3 +116,54 @@ it("a stall answered while a draft is open goes to that lift's own row, wherever
   expect(document.activeElement?.id).toBe("Edit Target1");
   view.unmount();
 });
+
+// 10/10 ITEM 24 (Astra): "Coach prescribes three sets. Client does two and swaps an exercise offline. Reconnect. Both see the correct
+// difference, no invented third set. Revocation stops new access. A plan edit cannot rewrite history."
+import {readPackage,definition,replacePlan,type Session,type Plan} from "./coaching";
+const two=()=>parsePlan("Monday,Back Squat,3,8,100,lb,90,5;Monday,Leg Press,3,10,200,lb,90,10");
+const asked=():Plan=>({id:"wk1",client:"Athlete",coach:"Trainer",date:"2026-12-20",lifts:two(),lighter:false});
+const did=():Session=>({id:"s1",plan:asked(),day:"Monday",signed:"Athlete",time:"2026-12-21T15:10:00.000Z",actual:[
+  {index:0,name:"Back Squat",load:100,reps:8,author:"Athlete"},{index:0,name:"Back Squat",load:100,reps:8,author:"Athlete"},
+  // The press was taken: he did hack squats in its place, and they are filed against the lift they stood in for.
+  ...[10,10,10].map(reps=>({index:1,name:"Hack Squat",load:180,reps,author:"Athlete"}))]});
+
+it("three asked, two done and a swap: the file that crosses says exactly that on both phones, and no third set is invented",()=>{
+  // The crossing: what the client's phone writes is what the coach's phone reads, or it is refused whole.
+  const crossed=readPackage(JSON.stringify({version:definition,plan:asked(),session:did()})).session!;
+  expect(crossed.actual.filter(a=>a.index===0)).toHaveLength(2);
+  for(const owner of ["client-phone","coach-phone"]){
+    const {view}=open(owner,{plans:[asked()],logs:[crossed]});
+    if(owner==="client-phone")fireEvent.click(screen.getByText("Client View"));
+    // The same session may be drawn in more than one place on a page; each drawing must say the same thing.
+    const drawn=screen.getAllByText("2 of 2 Movements Differ").length;
+    expect(drawn).toBeGreaterThan(0);
+    // Asked three; exactly two squat lines are drawn as done in each, never a third.
+    expect(screen.getAllByText(/^Back Squat · 100 Lb × 8 · Athlete$/)).toHaveLength(2*drawn);
+    expect(screen.getAllByText(/^Hack Squat · 180 Lb × 10 · Athlete$/)).toHaveLength(3*drawn);
+    expect(screen.queryByText("No sets logged")).toBeNull();
+    view.unmount();
+  }
+});
+
+it("a plan edit cannot rewrite history: the signed session keeps the plan it was done against",()=>{
+  const log=did();
+  const next:Plan={...asked(),id:"wk2",lifts:parsePlan("Monday,Back Squat,5,5,140,lb,120,5")};
+  const {plans,past}=replacePlan([asked()],[],next,"2026-12-22T09:00:00.000Z");
+  expect(plans[0]!.lifts[0]).toMatchObject({sets:5,load:140});
+  // The old plan is kept with the day it was replaced, and the log still says three were asked at 100.
+  expect(past[0]).toMatchObject({id:"wk1",replaced:"2026-12-22T09:00:00.000Z"});
+  expect(log.plan.lifts[0]).toMatchObject({sets:3,load:100});
+  // A file whose session points at a lift the plan it carries does not have is refused, so a log cannot be re-pointed at a new plan.
+  expect(()=>readPackage(JSON.stringify({version:definition,plan:next,session:{...log,plan:next}}))).toThrow();
+});
+
+it("revocation stops new access: Stop Sharing closes the only door a session leaves by, and says what was already sent stays sent",()=>{
+  const {book,click,view}=open("revoke",{plans:[asked()],logs:[did()],consent:{[JSON.stringify(["Athlete","Trainer"])]:{at:"2026-12-20T10:00:00.000Z",shares:true}}});
+  click("Client View");
+  click("Stop Sharing With Trainer");
+  expect(Object.values(book().consent)).toMatchObject([{shares:false}]);
+  expect(screen.getByText("Sharing Stopped · Sessions Already Sent Stay With Trainer")).toBeTruthy();
+  expect(screen.getByText(/^Not Sharing With Trainer/)).toBeTruthy();
+  expect(screen.queryByText("Stop Sharing With Trainer")).toBeNull();
+  view.unmount();
+});

@@ -230,6 +230,14 @@ export default function TrainingDesk({owner,back}:{owner:string;back:()=>void}){
         <section>Example · Squat<br/>Asked 3 × 8 · Done 2 × 8</section>
         Only files you choose to send include the plan, actual sets, names and signed date. Private notes and other sessions stay here. You can train without sharing.
         {plans.map(roster)}</details>}
+      {/* REVOCATION (10/10 item 24, Astra: "Revocation stops new access"). The answer given once at the first session can be taken back
+          here. It stops the next send, which is the only door a session leaves by; a file already sent is a copy the coach holds, and
+          the line says so rather than promise to pull it back. */}
+      {!coach&&p&&book.consent?.[pair(p)]&&(book.consent[pair(p)]!.shares
+        ?<section>Sharing With {p.coach} · Since {stamp(book.consent[pair(p)]!.at)}
+          <button className="btn btn-secondary" onClick={()=>{if(update({consent:{...book.consent,[pair(p)]:{at:new Date().toISOString(),shares:false}}}))tell("Sharing Stopped · Sessions Already Sent Stay With "+p.coach)}}>Stop Sharing With {p.coach}</button></section>
+        :<section>Not Sharing With {p.coach} · Since {stamp(book.consent[pair(p)]!.at)}
+          <button className="btn btn-secondary" onClick={()=>go("consent")}>See What {p.coach} Would See</button></section>)}
       {p&&<>
         <section><h2 className="core-h2">{p.client} · {current}</h2><p>{monthDay(p.date)} · {activeDay[0]?.equipment||"Equipment unspecified"} · {activeDay[0]?.name}</p>
         {!live&&(coach?<details><summary>Coach a Session</summary>Ask {p.client} for permission to record this unsigned draft.
