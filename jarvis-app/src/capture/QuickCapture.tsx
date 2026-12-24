@@ -17,7 +17,9 @@ import { readLive, writeLive, logSet, setLoggedSets, skipExercise, isStillActive
 import { newSetId, duplicateEntry } from "../gym/strip";
 import { formatSet } from "../gym/measures";
 import { composeLibrary, type LibraryEntry } from "../gym/library";
-import { STARTER_EXERCISES } from "../gym/starterLibrary";
+import { STARTER_EXERCISES, normalizeExerciseName } from "../gym/starterLibrary";
+import { readSetCorrection } from "./setCorrection";
+import { forgetSet, recallSet, rememberSet, repeatedSet } from "./lastSet";
 import { understand } from "../chat/understand";
 import { readQuestion } from "./intent";
 import { neverFiled } from "../chat/readLine";
@@ -26,8 +28,8 @@ import { DICTATION_HINT } from "../shared/Dictate";
 import RecordingCard from "./RecordingCard";
 import SaySheet from "./SaySheet";
 import { chipsFor, countCapture } from "./examples";
-import { readSpokenSet, reportedLift, type SpokenSet } from "./spokenSet";
-import { logWorkoutRows, logSpokenSet, type SetLogged } from "./logSpokenSet";
+import { readSpokenSet, reportedLift, unlikelySet, type SpokenSet } from "./spokenSet";
+import { amendLogged, logWorkoutRows, logSpokenSet, removeLogged, type SetLogged } from "./logSpokenSet";
 import type { SetEntry } from "../gym/types";
 import { pasteSeenAge, readRecentCaptures, dropCapture, type RecentCapture } from "../paste/captureLog";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
@@ -201,8 +203,9 @@ const aOrAn = (w: string): string => (/^[AEIOU]/.test(w) ? "an " : "a ") + w;
 function setWords(s: SpokenSet, name: string): string {
   const w = s.w !== undefined ? `${s.w} ${s.unit}` : "";
   const r = s.r !== undefined ? String(s.r) : "";
-  if (s.sets > 1) return `${name} ${s.sets} × ${r || "?"}${w ? " at " + w : ""}`;
-  return `${name} ${w && r ? `${w} × ${r}` : w || `${r} Reps`}`.trim();
+  const kind = s.kind === "warmup" ? " Warm-Up" : s.kind === "drop" ? " Drop Set" : "";
+  if (s.sets > 1) return `${name}${kind} ${s.sets} × ${r || "?"}${w ? " at " + w : ""}`;
+  return `${name}${kind} ${w && r ? `${w} × ${r}` : w || `${r} Reps`}`.trim();
 }
 
 function fmtRecent(ts: number): string {
@@ -250,7 +253,9 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   const spokenBase = useRef<string | null>(null);
   // THE SPEECH BOX'S EARS (2026-10-31): one recording for the sheet, shared by the Speak capsule and the recording card. The words
   // land ONCE in the editable draft; nothing here saves (Logging Standard rule 10).
-  const dict = useDictation({ onText: (words, final) => { setText((cur) => spokenInto(spokenBase, cur, words, final)); setDupAge(null); } });
+  // True while the draft holds words that came from the microphone. A spoken line can arrive twice (a retried clip); a typed one cannot.
+  const heard = useRef(false);
+  const dict = useDictation({ onText: (words, final) => { heard.current = true; setText((cur) => spokenInto(spokenBase, cur, words, final)); setDupAge(null); } });
   const listened = useRef(false);
   useEffect(() => {
     if (!listen || listened.current) return;
@@ -277,7 +282,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   // WHERE A SPOKEN SET GOES (2026-10-31): his library and the starters, read once when the box opens, so "Deadlift 405 for 5"
   // names a lift he has. No gym service means the lane is closed and the line is read as it always was.
   const gym = useOptionalGym();
-  const [lifts, setLifts] = useState<{ library: LibraryEntry[]; names: string[] }>({ library: [], names: STARTER_NAMES });
+  const [lifts, setLifts] = useState<{ library: LibraryEntry[]; names: string[]; best: Map<string, number> }>({ library: [], names: STARTER_NAMES, best: new Map() });
   useEffect(() => {
     if (!gym) return;
     let on = true;
@@ -285,7 +290,14 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
       const [progs, works] = await Promise.all([gym.listPrograms().catch(() => []), gym.listWorkouts().catch(() => [])]);
       if (!on) return;
       const library = composeLibrary(progs, works);
-      setLifts({ library, names: [...library.map((e) => e.name), ...STARTER_NAMES] });
+      // His heaviest set on each lift, in pounds: what an unlikely number is measured against (capture/spokenSet.unlikelySet).
+      const best = new Map<string, number>();
+      for (const w of works) for (const ex of w.data.exercises) for (const e of ex.sets) {
+        if (e.w === undefined || e.warmup) continue;
+        const lb = ex.unit === "kg" ? e.w * 2.2046 : e.w, k = normalizeExerciseName(ex.name);
+        if (lb > (best.get(k) ?? 0)) best.set(k, lb);
+      }
+      setLifts({ library, names: [...library.map((e) => e.name), ...STARTER_NAMES], best });
     })();
     return () => { on = false; };
   }, [gym]);
@@ -342,9 +354,16 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     [typed, liveCtx, strands, decisions, ledger, tracker],
   );
   // What the line is FOR, read as it is typed or spoken: a question or a set never reaches the lanes (capture/intent.ts).
-  const intent = useMemo((): { kind: "question" } | { kind: "set"; set: SpokenSet } | null => {
+  const intent = useMemo((): { kind: "question" } | { kind: "set"; set: SpokenSet } | { kind: "fix"; words: string } | null => {
     const t = typed.trim();
     if (!t) return null;
+    // A correction of the set he just logged is shown as that before anything else reads the line (10/10 item 23).
+    const lastSet = gym ? recallSet() : null;
+    const fix = lastSet ? readSetCorrection(t, lastSet.set) : null;
+    if (lastSet && fix) {
+      const next = fix.kind === "patch" ? { ...lastSet.set, ...(fix.w !== undefined ? { w: fix.w } : {}), ...(fix.r !== undefined ? { r: fix.r } : {}) } : lastSet.set;
+      return { kind: "fix", words: fix.kind === "undo" ? "Take Back " + setWords(lastSet.set, lastSet.logged.name) : fix.kind === "ask" ? setWords(lastSet.set, lastSet.logged.name) + ", " + fix.n + "?" : setWords(next, lastSet.logged.name) };
+    }
     const set = gym ? readSpokenSet(t, lifts.names) : null;
     if (onAsk && toConversation(t, set)) return { kind: "question" };
     return set ? { kind: "set", set } : null;
@@ -360,6 +379,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     : workout ? [<span className="workout-readback" key="workout">{describeRows(workout)}</span>]
     : intent?.kind === "question" ? [<span className="fact" key="q">{readQuestion(typed) ? "Question for HAiGEN" : "Talk to HAiGEN"}</span>]
     : intent?.kind === "set" ? [<span className="fact" key="set">Set <b>{setWords(intent.set, intent.set.name)}</b></span>]
+    : intent?.kind === "fix" ? [<span className="fact" key="fix">Last Set <b>{intent.words}</b></span>]
     : live ? liveFacts(live) : [];
   // UP-CORE-01 (2026-09-05): the bounded lists the capture matches people and
   // projects against, and the receipt names them from. Read once with the
@@ -387,6 +407,16 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   // and answers null for everything else, so a note that happens to start
   // with a number is still a note. The whole branch is skipped when nothing
   // is live, which is most of the time.
+  /** The weight and reps a line would log against the lift on screen, read without logging anything. Null outside a workout. */
+  const sessionSet = (t: string): SpokenSet | null => {
+    const live = readLive();
+    if (!live || !isStillActive(live, todayISO())) return null;
+    const entry = live.exercises[live.idx];
+    if (!entry || entry.skipped) return null;
+    const hit = parseSetPhrase(t, { kind: entry.kind, ...(entry.unit ? { unit: entry.unit } : {}), ...(entry.timeUnit ? { timeUnit: entry.timeUnit } : {}) });
+    if (!hit || hit.kind !== "set" || (hit.entry.w === undefined && hit.entry.r === undefined)) return null;
+    return { name: entry.name, known: true, sets: 1, unit: entry.unit === "kg" ? "kg" : "lb", ...(hit.entry.w !== undefined ? { w: hit.entry.w } : {}), ...(hit.entry.r !== undefined ? { r: hit.entry.r } : {}) };
+  };
   const logToSession = (t: string): boolean => {
     const live = readLive();
     if (!live || !isStillActive(live, todayISO())) return false;
@@ -424,6 +454,14 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     }
     // Typed by hand, so reported (Logging Standard addendum 1, 2026-10-17).
     writeLive(logSet(live, live.idx, { ...set, state: "reported" }));
+    // Held so "Actually six" corrects this set where it sits (10/10 item 23). Weight and reps only: a timed or a done set has no number to correct.
+    if (set.w !== undefined || set.r !== undefined) {
+      rememberSet({
+        text: t, at: Date.now(),
+        set: { name: entry.name, known: true, sets: 1, unit: entry.unit === "kg" ? "kg" : "lb", ...(set.w !== undefined ? { w: set.w } : {}), ...(set.r !== undefined ? { r: set.r } : {}), ...(set.warmup ? { kind: "warmup" as const } : {}) },
+        logged: { where: "session", name: entry.name, undo: async () => { const cur = readLive(); if (cur) writeLive(setLoggedSets(cur, live.idx, before)); }, at: { idx: live.idx, ids: [set.id] } },
+      });
+    }
     showToast({
       message: lineCase(`Logged ${formatSet(entry, set)}`),
       actionLabel: "Undo",
@@ -434,6 +472,16 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   };
 
   const unfixable = useRef<string | null>(null);
+  // The gym service as it is NOW, for an Undo tapped after the provider has rebuilt its services.
+  const gymNow = useRef(gym);
+  gymNow.current = gym;
+  const bestFor = (name: string): { w: number } | null => { const w = lifts.best.get(normalizeExerciseName(name)); return w ? { w } : null; };
+  /** "Log 2700 lb × 5?" with his heaviest beside it when there is one. True only on his yes. */
+  const sure = (set: SpokenSet, name: string) => new Promise<boolean>((answer) => {
+    haptics.selection();
+    const best = bestFor(name);
+    setAsking({ question: `Log ${setWords(set, name)}?` + (best ? ` Your Heaviest Is ${Math.round(best.w)} lb` : ""), choices: ["Log It"], answer: (i) => answer(i === 0) });
+  });
   const capture = async (force = false) => {
     const t = text.trim();
     if (!t || phase === "saving") return;
@@ -455,6 +503,49 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
       showToast({message:"Logged "+workout.reduce((n,row)=>n+row.sets,0)+" Sets",actionLabel:"Undo",onAction:()=>{void attemptWrite(undo)}});
       return;
     }
+    // "ACTUALLY SIX" (10/10 item 23): right after a set, a line that opens like a correction fixes THAT set where it sits. It is never a
+    // second set, never a task, and never goes to the conversation. Its Undo puts the set back as he first said it.
+    const lastSet = gym ? recallSet() : null;
+    const fix = lastSet ? readSetCorrection(t, lastSet.set) : null;
+    if (lastSet && fix) {
+      const done = () => { haptics.confirm(); CAPTURE_DRAFT.clear(); setTextState(""); onClose(); };
+      if (fix.kind === "undo") {
+        setPhase("saving");
+        const gone: { ok: boolean } = { ok: false };
+        const wrote = await attemptWrite(async () => { gone.ok = await removeLogged(lastSet.logged, gym); });
+        setPhase("input");
+        if (!wrote) return;
+        if (!gone.ok) { forgetSet(); setError("That Set Is Gone · Nothing Changed"); return; }
+        forgetSet(); done();
+        showToast({ message: `Took Back ${setWords(lastSet.set, lastSet.logged.name)}` });
+        return;
+      }
+      let patch: { w?: number; r?: number };
+      if (fix.kind === "ask") {
+        const unit = lastSet.set.unit;
+        const pick = await new Promise<number | null>((answer) => { haptics.selection(); setAsking({ question: `${fix.n} Reps or ${fix.n} ${unit}?`, choices: [`${fix.n} Reps`, `${fix.n} ${unit}`], answer }); });
+        if (pick === null) return;
+        patch = pick === 0 ? { r: fix.n } : { w: fix.n };
+      } else patch = { ...(fix.w !== undefined ? { w: fix.w } : {}), ...(fix.r !== undefined ? { r: fix.r } : {}) };
+      const next: SpokenSet = { ...lastSet.set, ...patch };
+      const odd = unlikelySet(next, bestFor(lastSet.logged.name));
+      if (odd && !(await sure(next, lastSet.logged.name))) return;
+      setPhase("saving");
+      const got: { back: (() => Promise<void>) | null } = { back: null };
+      const wrote = await attemptWrite(async () => { got.back = await amendLogged(lastSet.logged, patch, () => gymNow.current); });
+      setPhase("input");
+      if (!wrote) return;
+      const back = got.back;
+      if (!back) { setError("That Set Is Gone · Nothing Changed"); return; }
+      rememberSet({ ...lastSet, set: next, at: Date.now() });
+      done();
+      showToast({
+        message: `Changed to ${setWords(next, lastSet.logged.name)}`,
+        actionLabel: "Undo",
+        onAction: () => { void attemptWrite(back).then((ok) => { if (ok) rememberSet({ ...lastSet, at: Date.now() }); }); },
+      });
+      return;
+    }
     const spokenSet = gym ? readSpokenSet(t, lifts.names) : null;
     if (onAsk && toConversation(t, spokenSet)) {
       CAPTURE_DRAFT.clear();
@@ -463,8 +554,30 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
       onAsk(t);
       return;
     }
-    if (logToSession(t)) return;
+    // In a workout, a bare "225 for 5" is the lift on screen. The same two guards stand in front of it: the same words twice are one
+    // set, and an unlikely number is asked about.
+    const onScreen = sessionSet(t);
+    if (onScreen) {
+      if (heard.current && repeatedSet(t)) {
+        CAPTURE_DRAFT.clear(); setTextState(""); onClose();
+        showToast({ message: "Already Logged · Say It Again in a Moment for Another Set" });
+        return;
+      }
+      if (unlikelySet(onScreen, bestFor(onScreen.name)) && !(await sure(onScreen, onScreen.name))) return;
+    }
+    // The words are spent once the set is logged. They were left in the box, so the next open showed them again and one more tap
+    // logged the set a second time.
+    if (logToSession(t)) { CAPTURE_DRAFT.clear(); setTextState(""); return; }
     if (spokenSet) {
+      // THE SAME SPOKEN WORDS ARRIVING TWICE ARE ONE SET (a retried clip): nothing is logged and it says so. Typed twice is two sets:
+      // he is filling in sets he did earlier, and the box closes on each, so a second tap cannot do it.
+      if (heard.current && repeatedSet(t)) {
+        CAPTURE_DRAFT.clear(); setTextState(""); onClose();
+        showToast({ message: "Already Logged · Say It Again in a Moment for Another Set" });
+        return;
+      }
+      // AN UNLIKELY NUMBER IS ASKED ABOUT, NEVER SAVED IN SILENCE.
+      if (unlikelySet(spokenSet, bestFor(spokenSet.name)) && !(await sure(spokenSet, spokenSet.name))) return;
       setPhase("saving");
       const got: { done: SetLogged | null } = { done: null };
       const wrote = await attemptWrite(async () => { got.done = await logSpokenSet(spokenSet, { gym, library: lifts.library, today: todayISO() }); });
@@ -474,6 +587,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
       if (!done) { setError("Couldn't Log That Set · Open Training to Log It"); return; }
       haptics.confirm();
       countCapture();
+      rememberSet({ text: t, set: spokenSet, logged: done, at: Date.now() });
       CAPTURE_DRAFT.clear();
       setTextState("");
       onClose();
@@ -481,7 +595,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
         // The set in the gym's own spelling ("405 lb × 5", as the set chip draws it), so the words are not re-cased.
         message: `Logged ${setWords(spokenSet, done.name)}${done.where === "quick" ? " to Quick Log" : ""}`,
         actionLabel: "Undo",
-        onAction: () => { void done.undo(); },
+        onAction: () => { forgetSet(); void done.undo(); },
       });
       return;
     }
@@ -934,7 +1048,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
               {text.trim() || dupAge !== null || saved.length === 0 ? (
                 dupAge === null ? (
                   <button className="btn btn-primary btn-block" onClick={() => void capture()} disabled={!text.trim() || phase === "saving"}>
-                    {phase === "saving" ? "Saving..." : workout ? "Log Sets" : intent?.kind === "question" ? "Ask HAiGEN" : intent?.kind === "set" ? "Log Set" : "Capture"}
+                    {phase === "saving" ? "Saving..." : workout ? "Log Sets" : intent?.kind === "question" ? "Ask HAiGEN" : intent?.kind === "set" ? "Log Set" : intent?.kind === "fix" ? "Fix Set" : "Capture"}
                   </button>
                 ) : (
                   // B12: the sibling Capture button already disables while

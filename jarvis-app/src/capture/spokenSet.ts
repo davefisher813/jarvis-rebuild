@@ -25,6 +25,8 @@ export interface SpokenSet {
   /** How many identical sets ("3 sets of 10"); 1 when not said. */
   sets: number;
   unit: "lb" | "kg";
+  /** What kind of set he said it was ("warm-up", "drop set"). Not said, it is a working set and nothing is stored. */
+  kind?: "warmup" | "drop";
 }
 
 const NUM_WORD: Record<string, string> = {
@@ -34,12 +36,15 @@ const NUM_WORD: Record<string, string> = {
 // Words a lift is often said with that no library name carries. Kept in front of a matched name so "kettlebell swings"
 // is filed as Kettlebell Swing, not as a bare Swing.
 const EQUIPMENT = /\b(kettlebell|dumbbell|barbell|cable|machine|smith|trap bar|ez bar|landmine|band)\s+$/;
+// How a lift is done, said in front of its name ("Front Hack Squat" where the library has Hack Squat). Kept, as the equipment is, so
+// the set is filed under the lift he said and not a different one (10/10 item 23).
+const VARIANT = /\b((?:front|reverse|incline|decline|seated|standing|paused|tempo|single leg|single arm|close grip|wide grip|low bar|high bar|deficit)(?:\s+(?:front|reverse|incline|decline|seated|standing|paused|tempo))?)\s+$/;
 
 const singular = (w: string): string => (w.length > 2 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
 const fold = (s: string): string => normalizeExerciseName(s).split(" ").map(singular).join(" ");
 
 export function readSpokenSet(raw: string, names: readonly string[]): SpokenSet | null {
-  let t = raw.toLowerCase().replace(/[.,;:!?]/g, " ");
+  let t = raw.toLowerCase().replace(/[.,;:!?]/g, " ").replace(/\bwarm[ -]up\b/g, "warmup").replace(/\bdrop[ -]set\b/g, "dropset");
   t = t.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b/g, (w) => NUM_WORD[w] ?? w);
   t = t.replace(/\s+/g, " ").trim();
   if (!t) return null;
@@ -89,9 +94,10 @@ export function readSpokenSet(raw: string, names: readonly string[]): SpokenSet 
   // "Kettlebell swings": keep the equipment word he said in front of a name that does not carry it.
   const at0 = line.indexOf(" " + fold(best) + " ");
   const before = line.slice(0, at0 + 1);
-  const eq = before.match(EQUIPMENT);
+  const eq = before.match(EQUIPMENT) ?? before.match(VARIANT);
   const name = eq && !fold(best).includes(eq[1]!) ? titleWords(eq[1]! + " " + best) : best;
-  return { name, known: name === best, ...(w !== undefined ? { w } : {}), ...(r !== undefined ? { r } : {}), sets, unit };
+  const kind = /\bwarmups?\b/.test(t) ? "warmup" as const : /\bdropsets?\b/.test(t) ? "drop" as const : undefined;
+  return { name, known: name === best, ...(w !== undefined ? { w } : {}), ...(r !== undefined ? { r } : {}), sets, unit, ...(kind ? { kind } : {}) };
 }
 
 function titleWords(s: string): string {
@@ -106,6 +112,21 @@ export function reportedLift(raw: string, set: SpokenSet): boolean {
     .replace(/^(?:i (?:just )?(?:did|logged)|log|logged) /,"");
   const name = set.name.toLowerCase();
   if (!line.startsWith(name+" ")) return false;
-  const detail = line.slice(name.length+1);
-  return /^(?:\d+ sets? (?:of )?)?\d+ ?(?:lb|lbs|pounds?|kg|kgs|kilograms?) (?:for |x |by |times )?\d+(?: reps?)?$/.test(detail);
+  // "Front Hack Squat, warm-up, 270 for five": the kind of set may sit between the lift and its numbers, and "for" stands in for a unit.
+  const detail = line.slice(name.length+1).replace(/^(?:warm[ -]?up|drop[ -]?set|working set) /,"")
+    .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b/g,(w)=>NUM_WORD[w]??w);
+  return /^(?:\d+ sets? (?:of )?)?\d+ ?(?:lb|lbs|pounds?|kg|kgs|kilograms?) (?:for |x |by |times )?\d+(?: reps?)?$/.test(detail)
+    || /^\d+ (?:for|x|by|times) \d+(?: reps?)?$/.test(detail);
+}
+
+// AN UNLIKELY SET IS ASKED ABOUT, NEVER SAVED IN SILENCE (10/10 item 23, Astra: "No ... silent implausible saves"; Dave's recording of
+// 23 December 2026, where 270 became 1618 one tap from saved). Two kinds of unlikely: a number no person lifts, and a number far from
+// what HE lifts on this lift. The second needs his own best; without one only the first applies. The cut-offs are wide on purpose: this
+// is for a misheard or mistyped number, not for coaching.
+export function unlikelySet(set: Pick<SpokenSet, "w" | "r" | "unit">, best?: { w: number } | null): string | null {
+  const lb = set.w === undefined ? undefined : set.unit === "kg" ? set.w * 2.2046 : set.w;
+  if (set.r !== undefined && (set.r < 1 || set.r > 100)) return "reps";
+  if (lb !== undefined && (lb <= 0 || lb > 1500)) return "weight";
+  if (lb !== undefined && best && best.w >= 20 && lb > best.w * 2) return "best";
+  return null;
 }

@@ -22,15 +22,62 @@ export interface SetLogged {
   where: "session" | "quick";
   name: string;
   undo: () => Promise<void>;
+  /** Exactly which sets this call made, so a later correction finds them where they sit. Plain data: it holds no service, because the
+   *  provider rebuilds every service on a token refresh and a kept one would write to a store nobody reads. */
+  at: { idx?: number; workoutId?: string; ids: string[] };
 }
 
 const same = (a: string, b: string): boolean => normalizeExerciseName(a) === normalizeExerciseName(b);
+
+type Was = { id: string; w?: number; r?: number };
+const patched = (e: SetEntry, p: { w?: number; r?: number }): SetEntry => ({ ...e, ...(p.w !== undefined ? { w: p.w } : {}), ...(p.r !== undefined ? { r: p.r } : {}) });
+const putBack = (e: SetEntry, was: Was): SetEntry => { const { w: _w, r: _r, ...rest } = e; return { ...rest, ...(was.w !== undefined ? { w: was.w } : {}), ...(was.r !== undefined ? { r: was.r } : {}) }; };
+const wasOf = (sets: readonly SetEntry[], ids: readonly string[]): Was[] => sets.filter((e) => ids.includes(e.id)).map((e) => ({ id: e.id, ...(e.w !== undefined ? { w: e.w } : {}), ...(e.r !== undefined ? { r: e.r } : {}) }));
+
+/** Rewrite the logged sets where they sit (live session or today's Quick Log) with the service that is current NOW. False when none of
+ *  them is there any more. `change` answering null drops the set. Sets logged after them are never touched. */
+async function rewrite(l: SetLogged, gym: GymService | null, change: (e: SetEntry) => SetEntry | null): Promise<Was[] | null> {
+  const mine = (e: SetEntry) => l.at.ids.includes(e.id);
+  const apply = (sets: SetEntry[]) => sets.flatMap((e) => { if (!mine(e)) return [e]; const n = change(e); return n ? [n] : []; });
+  if (l.where === "session") {
+    const cur = readLive();
+    const ex = l.at.idx === undefined ? undefined : cur?.exercises[l.at.idx];
+    if (!cur || !ex || !same(ex.name, l.name)) return null;
+    const was = wasOf(ex.sets, l.at.ids);
+    if (!was.length) return null;
+    writeLive(setLoggedSets(cur, l.at.idx!, apply(ex.sets)));
+    return was;
+  }
+  if (!gym || !l.at.workoutId) return null;
+  const w = (await gym.listWorkouts()).find((x) => x.id === l.at.workoutId);
+  const ex = w?.data.exercises.find((e) => same(e.name, l.name));
+  if (!w || !ex) return null;
+  const was = wasOf(ex.sets, l.at.ids);
+  if (!was.length) return null;
+  const exercises = w.data.exercises.map((e) => (e === ex ? { ...e, sets: apply(e.sets) } : e)).filter((e) => e.sets.length > 0);
+  // The last set of a Quick Log taken back leaves no empty workout behind.
+  const ok = exercises.length === 0 ? await gym.removeWorkout(w.id).then(() => true) : !!(await gym.updateWorkout(w.id, { exercises }));
+  return ok ? was : null;
+}
+
+/** "ACTUALLY SIX" (10/10 item 23): change the weight or reps of exactly the sets that call logged, and hand back the way to put them
+ *  as they were. Null when they are no longer there to change. */
+export async function amendLogged(l: SetLogged, patch: { w?: number; r?: number }, gym: () => GymService | null): Promise<(() => Promise<void>) | null> {
+  const was = await rewrite(l, gym(), (e) => patched(e, patch));
+  if (!was) return null;
+  return async () => { await rewrite(l, gym(), (e) => { const x = was.find((y) => y.id === e.id); return x ? putBack(e, x) : e; }); };
+}
+/** "Scratch that": those sets and no others. */
+export async function removeLogged(l: SetLogged, gym: GymService | null): Promise<boolean> {
+  return !!(await rewrite(l, gym, () => null));
+}
 
 function entries(s: SpokenSet): SetEntry[] {
   return Array.from({ length: s.sets }, () => ({
     id: newSetId(),
     ...(s.w !== undefined ? { w: s.w } : {}),
     ...(s.r !== undefined ? { r: s.r } : {}),
+    ...(s.kind === "warmup" ? { warmup: true } : s.kind === "drop" ? { drop: true } : {}),
     state: "reported" as const,
   }));
 }
@@ -43,12 +90,14 @@ export async function logSpokenSet(s: SpokenSet, opts: { gym: GymService | null;
     if (idx >= 0) {
       const before = live.exercises[idx]!.sets;
       let next = live;
-      for (const set of entries(s)) next = logSet(next, idx, set);
+      const made = entries(s);
+      for (const set of made) next = logSet(next, idx, set);
       writeLive(next);
       return {
         where: "session",
         name: live.exercises[idx]!.name,
         undo: async () => { const cur = readLive(); if (cur) writeLive(setLoggedSets(cur, idx, before)); },
+        at: { idx, ids: made.map((e) => e.id) },
       };
     }
   }
@@ -77,7 +126,7 @@ export async function logSpokenSet(s: SpokenSet, opts: { gym: GymService | null;
       : [...prior, fresh()];
     const ok = await gym.updateWorkout(quick.id, { exercises, endedAt: now });
     if (!ok) return null;
-    return { where: "quick", name, undo: async () => { await gym.updateWorkout(quick.id, { exercises: prior, endedAt: quick.data.endedAt }); } };
+    return { where: "quick", name, undo: async () => { await gym.updateWorkout(quick.id, { exercises: prior, endedAt: quick.data.endedAt }); }, at: { workoutId: quick.id, ids: sets.map((e) => e.id) } };
   }
   const data: WorkoutData = {
     programId: "", dayId: QUICK_LOG_DAY, dayName: "Quick Log", date: opts.today,
@@ -85,7 +134,7 @@ export async function logSpokenSet(s: SpokenSet, opts: { gym: GymService | null;
   };
   const id = await gym.saveWorkout(data);
   if (!id) return null;
-  return { where: "quick", name, undo: async () => { await gym.removeWorkout(id); } };
+  return { where: "quick", name, undo: async () => { await gym.removeWorkout(id); }, at: { workoutId: id, ids: sets.map((e) => e.id) } };
 }
 
 // One reviewed workout goes to one destination in one write. Never split a
