@@ -132,7 +132,8 @@ describe("Chat catalog", () => {
     for (let i = 0; i < 9; i++) await tasksRef!.createTask("Task " + i, { due: iso });
     fireEvent.change(screen.getByPlaceholderText("Ask, Tell or Paste"), { target: { value: "what's on today?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(screen.getByText("Today · Nothing Scheduled · 9 Tasks Due")).toBeInTheDocument());
+    // The count leads, in Title Case. Since 10/10 item 28 each task due is named on a line under it, so the count is the answer's first line.
+    await waitFor(() => expect(screen.getByText(/^Today · Nothing Scheduled · 9 Tasks Due\b/)).toBeInTheDocument());
   });
 });
 

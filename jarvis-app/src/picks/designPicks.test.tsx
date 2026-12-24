@@ -85,7 +85,8 @@ describe("design picks", () => {
     fireEvent.click(within(document.querySelector(".form-sheet") as HTMLElement).getByText("Sign"));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(within(document.querySelector(".form-sheet") as HTMLElement).getByText("Try Again")).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem("jarvis.designPick.d3.v1")!)).toEqual({ key: null, typed: "Mine" });
+    // A draft belongs to the account that typed it (10/10 item 29), so its key carries the account.
+    expect(JSON.parse(localStorage.getItem("jarvis.designPick.d3.v1::u1")!)).toEqual({ key: null, typed: "Mine" });
   });
 
   it("comes back to where he left off, and says it is not signed", async () => {

@@ -28,7 +28,8 @@ export const UNOWNED_KEYS: readonly string[] = [
   "jarvis.events", "jarvis.timesense.v1", "jarvis.booking.settings.v1", "jarvis.mail.desk.v1", "haigen.connect.pending.v1", "jarvis.reconnect.pending.v1",
 ];
 /** Families: a key per day, per setting. */
-export const UNOWNED_FAMILIES: readonly string[] = ["jarvis.suggestions.", "jarvis.setting.v1."];
+const SETTING_MIRROR = "jarvis.setting.v1"; // data/SettingsService.ts, one key per setting under it
+export const UNOWNED_FAMILIES: readonly string[] = ["jarvis.suggestions.", SETTING_MIRROR + "."];
 
 const theirs = (key: string) => UNOWNED_KEYS.includes(key) || UNOWNED_FAMILIES.some((f) => key.startsWith(f));
 let inThisTab: string | null = null;
