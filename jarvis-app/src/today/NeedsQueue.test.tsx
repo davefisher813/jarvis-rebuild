@@ -40,7 +40,7 @@ describe("one ranked queue", () => {
     draw();
     await waitFor(() => expect(lines()).toHaveLength(4));
     expect(lines()[0]).toMatch(/^Send the Invoice Now or Friday\?Answer by /);
-    expect(lines().slice(1)).toEqual(["File the PermitLate 4 Days", "Renew the TagsLate 1 Day", "Call the BankDue Today"]);
+    expect(lines().slice(1)).toEqual(["File the Permit4 Days Late", "Renew the Tags1 Day Late", "Call the BankDue Today"]);
     // Late is red and due is amber; the words carry the colour, never the line.
     const tones = [...document.querySelectorAll("button.hg-line .fact")].map((f) => f.className);
     expect(tones).toEqual(["fact red", "fact red", "fact warn"]);
@@ -60,7 +60,7 @@ describe("one ranked queue", () => {
     draw();
     await waitFor(() => expect(lines()).toHaveLength(3));
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
-    expect(lines()).toEqual(["File the PermitLate 4 Days", "Renew the TagsLate 1 Day", "Call the BankDue Today"]);
+    expect(lines()).toEqual(["File the Permit4 Days Late", "Renew the Tags1 Day Late", "Call the BankDue Today"]);
   });
 
   it("settled in the Room while this page stands: it is gone when the page is looked at again", async () => {
@@ -84,7 +84,7 @@ describe("one ranked queue", () => {
   it("past the limit, what did not fit is counted on its own door; nothing is dropped", async () => {
     draw({ limit: 2 });
     await waitFor(() => expect(lines()).toHaveLength(2));
-    expect(lines()).toEqual(["File the PermitLate 4 Days", "Renew the TagsLate 1 Day"]);
+    expect(lines()).toEqual(["File the Permit4 Days Late", "Renew the Tags1 Day Late"]);
     expect(screen.getByText("All Tasks").closest("button")!.textContent).toBe("All Tasks1 More");
   });
 

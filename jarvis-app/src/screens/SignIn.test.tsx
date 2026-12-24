@@ -83,7 +83,7 @@ describe("SignIn Forgot Password", () => {
     expect(screen.queryByText("Forgot Password?")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("Use a Password Instead"));
     expect(screen.getByText("Forgot Password?")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Create a new account"));
+    fireEvent.click(screen.getByText("Create a New Account"));
     expect(screen.queryByText("Forgot Password?")).not.toBeInTheDocument();
   });
 
@@ -175,7 +175,7 @@ describe("SignIn: Apple and the magic link", () => {
   // Creating an account is a password flow; a link is for getting back in.
   it("does not offer the link on the create-account form", () => {
     openEmailSignIn();
-    fireEvent.click(screen.getByText("Create a new account"));
+    fireEvent.click(screen.getByText("Create a New Account"));
     expect(screen.queryByText("Email Me a Link")).not.toBeInTheDocument();
   });
 

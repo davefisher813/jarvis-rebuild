@@ -436,12 +436,12 @@ describe("H3 Activity and H7 receipt", () => {
 });
 
 describe("the states every screen inherits", () => {
-  it("an error on first load shows Retry; a retry that answers shows the hub", async () => {
+  it("an error on first load shows Try Again; a try that answers shows the hub", async () => {
     let n = 0;
     const { client } = rig({ hub_overview: () => { n++; if (n === 1) return { error: "UNAVAILABLE" }; return overview; } });
     render(<HubFlow onBack={() => {}} client={client} />);
-    expect(await screen.findByText("Couldn't Reach HAiGEN · Try Again")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Couldn't Reach HAiGEN")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(await screen.findByText("Claude")).toBeInTheDocument();
   });
 
@@ -463,7 +463,7 @@ describe("the states every screen inherits", () => {
 
   it("no client at all is an honest unavailable, not a blank", async () => {
     render(<HubFlow onBack={() => {}} client={null} />);
-    expect(await screen.findByText("Couldn't Reach HAiGEN · Try Again")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't Reach HAiGEN")).toBeInTheDocument();
   });
 });
 

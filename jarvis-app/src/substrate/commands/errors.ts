@@ -123,3 +123,6 @@ export function newRequestId(): string {
   if (c?.randomUUID) return c.randomUUID();
   return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
+
+/** A line that stands over its own Try Again button says what happened and leaves the words of the button to the button. */
+export const overTryAgain = (line: string): string => line.replace(/ \u00b7 Try Again$/, "");

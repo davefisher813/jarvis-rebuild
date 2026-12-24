@@ -667,7 +667,7 @@ function ListScreen({ live, revoked, loading, loadFailed, onRetryLoad, projCat, 
         lead="What you decided, and why."
         back="Brain"
         onBack={onBack}
-        actions={<BarAction label="Add" onClick={onAdd}>{PLUS}</BarAction>}
+        headActions={<BarAction label="Add" onClick={onAdd}>{PLUS}</BarAction>}
       />
       {loadFailed && <LoadFailed what="Your Decisions" onRetry={onRetryLoad} />}
       {!loading && live.length === 0 && revoked.length === 0 && filed === 0 && (

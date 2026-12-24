@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { pressable } from "../shared/pressable";
 import { Foot } from "../settings/kit";
 import { activityFeed, statusLine, type FeedRow } from "../substrate/commands/receipts";
-import { COMMAND_LINES } from "../substrate/commands/errors";
+import { overTryAgain, COMMAND_LINES } from "../substrate/commands/errors";
 import { EMPTY_ACTIVITY, FILTERS, emailItemsLine, type ActivityFilter } from "./copy";
 import { text, type HubOverview, type HubProposal, type RpcClient } from "./hubClient";
 import { dayHead, dayLabel, timeOf } from "./format";
@@ -99,8 +99,8 @@ export default function ActivityTab({ client, overview, refreshKey, filter, onFi
       {rows === null && !error && <SkeletonRows rows={3} />}
       {error && (
         <>
-          <div className="pad-x"><div className="card list-card-ruled"><div className="row"><div className="conn-name">{error}</div></div></div></div>
-          <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Retry</button></div>
+          <div className="pad-x"><div className="card list-card-ruled"><div className="row"><div className="conn-name">{overTryAgain(error)}</div></div></div></div>
+          <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Try Again</button></div>
         </>
       )}
 

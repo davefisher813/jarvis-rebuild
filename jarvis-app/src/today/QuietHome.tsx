@@ -11,6 +11,7 @@ import ToolPanel from "../chat/ToolPanel";
 import OptionsSheet from "../shared/OptionsSheet";
 import { retireOperation } from "../shared/toast";
 import type { EventItem } from "../schedule/types";
+import { titleCase } from "../shared/casing";
 import { fmtTime } from "../schedule/calendar";
 import { leaveByOf } from "../schedule/leaveBy";
 import { greetingFor } from "./greeting";
@@ -151,8 +152,8 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
       {needs?.(Math.max(3, 8 - waiting.length), { above, onLead: setPressing, onUnread: setUnread })}
       </section>,
     brief: <section className="sect"><h2>The Briefing</h2>
-      {pins.map((p) => <button key={p.id} className="hg-line" onClick={() => note?.(p.id)}><KindGlyph kind="note" /><span className="hg-line-words">{p.title}<span className="detail">Pinned</span></span></button>)}
-      {next ? <button className="hg-line" onClick={() => event(upcoming[0]!.id)}><KindGlyph kind="event" /><span className="hg-line-words">{next.title}<span className="detail"><span className="core-fact">Coming Up at {clock(next.start)}</span>{leave && <span className="core-fact">Leave by {clock(leave)}</span>}</span></span></button>
+      {pins.map((p) => <button key={p.id} className="hg-line" onClick={() => note?.(p.id)}><KindGlyph kind="note" /><span className="hg-line-words">{titleCase(p.title)}<span className="detail">Pinned</span></span></button>)}
+      {next ? <button className="hg-line" onClick={() => event(upcoming[0]!.id)}><KindGlyph kind="event" /><span className="hg-line-words">{titleCase(next.title)}<span className="detail"><span className="core-fact">Coming Up at {clock(next.start)}</span>{leave && <span className="core-fact">Leave by {clock(leave)}</span>}</span></span></button>
         : null}
       {briefing}
       </section>,
@@ -169,7 +170,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   };
   return <div className="screen core-page quietHome needs-page">
     <PageHero title="Needs You" kicker={<><span className="core-fact">{date}</span>{!navigator.onLine && <span className="core-fact">Offline</span>}</>}
-      lead={<>{greet}{name && <>, {name}</>}. {line}{lead && <> Start with <button className="day-first" onClick={lead.open}>{lead.title}</button>.</>}</>} />
+      lead={<>{greet}{name && <>, {name}</>}. {line}{lead && <> Start with <button className="day-first" onClick={lead.open}>{titleCase(lead.title)}</button>.</>}</>} />
     <div className="needs-body">
       {problem}
       {order.map((k) => <Fragment key={k}>{parts[k]}</Fragment>)}

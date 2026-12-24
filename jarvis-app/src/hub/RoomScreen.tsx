@@ -15,7 +15,7 @@ import SkeletonRows from "../shared/SkeletonRows";
 import PageHeader from "../shared/PageHeader";
 import { CoreGlyph, CoreSection } from "../core/CorePage";
 import OptionsSheet from "../shared/OptionsSheet";
-import { COMMAND_LINES } from "../substrate/commands/errors";
+import { overTryAgain, COMMAND_LINES } from "../substrate/commands/errors";
 import HubFacts from "./HubFacts";
 import { HUB_TITLE } from "./copy";
 import { type HubAgent, type RoomMessage, type RoomState, type RpcClient, type WorkRequest } from "./hubClient";
@@ -211,8 +211,8 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
         {waiting.length > 0 && whoSection}
         {days.length === 0 && mine.length === 0 && (closed === "loading" ? <SkeletonRows rows={4} /> : closed ? (
           <div className="empty-state">
-            <div className="empty-title">{closed.line}</div>
-            <button type="button" className="btn btn-secondary" onClick={closed.retry}>Retry</button>
+            <div className="empty-title">{overTryAgain(closed.line)}</div>
+            <button type="button" className="btn btn-secondary" onClick={closed.retry}>Try Again</button>
           </div>
         ) : front && live.length === 0 ? <NoAgents onConnect={front.onConnect} /> : (
           <div className="empty-state">

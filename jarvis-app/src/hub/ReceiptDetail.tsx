@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import { showToast } from "../shared/toast";
 import { undoCapture } from "../substrate/commands/captures";
-import { COMMAND_LINES } from "../substrate/commands/errors";
+import { overTryAgain, COMMAND_LINES } from "../substrate/commands/errors";
 import { actorLine, assuranceLine, eraseReceipt, exportReceipt, receiptDetail, statusLine, ERASE_NOTE, type ReceiptDetail as Detail } from "../substrate/commands/receipts";
 import { COPIED, COPY_RECEIPT, DELETE_RECEIPT, ITEM_REMOVED, OPEN_DESTINATION, PROVIDER_ACK_NOTE, UNDO, UNDONE } from "./copy";
 import { destinationKindOf, type RpcClient } from "./hubClient";
@@ -132,8 +132,8 @@ export default function ReceiptDetail({ client, actionId, offline, back, onBack,
       {!d && !error && <SkeletonRows rows={3} />}
       {error && (
         <>
-          <div className="pad-x"><div className="card list-card-ruled"><div className="row"><div className="conn-name">{error}</div></div></div></div>
-          <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Retry</button></div>
+          <div className="pad-x"><div className="card list-card-ruled"><div className="row"><div className="conn-name">{overTryAgain(error)}</div></div></div></div>
+          <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Try Again</button></div>
         </>
       )}
       {d && (

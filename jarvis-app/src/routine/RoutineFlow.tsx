@@ -290,7 +290,9 @@ export default function RoutineFlow({ onBack, focusId, onFocusConsumed }: { onBa
         lead="The shape of a normal day, so plans land where they fit."
         back="Brain"
         onBack={onBack}
-        actions={<button className="nav-action-text" onClick={() => void save()} disabled={!dirty || !loaded}>{loaded && !dirty ? "Saved" : "Save"}</button>}
+        // Something to save rides the bar, in reach however far down he is; nothing to save stands beside the name.
+        {...(dirty && loaded ? { actions: <button className="nav-action-text" onClick={() => void save()}>Save</button> }
+          : { headActions: <button className="nav-action-text" disabled>{loaded ? "Saved" : "Save"}</button> })}
       />
 
       {/* A BUTTON NEVER STANDS ALONE IN A BOX (Dave 2026-10-05, rule 12). The retry sat by itself in a grey plate. The

@@ -13,7 +13,7 @@ import { showToast } from "../shared/toast";
 import { copyText, shareText } from "../shared/shareText";
 import { exportContext, grantScope, importProposals, previewContext, type PreviewResult } from "../substrate/agentClient";
 import { PROTOCOL_ERRORS } from "../substrate/gateway/protocol";
-import { COMMAND_LINES } from "../substrate/commands/errors";
+import { overTryAgain, COMMAND_LINES } from "../substrate/commands/errors";
 import { CANCEL_SHARES_NOTHING, COPY_EXPORT, COPY_EXPORT_FAILED, EXPORT_CAVEAT, EXPORT_CONTEXT, EXPORT_COPIED, EXPORT_NOT_SENT, PASTE_BACK, SHARE_ONCE, SHARE_PROJECT, PREVIEW_ALWAYS, recordsLine } from "./copy";
 import { openJob, type HubConnection, type RpcClient } from "./hubClient";
 import { ImportSheet } from "./sheets";
@@ -166,9 +166,9 @@ export default function ContextPreview({ client, connection, projectId, projectT
           </>
         )}
         {!preview && !error && <SkeletonRows rows={3} />}
-        {error && <div className="row"><div className="row-grow"><div className="conn-name">{error}</div></div></div>}
+        {error && <div className="row"><div className="row-grow"><div className="conn-name">{overTryAgain(error)}</div></div></div>}
       </div></div>
-      {error && <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Retry</button></div>}
+      {error && <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Try Again</button></div>}
 
       {preview && (
         <div className="hub-acts">

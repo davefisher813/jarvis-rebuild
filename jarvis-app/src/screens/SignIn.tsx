@@ -170,7 +170,7 @@ export default function SignIn() {
             </>
           )}
           <button className="btn btn-secondary btn-block" onClick={() => { setMode(mode === "signup" ? "signin" : "signup"); setError(""); setResetSent(false); setLinkSent(false); }}>
-            {mode === "signup" ? "I already have an account" : "Create a new account"}
+            {mode === "signup" ? "I already have an account" : "Create a New Account"}
           </button>
         </div>
       </div>

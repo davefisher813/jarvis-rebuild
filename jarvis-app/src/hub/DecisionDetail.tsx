@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import PageHeader from "../shared/PageHeader";
 import { pressable } from "../shared/pressable";
 import { showToast } from "../shared/toast";
-import { COMMAND_LINES } from "../substrate/commands/errors";
+import { overTryAgain, COMMAND_LINES } from "../substrate/commands/errors";
 import { DECISION_CHANGED, DEP_CHANGED_NOTE, MARK_REVIEWED, REPLACE_DECISION, WITHDRAW_DECISION, WITHDRAW_LINE, ENTERED_BY_YOU } from "./copy";
 import { conflictsOf, decisionHistory, dismissProposal, saveDecision, withdrawDecision, type Conflict, type DecisionHistory, type DecisionVersion, type HubOverview, type RpcClient } from "./hubClient";
 import DecisionSheet, { draftToInput, type DecisionDraft, type DependencyOption } from "./DecisionSheet";
@@ -116,8 +116,8 @@ export default function DecisionDetail({ client, itemId, overview, offline, task
       {!h && !error && <SkeletonRows rows={3} />}
       {error && (
         <>
-          <div className="pad-x"><div className="card list-card-ruled"><div className="row"><div className="conn-name">{error}</div></div></div></div>
-          <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Retry</button></div>
+          <div className="pad-x"><div className="card list-card-ruled"><div className="row"><div className="conn-name">{overTryAgain(error)}</div></div></div></div>
+          <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Try Again</button></div>
         </>
       )}
       {h && shown && (

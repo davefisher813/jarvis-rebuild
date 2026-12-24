@@ -565,8 +565,8 @@ export default function NotesList({
       <PageHeader
         title="Notes"
         lead="Everything you wrote down, by area, date or subject."
-        actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : shown.length > 0 ? <BarText label="Select" onClick={() => sel.enter()} /> : undefined}
-        headActions={sel.active ? undefined : <OptionsButton onClick={() => setOptsOpen(true)} label="Notes Options" />}
+        actions={sel.active ? <BarText label="Done" strong onClick={sel.exit} /> : undefined}
+        headActions={sel.active ? undefined : <>{shown.length > 0 && <BarText label="Select" onClick={() => sel.enter()} />}<OptionsButton onClick={() => setOptsOpen(true)} label="Notes Options" /></>}
       >
         {/* ONE HEADER, FIVE PAGES (Dave 2026-09-17, Unified Headers). Notes
             keeps its own page and its own place in the app -- the handoff is

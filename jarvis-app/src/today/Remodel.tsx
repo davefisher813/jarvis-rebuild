@@ -26,6 +26,7 @@ import { fit, pressing, rankNeeds, type Need } from "./needsQueue";
 import { urgencyFor } from "../tasks/grouping";
 import { todayISO } from "../tasks/grouping";
 import { shortDate } from "../shared/dateFormat";
+import { titleCase } from "../shared/casing";
 
 export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[], today:string) {
   const due=mergedBills(ledger,tasks,today).filter(b=>{
@@ -169,7 +170,7 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
     lines.push({key:"question:"+q.id,about:"question:"+q.id,cls:"decision",kind:"decision",title:q.question,...(why ? {why} : {}),...(!Number.isNaN(at) && at<now ? {tone:"red" as const} : {}),
       ...(!Number.isNaN(at) ? {due:at} : {}),...(held ? {blocks:true} : {}),list:"question",open:()=>{fail("");ask(q);void questionSeen(client,q.id);}}); }
   for(const t of due) { const u=urgencyFor(t.data,day), late=u?.kind==="overdue" && t.data.due ? Math.round((dayStart-new Date(t.data.due+"T00:00:00").getTime())/DAY_MS) : 0;
-    lines.push({key:"task:"+t.id,about:"task:"+t.id,cls:"consequence",kind:"task",title:t.data.text,...(late>0 ? {why:`Late ${late} Day${late===1?"":"s"}`,tone:"red" as const,due:dayStart-late*DAY_MS} : u?.kind==="today" ? {why:"Due Today",tone:"warn" as const,due:dayEnd} : {}),
+    lines.push({key:"task:"+t.id,about:"task:"+t.id,cls:"consequence",kind:"task",title:titleCase(t.data.text),...(late>0 ? {why:`${late} Day${late===1?"":"s"} Late`,tone:"red" as const,due:dayStart-late*DAY_MS} : u?.kind==="today" ? {why:"Due Today",tone:"warn" as const,due:dayEnd} : {}),
       list:"task",open:()=>open(t.id)}); }
   // ONE LINE PER THING: what an assistant raised about something that already has its own line here, or just above, is that same thing.
   const said=new Set<string>([...(above ?? []),...lines.map(l=>l.about),...due.map(t=>"reminder:"+t.id)]);
@@ -229,7 +230,7 @@ export function HomeDoor({kind,onClick,children,left}:{/** How many the list hol
 export function Group({title,kind,rows,open}:{title:string;kind:RowKind;rows:BriefRow[];open?:(id:string)=>void}) {
   if(!rows.length) return null;
   return <div className="hg-group"><div className="micro">{title}</div>
-    {rows.map(r=><button key={r.id} className="hg-line" disabled={!open} onClick={()=>open?.(r.id)}><KindGlyph kind={kind} /><span className="hg-line-words">{r.title}
+    {rows.map(r=><button key={r.id} className="hg-line" disabled={!open} onClick={()=>open?.(r.id)}><KindGlyph kind={kind} /><span className="hg-line-words">{kind==="task"||kind==="project"||kind==="goal" ? titleCase(r.title) : r.title}
       {r.facts.map((f,i)=><span className="detail" key={i}>{f}</span>)}</span></button>)}</div>;
 }
 

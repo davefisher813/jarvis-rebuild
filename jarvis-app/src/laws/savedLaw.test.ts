@@ -180,6 +180,7 @@ const STORE_PENDING_RULING: Record<string, string> = {
   "chat/ChatFlow.tsx · Saved decision": RULING + " (decisionsSvc.create)",
   "chat/ChatFlow.tsx · message: justSaved.length === 1 ? \"Saved\" : ": RULING + " (the chat capture's Store writes)",
   "chat/ChatFlow.tsx · Filed to Money": RULING + " (filesSvc.create plus the ledger row; the upload is answered, the rows are Store writes)",
+  "chat/ChatFlow.tsx · Reminder Saved": RULING + " (a plan's own reminder: the same smartPasteSave write as the chat capture, tasksSvc, read back before it is said)",
   "chat/ChatFlow.tsx · Saved to Notes": RULING + " (notes.createNote)",
   "decisions/DecisionsFlow.tsx · Rule Saved to Values · Linked to This Decisi": RULING + " (strands.add and the decision patch)",
   "gym/GymFlow.tsx · ${p.name} saved · Check days once": RULING + " (svc.createProgram from an upload)",

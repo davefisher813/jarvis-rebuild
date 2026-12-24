@@ -345,3 +345,63 @@ html[data-theme] .app-shell.app-shell::before, html[data-theme] .app-shell.app-s
 .core-lines > .task-swipe:not(:last-child) { border-bottom: 1px solid var(--hg-border, var(--divider)); }
 /* Late is red in both themes, as it is everywhere else. */
 html[data-theme] .ruled .stat-tiles .stat-tile.st-late.st-late { color: var(--sys-red); }
+/* 14. ONE LEFT EDGE (Dave, 24 December 2026: "do visual critiques ... decide on visual updates in all aspects to upload into the app"). Measured
+   on every page the sidebar opens: a line's icon or check started in eleven places, 20 to 43 points in, because the lists kept the
+   padding of the boxes they no longer stand in. Now: the page's margin is 22, the mark stands on it, the words start at 54, and the
+   hairline runs the width of the line, as the signed line (.core-line) already does. A sheet and a conversation are not pages and keep theirs. */
+html .screen:not(.chat-ruled) .card.card.card.card:not(.sheet-scrim .card, .ask-card, .lift-top) { border-left-width: 0; border-right-width: 0; }
+html .screen:not(.chat-ruled) .card.card.card:is(.pad, .list-card, .list-card-ruled, .notice-card, .stream-card):not(.sheet-scrim .card, .ask-card, .wo-screen .card) { padding-left: 0; padding-right: 0; }
+html .screen.screen.screen :is(.card, .card .notice-card, .notice-swipe, .task-swipe) > :is(.row, .rem-card, .notice-stack):not(.sheet-scrim *, .chat-ruled *) { padding-left: 0; padding-right: 0; }
+html .screen.screen .card .notice-stack.notice-stack:not(.sheet-scrim *) { padding-left: 0; padding-right: 0; }
+/* The mark. A check keeps its 44 by 44 tap, drawn from the margin; the icon beside it lies over the tap and lets it through. */
+html .screen .task-check-tap.task-check-tap.task-check-tap:not(.sheet-scrim *, .notes-list *, .person-row-ruled *) { justify-content: flex-start; }
+html .screen .task-check-tap.task-check-tap.task-check-tap:not([role], .sheet-scrim *, .person-row-ruled *) { width: 22px; justify-content: center; }
+html .screen .task-check-tap.task-check-tap[role] + .core-line-glyph.core-line-glyph:not(.sheet-scrim *) { margin-left: -22px; pointer-events: none; }
+html .screen .task-check-tap.task-check-tap:not([role]) + .core-line-glyph.core-line-glyph:not(.sheet-scrim *) { margin-left: 0; }
+html .screen .task-check-tap.task-check-tap[role]:not(.sheet-scrim *) + .task-title { margin-left: -22px; }
+html .screen.screen :is(.row, .rem-row, .set-row) > :is(.row-glyph, .lib-ico, .row-ico, .core-line-glyph, .notice-disc, .proj-icon):not(.sheet-scrim *) { width: 22px; height: 22px; min-width: 22px; margin-left: 0; margin-right: 0; padding: 0; justify-content: center; }
+html .screen.screen :is(.row, .rem-row, .set-row) > :is(.row-glyph, .lib-ico, .row-ico, .core-line-glyph, .notice-disc, .proj-icon):not(.sheet-scrim *) > .ic { width: 22px; height: 22px; }
+html .screen.screen .card :is(.row, .rem-row):not(.sheet-scrim *) { gap: var(--s-2h); }
+/* The hairline: one weight, one colour, the width of the line. */
+html[data-theme] .screen.screen.screen.screen .card.card.card > * + *:not(.sheet-scrim *, .chat-ruled *, .day-lines *)::before,
+html[data-theme] .screen.screen.screen.screen .card .sched-list > .sched-row + .sched-row:not(.sheet-scrim *, .day-lines *)::before { left: 0; right: 0; background-image: none; background-color: var(--hg-border, var(--divider)); }
+html .screen.screen .card.set-card.set-card > .set-row.set-row.set-row::before { display: none; }
+/* The search field, the filters and an empty page stand on the same margin. */
+html .screen.screen :is(.hdr-find, .hdr-controls, .strand-filters) { padding-left: var(--screen-x); padding-right: var(--screen-x); }
+html .screen.screen .hdr-controls .dd.dd:first-child { padding-left: 0; }
+html .screen.screen .empty-state.empty-state:not(.sheet-scrim *, .chat-ruled *) { padding-left: var(--screen-x); padding-right: var(--screen-x); }
+html .screen.screen .pad-x .empty-state.empty-state:not(.sheet-scrim *, .chat-ruled *) { padding-left: 0; padding-right: 0; }
+/* An empty page starts under its own sentence, not a third of the way down. */
+html .screen.screen .empty-state.empty-fill.empty-fill:not(.sheet-scrim *, .chat-ruled *) { flex: 0 0 auto; min-height: 0; justify-content: flex-start; padding-top: var(--s-2); }
+/* A section's own actions stand together at the right. */
+html .screen.screen.screen .sh2.sh2 > .see-all.see-all.see-all ~ .see-all.see-all.see-all { margin-left: var(--s-4); }
+html .screen.screen .sh2 > .see-all { flex: none; }
+/* One word of the page's own (Edit, Select, Add) stands on the page's first line, not on a line of its own above it. */
+html .shell-bar ~ .app-scroll .screen .nav-bar:has(+ .core-hero):not(:has(.nav-large, input)) { position: absolute; top: 0; right: 0; left: auto; z-index: 2; width: auto; padding: 20px var(--screen-x) 0 0; }
+html .shell-bar ~ .app-scroll .screen:has(> .nav-bar + .core-hero) { position: relative; }
+html .shell-bar ~ .app-scroll .screen .nav-bar:not(:has(.nav-large, input)) + .core-hero .core-title { padding-right: 72px; }
+/* His number for a page's name is 30 (P1, 17 December 2026). Needs You was the one page at 38. */
+html .quietHome.quietHome h1 { font-size: var(--t-h1); font-weight: var(--w-bold); letter-spacing: inherit; }
+html .screen.screen .core-namerow > .pagehead-acts { gap: var(--s-4); }
+/* Facts on the launch card: the small word belongs to the number beside it, so the space between two facts is wider than inside one. */
+html .screen.screen .card .se-chips.se-chips { column-gap: var(--s-3); row-gap: var(--s-1); }
+html .screen.screen .card .se-chips .se-chip.se-chip:not(.se-chip-door) { padding-left: 0; padding-right: 0; }
+/* The way in, on a wide screen: one column in the middle of the page, never a button from edge to edge (Dot's reading of the welcome page). */
+html .signin-body.signin-body { padding-left: 20px; padding-right: 20px; }
+html .signin-body > :is(.signin-actions, .core-lead, .signin-tag, .signin-legal) { max-width: 400px; }
+html .signin-body .btn { min-height: var(--action-h); }
+@media (min-width: 768px) { html .screen.signin:has(> .sheet-form) { width: 100%; max-width: 440px; margin: 0 auto; padding-top: 12vh; min-height: 0; } }
+/* No blur on a page's own bar either (his law of 23 December 2026): the page's plain colour does the job, and the blur left a pale patch behind Edit. */
+html .app-scroll .screen > :is(.nav-bar, .pagebar) { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+html .shell-bar ~ .app-scroll .screen .nav-bar.nav-bar:has(+ .core-hero):not(:has(.nav-large, input)) { background: none; }
+html .screen.ruled.notes-list .note-new-tile.note-new-tile { background: none; color: var(--tx-1); }
+html .screen.screen .sh2 > .head-more.head-more { justify-content: flex-end; padding-right: 0; min-width: 32px; }
+/* A notice's icon stands where a line's does. */
+html .screen.screen .card .notice-card .row > .core-line-glyph:not(.sheet-scrim *) { justify-content: flex-start; }
+html .screen.signin:has(> .signin-body) { min-height: 100vh; min-height: 100dvh; padding-bottom: 0; }
+html .screen.signin > .nav-bar { border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html .screen.signin > .nav-bar button { background: none; padding-left: var(--s-2h); }
+/* An empty page's button starts where its words do, and a chevron is never cut by the edge of its list. */
+html .screen.screen .empty-state.empty-state:not(.sheet-scrim *, .chat-ruled *) > :is(button, .btn, .chip-row, .empty-acts) { align-self: flex-start; margin-left: 0; margin-right: auto; }
+html .screen.screen .card .chev.chev { flex: none; margin-right: 0; }
+html .screen.screen .msg-fold > .card.card { overflow: visible; }

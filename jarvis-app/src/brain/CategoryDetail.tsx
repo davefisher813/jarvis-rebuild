@@ -2125,9 +2125,14 @@ export default function CategoryDetail({
         const words = areaWords(categoryId, allTasks, samples, today, nowMs);
         const brief = kind === "health" ? healthBrief(workouts, metricDefs, metricLogs, today) : [];
         const next = words.next ? `, and next is ${titleCase(words.next)}` : "";
+        // NOTHING IS WAITING HERE stood over a workout on today's calendar and two reminders still open (Dave's critique order, 24 December 2026).
+        const todays = upcoming.filter((e) => e.date === today);
+        const at = todays[0]?.start ? `${fmtTime(todays[0].start).time} ${fmtTime(todays[0].start).ap}` : "";
+        const openRem = allTasks.filter((t) => !t.data.done && isIn(t.data, categoryId) && t.data.reminder && !isDone(t.data.reminder, today)).length;
         const lead = words.late > 0 ? `Here, ${words.late === 1 ? "one thing is" : `${words.late} things are`} late${next}.`
           : words.due > 0 ? `Here, ${words.due === 1 ? "one thing is" : `${words.due} things are`} due today${next}.`
-            : words.next ? `Nothing is late here${next}.` : kind === "health" && brief.length > 0 ? "Here is your week in words." : "Nothing is waiting here.";
+            : words.next ? `Nothing is late here${next}.` : todays.length > 0 ? `${todays.length === 1 ? "One thing is" : `${todays.length} things are`} on the calendar here today: ${titleCase(todays[0]!.title)}${at ? ` at ${at}` : ""}${todays.length > 1 ? " is first" : ""}.`
+              : kind === "health" && brief.length > 0 ? "Here is your week in words." : openRem > 0 ? `Nothing is late here. ${openRem === 1 ? "One reminder is" : `${openRem} reminders are`} still open today.` : "Nothing is late or due here.";
         return (
           <>
             <section className={"core-hero" + (kind === "health" ? "" : " role-" + cat.data.color)}>

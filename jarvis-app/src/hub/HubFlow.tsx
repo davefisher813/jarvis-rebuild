@@ -40,7 +40,7 @@ import { useAccessToken, useOptionalProfile, useOptionalTasks, useUserId } from 
 import { getAIControl, setAIControl } from "../ai/levelStore";
 import { useAdminAiBlocked } from "../ai/useAdminAiGate";
 import { DEFAULT_AI_LEVEL, type AIControlState } from "../ai/aiGate";
-import { COMMAND_LINES, failure, type CommandFailure } from "../substrate/commands/errors";
+import { overTryAgain, COMMAND_LINES, failure, type CommandFailure } from "../substrate/commands/errors";
 import { ADMIN_OFF, HUB_TITLE, NOTE_NOT_FOUND, TABS, sweepLine, type ActivityFilter, type HubTab } from "./copy";
 import { checkDependencies, continuityOverview, questionSeen, answerQuestion, decideRequest, settleRequest, undoRequest, recordStage, type WorkRequest, type WorkItem, type TrackState, hubOverview, addManualAssistant, sweepExpiredShares, type ContinuityOverview, type WorkQuestion, type HubOverview, type ProposalSegment, type RpcClient } from "./hubClient";
 import AgentsTab from "./AgentsTab";
@@ -414,9 +414,9 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
       {error && !overview && !loading && (
         <>
           <div className="pad-x"><div className="card list-card-ruled">
-            <div className="row"><div className="row-grow"><div className="conn-name">{COMMAND_LINES[error.code]}</div></div></div>
+            <div className="row"><div className="row-grow"><div className="conn-name">{overTryAgain(COMMAND_LINES[error.code])}</div></div></div>
           </div></div>
-          <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load(true)}>Retry</button></div>
+          <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load(true)}>Try Again</button></div>
         </>
       )}
       {error && overview && (
@@ -424,7 +424,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
           <div className="pad-x"><div className="card list-card-ruled">
             <div className="row"><div className="conn-name">{REFRESH_FAILED}</div></div>
           </div></div>
-          <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Retry</button></div>
+          <div className="notice-clear-row"><button className="row-act hub-quiet" onClick={() => void load()}>Try Again</button></div>
         </>
       )}
 
