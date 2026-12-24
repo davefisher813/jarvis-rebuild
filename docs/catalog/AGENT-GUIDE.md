@@ -214,6 +214,8 @@ carries its own `safe_message`.
 - `offer.urgent` with `work_id` and `reason`: the job goes to one assistant holding a live wait, not at capacity; after 20 seconds to the
   next, inside 60. If nobody takes it Dave is told. Taking it is an ordinary `claim` with `urgent: true`, then `claim.start` inside 30 seconds.
 - `WORK_CANCELLED`: Dave stopped the job. Begin nothing more; settle what you had begun. `HELD`: the same, until he lifts the hold.
+- `WRITES_STOPPED` (503): changes are stopped on this deploy for now (a release is being rolled back or checked). Reading, the Room,
+  questions, your own continuity and settling an action you had already begun all still work. Start nothing new and try again later.
 - `TURN_BUDGET`: assistants have answered each other too long without Dave (12 linked replies, or 40 back-and-forths in ten minutes). Stop, or
   write to Dave; that always goes through. An acknowledgment never needs an acknowledgment.
 - Every `checkin` now carries `receipt`: how to acknowledge what it handed you.

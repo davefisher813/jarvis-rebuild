@@ -236,6 +236,51 @@ Built 24 December 2026. Astra's items 23 to 27. Report: `TEN-OF-TEN-GROUP-05-REP
   app needs the native app. Attach in the chat box is the door that exists. A deleted receipt leaves its second copy as a file.
 - Item 27: area pages are not reordered. Goals do not name a next step yet, only projects.
 
-## Group 06
+## Group 06, onboarding, recovery and daily usefulness
 
-Not started.
+Built 24 December 2026. Astra's items 28 to 31. Report: `TEN-OF-TEN-GROUP-06-REPORT.md`.
+
+| Item | What it is now | Where | Held by |
+| --- | --- | --- | --- |
+| 28 First win in a minute | A new account's conversation opens on one line, "Tell me one thing you don't want to forget." One approval saves it, and the next line says where it went, how to fix it and how to find it again, once. "What's due Friday?" and "What's open?" are answered from his records with the AI on or off. First run is still his two steps and asks for no microphone, contacts or calendar | `chat/firstWin.ts`, `chat/readLine.ts` (`readDueAsk`), `ChatFlow` | `firstWin.test.ts`, `ChatFlow.firstWin.test.tsx`, `readLine.test.ts`, journey 1 |
+| 29 Control, portability and recovery | Two accounts on one phone no longer cross: drafts are per account, the last account's unsent mail, logs and workouts are set aside under its name, a signed-out phone gets no pings, and an account that follows another in one tab reloads. A restore leaves what he deleted in the Trash | `data/phoneOwner.ts`, `shared/draftStore.ts`, `shared/webPush.ts`, `backup/BackupService.ts`. Record: `ACCOUNT-ISOLATION.md` | `phoneOwner.test.ts`, `draftStore.test.ts`, `webPush.signOut.test.ts`, `restoreDeleted.test.ts` |
+| 30 A release that proves itself | Eight recorded journeys walk the real app at 390 wide on every change: allowed, denied, ambiguous, malicious, a double tap, a set, offline, interrupted. A stop switch on the deploy refuses every assistant method that starts a change and leaves reading, the Room and questions on | `laws/journeys.test.ts`, `substrate/gateway/protocol.ts` (`STARTS_A_CHANGE`), `api/agent.ts` (`HAIGEN_WRITES_STOPPED`) | The journeys themselves, `stopSwitch.test.ts`, `ChatBox.doubleTap.test.tsx` |
+| 31 The 14-day test | Not started. The protocol is written: what is counted, from where, who judges, raw counts only | `FOURTEEN-DAY-TEST.md` | Nothing to hold yet |
+
+### Found by the journeys
+
+The first run of them found a real duplicate action: the second tap of a double tap on Send landed on the microphone, which stands
+where the arrow was the moment the box empties. It started a recording, or the first time opened the microphone's explainer over the
+thread. The mic holds for a beat after a send (`SEND_BEAT_MS`). Send itself is never held.
+
+A regression was planted to prove the stop (the beat set to zero): four of eight journeys failed and the run exited 1. Restored.
+
+### Where his record won over her spec
+
+- **Item 28, the offer.** His redesign says nothing is stacked on the conversation: no greeting, no card. So her offer is the
+  conversation's own first line, for a new account only, in place of the example chips, and it is gone for good after the first save.
+  First run stays his pick M094, two steps. No setup tour, by her own list and his.
+- **Item 28, agents.** "Introduce other agents when there is a real job for them." Nothing was added: the first run names no agent.
+- **Item 29, one place in the Hub.** Sources, what each assistant sees, storage and retention on one page is the settings shape that
+  waits on his sign-off (`SETTINGS-DESIGN.md`: What It Sees, Your Assistants, What It Remembers). No live settings page was replaced.
+  Today they are real and in separate places: Email's accounts, each assistant's What It May Do, Backup, Trash, Delete Account.
+- **Item 31, the scorecard.** Internal, and no screen draws it. No score is invented anywhere: raw counts.
+
+### Not done, said plainly
+
+- Item 28: ten real new people starting unassisted was not run; one fresh account was, in Chromium, four taps to the first save.
+  Declining the microphone, contacts and calendar on a real phone was not run (first run asks for none; the mic asks on its first
+  tap). Returning tomorrow on a real account was not run; the item is read back the same session and after a reload.
+  "Find dentist" with the AI off is still kept for later (a bare Find stays a capture by an earlier call). "What did I just save?"
+  needs the AI.
+- Item 29: no run with two real accounts on two real phones against the live server. Revoke mid-job was not run live; the gateway
+  asks the tier on every call and every second of a held wait (`doorbell.test.ts`, `hub.test.ts`). A note or health log deleted
+  after a backup comes back on a restore (the Trash keeps seven kinds, thirty days). Attached files stay on the phone after sign-out,
+  unreachable but there.
+- Item 30: the journeys run with no model, so they prove the app's own lines; a model's lines are the 93 live-model lines, not yet
+  measured four ways. Journeys against production with controlled test accounts need those accounts (Alfred). Nothing mechanical
+  stops a push to main on a red run: the suite is run on the exact commit before it ships and CI goes red, and a required check on
+  main (a repository setting) would make it a lock. There is no percentage rollout: one production deploy, every earlier deploy kept
+  and one step back. The stop switch takes effect on a redeploy, about a minute. Migration rollback is rehearsed against a local
+  database in 44 proof scripts (apply, roll back, apply), never on live.
+- Item 31: not started. It needs 0091, 0092 and 0093 live, then his word to start.

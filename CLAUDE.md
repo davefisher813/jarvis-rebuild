@@ -60,6 +60,19 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - **One purchase, one record, every source kept** (`alsoFileIds`); the same vendor and day under two totals is flagged at read time (`ledger/sameInvoice.ts`), never merged.
 - **A blank balance is not zero** (`balanceUnknown`, `balanceWords`). A reader that draws a tracker balance asks it first.
 
+## Proof and recovery (10/10 group 06, built 2026-12-24). Record: `docs/catalog/TEN-OF-TEN.md`, "Group 06"
+
+- **A new account's first line is the conversation's own** (`chat/firstWin.ts`): one ask, in place of the example chips, gone for good after the first save.
+  Never a card, a greeting or a tour. "What's due Friday?" and "What's open?" answer from records with the AI on or off (`readDueAsk`).
+- **A store that holds a person's words or work carries the account in its key.** Older ones are on the list in `data/phoneOwner.ts`, set aside when another account
+  arrives and put back for their owner; never deleted. A draft is per account (`shared/draftStore.ts`). Record: `docs/catalog/ACCOUNT-ISOLATION.md`.
+- **A restore never brings back what he deleted** (`BackupService`, the Trash's ids). An unread Trash stops the import.
+- **The recorded journeys run on every change** (`laws/journeys.test.ts`, the real app at 390, no model). A new front-door behaviour gets a journey; a line asserted there
+  was first seen by hand in the app. They are Chromium, not his iPhone.
+- **Every gateway method is on one side of the stop switch** (`STARTS_A_CHANGE` / `GOES_ON_WHEN_STOPPED`, `stopSwitch.test.ts`). `HAIGEN_WRITES_STOPPED=1` is Alfred's to set.
+- **The mic takes no tap for a beat after a send** (`SEND_BEAT_MS`): it stands where the arrow was. Send is never held.
+- The 14-day test (`docs/catalog/FOURTEEN-DAY-TEST.md`) has not started; its start is his word. Raw counts only, on no screen.
+
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 
 It sits at the top with the chat box. The record, leg by leg, proven and not, is `docs/catalog/PING-STATE.md`; rewrite it when a leg changes.
