@@ -135,7 +135,7 @@ describe("Astra's pass test, in the conversation", () => {
     await screen.findByText("Moved · Message drafted, not sent · Watching for the reply");
     expect(moves).not.toHaveBeenCalled();
     expect(await start(id)).toBe("11:00");
-    expect(screen.getAllByText(/^Hi Kim,/)).toHaveLength(1);
+    expect(screen.getAllByText(/^Draft for Kim Lee · Not sent/)).toHaveLength(1);
     expect(takeComposeDraft()!.body).toContain("is moving to");
     expect(await waiting()).toHaveLength(1);
   });
@@ -191,6 +191,8 @@ describe("Astra's pass test, in the conversation", () => {
     const { id } = await open({ eventMove: "free" });
     await type("Move my session with Kim to 11 and let her know");
     await screen.findByText("Moved · Message drafted, not sent");
+    // The draft never wears the green Done of a finished action: nothing has been sent.
+    expect((await screen.findByText(/^Draft for Kim Lee · Not sent/)).closest(".chat-row")!.querySelector(".fact.good")).toBeNull();
     expect(ai.complete).not.toHaveBeenCalled();
     expect(ai.completeTurn).not.toHaveBeenCalled();
     expect(await start(id)).toBe("11:00");

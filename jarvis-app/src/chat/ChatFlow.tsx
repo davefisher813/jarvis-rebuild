@@ -1223,9 +1223,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (!((!pasted && tier === "free") || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} to ${slotWords(to)}`))) { await stop("refused", "Nothing changed"); return; }
       } else if (!await askFirst(lineCase(`Cancel ${was.title}?`), slotWords(was))) { await stop("refused", "Nothing changed"); return; }
       if (!await asShown(ev.id, was, ref)) { run.states = run.states.map((_, i) => (i === 0 ? "refused" : "held")); return; }
-      const did = to
-        ? (to.date === was.date || await schedule.moveDay(ev.id, to.date)) && (to.start === was.start || await schedule.editTime(ev.id, to.start)) && (!to.end || to.end === was.end || await schedule.editEnd(ev.id, to.end))
-        : await attemptWrite(() => schedule.deleteEvent(ev.id));
+      // A write that throws says so like one that is refused: the step is not done and every step after it is held.
+      const did = await attemptWrite(async () => {
+        if (!to) { await schedule.deleteEvent(ev.id); return; }
+        const ok = (to.date === was.date || await schedule.moveDay(ev.id, to.date)) && (to.start === was.start || await schedule.editTime(ev.id, to.start)) && (!to.end || to.end === was.end || await schedule.editEnd(ev.id, to.end));
+        if (!ok) throw new Error("not moved");
+      });
       if (!did) { await stop("failed", "Not saved · Check the event"); return; }
       run.states[0] = "done";
       planRun.current = run;
@@ -1277,7 +1280,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (!composeDraftHolds(words.body)) { await fail(tellAt, "The draft could not be saved on this phone"); return; }
       setEmailDraft({ to: person.data.email, name: person.data.name, body: words.body });
       run.states[tellAt] = "done";
-      await say("jarvis", words.body, { kind: "action", refs: [{ kind: "person", id: person.id, label: person.data.name }] });
+      // Not an action receipt: a green "Done" under a message nobody has sent would say it went (seen in the app, 24 December 2026).
+      await say("jarvis", `Draft for ${person.data.name} · Not sent\n\n${words.body}`, { kind: "records", refs: [{ kind: "person", id: person.id, label: person.data.name }] });
     }
     const watchAt = steps.findIndex((s) => s.kind === "watch");
     if (watchAt > 0 && run.states[watchAt] !== "done" && person) {
@@ -1290,7 +1294,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         });
         if (!made || !id) { await fail(watchAt, "The watch could not be saved"); return; }
         run.states[watchAt] = "done";
-        showToast({ message: "Watching for a Reply", actionLabel: "Undo", onAction: () => { void svc.remove(id); } });
+        showToast({ message: "Watching for a Reply", actionLabel: "Undo", onAction: () => { void attemptWrite(() => svc.remove(id)); } });
       } else run.states[watchAt] = "refused";
     }
     planRun.current = null;
