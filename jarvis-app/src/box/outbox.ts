@@ -7,6 +7,7 @@
 // A try that ran out of time may still have landed. Before it is tried again the Room is read, so nothing is said twice.
 import { agentHub, roomPostOnce, type RoomMessage, type RpcClient } from "../hub/hubClient";
 import { dropFile, fileOf, newId, type BoxFile } from "./keep";
+import { code, mark, serverId } from "./trace";
 import type { FileStore } from "../files/FileStore";
 
 export interface Outgoing {
@@ -64,7 +65,10 @@ if (typeof window !== "undefined") {
 
 export function post(m: { text: string; files: BoxFile[]; to: string | null; toName: string | null }): string {
   const id = newId();
+  // Its trail (box/trace.ts): times and codes under this id, never a word of it.
+  mark(id, "tap", { kind: "room" });
   save([...list, { id, ...m, at: Date.now(), state: "waiting", tries: 0 }]);
+  mark(id, "local");
   watch(id);
   void work();
   return id;
@@ -74,7 +78,7 @@ export function tryAgain(id: string): void { patch(id, { state: "waiting", tries
 /** Taken out of the list: he is editing it again, or the Room draws it now. */
 export function take(id: string): Outgoing | null {
   const o = list.find((x) => x.id === id) ?? null;
-  if (o) save(list.filter((x) => x.id !== id));
+  if (o) { mark(id, o.state === "sent" ? "drawn" : "gone"); save(list.filter((x) => x.id !== id)); }
   return o;
 }
 
@@ -174,12 +178,14 @@ async function work(): Promise<void> {
       if (!next || !line || offline()) return;
       const owner = who;
       patch(next.id, { state: "sending", tries: next.tries + 1 });
+      mark(next.id, "try");
       const r = await deliver(next.id).catch((): Try => ({ ok: false, why: "UNAVAILABLE", again: true }));
       if (who !== owner) return;
-      if (r.ok) { next.files.forEach((f) => dropFile(f.id)); patch(next.id, { state: "sent", msg: r.id }); line?.onSent?.(); continue; }
+      if (r.ok) { next.files.forEach((f) => dropFile(f.id)); patch(next.id, { state: "sent", msg: r.id }); mark(next.id, "server", { msg: serverId(r.id) }); line?.onSent?.(); continue; }
       if (r.again && offline()) { patch(next.id, { state: "waiting" }); return; }
       // One more try by itself, then it is his to send again.
       patch(next.id, r.again && next.tries < 1 ? { state: "waiting" } : { state: "failed", why: r.why });
+      if (!(r.again && next.tries < 1)) mark(next.id, "failed", { reason: code(r.why) });
     }
   } finally { working = false; }
 }

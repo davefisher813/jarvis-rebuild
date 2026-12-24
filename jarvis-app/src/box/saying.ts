@@ -2,6 +2,7 @@
 // can wait its turn; and a line whose save is refused, or is still going when iOS closes the app, is not lost. Each one is on this phone from the tap until
 // the conversation holds it. One list per conversation, outside the page, so leaving the page stops nothing.
 import { newId, readBox, keepBox, type BoxFile } from "./keep";
+import { code, mark } from "./trace";
 
 export interface Saying {
   id: string; text: string; files: BoxFile[]; pasted: string | null; at: number;
@@ -35,11 +36,20 @@ const put = (key: string, list: Saying[]) => {
 };
 export function sayNext(key: string, m: { text: string; files?: BoxFile[]; pasted?: string | null }): Saying {
   const s: Saying = { id: newId(), text: m.text, files: m.files ?? [], pasted: m.pasted ?? null, at: Date.now(), state: "next" };
+  // Its trail (box/trace.ts): times and codes under this id, never a word of it.
+  mark(s.id, "tap", { kind: "chat" });
   put(key, [...saying(key), s]);
+  mark(s.id, "local");
   return s;
 }
-export const setSaying = (key: string, id: string, state: Saying["state"]) => put(key, saying(key).map((s) => (s.id === id ? { ...s, state, ...(state === "next" ? { at: Date.now() } : {}) } : s)));
-export const saidIt = (key: string, id: string) => { if (saying(key).some((s) => s.id === id)) put(key, saying(key).filter((s) => s.id !== id)); };
+export const setSaying = (key: string, id: string, state: Saying["state"]) => {
+  if (state === "saving") mark(id, "try"); else if (state === "failed") mark(id, "failed", { reason: code("SAVE_REFUSED") });
+  put(key, saying(key).map((s) => (s.id === id ? { ...s, state, ...(state === "next" ? { at: Date.now() } : {}) } : s)));
+};
+/** Out of the list: the conversation holds it, or it went back to him. */
+export const saidIt = (key: string, id: string) => { if (saying(key).some((s) => s.id === id)) { mark(id, "gone"); put(key, saying(key).filter((s) => s.id !== id)); } };
+/** The conversation's store answered that it is saved. */
+export const savedIt = (key: string, id: string) => { mark(id, "server"); saidIt(key, id); };
 /** For tests: as if the app had been closed. */
 export const forgetSaying = () => { lists.clear(); };
 

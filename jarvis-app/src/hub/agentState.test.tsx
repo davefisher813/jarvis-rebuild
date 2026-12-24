@@ -5,11 +5,12 @@ import "@testing-library/jest-dom";
 import RoomScreen from "./RoomScreen";
 import { flagLines, lookFact, needsHim, whoLines } from "./agentState";
 import { useRoomRefresh, type RoomFreshness } from "./useRoomRefresh";
+import { forgetTrace, traces } from "../box/trace";
 import type { AgentFlag, AgentHub, HubAgent, RoomState, RpcClient, SeatLine } from "./hubClient";
 
 // ONE STATE (0084, 0085): the Room, the Hub and Needs You say the same thing, a presence is only ever a live wait the server saw, and a
 // Room that cannot show it is current says so (Astra's live tests 11 and 12, at the screen).
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); forgetTrace(); vi.useRealTimers(); });
 
 const agent = (id: string, name: string, o: Partial<HubAgent> = {}) => ({
   connection_id: id, display_name: name, status: "connected", rhythm: { every: "none" }, timezone: "UTC", policy: {}, last_checkin_at: null,
@@ -46,6 +47,13 @@ describe("the one state in words", () => {
     expect(needsHim(lines).map((l) => l.id)).toEqual(["watchdog", "1", "2"]);
     expect(lookFact(state())).toBeNull();
     expect(lookFact(state({ flags: [flag({})] }))).toEqual({ text: "1 Needs a Look", tone: "warn" });
+  });
+
+  it("the send trace's flags (0091) are for whoever keeps the app running: no card, no count, no blank line", () => {
+    const st = state({ flags: (["send_stuck", "send_failing", "send_probe_failed", "send_watch_overdue"] as const).map((kind, i) => flag({ id: "s" + i, kind, who: null, work_title: null, detail: "step=server code=UNAVAILABLE" })) });
+    expect(flagLines(st)).toEqual([]);
+    expect(lookFact(st)).toBeNull();
+    expect(flagLines(state({ flags: [...st.flags, flag({ id: "2" })] })).map((l) => l.id)).toEqual(["2"]);
   });
 });
 
@@ -112,7 +120,17 @@ describe("the open Room's reads", () => {
     expect(marks.at(-1)).toBe("current");
     await act(async () => { status("SUBSCRIBED"); status("CHANNEL_ERROR"); });
     expect(marks.at(-1)).toBe("current,slow");
+    // The drop leaves a trail of its own (box/trace.ts, item 05), so the server's watch can flag a channel that stays down.
+    const drop = () => traces().filter((t) => t.kind === "live").at(-1);
+    expect(drop()).toMatchObject({ reason: "CHANNEL_ERROR", steps: { tap: 0, failed: 0 } });
     await act(async () => { status("SUBSCRIBED"); await vi.advanceTimersByTimeAsync(0); });
     expect(marks.at(-1)).toBe("current");
+    expect(drop()!.steps.server, "up again ends it").toBeDefined();
+    await act(async () => { status("TIMED_OUT"); });
+    cleanup();
+    expect(drop()).toMatchObject({ reason: "TIMED_OUT" });
+    expect(drop()!.steps.gone, "the Room closing ends it").toBeDefined();
+    status("CLOSED");
+    expect(traces().filter((t) => t.kind === "live"), "a status after the Room closed is nobody's drop").toHaveLength(2);
   });
 });

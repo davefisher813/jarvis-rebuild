@@ -4,7 +4,7 @@
 // Presence is the server's own record of a live wait, never a check-in time (Alfred's settled design). A flag is one incident: a title
 // that says what went wrong, then the job it is about. The database's own detail text is for the agents and is never drawn.
 
-import type { AgentFlag, HubAgent, RoomState, SeatLine } from "./hubClient";
+import { isSendFlag, type AgentFlag, type HubAgent, type RoomState, type SeatLine } from "./hubClient";
 import { momentFacts } from "./hubWords";
 import { titleCase } from "../shared/casing";
 import { whoIsHere, type WhoLine } from "./jobWords";
@@ -62,13 +62,16 @@ function titleOf(f: AgentFlag): string {
     case "knock_no_answer": return `${who} Could Not Be Woken`;
     case "stalled": return `${who} Stopped Making Progress`;
     case "unacknowledged": return `${who} Has Not Confirmed a Message`;
+    default: return "";
   }
 }
 
-/** What needs a look, oldest first. An unconfirmed message is on the assistant's own line in Who Is Here, not a card. */
+/** What needs a look, oldest first. An unconfirmed message is on the assistant's own line in Who Is Here, not a card. The send trace's flags
+ *  (0091) are not drawn: his own thread already says a message of his has not sent, with Try Again beside it, and a second notice of the
+ *  same thing is noise (the team's call inside his 24 December ruling; they are for whoever keeps the app running). */
 export function flagLines(state: RoomState | null, now: Date = new Date()): FlagLine[] {
   if (!state) return [];
-  const out: FlagLine[] = state.flags.filter((f) => f.kind !== "unacknowledged").map((f) => {
+  const out: FlagLine[] = state.flags.filter((f) => f.kind !== "unacknowledged" && !isSendFlag(f.kind)).map((f) => {
     const [day, clock] = momentFacts(f.raised_at, now);
     const about = f.kind === "knock_no_answer" ? "A Message Is Waiting" : [f.work_title ? titleCase(f.work_title) : "", f.kind === "uncertain_effect" && f.target ? `To ${f.target}` : ""].filter(Boolean).join(", ");
     return {

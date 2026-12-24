@@ -29,6 +29,7 @@ import type { RoomFreshness } from "./useRoomRefresh";
 import ChatBox, { type ChatBoxHandle } from "../box/ChatBox";
 import { readBox } from "../box/keep";
 import { hearOutbox, openOutbox, outbox, post, take, tryAgain, type Outgoing } from "../box/outbox";
+import { mark } from "../box/trace";
 import { joinParts, splitBody, type RoomFile } from "../box/roomBody";
 import { useFileStore, useUserId } from "../data/NotesProvider";
 import { useFileUrl } from "../files/useFileUrl";
@@ -85,6 +86,7 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
 
   // WHAT HE SENT, UNTIL IT IS THERE (box/outbox.ts). The list does the sending; this draws it. A message the Room now holds is the Room's to draw.
   const sent = useSyncExternalStore(hearOutbox, outbox);
+  useEffect(() => { for (const o of sent) mark(o.id, "shown"); }, [sent]);
   const changed = useRef(onChanged); changed.current = onChanged;
   useEffect(() => { openOutbox(owner, client, store, () => void changed.current()); }, [owner, client, store]);
   const held = useMemo(() => new Set(room.map((m) => m.id)), [room]);

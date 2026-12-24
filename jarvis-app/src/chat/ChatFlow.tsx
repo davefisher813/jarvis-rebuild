@@ -65,7 +65,8 @@ import { LOOK_PROMPT } from "./lookPrompt";
 import { takePasted } from "./pastedWords";
 import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
 import { chatBegun, fileOf, keepBox, readBox, dropFile } from "../box/keep";
-import { bringOver, hearSaying, saidIt, saying, sayNext, setSaying, type Saying } from "../box/saying";
+import { bringOver, hearSaying, saidIt, savedIt, saying, sayNext, setSaying, type Saying } from "../box/saying";
+import { mark, modelTook } from "../box/trace";
 import { fmtTime } from "../schedule/calendar";
 import { CoreDoor } from "../core/CorePage";
 import { lineMark } from "../shared/lineIcons";
@@ -220,6 +221,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const boxKey = "chat:" + (parkKey ?? "local");
   useState(() => bringOver(parkKey, boxKey));
   const said_ = useSyncExternalStore(hearSaying, () => saying(boxKey));
+  useEffect(() => { for (const x of said_) mark(x.id, "shown"); }, [said_]);
   const liveOwner = useRef(owner);
   liveOwner.current = owner;
   const [review, setReview] = useState<{ cmd: ChatCommand; target: CommandTarget; before: TaskData; until: number; who: string | null } | null>(null);
@@ -1083,7 +1085,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (busy && approvalStop.current) {
       if (readNeverMind(m.text) && !m.files.length) {
         setSaying(boxKey, s.id, "saving");
-        void chat.append({ role: "user", text: m.text }, s.id, (ok) => (ok ? saidIt(boxKey, s.id) : setSaying(boxKey, s.id, "failed"))).catch(() => {});
+        void chat.append({ role: "user", text: m.text }, s.id, (ok) => (ok ? savedIt(boxKey, s.id) : setSaying(boxKey, s.id, "failed"))).catch(() => {});
       }
       approvalStop.current();
     }
@@ -1118,7 +1120,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         setSaying(boxKey, say_.id, "saving");
         const files = say_.files.map((f) => ({ name: f.name, mime: f.mime }));
         const line = { role: "user" as const, text, ...(files.length ? { files } : {}) };
-        const stored = await attemptWrite(() => chat.append(line, draw(line, say_.id), (ok) => (ok ? saidIt(boxKey, say_.id) : setSaying(boxKey, say_.id, "failed"))));
+        const stored = await attemptWrite(() => chat.append(line, draw(line, say_.id), (ok) => (ok ? savedIt(boxKey, say_.id) : setSaying(boxKey, say_.id, "failed"))));
         // Refused: the line comes off the page and goes back to him (the effect below).
         if (!stored) { setMsgs((list) => list.filter((m) => m.id !== say_.id)); setSaying(boxKey, say_.id, "failed"); return; }
       }
@@ -1431,6 +1433,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           const stop = new AbortController();
           setThinking(stop);
           asking.current = true;
+          const askedAt = Date.now();
           let ranOut = false;
           const limit = setTimeout(() => { ranOut = true; stop.abort(); }, toolsOn ? ASK_TOOLS_MS : ASK_MS);
           try {
@@ -1531,6 +1534,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             await say("jarvis", text.length > 400 ? f.text + " · Your message is still here" : f.text, { kind: "error" });
           } finally {
             clearTimeout(limit);
+            modelTook(say_?.id, Date.now() - askedAt);
             asking.current = false;
             setThinking(null);
           }
@@ -1696,7 +1700,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       setSaying(boxKey, s.id, "saving");
       void (async () => {
         if (!(await chat.list()).some((m) => m.id === s.id)) await chat.append({ role: "user", text: s.text || s.files.map((f) => f.name).join(", ") }, s.id);
-        saidIt(boxKey, s.id);
+        savedIt(boxKey, s.id);
         if ((await reload()).at(-1)?.id === s.id && s.text) setRetryText(s.text);
       })().catch(() => setSaying(boxKey, s.id, "failed"));
     }

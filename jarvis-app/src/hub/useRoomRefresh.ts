@@ -5,6 +5,7 @@
 
 import { useEffect } from "react";
 import { commitOf, recordArrival, type ArrivalKind } from "./roomTiming";
+import { liveClosed, liveDown, liveUp } from "../box/trace";
 import { agentHub, roomJobs, roomState, type AgentHub, type RoomJobs, type RoomState, type RpcClient } from "./hubClient";
 
 export const ROOM_POLL_MS = 15_000;
@@ -83,8 +84,8 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
         // A channel that drops says so; the poll carries the Room until the client joins again, and one read then catches up.
         let up = false;
         ch.subscribe((status) => {
-          if (status === "SUBSCRIBED") { if (!fresh.live) refresh(); up = true; tell({ live: true }); }
-          else if (up || status === "CHANNEL_ERROR" || status === "TIMED_OUT") tell({ live: false });
+          if (status === "SUBSCRIBED") { if (!fresh.live) refresh(); up = true; tell({ live: true }); liveUp(); }
+          else if (up || status === "CHANNEL_ERROR" || status === "TIMED_OUT") { tell({ live: false }); if (on) liveDown(status); }
         });
         return ch;
       } catch { return null; }
@@ -101,7 +102,7 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
     const seen = () => { if (document.visibilityState === "visible") refresh(); };
     document.addEventListener("visibilitychange", seen);
     return () => {
-      on = false; clearInterval(id); document.removeEventListener("visibilitychange", seen);
+      on = false; liveClosed(); clearInterval(id); document.removeEventListener("visibilitychange", seen);
       for (const ch of [live, flags]) if (ch && canListen(client)) { try { void client.removeChannel(ch); } catch { /* closing is best effort */ } }
     };
   }, [client, open, offline, onHub, everyMs, onJobs, onState, onFresh]);
