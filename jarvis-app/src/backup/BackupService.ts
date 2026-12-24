@@ -69,10 +69,15 @@ export interface ImportResult {
   // (before this fix) a newer backup restored into an older one. Empty when
   // the bundle was fully understood.
   unsupportedTypes: string[];
+  // Records in the file that he deleted since and that are still in the Trash (10/10 item 29). They are left where he put them:
+  // a restore never undoes a delete behind his back. He brings one back from the Trash himself.
+  leftInTrash: number;
 }
 
 export class BackupService {
-  constructor(private store: Store, private ownerId: string) {}
+  /** `trashed`: the ids he has deleted and the Trash still holds. It throws when the Trash cannot be read, and the import then
+   *  changes nothing: an unread Trash is never taken for an empty one. Absent (a local build), nothing is held back. */
+  constructor(private store: Store, private ownerId: string, private trashed?: () => Promise<ReadonlySet<string>>) {}
 
   async exportBundle(): Promise<BackupBundle> {
     // Deliberately untyped: export means EVERY record in the account. This is
@@ -101,6 +106,14 @@ export class BackupService {
     if (!bundle || bundle.app !== "jarvis" || !Array.isArray(bundle.items)) {
       throw new Error("This file is not a HAiGEN backup.");
     }
+    // A RESTORE NEVER BRINGS BACK WHAT HE DELETED (10/10 item 29, Astra: "Restore a test backup and reconcile newer records without
+    // resurrecting deleted private data"). The file is older than the account. A record in it that he has deleted since would have
+    // come back as new, links and all. What the Trash holds stays in the Trash, and the page says how many.
+    let gone: ReadonlySet<string> = new Set();
+    if (this.trashed) {
+      try { gone = await this.trashed(); } catch { throw new Error("Import Failed · The Trash Could Not Be Read · Nothing Changed"); }
+    }
+    let leftInTrash = 0;
     const rows = await this.store.listForUser(this.ownerId);
     // Skip exact duplicates (2026-08-09): running the same import twice used
     // to double every task, note, and event. An item identical in type and
@@ -139,6 +152,9 @@ export class BackupService {
       if (!isImportable(it) || !KNOWN_TYPES.has(it.entityType)) continue;
       const oldId = typeof it.id === "string" && it.id ? it.id : null;
       if (!oldId || idMap.has(oldId)) continue;
+      // A deleted record keeps its own id in the map: it is not written below, and anything that pointed at it points at the id
+      // the Trash restores it under, so bringing it back later mends the link.
+      if (gone.has(oldId) && !existingIds.has(oldId)) { idMap.set(oldId, oldId); continue; }
       if (existingIds.has(oldId)) { idMap.set(oldId, oldId); continue; }
       const shape = it.entityType + ":" + JSON.stringify(it.data);
       let assigned = idByShape.get(shape);
@@ -188,6 +204,7 @@ export class BackupService {
         // Import adds, it never overwrites, so the copy in the file (which
         // may be older than what is here) is left in the file.
         if (oldId && existingIds.has(oldId)) continue;
+        if (oldId && gone.has(oldId)) { leftInTrash++; continue; }
         const data = remapReferences(it.entityType, it.data, idMap);
         const key = it.entityType + ":" + JSON.stringify(data);
         if (existing.has(key)) continue;
@@ -204,6 +221,6 @@ export class BackupService {
       });
       throw new Error("Import Failed · Rolled Back · Nothing Changed");
     }
-    return { imported: n, unsupportedTypes };
+    return { imported: n, unsupportedTypes, leftInTrash };
   }
 }

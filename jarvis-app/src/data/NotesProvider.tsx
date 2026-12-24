@@ -151,7 +151,7 @@ export function NotesProvider({
       money: new MoneyService(store, userId, (e) => emit(e)),
       tracker: new TrackerService(store, userId, (e) => emit(e)),
       ledger: new LedgerService(store, userId, (e) => emit(e)),
-      backup: new BackupService(store, userId),
+      backup: new BackupService(store, userId, async () => new Set((await withTrash(store, accessToken ? supabase : null, userId).list()).map((e) => e.id))),
       routine: new RoutineService(store, userId),
       gym: new GymService(store, userId, (e) => emit(e)),
       metrics: new MetricsService(store, userId, (e) => emit(e)),
