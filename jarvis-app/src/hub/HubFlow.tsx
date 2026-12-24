@@ -466,6 +466,7 @@ export function requestRefusal(code: CommandErrorCode): string {
     case "CONNECTION_REVOKED": return "That Assistant’s Access Was Revoked · Nothing Was Changed";
     case "HELD": return "That Work Is On Hold · Nothing Was Changed";
     case "STALE_SCOPE": return "A Newer Ruling Came First · Nothing Was Changed";
+    case "POLICY_NEVER": return "Set to Never for This Assistant · Nothing Was Changed";
     case "VERSION_CONFLICT": return "Already Decided · Nothing Was Changed";
     default: return COMMAND_LINES[code];
   }

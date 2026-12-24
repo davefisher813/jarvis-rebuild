@@ -90,7 +90,8 @@ import { parseCommand, resolveTarget, type ChatCommand, type CommandTarget } fro
 import { readCancelDay, readEventChange, readMoveAgain, landing, slotWords } from "./eventChange";
 import { lineCase } from "../shared/casing";
 import { smartPasteSave, undoSaved, type PlannedSave } from "../paste/smartPaste";
-import { planCard, plainInboxTask, planLines, savesRightAway } from "./capturePlan";
+import { planCard, plainInboxTask, planLines, savesRightAway, typedEvents } from "./capturePlan";
+import { POWER_NEVER, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast, takeLastUndo } from "../shared/toast";
 import type { ChatMessage } from "./ChatService";
@@ -250,6 +251,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const gather = useAIContext();
   // 2026-10-24 (chat box order): the model's tools, behind chat_tools_v1. Off, nothing below changes.
   const tools = useChatTools(ai);
+  // His tiers for what his own words do without a card (24 December 2026: power is the user's setting).
+  const power = usePower();
   const [panel, setPanel] = useState<"tools" | "history" | null>(null);
   const toolsOn = chatToolsOn();
 
@@ -1280,8 +1283,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 await say("jarvis", "When To? · Nothing Changed", { kind: "records", refs: ref });
                 return;
               }
-              // His own move is done at once, with a receipt and an Undo (settled 2026-12-22, relayed by Alfred).
-              const ok = !pasted || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} to ${slotWords(to)}`);
+              // His own move is done at once, with a receipt and an Undo, where HE set that tier to You're Free (his own level, settled
+              // 2026-12-22; each person's setting since 24 December 2026). Ask Me is the card; Never changes nothing and says where to change it.
+              const moveTier = power.now().eventMove;
+              if (moveTier === "never") { await say("jarvis", POWER_NEVER.eventMove, { kind: "records", refs: ref }); return; }
+              const ok = (!pasted && moveTier === "free") || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} to ${slotWords(to)}`);
               if (!ok) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
               if (!await asShown(ev.id, was, ref)) return;
               const moved = (to.date === was.date || await schedule.moveDay(ev.id, to.date))
@@ -1556,7 +1562,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const unreadLines: string[] = [];
         // READ FIRST, THEN ASK, THEN SAVE (2026-12-22). The card is drawn from exactly what will be saved. One plain task for his own inbox
         // does not ask while his free grant is on: it goes the way "add X to my inbox" goes, with the same limit, receipt and Undo.
-        let settledAs: "free" | "declined" | null = null;
+        let settledAs: "free" | "declined" | "never" | null = null;
         // His own words save an event at once (Dave, 2026-12-22). Pasted words may be somebody else's, so they are shown.
         let receipt: string | null = null, billNote: string | null = null;
         const confirm = async (plan: PlannedSave[]) => {
@@ -1574,7 +1580,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           }
           const all = await peopleSvc.list().catch(() => []);
           const names = { area: (id: string) => cats.find((c) => c.id === id)?.data.name, person: (id: string) => all.find((x) => x.id === id)?.data.name };
-          if (!pasted && savesRightAway(plan)) { receipt = planLines(plan, names); return true; }
+          // His own typed event: at once where HE set that to You're Free, a card at Ask Me, nothing at Never. Pasted words always ask.
+          if (!pasted && typedEvents(plan)) {
+            const tier = power.now().eventAdd;
+            if (savesRightAway(plan, tier)) { receipt = planLines(plan, names); return true; }
+            if (tier === "never") { settledAs = "never"; return false; }
+          }
           const card = planCard(plan, names);
           const yes = await askFirst(card.title, card.preview);
           if (!yes) settledAs = "declined";
@@ -1602,6 +1613,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           });
         });
         if (!ok || settledAs === "free") return;
+        if (settledAs === "never") { await say("jarvis", POWER_NEVER.eventAdd, { kind: "records" }); return; }
         if (settledAs === "declined") {
           if (liveOwner.current === owner) await say("jarvis", "Left It Alone · Nothing Was Saved", { kind: "records" });
           return;

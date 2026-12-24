@@ -8,6 +8,7 @@ import { fmtTime } from "../schedule/calendar";
 import { weekdayShortDate } from "../shared/dateFormat";
 import { formatMoney } from "../money/types";
 import { describeRepeat } from "../tasks/reminders";
+import type { Tier } from "./power";
 
 const REPEATS: Record<string, string> = { daily: "Every Day", weekdays: "Weekdays", weekly: "Every Week", monthly: "Every Month" };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -52,10 +53,17 @@ function facts(p: PlannedSave, names: PlanNames): string[] {
   return out;
 }
 
-/** What his own words save at once, with a receipt and an Undo (Dave, 2026-12-22: "Save Events Right Away"): events, and only
- *  events. A reading that was a guess is not his words yet, so it is shown first. */
-export function savesRightAway(plan: PlannedSave[]): boolean {
+/** A plan that is his own clear words for events and nothing else: the only thing the "Add an Event You Typed" tier governs. A reading
+ *  that was a guess is not his words yet, so it is never this. */
+export function typedEvents(plan: PlannedSave[]): boolean {
   return plan.length > 0 && plan.every((p) => !p.unsure && p.kind === "event");
+}
+
+/** What his own words save at once, with a receipt and an Undo: events, and only events, and only where HE has set that tier to
+ *  You're Free (chat/power.ts). "Save Events Right Away" (Dave, 2026-12-22) is his own level; it was one rule for every account until
+ *  his ruling of 24 December 2026 made it each person's setting. */
+export function savesRightAway(plan: PlannedSave[], tier: Tier): boolean {
+  return tier === "free" && typedEvents(plan);
 }
 
 /** The receipt's own lines, from the same reading: the title, then the day, the time, the area. */

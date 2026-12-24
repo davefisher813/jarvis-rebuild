@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { powerKey } from "./power";
+import { writeMirror } from "../data/SettingsService";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
@@ -26,7 +28,9 @@ vi.mock("../substrate/flags", async (orig) => {
 let tasks!: ReturnType<typeof useTasks>, chat!: ReturnType<typeof useChat>, schedule!: ReturnType<typeof useSchedule>, tracker!: ReturnType<typeof useTracker>;
 function Grab() { tracker = useTracker(); tasks = useTasks(); chat = useChat(); schedule = useSchedule(); return null; }
 let n = 0;
-const open = () => render(<NotesProvider userId={"brain-" + ++n}><Grab /><ChatFlow /></NotesProvider>);
+// His own level (Dave, 2026-12-22, "Save Events Right Away"): since 24 December 2026 it is a setting, so the account is given it here.
+const hisLevel = (user: string) => writeMirror(powerKey(user), { value: { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
+const open = () => { hisLevel("brain-" + ++n); return render(<NotesProvider userId={"brain-" + n}><Grab /><ChatFlow /></NotesProvider>); };
 const ask = async (text: string) => {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());

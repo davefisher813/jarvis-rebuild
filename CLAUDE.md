@@ -42,7 +42,9 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
 - The frame is the tiers he already picked, Never / Ask Me / You're Free, set by each user for themselves. A permission level is never a hard-coded rule and never his own choice imposed on everyone.
 - His own level stands as built (c1d4abd): his exact typed or spoken event adds and moves save at once with a receipt and Undo; agent-proposed, ambiguous, pasted and cancels ask first.
 - Do not make his level the default for other people, and do not bring him a basic permission question of this kind: the team decides it inside the settings frame.
-- OWED (10/10 item 08): `chat/capturePlan.ts` `savesRightAway` is still one rule for every account. It becomes a per-user tier that a new account starts at Ask Me, with his account keeping You're Free. Until then, add no new hard-coded power level anywhere.
+- Built (10/10 item 08): his own typed event add and move are two per-user tiers (`chat/power.ts`, set on the Permissions sheet under "Your own words"). An account made from 24 December 2026 starts at Ask Me;
+  an older one keeps what the app did for it. Never write his id or email to give him his level, and never add a hard-coded power level. The table of every cell and its test: `docs/catalog/POWER-MATRIX.md`.
+- 0094 (a card under Never goes stale) is not applied live.
 
 ## The redesign (Dave, 2026-12-23, 12:41 AM, through Alfred). It governs over everything below that says otherwise
 

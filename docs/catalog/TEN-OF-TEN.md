@@ -72,8 +72,9 @@ a live settings page is replaced.
 
 "That in my opinion is settings, like the amount of power the user allows the app and the AI agents to have, that's what it should boil down to.
 I don't want to fucking decide that for people." Power is each user's own setting in the Never / Ask Me / You're Free tiers. His own level
-stands as built. It is not the default for anyone else, and no basic permission question of this kind goes back to him. Owed in group 02:
-the own-event save (`savesRightAway`) becomes a per-user tier, a new account starting at Ask Me and his account keeping You're Free.
+stands as built. It is not the default for anyone else, and no basic permission question of this kind goes back to him. Built in group 02
+(item 08): the own-event save is a per-user tier (`chat/power.ts`), a new account starting at Ask Me and an account that lived under
+the old rule keeping You're Free. The whole table, cell by cell with its test, is `POWER-MATRIX.md`.
 
 ## Groups 02 to 06
 

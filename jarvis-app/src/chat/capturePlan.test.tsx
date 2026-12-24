@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // THE CARD SHOWS WHAT WILL BE SAVED (2026-12-22, the pop-up design). Read first, then ask, then save; and one plain task for his own inbox
 // does not ask while his free grant is on (the approval ruling, 2026-12-18).
+import { powerKey } from "./power";
+import { writeMirror } from "../data/SettingsService";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
@@ -27,6 +29,8 @@ vi.mock("../substrate/flags", async (orig) => {
 let tasks: ReturnType<typeof useTasks>, sched: ReturnType<typeof useSchedule>, notes: ReturnType<typeof useNotes>, cats: ReturnType<typeof useCategories>;
 let up = false;
 function Grab() { tasks = useTasks(); sched = useSchedule(); notes = useNotes(); cats = useCategories(); up = true; return null; }
+// His own level (Dave, 2026-12-22, "Save Events Right Away"): since 24 December 2026 it is a setting, so the account is given it here.
+const hisLevel = (user: string) => writeMirror(powerKey(user), { value: { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
 const open = async (user: string) => {
   render(<NotesProvider userId={user}><Grab /><ChatFlow /></NotesProvider>);
   await waitFor(() => expect(up).toBe(true));
@@ -124,6 +128,7 @@ describe("free means it does not ask", () => {
 
 describe("his own words save at once (Dave, 2026-12-22: \"Save Events Right Away\")", () => {
   it("an event is on the calendar with no card, the receipt says its day and time, and Undo takes it off", async () => {
+    hisLevel("cp-own");
     await open("cp-own");
     const day = addDays(todayISO(), 1);
     await say("Dinner with Marco tomorrow at 7pm");
@@ -153,7 +158,10 @@ describe("his own words save at once (Dave, 2026-12-22: \"Save Events Right Away
       ai.complete.mockResolvedValue(JSON.stringify({ kind: "event", title: "Marco Thing", date: addDays(todayISO(), 1), ...extra }));
       await smartPasteSave("the marco thing with the guys from work maybe", { ai: ai as unknown as AIService, gather: async () => emptyCtx, tasks, schedule: sched, notes, categories: [], today: todayISO(), confirm: async (p) => { plans.push(p); return false; } });
     }
-    expect(plans.map(savesRightAway)).toEqual([false, false, true]);
+    // Only his own clear words are ever his to save at once, and only where he set that tier to You're Free (24 December 2026).
+    expect(plans.map((p) => savesRightAway(p, "free"))).toEqual([false, false, true]);
+    expect(plans.map((p) => savesRightAway(p, "ask"))).toEqual([false, false, false]);
+    expect(plans.map((p) => savesRightAway(p, "never"))).toEqual([false, false, false]);
   });
 });
 

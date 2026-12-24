@@ -278,7 +278,7 @@ export interface WorkRequest {
   id: string; request_id: string; operation: "task.create" | "task.update" | "decision.capture"; payload: unknown; payload_hash: string;
   work_item_id: string | null; work_title: string | null; agent: string; reason: string | null;
   status: "pending" | "approved" | "done" | "failed" | "declined" | "stale" | "cancelled" | "undone";
-  stale_reason: "expired" | "revoked" | "ruling" | "held" | "changed" | null;
+  stale_reason: "expired" | "revoked" | "ruling" | "held" | "changed" | "never" | null;
   created_at: string; expires_at: string; decided_at: string | null; settled_at: string | null; result: unknown; failure: string | null;
 }
 /** One stage of a piece of work (0077), the newest record of it. */

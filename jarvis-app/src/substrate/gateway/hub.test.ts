@@ -75,6 +75,9 @@ describe("the hub's methods", () => {
     expect(((await handleAgentRequest(post("inbox", {}), deps)).body as { code: string }).code).toBe("POLICY_NEVER");
     expect(((await handleAgentRequest(post("board", {}), deps)).body as { code: string }).code).toBe("POLICY_NEVER");
     expect(fns(calls)).not.toContain("continuity_inbox");
+    // The request half of this test's name (it was named and never asked until 24 December 2026; the whole table is tierMatrix.test.ts).
+    expect(((await handleAgentRequest(post("request", { request_id: "c-1", operation: "decision.capture", payload: { decision: "Room first" } }), deps)).body as { code: string }).code).toBe("POLICY_NEVER");
+    expect(fns(calls)).not.toContain("continuity_request");
   });
 
   it("Ask me lets a request through to become his card; the tier is asked per action", async () => {

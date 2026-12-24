@@ -5,6 +5,7 @@ import { READ_TOOL_NAMES, WRITE_TOOL_NAMES, TOOL_NAMES, type ToolName } from "./
 import type { ProposalStore } from "./tools/proposals";
 import { showToast } from "../shared/toast";
 import { ByFreedom, CoreSheet, type FreedomRow } from "../core/picks";
+import { POWER_ACTIONS, POWER_SCOPE, POWER_WORDS, TIER_MEANS, TIER_WORDS, usePower, type PowerAction, type Tier } from "./power";
 
 const labels: Record<ToolName, string> = {
   search_items: "Search Across Areas", read_document: "Open Documents", get_schedule: "Read Schedule",
@@ -23,9 +24,21 @@ export default function ToolPanel({ store, history, close, agents }: {
   const [grant, setGrant] = useState(false);
   const [group, setGroup] = useState<"reads" | "writes" | null>(null);
   const [target, setTarget] = useState<{ keys: readonly ToolName[]; block: boolean } | null>(null);
+  // His own typed words (24 December 2026: how much the app does without asking is each user's setting, in his three tiers).
+  const power = usePower();
+  const [own, setOwn] = useState<PowerAction | null>(null);
   const limits = store.limits;
   const version = limits.version;
   const allowed = (name: ToolName) => limits.allows(name, version);
+  if (own) return <OptionsSheet title={POWER_WORDS[own]} onClose={close} rows={[
+    { key: "scope", icon: "text", label: POWER_SCOPE[0] },
+    { key: "floor", icon: "hand", label: POWER_SCOPE[1] },
+    ...(["free", "ask", "never"] as Tier[]).map((t) => ({
+      key: t, icon: t === "free" ? "check" as const : t === "ask" ? "hand" as const : "off" as const,
+      label: TIER_WORDS[t], value: power.power[own] === t ? "Now" : TIER_MEANS[t],
+      onClick: () => { power.set(own, t); setOwn(null); },
+    })),
+  ]} />;
   if (grant) return <OptionsSheet title="My Task Inbox" onClose={close} rows={[
     { key: "scope", icon: "task", label: "HAiGEN on this browser · Add, move or complete my own inbox tasks" },
     { key: "others", icon: "hand", label: "Everything else still needs approval" },
@@ -67,6 +80,7 @@ export default function ToolPanel({ store, history, close, agents }: {
     ...READ_TOOL_NAMES.map((k): FreedomRow => ({ key: k, account: acct, action: labels[k], freedom: allowed(k) ? "free" : "never", onTap: () => setTarget({ keys: [k], block: allowed(k) }) })),
     ...(inboxFree ? [{ key: "inbox", account: acct, action: "Add, Move or Complete My Own Inbox Tasks · " + limits.remaining + " Left", freedom: "free" as const, onTap: () => setGrant(true) }] : []),
     ...WRITE_TOOL_NAMES.map((k): FreedomRow => ({ key: "w-" + k, account: acct, action: labels[k] + (inboxFree && k !== "capture_decision" ? " Outside My Inbox" : ""), freedom: allowed(k) ? "ask" : "never", onTap: () => setTarget({ keys: [k], block: allowed(k) }) })),
+    ...POWER_ACTIONS.map((k): FreedomRow => ({ key: "own-" + k, account: "Your own words", action: POWER_WORDS[k], freedom: power.power[k], onTap: () => setOwn(k) })),
     ...["Delete Anything", "Anything That Contacts Another Person", "Anything That Spends Money"].map((a): FreedomRow => ({ key: a, account: "Always the approval card", action: a, freedom: "ask" })),
     // W15 (Alfred, 2026-12-19, under Dave's "Anything you can decide on, do it"): the calendar row is a proposal right only. "His rule
     // stands that any calendar change takes the approval card unless he orders it himself in plain words, so the card must not claim a

@@ -110,6 +110,29 @@ describe("an agent's request waits on his card", () => {
     expect((await tasksRef!.listTasks()).length).toBe(0);
   });
 
+  // 0094 (10/10 item 08): he set this assistant's asks to Never while its card waited.
+  it("a card under Never says so, cannot be approved, and a server that answers Never changes nothing", async () => {
+    const a = rig({ items: [], holds: [], rulings: [], requests: [request({ stale_reason: "never" })] });
+    mount(a.client);
+    const row = await screen.findByText("Book the Hotel");
+    expect(row.closest("[data-request]")?.querySelector(".fact.warn")?.textContent).toBe("Set to Never for This Assistant");
+    fireEvent.click(row);
+    await waitFor(() => expect(sheetSave().textContent).toBe("Add Task"));
+    expect(sheetSave().className).toMatch(/dim/);
+    fireEvent.click(sheetSave());
+    expect(fns(a.calls)).not.toContain("request_decide");
+    cleanup();
+    // The tier turned between the list being read and his tap: the server's own no.
+    const b = rig({ items: [], holds: [], rulings: [], requests: [request()] }, { request_decide: () => ({ error: "POLICY_NEVER", stale_reason: "never" }) });
+    mount(b.client);
+    fireEvent.click(await screen.findByText("Book the Hotel"));
+    await waitFor(() => expect(sheetSave().textContent).toBe("Add Task"));
+    fireEvent.click(sheetSave());
+    expect(await screen.findByText(/Set to Never for This Assistant/)).toBeInTheDocument();
+    expect(fns(b.calls)).not.toContain("request_settle");
+    expect((await tasksRef!.listTasks()).length).toBe(0);
+  });
+
   it("Decline sends a decline and writes nothing", async () => {
     const { client, calls } = rig({ items: [], holds: [], rulings: [], requests: [request()] });
     mount(client);

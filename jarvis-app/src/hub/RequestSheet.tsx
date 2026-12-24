@@ -32,6 +32,8 @@ export const REQUEST_WORDS = {
     held: "That Work Is On Hold",
     ruling: "A Newer Ruling Came First",
     changed: "The Record Changed First",
+    // 0094: he set this assistant's asks to Never while its card waited. The same words the door answers a Never with.
+    never: "Set to Never for This Assistant",
   },
 } as const;
 

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // SCHEDULE AS A VIEW (remodel stage 5, Alfred's audit 2026-12-19, item 15: "A view HAiGEN opens for him. The Today strip is the door,
 // changes go through the approval card, the month grid is for looking.")
+import { powerKey } from "./power";
+import { writeMirror } from "../data/SettingsService";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
@@ -47,9 +49,12 @@ const send = (text: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 
+// His own level (Dave, 2026-12-22, "Save Events Right Away"): since 24 December 2026 it is a setting, so the account is given it here.
+const hisLevel = (user: string) => writeMirror(powerKey(user), { value: { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
 describe("a change asked at the talk bar (settled 2026-12-22: his own move is done at once, a cancel is a card)", () => {
   it("a move in his own words is done at once, with a receipt and an Undo that puts it back", async () => {
     const today = todayISO();
+    hisLevel("ev-move");
     render(<NotesProvider userId="ev-move"><Grab /><ChatFlow /></NotesProvider>);
     await waitFor(() => expect(sched).not.toBeNull());
     const id = (await sched!.createEvent("Dinner with Marco", { date: today, start: "19:00", end: "20:30" }))!;
@@ -79,6 +84,7 @@ describe("a change asked at the talk bar (settled 2026-12-22: his own move is do
   it("Undo is said in the thread, so the receipt above it is not the last word", async () => {
     const today = todayISO();
     showToast.mockClear();
+    hisLevel("ev-undo-said");
     render(<NotesProvider userId="ev-undo-said"><Grab /><ChatFlow /></NotesProvider>);
     await waitFor(() => expect(sched).not.toBeNull());
     const id = (await sched!.createEvent("Dinner with Marco", { date: today, start: "19:00", end: "20:30" }))!;
