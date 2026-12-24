@@ -43,7 +43,7 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
 type Line=Need&{open:()=>void;follow?:string};
 const DAY_MS=86_400_000;
 
-export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,countOnly,also}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
+export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,countOnly,also,onUnread}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
   /** NEEDS YOU EARNS ITS SPACE (10/10 item 18). `above`: the things the page already drew a line for over this list (a clash), so what an
    *  assistant raised about the same thing is not said twice. `onLead`: the line that leads when it is a decision on a clock or trouble
    *  that must show, for the page's opening sentence. */
@@ -51,6 +51,9 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
   /** ONE COUNT FROM EVERY WAY IN (item 19). `countOnly`: the list runs and draws nothing, behind the conversation, so the mark beside
    *  Needs You is the page's own number before he opens it. `also`: lines the page draws beside this list (trouble he set aside). */
   countOnly?:boolean;also?:number;
+  /** NO FALSE ALL-CLEAR (item 21): told true when his assistants' state could not be read, so the page never says nothing needs him on
+   *  the strength of a read that failed. */
+  onUnread?:(unread:boolean)=>void;
   /** FOLLOW-UP THAT STOPS ITSELF (10/10 item 13). What he is waiting on, and the day; each open record gets at most one line here. */
   waiting?:WaitingService|null;today?:string;openWaiting?:(id:string)=>void;addressesOf?:(contactId:string)=>readonly string[]}) {
   const [follow,setFollow]=useState<{id:string;title:string;fact:{text:string;tone:"warn"|"red"}}[]>([]);
@@ -87,14 +90,20 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
   const [asking,ask]=useState<WorkQuestion|null>(null);
   const [busy,wait]=useState(false);
   const [error,fail]=useState("");
+  const [unread,setUnread]=useState(false);
+  useEffect(()=>{onUnread?.(unread);},[unread]);
   const client=supabase as unknown as RpcClient;
   // A phone that is not set to get pings is trouble of its own (Dave, 24 December 2026: "The ping system has to be flawless"; a failure shows
   // itself instead of going quiet). Said only where it can be mended with one tap: the installed app, alerts off, assistants connected.
   const session=useOptionalSession();
   const [phone,setPhone]=useState<WebPushStatus|null>(null);
   useEffect(()=>{ let live=true; void currentStatus({getToken:()=>undefined}).then(p=>{if(live) setPhone(p);},()=>{}); return ()=>{live=false;}; },[]);
-  const quietPhone=phone==="off" && !!state && state.seats.length>0;
+  // A phone that blocks alerts is said too (10/10 item 21, "a closed app with notifications disabled makes no promise of delivery"): it
+  // cannot be mended by the tap, so the tap says where it is mended. A Safari tab and a server with no key are not his phone's to fix.
+  const blocked=phone==="denied";
+  const quietPhone=(phone==="off" || blocked) && !!state && state.seats.length>0;
   const turnOn=()=>{
+    if(blocked) { showToast({error:true,message:"Alerts Are Blocked · Allow Them in iPhone Settings"}); return; }
     // The permission dialog opens only from the tap itself, so the ask is the first thing the tap does.
     const asked=enableWebPush({getToken:()=>session?.access_token});
     void asked.then(r=>{
@@ -115,7 +124,7 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
     }
     // The one state (0084, 0085): what went wrong with a job and needs his eye. Read when the page opens and when it comes back into view.
     const looks=()=>{ if(document.visibilityState==="hidden") return;
-      void roomState(supabase as unknown as RpcClient).then(r=>{if(live && r.ok) setState(r.value);},()=>{});
+      void roomState(supabase as unknown as RpcClient).then(r=>{if(!live) return; if(r.ok) setState(r.value); setUnread(!r.ok);},()=>{if(live) setUnread(true);});
       // What his assistants raised from his own day at check-in (0093). A database without it answers an error and nothing is drawn.
       void intakeDigest(supabase as unknown as RpcClient).then(r=>{if(live && r.ok) setRaised(r.value.raised);},()=>{});
     };
@@ -150,7 +159,7 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
   const day=today ?? todayISO(), now=Date.now();
   const dayStart=new Date(day+"T00:00:00").getTime(), dayEnd=dayStart+DAY_MS-1;
   const lines:Line[]=[];
-  if(quietPhone) lines.push({key:"phone",about:"phone",cls:"blocker",kind:"assistant",title:"This Phone Is Not Getting Pings",why:"Tap to Turn On Alerts",always:true,list:"phone",open:turnOn});
+  if(quietPhone) lines.push({key:"phone",about:"phone",cls:"blocker",kind:"assistant",title:"This Phone Is Not Getting Pings",why:blocked ? "Alerts Are Blocked in iPhone Settings" : "Tap to Turn On Alerts",always:true,list:"phone",open:turnOn});
   for(const f of follow) lines.push({key:"follow:"+f.id,about:"waiting:"+f.id,cls:"consequence",kind:"mail",title:f.title,why:f.fact.text,tone:f.fact.tone,due:f.fact.tone==="red" ? dayStart : dayEnd,list:"follow",follow:f.id,open:()=>openWaiting?.(f.id)});
   // An action nobody can check holds its job until he says which way it went; the watchdog stopping is trouble that must show.
   for(const l of looks) lines.push({key:"flag:"+l.id,about:"flag:"+l.id,cls:l.act==="settle" ? "decision" : "blocker",kind:"assistant",title:l.lines[0],...(l.lines[1] ? {why:l.lines[1]} : {}),

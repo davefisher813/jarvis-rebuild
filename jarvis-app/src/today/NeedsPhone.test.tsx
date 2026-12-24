@@ -46,8 +46,10 @@ describe("a phone that is not getting pings says so", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText(LINE)).toBeNull();
   });
-  it("a Safari tab, a blocked phone and a server with no key cannot be mended by a tap, so the line is not drawn", async () => {
-    for (const s of ["not-standalone", "denied", "no-key", "no-push", "native"]) {
+  // Changed with 10/10 item 21 (24 December 2026): a phone that blocks alerts was in this list and said nothing. It is his phone and it
+  // is not getting pings, so it has the line now (below); these four are not his phone's to mend.
+  it("a Safari tab and a server with no key are not his phone's to mend, so the line is not drawn", async () => {
+    for (const s of ["not-standalone", "no-key", "no-push", "native"]) {
       h.status.mockResolvedValue(s);
       draw();
       await new Promise((r) => setTimeout(r, 20));
@@ -77,6 +79,14 @@ describe("a phone that is not getting pings says so", () => {
     draw();
     fireEvent.click(await screen.findByText(LINE));
     await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ error: true, message: "Alerts Are Blocked · Allow Them in iPhone Settings" }));
-    expect(screen.queryByText(LINE)).toBeNull();
+    // It stays up, and says why: nothing here promises a ping this phone cannot get.
+    expect((await screen.findByText(LINE)).closest("button")!.textContent).toBe(LINE + "Alerts Are Blocked in iPhone Settings");
+  });
+  it("a phone that already blocks alerts has the line from the start, and the tap says where to allow them", async () => {
+    h.status.mockResolvedValue("denied");
+    draw();
+    fireEvent.click(await screen.findByText(LINE));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ error: true, message: "Alerts Are Blocked · Allow Them in iPhone Settings" }));
+    expect(h.enable).not.toHaveBeenCalled();
   });
 });

@@ -97,3 +97,25 @@ it("the opening sentence leads with a collision, then the list's most pressing l
     expect(document.querySelector("#needs-you button.hg-line")!.textContent).toBe("Dentist Overlaps Board CallStarts at 10:00 AM");
   });
 });
+
+// 10/10 ITEM 21 (Astra: "Disconnect mail ... No false all-clear."). With nothing to show, the page may only say so on the strength of
+// sources it has heard from. Mail that is not connected, or assistants that could not be read, is said in the same breath.
+it("never says nothing needs him on the strength of a source it could not read", async () => {
+  const hero = () => document.querySelector(".core-hero")!.textContent ?? "";
+  const quiet = { ...props, events: [] as typeof props.events };
+  const a = render(<NotesProvider userId="quiet-clear"><QuietHome {...quiet} mail={[{ state: "connected", lastSuccessfulSyncAt: new Date(props.now.getTime() - 60_000).toISOString() }]} /></NotesProvider>);
+  expect(hero()).toContain("Nothing needs you right now.");
+  a.unmount();
+
+  const b = render(<NotesProvider userId="quiet-clear"><QuietHome {...quiet} mail={[{ state: "error", lastSuccessfulSyncAt: new Date(2026, 11, 16, 15, 40).toISOString() }]} /></NotesProvider>);
+  expect(hero()).toContain("Nothing needs you that HAiGEN can see. Mail is not connected, last read Dec 16, 3:40 PM.");
+  expect(hero()).not.toContain("Nothing needs you right now.");
+  b.unmount();
+
+  // The list runs even with nothing to draw, and what it could not read reaches the sentence.
+  let mode: boolean | undefined;
+  function Unread({ tell }: { tell: (u: boolean) => void }) { useEffect(() => { tell(true); }, []); return null; }
+  render(<NotesProvider userId="quiet-clear"><QuietHome {...quiet} needs={(_l, more) => { mode = more?.countOnly; return <Unread tell={more!.onUnread} />; }} /></NotesProvider>);
+  await waitFor(() => expect(hero()).toContain("Nothing needs you that HAiGEN can see. Your assistants could not be read."));
+  expect(mode).toBe(true);
+});

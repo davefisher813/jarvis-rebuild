@@ -6,7 +6,10 @@ import { Capacitor } from "@capacitor/core";
 import { armTaskReminders } from "../tasks/armReminders";
 import { DEFAULT_QUIET_FROM, DEFAULT_QUIET_TO } from "../tasks/reminders";
 import { todayISO } from "../tasks/grouping";
-import { DEFAULT_ALLOW, rememberAlertRules, type AlertKind } from "../shared/alertRules";
+import { DEFAULT_ALLOW, rememberAlertRules, rulesOf, type AlertKind } from "../shared/alertRules";
+import { QUIET_NOT_REACHED, syncQuietRule, type QuietSync } from "../push/quietRule";
+import { supabase } from "../auth/supabaseClient";
+import type { RpcClient } from "../substrate/agentClient";
 import { LineGlyph, type LineIcon } from "../shared/lineIcons";
 import { applyAlertRules, requestNotificationPermission, notificationPermissionState, sendTestReminder, TEST_REMINDER_DELAY_S, type NotifyPermission } from "../shared/notifications";
 import { focusField, Head, Card, Switch, Foot, Menu, Row } from "./kit";
@@ -75,6 +78,8 @@ type Prefs = { overdue: boolean; events: boolean; goals: boolean; checkins: bool
 const RINGS: { kind: AlertKind; label: string; icon: LineIcon }[] = [
   { kind: "reminder", label: "Reminders", icon: "bell" }, { kind: "event", label: "Events", icon: "calendar" }, { kind: "checkin", label: "Daily Check-Ins", icon: "morning" },
   { kind: "mail", label: "Email Digest", icon: "mail" }, { kind: "rest", label: "Rest Timer", icon: "timer" }, { kind: "connection", label: "Email Connection", icon: "link" },
+  // The one ping the server sends that he can let through (10/10 item 21). A message, a question and a request wait for the morning.
+  { kind: "trouble", label: "Assistant Trouble", icon: "warning" },
 ];
 // Email Alerts on and Show Previews OFF by default (L5: phone notifications are private by default).
 const DEFAULT: Prefs = { overdue: true, events: true, goals: true, checkins: true, emailAlerts: true, emailPreviews: false };
@@ -151,6 +156,8 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
     // The rules reach what is already waiting on the phone, and the reminders are rebuilt whole under them.
     if ("lockDetails" in patch || Object.keys(patch).some((k) => k.startsWith("quiet"))) {
       rememberAlertRules(next);
+      // And the server's own ping reads the same hours (0096). What it answered is kept, so the page can say when it is not holding them.
+      void syncQuietRule(supabase as unknown as RpcClient | null, rulesOf(next)).then(setQuietSync);
       if (native) void applyAlertRules().then(() => armTaskReminders({ tasks, profile: svc, categories }, todayISO()));
     }
     if (Object.values(patch).some((on) => on === true)) await requestNotificationPermission();
@@ -181,6 +188,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
   const accessToken = useAccessToken();
   const deps = { getToken: () => accessToken };
   const [web, setWeb] = useState<WebPushStatus | null>(null);
+  const [quietSync, setQuietSync] = useState<QuietSync | null>(null);
   const [webBusy, setWebBusy] = useState(false);
   const readWeb = useCallback(() => { if (!native) void currentStatus({ getToken: () => accessToken }).then(setWeb); }, [native, accessToken]);
   useEffect(() => { readWeb(); }, [readWeb]);
@@ -295,6 +303,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
             })}
           </Card>
           <Foot>An alert that quiet hours hold does not ring later, and it is still inside HAiGEN</Foot>
+          {web === "on" && (quietSync === "not_live" || quietSync === "unknown") && <Foot>{QUIET_NOT_REACHED}</Foot>}
         </>}
       </>}
       {/* EMAIL (2026-10-12, Email v1 spec 10, L5): the server reads both switches at dispatch. Off by default for previews. */}

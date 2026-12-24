@@ -17,6 +17,7 @@ import { greetingFor } from "./greeting";
 import { useOptionalNotes } from "../data/NotesProvider";
 import { DAY_PARTS, useDayOrder, type DayPart } from "./dayOrder";
 import { imminentClash } from "./imminent";
+import { cannotVouch, type MailState } from "../shared/freshness";
 import { onDayPanel, takeDayPanel } from "./dayPanels";
 import { useWaiting } from "../shell/useWaiting";
 import { reviewed, markReviewed } from "./reviewed";
@@ -38,7 +39,7 @@ export interface HomeDoors {
 // No greeting dashboard, no Needs You block, no Your Day, no Briefing, no Goals/Projects/Health sections, no While You Were Away on the opening
 // screen", and "Nothing existing is deleted. It moves."). What stood above the conversation is this page: what needs him, the briefing, and what
 // happened while he was away, in the signed form (D3 A, D4 A, D5 B). His day is on Full Day. A section with nothing in it is not drawn.
-export default function QuietHome({ doors, name, date, now, time, events, event, problem, needs, briefing, away, first, note, parked }: {
+export default function QuietHome({ doors, name, date, now, time, events, event, problem, needs, briefing, away, first, note, parked, mail }: {
   /** Trouble he swiped out of view that still needs him: it waits here, as a plain line. */
   parked?: ReactNode;
   /** The one thing to start with (his Today pick, "one next action"). */
@@ -46,7 +47,9 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   /** Opens a pinned note. */
   note?: (id: string) => void;
   /** `more.above`: what this page already drew a line for, so the list does not say it again. `more.onLead`: the list's most pressing line. */
-  needs?: (limit:number, more?:{above:readonly string[];onLead:(lead:{title:string;open:()=>void}|null)=>void})=>ReactNode; briefing?:ReactNode; away?:ReactNode;
+  needs?: (limit:number, more?:{above:readonly string[];onLead:(lead:{title:string;open:()=>void}|null)=>void;onUnread:(unread:boolean)=>void;countOnly?:boolean})=>ReactNode; briefing?:ReactNode; away?:ReactNode;
+  /** NO FALSE ALL-CLEAR (10/10 item 21): his mailboxes as the server last proved them, or null when that is not known. */
+  mail?: readonly MailState[] | null;
   doors: HomeDoors; name?: string | null; date: string; now: Date; time: string; events: EventItem[];
   event: (id: string) => void; problem?: ReactNode;
 }) {
@@ -131,9 +134,12 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const greet = greetingFor(now).replace(/ [A-Z]/, s => s.toLowerCase());
   const openChat = () => doors.visit("chat");
   const quiet = !clash && !grantSoon && !waiting.length && !needing && !parked;
+  // What an all-clear cannot vouch for: mail that is not connected or not read lately, assistants that could not be read.
+  const [unread, setUnread] = useState(false);
+  const doubt = cannotVouch({ mail: mail ?? null, assistantsUnread: unread }, now.getTime());
   const close = () => setPanel(null);
   const line = waiting.length === 1 ? "One decision needs you. Nothing else is waiting on you." :
-    waiting.length ? "You have " + waiting.length + " decisions waiting." : needing ? (needing === 1 ? "One thing needs you." : (COUNT[needing] ?? "More than twelve") + " things need you.") : "Nothing needs you right now.";
+    waiting.length ? "You have " + waiting.length + " decisions waiting." : needing ? (needing === 1 ? "One thing needs you." : (COUNT[needing] ?? "More than twelve") + " things need you.") : doubt.length ? "Nothing needs you that HAiGEN can see. " + doubt.join(" ") : "Nothing needs you right now.";
   const status = error ? "Couldn’t load the conversation" : !history ? "Loading…" : "";
   const parts: Record<DayPart, ReactNode> = {
     needs: !quiet && <section className="sect" id="needs-you"><h2>Needs You</h2>
@@ -142,7 +148,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
       {waiting.map((item) => { const l = cardLines(item.content);
         return <button className="hg-line" key={item.id} onClick={openChat}><KindGlyph kind="decision" /><span className="hg-line-words">{l[1] ?? l[0]}<span className="detail"><span className="core-fact">{l[1] ? l[0] : "Decision"}</span><span className="core-fact">Tap to Review</span></span></span></button>; })}
       {parked}
-      {needs?.(Math.max(3, 8 - waiting.length), { above, onLead: setPressing })}
+      {needs?.(Math.max(3, 8 - waiting.length), { above, onLead: setPressing, onUnread: setUnread })}
       </section>,
     brief: <section className="sect"><h2>The Briefing</h2>
       {pins.map((p) => <button key={p.id} className="hg-line" onClick={() => note?.(p.id)}><KindGlyph kind="note" /><span className="hg-line-words">{p.title}<span className="detail">Pinned</span></span></button>)}
@@ -167,6 +173,9 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
     <div className="needs-body">
       {problem}
       {order.map((k) => <Fragment key={k}>{parts[k]}</Fragment>)}
+      {/* With nothing to draw, the list still runs and draws nothing: a question that lands while he is here, or a read that failed, is
+          not missed because the section was not on the page (10/10 items 19 and 21). */}
+      {quiet && needs?.(0, { above, onLead: setPressing, onUnread: setUnread, countOnly: true })}
     </div>
     <div className="screen-foot" />
     {panel === "arrange" && <OptionsSheet title="Arrange Needs You" onClose={close} rows={[

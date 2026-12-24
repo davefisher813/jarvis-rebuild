@@ -6,7 +6,8 @@ import { DEFAULT_QUIET_FROM, DEFAULT_QUIET_TO, inQuietHours } from "../tasks/rem
 // (shared/notifications.ts). The phone's own Focus and Do Not Disturb are never overridden.
 //
 // The choices live on the synced profile (notify). The schedulers run without it, so the last copy seen sits on the device and is read here.
-export const ALERT_KINDS = ["reminder", "event", "checkin", "mail", "rest", "connection"] as const;
+// "trouble" (10/10 item 21): trouble from his assistants, the one server-sent ping he can let through quiet hours (push/quietRule.ts, 0096).
+export const ALERT_KINDS = ["reminder", "event", "checkin", "mail", "rest", "connection", "trouble"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 export interface AlertRules { details: boolean; quiet: { from: string; to: string } | null; allow: AlertKind[] }
 
@@ -40,7 +41,7 @@ const GENERIC: Record<AlertKind, { title?: string; body?: string }> = {
   mail: { title: "Email Digest" },
   rest: { body: "Your Next Set Is Ready" },
   // The check-ins and the connection notice already carry none of it.
-  checkin: {}, connection: {},
+  checkin: {}, connection: {}, trouble: {},
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");

@@ -5,6 +5,10 @@
 
 import { useEffect, useRef } from "react";
 import { resubscribeIfNeeded } from "../shared/webPush";
+import { alertRules } from "../shared/alertRules";
+import { syncQuietRule } from "./quietRule";
+import { supabase } from "../auth/supabaseClient";
+import type { RpcClient } from "../substrate/agentClient";
 
 export type PingPlace = "room" | "hub";
 
@@ -28,6 +32,9 @@ export function usePhonePings(accessToken: string | undefined, open: (where: Pin
   useEffect(() => {
     if (!signedIn) return;
     void resubscribeIfNeeded({ getToken: () => token.current }).catch(() => undefined);
+    // And his quiet hours, as this phone last saw them, are handed to the server again, so a change made on another device or a
+    // new time zone reaches the sender without him opening Settings (10/10 item 21, 0096). Quiet: an answer of no changes nothing here.
+    void syncQuietRule(supabase as unknown as RpcClient | null, alertRules());
   }, [signedIn]);
 
   // Opened cold from an alert: the address says where, and is then cleaned so a reload does not jump again.

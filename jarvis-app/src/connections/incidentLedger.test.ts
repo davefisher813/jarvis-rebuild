@@ -141,3 +141,30 @@ describe("acknowledging", () => {
     expect(markSeen(p2.ledger, "nope")).toBe(p2.ledger);
   });
 });
+
+// 10/10 ITEM 21 (Astra): "Inject five retries, one alert. Reconnect, reconcile and clear it." In the words of her test, over the same
+// functions the app runs on every status read.
+describe("five retries, one alert; reconnect clears it", () => {
+  it("five failed reads of one lost mailbox post one notification, and the reconnect takes it down", () => {
+    let ledger = emptyLedger(U), posts = 0, withdrawn = 0;
+    for (let i = 0; i < 5; i++) {
+      const p = run(ledger, [lost("dave@gmail.com", at(i * 5))], at(i * 5));
+      if (p.post) posts++;
+      if (p.withdraw) withdrawn++;
+      ledger = p.ledger;
+    }
+    expect(posts).toBe(1);
+    expect(withdrawn).toBe(0);
+    expect(Object.keys(ledger.open)).toHaveLength(1);
+    // He reconnects: the next read proves the mailbox, the notice comes down, and the incident is kept as resolved, never reopened.
+    const back = run(ledger, [ok("dave@gmail.com", at(30), at(29).toISOString())], at(30));
+    expect(back.withdraw).toBe(true);
+    expect(back.post).toBeNull();
+    expect(back.ledger.open).toEqual({});
+    expect(Object.keys(back.ledger.resolved)).toHaveLength(1);
+    // And five more healthy reads say nothing.
+    let quiet = back.ledger, said = 0;
+    for (let i = 0; i < 5; i++) { const p = run(quiet, [ok("dave@gmail.com", at(35 + i * 5), at(34 + i * 5).toISOString())], at(35 + i * 5)); if (p.post || p.withdraw) said++; quiet = p.ledger; }
+    expect(said).toBe(0);
+  });
+});
