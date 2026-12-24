@@ -40,7 +40,7 @@ describe("the Room's job cards in words", () => {
       a({ display_name: "Duet", late: true, last_checkin_at: at(18, 0, 20) }), a({ display_name: "Gone", status: "revoked" }),
     ], now);
     expect(rows.map((r) => [r.name, r.state.text, r.state.tone ?? "", r.at])).toEqual([
-      ["Alfred", "Away", "", ""], ["Tyrion", "Scheduled", "", "Next Check Today 10:30 AM"], ["Duet", "Gone Quiet", "warn", "Yesterday"],
+      ["Alfred", "Away", "", ""], ["Tyrion", "Scheduled, Not Live", "", "Next Check Today 10:30 AM"], ["Duet", "Gone Quiet", "warn", "Yesterday"],
     ]);
   });
 });

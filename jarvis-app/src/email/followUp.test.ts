@@ -2,7 +2,7 @@
 // for a genuinely unresolved deadline. If coverage is stale, say Cannot verify instead of No reply."
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { coverageOf, promptFor, replyKind, replyWords, promptFact, FRESH_MS, type Latest, type Mailbox } from "./followUp";
-import { watchWaiting, forgetRechecks } from "./followUpRead";
+import { watchWaiting, recheckStale, forgetRechecks } from "./followUpRead";
 import { emailTodayRows } from "./waiting";
 import type { WaitingItem } from "../substrate/waiting/types";
 import type { RpcClient } from "../substrate/commands/errors";
@@ -145,16 +145,21 @@ describe("the recheck, immediately before anything is said", () => {
     expect(calls).toEqual(["email_accounts", "threads_latest", "thread_messages"]);
   });
 
-  it("a stale mailbox is really read first, once, and what it finds decides", async () => {
+  it("a stale mailbox says cannot verify, is really read once, and what that finds decides", async () => {
     let read = 0;
     const { client } = rpc({ email_accounts: () => [box({ last_sync_at: read ? new Date(NOW - 1000).toISOString() : "2026-03-09T08:00:00Z" })], threads_latest: {} });
     const fetchMock = vi.fn(async () => { read++; return new Response(JSON.stringify({ synced: 0, removed: 0, next_page: null, complete: true, resynced: false }), { status: 200 }); });
     vi.stubGlobal("fetch", fetchMock);
+    const deps = { now, token: async () => "tok" };
     try {
-      expect(await watchWaiting(client, [item()], TODAY, { now, token: async () => "tok" })).toEqual({ w1: { kind: "follow_up", overdue: false } });
+      // Before the read: not a follow-up. The app has not looked, so it does not imply nobody replied.
+      expect(await watchWaiting(client, [item()], TODAY, deps)).toMatchObject({ w1: { kind: "cannot_verify", why: "stale" } });
+      expect(await recheckStale(client, [item()], TODAY, deps)).toBe(true);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(await watchWaiting(client, [item()], TODAY, deps)).toEqual({ w1: { kind: "follow_up", overdue: false } });
       // A second look inside ten minutes does not read the mailbox again.
-      await watchWaiting(client, [item()], TODAY, { now, token: async () => "tok" });
+      read = 0;
+      expect(await recheckStale(client, [item()], TODAY, deps)).toBe(false);
       expect(fetchMock).toHaveBeenCalledTimes(1);
     } finally { vi.unstubAllGlobals(); }
   });
@@ -162,8 +167,22 @@ describe("the recheck, immediately before anything is said", () => {
   it("a read that fails leaves cannot verify, never a follow-up", async () => {
     const { client } = rpc({ email_accounts: [box({ last_sync_at: "2026-03-09T08:00:00Z" })], threads_latest: {} });
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
-    try { expect(await watchWaiting(client, [item()], TODAY, { now, token: async () => "tok" })).toMatchObject({ w1: { kind: "cannot_verify", why: "stale" } }); }
-    finally { vi.unstubAllGlobals(); }
+    const deps = { now, token: async () => "tok" };
+    try {
+      expect(await recheckStale(client, [item()], TODAY, deps)).toBe(false);
+      expect(await watchWaiting(client, [item()], TODAY, deps)).toMatchObject({ w1: { kind: "cannot_verify", why: "stale" } });
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("nothing due, a fresh mailbox or a record with no thread: no mailbox is read", async () => {
+    const f = vi.fn(); vi.stubGlobal("fetch", f);
+    const deps = { now, token: async () => "tok" };
+    try {
+      expect(await recheckStale(rpc({ email_accounts: [box()] }).client, [item()], TODAY, deps)).toBe(false);
+      expect(await recheckStale(rpc({ email_accounts: [box({ last_sync_at: null })] }).client, [item({ followUpOn: "2026-03-20" })], TODAY, deps)).toBe(false);
+      expect(await recheckStale(rpc({ email_accounts: [box({ last_sync_at: null })] }).client, [item({ threadId: undefined })], TODAY, deps)).toBe(false);
+      expect(f).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("the newest message could not be read: cannot verify", async () => {
@@ -174,7 +193,7 @@ describe("the recheck, immediately before anything is said", () => {
   it("a disconnected inbox is never read and never called 'no reply'", async () => {
     const { client, calls } = rpc({ email_accounts: [box({ state: "disconnected" })], threads_latest: {} });
     const f = vi.fn(); vi.stubGlobal("fetch", f);
-    try { expect(await watchWaiting(client, [item()], TODAY, { now, token: async () => "tok" })).toMatchObject({ w1: { kind: "cannot_verify", why: "disconnected" } }); expect(f).not.toHaveBeenCalled(); }
+    try { expect(await recheckStale(client, [item()], TODAY, { now, token: async () => "tok" })).toBe(false); expect(await watchWaiting(client, [item()], TODAY, { now })).toMatchObject({ w1: { kind: "cannot_verify", why: "disconnected" } }); expect(f).not.toHaveBeenCalled(); }
     finally { vi.unstubAllGlobals(); }
     expect(calls).not.toContain("thread_messages");
   });

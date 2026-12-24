@@ -19,7 +19,7 @@ import { mergedBills } from "../money/billView";
 import type { TaskItem } from "../tasks/TasksService";
 import type { BriefRow, DoneRow } from "./stackLife";
 import type { WaitingService } from "../substrate/waiting/WaitingService";
-import { watchWaiting } from "../email/followUpRead";
+import { recheckStale, watchWaiting } from "../email/followUpRead";
 import { promptFact } from "../email/followUp";
 import { tokenOf } from "./EmailToday";
 
@@ -49,10 +49,16 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
       void (async()=>{
         const list=await waiting.list();
         const db=owner==="local" ? null : (supabase as unknown as RpcClient|null);
-        const prompts=await watchWaiting(db,list,today,{...(db ? {token:()=>tokenOf(db)} : {}),...(addressesOf ? {addressesOf} : {})});
-        if(!live) return;
-        setFollow(list.flatMap(w=>{ const p=prompts[w.id]; const fact=p ? promptFact(p) : null; return fact ? [{id:w.id,title:w.data.title,fact,late:p!.kind==="follow_up" && p!.overdue}] : []; })
-          .sort((x,y)=>Number(y.late)-Number(x.late)));
+        const deps={...(db ? {token:()=>tokenOf(db)} : {}),...(addressesOf ? {addressesOf} : {})};
+        const draw=async()=>{
+          const prompts=await watchWaiting(db,list,today,deps);
+          if(!live) return;
+          setFollow(list.flatMap(w=>{ const p=prompts[w.id]; const fact=p ? promptFact(p) : null; return fact ? [{id:w.id,title:w.data.title,fact,late:p!.kind==="follow_up" && p!.overdue}] : []; })
+            .sort((x,y)=>Number(y.late)-Number(x.late)));
+        };
+        await draw();
+        // A stale mailbox is really read, and the lines decided again. Until then they say they cannot verify.
+        if(live && await recheckStale(db,list,today,deps)) await draw();
       })().catch(()=>{});
     };
     read();

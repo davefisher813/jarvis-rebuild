@@ -4,7 +4,7 @@
 // view of the server's room, not background work (substrateBoundary law 5 names this file and why).
 
 import { useEffect } from "react";
-import { commitOf, recordArrival, type ArrivalKind } from "./roomTiming";
+import { commitOf, endVisit, noteAnnounced, noteClock, noteRead, recordArrival, type ArrivalKind } from "./roomTiming";
 import { liveClosed, liveDown, liveUp } from "../box/trace";
 import { agentHub, roomJobs, roomState, type AgentHub, type RoomJobs, type RoomState, type RpcClient } from "./hubClient";
 
@@ -59,9 +59,13 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
         if (!h.ok) { tell({ behind: true }); return; }
         drawn.hub = n;
         tell({ behind: false, readAt: Date.now() });
+        // What the live feed never announced is counted apart (10/10 item 15): only his assistants' messages, by id.
+        noteRead(h.value.room.filter((m) => m.from_kind === "agent").map((m) => m.id));
         onHub(h.value); if (timed?.kind === "message") painted();
       });
-      if (onState) void roomState(client).then((r) => { if (on && r.ok && newer("state", n)) onState(r.value); });
+      // The state's read carries the server's own time: the round trip bounds how far this phone's clock is from it (roomTiming).
+      const t0 = Date.now();
+      if (onState) void roomState(client).then((r) => { if (r.ok) noteClock(Date.parse(r.value.at), t0, Date.now()); if (on && r.ok && newer("state", n)) onState(r.value); });
       if (onJobs) void roomJobs(client).then((j) => { if (on && j.ok && newer("jobs", n)) { onJobs(j.value); if (timed?.kind === "job") painted(); } });
       else if (timed?.kind === "job") painted();
     };
@@ -77,6 +81,7 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
           // A change is a signal to read the hub again, nothing more (no timer: substrateBoundary allows the 15-second read only).
           ch.on("postgres_changes", { event: "*", schema: "public", table }, (payload: unknown) => {
             const at = (payload as { eventType?: string } | null)?.eventType === "INSERT" ? commitOf(payload) : null;
+            if (table === "agent_room_message") noteAnnounced(payload);
             const kind: ArrivalKind | null = table === "agent_room_message" ? "message" : table === "work_request" ? "job" : null;
             refresh(at !== null && kind ? { at, kind } : undefined);
           });
@@ -102,7 +107,7 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
     const seen = () => { if (document.visibilityState === "visible") refresh(); };
     document.addEventListener("visibilitychange", seen);
     return () => {
-      on = false; liveClosed(); clearInterval(id); document.removeEventListener("visibilitychange", seen);
+      on = false; liveClosed(); endVisit(); clearInterval(id); document.removeEventListener("visibilitychange", seen);
       for (const ch of [live, flags]) if (ch && canListen(client)) { try { void client.removeChannel(ch); } catch { /* closing is best effort */ } }
     };
   }, [client, open, offline, onHub, everyMs, onJobs, onState, onFresh]);

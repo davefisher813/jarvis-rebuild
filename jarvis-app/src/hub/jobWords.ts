@@ -85,12 +85,12 @@ export function doneToday(settled: readonly WorkRequest[], now: Date = new Date(
 
 export interface WhoLine { id: string; name: string; state: { text: string; tone?: "warn" }; at: string }
 /** Each connected assistant, from the server's facts only (Alfred's settled design, Dec 21: "A check-in time is never presence").
- *  Gone Quiet (warn) when its rhythm has passed; Scheduled with its next check in his time when it has one; Away otherwise. Holding
+ *  Gone Quiet (warn) when its rhythm has passed; Scheduled with its next check in his time when it has one, and said as not live (10/10 item 15); Away otherwise. Holding
  *  (a live wait the server has seen) arrives with 0083; until then nobody is drawn as present. */
 export function whoIsHere(agents: readonly HubAgent[], now: Date = new Date()): WhoLine[] {
   return agents.filter((a) => a.status !== "revoked").map((a) => {
     if (a.late) return { id: a.connection_id, name: a.display_name, state: { text: "Gone Quiet", tone: "warn" as const }, at: a.last_checkin_at ? when(a.last_checkin_at, now) : "" };
-    if (a.rhythm.every !== "none" && a.next_due_at) return { id: a.connection_id, name: a.display_name, state: { text: "Scheduled" }, at: `Next Check ${momentFacts(a.next_due_at, now).join(" ")}` };
+    if (a.rhythm.every !== "none" && a.next_due_at) return { id: a.connection_id, name: a.display_name, state: { text: "Scheduled, Not Live" }, at: `Next Check ${momentFacts(a.next_due_at, now).join(" ")}` };
     return { id: a.connection_id, name: a.display_name, state: { text: "Away" }, at: "" };
   });
 }

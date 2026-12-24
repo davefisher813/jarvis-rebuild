@@ -17,7 +17,7 @@ import type { RpcClient } from "../substrate/commands/errors";
 import type { WaitingService } from "../substrate/waiting/WaitingService";
 import { emailTodayRows, pausedSends, type EmailFocus, type TodayEmailRow } from "../email/waiting";
 import EmailFacts from "../email/EmailFacts";
-import { watchWaiting } from "../email/followUpRead";
+import { recheckStale, watchWaiting } from "../email/followUpRead";
 
 /** His sign-in off the client he is signed in with, for a real read of a stale mailbox. */
 export async function tokenOf(client: RpcClient): Promise<string | null> {
@@ -49,9 +49,14 @@ export default function EmailToday({ client, waiting, today, refreshKey = 0, onO
       if (!alive) return;
       // FOLLOW-UP THAT STOPS ITSELF (10/10 item 13): each open record's one line is decided after the mail it depends on is rechecked.
       // A recheck that throws leaves the rows as the records' own days.
-      const prompts = w.length > 0 ? await watchWaiting(client, w, today, { ...(client ? { token: () => tokenOf(client) } : {}), ...(addressesOf ? { addressesOf } : {}) }).catch(() => undefined) : undefined;
-      if (!alive) return;
-      setRows(emailTodayRows({ paused, waiting: w, today, ...(prompts ? { prompts } : {}) }));
+      const deps = { ...(client ? { token: () => tokenOf(client) } : {}), ...(addressesOf ? { addressesOf } : {}) };
+      const draw = async () => {
+        const prompts = w.length > 0 ? await watchWaiting(client, w, today, deps).catch(() => undefined) : undefined;
+        if (alive) setRows(emailTodayRows({ paused, waiting: w, today, ...(prompts ? { prompts } : {}) }));
+      };
+      await draw();
+      // A stale mailbox is really read, and the lines decided again. Until then they say they cannot verify.
+      if (alive && await recheckStale(client, w, today, deps)) await draw();
     })();
     return () => { alive = false; };
   }, [client, waiting, today, refreshKey]);
