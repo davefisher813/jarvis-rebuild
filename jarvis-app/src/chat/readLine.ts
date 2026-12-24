@@ -158,7 +158,7 @@ export function readClock(raw: string, now: Date = new Date()): string | null {
 }
 
 /** `from`: only what starts at or after this time, on the first day. */
-export interface DayAsk { days: string[]; label: string; from?: string }
+export interface DayAsk { days: string[]; label: string; from?: string; /** Asked about what is DUE, so only tasks answer. */ only?: "tasks" }
 
 const SUBJECT = "(?:schedule|calendar|agenda|day|plans?|plate|events?|meetings?|appointments?|anything|something|going on|happening|planned|scheduled|booked|coming up|look like|looking like|have|do i have|doing|free|busy|open|on|left|else|remaining)";
 /** A question about what is on some day or days, however it is put. The day is worked out here, from the clock, never asked back. */
@@ -202,18 +202,40 @@ export function readDayAsk(raw: string, now: Date = new Date()): DayAsk | null {
   // "What's my schedule" with no day is today's.
   return /^(?:what(?:'s| is)|whats) (?:on )?my (?:schedule|calendar|agenda)(?: like| look like)?$/.test(q) ? span(now, 1, "Today") : null;
 }
+/** "What's due Friday", "what tasks are due this week", "anything due tomorrow": what is due on a day or days he names, answered from
+ *  the tasks with the AI on or off (10/10 item 28: a new person who saved "Call the dentist Friday" and asked "What's due Friday?" was
+ *  told it needed AI). Plain "what's due" and "what's due today" stay the task list's (oneDoor.readTaskList), which also holds what is
+ *  late. The day is read by the same reader as the schedule's, so the two can never disagree about which Friday. */
+export function readDueAsk(raw: string, now: Date = new Date()): DayAsk | null {
+  const q = tidy(raw).toLowerCase().replace(/^whats\b/, "what's");
+  if (q.length > 90 || !/\b(?:due|tasks?|to-?dos?)\b/.test(q) || /\b(?:email|mail|spend|weather|note|notes|workout|who|why|where|goals?|projects?|bills?)\b/.test(q)) return null;
+  if (!/^(?:what|what's|do|is|are|show|list|tell me|give me|any|anything|which)\b/.test(q)) return null;
+  const about = q.replace(/\b(?:of )?my (?:tasks?|to-?dos?)\b/g, "").replace(/\b(?:tasks?|to-?dos?)\b/g, "").replace(/\b(?:is|are|that are|that is|i have|do i have|have i got|there)?\s*due\b/g, " ").replace(/\s+/g, " ").trim();
+  const ask = readDayAsk(`what's on ${about.replace(/^(?:what's|what is|what|do|is|are|show|list|tell me|give me|any|anything|which)\b\s*(?:me\s+)?(?:on\s+|for\s+)?/, "")}`, now);
+  if (!ask || ask.from || (ask.days.length === 1 && ask.days[0] === isoOf(now))) return null;
+  return { ...ask, only: "tasks" };
+}
 const dayName = (d: Date) => `${d.toLocaleDateString("en-US", { weekday: "long" })}, ${shortDate(isoOf(d))}`;
 
 /** The answer, from the events and tasks themselves. `on` is one day's events, repeats worked out. */
-export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ id: string; data: { title: string; start: string } }[]>, tasks: readonly { data: { due?: string | null; done: boolean } }[]) {
-  const days = await Promise.all(ask.days.map(async (day) => ({ day, events: (await on(day)).filter((e) => !ask.from || day !== ask.days[0] || e.data.start >= ask.from).sort((a, b) => a.data.start.localeCompare(b.data.start)) })));
+export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ id: string; data: { title: string; start: string } }[]>, tasks: readonly { id?: string; data: { text?: string; due?: string | null; done: boolean } }[]) {
+  const days = await Promise.all(ask.days.map(async (day) => ({ day, events: ask.only === "tasks" ? [] : (await on(day)).filter((e) => !ask.from || day !== ask.days[0] || e.data.start >= ask.from).sort((a, b) => a.data.start.localeCompare(b.data.start)) })));
   const all = days.flatMap((d) => d.events), many = ask.days.length > 1;
-  const due = tasks.filter((t) => !t.data.done && !!t.data.due && ask.days.includes(t.data.due)).length;
+  // WHAT IS DUE IS NAMED, NOT COUNTED (10/10 item 28): "1 Task Due" told him something was there and not what. Each is a line and a way in.
+  const owed = tasks.filter((t) => !t.data.done && !!t.data.due && ask.days.includes(t.data.due)).sort((a, b) => a.data.due!.localeCompare(b.data.due!));
+  const due = owed.length;
+  const wd = (day: string) => new Date(day + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" });
+  const dueLines = owed.filter((t) => !!t.data.text).map((t) => (many ? `${wd(t.data.due!)} · ` : "") + `${lineCase(t.data.text!)} · Due`);
+  const dueRefs = owed.filter((t) => !!t.id && !!t.data.text).map((t) => ({ kind: "task", id: t.id!, label: t.data.text! }));
+  if (ask.only === "tasks") {
+    const head = `${ask.label} · ` + (due ? lineCase(`${due} ${due === 1 ? "task" : "tasks"} due`) : "Nothing Due");
+    return { text: [head, ...dueLines.slice(0, 12), ...(dueLines.length > 12 ? [`${dueLines.length - 12} More in Tasks`] : [])].join("\n"), refs: dueRefs.slice(0, 4) };
+  }
   const at = (s: string) => { const t = fmtTime(s); return `${t.time} ${t.ap}`; };
   const head = `${ask.label} · ` + (all.length ? lineCase(`${all.length} ${all.length === 1 ? "event" : "events"}`) : "Nothing Scheduled") + (due ? " · " + lineCase(`${due} ${due === 1 ? "task" : "tasks"} due`) : "");
   const cap = many ? 14 : 12;
-  const lines = days.flatMap((d) => d.events.map((e) => (many ? `${new Date(d.day + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })} · ` : "") + `${e.data.title} · ${at(e.data.start)}`));
-  const refs = [...new Map(all.map((e) => [e.id, { kind: "event", id: e.id, label: e.data.title }])).values()].slice(0, 4);
+  const lines = [...days.flatMap((d) => d.events.map((e) => (many ? `${wd(d.day)} · ` : "") + `${e.data.title} · ${at(e.data.start)}`)), ...dueLines];
+  const refs = [...[...new Map(all.map((e) => [e.id, { kind: "event", id: e.id, label: e.data.title }])).values()], ...dueRefs].slice(0, 4);
   return { text: [head, ...lines.slice(0, cap), ...(lines.length > cap ? [`${lines.length - cap} More on the Schedule`] : [])].join("\n"), refs };
 }
 

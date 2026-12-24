@@ -1,7 +1,7 @@
 import { holdReload } from "../shared/reloadWhenSafe";
 import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
-import { dayAskAnswer, deleteCard, fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, nextAskAnswer, readClock, readDayAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete, type DeleteAsk } from "./readLine";
+import { dayAskAnswer, deleteCard, fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, nextAskAnswer, readClock, readDayAsk, readDueAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete, type DeleteAsk } from "./readLine";
 import { understand, exactTask } from "./understand";
 import { undoRecord } from "./record";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
@@ -106,6 +106,7 @@ import { planCard, plainInboxTask, planLines, savesRightAway, typedEvents } from
 import { POWER_NEVER, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast, takeLastUndo } from "../shared/toast";
+import { FIRST_WIN_ASK, FIRST_WIN_HINT, closeFirstWin, firstWinDone, firstWinLine } from "./firstWin";
 import { heaviestWords, readSpokenSet, reportedLift, setWords, unlikelySet } from "../capture/spokenSet";
 import { readSetCorrection } from "../capture/setCorrection";
 import { forgetSet, recallSet, rememberSet } from "../capture/lastSet";
@@ -437,6 +438,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const filesSvc = useOptionalFiles();
   const fileStore = useFileStore();
   const gymSvc = useOptionalGym();
+  // NEW HERE (10/10 item 28): the account holds no task and nothing has been told on this phone. Worked out once, from the account's
+  // own state; false until it is known, so nobody who has things ever sees the first-run line flash.
+  const [newHere, setNewHere] = useState(false);
+  useEffect(() => {
+    if (!owner || firstWinDone(owner)) return;
+    let live = true;
+    void tasksSvc.listTasks().then((all) => { if (!live) return; if (all.length) closeFirstWin(owner); else setNewHere(true); }, () => {});
+    return () => { live = false; };
+  }, [owner, tasksSvc]);
 
   // UP-PLAT-08 (2026-09-06): the attached file, from the pick to the receipt.
   // `pending` is the distillation handoff: the two review flows (schedule,
@@ -1076,7 +1086,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (del) { lastCapture.current = null; return deleteAsked(del, text); }
     const now = readClock(text);
     if (now) { logAnswered("records"); await records(now); return true; }
-    const day = readDayAsk(rewriteFollowUp(text, prior) ?? text);
+    const day = readDayAsk(rewriteFollowUp(text, prior) ?? text) ?? readDueAsk(text);
     if (day) {
       const a = await dayAskAnswer(day, (d) => schedule.eventsOn(d), await tasksSvc.listTasks());
       setPrior({ question: text, refs: a.refs });
@@ -2176,6 +2186,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             : `Saved ${saved.length} items` + (receipt ? "\n\n" + receipt : ""),
           { kind: "action", refs: saved.map((s) => ({ kind: s.kind, id: s.id, label: s.title })), ...(proof ? { proof } : {}) },
         );
+        // THE FIRST THING A NEW PERSON SAVES is answered once with where it is, how to change it and the words that find it (10/10 item 28).
+        if (newHere && main && owner) {
+          setNewHere(false);
+          closeFirstWin(owner);
+          const made = saved.length === 1 && first.kind === "task" && !first.bill && !first.expense ? await tasksSvc.task(first.id).catch(() => null) : null;
+          const line = saved.length === 1 ? firstWinLine({ kind: first.bill || first.expense ? "bill" : first.kind, title: first.title, due: made?.due ?? null, ...(first.date ? { date: first.date } : {}), ...(first.start ? { start: first.start } : {}) }, todayISO()) : null;
+          if (line) await say("jarvis", line, { kind: "records" });
+        }
         // J-01: some lines of a paste were read and some could not be; the ones that could not were not saved, and the thread says so.
         if (unreadLines.length > 0) {
           await say("jarvis", `Not saved · I couldn't read ${unreadLines.length === 1 ? "one line" : "more than one line"} without the AI`, { kind: "records" });
@@ -2677,8 +2695,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         </div>)}
         {shown.length === 0 && main && !busy && !approval && !review && !choice && !tools.proposals.length && (
           <div className="core-tools draft-examples">
-            {[["What’s on today?"], ["What’s late?"], ["Find a note", "Find my notes about "]].map(([label, words = label!]) =>
-              <button key={label} type="button" className="core-door" onMouseDown={(e) => e.preventDefault()} onClick={() => putInBox(words)}>{label}</button>)}
+            {/* A person who has told HAiGEN nothing is asked for one thing; the questions below answer nothing for an account that holds nothing. */}
+            {newHere ? <div className="chat-row chat-row-jarvis"><div className="chat-bubble chat-jarvis"><div className="chat-text">{FIRST_WIN_ASK}</div></div></div>
+              : [["What’s on today?"], ["What’s late?"], ["Find a note", "Find my notes about "]].map(([label, words = label!]) =>
+                <button key={label} type="button" className="core-door" onMouseDown={(e) => e.preventDefault()} onClick={() => putInBox(words)}>{label}</button>)}
           </div>
         )}
         <div ref={endRef} />
@@ -2714,7 +2734,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         <button type="button" className="shell-btn" aria-label={`Stop Asking About ${about.label}`} onClick={clearAbout}><XClose className="ic" /></button>
       </div>}
       {/* M035: it reads HAiGEN's last answer aloud, and is there only when there is one to read. */}
-      <ChatBox key={boxKey} ref={box} boxKey={boxKey} label="Message HAiGEN" placeholder={main && !shown.length ? "Tell HAiGEN what you need…" : "Ask, Tell or Paste"} onSend={onSend}
+      <ChatBox key={boxKey} ref={box} boxKey={boxKey} label="Message HAiGEN" placeholder={main && !shown.length ? (newHere ? FIRST_WIN_HINT : "Tell HAiGEN what you need…") : "Ask, Tell or Paste"} onSend={onSend}
         onStop={thinking ? onStop : undefined} aside={canSpeak() && lastAnswer ? <button type="button" className="chat-attach chat-speak" aria-label={reading ? "Stop Reading" : "Read the Answer Aloud"} aria-pressed={reading}
           onClick={() => { if (reading) { stopSpeaking(); setReading(false); } else { setReading(true); speak(lastAnswer, () => setReading(false)); } }}>{reading ? <XClose className="ic" /> : <Volume2 className="ic" />}</button> : null} />
       </div>)}

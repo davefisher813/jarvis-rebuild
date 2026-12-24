@@ -146,3 +146,27 @@ it("the short words for next and undo do not swallow real lines", () => {
   expect(readUndo("undo that")).toBe(true);
   for (const t of ["undo the bolts on the gate", "put back the ladder"]) expect(readUndo(t), t).toBe(false);
 });
+
+describe("what is due on a day he names (10/10 item 28)", () => {
+  const wed = new Date(2026, 11, 23, 10, 0); // a Wednesday
+  it("reads the day the way the schedule's reader does, and leaves today's list and other questions alone", async () => {
+    const { readDueAsk } = await import("./readLine");
+    expect(readDueAsk("What's due Friday?", wed)?.days).toEqual(["2026-12-25"]);
+    expect(readDueAsk("what tasks are due tomorrow", wed)?.days).toEqual(["2026-12-24"]);
+    expect(readDueAsk("anything due this week?", wed)?.days).toHaveLength(5);
+    expect(readDueAsk("what's due next week", wed)?.days).toHaveLength(7);
+    expect(readDueAsk("show my tasks for Friday", wed)?.only).toBe("tasks");
+    for (const s of ["what's due", "what's due today", "Call mom tomorrow", "Rent is due Friday", "what bills are due Friday", "what's due at 3pm tomorrow"]) expect(readDueAsk(s, wed), s).toBeNull();
+  });
+  it("names each task and gives a way into it, on the due answer and on the day's", async () => {
+    const { readDueAsk } = await import("./readLine");
+    const tasks = [{ id: "t1", data: { text: "call the dentist", due: "2026-12-25", done: false } }, { id: "t2", data: { text: "old one", due: "2026-12-25", done: true } }];
+    const a = await dayAskAnswer(readDueAsk("What's due Friday?", wed)!, async () => [{ id: "e", data: { title: "Lunch", start: "12:00" } }], tasks);
+    expect(a.text).toBe("Friday, Dec 25 · 1 Task Due\nCall the Dentist · Due");
+    expect(a.refs).toEqual([{ kind: "task", id: "t1", label: "call the dentist" }]);
+    expect((await dayAskAnswer(readDueAsk("What's due tomorrow?", wed)!, async () => [], tasks)).text).toBe("Tomorrow · Nothing Due");
+    const day = await dayAskAnswer(readDayAsk("What's on Friday?", wed)!, async () => [], tasks);
+    expect(day.text).toBe("Friday, Dec 25 · Nothing Scheduled · 1 Task Due\nCall the Dentist · Due");
+    expect(day.refs).toEqual([{ kind: "task", id: "t1", label: "call the dentist" }]);
+  });
+});
