@@ -101,7 +101,8 @@ import type { ChatProvenance, InboxReversal } from "./types";
 import type { EventItem } from "../schedule/types";
 import type { SheetCategory } from "../tasks/screens/TaskSheet";
 import { emit } from "../events";
-import { putComposeDraft } from "./composeDraft";
+import { composeDraftHolds, putComposeDraft } from "./composeDraft";
+import { readPlan, standing, tellWords, type PlanStep, type StepState } from "./plan";
 import { draftSystemPrompt } from "../people/messageDraft";
 import { voiceToText } from "../ai/context";
 import MessageDraftSheet from "../people/MessageDraftSheet";
@@ -1118,6 +1119,120 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     }
   };
   // `retryOf` answers a line that is in the thread already. `say_` is one he has just sent (box/saying.ts).
+  // ONE REQUEST, SEPARATE EFFECTS (10/10 item 09; chat/plan.ts). Everything is found before anything is done: the event, where it
+  // lands, who hears about it. Then the steps run in order, each under its own rule (his tier for a move, a card for a cancel and for
+  // a watch, a draft for the message), and a step that does not happen holds every step after it. What was done is kept, so a retry
+  // does only what is missing and never moves the event twice.
+  const planRun = useRef<{ text: string; steps: PlanStep[]; states: StepState[]; eventId: string; was: EventItem["data"]; to: { date: string; start: string; end?: string } | null; personId: string | null; at: number } | null>(null);
+  const runPlan = async (text: string, steps: PlanStep[], pasted: boolean) => {
+    const today = todayISO();
+    const change = (steps[0] as Extract<PlanStep, { kind: "change" }>).change;
+    const tell = steps.find((s): s is Extract<PlanStep, { kind: "tell" }> => s.kind === "tell");
+    const kept = planRun.current;
+    let run = kept && kept.text === text && kept.states[0] === "done" && Date.now() - kept.at < 10 * 60_000 ? kept : null;
+    logAnswered("action");
+    if (!run) {
+      planRun.current = null;
+      const events = (await schedule.listEvents().catch(() => [])).filter((e) => e.data.date >= today);
+      const hit = resolveTarget(events.map((e) => ({ id: e.id, text: e.data.title })), change.query);
+      if (hit.kind === "none") { await say("jarvis", "I can’t find that on your calendar · Nothing changed", { kind: "records" }); return; }
+      if (hit.kind === "choose") { await say("jarvis", "Which One? · Say More of Its Name", { kind: "records", refs: hit.options.map((o) => ({ kind: "event", id: o.id, label: o.text })) }); return; }
+      const ev = events.find((e) => e.id === hit.target.id)!;
+      const was = { ...ev.data };
+      const ref = [{ kind: "event", id: ev.id, label: was.title }];
+      if (was.recurrence) { await say("jarvis", "It Repeats · Change It on Its Sheet", { kind: "records", refs: ref }); return; }
+      const to = change.kind === "move" ? landing(was, change.when, today) : null;
+      if (change.kind === "move" && !to) { await say("jarvis", "When To? · Nothing Changed", { kind: "records", refs: ref }); return; }
+      let person: Person | null = null;
+      if (tell) {
+        const all = await peopleSvc.list().catch(() => []);
+        const named = tell.who;
+        const found = named ? all.filter((p) => namePatterns(p.data.name).some((re) => re.test(named)))
+          : was.personId ? all.filter((p) => p.id === was.personId)
+          : all.filter((p) => namePatterns(p.data.name).some((re) => re.test(was.title)));
+        if (found.length !== 1) {
+          await say("jarvis", found.length ? "Which one should hear about it? · Say the full name · Nothing changed" : "Who should hear about it? · Nothing changed",
+            { kind: "records", refs: found.slice(0, 4).map((p) => ({ kind: "person", id: p.id, label: p.data.name })) });
+          return;
+        }
+        person = found[0]!;
+      }
+      run = { text, steps, states: steps.map(() => "waiting" as StepState), eventId: ev.id, was, to, personId: person?.id ?? null, at: Date.now() };
+      const first = person?.data.name.split(/\s+/)[0] ?? "";
+      // The one summary: every step, in order, and what each waits on.
+      await say("jarvis", `${steps.length} Steps · Each Waits on the One Before\n` + steps.map((s, i) => `${i + 1}. ` + (s.kind === "change"
+        ? (to ? `Move ${was.title} to ${slotWords(to)}` : `Cancel ${was.title}`) : s.kind === "tell" ? `Draft a message to ${person!.data.name} · You send it` : `Watch for ${first}’s reply`)).join("\n"),
+        { kind: "records", refs: [...ref, ...(person ? [{ kind: "person", id: person.id, label: person.data.name }] : [])] });
+      const stop = async (state: StepState, why: string) => {
+        run!.states = run!.states.map((_, i) => (i === 0 ? state : "held"));
+        await say("jarvis", `${standing(steps, run!.states)}\n${why}`, { kind: state === "failed" ? "error" : "records", refs: ref });
+      };
+      // Step 1, the change, under the same rule as the change asked for alone.
+      if (to) {
+        const tier = power.now().eventMove;
+        if (tier === "never") { await stop("refused", POWER_NEVER.eventMove); return; }
+        if (!((!pasted && tier === "free") || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} to ${slotWords(to)}`))) { await stop("refused", "Nothing changed"); return; }
+      } else if (!await askFirst(lineCase(`Cancel ${was.title}?`), slotWords(was))) { await stop("refused", "Nothing changed"); return; }
+      if (!await asShown(ev.id, was, ref)) { run.states = run.states.map((_, i) => (i === 0 ? "refused" : "held")); return; }
+      const did = to
+        ? (to.date === was.date || await schedule.moveDay(ev.id, to.date)) && (to.start === was.start || await schedule.editTime(ev.id, to.start)) && (!to.end || to.end === was.end || await schedule.editEnd(ev.id, to.end))
+        : await attemptWrite(() => schedule.deleteEvent(ev.id));
+      if (!did) { await stop("failed", "Not saved · Check the event"); return; }
+      run.states[0] = "done";
+      planRun.current = run;
+      if (to) lastMove.current = { id: ev.id, title: was.title, at: Date.now() };
+      await say("jarvis", to ? lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) : lineCase(`Cancelled ${was.title}`), { kind: "action", ...(to ? { refs: ref } : {}) });
+      showToast({ message: lineCase(`${to ? "Moved" : "Cancelled"} ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
+        const back = await attemptWrite(async () => {
+          const ok = to
+            ? (to.date === was.date || await schedule.moveDay(ev.id, was.date)) && (to.start === was.start || await schedule.editTime(ev.id, was.start)) && (!was.end || to.end === was.end || await schedule.editEnd(ev.id, was.end))
+            : await schedule.recreateFrom(was, ev.id);
+          if (!ok) throw new Error("not restored");
+        });
+        if (back) await say("jarvis", lineCase(to ? `Undone, ${was.title} Is Back to ${slotWords(was)}` : `Undone, ${was.title} Is Back`), { kind: "records", refs: ref });
+      })(); } });
+    }
+    // Steps 2 and 3, the first time through and on every retry: only what is not done yet.
+    const { was, to } = run;
+    const person = run.personId ? (await peopleSvc.list().catch(() => [])).find((p) => p.id === run!.personId) ?? null : null;
+    const fail = async (i: number, why: string) => {
+      run!.states = run!.states.map((st, n) => (n < i ? st : n === i ? "failed" : "held"));
+      run!.at = Date.now();
+      setRetryText(text);
+      await say("jarvis", `${standing(steps, run!.states)}\n${why}`, { kind: "error" });
+    };
+    const tellAt = steps.findIndex((s) => s.kind === "tell");
+    if (tellAt > 0 && run.states[tellAt] !== "done") {
+      // The message is about the change as it stands NOW: an event moved again since is not written about from memory.
+      const now = await schedule.event(run.eventId).catch(() => null);
+      if (to ? !now || now.date !== to.date || now.start !== to.start : !!now) { await fail(tellAt, "The event changed since · Check it first"); return; }
+      if (!person) { await fail(tellAt, "That contact is gone"); return; }
+      if (!person.data.email) { await fail(tellAt, `${person.data.name} has no email on file · Add one and try again`); return; }
+      const words = tellWords(person.data.name.split(/\s+/)[0]!, was.title, to ? { kind: "move", was: slotWords(was), now: slotWords(to) } : { kind: "cancel", was: slotWords(was) });
+      putComposeDraft({ to: person.data.email, subject: words.subject, body: words.body });
+      if (!composeDraftHolds(words.body)) { await fail(tellAt, "The draft could not be saved on this phone"); return; }
+      setEmailDraft({ to: person.data.email, name: person.data.name, body: words.body });
+      run.states[tellAt] = "done";
+      await say("jarvis", words.body, { kind: "action", refs: [{ kind: "person", id: person.id, label: person.data.name }] });
+    }
+    const watchAt = steps.findIndex((s) => s.kind === "watch");
+    if (watchAt > 0 && run.states[watchAt] !== "done" && person) {
+      if (await askFirst("Watch for a Reply?", `${person.data.name}\nAbout ${was.title}`, "Watch")) {
+        let id = "";
+        if (!waitingStore || !waitingUid) { await fail(watchAt, "The watch could not be saved"); return; }
+        const svc = new WaitingService(waitingStore, waitingUid);
+        const made = await attemptWrite(async () => {
+          id = await svc.create({ title: `Reply from ${person.data.name}`, waitingFor: `a reply about ${was.title}`, counterpartyDisplay: person.data.name, contactId: person.id, status: "open", startedAt: new Date().toISOString() });
+        });
+        if (!made || !id) { await fail(watchAt, "The watch could not be saved"); return; }
+        run.states[watchAt] = "done";
+        showToast({ message: "Watching for a Reply", actionLabel: "Undo", onAction: () => { void svc.remove(id); } });
+      } else run.states[watchAt] = "refused";
+    }
+    planRun.current = null;
+    await say("jarvis", standing(steps, run.states), { kind: "records" });
+  };
+
   const send = async (retryOf?: string, say_?: Saying) => {
     const text = retryOf ?? (say_ ? say_.text || say_.files.map((f) => f.name).join(", ") : "");
     if (!text || busy) return;
@@ -1171,6 +1286,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           const at = /^(?:at\s+)?(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.?|p\.m\.?)?|noon|midnight)$/i.exec(text.trim().replace(/[.!]+$/, ""));
           if (at) { await send(`${owedTime.text.replace(/[.!?]+$/, "")} at ${at[1]}`); return; }
         }
+        // One sentence, more than one thing, all of them the app's own to do: the plan, with the AI on or off.
+        const steps = pasted ? null : readPlan(text);
+        if (steps) { await runPlan(text, steps, pasted); return; }
         const paid = !!tracker && text.length <= 200 && !text.includes("\n") && !looksLikeQuestion(text) && !!classifyLine(text, todayISO()).expense;
         let handoff = toolsOn && !again && !paid && understand(text).handoff;
         // WITH THE AI OUT OF REACH, ONE THING IS STILL READ (10/10 items 07 and 11). The model takes a line whole when it can be asked

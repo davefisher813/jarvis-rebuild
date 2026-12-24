@@ -25,6 +25,11 @@ export function putComposeDraft(d: Omit<ComposeDraft, "ts">, now = Date.now()): 
   try { localStorage.setItem(KEY, JSON.stringify({ ...d, ts: now })); } catch { /* private mode: the bubble still shows the words */ }
 }
 
+/** Is this exact draft the one waiting for the composer? Reads and leaves it. A plan step says "drafted" only on a yes (10/10 item 09). */
+export function composeDraftHolds(body: string): boolean {
+  try { return (JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<ComposeDraft> | null)?.body === body; } catch { return false; }
+}
+
 /** Reads and CLEARS. A draft opens once; a second visit to the tab must not
  *  reopen the composer over a message already sent. */
 export function takeComposeDraft(now = Date.now()): ComposeDraft | null {

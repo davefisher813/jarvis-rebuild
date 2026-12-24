@@ -1,0 +1,66 @@
+// ONE REQUEST, SEPARATE EFFECTS (10/10 item 09, Astra: "Turn a sentence into ordered steps. Show one compact summary with separate
+// approvals for protected effects. Bind each to its exact preview. Express dependencies explicitly. Hold dependent effects when
+// prerequisites fail. Retry only the missing step.").
+//
+// "Move my session with Kim to 11, let her know and watch for a reply" is three things in an order, and the second and third only make
+// sense if the first happened. This reads such a line into steps from a CLOSED set the app itself can do: a calendar change, a message
+// about that change, and a watch for the answer. A line holding anything else is not a plan and is read the way it always was.
+//
+// HIS RECORD GOVERNS THE MESSAGE (the chat's hands, 24 October 2026: "a send is never the agent's: it ends in the composer"). The
+// message step writes a draft and parks it in Compose. Nothing here sends. Until he sends it himself the plan says the message is
+// not sent, in those words.
+import { readEventChange, type EventChange } from "./eventChange";
+
+export type PlanStep =
+  | { kind: "change"; change: EventChange }
+  /** `who` is the name he said; null is "the client", "her", "them": whoever the event is with. */
+  | { kind: "tell"; who: string | null }
+  | { kind: "watch" };
+
+const SPLIT = /\s*(?:,\s*(?:and\s+then\s+|and\s+|then\s+)?|;\s*|\s+and\s+then\s+|\s+then\s+|\s+and\s+)/i;
+const THEM = /^(?:(?:the|my)\s+)?(?:client|customer|other\s+(?:person|side)|them|him|her|everyone\s+(?:in\s+it|invited))$/i;
+const TELL = /^(?:please\s+)?(?:notify|tell|email|text|message|ping|let)\s+(.+?)(?:\s+know)?(?:\s+(?:about\s+(?:it|that|the\s+(?:change|move|new\s+time))|(?:it|that)(?:'s|\s+is|\s+has)?\s+(?:moved|changed|cancell?ed|off)))?$/i;
+const WATCH = /^(?:please\s+)?(?:(?:watch|wait|look(?:\s+out)?|listen|keep\s+(?:an\s+)?(?:eye|watch)(?:\s+out)?)\s+for\s+(?:a\s+|the\s+|an\s+|any\s+|their\s+|his\s+|her\s+)?(?:reply|response|answer)(?:\s+from\s+\S.*)?|track\s+(?:the\s+|a\s+|their\s+|his\s+|her\s+)?(?:reply|response|answer)|(?:tell|let)\s+me(?:\s+know)?\s+(?:if|when)\s+(?:they|he|she)\s+(?:repl(?:y|ies)|answers?|responds?|writes?\s+back|gets?\s+back(?:\s+to\s+me)?))$/i;
+
+/** The steps a line asks for, in order, or null when it is not a plan the app can run whole. */
+export function readPlan(raw: string): PlanStep[] | null {
+  const text = raw.trim().replace(/[.!]+$/, "");
+  if (!text || text.length > 240 || /[\n?]/.test(text)) return null;
+  const parts = text.split(SPLIT).map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2 || parts.length > 3) return null;
+  const change = readEventChange(parts[0]!);
+  if (!change) return null;
+  const steps: PlanStep[] = [{ kind: "change", change }];
+  for (const part of parts.slice(1)) {
+    if (WATCH.test(part)) {
+      // A watch is for the answer to a message: with no message in the plan there is nothing to watch for.
+      if (steps.some((s) => s.kind === "watch") || !steps.some((s) => s.kind === "tell")) return null;
+      steps.push({ kind: "watch" });
+      continue;
+    }
+    const tell = TELL.exec(part);
+    if (!tell || steps.some((s) => s.kind !== "change")) return null;
+    const who = tell[1]!.trim();
+    if (/^me$/i.test(who)) return null;
+    steps.push({ kind: "tell", who: THEM.test(who) ? null : who });
+  }
+  return steps;
+}
+
+/** The words of the message about a change. Plain, his to edit in Compose, and built from the event as it was and as it is now. */
+export function tellWords(first: string, title: string, change: { kind: "move"; was: string; now: string } | { kind: "cancel"; was: string }): { subject: string; body: string } {
+  return change.kind === "move"
+    ? { subject: `${title} is moving`, body: `Hi ${first},\n\n${title} is moving to ${change.now}, from ${change.was}.\n\nDoes the new time work for you?` }
+    : { subject: `${title} is cancelled`, body: `Hi ${first},\n\n${title} on ${change.was} is cancelled.\n\nLet me know if you want to find another time.` };
+}
+
+export type StepState = "waiting" | "done" | "refused" | "failed" | "held";
+/** One line for where the plan stands: "Moved · Message unsent". Read from each step's own state, never from a claim. */
+export function standing(steps: PlanStep[], states: StepState[]): string {
+  return steps.map((s, i) => {
+    const st = states[i]!;
+    if (s.kind === "change") return st === "done" ? (s.change.kind === "move" ? "Moved" : "Cancelled") : s.change.kind === "move" ? "Not moved" : "Not cancelled";
+    if (s.kind === "tell") return st === "done" ? "Message drafted, not sent" : "Message unsent";
+    return st === "done" ? "Watching for the reply" : "Reply not watched";
+  }).join(" · ");
+}
