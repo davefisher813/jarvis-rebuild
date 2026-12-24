@@ -36,7 +36,7 @@ WebKit here is the Linux build, not iOS: the same engine family, without the iPh
 - P1's reading, a swipe up, fits the footage. "A crash would have started over" is not proof against a crash: the app opens on this same chat and reads it back from the records.
 - One real way the app throws him out mid-sentence: `main.tsx:131`. On coming back to the front it fetches `/index.html` and reloads if the build changed, and never asks whether he is typing. Reproduced with a pretend deploy whose answer took 0.7 s: the reload landed after 11 letters. `main.tsx:98` reloads the same way when the service worker changes.
 - Production's last deploy before the recording was about ten hours earlier, so this is not claimed as what he saw.
-- Fix: hold both reloads while there are words in the box, a field has focus, or an answer is on the way. Do it at the next quiet moment. The build already on his phone will still reload once for the next deploy.
+- Fix: hold both reloads while there are words in the box, a field has focus, an answer or a send is on the way, or a workout is running (Duet). Do it at the next quiet moment. When a reload can't be avoided, the draft, the logged sets, the elapsed time and the rest timer come back with it (Dot). The build already on his phone will still reload once for the next deploy.
 - To answer the next one: keep a one line reason for each start (deploy reload, worker reload, fresh start, error). No message text.
 
 ## Checked and ruled out
@@ -66,6 +66,8 @@ Chat, shared, shell and laws, in four parts: 2,379 passed. Three test files fail
 2. The top bar stays put with the keyboard up, and nothing smears under the clock.
 3. Send clears at once and the bubble is there.
 4. No number changes while he types.
+5. The live workout page with the keypad up: its pinned buttons sit where they did, since the keyboard fix covers the whole app frame (Duet). Not tested here.
+6. Start a workout, log a set, half type the next, leave for another app, ship an update, come back. The timer, the set and the half typed numbers are still there (Duet).
 
 ## The trial fix (causes 1, 3 and 4 only)
 
