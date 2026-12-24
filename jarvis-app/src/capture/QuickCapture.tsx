@@ -28,7 +28,7 @@ import { DICTATION_HINT } from "../shared/Dictate";
 import RecordingCard from "./RecordingCard";
 import SaySheet from "./SaySheet";
 import { chipsFor, countCapture } from "./examples";
-import { readSpokenSet, reportedLift, setWords, unlikelySet, type SpokenSet } from "./spokenSet";
+import { heaviestWords, readSpokenSet, reportedLift, setWords, unlikelySet, type SpokenSet } from "./spokenSet";
 import { amendLogged, logWorkoutRows, logSpokenSet, removeLogged, type SetLogged } from "./logSpokenSet";
 import type { SetEntry } from "../gym/types";
 import { pasteSeenAge, readRecentCaptures, dropCapture, type RecentCapture } from "../paste/captureLog";
@@ -471,7 +471,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   const sure = (set: SpokenSet, name: string) => new Promise<boolean>((answer) => {
     haptics.selection();
     const best = bestFor(name);
-    setAsking({ question: `Log ${setWords(set, name)}?` + (best ? ` Your Heaviest Is ${Math.round(best.w)} lb` : ""), choices: ["Log It"], answer: (i) => answer(i === 0) });
+    setAsking({ question: `Log ${setWords(set, name)}?` + (best ? " " + heaviestWords(best.w) : ""), choices: ["Log It"], answer: (i) => answer(i === 0) });
   });
   const capture = async (force = false) => {
     const t = text.trim();

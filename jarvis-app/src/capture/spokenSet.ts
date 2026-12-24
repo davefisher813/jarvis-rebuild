@@ -1,3 +1,4 @@
+import { lineCase } from "../shared/casing";
 import { normalizeExerciseName } from "../gym/starterLibrary";
 
 // A WORKOUT SET SAID IN WORDS (the speech box, 2026-10-31).
@@ -138,4 +139,9 @@ export function setWords(s: SpokenSet, name: string): string {
   const kind = s.kind === "warmup" ? " Warm-Up" : s.kind === "drop" ? " Drop Set" : "";
   if (s.sets > 1) return `${name}${kind} ${s.sets} × ${r || "?"}${w ? " at " + w : ""}`;
   return `${name}${kind} ${w && r ? `${w} × ${r}` : w || `${r} Reps`}`.trim();
+}
+
+/** "Your Heaviest Is 315 lb": what an unlikely set is asked against, said the same in both doors. */
+export function heaviestWords(lb: number): string {
+  return lineCase(`Your Heaviest Is ${Math.round(lb)} lb`);
 }

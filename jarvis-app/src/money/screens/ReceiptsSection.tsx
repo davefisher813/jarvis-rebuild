@@ -39,6 +39,13 @@ type SheetState =
   | { kind: "detail"; id: string }
   | null;
 
+// ONE COLOURED FACT A LINE (Astra law 4). A receipt whose vendor and day stand under two totals says that, in the warning colour, and
+// that is the row's one state: a row that is also matched says so on its sheet. Otherwise a matched row says Matched, as before.
+function stateFact(all: Receipt[], r: Receipt) {
+  if (totalsDiffer(all, r)) return <span className="fact warn">Two Totals</span>;
+  return r.data.linkedTransactionId ? <span className="fact good">Matched</span> : null;
+}
+
 export default function ReceiptsSection() {
   const ledger = useOptionalLedger();
   const filesSvc = useOptionalFiles();
@@ -172,7 +179,7 @@ export default function ReceiptsSection() {
       // The same vendor and day under a different total is said at once, and on both rows after (ledger/sameInvoice.ts).
       const all = await ledger.listReceipts().catch(() => [] as Receipt[]);
       const mine = all.find((r) => r.id === (result as { id: string }).id);
-      showToast({ message: mine && totalsDiffer(all, mine) ? "Receipt Saved · Total Differs From Another Copy" : "Receipt Saved" });
+      showToast({ message: "Receipt Saved" + (mine && totalsDiffer(all, mine) ? " · Total Differs From Another Copy" : "") });
     }
     setSheet(null);
     await load();
@@ -289,8 +296,7 @@ export default function ReceiptsSection() {
                         free-text category goes last, the one that shrinks. */}
                     <div className="facts">
                       <span className="fact date">{monthDay(r.data.transactionDate)}</span>
-                      {totalsDiffer(receipts, r) && <span className="fact warn">Two Totals</span>}
-                      {r.data.linkedTransactionId && <span className="fact good">Matched</span>}
+                      {stateFact(receipts, r)}
                       {r.data.category && <span className="fact">{lineCase(r.data.category)}</span>}
                     </div>
                   </div>

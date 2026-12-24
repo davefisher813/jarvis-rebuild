@@ -106,12 +106,10 @@ import { planCard, plainInboxTask, planLines, savesRightAway, typedEvents } from
 import { POWER_NEVER, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast, takeLastUndo } from "../shared/toast";
-import { readSpokenSet, reportedLift, setWords, unlikelySet } from "../capture/spokenSet";
+import { heaviestWords, readSpokenSet, reportedLift, setWords, unlikelySet } from "../capture/spokenSet";
 import { readSetCorrection } from "../capture/setCorrection";
 import { forgetSet, recallSet, rememberSet } from "../capture/lastSet";
-import { amendLogged, logSpokenSet, removeLogged } from "../capture/logSpokenSet";
-import { composeLibrary } from "../gym/library";
-import { STARTER_EXERCISES, normalizeExerciseName } from "../gym/starterLibrary";
+import { amendLogged, logSpokenSet, removeLogged, setScene } from "../capture/logSpokenSet";
 import type { ChatMessage } from "./ChatService";
 import { hashPayload } from "../substrate/canonical";
 import type { Json } from "../substrate/contracts";
@@ -1044,20 +1042,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     }
     forgetSet();
     if (!/\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\b/i.test(text)) return false;
-    const [progs, works] = await Promise.all([gymSvc.listPrograms().catch(() => []), gymSvc.listWorkouts().catch(() => [])]);
-    const library = composeLibrary(progs, works);
-    const set = readSpokenSet(text, [...library.map((e) => e.name), ...STARTER_EXERCISES.map((e) => e.name)]);
+    // The conversation holds no workout: names and one number come from the set engine (laws/workoutNotes, capture/logSpokenSet.setScene).
+    const scene = await setScene(gymSvc);
+    const set = readSpokenSet(text, scene.names);
     if (!set || !(reportedLift(text, set) || /^log (?:a |one )?set[.,: ]/i.test(text))) return false;
-    let heaviest = 0;
-    for (const w of works) for (const ex of w.data.exercises) if (normalizeExerciseName(ex.name) === normalizeExerciseName(set.name)) for (const e of ex.sets) {
-      if (e.w !== undefined && !e.warmup) heaviest = Math.max(heaviest, ex.unit === "kg" ? e.w * 2.2046 : e.w);
-    }
-    if (unlikelySet(set, heaviest ? { w: heaviest } : null) && !(await askFirst(`Log ${setWords(set, set.name)}?`, heaviest ? `Your Heaviest Is ${Math.round(heaviest)} lb` : "That Is an Unusual Number", "Log It"))) {
+    const heaviest = scene.heaviest(set.name);
+    if (unlikelySet(set, heaviest ? { w: heaviest } : null) && !(await askFirst(`Log ${setWords(set, set.name)}?`, heaviest ? heaviestWords(heaviest) : "That Is an Unusual Number", "Log It"))) {
       receipt("Not Logged · Nothing Changed");
       return true;
     }
     const got: { done: Awaited<ReturnType<typeof logSpokenSet>> } = { done: null };
-    if (!(await attemptWrite(async () => { got.done = await logSpokenSet(set, { gym: gymSvc, library, today: todayISO() }); }))) return true;
+    if (!(await attemptWrite(async () => { got.done = await logSpokenSet(set, { gym: gymSvc, library: scene.library, today: todayISO() }); }))) return true;
     const done = got.done;
     if (!done) { receipt("Couldn't Log That Set · Open Training to Log It"); return true; }
     rememberSet({ text, set, logged: done, at: Date.now() });

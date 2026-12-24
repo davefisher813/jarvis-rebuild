@@ -1,7 +1,7 @@
 import type { GymService } from "../gym/GymService";
 import type { LibraryEntry } from "../gym/library";
-import { fallbackKey } from "../gym/library";
-import { normalizeExerciseName } from "../gym/starterLibrary";
+import { composeLibrary, fallbackKey } from "../gym/library";
+import { STARTER_EXERCISES, normalizeExerciseName } from "../gym/starterLibrary";
 import { readLive, writeLive, logSet, setLoggedSets, isStillActive } from "../gym/liveSession";
 import { newSetId } from "../gym/strip";
 import type { SetEntry, WorkoutData, WorkoutExercise } from "../gym/types";
@@ -185,4 +185,19 @@ export async function logWorkoutRows(rows: import("../gym/spokenWorkout").Spoken
     if(!prior&&!keep.length)await gym.removeWorkout(id);
     else await gym.updateWorkout(id,{exercises:keep,...(prior&&current.data.endedAt===now?{endedAt:prior.data.endedAt}:{})});
   };
+}
+
+/** WHAT A LINE IS READ AGAINST, WITHOUT ITS READER HOLDING A WORKOUT (laws/workoutNotes): the names he trains under and the heaviest
+ *  he has logged for one, in pounds. A caller that also talks to the AI (the conversation) gets names and numbers from here and never
+ *  a workout, so no note of his can ride along. */
+export async function setScene(gym: GymService): Promise<{ library: LibraryEntry[]; names: string[]; heaviest: (name: string) => number }> {
+  const [progs, works] = await Promise.all([gym.listPrograms().catch(() => []), gym.listWorkouts().catch(() => [])]);
+  const library = composeLibrary(progs, works);
+  const best = new Map<string, number>();
+  for (const w of works) for (const ex of w.data.exercises) for (const e of ex.sets) {
+    if (e.w === undefined || e.warmup) continue;
+    const key = normalizeExerciseName(ex.name);
+    best.set(key, Math.max(best.get(key) ?? 0, ex.unit === "kg" ? e.w * 2.2046 : e.w));
+  }
+  return { library, names: [...library.map((e) => e.name), ...STARTER_EXERCISES.map((e) => e.name)], heaviest: (name) => best.get(normalizeExerciseName(name)) ?? 0 };
 }
