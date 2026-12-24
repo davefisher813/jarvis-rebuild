@@ -24,6 +24,10 @@ import { phonesOf, emailsOf, phoneText } from "../people/contactMethods";
 import type { TaskItem } from "../tasks/TasksService";
 import type { EventItem } from "../schedule/types";
 import type { Person } from "../people/types";
+import { supabase } from "../auth/supabaseClient";
+import type { RpcClient } from "../substrate/commands/errors";
+import { watchWaiting } from "../email/followUpRead";
+import { replyWords, type Prompt } from "../email/followUp";
 
 // WHAT EACH KIND OF RECORD SAYS (detail B). One builder per kind, read by the record's own list and by the conversation, so a task opened
 // from Life and the same task opened from Chat say the same things. A fact with nothing to say is not there. What can be DONE is handed in
@@ -161,7 +165,9 @@ export function personView(p: Person, d: RecordData, h: PersonHooks): RecordView
 }
 // ---- A COMMITMENT (10/10 item 12): what he is waiting on, and a job an assistant holds ----
 
-export interface WaitingHooks { edit: (id: string) => void; settle?: (w: WaitingItem) => void; reopen?: (w: WaitingItem) => void }
+export interface WaitingHooks { edit: (id: string) => void; settle?: (w: WaitingItem) => void; reopen?: (w: WaitingItem) => void;
+  /** What the recheck of its mail found (10/10 item 13, email/followUp.ts), in the sheet's words. Absent: nothing to say. */
+  reply?: { words: string; tone?: "due" } | null }
 
 /** One thing somebody owes him. It says who, what and by when, and then what it RESTS ON: his own words, or the mail it was tracked from.
  *  Handled says what settled it. A follow-up he drafted is not on this sheet as an answer, because it is not one. */
@@ -177,6 +183,7 @@ export function waitingView(w: WaitingItem, d: RecordData, h: WaitingHooks): Rec
   if (x.waitingFor && x.waitingFor.toLowerCase() !== x.title.toLowerCase()) facts.push({ label: "For", value: titleCase(x.waitingFor), mark: lineMark("hand") });
   if (due) facts.push({ label: late ? "Late" : "Due", value: day(due, d.today) + (x.dueTime ? ", " + clock(x.dueTime) : ""), mark: lineMark("calendar"), ...(late ? { tone: "late" as const } : {}) });
   if (x.followUpOn && !done) facts.push({ label: "Follow Up", value: day(x.followUpOn, d.today), mark: lineMark("bell"), ...(x.followUpOn <= d.today ? { tone: "due" as const } : {}) });
+  if (h.reply && !done) facts.push({ label: "Reply", value: h.reply.words, mark: lineMark("mail"), ...(h.reply.tone ? { tone: h.reply.tone } : {}) });
   facts.push({ label: "Since", value: day(isoDay(x.startedAt), d.today), mark: lineMark("clock") });
   if (x.nextAction && !done) facts.push({ label: "Next", value: lineCase(x.nextAction), mark: lineMark("play") });
   if (x.fallback && !done) facts.push({ label: "If It Never Comes", value: lineCase(x.fallback), mark: lineMark("redo") });
@@ -241,9 +248,17 @@ export function RecordDoor({ open, onEdit, onClose, readJobs }: {
   const [d, setD] = useState<RecordData | null>(null);
   const [waiting, setWaiting] = useState<WaitingItem[]>([]);
   const [jobs, setJobs] = useState<{ jobs: JobLike[]; proof: Record<string, JobProof | null> } | null>(null);
+  const [prompt, setPrompt] = useState<Prompt | null>(null);
   const read = useCallback(async () => {
     const [t, e, p] = await Promise.all([tasks.listTasks(), schedule.listEvents(), people.list()]);
-    if (open.kind === "waiting" && store && owner) setWaiting(await new WaitingService(store, owner).list());
+    if (open.kind === "waiting" && store && owner) {
+      const list = await new WaitingService(store, owner).list();
+      setWaiting(list);
+      // The recheck, for this one record, before the sheet says anything about a reply.
+      const db = owner === "local" ? null : (supabase as unknown as RpcClient | null);
+      const one = list.filter((w) => w.id === open.id);
+      void watchWaiting(db, one, todayISO(), { addressesOf: (id) => emailsOf(p.find((x) => x.id === id)?.data ?? {}).map((m) => m.value) }).then((r) => setPrompt(r[open.id] ?? null), () => setPrompt(null));
+    }
     if (open.kind === "job" && readJobs) setJobs(await readJobs().catch(() => null));
     setD({ today: todayISO(), tasks: t, events: e, people: p });
   }, [tasks, schedule, people, store, owner, open.kind, readJobs]);
@@ -263,7 +278,9 @@ export function RecordDoor({ open, onEdit, onClose, readJobs }: {
   // HANDLED IS HIS WORD, with what settled it kept beside it and an Undo that reopens it. Nothing here sends anything.
   const settle = async (w: WaitingItem) => {
     const svc = new WaitingService(store!, owner!);
-    if (await attemptWrite(async () => { if (!(await svc.resolve(w.id))) throw new Error("not written"); })) say("Marked Handled", () => attemptWrite(async () => { await svc.reopen(w.id); }));
+    // With their answer on the thread, Handled keeps WHICH message settled it. Without one it is his word.
+    const by = prompt?.kind === "review" && w.id === open.id ? { kind: "reply" as const, at: prompt.at, from: prompt.from } : undefined;
+    if (await attemptWrite(async () => { if (!(await svc.resolve(w.id, undefined, by))) throw new Error("not written"); })) say("Marked Handled", () => attemptWrite(async () => { await svc.reopen(w.id); }));
   };
   const reopen = async (w: WaitingItem) => {
     const svc = new WaitingService(store!, owner!);
@@ -278,7 +295,8 @@ export function RecordDoor({ open, onEdit, onClose, readJobs }: {
     if (ref.kind === "event") { const e = d.events.find((x) => x.id === ref.id); return e ? eventView(e, d, { edit }) : null; }
     if (ref.kind === "waiting") {
       const w = waiting.find((x) => x.id === ref.id);
-      return w ? waitingView(w, d, { edit: () => onEdit(ref), ...(store && owner ? { settle: (x) => void settle(x), reopen: (x) => void reopen(x) } : {}) }) : null;
+      const words = w && w.id === open.id ? replyWords(prompt ?? undefined, (iso) => day(iso, d.today)) : null;
+      return w ? waitingView(w, d, { edit: () => onEdit(ref), ...(words ? { reply: { words, ...(prompt?.kind === "review" || prompt?.kind === "cannot_verify" ? { tone: "due" as const } : {}) } } : {}), ...(store && owner ? { settle: (x) => void settle(x), reopen: (x) => void reopen(x) } : {}) }) : null;
     }
     if (ref.kind === "job") {
       const j = jobs?.jobs.find((x) => x.id === ref.id);

@@ -18,6 +18,7 @@ import type { DraftRow } from "./drafts";
 import type { EmailFact } from "./format";
 import { isAutoSubject } from "./autoReply";
 
+import type { Prompt } from "./followUp";
 export interface WaitingWrite {
   action_id?: string | null;
   receipt_id?: string;
@@ -214,13 +215,30 @@ function monthDayOf(date: string): string {
  * There is no task, event or bill input on purpose. A confirmed task or event is shown by Tasks and Schedule on Today, once (today/onceOnToday.ts);
  * a bill by Money. A Waiting item is neither, no other Today surface draws it, so an approved Track This would vanish from Today without its row here.
  */
-export function emailTodayRows(input: { paused?: { count: number; replies: number } | null; waiting: readonly WaitingItem[]; today: string; cap?: number }): TodayEmailRow[] {
+export function emailTodayRows(input: { paused?: { count: number; replies: number } | null; waiting: readonly WaitingItem[]; today: string; cap?: number;
+  /** FOLLOW-UP THAT STOPS ITSELF (10/10 item 13, email/followUp.ts): the one line each open record gets, decided after the recheck. Without
+   *  it (no mail to check, an old caller) the rows are the record's own day, as before. */
+  prompts?: Readonly<Record<string, Prompt>> }): TodayEmailRow[] {
   const cap = input.cap ?? TODAY_EMAIL_CAP;
   const rows: TodayEmailRow[] = [];
   const seen = new Set<string>();
   const take = (r: TodayEmailRow) => { if (seen.has(r.id)) return; seen.add(r.id); rows.push(r); };
   for (const w of input.waiting) {
     const d = w.data;
+    const p = input.prompts?.[w.id];
+    if (p) {
+      if (d.status !== "open" || p.kind === "none") continue;
+      const who = { text: `Waiting On ${d.counterpartyDisplay || "Someone"}` };
+      const day = d.followUpOn ?? input.today;
+      if (p.kind === "review") take({ kind: "waiting", id: w.id, title: d.title, facts: [{ text: "They Replied", tone: "warn" }, { text: "Is This Handled?" }, who], sort: [0, localDate(p.at), w.id] });
+      else if (p.kind === "cannot_verify") take({ kind: "waiting", id: w.id, title: d.title,
+        facts: [{ text: "Can’t Verify a Reply", tone: "warn" }, { text: p.why === "disconnected" ? "Mail Not Connected" : p.since ? "Mail Last Checked " + monthDayOf(localDate(p.since)) : "Mail Not Checked" }, who], sort: [p.overdue ? 0 : 1, day, w.id] });
+      else take({ kind: "waiting", id: w.id, title: d.title,
+        facts: [p.overdue ? { text: "Follow Up Was " + monthDayOf(day), tone: "red" } : { text: "Follow Up Today", tone: "warn" },
+          ...(p.note === "auto" ? [{ text: "Only an Auto-Reply Came" }] : p.note === "vague" ? [{ text: "They Said They’d Get Back" }] : p.note === "other" ? [{ text: "Someone Else Replied" }] : []), who],
+        sort: [p.overdue ? 0 : 1, day, w.id] });
+      continue;
+    }
     if (d.status !== "open" || !d.followUpOn || d.followUpOn > input.today) continue;
     const overdue = d.followUpOn < input.today;
     // 2026-10-05: the toned fact leads and the free-text name goes last. A facts line ellipsizes only its LAST

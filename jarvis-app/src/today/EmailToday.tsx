@@ -17,8 +17,18 @@ import type { RpcClient } from "../substrate/commands/errors";
 import type { WaitingService } from "../substrate/waiting/WaitingService";
 import { emailTodayRows, pausedSends, type EmailFocus, type TodayEmailRow } from "../email/waiting";
 import EmailFacts from "../email/EmailFacts";
+import { watchWaiting } from "../email/followUpRead";
 
-export default function EmailToday({ client, waiting, today, refreshKey = 0, onOpenEmail, onEmptyChange }: {
+/** His sign-in off the client he is signed in with, for a real read of a stale mailbox. */
+export async function tokenOf(client: RpcClient): Promise<string | null> {
+  const auth = (client as unknown as { auth?: { getSession?: () => Promise<{ data?: { session?: { access_token?: string } | null } }> } }).auth;
+  const r = await auth?.getSession?.().catch(() => null);
+  return r?.data?.session?.access_token ?? null;
+}
+
+export default function EmailToday({ client, waiting, today, refreshKey = 0, onOpenEmail, onEmptyChange, addressesOf }: {
+  /** The saved addresses of a contact a Waiting record names, so a reply is matched to the right person. */
+  addressesOf?: (contactId: string) => readonly string[];
   client: RpcClient | null;
   waiting: WaitingService | null;
   today: string;
@@ -37,7 +47,11 @@ export default function EmailToday({ client, waiting, today, refreshKey = 0, onO
         waiting ? waiting.list().catch(() => []) : Promise.resolve([]),
       ]);
       if (!alive) return;
-      setRows(emailTodayRows({ paused, waiting: w, today }));
+      // FOLLOW-UP THAT STOPS ITSELF (10/10 item 13): each open record's one line is decided after the mail it depends on is rechecked.
+      // A recheck that throws leaves the rows as the records' own days.
+      const prompts = w.length > 0 ? await watchWaiting(client, w, today, { ...(client ? { token: () => tokenOf(client) } : {}), ...(addressesOf ? { addressesOf } : {}) }).catch(() => undefined) : undefined;
+      if (!alive) return;
+      setRows(emailTodayRows({ paused, waiting: w, today, ...(prompts ? { prompts } : {}) }));
     })();
     return () => { alive = false; };
   }, [client, waiting, today, refreshKey]);

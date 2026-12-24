@@ -18,6 +18,13 @@ import { isPaid } from "../money/ledger/status";
 import { mergedBills } from "../money/billView";
 import type { TaskItem } from "../tasks/TasksService";
 import type { BriefRow, DoneRow } from "./stackLife";
+import type { WaitingService } from "../substrate/waiting/WaitingService";
+import { watchWaiting } from "../email/followUpRead";
+import { promptFact } from "../email/followUp";
+import { tokenOf } from "./EmailToday";
+
+/** How many follow-up lines Needs You draws before the rest go behind one door. */
+const FOLLOW_CAP=3;
 
 export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[], today:string) {
   const due=mergedBills(ledger,tasks,today).filter(b=>{
@@ -31,13 +38,33 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
   return {title:due.length+" Bill"+(due.length===1?"":"s")+" Due",sub:(due.length===1?"Due ":"Next ")+date};
 }
 
-export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void}) {
+export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting,addressesOf}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
+  /** FOLLOW-UP THAT STOPS ITSELF (10/10 item 13). What he is waiting on, and the day; each open record gets at most one line here. */
+  waiting?:WaitingService|null;today?:string;openWaiting?:(id:string)=>void;addressesOf?:(contactId:string)=>readonly string[]}) {
+  const [follow,setFollow]=useState<{id:string;title:string;fact:{text:string;tone:"warn"|"red"}}[]>([]);
+  useEffect(()=>{
+    if(!waiting || !today) return;
+    let live=true;
+    const read=()=>{ if(document.visibilityState==="hidden") return;
+      void (async()=>{
+        const list=await waiting.list();
+        const db=owner==="local" ? null : (supabase as unknown as RpcClient|null);
+        const prompts=await watchWaiting(db,list,today,{...(db ? {token:()=>tokenOf(db)} : {}),...(addressesOf ? {addressesOf} : {})});
+        if(!live) return;
+        setFollow(list.flatMap(w=>{ const p=prompts[w.id]; const fact=p ? promptFact(p) : null; return fact ? [{id:w.id,title:w.data.title,fact,late:p!.kind==="follow_up" && p!.overdue}] : []; })
+          .sort((x,y)=>Number(y.late)-Number(x.late)));
+      })().catch(()=>{});
+    };
+    read();
+    document.addEventListener("visibilitychange",read);
+    return ()=>{live=false;document.removeEventListener("visibilitychange",read);};
+  },[waiting,today,owner]);
   const [questions,set]=useState<WorkQuestion[]>([]);
   const [state,setState]=useState<RoomState|null>(null);
   const [looking,look]=useState<FlagLine|null>(null);
   // THE INTAKE'S ONE LINE (Dave, 24 December 2026: "I don't see anybody going and looking at the schedule and then bringing it to my
   // attention, ever."). Everything his assistants raised is one line here, never one line each; a tap lists them.
-  const [raised,setRaised]=useState<RaisedFinding[]>([]);
+  const [raisedAll,setRaised]=useState<RaisedFinding[]>([]);
   const [raisedOpen,setRaisedOpen]=useState(false);
   const [asking,ask]=useState<WorkQuestion|null>(null);
   const [busy,wait]=useState(false);
@@ -98,10 +125,13 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
     fail(""); look(null);
     setState(s=>s && {...s,flags:s.flags.filter(f=>f.id!==id)});
   }
+  // ONE PROMPT PER THING (item 13): what an assistant flagged about a record that already has its own line above is that same thing, said twice.
+  const prompted=new Set(follow.map(f=>f.id));
+  const raised=raisedAll.filter(f=>!(kindOfKey(f.key)==="waiting" && prompted.has(recordOfKey(f.key) ?? "")));
   const looks=needsHim(flagLines(state));
   const due=tasks.filter(t=>!t.data.done && !t.data.bill);
   const room=Math.max(0,limit-questions.length-looks.length);
-  const asked=questions.length+looks.length+(quietPhone?1:0)+(raised.length?1:0);
+  const asked=questions.length+looks.length+(quietPhone?1:0)+(raised.length?1:0)+follow.length;
   const titleOf=(id:string)=>tasks.find(t=>t.id===id)?.data.text;
   const clearRaised=(gone:RaisedFinding[])=>{
     const keys=gone.map(g=>g.key);
@@ -117,6 +147,8 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
   return <>
     {quietPhone && <button className="hg-line" onClick={turnOn}><KindGlyph kind="assistant" /><span className="hg-line-words">This Phone Is Not Getting Pings<span className="detail">Tap to Turn On Alerts</span></span></button>}
     {raised.length>0 && <button className="hg-line" onClick={()=>{fail("");setRaisedOpen(true);}}><KindGlyph kind="assistant" /><span className="hg-line-words">{raisedHead(raised.length)}<span className="detail">{[...new Set(raised.map(r=>r.by))].join(", ")}</span></span></button>}
+    {follow.slice(0,FOLLOW_CAP).map(f=><button className="hg-line" key={f.id} data-follow={f.id} onClick={()=>openWaiting?.(f.id)}><KindGlyph kind="mail" /><span className="hg-line-words">{f.title}<span className="detail"><span className={"fact "+f.fact.tone}>{f.fact.text}</span></span></span></button>)}
+    {follow.length>FOLLOW_CAP && <HomeDoor kind="mail" onClick={more} left={follow.length-FOLLOW_CAP}>All You’re Waiting On</HomeDoor>}
     {looks.slice(0,limit).map(l=><button className="hg-line" key={l.id} onClick={()=>{fail("");look(l);}}><KindGlyph kind="assistant" /><span className="hg-line-words">{l.lines[0]}{l.lines[1] && <span className="detail">{l.lines[1]}</span>}</span></button>)}
     {looks.length>limit && <HomeDoor kind="assistant" onClick={hub} left={looks.length-limit}>{STATE_WORDS.all}</HomeDoor>}
     {questions.slice(0,Math.max(0,limit-looks.length)).map(q=><button className="hg-line" key={q.id} onClick={()=>{fail("");ask(q);void questionSeen(client,q.id);}}><KindGlyph kind="decision" /><span className="hg-line-words">{q.question}</span></button>)}
