@@ -128,7 +128,8 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
           {/* §AM: an action receipt's "Done" is a done state, so it
               takes the key's green; the two source lines stay grey. */}
           {m.data.provenance?.kind === "action"
-            ? <span className="fact good">{prov}</span>
+            // Green is for a change read back from his records. One still on the phone, or one the read-back did not show, is not done yet.
+            ? <span className={!m.data.provenance.proof || m.data.provenance.proof.state === "confirmed" ? "fact good" : m.data.provenance.proof.state === "uncertain" ? "fact warn" : "fact"}>{prov}</span>
             : prov}
         </div>
       )}

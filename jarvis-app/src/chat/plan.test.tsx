@@ -174,6 +174,18 @@ describe("Astra's pass test, in the conversation", () => {
     expect(await start(id)).toBe("10:00");
   });
 
+  it("undoing a move he already wrote to her about offers a correction draft, and sends nothing", async () => {
+    const { id } = await open({ eventMove: "free" });
+    await type("Move my session with Kim to 11 and let her know");
+    await screen.findByText("Moved · Message drafted, not sent");
+    takeComposeDraft();
+    const undo = toast.show.mock.calls.map((c) => c[0] as { actionLabel?: string; onAction?: () => unknown }).filter((t) => t.actionLabel === "Undo").at(-1)!;
+    await act(async () => { await undo.onAction!(); await new Promise((r) => setTimeout(r, 300)); });
+    await screen.findByText(/^If you sent Kim the first message, a correction is ready · You send it/);
+    expect(await start(id)).toBe("10:00");
+    expect(takeComposeDraft()).toMatchObject({ to: "kim@example.com", subject: "Session with Kim, no change after all" });
+  });
+
   it("runs the same with the AI on: the model is not asked to do what the app can", async () => {
     ai.available = true;
     const { id } = await open({ eventMove: "free" });

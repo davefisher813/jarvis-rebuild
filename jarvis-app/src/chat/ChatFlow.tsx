@@ -89,7 +89,7 @@ import { loadMailSnapshot } from "../messages/home";
 import { parseCommand, resolveTarget, type ChatCommand, type CommandTarget } from "./commands";
 import { readCancelDay, readEventChange, readMoveAgain, landing, slotWords } from "./eventChange";
 import { lineCase } from "../shared/casing";
-import { smartPasteSave, undoSaved, type PlannedSave } from "../paste/smartPaste";
+import { smartPasteSave, undoSaved, type PlannedSave, type SavedEntity } from "../paste/smartPaste";
 import { planCard, plainInboxTask, planLines, savesRightAway, typedEvents } from "./capturePlan";
 import { POWER_NEVER, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
@@ -313,6 +313,23 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (now && await hashPayload(1, now as unknown as Json) === await hashPayload(1, was as unknown as Json)) return true;
     await say("jarvis", now ? "That Event Changed Since the Card · Nothing Was Changed" : "That Event Is Gone · Nothing Was Changed", { kind: "records", ...(now ? { refs } : {}) });
     return false;
+  };
+  // HONEST UNDO (10/10 item 10: "Change the record elsewhere before Undo. Show the conflict and preserve the newer edit."). An Undo
+  // puts back what the app changed, and only while the record is still as the app left it. Edited since, on any page or device, it is
+  // left alone and the thread says so. `after` is the record read back right after the change.
+  const stillAs = async (id: string, after: EventItem["data"] | null) => {
+    const now = await schedule.event(id).catch(() => null);
+    return !!now && !!after && JSON.stringify(now) === JSON.stringify(after);
+  };
+  const changedSince = (title: string, refs: { kind: string; id: string; label: string }[]) =>
+    say("jarvis", lineCase(`${title} Changed Since · Undo Left It Alone`), { kind: "records", refs });
+  /** Where a change stands once it is written: on the server and read back, on this phone only, or not shown by the read-back. */
+  const proofOf = async (read: (() => Promise<unknown>)[]): Promise<ChatProvenance["proof"] | undefined> => {
+    const sync = waitingStore?.syncState();
+    if (sync && (!sync.online || sync.queued > 0)) return { state: "queued" };
+    const back = await Promise.all(read.map((r) => r().catch(() => null)));
+    if (back.some((b) => !b)) return { state: "uncertain" };
+    return { state: "confirmed", version: await hashPayload(1, back as unknown as Json) };
   };
   const [busy, setBusy] = useState(false);
   // An update never lands on an answer that is on its way (shared/reloadWhenSafe.ts).
@@ -1181,15 +1198,30 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       run.states[0] = "done";
       planRun.current = run;
       if (to) lastMove.current = { id: ev.id, title: was.title, at: Date.now() };
-      await say("jarvis", to ? lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) : lineCase(`Cancelled ${was.title}`), { kind: "action", ...(to ? { refs: ref } : {}) });
+      const after = to ? await schedule.event(ev.id).catch(() => null) : null;
+      const proof = to ? await proofOf([() => schedule.event(ev.id)]) : undefined;
+      await say("jarvis", to ? lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) : lineCase(`Cancelled ${was.title}`), { kind: "action", ...(to ? { refs: ref } : {}), ...(proof ? { proof } : {}) });
+      const planned = run;
       showToast({ message: lineCase(`${to ? "Moved" : "Cancelled"} ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
+        if (to && !await stillAs(ev.id, after)) { await changedSince(was.title, ref); return; }
         const back = await attemptWrite(async () => {
           const ok = to
             ? (to.date === was.date || await schedule.moveDay(ev.id, was.date)) && (to.start === was.start || await schedule.editTime(ev.id, was.start)) && (!was.end || to.end === was.end || await schedule.editEnd(ev.id, was.end))
             : await schedule.recreateFrom(was, ev.id);
           if (!ok) throw new Error("not restored");
         });
-        if (back) await say("jarvis", lineCase(to ? `Undone, ${was.title} Is Back to ${slotWords(was)}` : `Undone, ${was.title} Is Back`), { kind: "records", refs: ref });
+        if (!back) return;
+        await say("jarvis", lineCase(to ? `Undone, ${was.title} Is Back to ${slotWords(was)}` : `Undone, ${was.title} Is Back`), { kind: "records", refs: ref });
+        // A MESSAGE ALREADY WRITTEN ABOUT IT GETS A CORRECTION, NOT SILENCE (item 10: "For an already sent message offer a correction
+        // draft."). The app cannot know whether he sent the first one, so the correction is offered as a draft, never sent.
+        const tellAt = planned.steps.findIndex((s) => s.kind === "tell");
+        const who = tellAt > 0 && planned.states[tellAt] === "done" && planned.personId ? (await peopleSvc.list().catch(() => [])).find((p) => p.id === planned.personId) : null;
+        if (who?.data.email) {
+          const body = `Hi ${who.data.name.split(/\s+/)[0]},\n\nPlease ignore my last message, ${was.title} is staying at ${slotWords(was)}.`;
+          putComposeDraft({ to: who.data.email, subject: `${was.title}, no change after all`, body });
+          setEmailDraft({ to: who.data.email, name: who.data.name, body });
+          await say("jarvis", `If you sent ${who.data.name.split(/\s+/)[0]} the first message, a correction is ready · You send it\n\n${body}`, { kind: "records", refs: [{ kind: "person", id: who.id, label: who.data.name }] });
+        }
       })(); } });
     }
     // Steps 2 and 3, the first time through and on every retry: only what is not done yet.
@@ -1458,8 +1490,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 return;
               }
               lastMove.current = { id: ev.id, title: was.title, at: Date.now() };
-              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was), { kind: "action", refs: ref });
+              const after = await schedule.event(ev.id).catch(() => null);
+              const proof = await proofOf([() => schedule.event(ev.id)]);
+              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was), { kind: "action", refs: ref, ...(proof ? { proof } : {}) });
               showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
+                if (!await stillAs(ev.id, after)) { await changedSince(was.title, ref); return; }
                 const back = await attemptWrite(async () => {
                   const ok = (to.date === was.date || await schedule.moveDay(ev.id, was.date))
                     && (to.start === was.start || await schedule.editTime(ev.id, was.start))
@@ -1833,6 +1868,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const first = saved[0]!;
         // The item a correction in the next turn would edit: one task or event, never a paste of several.
         lastCapture.current = saved.length === 1 && (first.kind === "task" || first.kind === "event") ? { entity: first, at: Date.now() } : null;
+        // Read back what was just made: it is the proof on the receipt, and what an Undo must still find before it takes anything away.
+        const readBack = (s: SavedEntity) => (s.kind === "event" ? schedule.event(s.id) : s.kind === "task" && !s.bill && !s.expense ? tasksSvc.task(s.id) : Promise.resolve(true as unknown)) as Promise<unknown>;
+        const asSaved = new Map<string, string>();
+        for (const s of saved) if (s.kind === "event" || (s.kind === "task" && !s.bill && !s.expense)) { const r = await readBack(s).catch(() => null); if (r) asSaved.set(s.id, JSON.stringify(r)); }
+        const proof = await proofOf(saved.map((s) => () => readBack(s)));
         await say(
           "jarvis",
           saved.length === 1
@@ -1840,7 +1880,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // receipt says which, because the two land in different places.
             ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : `Saved: ${receipt ?? first.title}`)
             : `Saved ${saved.length} items` + (receipt ? "\n\n" + receipt : ""),
-          { kind: "action", refs: saved.map((s) => ({ kind: s.kind, id: s.id, label: s.title })) },
+          { kind: "action", refs: saved.map((s) => ({ kind: s.kind, id: s.id, label: s.title })), ...(proof ? { proof } : {}) },
         );
         // J-01: some lines of a paste were read and some could not be; the ones that could not were not saved, and the thread says so.
         if (unreadLines.length > 0) {
@@ -1863,7 +1903,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // UP-MIND-08: the two new kinds undo too. A decision record
               // is removed; a person's card is put BACK to what it held,
               // never deleted, because it almost always existed first.
+              let left = 0;
               for (const s of justSaved) {
+                // Edited since it was saved: his newer edit stands, and the Undo says it left it alone.
+                const kept = asSaved.get(s.id);
+                if (kept !== undefined && JSON.stringify(await readBack(s).catch(() => null)) !== kept) {
+                  left++;
+                  if (liveOwner.current === owner) await say("jarvis", lineCase(`${s.title} Changed Since · Undo Left It Alone`), { kind: "records", refs: [{ kind: s.kind, id: s.id, label: s.title }] });
+                  continue;
+                }
                 await undoSaved(s, {
                   tasks: tasksSvc, schedule, notes, ...money,
                   ...(strands ? { strands } : {}),
@@ -1871,7 +1919,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                   peopleSvc,
                 });
               }
-              if (receipt && liveOwner.current === owner) await say("jarvis", "Undone · Nothing Is Saved", { kind: "records" });
+              if (receipt && left < justSaved.length && liveOwner.current === owner) await say("jarvis", left ? "Undone · The Rest Is Left as It Is" : "Undone · Nothing Is Saved", { kind: "records" });
             });
           },
         });
@@ -2152,6 +2200,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     // toast, not on the bubble, so the bubble stops promising it.
     // A receipt that already opens with the word ("Done: Call the Plumber") says it once; the green line is for the receipts
     // that do not ("Saved Marco to the Gym"), where it is the done state and not a repeat.
+    // HOW FAR IT GOT (10/10 item 10). "Done" is only for a change read back from his records.
+    if (p.kind === "action" && p.proof?.state === "queued") return "On This Phone · Goes Up When You’re Back Online";
+    if (p.kind === "action" && p.proof?.state === "uncertain") return "Not Confirmed · Check It Before You Try Again";
     if (p.kind === "action") return /^done\b/i.test(m.data.text.trim()) ? null : "Done";
     return null;
   };
