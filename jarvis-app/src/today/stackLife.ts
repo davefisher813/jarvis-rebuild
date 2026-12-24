@@ -61,3 +61,11 @@ export function doneToday(tasks: TaskItem[], samples: { id?: string; t: number }
   }
   return out;
 }
+
+// PROMISES WITH NO DAY (10/10 item 20, Astra: "unscheduled promises"). What he said he would do for a named person, with no day on it:
+// the kind of thing that is never late and never done. Read off the same records the conversation answers "what do I owe" from
+// (chat/commitments.ts); nothing is stored. Three at most, the rest counted on the last line.
+export function promisesNoDay(owe: readonly { kind: string; id: string; who: string; what: string; due: string | null }[]): BriefRow[] {
+  const open = owe.filter((c) => c.kind === "task" && !c.due);
+  return open.slice(0, 3).map((c, i) => ({ id: c.id, title: c.what, facts: [`For ${c.who}`, "No Day Yet", ...(i === 2 && open.length > 3 ? [`${open.length - 3} More`] : [])] }));
+}

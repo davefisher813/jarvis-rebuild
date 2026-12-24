@@ -20,6 +20,18 @@ describe("N1: an overlap leads Needs You only when it is close and certain", () 
     expect(imminentClash([ev("a", "10:00", "10:30"), ev("b", "10:30")], "10:00")).toBeNull();
     expect(imminentClash([ev("a", "10:00"), ev("b", "10:30")], "10:00")).toBeNull();
   });
+  // 10/10 item 20: "realistic time to leave when reliable data exists". Back to back on the clock, and he has to leave 30 minutes before.
+  it("counts the drive he typed: one that ends after he has to leave for the next is a clash, and says when to leave", () => {
+    const drive = { id: "b", data: { title: "b", date: "x", start: "10:30", end: "11:30", location: "Main St", travelMin: 25, bufferMin: 5 } } as unknown as EventItem;
+    const c = imminentClash([ev("a", "09:30", "10:30"), drive], "09:00");
+    expect(c).toMatchObject({ drive: 30, leaveBy: "10:00" });
+    expect([c?.first.id, c?.second.id]).toEqual(["a", "b"]);
+    // With room to leave on time there is nothing to say, and no travel time typed means none is guessed.
+    expect(imminentClash([ev("a", "09:00", "10:00"), drive], "09:00")).toBeNull();
+    expect(imminentClash([ev("a", "09:30", "10:30"), ev("b", "10:30", "11:30")], "09:00")).toBeNull();
+    // A true overlap is still said as an overlap.
+    expect(imminentClash([ev("a", "09:30", "10:45"), drive], "09:00")?.drive).toBeUndefined();
+  });
 });
 
 describe("fine:2: the order of the sections", () => {

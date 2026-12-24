@@ -66,6 +66,8 @@ import { chatToolPrompt } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools } from "./tools/useChatTools";
 import AskCard from "./AskCard";
+import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/reality";
+import { carriedFields } from "../schedule/dayEdit";
 import { classifyLine, plainWords } from "../paste/deterministic";
 import ProposalCards from "./tools/ProposalCards";
 import { ChooseRows, NextAction, type HoldVerdict } from "../core/picks";
@@ -77,7 +79,7 @@ import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
 import { chatBegun, fileOf, keepBox, readBox, dropFile } from "../box/keep";
 import { bringOver, hearSaying, saidIt, savedIt, saying, sayNext, setSaying, type Saying } from "../box/saying";
 import { mark, modelTook } from "../box/trace";
-import { fmtTime } from "../schedule/calendar";
+import { fmtTime, nextOccurrence } from "../schedule/calendar";
 import { CoreDoor } from "../core/CorePage";
 import { lineMark } from "../shared/lineIcons";
 
@@ -306,7 +308,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     box.current.focus();
     if (was && (was.text.trim() || was.files.length) && was.text !== text) showToast({ message: "Your Unsent Words Were Set Aside", actionLabel: "Undo", onAction: () => { box.current?.give(was, true); } });
   };
-  const [approval, setApproval] = useState<{ title: string; preview: string; yes?: string; answer: (accept: boolean) => void } | null>(null);
+  const [approval, setApproval] = useState<{ title: string; preview: string; yes?: string; also?: string; answer: (accept: boolean | "also") => void } | null>(null);
   const approvalStop = useRef<(() => void) | null>(null);
   // A card still waiting when he leaves Chat saves nothing, and his words go back where unsent words wait (22 December 2026: the card was
   // simply gone). Unsent words he had already started are never written over.
@@ -319,23 +321,26 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (approvalStop.current && sending.current && !readBox(boxKey).text.trim()) keepBox(boxKey, { text: sending.current, files: [] });
     approvalStop.current?.();
   }, [owner]);
-  const askFirst = (title: string, preview: string, yes?: string) => new Promise<boolean>(resolve => {
+  // `also`: a second yes on the same card ("Every One" beside "Just This One"). The answer says which; no answer, a late one, or another
+  // account's, is a no.
+  const askWhich = (title: string, preview: string, yes?: string, also?: string) => new Promise<"yes" | "also" | null>(resolve => {
     spoke.current = true;
     approvalStop.current?.();
     let ended = false;
     const expires = Date.now() + 300000;
-    const answer = (accept: boolean) => {
+    const answer = (accept: boolean | "also") => {
       if (ended) return;
       ended = true;
       clearTimeout(timer);
       approvalStop.current = null;
       setApproval(null);
-      resolve(accept && Date.now() < expires && liveOwner.current === owner);
+      resolve(accept && Date.now() < expires && liveOwner.current === owner ? (accept === "also" ? "also" : "yes") : null);
     };
     const timer = setTimeout(() => answer(false), 300000);
     approvalStop.current = () => answer(false);
-    setApproval({ title, preview, answer, ...(yes ? { yes } : {}) });
+    setApproval({ title, preview, answer, ...(yes ? { yes } : {}), ...(also ? { also } : {}) });
   });
+  const askFirst = (title: string, preview: string, yes?: string) => askWhich(title, preview, yes).then((a) => a === "yes");
   // THE CALENDAR CARD IS LOCKED TO WHAT IT SHOWED (2026-12-22), as the task cards are: a card can wait five minutes, and the event may
   // have been moved or removed meanwhile (his other device, the Schedule). Then his yes was to something else, and nothing is changed.
   const asShown = async (id: string, was: EventItem["data"], refs: { kind: string; id: string; label: string }[]) => {
@@ -1546,7 +1551,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           const evChange = again && moved_ ? { kind: "move" as const, query: moved_.title, when: again } : readEventChange(asked);
           if (evChange) {
             const today = todayISO();
-            const events = (await schedule.listEvents().catch(() => [])).filter((e) => e.data.date >= today && (!again || e.id === moved_?.id));
+            // A repeat written before today is still on his calendar while it has a day to come.
+            const everyEvent = await schedule.listEvents().catch(() => []);
+            const repeats = (e: EventItem) => !!e.data.recurrence && e.data.recurrence !== "none";
+            const events = everyEvent.filter((e) => (e.data.date >= today || (repeats(e) && !!nextOccurrence(e.data, today))) && (!again || e.id === moved_?.id));
             const hit = resolveTarget(events.map((e) => ({ id: e.id, text: e.data.title })), evChange.query);
             const taskCmd = parseCommand(asked);
             const taskHit = taskCmd && taskCmd.kind !== "draft" ? resolveTarget((await tasksSvc.listTasks().catch(() => [])).filter((t) => !t.data.done).map((t) => ({ id: t.id, text: t.data.text })), taskCmd.query) : { kind: "none" as const };
@@ -1559,7 +1567,62 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               const ev = events.find((e) => e.id === hit.target.id)!;
               const was = { ...ev.data };
               const ref = [{ kind: "event", id: ev.id, label: was.title }];
-              if (was.recurrence) {
+              const home = homeZone();
+              if (repeats(ev) && evChange.kind === "move") {
+                // A REPEAT IS ASKED ABOUT, ALWAYS (10/10 item 20, Astra: "Preview one occurrence versus the series."). Which one he means
+                // is not in his words, so both are shown as they would land, with what each collides with, and nothing moves before a tap.
+                const occ = nextOccurrence(was, today);
+                const to = occ ? landing({ ...was, date: occ }, evChange.when, today) : null;
+                if (!occ || !to) { await say("jarvis", "When To? · Nothing Changed", { kind: "records", refs: ref }); return; }
+                if (power.now().eventMove === "never") { await say("jarvis", POWER_NEVER.eventMove, { kind: "records", refs: ref }); return; }
+                const hits = trueClashes(everyEvent, was, to, home, ev.id);
+                const whole = to.date === occ;
+                const t = fmtTime(to.start);
+                const pick = await askWhich(lineCase(`Move ${was.title}?`), [
+                  `This One · ${slotWords({ date: occ, start: was.start })} to ${slotWords(to)}`,
+                  ...(hits[0] ? [clashWords(hits[0]) + (hits.length > 1 ? ` · ${hits.length - 1} More` : "")] : []),
+                  whole ? `Every One · ${t.time} ${t.ap} From ${slotWords({ date: occ, start: to.start }).split(",").slice(0, 2).join(",")}` : "Every One · Change the Days on Its Sheet",
+                ].join("\n"), "Just This One", whole ? "Every One" : undefined);
+                if (!pick) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
+                if (!await asShown(ev.id, was, ref)) return;
+                if (pick === "yes") {
+                  let copy: string | null = null;
+                  const done = await attemptWrite(async () => {
+                    await schedule.addExdate(ev.id, occ);
+                    copy = await schedule.createEvent(was.title, { date: to.date, start: to.start, ...(to.end ? { end: to.end } : {}), ...(was.category ? { category: was.category } : {}), ...(was.location ? { location: was.location } : {}), ...carriedFields(was) });
+                    if (!copy) { await schedule.removeExdate(ev.id, occ); throw new Error("not made"); }
+                  });
+                  if (!done || !copy) { await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref }); return; }
+                  const made = copy as string;
+                  const proof = await proofOf([() => schedule.event(made)]);
+                  await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nJust This One · The Rest Stay as They Were", { kind: "action", refs: [{ kind: "event", id: made, label: was.title }], ...(proof ? { proof } : {}) });
+                  showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
+                    const back = await attemptWrite(async () => { await schedule.deleteEvent(made); await schedule.removeExdate(ev.id, occ); });
+                    if (back) await say("jarvis", lineCase(`Undone, ${was.title} Is Back to ${slotWords({ date: occ, start: was.start })}`), { kind: "records", refs: ref });
+                  })(); } });
+                  return;
+                }
+                // Every one, from this day on: the days already gone keep the time they had.
+                let later: string | null = null;
+                const done = await attemptWrite(async () => {
+                  later = await schedule.splitFrom(ev.id, occ);
+                  if (!later) throw new Error("not split");
+                  if (!await schedule.editTime(later, to.start) || (to.end && !await schedule.editEnd(later, to.end))) throw new Error("not saved");
+                });
+                if (!done || !later) { await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref }); return; }
+                const series = later as string;
+                const proof = await proofOf([() => schedule.event(series)]);
+                await say("jarvis", lineCase(`Moved Every ${was.title} to ${t.time} ${t.ap}`) + `\nFrom ${slotWords({ date: occ, start: to.start }).split(",").slice(0, 2).join(",")} · Was ${fmtTime(was.start).time} ${fmtTime(was.start).ap}`, { kind: "action", refs: [{ kind: "event", id: series, label: was.title }], ...(proof ? { proof } : {}) });
+                showToast({ message: lineCase(`Moved Every ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
+                  const back = await attemptWrite(async () => {
+                    if (series === ev.id) { await schedule.editTime(ev.id, was.start); if (was.end) await schedule.editEnd(ev.id, was.end); }
+                    else { await schedule.deleteEvent(series); await schedule.editUntil(ev.id, was.until ?? null); }
+                  });
+                  if (back) await say("jarvis", lineCase(`Undone, Every ${was.title} Is Back`), { kind: "records", refs: ref });
+                })(); } });
+                return;
+              }
+              if (was.recurrence && was.recurrence !== "none") {
                 await say("jarvis", "It Repeats · Change It on Its Sheet", { kind: "records", refs: ref });
                 return;
               }
@@ -1584,7 +1647,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // 2026-12-22; each person's setting since 24 December 2026). Ask Me is the card; Never changes nothing and says where to change it.
               const moveTier = power.now().eventMove;
               if (moveTier === "never") { await say("jarvis", POWER_NEVER.eventMove, { kind: "records", refs: ref }); return; }
-              const ok = (!pasted && moveTier === "free") || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} to ${slotWords(to)}`);
+              // THE TRUE CONFLICT (item 20): what the new time really collides with, drives, repeats and the clock change counted. It never
+              // blocks his move. The card says it where there is a card, the receipt says it either way, and one repair is offered after.
+              const hits = trueClashes(everyEvent, was, to, home, ev.id);
+              const clash = hits[0] ? clashWords(hits[0]) + (hits.length > 1 ? ` · ${hits.length - 1} More` : "") : "";
+              const ok = (!pasted && moveTier === "free") || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} to ${slotWords(to)}` + (clash ? "\n" + clash : ""));
               if (!ok) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
               if (!await asShown(ev.id, was, ref)) return;
               const moved = (to.date === was.date || await schedule.moveDay(ev.id, to.date))
@@ -1597,7 +1664,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               lastMove.current = { id: ev.id, title: was.title, at: Date.now() };
               const after = await schedule.event(ev.id).catch(() => null);
               const proof = await proofOf([() => schedule.event(ev.id)]);
-              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was), { kind: "action", refs: ref, ...(proof ? { proof } : {}) });
+              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) + (clash ? "\n" + clash : ""), { kind: "action", refs: ref, ...(proof ? { proof } : {}) });
               showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
                 if (!await stillAs(ev.id, after)) { await changedSince(was.title, ref); return; }
                 const back = await attemptWrite(async () => {
@@ -1609,6 +1676,24 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 // The thread says so too: the receipt above it still reads Moved (22 December 2026).
                 if (back) await say("jarvis", lineCase(`Undone, ${was.title} Is Back to ${slotWords(was)}`), { kind: "records", refs: ref });
               })(); } });
+              // ONE REPAIR, WITH WHAT IT COSTS (item 20). A card, so nothing more moves without his tap; no room that day, no offer.
+              const fix = hits.length && after ? repairFor(everyEvent, after, to, home, ev.id) : null;
+              if (fix && after) {
+                const ft = fmtTime(fix.slot.start), label = `${ft.time} ${ft.ap}`;
+                const yes = await askFirst(lineCase(`Move ${was.title} to ${label} Instead?`), clash + "\n" + fix.costs.join(" · "), `Move to ${label}`);
+                if (!yes) return;
+                if (!await asShown(ev.id, after, ref)) return;
+                const fixed = await schedule.editTime(ev.id, fix.slot.start) && (!fix.slot.end || await schedule.editEnd(ev.id, fix.slot.end));
+                if (!fixed) { await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref }); return; }
+                const proof2 = await proofOf([() => schedule.event(ev.id)]);
+                const then = await schedule.event(ev.id).catch(() => null);
+                await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(fix.slot)}`) + "\nNothing Overlaps", { kind: "action", refs: ref, ...(proof2 ? { proof: proof2 } : {}) });
+                showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
+                  if (!await stillAs(ev.id, then)) { await changedSince(was.title, ref); return; }
+                  const back = await attemptWrite(async () => { if (!(await schedule.editTime(ev.id, to.start) && (!to.end || await schedule.editEnd(ev.id, to.end)))) throw new Error("not restored"); });
+                  if (back) await say("jarvis", lineCase(`Undone, ${was.title} Is Back to ${slotWords(to)}`), { kind: "records", refs: ref });
+                })(); } });
+              }
               return;
             }
             // A CHANGE TO SOMETHING THAT IS NOT THERE IS NEVER A NEW EVENT (10/10 item 07: zero wrong writes). "Cancel yoga Friday at 6"
@@ -2471,7 +2556,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         </>)}
         {/* THE CARDS: a change the model asked for, shown whole, waiting for a tap. Not stored: they last five minutes and no longer. */}
         {approval && <AskCard name="Approval Required" lines={[approval.title, ...approval.preview.split("\n")]} yes={approval.yes ?? "Approve"} danger={/^(delete|cancel)\b/i.test(approval.title)}
-          onYes={() => approval.answer(true)} onNo={() => approval.answer(false)} />}
+          onYes={() => approval.answer(true)} onNo={() => approval.answer(false)} {...(approval.also ? { also: approval.also, onAlso: () => approval.answer("also") } : {})} />}
         {/* SAVED FOR LATER, BROUGHT BACK (10/10 item 11): the oldest waiting line, with the day it meant. A day that has passed is never acted on. */}
         {(() => {
           const w = ai.available && !busy && !approval && !review && !choice ? laterOpen(msgs)[0] : undefined;

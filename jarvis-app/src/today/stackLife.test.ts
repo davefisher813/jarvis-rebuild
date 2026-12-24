@@ -35,3 +35,16 @@ describe("the stack carries Life (remodel stage 2)", () => {
     expect(doneToday(tasks, samples, start, end).map((d) => d.id)).toEqual(["y", "x"]);
   });
 });
+
+// 10/10 item 20: "unscheduled promises".
+import { promisesNoDay } from "./stackLife";
+describe("promises with no day", () => {
+  const c = (id: string, due: string | null, kind = "task") => ({ kind, id, who: "Kim", what: "Send " + id, due });
+  it("lists what he owes a named person with no day on it, three at most, and counts the rest", () => {
+    expect(promisesNoDay([c("a", null), c("b", "2026-01-01"), c("w", null, "waiting")])).toEqual([{ id: "a", title: "Send a", facts: ["For Kim", "No Day Yet"] }]);
+    const many = promisesNoDay(["a", "b", "c", "d", "e"].map((id) => c(id, null)));
+    expect(many.map((r) => r.id)).toEqual(["a", "b", "c"]);
+    expect(many[2]!.facts).toEqual(["For Kim", "No Day Yet", "2 More"]);
+    expect(promisesNoDay([c("b", "2026-01-01")])).toEqual([]);
+  });
+});

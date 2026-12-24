@@ -107,7 +107,9 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   // ONE LEAD (10/10 item 18): a collision leads; then the list's own most pressing line; then his next task (his Today pick).
   const [pressing, setPressing] = useState<{ title: string; open: () => void } | null>(null);
   const above = clash ? [`clash:${[clash.first.id, clash.second.id].sort().join("+")}`] : [];
-  const lead = clash ? { title: `${clash.second.data.title} Overlaps ${clash.first.data.title}`, open: () => event(clash.second.id) } : pressing ?? first ?? null;
+  // Two that are on at once, or one that ends after he has to leave for the next.
+  const clashTitle = clash ? (clash.drive ? `${clash.first.data.title} Ends After You Leave for ${clash.second.data.title}` : `${clash.second.data.title} Overlaps ${clash.first.data.title}`) : "";
+  const lead = clash ? { title: clashTitle, open: () => event(clash.second.id) } : pressing ?? first ?? null;
   const grantEnds = enabled ? store.limits.ends : 0;
   const grantSoon = grantEnds > 0 && grantEnds - Date.now() < 86400000;
   const notes = useOptionalNotes();
@@ -135,7 +137,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const status = error ? "Couldn’t load the conversation" : !history ? "Loading…" : "";
   const parts: Record<DayPart, ReactNode> = {
     needs: !quiet && <section className="sect" id="needs-you"><h2>Needs You</h2>
-      {clash && <button className="hg-line" onClick={() => event(clash.second.id)}><KindGlyph kind="event" /><span className="hg-line-words">{clash.second.data.title} Overlaps {clash.first.data.title}<span className="detail">Starts at {clock(clash.second.data.start)}</span></span></button>}
+      {clash && <button className="hg-line" onClick={() => event(clash.second.id)}><KindGlyph kind="event" /><span className="hg-line-words">{clashTitle}<span className="detail">{clash.drive && clash.leaveBy ? `Leave by ${clock(clash.leaveBy)} · ${clash.drive} Min Drive` : `Starts at ${clock(clash.second.data.start)}`}</span></span></button>}
       {grantSoon && <button className="hg-line" onClick={() => setPanel("tools")}><KindGlyph kind="assistant" /><span className="hg-line-words">Free Inbox Changes End Soon<span className="detail">{new Date(grantEnds).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span></span></button>}
       {waiting.map((item) => { const l = cardLines(item.content);
         return <button className="hg-line" key={item.id} onClick={openChat}><KindGlyph kind="decision" /><span className="hg-line-words">{l[1] ?? l[0]}<span className="detail"><span className="core-fact">{l[1] ? l[0] : "Decision"}</span><span className="core-fact">Tap to Review</span></span></span></button>; })}

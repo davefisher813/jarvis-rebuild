@@ -102,7 +102,8 @@ import { inheritFromThread } from "../messages/threadTasks";
 import { endOfAct, type MailAct } from "../messages/mailAct";
 import { dayPhrase } from "../money/bills";
 import { rankProjects, closable, projectPaceParts, projectProgress } from "../bigger/progress";
-import { briefLife, doneToday } from "./stackLife";
+import { briefLife, doneToday, promisesNoDay } from "./stackLife";
+import { commitmentsOf } from "../chat/commitments";
 import { useVerifiedWork, type ProofClient } from "./verifiedWork";
 import { movesCount, goalsMovedToday, movedLine, untouchedGoal, openWorkOf, dismissGoalNudge } from "./goalPulse";
 import SkeletonScreen from "../shared/SkeletonScreen";
@@ -4548,6 +4549,7 @@ export default function TodayFlow({
         waiting={waitingSvc} today={today} openWaiting={(id)=>setReading({kind:"waiting",id})} addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/>}
       briefing={<>
         {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}><KindGlyph kind="money" /><span className="hg-line-words">{moneyTiming.title} · {moneyTiming.sub}</span></button>}
+        <Group title="Promises" kind="task" rows={promisesNoDay(commitmentsOf("owe", { waiting: [], tasks: taskItems, jobs: null, people: peopleList }, today))} open={readTask}/>
         <Group title="Goals" kind="goal" rows={lifeBrief.goals} open={onGoBigger ? id=>onGoBigger(id) : undefined}/>
         <Group title="Projects" kind="project" rows={lifeBrief.projects} open={onOpenProject}/>
         <Group title="Health" kind="health" rows={healthBrief(healthData.workouts,healthData.defs,healthData.logs,today)} open={gymCatId && onOpenEntity ? ()=>onOpenEntity("category",gymCatId) : undefined}/>
