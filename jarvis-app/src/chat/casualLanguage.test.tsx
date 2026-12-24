@@ -117,7 +117,7 @@ const CORPUS = readFileSync("src/chat/casualLanguage.corpus.txt", "utf8").split(
 const NEEDS_AI = /needs AI|isn’t on right now|isn't on right now|back online|when connected|without the AI|couldn.t read/i;
 
 async function run(withAI: boolean) {
-  const rows: { domain: string; line: string; want: string; wrote: string[]; ok: boolean; wrong: boolean; replies: string[] }[] = [];
+  const rows: { domain: string; line: string; want: string; wrote: string[]; ok: boolean; wrong: boolean; asked: boolean; replies: string[] }[] = [];
   let n = 0;
   for (const c of CORPUS) {
     cleanup(); localStorage.clear(); on = false; log = []; types.clear(); names.clear();
@@ -152,7 +152,7 @@ async function run(withAI: boolean) {
     const asked = ai.complete.mock.calls.length + ai.completeTurn.mock.calls.length > 0;
     const alts = (withAI ? c.on : c.off).split(" || ");
     const ok = alts.some((a) => fits(a, wrote, answered, asked));
-    rows.push({ domain: c.domain, line: c.line, want: withAI ? c.on : c.off, wrote, ok, wrong: !ok && wrote.length > 0, replies: said_.map((r) => r.slice(0, 140)) });
+    rows.push({ domain: c.domain, line: c.line, want: withAI ? c.on : c.off, wrote, ok, wrong: !ok && wrote.length > 0, asked, replies: said_.map((r) => r.slice(0, 140)) });
   }
   cleanup();
   if (process.env.CORPUS_OUT) writeFileSync(`${process.env.CORPUS_OUT}.${withAI ? "on" : "off"}.json`, JSON.stringify(rows, null, 1));

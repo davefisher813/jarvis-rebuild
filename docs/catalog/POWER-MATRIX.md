@@ -28,7 +28,7 @@ This is the record of that table: each cell, the test that holds it, and the cel
    assistant's asks to Never; the card it filed before could still be approved. Now the tap is refused as POLICY_NEVER, the card is
    marked stale with reason `never`, nothing changes, and the assistant reads the reason on its own request. The app says "Set to Never
    for This Assistant". Until 0094 is applied the old behaviour stands: his own tap on the exact payload still approves it.
-3. **The whole agent table is walked by one test** (`substrate/gateway/tierMatrix.test.ts`, 119 checks), so a new method or action
+3. **The whole agent table is walked by one test** (`substrate/gateway/tierMatrix.test.ts`, 162 checks, a revoked connection included), so a new method or action
    cannot arrive outside it.
 
 ## The table

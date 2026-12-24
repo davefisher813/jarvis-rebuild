@@ -76,8 +76,48 @@ stands as built. It is not the default for anyone else, and no basic permission 
 (item 08): the own-event save is a per-user tier (`chat/power.ts`), a new account starting at Ask Me and an account that lived under
 the old rule keeping You're Free. The whole table, cell by cell with its test, is `POWER-MATRIX.md`.
 
-## Groups 02 to 06
+## Group 02, make the front-door AI trustworthy
 
-Not started as groups. Already in the build from earlier orders: the brain knows the team (item 06, `chat/team.ts`), the approval law at
-execution (item 08), receipts with Undo (item 10), the Room's delivery record and claims (items 14 and 15). Each is still to be run against
-her pass-when tests before its group is called landed. The workout redesign (item 23) waits on Dave's sign-off of the renders.
+Built 24 December 2026, item by item against her pass-when lines. Each has a test file named here that runs the real conversation.
+
+| Item | What it is now | Held by |
+|---|---|---|
+| 06 Know the actual team | The roster is read from the server every time (`chat/team.ts`, `chat/useTeam.ts`): every assistant that is not revoked, how each stands (here, waiting, scheduled, late, not connected) in the Room's own words, and what each may do from his tiers. "Who can do this?" is answered from that on Home and in the Room (`hub/roomCan.ts`). The four hard-coded names are gone. Out of reach: "I can't reach your agents list right now · I won't guess". A revoked connection answers 410 at `/api/agent` and 401 at `/mcp` on every method. | `chat/team.test.ts`, `chat/ChatFlow.typing.test.tsx`, `hub/agentState.test.tsx`, `substrate/gateway/tierMatrix.test.ts` (162) |
+| 07 Understand casual language | A line the app's own reader is sure of is handled before the model, with the AI on or off (his pick B). The reader takes the asking words off, stops treating a day that is the topic as a due date, a bare "monthly" as a repeat, a change to something that is not there as a new event, a bare verb or "send it" as a task. With no model, a meeting with a day and no time is asked "What time?" once. | `chat/casualLanguage.test.tsx` with `casualLanguage.corpus.txt`: 203 labelled lines, AI off and AI on |
+| 08 Enforce his rules at execution | Landed first, at 44ae6b7. `POWER-MATRIX.md`. | `chat/power.test.tsx`, `tierMatrix.test.ts`, `tests/requestnever.sh` |
+| 09 One request, separate effects | `chat/plan.ts`: a calendar change, a message about it and a watch for the reply are read into ordered steps. Everything is found before anything is done, one summary names each step, each protected step has its own card, a step that does not happen holds the ones after it, and Try Again resumes at the missing step. | `chat/plan.test.tsx` (18) |
+| 10 Proof and honest Undo | A change is read back after it is written. "Done" is only for one read back from his records; one still on the phone says "On This Phone"; one the read-back does not show says "Not Confirmed". An Undo puts back only what is still as the app left it; edited since, it is left alone and the thread says so. Undoing a plan's move after its message was drafted offers a correction draft. | `chat/proof.test.tsx` (8) |
+| 11 Useful when AI fails | `chat/later.ts`: the line is written into his conversation first with the day and time he said it, and "Saved for later" shows only after that. When the AI is back it is put to him once, read against the day he said it. A day that has passed is shown and the words go back in the box; it is never run. | `chat/later.test.tsx` (10) |
+
+### What the 95% does and does not measure
+
+`casualLanguage.test.tsx` types each labelled line into the real conversation over one small life, approves every card, and compares
+what was written with the label. With the AI out of reach every outcome is the app's own: 203 of 203 as labelled, no wrong write.
+With the AI on, the model in that test is a stub: the app finishes 78 lines itself, the same as with the AI off, answers 32 from his
+records, and hands the other 93 to the model untouched, and nothing is written wrong on the way. **How well the live model then reads
+those 93 is not measured here.** That needs the real model on his account, and is part of the 14-day test. With the AI off, 112 lines
+end in a write and 91 in none; 59 lines are labelled nothing-written outright (questions, sends, things too vague to file), and a
+further 28 allow it beside a write, for a line a person might mean two ways.
+
+### Where his record won
+
+- **A message is a draft, never a send** (the chat's hands, 24 October: "a send is never the agent's: it ends in the composer"). Her
+  item 09 test says "retrying sends once". Here the step parks a draft for Compose and the plan reads "Message drafted, not sent"; the
+  failure line is her own words, "Moved · Message unsent".
+- **Clear local requests first** (his pick B, 20 December) over "interpret the whole utterance before shortcuts": a line the app's
+  reader is sure of does not go to the model. A line holding more than one thing still goes whole.
+- **His own typed event is each user's tier** (24 December), so in a plan the move runs at once under You're Free and on a card under Ask Me.
+- **A watch for a reply is a Waiting item on its own card**, an unlisted effect under the 18 December ruling.
+
+### Not done, said plainly
+
+- The plan reads one shape: a calendar change, then a message about it, then a watch. Other combinations still go to the model.
+- The message goes by email only. A contact with no email holds the step and says so.
+- "On This Phone" stays on a receipt after the change has gone up; the receipt is not rewritten.
+- A saved-for-later line run by the model depends on the model honouring the note that says when it was said.
+- 0094 (a card under Never goes stale) is not applied live.
+
+## Groups 03 to 06
+
+Not started as groups. Already in the build from earlier orders: the Room's delivery record and claims (items 14 and 15). Each is still
+to be run against her pass-when tests before its group is called landed. The workout redesign (item 23) waits on Dave's sign-off of the renders.

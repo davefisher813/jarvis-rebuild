@@ -15,6 +15,17 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - 0090 (Room messages to 50000, `room_post_once`) is not applied live; the app sends a long message as numbered parts until it is. Record: `docs/catalog/AGENT-ROOM-LONG.md`.
 - Proof of a typing or sending change is a run of the real app at phone width, and it says that Chromium is not his iPhone.
 
+## The front door (10/10 group 02, built 2026-12-24). Record: `docs/catalog/TEN-OF-TEN.md`, "Group 02"
+
+- **A line the app is sure of never goes to the model** (his pick B: "Resolve clear local requests first"): a day and a time, a reminder, a repeat, a stated note
+  (`clear` in `ChatFlow.send`). A change to something that is not there is never filed as a new event. `chat/casualLanguage.corpus.txt` is labelled by what a
+  person means, never by what the app did; a reader change runs `casualLanguage.test.tsx`, and a wrong write there fails the build.
+- **The team is read from the server, never from a list in code** (`chat/team.ts`). Out of reach is said as unknown; a name kept on the phone says nothing of standing or power.
+- **A plan's message is a draft** (`chat/plan.ts`): nothing in chat sends mail. Everything is found before anything is done, and a retry resumes at the missing step.
+- **Done is only for a change read back** (`proofOf`); an Undo checks the record is still as the app left it (`stillAs`) and leaves a newer edit alone.
+- **A line the AI could not read is kept on the answer that says so** (`provenance.later`, written with `appendSaved` before it is shown) and is never run against a
+  day other than the one he said it on (`chat/later.ts`). No Try Again is offered for such a line.
+
 ## The ping system (Dave, 2026-12-24, through Alfred: "The ping system has to be flawless though. We really, really have to focus on that.")
 
 It sits at the top with the chat box. The record, leg by leg, proven and not, is `docs/catalog/PING-STATE.md`; rewrite it when a leg changes.
