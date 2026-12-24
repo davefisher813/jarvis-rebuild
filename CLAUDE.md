@@ -15,6 +15,14 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - 0090 (Room messages to 50000, `room_post_once`) is not applied live; the app sends a long message as numbered parts until it is. Record: `docs/catalog/AGENT-ROOM-LONG.md`.
 - Proof of a typing or sending change is a run of the real app at phone width, and it says that Chromium is not his iPhone.
 
+## How much power the app and the agents have is the USER'S setting (Dave, 2026-12-24, through Alfred). It governs every permission question
+
+"That in my opinion is settings, like the amount of power the user allows the app and the AI agents to have, that's what it should boil down to. I don't want to fucking decide that for people."
+- The frame is the tiers he already picked, Never / Ask Me / You're Free, set by each user for themselves. A permission level is never a hard-coded rule and never his own choice imposed on everyone.
+- His own level stands as built (c1d4abd): his exact typed or spoken event adds and moves save at once with a receipt and Undo; agent-proposed, ambiguous, pasted and cancels ask first.
+- Do not make his level the default for other people, and do not bring him a basic permission question of this kind: the team decides it inside the settings frame.
+- OWED (10/10 item 08): `chat/capturePlan.ts` `savesRightAway` is still one rule for every account. It becomes a per-user tier that a new account starts at Ask Me, with his account keeping You're Free. Until then, add no new hard-coded power level anywhere.
+
 ## The redesign (Dave, 2026-12-23, 12:41 AM, through Alfred). It governs over everything below that says otherwise
 
 - **The app opens on the conversation and nothing is stacked on it.** No greeting, no day card, no Needs You, no Briefing. HAiGEN | Your Agents sits inside the top bar (`TopBar`'s `front`, `FrontSwitch`).

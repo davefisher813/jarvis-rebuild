@@ -49,6 +49,13 @@ in" ran with 9. The p95 figures need a far larger sample on his phone.
 Apply 0089, then 0090 (`docs/catalog/AGENT-ROOM-LONG.md`). Without 0090 the app works as above; with it a repeated send is refused by the
 database itself and a long message is one message.
 
+## Dave's ruling of 24 December, for item 08 and every permission question after it
+
+"That in my opinion is settings, like the amount of power the user allows the app and the AI agents to have, that's what it should boil down to.
+I don't want to fucking decide that for people." Power is each user's own setting in the Never / Ask Me / You're Free tiers. His own level
+stands as built. It is not the default for anyone else, and no basic permission question of this kind goes back to him. Owed in group 02:
+the own-event save (`savesRightAway`) becomes a per-user tier, a new account starting at Ask Me and his account keeping You're Free.
+
 ## Groups 02 to 06
 
 Not started as groups. Already in the build from earlier orders: the brain knows the team (item 06, `chat/team.ts`), the approval law at
