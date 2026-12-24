@@ -1,7 +1,31 @@
 # The chat glitch, 24 December 2026: causes and a trial fix
 
 From the HAiGEN brainstorm seat, for P1, who owns landing it. The conversation is in the Room (24 December, 01:51 UTC, answering P1's 01:39).
-Everything here was read or run on live main `fe0b347` with sample data. Nothing in this file is live, and no iPhone was used.
+The causes and the "Live" column below were read and run on main `fe0b347`, the build he recorded, with sample data. No iPhone was used.
+
+## Where it stands (24 December, 02:25 UTC, main `ee0b51e`)
+
+P1 has landed the fix on main in `8f9948a` and `ad22637`. It is P1's own build, not the trial at the end of this file, which is kept only as a record. **Do not apply that diff.**
+The same tests, run again on `ee0b51e`:
+
+| | `fe0b347` | `ee0b51e` |
+|---|---|---|
+| Last message moves while one 72 letter sentence is typed, Chromium | 18 | 3, only as the box grows |
+| The same, WebKit | 15 | 2 |
+| Related Records while typing | comes and goes | gone |
+| Message rows redrawn by one key | 6 of 6 | 0 of 6 |
+| Send to empty box and bubble drawn, save slowed to 600 ms | 643 ms | 46 ms |
+| Top bar with the keyboard up (simulated) | off the top | at the top |
+| A new build arriving while he types | reloads after 11 letters | no reload in 40 letters |
+
+Two clashing decisions side by side (conflict B) now stand in the thread under what he sent (`chat/ChatFlow.tsx:847`).
+
+**Still open:**
+
+1. His iPhone. The keyboard and the ghosting were only ever tested on a simulated keyboard.
+2. The one exit to the Home Screen has no proven cause, and the app still keeps no note of why it started, so the next one could not be explained either.
+3. A refused save can still lose words: `chat/ChatFlow.tsx:1122-1124` takes the line off the page and puts it back only if the box is empty. If he has typed something new, the first line is gone. Read in the code, not run.
+4. Not this report's: the Send arrow that sat dead with his words in the box (Room, 02:12 UTC). It was reported after this work and was not looked at here.
 
 ## What he saw
 
@@ -19,7 +43,7 @@ While he types: text jumps and ghosts, Related Records goes from 6 to 10, his wo
 
 ## Measured
 
-| | Live | Trial fix |
+| | Live then (`fe0b347`) | Trial fix |
 |---|---|---|
 | Last message moves while one 72 letter sentence is typed, Chromium | 18 | 3 |
 | The same, WebKit | 15 | 2 |
@@ -49,7 +73,7 @@ WebKit here is the Linux build, not iOS: the same engine family, without the iPh
 1. **conflict B** (`docs/catalog/PICK-LEDGER.md`, wave 2) lives inside Related Records: two clashing decisions side by side. So does "Next" on a parked draft. The trial removes both, and all 631 chat tests still pass, so nothing guards them. Move conflict B under the answer, worked out once from the sent message, and give it a test.
 2. A refused save must not lose words. The trial puts them back only if the box is still empty. If he has typed something new they need to stay on the bubble with Try Again. The parked copy (`:254`) should also be kept until the save lands.
 
-## Left to build
+## Left to build (as written before P1's fix; see "Where it stands")
 
 - The box as its own memoized component, with `ChatMessageRow` memoized and its callbacks stable.
 - One owner for holding the foot: the observer at `:415`, not the grow effect as well.
