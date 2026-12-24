@@ -4,7 +4,9 @@
 import type { SpokenSet } from "./spokenSet";
 import type { SetLogged } from "./logSpokenSet";
 
-export interface LastSet { text: string; set: SpokenSet; logged: SetLogged; at: number }
+/** `where` is the place the receipt was shown: one conversation, or the capture box. A correction said somewhere else is not about
+ *  this set (Dot's review of group 05, 24 December 2026: "only a uniquely identified last receipt in its context"). */
+export interface LastSet { text: string; set: SpokenSet; logged: SetLogged; at: number; where?: string }
 /** A correction is about the last set for this long. Past it, "actually six" is read as a new line. */
 export const CORRECT_FOR_MS = 5 * 60_000;
 /** The same words again inside this long are the same set arriving twice. A real second set takes longer than this to do. */
@@ -13,7 +15,10 @@ export const REPEAT_MS = 10_000;
 let last: LastSet | null = null;
 export function rememberSet(l: LastSet): void { last = l; }
 export function forgetSet(): void { last = null; }
-export function recallSet(now: number = Date.now()): LastSet | null { return last && now - last.at <= CORRECT_FOR_MS ? last : null; }
+export function recallSet(now: number = Date.now(), where?: string): LastSet | null {
+  if (!last || now - last.at > CORRECT_FOR_MS) return null;
+  return where !== undefined && last.where !== where ? null : last;
+}
 
 const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 /** True when this line is the last set's own words arriving again too soon to be a second set. */

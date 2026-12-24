@@ -1020,7 +1020,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // "undo" two messages later is never about the set.
   const sayASet = async (text: string): Promise<boolean> => {
     if (!gymSvc) return false;
-    const last = recallSet();
+    // This conversation's own last set only: a set logged in another chat or in the capture box is not what "Actually six" means here.
+    const here = `chat:${thread ?? "main"}`;
+    const last = recallSet(Date.now(), here);
     const fix = last ? readSetCorrection(text, last.set) : null;
     const receipt = (words: string, undo?: () => Promise<void>, undone?: string) => {
       void say("jarvis", words, { kind: "action" });
@@ -1046,7 +1048,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (!(await attemptWrite(async () => { got.back = await amendLogged(last.logged, patch, () => gymSvc); }))) return true;
       const back = got.back;
       if (!back) { forgetSet(); receipt("That Set Is Gone · Nothing Changed"); return true; }
-      rememberSet({ ...last, set: next, at: Date.now() });
+      rememberSet({ ...last, set: next, at: Date.now(), where: here });
       receipt(`Changed to ${setWords(next, last.logged.name)}`, async () => { await back(); rememberSet({ ...last, at: Date.now() }); }, `Back to ${setWords(last.set, last.logged.name)}`);
       return true;
     }
@@ -1065,7 +1067,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (!(await attemptWrite(async () => { got.done = await logSpokenSet(set, { gym: gymSvc, library: scene.library, today: todayISO() }); }))) return true;
     const done = got.done;
     if (!done) { receipt("Couldn't Log That Set · Open Training to Log It"); return true; }
-    rememberSet({ text, set, logged: done, at: Date.now() });
+    rememberSet({ text, set, logged: done, at: Date.now(), where: here });
     const words = setWords(set, done.name);
     receipt(`Logged ${words}${done.where === "quick" ? " to Quick Log" : ""}`, async () => { forgetSet(); await done.undo(); }, `Took Back ${words}`);
     return true;

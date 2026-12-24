@@ -70,4 +70,28 @@ describe("Chat: a set he says is logged, corrected and taken back", () => {
     expect(await sets()).toEqual(["Hack Squat 270x5"]);
     expect(screen.queryByText(/^Changed to/)).toBeNull();
   });
+
+  // Dot's review of group 05 (24 December 2026): "'Actually six' must change only a uniquely identified last receipt in its context,
+  // not a stale or newer unrelated set."
+  it("another set arrives: 'Actually six' is about the newest one and the first stands", async () => {
+    render(<NotesProvider userId="u-chat-set-4"><Grab /><ChatFlow /></NotesProvider>);
+    await say("Hack Squat, 270 for 5.");
+    await screen.findByText("Logged Hack Squat 270 lb × 5 to Quick Log");
+    await say("Leg Press, 400 for 8.");
+    await screen.findByText("Logged Leg Press 400 lb × 8 to Quick Log");
+    await say("Actually six.");
+    expect(await screen.findByText("Changed to Leg Press 400 lb × 6")).toBeInTheDocument();
+    expect((await sets()).sort()).toEqual(["Hack Squat 270x5", "Leg Press 400x6"]);
+  });
+
+  it("another chat: 'Actually six' said in a different conversation changes nothing", async () => {
+    const first = render(<NotesProvider userId="u-chat-set-5"><Grab /><ChatFlow /></NotesProvider>);
+    await say("Hack Squat, 270 for 5.");
+    await screen.findByText("Logged Hack Squat 270 lb × 5 to Quick Log");
+    first.unmount();
+    render(<NotesProvider userId="u-chat-set-5"><Grab /><ChatFlow thread="side-1" /></NotesProvider>);
+    await say("Actually six.");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(screen.queryByText(/^Changed to/)).toBeNull();
+  });
 });

@@ -349,7 +349,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     const t = typed.trim();
     if (!t) return null;
     // A correction of the set he just logged is shown as that before anything else reads the line (10/10 item 23).
-    const lastSet = gym ? recallSet() : null;
+    const lastSet = gym ? recallSet(Date.now(), "capture") : null;
     const fix = lastSet ? readSetCorrection(t, lastSet.set) : null;
     if (lastSet && fix) {
       const next = fix.kind === "patch" ? { ...lastSet.set, ...(fix.w !== undefined ? { w: fix.w } : {}), ...(fix.r !== undefined ? { r: fix.r } : {}) } : lastSet.set;
@@ -448,7 +448,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     // Held so "Actually six" corrects this set where it sits (10/10 item 23). Weight and reps only: a timed or a done set has no number to correct.
     if (set.w !== undefined || set.r !== undefined) {
       rememberSet({
-        text: t, at: Date.now(),
+        text: t, at: Date.now(), where: "capture",
         set: { name: entry.name, known: true, sets: 1, unit: entry.unit === "kg" ? "kg" : "lb", ...(set.w !== undefined ? { w: set.w } : {}), ...(set.r !== undefined ? { r: set.r } : {}), ...(set.warmup ? { kind: "warmup" as const } : {}) },
         logged: { where: "session", name: entry.name, undo: async () => { const cur = readLive(); if (cur) writeLive(setLoggedSets(cur, live.idx, before)); }, at: { idx: live.idx, ids: [set.id] } },
       });
@@ -496,7 +496,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     }
     // "ACTUALLY SIX" (10/10 item 23): right after a set, a line that opens like a correction fixes THAT set where it sits. It is never a
     // second set, never a task, and never goes to the conversation. Its Undo puts the set back as he first said it.
-    const lastSet = gym ? recallSet() : null;
+    const lastSet = gym ? recallSet(Date.now(), "capture") : null;
     const fix = lastSet ? readSetCorrection(t, lastSet.set) : null;
     if (lastSet && fix) {
       const done = () => { haptics.confirm(); CAPTURE_DRAFT.clear(); setTextState(""); onClose(); };
@@ -578,7 +578,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
       if (!done) { setError("Couldn't Log That Set · Open Training to Log It"); return; }
       haptics.confirm();
       countCapture();
-      rememberSet({ text: t, set: spokenSet, logged: done, at: Date.now() });
+      rememberSet({ text: t, set: spokenSet, logged: done, at: Date.now(), where: "capture" });
       CAPTURE_DRAFT.clear();
       setTextState("");
       onClose();
