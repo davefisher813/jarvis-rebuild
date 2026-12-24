@@ -48,7 +48,7 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
         }
         // An answer is saved under the Room message's own id, so two of his devices bring one line and never two.
         for (const { m, who } of answersTo(open.map((x) => x.data.provenance.asked), now.room, now.members, new Set(mine.map((x) => x.id)))) {
-          await chat.append({ role: "jarvis", text: m.body, provenance: { kind: "team", who, refs: [{ kind: "room", id: "room", label: "Open Your Agents" }] } }, m.id).catch(() => {});
+          await chat.append({ role: "jarvis", text: m.body, provenance: { kind: "team", who } }, m.id).catch(() => {});
           changed = true;
         }
         if (changed && live.current) await reload();

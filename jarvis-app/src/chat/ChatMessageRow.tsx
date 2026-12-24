@@ -56,7 +56,7 @@ function selectionInside(el: HTMLElement | null): boolean {
 const KIND_WORDS: Record<string, string> = { category: "Area", fact: "Fact", account: "Account", file: "File", task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill", waiting: "Waiting", schedule: "Schedule" };
 const kindWord = (k: string) => KIND_WORDS[k] ?? "Record";
 
-export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdCheck, onEdit, onAgain }: {
+export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, holdCheck, onEdit, onAgain }: {
   m: ChatMessage;
   // The provenance line's words, worked out by ChatFlow (it owns the wording).
   prov: string | null;
@@ -73,6 +73,8 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
 }) {
   // An answer FROM records (or the AI citing them) shows its evidence; a receipt and a "Which one?" keep their chips.
   const kind = m.data.provenance?.kind;
+  // The Room is a place, not a record: one plain door to it, never quoted as evidence.
+  const room = given.find((r) => r.kind === "room"), refs = given.filter((r) => r !== room);
   const grouped = kind === "records" && LISTED.test(m.data.text) && refs.length > 3;
   const evidence = m.data.role === "jarvis" && (kind === "records" || kind === "ai") && m.data.text !== "Which one?";
   // F5 A: an answer that shows a place is a card with the door on it, and an answer that lists its things carries the way to their page.
@@ -134,6 +136,7 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
         {...(onOpen && m.data.provenance.hold.taskId ? { onOpen: () => onOpen("task", m.data.provenance!.hold!.taskId!), record: "Open the Task" } : {})} />}
       {/* g · Sources, C, Quoted evidence: "Show one excerpt of up to 64 characters with a 3px rule and one source link." An answer
           drawn from records quotes the first record and links to it; any further records stay one tap away. */}
+      {onOpen && room && <button type="button" className="answer-door chat-more" onClick={() => onOpen(room.kind, room.id)}>{room.label}</button>}
       {onOpen && card && <div className="answer-card">
         <div className="answer-card-head"><span>{card.title}</span><button type="button" className="answer-door" onClick={() => onOpen(card.door.kind, card.door.id)}>{card.door.label}</button></div>
         {card.rows.map((r) => <button type="button" className="answer-row" key={r.kind + r.id} onClick={() => onOpen(r.kind, r.id)}>
