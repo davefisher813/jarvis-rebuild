@@ -63,7 +63,10 @@ describe("Dave's ping, sent", () => {
     const w = await world((k) => [row(k, ["https://web.push.apple.com/gone", "https://web.push.apple.com/2"])], (u) => (u.endsWith("gone") ? 410 : 201));
     const out = await runPings("good", w.deps);
     expect(out.body).toEqual({ sent: 1, failed: 0, devices: 1, gone: 1 });
-    expect(w.of("push_device_result")[0]).toEqual({ p_device: "d0", p_ok: false, p_gone: true });
+    // The two sends run side by side, so which result is recorded first is not fixed: find the gone one by its device.
+    const results = w.of("push_device_result") as { p_device: string }[];
+    expect(results.find((r) => r.p_device === "d0")).toEqual({ p_device: "d0", p_ok: false, p_gone: true });
+    expect(results.find((r) => r.p_device === "d1")).toEqual({ p_device: "d1", p_ok: true, p_gone: false });
     expect(w.of("owner_ping_settle")[0]).toMatchObject({ p_outcome: "sent", p_devices: 1 });
   });
   it("every device failing is a failure with the service's own code, never a silent yes", async () => {
