@@ -11,6 +11,8 @@ import { setAsked } from "../shell/shelfCount";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { currentStatus, enableWebPush, type WebPushStatus } from "../shared/webPush";
 import { showToast } from "../shared/toast";
+import { intakeDigest, intakeDismiss, kindOfKey, raisedHead, raisedLine, recordOfKey, type RaisedFinding } from "../intake/ownerSide";
+import { kindMark } from "../shared/anatomy";
 import { dayGap, isRealDate } from "../money/ledger/dates";
 import { isPaid } from "../money/ledger/status";
 import { mergedBills } from "../money/billView";
@@ -33,6 +35,10 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
   const [questions,set]=useState<WorkQuestion[]>([]);
   const [state,setState]=useState<RoomState|null>(null);
   const [looking,look]=useState<FlagLine|null>(null);
+  // THE INTAKE'S ONE LINE (Dave, 24 December 2026: "I don't see anybody going and looking at the schedule and then bringing it to my
+  // attention, ever."). Everything his assistants raised is one line here, never one line each; a tap lists them.
+  const [raised,setRaised]=useState<RaisedFinding[]>([]);
+  const [raisedOpen,setRaisedOpen]=useState(false);
   const [asking,ask]=useState<WorkQuestion|null>(null);
   const [busy,wait]=useState(false);
   const [error,fail]=useState("");
@@ -63,7 +69,11 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
       if(live && data) set(data.map(q=>({...q,overdue:!!q.deadline && Date.parse(q.deadline)<Date.now()})) as WorkQuestion[]);
     }
     // The one state (0084, 0085): what went wrong with a job and needs his eye. Read when the page opens and when it comes back into view.
-    const looks=()=>{ if(document.visibilityState!=="hidden") void roomState(supabase as unknown as RpcClient).then(r=>{if(live && r.ok) setState(r.value);},()=>{}); };
+    const looks=()=>{ if(document.visibilityState==="hidden") return;
+      void roomState(supabase as unknown as RpcClient).then(r=>{if(live && r.ok) setState(r.value);},()=>{});
+      // What his assistants raised from his own day at check-in (0093). A database without it answers an error and nothing is drawn.
+      void intakeDigest(supabase as unknown as RpcClient).then(r=>{if(live && r.ok) setRaised(r.value.raised);},()=>{});
+    };
     void load().catch(()=>{});
     looks();
     document.addEventListener("visibilitychange",looks);
@@ -91,10 +101,22 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
   const looks=needsHim(flagLines(state));
   const due=tasks.filter(t=>!t.data.done && !t.data.bill);
   const room=Math.max(0,limit-questions.length-looks.length);
-  const asked=questions.length+looks.length+(quietPhone?1:0);
+  const asked=questions.length+looks.length+(quietPhone?1:0)+(raised.length?1:0);
+  const titleOf=(id:string)=>tasks.find(t=>t.id===id)?.data.text;
+  const clearRaised=(gone:RaisedFinding[])=>{
+    const keys=gone.map(g=>g.key);
+    setRaised(rs=>rs.filter(r=>!keys.includes(r.key)));
+    for(const g of gone) void intakeDismiss(client,g.key,g.rev).then(r=>{ if(!r.ok) fail("Couldn’t save that · Check AI Hub"); },()=>{});
+  };
+  const openRaised=(f:RaisedFinding)=>{
+    const id=recordOfKey(f.key), kind=kindOfKey(f.key);
+    setRaisedOpen(false);
+    if(id && (kind==="task"||kind==="reminder") && tasks.some(t=>t.id===id)) open(id); else if(kind==="question"||kind==="request"||kind==="flag") hub();
+  };
   useEffect(()=>{setAsked(asked);},[asked]);
   return <>
     {quietPhone && <button className="hg-line" onClick={turnOn}><KindGlyph kind="assistant" /><span className="hg-line-words">This Phone Is Not Getting Pings<span className="detail">Tap to Turn On Alerts</span></span></button>}
+    {raised.length>0 && <button className="hg-line" onClick={()=>{fail("");setRaisedOpen(true);}}><KindGlyph kind="assistant" /><span className="hg-line-words">{raisedHead(raised.length)}<span className="detail">{[...new Set(raised.map(r=>r.by))].join(", ")}</span></span></button>}
     {looks.slice(0,limit).map(l=><button className="hg-line" key={l.id} onClick={()=>{fail("");look(l);}}><KindGlyph kind="assistant" /><span className="hg-line-words">{l.lines[0]}{l.lines[1] && <span className="detail">{l.lines[1]}</span>}</span></button>)}
     {looks.length>limit && <HomeDoor kind="assistant" onClick={hub} left={looks.length-limit}>{STATE_WORDS.all}</HomeDoor>}
     {questions.slice(0,Math.max(0,limit-looks.length)).map(q=><button className="hg-line" key={q.id} onClick={()=>{fail("");ask(q);void questionSeen(client,q.id);}}><KindGlyph kind="decision" /><span className="hg-line-words">{q.question}</span></button>)}
@@ -105,6 +127,10 @@ export function Needs({limit,tasks,open,owner,hub,more}:{limit:number;tasks:Task
       ...(looking.act==="settle" ? [{key:"yes",icon:"check" as const,label:STATE_WORDS.happened,onClick:()=>void settle(looking.id,"happened")},{key:"no",icon:"cancel" as const,label:STATE_WORDS.didNot,onClick:()=>void settle(looking.id,"didNot")}]
         : looking.act==="ack" ? [{key:"seen",icon:"check" as const,label:STATE_WORDS.gotIt,onClick:()=>void settle(looking.id,"seen")}] : []),
       {key:"hub",icon:"ai",label:STATE_WORDS.open,onClick:()=>{look(null);hub();}},
+    ]} />}
+    {raisedOpen && raised.length>0 && <OptionsSheet title={raisedHead(raised.length)} onClose={()=>setRaisedOpen(false)} rows={[
+      ...raised.map(f=>{ const l=raisedLine(f,titleOf); const k=kindOfKey(f.key); return {key:f.key,icon:kindMark(k==="task"?"task":k==="reminder"?"reminder":k==="event"||k==="clash"?"event":k==="waiting"?"person":k==="question"||k==="request"?"decision":"assistant"),label:l.title,value:f.by,onClick:()=>openRaised(f)}; }),
+      {key:"clear",icon:"check" as const,label:"Clear These",onClick:()=>{clearRaised(raised);setRaisedOpen(false);}},
     ]} />}
     {error && !asking && <div role="status">{error}</div>}
     {asking && <QuestionSheet question={asking} busy={busy} error={error} onAnswer={(k,w)=>void answer(k,w)} onCancel={()=>ask(null)} />}

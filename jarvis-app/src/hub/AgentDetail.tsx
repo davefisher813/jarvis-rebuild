@@ -22,7 +22,8 @@ import { KeySheet, ReplaceKeySheet } from "./sheets";
 import { COMMAND_LINES } from "../substrate/commands/errors";
 import { ADMIN_OFF, MODES, MODE_LABEL, NOTHING_SHARED, PICK_PROJECT_FIRST, PREVIEW_AI_OFF, PREVIEW_CONTEXT, PREVIEW_OFFLINE, PREVIEW_REVOKED, REVOKE, REVOKE_NOTE, KEY_MAKE, KEY_REPLACE, STATUS_WORD, TRANSPORT_WORD, HUB_TITLE } from "./copy";
 import { setMode, connectWithKey, agentHubSet, agentWaiting, type AgentWaiting, type HubAction, type HubAgent, type HubConnection, type HubGrant, type HubProject, type HubTier, type Rhythm, type RpcClient } from "./hubClient";
-import { ACTIONS, ACTION_WORDS, CHECKIN_WORDS, DAY_WORDS, HALF_HOURS, HUB_CLOSED, NOT_OFFERED, NOT_OFFERED_ACCOUNT, RHYTHM_WORDS, TIERS_FOOT, TIERS_FOR, TIERS_HEAD, TIER_WORDS, WAITING_WORDS, clockWords, momentFacts, waitingRows, withEvery } from "./hubWords";
+import { intakeDigest, intakeGrantSet } from "../intake/ownerSide";
+import { ACTIONS, ACTION_WORDS, CHECKIN_WORDS, DAY_GRANT_WORDS, DAY_WORDS, HALF_HOURS, HUB_CLOSED, NOT_OFFERED, NOT_OFFERED_ACCOUNT, RHYTHM_WORDS, TIERS_FOOT, TIERS_FOR, TIERS_HEAD, TIER_WORDS, WAITING_WORDS, clockWords, momentFacts, waitingRows, withEvery } from "./hubWords";
 import { dayLabel, timeOf, whenFacts } from "./format";
 import HubFacts, { type HubFact, type HubFactInput } from "./HubFacts";
 import { titleCase } from "../shared/casing";
@@ -92,6 +93,30 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
   const [tierFor, setTierFor] = useState<HubAction | null>(null);
   const [waiting, setWaiting] = useState<AgentWaiting | null>(null);
   useEffect(() => { if (hubAgent) { setRhythm(hubAgent.rhythm); setPolicy(hubAgent.policy); } }, [hubAgent]);
+  // SEE YOUR DAY (0093; Dave, 24 December 2026: power is the user's setting). Whether this assistant is handed his schedule, what is late and
+  // what has sat idle at every check-in is his switch, per assistant. Null until the database answers: a database without 0093 draws no row.
+  const [day, setDay] = useState<"free" | "never" | null>(null);
+  const [dayOpen, setDayOpen] = useState(false);
+  const [checks, setChecks] = useState<string[]>([]);
+  useEffect(() => {
+    let on = true;
+    if (!hubOpen || revoked) { setDay(null); setChecks([]); return; }
+    void intakeDigest(client).then((r) => {
+      if (!on || !r.ok) return;
+      setDay(r.value.grants.find((g) => g.connection === c.id)?.day ?? "never");
+      setChecks(r.value.sections.find((x) => x.connection === c.id)?.lines ?? []);
+    }, () => {});
+    return () => { on = false; };
+  }, [client, c.id, hubOpen, revoked]);
+  const pickDay = (to: "free" | "never") => {
+    setDayOpen(false);
+    if (day === null || day === to) return;
+    if (offline) { showToast({ error: true, message: COMMAND_LINES.UNAVAILABLE }); return; }
+    haptics.selection();
+    const was = day;
+    setDay(to);
+    void intakeGrantSet(client, c.id, to).then((r) => { if (!r.ok) { setDay(was); showToast({ error: true, message: COMMAND_LINES[r.code] }); } }, () => setDay(was));
+  };
   useEffect(() => {
     let on = true;
     if (!hubOpen || revoked) { setWaiting(null); return; }
@@ -113,6 +138,7 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
     void saveHub(rhythm, { ...policy, [a]: t });
   };
   const freedomRows: FreedomRow[] = policy ? [
+    ...(day ? [{ freedom: day, account: c.display_name, action: DAY_GRANT_WORDS.action, key: "day", onTap: () => setDayOpen(true) }] : []),
     ...ACTIONS.map((a) => ({ freedom: policy[a], account: c.display_name, action: ACTION_WORDS[a], key: a, onTap: () => setTierFor(a) })),
     ...NOT_OFFERED.map((n) => ({ freedom: "never" as const, account: NOT_OFFERED_ACCOUNT, action: n, key: n })),
   ] : [];
@@ -224,6 +250,14 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
         <div className="pad-x"><ByFreedom rows={freedomRows} /></div>
         <Foot>{TIERS_FOOT}</Foot>
 
+        {day === "free" && checks.length > 0 && <>
+          <div className="sh2 sh2-quiet"><span className="t">{DAY_GRANT_WORDS.checksHead}</span></div>
+          <div className="pad-x"><div className="card list-card-ruled">
+            {checks.map((line, i) => <div className="row" key={i}><KindGlyph kind="assistant" /><div className="row-grow"><div className="conn-name">{line}</div></div></div>)}
+          </div></div>
+          <Foot>{DAY_GRANT_WORDS.checksFoot(c.display_name)}</Foot>
+        </>}
+
         <div className="sh2 sh2-quiet"><span className="t">{WAITING_WORDS.head(c.display_name)}</span></div>
         <div className="pad-x"><div className="card list-card-ruled">
           {rows.length === 0 && <div className="row"><div className="conn-name">{WAITING_WORDS.none}</div></div>}
@@ -268,6 +302,8 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
         lines={lossLines.length > 0 ? lossLines : [{ key: "all", icon: "link", label: "Its Connection to HAiGEN", meta: "Nothing Is Shared With It Now" }]} />}
       {shownKey && <KeySheet name={c.display_name} agentKey={shownKey} onDone={keyDone} />}
       {replaceAsk && <ReplaceKeySheet name={c.display_name} busy={busy === "key"} onCancel={() => setReplaceAsk(false)} onSave={() => void makeKey()} />}
+      {dayOpen && day && <OptionsSheet title={DAY_GRANT_WORDS.action} onClose={() => setDayOpen(false)}
+        rows={(["free", "never"] as const).map((t) => ({ key: t, icon: TIER_ICON[t], label: TIER_WORDS[t], value: day === t ? "Chosen" : undefined, onClick: () => pickDay(t) }))} />}
       {tierFor && policy && <OptionsSheet title={ACTION_WORDS[tierFor]} onClose={() => setTierFor(null)}
         rows={TIERS_FOR[tierFor].map((t) => ({ key: t, icon: TIER_ICON[t], label: TIER_WORDS[t], value: policy[tierFor] === t ? "Chosen" : undefined, onClick: () => pickTier(tierFor, t) }))} />}
     </div>

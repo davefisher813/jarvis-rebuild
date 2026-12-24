@@ -44,6 +44,9 @@ const EXEMPT_FILES = new Set([
   // disclosure lines, written into a file the person hands to somebody else.
   "substrate/gateway/protocol.ts",
   "substrate/context/exportImport.ts",
+  // The intake's routine and its refusals (24 December 2026): whole sentences an OUTSIDE assistant reads in what check-in hands it, never
+  // drawn on a screen, for the same reason as the protocol's vocabulary above. The file holds nothing the app renders, and says so.
+  "intake/words.ts",
   // The spending limit's refusals (Dave, 2026-09-28): "AI paused. You reached
   // your $5 limit." is his sentence, in his words, two short sentences on
   // purpose. The file holds nothing else that renders.

@@ -62,6 +62,12 @@ in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave
 
 ## What cannot be promised, said plainly
 
+- **"Arrived" means the phone, not his eyes** (Dot's correction, 24 December). The receipt proves the device took the alert and put it up.
+  A Focus, a Notification Summary or a locked phone face down can still keep it from him. Seen is only ever the tap (`opened_at`).
+- **Past 30 an hour the buzz is skipped, not the thing.** The message, question, request or flag is still in the app and in Needs You; the
+  ledger says `skipped RATE`. Owed (Dot): fold the overflow into one "N More Waiting" alert instead of silence, and never rate-limit a
+  failure alert. Not built.
+
 - **Apple does not guarantee web push delivery or its speed.** A phone that is off, in Low Power Mode or in a Focus gets it late or holds
   it. The receipt is what tells the truth each time; the system does not pretend otherwise.
 - **Web push on an iPhone exists only in the app added to the Home Screen** (iOS 16.4 or newer). In a Safari tab there is nothing to send to.

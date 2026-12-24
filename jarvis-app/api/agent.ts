@@ -25,6 +25,7 @@ import { authorizationServerMetadata, describeRequest, exchange, issueCode, prot
 // THE KNOCK (0087): the scheduled worker behind this route, reached by header, with the clock's own secret and never an assistant's key.
 import { KNOCK_WORKER, runKnocks } from "./_knockWorker";
 import { PING_WORKER, runPings, takeReceipt } from "./_pingWorker";
+import { intakeFromRows } from "../src/intake/build";
 
 const DOORS = ["mcp", "prm", "asm", "register", "token", "code", "describe"] as const;
 type Door = (typeof DOORS)[number];
@@ -112,6 +113,8 @@ export default async function handler(req: Request): Promise<Response> {
     correlationId: () => crypto.randomUUID(),
     // room.wait's pause between looks (the doorbell). The timer lives here, at the edge, never in the substrate.
     sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+    // The intake an assistant is handed at check-in, read by the app's own calendar and reminder rules (src/intake/build.ts).
+    intake: intakeFromRows,
     // The same build string the app reads; record.push is on only when vyzn_sync_v1 is in it.
     flags: parseFlags(process.env.VITE_JARVIS_FLAGS),
   };

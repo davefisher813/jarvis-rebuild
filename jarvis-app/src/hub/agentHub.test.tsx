@@ -91,6 +91,8 @@ const room: RoomMessage[] = [
 const hub: AgentHub = { agents: [agent("c1", "Astra"), agent("c2", "Alfred", { late: true })], room };
 const waiting: AgentWaiting = { room: [room[0]!], questions_for_me: [], answers: [], handoffs_offered: [], requests_decided: [], work: [] };
 
+/** The intake's own answers (0093). Left out, the database "has no such function" and the page draws no day row, as before 0093. */
+let intake: { grants: { connection: string; name: string; day: "free" | "never" }[]; sections: { connection: string; name: string; lines: string[] }[] } | null = null;
 function rig(withHub = true) {
   const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
   const table: Record<string, (a: Record<string, unknown>) => unknown> = {
@@ -101,6 +103,7 @@ function rig(withHub = true) {
       agent_waiting: () => waiting,
       room_post_once: (a) => ({ ...room[0]!, id: "m9", body: a.p_body }),
       agent_hub_set: (a) => ({ connection_id: a.p_connection, rhythm: a.p_rhythm, timezone: a.p_timezone, policy: a.p_policy, last_checkin_at: null, next_due_at: null, late: false }),
+      ...(intake ? { intake_digest: () => ({ raised: [], ...intake }), intake_grant_set: (a: Record<string, unknown>) => ({ ok: true, day: a.p_day }) } : {}),
     } : {}),
   };
   const client: RpcClient = { rpc: async (fn, args) => { calls.push({ fn, args: args ?? {} }); const f = table[fn]; return f ? { data: f(args ?? {}), error: null } : { data: null, error: { message: "no such function" } }; } };
@@ -216,6 +219,38 @@ describe("an assistant's check-in, tiers and inbox", () => {
     fireEvent.click([...sheet.querySelectorAll(".row")].find((r) => r.textContent?.startsWith("Never"))!);
     await waitFor(() => expect(calls.some((c) => c.fn === "agent_hub_set")).toBe(true));
     expect((calls.find((c) => c.fn === "agent_hub_set")!.args.p_policy as Record<string, string>).talk).toBe("never");
+  });
+
+  // Dave, 24 December 2026: "the amount of power the user allows the app and the AI agents to have, that's what it should boil down to."
+  it("seeing his day at check-in is his switch for this assistant: a new one stands under Never, and his tap sets it free", async () => {
+    intake = { grants: [{ connection: "c1", name: "Astra", day: "never" }], sections: [] };
+    const { client, calls } = rig();
+    mount(client);
+    fireEvent.click(await screen.findByText("Astra"));
+    fireEvent.click(await screen.findByRole("button", { name: /Never/ }));
+    fireEvent.click(await screen.findByText("See Your Day at Check-In"));
+    const sheet = document.querySelector(".sheet-scrim")!;
+    expect(sheet.textContent).not.toContain("Ask Me");
+    fireEvent.click([...sheet.querySelectorAll(".row")].find((r) => r.textContent?.startsWith("You’re Free"))!);
+    await waitFor(() => expect(calls.find((c) => c.fn === "intake_grant_set")?.args).toEqual({ p_connection: "c1", p_day: "free" }));
+    intake = null;
+  });
+  it("what the assistant says it checks for him is listed in its own words, only while it may see his day", async () => {
+    intake = { grants: [{ connection: "c1", name: "Astra", day: "free" }], sections: [{ connection: "c1", name: "Astra", lines: ["Recruiting and work email", "Calendar and commute"] }] };
+    const { client } = rig();
+    mount(client);
+    fireEvent.click(await screen.findByText("Astra"));
+    expect(await screen.findByText("What It Checks for You")).toBeInTheDocument();
+    expect(screen.getByText("Calendar and commute")).toBeInTheDocument();
+    intake = null;
+  });
+  it("a database without the intake draws no day row and no checks", async () => {
+    const { client } = rig();
+    mount(client);
+    fireEvent.click(await screen.findByText("Astra"));
+    await screen.findByText("Waiting for Astra");
+    expect(screen.queryByText("See Your Day at Check-In")).toBeNull();
+    expect(screen.queryByText("What It Checks for You")).toBeNull();
   });
 
   it("what is not offered to an assistant at all is listed under Never, and its inbox shows what waits", async () => {

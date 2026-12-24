@@ -1,0 +1,187 @@
+// THE SETTINGS DESIGN, FOR DAVE'S SIGN-OFF (24 December 2026). Sample data on every page. Nothing here is wired to the app and no live
+// settings page is replaced until he signs the shape. Drawn with the app's own parts so the renders are true.
+import type { ReactNode } from "react";
+import { CorePage, CoreSection, CoreLine } from "../../core/CorePage";
+import { ByFreedom, type FreedomRow } from "../../core/picks";
+import LargeTitleNav from "../../shared/LargeTitleNav";
+import { lineMark } from "../../shared/lineIcons";
+import { Card, DangerRow, Foot, Head, Row, Switch } from "../kit";
+
+const no = () => {};
+const page = (kids: ReactNode) => <div className="screen ruled">{kids}<div className="screen-foot" /></div>;
+
+// 1. THE FRONT PAGE: five questions a person actually has, each line saying where it stands.
+const home = () => (
+  <CorePage kicker="Your Rules" title="Settings" lead="HAiGEN works inside what you set here."
+    tools={<div className="settings-search"><div className="search-bar"><input placeholder="Search" aria-label="Search Settings" readOnly /></div></div>}>
+    <CoreSection title="Power">
+      <CoreLine mark={lineMark("hand")} title="What HAiGEN May Do" facts={["4 Without Asking", "4 Always Ask"]} onOpen={no} />
+      <CoreLine mark={lineMark("everyone")} title="Your Assistants" facts={["Dot, Duet, Claude", "2 See Your Day"]} onOpen={no} />
+    </CoreSection>
+    <CoreSection title="Attention">
+      <CoreLine mark={lineMark("bell")} title="When It Interrupts You" facts={["This Phone Gets Pings", "Quiet 10:00 PM to 7:00 AM"]} onOpen={no} />
+    </CoreSection>
+    <CoreSection title="Knowledge">
+      <CoreLine mark={lineMark("eye")} title="What It Sees" facts={["2 Private Areas Stay Out"]} onOpen={no} />
+      <CoreLine mark={lineMark("brain")} title="What It Remembers" facts={["14 Things Learned"]} onOpen={no} />
+    </CoreSection>
+    <CoreSection title="Feel">
+      <CoreLine mark={lineMark("words")} title="How It Talks" facts={["Short", "Direct"]} onOpen={no} />
+      <CoreLine mark={lineMark("palette")} title="How It Looks" facts={["Champagne", "Dark"]} onOpen={no} />
+    </CoreSection>
+    <CoreSection title="You">
+      <CoreLine mark={lineMark("account")} title="Account" facts={["Dave"]} onOpen={no} />
+      <CoreLine mark={lineMark("link")} title="Connections" facts={["Gmail", "Calendar"]} onOpen={no} />
+      <CoreLine mark={lineMark("gear")} title="System" facts={["Backup", "Trash", "About"]} onOpen={no} />
+    </CoreSection>
+  </CorePage>
+);
+
+// 2. POWER. His three tiers, grouped the way he already picked. The floor is its own section and has no switch.
+const mine: FreedomRow[] = [
+  { freedom: "free", account: "HAiGEN", action: "Add a Task or Reminder You Typed", key: "a", onTap: no },
+  { freedom: "free", account: "HAiGEN", action: "Move or Finish a Task", key: "b", onTap: no },
+  { freedom: "free", account: "HAiGEN", action: "Add an Event You Typed", key: "c", onTap: no },
+  { freedom: "free", account: "HAiGEN", action: "Move an Event You Typed", key: "d", onTap: no },
+  { freedom: "ask", account: "HAiGEN", action: "Cancel an Event", key: "e", onTap: no },
+  { freedom: "ask", account: "HAiGEN", action: "Anything It Had to Guess", key: "f", onTap: no },
+  { freedom: "ask", account: "HAiGEN", action: "Anything You Pasted", key: "g", onTap: no },
+  { freedom: "ask", account: "HAiGEN", action: "What an Assistant Proposes", key: "h", onTap: no },
+];
+const fresh: FreedomRow[] = mine.map((r) => ({ ...r, freedom: "ask" as const }));
+const floor = <>
+  <Head label="Always Asks" />
+  <Card>
+    <Row icon="lock" label="Delete Anything" />
+    <Row icon="lock" label="Send a Message or an Email" />
+    <Row icon="lock" label="Spend Money" />
+    <Row icon="lock" label="Change These Settings" />
+  </Card>
+  <Foot>These Ask Every Time · No Setting Turns That Off</Foot>
+</>;
+const power = (rows: FreedomRow[], did: string | null) => () => page(<>
+  <LargeTitleNav title="What HAiGEN May Do" lead="You decide how much it does without asking." back="Settings" onBack={no} />
+  <div className="pad-x"><ByFreedom rows={rows} empty={{ free: "Nothing Yet · Everything Asks First", ask: "Nothing Here", never: "Nothing Is Blocked" }} /></div>
+  {floor}
+  {did && <>
+    <Head label="Done Without Asking" />
+    <Card><Row icon="receipt" label={did} meta="Every One Has Undo" onClick={no} chev /></Card>
+  </>}
+</>);
+
+// 3. ONE ASSISTANT. The same tiers, what it sees, what it checks, and what it is allowed to know about its own settings.
+const dotRows: FreedomRow[] = [
+  { freedom: "free", account: "Dot", action: "Read What You Share With It", key: "r", onTap: no },
+  { freedom: "free", account: "Dot", action: "Talk in the Room", key: "t", onTap: no },
+  { freedom: "free", account: "Dot", action: "See Your Day at Check-In", key: "d", onTap: no },
+  { freedom: "free", account: "Dot", action: "Ask You a Question", key: "q", onTap: no },
+  { freedom: "ask", account: "Dot", action: "Ask to Change Your Things", key: "c", onTap: no },
+  { freedom: "never", account: "Dot", action: "Any Calendar Change", key: "n1" },
+  { freedom: "never", account: "Dot", action: "Anything That Spends Money", key: "n2" },
+];
+const assistant = () => page(<>
+  <LargeTitleNav title="Dot" lead="ChatGPT's agent. Checked in 9 minutes ago." back="Assistants" onBack={no} />
+  <Head label="What It May Do" />
+  <div className="pad-x"><ByFreedom rows={dotRows} /></div>
+  <Head label="What It Checks for You" />
+  <Card>
+    <Row icon="mail" label="Recruiting and Work Email" />
+    <Row icon="calendar" label="Calendar and Commute" />
+    <Row icon="flag" label="Deadlines This Week" />
+  </Card>
+  <Foot>Dot Wrote These · It Looks Every Time It Checks In</Foot>
+  <Head label="When It May Buzz You" />
+  <Card>
+    <Row icon="bell" label="Urgent and Yours to Act On" value="Buzz" onClick={no} chev />
+    <Row icon="quiet" label="Everything Else" value="One Line in Needs You" onClick={no} chev />
+  </Card>
+  <Head label="What It Knows of Itself" />
+  <Card>
+    <Row icon="hand" label="Its Own Tiers" value="Yes" />
+    <Row icon="night" label="Your Quiet Hours" value="Yes" />
+    <Row icon="words" label="How You Like to Be Told" value="Yes" />
+    <Row icon="lock" label="Any Other Assistant's Settings" value="No" />
+  </Card>
+  <Head label="Stop" />
+  <Card><DangerRow icon="off" label="Disconnect Dot" onClick={no} /></Card>
+</>);
+
+// 4. ATTENTION. Arrival is the phone's own word, a test is one tap, and quiet hours name what still breaks through.
+const attention = () => page(<>
+  <LargeTitleNav title="When It Interrupts You" lead="What may buzz your pocket, and when it stays quiet." back="Settings" onBack={no} />
+  <Head label="This Phone" />
+  <Card>
+    <Switch icon="device" label="Alerts on This Phone" meta="Last Test Arrived in 2 Seconds" on onToggle={no} ariaLabel="Alerts on This Phone" />
+    <Row icon="send" label="Send a Test Alert" onClick={no} chev />
+    <Row icon="clock" label="Alerts in the Last Day" value="9 Arrived" meta="None Missed" />
+  </Card>
+  <Head label="What Buzzes" />
+  <Card>
+    <Row icon="chat" label="A Message to You" value="Buzz" onClick={no} chev />
+    <Row icon="question" label="A Question for You" value="Buzz" onClick={no} chev />
+    <Row icon="hand" label="Something Waiting on Your OK" value="Buzz" onClick={no} chev />
+    <Row icon="warning" label="Something Went Wrong" value="Buzz" onClick={no} chev />
+    <Row icon="clock" label="A Reminder" value="Buzz" onClick={no} chev />
+    <Row icon="flag" label="What Your Assistants Flagged" value="Quiet" onClick={no} chev />
+  </Card>
+  <Foot>Buzz, Quiet or Off · Quiet Waits in Needs You</Foot>
+  <Head label="Quiet Hours" />
+  <Card>
+    <Switch icon="night" label="Quiet Hours" meta="10:00 PM to 7:00 AM" on onToggle={no} ariaLabel="Quiet Hours" />
+    <Row icon="warning" label="Breaks Through" value="Something Went Wrong" onClick={no} chev />
+  </Card>
+  <Head label="Catch-Up" />
+  <Card>
+    <Row icon="morning" label="Morning" value="8:00 AM" onClick={no} chev />
+    <Row icon="night" label="Evening" value="Off" onClick={no} chev />
+  </Card>
+  <Foot>One Alert With What Waited · Never One Each</Foot>
+</>);
+
+// 5. WHAT IT SEES. One switch per kind of thing, and the list of what never leaves at all.
+const sees = () => page(<>
+  <LargeTitleNav title="What It Sees" lead="What the AI and your assistants may read." back="Settings" onBack={no} />
+  <Head label="HAiGEN's Own AI May Read" />
+  <Card>
+    <Switch icon="task" label="Tasks and Reminders" on onToggle={no} ariaLabel="Tasks and Reminders" />
+    <Switch icon="calendar" label="Your Schedule" on onToggle={no} ariaLabel="Your Schedule" />
+    <Switch icon="file" label="Notes" on onToggle={no} ariaLabel="Notes" />
+    <Switch icon="mail" label="Email You Open" on onToggle={no} ariaLabel="Email You Open" />
+    <Switch icon="money" label="Money" on={false} onToggle={no} ariaLabel="Money" />
+    <Switch icon="water" label="Health" on={false} onToggle={no} ariaLabel="Health" />
+  </Card>
+  <Head label="Your Assistants" />
+  <Card>
+    <Row icon="everyone" label="Dot" value="Sees Your Day" onClick={no} chev />
+    <Row icon="everyone" label="Duet" value="Sees Your Day" onClick={no} chev />
+    <Row icon="everyone" label="Claude" value="Sees Nothing of Yours" onClick={no} chev />
+  </Card>
+  <Head label="Never Leaves" />
+  <Card>
+    <Row icon="lock" label="Private Areas" value="2" onClick={no} chev />
+    <Row icon="lock" label="Workout Notes" />
+    <Row icon="lock" label="Keys and Passwords" />
+  </Card>
+  <Foot>No Switch Opens These to the AI or an Assistant</Foot>
+</>);
+
+// 6. WHAT IT REMEMBERS. Every memory says where it came from, and forgetting is one tap with a card.
+const memory = () => page(<>
+  <LargeTitleNav title="What It Remembers" lead="What HAiGEN learned about you, and where from." back="Settings" onBack={no} />
+  <Head label="Learning" />
+  <Card><Switch icon="brain" label="Keep Learning" meta="Off Keeps What It Has and Adds Nothing" on onToggle={no} ariaLabel="Keep Learning" /></Card>
+  <Head label="What It Learned" count={14} />
+  <Card>
+    <Row icon="idea" label="You Train at 6:00 AM" meta="From a Chat on Dec 12" onClick={no} chev />
+    <Row icon="idea" label="Marco Is Your Brother" meta="From a Contact You Saved" onClick={no} chev />
+    <Row icon="idea" label="No Meetings Before 9:00 AM" meta="You Said So on Dec 3" onClick={no} chev />
+    <Row icon="history" label="See All 14" onClick={no} chev />
+  </Card>
+  <Foot>Tap One to Fix It or Forget It</Foot>
+  <Head label="Start Over" />
+  <Card><DangerRow icon="trash" label="Forget Everything It Learned" onClick={no} /></Card>
+</>);
+
+export const SETTINGS_PAGES: Record<string, () => ReactNode> = {
+  home, power: power(mine, "12 Changes in the Last 7 Days"), fresh: power(fresh, null), assistant, attention, sees, memory,
+};

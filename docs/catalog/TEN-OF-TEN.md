@@ -63,6 +63,11 @@ built snapshot at check-in (now, late and due, idle, waiting on him, yours), eac
 never shown as empty, every finding answered and claimed once, one digest line to him. Settings: his sign-off on phone renders comes before
 a live settings page is replaced.
 
+- **The intake is built** (24 December; `AGENT-INTAKE.md`): 0093, the reading in `jarvis-app/src/intake/`, `checkin` leading with it,
+  "See Your Day at Check-In" on each assistant's page, one line in Needs You. Not applied live; Alfred applies 0093 and runs
+  `ops/intake_day_on.sql` for Dave's account.
+- **Settings is designed and rendered, not signed** (`SETTINGS-DESIGN.md`, artifact "HAiGEN Settings, for Sign-Off"). Nothing live moved.
+
 ## Dave's ruling of 24 December, for item 08 and every permission question after it
 
 "That in my opinion is settings, like the amount of power the user allows the app and the AI agents to have, that's what it should boil down to.

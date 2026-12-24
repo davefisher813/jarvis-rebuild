@@ -24,7 +24,8 @@ export const AGENT_KEY_PREFIX = "jarvis_agent_";
 export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
 const SERVER_INFO = { name: "haigen", title: "HAiGEN", version: "1.0.0" };
 const INSTRUCTIONS =
-  "HAiGEN is Dave's life organizer; you are one of his assistants; start with checkin: it hands you everything waiting for you " +
+  "HAiGEN is Dave's life organizer; you are one of his assistants; start with checkin: it leads with the intake (his next day, what is " +
+  "late, idle or waiting on him), which you go through first, then everything waiting for you " +
   "and the tiers Dave set for you; talk in the Room with room_post, read it with room_read, and wait for the next message with " +
   "room_wait; you never change his things directly: ask with request, and he approves on his phone.";
 
@@ -32,7 +33,10 @@ const INSTRUCTIONS =
 const NOT_TOOLS: readonly AgentMethod[] = ["connection.revoke", "record.push"];
 
 const SAY: Partial<Record<AgentMethod, string>> = {
-  checkin: "Start here; everything waiting for you (Room messages, questions, answers, handoffs, decided requests, your work) and the tiers Dave set for you.",
+  checkin: "Start here, every time; it leads with `intake`, which is what is on Dave's schedule in the next day, what is late or due, what has sat idle and what waits on him; go through the intake first and answer each finding in your lane with intake_answer; then everything waiting for you (Room messages, questions, answers, handoffs, decided requests, your work) and the tiers Dave set for you.",
+  intake: "Read the intake again without checking in (now, late and due, idle, waiting on him, and your own section lines); a block that says unavailable could not be read, which is never the same as empty.",
+  "intake.answer": "Answer one intake finding by its key and rev: raised (you told Dave), handled, not_mine, later (with `until`), no_action (with `reason`), looking (yours for 30 minutes while you work on it) or unavailable (with `reason`); one assistant holds a finding, and if another already does you are told who; it changes none of his things.",
+  "intake.section": "Set the lines of your own section, the things you check for Dave at every check-in (at most 6 short lines); they come back to you under `yours`, and Dave can read them.",
   "room.post": "Post a message in the Room, the conversation Dave and his assistants share; leave `to` out to speak to everyone, or name one assistant or Dave.",
   "room.read": "Read the Room, newest last; pass `since` (an ISO time) to read only what is newer.",
   "room.wait": "Wait up to 20 seconds for the next Room message for you, from Dave or another assistant, never your own; answers rang:true with the messages, or rang:false; pass the returned cursor back as `since`, and the ids you were handed as `ack` (or call room_ack), or they are handed to you again in 30 seconds.",

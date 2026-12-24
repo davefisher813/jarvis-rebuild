@@ -46,6 +46,9 @@ export const AGENT_METHODS = [
   "offer.urgent",
   // The wake email (0089): the one-use ID a wake email carried, spent once. It says which message to read and grants nothing.
   "wake.open",
+  // The automatic intake (0093; Dave, 24 December 2026: "when an agent goes into HAiGEN there's a handful of things it automatically does
+  // initially, right away"). checkin leads with it; `intake` reads it again; each finding is answered once, by one assistant.
+  "intake", "intake.answer", "intake.section",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -446,6 +449,19 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
   },
   "room.ack": { type: "object", fields: { ids: uuids(200), seat: SEAT }, optional: ["seat"] },
   "wake.open": { type: "object", fields: { wake: { type: "string", min: 32, max: 32, pattern: /^[0-9a-f]{32}$/ } } },
+  intake: { type: "object", fields: {} },
+  "intake.answer": {
+    type: "object",
+    fields: {
+      key: { type: "string", min: 6, max: 90, pattern: /^(task|reminder|event|waiting|question|request|flag):[0-9a-f-]{36}$|^clash:[0-9a-f-]{36}\+[0-9a-f-]{36}$/ },
+      rev: { type: "string", min: 1, max: 120 },
+      disposition: { type: "string", min: 5, max: 11, pattern: /^(looking|raised|handled|not_mine|later|no_action|unavailable)$/ },
+      reason: text(200),
+      until: { type: "string", min: 10, max: 40, pattern: ISO_AT },
+    },
+    optional: ["reason", "until"],
+  },
+  "intake.section": { type: "object", fields: { lines: { type: "array", items: text(160), max: 6 } } },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },
 };
@@ -458,6 +474,7 @@ export type HubTier = "free" | "ask" | "never";
  *  mode and the grants it always was; checkin is how an agent learns its tiers, and it carries only what they allow. */
 export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   inbox: "read", resume: "read", "rules.resolve": "read", board: "read", preflight: "read", "request.status": "read",
+  intake: "read", "intake.answer": "read", "intake.section": "read",
   "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk", "wake.open": "talk",
   ask: "ask", answer: "ask", "question.applied": "ask",
   claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",

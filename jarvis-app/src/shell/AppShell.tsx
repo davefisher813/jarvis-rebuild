@@ -33,6 +33,7 @@ import FrontSwitch from "./FrontSwitch";
 import { useAgentsUnread } from "../hub/useAgentsUnread";
 import { openOutbox } from "../box/outbox";
 import { usePhonePings } from "../push/usePhonePings";
+import { saveOwnerClock } from "../intake/ownerSide";
 import { openTrace } from "../box/trace";
 import { newChatId } from "../box/keep";
 import type { RpcClient } from "../hub/hubClient";
@@ -697,6 +698,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const agentsUnread = useAgentsUnread(supabase as unknown as RpcClient | null, agents);
   // What he sent his agents goes on sending whatever page he is on, and from where it was when the app was closed.
   useEffect(() => { if (supabase) { openTrace(userId, supabase as unknown as RpcClient); openOutbox(userId, supabase as unknown as RpcClient, fileStore); } }, [userId, fileStore]);
+  // His own clock, for the intake his assistants read at check-in (0093): "today" is his, never a server's guess.
+  useEffect(() => { if (supabase && session && userId) void saveOwnerClock(supabase as unknown as RpcClient, userId); }, [userId, session]);
   // A tap on a ping lands where it pointed (24 December 2026): the Room for a message, the Hub for a question, a request or trouble.
   usePhonePings(session?.access_token, (where) => {
     if (where === "room") { goHome(); setWithAgents(true); } else jump(() => { brainIntent.fire("aihub"); setActive("brain"); });

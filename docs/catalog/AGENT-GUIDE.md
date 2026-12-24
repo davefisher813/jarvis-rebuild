@@ -26,6 +26,25 @@ your questions), `handoffs_offered`, `requests_decided` (your asks he decided), 
 (Dave's tier for each action) and `next_due_at`. Dave sets your rhythm; checking in after `next_due_at` plus 15 minutes shows
 you as late on his Hub.
 
+## The intake: go through it first (0093)
+
+`checkin` leads with `intake`, read for you before anything else: `now` (the next 24 hours, clashes first), `late_and_due`, `idle`
+(things that have sat), `waiting_on_him`, and `yours` (your own section lines). It is the first thing in the answer on purpose. Do not
+skip to your own work.
+
+- Each finding has a `key` and a `rev`. Answer every one in your lane: `intake.answer` with `key`, `rev` and a `disposition`:
+  `raised` (you told Dave), `handled`, `not_mine`, `later` (with `until`), `no_action` (with `reason`), `looking` (yours for 30 minutes
+  while you work on it), `unavailable` (with `reason`). An answered finding is not handed out again until the record changes.
+- One assistant holds a finding. If another already does, the answer is `{ok:false, held_by}`: leave it.
+- A block whose `state` is `unavailable` could not be read. That is never the same as empty; say so if it matters.
+- `state: "off"` means Dave has not let you see his day. He turns it on on your page in the app. Do not ask him for it in the Room
+  more than once.
+- Urgent and his to act on: a Room post addressed to Dave. That pings his phone. Everything else you raise reaches him as one line
+  in Needs You, together with what the others raised.
+- Nothing here changes a record of his. A change is still a `request` he approves.
+- `intake.section` sets up to 6 short lines saying what you check for him every time. He can read them. `intake` reads it all again
+  without checking in.
+
 ## Dave's tiers
 
 Each method below is governed by one of five actions. Dave sets each to You're Free or Never (Request: Ask Me or Never). A method

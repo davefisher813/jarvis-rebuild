@@ -1,0 +1,21 @@
+import { createRoot } from "react-dom/client";
+import "@fontsource/poppins/latin-400.css";
+import "@fontsource/poppins/latin-500.css";
+import "@fontsource/poppins/latin-600.css";
+import "@fontsource/poppins/latin-700.css";
+import "../styles/jarvis-design-system.css";
+import "../styles/uniformity.css";
+import "../styles/components.css";
+import "../styles/ruled.css";
+import "../styles/corePage.css";
+import "../styles/palettes.css";
+import "../styles/shell.css";
+import "../styles/haigen-kit.css";
+import { SETTINGS_PAGES } from "../settings/next/pages";
+import { markStandalone } from "../shared/viewport";
+
+const q = new URLSearchParams(location.search);
+markStandalone();
+document.documentElement.setAttribute("data-theme", q.get("t") ?? "light");
+const page = SETTINGS_PAGES[q.get("p") ?? "home"];
+createRoot(document.getElementById("root")!).render(page ? page() : null);

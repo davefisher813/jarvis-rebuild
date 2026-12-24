@@ -158,6 +158,12 @@ export const CHECKIN_WORDS = {
   foot: "When It Checks In, It Is Handed Everything Waiting for It",
   saved: "Saved",
 } as const;
+/** Seeing his day at check-in (0093). Its own switch, beside the tiers: a new assistant starts at Never, and only he turns it on. */
+export const DAY_GRANT_WORDS = {
+  action: "See Your Day at Check-In",
+  checksHead: "What It Checks for You",
+  checksFoot: (name: string) => `${name} Wrote These · It Looks at Them Every Time It Checks In`,
+} as const;
 export const TIERS_HEAD = "What It May Do";
 export const TIERS_FOOT = "Ask Me Puts Its Ask on Your Card First · Never Turns It Away";
 export const WAITING_WORDS = {

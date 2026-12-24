@@ -26,6 +26,16 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
 - 0091 (send trace) and 0092 are not applied live; the app deploys before either. 0091's flags are drawn on no screen and owe no ping.
 - An assistant acks a Room message at once, before thinking: a late ack is an unconfirmed message on the board.
 
+## The automatic intake (Dave, 2026-12-24, through Alfred: "I don't see anybody going and looking at the schedule and then bringing it to my attention, ever.")
+
+`checkin` LEADS with `intake` (0093, `src/intake/`): now, late and due, idle, waiting on him, and the assistant's own section lines. Record: `docs/catalog/AGENT-INTAKE.md`.
+- The blocks are computed by the app's own modules (`intake/build.ts`), never by recurrence re-invented in SQL. Unavailable is never shown as empty.
+- One assistant raises a thing, once (`intake.answer`, by key and rev). No answer changes a record of his. Everything raised reaches him as ONE line in Needs You.
+- Seeing his day is his switch per assistant ("See Your Day at Check-In"). The migration gives it to nobody; `ops/intake_day_on.sql` turns it on for ONE owner's assistants, by his order. Never backfill a power level across accounts.
+- Sentences an assistant reads and no screen draws live in `intake/words.ts`, which the short-copy law names. A string the app draws never goes there.
+- 0093 is not applied live. Until it is, every check-in says the intake could not be read, in those words.
+- Settings from scratch is designed and waits on his sign-off (`docs/catalog/SETTINGS-DESIGN.md`). Replace no live settings page before he signs.
+
 ## How much power the app and the agents have is the USER'S setting (Dave, 2026-12-24, through Alfred). It governs every permission question
 
 "That in my opinion is settings, like the amount of power the user allows the app and the AI agents to have, that's what it should boil down to. I don't want to fucking decide that for people."

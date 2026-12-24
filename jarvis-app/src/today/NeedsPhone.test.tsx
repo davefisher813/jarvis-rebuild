@@ -16,6 +16,7 @@ vi.mock("../shared/webPush", () => ({ currentStatus: (...a: unknown[]) => h.stat
 vi.mock("../shared/toast", () => ({ showToast: (...a: unknown[]) => h.toast(...a) }));
 vi.mock("../hub/hubClient", async (orig) => ({ ...(await orig<object>()), roomState: async () => ({ ok: true, value: { at: "", seats: h.seats, flags: [], watchdog: { last_tick_at: null, overdue: false } } }) }));
 vi.mock("../email/MailJobs", () => ({ default: () => null }));
+vi.mock("../intake/ownerSide", async (orig) => ({ ...(await orig<object>()), intakeDigest: async () => ({ ok: false, code: "UNAVAILABLE" }) }));
 
 import { Needs } from "./Remodel";
 

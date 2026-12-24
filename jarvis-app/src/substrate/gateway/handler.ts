@@ -42,8 +42,22 @@ export interface GatewayDeps {
   /** How room.wait pauses between looks. The edge wrapper (api/agent.ts) hands in the real timer: the substrate itself runs
    *  nothing on a timer (substrateBoundary law 5). Absent, room.wait answers UNAVAILABLE. The tests pass a fake clock. */
   sleep?: (ms: number) => Promise<void>;
+  /** Turns the rows the database hands over (0093, intake_rows) into the intake an assistant reads. Handed in by the edge wrapper, because
+   *  it is built with the app's own calendar and reminder rules and the substrate imports none of the app. Absent: the intake says unavailable. */
+  intake?: (rows: unknown, nowMs: number) => unknown;
   /** The build flags this deploy has on. Absent means none: record.push answers UNAVAILABLE. */
   flags?: ReadonlySet<Flag>;
+}
+
+/** The intake for one connection. Never throws and never fails its caller: what cannot be read is said as unavailable, never as empty. */
+async function intakeFor(deps: GatewayDeps, owner: string, conn: string): Promise<unknown> {
+  const no = (reason: string) => ({ state: "unavailable", reason });
+  if (!deps.intake) return no("This server does not build the intake");
+  try {
+    const r = await deps.rpc("intake_rows", { p_owner: owner, p_connection: conn });
+    if (r.error) return no("His day could not be read just now; this is not the same as nothing being there");
+    return deps.intake(r.data, (deps.now?.() ?? new Date()).getTime());
+  } catch { return no("His day could not be read just now; this is not the same as nothing being there"); }
 }
 
 export interface GatewayRequest {
@@ -434,8 +448,22 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       const r = await deps.rpc("continuity_checkin", { p_owner: owner, p_connection: conn });
       await markSeen(deps, owner, conn, newestAt((r.data as { room?: unknown } | null)?.room));
       const out = answer(r, cid);
+      if (out.status !== 200) return out;
+      // THE INTAKE LEADS (Dave, 24 December 2026): the first thing in what an assistant is handed, every time, before its own work. Read
+      // after the check-in itself answered, so a refused connection learns nothing of his day, and it can never fail the check-in.
+      const intake = await intakeFor(deps, owner, conn);
       // How receipt works, handed over at the first touch (Dot, 22 December: "My checkin does not advertise an ACK method or seat").
-      return out.status === 200 ? { ...out, body: { ...(out.body as Record<string, unknown>), receipt: ROOM_RECEIPT } } : out;
+      return { ...out, body: { intake, ...(out.body as Record<string, unknown>), receipt: ROOM_RECEIPT } };
+    }
+    case "intake":
+      return { status: 200, body: { protocol_version: PROTOCOL_VERSION, intake: await intakeFor(deps, owner, conn) } };
+    case "intake.answer": {
+      const r = await deps.rpc("intake_answer", { p_owner: owner, p_connection: conn, p_key: p.key, p_rev: p.rev, p_disposition: p.disposition, p_reason: p.reason ?? null, p_until: p.until ?? null });
+      return answer(r, cid);
+    }
+    case "intake.section": {
+      const r = await deps.rpc("intake_section_set", { p_owner: owner, p_connection: conn, p_lines: p.lines });
+      return answer(r, cid);
     }
     case "room.post": {
       // 0083 first: a seat, a purpose, a time the status was true, a reply. A database without it takes a plain post as before; a post
