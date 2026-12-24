@@ -129,4 +129,32 @@ describe("Tracker: managing what is already there", () => {
       expect(accts[0]!.data.type).toBe("checking");
     });
   });
+
+  // 10/10 ITEM 27 (Astra): "A missing balance never displays as zero." An account saved with the balance left blank was stored and
+  // drawn as $0.00, which reads as an empty account.
+  it("a balance left blank says so and is never drawn as $0.00; typing one later shows it", async () => {
+    let svc: TrackerService | null = null;
+    function Grab() { svc = useTracker(); return null; }
+    render(
+      <NotesProvider userId="u-blank-balance">
+        <Grab />
+        <TrackerScreen onBack={() => {}} />
+      </NotesProvider>,
+    );
+    await waitFor(() => expect(svc).toBeTruthy());
+    fireEvent.click(await screen.findByText("Add Account", {}, { timeout: 4000 }));
+    await screen.findByText("New Account");
+    fireEvent.change(screen.getByLabelText("Account name"), { target: { value: "Team Fund" } });
+    fireEvent.click(screen.getByText("Save"));
+    expect(await screen.findByText("No Balance Yet")).toBeInTheDocument();
+    expect(document.querySelector(".mt-acct-bal")!.textContent).toBe("No Balance Yet");
+    expect((await svc!.load()).accounts[0]!.data.balanceUnknown).toBe(true);
+    // It opens blank again, not as 0.00, and a real zero typed in IS a balance.
+    fireEvent.click(screen.getByText("Team Fund"));
+    expect((await screen.findByLabelText("Account balance") as HTMLInputElement).value).toBe("");
+    fireEvent.change(screen.getByLabelText("Account balance"), { target: { value: "0" } });
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(document.querySelector(".mt-acct-bal")!.textContent).toBe("$0.00"));
+    expect(screen.queryByText("No Balance Yet")).toBeNull();
+  });
 });

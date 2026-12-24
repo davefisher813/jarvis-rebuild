@@ -15,7 +15,7 @@ import { attemptWrite } from "../../shared/guard";
 import { useDeleteAsk } from "../../shared/useDeleteAsk";
 import { draftStore } from "../../shared/draftStore";
 import {
-  EMPTY_TRACKER, accountParts, categoryColor, dollarsToCents, fmtCents, fmtDay, inMonth,
+  EMPTY_TRACKER, accountParts, availableWords, balanceWords, categoryColor, dollarsToCents, fmtCents, fmtDay, inMonth,
   incomeCents, knownCategories, monthLabel, monthlySubTotal, monthOf, shiftMonth,
   thisMonth, topMerchants,
   type SubFrequency, type TrackerAccount, type TrackerAccountData, type TrackerAccountType, type TrackerBudgetData, type TrackerData, type TrackerSub, type TrackerSubData, type TrackerTx, type TrackerTxData,
@@ -308,13 +308,13 @@ function Dashboard({ month, onMonth, txs, receipts, data, onSaved }: {
                 <div className="mt-acct-name">{titleCase(label === label.toUpperCase() ? label.toLowerCase() : label)}</div>
                 {mask && <div className="mt-acct-mask">{mask}</div>}
                 <div className="mt-acct-foot">
-                  <div className="mt-acct-bal">{fmtCents(a.data.currentBalanceCents)}</div>
+                  <div className="mt-acct-bal">{balanceWords(a.data, fmtCents)}</div>
                   {/* A card's available credit is a caps kicker over its amount, the pair every tile's own kicker
                       is, with the amount stepping up to white (§AM F1). */}
                   {a.data.type === "credit card" && (
                     <>
                       <div className="mt-acct-kick">Available Credit</div>
-                      <div className="mt-acct-avail">{fmtCents(a.data.availableBalanceCents)}</div>
+                      <div className="mt-acct-avail">{availableWords(a.data, fmtCents)}</div>
                     </>
                   )}
                 </div>
@@ -1098,8 +1098,9 @@ function AccountEditor({ initial, onSave, onDelete, onCancel }: {
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [type, setType] = useState<TrackerAccountType>(initial?.type ?? "checking");
-  const [balance, setBalance] = useState(initial ? (initial.currentBalanceCents / 100).toFixed(2) : "");
-  const [avail, setAvail] = useState(initial ? (initial.availableBalanceCents / 100).toFixed(2) : "");
+  // A balance he never gave opens blank again, not as 0.00 (10/10 item 27).
+  const [balance, setBalance] = useState(initial && !initial.balanceUnknown ? (initial.currentBalanceCents / 100).toFixed(2) : "");
+  const [avail, setAvail] = useState(initial && !initial.availableUnknown ? (initial.availableBalanceCents / 100).toFixed(2) : "");
   const [touched, setTouched] = useState(false);
   const valid = !!name.trim();
   const submit = () => {
@@ -1111,6 +1112,10 @@ function AccountEditor({ initial, onSave, onDelete, onCancel }: {
       // Only a card carries this, and it is the credit still available rather
       // than a second balance (tracker.ts says so on the field itself).
       availableBalanceCents: type === "credit card" ? dollarsToCents(avail) : 0,
+      // Left blank is not zero: the tile says no balance was given, and typing one later clears this.
+      // Written both ways, because an edit is laid over the record: a number typed later has to turn this off.
+      balanceUnknown: balance.trim() === "",
+      availableUnknown: type === "credit card" && avail.trim() === "",
     });
   };
   return (

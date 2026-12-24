@@ -34,6 +34,20 @@ export interface TrackerAccountData {
   currentBalanceCents: number;
   /** On a card this is the credit still available, not the balance. */
   availableBalanceCents: number;
+  /** A MISSING BALANCE IS NEVER SHOWN AS ZERO (10/10 item 27, Astra). He saved the account with the balance left blank. Zero is a
+   *  balance; blank is not one. The cents stay 0 for anything that adds, and every reader that DRAWS the balance asks this first
+   *  (`balanceWords`). Absent on every account saved with a number, so nothing older changes. */
+  balanceUnknown?: boolean;
+  /** The same, for a card's available credit. */
+  availableUnknown?: boolean;
+}
+
+/** An account's balance as it is drawn: the amount, or that none was given. Never "$0.00" for a blank. */
+export function balanceWords(a: Pick<TrackerAccountData, "currentBalanceCents" | "balanceUnknown">, fmt: (cents: number) => string): string {
+  return a.balanceUnknown ? "No Balance Yet" : fmt(a.currentBalanceCents);
+}
+export function availableWords(a: Pick<TrackerAccountData, "availableBalanceCents" | "availableUnknown">, fmt: (cents: number) => string): string {
+  return a.availableUnknown ? "Not Given" : fmt(a.availableBalanceCents);
 }
 export interface TrackerTxData {
   /** ISO day. */
