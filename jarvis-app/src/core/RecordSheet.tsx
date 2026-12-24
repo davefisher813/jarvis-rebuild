@@ -12,7 +12,8 @@ import { askAbout } from "../chat/aboutRecord";
 // still the editor's job, one tap away on Edit. It holds no service: whoever opens it hands down a way to look a record up, so the
 // sheet cannot disagree with the list under it, and a tick made here is drawn from the reloaded record.
 
-export type RecordKind = "task" | "event" | "person";
+// A thing he is waiting on and a job an assistant holds open here too (10/10 item 12): a commitment opens what it rests on in one tap.
+export type RecordKind = "task" | "event" | "person" | "waiting" | "job";
 export interface RecordRef { kind: RecordKind; id: string }
 export interface RecordFact { label: string; value: string; mark: CoreMark; tone?: "late" | "due" | "good"; onOpen?: () => void }
 export interface RecordAction {
@@ -29,6 +30,8 @@ export interface RecordView extends RecordRef {
   primary?: RecordAction | undefined;
   /** Today's editor or page. */
   edit: () => void;
+  /** What that button says when the record has no editor of its own, only a page it lives on. */
+  editLabel?: string;
   actions?: RecordAction[];
   checks?: { title: string; items: { text: string; done: boolean; onToggle?: (() => void) | undefined; /** The task behind the line, opened in this sheet. */ ref?: RecordRef }[] } | undefined;
   /** His own words on it, drawn as written. */
@@ -69,7 +72,7 @@ export default function RecordSheet({ open, resolve, onClose }: {
       </div>
       {view.notes && <p className="rec-notes">{view.notes}</p>}
       <div className={"sheet-actions rec-acts" + (view.primary ? " sheet-actions-pair" : "")}>
-        <button type="button" className="btn btn-secondary btn-block" onClick={() => { onClose(); view.edit(); }}>Edit</button>
+        <button type="button" className="btn btn-secondary btn-block" onClick={() => { onClose(); view.edit(); }}>{view.editLabel ?? "Edit"}</button>
         {view.primary && <button type="button" className="btn btn-primary btn-block" onClick={() => run(view.primary!)}>{view.primary.label}</button>}
       </div>
       {view.checks && view.checks.items.length > 0 && (
@@ -88,7 +91,7 @@ export default function RecordSheet({ open, resolve, onClose }: {
       )}
       {related.length + doors.length > 0 && (
         <CoreSection title="Connected">
-          {related.map((r) => <CoreLine key={r.ref.kind + r.ref.id} mark={kindMark(r.ref.kind)} title={r.title} facts={[r.why]} label={`Open ${r.title}`}
+          {related.map((r) => <CoreLine key={r.ref.kind + r.ref.id} mark={kindMark(r.ref.kind === "waiting" ? "mail" : r.ref.kind === "job" ? "assistant" : r.ref.kind)} title={r.title} facts={[r.why]} label={`Open ${r.title}`}
             onOpen={() => setTrail((t) => [...t, r.ref])} />)}
           {doors.map((d) => <CoreLine key={d.why + d.title} mark={d.mark} title={d.title} facts={[d.why]} label={`Open ${d.title}`} onOpen={() => { onClose(); d.onOpen(); }} />)}
         </CoreSection>

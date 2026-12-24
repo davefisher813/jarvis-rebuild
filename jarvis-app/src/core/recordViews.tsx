@@ -9,7 +9,9 @@ import { sourceLabel, rowSource, type Source } from "../shared/provenance";
 import { attemptWrite } from "../shared/guard";
 import { showToast } from "../shared/toast";
 import { askEditor } from "./openAs";
-import { useTasks, useSchedule, usePeople } from "../data/NotesProvider";
+import { useTasks, useSchedule, usePeople, useStore, useUserId } from "../data/NotesProvider";
+import { WaitingService } from "../substrate/waiting/WaitingService";
+import type { WaitingItem } from "../substrate/waiting/types";
 import { todayISO } from "../tasks/grouping";
 import { blockerOf } from "../tasks/startAction";
 import { cueLine } from "../tasks/ifThen";
@@ -157,6 +159,70 @@ export function personView(p: Person, d: RecordData, h: PersonHooks): RecordView
     doors: h.doors?.(p) ?? [],
   };
 }
+// ---- A COMMITMENT (10/10 item 12): what he is waiting on, and a job an assistant holds ----
+
+export interface WaitingHooks { edit: (id: string) => void; settle?: (w: WaitingItem) => void; reopen?: (w: WaitingItem) => void }
+
+/** One thing somebody owes him. It says who, what and by when, and then what it RESTS ON: his own words, or the mail it was tracked from.
+ *  Handled says what settled it. A follow-up he drafted is not on this sheet as an answer, because it is not one. */
+export function waitingView(w: WaitingItem, d: RecordData, h: WaitingHooks): RecordView {
+  const x = w.data;
+  const done = x.status !== "open";
+  const due = x.dueOn ?? null;
+  const late = !done && !!due && due < d.today;
+  const facts: RecordFact[] = [];
+  if (done) facts.push({ label: x.status === "withdrawn" ? "Let Go" : x.evidence?.kind === "reply" ? "Handled · They Answered" : "Handled · You Said So",
+    value: x.resolvedAt ? day(isoDay(x.resolvedAt), d.today) : "Handled", mark: lineMark("check"), tone: "good" });
+  facts.push({ label: done ? "Was Waiting On" : "Waiting On", value: x.counterpartyDisplay || "Someone", mark: lineMark("account") });
+  if (x.waitingFor && x.waitingFor.toLowerCase() !== x.title.toLowerCase()) facts.push({ label: "For", value: titleCase(x.waitingFor), mark: lineMark("hand") });
+  if (due) facts.push({ label: late ? "Late" : "Due", value: day(due, d.today) + (x.dueTime ? ", " + clock(x.dueTime) : ""), mark: lineMark("calendar"), ...(late ? { tone: "late" as const } : {}) });
+  if (x.followUpOn && !done) facts.push({ label: "Follow Up", value: day(x.followUpOn, d.today), mark: lineMark("bell"), ...(x.followUpOn <= d.today ? { tone: "due" as const } : {}) });
+  facts.push({ label: "Since", value: day(isoDay(x.startedAt), d.today), mark: lineMark("clock") });
+  if (x.nextAction && !done) facts.push({ label: "Next", value: lineCase(x.nextAction), mark: lineMark("play") });
+  if (x.fallback && !done) facts.push({ label: "If It Never Comes", value: lineCase(x.fallback), mark: lineMark("redo") });
+  if (x.resolutionNote) facts.push({ label: "Note", value: x.resolutionNote, mark: lineMark("words") });
+  if (x.threadId) facts.push({ label: "Where It Came From", value: "An Email", mark: lineMark("mail"), onOpen: () => h.edit(w.id) });
+  else if (x.said) facts.push({ label: "Where It Came From", value: "What You Said", mark: lineMark("chat") });
+  const who = x.contactId ? d.people.find((p) => p.id === x.contactId) : undefined;
+  return {
+    kind: "waiting", id: w.id, title: titleCase(x.title), facts, edit: () => h.edit(w.id), editLabel: "Open in Email",
+    notes: x.said ? `“${x.said}”` : undefined,
+    primary: done ? (h.reopen ? { label: "Reopen", icon: "redo", onRun: () => h.reopen!(w) } : undefined) : h.settle ? { label: "Mark Handled", icon: "check", onRun: () => h.settle!(w) } : undefined,
+    related: who ? [{ ref: { kind: "person", id: who.id }, title: who.data.name, why: "Who You Are Waiting On" }] : [],
+  };
+}
+
+export interface JobLike { id: string; title: string; goal: string; status: string; next_owner: string; waiting_on: string | null; due_at: string | null; safe_next: string | null; held: boolean; uncertain: string | null; updated_at: string }
+export interface JobProof { stage: string; evidence: string; by: string; at: string; failed?: boolean }
+const JOB_STANDS: Record<string, string> = { ready: "Not Started", in_progress: "Being Worked On", blocked: "Blocked", waiting: "Waiting", done: "Done", cancelled: "Cancelled" };
+
+/** A job one of his assistants holds: who has it, where it stands, and the newest proof on record. Words are not proof, so with none it says so. */
+export function jobView(j: JobLike, proof: JobProof | null, d: RecordData, h: { edit: (id: string) => void }): RecordView {
+  const dueDay = j.due_at ? isoDay(j.due_at) : null;
+  const open = j.status !== "done" && j.status !== "cancelled";
+  const late = open && !!dueDay && dueDay < d.today;
+  const facts: RecordFact[] = [
+    { label: "Who Has It", value: titleCase(j.next_owner), mark: lineMark("ai") },
+    { label: "Where It Stands", value: j.held ? "On Hold" : JOB_STANDS[j.status] ?? titleCase(j.status), mark: lineMark(j.status === "done" ? "check" : "gauge"), ...(j.status === "done" ? { tone: "good" as const } : j.held || j.status === "blocked" ? { tone: "due" as const } : {}) },
+  ];
+  if (dueDay) facts.push({ label: late ? "Late" : "Due", value: day(dueDay, d.today), mark: lineMark("calendar"), ...(late ? { tone: "late" as const } : {}) });
+  if (j.waiting_on) facts.push({ label: "Waiting On", value: lineCase(j.waiting_on), mark: lineMark("hand") });
+  if (j.safe_next) facts.push({ label: "Next", value: lineCase(j.safe_next), mark: lineMark("play") });
+  if (j.uncertain) facts.push({ label: "Not Sure About", value: lineCase(j.uncertain), mark: lineMark("warning"), tone: "due" });
+  facts.push(proof
+    ? { label: proof.failed ? `Failed at ${titleCase(proof.stage)} · ${titleCase(proof.by)}` : `Proof · ${titleCase(proof.stage)} · ${titleCase(proof.by)}`, value: proof.evidence, mark: lineMark(proof.failed ? "warning" : "receipt"), ...(proof.failed ? { tone: "due" as const } : {}) }
+    : { label: "Proof", value: "None on Record Yet", mark: lineMark("receipt") });
+  facts.push({ label: "Last Touched", value: day(isoDay(j.updated_at), d.today), mark: lineMark("clock") });
+  return { kind: "job", id: j.id, title: titleCase(j.title), facts, notes: j.goal?.trim() || undefined, edit: () => h.edit(j.id), editLabel: "Open Your Agents" };
+}
+
+/** The local day of an instant, or the date itself. */
+function isoDay(iso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const t = new Date(iso);
+  return Number.isNaN(t.getTime()) ? iso.slice(0, 10) : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+}
+
 /** A birthday, stored as a full date or as month and day only. */
 function weekdayless(b: string): string {
   const m = /(\d{2})-(\d{2})$/.exec(b);
@@ -165,13 +231,22 @@ function weekdayless(b: string): string {
 
 /** THE SHEET ON ITS OWN, for a page that holds none of these services (the conversation). It reads the record, does the two things every
  *  task can have done to it (done, tomorrow) with Undo, and hands Edit back as the kind and the id. */
-export function RecordDoor({ open, onEdit, onClose }: { open: RecordRef; onEdit: (ref: RecordRef) => void; onClose: () => void }): ReactNode {
+export function RecordDoor({ open, onEdit, onClose, readJobs }: {
+  open: RecordRef; onEdit: (ref: RecordRef) => void; onClose: () => void;
+  /** His assistants' jobs and the newest proof on each, for whoever can reach them. Null: they could not be read. */
+  readJobs?: () => Promise<{ jobs: JobLike[]; proof: Record<string, JobProof | null> } | null>;
+}): ReactNode {
   const tasks = useTasks(), schedule = useSchedule(), people = usePeople();
+  const store = useStore(), owner = useUserId();
   const [d, setD] = useState<RecordData | null>(null);
+  const [waiting, setWaiting] = useState<WaitingItem[]>([]);
+  const [jobs, setJobs] = useState<{ jobs: JobLike[]; proof: Record<string, JobProof | null> } | null>(null);
   const read = useCallback(async () => {
     const [t, e, p] = await Promise.all([tasks.listTasks(), schedule.listEvents(), people.list()]);
+    if (open.kind === "waiting" && store && owner) setWaiting(await new WaitingService(store, owner).list());
+    if (open.kind === "job" && readJobs) setJobs(await readJobs().catch(() => null));
     setD({ today: todayISO(), tasks: t, events: e, people: p });
-  }, [tasks, schedule, people]);
+  }, [tasks, schedule, people, store, owner, open.kind, readJobs]);
   useEffect(() => { void attemptWrite(read); }, [read]);
   if (!d) return null;
   const say = (message: string, back: () => Promise<boolean>) => showToast({ message, actionLabel: "Undo", onAction: async () => { await back(); } });
@@ -185,6 +260,15 @@ export function RecordDoor({ open, onEdit, onClose }: { open: RecordRef; onEdit:
     const was = t.data.due ?? null;
     if (await attemptWrite(() => tasks.setDue(t.id, addDays(d.today, 1)))) say("Moved to Tomorrow", () => attemptWrite(() => tasks.setDue(t.id, was)));
   };
+  // HANDLED IS HIS WORD, with what settled it kept beside it and an Undo that reopens it. Nothing here sends anything.
+  const settle = async (w: WaitingItem) => {
+    const svc = new WaitingService(store!, owner!);
+    if (await attemptWrite(async () => { if (!(await svc.resolve(w.id))) throw new Error("not written"); })) say("Marked Handled", () => attemptWrite(async () => { await svc.reopen(w.id); }));
+  };
+  const reopen = async (w: WaitingItem) => {
+    const svc = new WaitingService(store!, owner!);
+    if (await attemptWrite(async () => { if (!(await svc.reopen(w.id))) throw new Error("not written"); })) say("Reopened", () => attemptWrite(async () => { await svc.resolve(w.id, w.data.resolutionNote, w.data.evidence); }));
+  };
   const resolve = (ref: RecordRef): RecordView | null => {
     const edit = () => { askEditor(ref.kind, ref.id); onEdit(ref); };
     if (ref.kind === "task") {
@@ -192,6 +276,14 @@ export function RecordDoor({ open, onEdit, onClose }: { open: RecordRef; onEdit:
       return t ? taskView(t, d, { edit, toggle: (id) => void toggle(id), actions: (x) => x.data.done ? [] : [{ label: "Move to Tomorrow", icon: "calendar", onRun: () => void tomorrow(x) }] }) : null;
     }
     if (ref.kind === "event") { const e = d.events.find((x) => x.id === ref.id); return e ? eventView(e, d, { edit }) : null; }
+    if (ref.kind === "waiting") {
+      const w = waiting.find((x) => x.id === ref.id);
+      return w ? waitingView(w, d, { edit: () => onEdit(ref), ...(store && owner ? { settle: (x) => void settle(x), reopen: (x) => void reopen(x) } : {}) }) : null;
+    }
+    if (ref.kind === "job") {
+      const j = jobs?.jobs.find((x) => x.id === ref.id);
+      return j ? jobView(j, jobs?.proof[j.id] ?? null, d, { edit: () => onEdit(ref) }) : null;
+    }
     const p = d.people.find((x) => x.id === ref.id);
     return p ? personView(p, d, { edit }) : null;
   };

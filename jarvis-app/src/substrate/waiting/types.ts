@@ -30,6 +30,19 @@ export interface WaitingData {
   threadId?: string;
   account?: string;
   source?: Source;
+  // A COMMITMENT WITH AN END CONDITION (10/10 item 12, 24 December 2026). All optional: a record written before reads as it did.
+  /** His own words, when it was tracked from something he said. The evidence a record from chat opens to. */
+  said?: string;
+  /** What he does next about it: "Follow up with Kim". */
+  nextAction?: string;
+  /** When it is owed, as he said it: a local date, a clock time, and the zone that time was said in. Never a deadline on a task. */
+  dueOn?: string;
+  dueTime?: string;
+  zone?: string;
+  /** What he does if it never comes. */
+  fallback?: string;
+  /** What settled it. A draft he wrote is never this: only an answer that arrived, or his own word that it is handled. */
+  evidence?: { kind: "reply" | "word"; at: string; from?: string; messageId?: string; words?: string };
 }
 
 export interface WaitingItem { id: string; data: WaitingData }

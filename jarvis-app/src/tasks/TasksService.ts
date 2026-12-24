@@ -74,7 +74,7 @@ export class TasksService {
   // set the precedent; Store.create takes the id straight through.
   async createTask(
     text: string,
-    opts: { category?: string; extraCategories?: string[]; due?: string | null; fromNote?: string; fromThread?: string; recurrence?: Recurrence; eventId?: string; projectId?: string; goalId?: string; bill?: BillInfo; reminder?: ReminderInfo; source?: import("../shared/provenance").Source; plan?: IfThen; steps?: TaskStep[]; estimateMin?: number; priority?: "high" | "low"; personId?: string; done?: boolean; lastDone?: string; proposedDate?: string; notes?: string } = {},
+    opts: { category?: string; extraCategories?: string[]; due?: string | null; fromNote?: string; fromThread?: string; recurrence?: Recurrence; eventId?: string; projectId?: string; goalId?: string; bill?: BillInfo; reminder?: ReminderInfo; source?: import("../shared/provenance").Source; plan?: IfThen; steps?: TaskStep[]; estimateMin?: number; priority?: "high" | "low"; personId?: string; owedTo?: string; done?: boolean; lastDone?: string; proposedDate?: string; notes?: string } = {},
     id?: string,
   ): Promise<string | null> {
     if (!text || !text.trim()) return null;
@@ -110,6 +110,7 @@ export class TasksService {
     // then and guessing it later from a task title is exactly the wrong link.
     // Both features wrote this line; it is one field and one write.
     if (opts.personId) data.personId = opts.personId;
+    if (opts.owedTo?.trim()) data.owedTo = opts.owedTo.trim();
     if (opts.recurrence) data.recurrence = opts.recurrence;
     if (opts.projectId) data.projectId = opts.projectId;
     // The goal, picked on the sheet (2026-09-26); written at creation like

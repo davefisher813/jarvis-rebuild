@@ -10,7 +10,11 @@ import { refileWith, type Undo } from "./refile";
 import PageHeader, { BarAction } from "../shared/PageHeader";
 import { ArrowDown, Mic, Sparkles, Volume2, X as XClose } from "../shared/icons";
 import { bus } from "../events";
-import { RecordDoor } from "../core/recordViews";
+import { RecordDoor, type JobProof } from "../core/recordViews";
+import { continuityOverview } from "../hub/hubClient";
+import { STAGE_WORDS } from "../hub/stages";
+import { readOwes, owesAnswer, readCommitment } from "./commitments";
+import { weekdayShortDate } from "../shared/dateFormat";
 import type { RecordRef } from "../core/RecordSheet";
 import { clearAbout, readAbout, useAboutRecord } from "./aboutRecord";
 import { recordRows } from "./record";
@@ -263,7 +267,21 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const about = useAboutRecord(owner);
   // DETAIL B: a task, an event or a person named in the conversation opens in the one reading sheet, over it, and Close comes back to this line.
   const [record, setRecord] = useState<RecordRef | null>(null);
-  const open = useCallback((kind: string, id: string) => { if (kind === "task" || kind === "event" || kind === "person") setRecord({ kind, id }); else goTo?.(kind, id); }, [goTo]);
+  const open = useCallback((kind: string, id: string) => { if (kind === "task" || kind === "event" || kind === "person" || kind === "waiting" || kind === "job") setRecord({ kind, id }); else goTo?.(kind, id); }, [goTo]);
+  // His assistants' jobs, for a commitment's sheet and for "who owes me": each with the newest proof on record. Null when out of reach.
+  const readJobs = useCallback(async () => {
+    if (!supabase) return null;
+    const r = await continuityOverview(supabase as unknown as RpcClient);
+    if (!r.ok) return null;
+    const proof: Record<string, JobProof | null> = {};
+    for (const [id, tracks] of Object.entries(r.value.stages ?? {})) {
+      const failed = tracks.map((t) => t.failed).find((f) => f);
+      const last = tracks.flatMap((t) => t.stages).filter((x) => x.outcome === "reached").sort((a, b) => b.at.localeCompare(a.at))[0];
+      proof[id] = failed ? { stage: STAGE_WORDS[failed.stage], evidence: failed.evidence, by: failed.by, at: failed.at, failed: true }
+        : last ? { stage: STAGE_WORDS[last.stage], evidence: last.evidence, by: last.by, at: last.at } : null;
+    }
+    return { jobs: r.value.items, proof };
+  }, []);
   const onOpen = goTo ? open : undefined;
   const [reading, setReading] = useState(false);
   useEffect(() => () => stopSpeaking(), []);
@@ -1172,6 +1190,43 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // lands, who hears about it. Then the steps run in order, each under its own rule (his tier for a move, a card for a cancel and for
   // a watch, a draft for the message), and a step that does not happen holds every step after it. What was done is kept, so a retry
   // does only what is missing and never moves the event twice.
+  /** "Kim said she'd send the contract by Friday": put to him as something to track. Nothing is kept until he taps, the person is a saved
+   *  contact only when exactly one fits the name, and a day is the day he said. False when he said no: the line is then read as any other. */
+  const trackCommitment = async (text: string, c: import("./commitments").Suggested): Promise<boolean> => {
+    const today = todayISO();
+    const read = classifyLine(c.what, today);
+    const what = (read.title || c.what).trim();
+    const due = read.date ?? null;
+    const all = await peopleSvc.list().catch(() => []);
+    const fits = all.filter((p) => namePatterns(p.data.name).some((re) => re.test(c.who)));
+    const person = fits.length === 1 ? fits[0]! : null;
+    const who = person?.data.name ?? c.who;
+    const dueLine = due ? `\nDue ${weekdayShortDate(due)}` : "\nNo date";
+    if (c.side === "owed") {
+      if (!waitingStore || !waitingUid) return false;
+      if (!(await askFirst("Track This?", `Waiting on ${who}\n${titleCase(what)}${dueLine}`, "Track"))) { await say("jarvis", "Not tracked · Nothing saved", { kind: "records" }); return true; }
+      const svc = new WaitingService(waitingStore, waitingUid);
+      let id = "";
+      const made = await attemptWrite(async () => {
+        id = await svc.create({ title: titleCase(what), waitingFor: what, counterpartyDisplay: who, ...(person ? { contactId: person.id } : {}), status: "open", startedAt: new Date().toISOString(),
+          said: text, ...(due ? { dueOn: due, followUpOn: due } : {}), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      });
+      if (!made || !id) { await say("jarvis", "Couldn’t save that · Nothing is tracked", { kind: "error" }); return true; }
+      const proof = await proofOf([() => svc.get(id)]);
+      await say("jarvis", `Tracking: ${titleCase(what)}\nWaiting on ${who}${due ? " · Due " + weekdayShortDate(due) : ""}`, { kind: "action", refs: [{ kind: "waiting", id, label: titleCase(what) }], ...(proof ? { proof } : {}) });
+      showToast({ message: "Tracking It", actionLabel: "Undo", onAction: () => { void attemptWrite(() => svc.remove(id)); } });
+      return true;
+    }
+    if (!(await askFirst("Track This?", `You owe ${who}\n${titleCase(what)}${dueLine}`, "Track"))) { await say("jarvis", "Not tracked · Nothing saved", { kind: "records" }); return true; }
+    let id: string | null = null;
+    const made = await attemptWrite(async () => { id = await tasksSvc.createTask(what, { ...(due ? { due } : {}), ...(person ? { personId: person.id } : { owedTo: c.who }) }); if (!id) throw new Error("not written"); });
+    if (!made || !id) { await say("jarvis", "Couldn’t save that · Nothing is tracked", { kind: "error" }); return true; }
+    const made_ = id as string;
+    const proof = await proofOf([() => tasksSvc.task(made_)]);
+    await say("jarvis", `Tracking: ${titleCase(what)}\nYou owe ${who}${due ? " · Due " + weekdayShortDate(due) : ""}`, { kind: "action", refs: [{ kind: "task", id: made_, label: titleCase(what) }], ...(proof ? { proof } : {}) });
+    showToast({ message: "Tracking It", actionLabel: "Undo", onAction: () => { void attemptWrite(() => tasksSvc.deleteTask(made_)); } });
+    return true;
+  };
   const planRun = useRef<{ text: string; steps: PlanStep[]; states: StepState[]; eventId: string; was: EventItem["data"]; to: { date: string; start: string; end?: string } | null; personId: string | null; at: number } | null>(null);
   const runPlan = async (text: string, steps: PlanStep[], pasted: boolean) => {
     const today = todayISO();
@@ -1357,6 +1412,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         // One sentence, more than one thing, all of them the app's own to do: the plan, with the AI on or off.
         const steps = pasted ? null : readPlan(text);
         if (steps) { await runPlan(text, steps, pasted); return; }
+        // A COMMITMENT HE MENTIONS IS A SUGGESTION UNTIL HE SAYS SO (10/10 item 12). Read from his own typed words, never from a paste.
+        const promise = pasted ? null : readCommitment(text);
+        if (promise && await trackCommitment(text, promise)) return;
         const paid = !!tracker && text.length <= 200 && !text.includes("\n") && !looksLikeQuestion(text) && !!classifyLine(text, todayISO()).expense;
         let handoff = toolsOn && !again && !paid && understand(text).handoff;
         // WITH THE AI OUT OF REACH, ONE THING IS STILL READ (10/10 items 07 and 11). The model takes a line whole when it can be asked
@@ -1607,6 +1665,18 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             const a = taskListAnswer(list, await tasksSvc.listTasks(), todayISO());
             logAnswered("records");
             await say("jarvis", a.text, { kind: "records", ...(a.refs.length ? { refs: a.refs } : {}) });
+            return;
+          }
+          // WHO OWES WHAT (10/10 item 12): what he waits on, what he owes, what was handled, from the records, each row opening what it rests on.
+          const owes = readOwes(asked, todayISO());
+          if (owes && waitingStore && waitingUid) {
+            const none = () => [] as never[];
+            const [w, t, p, j] = await Promise.all([new WaitingService(waitingStore, waitingUid).list().catch(none), tasksSvc.listTasks().catch(none), peopleSvc.list().catch(none),
+              // With no account to ask there are no assistants and so no jobs; with one, a failed read is said as unread.
+              owes.side === "owed" && supabase ? readJobs().catch(() => null) : Promise.resolve({ jobs: [] })]);
+            const a = owesAnswer(owes, { waiting: w, tasks: t, people: p, jobs: j ? (j.jobs as never) : null }, todayISO());
+            logAnswered("records");
+            await say("jarvis", a.text, { kind: "records", ...(a.card ? { card: a.card } : {}) });
             return;
           }
           if (readWaiting(asked) && waitingStore && waitingUid) {
@@ -2299,7 +2369,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           {toolsOn && <CoreDoor mark={lineMark("ai")} onClick={() => setPanel("tools")}>Chat Tools</CoreDoor>}
           {msgs.length > 0 && onDeleteThread && <CoreDoor mark={lineMark("trash")} onClick={() => setDeleting(true)}>Delete This Chat</CoreDoor>}
         </div>}
-      {record && goTo && <RecordDoor open={record} onEdit={(r) => goTo(r.kind, r.id)} onClose={() => setRecord(null)} />}
+      {record && goTo && <RecordDoor open={record} onEdit={(r) => goTo(r.kind === "job" ? "room" : r.kind, r.id)} onClose={() => setRecord(null)} readJobs={readJobs} />}
       {deleting && onDeleteThread && <OptionsSheet title="Delete This Chat?" onClose={() => setDeleting(false)} rows={[
         { key: "delete", icon: "trash", label: "Delete Every Message in It", onClick: () => { setDeleting(false); onDeleteThread(); } },
         { key: "keep", icon: "back", label: "Keep It", onClick: () => setDeleting(false) },

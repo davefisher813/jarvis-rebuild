@@ -43,13 +43,15 @@ export class WaitingService {
     return true;
   }
 
-  /** The person confirms it arrived, or stopped mattering. Note optional. */
-  resolve(id: string, note?: string): Promise<boolean> {
-    return this.patch(id, { status: "resolved", resolvedAt: this.now(), ...(note?.trim() ? { resolutionNote: note.trim() } : {}) });
+  /** The person confirms it arrived, or stopped mattering. Note optional. What settled it is kept with it (10/10 item 12): an answer
+   *  that arrived, or his own word. Nothing else resolves one: a draft he wrote is not an answer. */
+  resolve(id: string, note?: string, evidence?: WaitingData["evidence"]): Promise<boolean> {
+    const at = this.now();
+    return this.patch(id, { status: "resolved", resolvedAt: at, ...(note?.trim() ? { resolutionNote: note.trim() } : {}), evidence: evidence ?? { kind: "word", at } });
   }
 
   reopen(id: string): Promise<boolean> {
-    return this.patch(id, { status: "open", resolvedAt: undefined, resolutionNote: undefined });
+    return this.patch(id, { status: "open", resolvedAt: undefined, resolutionNote: undefined, evidence: undefined });
   }
 
   /** A local follow-up date. null clears it. Never a task or an event. */
