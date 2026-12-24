@@ -2975,6 +2975,8 @@ button {
    Attach is the quiet circle; the mic and the arrow are the filled one. */
 /* Over the page's own ground, under anything a screen opens over itself; its scope list rises over the thread while it is open. */
 .chat-dock { flex: none; position: relative; z-index: 0; }
+.chat-who { font-size: var(--t-sub); font-weight: var(--w-semi); color: var(--tx-1); margin-bottom: var(--s-1); }
+.chat-more { display: block; min-height: 44px; padding: 0; }
 .chat-clash { padding-top: var(--s-2); } .chat-clash > p { margin: 0 0 var(--s-1); font-size: var(--t-body); color: var(--tx-1); }
 .chat-dock:has(.chat-jump) { z-index: 2; }
 .chat-dock .draft-examples { margin: 0; padding-block: 0; }

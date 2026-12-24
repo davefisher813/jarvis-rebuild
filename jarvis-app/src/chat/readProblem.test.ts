@@ -4,9 +4,8 @@ import { readProblem } from "./readProblem";
 // His own lines, as he typed them, and the ones that must never leave for the Room.
 describe("he says the app is broken", () => {
   it.each([
-    "This chat is EXTREMELY glitchy too", "When I say there's a problem ALL of you need to brainstorm in here and come up with a solution",
-    "It's just froze not doing anything?", "Fix this blur.", "We have the worst workout logging system ever. I want a full redesign of the entire workout pages",
-    "The sidebar won’t open", "there's a problem with the chat", "your answers are terrible", "HAiGEN keeps crashing", "the app is broken", "Tell my agents the briefing is wrong",
+    "This chat is EXTREMELY glitchy too", "It's just froze not doing anything?", "Fix this blur.", "We have the worst workout logging system ever. I want a full redesign of the entire workout pages",
+    "The sidebar won’t open", "there's a problem with the chat", "your answers are terrible", "HAiGEN keeps crashing", "the app is broken",
     "This fucking app is broken",
   ])("goes to the team: %s", (t) => expect(readProblem(t)).toBe(true));
   it.each([

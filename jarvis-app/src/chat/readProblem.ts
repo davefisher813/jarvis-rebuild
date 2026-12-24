@@ -9,17 +9,15 @@ const FAULT = /\b(?:glitch\w*|bug(?:s|gy|ged)?|crash\w*|froze(?:n)?|freez\w*|lag
 const OPINION = /\b(?:broke(?:n)?|stuck|unusable|messed up|fucked(?: up)?|sucks?|terrible|horrible|awful|worst|wrong)\b/i;
 // Only trouble software has. "It's just froze" names nothing and still means this.
 const SOFTWARE = /^(?:ok(?:ay)?,? |ugh,? |man,? )?(?:it|it'?s|this|this is|this thing(?: is|'?s)?|everything(?: is|'?s)?|you|you'?re)\b.{0,30}\b(?:glitch\w*|buggy|froze(?:n)?|freezing|lagg(?:y|ing)|blurry|crash(?:ed|es|ing))\b/i;
-const COMMAND = /^(?:please )?(?:remind|add|create|make|schedule|book|note|call|email|text|move|buy|log|order|complete|delete|find|show|tell (?!my agents|the agents|the team|my team|everyone)|cancel|pay)\b/i;
+const COMMAND = /^(?:please )?(?:remind|add|create|make|schedule|book|note|call|email|text|move|buy|log|order|complete|delete|find|show|tell|cancel|pay)\b/i;
 // Somebody else's: another app by name, or a thing in his house.
 const ELSEWHERE = /\b(?:laptop|macbook|computer|tv|car|truck|website|web site|printer|door|phone'?s|her|his|their|client'?s|customer'?s|marco'?s)\b/i;
 const OTHER_APP = /\b(?!(?:this|the|your|our|whole|entire|haigen|jarvis|damn|fucking|stupid|same)\b)([a-z]+) app\b/i;
-const TEAM = /^(?:tell|ask|let|get) (?:my |the |all (?:my |the )?)?(?:agents?|team|assistants)\b|\b(?:brainstorm|figure (?:it|this) out)\b.*\b(?:all of you|you all|you guys|the team|agents|in here|together)\b|\b(?:all of you|you all|you guys|the team|agents)\b.*\b(?:brainstorm|figure (?:it|this) out)\b/i;
 
-/** True when the line reports trouble with this app, or hands something to his agents. */
+/** True when the line reports trouble with this app. A line that calls his agents is team.ts's. */
 export function readProblem(raw: string): boolean {
   const t = raw.trim().replace(/[’]/g, "'").replace(/\s+/g, " ");
   if (t.length < 6 || t.length > 1500) return false;
-  if (TEAM.test(t)) return true;
   if (COMMAND.test(t)) return false;
   if (SOFTWARE.test(t)) return true;
   if (/^fix (?:this (?:blur|glitch|bug|lag|screen|page|key ?board)|(?:this|the) (?:chat|app|side ?bar|top bar))\b/i.test(t)) return true;

@@ -19,7 +19,11 @@ export interface ChatProvenance {
   inverse?: InboxReversal;
   // "error" marks a turn that failed (the AI could not answer, a draft was not written). It is shown, and it is never sent back to
   // the model as if it were part of the conversation.
-  kind: "records" | "ai" | "action" | "error";
+  // "team" is one of his agents, brought back from the Room in their own words; `who` is their name.
+  kind: "records" | "ai" | "action" | "error" | "team";
+  who?: string;
+  /** His words went to his agents and an answer is owed here (chat/team.ts). `id` is the Room message. `has`: it is confirmed. */
+  asked?: { id: string; at: string; to: string | null; name: string | null; has?: boolean };
   operation?: { id: string; tool: "create_task" | "update_task" | "capture_decision" | "delete_task"; state: "saved" | "undone" };
   refs?: { kind: string; id: string; label: string; area?: string }[];
   /** i · Unconfirmed actions, C, Hold card (Dave's final picks, 2026-12-18): a change whose outcome could not be confirmed. What it was

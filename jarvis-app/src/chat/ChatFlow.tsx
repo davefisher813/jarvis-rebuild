@@ -39,10 +39,13 @@ import GymUploadFlow from "../gym/UploadFlow";
 import { useAI } from "../ai/useAI";
 import { useAIContext, todayISO, gatherFiledMemory } from "../ai/useAIContext";
 import { contextToText } from "../ai/context";
-import { chatSystemPrompt } from "./chatPrompt";
+import { chatSystemPrompt, teamForModel } from "./chatPrompt";
 import { chatFailure } from "./failureWords";
 import { readProblem } from "./readProblem";
-import { agentHub, roomPost, type RpcClient } from "../hub/hubClient";
+import type { RpcClient } from "../hub/hubClient";
+import { carry, readTeam, saidWords, TEAM_WORDS, whoWords } from "./team";
+import { useTeam } from "./useTeam";
+import { clock12 } from "../shared/clock";
 import { supabase } from "../auth/supabaseClient";
 import OptionsSheet from "../shared/OptionsSheet";
 import ToolPanel from "./ToolPanel";
@@ -149,7 +152,7 @@ const tooLong = (e: unknown) => (isProviderError(e) && e.code === "AI_PROVIDER_T
 const readCorrectionOrCommand = (text: string) => !!parseCommand(text) || !!readEventChange(text) || !!correctionLead(text) || inboxTitle(text) !== null || decisionWords(text) !== null;
 
 export function recentTurns(
-  stored: { data: { role: "user" | "jarvis"; text: string; provenance?: { kind: string } } }[],
+  stored: { data: { role: "user" | "jarvis"; text: string; provenance?: { kind: string; who?: string } } }[],
   latest: string,
 ): { role: "user" | "assistant"; content: string }[] {
   // 2026-10-24: a turn that FAILED is on screen and in the store, but it is not something JARVIS said, so it never rides back to the
@@ -158,7 +161,7 @@ export function recentTurns(
   // The message just stored is `latest`, added below. On a retry it is the one that failed, still the last thing the person said.
   const prior = (said[said.length - 1]?.data.role === "user" ? said.slice(0, -1) : said)
     .slice(-HISTORY_TURNS)
-    .map((m) => ({ role: m.data.role === "user" ? "user" as const : "assistant" as const, content: m.data.text }));
+    .map((m) => ({ role: m.data.role === "user" ? "user" as const : "assistant" as const, content: m.data.provenance?.kind === "team" ? `[From ${m.data.provenance.who ?? "an agent"}] ${m.data.text}` : m.data.text }));
   while (prior.length && (prior[0]!.role !== "user" || prior.reduce((n, t) => n + t.content.length, 0) > HISTORY_CHARS)) {
     prior.shift();
   }
@@ -850,20 +853,34 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     setClash(both.length >= 2 ? both.slice(0, 2).map((d) => ({ id: d.id, label: d.data.decision })) : []);
   };
 
-  // A PROBLEM HE REPORTS IS THE TEAM'S (chat/readProblem.ts). His words go to the Room, where his agents are, as he said them, and he is told where they
-  // went. With no agents, or no way to reach them, it says that plainly: never a shrug and never a task card.
-  const toTheTeam = async (text: string): Promise<boolean> => {
-    if (!readProblem(text)) return false;
-    const client = supabase as unknown as RpcClient | null;
-    if (!client) return false;
+  // HIS AGENTS (chat/team.ts), and A PROBLEM HE REPORTS IS THEIRS (chat/readProblem.ts). His words go to the Room as he said them, to the one he named or to all
+  // of them; he is told where they went and what came of it, and the answer is brought back here. Never a records search, a shrug or a task card.
+  const team = useTeam(supabase as unknown as RpcClient | null, chat, reload);
+  const toTheTeam = async (text: string, history: ChatMessage[]): Promise<boolean> => {
+    const now = await team.known();
+    if (!now.members.length) return false;
+    const line = readTeam(text, now.members) ?? (readProblem(text) ? { kind: "all" as const } : null);
+    if (!line) return false;
+    lastCapture.current = null;
     const room = [{ kind: "room", id: "room", label: "Open Your Agents" }];
-    const hub = await agentHub(client).catch(() => null);
-    if (!hub?.ok) { setRetryText(text); await say("jarvis", "I couldn’t reach your agents, so this hasn’t gone to them yet.", { kind: "error" }); return true; }
-    if (!hub.value.agents.some((a) => a.status === "active")) return false;
-    const sent = await roomPost(client, text, null).catch(() => null);
-    if (!sent?.ok) { setRetryText(text); await say("jarvis", "I couldn’t reach your agents, so this hasn’t gone to them yet.", { kind: "error" }); return true; }
+    if (line.kind === "who" || line.kind === "said") {
+      const fresh = await team.read();
+      const at = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "at " + clock12(iso) : weekdayLongDate(iso.slice(0, 10)));
+      const member = fresh.members.find((m) => m.name === line.member?.name) ?? line.member;
+      logAnswered("records");
+      await say("jarvis", (line.kind === "said" ? saidWords(line.member, fresh.room, fresh.members, at) : whoWords(fresh.members, fresh.room, at, member)) + (fresh.reached ? "" : "\nI can’t reach the Room right now · This may be out of date"), { kind: "records", refs: room });
+      return true;
+    }
+    const to = line.kind === "one" ? line.member : null;
+    const last = [...history].reverse().find((m) => m.data.role === "jarvis" && m.data.provenance?.kind !== "error");
+    const before = last?.data.provenance?.kind === "ai" && Date.now() - Date.parse(last.data.ts) < 6 * 3600_000 ? last.data.text : null;
+    // Two of them can share a connection, so the one he named is named in the words too.
+    const asked = await team.post((to?.seat && !new RegExp("\\b" + to.name + "\\b", "i").test(text) ? to.name + ": " : "") + carry(text, before), to);
+    if (!asked) { setRetryText(text); await say("jarvis", TEAM_WORDS.unreached, { kind: "error" }); return true; }
     logAnswered("action");
-    await say("jarvis", "That’s with your whole team now, in your words. They’ll work it out in Your Agents.", { kind: "records", refs: room });
+    const words = TEAM_WORDS.sent(asked.name);
+    await say("jarvis", words, { kind: "records", refs: room, asked });
+    void team.watch(words, asked);
     return true;
   };
 
@@ -1105,7 +1122,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       }
       try {
         const history = await reload();
-        if (!pasted && await toTheTeam(text)) return;
+        if (!pasted && await toTheTeam(text, history)) return;
         if (await readFirst(text)) return;
         void sideBySide(text);
 
@@ -1422,7 +1439,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // changes nothing.
             const filedInstructions = await gatherFiledMemory(brainMemory, await peopleSvc.list().catch(() => []), { message: text.slice(0, 2000) })
               .then((f) => f.instructions)
-              .catch(() => "") + (about ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
+              .catch(() => "") + "\n" + teamForModel((await team.known()).members) + (about ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
             if (toolsOn) {
               // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order). It can search the person's records, read a note, check the
               // schedule, search mail and recall what they have told JARVIS, through the dispatcher and nothing else. It reads and
@@ -2066,7 +2083,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           </div>
         )}
         {clash.length > 1 && !busy && onOpen && <div className="chat-clash">
-          <p>You’ve decided this two ways. Both stand until you change one.</p>
+          <p>You’ve decided this two ways · Both stand until you change one</p>
           {clash.map((d) => <button type="button" key={d.id} className="hg-line" onClick={() => onOpen("decision", d.id)}><KindGlyph kind="decision" /><span className="hg-line-words"><span>{d.label}</span></span></button>)}
         </div>}
         {parked && !draft && lastDone && <div>Completed · {lastDone.text}</div>}

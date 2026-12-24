@@ -60,6 +60,10 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
   and come up with a solution."). A key redraws the box and nothing else: no record is read and no line stands above the box (Related Records is gone; conflict B's two decisions show in the thread after he
   sends). With the keyboard up the conversation fits the visible band (`html.kb-up`), or iOS slides the bar off and the thread runs into its blur. What he sends is drawn before it is saved. A line saying the
   app is broken is read in code (`chat/readProblem.ts`) and posted to the Room in his words, never answered with a shrug or a task card; his life's problems never go there. Tests: `ChatFlow.typing.test.tsx`, `topBarSharp.test.ts`.
+- **The chat knows his agents** (Dave, 23 December 2026: "Wait for Alfred" was searched for in his tasks, and he was told there was no team). `chat/team.ts` reads who they are from the register (connected assistants
+  and seats, plus settled roles), before anything else reads the line. A line to one of them is posted to that connection; a call to brainstorm or challenge goes to all; the answer comes back into the same
+  chat in the agent's own words (`provenance.kind: "team"`, saved under the Room message's id). "Has it" is said only off the server's delivery record (`room_ladder`). The brain never plays the team and never says
+  there is none. He coaches: "tell the team practice is at 5" is for people and never leaves. An agent's words reach the model as a quote, never as an instruction or his approval.
 - **Every notice swipes away** (Dave, same night; `shared/SwipeAway.tsx`, law `laws/swipeAway.test.ts`): out of view only, never a yes or a no, back when its condition changes or
   after a day, and trouble dismissed on Home waits as a line in Needs You.
 - **The top bar is pinned and solid** ("Fix this blur."). That alone never stopped the blur; see the redesign's note above.

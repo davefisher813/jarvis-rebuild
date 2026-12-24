@@ -11,12 +11,17 @@ import type { AIService } from "../ai/AIService";
 // thread jumped under his thumbs. And what he reported came back as "nothing I can do" and two task cards.
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 const ai = vi.hoisted(() => ({ available: true, complete: vi.fn(), completeTurn: vi.fn() }));
-const room = vi.hoisted(() => ({ hub: vi.fn(), post: vi.fn() }));
+const room = vi.hoisted(() => ({ hub: vi.fn(), post: vi.fn(), ladder: vi.fn() }));
 vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
 vi.mock("../auth/supabaseClient", async (real) => ({ ...(await real<object>()), supabase: {} }));
 vi.mock("../data/realtimeSync", async (real) => ({ ...(await real<object>()), wireRealtime: () => () => {} }));
-vi.mock("../hub/hubClient", async (real) => ({ ...(await real<object>()), agentHub: room.hub, roomPost: room.post }));
+vi.mock("../hub/hubClient", async (real) => ({ ...(await real<object>()), agentHub: room.hub, roomPost: room.post, roomLadder: room.ladder, roomState: async () => ({ ok: true, value: { seats: [], flags: [] } }) }));
 
+const AGENTS = [["c-a", "Alfred CLI"], ["c-c", "Claude"], ["c-d", "Dot"]].map(([connection_id, display_name]) => ({ connection_id, display_name, status: "connected" }));
+let said: object[] = [];
+/** One of his agents writes in the Room, `sec` seconds from now. */
+const speaks = (id: string, from: string, conn: string, body: string, sec = 1) => { said = [...said, { id, from, from_kind: "agent", from_connection: conn, to: "everyone", to_connection: null, to_name: null, work_item_id: null, body, at: new Date(Date.now() + sec * 1000).toISOString() }]; };
+const back = () => act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(300); });
 let reads = 0, hold = false;
 class Counted extends InMemoryAdapter {
   override listForUser(...a: Parameters<InMemoryAdapter["listForUser"]>) { reads++; return super.listForUser(...a); }
@@ -40,8 +45,10 @@ beforeEach(() => {
   hold = false;
   vi.useFakeTimers({ shouldAdvanceTime: true });
   ai.complete.mockReset().mockResolvedValue("ok"); ai.completeTurn.mockReset().mockResolvedValue({ text: "ok", toolCalls: [] });
-  room.hub.mockReset().mockResolvedValue({ ok: true, value: { agents: [{ status: "active" }], room: [] } });
-  room.post.mockReset().mockResolvedValue({ ok: true, value: {} });
+  room.hub.mockReset().mockImplementation(async () => ({ ok: true, value: { agents: AGENTS, room: said } }));
+  room.post.mockReset().mockImplementation(async (_c: unknown, body: string, to: string | null) => ({ ok: true, value: { id: "ask-" + room.post.mock.calls.length, at: new Date().toISOString(), body, to } }));
+  room.ladder.mockReset().mockResolvedValue({ ok: true, value: { messages: [] } });
+  said = [];
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -83,7 +90,7 @@ describe("a problem he reports goes to his team", () => {
     await wait(500);
     expect(room.post).toHaveBeenCalledTimes(1);
     expect(room.post.mock.calls[0]!.slice(1)).toEqual(["This chat is EXTREMELY glitchy too", null]);
-    expect(thread().textContent).toContain("That’s with your whole team now");
+    expect(thread().textContent).toContain("Sent to your whole team");
     expect([ai.complete.mock.calls.length, ai.completeTurn.mock.calls.length]).toEqual([0, 0]);
     expect(await tasks.listTasks()).toHaveLength(1);
   });
@@ -93,8 +100,8 @@ describe("a problem he reports goes to his team", () => {
     await start();
     await send("This chat is EXTREMELY glitchy too");
     await wait(500);
-    expect(thread().textContent).toContain("this hasn’t gone to them yet");
-    expect(thread().textContent).not.toContain("whole team");
+    expect(thread().textContent).toContain("This hasn’t gone to them yet");
+    expect(thread().textContent).not.toContain("Sent to");
     expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
   });
 
@@ -103,5 +110,79 @@ describe("a problem he reports goes to his team", () => {
     await send("There's a problem with my car");
     await wait(500);
     expect(room.post).not.toHaveBeenCalled();
+  });
+});
+
+// His chat of 23 December 2026, 8:47 PM, line by line.
+describe("the front door knows his team", () => {
+  it("sends Wait for Alfred to Alfred with what it was about, says it landed only when it did, and brings the answer back once", async () => {
+    await start();
+    ai.complete.mockResolvedValue("Want me to save template workouts and fast logging as tasks?");
+    ai.completeTurn.mockResolvedValue({ text: "Want me to save template workouts and fast logging as tasks?", toolCalls: [] });
+    await send("What would make a great workout app for coaches and clients?");
+    await wait(1_000);
+    expect(thread().textContent).toContain("Want me to save template workouts");
+    const asked = ai.complete.mock.calls.length + ai.completeTurn.mock.calls.length;
+    await send("Wait for Alfred");
+    await wait(500);
+    expect(room.post).toHaveBeenCalledTimes(1);
+    expect(room.post.mock.calls[0]![2]).toBe("c-a");
+    expect(room.post.mock.calls[0]![1]).toMatch(/^Wait for Alfred\n\n[\s\S]*Want me to save template workouts and fast logging as tasks\?/);
+    expect(thread().textContent).toContain("Sent to Alfred");
+    expect(thread().textContent).not.toContain("Alfred has it");
+    expect(ai.complete.mock.calls.length + ai.completeTurn.mock.calls.length).toBe(asked);
+    room.ladder.mockResolvedValue({ ok: true, value: { messages: [{ id: "ask-1", at: "", to: [{ name: "Alfred CLI", seat: "", state: "acknowledged" }] }] } });
+    await wait(2_000);
+    expect(thread().textContent).toContain("Alfred has it");
+    expect(thread().textContent).not.toContain("Sent to Alfred");
+    speaks("m-0", "Dot", "c-d", "Dot talking about something else");
+    speaks("m-1", "Alfred CLI", "c-a", "Yes, save them both.");
+    speaks("m-2", "Alfred CLI", "c-a", "A later word about other work", 5);
+    await back(); await back();
+    expect(thread().textContent!.split("Yes, save them both.")).toHaveLength(2);
+    expect(thread().textContent).not.toContain("something else");
+    expect(thread().textContent).not.toContain("later word");
+    expect([...document.querySelectorAll(".chat-who")].map((e) => e.textContent)).toEqual(["Alfred"]);
+  });
+
+  it("says plainly when nobody has picked it up", async () => {
+    await start();
+    await send("Wait for Alfred");
+    await wait(27_000);
+    expect(thread().textContent).toContain("Not picked up yet");
+    expect(thread().textContent).not.toContain("has it");
+  });
+
+  it("takes a challenge to the whole team and brings each one's own words back", async () => {
+    await start();
+    await send("Why don’t you challenge each others ideas");
+    await wait(500);
+    expect(room.post.mock.calls[0]![2]).toBeNull();
+    speaks("m-3", "Claude", "c-c", "Duet on call here. Voice first."); speaks("m-4", "Dot", "c-d", "Templates belong in the first release.", 2);
+    await back();
+    expect([...document.querySelectorAll(".chat-who")].map((e) => e.textContent)).toEqual(["Duet", "Dot"]);
+    expect([ai.complete.mock.calls.length, ai.completeTurn.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  it("answers who the team is from the register, with no AI and no search", async () => {
+    await start();
+    speaks("m-5", "Claude", "c-c", "P1 here. The fix is in.", -60);
+    await wait(100); await back();
+    await send("This is supposed to be the app you all build as a team");
+    await wait(500);
+    const t = thread().textContent!;
+    for (const w of ["Your team is real", "Alfred runs the team", "P1 builds this app", "Dot checks the team’s work"]) expect(t).toContain(w);
+    expect(room.post).not.toHaveBeenCalled();
+    expect([ai.complete.mock.calls.length, ai.completeTurn.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  it("tells the model who they are, so it can never say there is no team", async () => {
+    await start();
+    await send("How should a coach plan a deload week for a client?");
+    await wait(1_000);
+    const sent = JSON.stringify([...ai.complete.mock.calls, ...ai.completeTurn.mock.calls]);
+    expect(sent).toContain("real team of AI agents");
+    expect(sent).toContain("Alfred, who runs the team");
+    expect(sent).toContain("Never say there is no team");
   });
 });

@@ -2,7 +2,14 @@
 // words stay exactly as they were written; only http and https open a page, so nothing else in a message can run.
 const DOOR = /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]'])|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:\+?1[ .-]?)?(?:\(\d{3}\) ?|\d{3}[.-])\d{3}[.-]\d{4})(?!\d)/g;
 
-export default function MessageText({ text }: { text: string }) {
+/** An answer's own marks are drawn, not shown: he was reading "**History/trends chart per exercise**" with the stars in it (23 December 2026). */
+export default function MessageText({ text, marks = false }: { text: string; marks?: boolean }) {
+  if (!marks || !/\*\*|^\s*(?:[-*]|#{1,4}) /m.test(text)) return <Doors text={text} />;
+  return <>{text.replace(/^(\s*)[-*] /gm, "$1• ").replace(/^#{1,4} (.+)$/gm, "**$1**").replace(/\*\*(\*\*.+?\*\*)\*\*/g, "$1").split(/\*\*(\S(?:.*?\S)?)\*\*/g)
+    .map((part, i) => (i % 2 ? <strong key={i}><Doors text={part} /></strong> : part ? <Doors key={i} text={part} /> : null))}</>;
+}
+
+function Doors({ text }: { text: string }) {
   const out: React.ReactNode[] = [];
   let at = 0;
   for (const m of text.matchAll(DOOR)) {

@@ -80,6 +80,10 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
   const place = evidence && onOpen ? placeOf(refs) : null;
   const bubble = useRef<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState(false);
+  // What one of his agents wrote can run long, and several may answer: the opening, then the rest on a tap.
+  const [all, setAll] = useState(false);
+  const long = kind === "team" && m.data.text.length > 460;
+  const shownText = long && !all ? m.data.text.slice(0, 380).replace(/\s+\S*$/, "") + "…" : m.data.text;
   const canFile = m.data.text.trim() !== "";
   const mine = m.data.role === "user";
   const newest = onAgain !== undefined && !mine;
@@ -108,7 +112,9 @@ export default function ChatMessageRow({ m, prov, refs, onOpen, onFile, holdChec
         onClickCapture: press.onClickCapture,
       } : {})}
     >
-      <div className="chat-text"><MessageText text={m.data.text} /></div>
+      {kind === "team" && <div className="chat-who">{m.data.provenance?.who}</div>}
+      <div className="chat-text"><MessageText text={shownText} {...(mine ? {} : { marks: true })} /></div>
+      {long && <button type="button" className="answer-door chat-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show Less" : "Read All"}</button>}
       {/* C-50: an AI answer can be remembered; the star leads its
           provenance line and writes the answer's first line. */}
       {m.data.role === "jarvis" && prov && (

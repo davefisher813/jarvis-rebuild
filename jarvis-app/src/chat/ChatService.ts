@@ -143,6 +143,11 @@ export class ChatService {
     return id;
   }
 
+  /** The same line, said more truly ("Sent to Alfred" becomes "Alfred has it"). */
+  async revise(id: string, text: string, provenance: ChatMessageData["provenance"]): Promise<void> {
+    if (await this.store.update(this.ownerId, id, { text, provenance } as unknown as ItemData) === false) throw new Error("Not saved");
+  }
+
   // The Settings button. Hard deletes, every word; what was changed keeps its bare receipt.
   async clearAll(): Promise<number> {
     const items = (await this.store.listForUser(this.ownerId, ENTITY_CHAT)).filter((i) => !(i.data as unknown as ChatMessageData).receipt);

@@ -385,6 +385,11 @@ export function agentHub(client: RpcClient): Promise<CommandResult<AgentHub>> {
 export function roomPost(client: RpcClient, body: string, to: string | null): Promise<CommandResult<RoomMessage>> {
   return callCommand<RoomMessage>(client, "room_post", { p_body: body.trim(), p_to: to });
 }
+/** The delivery record of each recent message: who it was for, and whether they have it (0083). */
+export interface RoomLadder { at: string; messages: { id: string; at: string; to: { name: string; seat: string; state: "queued" | "delivered" | "acknowledged" | "answered" }[] }[] }
+export function roomLadder(client: RpcClient, since: string): Promise<CommandResult<RoomLadder>> {
+  return callCommand<RoomLadder>(client, "room_ladder", { p_since: since });
+}
 export function agentHubSet(client: RpcClient, connectionId: string, rhythm: Rhythm, timezone: string, policy: Partial<Record<HubAction, HubTier>>): Promise<CommandResult<CheckinState>> {
   return callCommand<CheckinState>(client, "agent_hub_set", { p_connection: connectionId, p_rhythm: rhythm, p_timezone: timezone, p_policy: policy });
 }
