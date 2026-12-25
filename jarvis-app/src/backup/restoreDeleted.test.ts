@@ -57,3 +57,32 @@ describe("restoring an older backup into the account it came from", () => {
     expect(await to.listForUser("u2")).toHaveLength(1);
   });
 });
+
+describe("restore with server deletion history", () => {
+  it("leaves expired/purged notes and private health logs deleted even when Trash is empty", async () => {
+    const store = new Store(new InMemoryAdapter());
+    const note = await store.create("u", "note", { title: "Private note" });
+    const health = await store.create("u", "health_lights_out", { note: "Private health log" });
+    const keep = await store.create("u", "task", { title: "Keep this" });
+    const bundle = await new BackupService(store, "u").exportBundle();
+    await store.delete("u", note);
+    await store.delete("u", health);
+    const svc = new BackupService(store, "u", async () => new Set(), async (ids) => {
+      expect(ids).toEqual(expect.arrayContaining([note, health, keep]));
+      return new Set([note, health]);
+    });
+    expect(await svc.importBundle(bundle)).toMatchObject({ imported: 0, leftInTrash: 0, leftDeleted: 2 });
+    expect(await svc.importBundle(bundle)).toMatchObject({ imported: 0, leftDeleted: 2 });
+    expect((await store.listForUser("u")).map((row) => row.id)).toEqual([keep]);
+  });
+
+  it("refuses before writing if deletion history cannot be read", async () => {
+    const store = new Store(new InMemoryAdapter());
+    const id = await store.create("u", "note", { title: "Previously deleted" });
+    const bundle = await new BackupService(store, "u").exportBundle();
+    await store.delete("u", id);
+    const svc = new BackupService(store, "u", async () => new Set(), async () => { throw new Error("offline"); });
+    await expect(svc.importBundle(bundle)).rejects.toThrow("Deletion History Could Not Be Read");
+    expect(await store.listForUser("u")).toEqual([]);
+  });
+});

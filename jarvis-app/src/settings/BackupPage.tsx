@@ -74,12 +74,13 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
     if (!pending) return;
     setBusy(true);
     try {
-      const { imported, unsupportedTypes, leftInTrash } = await backup.importBundle(
+      const { imported, unsupportedTypes, leftInTrash, leftDeleted } = await backup.importBundle(
         pending.bundle as Parameters<typeof backup.importBundle>[0],
       );
       let msg = imported === 0 ? "Nothing New · All Already Here" : `Imported ${imported} ${imported === 1 ? "Item" : "Items"} · Duplicates Skipped`;
       // What he deleted since the backup stays deleted, and he is told where it is.
       if (leftInTrash > 0) msg = (imported === 0 ? "Nothing New" : msg) + ` · ${leftInTrash} Left in Trash · You Deleted ${leftInTrash === 1 ? "It" : "Them"}`;
+      if (leftDeleted > 0) msg = (imported === 0 && leftInTrash === 0 ? "Nothing New" : msg) + ` · ${leftDeleted} Previously Deleted · Not Restored`;
       if (unsupportedTypes.length > 0) {
         const shown = unsupportedTypes.slice(0, 3).join(", ");
         const rest = unsupportedTypes.length > 3 ? ` +${unsupportedTypes.length - 3} more` : "";
