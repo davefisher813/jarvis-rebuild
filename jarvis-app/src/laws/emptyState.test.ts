@@ -150,7 +150,7 @@ const ACTION_ON_SCREEN: Record<string, string> = {
   // Hard Lines head directly above it, which opens the composer.
   "brain/docs/BrainDocPage.tsx · No Hard Lines Yet": "Add a Line is the Hard Lines head's capsule, directly above these words (Dave 2026-10-05)",
   "people/screens/PersonDetail.tsx · Nothing to Bring Up Yet": "Add Topic is the Next Time We Talk head's capsule, directly above these words (Dave 2026-10-05)",
-  "people/screens/PeopleListPage.tsx · No One Here Yet": "Add Person is the Your People head's capsule, directly above these words (Dave 2026-10-05)",
+  "people/screens/PeopleListPage.tsx · No One Here Yet": "Add Person is the page head's one Add, above these words (Dave 2026-10-05; beside the page's name since 25 December 2026)",
   "money/screens/TrackerScreen.tsx · No Tracker Accounts Yet": "Add Account is the Accounts head's capsule, directly above these words (Dave 2026-10-05)",
   // The Room (migration 0078, Dave's order of 18 December): an empty thread's door is the composer pinned under it on the same screen.
   "hub/RoomScreen.tsx · #2": "Message Everyone, the Room's composer, sits directly under the empty thread on this screen",

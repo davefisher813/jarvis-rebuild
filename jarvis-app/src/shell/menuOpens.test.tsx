@@ -51,7 +51,7 @@ describe("the main menu", () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-menu-back"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
     await waitFor(() => expect(line("Training")).toBeTruthy(), { timeout: 8000 });
     const back = () => [...document.querySelectorAll(".shell-back .nav-back")].pop();
-    for (const label of ["Contacts", "Decisions", "Reminders"]) {
+    for (const label of ["Contacts", "Decisions", "Reminders", "Training"]) {
       fireEvent.click(line(label)!);
       await waitFor(() => { expect(lit()).toEqual([label]); expect(back()?.textContent).toBe("Conversation"); }, { timeout: 8000 });
       fireEvent.click(back()!);

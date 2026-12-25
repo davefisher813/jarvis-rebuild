@@ -76,15 +76,14 @@ describe("People list: every sub line is Title Case", () => {
 // and a chevron like a contact, with a sub line that read like a developer note). It is a section action, so it lives in the
 // head behind the one round overflow button (decision D1) and the people card holds people only.
 describe("People list: Import from File is in the head's overflow, never a row among the people", () => {
-  it("the card holds only people, and the head holds Add Person and one More button that opens Import", () => {
+  it("the card holds only people, and the head holds one More button that opens Import", () => {
     const { container } = list();
     expect([...container.querySelectorAll(".person-row-ruled")].map((r) => r.querySelector(".task-name")!.textContent))
       .toEqual(["Aaron Roman", "Bea Cole", "Cy Dean"]);
     expect(container.querySelector(".list-card-ruled")!.textContent).not.toMatch(/Import|\.vcf/);
     const head = [...container.querySelectorAll(".sh2")].find((h) => h.textContent?.includes("Your People"))!;
     const caps = head.querySelectorAll("button");
-    expect(caps).toHaveLength(2); // at most two, never a head that wraps (D1)
-    expect(caps[0]!.getAttribute("aria-label")).toBe("Add Person");
+    expect(caps).toHaveLength(1); // never a head that wraps (D1)
     const more = head.querySelector("button.head-more") as HTMLElement;
     expect(more.getAttribute("aria-label")).toBe("More");
     fireEvent.click(more);
@@ -165,13 +164,12 @@ describe("a reminder's own words on a person's row keep the one clock shape", ()
   });
 });
 
-// CLEAN ROWS, SECTION ACTIONS ON THE HEAD (Dave 2026-10-05, locked). "Add Person" is the Your People head's one capsule,
-// beside the title, never a row at the foot of the card; person rows hold no capsule at all.
-describe("People list: the add is on the section head, rows are clean", () => {
-  it("Add Person is the app's one Add, on the head, not a row inside the card", () => {
+// CLEAN ROWS, SECTION ACTIONS ON THE HEAD (Dave 2026-10-05, locked). "Add Person" stands beside the page's name (25 December
+// 2026, the one Add of every page), never a row at the foot of the card; person rows hold no capsule at all.
+describe("People list: the add is on the page head, rows are clean", () => {
+  it("Add Person is the app's one Add, beside the page's name, not a row inside the card", () => {
     const { container } = list();
-    const head = [...container.querySelectorAll(".sh2")].find((h) => h.textContent?.includes("Your People"))!;
-    const cap = head.querySelector("button.hdr-add");
+    const cap = container.querySelector(".core-namerow button.hdr-add");
     expect(cap?.textContent).toBe("Add");
     expect(cap?.getAttribute("aria-label")).toBe("Add Person");
     for (const card of container.querySelectorAll(".card")) {

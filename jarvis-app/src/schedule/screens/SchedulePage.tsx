@@ -507,7 +507,7 @@ export default function SchedulePage({
             and offering it there would be a control that does nothing. */}
         {onDeleteMany && mode === "day" && dayIds.length > 0 && <BarText label="Select" onClick={() => sel.enter()} />}
         {onUpload && <BarAction label="Upload a Schedule" onClick={onUpload}><Camera className="ic" /></BarAction>}
-        <HeadAdd label="New Event" onClick={onNew} />
+        {onNew && <HeadAdd label="New Event" onClick={onNew} />}
       </>} />
       <RefreshLine types={REFRESH_TYPES} />
 

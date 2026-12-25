@@ -138,7 +138,8 @@ export default function PeopleListPage({
     <div className="screen ruled people-ruled">
       {/* ONE TITLE STYLE ACROSS BRAIN (Dave 2026-10-05, the review: Contacts centred its title in the bar while Decisions and
           The Long Story set a large left one). */}
-      <PageHeader title="Contacts" lead="The people in your life, and what is open with each." back="Brain" onBack={onBack} />
+      <PageHeader title="Contacts" lead="The people in your life, and what is open with each." back="Brain" onBack={onBack}
+        headActions={<HeadAdd label="Add Person" onClick={onAdd} />} />
 
       {onImportFile && (
         <input
@@ -243,12 +244,11 @@ export default function PeopleListPage({
         </div></div>
       )}
 
-      {/* THE HEAD ALWAYS STANDS, WITH ITS ONE CAPSULE AND ITS OVERFLOW (Dave 2026-10-05, locked: a section's actions live in its
-          head). Add Person is the app's one Add; Import from File used to be a row inside the people list, drawn like a person, and is
-          behind the head's one round overflow button now (decision D1). */}
+      {/* THE HEAD ALWAYS STANDS, WITH ITS OVERFLOW (Dave 2026-10-05, locked: a section's actions live in its head). Import from File used to be a
+          row inside the people list, drawn like a person, and is behind the head's one round overflow button (decision D1). The page's one Add
+          stands beside its name, as on Decisions and Email (25 December 2026). */}
       <div className="sh2 sh2-quiet">
         <span className="t">Your People</span>{people.length > 0 && <span className="n">{shown.length}</span>}
-        <HeadAdd label="Add Person" onClick={onAdd} />
         {onImportFile && <HeadMore label="More" actions={[{ label: "Import from File", onPick: () => fileRef.current?.click() }]} />}
       </div>
       {people.length === 0 && loadFailed ? (

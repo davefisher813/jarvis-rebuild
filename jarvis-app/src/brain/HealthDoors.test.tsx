@@ -388,11 +388,11 @@ describe("the Health week card's numbers wear a state only when they have one", 
 
   // 25 December 2026, the visual critique: three lines of zeros, then Missed three times in a row.
   it("a week with nothing logged says so once, and several missed days are one line", () => {
-    const day = (id: string, name: string, dow: number) => ({ id, name, days: [dow], exercises: [] });
+    const day = (id: string, name: string, dow: number) => ({ id, name, pinDays: [dow], exercises: [{ id: id + "e", name: "Bench Press", kind: "weight_reps", sets: [] }] });
     const now = new Date(today + "T12:00:00"), back = (n: number) => { const d = new Date(now); d.setDate(d.getDate() - n); return d; };
     const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-    const program = { id: "p", data: { name: "Program", weeks: [{ id: "w", days: [day("a", "Push", (back(1).getDay() + 6) % 7), day("b", "Pull", (back(3).getDay() + 6) % 7)] }] } };
-    const old = { ...workouts[0]!, id: "old", data: { ...workouts[0]!.data, date: iso(back(20)) } };
+    const program = { id: "p", data: { name: "Program", weeks: [{ id: "w", label: "Week 1", days: [day("a", "Push", (back(1).getDay() + 6) % 7), day("b", "Pull", (back(3).getDay() + 6) % 7)] }] } };
+    const old = { ...workouts[0]!, id: "old", data: { ...workouts[0]!.data, programId: "p", date: iso(back(20)) } };
     render(<HealthBody {...quiet} program={program as never} workouts={[old] as never} />);
     const week = [...document.querySelectorAll(".core-sect")].find((s) => s.querySelector(".core-h2")?.textContent === "This Week")!;
     const titles = [...week.querySelectorAll(".core-line-title")].map((e) => e.textContent);

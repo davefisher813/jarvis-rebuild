@@ -316,6 +316,8 @@ export default function CategoryDetail({
   useEffect(() => {
     if (!autoOpenGym) return;
     setGymOpen(true);
+    // Training on the menu opens the gym over this page, so its back is the conversation, not Health, where he has not been (navOrigin's hub).
+    if (nav.origin?.hub) setGymVia(true);
     onGymConsumed?.();
      
   }, [autoOpenGym, gymNonce]);
@@ -1723,6 +1725,7 @@ export default function CategoryDetail({
             // Row tap (Dave 2026-09-15, "I want all rows clickable"): the gym
             // block's row starts the session, as its Start pill does.
             <div className="sched-row sched-row-bare" key={e.id} {...(gymDoor?.id === e.id ? pressable(startGymFromBlock) : {})}>
+              <KindGlyph kind="event" />
               <div className="sched-time">{t ? <>{t.time}{" "}<span className="ampm">{t.ap}</span></> : <span className="ampm">All Day</span>}</div>
               <div className="sched-body">
                 {/* THE TITLE IS THE ROW'S .sched-t, SO IT TAKES THE TWO-LINE WRAP AND ENDS IN AN ELLIPSIS, NEVER A CUT LETTER (Dave

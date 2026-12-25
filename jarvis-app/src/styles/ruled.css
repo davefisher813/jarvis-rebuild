@@ -1654,7 +1654,11 @@ html[data-theme="light"] .ruled.notes-list .card.note-card { background: var(--g
    the dropdown off the row the way "At a Date and Time" once ran 17px
    off-screen. Nothing moves at scale 1, where every affected row already
    fits. */
-.ruled .set-card > .set-row:has(> .dd):not(:has(.conn-meta)) > .row-grow { flex: 0 0 auto; min-width: 0; }
+.ruled .set-card > .set-row:has(> .dd):not(:has(.conn-meta)) > .row-grow { flex: 0 0 auto; min-width: 0; max-width: calc(100% - 22px - var(--s-3)); }
+/* A VALUE IS READ WHOLE (25 December 2026: "Champagne Res...", "Every Set at ..."). One that fits stands on the label's line, as it did; one that
+   does not takes the line under it, at the same right edge. */
+.ruled .set-card > .set-row:has(> .dd):not(:has(.conn-meta)) { flex-wrap: wrap; }
+.ruled .set-card > .set-row:has(> .dd):not(:has(.conn-meta)) > .dd { flex: 0 0 auto; max-width: 100%; }
 .ruled .set-card > .set-row > .dd { flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .ruled .set-card > .set-row > .dd .dd-w { max-width: none; }
 .ruled .set-field { flex: 1; min-width: 0; height: 32px; padding: 0; background: transparent; border: 0; outline: none;

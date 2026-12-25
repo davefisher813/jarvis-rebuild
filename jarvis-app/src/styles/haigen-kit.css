@@ -290,6 +290,12 @@ html[data-theme][data-palette] .screen.screen.screen.screen :is(.hdr-add, .hdr-o
 .day-lines.day-lines .sched-row { padding-left: calc(20px + var(--s-3h, 14px)); padding-right: 0; }
 .day-lines.day-lines .sched-row > .sched-time { flex: 0 0 72px; text-align: start; justify-content: flex-start; padding-left: 0; }
 .day-lines .sched-swipe-wrap + .sched-swipe-wrap { border-top: 1px solid var(--divider); }
+/* ONE EVENT, ONE SHAPE (25 December 2026): its icon, its time in one 72px column, its name in the body's own weight, on Full Day's today and
+   tomorrow and on an area's Coming Up. The column holds the longest time there is, so every name in a list starts at one edge. */
+html .screen.screen.screen :is(.sched-coming .sched-row, .sched-row.sched-row-bare) > .sched-time.sched-time { flex: 0 0 calc(72px * var(--type-scale)); min-width: 0; width: auto; padding-left: 0; text-align: start; justify-content: flex-start; white-space: nowrap; }
+html .screen.screen.screen .sched-coming .sched-row > .core-line-glyph { align-self: flex-start; margin-top: 1px; }
+.day-lines.day-lines .sched-title, .sched-coming .sched-title { --w-name: var(--w-regular); }
+
 .day-lines .sched-bar.sched-bar.sched-bar { align-self: flex-start; width: 20px; min-width: 20px; height: 20px; min-height: 0; left: 0; top: 9px; bottom: auto; border: 0; border-radius: 0; background: var(--tx-1); --day-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M208 32h-24v-8a8 8 0 0 0-16 0v8H88v-8a8 8 0 0 0-16 0v8H48a16 16 0 0 0-16 16v160a16 16 0 0 0 16 16h160a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16ZM72 48v8a8 8 0 0 0 16 0v-8h80v8a8 8 0 0 0 16 0v-8h24v32H48V48Zm136 160H48V96h160Z'/%3E%3C/svg%3E");
   -webkit-mask: var(--day-ic) center / contain no-repeat; mask: var(--day-ic) center / contain no-repeat; }
 .day-lines .sched-bar.sched-bar-proposed.sched-bar-proposed { --day-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M224 128a8 8 0 0 1-8 8h-88a8 8 0 0 1 0-16h88a8 8 0 0 1 8 8ZM128 72h88a8 8 0 0 0 0-16h-88a8 8 0 0 0 0 16Zm88 112h-88a8 8 0 0 0 0 16h88a8 8 0 0 0 0-16ZM82.34 42.34 56 68.69 45.66 58.34a8 8 0 0 0-11.32 11.32l16 16a8 8 0 0 0 11.32 0l32-32a8 8 0 0 0-11.32-11.32Zm0 64L56 132.69l-10.34-10.35a8 8 0 0 0-11.32 11.32l16 16a8 8 0 0 0 11.32 0l32-32a8 8 0 0 0-11.32-11.32Zm0 64L56 196.69l-10.34-10.35a8 8 0 0 0-11.32 11.32l16 16a8 8 0 0 0 11.32 0l32-32a8 8 0 0 0-11.32-11.32Z'/%3E%3C/svg%3E"); }
@@ -405,8 +411,7 @@ html .screen.screen .empty-state.empty-fill.empty-fill:not(.sheet-scrim *, .chat
 /* A section's own actions stand together at the right. */
 html .screen.screen.screen .sh2.sh2 > .see-all.see-all.see-all ~ .see-all.see-all.see-all { margin-left: var(--s-4); }
 html .screen.screen .sh2 > .see-all { flex: none; }
-/* The one Add, on a section's head: the words end where a line's arrow does, and it never makes the head taller. */
-html .screen.screen .sh2 > .hdr-add { order: 3; min-width: 44px; height: 44px; margin: calc(var(--s-3) * -1) 0; padding: 0; align-self: center; }
+/* The one Add of a page ends on the page's own margin. */
 html .screen.screen :is(.hdr-find, .pagehead-acts, .pagebar-acts) > .hdr-add { min-width: 0; padding-right: 0; }
 html .screen.screen .pagebar-acts { align-items: center; }
 /* One word of the page's own (Edit, Select, Add) stands on the page's first line, not on a line of its own above it. */

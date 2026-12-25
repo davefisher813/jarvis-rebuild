@@ -391,8 +391,9 @@ describe("CategoryDetail health loggers (S5-Q29)", () => {
     render(<NotesProvider userId="hl1"><SeededHealth /></NotesProvider>);
     await waitFor(() => expect(screen.getByText(LOG_HEAD)).toBeInTheDocument());
     expect(screen.getAllByText("This Week").length).toBeGreaterThan(0); // the board's word for the week card (2026-10-16)
-    expect(screen.getByText(/Working Sets?$/)).toBeInTheDocument(); // the week in words (the stack's form, the remodel, 19 Dec)
-    expect(screen.getByText("Training Time")).toBeInTheDocument();
+    // The week in words (the stack's form, the remodel, 19 Dec); one with nothing logged says so once, never a line of zeros each (25 December 2026).
+    expect(screen.getByText("No Workouts in the Last 7 Days")).toBeInTheDocument();
+    expect(screen.queryByText("Training Time")).toBeNull();
     // WORKOUT FIRST (Dave 2026-10-09): Start Workout leads, with or without a program.
     expect(screen.getByText("Ready to Train")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start Workout" })).toBeInTheDocument();
