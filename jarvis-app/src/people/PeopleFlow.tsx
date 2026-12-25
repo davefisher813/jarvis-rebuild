@@ -1,3 +1,6 @@
+import { recordReads } from "../ai/whatItSees";
+import { mayRead, type SeeKey } from "../ai/aiGate";
+import { getAIReads } from "../ai/levelStore";
 import { KindGlyph } from "../shared/anatomy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePeople, useNotes, useCategories, useTasks, useSchedule, useHealth, useOptionalProjects, useOptionalDecisions, useOptionalGoals } from "../data/NotesProvider";
@@ -101,7 +104,9 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
   // BRAIN-F-24 (2026-09-05): the sheet takes what the message needs to say;
   // null means closed, an empty object means the plain Message row (a natural
   // check-in), and `about` is set when a Still Open row opened it.
-  const [msg, setMsg] = useState<{ about?: string } | null>(null);
+  const [msg, setMsg] = useState<{ about?: string; reads?: SeeKey[] } | null>(null);
+  /** What each open thing is about, for the switches on What It Sees. */
+  const stillReads = useRef(new Map<string, SeeKey[]>());
   const ai = useAI();
   // B1: the open work and the time still ahead that name this person. Loaded
   // only while a card is open, because it is a property of THAT person and
@@ -176,6 +181,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       try {
         const [ts, evs] = await Promise.all([tasksSvc.listTasks(), schedSvc.listEvents()]);
         if (!on) return;
+        stillReads.current = new Map([...ts.map((t) => [t.id, recordReads(t.data, "tasks")] as const), ...evs.map((e) => [e.id, recordReads(e.data, "schedule")] as const)]);
         setStill(openWithPerson(
           // UP-CORE-17 (2026-09-05): with the id, a task he FILED under this
           // person counts whatever its wording, so the card lists the work
@@ -296,7 +302,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       let body = "";
       if (ai.available) {
         const voice = await gatherCtx().then((c) => (c ? voiceToText(c, { channel: "email" }) : "")).catch(() => "");
-        const prompt = checkinPrompt(current!.data.name, lastMs != null ? agoLabel(lastMs, Date.now()) : "a while ago", voice);
+        const prompt = checkinPrompt(current!.data.name, lastMs != null && mayRead(getAIReads(), "email") ? agoLabel(lastMs, Date.now()) : "a while ago", voice);
         body = noDashes((await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { tier: "write", reads: [] })).trim());
       }
       window.location.href = "mailto:" + email + (body ? "?body=" + encodeURIComponent(body) : "");
@@ -773,7 +779,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
         <PersonDetail person={current} onEdit={() => setSheet({ kind: "edit", id: current.id })} onBack={() => setOpenId(null)} linkedNotes={linkedNotes} onOpenNote={onOpenNote}
           onCallPrep={current.data.phone ? () => setPrepOpen(true) : undefined}
           onMessage={current.data.phone ? () => setMsg({}) : undefined}
-          onMessageAbout={current.data.phone ? (m) => setMsg({ about: aboutOf(m) }) : undefined}
+          onMessageAbout={current.data.phone ? (m) => setMsg({ about: aboutOf(m), reads: stillReads.current.get(m.id) ?? [m.kind === "task" ? "tasks" : "schedule"] }) : undefined}
           categoryNames={(current.data.categoryIds ?? []).map((id) => categories.find((c) => c.id === id)?.name).filter((n): n is string => !!n)}
           trustedAdult={trustedAdultId === current.id}
           lastTalked={lastTalked}
@@ -829,7 +835,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
           />
         )}
         {msg && (
-          <MessageDraftSheet person={current} ai={ai} about={msg.about} voice={msgVoice} known={still.map((m) => m.title)} onClose={() => setMsg(null)} />
+          <MessageDraftSheet person={current} ai={ai} about={msg.about} reads={msg.reads} voice={msgVoice} known={still.map((m) => m.title)} onClose={() => setMsg(null)} />
         )}
         {sheetEl}
       </div>

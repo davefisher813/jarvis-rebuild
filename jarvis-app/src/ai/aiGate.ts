@@ -80,6 +80,17 @@ export type AIReads = Partial<Record<SeeKey, boolean>>;
 export function mayRead(reads: AIReads | null | undefined, key: SeeKey): boolean {
   return reads?.[key] !== false;
 }
+/** Where each switch is kept on the profile: a field of its own, because a save is merged field by field. Kept as one map, a phone that had not
+ *  heard one was closed would have opened it again by turning another. */
+export const READ_FIELD = { tasks: "aiSeesTasks", schedule: "aiSeesSchedule", notes: "aiSeesNotes", email: "aiSeesEmail", money: "aiSeesMoney", health: "aiSeesHealth" } as const satisfies Record<SeeKey, string>;
+export type ReadFields = Partial<Record<(typeof READ_FIELD)[SeeKey], boolean>>;
+/** The switches as one map, from the profile they are kept on. */
+export function readsOf(p: ReadFields | null | undefined): AIReads {
+  return Object.fromEntries(SEE_KEYS.filter((k) => p?.[READ_FIELD[k]] === false).map((k) => [k, false]));
+}
+export const closedIn = (reads: AIReads | null | undefined): SeeKey[] => SEE_KEYS.filter((k) => !mayRead(reads, k));
+/** Said when the server knows of a switch this phone had not heard about: what it put together may hold the closed thing, so it is not sent on. */
+export const READS_MOVED = "What the AI may read changed \u00b7 Ask again";
 /** The first thing a call reads that he has closed, or null when it may go. */
 export function closedRead(reads: AIReads | null | undefined, wants: readonly SeeKey[] | undefined): SeeKey | null {
   return wants?.find((k) => !mayRead(reads, k)) ?? null;

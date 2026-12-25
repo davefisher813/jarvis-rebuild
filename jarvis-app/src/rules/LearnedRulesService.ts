@@ -79,10 +79,12 @@ export class LearnedRulesService {
     try { return (await this.profile.get())?.learning !== false && getKeepLearning(); } catch { return getKeepLearning(); }
   }
 
-  /** Forget the corrections still waiting for their second. Part of Forget Everything It Learned. */
-  async clearPending(): Promise<void> {
+  /** Forget the corrections still waiting for their second. Part of Forget Everything It Learned. Returns the way back. */
+  async clearPending(): Promise<() => Promise<void>> {
+    const had = await this.readPending();
     await this.profile.save({ pendingCorrections: {} });
     clearLegacyPending();
+    return async () => { if (Object.keys(had).length) await this.profile.save({ pendingCorrections: { ...had, ...(await this.readPending()) } }); };
   }
 
   private async writePending(p: PendingShape): Promise<void> {

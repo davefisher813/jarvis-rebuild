@@ -1,7 +1,7 @@
 import { apiUrl } from "../shared/apiBase";
 import { backendConfigured } from "../data/store";
-import { aiCallAllowed, effectiveLevel, refusalCode, refusalMessage, isRefusalCode, AIUnavailableError, ADMIN_AI_CODE, ADMIN_AI_MESSAGE, closedRead, readOffMessage, type AIPinKey, type SeeKey } from "./aiGate";
-import { getAIControl, getAIReads, isAdminAiBlocked, setAdminAiBlocked } from "./levelStore";
+import { aiCallAllowed, effectiveLevel, refusalCode, refusalMessage, isRefusalCode, AIUnavailableError, ADMIN_AI_CODE, ADMIN_AI_MESSAGE, SEE_KEYS, closedIn, closedRead, readOffMessage, type AIPinKey, type AIReads, type SeeKey } from "./aiGate";
+import { getAIControl, getAIReads, isAdminAiBlocked, setAIReads, setAdminAiBlocked } from "./levelStore";
 import { wireSystem, type AISystem } from "./systemPrompt";
 import { AIBudgetError, isBudgetCode } from "./aiBudget";
 import { budgetBlocked, clearBudgetBlock, noteBudgetRefusal } from "./budgetBlock";
@@ -171,6 +171,8 @@ export class AIService {
         // had no way to know. Sanitised against AI_PIN_KEYS on arrival.
         ...(opts?.pin ? { pin: opts.pin } : {}),
         ...(opts?.reads?.length ? { reads: opts.reads } : {}),
+        // The switches this phone put the call together by. The proxy refuses one made without knowing of a switch he has since turned off.
+        ...(closedIn(getAIReads()).length ? { closed: closedIn(getAIReads()) } : {}),
         ...(background ? { background: true } : {}),
         ...(opts?.schema ? { schema: opts.schema } : {}),
         ...(opts?.tools ? { tools: opts.tools } : {}),
@@ -188,7 +190,11 @@ export class AIService {
       }
       // The proxy read the stored profile and said no: this client's copy of the level was out of date (changed on another device).
       const gate = res.status === 403 ? parseGateRefusal(detail) : null;
-      if (gate) throw gate;
+      if (gate) {
+        const shut = gate.code === "AI_READ_OFF" ? shutIn(detail) : null;
+        if (shut) setAIReads(shut); // so the very next ask is put together without it
+        throw gate;
+      }
       const refusal = parseBudgetRefusal(detail);
       if (refusal) {
         const err = new AIBudgetError(refusal);
@@ -224,6 +230,14 @@ function sanitizeCalls(raw: unknown): ToolCall[] {
 
 function adminRefusal(detail: string): boolean {
   try { return (JSON.parse(detail) as { code?: unknown }).code === ADMIN_AI_CODE; } catch { return false; }
+}
+
+/** The switches as the server knows them, sent with a refusal about one of them. */
+function shutIn(detail: string): AIReads | null {
+  try {
+    const list = (JSON.parse(detail) as { closed?: unknown }).closed;
+    return Array.isArray(list) ? Object.fromEntries(SEE_KEYS.filter((k) => list.includes(k)).map((k) => [k, false])) : null;
+  } catch { return null; }
 }
 
 // The level's own refusal, as the proxy sends it: { error, code }. Only a known code with its sentence counts.

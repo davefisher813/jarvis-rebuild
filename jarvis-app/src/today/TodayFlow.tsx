@@ -206,6 +206,7 @@ import { identityToText, voiceToText, contextToText } from "../ai/context";
 import { meetingPrep, type PrepPerson } from "./meetingPrep";
 import { loadLastContact } from "../people/lastContact";
 import { useAIContext } from "../ai/useAIContext";
+import { openPatterns, unnamed } from "../ai/whatItSees";
 import { learnedDurations, readCommittedDurationsWindowed } from "../schedule/learnedDurations";
 import { supabase } from "../auth/supabaseClient";
 import type { WindowClient } from "../brain/window";
@@ -1703,7 +1704,7 @@ export default function TodayFlow({
         const ctx = await gatherContext();
         let strandList: { id: string; text: string; strength?: "influence" | "rule" }[] = [];
         try {
-          strandList = strandsSvc ? (await strandsSvc.active()).map((x) => ({ id: x.id, text: x.data.text, strength: x.data.strength })) : [];
+          strandList = strandsSvc ? openPatterns(await strandsSvc.active()).map((x) => ({ id: x.id, text: x.data.text, strength: x.data.strength })) : [];
         } catch { /* a plan without attribution beats no plan */ }
         return aiPlanDay(ai, picks, planEvents, s, e, {
           work: { startMin: routineData.workStartMin, endMin: routineData.workEndMin },
@@ -1711,6 +1712,7 @@ export default function TodayFlow({
           gentle: sizing.light,
           profile: contextToText(ctx),
           strands: strandList,
+          unnamed: unnamed({ tasks: taskItems, events: planEvents, projects: projList }),
           background,
         });
       }

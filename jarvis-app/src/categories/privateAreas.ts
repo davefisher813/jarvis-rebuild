@@ -43,6 +43,8 @@ export function closedKindAreas(shut: { money: boolean; health: boolean }, cats?
 export function inPrivateArea(data: object): boolean {
   return inAreas(data, known());
 }
+/** The same question of any set of areas. */
+export const inAnyArea = (data: object, areas: ReadonlySet<string>): boolean => inAreas(data, areas);
 function inAreas(data: object, areas: ReadonlySet<string>): boolean {
   if (areas.size === 0) return false;
   const d = data as { category?: unknown; categoryIds?: unknown; tags?: unknown };

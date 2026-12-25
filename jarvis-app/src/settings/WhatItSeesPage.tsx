@@ -3,7 +3,7 @@ import { useCategories, useProfile } from "../data/NotesProvider";
 import { supabase } from "../auth/supabaseClient";
 import type { RpcClient } from "../substrate/agentClient";
 import { intakeDigest, type DayGrant } from "../intake/ownerSide";
-import { SEE_KEYS, mayRead, type AIReads, type SeeKey } from "../ai/aiGate";
+import { READ_FIELD, SEE_KEYS, mayRead, readsOf, type AIReads, type SeeKey } from "../ai/aiGate";
 import { getAIReads, setAIReads } from "../ai/levelStore";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import type { LineIcon } from "../shared/lineIcons";
@@ -24,14 +24,14 @@ export default function WhatItSeesPage({ onBack, onAreas, onAssistants, client =
 }) {
   const profile = useProfile(), cats = useCategories();
   const [reads, setReads] = useState<AIReads>(() => getAIReads());
-  useEffect(() => { void profile.get().then((p) => { if (p) setReads(p.aiReads ?? {}); }, () => {}); }, [profile]);
+  useEffect(() => { void profile.get().then((p) => { if (p) setReads(readsOf(p)); }, () => {}); }, [profile]);
   const flip = async (k: SeeKey) => {
     haptics.selection();
     const prev = reads;
     const next = { ...prev, [k]: !mayRead(prev, k) };
     // The session first, so nothing he asks in the next second can still read it. A save that does not land puts both back and says so.
     setReads(next); setAIReads(next);
-    if (!(await attemptWrite(() => profile.save({ aiReads: next })))) { setReads(prev); setAIReads(prev); }
+    if (!(await attemptWrite(() => profile.save({ [READ_FIELD[k]]: next[k], ...(next[k] ? {} : { aiReadsAt: new Date().toISOString() }) })))) { setReads(prev); setAIReads(prev); }
   };
 
   const [closed, setClosed] = useState<number | null>(null);

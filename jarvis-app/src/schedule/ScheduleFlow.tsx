@@ -68,6 +68,7 @@ import {
 import { shiftBlockForDate, blockShiftFits, retimeBlockForDate, resizeBlockForDate, retimeBlockOn, skipBlockOn, setBlockException, editBlockBasics, removeBlock as removeBlockAdjust } from "../routine/blockAdjust";
 import { useAI } from "../ai/useAI";
 import { useAIContext } from "../ai/useAIContext";
+import { openPatterns, unnamed } from "../ai/whatItSees";
 import { contextToText } from "../ai/context";
 import FilingSheet from "../ai/FilingSheet";
 import type { TaskItem } from "../tasks/TasksService";
@@ -574,13 +575,14 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
         // rendering every strand as one equally-weighted list.
         let strandList: { id: string; text: string; strength?: "influence" | "rule" }[] = [];
         try {
-          strandList = strandsSvc ? (await strandsSvc.active()).map((x) => ({ id: x.id, text: x.data.text, strength: x.data.strength })) : [];
+          strandList = strandsSvc ? openPatterns(await strandsSvc.active()).map((x) => ({ id: x.id, text: x.data.text, strength: x.data.strength })) : [];
         } catch { /* a plan without attribution beats no plan */ }
         return aiPlanDay(ai, picks, dayEvents, s, e, {
           work: { startMin: routineData.workStartMin, endMin: routineData.workEndMin },
           energy,
           profile: contextToText(ctx),
           strands: strandList,
+          unnamed: unnamed({ tasks: taskItems, events: dayEvents, projects: projList }),
           background,
         });
       }

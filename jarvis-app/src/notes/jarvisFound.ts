@@ -1,3 +1,4 @@
+import { recordReads } from "../ai/whatItSees";
 import type { AIService } from "../ai/AIService";
 import type { NoteData, FoundCandidate } from "./types";
 import { noteBlockText } from "../search/search";
@@ -94,7 +95,7 @@ export async function findInNote(
   const raw = await ai.complete(
     [{ role: "user", content: text.slice(0, 6000) }],
     FOUND_SYSTEM,
-    { kind: "note_found", background: true, reads: ["notes"], schema: FOUND_SCHEMA as unknown as Record<string, unknown> },
+    { kind: "note_found", background: true, reads: recordReads(note, "notes"), schema: FOUND_SCHEMA as unknown as Record<string, unknown> },
   );
   return foundFromReply(raw, people, projects);
 }

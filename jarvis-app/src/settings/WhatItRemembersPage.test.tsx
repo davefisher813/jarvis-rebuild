@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { useEffect } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useBrainDocs, useBrainMemory, useCategories, useProfile, useRules, useStrands, useTasks } from "../data/NotesProvider";
 import { getKeepLearning, setKeepLearning } from "../ai/levelStore";
 import { brainMoments } from "../brain/moments";
+import { forgetAll, readLearned, type LearnedStores } from "../brain/learned";
+import { readSamples, recordCompletion } from "../shared/timeSense";
 import WhatItRemembersPage from "./WhatItRemembersPage";
 
 // WHAT IT REMEMBERS (Settings B, Dave 25 December 2026). One list of everything it learned, where each came from, and a start over that asks
@@ -120,5 +122,25 @@ describe("What It Remembers", () => {
     await waitFor(async () => expect((await s.profile.get())?.learning).toBe(true));
     await s.rules.recordCorrection("alias", "capture.category", "gym", "Health", "one", t0 - day);
     expect(await s.rules.recordCorrection("alias", "capture.category", "gym", "Health", "two", t0)).not.toBeNull();
+  });
+});
+
+describe("the way back from Forget Everything", () => {
+  it("one store that will not take its thing back never keeps the rest away, and a habit he wrote since stays", async () => {
+    render(<NotesProvider userId="u-remembers-back"><Grab /></NotesProvider>);
+    await four();
+    const stores = { rules: s.rules, strands: s.strands, memory: s.memory, docs: s.docs } as unknown as LearnedStores;
+    const { left, back } = await forgetAll(stores, await readLearned(stores, (v) => v), new Set());
+    expect(left).toBe(0);
+    expect(await readLearned(stores, (v) => v)).toEqual([]);
+    await s.docs!.save("habits", "2026-12-25: walks at lunch");
+    vi.spyOn(s.rules, "restore").mockRejectedValueOnce(new Error("offline"));
+    await expect(back()).rejects.toThrow("1 not put back");
+    expect((await readLearned(stores, (v) => v)).map((t) => t.kind).sort()).toEqual(["habit", "habit", "memory", "strand"]);
+    expect(await s.docs!.get("habits")).toContain("walks at lunch");
+  });
+  it("the hours he finishes things are not kept while learning is off", () => {
+    recordCompletion("x"); setKeepLearning(false); recordCompletion("y");
+    expect(readSamples().map((x) => x.cat)).toEqual(["x"]);
   });
 });

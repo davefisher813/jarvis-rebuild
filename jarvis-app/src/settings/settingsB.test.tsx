@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useCategories, useChat, useProfile } from "../data/NotesProvider";
+import { readsOf } from "../ai/aiGate";
 import { getAIReads, setAIReads } from "../ai/levelStore";
 import { AIService } from "../ai/AIService";
 import { doneWithoutAsking } from "../chat/record";
@@ -29,7 +30,7 @@ describe("What It Sees", () => {
   async function open(client: RpcClient | null = null) {
     const id = `u-sees-page-${++n}`;
     const v = render(<NotesProvider userId={id}><Grab /></NotesProvider>);
-    await profile.save({ name: "D", aiReads: {} });
+    await profile.save({ name: "D", aiSeesMoney: true, aiSeesHealth: true });
     await cats.create("Family", "blue");
     v.rerender(<NotesProvider userId={id}><Grab /><WhatItSeesPage onBack={() => {}} onAreas={() => {}} client={client} /></NotesProvider>);
     await screen.findByText("HAiGEN's Own AI May Read");
@@ -47,7 +48,7 @@ describe("What It Sees", () => {
     // Before the save has landed: the tap itself is what stops it.
     await expect(svc.complete([{ role: "user", content: "x" }], undefined, { reads: ["email"] })).rejects.toThrow("may not read your email");
     expect(sent).toBe(1);
-    await waitFor(async () => expect((await profile.get())?.aiReads).toEqual({ email: false }));
+    await waitFor(async () => expect(readsOf(await profile.get())).toEqual({ email: false }));
   });
 
   it("a save that does not land puts the switch and the session back", async () => {

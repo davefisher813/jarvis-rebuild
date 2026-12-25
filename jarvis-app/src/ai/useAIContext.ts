@@ -9,9 +9,8 @@ import {
 import { currentProgram } from "../gym/activeProgram";
 import { todayDow } from "../gym/pins";
 import { healthIsPrivate } from "../categories/privateAreas";
-import { closedKinds, forAI } from "./whatItSees";
-import { mayRead, type SeeKey } from "./aiGate";
-import { getAIReads } from "./levelStore";
+import { closedKinds, forAI, openPatterns } from "./whatItSees";
+import { mayRead, readsOf, type AIReads, type SeeKey } from "./aiGate";
 import type { StrandsService } from "../brain/strands/StrandsService";
 import type { DecisionService } from "../decisions/DecisionService";
 import type { NotesService } from "../notes/NotesService";
@@ -124,14 +123,6 @@ export interface MemoryCallOpts {
  *  shared `roles` key, so the per-area role editor's objects never reach the
  *  prompt. created_at/updated_at ride along for the shape; the assembler's
  *  people retrieval scores on tokens, never on dates. */
-/** Which of the switches a watched pattern came from, by what it was counted off. */
-function strandKind(derivation: string | undefined): SeeKey | null {
-  if (!derivation || derivation === "principle") return null;
-  if (/^(training|gym|sleep)/.test(derivation)) return "health";
-  if (/^(email|gone_quiet|people_rhythm)/.test(derivation)) return "email";
-  return "tasks";
-}
-
 function toPersonRows(people: Person[]): PersonRow[] {
   return people.map((p) => {
     const stamp = new Date((p as unknown as { serverTime?: number }).serverTime ?? 0).toISOString();
@@ -289,10 +280,10 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
     s.money.list().catch(() => []),
     s.docs.get("habits").catch(() => ""),
   ]);
-  // WHAT IT SEES (Settings B, 25 December 2026). The profile read above is the newest word on what he has closed to the AI; the session's
-  // copy stands in where that read failed. forAI leaves out both his private areas (fine:96) and the kinds he has closed. The money math
+  // WHAT IT SEES (Settings B, 25 December 2026). The profile read above and the session's copy both say what he has closed. forAI leaves out both his private areas (fine:96) and the kinds he has closed. The money math
   // below keeps its own whole list, because a bill is a number there and not a name; it runs only while Money is open.
-  const reads = p ? p.aiReads ?? {} : getAIReads();
+  // Closed in either is closed: the profile read can be the phone's own copy, answered while the newer one is on its way.
+  const reads: AIReads = { ...readsOf(p), ...Object.fromEntries(closedKinds().map((k) => [k, false])) };
   const may = (k: SeeKey) => mayRead(reads, k);
   const { categories: cs, people: ppl, tasks: tk, events: ev, goals: gl, projects: pj } = forAI({ categories: allAreas, people: allPeople, tasks: allTasks, events: allToday, goals: allGoals, projects: allProjects }, reads);
   // EVENTS ARE FIRST-CLASS (2026-09-09), the third gap: the calendar the
@@ -338,7 +329,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   let writingByChannel: { text: string; channel: "email" | "text" | "general" }[] = [];
   try {
     // A pattern watched in something he has since closed is that thing said in a line: it stays home with it.
-    const ranked = s.strands ? rankForRecall(await s.strands.active(), today).filter((x) => { const from = strandKind(x.data.derivation); return !from || may(from); }) : [];
+    const ranked = s.strands ? openPatterns(rankForRecall(await s.strands.active(), today), reads) : [];
     strandLines = ranked.map((x) => x.data.text);
     const writing = ranked.filter((x) => x.data.category === "writing");
     writingFactLines = writing.map((x) => x.data.text);

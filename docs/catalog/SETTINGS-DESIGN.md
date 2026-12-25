@@ -79,6 +79,9 @@ the search.
 - **A switch on What It Sees really stops the reading.** Off is refused on the phone before anything is gathered, and again at the server
   (`api/ai.ts`), so an old copy of the app cannot read past it. Every call to the AI names what it carries; `src/laws/aiReads.test.ts` holds that.
 - What he types or attaches himself still goes. The page says so.
+- The phone also tells the server which switches it built a call by. If he closed one on another phone that this one has not heard about, the
+  call is refused and nothing is sent. Once anything is closed, what the AI said before that moment is not sent back with the conversation.
+- Plan My Day still gives a closed thing its slot, as "Private Task" or "Busy", without its name.
 - Everything is on for an account that already exists, so nothing changed for him by itself. A new account starts with Money and Health off.
 - Keep Learning off keeps what it has and adds nothing. Forget Everything It Learned shows the list first, keeps what he turns on, and can be undone.
 - The assistants' rows say what each one is really given today (his day, or not), from the server.

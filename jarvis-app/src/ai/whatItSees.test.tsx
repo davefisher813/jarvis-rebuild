@@ -9,9 +9,11 @@ import type { Item } from "@core";
 import { NotesProvider, useCategories, useGoals, useLedger, useMetrics, useMoney, useNotes, usePeople, useProfile, useProjects, useSchedule, useTasks } from "../data/NotesProvider";
 import { todayISO, useAIContext } from "./useAIContext";
 import { contextToText, identityToText, voiceToText } from "./context";
-import { SEE_KEYS, type AIReads, type SeeKey } from "./aiGate";
+import { READ_FIELD, SEE_KEYS, mayRead, readsOf, type AIReads, type SeeKey } from "./aiGate";
+import { rememberKindAreas } from "../categories/privateAreas";
+import { planDayUserMessage } from "../schedule/planDayAI";
 import { getAIControl, getAIReads, getKeepLearning, setAIControl, setAIReads, setKeepLearning } from "./levelStore";
-import { closedKinds, forAI, refsOpen, saidForAI } from "./whatItSees";
+import { closedKinds, forAI, openPatterns, recordReads, refsOpen, saidForAI, unnamed } from "./whatItSees";
 import { addDays } from "../schedule/calendar";
 import { makeReadTools, type ReadDeps } from "../chat/tools/readTools";
 import { dispatch, newBudget } from "../chat/tools/dispatcher";
@@ -54,7 +56,7 @@ async function gathered(aiReads: AIReads | null): Promise<string> {
       for (let i = 0; i < 6; i++) await metrics.logMetric(sleep, addDays(today, -i), { value: 7 });
       await goals.create({ title: "Goalword", state: "active" } as never);
       await projects.create({ title: "Projectword" } as never);
-      await profile.save({ name: "Dave", payday: { amount: 1000, next: addDays(today, 5), freq: "biweekly" }, aiReads: aiReads ?? {} });
+      await profile.save({ name: "Dave", payday: { amount: 1000, next: addDays(today, 5), freq: "biweekly" }, ...Object.fromEntries(SEE_KEYS.map((k) => [READ_FIELD[k], mayRead(aiReads, k)])) });
       done = true;
     })(); }, []);
     return null;
@@ -100,9 +102,9 @@ describe("the chat's lookups", () => {
     notes: [{ id: "n", entityType: "note", data: { title: "plumber note", blocks: [] } } as unknown as Item], people: [], projects: [], accounts: [item("a", { name: "plumber fund", balance: 1, kind: "cash" })], goals: [], categories: [],
   });
   const deps = (): ReadDeps => ({
-    searchData: async () => lists(), note: async () => ({ title: "plumber note", text: "secret" }), events: async () => lists().events, tasks: async () => lists().tasks,
+    searchData: async () => lists(), note: async () => ({ title: "plumber note", text: "secret", category: "cash" }), events: async () => lists().events, tasks: async () => lists().tasks,
     mail: async () => ({ searchThreads: async () => { throw new Error("read"); } }), facts: async () => [], today: () => "2026-10-26", links: false,
-    activity: async () => [{ at: "2026-10-26", text: "Saved: plumber task", refs: [{ kind: "task" }] }, { at: "2026-10-26", text: "Saved: plumber visit", refs: [{ kind: "event" }] }],
+    activity: async () => [{ at: "2026-10-26", text: "Saved: plumber task", refs: [{ kind: "task" }] }, { at: "2026-10-26", text: "Saved: plumber visit", refs: [{ kind: "event" }] }, { at: "2026-10-26", text: "Cancelled Dentist" }],
   });
   const run = async (name: string, input: Record<string, unknown>) =>
     (await dispatch({ id: "toolu_00000001", name: name as ToolCall["name"], input }, { impls: makeReadTools(deps()), ctx: { seen: new Set(["note:n"]), now: new Date("2026-10-26T15:00:00") }, budget: newBudget() })).content;
@@ -131,15 +133,56 @@ describe("the chat's lookups", () => {
     setAIReads({ tasks: false });
     const out = await run("get_activity", { days: 3 });
     expect(out).toContain("plumber visit"); expect(out).not.toContain("plumber task");
+    // A line that says nothing about which thing it touched is not guessed open.
+    expect(out).not.toContain("Cancelled Dentist");
+    setAIReads(undefined);
+    expect(await run("get_activity", { days: 3 })).toContain("Cancelled Dentist");
+  });
+  it("a note filed in a closed or a private area is not opened either", async () => {
+    rememberKindAreas([{ id: "cash", data: { name: "Money", kind: "money" } }] as never);
+    setAIReads({ money: false });
+    const note = await run("read_document", { ref: "note:n" });
+    expect(note).toContain("not shared with the AI"); expect(note).not.toContain("secret");
+    localStorage.clear();
   });
 });
 
 describe("the smaller doors", () => {
   it("the app's own answers from his records are not sent back with the conversation once anything is closed", () => {
-    const thread = [{ data: { text: "how much is left" } }, { data: { text: "$412 left", provenance: { kind: "records" } } }, { data: { text: "Saved: rent", provenance: { kind: "action" } } }, { data: { text: "sure", provenance: { kind: "ai" } } }];
-    expect(saidForAI(thread)).toHaveLength(4);
+    const thread = [{ data: { role: "user", text: "how much is left" } }, { data: { role: "jarvis", text: "$412 left", provenance: { kind: "records" } } }, { data: { role: "jarvis", text: "Saved: rent", provenance: { kind: "action" } } }, { data: { role: "jarvis", text: "Rent moved", provenance: { kind: "team" } } }, { data: { role: "jarvis", text: "sure", provenance: { kind: "ai" } } }];
+    expect(saidForAI(thread)).toHaveLength(5);
     setAIReads({ money: false });
     expect(saidForAI(thread).map((m) => m.data.text)).toEqual(["how much is left", "sure"]);
+  });
+  it("what the AI said before he closed a kind is not sent back after; his own words and what it says since are", () => {
+    const at = (role: string, text: string, ts: string) => ({ data: { role, text, ts, provenance: { kind: "ai" } } });
+    const thread = [at("user", "what have I got", "2026-12-25T10:00:00Z"), at("jarvis", "Checking has $412", "2026-12-25T10:00:05Z"), at("jarvis", "Noted", "2026-12-25T12:00:00Z")];
+    setAIReads({ money: false }, "2026-12-25T11:00:00Z");
+    expect(saidForAI(thread).map((m) => m.data.text)).toEqual(["what have I got", "Noted"]);
+    setAIReads({}, "2026-12-25T11:00:00Z");
+    expect(saidForAI(thread)).toHaveLength(3);
+    setAIReads(undefined, null);
+  });
+  it("a planner gives a closed thing its slot and never its name", () => {
+    const events = [{ id: "g", data: { title: "Gymword", date: "2026-12-25", start: "07:00", gym: true } }, { id: "e", data: { title: "Practice", date: "2026-12-25", start: "18:00" } }];
+    const hidden = unnamed({ tasks: [{ id: "b", data: { text: "Rentword", bill: { amount: 5 } } }, { id: "t", data: { text: "Call" } }], events }, { money: false, health: false });
+    expect([...hidden].sort()).toEqual(["b", "g"]);
+    const said = planDayUserMessage([{ id: "b", text: "Rentword", category: "", overdue: false }, { id: "t", text: "Call", category: "", overdue: false }], events as never, 540, 1020, { unnamed: hidden });
+    expect(said).toContain("[id: b] Private Task"); expect(said).toContain("Busy"); expect(said).toContain("Call"); expect(said).toContain("Practice");
+    expect(said).not.toMatch(/Rentword|Gymword/);
+  });
+  it("one record asked about by itself says when it is money or health", () => {
+    rememberKindAreas([{ id: "cash", data: { name: "Money", kind: "money" } }, { id: "well", data: { name: "Health", kind: "health" } }] as never);
+    expect(recordReads({ category: "cash" }, "tasks")).toEqual(["tasks", "money"]);
+    expect(recordReads({ category: "well" }, "notes")).toEqual(["notes", "health"]);
+    expect(recordReads({ bill: { amount: 1 } }, "tasks")).toEqual(["tasks", "money"]);
+    expect(recordReads({ category: "other" }, "tasks")).toEqual(["tasks"]);
+    expect(recordReads(null)).toEqual([]);
+    localStorage.clear();
+  });
+  it("a pattern noticed in a closed thing is not a fact the AI may cite", () => {
+    const rows = [{ data: { derivation: "training_days" } }, { data: { derivation: "email_hour" } }, { data: { derivation: "completion_hour" } }, { data: {} }];
+    expect(openPatterns(rows, { health: false, email: false })).toEqual([rows[2], rows[3]]);
   });
   it("a bill that is still a task is money", () => {
     const lists = { tasks: [{ id: "b", data: { text: "Rent", bill: { amount: 5 } } }, { id: "t", data: { text: "Call" } }] };
@@ -158,17 +201,17 @@ describe("where the switches are kept", () => {
   it("an account made today starts with Money and Health closed; one that already had a profile keeps what it had", async () => {
     const svc = await profileOf("u-new");
     await svc.save({ name: "New" });
-    expect((await svc.get())!.aiReads).toEqual({ money: false, health: false });
+    expect(readsOf(await svc.get())).toEqual({ money: false, health: false });
     expect(closedKinds()).toEqual(["money", "health"]);
     setAIReads(undefined);
-    await svc.save({ aiReads: {} });
+    await svc.save({ aiSeesMoney: true, aiSeesHealth: true });
     await svc.save({ name: "Old Hand" });
     expect(closedKinds()).toEqual([]);
   });
   it("saving the AI level from a screen that never heard of a closed switch cannot open it", async () => {
     const svc = await profileOf("u-level");
     await svc.save({ name: "D" });
-    await svc.save({ aiReads: { email: false }, learning: false });
+    await svc.save({ aiSeesEmail: false, aiSeesMoney: true, aiSeesHealth: true, learning: false });
     await svc.save({ ai: { level: "everything" } });
     expect(getAIControl().level).toBe("everything");
     expect(getAIReads()).toEqual({ email: false });

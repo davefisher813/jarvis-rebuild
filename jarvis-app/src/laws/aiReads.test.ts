@@ -69,7 +69,8 @@ describe("law: what the AI may read", () => {
 
   it("the proxy holds the same line against the stored profile", () => {
     const proxy = readFileSync(join(SRC, "..", "api", "ai.ts"), "utf8");
-    expect(proxy).toContain("closedRead(rows[0]?.data?.aiReads, wants)");
+    expect(proxy).toContain("reads = readsOf(rows[0]?.data);");
+    expect(proxy).toContain("closedRead(reads, wants)");
     // Before admission: nothing is spent on a call that is refused.
     expect(proxy.indexOf('code: "AI_READ_OFF"')).toBeGreaterThan(0);
     expect(proxy.indexOf('code: "AI_READ_OFF"')).toBeLessThan(proxy.indexOf("process.env.AI_GLOBAL_PER_DAY"));

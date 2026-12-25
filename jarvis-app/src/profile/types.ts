@@ -93,7 +93,14 @@ export interface ProfileData {
   ai?: import("../ai/aiGate").AIControlState;
   // WHAT IT SEES (Settings B, Dave 25 December 2026). Which kinds of his things the AI may read. Absent means it may: that is what every
   // account did before the switches, and an account made after them is given Money and Health closed on its first save. Read by the proxy too.
-  aiReads?: import("../ai/aiGate").AIReads;
+  // One field each (aiGate.READ_FIELD says why); aiReadsAt is when he last closed one, so what was said before it is not sent back.
+  aiSeesTasks?: boolean;
+  aiSeesSchedule?: boolean;
+  aiSeesNotes?: boolean;
+  aiSeesEmail?: boolean;
+  aiSeesMoney?: boolean;
+  aiSeesHealth?: boolean;
+  aiReadsAt?: string;
   // KEEP LEARNING (Settings B, What It Remembers). false: it keeps what it has and adds nothing. Absent is on.
   learning?: boolean;
   // THE GREAT UNFILING (2026-08-30). Law 11 fixed note creation so a new note

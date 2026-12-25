@@ -1,17 +1,18 @@
 import type { Store, ItemData } from "@core";
 import { ENTITY_PROFILE, EMPTY_PROFILE, type ProfileData } from "./types";
+import { readsOf } from "../ai/aiGate";
 import { setAIControl, setAIReads, setKeepLearning } from "../ai/levelStore";
 
 /** Every one of the session's AI settings, from the one record they are kept on. */
-function mirror(p: Pick<ProfileData, "ai" | "aiReads" | "learning">): void {
+function mirror(p: Partial<ProfileData>): void {
   setAIControl(p.ai);
-  setAIReads(p.aiReads);
+  setAIReads(readsOf(p), p.aiReadsAt ?? null);
   setKeepLearning(p.learning);
 }
 
 /** What the AI may read on an account made today: his design's own defaults ("Money and Health not read by the AI"). An account that
  *  already had a profile keeps what the app did for it until its owner changes it. */
-export const NEW_ACCOUNT_READS = { money: false, health: false } as const;
+export const NEW_ACCOUNT_READS = { aiSeesMoney: false, aiSeesHealth: false } as const;
 
 // The single per-user profile record, backed by the engine Store.
 export class ProfileService {
@@ -33,7 +34,8 @@ export class ProfileService {
     // read, so AIService and pre-generation obey the stored level without
     // any hook plumbing. The profile is read at app open (onboarding check),
     // which is what makes the level live before the first AI call.
-    if (r) mirror(r.data);
+    // No profile yet: the switches of an account signed in before this one never stand in for this one's.
+    if (r) mirror(r.data); else setAIReads({}, null);
     return r ? r.data : null;
   }
 
@@ -69,7 +71,7 @@ export class ProfileService {
       mirror(next);
       return next;
     }
-    const next = { ...EMPTY_PROFILE, aiReads: { ...NEW_ACCOUNT_READS }, ...patch };
+    const next = { ...EMPTY_PROFILE, ...NEW_ACCOUNT_READS, ...patch };
     await this.store.create(this.ownerId, ENTITY_PROFILE, next as unknown as ItemData);
     mirror(next);
     return next;

@@ -59,7 +59,10 @@ export function getAIControl(): AIControlState {
 // and not part of `ai`: the server merges a save field by field, so a screen that saves the level can never put back a switch it did not know
 // had been turned off.
 let reads: AIReads = {};
-export function setAIReads(next: AIReads | undefined): void { reads = next ?? {}; }
+let closedAt: string | null = null;
+/** `at`: when he last closed one. Left out, the time already known stands. */
+export function setAIReads(next: AIReads | undefined, at?: string | null): void { reads = next ?? {}; if (at !== undefined) closedAt = at; }
+export function getReadsClosedAt(): string | null { return closedAt; }
 export function getAIReads(): AIReads { return reads; }
 
 let learning = true;

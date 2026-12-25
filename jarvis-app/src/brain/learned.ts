@@ -68,6 +68,9 @@ const withHabits = async (s: LearnedStores, change: (lines: string[]) => string[
   await s.docs.save(HABITS, change(now).join("\n"));
 };
 
+/** The lines that went, back in the page as it is now, so whatever he wrote since stays. */
+const habitsBack = (s: LearnedStores, lines: string[]) => withHabits(s, (l) => [...l.filter((x) => x.trim()), ...lines.filter((x) => !l.some((y) => y.trim() === x))]);
+
 export async function fixLearned(s: LearnedStores, t: LearnedThing, words: string, today: string): Promise<void> {
   const text = words.trim();
   if (!text) return;
@@ -81,9 +84,8 @@ export async function forgetLearned(s: LearnedStores, t: LearnedThing): Promise<
   if (t.kind === "rule") { await s.rules.delete(t.id); return async () => { await s.rules.restore(t.row.data); }; }
   if (t.kind === "strand") { await s.strands?.remove(t.row); return async () => { await s.strands?.putBack(t.row); }; }
   if (t.kind === "memory") { await s.memory?.unfile(t.id); return async () => { await s.memory?.file(t.row.data, t.id); }; }
-  const before = await s.docs?.get(HABITS) ?? "";
   await withHabits(s, (l) => l.filter((x) => x.trim() !== t.row));
-  return async () => { await s.docs?.save(HABITS, before); };
+  return () => habitsBack(s, [t.row]);
 }
 
 /** Forget everything but what he turned on to keep. Every one is tried: one that will not go never stops the rest, and is counted. */
@@ -101,11 +103,14 @@ export async function forgetAll(s: LearnedStores, all: readonly LearnedThing[], 
   // His habits are one page, so they go in one write.
   const gone = new Set(all.filter((t) => t.kind === "habit" && !keep.has(t.id)).map((t) => t.id));
   if (gone.size) try {
-    const before = await s.docs?.get(HABITS) ?? "";
     await withHabits(s, (l) => l.filter((x) => !gone.has(x.trim())));
-    undo.push(async () => { await s.docs?.save(HABITS, before); });
+    undo.push(() => habitsBack(s, [...gone]));
   } catch { left += gone.size; }
   // A correction still waiting for its second is something it was about to learn.
-  try { await s.rules.clearPending(); } catch { /* it lapses by itself in thirty days */ }
-  return { left, back: async () => { for (const u of undo) await u(); } };
+  try { undo.push(await s.rules.clearPending()); } catch { /* it lapses by itself in thirty days */ }
+  return { left, back: async () => {
+    // Every one is put back that can be; one that fails is said after, and never keeps the rest away.
+    const lost = (await Promise.all(undo.map((u) => u().then(() => false, () => true)))).filter(Boolean).length;
+    if (lost) throw new Error(`${lost} not put back`);
+  } };
 }

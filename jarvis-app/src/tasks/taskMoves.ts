@@ -17,6 +17,7 @@
 // state, because those differ per surface and should. What must not differ is
 // what the move actually does.
 
+import { recordReads } from "../ai/whatItSees";
 import type { AIService } from "../ai/AIService";
 import type { TaskData } from "../notes/types";
 import { breakdownPrompt, parseBreakdown } from "./breakdown";
@@ -140,7 +141,7 @@ export async function breakDownTask(
   let steps: string[] = [];
   try {
     const p = breakdownPrompt(text, identity);
-    steps = parseBreakdown(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: ["tasks"] }));
+    steps = parseBreakdown(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: recordReads(original?.data, "tasks") }));
   } catch {
     steps = [];
   }

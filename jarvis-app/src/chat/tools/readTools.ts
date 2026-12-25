@@ -12,7 +12,7 @@
 // cannot run without the person's tap on its exact content.
 
 import { runSearch, type SearchInput } from "../../search/search";
-import { closedKinds, forAI, refsOpen } from "../../ai/whatItSees";
+import { closedKinds, forAI, openPatterns, refsOpen } from "../../ai/whatItSees";
 import { mayRead, readOffMessage, type SeeKey } from "../../ai/aiGate";
 import { getAIReads } from "../../ai/levelStore";
 import { overlapScore } from "../../ai/memoryAssemble";
@@ -30,7 +30,7 @@ export interface ReadDeps {
   /** Every list global search reads, loaded fresh (each read failing on its own comes back empty, as Search does). */
   searchData(): Promise<SearchInput>;
   /** One note's title and flattened text, or null when it is gone. */
-  note(id: string): Promise<{ title: string; text: string; updatedAt?: string } | null>;
+  note(id: string): Promise<{ title: string; text: string; category?: string; updatedAt?: string } | null>;
   /** Events as the tabs draw them (twins drawn once), recurrence not yet expanded. */
   events(): Promise<EventItem[]>;
   tasks(): Promise<TaskItem[]>;
@@ -77,7 +77,7 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     const kinds = new Set<string>((input.kinds as string[] | undefined) ?? ["task", "event", "note", "person", "project", "goal", "decision", "file", "fact"]);
     const limit = Math.min(10, typeof input.limit === "number" ? input.limit : 6);
     const all = await deps.searchData();
-    const data: SearchInput = { ...forAI(all), ...(mayRead(getAIReads(), "money") ? {} : { accounts: [], files: [] }) };
+    const data: SearchInput = { ...forAI(all), ...(mayRead(getAIReads(), "money") ? {} : { accounts: [], files: [] }), ...(all.strands ? { strands: openPatterns(all.strands) } : {}) };
     // Live state is rendered, never remembered: a finished task is absent unless it was asked for by name.
     const scoped: SearchInput = input.include_done === true ? data : { ...data, tasks: data.tasks.filter((t) => !t.data.done) };
     const r = runSearch(query, scoped, { links: deps.links });
@@ -111,6 +111,8 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     shut("notes");
     const n = await deps.note(id);
     if (!n) throw new ToolFailure("not_found", "That note no longer exists.");
+    // By its area too: a note filed under a private or a closed one is not opened, however its name was come by.
+    if (!forAI({ notes: [{ id, data: { category: n.category } }] }).notes.length) throw new ToolFailure("read_off", "That note is not shared with the AI.");
     return {
       data: {
         ref,
@@ -204,7 +206,7 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
 
   const get_activity: ToolImpl = async (input, ctx) => {
     const days = typeof input.days === "number" ? input.days : 3;
-    const rows = (await deps.activity(ctx.now.getTime() - days * 86_400_000)).filter((a) => refsOpen(a.refs));
+    const rows = (await deps.activity(ctx.now.getTime() - days * 86_400_000)).filter((a) => closedKinds().length === 0 || (!!a.refs?.length && refsOpen(a.refs)));
     return { data: { days, items: rows.slice(0, 12).map((a) => ({ at: a.at, text: clip(a.text, 140) })) } };
   };
 

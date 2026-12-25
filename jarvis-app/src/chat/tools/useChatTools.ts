@@ -94,7 +94,7 @@ export function useChatTools(ai: AIService) {
     },
     async note(id) {
       const d = await notes.note(id);
-      return d ? { title: d.title, text: noteBlockText(d) } : null;
+      return d ? { title: d.title, text: noteBlockText(d), ...(d.category ? { category: d.category } : {}) } : null;
     },
     events: () => schedule.listDisplayEvents(),
     tasks: () => tasks.listTasks(),
