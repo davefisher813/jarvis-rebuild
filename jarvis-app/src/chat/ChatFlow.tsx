@@ -109,7 +109,7 @@ import { planCard, plainInboxTask, planLines, savesRightAway, typedEvents } from
 import { POWER_NEVER, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast, takeLastUndo } from "../shared/toast";
-import { owe, owes, payOwed } from "../box/owed";
+import { holdOwed, owe, owes, payOwed, releaseOwed, settleOwed } from "../box/owed";
 import { FIRST_WIN_ASK, FIRST_WIN_HINT, FIRST_WIN_HINT_SHORT, closeFirstWin, firstWinDone, firstWinLine } from "./firstWin";
 import { heaviestWords, readSpokenSet, reportedLift, setWords, unlikelySet } from "../capture/spokenSet";
 import { readSetCorrection } from "../capture/setCorrection";
@@ -1292,7 +1292,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const tap = (m: Sent) => {
     atFoot.current = true;
     setBack(null);
-    const s = sayNext(boxKey, m);
+    const s = sayNext(boxKey, m, m.again?.id);
     chatBegun(owner, thread);
     // A CARD NEVER HOLDS THE CONVERSATION (23 December 2026): what he says next is his answer. The card's change is not made, and his line is read.
     if (busy && approvalStop.current) {
@@ -1533,7 +1533,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         setSaying(boxKey, say_.id, "saving");
         const files = say_.files.map((f) => ({ name: f.name, mime: f.mime, held: f.id }));
         const line = { role: "user" as const, text, ...(files.length ? { files } : {}) };
-        const stored = await chat.append(line, draw(line, say_.id), (ok) => (ok ? savedIt(boxKey, say_.id) : setSaying(boxKey, say_.id, "failed"))).then(() => true, () => false);
+        if (files.length) holdOwed(say_.id);
+        // Saved with a picture: the picture is owed to the line before the line leaves this list, so there is no moment when nothing holds it.
+        const stored = await chat.append(line, draw(line, say_.id), (ok) => { if (!ok) { setSaying(boxKey, say_.id, "failed"); return; } if (files.length) owe(boxKey, say_.id, say_.files); savedIt(boxKey, say_.id); }).then(() => true, () => false);
         // Refused: the line comes off the page and goes back to him (the effect below), and the one note above the box says so. A second notice for
         // the same thing stood over the first and told him to check a connection that was fine.
         if (!stored) { setMsgs((list) => list.filter((m) => m.id !== say_.id)); setSaying(boxKey, say_.id, "failed"); return; }
@@ -2313,6 +2315,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     } finally {
       clearTimeout(clock);
       if (turn.current === mine) { asking.current = false; setBusy(false); }
+      // Whatever this turn did not file goes to its line.
+      if (say_?.files.length) { releaseOwed(say_.id); payUp.current(); }
     }
   };
   const sendRef = useRef(send);
@@ -2324,19 +2328,19 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const [back, setBack] = useState<"words" | "file" | null>(null);
   useEffect(() => {
     const s = said_.find((x) => x.state === "failed");
-    if (s && box.current?.give({ text: s.text, files: s.files, pasted: s.pasted })) { saidIt(boxKey, s.id); setBack(s.text ? "words" : "file"); }
+    if (s && box.current?.give({ text: s.text, files: s.files, pasted: s.pasted, was: { id: s.id, text: s.text, files: s.files.map((f) => f.id), to: null } })) { saidIt(boxKey, s.id); setBack(s.text ? "words" : "file"); }
   }, [said_, boxKey]);
-  // The app was closed while a line was being saved. It is in the conversation already, or it is saved now under the same id; it is not run again by itself.
-  // One with a picture that never got there is his again, picture and all: saved now it would be a file name with nothing behind it.
+  // The app was closed while a line was being saved. It is in the conversation already, or it is saved now under the same id, which is the same line however
+  // often it is done; its picture is owed to it. It is not run again by itself.
   useEffect(() => {
     for (const s of saying(boxKey).filter((x) => x.state === "again")) {
       setSaying(boxKey, s.id, "saving");
       void (async () => {
-        const there = (await chat.list()).some((m) => m.id === s.id);
-        if (!there && s.files.length) { setSaying(boxKey, s.id, "failed"); return; }
-        if (!there) await chat.append({ role: "user", text: s.text }, s.id);
+        const files = s.files.map((f) => ({ name: f.name, mime: f.mime, held: f.id }));
+        if (!(await chat.list().catch(() => [])).some((m) => m.id === s.id)) await chat.append({ role: "user", text: s.text || files.map((f) => f.name).join(", "), ...(files.length ? { files } : {}) }, s.id);
+        if (files.length) owe(boxKey, s.id, s.files);
         savedIt(boxKey, s.id);
-        if (s.files.length) { owe(boxKey, s.id, s.files); payUp.current(); }
+        payUp.current();
         if ((await reload()).at(-1)?.id === s.id && s.text) setRetryText(s.text);
       })().catch(() => setSaying(boxKey, s.id, "failed"));
     }
@@ -2345,21 +2349,22 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // A picture still owed to its line goes up now, once a line is saved, when he comes back to the app or is online again, and every so often until it is there
   // (box/owed.ts).
   const payUp = useRef(() => {});
-  const payLater = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const payLater = useRef<ReturnType<typeof setTimeout> | null>(null), here = useRef(true);
   payUp.current = () => {
     if (payLater.current) { clearTimeout(payLater.current); payLater.current = null; }
     if (!fileStore || !owes(boxKey) || document.visibilityState !== "visible") return;
     void payOwed(boxKey, fileStore, chat).then((any) => {
-      if (liveOwner.current !== owner) return;
+      if (liveOwner.current !== owner || !here.current) return;
       if (owes(boxKey) && !payLater.current) payLater.current = setTimeout(() => payUp.current(), OWED_AGAIN_MS);
       if (any) return reload();
     }).catch(() => {});
   };
   useEffect(() => {
+    here.current = true;
     const go = () => payUp.current();
     window.addEventListener("online", go);
     document.addEventListener("visibilitychange", go);
-    return () => { window.removeEventListener("online", go); document.removeEventListener("visibilitychange", go); if (payLater.current) clearTimeout(payLater.current); };
+    return () => { here.current = false; window.removeEventListener("online", go); document.removeEventListener("visibilitychange", go); if (payLater.current) clearTimeout(payLater.current); };
   }, []);
   useEffect(() => { payUp.current(); }, [boxKey, fileStore, said_.length]);
 
@@ -2515,12 +2520,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const placed = routeFile({ name: files[0]!.name, mime: files[0]!.type, text: s.text });
     if (s.text && seen && (looksLikeQuestion(s.text) || !placed)) {
       // The picture he asked about stays in the conversation. A filed one is kept where it was filed, and its receipt says where.
-      if (fileStore) { owe(boxKey, s.id, s.files); payUp.current(); }
+      releaseOwed(s.id);
+      payUp.current();
       for (const [i, f] of files.entries()) await lookAt(f, s.text, history.slice(0, -1), files.length > 1 ? `Picture ${i + 1} of ${files.length} · ` : "");
       setLastFile(files[0]!); setLastTo(null); setLastUndo(null);
       return;
     }
     const notFiled: BoxFile[] = [];
+    // Move to is offered once the file is where it was going: tapped before that, there was nothing yet to take back, and it was filed in both places.
+    setAttaching(true);
     for (const file of files) {
       setLastFile(file);
       try {
@@ -2528,12 +2536,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const undo = await deliver(file, decided?.to ?? await askWhere(file, s.text), decided?.why ?? "Read from the file itself");
         // Held in an object with its file: setState calls a bare function.
         setLastUndo(undo ? { file, undo } : null);
+        const f = boxed.get(file);
+        if (f) settleOwed(boxKey, s.id, f.id);
       } catch (e) {
         const f = boxed.get(file);
-        if (f) notFiled.push(f);
+        if (f) { notFiled.push(f); settleOwed(boxKey, s.id, f.id); }
         await say("jarvis", e instanceof Error && e.message ? e.message : "Couldn't save that file", { kind: "error" });
       }
     }
+    setAttaching(false);
     // What was filed is let go of here. What was not is his again, with the words it came with: it was dropped from the phone, and he had to find it again.
     s.files.forEach((f) => { if (!notFiled.includes(f)) dropFile(f.id); });
     if (notFiled.length) cameBack(boxKey, { text: s.text, files: notFiled });

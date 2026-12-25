@@ -23,11 +23,11 @@ describe("a server that cannot take any write right now", () => {
 
   it("reads a gateway's own page the same way", () => {
     expect(isNetworkError(withStatus({ message: "<html>Bad Gateway</html>" }, 502))).toBe(true);
-    expect(isNetworkError(withStatus({ code: "57014", message: "canceling statement due to statement timeout" }, 500))).toBe(true);
+    expect(isNetworkError(withStatus({ code: "57P03", message: "the database system is starting up" }, 503))).toBe(true);
   });
 
   it("a refusal is still a refusal, and a write the database itself fell over is never held at the head of the queue", async () => {
-    for (const [error, status] of [[{ code: "42501", message: "row-level security" }, 403], [{ code: "XX000", message: "internal error" }, 500], [{ code: "23505", message: "duplicate key" }, 409], [{ message: "Too Many" }, 429]] as const) {
+    for (const [error, status] of [[{ code: "42501", message: "row-level security" }, 403], [{ code: "XX000", message: "internal error" }, 500], [{ code: "57014", message: "statement timeout" }, 500], [{ code: "23505", message: "duplicate key" }, 409], [{ message: "Too Many" }, 429]] as const) {
       expect(isNetworkError(withStatus(error, status))).toBe(false);
     }
     const { adapter } = answers([{ error: { code: "42501", message: "row-level security" }, status: 403 }]);

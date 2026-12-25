@@ -349,6 +349,49 @@ describe("a server that is not answering", () => {
     expect(words.mock.calls).toEqual([["by itself", true]]);
   });
 
+  it("the try it makes by itself never runs over a recording he has just started: both land, once each, in order", async () => {
+    down();
+    render(<Box patience={60_000} />);
+    act(() => d.start()); await go(0);
+    act(() => d.stop()); await go(75_000);
+    expect(d.canRetry).toBe(true);
+    let n = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ text: ["first", "second"][n++] }))));
+    act(() => d.start()); await go(0);
+    await go(40_000);
+    act(() => { window.dispatchEvent(new Event("online")); }); await go(100);
+    expect([d.status, words.mock.calls.length]).toEqual(["listening", 0]);
+    act(() => d.stop()); await go(100);
+    expect(words.mock.calls.map((c) => c[0])).toEqual(["first", "second"]);
+    expect(d.status).toBe("idle");
+  });
+
+  it("he leaves the page with a clip still waiting on Try Again: it is asked for behind him, and the words reach the box", async () => {
+    down();
+    const late = vi.fn(), Page = () => { d = useDictation({ onText: words, onLate: late }); return null; };
+    const page = render(<Page />);
+    act(() => d.start()); await go(0);
+    act(() => d.stop()); await go(60_000);
+    expect(d.canRetry).toBe(true);
+    page.unmount();
+    serverSays({ text: "not lost" });
+    await go(10_000);
+    expect(late.mock.calls).toEqual([["not lost"]]);
+  });
+
+  it("the microphone is his again the moment he cancels, not when the try under way gives up", async () => {
+    down();
+    render(<Box />);
+    act(() => d.start()); await go(0);
+    act(() => d.stop()); await go(2_000);
+    act(() => d.cancel());
+    act(() => d.start()); await go(0);
+    expect(d.status).toBe("listening");
+    serverSays({ text: "new one" });
+    act(() => d.stop()); await go(12_000);
+    expect(words.mock.calls.map((c) => c[0])).toEqual(["new one"]);
+  });
+
   it("Cancel while it is being written down ends it and drops the clip", async () => {
     down();
     render(<Box />);

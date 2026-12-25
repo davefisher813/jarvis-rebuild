@@ -228,8 +228,9 @@ export function useDictation({ onText, onLate, lang = "en-US", patience }: {
       // The clip stays: a network that blinked or a server that was busy is not a reason to say the sentence again. A
       // missing key or a refused level is, so those are not offered again.
       const more = e instanceof TranscribeError ? e.retryable : true;
-      if (!more) line.current = [];
-      setCanRetry(more);
+      // Turned down for good is that clip alone. One behind it has not been heard yet.
+      if (!more) line.current.shift();
+      setCanRetry(line.current.length > 0);
       fail(e instanceof TranscribeError ? e.message : dictationErrorLine(""));
     } finally {
       if (abort.current === ctl) abort.current = null;
@@ -245,9 +246,10 @@ export function useDictation({ onText, onLate, lang = "en-US", patience }: {
     setStream(null);
     setStartedAt(null);
     setStatus("transcribing");
+    const mine = attempt.current;
     begin((async () => {
       const blob = await r.stop();
-      if (gone.current && !onLateRef.current) return;
+      if (gone.current ? !onLateRef.current : mine !== attempt.current) return; // left with nowhere for it to go, or taken back
       if (blob) line.current.push(blob);
       if (!line.current.length) { fail(dictationErrorLine("no-speech")); return; }
       await send();
@@ -256,7 +258,8 @@ export function useDictation({ onText, onLate, lang = "en-US", patience }: {
   mic.current.finish = finishRecording;
 
   const retry = useCallback(() => {
-    if (!line.current.length || work.current) return;
+    // Never over a live recording: it would take the page's state from under it. The clips waiting go with that one when it ends.
+    if (!line.current.length || work.current || clip.current || starting.current) return;
     begin(send());
   }, [begin, send]);
 
@@ -276,6 +279,7 @@ export function useDictation({ onText, onLate, lang = "en-US", patience }: {
     rec.current?.abort();
     line.current = [];
     abort.current?.abort();
+    work.current = null; // what was being asked is let go of: the microphone is his again at once
     setCanRetry(false);
     setAgain(false);
     setStream(null);
@@ -378,6 +382,8 @@ export function useDictation({ onText, onLate, lang = "en-US", patience }: {
       if (onLateRef.current) {
         rec.current?.stop();
         finishRecording();
+        // One that failed and was waiting on Try Again is the only copy of what he said: it goes on being asked for behind the next page.
+        if (!work.current && line.current.length) begin(send());
         const job = work.current, key = `dictation-late-${++lateNo}`;
         if (job) { holdReload(key, true); void job.finally(() => holdReload(key, false)); }
         return;
@@ -389,7 +395,7 @@ export function useDictation({ onText, onLate, lang = "en-US", patience }: {
       if (owner === mic.current) owner = null;
       abort.current?.abort();
     };
-  }, [finishRecording]);
+  }, [begin, finishRecording, send]);
 
   return { status, error, supported, start, stop, cancel, again, stream, startedAt, canRetry, retry };
 }

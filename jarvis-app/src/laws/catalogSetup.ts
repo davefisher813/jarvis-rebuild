@@ -10,6 +10,13 @@ import { appendFileSync } from "node:fs";
 import { capsuleSites, loneActionBoxes, numberCaseViolations } from "./catalogCheck";
 import { CAPSULE_ROSTER, LONE_ACTION_ROSTER, NUMBER_CASE_ROSTER } from "./catalogRoster";
 
+// jsdom's File and Blob have no arrayBuffer(), and the box copies a file's bytes the moment it is picked (box/keep.ts). Give them the one every browser has.
+if (typeof Blob !== "undefined" && typeof FileReader !== "undefined" && !Blob.prototype.arrayBuffer) {
+  Blob.prototype.arrayBuffer = function (this: Blob) {
+    return new Promise((done, no) => { const r = new FileReader(); r.onload = () => done(r.result as ArrayBuffer); r.onerror = () => no(r.error); r.readAsArrayBuffer(this); });
+  };
+}
+
 let seen: Set<string> | null = null;
 let obs: MutationObserver | null = null;
 

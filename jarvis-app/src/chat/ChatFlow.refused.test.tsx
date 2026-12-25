@@ -16,9 +16,10 @@ Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {}
 const ai = vi.hoisted(() => ({ available: false, complete: vi.fn(), completeTurn: vi.fn() }));
 vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
 class Picky extends InMemoryAdapter {
-  refuse = true; made: string[] = []; gate: Promise<void> | null = null;
+  refuse = true; made: string[] = []; asked: string[] = []; gate: Promise<void> | null = null;
   override async create(...a: Parameters<InMemoryAdapter["create"]>) {
     if (!/chat/.test(a[1])) return super.create(...a);
+    this.asked.push(a[3] ?? "");
     await this.gate;
     if (this.refuse) throw Object.assign(new Error("row-level security"), { code: "42501" });
     this.made.push(a[3] ?? "");
@@ -73,13 +74,28 @@ describe("a save that is refused", () => {
 });
 
 describe("the app closed on a save", () => {
-  it("a line with a picture that never got there is his again, picture and all, and never a bare file name in the conversation", async () => {
-    const f = keepFile(new File([new Uint8Array([1])], "Van.png", { type: "image/png" }));
-    localStorage.setItem("haigen.saying.v1:chat:refused", JSON.stringify([{ id: "11111111-1111-4111-8111-111111111111", text: "Whose van is this?", files: [f], pasted: null, at: Date.now(), state: "saving" }]));
+  it("a line with a picture is saved under its own id, picture and all: never handed back to be sent, and saved, twice", async () => {
+    const id = "11111111-1111-4111-8111-111111111111", f = keepFile(new File([new Uint8Array([1])], "Van.png", { type: "image/png" }));
+    localStorage.setItem("haigen.saying.v1:chat:refused", JSON.stringify([{ id, text: "Whose van is this?", files: [f], pasted: null, at: Date.now(), state: "saving" }]));
     start();
     net.refuse = false;
-    await waitFor(() => expect(box()).toHaveValue("Whose van is this?"));
-    expect(screen.getByRole("button", { name: "Remove Van.png" })).toBeInTheDocument();
-    expect(net.made).toEqual([]);
+    await screen.findByText("Whose van is this?");
+    expect(box()).toHaveValue("");
+    await waitFor(async () => {
+      const rows = (await net.listForUser("refused", "chat_message")).filter((r) => r.data.role === "user");
+      expect(rows.map((r) => r.id)).toEqual([id]);
+      expect((rows[0]!.data.files as { path?: string }[])[0]!.path).toBeTruthy();
+    });
+  });
+
+  it("a line that came back and is sent as it was keeps its id: if the first save had landed after all, it is still one line", async () => {
+    start();
+    type("Move practice to six");
+    await send();
+    await waitFor(() => expect(box()).toHaveValue("Move practice to six"));
+    const first = net.asked.at(-1);
+    net.refuse = false;
+    await send();
+    await waitFor(() => expect(net.made).toContain(first));
   });
 });

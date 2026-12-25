@@ -74,7 +74,7 @@ export function wireTime(ms: number | undefined): string | undefined {
 // status, so a gateway's 502 and "no database connection free" (PostgREST's PGRST000 to 003) read as the server turning the words down.
 // Only a server that could not take ANY write gets its status here. A 500 with the database's own reason is an answer about this one
 // write: held, it would stand at the head of the queue for good, with everything he said after it behind it.
-const BUSY = /^(PGRST00[0-3]$|08|53|57|40001$|40P01$)/;
+const BUSY = /^(PGRST00[0-3]$|08|53|57P0|40001$|40P01$)/;
 export function withStatus<T>(error: T, status: number | undefined): T | (T & { status: number }) {
   const code = (error as { code?: unknown } | null)?.code;
   if (typeof status !== "number" || status < 500 || (typeof code === "string" && code !== "" && !BUSY.test(code))) return error;

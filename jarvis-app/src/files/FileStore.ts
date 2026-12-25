@@ -24,8 +24,10 @@ export function mayGoUp(error: unknown): boolean {
   const n = Number(e?.statusCode ?? e?.status);
   return !Number.isFinite(n) || n === 0 || n === 401 || n === 408 || n === 429 || n >= 500;
 }
-/** The waits between tries of one upload. */
+/** The waits between tries of one upload, and the longest one upload takes in all: his storage has no limit of its own, and one that never answered held up
+ *  everything he said after it. */
 export const UPLOAD_WAITS = [1_000, 3_000];
+export const UPLOAD_LIMIT_MS = 80_000;
 
 export interface StoredFile { path: string; name: string; mime: string; bytes: number }
 
@@ -50,13 +52,17 @@ export class SupabaseFileStore implements FileStore {
   async upload(entityId: string, file: File, opts: UploadOpts = {}): Promise<StoredFile> {
     const prepared = await prepareUpload(file, opts);
     const path = buildStoragePath(this.uid, entityId, prepared.filename, opts.uniq ?? uploadUniquifier());
+    const over = Date.now() + UPLOAD_LIMIT_MS;
     for (let n = 0; ; n++) {
-      const { error } = await this.client.storage.from(BUCKET).upload(path, prepared.bytes, {
-        contentType: prepared.mimeType, upsert: true,
-      });
+      let limit: ReturnType<typeof setTimeout> | undefined;
+      const error: unknown = await Promise.race([
+        this.client.storage.from(BUCKET).upload(path, prepared.bytes, { contentType: prepared.mimeType, upsert: true }).then((r) => r.error, (e: unknown) => e ?? new Error()),
+        new Promise((done) => { limit = setTimeout(() => done(new Error("timed out")), over - Date.now()); }),
+      ]);
+      clearTimeout(limit);
       if (!error) break;
       const again = mayGoUp(error);
-      if (!again || n >= UPLOAD_WAITS.length) throw new UploadError("Couldn't upload that file.", again);
+      if (!again || n >= UPLOAD_WAITS.length || Date.now() + UPLOAD_WAITS[n]! >= over) throw new UploadError("Couldn't upload that file.", again);
       await new Promise((r) => setTimeout(r, UPLOAD_WAITS[n]));
     }
     return { path, name: prepared.filename, mime: prepared.mimeType, bytes: prepared.bytes.byteLength };

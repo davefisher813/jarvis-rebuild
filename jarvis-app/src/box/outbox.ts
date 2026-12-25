@@ -163,9 +163,12 @@ const AGAIN = new Set(["UNAVAILABLE", "OFFLINE", "AUTH_REQUIRED"]);
 
 async function deliver(id: string): Promise<Try> {
   let o = list.find((x) => x.id === id)!;
+  // Signed out in the middle of it: nothing more of his goes anywhere, and never through the next person's sign-in.
+  const from = line, mine = who, left = () => who !== mine;
   for (const f of o.files) {
     if (f.line) continue;
-    const store = line?.store;
+    if (left()) return { ok: false, why: "UNAVAILABLE", again: true };
+    const store = from?.store;
     if (!store) return { ok: false, why: "UNAVAILABLE", again: true }; // the app is still opening
     const keep = (p: Partial<BoxFile>) => { const at = list.find((x) => x.id === id); if (at) patch(id, { files: at.files.map((x) => (x.id === f.id ? { ...x, ...p } : x)) }); };
     let path = f.path, mime = f.mime;
@@ -183,6 +186,7 @@ async function deliver(id: string): Promise<Try> {
     if (!url) return { ok: false, why: "UNAVAILABLE", again: true };
     keep({ line: `${/^image\//.test(mime) ? "Picture" : "File"}: ${f.name}\n${url}` });
   }
+  if (left()) return { ok: false, why: "UNAVAILABLE", again: true };
   o = list.find((x) => x.id === id)!;
   const body = [o.text.trim(), ...o.files.map((f) => f.line!)].filter(Boolean).join("\n\n");
   if (!o.parts) {

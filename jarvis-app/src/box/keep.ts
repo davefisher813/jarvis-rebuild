@@ -49,6 +49,9 @@ export function lateWords(key: string | null, words: string): void {
 // The bytes. In memory first, so nothing waits on the disk; on the disk so they outlive the app.
 const held = new Map<string, Blob>();
 let opening: Promise<IDBDatabase | null> | null = null;
+/** A phone that does not answer holds up no send: null after `ms`. */
+const soon = <T,>(p: Promise<T>, ms: number): Promise<T | null> => new Promise((yes, no) => { const t = setTimeout(() => yes(null), ms); p.then((v) => { clearTimeout(t); yes(v); }, (e: unknown) => { clearTimeout(t); no(e); }); });
+const READ_MS = 20_000, DISK_MS = 5_000;
 const db = () => opening ??= new Promise((done) => {
   if (typeof indexedDB === "undefined") { done(null); return; }
   try {
@@ -60,11 +63,11 @@ const db = () => opening ??= new Promise((done) => {
   } catch { done(null); }
 });
 const run = async <T,>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | null> => {
-  const d = await db();
+  const d = await soon(db(), DISK_MS);
   if (!d) return null;
-  return new Promise((done) => {
+  return soon(new Promise<T | null>((done) => {
     try { const r = act(d.transaction("files", mode).objectStore("files")); r.onsuccess = () => done(r.result); r.onerror = () => done(null); } catch { done(null); }
-  });
+  }), DISK_MS);
 };
 export const newId = (): string => typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
 
@@ -75,8 +78,8 @@ const getting = new Map<string, Promise<void>>();
 export function keepFile(file: File): BoxFile {
   const id = newId();
   held.set(id, file);
-  const got = readyToSend(file).then((ready) => {
-    if (!held.has(id)) return; // taken out again while it was being read
+  const got = soon(readyToSend(file), READ_MS).then((ready) => {
+    if (!held.has(id) || !ready) return; // taken out again while it was being read, or the phone never answered: what he picked is sent as it is
     held.set(id, ready);
     void ready.arrayBuffer().then((b) => run("readwrite", (s) => s.put({ b, name: ready.name, type: ready.type }, id)), () => undefined);
   }, () => undefined).finally(() => getting.delete(id));
