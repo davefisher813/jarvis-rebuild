@@ -73,7 +73,8 @@ html[data-theme][data-palette] .tab-bar .tab.active { background: var(--hg-quiet
 
 
 /* 4. Sheets: the ink scrim, a flat card, a hairline handle. */
-html[data-theme][data-palette] .sheet-scrim { background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+/* A sheet dims the page and never blurs it (25 December 2026: the blur took the top bar with it, and his ruling is that nothing blurs the bar). */
+html[data-theme][data-palette] .sheet-scrim { background: var(--scrim); }
 html[data-theme][data-palette] .sheet-scrim > .card { background: var(--hg-card); background-image: none; box-shadow: var(--shadow-float); }
 html[data-theme][data-palette] .sheet-handle { background: var(--hg-border); box-shadow: none; }
 
@@ -118,16 +119,17 @@ html[data-theme][data-palette] .hdr-search { background: var(--hg-quiet); box-sh
   color: var(--hg-link); font-size: calc(12px * var(--type-scale)); text-decoration: underline; text-underline-offset: 3px; }
 
 /* h · By freedom: "Show Free first, then Ask me and Never. Expand the exact account and actions in each." */
-.hg-freedom { display: grid; gap: var(--s-2); }
-.hg-freedom-grp { border-radius: var(--r-card); background: var(--hg-card); box-shadow: inset 0 0 0 1px var(--hg-border); overflow: hidden; }
-.hg-freedom-head { width: 100%; min-height: var(--row-h); display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+/* Plain lines, no boxes (D5 B): a hairline between the three, everything on the sheet title's own edge. */
+.hg-freedom { display: grid; }
+.hg-freedom-grp + .hg-freedom-grp { border-top: 1px solid var(--hg-border); }
+.hg-freedom-head { width: 100%; min-height: var(--row-h); display: flex; align-items: center; justify-content: space-between; padding: 0;
   border: 0; background: none; color: var(--hg-ink); font-size: var(--t-body); font-weight: var(--w-medium); }
 .hg-freedom-n { color: var(--hg-secondary); font-weight: var(--w-normal); }
-.hg-freedom-acct { padding: 0 16px 12px; }
+.hg-freedom-acct { padding: 0 0 12px; }
 .hg-freedom-acct-name { padding: 8px 0 var(--s-1); font-size: calc(10px * var(--type-scale)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--hg-secondary); font-weight: var(--w-medium); }
 .hg-freedom-act { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; border-top: 1px solid var(--hg-border);
   background: none; text-align: left; color: var(--hg-ink); font-size: var(--t-body); }
-.hg-freedom-none { padding: 0 16px var(--s-3h); color: var(--hg-secondary); font-size: var(--t-sub); }
+.hg-freedom-none { padding: 0 0 var(--s-3h); color: var(--hg-secondary); font-size: var(--t-sub); }
 
 /* i · Hold card: "one labeled hold card with the next check time and a link to the original record." */
 .hg-hold { padding: 12px 16px; border-radius: var(--r-card); background: var(--hg-card); box-shadow: inset 3px 0 0 var(--hg-signal), inset 0 0 0 1px var(--hg-border); }
@@ -443,5 +445,6 @@ html .screen.signin > .nav-bar { border-bottom: 0; -webkit-backdrop-filter: none
 html .screen.signin > .nav-bar button { background: none; padding-left: var(--s-2h); }
 /* An empty page's button starts where its words do, and a chevron is never cut by the edge of its list. */
 html .screen.screen .empty-state.empty-state:not(.sheet-scrim *, .chat-ruled *) > :is(button, .btn, .chip-row, .empty-acts) { align-self: flex-start; margin-left: 0; margin-right: auto; }
-html .screen.screen .card .chev.chev { flex: none; margin-right: 0; }
+/* The arrow is a square turned on its corner, so its point stands past its own box: it keeps 4px, or the list's edge cuts it. */
+html .screen.screen .card .chev.chev { flex: none; margin-right: var(--s-1); }
 html .screen.screen .msg-fold > .card.card { overflow: visible; }

@@ -7011,7 +7011,10 @@ span.row-star { cursor: default; }
 .hdr-opts .ic { width: 20px; height: 20px; }
 
 /* The options sheet's own head: the page's name and Done, nothing to save. */
-.opt-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--s-4) var(--s-3); }
+.opt-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--screen-x) var(--s-3); }
+/* A list under that bar stands on the bar's own edges: the title, the lines and Done share one left and one right. */
+.sheet-scrim > .card > .opt-bar ~ .pad-x .list-card-ruled > .row { padding-left: 0; padding-right: var(--s-1); }
+.sheet-scrim > .card > .opt-bar ~ .pad-x .list-card-ruled > .row + .row::before { left: 0; right: 0; }
 .opt-title { font-size: var(--t-h2); font-weight: var(--w-bold); color: var(--tx-1); letter-spacing: -0.01em; }
 /* THE 44px RULE, ON THE ONE CONTROL THAT CLOSES THIS SHEET. Measured 44x18
    by the first sheet-aware audit (2026-09-20): under 24, which is the tier
@@ -7603,6 +7606,8 @@ html[data-motion="reduce"] .fb-fill { transition: none; }
 .swipe-tip-x { flex: 0 0 44px; width: 44px; height: 44px; margin: calc(var(--s-2) * -1) calc(var(--s-3) * -1) calc(var(--s-2) * -1) 0; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--tx-3); }
 .swipe-tip-x .ic { width: 16px; height: 16px; }
 .row-ctx { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 var(--s-2); border: 0; background: transparent; color: var(--tint); font: inherit; font-size: var(--t-caption); font-weight: var(--w-bold); letter-spacing: -0.01em; }
+/* While a row is slid open its tray says the verb, so the row does not say it too (25 December 2026: "Start Now Start Now"). */
+[style*="translateX(-"] .row-ctx { visibility: hidden; }
 
 /* MONEY'S TYPE ICON IN LIGHT (Dave 2026-10-05, rule 13: an icon that says what a row IS carries its type's colour, in both
    themes). A bill's autopay glyph and a receipt's picture or document glyph are Money's green; dark takes .cat-fg-green as it
