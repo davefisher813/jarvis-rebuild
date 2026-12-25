@@ -76,6 +76,15 @@ export const LIMITS = {
    *  no single statement runs past the database's own timeout. Live, an 8 s quiet slice was cut off at about 8 s (Dec 21: every
    *  20 s wait on 0083 answered 503); 3 s slices stay well inside it and still renew Holding (25 s) many times over. */
   awaitSliceMs: 3000,
+  /** A WAIT KEEPS NO DATABASE CONNECTION (25 December 2026; the server stalled for minutes at a time on the 24th and 25th). Under 0083 the call waits at
+   *  the edge and looks once a second, each look a few milliseconds. The database used to hold every wait itself, one connection for each, looking twenty
+   *  times a second. `holdRenewMs`: how often a wait says it is still here (Holding lasts 25 s). */
+  holdRenewMs: 8000,
+  /** After a look that failed the next one waits longer each time, and a wait that never gets through answers only when its time is up, so a caller that
+   *  asks again at once cannot pile up on a database that is not answering. */
+  waitBackoffMs: [1000, 2000, 4000, 8000],
+  /** Every wait is over this long after the call began, whatever the calls before it took: past 25 s the host cuts it off with no answer. */
+  waitEndsMs: 20500,
 } as const;
 
 /** The apps that may push or be pulled: the TS mirror of jarvis_vyzn_apps() (migration 0061). */

@@ -99,6 +99,7 @@ interface ResolvedAgent {
 
 export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps): Promise<GatewayResponse> {
   const cid = deps.correlationId();
+  const began = (deps.now ? deps.now() : new Date()).getTime();
   if (req.method !== "POST") return { status: 405, body: protocolError("INVALID_PAYLOAD", cid) };
   const bytes = new TextEncoder().encode(req.bodyText).length;
   const tooBig = (max: number) => fail("INVALID_PAYLOAD", cid, undefined, `The request is over its limit of ${max} bytes.`);
@@ -117,7 +118,12 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   if (!token.startsWith(AGENT_TOKEN_PREFIX) || token.length < AGENT_TOKEN_PREFIX.length + 32) return fail("AUTH_REQUIRED", cid);
   const hash = await deps.sha256(token);
   const who = await deps.rpc("agent_resolve_token", { p_token_hash: hash });
-  if (who.error) return fail("UNAVAILABLE", cid);
+  // A database that cannot answer is not asked again at once: a wait that could not even start holds its answer back a moment, and says when to come back.
+  const notNow = async (): Promise<GatewayResponse> => {
+    if (method === "room.wait") await deps.sleep?.(LIMITS.waitBackoffMs[2]);
+    return fail("UNAVAILABLE", cid, { "retry-after": "5" });
+  };
+  if (who.error) return notNow();
   const agent = who.data as ResolvedAgent | null;
   if (!agent || typeof agent.connection_id !== "string") return fail("AUTH_REQUIRED", cid);
   if (agent.status === "revoked") return fail("CONNECTION_REVOKED", cid);
@@ -125,7 +131,7 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
 
   // 3. The bucket.
   const rate = await deps.rpc("agent_rate_take", { p_connection: agent.connection_id, p_cost: 1 });
-  if (rate.error) return fail("UNAVAILABLE", cid);
+  if (rate.error) return notNow();
   if (rate.data !== true) return fail("RATE_LIMITED", cid, { "retry-after": "5" });
 
   // 3b. The stop switch for writes. Refused before the payload is even read and before any function runs: nothing is started,
@@ -177,7 +183,7 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   const action = ACTION_OF[method];
   if (action) {
     const t = await deps.rpc("agent_hub_tier", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_action: action });
-    if (t.error) return fail("UNAVAILABLE", cid);
+    if (t.error) return notNow();
     if ((t.data as { tier?: unknown } | null)?.tier === "never") {
       await deps.rpc("access_denied_record", { p_owner: agent.owner_id, p_connection: agent.connection_id, p_method: method, p_code: "POLICY_NEVER" }).then(() => undefined, () => undefined);
       return fail("POLICY_NEVER", cid);
@@ -197,7 +203,7 @@ export async function handleAgentRequest(req: GatewayRequest, deps: GatewayDeps)
   const seat = typeof p.seat === "string" ? p.seat : "";
   const wake = req.quietRoom || NO_LEAD.has(method) ? null
     : await leadRoom(deps, owner, conn, seat, method);
-  const out = await dispatch(method, p, owner, conn, cid, deps);
+  const out = method === "room.wait" ? await roomWait(deps, owner, conn, p, cid, began) : await dispatch(method, p, owner, conn, cid, deps);
   if (!wake || !out.body || typeof out.body !== "object" || Array.isArray(out.body)) return out;
   return { ...out, body: { room: wake, ...(out.body as Record<string, unknown>) } };
 }
@@ -500,7 +506,7 @@ async function dispatch(method: AgentMethod, p: Record<string, unknown>, owner: 
       return answer(r, cid);
     }
     case "room.wait":
-      return roomWait(deps, owner, conn, p, cid);
+      return fail("UNAVAILABLE", cid); // answered before the switch: it needs to know when the call began
     case "connection.revoke":
       // A person revokes, from JARVIS, signed in as themselves. An agent
       // cannot revoke itself or anyone else through this door.
@@ -529,7 +535,7 @@ interface RoomMessage { id: string; from_connection: string | null; at: string }
 // while the call is held ends it with POLICY_NEVER. A database without 0080 is looked at once a second, as the doorbell always
 // was. The cursor is the database's own time of the newest message seen, handed back so the reopened call misses nothing posted
 // between two calls.
-async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Record<string, unknown>, cid: string): Promise<GatewayResponse> {
+async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Record<string, unknown>, cid: string, began: number): Promise<GatewayResponse> {
   const now = () => (deps.now ? deps.now() : new Date()).getTime();
   const sleep = deps.sleep;
   if (!sleep) return fail("UNAVAILABLE", cid);
@@ -551,32 +557,41 @@ async function roomWait(deps: GatewayDeps, owner: string, conn: string, p: Recor
   // 0083: the seat's own delivery records. The first look acknowledges what the runtime passed back and records the wait as presence;
   // then the database holds the wait in slices. A database without 0083 answers an error on the first look, and the wait below runs.
   const seat = typeof p.seat === "string" ? p.seat : "";
-  const deliver = (ms: number, ack: unknown) => deps.rpc("continuity_room_deliver", {
-    p_owner: owner, p_connection: conn, p_seat: seat, p_wait_ms: Math.max(0, Math.round(ms)), p_ack: Array.isArray(ack) && ack.length ? ack : null, p_hold: true,
+  // Each look is over at once (p_wait_ms 0) and the pause between two is here, so a waiting assistant keeps nothing open in the database (LIMITS.holdRenewMs).
+  let renewed = now();
+  const deliver = (hold: boolean, ack: unknown) => deps.rpc("continuity_room_deliver", {
+    p_owner: owner, p_connection: conn, p_seat: seat, p_wait_ms: 0, p_ack: Array.isArray(ack) && ack.length ? ack : null, p_hold: hold,
   });
-  const until = now() + ((p.wait_seconds as number | undefined) ?? LIMITS.waitSeconds) * 1000;
-  let d = await deliver(0, p.ack);
+  const until = Math.min(now() + ((p.wait_seconds as number | undefined) ?? LIMITS.waitSeconds) * 1000, began + LIMITS.waitEndsMs);
+  let ack: unknown = p.ack, acked: unknown = null, failed = 0;
+  let d = await deliver(true, ack);
   const is0083 = (x: { error?: unknown; data?: unknown }) => !x.error && (errorOf(x.data) !== null || Array.isArray((x.data as { messages?: unknown } | null)?.messages));
-  if (is0083(d)) {
-    let acked: unknown = (d.data as { acked?: unknown } | null)?.acked ?? null;
+  // Only a database that says it has no such function is an older one. One that is not answering is asked again here, never in the older, heavier way.
+  const busy = (x: RpcResult) => !!x.error && /^(network|5\d\d)$/.test(x.error.code ?? "");
+  if (is0083(d) || busy(d)) {
     for (;;) {
-      const code = errorOf(d.data);
-      if (code) return fail(code, cid);
-      const got = ((d.data as { messages?: RoomMessage[] } | null)?.messages ?? []);
-      const at = (d.data as { answered_at?: unknown } | null)?.answered_at ?? new Date(now()).toISOString();
-      if (got.length) {
-        return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: got, cursor: got.at(-1)!.at, seat, acked, answered_at: at, needs_ack: true } };
-      }
+      if (is0083(d)) {
+        const code = errorOf(d.data);
+        if (code) return fail(code, cid);
+        // What he acknowledged is passed until a look has taken it.
+        if (ack !== null) { acked = (d.data as { acked?: unknown } | null)?.acked ?? null; ack = null; }
+        failed = 0;
+        const got = ((d.data as { messages?: RoomMessage[] } | null)?.messages ?? []);
+        const at = (d.data as { answered_at?: unknown } | null)?.answered_at ?? new Date(now()).toISOString();
+        if (got.length) {
+          return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: true, messages: got, cursor: got.at(-1)!.at, seat, acked, answered_at: at, needs_ack: true } };
+        }
+      } else failed++;
       const left = until - now();
-      if (left <= 0) return { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: false, messages: [], cursor: p.since ?? null, seat, acked } };
-      d = await deliver(Math.min(LIMITS.awaitSliceMs, left), null);
-      // One slice the database cut off is not an outage: nothing is lost (the delivery records stay owed), so look again once.
-      // Two in a row is, and says so.
-      if (!is0083(d)) {
-        if (sleep) await sleep(100);
-        d = await deliver(Math.min(LIMITS.awaitSliceMs, Math.max(0, until - now())), null);
-        if (!is0083(d)) return fail("UNAVAILABLE", cid);
+      if (left <= 0) {
+        return failed ? fail("UNAVAILABLE", cid, { "retry-after": "5" })
+          : { status: 200, body: { protocol_version: PROTOCOL_VERSION, rang: false, messages: [], cursor: p.since ?? null, seat, acked } };
       }
+      // A look that failed is not an outage: nothing is lost (the delivery records stay owed), so look again, a little later each time.
+      await sleep(Math.min(failed ? LIMITS.waitBackoffMs[Math.min(failed, LIMITS.waitBackoffMs.length) - 1]! : LIMITS.waitPollMs, left));
+      const hold = now() - renewed >= LIMITS.holdRenewMs;
+      d = await deliver(hold, ack);
+      if (hold && is0083(d)) renewed = now();
     }
   }
   let cursor = typeof p.since === "string" ? p.since : null;

@@ -1,5 +1,12 @@
 # The Room pings
 
+**Changed 25 December 2026: a waiting assistant keeps no database connection.** On the 24th and 25th the server stopped answering for minutes at a time, and
+sends, voice and the mailbox check all hung with it. Every held wait kept one database connection for as long as it waited and looked twenty times a second,
+and a wait that failed was asked again at once. Now `room.wait` waits at the edge and looks once a second (`LIMITS`, `gateway/protocol.ts`); a look that fails is
+made again later each time; and every wait is over before the host's 25 seconds. In a local Postgres, five waiting assistants kept five connections busy before
+and none after. The price: a post reaches a held wait in about 0.6 s (median, `roomping.sh`), where it was 0.08 s. The numbers below are from before. Whether this
+was the whole cause of the stalls is not proven: the live database's own connection count has not been read.
+
 Dave's order, 20 December 2026, through Alfred: "Can you make it so agents receive messages immediately. Like it pings them. So
 they look." When a Room message lands, from Dave or from an assistant, every assistant it is for is told in that moment.
 

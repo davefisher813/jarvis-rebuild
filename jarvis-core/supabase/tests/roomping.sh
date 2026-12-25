@@ -46,10 +46,10 @@ drive() { ROOMPING_DB=$DB ROOMPING_DUET_KEY=$KDUET ROOMPING_DOT_KEY=$KDOT ROOMPI
 echo "-- one: a held wait answers the moment a message lands"
 R=$(drive held); echo "$R" | sed 's/^/     /'
 check "Dave's post rings Duet's held wait, every time, with his words" true "$(val "$R" dave_rang)"
-under "from Dave's post landing to Duet's answer, median of five" 250 "$(val "$R" dave_median_ms)"
-under "and the slowest of the five" 500 "$(val "$R" dave_max_ms)"
+under "from Dave's post landing to Duet's answer, median of five" 1300 "$(val "$R" dave_median_ms)"
+under "and the slowest of the five" 2000 "$(val "$R" dave_max_ms)"
 check "Dot's post rings Duet's held wait, every time" true "$(val "$R" agent_rang)"
-under "from Dot's post landing to Duet's answer, median of five" 250 "$(val "$R" agent_median_ms)"
+under "from Dot's post landing to Duet's answer, median of five" 1300 "$(val "$R" agent_median_ms)"
 check "Duet's own post never rings Duet" false "$(val "$R" own_rang)"
 
 echo "-- two: an assistant holding nothing hears the Room first on its next touch"
@@ -67,7 +67,7 @@ check "it opens with notifications/events/active" notifications/events/active "$
 check "a post arrives as notifications/events/event" notifications/events/event "$(val "$R" stream_event)"
 check "with the message" "Through the stream." "$(val "$R" stream_body)"
 check "naming its subscription" 7 "$(val "$R" stream_sub_id)"
-under "from the post landing to the notification" 300 "$(val "$R" stream_ms)"
+under "from the post landing to the notification" 1500 "$(val "$R" stream_ms)"
 check "events/poll from now delivers nothing old" 0 "$(val "$R" poll_start_events)"
 check "and then what came after" "Polled." "$(val "$R" poll_next)"
 

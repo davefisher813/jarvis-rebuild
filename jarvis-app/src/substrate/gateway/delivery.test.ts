@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { handleAgentRequest, type GatewayDeps, type RpcResult } from "./handler";
+import { LIMITS } from "./protocol";
 import { sha256Hex } from "../canonical";
 
 // 0083, THE GROUP CHAT'S DELIVERY (Alfred's settled design and Astra's review, 21 December): every message is saved with one delivery
@@ -57,32 +58,62 @@ describe("the group chat's delivery (0083)", () => {
     expect(body).toMatchObject({ rang: true, seat: "cli", needs_ack: true });
     expect(body.messages.map((m) => m.id)).toEqual([M2]);
     expect(typeof body.answered_at).toBe("string");
-    const waits = calls.filter((c) => c.fn === "continuity_room_deliver" && c.args.p_hold === true);
+    const waits = calls.filter((c) => c.fn === "continuity_room_deliver");
     expect(waits[0]!.args).toMatchObject({ p_seat: "cli", p_ack: [M1], p_wait_ms: 0 });
     expect(waits[1]!.args).toMatchObject({ p_ack: null });
     expect(fns(calls)).not.toContain("continuity_room_await");
   });
 
-  it("a quiet wait answers rang:false inside its time, in slices the database holds", async () => {
+  // 25 December 2026: every wait held a database connection of its own, and the whole server stalled for minutes at a time.
+  it("a quiet wait answers rang:false inside its time, and no look keeps the database open: one a second, saying it is still here every few", async () => {
     const { deps, calls } = rig();
     const res = await handleAgentRequest(post("room.wait", { wait_seconds: 20 }), deps);
     expect(res.body).toMatchObject({ rang: false, messages: [], seat: "" });
-    const slices = calls.filter((c) => c.fn === "continuity_room_deliver" && c.args.p_hold === true).map((c) => c.args.p_wait_ms);
-    expect(slices).toEqual([0, 3000, 3000, 3000, 3000, 3000, 3000, 2000]);
+    const looks = calls.filter((c) => c.fn === "continuity_room_deliver");
+    expect(looks.map((c) => c.args.p_wait_ms).every((ms) => ms === 0)).toBe(true);
+    expect(looks).toHaveLength(21);
+    expect(looks.flatMap((c, i) => (c.args.p_hold ? [i] : []))).toEqual([0, 8, 16]); // seconds: Holding lasts 25
   });
 
-  it("one slice the database cuts off is looked at again; two in a row is UNAVAILABLE", async () => {
+  it("a look that fails is made again, later each time; one that never gets through is UNAVAILABLE only when its time is up", async () => {
+    const down = { data: null, error: { code: "network" } };
     let n = 0;
-    const flaky = rig();
-    const inner = flaky.deps.rpc;
-    flaky.deps.rpc = async (fn, args) => (fn === "continuity_room_deliver" && (args.p_wait_ms as number) > 0 && n++ === 0)
-      ? { data: null, error: { message: "canceling statement due to statement timeout" } } : inner(fn, args);
-    expect((await handleAgentRequest(post("room.wait", { wait_seconds: 5 }), flaky.deps)).body).toMatchObject({ rang: false });
-    const dead = rig();
-    const inner2 = dead.deps.rpc;
-    dead.deps.rpc = async (fn, args) => (fn === "continuity_room_deliver" && (args.p_wait_ms as number) > 0)
-      ? { data: null, error: { message: "canceling statement due to statement timeout" } } : inner2(fn, args);
-    expect((await handleAgentRequest(post("room.wait", { wait_seconds: 5 }), dead.deps)).status).toBe(503);
+    const flaky = rig({ owed: [[], [{ id: M2, at: "2026-12-21T15:00:01Z" }]] }), inner = flaky.deps.rpc;
+    flaky.deps.rpc = async (fn, args) => (fn === "continuity_room_deliver" && ++n === 2 ? down : inner(fn, args));
+    expect((await handleAgentRequest(post("room.wait", { wait_seconds: 5 }), flaky.deps)).body).toMatchObject({ rang: true });
+    n = 0;
+    const dead = rig(), inner2 = dead.deps.rpc, t0 = dead.deps.now!().getTime();
+    dead.deps.rpc = async (fn, args) => (fn === "continuity_room_deliver" && ++n > 1 ? down : inner2(fn, args));
+    const out = await handleAgentRequest(post("room.wait", { wait_seconds: 20 }), dead.deps);
+    expect(out).toMatchObject({ status: 503, headers: { "retry-after": "5" } });
+    expect(dead.deps.now!().getTime() - t0).toBe(20_000);
+    expect(n).toBeLessThanOrEqual(7);
+  });
+
+  it("a first look that gets no answer is not taken for an older database, and what was acknowledged is passed again until a look takes it", async () => {
+    let n = 0;
+    const { deps, calls } = rig(), inner = deps.rpc;
+    deps.rpc = async (fn, args) => { const r = await inner(fn, args); return fn === "continuity_room_deliver" && n++ === 0 ? { data: null, error: { code: "504" } } : r; };
+    expect((await handleAgentRequest(post("room.wait", { ack: [M1], wait_seconds: 5 }), deps)).body).toMatchObject({ rang: false, acked: 1 });
+    expect(fns(calls)).not.toContain("continuity_room_await");
+    expect(calls.filter((c) => c.fn === "continuity_room_deliver").map((c) => c.args.p_ack)).toEqual([[M1], [M1], null, null, null, null]);
+  });
+
+  it("a wait that cannot even start is not answered at once, and every wait is over before the host cuts it off", async () => {
+    const shut = rig(), t0 = shut.deps.now!().getTime();
+    shut.deps.rpc = async () => ({ data: null, error: { code: "network" } });
+    expect(await handleAgentRequest(post("room.wait", {}), shut.deps)).toMatchObject({ status: 503, headers: { "retry-after": "5" } });
+    expect(shut.deps.now!().getTime() - t0).toBeGreaterThanOrEqual(4000);
+    // Any other call hears it at once: it did nothing, and its caller may be a person.
+    const other = rig(), t1 = other.deps.now!().getTime();
+    other.deps.rpc = shut.deps.rpc;
+    expect((await handleAgentRequest(post("room.read", {}), other.deps)).status).toBe(503);
+    expect(other.deps.now!().getTime()).toBe(t1);
+    // Slow calls before the wait come out of the wait, never on top of it.
+    const slow = rig(), inner = slow.deps.rpc, t2 = slow.deps.now!().getTime();
+    slow.deps.rpc = async (fn, args) => { if (!fn.startsWith("continuity_")) await slow.deps.sleep!(3500); return inner(fn, args); };
+    expect((await handleAgentRequest(post("room.wait", { wait_seconds: 20 }), slow.deps)).body).toMatchObject({ rang: false });
+    expect(slow.deps.now!().getTime() - t2).toBeLessThanOrEqual(LIMITS.waitEndsMs);
   });
 
   it("room.ack acknowledges by id, and anything that is not an id is refused before the database", async () => {

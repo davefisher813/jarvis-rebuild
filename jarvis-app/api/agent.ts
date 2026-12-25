@@ -52,6 +52,9 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const QUICK_MS = 4_000;
+const QUICK: ReadonlySet<string> = new Set(["agent_resolve_token", "agent_rate_take", "agent_hub_tier", "continuity_room_deliver"]);
+
 export default async function handler(req: Request): Promise<Response> {
   const supaUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "";
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -68,6 +71,9 @@ export default async function handler(req: Request): Promise<Response> {
         method: "POST",
         headers: { apikey: service, Authorization: `Bearer ${service}`, "content-type": "application/json" },
         body: JSON.stringify(args),
+        // The quick reads at the front of every call and the looks of a wait are given a few seconds, not for ever: a database that is not answering
+        // must not hold the call until the host cuts it off. A write is never cut short here: it may have landed.
+        ...(QUICK.has(fn) ? { signal: AbortSignal.timeout(QUICK_MS) } : {}),
       });
       if (!res.ok) return { data: null, error: { code: String(res.status) } };
       const text = await res.text();

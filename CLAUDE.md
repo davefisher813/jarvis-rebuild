@@ -245,7 +245,7 @@ The doorbell (Dave, 2026-12-20): `room.wait`, held open up to 20 s, answers the 
 or another agent, never its own; quiet answers `rang:false` with a `cursor` the agent passes back. Talk tier, re-asked every look; no migration
 (it polls `continuity_room_read` once a second; the timer is handed in by `api/agent.ts`, the substrate runs none). Guide: `AGENT-GUIDE.md`, "The doorbell"; proof: `gateway/doorbell.test.ts`.
 The ping (Dave, 2026-12-20: "Like it pings them. So they look."): migration 0080. The database holds `room.wait` (`continuity_room_await`, a 50 ms look
-in a volatile function, slices of 3 s since 2026-12-21 (8 s slices were cut off live and answered 503 under 0083), the tier asked every second), measured 77 ms median from a post landing to the held wait answering (`tests/roomping.sh`).
+in a volatile function, slices of 3 s since 2026-12-21 (8 s slices were cut off live and answered 503 under 0083), the tier asked every second), measured 77 ms median from a post landing to the held wait answering (`tests/roomping.sh`; since 25 December 2026 the wait is at the edge, one look a second and about 0.6 s, because every held wait kept a database connection and the server stalled: `docs/catalog/AGENT-ROOM-PING.md`).
 Every other touch leads with `room` (`continuity_room_take`, once per message, mark in `agent_room_seen`); `quietRoom` keeps the MCP door's key probe from
 taking it. MCP offers the events extension (`room.message`, poll and push; no webhook). Without 0080 every path falls back to exactly the doorbell above.
 Record: `docs/catalog/AGENT-ROOM-PING.md`.
