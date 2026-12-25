@@ -887,13 +887,13 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       {/* The bar holds the way back to More and nothing else: Add Account is the Accounts head's capsule and Add Receipt the
           Receipts head's, one door for each action (Dave 2026-10-05, locked: a section-level action lives in its section
           head; round 2: an unlabelled red paperclip floated alone in the bar). */}
-      {onBack && !inTabBar && <PageHeader title="Money" hero={<></>} back="More" onBack={onBack} />}
+      {onBack && !inTabBar && <PageHeader title="Finances" hero={<></>} back="More" onBack={onBack} />}
       {/* MONEY OPENS IN HAiGEN'S WORDS (the remodel's finish, Alfred 2026-12-19, on Dave's walk: the inside pages were the old app
           repainted; audit item 21: Money is a real module whose summaries feed the Briefing). The month said once, then its lines, each a
           door to the Tracker; the module below is the working tool the audit kept. */}
       <section className="core-hero">
         <div className="core-micro">Your Money</div>
-        <h1 className="core-title">Money</h1>
+        <h1 className="core-title">Finances</h1>
         <p className="core-lead money-intro">{accounts.length > 0 && <>Your account balance is <strong>{formatMoney(totalBalance(accounts), { cents: acctCents })}</strong>. </>}{moneyLead(brief)}</p>
       </section>
       {brief.length > 0 && (

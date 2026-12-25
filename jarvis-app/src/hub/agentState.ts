@@ -15,7 +15,7 @@ export const STATE_WORDS = {
   didNot: "It Did Not",
   gotIt: "Got It",
   all: "All That Need a Look",
-  open: "Open AI Hub",
+  open: "Open Assistants",
   stopped: "Problem Checks Have Stopped",
   stoppedSub: "A Stuck Job May Not Be Noticed",
   notCurrent: "Not Current",

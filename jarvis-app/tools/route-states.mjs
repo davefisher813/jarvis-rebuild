@@ -124,8 +124,8 @@ let inventory = null;
 
 for (const pass of PASSES) {
   const ctx = await browser.newContext({ viewport: { width: pass.w, height: pass.h }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
-  // The menu folds (24 December 2026): every group stands open for the walk, and the settings, which left it for the gear, are opened by the search.
-  await ctx.addInitScript(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ open: ["agents", "today", "main", "memory", "about", "knows"] })));
+  // The menu folds (24 December 2026): every group stands open for the walk (a line that only folds is not a page, and pressing it would shut the next ones away), and the settings, which left it for the gear, are opened by the search.
+  await ctx.addInitScript(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   await page.goto(BASE, { waitUntil: "networkidle" });
@@ -135,7 +135,7 @@ for (const pass of PASSES) {
   const menu = () => page.locator('.shell-bar button[aria-label^="Menu"]').first();
   const openMenu = async () => { await page.keyboard.press("Escape"); await menu().click(); await page.waitForSelector(".side-line"); };
   await openMenu();
-  const lines = await page.$$eval(".side-line .side-words", (els) => els.map((e) => e.textContent.trim()));
+  const lines = await page.$$eval(".side-line:not([aria-expanded]) .side-words", (els) => els.map((e) => e.textContent.trim()));
   await page.keyboard.press("Escape");
   const routes = [...new Set([...lines, ...SETTINGS])].filter((l) => !ONLY || ONLY.test(l));
   if (!inventory) inventory = routes;

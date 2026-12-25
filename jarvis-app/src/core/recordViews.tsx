@@ -220,7 +220,7 @@ export function jobView(j: JobLike, proof: JobProof | null, d: RecordData, h: { 
     ? { label: proof.failed ? `Failed at ${titleCase(proof.stage)} · ${titleCase(proof.by)}` : `Proof · ${titleCase(proof.stage)} · ${titleCase(proof.by)}`, value: proof.evidence, mark: lineMark(proof.failed ? "warning" : "receipt"), ...(proof.failed ? { tone: "due" as const } : {}) }
     : { label: "Proof", value: "None on Record Yet", mark: lineMark("receipt") });
   facts.push({ label: "Last Touched", value: day(isoDay(j.updated_at), d.today), mark: lineMark("clock") });
-  return { kind: "job", id: j.id, title: titleCase(j.title), facts, notes: j.goal?.trim() || undefined, edit: () => h.edit(j.id), editLabel: "Open Your Agents" };
+  return { kind: "job", id: j.id, title: titleCase(j.title), facts, notes: j.goal?.trim() || undefined, edit: () => h.edit(j.id), editLabel: "Open Assistants" };
 }
 
 /** The local day of an instant, or the date itself. */

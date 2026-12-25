@@ -44,6 +44,7 @@ export default function MoreFlow({
   openRoute,
   onRouteConsumed,
   onArrange,
+  onArrangeSidebar,
   onPermissions,
 }: {
   onSignOut?: () => void;
@@ -53,6 +54,8 @@ export default function MoreFlow({
   onRouteConsumed?: () => void;
   /** Two sheets of Needs You that are set from here (Arrange Needs You, AI Permissions). */
   onArrange?: (() => void) | undefined;
+  /** The sidebar, open in its arranging state (Dave, 25 December 2026: "Arrange the Sidebar moves inside Settings with the rest"). */
+  onArrangeSidebar?: (() => void) | undefined;
   onPermissions?: (() => void) | undefined;
 }) {
   const adminProbe = useAdminProbe();
@@ -117,7 +120,7 @@ export default function MoreFlow({
   if (route === "designpicks") return <DesignPicksPage onBack={() => setRoute("system")} />;
   if (route === "learninglab") return <LearningLabPage onBack={() => setRoute("system")} />;
 
-  return <SettingsPage onNavigate={(r) => setRoute(r)} onArrange={onArrange} onPermissions={onPermissions} />;
+  return <SettingsPage onNavigate={(r) => setRoute(r)} onArrange={onArrange} onArrangeSidebar={onArrangeSidebar} onPermissions={onPermissions} />;
   })();
 
   return <div className={pushCls} key={route}>{screen}</div>;

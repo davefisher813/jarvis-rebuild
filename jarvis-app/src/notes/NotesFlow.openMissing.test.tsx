@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// NEVER AN EMPTY EDITOR (2026-10-04, the dead-button sweep). The AI Hub's Open
+// NEVER AN EMPTY EDITOR (2026-10-04, the dead-button sweep). The Assistants's Open
 // It on a Kept as Note receipt hands the Notes tab the id of an exploration, an
 // item NotesService.getNote refuses (it is not a note). openNote switched to
 // the editor anyway: current stayed null, the editor drew nothing, the tab bar
@@ -74,7 +74,7 @@ describe("NotesFlow: a failed jump does not claim the next note's Back", () => {
     await act(async () => { await notesRef!.createNote("Real Note", ""); });
     const back = vi.fn(() => true);
     const claim = vi.fn(() => () => {});
-    const origin = { key: "brain", label: "AI Hub" } as const;
+    const origin = { key: "brain", label: "Assistants" } as const;
     view.rerender(
       <NotesProvider userId={user}>
         <Grab />
@@ -87,7 +87,7 @@ describe("NotesFlow: a failed jump does not claim the next note's Back", () => {
     fireEvent.click(await screen.findByText("Real Note"));
     await waitFor(() => expect(screen.getByLabelText("Note")).toBeInTheDocument());
     expect(claim, "an ordinary open is not a jump").not.toHaveBeenCalled();
-    expect(screen.queryByText("AI Hub", { selector: ".nav-back .back-pill-t" })).toBeNull();
+    expect(screen.queryByText("Assistants", { selector: ".nav-back .back-pill-t" })).toBeNull();
     fireEvent.click(screen.getByText("Notes", { selector: ".nav-back .back-pill-t" }));
     expect(back).not.toHaveBeenCalled();
   });

@@ -30,7 +30,7 @@ const visit = async (label: string) => {
 const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
 
 // Every fold of the menu stands open, as if he left it so.
-beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ open: ["agents", "today", "main", "memory", "about", "knows"] })));
+beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
 
 describe("the way home is a new root", () => {
   it("from a screen inside Brain, the pill goes home, and Brain opens at its root again", async () => {
@@ -49,7 +49,7 @@ describe("the way home is a new root", () => {
   it("where nothing jumped you, the way back says Conversation and goes there", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-home-pill"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
     fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 }));
-    fireEvent.click(await screen.findByText("Full Day", { selector: ".side-words" }, { timeout: 8000 }));
+    fireEvent.click(await screen.findByText("Full Day and Tasks", { selector: ".side-words" }, { timeout: 8000 }));
     await waitFor(() => expect(pill()?.textContent).toBe("Conversation"), { timeout: 8000 });
     fireEvent.click(pill()!);
     expect(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 })).toBeInTheDocument();
@@ -57,11 +57,11 @@ describe("the way home is a new root", () => {
   }, 40_000);
 
   // Alfred, 22 December 2026: "Add a Tasks entry to the main menu, with its own small icon like the others, opening the same All Tasks view."
-  it("Full Day is in the sidebar with its icon and opens Full Day", async () => {
+  it("Full Day and Tasks is in the sidebar with its icon and opens Full Day", async () => {
     render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-menu-tasks"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
     fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 }));
-    const words = await waitFor(() => { const w = [...document.querySelectorAll(".side-line .side-words")].find((n) => n.textContent === "Full Day"); expect(w).toBeTruthy(); return w!; }, { timeout: 8000 });
-    for (const r of document.querySelectorAll('[aria-label="Your Places"] .side-line')) expect(r.querySelector("svg"), r.textContent ?? "").not.toBeNull();
+    const words = await waitFor(() => { const w = [...document.querySelectorAll(".side-line .side-words")].find((n) => n.textContent === "Full Day and Tasks"); expect(w).toBeTruthy(); return w!; }, { timeout: 8000 });
+    for (const r of document.querySelectorAll('[aria-label="Your Doors"] .side-line')) expect(r.querySelector("svg, .side-edge"), r.textContent ?? "").not.toBeNull();
     fireEvent.click(words);
     expect(await screen.findByRole("heading", { level: 1, name: "Full Day" }, { timeout: 8000 })).toBeInTheDocument();
   }, 40_000);

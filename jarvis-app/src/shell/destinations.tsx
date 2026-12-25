@@ -43,7 +43,7 @@ export const DESTINATIONS: Destination[] = [
   // Email is the envelope it wears on every other screen, and Chat is a speech bubble, so the dock's own four-point sparkle (Add
   // Anything) means one thing (2026-10-05, the round 2 review: Email drew a chat bubble and Chat drew the sparkle).
   { key: "messages", label: "Email", Icon: Mail },
-  { key: "money", label: "Money", Icon: Wallet },
+  { key: "money", label: "Finances", Icon: Wallet },
   { key: "chat", label: "Conversation", Icon: MessageSquare },
 ];
 

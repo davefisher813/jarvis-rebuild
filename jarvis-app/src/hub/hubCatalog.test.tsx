@@ -384,7 +384,7 @@ describe("the Hub holds no capsule in a card and no action alone in a box", () =
     render(<HubFlow onBack={() => {}} client={rig()} onOpenEmail={() => {}} />);
     await screen.findByText("Claude");
     clean();
-    const head = screen.getByText("Assistants").closest(".sh2")!;
+    const head = screen.getAllByText("Assistants").map((n) => n.closest(".sh2")).find(Boolean)!;
     expect(head.querySelector("button")!.textContent).toBe("Add Assistant");
     expect(head.querySelector("button")).toHaveClass("see-all", "pill-action");
     const sweep = screen.getByRole("button", { name: "Clear Expired Shares" });

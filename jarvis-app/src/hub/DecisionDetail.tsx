@@ -10,7 +10,7 @@ import PageHeader from "../shared/PageHeader";
 import { pressable } from "../shared/pressable";
 import { showToast } from "../shared/toast";
 import { overTryAgain, COMMAND_LINES } from "../substrate/commands/errors";
-import { DECISION_CHANGED, DEP_CHANGED_NOTE, MARK_REVIEWED, REPLACE_DECISION, WITHDRAW_DECISION, WITHDRAW_LINE, ENTERED_BY_YOU } from "./copy";
+import { HUB_TITLE, DECISION_CHANGED, DEP_CHANGED_NOTE, MARK_REVIEWED, REPLACE_DECISION, WITHDRAW_DECISION, WITHDRAW_LINE, ENTERED_BY_YOU } from "./copy";
 import { conflictsOf, decisionHistory, dismissProposal, saveDecision, withdrawDecision, type Conflict, type DecisionHistory, type DecisionVersion, type HubOverview, type RpcClient } from "./hubClient";
 import DecisionSheet, { draftToInput, type DecisionDraft, type DependencyOption } from "./DecisionSheet";
 import { WithdrawSheet } from "./sheets";
@@ -112,7 +112,7 @@ export default function DecisionDetail({ client, itemId, overview, offline, task
   const title = shown?.title ?? "Decision";
   return (
     <div className="screen ruled hub">
-      <PageHeader title="Decision" lead="A choice your assistants work from until you change it." back="AI Hub" onBack={onBack} />
+      <PageHeader title="Decision" lead="A choice your assistants work from until you change it." back={HUB_TITLE} onBack={onBack} />
       {!h && !error && <SkeletonRows rows={3} />}
       {error && (
         <>
