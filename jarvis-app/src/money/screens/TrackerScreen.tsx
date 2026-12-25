@@ -146,7 +146,7 @@ export default function TrackerScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="screen ruled">
-      <PageHeader title="Tracker" lead="What came in, what went out, and what is left of each budget." back="Money" onBack={onBack} />
+      <PageHeader title="Tracker" lead="What came in, what went out, and what is left of each budget." back="Finances" onBack={onBack} />
       {canSeed && !isAway("money.seed") && (
         <div className="mt-notice">
         {/* AN OFFER WITH ITS OWN WORDS IS A NOTICE CARD, NOT A ROW WITH A PILL (Dave 2026-10-05, locked: the settled

@@ -125,7 +125,7 @@ let inventory = null;
 for (const pass of PASSES) {
   const ctx = await browser.newContext({ viewport: { width: pass.w, height: pass.h }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
   // The menu folds (24 December 2026): every group stands open for the walk (a line that only folds is not a page, and pressing it would shut the next ones away), and the settings, which left it for the gear, are opened by the search.
-  await ctx.addInitScript(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ open: ["agents", "today", "main", "memory", "about", "knows"] })));
+  await ctx.addInitScript(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   await page.goto(BASE, { waitUntil: "networkidle" });

@@ -32,7 +32,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 afterEach(() => resetToasts());
 
 // Every fold of the menu stands open, as if he left it so.
-beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ open: ["agents", "today", "main", "memory", "about", "knows"] })));
+beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
 
 describe("a toast does not survive a change of screen", () => {
   it("is gone after a change of screen, but not if it was raised with the change", async () => {

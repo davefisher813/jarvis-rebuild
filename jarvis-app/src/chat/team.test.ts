@@ -83,8 +83,8 @@ describe("who can do this", () => {
 
   it("an unreachable register is an honest unknown, and one that answers with nobody says nobody", () => {
     expect(canWords(FOUR, "request", false)).toBe("I can’t reach your agents list right now · I won’t guess · Try again in a moment");
-    expect(canWords([], "request", true)).toBe("No assistants are connected yet · Add one in Your Agents");
-    expect(whoWords([], [], () => "")).toBe("No assistants are connected yet · Add one in Your Agents");
+    expect(canWords([], "request", true)).toBe("No assistants are connected yet · Add one in Assistants");
+    expect(whoWords([], [], () => "")).toBe("No assistants are connected yet · Add one in Assistants");
     // Names kept from an earlier read carry no tiers, so nobody is said to be able to do a thing from memory.
     expect(canWords(FOUR, null, true, FOUR[0])).toBe("I can’t read what Alfred may do right now · I won’t guess");
   });

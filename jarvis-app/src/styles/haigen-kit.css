@@ -260,6 +260,8 @@ html[data-theme][data-palette] :is(.core-secthead > .core-door, .core-namerow .s
 /* The way back in the shell's own bar is words, not a capsule (F4 A as pictured). */
 html[data-theme][data-palette] body .shell-bar .back-pill.return-pill.return-pill { background: none; border: 0; box-shadow: none; max-width: none; padding: 0; font-size: var(--t-sub); font-weight: var(--w-regular); color: var(--hg-ink); }
 html[data-theme][data-palette] .shell-bar .back-pill.return-pill::before { content: none; }
+/* A page with its own way back puts it in the same place, and it reads the same. */
+html[data-theme][data-palette] body .shell-bar .shell-back > .nav-back.nav-back { font-weight: var(--w-regular); }
 
 /* ONE LOOK ON EVERY SCREEN (Dave's order, 23 December 2026, 12:41 AM: "HIS DESIGN RUNS ON EVERY SCREEN ... plain lines with a small icon, never boxes.
    Black and white, Champagne gold only where it means something ... no glow"). Last in the cascade on purpose: it settles what the older sheets left.
@@ -325,8 +327,7 @@ html[data-theme][data-palette] .shell-bar.shell-bar.shell-bar .back-pill.back-pi
 .shell-bar .front-switch .seg { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1h); min-height: 40px; padding: 0 var(--s-3); white-space: nowrap; }
 .shell-bar .front-switch .seg img { border-radius: var(--r-xs); }
 .shell-bar .front-count { margin-left: 0; }
-/* Quick Capture and New Chat share the bar's right end, so on a phone the switch says Agents, the menu's word, and on the smallest it drops the mark. */
-@media (max-width: 429px) { .shell-bar .front-your { display: none; } }
+/* Quick Capture and New Chat share the bar's right end, so on the smallest phone the switch drops the mark. */
 @media (max-width: 374px) {
   .shell-bar .front-switch .seg { padding: 0 var(--s-2); }
   .shell-bar .front-switch .seg img { display: none; }

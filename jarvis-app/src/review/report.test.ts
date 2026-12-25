@@ -270,7 +270,7 @@ describe("the life cards", () => {
     const m = r.life.find((c) => c.id === "money")!;
     expect(m.title).toBe("Paid 6 Bills");
     expect(m.facts).toEqual([{ text: "$2,437", tone: "good" }, { text: "2 Still Due", parts: [{ b: "2" }, " Still Due"] }]);
-    expect(m.exit).toEqual({ label: "Open Money", kind: "money" });
+    expect(m.exit).toEqual({ label: "Open Finances", kind: "money" });
     expect(m.receipts[0]).toBe("6 Bills Paid in August, $2,437 in All");
     // Nothing paid and nothing due: silence.
     expect(buildReport(inputs({ seal: emptySeal("2026-08", { bills: { paid: 0, total: 0, open: 0 } }) })).life).toEqual([]);

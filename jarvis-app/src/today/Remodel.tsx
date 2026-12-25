@@ -139,9 +139,9 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
     wait(true);
     try {
       const result=await answerQuestion(client,asking.id,k,w);
-      if(!result.ok) {fail("Couldn’t save your answer · Check AI Hub");return;}
+      if(!result.ok) {fail("Couldn’t save your answer · Check Assistants");return;}
       set(qs=>qs.filter(q=>q.id!==asking.id)); ask(null);
-    } catch { fail("Couldn’t verify your answer · Check AI Hub"); }
+    } catch { fail("Couldn’t verify your answer · Check Assistants"); }
     finally { wait(false); }
   }
   async function settle(id:string,act:"happened"|"didNot"|"seen") {
@@ -149,7 +149,7 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
     wait(true);
     const r=await (act==="seen" ? ackFlag(client,id) : settleFlag(client,id,act==="happened"));
     wait(false);
-    if(!r.ok) { fail("Couldn’t save that · Check AI Hub"); return; }
+    if(!r.ok) { fail("Couldn’t save that · Check Assistants"); return; }
     fail(""); look(null);
     setState(s=>s && {...s,flags:s.flags.filter(f=>f.id!==id)});
   }
@@ -185,7 +185,7 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
   const clearRaised=(gone:RaisedFinding[])=>{
     const keys=gone.map(g=>g.key);
     setRaised(rs=>rs.filter(r=>!keys.includes(r.key)));
-    for(const g of gone) void intakeDismiss(client,g.key,g.rev).then(r=>{ if(!r.ok) fail("Couldn’t save that · Check AI Hub"); },()=>{});
+    for(const g of gone) void intakeDismiss(client,g.key,g.rev).then(r=>{ if(!r.ok) fail("Couldn’t save that · Check Assistants"); },()=>{});
   };
   const openRaised=(f:RaisedFinding)=>{
     const id=recordOfKey(f.key), kind=kindOfKey(f.key);
