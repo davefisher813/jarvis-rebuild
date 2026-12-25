@@ -552,7 +552,7 @@ export default function TodayPage({
       {ring && (
         <span className="stat-tile st-quiet day-done" role="button" tabIndex={0} aria-label={`${ring.done} of ${ring.total} Due Today Done, Open Today’s Tasks`} onClick={onOpenRing}>
           <span className="st-n">{ring.done}/{ring.total}</span>
-          <span className="st-w">due today done</span>
+          <span className="st-w">due done</span>
         </span>
       )}
     </div>
@@ -956,7 +956,7 @@ export default function TodayPage({
       <div className="sh2 sh2-quiet">
         {/* NOT "NEEDS YOU" (25 December 2026): that is the ranked list on its own page, and this band holds the day's notices, mail,
             reminders and tasks. Two lists under one name read as the app disagreeing with itself. */}
-        <span className="t">On Your Plate</span>
+        <span className="t">First Up</span>
         {foldable && (
           <button className="see-all pill-action" onClick={() => setStreamOpen((v) => !v)}>
             {streamOpen ? "Less" : "See All"}
