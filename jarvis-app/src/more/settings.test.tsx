@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from "vitest";
+import { afterAll, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
@@ -10,6 +10,10 @@ import ProfilePage from "../settings/ProfilePage";
 import MoreFlow from "./MoreFlow";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
+// A page read still on its way when the last check ends would land after the browser is gone, and one full run in several failed on it with
+// every check passing ("window is not defined", 25 December 2026). The file waits for them.
+afterAll(() => new Promise((done) => setTimeout(done, 100)));
 
 describe("Settings", () => {
   it("Appearance switches the theme", () => {
