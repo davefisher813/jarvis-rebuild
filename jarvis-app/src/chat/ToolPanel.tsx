@@ -5,7 +5,8 @@ import { READ_TOOL_NAMES, WRITE_TOOL_NAMES, TOOL_NAMES, type ToolName } from "./
 import type { ProposalStore } from "./tools/proposals";
 import { showToast } from "../shared/toast";
 import { ByFreedom, CoreSheet, type FreedomRow } from "../core/picks";
-import { POWER_ACTIONS, POWER_SCOPE, POWER_WORDS, TIER_MEANS, TIER_WORDS, usePower, type PowerAction, type Tier } from "./power";
+import { POWER_ACTIONS, POWER_WORDS, usePower, type PowerAction } from "./power";
+import { InboxGrantSheet, TierSheet } from "./powerSheets";
 
 const labels: Record<ToolName, string> = {
   search_items: "Search Across Areas", read_document: "Open Documents", get_schedule: "Read Schedule",
@@ -30,30 +31,8 @@ export default function ToolPanel({ store, history, close, agents }: {
   const limits = store.limits;
   const version = limits.version;
   const allowed = (name: ToolName) => limits.allows(name, version);
-  if (own) return <OptionsSheet title={POWER_WORDS[own]} onClose={close} rows={[
-    { key: "scope", icon: "text", label: POWER_SCOPE[0] },
-    { key: "floor", icon: "hand", label: POWER_SCOPE[1] },
-    ...(["free", "ask", "never"] as Tier[]).map((t) => ({
-      key: t, icon: t === "free" ? "check" as const : t === "ask" ? "hand" as const : "off" as const,
-      label: TIER_WORDS[t], value: power.power[own] === t ? "Now" : TIER_MEANS[t],
-      onClick: () => { power.set(own, t); setOwn(null); },
-    })),
-  ]} />;
-  if (grant) return <OptionsSheet title="My Task Inbox" onClose={close} rows={[
-    { key: "scope", icon: "task", label: "HAiGEN on this browser · Add, move or complete my own inbox tasks" },
-    { key: "others", icon: "hand", label: "Everything else still needs approval" },
-    { key: "time", icon: "clock", label: "Up to five changes in 30 days · Review again to renew" },
-    { key: "allow", icon: "check", label: "You’re Free", onClick: () => {
-      if (limits.grantInbox(true)) store.invalidate();
-      else showToast({ error: true, message: "Couldn’t save tool settings" });
-      setGrant(false);
-    } },
-    { key: "revoke", icon: "hand", label: "Ask Me", onClick: () => {
-      if (limits.grantInbox(false)) store.invalidate();
-      else showToast({ error: true, message: "Couldn’t save tool settings" });
-      setGrant(false);
-    } },
-  ]} />;
+  if (own) return <TierSheet action={own} power={power.power} set={power.set} onClose={close} onDone={() => setOwn(null)} />;
+  if (grant) return <InboxGrantSheet store={store} onClose={close} onDone={() => setGrant(false)} />;
   if (target) return <OptionsSheet title={target.block ? "Turn Off Tools" : "Restore Tool"} onClose={close} rows={[
     { key: "scope", icon: "browser", label: "This browser only · Commands and model context unchanged" },
     { key: "impact", icon: "info", label: "Pending cards close · Started work may finish" },

@@ -108,7 +108,7 @@ describe("useOptionalAIContext scopes writingFacts to the Writing bucket (S4-Q25
 describe("useOptionalAIContext: cashFlow follows the same gate as the Money tab (S5-Q33)", () => {
   function SeedProfile({ template, onDone }: { template: "personal" | "business" | "student"; onDone: () => void }) {
     const profile = useProfile();
-    void profile.save({ template, payday: { amount: 500, next: todayISO(), freq: "biweekly" } }).then(onDone);
+    void profile.save({ aiReads: {},  template, payday: { amount: 500, next: todayISO(), freq: "biweekly" } }).then(onDone);
     return null;
   }
 

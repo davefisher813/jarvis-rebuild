@@ -5,6 +5,7 @@ import { derivePrinciple, answerPrinciple, principleAnswered } from "./principle
 import type { Derived } from "./derive";
 import type { LearnedRule } from "../rules/LearnedRulesService";
 import { linksOf } from "../decisions/types";
+import { getKeepLearning } from "../ai/levelStore";
 import { todayISO } from "../ai/useAIContext";
 import { rankForRecall, fadedStrands } from "./recall";
 import { useReadiness } from "./strands/ReadinessPanel";
@@ -111,7 +112,7 @@ export default function BrainTop({ onOpenFact, onOpenWatching, onBands, areas = 
     try {
       if (decisionsSvc && areas.length > 0) {
         const ds = await decisionsSvc.list();
-        const d = derivePrinciple(ds.map((x) => ({ id: x.id, decision: x.data.decision, ruledOut: x.data.ruledOut, links: linksOf(x.data), ruleStrandId: x.data.ruleStrandId, createdAt: x.data.createdAt })), areas);
+        const d = !getKeepLearning() ? null : derivePrinciple(ds.map((x) => ({ id: x.id, decision: x.data.decision, ruledOut: x.data.ruledOut, links: linksOf(x.data), ruleStrandId: x.data.ruleStrandId, createdAt: x.data.createdAt })), areas);
         const p = d && !principleAnswered(d.strandText, today) ? d : null;
         setPrinciple(p);
         if (memo) memo.principle = p;

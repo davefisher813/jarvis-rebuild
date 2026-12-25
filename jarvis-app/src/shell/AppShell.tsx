@@ -914,6 +914,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
             onArrangeSidebar={() => { setArrange((n) => n + 1); setSide(true); }}
             onArrange={() => jump(() => { setActive("needs"); askDayPanel("arrange"); })}
             onPermissions={() => jump(() => { setActive("needs"); askDayPanel("tools"); })}
+            onAssistants={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })}
           />
         )}
         </div>

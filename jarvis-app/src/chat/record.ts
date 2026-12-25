@@ -19,6 +19,19 @@ export function recordRows(history: ChatMessage[], now = Date.now()) {
   });
 }
 
+/** What was done in the last seven days with no card shown: an inbox task under his free grant, or an event of his own words where he set
+ *  that to You're Free. Newest first, each once; one he has undone is not still done. */
+export function doneWithoutAsking(history: ChatMessage[], now = Date.now()): { m: ChatMessage; text: string; undo: boolean }[] {
+  const rows = new Map(recordRows(history, now).map((r) => [r.m.id, r]));
+  const undone = new Set(history.flatMap((m) => (m.data.provenance?.operation?.state === "undone" ? [m.data.provenance.operation.id] : [])));
+  return [...history].reverse().flatMap((m) => {
+    const p = m.data.provenance, age = now - Date.parse(m.data.ts);
+    if (m.data.role !== "jarvis" || p?.kind !== "action" || !(age >= 0 && age < 7 * 86400000)) return [];
+    if (!p.free && !(p.inverse && p.operation?.state === "saved" && !undone.has(p.operation.id))) return [];
+    return [{ m, text: m.data.text.split("\n")[0]!, undo: rows.get(m.id)?.undo ?? false }];
+  });
+}
+
 // Use the same authoritative receipt and version checks from either surface.
 const running = new Set<string>();
 export async function undoRecord(m: ChatMessage, chat: ChatService, tasks: ReturnType<typeof useTasks>,

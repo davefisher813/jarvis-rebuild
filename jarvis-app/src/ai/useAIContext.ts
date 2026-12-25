@@ -481,7 +481,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
     try {
       const [decisionRecords, noteItems] = await Promise.all([
         s.decisions ? s.decisions.list().then((decisions) => forAI({ categories: allAreas, projects: allProjects, goals: allGoals, people: allPeople, tasks: allTasks, decisions }, reads).decisions).catch(() => []) : Promise.resolve([]),
-        s.notes && may("notes") ? s.notes.list().catch(() => []) : Promise.resolve([] as { title: string; connections?: { type: string; id: string }[] }[]),
+        s.notes && may("notes") ? s.notes.list().then((all) => forAI({ categories: allAreas, notes: all.map((n) => ({ id: "", data: n })) }, reads).notes.map((n) => n.data)).catch(() => []) : Promise.resolve([] as { title: string; connections?: { type: string; id: string }[] }[]),
       ]);
       const links = loadLinks();
       related = relatedLines(about, {
@@ -593,7 +593,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
     }),
     projects: pj.map((x) => x.data.title),
     habits,
-    completionSamples: !may("tasks") ? [] : readSamples().map((s2) => ({ h: s2.h, t: s2.t })),
+    completionSamples: !may("tasks") || p?.learning === false ? [] : readSamples().map((s2) => ({ h: s2.h, t: s2.t })),
     // HMN-F-13 (2026-09-05): what the account contributes, so a credit card
     // reaches the model as the debt it is and Chat cannot quote a total the
     // Money tab disagrees with.

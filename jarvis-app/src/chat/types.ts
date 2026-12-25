@@ -21,6 +21,8 @@ export interface ChatProvenance {
   // the model as if it were part of the conversation.
   // "team" is one of his agents, brought back from the Room in their own words; `who` is their name.
   kind: "records" | "ai" | "action" | "error" | "team";
+  /** Done at once on his own words because he set that to You're Free (chat/power.ts): no card was shown. What HAiGEN May Do counts these. */
+  free?: true;
   who?: string;
   /** His words went to his agents and an answer is owed here (chat/team.ts). `id` is the Room message. `has`: it is confirmed. */
   asked?: { id: string; at: string; to: string | null; name: string | null; has?: boolean };

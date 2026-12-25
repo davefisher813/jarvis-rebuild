@@ -1439,7 +1439,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (to) lastMove.current = { id: ev.id, title: was.title, at: Date.now() };
       const after = to ? await schedule.event(ev.id).catch(() => null) : null;
       const proof = to ? await proofOf([() => schedule.event(ev.id)]) : undefined;
-      await say("jarvis", to ? lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) : lineCase(`Cancelled ${was.title}`), { kind: "action", ...(to ? { refs: ref } : {}), ...(proof ? { proof } : {}) });
+      await say("jarvis", to ? lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) : lineCase(`Cancelled ${was.title}`), { kind: "action", ...(to ? { refs: ref } : {}), ...(to && !pasted && power.now().eventMove === "free" ? { free: true as const } : {}), ...(proof ? { proof } : {}) });
       const planned = run;
       showToast({ message: lineCase(`${to ? "Moved" : "Cancelled"} ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
         if (to && !await stillAs(ev.id, after)) { await changedSince(was.title, ref); return; }
@@ -1802,7 +1802,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               lastMove.current = { id: ev.id, title: was.title, at: Date.now() };
               const after = await schedule.event(ev.id).catch(() => null);
               const proof = await proofOf([() => schedule.event(ev.id)]);
-              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) + (clash ? "\n" + clash : ""), { kind: "action", refs: ref, ...(proof ? { proof } : {}) });
+              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) + (clash ? "\n" + clash : ""), { kind: "action", refs: ref, ...(!pasted && moveTier === "free" ? { free: true as const } : {}), ...(proof ? { proof } : {}) });
               showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
                 if (!await stillAs(ev.id, after)) { await changedSince(was.title, ref); return; }
                 const back = await attemptWrite(async () => {
@@ -2249,7 +2249,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // receipt says which, because the two land in different places.
             ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : `Saved: ${receipt ?? first.title}`)
             : `Saved ${saved.length} items` + (receipt ? "\n\n" + receipt : ""),
-          { kind: "action", refs: saved.map((s) => ({ kind: s.kind, id: s.id, label: s.title })), ...(proof ? { proof } : {}) },
+          { kind: "action", refs: saved.map((s) => ({ kind: s.kind, id: s.id, label: s.title })), ...(receipt ? { free: true as const } : {}), ...(proof ? { proof } : {}) },
         );
         // THE FIRST THING A NEW PERSON SAVES is answered once with where it is, how to change it and the words that find it (10/10 item 28).
         if (newHere && main && owner) {

@@ -23,10 +23,14 @@ const ITEMS: Item[] = [
   { label: "Account", route: "account", group: 0 },
   { label: "Profile", route: "profile", group: 0 },
   { label: "AI Control", route: "aicontrol", group: 1 },
+  // B, FOUR PAGES IN THE SAME FOUR GROUPS (Dave, 25 December 2026: "Build B"). What It Remembers was What HAiGEN Learned, When It Interrupts
+  // You was Notifications, and AI Permissions came out of AI Control to be What HAiGEN May Do. What It Sees is new.
+  { label: "What HAiGEN May Do", route: "maydo", group: 1 },
+  { label: "What It Sees", route: "sees", group: 1 },
+  { label: "What It Remembers", route: "learned", group: 1 },
   { label: "Feedback Style", route: "feedbackstyle", group: 1 },
-  { label: "What HAiGEN Learned", route: "learned", group: 1 },
   { label: "Appearance", route: "appearance", group: 2 },
-  { label: "Notifications", route: "notifsettings", group: 2 },
+  { label: "When It Interrupts You", route: "notifsettings", group: 2 },
   { label: "Arrange Needs You", route: "arrange", group: 2 },
   { label: "Arrange the Sidebar", route: "sidebar", group: 2 },
   { label: "System", route: "system", group: 2 },
@@ -37,7 +41,8 @@ const ITEMS: Item[] = [
 ];
 /** Where a setting lives now, so a search for its old name still finds the page that holds it. */
 const LIVES_IN: { label: string; route: Door }[] = [
-  { label: "AI Permissions", route: "permissions" }, { label: "Brain", route: "brainsettings" },
+  { label: "AI Permissions", route: "maydo" }, { label: "Chat Tools", route: "permissions" }, { label: "Brain", route: "brainsettings" },
+  { label: "Notifications", route: "notifsettings" }, { label: "Alerts", route: "notifsettings" }, { label: "Quiet Hours", route: "notifsettings" }, { label: "What HAiGEN Learned", route: "learned" }, { label: "Privacy From the AI", route: "sees" },
   { label: "Backup", route: "system" }, { label: "Advanced", route: "system" }, { label: "Design Picks", route: "designpicks" }, { label: "About", route: "about" },
   { label: "Trash", route: "trash" }, { label: "Setup Questions", route: "setupsteps" }, { label: "Tour of HAiGEN", route: "tour" },
 ];
@@ -47,7 +52,7 @@ const HUE: Partial<Record<Door, string>> = {
 };
 const GROUPS = [0, 1, 2, 3];
 /** The three with no glyph of their own in the settings set. */
-const MARKS: Partial<Record<Door, LineIcon>> = { profile: "edit", arrange: "full", sidebar: "layout", permissions: "key" };
+const MARKS: Partial<Record<Door, LineIcon>> = { profile: "edit", arrange: "full", sidebar: "layout", permissions: "key", maydo: "hand", sees: "eye" };
 
 
 /** The profile when there is one to read. The page also renders where no profile service is mounted (a bare
@@ -59,7 +64,7 @@ function useOptionalProfile() {
 
 /** What each page holds now (remodel stage 7: what survived moved to its real home), said under its name. */
 const HOLDS: Partial<Record<Door, string[]>> = {
-  account: ["Setup Questions", "Tour of HAiGEN"], aicontrol: ["AI Permissions"],
+  account: ["Setup Questions", "Tour of HAiGEN"], notifsettings: ["Alerts", "Quiet Hours"],
   learned: ["Brain"], system: ["Backup", "Trash", "Advanced", "Design Picks", "About"],
 };
 const GROUP_TITLE = ["You", "The AI", "App", "Connected Things"];
