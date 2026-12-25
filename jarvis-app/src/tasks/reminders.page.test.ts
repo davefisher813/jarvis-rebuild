@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { TaskItem } from "./TasksService";
 import type { ReminderInfo } from "../notes/types";
-import { pageSections, whenWords, followUpWords, inQuietHours, runsOn } from "./reminders";
+import { pageSections, stripPick, whenWords, followUpWords, inQuietHours, runsOn } from "./reminders";
 
 // THE REMINDERS PAGE (push E): four views, each its sections, and a search
 // over everything open.
@@ -21,9 +21,19 @@ const items = [
 ];
 
 describe("pageSections", () => {
-  it("Today is Now and Later Today", () => {
-    const s = pageSections(items, "today", TUE, "09:30");
-    expect(s.map((x) => [x.label, x.rows.map((r) => r.id)])).toEqual([["Now", ["now1"]], ["Later Today", ["later1"]]]);
+  it("Today is Missed, Now and Later Today", () => {
+    const at = (now: string) => pageSections(items, "today", TUE, now).map((x) => [x.label, x.rows.map((r) => r.id)]);
+    expect(at("09:00")).toEqual([["Now", ["now1"]], ["Later Today", ["later1"]]]);
+    expect(at("09:30")).toEqual([["Missed", ["now1"]], ["Later Today", ["later1"]]]);
+  });
+  // 25 December 2026: one 1:00 PM reminder stood under Now here and under "1 Missed" on Full Day. The two pages ask the same question.
+  it("a reminder is missed here exactly when Full Day counts it missed, and one he lets go is not", () => {
+    const list = [...items, item({ time: "09:00", followUp: null }, "Let It Go", "let1")];
+    for (const now of ["08:59", "09:00", "09:01", "15:00", "23:59"]) {
+      const page = pageSections(list, "today", TUE, now).find((x) => x.label === "Missed")?.rows.map((r) => r.id) ?? [];
+      expect(page, now).toEqual(stripPick(list, TUE, now).missed.map((v) => v.id));
+    }
+    expect(pageSections(list, "today", TUE, "09:30").find((x) => x.label === "Now")!.rows.map((r) => r.id)).toEqual(["let1"]);
   });
   it("Upcoming is Scheduled, Unscheduled and On an Action", () => {
     const s = pageSections(items, "upcoming", TUE, "09:30");
