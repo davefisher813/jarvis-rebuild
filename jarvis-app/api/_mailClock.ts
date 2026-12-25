@@ -1,5 +1,5 @@
 // MAIL COMES IN WHILE HAiGEN IS CLOSED (25 December 2026; Dave: "Do whatever we need to do for Haigen", after he was told mail is read only
-// while the app is open). Four times an hour Vercel's cron makes one GET to /api/email/sync (vercel.json) and this reads the mailboxes nobody
+// while the app is open). Once an hour Vercel's cron makes one GET to /api/email/sync (vercel.json) and this reads the mailboxes nobody
 // has read lately, with the same read the open app makes (sync.ts syncMailbox).
 //
 // It only reads. It sends nothing, changes no label or permission, asks for no new grant and calls no model. What it writes is the mail cache
@@ -9,14 +9,17 @@
 // secret set it refuses everything, so a forgotten variable cannot open it. It answers counts, never an address, a name or a line of mail.
 //
 // IT NEVER ADDS TO A BAD MOMENT. The database has stalled before (25 December, midnight to 7:35 AM). So the first thing it does is one small
-// read, and if that is slow or refused it goes home until the next quarter hour. Then one mailbox at a time, a few at most, and it starts no
+// read, and if that is slow or refused it goes home until the next hour. Then one mailbox at a time, a few at most, and it starts no
 // new one late. A mailbox read in the last twelve minutes is left alone, so while the app is open this finds nothing to do.
+//
+// WHY ONCE AN HOUR. Dave said yes to about ten cents a month. The first three turns, a quarter hour apart, each ran about 10.7 seconds, because one
+// mailbox was still listing its 90 days: about 25 cents a month at that pace, and about 6 at this one (Vercel's own meter, 25 December).
 //
 // To stop it: take the /api/email/sync line out of the crons in vercel.json. The app goes on reading when it opens, as before.
 
 import { json, readEnv, type EmailEnv } from "./_email";
 
-/** Read more lately than this, a mailbox is left alone. Shorter than the clock's quarter hour, so one that is due is never skipped a turn. */
+/** Read more lately than this, a mailbox is left alone. He read it himself moments ago, so there is nothing new to fetch. */
 export const DUE_AFTER_MS = 12 * 60_000;
 /** Mailboxes one turn may read, longest untouched first. The rest are first in line next time. */
 export const MAX_MAILBOXES = 8;

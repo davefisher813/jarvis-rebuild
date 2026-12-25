@@ -23,7 +23,7 @@
     },
     {
       "path": "/api/email/sync",
-      "schedule": "7,22,37,52 * * * *"
+      "schedule": "37 * * * *"
     }
   ]
 }

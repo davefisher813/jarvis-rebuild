@@ -36,7 +36,7 @@
 export const config = { runtime: "edge" };
 
 import { isMailClock, runMailClock } from "../_mailClock";
-import { authedUser, ensureAccount, failResponse, fail, fetchMetas, gmail, gmailFail, isEmail, json, mailboxToken, type MailboxAuth, readEnv, readBody, serviceRpc, META_FIELDS, type EmailEnv, type Fail } from "../_email";
+import { authedUser, ensureAccount, failResponse, fail, fetchMetas, gmail, gmailFail, isEmail, json, mailboxToken, type MailboxAuth, readEnv, readBody, serviceRpc, serviceSelect, META_FIELDS, type EmailEnv, type Fail } from "../_email";
 
 export const INBOX_PAGE = 30;
 /** The declared coverage window (8.3): Inbox and Sent, the last 90 days. */
@@ -120,7 +120,7 @@ async function coverageOf(env: EmailEnv, userId: string, accountId: string): Pro
 }
 
 export default async function handler(req: Request): Promise<Response> {
-  if (isMailClock(req)) return runMailClock(req, (env, userId, email) => syncMailbox(env, userId, email, null));
+  if (isMailClock(req)) return runMailClock(req, (env, userId, email) => syncMailbox(env, userId, email, null, true));
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const env = readEnv();
   if (!env) return failResponse(fail("UNAVAILABLE"));
@@ -134,12 +134,25 @@ export default async function handler(req: Request): Promise<Response> {
 }
 
 /** One mailbox, read once: the whole of what a request does after it has proved whose it is. The person's request and the clock both end here. */
-export async function syncMailbox(env: EmailEnv, userId: string, email: string, page: string | null): Promise<Response> {
+export async function syncMailbox(env: EmailEnv, userId: string, email: string, page: string | null, clock = false): Promise<Response> {
   const account = await ensureAccount(env, userId, email);
   if ("code" in account) return failResponse(account);
   const tok = await mailboxToken(env, userId, email);
   if (!tok.ok) { await recordFailure(env, userId, account.id, tok.fail); return failResponse(tok.fail); }
   const failed = async (f: Fail): Promise<Response> => { await recordFailure(env, userId, account.id, f); return failResponse(f); };
+
+  // THE CLOCK GIVES WAY (25 December 2026, Dot's finding in the Room). He can open HAiGEN while the clock is still reading, and the write takes
+  // whatever comes last: an older read landing after his would put back a message he had just removed, until the next read. A mailbox he pauses
+  // or disconnects meanwhile is not the clock's to write to either. So the clock looks once more right before it writes, and drops what it
+  // read if anyone else got there first. Losing one turn costs nothing: the next one reads the same changes.
+  const seen = account.cursor;
+  const mine = async (): Promise<boolean> => {
+    if (!clock) return true;
+    const rows = await serviceSelect<{ state: string; sync_state: string | null; cursor: string | null }>(env, "email_account", `id=eq.${account.id}&owner_id=eq.${userId}&select=state,sync_state,cursor`);
+    const now = rows?.[0];
+    return !!now && now.state === "connected" && now.sync_state !== "paused" && now.cursor === seen;
+  };
+  const gaveWay = () => json({ ok: true, synced: 0, removed: 0, next_page: null, complete: false, resynced: false, gave_way: true });
 
   // The next page: appended, nothing else moves.
   if (page) {
@@ -166,6 +179,7 @@ export async function syncMailbox(env: EmailEnv, userId: string, email: string, 
     if (h.kind === "ok") {
       const metas = await fetchMetas(tok, [...h.changed]);
       if (metas.failed) return failed(metas.failed);
+      if (!(await mine())) return gaveWay();
       const applied = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: [...h.removed, ...metas.gone], p_cursor: h.truncated ? null : (h.historyId ?? cursor), p_advance: true });
       if (applied.error) return failed(fail("UNAVAILABLE"));
       const r = applied.data as { last_sync_at?: string } | null;
@@ -188,13 +202,14 @@ export async function syncMailbox(env: EmailEnv, userId: string, email: string, 
     if ("code" in listed) return failed(listed);
     const metas = await fetchMetas(tok, listed.ids);
     if (metas.failed) return failed(metas.failed);
+    if (!(await mine())) return gaveWay();
     const applied = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: metas.gone, p_cursor: historyId, p_advance: true });
     if (applied.error) return failed(fail("UNAVAILABLE"));
     const r = applied.data as { last_sync_at?: string } | null;
     return json({ ok: true, synced: metas.rows.length, removed: metas.gone.length, next_page: listed.next ?? null, complete: !listed.next, resynced, last_sync_at: r?.last_sync_at ?? null });
   }
 
-  return crawl(env, userId, account.id, tok, cov, resynced, failed);
+  return crawl(env, userId, account.id, tok, cov, resynced, failed, mine);
 }
 
 /** The crawl's start: the history checkpoint first (the mailbox's clock now), then catching_up with a fresh epoch. */
@@ -209,7 +224,7 @@ async function begin(env: EmailEnv, userId: string, accountId: string, tok: Mail
   return d;
 }
 
-async function crawl(env: EmailEnv, userId: string, accountId: string, tok: MailboxAuth, start: Coverage, resyncedIn: boolean, failed: (f: Fail) => Promise<Response>): Promise<Response> {
+async function crawl(env: EmailEnv, userId: string, accountId: string, tok: MailboxAuth, start: Coverage, resyncedIn: boolean, failed: (f: Fail) => Promise<Response>, mine: () => Promise<boolean>): Promise<Response> {
   const started = Date.now();
   let st = start;
   let resynced = resyncedIn;
@@ -245,6 +260,7 @@ async function crawl(env: EmailEnv, userId: string, accountId: string, tok: Mail
     // An interrupted page (a metadata read that failed) writes nothing: the crawl resumes from the same token next call.
     const metas = await fetchMetas(tok, listed.ids, CRAWL_CONCURRENCY);
     if (metas.failed) return failed(metas.failed);
+    if (!(await mine())) return answer({ coverage_complete: false });
     const applied = await serviceRpc(env, "email_coverage_page", { p_owner: userId, p_account: accountId, p_epoch: c.epoch, p_label: label, p_page: lp.next, p_next: listed.next, p_messages: metas.rows, p_removed: metas.gone });
     const d = applied.data as { error?: string; upserted?: number; removed?: number; state?: Coverage } | null;
     if (applied.error || !d) return failed(fail("UNAVAILABLE"));
@@ -284,6 +300,7 @@ async function crawl(env: EmailEnv, userId: string, accountId: string, tok: Mail
   }
   const metas = await fetchMetas(tok, [...changed]);
   if (metas.failed) return failed(metas.failed);
+  if (!(await mine())) return answer({ coverage_complete: false });
   const done = await serviceRpc(env, "email_coverage_complete", { p_owner: userId, p_account: accountId, p_epoch: c.epoch, p_messages: metas.rows, p_removed: [...gone, ...metas.gone], p_cursor: cursor ?? c.history_id });
   const d = done.data as { error?: string; upserted?: number; removed?: number; last_sync_at?: string; state?: Coverage } | null;
   if (done.error || !d) return failed(fail("UNAVAILABLE"));

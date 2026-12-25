@@ -139,7 +139,40 @@ describe("through the real route", () => {
   });
 });
 
-it("the clock is set to this route, every quarter hour, and off the hour's crowded minutes", () => {
+// Dot, 25 December: he can open HAiGEN, pause a mailbox or disconnect it while the clock is still reading it.
+describe("the clock gives way", () => {
+  const run = async (now: Record<string, unknown>, method: "GET" | "POST" = "GET") => {
+    const enc = await encrypt("1//refresh", KEY);
+    const state = { sync_state: "current", sync_epoch: 1, coverage_start: null, verified_through_at: "2026-12-25T10:00:00Z", last_sync_at: "2026-12-25T10:00:00Z", cursor: "h1", crawl: null };
+    let applied = 0, looked = false;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/auth/v1/user")) return res({ id: "u1" });
+      if (url.includes("limit=" + MAX_MAILBOXES)) return res([box(1)]);
+      if (url.includes("oauth2.googleapis.com/token")) return res({ access_token: "ya29.secret", expires_in: 3599 });
+      if (url.includes("/rest/v1/google_tokens")) return res([{ email: "box1@gmail.com", token_enc: enc }]);
+      if (url.includes("/rpc/email_account_upsert")) return res({ account_id: "a1" });
+      if (url.includes("select=state,sync_state,cursor")) { looked = true; return res([{ state: "connected", sync_state: "current", cursor: "h1", ...now }]); }
+      if (url.includes("/rest/v1/email_account?")) return res([{ id: "a1", cursor: "h1", state: "connected" }]);
+      if (url.includes("/rpc/email_coverage_state")) return res(state);
+      if (url.includes("/rpc/email_coverage_checked")) return res({ state });
+      if (url.includes("/rpc/email_sync_apply")) { applied++; return res({ last_sync_at: "2026-12-25T17:00:00Z" }); }
+      if (url.includes("/rpc/google_")) return res({}, 404);
+      if (url.includes("/history?")) return res({ history: [{ messagesAdded: [{ message: { id: "m1" } }] }], historyId: "h2" });
+      if (url.includes("/messages/m1")) return res({ id: "m1", threadId: "t1", internalDate: "1790000000000", snippet: "s", labelIds: ["INBOX"], payload: { headers: [] } });
+      throw new Error("unexpected " + url);
+    }));
+    const r = await syncHandler(method === "GET" ? get("cron-secret") : new Request("https://x.test/api/email/sync", { method: "POST", headers: { authorization: "Bearer person", "content-type": "application/json" }, body: JSON.stringify({ email: "box1@gmail.com" }) }));
+    expect(r.status).toBe(200);
+    return { applied, looked };
+  };
+  it("nothing changed meanwhile: it writes, after one last look", async () => { expect(await run({})).toEqual({ applied: 1, looked: true }); });
+  it("he read it first, paused it or disconnected it: what the clock read is dropped", async () => {
+    for (const now of [{ cursor: "h3" }, { sync_state: "paused" }, { state: "disconnected" }]) expect(await run(now), JSON.stringify(now)).toEqual({ applied: 0, looked: true });
+  });
+  it("his own refresh is as it was", async () => { expect(await run({ cursor: "h3" }, "POST")).toEqual({ applied: 1, looked: false }); });
+});
+
+it("the clock is set to this route, once an hour, and off the hour's crowded minutes", () => {
   const { crons } = JSON.parse(readFileSync(resolve(__dirname, "../vercel.json"), "utf8")) as { crons: { path: string; schedule: string }[] };
-  expect(crons.filter((c) => c.path === "/api/email/sync")).toEqual([{ path: "/api/email/sync", schedule: "7,22,37,52 * * * *" }]);
+  expect(crons.filter((c) => c.path === "/api/email/sync")).toEqual([{ path: "/api/email/sync", schedule: "37 * * * *" }]);
 });
