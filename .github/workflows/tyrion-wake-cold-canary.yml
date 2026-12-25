@@ -1,0 +1,20 @@
+name: Tyrion one-shot cold wake canary
+on:
+  push:
+    branches: [tyrion/wake-cold-test-20261225]
+    paths: ['.github/workflows/tyrion-wake-cold-canary.yml']
+permissions:
+  pull-requests: write
+jobs:
+  delayed-doorbell:
+    if: github.repository == 'davefisher813/jarvis-rebuild'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Allow receiver to go idle
+        run: sleep 120
+      - name: Emit exact single canary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST repos/davefisher813/jarvis-rebuild/issues/221/comments --raw-field body='HAIGEN-TYRION-COLD 20261225T0542Z' --jq '{id, created_at, user: .user.login}'
