@@ -33,6 +33,9 @@ const SAFE_TO_CLEAR: readonly string[] = [
   // --- Backup (settings/BackupPage.tsx) ---
   "jarvis.backup.lastExport", // cosmetic "last exported" stamp; the file itself already left the device (S3-Q16)
 
+  // --- Sign In (auth/emailCode.ts) ---
+  "jarvis.signin.sent.v1", // the address a sign-in email just went to, good for an hour
+
   // --- Connections (connections/useConnectionStatus.ts) ---
   "jarvis.connections.status.v1", // the last proven connection status, recomputed on the next read; codes and times only
 

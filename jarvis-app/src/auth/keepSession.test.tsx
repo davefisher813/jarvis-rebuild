@@ -141,3 +141,17 @@ it("only the server's own words for it end a sign-in", () => {
   expect(isRefusal({ error: "invalid_grant" })).toBe(true);
   for (const b of [null, "x", {}, { code: "over_request_rate_limit" }, { code: 429 }, { message: "nope" }]) expect(isRefusal(b)).toBe(false);
 });
+
+it("the code from the email signs in, by the email's own kind of code", async () => {
+  localStorage.clear();
+  localStorage.setItem("jarvis.signin.sent.v1", JSON.stringify({ email: "a@b.test", at: Date.now() }));
+  let body: unknown;
+  wire = async (_u, i) => { body = JSON.parse(String(i?.body)); return json(200, session(3600, "r9")); };
+  const get = await open();
+  await pass(100);
+  await act(async () => { await get().verifyEmailCode("a@b.test", "123456"); });
+  expect(calls.some((u) => u.includes("/auth/v1/verify"))).toBe(true);
+  expect(body).toMatchObject({ email: "a@b.test", token: "123456", type: "email" });
+  expect(get().session?.refresh_token).toBe("r9");
+  expect(localStorage.getItem("jarvis.signin.sent.v1")).toBeNull();
+});

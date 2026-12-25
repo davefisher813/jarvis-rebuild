@@ -4,6 +4,7 @@ import tile from "../shared/haigen-tile.png";
 import { Mail } from "../shared/icons";
 import BackPill from "../shared/BackPill";
 import { useAuth } from "../auth/AuthProvider";
+import { CODE_WORDS, MIN_CODE, cleanCode, codeErrorOf, forgetSent, rememberSent, sentTo } from "../auth/emailCode";
 import { appleErrorMessage, useProviderEnabled } from "../auth/providers";
 import { dismissSplash } from "../shared/splash";
 import TermsPage from "../settings/TermsPage";
@@ -20,17 +21,17 @@ import PrivacyPage from "../settings/PrivacyPage";
 // own words, which is what a person needs when a provider is not switched on
 // in the project yet: an honest refusal, not a button that does nothing.
 export default function SignIn() {
-  const { signInWithPassword, signUpWithPassword, sendPasswordReset, signInWithApple, signInWithEmail, backendConfigured } = useAuth();
+  const { signInWithPassword, signUpWithPassword, sendPasswordReset, signInWithApple, signInWithEmail, verifyEmailCode, backendConfigured } = useAuth();
   useEffect(() => { dismissSplash(); }, []);
   // Apple is offered only once the backend says it is switched on (auth/providers.ts).
   const appleOn = useProviderEnabled("apple");
-  const [view, setView] = useState<"choose" | "email">("choose");
+  const [view, setView] = useState<"choose" | "email">(() => (sentTo() ? "email" : "choose"));
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   // UP-LAUNCH-11 (2026-09-05), fork option B: the link is the way in, and the
   // password field is not on screen until somebody asks for it. Creating an
   // account still needs one, so signup opens with it showing.
   const [usePassword, setUsePassword] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => sentTo() ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,7 +43,10 @@ export default function SignIn() {
   // SHELL-F-18: the two flows AuthProvider already had.
   const [appleBusy, setAppleBusy] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
-  const [linkSent, setLinkSent] = useState(false);
+  const [linkSent, setLinkSent] = useState(() => sentTo() !== null);
+  // The code in that same email (auth/emailCode.ts).
+  const [code, setCode] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
   // Real Terms/Privacy Policy links (S3-Q18), shown right here since Sign In
   // renders before any signed-in navigation exists to route through.
   const [legal, setLegal] = useState<"terms" | "privacy" | null>(null);
@@ -83,7 +87,6 @@ export default function SignIn() {
   const emailMeALink = async () => {
     setError("");
     setResetSent(false);
-    setLinkSent(false);
     if (!email.trim()) {
       setError("Enter your email first, then tap Email Me a Link again");
       return;
@@ -92,10 +95,26 @@ export default function SignIn() {
     try {
       await signInWithEmail(email.trim());
       setLinkSent(true);
+      setCode("");
+      rememberSent(email.trim());
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't send that · Try again");
     } finally {
       setLinkBusy(false);
+    }
+  };
+
+  const submitCode = async () => {
+    setError("");
+    if (code.length < MIN_CODE) { setError(CODE_WORDS.tooShort); return; }
+    setCodeBusy(true);
+    try {
+      await verifyEmailCode(email.trim(), code);
+      forgetSent();
+    } catch (e) {
+      setError(codeErrorOf(e));
+    } finally {
+      setCodeBusy(false);
     }
   };
 
@@ -126,14 +145,14 @@ export default function SignIn() {
     return (
       <div className="screen signin">
         <div className="nav-bar">
-          <BackPill label="Welcome" onClick={() => { setView("choose"); setError(""); }} />
+          <BackPill label="Welcome" onClick={() => { setView("choose"); setError(""); setLinkSent(false); setCode(""); forgetSent(); }} />
           <div className="nav-title" />
         </div>
         <PageHero className="hero-under-bar" title={mode === "signup" ? "Create Account" : "Sign In"} lead="Your email is all it takes." />
         <div className="pad-x sheet-form">
           <div className="field">
             <div className="input-label">Email</div>
-            <input className="input" type="email" autoComplete="email" placeholder="you@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input className="input" type="email" autoComplete="email" placeholder="you@email.com" value={email} onChange={(e) => { setEmail(e.target.value); if (linkSent) { setLinkSent(false); setCode(""); forgetSent(); } }} />
           </div>
           {(mode === "signup" || usePassword) && (
             <div className="field">
@@ -141,19 +160,31 @@ export default function SignIn() {
               <input className="input" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder="At Least 6 Characters" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
           )}
+          {linkSent && mode === "signin" && !usePassword && (
+            <div className="field">
+              <div className="input-label">Code</div>
+              <input className="input" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" aria-label="Code From the Email" placeholder="From the Email"
+                value={code} onChange={(e) => { setCode(cleanCode(e.target.value)); setError(""); }} onKeyDown={(e) => { if (e.key === "Enter") void submitCode(); }} />
+            </div>
+          )}
           {error && <div className="input-error">{error}</div>}
           {resetSent && <div className="input-hint">Check your email for a reset link.</div>}
-          {linkSent && <div className="input-hint">Check your email for a sign-in link {"\u00b7"} Open it on this device</div>}
+          {linkSent && <div className="input-hint">Check your email {"\u00b7"} Type its code here if it has one, or open its link on this device</div>}
           {/* UP-LAUNCH-11: the link first. A 15 year old does not keep a
               password, a parent on a shared phone should not have to, and
               every password that exists is a password reset waiting to
               happen. The ones that already exist still work, one tap away. */}
           {mode === "signin" && !usePassword ? (
             <>
-              <button className="btn btn-primary btn-block btn-lg" onClick={() => void emailMeALink()} disabled={linkBusy}>
-                {linkBusy ? "Sending..." : "Email Me a Link"}
+              {linkSent && (
+                <button className="btn btn-primary btn-block btn-lg" onClick={() => void submitCode()} disabled={codeBusy}>
+                  {codeBusy ? "Signing In..." : "Sign In"}
+                </button>
+              )}
+              <button className={"btn btn-block " + (linkSent ? "btn-secondary" : "btn-primary btn-lg")} onClick={() => void emailMeALink()} disabled={linkBusy || codeBusy}>
+                {linkBusy ? "Sending..." : linkSent ? "Send Another Email" : "Email Me a Link"}
               </button>
-              <button className="btn btn-secondary btn-block" onClick={() => { setUsePassword(true); setError(""); setLinkSent(false); }}>
+              <button className="btn btn-secondary btn-block" onClick={() => { setUsePassword(true); setError(""); setLinkSent(false); forgetSent(); }}>
                 Use a Password Instead
               </button>
             </>
@@ -169,7 +200,7 @@ export default function SignIn() {
               )}
             </>
           )}
-          <button className="btn btn-secondary btn-block" onClick={() => { setMode(mode === "signup" ? "signin" : "signup"); setError(""); setResetSent(false); setLinkSent(false); }}>
+          <button className="btn btn-secondary btn-block" onClick={() => { setMode(mode === "signup" ? "signin" : "signup"); setError(""); setResetSent(false); setLinkSent(false); forgetSent(); }}>
             {mode === "signup" ? "I Already Have an Account" : "Create a New Account"}
           </button>
         </div>

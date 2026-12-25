@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SignIn from "./SignIn";
 
@@ -14,6 +14,7 @@ const signUpWithPassword = vi.fn();
 const sendPasswordReset = vi.fn();
 const signInWithApple = vi.fn();
 const signInWithEmail = vi.fn();
+const verifyEmailCode = vi.fn();
 
 vi.mock("../auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -22,6 +23,7 @@ vi.mock("../auth/AuthProvider", () => ({
     sendPasswordReset,
     signInWithApple,
     signInWithEmail,
+    verifyEmailCode,
     backendConfigured: true,
   }),
 }));
@@ -42,6 +44,8 @@ beforeEach(() => {
   sendPasswordReset.mockReset();
   signInWithApple.mockReset().mockResolvedValue(undefined);
   signInWithEmail.mockReset().mockResolvedValue(undefined);
+  verifyEmailCode.mockReset().mockResolvedValue(undefined);
+  localStorage.clear();
 });
 
 function openEmailSignIn() {
@@ -162,7 +166,7 @@ describe("SignIn: Apple and the magic link", () => {
     fireEvent.change(screen.getByPlaceholderText("you@email.com"), { target: { value: "dave@example.com" } });
     fireEvent.click(screen.getByText("Email Me a Link"));
     await waitFor(() => expect(signInWithEmail).toHaveBeenCalledWith("dave@example.com"));
-    expect(screen.getByText(/Check your email for a sign-in link/)).toBeInTheDocument();
+    expect(screen.getByText(/open its link on this device/)).toBeInTheDocument();
   });
 
   it("asks for the address before sending, instead of sending nothing", () => {
@@ -189,5 +193,80 @@ describe("SignIn: Apple and the magic link", () => {
     fireEvent.click(screen.getByText("Use a Password Instead"));
     expect(screen.getByPlaceholderText("At Least 6 Characters")).toBeInTheDocument();
     expect(screen.getByText("Sign In", { selector: "button" })).toBeInTheDocument();
+  });
+});
+
+// SIGNING IN WITH THE CODE FROM THE EMAIL (Dave, 25 December 2026: "Set it up"). The link opens in Safari, which cannot sign in the app on
+// his Home Screen; the code can.
+describe("the code from the email", () => {
+  const box = () => screen.getByLabelText("Code From the Email") as HTMLInputElement;
+  async function sent() {
+    openEmailSignIn();
+    fireEvent.change(screen.getByPlaceholderText("you@email.com"), { target: { value: " dave@example.com " } });
+    expect(screen.queryByLabelText("Code From the Email")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Email Me a Link"));
+    await waitFor(() => expect(box()).toBeInTheDocument());
+  }
+  const signIn = () => fireEvent.click(screen.getByText("Sign In", { selector: "button" }));
+
+  it("signs in with it, spaces and all, for the address the email went to", async () => {
+    await sent();
+    expect(box()).toHaveAttribute("autocomplete", "one-time-code");
+    expect(box()).toHaveAttribute("inputmode", "numeric");
+    fireEvent.change(box(), { target: { value: "123 456" } });
+    signIn();
+    await waitFor(() => expect(verifyEmailCode).toHaveBeenCalledWith("dave@example.com", "123456"));
+  });
+
+  it("half a code is asked for again, and nothing is sent", async () => {
+    await sent();
+    fireEvent.change(box(), { target: { value: "123" } });
+    signIn();
+    expect(screen.getByText("Type the whole code from the email")).toBeInTheDocument();
+    expect(verifyEmailCode).not.toHaveBeenCalled();
+  });
+
+  it("a wrong or old code, too many tries and no signal are each said plainly, and the code stays typed", async () => {
+    await sent();
+    const cases: [unknown, RegExp][] = [
+      [Object.assign(new Error("Token has expired or is invalid"), { status: 403, code: "otp_expired" }), /That code didn't work/],
+      [Object.assign(new Error("Request rate limit reached"), { status: 429 }), /Too many tries/],
+      [new TypeError("Load failed"), /Couldn't reach HAiGEN/],
+    ];
+    for (const [e, words] of cases) {
+      verifyEmailCode.mockRejectedValueOnce(e);
+      fireEvent.change(box(), { target: { value: "123456" } });
+      signIn();
+      expect(await screen.findByText(words)).toBeInTheDocument();
+      expect(box().value).toBe("123456");
+    }
+  });
+
+  it("another email that fails to send leaves the first one's code box open", async () => {
+    await sent();
+    signInWithEmail.mockRejectedValueOnce(new Error("For security purposes, wait 40 seconds"));
+    fireEvent.click(screen.getByText("Send Another Email"));
+    expect(await screen.findByText(/wait 40 seconds/)).toBeInTheDocument();
+    expect(box()).toBeInTheDocument();
+  });
+
+  it("the phone closing the app while he reads his mail brings him back to the box, for an hour", async () => {
+    await sent();
+    cleanup();
+    render(<SignIn />);
+    expect(box()).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("you@email.com")).toHaveValue("dave@example.com");
+    cleanup();
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 61 * 60 * 1000);
+    render(<SignIn />);
+    expect(screen.getByText("Welcome to HAiGEN")).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it("another address puts the box away, because the code was not sent there", async () => {
+    await sent();
+    fireEvent.change(screen.getByPlaceholderText("you@email.com"), { target: { value: "other@example.com" } });
+    expect(screen.queryByLabelText("Code From the Email")).not.toBeInTheDocument();
+    expect(screen.getByText("Email Me a Link")).toBeInTheDocument();
   });
 });

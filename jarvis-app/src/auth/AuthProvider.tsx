@@ -17,6 +17,7 @@ import { appleNativeAvailable, signInWithAppleNative } from "./appleSignIn";
 import { APPLE_UNAVAILABLE, isUnsupportedProvider, providerFlags } from "./providers";
 import { authRedirectTo, startAuthLinks } from "./authLink";
 import { PASSWORD_WORDS } from "./passwordRules";
+import { forgetSent } from "./emailCode";
 import { forgetSession, keepStorage, rememberedSession } from "./keepSession";
 import { showToast } from "../shared/toast";
 import { refreshRemotePushToken, unregisterRemotePush } from "../native/push";
@@ -30,6 +31,7 @@ interface AuthValue {
   backendConfigured: boolean;
   signInWithApple: () => Promise<void>;
   signInWithEmail: (email: string) => Promise<void>;
+  verifyEmailCode: (email: string, code: string) => Promise<void>;
   signUpWithPassword: (email: string, password: string) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
@@ -91,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((event, answered) => {
       const s = event === "SIGNED_OUT" ? null : answered ?? rememberedSession(supabase);
       setSession(s);
-      if (s) keepStorage();
+      if (s) { keepStorage(); forgetSent(); }
       if (event === "SIGNED_IN") emit({ type: "auth.signed_in" });
       // 2026-10-05: an APNs token can change, so a person who already said yes to
       // notifications has it re-stored at every sign-in. Never asks (native/push.ts);
@@ -172,6 +174,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!supabase) throw new Error("Auth backend not configured");
         const to = authRedirectTo();
         const { error } = await supabase.auth.signInWithOtp({ email, ...(to ? { options: { emailRedirectTo: to } } : {}) });
+        if (error) throw error;
+      },
+      // The same email, by the code in it instead of the link (emailCode.ts).
+      verifyEmailCode: async (email: string, code: string) => {
+        if (!supabase) throw new Error("Auth backend not configured");
+        const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
         if (error) throw error;
       },
       signUpWithPassword: async (email: string, password: string) => {
