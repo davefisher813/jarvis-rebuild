@@ -17,7 +17,7 @@ const TEMPLATE_OPTIONS = [
 
 // The name is typed at the right of its label, the template is a fact, and
 // Save is the screen's one filled button under the card, lit only when there is something to save.
-export default function ProfilePage({ onBack }: { onBack: () => void }) {
+export default function ProfilePage({ onBack, back = "Settings" }: { onBack: () => void; back?: string }) {
   const profile = useProfile();
   const categories = useCategories();
   const [name, setName] = useState("");
@@ -74,7 +74,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
   };
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Profile" lead="What HAiGEN calls you, and the basics it works from." back="Account" onBack={onBack} />
+      <LargeTitleNav title="Profile" lead="What HAiGEN calls you, and the basics it works from." back={back} onBack={onBack} />
       <Head label="You" />
       <Card>
         <div className="row set-row" onClick={focusField}>

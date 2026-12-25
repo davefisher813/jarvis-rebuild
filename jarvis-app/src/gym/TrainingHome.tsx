@@ -15,7 +15,9 @@ export const Doors = ({ title, doors }: { title: string; doors: Door[] }) => doo
   <CoreSection title={title}>{doors.map((d) => <GymLine key={d.key} icon={d.icon} title={d.title} facts={d.facts ?? []} right={d.right} onOpen={d.onOpen} />)}</CoreSection>
 );
 
-export default function TrainingHome({ backLabel, onBack, kicker, title, lead, lifts, onDay, start, open, doors, more, children }: {
+export const AskCoach = ({ onAsk }: { onAsk: () => void }) => <button type="button" className="see-all" onClick={onAsk}>Ask Coach</button>;
+
+export default function TrainingHome({ backLabel, onBack, kicker, title, lead, lifts, onDay, start, open, doors, more, onCoach, children }: {
   backLabel: string; onBack: () => void;
   kicker?: string; title: string; lead: string;
   lifts?: HomeLift[];
@@ -27,13 +29,15 @@ export default function TrainingHome({ backLabel, onBack, kicker, title, lead, l
   /** Ways to begin, when there is no program yet. */
   doors?: Door[];
   more: Door[];
+  /** His coach, asked from here: it left the menu when the menu folded (24 December 2026). */
+  onCoach?: (() => void) | undefined;
   /** Loading, or a load that failed, in place of the workout. */
   children?: ReactNode;
 }) {
   return (
     <>
       <div className="nav-bar"><BackPill label={backLabel} onClick={onBack} /></div>
-      <CorePage className="ruled health-ruled gym-page" title={title} lead={lead} {...(kicker ? { kicker } : {})}>
+      <CorePage className="ruled health-ruled gym-page" title={title} lead={lead} {...(kicker ? { kicker } : {})} {...(onCoach ? { acts: <AskCoach onAsk={onCoach} /> } : {})}>
         <div className="gym-lines">
           {open && <GymLine icon={open.icon} title={open.title} facts={open.facts ?? []} right={open.right} on onOpen={open.onOpen} />}
           {lifts?.map((l) => <GymLine key={l.key} icon={l.pair ? "link" : "barbell"} title={l.name} facts={l.facts} right={l.right} {...(onDay ? { onOpen: onDay } : {})} />)}

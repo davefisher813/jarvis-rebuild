@@ -37,14 +37,29 @@ describe("the conversation is the app", () => {
   it("every place, his areas, what is remembered and every setting are in the sidebar", async () => {
     open("u-form-2");
     const side = await menu();
-    for (const l of ["Main Conversation", "New Chat", "Needs You", "Full Day and Tasks", "Schedule", "Email", "Money", "Reminders", "Brain", "Assistants", "The Room", "Quick Capture", "All Areas", "Goals", "Projects", "Waiting On", "Account", "Appearance", "Connections", "AI Control", "Design Picks", "System and Backup"]) {
-      expect(side.getAllByText(l).length, l).toBeGreaterThan(0);
+    // The order is Dave's (24 December 2026: "And the order matters."), Agents first.
+    const places = [...document.querySelectorAll('[aria-label="Your Places"] .side-words')].map((n) => n.textContent);
+    expect(places.filter((l) => l !== "Training")).toEqual(["Agents", "Needs You", "Full Day", "Email", "Money", "Chat"]);
+    for (const l of ["Agents", "Full Day", "Chat", "What HAiGEN Knows"]) fireEvent.click(side.getByRole("button", { name: "Unfold " + l }));
+    for (const l of ["Memory", "About You"]) fireEvent.click(side.getByText(l));
+    for (const l of ["The Room", "Assistants", "Reminders", "Schedule", "New Chat", "Brain", "All Areas", "Goals", "Projects", "Waiting On", "Notes", "Contacts", "Decisions", "Your Routine", "Life Philosophy", "How You Write", "Values", "Insights"]) {
+      expect(side.getAllByText(l), l).toHaveLength(1);
     }
+    // One door to the settings, the gear by his name; the search still finds each by name, and Quick Capture with them.
+    expect(side.getByRole("button", { name: "Settings" })).toBeInTheDocument();
+    for (const l of ["Quick Capture", "Account", "Appearance", "Connections", "AI Control", "AI Permissions", "Arrange Needs You", "Design Picks", "System and Backup"]) {
+      expect(side.queryByText(l), l).toBeNull();
+      fireEvent.change(side.getByRole("textbox"), { target: { value: l } });
+      expect(side.getByText(l), l).toBeInTheDocument();
+      fireEvent.change(side.getByRole("textbox"), { target: { value: "" } });
+    }
+    expect(screen.getByRole("button", { name: "Quick Capture", hidden: true }).closest(".shell-bar"), "in the bar, over nothing he types").not.toBeNull();
   }, 40_000);
 
   it("a place opens over it with no box of its own, and the way back returns", async () => {
     open("u-form-3");
     const side = await menu();
+    fireEvent.click(side.getByRole("button", { name: "Unfold Full Day" }));
     fireEvent.click(side.getByText("Schedule"));
     const back = await screen.findByRole("button", { name: "Conversation" }, { timeout: 8000 });
     expect(document.querySelector("#chat-dock-host"), "never over a page that is still loading").not.toBeVisible();
@@ -62,9 +77,39 @@ describe("the conversation is the app", () => {
     fireEvent.click(side.getByRole("button", { name: "Schedule as the Shortcut" }));
     fireEvent.click(side.getByText("Done Arranging"));
     expect(side.queryByText("Email")).toBeNull();
+    fireEvent.click(side.getByRole("button", { name: "Unfold Full Day" }));
     expect(side.getAllByText("Schedule")).toHaveLength(2);
     fireEvent.change(side.getByRole("textbox"), { target: { value: "email" } });
     expect(side.getByText("Email")).toBeInTheDocument();
+  }, 40_000);
+
+  // The fold is Duet's on Dave's "You decide", 24 December 2026 (PICK-LEDGER.md). A page opens in one tap, folded or not.
+  it("a page with others inside opens on its name, and unfolds, and stays unfolded, on the mark at its end", async () => {
+    open("u-form-fold");
+    const side = await menu();
+    for (const l of ["The Room", "Schedule", "Reminders", "Brain", "Notes"]) expect(side.queryByText(l), l).toBeNull();
+    fireEvent.click(side.getByRole("button", { name: "Unfold Full Day" }));
+    fireEvent.click(side.getByText("Schedule"));
+    fireEvent.click(await screen.findByRole("button", { name: "Conversation" }, { timeout: 8000 }));
+    const again = await menu();
+    expect(again.getByRole("button", { name: "Fold Full Day" })).toHaveAttribute("aria-expanded", "true");
+    expect(again.queryByText("Brain")).toBeNull();
+    const say = (value: string) => fireEvent.change(again.getByRole("textbox"), { target: { value } });
+    for (const [q, l] of [["brain", "Brain"], ["room", "The Room"], ["new ch", "New Chat"], ["mail", "Email"], ["tasks", "Full Day"], ["main", "Chat"]] as const) { say(q); expect(again.getByText(l), q).toBeInTheDocument(); }
+    say("");
+    fireEvent.click(again.getByText("Agents"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("tab", { name: "Your Agents" }), "one tap from the menu to the Room").toHaveAttribute("aria-selected", "true");
+  }, 40_000);
+
+  it("a line he hides does not take the ones inside it along", async () => {
+    open("u-form-hide");
+    const side = await menu();
+    fireEvent.click(side.getByText("Arrange the Sidebar"));
+    fireEvent.click(side.getByRole("button", { name: "Full Day in the Sidebar" }));
+    fireEvent.click(side.getByText("Done Arranging"));
+    expect(side.queryByText("Full Day")).toBeNull();
+    expect(side.getByText("Schedule")).toBeInTheDocument();
   }, 40_000);
 
   it("a separate chat keeps its own words, and none of them land in the main one", async () => {

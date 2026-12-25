@@ -146,7 +146,7 @@ describe("ProfilePage Name (Edit Profile)", () => {
     function Route() {
       const [page, setPage] = useState<"profile" | "account">("profile");
       return page === "profile"
-        ? <ProfilePage onBack={() => setPage("account")} />
+        ? <ProfilePage back="Account" onBack={() => setPage("account")} />
         : <AccountPage onBack={() => {}} />;
     }
     render(

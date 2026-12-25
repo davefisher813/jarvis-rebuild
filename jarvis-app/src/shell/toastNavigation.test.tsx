@@ -3,7 +3,7 @@
 // A TOAST BELONGS TO THE SCREEN IT WAS RAISED ON (Dave 2026-10-05, "he opens the app and finds nothing"). A receipt such as
 // "Moved Rent to Tomorrow" rode along into the next tab and sat over a page it had nothing to do with, Undo included.
 // The shell calls dismissForNavigation when the tab (or Search, or Quick Capture) changes.
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
@@ -30,6 +30,9 @@ const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 afterEach(() => resetToasts());
+
+// Every fold of the menu stands open, as if he left it so.
+beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ open: ["agents", "today", "main", "memory", "about", "knows"] })));
 
 describe("a toast does not survive a change of screen", () => {
   it("is gone after a change of screen, but not if it was raised with the change", async () => {

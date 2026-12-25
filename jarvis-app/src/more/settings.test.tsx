@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { NotesProvider } from "../data/NotesProvider";
@@ -16,6 +16,7 @@ import { join } from "node:path";
 afterAll(() => new Promise((done) => setTimeout(done, 100)));
 
 describe("Settings", () => {
+  const arrange = vi.fn(), permissions = vi.fn();
   it("Appearance switches the theme", () => {
     render(<AppearanceProvider><AppearancePage onBack={() => {}} /></AppearanceProvider>);
     // the theme is a value that opens the dropdown (the sub-pages onto the rulings, 2026-09-02)
@@ -36,19 +37,30 @@ describe("Settings", () => {
 
   // Remodel stage 7, Alfred's audit item 26: "Keep Account, Appearance, AI Control, Connections, Training, What HAiGEN Learned.
   // Edit Tabs goes (the tab bar goes), Email Sections goes (HAiGEN files email). Backup and Advanced fold into one system page."
-  it("Settings is the flow's root: six pages and one System page, nothing else", async () => {
+  // AMENDED 24 December 2026, Dave's order relayed by Alfred: twelve things in four groups, and the gear is the only door. You, The AI, App, Connected Things.
+  // What HAiGEN Learned and System stand with them, and Areas, Backup and Advanced stay where stage 7 put them.
+  it("Settings is the flow's root: his four groups in his order, nothing else", async () => {
     render(
       <AppearanceProvider>
         <AuthProvider>
         <NotesProvider userId="u1">
-          <MoreFlow />
+          <MoreFlow onArrange={arrange} onPermissions={permissions} />
         </NotesProvider>
         </AuthProvider>
       </AppearanceProvider>,
     );
     // The remodel's finish (Dave's walk, Dec 19: "Settings is the old list"): each page is a plain line under a quiet head.
     const names = [...document.querySelectorAll(".core-line .core-line-title")].map((n) => n.textContent);
-    expect(names).toEqual(["Account", "Appearance", "Training", "Connections", "AI Control", "What HAiGEN Learned", "System"]);
+    expect(names).toEqual(["Account", "Profile", "AI Control", "Feedback Style", "What HAiGEN Learned", "Appearance", "Notifications", "Arrange Needs You", "System", "Connections", "Email Signatures", "Booking", "Training Settings"]);
+    expect([...document.querySelectorAll(".core-sect .core-h2")].map((n) => n.textContent)).toEqual(["You", "The AI", "App", "Connected Things"]);
+    fireEvent.click(screen.getByText("Arrange Needs You"));
+    expect(arrange).toHaveBeenCalledTimes(1);
+    // The two AI pages are one: the permissions open from a line of AI Control, and the search still names them.
+    fireEvent.click(screen.getByText("AI Control"));
+    fireEvent.click(await screen.findByText("AI Permissions"));
+    expect(permissions).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await screen.findByText("Connected Things");
     for (const gone of ["More", "Edit Tabs", "Email Sections", "Areas", "Backup", "Advanced"]) expect(names).not.toContain(gone);
     fireEvent.click(screen.getByText("System"));
     // Backup's sections and Advanced's sections on the one page.
@@ -68,9 +80,13 @@ describe("Settings", () => {
         </AuthProvider>
       </AppearanceProvider>,
     );
-    fireEvent.click(screen.getByText("Appearance"));
-    fireEvent.click(await screen.findByText("Feedback Style"));
-    expect(await screen.findAllByText("Feedback Style")).not.toHaveLength(0);
+    fireEvent.click(screen.getByText("What HAiGEN Learned"));
+    fireEvent.click(await screen.findByText("Brain"));
+    expect(await screen.findAllByText("Brain")).not.toHaveLength(0);
+    cleanup();
+    render(<AppearanceProvider><AuthProvider><NotesProvider userId="u1"><MoreFlow onPermissions={() => {}} /></NotesProvider></AuthProvider></AppearanceProvider>);
+    fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "permis" } });
+    expect(screen.getByText("AI Permissions")).toBeInTheDocument();
   });
   // Slice 09 QA (2026-10-04): the door to Admin only existed once the admin
   // probe had said yes, so for everyone it had not answered for, five taps did

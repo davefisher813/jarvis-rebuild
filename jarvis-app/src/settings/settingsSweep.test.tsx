@@ -51,7 +51,7 @@ describe("Settings hub: every row wears its own type's colour, one glyph style, 
   it("each line has its kind’s small icon (D5 B, signed 22 December 2026), and no words wear a colour: the one ink, the facts the one grey", () => {
     const { container } = view();
     const rows = [...container.querySelectorAll(".core-line")];
-    expect(rows.length).toBe(7);
+    expect(rows.length).toBe(12); // thirteen with Arrange Needs You, which is drawn when the page behind it is there
     for (const r of rows) {
       expect(r.querySelectorAll(".core-line-glyph").length, norm(r.querySelector(".core-line-title"))).toBe(1);
       expect(r.querySelector(".core-line-title[class*='cat-fg-'], .core-line-title [class*='cat-fg-'], .core-line-facts [class*='cat-fg-'], .lib-ico-brand"), norm(r.querySelector(".core-line-title"))).toBeNull();
@@ -66,11 +66,10 @@ describe("Settings hub: every row wears its own type's colour, one glyph style, 
     }
   });
 
-  // Remodel stage 7 (audit item 26), drawn in the stack's language (the remodel's finish): four quiet heads, Account alone, the two
-  // kept personal pages, the three AI pages, System alone.
+  // AMENDED 24 December 2026, Dave's order relayed by Alfred: twelve things in four groups, and the gear is the only door.
   it("the list is four sections, so the groups read apart", () => {
     const { container } = view();
-    expect([...container.querySelectorAll(".core-sect")].map((c) => c.querySelectorAll(".core-line").length)).toEqual([1, 2, 3, 1]);
+    expect([...container.querySelectorAll(".core-sect")].map((c) => c.querySelectorAll(".core-line").length)).toEqual([2, 3, 3, 4]);
   });
 });
 

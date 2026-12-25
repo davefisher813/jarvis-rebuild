@@ -76,3 +76,14 @@ Amended by Dave's redesign order, 23 December 2026: F1 A (the day as the first m
 ## Later rulings that govern over a pick (nothing to build)
 M001 and the tone pairs (the four palettes), M006 (22), M011 (hairline), M012 on pages (D3), visual:6, kit a (D3), fine:24 and menu A (the sidebar),
 depth A's tone under The Briefing (D5 B, 22 Dec, and his live check that evening: no box), fine:26 on lines (flat, 17 Dec, and D5), fine:43 (20 Dec), G1 (the approval ruling), T2 (the conversation is the screen), M035's centred place (Revision 4's bar).
+
+## The menu's order is Dave's ruling, and its fold is Duet's (24 December 2026)
+The order: Dave's words to Alfred, relayed by Alfred in the Room at 11:11 PM: "And the order matters." "Agents room" "Should be up top." "It's going to be our best feature." Alfred's post gives the full order and the groups as Dave's.
+The fold: Dave asked in the Room "Is there a way to fold some of these together?", was shown pictures of the menu kept and folded, and answered "You decide" at 10:49 PM. Folding is Duet's choice under that, not Dave's pick or signature. He can change it with a word.
+- [x] Top to bottom: Agents (The Room, Assistants), Needs You, Full Day (Reminders, Schedule), Email, Money, Training, Chat (New Chat, AI Coach Chat, Brain). Then his chats and pinned notes, Your Life with All Areas first, Goals, Projects, Waiting On, and What HAiGEN Remembers as Memory, About You and What HAiGEN Knows.
+- [x] A name opens its page in one tap; the mark at its end shows what is folded inside, and stays the way he left it on that device. The search box finds every line of all of it.
+- [x] Quick Capture is a button in the top bar. A live workout and an open note have no top bar, so it is not there.
+- [x] Settings is one door, the gear: You, The AI, App, Connected Things. AI Permissions opens from AI Control. No setting's value or default changed.
+- [x] Ask Coach stands beside the Training page's name, in place of the AI Coach Chat line in its More list.
+- This changes his F3 AB pick, whose note says "No digging" and was built as "nothing folded".
+- Duet's own calls inside it: New Chat went into the Chat fold (the order does not name it, and the pencil is still in the bar); the areas follow the order he keeps in All Areas, not the order written in the post; the Money area leaves the list, because Money is said once, and is under All Areas and in the search; What HAiGEN Learned and System, which the post does not name, stand in The AI and App; on a phone the switch at the top says Agents, not Your Agents, to make room for the button.

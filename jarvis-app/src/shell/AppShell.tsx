@@ -852,7 +852,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     {wide && showChrome && <Sidebar docked doors={sideDoors} waiting={waiting} {...(active === "chat" && !agents ? { thread } : { here: agents ? "room" : active })} onClose={closeSide} />}
     <div className={"app-shell" + (active === "chat" ? " quiet-shell" : "") + (wide && showChrome ? " shell-split" : "")}>
       {/* The one bar of the app (shell/TopBar.tsx). A live workout and an open note own the whole screen, as they always have. */}
-      {showChrome && <TopBar waiting={waiting} onMenu={() => setSide(true)}
+      {showChrome && <TopBar waiting={waiting} onMenu={() => setSide(true)} onCapture={() => openCapture("type")}
         {...(active === "chat" ? { onNew: newChat, front: <FrontSwitch agents={agents} unread={agentsUnread} onPick={setWithAgents} /> } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : active === "life" && lifeList ? (lifeList === "goals" ? "Goals" : "Projects") : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
       <div className="app-scroll" ref={scroller}>
         {/* key remounts the flow per tab; no transition class: tab switches
@@ -906,6 +906,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
             onSignOut={backendConfigured ? signOut : undefined}
             openRoute={moreRoute}
             onRouteConsumed={() => setMoreRoute(null)}
+            onArrange={() => jump(() => { setActive("needs"); askDayPanel("arrange"); })}
+            onPermissions={() => jump(() => { setActive("needs"); askDayPanel("tools"); })}
           />
         )}
         </div>

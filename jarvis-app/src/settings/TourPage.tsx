@@ -11,7 +11,7 @@ const PARTS: { head: string; rows: { icon: LineIcon; label: string; meta: string
     { icon: "layers", label: "The Sidebar", meta: "Every Page, Your Chats and Settings" },
   ] },
   { head: "Your Pages", rows: [
-    { icon: "task", label: "Full Day and Tasks", meta: "What Is Due, and the Whole Day" },
+    { icon: "task", label: "Full Day", meta: "What Is Due, and the Whole Day" },
     { icon: "calendar", label: "Schedule", meta: "Your Week, and the Time You Protect" },
     { icon: "mail", label: "Email", meta: "What Needs You, and What Is Waiting" },
     { icon: "money", label: "Money", meta: "Bills, Balances and What You Spend" },

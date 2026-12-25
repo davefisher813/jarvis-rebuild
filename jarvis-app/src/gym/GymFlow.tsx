@@ -2,7 +2,7 @@ import { KindGlyph } from "../shared/anatomy";
 import { CoreSection, PageHero } from "../core/CorePage";
 import { LineGlyph } from "../shared/lineIcons";
 import GymLine from "./GymLine";
-import TrainingHome, { Doors, type Door } from "./TrainingHome";
+import TrainingHome, { AskCoach, Doors, type Door } from "./TrainingHome";
 import { countOf, homeLead, homeLifts, weekLead } from "./homeWords";
 import { weekdayLongDate } from "../shared/dateFormat";
 import {STARTER_EXERCISES} from "./starterLibrary";
@@ -4008,10 +4008,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
     ...(workouts.length > 0 || loadStatus === "failed" ? [{ key: "history", icon: "history" as const, title: "Workout History", onOpen: () => { setHistoryMode("sessions"); setHistoryOpen(true); },
       ...(newest ? { facts: [`Last: ${workoutTitle(newest.data.dayName)}, ${agoPhrase(newest.data.date, todayISO())}`] } : {}) }] : []),
     ...(library.length > 0 ? [{ key: "lifts", icon: "trend" as const, title: "Your Exercises", right: String(shownCount), onOpen: () => setLibraryOpen(true) }] : []),
-    ...(owner ? [
-      { key: "coach", icon: "words" as const, title: "AI Coach Chat", onOpen: openCoach },
-      { key: "desk", icon: "everyone" as const, title: "Coach and Client", onOpen: () => setDesk(true) },
-    ] : []),
+    ...(owner ? [{ key: "desk", icon: "everyone" as const, title: "Coach and Client", onOpen: () => setDesk(true) }] : []),
   ];
   const shell = (page: ReactNode) => (
     <>
@@ -4033,12 +4030,12 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   if (!program) {
     // No Program Yet is only true once the programs have loaded.
     if (loadStatus !== "ready") return shell(
-      <TrainingHome backLabel={backLabel} onBack={onBack} title={homeLabel} lead="Your program and your workouts live here." open={openLine} more={more}>
+      <TrainingHome onCoach={owner ? openCoach : undefined} backLabel={backLabel} onBack={onBack} title={homeLabel} lead="Your program and your workouts live here." open={openLine} more={more}>
         <GymLoadState status={loadStatus} what="Your Training" onRetry={() => { setLoadFailed(false); void reload(); }} />
       </TrainingHome>,
     );
     return shell(
-      <TrainingHome backLabel={backLabel} onBack={onBack} title={homeLabel} lead="Your program and every workout you log will live here." open={openLine} more={more}
+      <TrainingHome onCoach={owner ? openCoach : undefined} backLabel={backLabel} onBack={onBack} title={homeLabel} lead="Your program and every workout you log will live here." open={openLine} more={more}
         doors={[
           { key: "make", icon: "add", title: "Create a Program", facts: ["Name It, Then Add Its Days"], onOpen: () => openProgramSheet() },
           ...(ai.available ? [{ key: "bring", icon: "file" as const, title: "Bring One In", facts: ["A Photo or Pasted Words"], onOpen: () => setUploadOpen(true) }] : []),
@@ -4056,7 +4053,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   const when = !leads || !coming?.when ? null : WEEKDAY_FULL[(WEEKDAY_ABBR as readonly string[]).indexOf(coming.when)] ?? coming.when;
   if (leads && !programOpen) {
     return shell(
-      <TrainingHome backLabel={backLabel} onBack={onBack} kicker={weekdayLongDate(todayISO())} title={workoutTitle(leads.name)}
+      <TrainingHome onCoach={owner ? openCoach : undefined} backLabel={backLabel} onBack={onBack} kicker={weekdayLongDate(todayISO())} title={workoutTitle(leads.name)}
         lead={homeLead(leads, at(leads), { minutes: nextEst, when })}
         lifts={homeLifts(leads, at(leads))} onDay={() => setOpenDayId(leads.id)} open={openLine}
         start={{ label: `Start ${workoutTitle(leads.name)}`, onStart: () => requestStart(leads) }}
@@ -4078,7 +4075,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
         <div className="nav-title" />
         <button className="nav-action-text" onClick={() => openProgramSheet(program)}>Edit</button>
       </div>
-      <PageHero className="hero-under-bar" title={programLabel}
+      <PageHero className="hero-under-bar" title={programLabel} {...(owner && !leads ? { acts: <AskCoach onAsk={openCoach} /> } : {})}
         lead={(multiWeek ? `${countOf(weeks.length, "week")}, each with its own days.` : weekLead(days.map((d) => d.id), workouts, todayISO())) + season} />
         <div className="gym-lines">
           {!leads && openLine && <GymLine icon={openLine.icon} title={openLine.title} facts={openLine.facts ?? []} on onOpen={openLine.onOpen} />}

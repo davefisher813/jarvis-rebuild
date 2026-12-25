@@ -14,24 +14,31 @@ import type { ChatThread } from "../chat/ChatService";
 import { COACH_THREAD } from "../chat/coachThread";
 import type { MoreRoute } from "../more/routes";
 import { todayISO } from "../tasks/grouping";
+import { ChevronRight } from "../shared/icons";
 import { timing } from "../today/Remodel";
 import { askDayPanel } from "../today/dayPanels";
 import { effectiveKind } from "../categories/kinds";
 
 // THE POP-OUT SIDEBAR (F3 AB as pictured, in the build on Dave's ruling of 22 December 2026: "Everything else, every page and list and
-// setting, lives in the pop-out sidebar and opens from there. No digging."). The conversation and New Chat on top, his separate chats, then
-// every place with what is waiting in it, his life by area, what HAiGEN remembers, and every setting by name. One tap each, nothing folded.
-// The box at the top finds any of these lines as he types, and searches everything he has for the words.
+// setting, lives in the pop-out sidebar and opens from there. No digging."). The places on top with what is waiting in them, his separate chats, his
+// life by area, what HAiGEN remembers, and every setting by name. The box at the top finds any of these lines as he types, and searches
+// everything he has for the words.
+//
+// THE ORDER AND THE FOLDS (24 December 2026; PICK-LEDGER.md). The order is Dave's, relayed by Alfred at 11:11 PM: "And the order matters.",
+// "Agents room", "Should be up top.", "It's going to be our best feature." The fold is Duet's on his "You decide". A line that is a page
+// opens it in one tap, folded or not, and the mark at its end shows what is inside; a group he opened stays open on this device. Settings
+// is one door, the gear by his name, and Quick Capture is the button in the top bar. The search still finds every line of all of it.
 
 // HIS OWN SIDEBAR (fine:3, "Hide unused optional modules"; fine:7, "One editable shortcut"), on this device. A hidden line is out of the list
 // and still found by the search box, so nothing can be lost behind it.
 const PREFS = "jarvis.sidebar.v1";
-interface SidePrefs { hidden: string[]; shortcut: string | null }
+interface SidePrefs { hidden: string[]; shortcut: string | null; open: string[] }
 function readPrefs(): SidePrefs {
   try {
     const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}") as Partial<SidePrefs>;
-    return { hidden: Array.isArray(v.hidden) ? v.hidden.filter((k): k is string => typeof k === "string") : [], shortcut: typeof v.shortcut === "string" ? v.shortcut : null };
-  } catch { return { hidden: [], shortcut: null }; }
+    const keys = (l: unknown) => (Array.isArray(l) ? l.filter((k): k is string => typeof k === "string") : []);
+    return { hidden: keys(v.hidden), shortcut: typeof v.shortcut === "string" ? v.shortcut : null, open: keys(v.open) };
+  } catch { return { hidden: [], shortcut: null, open: [] }; }
 }
 /** Never hidden: the conversation, what needs him, and the settings that undo a mistake. */
 const FIXED = new Set(["main", "new", "needs"]);
@@ -57,8 +64,16 @@ export interface SideDoors {
   record: (kind: string, id: string) => void;
 }
 
-interface Line { key: string; label: string; mark?: CoreMark; edge?: string; fact?: string | undefined; open: () => void; on?: boolean }
-interface Section { title?: string; lines: Line[] }
+interface Line { key: string; label: string; mark?: CoreMark; edge?: string; fact?: string | undefined; open: () => void; on?: boolean;
+  /** The lines folded inside this one. */
+  kids?: Line[];
+  /** "group" names no page of its own, so pressing it unfolds it. "same" opens the page its first line opens. */
+  head?: "group" | "same";
+  /** Other words the search box finds it by. */
+  also?: string }
+interface Section { title?: string; places?: boolean; lines: Line[] }
+/** Every line that opens something, folded or not, each once. */
+const flat = (lines: Line[]): Line[] => lines.flatMap((l) => (l.kids ? [...(l.head ? [] : [l]), ...l.kids] : [l]));
 
 const place = (key: string, hue: string): CoreMark => ({ hue, glyph: filledIcon(key) });
 const setting = (route: MoreRoute): CoreMark => ({ hue: "fam-shared", glyph: filledSettingsIcon(route) });
@@ -145,50 +160,66 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   // The page inside a tab (Training, Contacts, an area) says which line it is; with none open the tab does.
   const openPlace = usePlaceOpen();
   const at = (key: string) => here !== undefined && (openPlace ?? here) === key;
+  const unfold = (key: string) => save({ ...prefs, open: prefs.open.includes(key) ? prefs.open.filter((k) => k !== key) : [...prefs.open, key] });
+  // Money is said once (his order, 24 December 2026): the place is the line, and the area by that name is under All Areas and in the search.
+  const areaLine = (a: { id: string; name: string }): Line => ({ key: "area-" + a.id, label: a.name, edge: a.id, open: go(() => doors.area(a.id)) });
   const sections: Section[] = [
-    { lines: [
-      { key: "main", label: "Main Conversation", mark: lineMark("chat"), on: thread === null, open: go(doors.main) },
-      { key: "new", label: "New Chat", mark: lineMark("edit"), open: go(doors.newChat) },
+    { places: true, lines: [
+      { key: "agents", label: "Agents", head: "same", mark: lineMark("everyone"), open: go(() => doors.brain("room")), kids: [
+        { key: "room", label: "The Room", also: "agents", mark: lineMark("everyone"), open: go(() => doors.brain("room")) },
+        { key: "aihub", label: "Assistants", also: "agents ai", mark: kindMark("assistant"), open: go(() => doors.brain("aihub")) },
+      ] },
+      { key: "needs", label: "Needs You", mark: kindMark("decision"), fact: waiting ? String(waiting) : undefined, on: at("needs"), open: go(doors.needs) },
+      { key: "today", label: "Full Day", also: "tasks today", mark: place("tasks", "fam-work"), fact: facts.due, on: at("today"), open: go(() => doors.place("today")), kids: [
+        { key: "reminders", label: "Reminders", mark: lineMark("bell"), open: go(doors.reminders) },
+        { key: "schedule", label: "Schedule", also: "calendar", mark: place("schedule", "fam-time"), fact: facts.events, on: at("schedule"), open: go(() => doors.place("schedule")) },
+      ] },
+      { key: "messages", label: "Email", also: "mail", mark: place("messages", "fam-people"), on: at("messages"), open: go(() => doors.place("messages")) },
+      { key: "money", label: "Money", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
+      ...(health ? [{ key: "training", label: "Training", also: "gym workout", mark: kindMark("gym"), open: go(() => doors.training(health.id)) }] : []),
+      { key: "main", label: "Chat", also: "main conversation", mark: lineMark("chat"), on: thread === null, open: go(doors.main), kids: [
+        { key: "new", label: "New Chat", mark: lineMark("edit"), open: go(doors.newChat) },
+        ...(health ? [{ key: "coach", label: "AI Coach Chat", also: "ask coach", mark: lineMark("words"), on: thread === COACH_THREAD, open: go(doors.coach) }] : []),
+        { key: "brain", label: "Brain", mark: place("brain", "fam-shared"), on: at("brain"), open: go(() => doors.place("brain")) },
+      ] },
     ] },
     { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
-    { title: "Your Places", lines: [
-      { key: "needs", label: "Needs You", mark: kindMark("decision"), fact: waiting ? String(waiting) : undefined, on: at("needs"), open: go(doors.needs) },
-      { key: "today", label: "Full Day and Tasks", mark: place("tasks", "fam-work"), fact: facts.due, on: at("today"), open: go(() => doors.place("today")) },
-      { key: "schedule", label: "Schedule", mark: place("schedule", "fam-time"), fact: facts.events, on: at("schedule"), open: go(() => doors.place("schedule")) },
-      { key: "messages", label: "Email", mark: place("messages", "fam-people"), on: at("messages"), open: go(() => doors.place("messages")) },
-      { key: "money", label: "Money", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
-      { key: "reminders", label: "Reminders", mark: lineMark("bell"), open: go(doors.reminders) },
-      ...(health ? [{ key: "training", label: "Training", mark: kindMark("gym"), open: go(() => doors.training(health.id)) }, { key: "coach", label: "AI Coach Chat", mark: lineMark("words"), on: thread === COACH_THREAD, open: go(doors.coach) }] : []),
-      { key: "brain", label: "Brain", mark: place("brain", "fam-shared"), on: at("brain"), open: go(() => doors.place("brain")) },
-      { key: "aihub", label: "Assistants", mark: kindMark("assistant"), open: go(() => doors.brain("aihub")) },
-      { key: "room", label: "The Room", mark: lineMark("everyone"), open: go(() => doors.brain("room")) },
-      { key: "capture", label: "Quick Capture", mark: lineMark("add"), open: go(doors.capture) },
-    ] },
     { title: "Pinned", lines: pins.map((p) => ({ key: "pin-" + p.id, label: p.title, mark: kindMark("note"), open: go(() => doors.note(p.id)) })) },
     { title: "Your Life", lines: [
-      ...areas.map((a) => ({ key: "area-" + a.id, label: a.name, edge: a.id, open: go(() => doors.area(a.id)) })),
       { key: "life", label: "All Areas", mark: place("life", "fam-shared"), on: at("life"), open: go(() => doors.place("life")) },
+      ...areas.filter((a) => a.kind !== "money").map(areaLine),
+    ] },
+    { lines: [
       { key: "goals", label: "Goals", mark: kindMark("goal"), open: go(() => doors.list("goals")) },
       { key: "projects", label: "Projects", mark: kindMark("project"), open: go(() => doors.list("projects")) },
       { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.ask("What am I waiting on?")) },
     ] },
     { title: "What HAiGEN Remembers", lines: [
-      { key: "notes", label: "Notes", mark: kindMark("note"), on: at("notes"), open: go(() => doors.place("notes")) },
-      { key: "contacts", label: "Contacts", mark: kindMark("person"), open: go(() => doors.brain("contacts")) },
-      { key: "decisions", label: "Decisions", mark: kindMark("decision"), open: go(() => doors.brain("decisions")) },
-      { key: "knows", label: "What HAiGEN Knows", mark: kindMark("insight"), open: go(() => doors.brain("knows")) },
-      { key: "routine", label: "Your Routine", mark: place("routine", "fam-time"), open: go(() => doors.brain("routine")) },
-      { key: "month", label: "Insights", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")) },
-      { key: "philosophy", label: "Life Philosophy", mark: place("philosophy", "fam-shared"), open: go(() => doors.brain("philosophy")) },
-      { key: "writing", label: "How You Write", mark: place("writing", "fam-shared"), open: go(() => doors.brain("writing")) },
-      { key: "values", label: "Values", mark: place("values", "fam-shared"), open: go(() => doors.brain("values")) },
+      { key: "memory", label: "Memory", head: "group", mark: kindMark("note"), open: () => unfold("memory"), kids: [
+        { key: "notes", label: "Notes", mark: kindMark("note"), on: at("notes"), open: go(() => doors.place("notes")) },
+        { key: "contacts", label: "Contacts", also: "people", mark: kindMark("person"), open: go(() => doors.brain("contacts")) },
+        { key: "decisions", label: "Decisions", mark: kindMark("decision"), open: go(() => doors.brain("decisions")) },
+      ] },
+      { key: "about", label: "About You", head: "group", mark: lineMark("account"), open: () => unfold("about"), kids: [
+        { key: "routine", label: "Your Routine", mark: place("routine", "fam-time"), open: go(() => doors.brain("routine")) },
+        { key: "philosophy", label: "Life Philosophy", mark: place("philosophy", "fam-shared"), open: go(() => doors.brain("philosophy")) },
+        { key: "writing", label: "How You Write", mark: place("writing", "fam-shared"), open: go(() => doors.brain("writing")) },
+        { key: "values", label: "Values", mark: place("values", "fam-shared"), open: go(() => doors.brain("values")) },
+      ] },
+      { key: "knows", label: "What HAiGEN Knows", mark: kindMark("insight"), open: go(() => doors.brain("knows")), kids: [
+        { key: "month", label: "Insights", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")) },
+      ] },
     ] },
-    { title: "Settings", lines: [
-      { key: "arrange", label: "Arrange Needs You", mark: lineMark("full"), open: go(() => { doors.needs(); askDayPanel("arrange"); }) },
-      { key: "permissions", label: "AI Permissions", mark: kindMark("assistant"), open: go(() => { doors.needs(); askDayPanel("tools"); }) },
-      ...SETTINGS.map((s) => ({ key: "set-" + s.route, label: s.label, mark: s.mark ?? setting(s.route), open: go(() => doors.setting(s.route)) }))] },
   ];
-  const movable = sections.flatMap((s) => (s.title && s.title !== "Settings" && s.title !== "Your Chats" && s.title !== "Pinned" ? s.lines : [])).filter((l) => !FIXED.has(l.key));
+  /** Not on the list, and still found by the search: every setting by name, the button in the top bar, and the Money area. */
+  const unlisted: Line[] = [
+    { key: "capture", label: "Quick Capture", mark: lineMark("add"), open: go(doors.capture) },
+    ...areas.filter((a) => a.kind === "money").map((a) => ({ ...areaLine(a), fact: "Area" })),
+    { key: "arrange", label: "Arrange Needs You", mark: lineMark("full"), open: go(() => { doors.needs(); askDayPanel("arrange"); }) },
+    { key: "permissions", label: "AI Permissions", mark: kindMark("assistant"), open: go(() => { doors.needs(); askDayPanel("tools"); }) },
+    ...SETTINGS.map((s) => ({ key: "set-" + s.route, label: s.label, mark: s.mark ?? setting(s.route), open: go(() => doors.setting(s.route)) })),
+  ];
+  const movable = sections.flatMap((s) => (s.title !== "Your Chats" && s.title !== "Pinned" ? flat(s.lines) : [])).filter((l) => !FIXED.has(l.key));
   const quick = movable.find((l) => l.key === prefs.shortcut);
   const words = q.trim().toLowerCase();
   // WHAT HE HAS, AS HE TYPES (the standard audit): his own things under the places, eight at most, and the full answer one tap away.
@@ -200,7 +231,11 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
     const t = setTimeout(() => { void find(words).then((hits) => { if (on) setThings({ of: words, hits }); }); }, 120);
     return () => { on = false; clearTimeout(t); };
   }, [words, find]);
-  const found = words ? sections.flatMap((s) => s.lines).filter((l) => l.label.toLowerCase().includes(words)) : [];
+  // Lines whose name has a word starting so, then lines known by such a word, then the letters anywhere: "ai" leads with AI, not Email.
+  const every = words ? [...sections.flatMap((s) => flat(s.lines)), ...unlisted] : [];
+  const starts = (text: string | undefined) => !!text && (" " + text.toLowerCase()).includes(" " + words);
+  const rank = (l: Line) => (starts(l.label) ? 0 : starts(l.also) ? 1 : l.label.toLowerCase().includes(words) ? 2 : 3);
+  const found = every.filter((l) => rank(l) < 3).sort((x, y) => rank(x) - rank(y));
   // Kept only when the search led somewhere he opened or asked, never as he types.
   const owner = useUserId() ?? "";
   const [recent, setRecent] = useState<string[] | null>(null);
@@ -212,15 +247,37 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       ...(things.of === words && !things.hits.length && !found.length ? [{ title: "No Match in Your Things", lines: [] }] : []),
       { lines: [{ key: "search", label: things.hits.length > 8 ? `See All ${things.hits.length}` : `Ask HAiGEN About “${q.trim()}”`, mark: lineMark(things.hits.length > 8 ? "search" : "chat"), open: things.hits.length > 8 ? search : led(go(() => doors.ask(`What do you know about ${q.trim()}?`))) }] }]
     : [...(recent?.length ? [{ title: "Recent Searches", lines: [...recent.map((w) => ({ key: "recent-" + w, label: w, mark: lineMark("clock"), open: () => setQ(w) })),
-      { key: "recent-clear", label: "Clear These", mark: lineMark("cancel"), open: () => { clearSearches(); setRecent([]); } }] }] : []), ...sections.map((s, i) => ({ ...s, lines: [...s.lines.filter((l) => !prefs.hidden.includes(l.key)), ...(i === 0 && quick ? [{ ...quick, key: "quick", on: false, fact: "Shortcut" }] : [])] })).filter((s) => s.lines.length > 0)];
+      { key: "recent-clear", label: "Clear These", mark: lineMark("cancel"), open: () => { clearSearches(); setRecent([]); } }] }] : []), ...sections.map((s) => {
+      const seen = (l: Line) => !prefs.hidden.includes(l.key);
+      const shown = s.lines.flatMap((l) => {
+        if (!l.kids) return seen(l) ? [l] : [];
+        const kids = l.kids.filter(seen);
+        // A line he hid does not take the ones inside it along: they stand in its place.
+        return !l.head && !seen(l) ? kids : kids.length ? [{ ...l, kids }] : l.head ? [] : [{ ...l, kids: undefined }];
+      });
+      return { ...s, lines: s.places && quick ? [...shown, { ...quick, kids: undefined, key: "quick", on: false, fact: "Shortcut" }] : shown };
+    }).filter((s) => s.lines.length > 0)];
 
-  const line = (l: Line): ReactNode => { const on = l.on || at(l.key); return (
-    <button type="button" key={l.key} className={"side-line" + (on ? " side-on" : "")} {...(on ? { "aria-current": "page" as const } : {})} onClick={l.open}>
-      {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
-      <span className="side-words">{l.label}</span>
-      {l.fact && <span className="side-fact">{l.fact}</span>}
-    </button>
-  ); };
+  const lit = (l: Line) => !!l.on || at(l.key);
+  const line = (l: Line, inGroup = false): ReactNode => {
+    const folds = !!l.kids && !words, open = folds && prefs.open.includes(l.key);
+    // Folded, a line also says he is somewhere inside it; unfolded, that line says so itself.
+    const on = (l.head ? false : lit(l)) || (folds && !open && l.kids!.some(lit));
+    const chev = <ChevronRight className={"side-chev" + (open ? " side-chev-open" : "")} aria-hidden="true" />;
+    const button = (
+      <button type="button" key={l.key} className={"side-line" + (on ? " side-on" : "") + (inGroup ? " side-in" : "")} {...(on ? { "aria-current": "page" as const } : {})} {...(folds && l.head === "group" ? { "aria-expanded": open } : {})} onClick={l.open}>
+        {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
+        <span className="side-words">{l.label}</span>
+        {l.fact && <span className="side-fact">{l.fact}</span>}
+        {folds && l.head === "group" && chev}
+      </button>
+    );
+    if (!folds) return button;
+    return <div key={l.key} role="group" aria-label={l.label}>
+      {l.head === "group" ? button : <div className="side-row">{button}<button type="button" className="side-fold" aria-expanded={open} aria-label={`${open ? "Fold" : "Unfold"} ${l.label}`} onClick={() => unfold(l.key)}>{chev}</button></div>}
+      {open && l.kids!.map((k) => line(k, true))}
+    </div>;
+  };
 
   const inside = <>
         <form className="side-search" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
@@ -240,9 +297,9 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
               </div>;
             })}
           </section>}
-          {!arranging && drawn.map((s, i) => <section key={s.title ?? i} className={"side-sect" + (s.title === "Your Places" ? " side-places" : "")} {...(s.title ? { "aria-label": s.title } : {})}>
+          {!arranging && drawn.map((s, i) => <section key={s.title ?? i} className={"side-sect" + (s.places ? " side-places" : "")} {...(s.title || s.places ? { "aria-label": s.title ?? "Your Places" } : {})}>
             {s.title && <div className="side-head">{s.title}</div>}
-            {s.lines.map(line)}
+            {s.lines.map((l) => line(l))}
           </section>)}
           {!words && <button type="button" className="side-line side-quiet" onClick={() => setArranging(!arranging)}><CoreGlyph mark={lineMark(arranging ? "check" : "edit")} /><span className="side-words">{arranging ? "Done Arranging" : "Arrange the Sidebar"}</span></button>}
         </div>

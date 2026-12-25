@@ -19,11 +19,13 @@ export const CoreLookContext = createContext<CoreLook>(LOOK_NOW);
 /** What kind of thing a line is: its type's hue (cat-*) and its glyph (D5 B). */
 export interface CoreMark { hue: string; glyph: ReactNode }
 
-export function CorePage({ kicker, title, lead, tools, children, className }: {
+export function CorePage({ kicker, title, lead, acts, tools, children, className }: {
   kicker?: string;
   title: string;
   /** One sentence in HAiGEN's words about the page; absent says nothing. */
   lead?: ReactNode;
+  /** The page's own control, beside its name. */
+  acts?: ReactNode;
   /** Quiet page-level doors, drawn under the lead (Edit, Add, Open the planner). */
   tools?: ReactNode;
   children?: ReactNode;
@@ -35,6 +37,7 @@ export function CorePage({ kicker, title, lead, tools, children, className }: {
       {head === "B"
         ? <div className="pagehead"><div className="pagehead-title">{title}</div></div>
         : <div className="core-namebar">{title}</div>}
+      {acts && <div className="core-tools core-tools-under">{acts}</div>}
       {tools && <div className="core-tools core-tools-under">{tools}</div>}
       {children}
       <div className="screen-foot" />
@@ -42,7 +45,7 @@ export function CorePage({ kicker, title, lead, tools, children, className }: {
   );
   return (
     <div className={"screen core-page" + (className ? " " + className : "")}>
-      <PageHero title={title} lead={lead}{...(kicker ? { kicker } : {})}>{tools && <div className="core-tools">{tools}</div>}</PageHero>
+      <PageHero title={title} lead={lead}{...(kicker ? { kicker } : {})}{...(acts ? { acts } : {})}>{tools && <div className="core-tools">{tools}</div>}</PageHero>
       {children}
       <div className="screen-foot" />
     </div>

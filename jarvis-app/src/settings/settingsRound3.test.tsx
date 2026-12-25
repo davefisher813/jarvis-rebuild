@@ -135,7 +135,7 @@ describe("The Edit Tabs glyphs say what the tab is", () => {
 describe("The Settings hub: plain lines in the stack's language", () => {
   it("each page is one line with no icon tile", () => {
     const { container } = render(<NotesProvider userId="u-r3-hub"><SettingsPage onNavigate={() => {}} /></NotesProvider>);
-    expect(container.querySelectorAll(".core-line").length).toBe(7);
+    expect(container.querySelectorAll(".core-line").length).toBe(12);
     expect(container.querySelector(".lib-ico, .lib-ico-tile")).toBeNull();
   });
 });

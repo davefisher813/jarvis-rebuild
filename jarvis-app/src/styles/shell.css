@@ -21,6 +21,7 @@
   background: var(--accent-fill); color: var(--on-accent-fill); font-size: 11px; font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
 .shell-brand { display: flex; align-items: center; gap: var(--s-2); font-size: 17px; font-weight: var(--w-bold); letter-spacing: 0.18em; }
 .shell-brand img { border-radius: var(--r-sm); }
+.shell-ends { display: flex; justify-self: end; }
 .shell-back { min-width: 0; }
 .shell-title { min-width: 0; font-size: var(--t-h3); font-weight: var(--w-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shell-bar .return-pill { min-height: 48px; margin: 0; }
@@ -64,6 +65,14 @@
 .side-line:active, .side-on { background: var(--hg-quiet, var(--surface-2)); }
 .side-on .side-words { font-weight: var(--w-bold); text-decoration: underline; text-underline-offset: 4px; }
 .side-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A group: its lines stand one step in, under a mark that turns when it is open. */
+.side-in { padding-left: calc(var(--s-3) + var(--s-4)); }
+.side-chev { width: 18px; height: 18px; flex: none; color: var(--tx-2); transition: transform var(--dur-normal) var(--ease-out); }
+.side-chev-open { transform: rotate(90deg); }
+/* A page with others folded in it: its name opens the page, the mark at the end shows what is inside. */
+.side-row { position: relative; }
+.side-row > .side-line { padding-right: 48px; }
+.side-fold { position: absolute; top: 0; right: 0; width: 48px; height: 48px; display: flex; align-items: center; justify-content: flex-end; padding: 0 var(--s-3) 0 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .side-fact { flex: none; font-size: var(--t-sub); color: var(--tx-2); font-variant-numeric: tabular-nums; }
 .side-edge { width: 18px; display: grid; place-items: center; flex: none; }
 .side-edge .hg-edge { height: 22px; }
@@ -171,6 +180,7 @@ html[data-accents] .core-hero.role-yellow { --role: var(--cat-yellow); }
 .side-docked { position: fixed; top: 0; bottom: 0; left: 0; z-index: 1; width: 300px; height: auto; padding-left: var(--safe-left); border-right: 1px solid var(--hg-border, var(--divider)); animation: none; }
 .app-shell.shell-split { left: 300px; padding-left: 0; }
 .shell-split .shell-bar > .shell-btn[aria-haspopup="dialog"] { visibility: hidden; }
+.shell-split .shell-ends > .shell-btn[aria-haspopup="dialog"] { display: none; }
 .shell-split > .app-scroll > *, .shell-split > #chat-dock-host > * { width: 100%; max-width: 760px; margin-inline: auto; }
 
 /* fine:19, "Navigation rail and two panes at 1024 px": the places become the rail, his chats and records the first pane, the page the second. */
@@ -183,6 +193,9 @@ html[data-accents] .core-hero.role-yellow { --role: var(--cat-yellow); }
   .side-docked .side-places .side-line { flex-direction: column; justify-content: center; gap: var(--s-1); min-height: 60px; padding: var(--s-1); text-align: center; }
   .side-docked .side-places .side-words { flex: none; max-width: 100%; font-size: 11px; line-height: 1.2; white-space: normal; }
   .side-docked .side-places .side-fact { font-size: 11px; }
+  .side-docked .side-places .side-chev { width: 14px; height: 14px; }
+  .side-docked .side-places .side-row > .side-line { padding-right: var(--s-1); }
+  .side-docked .side-places .side-fold { position: static; width: 100%; height: 44px; justify-content: center; padding: 0; }
 }
 
 /* Nothing at all happened: the section is not drawn (a head over "nothing" says nothing). */

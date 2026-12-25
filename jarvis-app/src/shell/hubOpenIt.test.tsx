@@ -6,7 +6,7 @@
 // recorded a Back origin and opened nothing. The Hub is stubbed to a single
 // button that makes the same call ReceiptDetail's Open It makes; the shell,
 // the Brain door and the tab bar are the real ones.
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
@@ -48,6 +48,9 @@ async function openHub() {
   await visit("Brain");
   fireEvent.click(await screen.findByText("AI Hub", { selector: ".core-line-title" }, { timeout: 8000 }));
 }
+
+// Every fold of the menu stands open, as if he left it so.
+beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ open: ["agents", "today", "main", "memory", "about", "knows"] })));
 
 describe("Open It on a Bill or Receipt capture", () => {
   it("the Hub's own word for the destination is the one the shell now answers", () => {

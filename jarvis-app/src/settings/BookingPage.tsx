@@ -198,7 +198,7 @@ export default function BookingPage({
   const toggleDay = (d: number) => set({ days: s.days.includes(d) ? s.days.filter((x) => x !== d) : [...s.days, d].sort((a, b) => a - b) });
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Booking" lead="When other people can book time with you." back="Connections" onBack={onBack} />
+      <LargeTitleNav title="Booking" lead="When other people can book time with you." back="Settings" onBack={onBack} />
       <Head label="Your Times" />
       <Card>
         <Switch icon="booking" label="Available for Booking" meta={s.available ? lineCase(`${s.days.length} ${s.days.length === 1 ? "day" : "days"} a week`) : "Nobody Can Book You"} on={s.available} onToggle={() => set({ available: !s.available })} />

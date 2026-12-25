@@ -240,9 +240,9 @@ html[data-theme][data-palette] .btn-secondary.btn-secondary.btn-secondary.btn-se
 /* M010, Button shape, "Soft 16": the page's one filled action, flat like every other. */
 html[data-theme][data-palette] .plan-cta-block:not(.plan-cta-ghost) { border-radius: var(--r-card); background: var(--hg-action); box-shadow: none; }
 /* M023, Section actions, "Compact capsule": 34 tall as drawn, 48 to the finger (fine:18). */
-html[data-theme][data-palette] :is(.core-secthead > .core-door, .quietHome .secthead > .quietbtn, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all) {
+html[data-theme][data-palette] :is(.core-secthead > .core-door, .core-namerow .see-all, .quietHome .secthead > .quietbtn, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all) {
   position: relative; isolation: isolate; flex: none; min-height: var(--tap-min); padding: 0 var(--s-3); color: var(--hg-ink); font-size: 13px; text-decoration: none; }
-html[data-theme][data-palette] :is(.core-secthead > .core-door, .quietHome .secthead > .quietbtn, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all)::before {
+html[data-theme][data-palette] :is(.core-secthead > .core-door, .core-namerow .see-all, .quietHome .secthead > .quietbtn, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all)::before {
   content: ""; position: absolute; inset: 7px 0; z-index: -1; border-radius: var(--r-pill); background: var(--hg-quiet); }
 /* Balanced colour (3.10): a kind's icon wears its family. Time cobalt, training lagoon, people violet, work berry, money evergreen, shared graphite. */
 .cat-fg-fam-time.cat-fg-fam-time { color: var(--fam-time); }
@@ -284,8 +284,8 @@ html .ruled .stat-tiles .stat-tile.stat-tile .st-n { font-size: var(--t-body); }
 html .ruled .stat-tiles .stat-tile.stat-tile .st-w { margin: 0; font-size: var(--t-body); font-weight: var(--w-regular); letter-spacing: 0; text-transform: capitalize; color: inherit; }
 html .ruled .stat-tiles .stat-tile:is(.st-quiet, .st-goal) * { color: var(--tx-1); }
 /* 6. A second action is words. The one filled action on a page keeps its fill. */
-html[data-theme][data-theme][data-theme][data-palette] :is(.core-secthead > .core-door, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all):not(.pill-armed, .head-more) { padding: 0 var(--s-1); text-decoration: underline; text-underline-offset: 4px; }
-html[data-theme][data-theme][data-theme][data-palette] :is(.core-secthead > .core-door, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all):not(.pill-armed)::before { background: none; }
+html[data-theme][data-theme][data-theme][data-palette] :is(.core-secthead > .core-door, .core-namerow .see-all, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all):not(.pill-armed, .head-more) { padding: 0 var(--s-1); text-decoration: underline; text-underline-offset: 4px; }
+html[data-theme][data-theme][data-theme][data-palette] :is(.core-secthead > .core-door, .core-namerow .see-all, .screen .sh2:not(.card .sh2, .sheet-scrim .sh2) .see-all):not(.pill-armed)::before { background: none; }
 html[data-theme][data-palette] .screen.screen.screen.screen :is(.hdr-add, .hdr-opts, .dd, .barbtn):not(.sheet-scrim *) { background: none; box-shadow: none; }
 /* 7. His day: lines on the page, in time order, each with its small icon. */
 .day-lines.day-lines.day-lines :is(.sched-row, .sched-swipe-wrap, .sched-strip, .block-held) { background: var(--hg-canvas, var(--bg)); background-image: none; box-shadow: none; }
@@ -320,6 +320,13 @@ html[data-theme][data-palette] .shell-bar.shell-bar.shell-bar .back-pill.back-pi
 .shell-bar .front-switch .seg { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1h); min-height: 40px; padding: 0 var(--s-3); white-space: nowrap; }
 .shell-bar .front-switch .seg img { border-radius: var(--r-xs); }
 .shell-bar .front-count { margin-left: 0; }
+/* Quick Capture and New Chat share the bar's right end, so on a phone the switch says Agents, the menu's word, and on the smallest it drops the mark. */
+@media (max-width: 429px) { .shell-bar .front-your { display: none; } }
+@media (max-width: 374px) {
+  .shell-bar .front-switch .seg { padding: 0 var(--s-2); }
+  .shell-bar .front-switch .seg img { display: none; }
+  .shell-bar .shell-ends > .shell-btn { width: 44px; }
+}
 /* 9. What is wrong is one plain line with a warning icon: no orange box (the same order: "The orange Gmail box becomes one plain line"). The icon alone wears the warning colour. */
 /* ONE ALERT, ONE SHAPE (Dave, 24 December 2026, his picture of "Mail Not Updating" with its icon at the far left and its words at the far right: "Can you
    please fix all of these alert visuals"). The row pushed its parts to its two edges, so an alert with no button flung its words to the right. Every

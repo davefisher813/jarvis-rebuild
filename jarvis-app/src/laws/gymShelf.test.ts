@@ -27,10 +27,13 @@ const GYM_FLOW = read("gym/GymFlow.tsx");
 // AMENDED 24 December 2026 (the workout redesign, Dave: "a new design"): there is no shelf and no card. The gym's doors are
 // lines of one list, "More", that every page with something under it ends on, so no door can float alone.
 describe("the gym's doors are one list", () => {
-  it("history, exercises, the coach and the desk are lines of the same list", () => {
+  it("history, exercises and the desk are lines of the same list, and the coach is asked beside the page's name", () => {
     const more = GYM_FLOW.slice(GYM_FLOW.indexOf("const more: Door[] = ["), GYM_FLOW.indexOf("const shell = "));
-    for (const t of ["Workout History", "Your Exercises", "AI Coach Chat", "Coach and Client"]) expect(more).toContain(`title: "${t}"`);
+    for (const t of ["Workout History", "Your Exercises", "Coach and Client"]) expect(more).toContain(`title: "${t}"`);
     expect(read("gym/TrainingHome.tsx")).toContain('<Doors title="More" doors={more} />');
+    // Every way this page can open carries it: no program, still loading, the next day, or the program itself.
+    expect(GYM_FLOW.match(/<TrainingHome /g)).toHaveLength(GYM_FLOW.match(/onCoach=\{owner \? openCoach : undefined\}/g)!.length);
+    expect(GYM_FLOW).toContain("acts: <AskCoach onAsk={openCoach} />");
   });
 
   it("gives the lines facts, not a hand-joined sentence", () => {

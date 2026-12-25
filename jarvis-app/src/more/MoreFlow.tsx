@@ -43,12 +43,17 @@ export default function MoreFlow({
   onSignOut,
   openRoute,
   onRouteConsumed,
+  onArrange,
+  onPermissions,
 }: {
   onSignOut?: () => void;
   // Deep-link intent from elsewhere in the shell (e.g. Email's Open
   // Connections button). Consumed once.
   openRoute?: MoreRoute | null;
   onRouteConsumed?: () => void;
+  /** Two sheets of Needs You that are set from here (Arrange Needs You, AI Permissions). */
+  onArrange?: (() => void) | undefined;
+  onPermissions?: (() => void) | undefined;
 }) {
   const adminProbe = useAdminProbe();
   const isAdmin = adminProbe.state === "yes";
@@ -77,26 +82,28 @@ export default function MoreFlow({
   const DEPTH: Record<string, number> = {
     hub: 0, settings: 0,
     appearance: 1, connections: 1, account: 1, aicontrol: 1, learned: 1, training: 1, system: 1,
-    notifsettings: 2, about: 2, advanced: 1, backup: 1, booking: 2, emailsignatures: 2, feedbackstyle: 2, brainsettings: 2, learninglab: 2, designpicks: 2, setupsteps: 2, trash: 2, categories: 3, tour: 2,
+    notifsettings: 1, about: 2, advanced: 1, backup: 1, booking: 1, emailsignatures: 1, feedbackstyle: 1, brainsettings: 2, learninglab: 2, designpicks: 2, setupsteps: 2, trash: 2, categories: 3, tour: 2,
     profile: 2, terms: 3, privacy: 3, support: 3, admin: 3,
   };
   const pushCls = usePushDepth(DEPTH[route] ?? 1);
   const home = () => setRoute("hub");
+  // Profile has two doors, Settings and Edit Profile on Account; back goes to the one he used.
+  const [viaAccount, setViaAccount] = useState(false);
 
   const screen = (() => {
-  if (route === "profile") return <ProfilePage onBack={() => setRoute("account")} />;
-  if (route === "appearance") return <AppearancePage onBack={home} also={[{ label: "Feedback Style", icon: "check", onOpen: () => setRoute("feedbackstyle") }]} />;
-  if (route === "feedbackstyle") return <FeedbackStylePage onBack={() => setRoute("appearance")} />;
+  if (route === "profile") return <ProfilePage back={viaAccount ? "Account" : "Settings"} onBack={() => { setViaAccount(false); setRoute(viaAccount ? "account" : "hub"); }} />;
+  if (route === "appearance") return <AppearancePage onBack={home} />;
+  if (route === "feedbackstyle") return <FeedbackStylePage onBack={home} />;
   if (route === "training") return <TrainingPage onBack={home} />;
-  if (route === "booking") return <BookingPage onBack={() => setRoute("connections")} />;
-  if (route === "connections") return <ConnectionsPage onBack={home} also={[{ label: "Email Signatures", icon: "signature", onOpen: () => setRoute("emailsignatures") }, { label: "Booking", icon: "booking", onOpen: () => setRoute("booking") }]} />;
-  if (route === "account") return <AccountPage onBack={home} onEditProfile={() => setRoute("profile")} onSignOut={onSignOut} also={[{ label: "Notifications", icon: "bell", onOpen: () => setRoute("notifsettings") }, { label: "Setup Questions", icon: "wrench", onOpen: () => setRoute("setupsteps") }, { label: "Tour of HAiGEN", icon: "flag", onOpen: () => setRoute("tour") }]} />;
+  if (route === "booking") return <BookingPage onBack={home} />;
+  if (route === "connections") return <ConnectionsPage onBack={home} />;
+  if (route === "account") return <AccountPage onBack={home} onEditProfile={() => { setViaAccount(true); setRoute("profile"); }} onSignOut={onSignOut} also={[{ label: "Setup Questions", icon: "wrench", onOpen: () => setRoute("setupsteps") }, { label: "Tour of HAiGEN", icon: "flag", onOpen: () => setRoute("tour") }]} />;
   if (route === "setupsteps") return <SetupStepsPage onBack={() => setRoute("account")} onOpen={setRoute} />;
   if (route === "categories") return <CategoriesFlow back="Setup Questions" onBack={() => setRoute("setupsteps")} />;
   if (route === "tour") return <TourPage onBack={() => setRoute("account")} />;
-  if (route === "notifsettings") return <NotificationsPage onBack={() => setRoute("account")} />;
-  if (route === "aicontrol") return <AIControlPage onBack={home} />;
-  if (route === "emailsignatures") return <EmailSignaturesPage onBack={() => setRoute("connections")} onOpenConnections={() => setRoute("connections")} />;
+  if (route === "notifsettings") return <NotificationsPage onBack={home} />;
+  if (route === "aicontrol") return <AIControlPage onBack={home} onPermissions={onPermissions} />;
+  if (route === "emailsignatures") return <EmailSignaturesPage onBack={home} onOpenConnections={() => setRoute("connections")} />;
   if (route === "learned") return <LearnedRulesPage onBack={home} also={[{ label: "Brain", icon: "brain", onOpen: () => setRoute("brainsettings") }]} />;
   if (route === "brainsettings") return <BrainSettingsPage onBack={() => setRoute("learned")} />;
   if (route === "about") return <AboutPage onBack={() => setRoute("system")} onTerms={() => setRoute("terms")} onPrivacy={() => setRoute("privacy")} onSupport={() => setRoute("support")} onSecret={() => setRoute("admin")} />;
@@ -110,7 +117,7 @@ export default function MoreFlow({
   if (route === "designpicks") return <DesignPicksPage onBack={() => setRoute("system")} />;
   if (route === "learninglab") return <LearningLabPage onBack={() => setRoute("system")} />;
 
-  return <SettingsPage onNavigate={(r) => setRoute(r)} />;
+  return <SettingsPage onNavigate={(r) => setRoute(r)} onArrange={onArrange} onPermissions={onPermissions} />;
   })();
 
   return <div className={pushCls} key={route}>{screen}</div>;
