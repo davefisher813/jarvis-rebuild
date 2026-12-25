@@ -1,4 +1,5 @@
 import { STYLE_SCOPE_RULE } from "./voice";
+import type { SeeKey } from "./aiGate";
 // Assembles the user's current context into a compact block the AI can reason
 // over. Pure and synchronous: callers fetch the data, this shapes it. Keeping it
 // pure means it is fully testable and has no I/O of its own.
@@ -8,6 +9,8 @@ import { STYLE_SCOPE_RULE } from "./voice";
 const EM_DASH = String.fromCharCode(0x2014);
 
 export interface AIContextInput {
+  /** The kinds he has closed to the AI on What It Sees. Said in the prompt, so a missing list is never read as an empty one. */
+  closed?: SeeKey[];
   name?: string;
   template?: string;
   people?: string[];
@@ -108,6 +111,7 @@ export interface AIContextInput {
 }
 
 export interface AIContext {
+  closed?: SeeKey[];
   name: string;
   template: string;
   people: string[];
@@ -192,6 +196,7 @@ export function assembleContext(input: AIContextInput): AIContext {
     template: input.template || "personal",
     people: input.people ?? [],
     peopleDetail: input.peopleDetail,
+    ...(input.closed?.length ? { closed: input.closed } : {}),
     categories: (input.categories ?? []).map((c) => c.name),
     // TRACE-03: the checklist rides the task's own line, in the same
     // parenthetical shape the goals line already uses, and only when there is
@@ -274,10 +279,17 @@ function renderPeople(people: NonNullable<AIContext["peopleDetail"]>): string[] 
   });
 }
 
+const CLOSED_SAID: Record<SeeKey, string> = { tasks: "tasks and reminders", schedule: "schedule", notes: "notes", email: "email", money: "money", health: "health" };
+/** What he has turned off on What It Sees. Without it, a list that was withheld reads to the model as a list that is empty. */
+function closedLine(closed: readonly SeeKey[]): string {
+  return `Not shared with you, by the user's own setting (What It Sees): their ${closed.map((k) => CLOSED_SAID[k]).join(", ")}. You cannot see these. If asked about one, say it is turned off there; never say there is nothing, and never guess.`;
+}
+
 // A compact, deterministic text rendering for the system/context prompt.
 export function contextToText(ctx: AIContext): string {
   const lines: string[] = [];
   lines.push(`User: ${ctx.name} (${ctx.template} template)`);
+  if (ctx.closed?.length) lines.push(closedLine(ctx.closed));
   if (ctx.peopleDetail?.length) {
     lines.push(`Key people: ${renderPeople(ctx.peopleDetail).join(", ")}`);
   } else if (ctx.people?.length) lines.push(`Key people: ${ctx.people.join(", ")}`);

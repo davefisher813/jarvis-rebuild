@@ -186,7 +186,7 @@ export default function BrainDocPage({ topic, onBack }: { topic: string; onBack:
       // verifies its own output before handing it over.
       const img = await encodeImageForVision(file);
       const task = PHOTO_TASK[topic] ?? `The image is something the user added to their "${meta?.title ?? topic}" notes. Reply with 2 to 4 short plain lines capturing what it should add to those notes, each on its own line, no preamble.`;
-      const out = await ai.complete([buildVisionMessage(task, img.data, img.mediaType)], JARVIS_VOICE);
+      const out = await ai.complete([buildVisionMessage(task, img.data, img.mediaType)], JARVIS_VOICE, { reads: [] });
       const clean = out.trim();
       if (!clean) throw new Error("empty");
       setText((t) => (t.trim() ? t.replace(/\s+$/, "") + "\n" + clean : clean));

@@ -1,3 +1,4 @@
+import type { SeeKey } from "../ai/aiGate";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Person } from "./types";
@@ -18,6 +19,7 @@ export default function MessageDraftSheet({
   person,
   ai,
   about,
+  reads,
   voice: userVoice,
   known,
   onClose,
@@ -31,6 +33,8 @@ export default function MessageDraftSheet({
   // What the message needs to say, when the opening surface knows (a task,
   // an event, a lateness). Absent = a natural check-in.
   about?: string;
+  /** Which of his things `about` was taken from (ai/whatItSees.recordReads). Absent: words he said himself. */
+  reads?: readonly SeeKey[] | undefined;
   /** This person's own records as lines (what is still open with them, what he promised), gathered by the caller. An amount the
    *  draft states is checked against these and against `about` (people/draftFacts.ts). Absent, only `about` backs an amount. */
   known?: readonly string[];
@@ -60,7 +64,7 @@ export default function MessageDraftSheet({
       const out = await ai.complete(
         [{ role: "user", content: about ?? `Draft a message to ${person.data.name}.` }],
         draftSystemPrompt(person.data, t, about, { ...(voice ? { voice } : {}) }),
-        { kind: "message", pin: "messageDrafts", tier: "write" },
+        { kind: "message", pin: "messageDrafts", tier: "write", reads: reads ?? [] },
       );
       if (mine !== seq.current) return;
       lastAI.current = out.trim();
@@ -71,7 +75,7 @@ export default function MessageDraftSheet({
     } finally {
       if (mine === seq.current) setDrafting(false);
     }
-  }, [ai, person, about, userVoice]);
+  }, [ai, person, about, reads, userVoice]);
 
   // Draft exists at open.
   useEffect(() => { void draft(tone); }, []);  

@@ -14,5 +14,5 @@ export function coachInstructions(pack: string): string {
     pack || "Nothing logged yet.",
   ].join("\n");
 }
-export const COACH_PRIVATE = "THIS CHAT IS THEIR TRAINING COACH. They keep their Health area private, so their training log was not given to you. If they ask about their own numbers, say that, and that turning Private off on the Health area lets you read it. Never name or guess an injury.";
+export const COACH_PRIVATE = "THIS CHAT IS THEIR TRAINING COACH. They keep their Health area private, or have Health turned off on What It Sees, so their training log was not given to you. If they ask about their own numbers, say that, and that those two settings open it. Never name or guess an injury.";
 export const COACH_UNREAD = "THIS CHAT IS THEIR TRAINING COACH. Their training log could not be read just now. If they ask about their own numbers, say so. Never name or guess an injury.";

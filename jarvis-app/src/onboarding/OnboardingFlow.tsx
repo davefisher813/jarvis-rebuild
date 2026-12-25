@@ -153,7 +153,7 @@ export default function OnboardingFlow({ onFinish, full = false, only, onCancel 
     if (ai.available) {
       await runSentSweep({
         apis: () => google.apis("mail"),
-        complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+        complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
         query: "in:sent -in:chats newer_than:30d",
         force: true,
       });

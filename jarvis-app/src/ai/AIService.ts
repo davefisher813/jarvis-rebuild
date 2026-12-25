@@ -1,7 +1,7 @@
 import { apiUrl } from "../shared/apiBase";
 import { backendConfigured } from "../data/store";
-import { aiCallAllowed, effectiveLevel, refusalCode, refusalMessage, isRefusalCode, AIUnavailableError, ADMIN_AI_CODE, ADMIN_AI_MESSAGE, type AIPinKey } from "./aiGate";
-import { getAIControl, isAdminAiBlocked, setAdminAiBlocked } from "./levelStore";
+import { aiCallAllowed, effectiveLevel, refusalCode, refusalMessage, isRefusalCode, AIUnavailableError, ADMIN_AI_CODE, ADMIN_AI_MESSAGE, SEE_KEYS, closedIn, closedRead, readOffMessage, READS_MOVED, type AIPinKey, type AIReads, type SeeKey } from "./aiGate";
+import { getAIControl, getAIReads, isAdminAiBlocked, readsStamp, setAIReads, setAdminAiBlocked } from "./levelStore";
 import { wireSystem, type AISystem } from "./systemPrompt";
 import { AIBudgetError, isBudgetCode } from "./aiBudget";
 import { budgetBlocked, clearBudgetBlock, noteBudgetRefusal } from "./budgetBlock";
@@ -92,6 +92,9 @@ export class AIService {
   // The gate runs here first (so the UI can explain a refusal without a
   // round trip) and again authoritatively in the proxy against the stored
   // profile, so a client bug can never spend AI the user turned off.
+  // asOf: levelStore.readsStamp() from before his things were gathered for it, so a switch closed while that was going on still stops it.
+  // reads: which of his things this call is ABOUT (aiGate.SEE_KEYS), [] when it is only words he typed or a picture he handed over just now.
+  // Every call says it (laws/aiReads.test.ts); one he has closed on What It Sees is refused.
   // UP-PLAT-02 (2026-09-06): `system` may now be split into the assembled
   // context and this feature's instructions, which is what lets the proxy
   // mark the context as cacheable (0.1x the input price on a read, five
@@ -101,7 +104,7 @@ export class AIService {
   async complete(
     messages: AIMessage[],
     system?: string | AISystem,
-    opts?: { tier?: "write"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; signal?: AbortSignal },
+    opts?: { tier?: "write"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal },
   ): Promise<string> {
     return (await this.send(messages, system, opts)).text ?? "";
   }
@@ -113,7 +116,7 @@ export class AIService {
   async completeTurn(
     messages: AIMessage[],
     system: string | AISystem | undefined,
-    opts: { tools: readonly ToolName[]; kind?: string; pin?: AIPinKey; signal?: AbortSignal },
+    opts: { tools: readonly ToolName[]; kind?: string; pin?: AIPinKey; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal },
   ): Promise<AITurn> {
     const r = await this.send(messages, system, opts);
     return { text: r.text ?? "", toolCalls: sanitizeCalls(r.toolCalls), stop: typeof r.stop === "string" ? r.stop : null };
@@ -122,7 +125,7 @@ export class AIService {
   private async send(
     messages: AIMessage[],
     system?: string | AISystem,
-    opts?: { tier?: "write"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; signal?: AbortSignal; tools?: readonly ToolName[] },
+    opts?: { tier?: "write"; kind?: string; background?: boolean; pin?: AIPinKey; schema?: Record<string, unknown>; reads?: readonly SeeKey[]; asOf?: number; signal?: AbortSignal; tools?: readonly ToolName[] },
   ): Promise<WireReply> {
     // Every "AI is not available" below is a typed error (aiGate.AIUnavailableError) carrying the same sentence it always did, so a
     // caller that wants to tell "you turned AI off" from "the provider is down" reads a code instead of English.
@@ -133,6 +136,10 @@ export class AIService {
     const level = effectiveLevel(getAIControl(), opts?.pin);
     const background = opts?.background ?? false;
     if (!aiCallAllowed(level, background)) throw new AIUnavailableError(refusalCode(level, background), refusalMessage(level, background));
+    // What It Sees: a call about something he has closed to the AI never leaves the phone, and the proxy holds the same line.
+    const closed = closedRead(getAIReads(), opts?.reads);
+    if (closed) throw new AIUnavailableError("AI_READ_OFF", readOffMessage(closed));
+    if (opts?.asOf !== undefined && opts.asOf !== readsStamp()) throw new AIUnavailableError("AI_READ_OFF", READS_MOVED);
     // A budget refusal is remembered. Anything the user did not just ask for
     // stops here, with the same error and no request, until the limit changes
     // or a call they DID ask for gets through. Without this a feature that
@@ -165,6 +172,9 @@ export class AIService {
         // could spend AI on a feature the user had pinned Off and the server
         // had no way to know. Sanitised against AI_PIN_KEYS on arrival.
         ...(opts?.pin ? { pin: opts.pin } : {}),
+        ...(opts?.reads?.length ? { reads: opts.reads } : {}),
+        // The switches this phone put the call together by. The proxy refuses one made without knowing of a switch he has since turned off.
+        ...(closedIn(getAIReads()).length ? { closed: closedIn(getAIReads()) } : {}),
         ...(background ? { background: true } : {}),
         ...(opts?.schema ? { schema: opts.schema } : {}),
         ...(opts?.tools ? { tools: opts.tools } : {}),
@@ -182,7 +192,11 @@ export class AIService {
       }
       // The proxy read the stored profile and said no: this client's copy of the level was out of date (changed on another device).
       const gate = res.status === 403 ? parseGateRefusal(detail) : null;
-      if (gate) throw gate;
+      if (gate) {
+        const shut = gate.code === "AI_READ_OFF" ? shutIn(detail) : null;
+        if (shut) setAIReads(shut); // so the very next ask is put together without it
+        throw gate;
+      }
       const refusal = parseBudgetRefusal(detail);
       if (refusal) {
         const err = new AIBudgetError(refusal);
@@ -218,6 +232,14 @@ function sanitizeCalls(raw: unknown): ToolCall[] {
 
 function adminRefusal(detail: string): boolean {
   try { return (JSON.parse(detail) as { code?: unknown }).code === ADMIN_AI_CODE; } catch { return false; }
+}
+
+/** The switches as the server knows them, sent with a refusal about one of them. */
+function shutIn(detail: string): AIReads | null {
+  try {
+    const list = (JSON.parse(detail) as { closed?: unknown }).closed;
+    return Array.isArray(list) ? Object.fromEntries(SEE_KEYS.filter((k) => list.includes(k)).map((k) => [k, false])) : null;
+  } catch { return null; }
 }
 
 // The level's own refusal, as the proxy sends it: { error, code }. Only a known code with its sentence counts.

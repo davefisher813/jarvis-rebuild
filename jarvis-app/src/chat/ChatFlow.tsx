@@ -45,8 +45,9 @@ import { routeFile, parseRouteAnswer, ROUTE_PROMPT, DESTINATION_LABEL, isPdf, ty
 import { fileStem, sizeLabel } from "../files/types";
 import { buildVisionMessage } from "../ai/AIService";
 import { encodeImageForVision } from "../shared/imageEncode";
-import { getAIControl } from "../ai/levelStore";
-import { effectiveLevel } from "../ai/aiGate";
+import { getAIControl, getAIReads, readsStamp } from "../ai/levelStore";
+import { refsOpen, saidForAI } from "../ai/whatItSees";
+import { effectiveLevel, mayRead } from "../ai/aiGate";
 import ScheduleUploadFlow from "../schedule/screens/ScheduleUploadFlow";
 import GymUploadFlow from "../gym/UploadFlow";
 import { useAI } from "../ai/useAI";
@@ -628,7 +629,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             }));
             return per.flat();
           },
-          complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+          complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
           localDay: (d) => todayISO(d),
           clean: cleanBody,
           cap: Math.max(1, Math.ceil(SENT_BODY_CAP / mailApis.length)),
@@ -679,7 +680,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       body = (await ai.complete(
         [{ role: "user", content: cmd.about || `Draft an email to ${person.data.name}.` }],
         draftSystemPrompt(person.data, "direct", cmd.about || undefined, { medium: "email", voice }),
-        { kind: "message", pin: "messageDrafts", tier: "write", signal: stop.signal },
+        { kind: "message", pin: "messageDrafts", tier: "write", reads: [], signal: stop.signal },
       )).trim();
     } catch (e) {
       // Say what actually failed (credit, AI off, a dropped connection); only a failure a second try can fix offers Try Again.
@@ -1095,8 +1096,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return true;
   };
   /** What the model is told in the coach chat: how to speak, and the log as data. A private Health area gives it none of the log. */
-  const trainingHidden = async () => healthIsPrivate(await catsSvc.list());
-  const toSend = async (list: ChatMessage[]) => (list.some((m) => m.data.provenance?.who === TRAINING) && await trainingHidden().catch(() => true) ? list.filter((m) => m.data.provenance?.who !== TRAINING) : list);
+  const trainingHidden = async () => !mayRead(getAIReads(), "health") || healthIsPrivate(await catsSvc.list());
+  const toSend = async (said: ChatMessage[]) => { const list = saidForAI(said); return list.some((m) => m.data.provenance?.who === TRAINING) && await trainingHidden().catch(() => true) ? list.filter((m) => m.data.provenance?.who !== TRAINING) : list; };
   const coachWords = async (aboutId?: string | null): Promise<string> => {
     if (!gymSvc) return coachInstructions("");
     return await trainingHidden() ? COACH_PRIVATE : coachInstructions((await coachScene(gymSvc, todayISO())).pack(aboutId));
@@ -1438,7 +1439,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (to) lastMove.current = { id: ev.id, title: was.title, at: Date.now() };
       const after = to ? await schedule.event(ev.id).catch(() => null) : null;
       const proof = to ? await proofOf([() => schedule.event(ev.id)]) : undefined;
-      await say("jarvis", to ? lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) : lineCase(`Cancelled ${was.title}`), { kind: "action", ...(to ? { refs: ref } : {}), ...(proof ? { proof } : {}) });
+      await say("jarvis", to ? lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) : lineCase(`Cancelled ${was.title}`), { kind: "action", ...(to ? { refs: ref } : {}), ...(to && !pasted && power.now().eventMove === "free" ? { free: true as const } : {}), ...(proof ? { proof } : {}) });
       const planned = run;
       showToast({ message: lineCase(`${to ? "Moved" : "Cancelled"} ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
         if (to && !await stillAs(ev.id, after)) { await changedSince(was.title, ref); return; }
@@ -1801,7 +1802,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               lastMove.current = { id: ev.id, title: was.title, at: Date.now() };
               const after = await schedule.event(ev.id).catch(() => null);
               const proof = await proofOf([() => schedule.event(ev.id)]);
-              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) + (clash ? "\n" + clash : ""), { kind: "action", refs: ref, ...(proof ? { proof } : {}) });
+              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) + (clash ? "\n" + clash : ""), { kind: "action", refs: ref, ...(!pasted && moveTier === "free" ? { free: true as const } : {}), ...(proof ? { proof } : {}) });
               showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
                 if (!await stillAs(ev.id, after)) { await changedSince(was.title, ref); return; }
                 const back = await attemptWrite(async () => {
@@ -2043,6 +2044,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // chat context.
             // A very long line looks for its records by its opening, and goes to the AI in a size it takes.
             const fit = fitForAI(text, toolsOn ? FIT_TOOLS : FIT_PLAIN);
+            const asOf = readsStamp();
             const ctx = await gather(undefined, { message: text.slice(0, 2000) });
             // Brain Manual v1: the citation rule rides the instructions
             // block, after the cache breakpoint. The filed context above is
@@ -2051,7 +2053,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // changes nothing.
             const filedInstructions = await gatherFiledMemory(brainMemory, await peopleSvc.list().catch(() => []), { message: text.slice(0, 2000) })
               .then((f) => f.instructions)
-              .catch(() => "") + "\n" + await team.known().then((t) => teamForModel(t.members, t.reached)) + (coach ? "\n" + await coachWords(about?.kind === "workout" ? about.id : null).catch(() => COACH_UNREAD) : "") + (about && about.kind !== "workout" ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
+              .catch(() => "") + "\n" + await team.known().then((t) => teamForModel(t.members, t.reached)) + (coach ? "\n" + await coachWords(about?.kind === "workout" ? about.id : null).catch(() => COACH_UNREAD) : "") + (about && about.kind !== "workout" && refsOpen([about]) ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
             if (toolsOn) {
               // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order). It can search the person's records, read a note, check the
               // schedule, search mail and recall what they have told JARVIS, through the dispatcher and nothing else. It reads and
@@ -2062,7 +2064,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 if (!request) throw new Error("Missing request");
                 await chat.recordReads(request.id, [name]);
               };
-              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), reading, stop.signal);
+              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), reading, stop.signal, asOf);
               // Too much to send at once: once more by itself and shorter, before he is told anything.
               const smaller = async (e: unknown, sent: number): Promise<Awaited<ReturnType<typeof ask>>> => {
                 const room = FIT_STEPS.find((n) => n < sent);
@@ -2115,7 +2117,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // of one prompt.
               recentTurns(await toSend(history), fit.text),
               chatSystemPrompt(contextToText(ctx), filedInstructions),
-              { kind: "chat", background: false, signal: stop.signal },
+              { kind: "chat", background: false, reads: [], asOf, signal: stop.signal },
             );
             setPrior({ question: asked });
             logAnswered("ai");
@@ -2248,7 +2250,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // receipt says which, because the two land in different places.
             ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : `Saved: ${receipt ?? first.title}`)
             : `Saved ${saved.length} items` + (receipt ? "\n\n" + receipt : ""),
-          { kind: "action", refs: saved.map((s) => ({ kind: s.kind, id: s.id, label: s.title })), ...(proof ? { proof } : {}) },
+          { kind: "action", refs: saved.map((s) => ({ kind: s.kind, id: s.id, label: s.title })), ...(receipt ? { free: true as const } : {}), ...(proof ? { proof } : {}) },
         );
         // THE FIRST THING A NEW PERSON SAVES is answered once with where it is, how to change it and the words that find it (10/10 item 28).
         if (newHere && main && owner) {
@@ -2382,7 +2384,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const raw = await ai.complete(
         [buildVisionMessage(ROUTE_PROMPT + (said ? `\nThe person said: ${said}` : ""), img.data, img.mediaType)],
         undefined,
-        { kind: "file_route", background: false },
+        { kind: "file_route", background: false, reads: [] },
       );
       return parseRouteAnswer(raw) ?? "note";
     } catch {
@@ -2495,8 +2497,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     let ranOut = false;
     const limit = setTimeout(() => { ranOut = true; stop.abort(); }, ASK_MS);
     try {
-      const img = await encodeImageForVision(file);
-      const raw = await ai.complete([...recentTurns(await toSend(before), "").filter((m) => m.content), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", signal: stop.signal });
+      const img = await encodeImageForVision(file), asOf = readsStamp();
+      const raw = await ai.complete([...recentTurns(await toSend(before), "").filter((m) => m.content), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", reads: [], asOf, signal: stop.signal });
       const read = screenClaims(raw, tools.tally([]), true).text.trim();
       if (!read) throw new Error("");
       logAnswered("ai");

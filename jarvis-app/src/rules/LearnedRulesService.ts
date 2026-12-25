@@ -4,6 +4,7 @@ import { ENTITY_CATEGORY } from "../categories/types";
 import { ProfileService } from "../profile/ProfileService";
 import type { ProfileData } from "../profile/types";
 import { inferred, needsReview, scopeWords } from "./scope";
+import { getKeepLearning } from "../ai/levelStore";
 import { showToast } from "../shared/toast";
 
 export interface LearnedRule {
@@ -73,6 +74,19 @@ export class LearnedRulesService {
     return Object.keys(legacy).length > 0 ? { ...legacy, ...stored } : { ...stored };
   }
 
+  /** The account's own switch; the session's copy where the profile cannot be read. */
+  private async learning(): Promise<boolean> {
+    try { return (await this.profile.get())?.learning !== false && getKeepLearning(); } catch { return getKeepLearning(); }
+  }
+
+  /** Forget the corrections still waiting for their second. Part of Forget Everything It Learned. Returns the way back. */
+  async clearPending(): Promise<() => Promise<void>> {
+    const had = await this.readPending();
+    await this.profile.save({ pendingCorrections: {} });
+    clearLegacyPending();
+    return async () => { if (Object.keys(had).length) await this.profile.save({ pendingCorrections: { ...had, ...(await this.readPending()) } }); };
+  }
+
   private async writePending(p: PendingShape): Promise<void> {
     try {
       await this.profile.save({ pendingCorrections: p });
@@ -120,6 +134,10 @@ export class LearnedRulesService {
       else if (needsReview(existing.data, now)) await this.renew(existing, new Date(now));
       return null;
     }
+
+    // KEEP LEARNING IS OFF (What It Remembers): what it has still answers, a rule he contradicts still goes, and nothing new is noted down,
+    // not even the first of a pair.
+    if (!(await this.learning())) return null;
 
     // NUL separator, and it has to be something a scope or a trigger can
     // never contain: with a space, scope "capture.category" + trigger

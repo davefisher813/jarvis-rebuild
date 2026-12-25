@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCategories, useProfile, useTasks } from "../data/NotesProvider";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import { readHealthSettings, updateHealthSettings } from "../health/settings";
@@ -8,6 +8,7 @@ import { DEFAULT_QUIET_FROM, DEFAULT_QUIET_TO } from "../tasks/reminders";
 import { todayISO } from "../tasks/grouping";
 import { DEFAULT_ALLOW, rememberAlertRules, rulesOf, type AlertKind } from "../shared/alertRules";
 import { QUIET_NOT_REACHED, syncQuietRule, type QuietSync } from "../push/quietRule";
+import { readPingKinds, setPingKind, type PingHow, type PingKind, type PingKinds } from "../push/pingKinds";
 import { supabase } from "../auth/supabaseClient";
 import type { RpcClient } from "../substrate/agentClient";
 import { LineGlyph, type LineIcon } from "../shared/lineIcons";
@@ -69,6 +70,13 @@ export function webNote(status: WebPushStatus | null): string {
   if (status === "denied") return "Turn them on under Notifications, HAiGEN in iOS Settings";
   return "";
 }
+
+/** Every kind of ping the server sends him, in the drawing's order and words. */
+const BUZZES: { kind: PingKind; label: string; icon: LineIcon }[] = [
+  { kind: "message", label: "A Message to You", icon: "chat" }, { kind: "question", label: "A Question for You", icon: "question" },
+  { kind: "request", label: "Waiting on Your OK", icon: "hand" }, { kind: "trouble", label: "Something Went Wrong", icon: "warning" },
+];
+const BUZZ_WORDS = [{ value: "buzz", label: "Buzz" }, { value: "quiet", label: "Quiet" }];
 
 type Prefs = { overdue: boolean; events: boolean; goals: boolean; checkins: boolean; emailAlerts: boolean; emailPreviews: boolean;
   lockDetails?: boolean; quietHours?: boolean; quietFrom?: string; quietTo?: string; quietAllow?: AlertKind[] };
@@ -186,10 +194,28 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
   // or nothing: the server sends every alert to every device and the four
   // switches below only shape the in-app screen. The copy says so.
   const accessToken = useAccessToken();
-  const deps = { getToken: () => accessToken };
+  // One object per token. Made afresh on every drawing it re-ran the count below, whose answer drew the page again: with alerts on, this page
+  // asked the server for the day's count without stopping for as long as it was open (found 25 December 2026).
+  const deps = useMemo(() => ({ getToken: () => accessToken }), [accessToken]);
   const [web, setWeb] = useState<WebPushStatus | null>(null);
   const [quietSync, setQuietSync] = useState<QuietSync | null>(null);
   const [webBusy, setWebBusy] = useState(false);
+  const [kinds, setKinds] = useState<PingKinds | null>(null);
+  useEffect(() => {
+    if (web !== "on") return;
+    let on = true;
+    void readPingKinds(supabase as unknown as RpcClient | null).then((k) => { if (on) setKinds(k); });
+    return () => { on = false; };
+  }, [web]);
+  const pickKind = async (kind: PingKind, how: PingHow) => {
+    if (!kinds || kinds[kind] === how) return;
+    const prev = kinds;
+    setKinds({ ...prev, [kind]: how });
+    if (!(await setPingKind(supabase as unknown as RpcClient | null, kind, how))) {
+      setKinds(prev);
+      showToast({ error: true, message: "Not Saved · It Still Works the Way It Did" });
+    }
+  };
   const readWeb = useCallback(() => { if (!native) void currentStatus({ getToken: () => accessToken }).then(setWeb); }, [native, accessToken]);
   useEffect(() => { readWeb(); }, [readWeb]);
   useEffect(() => {
@@ -248,7 +274,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
   };
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Notifications" lead="When HAiGEN may interrupt you." back="Settings" onBack={onBack} />
+      <LargeTitleNav title="When It Interrupts You" lead="What may buzz your pocket, and when it stays quiet." back="Settings" onBack={onBack} />
       {!native && (
         <>
           <Head label="This Phone" />
@@ -263,6 +289,15 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
           {webNote(web) && <Foot>{webNote(web)}</Foot>}
         </>
       )}
+      {/* WHAT BUZZES (Settings B, Dave 25 December 2026). Each kind the server sends is Buzz or Quiet. It is drawn only once the server says
+          it is reading the choices (0099), so no choice here is ever one that does nothing. */}
+      {web === "on" && kinds && <>
+        <Head label="What Buzzes" />
+        <Card>
+          {BUZZES.map((b) => <Menu key={b.kind} icon={b.icon} label={b.label} value={kinds[b.kind]} options={BUZZ_WORDS} onPick={(v) => void pickKind(b.kind, v as PingHow)} />)}
+        </Card>
+        <Foot>Buzz or Quiet · Quiet Waits in Needs You</Foot>
+      </>}
       {/* EVERY SWITCH HERE DOES SOMETHING (22 December 2026). Overdue Tasks and Goal Nudges shaped the Notifications screen that left with the
           remodel, so they turned nothing on or off and they are gone. Events, check-ins and the rest timer are alerts the phone app
           schedules; the web build has nothing for them to do, so it does not show them. Denied at the OS level they are locked, and a

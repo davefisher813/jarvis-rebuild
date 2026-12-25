@@ -68,7 +68,7 @@ export default function SyllabusUploadFlow({
       // Every AI surface carries the voice rules (voice.ts): the titles stay
       // the syllabus's own words, and the model's side of the exchange is
       // governed like everywhere else.
-      const out = await ai.complete([message], JARVIS_VOICE);
+      const out = await ai.complete([message], JARVIS_VOICE, { reads: [] });
       const found = parseSyllabusExtract(out);
       if (!found) { showToast({ error: true, message: "Couldn't Read That · Try a Clearer Photo" }); return; }
       afterExtract(found, year);

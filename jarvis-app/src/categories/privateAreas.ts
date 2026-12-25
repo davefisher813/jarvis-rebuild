@@ -21,26 +21,53 @@ export function rememberPrivateAreas(cats: readonly Pick<Category, "id" | "data"
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* read again with the areas next time */ }
 }
 
+// HIS MONEY AND HEALTH AREAS, for the two switches on What It Sees (ai/whatItSees). Remembered as the areas are read, like the private ones,
+// because a caller that searches events alone does not hold the areas.
+const KINDS_KEY = "jarvis.areas.kinds.v1";
+type KindAreas = { money: string[]; health: string[] };
+export function rememberKindAreas(cats: readonly Pick<Category, "id" | "data">[]): KindAreas {
+  const of = (k: "money" | "health") => cats.filter((c) => effectiveKind(c.data) === k).map((c) => c.id);
+  const now = { money: of("money"), health: of("health") };
+  try { localStorage.setItem(KINDS_KEY, JSON.stringify(now)); } catch { /* read again with the areas next time */ }
+  return now;
+}
+/** The areas a closed switch takes with it. The areas in hand decide; without them, the ones last read. */
+export function closedKindAreas(shut: { money: boolean; health: boolean }, cats?: readonly Pick<Category, "id" | "data">[]): Set<string> {
+  let a: Partial<KindAreas> = {};
+  if (cats) a = { money: cats.filter((c) => effectiveKind(c.data) === "money").map((c) => c.id), health: cats.filter((c) => effectiveKind(c.data) === "health").map((c) => c.id) };
+  else try { a = JSON.parse(localStorage.getItem(KINDS_KEY) ?? "{}") as Partial<KindAreas>; } catch { /* none known */ }
+  return new Set([...(shut.money ? a.money ?? [] : []), ...(shut.health ? a.health ?? [] : [])]);
+}
+
 /** Whether a record sits in a private area by its own link: a category, a contact's areas, or the areas a goal watches. */
 export function inPrivateArea(data: object): boolean {
-  if (known().size === 0) return false;
+  return inAreas(data, known());
+}
+/** The same question of any set of areas. */
+export const inAnyArea = (data: object, areas: ReadonlySet<string>): boolean => inAreas(data, areas);
+function inAreas(data: object, areas: ReadonlySet<string>): boolean {
+  if (areas.size === 0) return false;
   const d = data as { category?: unknown; categoryIds?: unknown; tags?: unknown };
-  return [d.category, ...(Array.isArray(d.categoryIds) ? d.categoryIds : []), ...(Array.isArray(d.tags) ? d.tags : [])].some((x) => typeof x === "string" && known().has(x));
+  return [d.category, ...(Array.isArray(d.categoryIds) ? d.categoryIds : []), ...(Array.isArray(d.tags) ? d.tags : [])].some((x) => typeof x === "string" && areas.has(x));
 }
 
 /** His training and his health numbers carry no area of their own; they live in the Health area, so its mark is theirs. */
 export const healthIsPrivate = (cats: readonly Pick<Category, "data">[]): boolean => cats.some((c) => c.data.private === true && effectiveKind(c.data) === "health");
 
 type Rows = readonly { id: string; data: object }[];
-interface Lists { categories?: Rows; projects?: Rows; tasks?: Rows; events?: Rows; notes?: Rows; people?: Rows; goals?: Rows; decisions?: Rows }
+export interface Lists { categories?: Rows; projects?: Rows; tasks?: Rows; events?: Rows; notes?: Rows; people?: Rows; goals?: Rows; decisions?: Rows }
 
 /** The same lists with everything in a private area left out: also what hangs off a private project, and a decision about any of it. */
 export function withoutPrivate<T extends Lists>(lists: T): T {
-  if (known().size === 0) return lists;
-  const gone = new Set<string>(known());
+  return withoutAreas(lists, known());
+}
+/** The same, for any set of areas. */
+export function withoutAreas<T extends Lists>(lists: T, areas: ReadonlySet<string>): T {
+  if (areas.size === 0) return lists;
+  const gone = new Set<string>(areas);
   const keep = (rows: Rows | undefined, hidden: (d: Record<string, unknown>) => boolean): Rows | undefined =>
     rows?.filter((r) => {
-      const out = gone.has(r.id) || inPrivateArea(r.data) || hidden(r.data as Record<string, unknown>);
+      const out = gone.has(r.id) || inAreas(r.data, areas) || hidden(r.data as Record<string, unknown>);
       if (out) gone.add(r.id);
       return !out;
     });

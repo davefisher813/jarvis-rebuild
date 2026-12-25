@@ -43,7 +43,7 @@ export default function UploadFlow({ ai, initialFile, onSave, onCancel }: {
       // without one entirely, caught by the 2026-08-07 audit. Extraction
       // output is parsed, not prose, but the voice rules still bound whatever
       // the model writes into note fields.
-      const out = await ai.complete([message], JARVIS_VOICE);
+      const out = await ai.complete([message], JARVIS_VOICE, { reads: [] });
       const parsed = parseProgramExtract(out);
       if (!parsed) {
         showToast({ error: true, message: "Couldn't Read That · Try a Clearer Photo" });

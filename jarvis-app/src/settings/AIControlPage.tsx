@@ -73,7 +73,7 @@ function kindLabel(kind: string): string {
   return kind ? titleCase(kind.replace(/[_-]+/g, " ")) : "AI Call";
 }
 
-export default function AIControlPage({ onBack, onPermissions }: { onBack: () => void; /** The permissions sheet, one line of this page since 24 December 2026 (Dave: the two are one). */ onPermissions?: (() => void) | undefined }) {
+export default function AIControlPage({ onBack }: { onBack: () => void }) {
   const svc = useProfile();
   const token = useAccessToken();
   const [ctrl, setCtrl] = useState<AIControlState>({ level: DEFAULT_AI_LEVEL });
@@ -221,10 +221,6 @@ export default function AIControlPage({ onBack, onPermissions }: { onBack: () =>
           <Menu key={k} icon={PIN_ICON[k]} label={PIN_LABEL[k]} value={ctrl.pins?.[k] ?? "match"} options={PIN_OPTIONS} onPick={(v) => setPin(k, v)} />
         ))}
       </Card>
-      {onPermissions && <>
-        <Head label="What It May Do" />
-        <Card><Row icon="key" label="AI Permissions" meta="What Asks You First" onClick={onPermissions} chev /></Card>
-      </>}
       {/* The spending limit (Dave, 2026-09-28, $5 default). Since the date it
           started, not per day or month: he has not chosen a period, so nothing
           here resets on its own. A balance can read a little low, because a

@@ -738,12 +738,13 @@ export class NotesService {
   // about never once reached the prompt. Connection.kind/targetId are
   // renamed here to relatedLines' type/id - the two modules picked different
   // words for the same idea before either could see the other's shape.
-  async list(): Promise<{ title: string; connections?: { type: string; id: string }[] }[]> {
+  async list(): Promise<{ title: string; category?: string; connections?: { type: string; id: string }[] }[]> {
     const items = await this.store.listForUser(this.ownerId, ENTITY_NOTE);
     return items.filter((it) => !(it.data as unknown as NoteData).deletedAt).map((it) => {
       const d = it.data as unknown as NoteData;
       return {
         title: displayTitle(d),
+        ...(d.category ? { category: d.category } : {}),
         connections: (d.connections ?? [])
           .filter((c) => !!c.targetId)
           .map((c) => ({ type: c.kind, id: c.targetId! })),

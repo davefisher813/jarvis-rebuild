@@ -9,7 +9,7 @@ import { lineCase } from "../shared/casing";
 // standalone preferences. Remove old source text"; Dave, 22 December 2026: where a pick and the current app disagree, the pick wins).
 // One sheet for both clears, the brain's and the chat's. Nothing is on until he turns it on, and nothing goes until the bar's own verb.
 export default function ClearMemorySheet({ title, verb, rows, note, onCancel, onConfirm }: {
-  title: string; verb: string; rows: BrainMemoryRow[]; note: string;
+  title: string; verb: string; rows: readonly { id: string; data: { text: string } }[]; note: string;
   onCancel: () => void; onConfirm: (keep: Set<string>) => void;
 }) {
   const [keep, setKeep] = useState<Set<string>>(() => new Set());

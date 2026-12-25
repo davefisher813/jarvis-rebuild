@@ -51,15 +51,15 @@ describe("Settings", () => {
     );
     // The remodel's finish (Dave's walk, Dec 19: "Settings is the old list"): each page is a plain line under a quiet head.
     const names = [...document.querySelectorAll(".core-line .core-line-title")].map((n) => n.textContent);
-    expect(names).toEqual(["Account", "Profile", "AI Control", "Feedback Style", "What HAiGEN Learned", "Appearance", "Notifications", "Arrange Needs You", "Arrange the Sidebar", "System", "Connections", "Email Signatures", "Booking", "Training Settings"]);
+    expect(names).toEqual(["Account", "Profile", "AI Control", "What HAiGEN May Do", "What It Sees", "What It Remembers", "Feedback Style", "Appearance", "When It Interrupts You", "Arrange Needs You", "Arrange the Sidebar", "System", "Connections", "Email Signatures", "Booking", "Training Settings"]);
     expect([...document.querySelectorAll(".core-sect .core-h2")].map((n) => n.textContent)).toEqual(["You", "The AI", "App", "Connected Things"]);
     fireEvent.click(screen.getByText("Arrange Needs You"));
     expect(arrange).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText("Arrange the Sidebar"));
     expect(sidebar).toHaveBeenCalledTimes(1);
-    // The two AI pages are one: the permissions open from a line of AI Control, and the search still names them.
-    fireEvent.click(screen.getByText("AI Control"));
-    fireEvent.click(await screen.findByText("AI Permissions"));
+    // Settings B (Dave, 25 December 2026): the permissions are What HAiGEN May Do, and the chat's own tools are one line of it.
+    fireEvent.click(screen.getByText("What HAiGEN May Do"));
+    fireEvent.click(await screen.findByText("Chat Tools"));
     expect(permissions).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     await screen.findByText("Connected Things");
@@ -82,7 +82,7 @@ describe("Settings", () => {
         </AuthProvider>
       </AppearanceProvider>,
     );
-    fireEvent.click(screen.getByText("What HAiGEN Learned"));
+    fireEvent.click(screen.getByText("What It Remembers"));
     fireEvent.click(await screen.findByText("Brain"));
     expect(await screen.findAllByText("Brain")).not.toHaveLength(0);
     cleanup();
@@ -125,7 +125,7 @@ describe("Settings", () => {
     );
     fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "notif" } });
     fireEvent.click(screen.getByText("Notifications"));
-    expect(screen.getAllByText("Notifications").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("When It Interrupts You").length).toBeGreaterThan(0);
   });
 });
 

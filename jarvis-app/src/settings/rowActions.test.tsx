@@ -13,7 +13,7 @@ import { recordMove } from "../email/sections";
 import * as textZoom from "../appearance/textZoom";
 import AppearancePage from "./AppearancePage";
 import ProfilePage from "./ProfilePage";
-import LearnedRulesPage from "./LearnedRulesPage";
+import WhatItRemembersPage from "./WhatItRemembersPage";
 import BookingPage from "./BookingPage";
 import FeedbackStylePage from "./FeedbackStylePage";
 import NotificationsPage from "./NotificationsPage";
@@ -89,7 +89,7 @@ describe("Profile, Feedback Style, Booking, Learned Rules", () => {
     const user = "u-ra-rules";
     const view = render(<NotesProvider userId={user}><Seed /></NotesProvider>);
     await waitFor(() => expect(ready).toBe(true));
-    view.rerender(<NotesProvider userId={user}><Seed /><LearnedRulesPage onBack={noop} /></NotesProvider>);
+    view.rerender(<NotesProvider userId={user}><Seed /><WhatItRemembersPage onBack={noop} /></NotesProvider>);
     const del = await screen.findByRole("button", { name: "Delete Dentist Means Health" });
     expect(del.className).toContain("task-del");
     expect(del.closest(".task-swipe")).not.toBeNull();
@@ -163,7 +163,7 @@ describe("Every Settings sub-page is Title Case, in both builds", () => {
     ["Health Settings", <HealthSettingsPage onBack={noop} />],
     ["About", <AboutPage onBack={noop} onTerms={noop} onPrivacy={noop} onSupport={noop} onSecret={noop} />],
     ["Notifications", <NotificationsPage onBack={noop} />],
-    ["Learned Rules", <LearnedRulesPage onBack={noop} />],
+    ["Learned Rules", <WhatItRemembersPage onBack={noop} />],
   ];
   for (const native of [false, true]) {
     for (const [name, ui] of pages) {

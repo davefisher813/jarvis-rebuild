@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { NotesProvider } from "../data/NotesProvider";
 import BookingPage from "./BookingPage";
 import TrainingPage from "./TrainingPage";
-import LearnedRulesPage from "./LearnedRulesPage";
+import WhatItRemembersPage from "./WhatItRemembersPage";
 import CategoriesPage from "../categories/screens/CategoriesPage";
 import SettingsPage from "../more/SettingsPage";
 import { updateBookingSettings } from "../booking/settings";
@@ -104,9 +104,9 @@ describe("Areas: reorder is a mode, and a row never carries a chevron and a grip
 
 describe("What JARVIS Learned: the same empty screen as Connections and Email Sections", () => {
   it("a head, then the one bare empty state, with the title in ink and no capsule", async () => {
-    const { container } = render(<NotesProvider userId="u-r3-learned"><LearnedRulesPage onBack={() => {}} /></NotesProvider>);
+    const { container } = render(<NotesProvider userId="u-r3-learned"><WhatItRemembersPage onBack={() => {}} /></NotesProvider>);
     await screen.findByText("Nothing Learned Yet");
-    expect([...container.querySelectorAll(".sh2 .t")].map(norm)).toEqual(["Rules"]);
+    expect([...container.querySelectorAll(".sh2 .t")].map(norm)).toEqual(["Learning", "What It Learned"]);
     const box = container.querySelector(".empty-state")!;
     expect(box.closest(".card"), "bare, not boxed in a card").toBeNull();
     expect(box.previousElementSibling!.classList.contains("sh2"), "right under its head").toBe(true);
@@ -135,7 +135,7 @@ describe("The Edit Tabs glyphs say what the tab is", () => {
 describe("The Settings hub: plain lines in the stack's language", () => {
   it("each page is one line with no icon tile", () => {
     const { container } = render(<NotesProvider userId="u-r3-hub"><SettingsPage onNavigate={() => {}} /></NotesProvider>);
-    expect(container.querySelectorAll(".core-line").length).toBe(12);
+    expect(container.querySelectorAll(".core-line").length).toBe(14); // two more with Settings B, 25 December 2026
     expect(container.querySelector(".lib-ico, .lib-ico-tile")).toBeNull();
   });
 });

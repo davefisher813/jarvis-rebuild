@@ -206,6 +206,7 @@ import { identityToText, voiceToText, contextToText } from "../ai/context";
 import { meetingPrep, type PrepPerson } from "./meetingPrep";
 import { loadLastContact } from "../people/lastContact";
 import { useAIContext } from "../ai/useAIContext";
+import { openPatterns, unnamed } from "../ai/whatItSees";
 import { learnedDurations, readCommittedDurationsWindowed } from "../schedule/learnedDurations";
 import { supabase } from "../auth/supabaseClient";
 import type { WindowClient } from "../brain/window";
@@ -213,7 +214,7 @@ import { readDraft, writeDraft, draftDay, draftIsStale, reflowDay, slippedPlanEv
 import { madeBy } from "../shared/provenance";
 import { KindGlyph } from "../shared/anatomy";
 import { effectiveLevel } from "../ai/aiGate";
-import { getAIControl } from "../ai/levelStore";
+import { getAIControl, readsStamp } from "../ai/levelStore";
 import { Suspense } from "react";
 import { lazyWithRecovery } from "../shell/chunkRecovery";
 import { isOffTrack, rankOpen, reasonFor } from "../upnext/upnext";
@@ -1700,10 +1701,11 @@ export default function TodayFlow({
         // attribution). Strands are best-effort - a plan without
         // attribution beats no plan - but the profile is not: a failed
         // gatherContext here fails the same way ScheduleFlow's does.
+        const asOf = readsStamp();
         const ctx = await gatherContext();
         let strandList: { id: string; text: string; strength?: "influence" | "rule" }[] = [];
         try {
-          strandList = strandsSvc ? (await strandsSvc.active()).map((x) => ({ id: x.id, text: x.data.text, strength: x.data.strength })) : [];
+          strandList = strandsSvc ? openPatterns(await strandsSvc.active()).map((x) => ({ id: x.id, text: x.data.text, strength: x.data.strength })) : [];
         } catch { /* a plan without attribution beats no plan */ }
         return aiPlanDay(ai, picks, planEvents, s, e, {
           work: { startMin: routineData.workStartMin, endMin: routineData.workEndMin },
@@ -1711,6 +1713,8 @@ export default function TodayFlow({
           gentle: sizing.light,
           profile: contextToText(ctx),
           strands: strandList,
+          asOf,
+          unnamed: unnamed({ tasks: taskItems, events: planEvents, projects: projList }),
           background,
         });
       }
@@ -2591,7 +2595,7 @@ export default function TodayFlow({
 
   const jobFor = (n: { kind: string; threadId: string }) =>
     cardDraftJob(n, loadMailSnapshot(), loadNudgeCounts(), nudgeInstruction,
-      (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+      (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
       cardVoiceRef.current);
 
   //

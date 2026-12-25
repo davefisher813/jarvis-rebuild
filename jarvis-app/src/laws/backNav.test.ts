@@ -117,7 +117,7 @@ describe("a back says where it leads", () => {
   });
 
   it("each Settings page names the page its back opens", () => {
-    const NAMES: Record<string, string> = { hub: "Settings", appearance: "Appearance", account: "Account", connections: "Connections", learned: "What HAiGEN Learned", system: "System", about: "About" };
+    const NAMES: Record<string, string> = { hub: "Settings", appearance: "Appearance", account: "Account", connections: "Connections", learned: "What It Remembers", system: "System", about: "About" };
     const flow = read("more/MoreFlow.tsx");
     const seen: string[] = [];
     for (const m of flow.matchAll(/<(\w+Page) onBack=\{(?:home|\(\) => setRoute\("(\w+)"\))\}/g)) {

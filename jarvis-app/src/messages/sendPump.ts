@@ -154,7 +154,7 @@ export async function processOutboxSend(item: OutboxItem, deps: SendDeps): Promi
       const today = todayISO();
       void (async () => {
         try {
-          const raw2 = await deps.ai.complete([{ role: "user", content: commitmentPrompt(item.body, today) }], COMMITMENT_SYSTEM);
+          const raw2 = await deps.ai.complete([{ role: "user", content: commitmentPrompt(item.body, today) }], COMMITMENT_SYSTEM, { reads: ["email"] });
           const c = parseCommitment(raw2, today);
           if (!c) return;
           markPromised(threadForPromise);

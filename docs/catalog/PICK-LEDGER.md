@@ -99,3 +99,8 @@ The names and the order: worked out between Dave and Alfred, relayed by Alfred i
 - [x] Finances was Money and Assistants was AI Hub, on the menu, on the page and on the way back to it.
 - [x] Arrange the Sidebar is in Settings, under App, and in the search.
 - Duet's own calls inside it, each his to change with a word: "Conversation" at the top left is the way back from every page, a separate chat and the AI Coach Chat included, and the page's own back when it was opened from inside another; a door with one page opens it and a door with several shows them; AI Hub stands open the first time, so The Room is one tap away; Your Chats and Pinned stand under the doors when he has any; the switch at the top says The Room, not Agents; Money the area is in All Areas and the search, because Finances is the money door.
+
+## Settings: the four pages (25 December 2026)
+Dave was shown pictures of today's pages (A) and the redesigned ones (B) and answered "Build B" at 12:08 PM Eastern.
+- [x] Settings B: What HAiGEN May Do, When It Interrupts You, What It Sees, What It Remembers. The four groups on the front page stay.
+- Duet's own calls inside it, each his to change with a word: "Your Email" in place of "Email You Open"; Buzz or Quiet, with no Off; Catch-Up left out; his own account keeps every reading switch on, and only a new account starts with Money and Health off.

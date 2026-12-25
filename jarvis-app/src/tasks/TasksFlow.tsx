@@ -1,3 +1,5 @@
+import { recordReads } from "../ai/whatItSees";
+import type { SeeKey } from "../ai/aiGate";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTasks, useCategories, useSchedule, useRoutine, useNotes, usePeople, useOptionalBrainMemory, useStore } from "../data/NotesProvider";
@@ -151,7 +153,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     peopleSvc.list().then((ps) => { if (on) setPeople(ps); }).catch(() => {});
     return () => { on = false; };
   }, [peopleSvc, peopleTick]);
-  const [personSheet, setPersonSheet] = useState<{ kind: "call" | "text"; personId: string; about: string } | null>(null);
+  const [personSheet, setPersonSheet] = useState<{ kind: "call" | "text"; personId: string; about: string; reads?: SeeKey[] } | null>(null);
   // UP-MIND-01 class (2026-09-07): the How You Write doc plus the
   // Writing-bucket facts, same as every other place that opens
   // MessageDraftSheet (PeopleFlow.tsx, DeckFlow.tsx). This one never gathered
@@ -498,7 +500,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       // failure must not block the offer, a generic step beats no step.
       const identity = await gatherContext().then(identityToText).catch(() => "");
       const p = firstStepPrompt(target.data.text, "task", identity);
-      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system));
+      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: recordReads(target.data, "tasks") }));
       if (!step) throw new Error("empty");
       setFsStep({ taskId: target.id, step });
     } catch {
@@ -1282,12 +1284,13 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     }
     if (ref.kind === "person") {
       const p = people.find((x) => x.id === ref.id);
-      const about = allItems.find((x) => x.id === record)?.data.text ?? "";
+      const of = allItems.find((x) => x.id === record);
+      const about = of?.data.text ?? "";
       return p ? personView(p, recordData, {
         edit: (id) => onOpenEntity?.("person", id),
         actions: () => p.data.phone ? [
           { label: "Get Ready to Call", icon: "device", onRun: () => setPersonSheet({ kind: "call", personId: p.id, about }) },
-          { label: "Write a Text", icon: "chat", onRun: () => setPersonSheet({ kind: "text", personId: p.id, about }) },
+          { label: "Write a Text", icon: "chat", onRun: () => setPersonSheet({ kind: "text", personId: p.id, about, reads: recordReads(of?.data, ...(of ? ["tasks" as const] : [])) }) },
         ] : [],
       }) : null;
     }
@@ -1491,7 +1494,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
             const t = allItems.find((x) => x.id === sheet.id);
             const p = t?.data.personId ? people.find((x) => x.id === t.data.personId) : undefined;
             if (!p?.data.phone) return undefined;
-            return { name: p.data.name, onOpen: () => { const text = t!.data.text; setSheet(null); setPersonSheet({ kind: "text", personId: p.id, about: text }); } };
+            return { name: p.data.name, onOpen: () => { const { text } = t!.data, reads = recordReads(t!.data, "tasks"); setSheet(null); setPersonSheet({ kind: "text", personId: p.id, about: text, reads }); } };
           })()}
           onDelete={sheet.mode === "edit" ? onDelete : undefined}
           onCancel={() => setSheet(null)}
@@ -1595,6 +1598,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
             person={people.find((p) => p.id === personSheet.personId)!}
             ai={ai}
             about={personSheet.about}
+            reads={personSheet.reads}
             voice={msgVoice}
             onClose={() => setPersonSheet(null)}
           />

@@ -265,4 +265,15 @@ export class StrandsService {
     }
     await this.store.delete(this.ownerId, s.id);
   }
+
+  /** Taken away because he is starting over, not because it was wrong (Forget Everything It Learned). No strand.deleted: the nod test reads
+   *  that as "this was not true of him", and two of those would silence a detector that never made a mistake. */
+  async letGo(id: string): Promise<void> {
+    await this.store.delete(this.ownerId, id);
+  }
+
+  /** An Undo: the same strand back whole, its receipts and its words, under its old id. */
+  async putBack(s: Strand): Promise<void> {
+    await this.store.create(this.ownerId, ENTITY_STRAND, s.data as unknown as ItemData, s.id);
+  }
 }

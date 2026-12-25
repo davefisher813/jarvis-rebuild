@@ -83,10 +83,10 @@ const place = (key: string, hue: string): CoreMark => ({ hue, glyph: filledIcon(
 const setting = (route: MoreRoute): CoreMark => ({ hue: "fam-shared", glyph: filledSettingsIcon(route) });
 
 const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark }[] = [
-  { label: "Account", route: "account" }, { label: "Profile", route: "profile", mark: lineMark("account") }, { label: "Notifications", route: "notifsettings" },
+  { label: "Account", route: "account" }, { label: "Profile", route: "profile", mark: lineMark("account") }, { label: "When It Interrupts You", route: "notifsettings" },
   { label: "Appearance", route: "appearance" }, { label: "Feedback Style", route: "feedbackstyle" }, { label: "Training Settings", route: "training" },
   { label: "Connections", route: "connections" }, { label: "Email Signatures", route: "emailsignatures" }, { label: "Booking", route: "booking" },
-  { label: "AI Control", route: "aicontrol" }, { label: "What HAiGEN Learned", route: "learned" }, { label: "Brain Settings", route: "brainsettings" },
+  { label: "AI Control", route: "aicontrol" }, { label: "What HAiGEN May Do", route: "maydo", mark: lineMark("hand") }, { label: "What It Sees", route: "sees", mark: lineMark("eye") }, { label: "What It Remembers", route: "learned" }, { label: "Brain Settings", route: "brainsettings" },
   { label: "Design Picks", route: "designpicks", mark: lineMark("palette") }, { label: "Learning Lab", route: "learninglab", mark: lineMark("lab") },
   { label: "System and Backup", route: "system", mark: lineMark("wrench") }, { label: "Trash", route: "trash", mark: lineMark("trash") }, { label: "Setup Questions", route: "setupsteps", mark: lineMark("edit") },
   { label: "Tour of HAiGEN", route: "tour", mark: lineMark("full") }, { label: "About", route: "about" },

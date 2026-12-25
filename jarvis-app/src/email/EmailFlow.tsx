@@ -1135,7 +1135,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
     const ai = briefAI;
     return async () => {
       const prompt = cardReplyPrompt(senderOf(m), m.subject, m.snippet, textOf(m));
-      return parseCardDraft(await ai.complete([{ role: "user", content: prompt.user }], prompt.system));
+      return parseCardDraft(await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { reads: ["email"] }));
     };
   };
   const startReply = (m: MessageDetail, all: boolean, from: Screen) => {

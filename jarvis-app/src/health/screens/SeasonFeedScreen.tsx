@@ -33,7 +33,7 @@ export default function SeasonFeedScreen({ ai, onCommit, onBack, backLabel = "He
   const extract = async (message: Parameters<AIService["complete"]>[0][number]) => {
     setBusy(true);
     try {
-      const out = await ai.complete([message], JARVIS_VOICE);
+      const out = await ai.complete([message], JARVIS_VOICE, { reads: [] });
       const parsed = parseSeasonExtract(out);
       if (!parsed) {
         showToast({ error: true, message: "Couldn't Read That · Try a Clearer Photo" });

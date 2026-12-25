@@ -3,6 +3,8 @@
 // surfaces (Window, Heads Up, real energy curve) launch with real data instead
 // of self-report. No UI, no reads yet, storage-guarded for non-browser tests.
 
+import { getKeepLearning } from "../ai/levelStore";
+
 const KEY = "jarvis.timesense.v1";
 const CAP = 1000;
 
@@ -25,6 +27,8 @@ function storage(): Storage | null {
 }
 
 export function recordCompletion(category: string, when: Date = new Date(), taskId?: string): void {
+  // Keep Learning off means off here too, so turning it back on does not learn from the time it was off (Settings B, 25 December 2026).
+  if (!getKeepLearning()) return;
   const s = storage();
   if (!s) return;
   try {

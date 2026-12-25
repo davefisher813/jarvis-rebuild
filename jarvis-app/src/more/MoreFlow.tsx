@@ -18,7 +18,9 @@ import PrivacyPage from "../settings/PrivacyPage";
 import SupportPage from "../settings/SupportPage";
 import ConnectionsPage from "../connections/ConnectionsPage";
 import AIControlPage from "../settings/AIControlPage";
-import LearnedRulesPage from "../settings/LearnedRulesPage";
+import WhatItMayDoPage from "../settings/WhatItMayDoPage";
+import WhatItSeesPage from "../settings/WhatItSeesPage";
+import WhatItRemembersPage from "../settings/WhatItRemembersPage";
 import BrainSettingsPage from "../settings/BrainSettingsPage";
 import EmailSignaturesPage from "../settings/EmailSignaturesPage";
 import LearningLabPage from "../settings/LearningLabPage";
@@ -46,6 +48,7 @@ export default function MoreFlow({
   onArrange,
   onArrangeSidebar,
   onPermissions,
+  onAssistants,
 }: {
   onSignOut?: () => void;
   // Deep-link intent from elsewhere in the shell (e.g. Email's Open
@@ -57,6 +60,8 @@ export default function MoreFlow({
   /** The sidebar, open in its arranging state (Dave, 25 December 2026: "Arrange the Sidebar moves inside Settings with the rest"). */
   onArrangeSidebar?: (() => void) | undefined;
   onPermissions?: (() => void) | undefined;
+  /** The assistants' own pages, on the AI Hub. */
+  onAssistants?: (() => void) | undefined;
 }) {
   const adminProbe = useAdminProbe();
   const isAdmin = adminProbe.state === "yes";
@@ -84,7 +89,7 @@ export default function MoreFlow({
   // root IS Settings. A page that was its own Settings row lives one tap inside the page it belongs to, and backs out to it.
   const DEPTH: Record<string, number> = {
     hub: 0, settings: 0,
-    appearance: 1, connections: 1, account: 1, aicontrol: 1, learned: 1, training: 1, system: 1,
+    appearance: 1, connections: 1, account: 1, aicontrol: 1, maydo: 1, sees: 1, learned: 1, training: 1, system: 1,
     notifsettings: 1, about: 2, advanced: 1, backup: 1, booking: 1, emailsignatures: 1, feedbackstyle: 1, brainsettings: 2, learninglab: 2, designpicks: 2, setupsteps: 2, trash: 2, categories: 3, tour: 2,
     profile: 2, terms: 3, privacy: 3, support: 3, admin: 3,
   };
@@ -92,6 +97,8 @@ export default function MoreFlow({
   const home = () => setRoute("hub");
   // Profile has two doors, Settings and Edit Profile on Account; back goes to the one he used.
   const [viaAccount, setViaAccount] = useState(false);
+  // The areas have two doors as well, Setup Questions and What It Sees.
+  const [viaSees, setViaSees] = useState(false);
 
   const screen = (() => {
   if (route === "profile") return <ProfilePage back={viaAccount ? "Account" : "Settings"} onBack={() => { setViaAccount(false); setRoute(viaAccount ? "account" : "hub"); }} />;
@@ -102,12 +109,14 @@ export default function MoreFlow({
   if (route === "connections") return <ConnectionsPage onBack={home} />;
   if (route === "account") return <AccountPage onBack={home} onEditProfile={() => { setViaAccount(true); setRoute("profile"); }} onSignOut={onSignOut} also={[{ label: "Setup Questions", icon: "wrench", onOpen: () => setRoute("setupsteps") }, { label: "Tour of HAiGEN", icon: "flag", onOpen: () => setRoute("tour") }]} />;
   if (route === "setupsteps") return <SetupStepsPage onBack={() => setRoute("account")} onOpen={setRoute} />;
-  if (route === "categories") return <CategoriesFlow back="Setup Questions" onBack={() => setRoute("setupsteps")} />;
+  if (route === "categories") return <CategoriesFlow back={viaSees ? "What It Sees" : "Setup Questions"} onBack={() => { setViaSees(false); setRoute(viaSees ? "sees" : "setupsteps"); }} />;
   if (route === "tour") return <TourPage onBack={() => setRoute("account")} />;
   if (route === "notifsettings") return <NotificationsPage onBack={home} />;
-  if (route === "aicontrol") return <AIControlPage onBack={home} onPermissions={onPermissions} />;
+  if (route === "aicontrol") return <AIControlPage onBack={home} />;
+  if (route === "maydo") return <WhatItMayDoPage onBack={home} onTools={onPermissions} />;
+  if (route === "sees") return <WhatItSeesPage onBack={home} onAreas={() => { setViaSees(true); setRoute("categories"); }} onAssistants={onAssistants} />;
   if (route === "emailsignatures") return <EmailSignaturesPage onBack={home} onOpenConnections={() => setRoute("connections")} />;
-  if (route === "learned") return <LearnedRulesPage onBack={home} also={[{ label: "Brain", icon: "brain", onOpen: () => setRoute("brainsettings") }]} />;
+  if (route === "learned") return <WhatItRemembersPage onBack={home} also={[{ label: "Brain", icon: "brain", onOpen: () => setRoute("brainsettings") }]} />;
   if (route === "brainsettings") return <BrainSettingsPage onBack={() => setRoute("learned")} />;
   if (route === "about") return <AboutPage onBack={() => setRoute("system")} onTerms={() => setRoute("terms")} onPrivacy={() => setRoute("privacy")} onSupport={() => setRoute("support")} onSecret={() => setRoute("admin")} />;
   if (route === "admin") return <Suspense fallback={<div className="screen" />}><AdminPanel isAdmin={canAdmin} probe={backendConfigured ? adminProbe.state : "yes"} onRecheck={adminProbe.recheck} source={adminSource} onBack={() => setRoute("system")} /></Suspense>;

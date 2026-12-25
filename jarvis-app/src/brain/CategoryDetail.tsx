@@ -1,3 +1,5 @@
+import { mayRead } from "../ai/aiGate";
+import { getAIReads } from "../ai/levelStore";
 import { currentProgram } from "../gym/activeProgram";
 import { isIn } from "../tasks/categories";
 import { promptsDue, shownNow, snoozedForADay } from "../tasks/contextPrompts";
@@ -650,8 +652,8 @@ export default function CategoryDetail({
         const voice = await gatherCtx().then((c) => (c ? voiceToText(c, { channel: "email" }) : "")).catch(() => "");
         const prompt = wrow
           ? nudgePrompt(wrow, voice)
-          : checkinPrompt(p.data.name, contact[p.id] != null ? agoLabel(contact[p.id]!, Date.now()) : "a while ago", voice);
-        body = noDashes((await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { tier: "write" })).trim());
+          : checkinPrompt(p.data.name, contact[p.id] != null && mayRead(getAIReads(), "email") ? agoLabel(contact[p.id]!, Date.now()) : "a while ago", voice);
+        body = noDashes((await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { tier: "write", reads: wrow ? ["email"] : [] })).trim());
       }
       const subject = wrow ? "Re: " + wrow.subject : "";
       const q = [
