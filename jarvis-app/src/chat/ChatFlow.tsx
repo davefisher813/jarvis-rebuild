@@ -2640,16 +2640,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         { key: "keep", icon: "back", label: "Keep It", onClick: () => setDeleting(false) },
       ]} />}
       <div className="chat-thread">
-        {/* B4 (audit 2026-08-21): Chat opened on a blank wall with a text
-            field, which asks the person with the initiation problem to think
-            up the first move. Four chips, each one a thing this screen
-            actually does -- ask the records, run a command, capture -- so
-            nothing here promises a capability it does not have. They fill
-            the field rather than sending, because a chip that fires
-            immediately is a button that lies about being a suggestion. */}
-        {/* THE FIRST SCREEN IS CRAFTED, NOT BLANK (the review, 2026-10-05, D9): a glyph, a title, one warm line and the
-            moves, stacked as full-width rows so none runs off the edge, anchored above the composer where the thumb is.
-            It is the app's own empty state, and its starters are its action. */}
+        {/* The coach's own first screen: four questions it can answer, which fill the box rather than send. Every other empty chat starts with
+            the three questions above the box, further down. */}
         {shown.length === 0 && coach && (
           <div className="empty-state empty-compact chat-empty">
             <div className="empty-icon"><KindGlyph kind="gym" /></div>
@@ -2788,7 +2780,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         <button type="button" className="shell-btn" aria-label={`Stop Asking About ${about.label}`} onClick={clearAbout}><XClose className="ic" /></button>
       </div>}
       {/* M035: it reads HAiGEN's last answer aloud, and is there only when there is one to read. */}
-      <ChatBox key={boxKey} ref={box} boxKey={boxKey} label="Message HAiGEN" placeholder={!coach && !shown.length ? (main && newHere ? FIRST_WIN_HINT : "Tell HAiGEN what you need…") : coach ? "Ask Your Coach" : "Ask, Tell or Paste"} onSend={onSend}
+      <ChatBox key={boxKey} ref={box} boxKey={boxKey} label="Message HAiGEN" placeholder={main && !shown.length ? (newHere ? FIRST_WIN_HINT : "Tell HAiGEN what you need…") : coach ? "Ask Your Coach" : "Ask, Tell or Paste"} onSend={onSend}
         onStop={thinking ? onStop : undefined} aside={canSpeak() && lastAnswer ? <button type="button" className="chat-attach chat-speak" aria-label={reading ? "Stop Reading" : "Read the Answer Aloud"} aria-pressed={reading}
           onClick={() => { if (reading) { stopSpeaking(); setReading(false); } else { setReading(true); speak(lastAnswer, () => setReading(false)); } }}>{reading ? <XClose className="ic" /> : <Volume2 className="ic" />}</button> : null} />
       </div>)}

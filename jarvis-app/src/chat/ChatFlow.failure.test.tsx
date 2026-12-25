@@ -35,7 +35,7 @@ function renderChat(userId: string) {
   render(<NotesProvider userId={userId}><Capture /><ChatFlow /></NotesProvider>);
 }
 async function ask(text: string) {
-  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
+  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 }
 // The chip under a failure. The newest answer has a Try Again of its own, an icon, which is not this.

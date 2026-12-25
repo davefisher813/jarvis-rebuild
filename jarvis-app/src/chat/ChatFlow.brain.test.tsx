@@ -32,7 +32,7 @@ let n = 0;
 const hisLevel = (user: string) => writeMirror(powerKey(user), { value: { eventAdd: "free", eventMove: "free" }, updatedAt: 0 });
 const open = () => { hisLevel("brain-" + ++n); return render(<NotesProvider userId={"brain-" + n}><Grab /><ChatFlow /></NotesProvider>); };
 const ask = async (text: string) => {
-  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
+  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
@@ -83,7 +83,7 @@ describe.each(roads)("with %s", (_name, set) => {
     await ask("Book me a flight to Boston.");
     await waitFor(async () => expect(await last()).toMatch(/What day do you leave/));
     expect(await tasks.listTasks()).toHaveLength(0);
-    await waitFor(() => expect(screen.getByLabelText("Message HAiGEN")).toHaveValue(""));
+    await waitFor(() => expect(screen.getByPlaceholderText("Ask, Tell or Paste")).toHaveValue(""));
     await ask("Jan 5 to Jan 8 from Philly");
     fireEvent.click(await screen.findByRole("button", { name: "Save Task" }));
     await waitFor(async () => expect((await tasks.listTasks()).map((t) => [t.data.text, t.data.notes])).toEqual([["Book a Flight to Boston", "Jan 5 to Jan 8 from Philly"]]));

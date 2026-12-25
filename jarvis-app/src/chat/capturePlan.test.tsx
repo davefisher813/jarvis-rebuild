@@ -36,11 +36,11 @@ const open = async (user: string) => {
   await waitFor(() => expect(up).toBe(true));
 };
 const say = async (text: string) => {
-  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
+  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 const paste = async (text: string) => {
-  fireEvent.paste(await screen.findByLabelText("Message HAiGEN"), { clipboardData: { getData: () => text } });
+  fireEvent.paste(await screen.findByPlaceholderText("Ask, Tell or Paste"), { clipboardData: { getData: () => text } });
   await say(text);
 };
 const undo = async () => { await toast.show.mock.calls.map((c) => c[0] as { actionLabel?: string; onAction?: () => unknown }).filter((x) => x.actionLabel === "Undo").at(-1)!.onAction!(); };

@@ -41,7 +41,7 @@ function Seed({ children }: { children: React.ReactNode }) {
 // is handed back unsaved when there is no AI (chat/chatter.test.tsx), and this file is about WHO a saved capture is filed under.
 async function captureInChat(userId: string, line = "Need to follow up with Mike about summer roster") {
   render(<NotesProvider userId={userId}><Seed><ChatFlow /></Seed></NotesProvider>);
-  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: line } });
+  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: line } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   if (flagOn("chat_tools_v1")) {
     expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Add Task?");

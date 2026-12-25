@@ -39,7 +39,7 @@ const open = async () => {
   await waitFor(() => expect(chat).not.toBeNull());
 };
 const type = async (text: string) => {
-  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
+  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 const rows = () => [...([...document.querySelectorAll(".hg-found")].at(-1)?.querySelectorAll("button.row") ?? [])] as HTMLElement[];

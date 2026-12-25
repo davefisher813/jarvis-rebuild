@@ -41,7 +41,8 @@ async function openChat(seed: { role: "user" | "jarvis"; text: string; provenanc
 }
 
 describe("Chat catalog", () => {
-  it("an empty chat, the main one or a new one, asks the same way: the same words in the box and three whole questions above it", async () => {
+  it("an empty chat, the main one or a new one, asks the same way: three whole questions above the box", async () => {
+    // The box's own hint words are the talk bar's row, which is Alfred's; this holds the empty page above it.
     const seen: string[][] = [];
     for (const main of [true, false]) {
       const user = "u-chat-empty-" + Math.random().toString(36).slice(2);
@@ -50,13 +51,12 @@ describe("Chat catalog", () => {
       await tasksRef!.createTask("Something He Has");
       view.rerender(<NotesProvider userId={user}><Grab /><ChatFlow main={main} /></NotesProvider>);
       await waitFor(() => expect(document.querySelectorAll(".draft-examples button")).toHaveLength(3));
-      const box = screen.getByLabelText("Message HAiGEN") as HTMLTextAreaElement;
-      seen.push([box.placeholder, ...[...document.querySelectorAll(".draft-examples button")].map((b) => b.textContent!)]);
+      seen.push([...document.querySelectorAll(".draft-examples button")].map((b) => b.textContent!));
       expect(document.querySelector(".chat-empty")).toBeNull();
       expect(document.body.textContent).not.toMatch(/Complete…|Move… to/);
       cleanup();
     }
-    expect(seen[0]).toEqual(["Tell HAiGEN what you need…", "What’s on today?", "What’s late?", "Find a note"]);
+    expect(seen[0]).toEqual(["What’s on today?", "What’s late?", "Find a note"]);
     expect(seen[1]).toEqual(seen[0]);
   });
 

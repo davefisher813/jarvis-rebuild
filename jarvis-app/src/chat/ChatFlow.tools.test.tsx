@@ -51,7 +51,7 @@ function renderChat(userId: string, onOpen?: (k: string, id: string) => void) {
   render(<NotesProvider userId={userId}><Capture /><ChatFlow {...(onOpen ? { onOpen } : {})} /></NotesProvider>);
 }
 async function ask(text: string) {
-  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
+  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 }
 
@@ -448,7 +448,7 @@ describe("a card outlives the screen, for its five minutes, and only for this ac
     await screen.findByRole("button", { name: "Move Task" });
 
     view.rerender(away("u-w-back"));
-    await waitFor(() => expect(screen.queryByLabelText("Message HAiGEN")).toBeNull());
+    await waitFor(() => expect(screen.queryByPlaceholderText("Ask, Tell or Paste")).toBeNull());
     view.rerender(here("u-w-back"));
 
     fireEvent.click(await screen.findByRole("button", { name: "Move Task" }));
@@ -463,7 +463,7 @@ describe("a card outlives the screen, for its five minutes, and only for this ac
     await screen.findByRole("button", { name: "Move Task" });
     cleanup();
     renderChat("u-w-stranger");
-    await screen.findByLabelText("Message HAiGEN");
+    await screen.findByPlaceholderText("Ask, Tell or Paste");
     expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Move Task" })).toBeNull();
   });
@@ -704,7 +704,7 @@ describe("HAiGEN inbox and receipt loop", () => {
     renderChat("core-missing");
     await ask("Add a task to my inbox");
     await screen.findByText("What should the task say?");
-    expect(screen.getByLabelText("Message HAiGEN")).toHaveValue("Add a task to my inbox");
+    expect(screen.getByPlaceholderText("Ask, Tell or Paste")).toHaveValue("Add a task to my inbox");
     expect(await tasksRef!.listTasks()).toHaveLength(0);
   });
 });

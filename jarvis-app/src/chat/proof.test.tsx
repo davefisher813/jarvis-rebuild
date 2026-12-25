@@ -40,7 +40,7 @@ const open = async (power: Partial<Power> = { eventAdd: "free", eventMove: "free
   await waitFor(() => expect(sched).not.toBeNull());
 };
 const type = async (text: string) => {
-  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
+  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 const settle = (ms = 500) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
