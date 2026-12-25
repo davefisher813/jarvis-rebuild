@@ -469,7 +469,7 @@ describe("E21, E22, E28: accounts and states", () => {
     mount(r);
     const note = await waitFor(() => { const n = document.querySelector('[data-headline="send"]') as HTMLElement; expect(n).toBeTruthy(); return n; });
     expect(note).toHaveTextContent(SEND_NEEDS_CHECKING);
-    expect(note.querySelector(".fact.warn")).toHaveTextContent(SEND_NEEDS_CHECKING);
+    expect(note.querySelector(".alert-words")).toHaveTextContent(SEND_NEEDS_CHECKING);
     fireEvent.click(within(note).getByRole("button", { name: CHECK_SEND }));
     expect(await screen.findAllByText(UNKNOWN_TITLE)).not.toHaveLength(0);
   });

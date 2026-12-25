@@ -58,7 +58,9 @@ createRoot(document.getElementById("root")!).render(
         onReconnect={noop} onViewPaused={noop} onAcknowledge={noop} onSeen={noop} />
       <SwipeAway id="b.offline" label="Offline" className="email-note quiet"><LineGlyph name="cloud" /><AlertWords text="Offline · Showing Saved Mail" /></SwipeAway>
       <SwipeAway id="b.auth" label="Auth" className="email-note"><LineGlyph name="warning" /><AlertWords text="Gmail Needs Reconnecting · Saved Mail Is Still Here" /><button className="quiet-action">Reconnect Gmail</button></SwipeAway>
-      <SwipeAway id="b.failed" label="Failed" className="email-note"><LineGlyph name="warning" /><EmailFacts wrap facts={[{ text: "Sync Failed", tone: "warn" }, { text: TO }]} /><button className="quiet-action">Retry Sync</button></SwipeAway>
+      <SwipeAway id="b.failed" label="Failed" className="email-note"><LineGlyph name="warning" /><AlertWords text={"Sync Failed · " + TO} /><button className="quiet-action">Retry Sync</button></SwipeAway>
+      <SwipeAway id="b.bulk" label="Bulk" className="email-note email-bulk-note"><LineGlyph name="warning" />
+        <div className="email-bulk-lines"><AlertWords text="12 Archived · 3 Need Attention" /><EmailFacts wrap facts={[{ text: "3", strong: true }, { text: "Gmail Is Busy" }]} /></div><button className="quiet-action">Retry Failed</button></SwipeAway>
       <SwipeAway id="b.issue" label="Issue" className="email-note"><LineGlyph name="warning" /><AlertWords text={`Didn't Refresh · ${TO} · Couldn't reach Gmail.`} /></SwipeAway>
     </div>
     <div className="screen ruled health-ruled wo-screen wl-page" style={{ minHeight: 0 }}><div className="wl-body">

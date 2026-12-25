@@ -81,7 +81,7 @@ describe("every alert, in a real browser", () => {
   it("the fault he photographed is one this would catch", async () => {
     await open("dave@example.test");
     await dress(430, "light", 1);
-    await page.addStyleTag({ content: "html[data-theme] .conn-strip.conn-strip.conn-strip { justify-content: space-between !important; } html .conn-strip.conn-strip .conn-strip-text { flex: 0 1 auto !important; }" });
+    await page.addStyleTag({ content: "html .conn-strip.conn-strip .conn-strip-text { flex: 0 1 auto !important; margin-left: auto !important; }" });
     expect((await faults()).join("\n")).toMatch(/Mail Not Updating.*from the icon/);
   }, 60_000);
 });

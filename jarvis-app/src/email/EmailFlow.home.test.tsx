@@ -362,7 +362,7 @@ describe("select mode (spec 11, V04)", () => {
     confirmBulk("Archive 5 Emails", "Archive");
     await waitFor(() => expect(document.querySelector(".email-bulk-note")).toBeTruthy());
     const note = document.querySelector(".email-bulk-note")!;
-    expect([...note.querySelectorAll(".facts")][0]!.textContent).toBe("2 Archived3 Need Attention");
+    expect(note.querySelector(".alert-words")!.textContent).toBe("2 Archived \u00B7 3 Need Attention");
     expect(note).toHaveTextContent("Gmail Needs a Moment");
     expect(note).toHaveTextContent("Not Confirmed by Gmail");
     expect(note).toHaveTextContent("Not in Saved Mail");

@@ -1,6 +1,7 @@
 import { KindGlyph } from "../shared/anatomy";
 import { LineGlyph } from "../shared/lineIcons";
 import AlertWords from "../shared/AlertWords";
+import { bindMeridiem } from "../shared/casing";
 import { matchesMove, updateJobs } from "./MailJobs";
 // THE EMAIL TAB, REDESIGNED IN PLACE (docs/jarvis-unified, slices 05 and 06;
 // IMPLEMENTATION-SPEC.md 08 E01 to E11, E20 to E25, E28, E29; 09 M1, M2, M3,
@@ -1513,7 +1514,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
       ) : headlineShown && (
         <SwipeAway id="mail.headline" sign={headline.facts.map((f) => f.text).join(" ")} label={headline.facts.map((f) => f.text).join(" · ")} className="email-note" data-headline={headline.tier}>
           <LineGlyph name="warning" />
-          <EmailFacts wrap facts={headline.facts} />
+          <AlertWords text={headline.facts.map((f) => bindMeridiem(f.text)).join(" · ")} />
           {headline.action && <button className="quiet-action" onClick={() => runHeadline(headline.action!)}>{headlineLabel(headline.action)}</button>}
         </SwipeAway>
       )}
@@ -1580,7 +1581,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
         <SwipeAway id="mail.bulk.outcome" label={attentionLine(bulkNote.attention.length)} onAway={() => setBulkNote(null)} className="email-note email-bulk-note" role="status">
           <LineGlyph name="warning" />
           <div className="email-bulk-lines">
-            <EmailFacts wrap facts={[...(bulkNote.done ? [{ text: doneLine(bulkNote.op, bulkNote.done), tone: "good" as const }] : []), { text: attentionLine(bulkNote.attention.length), tone: "warn" as const }]} />
+            <AlertWords text={[...(bulkNote.done ? [doneLine(bulkNote.op, bulkNote.done)] : []), attentionLine(bulkNote.attention.length)].join(" · ")} />
             {reasonsOf(bulkNote.attention).map(([why, n]) => <EmailFacts wrap key={why} facts={[{ text: String(n), strong: true }, { text: why }]} />)}
           </div>
           {bulkNote.retry.length > 0 && <button className="quiet-action" disabled={bulkBusy} onClick={() => void runBulk(bulkNote.op, bulkNote.retry)}>{RETRY_FAILED}</button>}

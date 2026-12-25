@@ -341,8 +341,7 @@ html[data-theme] .conn-banner.conn-banner.conn-banner.conn-banner { display: blo
 html .conn-banner .conn-banner-title.conn-banner-title { display: block; font-size: var(--t-body); font-weight: var(--w-sub); }
 html :is(.conn-banner-addr, .conn-banner-line, .conn-banner-paused, .conn-outcome-title + div, .conn-outcome-title + div ~ div) { margin-top: var(--s-0h); font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--hg-secondary); }
 html .conn-outcome .conn-outcome-title { font-weight: var(--w-sub); }
-html .email-note:has(> .core-line-glyph) .conn-meta.conn-meta { margin-top: 0; font-size: var(--t-body); color: inherit; line-height: 1.4; }
-html .email-note:has(> .core-line-glyph) .fact.fact:not(.good) { color: inherit; }
+html .email-note:has(> .core-line-glyph) .conn-meta.conn-meta { margin-top: 0; color: var(--hg-secondary); }
 html .email-note:has(> .core-line-glyph) .conn-meta.conn-meta > .fact { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 html .ruled.health-ruled .catchup .catchup-t { font-size: var(--t-body); font-weight: var(--w-sub); }
 /* An action is words, underlined, on the line of the words, with its whole 44 to tap. */
