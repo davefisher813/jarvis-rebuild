@@ -108,6 +108,13 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
   const flagLabels = flags.map(key => key.split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" "));
   const readiness = useSubstrateReadiness(flags.length > 0);
   const [confirm, setConfirm] = useState(false);
+  // THE BUILDER'S ROWS ARE BEHIND ONE LINE (25 December 2026, the visual critique: about twenty of them opened his System page). What is his to
+  // read stays out: whether this copy is up to date. The rest opens under Diagnostics, exactly as it was, and closes again.
+  const [diag, setDiag] = useState(false);
+  const mine = lines.filter((l) => l.label === "This Copy");
+  const drawLine = (l: (typeof lines)[number]) => (
+    <Row key={l.label} icon={DEVICE_ICON[l.label] ?? "ruler"} label={l.label} value={<>{l.parts.map((p, i) => <Fragment key={i}>{i > 0 ? " " : ""}<span className="fact">{p}</span></Fragment>)}</>} />
+  );
   // What HAiGEN remembers from chat, listed before the chat goes (M4). Null: nothing asked.
   const [chatClearing, setChatClearing] = useState<BrainMemoryRow[] | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
@@ -130,18 +137,20 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
   return (
     <Wrap embedded={embedded}>
       {!embedded && <LargeTitleNav title="Advanced" lead="The tools for when something looks wrong." back="Settings" onBack={onBack} />}
-      <Head label="This Device" actions={[
+      <Head label="This Device" actions={diag ? [
         { label: "Copy", onClick: copyReadout },
         { label: "Measure", onClick: () => { measure(); askLatest(); } },
-      ]} />
+      ] : []} />
       <Card>
-        {lines.map((l) => (
-          <Row key={l.label} icon={DEVICE_ICON[l.label] ?? "ruler"} label={l.label} value={<>{l.parts.map((p, i) => <Fragment key={i}>{i > 0 ? " " : ""}<span className="fact">{p}</span></Fragment>)}</>} />
-        ))}
-        <Switch icon="layers" label="Outline the Layers"
-          meta="Shell Red, Scroll Green, Page Bar Blue"
-          on={outline}
-          onToggle={toggleOutline} />
+        {mine.map(drawLine)}
+        <Row icon="ruler" label="Diagnostics" value={diag ? "Hide" : "Show"} onClick={() => setDiag(!diag)} />
+        {diag && <>
+          {lines.filter((l) => !mine.includes(l)).map(drawLine)}
+          <Switch icon="layers" label="Outline the Layers"
+            meta="Shell Red, Scroll Green, Page Bar Blue"
+            on={outline}
+            onToggle={toggleOutline} />
+        </>}
       </Card>
       <Head label="Projects and Goals" />
       <Card>
@@ -163,7 +172,7 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
       <Card>
         <Row icon="lab" label="Learning Lab" chev onClick={onLearningLab} />
       </Card>
-      {flags.length > 0 && (<>
+      {diag && flags.length > 0 && (<>
       <Head label="Unified Substrate" />
       <Card>
         <Row icon="database" label="Database" value={!readiness ? "Checking" : readiness.migration === "applied" ? "Migration 0044 Applied" : readiness.migration === "missing" ? "Migration 0044 Not Applied" : "Couldn't Check"} />

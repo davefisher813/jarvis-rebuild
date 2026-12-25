@@ -32,6 +32,10 @@ export interface NavOrigin {
   key: string;
   /** What to call it on the button: the destination's own label. */
   label: string;
+  /** THE MENU OPENED A PAGE THAT LIVES INSIDE ANOTHER (25 December 2026, the visual critique: Contacts, Reminders and Training opened from the
+   *  menu said Brain, Full Day and Health on their back, places he had not been). The name of that place: a back control that says it leads
+   *  where he came from instead (shared/BackPill). Every other back on the page is untouched. */
+  hub?: string;
 }
 
 export interface NavOriginValue {

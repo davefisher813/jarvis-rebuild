@@ -200,10 +200,13 @@ export default function HealthBody({
       {/* THIS WEEK: the last seven days in words, each line opening the records behind it, then the seven days as bars (a trained
           day's bar in the done green, a rest day's low), each bar opening that day. */}
       <CoreSection title="This Week" action={<span className="core-sect-note">{range}</span>}>
+        {/* A week with nothing logged says so once; three lines of zeros said it three times (25 December 2026). */}
+        {overview.workouts === 0 ? <CoreLine mark={kindMark("gym")} title="No Workouts in the Last 7 Days" /> : <>
         <CoreLine mark={kindMark("gym")} title={lineCase(`${overview.workouts} ${overview.workouts === 1 ? "workout" : "workouts"}`)} label={`${overview.workouts} workouts, open the workouts`}
           onOpen={() => onOpenRecords({ kind: "workouts" })} />
-        <CoreLine mark={kindMark("gym")} title={lineCase(`${overview.workingSets} working ${overview.workingSets === 1 ? "set" : "sets"}`)} onOpen={() => onOpenRecords({ kind: "sets" })} />
-        <CoreLine mark={kindMark("gym")} title={trainMin} facts={["Training Time"]} onOpen={() => onOpenRecords({ kind: "workouts" })} />
+        {overview.workingSets > 0 && <CoreLine mark={kindMark("gym")} title={lineCase(`${overview.workingSets} working ${overview.workingSets === 1 ? "set" : "sets"}`)} onOpen={() => onOpenRecords({ kind: "sets" })} />}
+        {overview.trainingMin > 0 && <CoreLine mark={kindMark("gym")} title={trainMin} facts={["Training Time"]} onOpen={() => onOpenRecords({ kind: "workouts" })} />}
+        </>}
         <div className="h-bars core-bars" role="group" aria-label="Workouts by day">
           {overview.days.map((d) => (
             <button type="button" key={d.date} className={"h-bar" + (d.workouts > 0 ? " on" : "") + (d.date === today ? " today" : "")}
@@ -215,8 +218,9 @@ export default function HealthBody({
             </button>
           ))}
         </div>
-        {/* A scheduled day that passed with no workout, said once in the line's plain secondary text (M090). */}
-        {missed.map((m) => <CoreLine key={m.date} mark={kindMark("gym")} title={workoutTitle(m.day.name)} facts={["Missed", `${weekdayShort(m.date)}, ${monthDay(m.date)}`]} />)}
+        {/* A scheduled day that passed with no workout, said once in the line's plain secondary text (M090): several are one line, not one each. */}
+        {missed.length > 0 && <CoreLine mark={kindMark("gym")} title={[...new Set(missed.map((m) => workoutTitle(m.day.name)))].join(", ")}
+          facts={["Missed", missed.length === 1 ? `${weekdayShort(missed[0]!.date)}, ${monthDay(missed[0]!.date)}` : missed.map((m) => weekdayShort(m.date)).join(", ")]} />}
       </CoreSection>
 
       {/* THE DOORS, immediately under the week (Dave 2026-09-14: "Do not bury it"), in the board's order: Program, History, Exercises.

@@ -24,7 +24,7 @@ export default function LearningLabPage({ onBack }: { onBack: () => void }) {
   const read = useReadiness(strands);
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Learning Lab" lead="What HAiGEN is still working out." back="Advanced" onBack={onBack} />
+      <LargeTitleNav title="Learning Lab" lead="What HAiGEN is still working out." back="System" onBack={onBack} />
       <ReadinessPanel read={read} today={todayISO()} variant="lab" />
       <div className="screen-foot" />
     </div>

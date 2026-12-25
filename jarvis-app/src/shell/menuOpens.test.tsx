@@ -45,4 +45,17 @@ describe("the main menu", () => {
       }, { timeout: 8000 });
     }
   }, 120_000);
+
+  // 25 December 2026, the visual critique: Contacts said Brain, Reminders said Full Day, Training said Health. He came from the menu.
+  it("a page inside another place goes back to the conversation, and says so", async () => {
+    render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-menu-back"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
+    await waitFor(() => expect(line("Training")).toBeTruthy(), { timeout: 8000 });
+    const back = () => [...document.querySelectorAll(".shell-back .nav-back")].pop();
+    for (const label of ["Contacts", "Decisions", "Reminders"]) {
+      fireEvent.click(line(label)!);
+      await waitFor(() => { expect(lit()).toEqual([label]); expect(back()?.textContent).toBe("Conversation"); }, { timeout: 8000 });
+      fireEvent.click(back()!);
+      await waitFor(() => expect(lit()).toEqual(["Main Conversation"]), { timeout: 8000 });
+    }
+  }, 60_000);
 });

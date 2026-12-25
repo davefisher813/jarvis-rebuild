@@ -791,7 +791,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   };
   const newChat = () => { setOrigin(null); setWithAgents(false); setThread(newChatId(userId)); setActive("chat"); };
   // A line of the sidebar is a fresh start: the place opens at its own root with the way back to the conversation, never to the last place.
-  const open = (run: () => void) => { clearAllRef.current(); setOrigin(null); setMoreRoute(null); setRootNonce((n) => n + 1); run(); };
+  // `hub` is the place the page lives inside (Contacts in Brain): its back leads to the conversation too, never to a place he was not in.
+  const open = (run: () => void, hub?: string) => { clearAllRef.current(); setOrigin(hub ? { key: "chat", label: "Conversation", hub } : null); setMoreRoute(null); setRootNonce((n) => n + 1); run(); };
   const sideDoors: SideDoors = {
     main: () => { setThread(null); setWithAgents(false); goHome(); },
     needs: () => open(() => setActive("needs")),
@@ -799,16 +800,16 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     chat: (id) => { setOrigin(null); setWithAgents(false); setThread(id); setActive("chat"); },
     place: (k) => open(() => { if (k === "life") setLifeList(null); setActive(k); }),
     list: (k) => open(() => goLife(k, k)),
-    brain: (k) => k === "room" ? open(() => { setThread(null); setWithAgents(true); setActive("chat"); }) : open(() => { brainIntent.fire(k); setActive("brain"); }),
-    area: (id) => open(() => { brainIntent.fire(id); setActive("brain"); }),
-    training: (id) => open(() => { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); }),
+    brain: (k) => k === "room" ? open(() => { setThread(null); setWithAgents(true); setActive("chat"); }) : open(() => { brainIntent.fire(k); setActive("brain"); }, "Brain"),
+    area: (id) => open(() => { brainIntent.fire(id); setActive("brain"); }, "Brain"),
+    training: (id) => open(() => { brainIntent.fire(id); gymIntent.fire(true); setActive("brain"); }, "Brain"),
     coach: () => { setOrigin(null); setWithAgents(false); setThread(COACH_THREAD); setActive("chat"); },
-    reminders: () => open(() => { remindersIntent.fire(true); setActive("today"); }),
+    reminders: () => open(() => { remindersIntent.fire(true); setActive("today"); }, "Full Day"),
     ask: askTalkBar,
     capture: () => openCapture("type"),
-    setting: (r) => open(() => { setMoreRoute(r); setActive("more"); }),
+    setting: (r) => open(() => { setMoreRoute(r); setActive("more"); }, r === "settings" ? undefined : "Settings"),
     note: navigateToNote,
-    record: (kind, id) => { if (kind === "category") open(() => { brainIntent.fire(id); setActive("brain"); }); else void navigateToEntity(kind, id); },
+    record: (kind, id) => { if (kind === "category") open(() => { brainIntent.fire(id); setActive("brain"); }, "Brain"); else void navigateToEntity(kind, id); },
   };
 
   return (

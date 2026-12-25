@@ -98,6 +98,21 @@ it("the opening sentence leads with a collision, then the list's most pressing l
   });
 });
 
+// 25 December 2026, the visual critique: Needs You was the page's name and the first heading under it.
+it("says Needs You once: the page's name is the first section's heading, and a section moved down names itself", () => {
+  const clash = [{ id: "e1", data: { category: "", date: "2026-12-18", start: "09:30", end: "11:00", title: "Board Call" } }, { id: "e2", data: { category: "", date: "2026-12-18", start: "10:00", end: "10:30", title: "Dentist" } }];
+  const heads = () => [...document.querySelectorAll("h1, h2")].map((h) => h.textContent);
+  const a = render(<NotesProvider userId="quiet-once"><QuietHome {...props} events={clash as never} /></NotesProvider>);
+  expect(document.querySelector("#needs-you")!.getAttribute("aria-label")).toBe("Waiting on You");
+  expect(heads().filter((h) => h === "Needs You")).toHaveLength(1);
+  expect(heads()).not.toContain("Waiting on You");
+  a.unmount();
+  localStorage.setItem("jarvis.day.order.v1", JSON.stringify(["brief", "needs", "away"]));
+  render(<NotesProvider userId="quiet-once"><QuietHome {...props} events={clash as never} /></NotesProvider>);
+  expect(heads()).toContain("Waiting on You");
+  localStorage.removeItem("jarvis.day.order.v1");
+});
+
 // 10/10 ITEM 21 (Astra: "Disconnect mail ... No false all-clear."). With nothing to show, the page may only say so on the strength of
 // sources it has heard from. Mail that is not connected, or assistants that could not be read, is said in the same breath.
 it("never says nothing needs him on the strength of a source it could not read", async () => {

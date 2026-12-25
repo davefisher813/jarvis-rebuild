@@ -93,7 +93,9 @@ describe("a cross-tab jump remembers where it came from", () => {
   });
 
   it("a line in the sidebar is a root move: every door clears the origin", () => {
-    expect(SIDE).toMatch(/const open = \(run: \(\) => void\) => \{ clearAllRef\.current\(\); setOrigin\(null\);/);
+    // 25 December 2026: a page that lives inside another place (Contacts in Brain) names that place, so its own back can say Conversation
+    // instead of a page he was not on. The origin it carries is the conversation and nowhere else: still a root move.
+    expect(SIDE).toMatch(/const open = \(run: \(\) => void, hub\?: string\) => \{ clearAllRef\.current\(\); setOrigin\(hub \? \{ key: "chat", label: "Conversation", hub \} : null\);/);
     for (const line of SIDE.split("\n").filter((l) => /setActive\(/.test(l) && !/^\s*\/\//.test(l))) expect(line, "through open(), or it clears the origin itself").toMatch(/open\(|setOrigin\(null\)|jump\(/);
   });
 
@@ -103,6 +105,30 @@ describe("a cross-tab jump remembers where it came from", () => {
     const fn = SHELL.slice(SHELL.indexOf("const navBack ="), SHELL.indexOf("const navBack =") + 400);
     expect(fn).toMatch(/clearAllRef\.current\(\)/);
     expect(fn).toMatch(/setOrigin\(null\)/);
+  });
+});
+
+describe("a back says where it leads", () => {
+  it("a page opened from the menu never names the place it lives inside", () => {
+    const pill = read("shared/BackPill.tsx");
+    expect(pill).toMatch(/nav\.origin\.hub === label/);
+    expect(pill, "the page's own back still runs, then the shell goes there").toMatch(/onClick\(\); nav\.back\(\);/);
+    for (const door of ["brain", "area", "training", "reminders"]) expect(SIDE.split("\n").find((l) => l.trim().startsWith(door + ":")), door).toMatch(/, "(Brain|Full Day)"\)/);
+  });
+
+  it("each Settings page names the page its back opens", () => {
+    const NAMES: Record<string, string> = { hub: "Settings", appearance: "Appearance", account: "Account", connections: "Connections", learned: "What HAiGEN Learned", system: "System", about: "About" };
+    const flow = read("more/MoreFlow.tsx");
+    const seen: string[] = [];
+    for (const m of flow.matchAll(/<(\w+Page) onBack=\{(?:home|\(\) => setRoute\("(\w+)"\))\}/g)) {
+      let src: string;
+      try { src = read("settings/" + m[1] + ".tsx"); } catch { continue; }
+      const said = /back="([^"]+)"/.exec(src);
+      if (!said) continue;
+      seen.push(m[1]!);
+      expect(said[1], m[1]).toBe(NAMES[m[2] ?? "hub"]);
+    }
+    expect(seen.length).toBeGreaterThan(12);
   });
 });
 

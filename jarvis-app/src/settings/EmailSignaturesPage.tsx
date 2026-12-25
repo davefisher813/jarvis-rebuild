@@ -73,7 +73,7 @@ export default function EmailSignaturesPage({ onBack, onOpenConnections, client:
 
   return (
     <div className="screen ruled">
-      <LargeTitleNav title={SIGNATURES_TITLE} lead="How your messages sign off." back="Settings" onBack={onBack} />
+      <LargeTitleNav title={SIGNATURES_TITLE} lead="How your messages sign off." back="Connections" onBack={onBack} />
       {accounts && accounts.length > 0 && (
         <>
           <Head label={MAILBOXES} count={accounts.length} />

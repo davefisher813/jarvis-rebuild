@@ -78,8 +78,22 @@ describe("AdvancedPage: This Device", () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); document.documentElement.removeAttribute("data-outline-layers"); });
 
-  const open = () => render(<NotesProvider userId="u1"><AdvancedPage onBack={() => {}} /></NotesProvider>);
+  const page = () => render(<NotesProvider userId="u1"><AdvancedPage onBack={() => {}} /></NotesProvider>);
+  const open = () => { page(); fireEvent.click(screen.getByText("Diagnostics")); };
   const rowValue = (label: string) => screen.getByText(label, { selector: ".row-title, .row-label, span, div" }).closest(".row")!;
+
+  it("keeps the builder's rows behind one line: only whether this copy is current shows until Diagnostics is opened", async () => {
+    page();
+    const card = document.querySelectorAll(".set-card")[0]!;
+    expect(card.querySelectorAll(".row")).toHaveLength(2);
+    expect(card.textContent).toContain("This Copy");
+    for (const gone of ["Full Height Rule", "Unified Substrate", "Not Ready", "Copy", "Measure"]) expect(screen.queryByText(gone), gone).toBeNull();
+    fireEvent.click(screen.getByText("Diagnostics"));
+    expect(screen.getByText("Full Height Rule")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Diagnostics"));
+    expect(screen.queryByText("Full Height Rule")).toBeNull();
+    await waitFor(() => expect(rowValue("This Copy").textContent).toMatch(/Behind the Latest|Not Known/));
+  });
 
   it("is the first section, and reads the newest build from production", async () => {
     open();

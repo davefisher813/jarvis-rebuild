@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "./icons";
+import { useNavOrigin } from "../shell/navOrigin";
 
 // THE ONE BACK CONTROL (Dave 2026-10-18: "We don't need both of these. The labeled one should take place of the regular one
 // everywhere. Just needs to make sure it adjusts accordingly."). The app had two: a bare red chevron in a screen's bar, and the
@@ -15,10 +16,14 @@ export default function BackPill({ label, onClick, className = "nav-back", disab
   // page's own back stands in the shell's top bar, in the place of the way to the conversation. Without that bar it is drawn where it is.
   const [bar, setBar] = useState<Element | null>(null);
   useLayoutEffect(() => { if (className === "nav-back") setBar(document.querySelector(".shell-back")); }, [className]);
+  // Opened straight from the menu, a page that lives inside another place says where he came from, not that place's name. The page's own
+  // back still runs first, as it does for every jump (navOrigin's useLeaveVia), and then the shell goes there.
+  const nav = useNavOrigin();
+  const fromMenu = className === "nav-back" && !!nav.origin?.hub && nav.origin.hub === label;
   const pill = (
-    <button type="button" className={"back-pill " + className} onClick={onClick} {...(disabled ? { disabled: true } : {})}>
+    <button type="button" className={"back-pill " + className} onClick={fromMenu ? () => { onClick(); nav.back(); } : onClick} {...(disabled ? { disabled: true } : {})}>
       <ChevronLeft className="ic" />
-      <span className="back-pill-t">{label}</span>
+      <span className="back-pill-t">{fromMenu ? nav.origin!.label : label}</span>
     </button>
   );
   return bar?.isConnected ? createPortal(pill, bar) : pill;

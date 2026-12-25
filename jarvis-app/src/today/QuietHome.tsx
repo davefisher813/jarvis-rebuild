@@ -143,7 +143,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
     waiting.length ? "You have " + waiting.length + " decisions waiting." : needing ? (needing === 1 ? "One thing needs you." : (COUNT[needing] ?? "More than twelve") + " things need you.") : doubt.length ? "Nothing needs you that HAiGEN can see. " + doubt.join(" ") : "Nothing needs you right now.";
   const status = error ? "Couldn’t load the conversation" : !history ? "Loading…" : "";
   const parts: Record<DayPart, ReactNode> = {
-    needs: !quiet && <section className="sect" id="needs-you"><h2>Needs You</h2>
+    needs: !quiet && <section className="sect" id="needs-you" aria-label="Waiting on You">{/* First on the page, the page's own name is its heading; saying Needs You twice said nothing (25 December 2026). */ order[0] !== "needs" && <h2>Waiting on You</h2>}
       {clash && <button className="hg-line" onClick={() => event(clash.second.id)}><KindGlyph kind="event" /><span className="hg-line-words">{clashTitle}<span className="detail">{clash.drive && clash.leaveBy ? `Leave by ${clock(clash.leaveBy)} · ${clash.drive} Min Drive` : `Starts at ${clock(clash.second.data.start)}`}</span></span></button>}
       {grantSoon && <button className="hg-line" onClick={() => setPanel("tools")}><KindGlyph kind="assistant" /><span className="hg-line-words">Free Inbox Changes End Soon<span className="detail">{new Date(grantEnds).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span></span></button>}
       {waiting.map((item) => { const l = cardLines(item.content);

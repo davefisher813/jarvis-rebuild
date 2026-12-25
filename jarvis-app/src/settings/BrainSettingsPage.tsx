@@ -82,7 +82,7 @@ export default function BrainSettingsPage({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Brain" lead="What HAiGEN remembers, and what it leaves alone." back="Settings" onBack={onBack} />
+      <LargeTitleNav title="Brain" lead="What HAiGEN remembers, and what it leaves alone." back="What HAiGEN Learned" onBack={onBack} />
 
       <Head label="Your Data" />
       <Card>
