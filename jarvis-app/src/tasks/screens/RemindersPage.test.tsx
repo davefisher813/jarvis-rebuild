@@ -62,7 +62,7 @@ describe("RemindersPage", () => {
   it("a card is the door; the checkbox leads, a time gutter carries today's clock, and no pill answers", () => {
     const onOpen = vi.fn(); const onOpenLinked = vi.fn(); const onSnooze = vi.fn(); const onTick = vi.fn();
     const { container } = page("today", { onOpen, onOpenLinked, onSnooze, onTick });
-    expect(screen.getByText("Now")).toBeInTheDocument();
+    expect(screen.getByText("Missed")).toBeInTheDocument();
     // Time moved out of the facts line into its own gutter: "9:00" and "AM"
     // render separately rather than as one "Today · 9:00 AM" string.
     expect(screen.getByText("9:00")).toBeInTheDocument();

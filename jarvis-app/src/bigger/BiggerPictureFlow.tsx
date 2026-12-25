@@ -10,7 +10,7 @@ import { ENTITY_GOAL } from "../life/types";
 import { bucketOf, type ProjectRow } from "./progress";
 import type { Project, ProjectData } from "../projects/types";
 import type { Goal, GoalData } from "../life/types";
-import { goalEvidenceDays, comebackLine, heavyWord } from "../review/life";
+import { goalStatus } from "./goalStatus";
 import type { Category } from "../categories/types";
 import type { TaskItem } from "../tasks/TasksService";
 import { saveTaskEdit } from "../tasks/saveTaskEdit";
@@ -27,7 +27,7 @@ import { unfileGoal, refileGoal, type UnfiledFromGoal } from "../life/unfileGoal
 import GoalSheet from "../life/GoalSheet";
 import { rankProjects } from "./progress";
 import { reachOf, type GoalReach, fileableGoals, sheetGoals } from "./reach";
-import { measureState, paceLine, healthOf, HEALTH_LABEL, type MeasureContext } from "./measure";
+import { measureState, paceLine, healthOf, type MeasureContext } from "./measure";
 import { learnedDurations, readCommittedDurationsWindowed } from "../schedule/learnedDurations";
 import { supabase } from "../auth/supabaseClient";
 import type { WindowClient } from "../brain/window";
@@ -364,15 +364,11 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
   };
 
   // ---- The life frame (merged here 2026-08-26; model in review/life.ts) ----
-  const evidenceOf = useCallback(
-    (g: Goal) => goalEvidenceDays(g, reachOfGoal(g.id), samples),
-    [reachOfGoal, samples],
-  );
   // THE AREA-PULSE MACHINERY IS RETIRED WITH THE ENTITY (2026-08-29, the
   // unification). evidenceByArea / starvedArea / areaWordOf / the quiet-area
   // card all rode life_area, which nothing else in the app pointed at and
-  // no onboarding ever created. The goal-level pulse (extraOf, comeback and
-  // heavy words) survives untouched -- it was always derived per goal.
+  // no onboarding ever created. The goal-level pulse (comeback and heavy
+  // words) survives untouched -- it was always derived per goal (bigger/goalStatus.ts).
   // update() resolving false means the row is gone (a stale cache id): a
   // failed save to the person tapping, so it throws into the guard.
   const mustUpdate = async (p: Promise<boolean>) => { if (!(await p)) throw new Error("row missing"); };
@@ -580,44 +576,18 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     metricLogs,
   }), [reachOfGoal, tasks, projects, samples, today, workouts, metricLogs]);
   const goalMeasure = goalDetail ? measureState(goalDetail.data.measure, measureCtxFor(goalDetail)) : null;
-  // The one extra word a goal row wears on Your Life (picks 17/18): a
-  // comeback leads as a win, effort without movement reads as weight, and
-  // only then does a bare Behind or Idle speak.
-  const extraOf = useCallback((id: string): { text: string; tone: "good" | "warn" } | null => {
-    const g = goals.find((x) => x.id === id);
-    if (!g) return null;
-    const cb = comebackLine(evidenceOf(g), today);
-    if (cb) return { text: cb, tone: "good" };
-    const c = measureCtxFor(g);
-    const h = healthOf(g, measureState(g.data.measure, c), g.data.measure, c, openWorkOf(reachOfGoal(id)));
-    const heavy = heavyWord(h, openWorkOf(reachOfGoal(id)) > 0);
-    if (heavy) return { text: heavy, tone: "warn" };
-    if (h === "behind" || h === "idle") return { text: HEALTH_LABEL[h], tone: "warn" };
-    return null;
-  }, [goals, evidenceOf, measureCtxFor, reachOfGoal, today]);
   // THE STATUS CAPSULE (Goals and Projects, 2026-09-02). The lensed Goals
-  // page prints one word per goal. Same precedence as extraOf (a comeback,
-  // then a heavy word, then Behind or Idle), and where extraOf falls silent
+  // page prints one word per goal: a comeback, then a heavy word, then Behind
+  // or Idle, and where none of those is true
   // because nothing is wrong, the measure's own health speaks: On Track or
   // Done. A goal with no measure and no work gets no capsule at all.
+  // SAY IT ONCE, AND SAY IT IN THE CAPSULE (Dave 2026-09-09: "Goals says 'done' twice", then "Done should be marker off like 'on
+  // track'"): the status belongs in the capsule, and the row's line carries the finish date instead (goalRowRuled). The word itself is
+  // decided in bigger/goalStatus.ts, which Needs You reads too, so the two pages cannot disagree about one goal.
   const statusOf = useCallback((id: string): { text: string; tone: "good" | "warn" } | null => {
-    const e = extraOf(id);
-    if (e) return e;
     const g = goals.find((x) => x.id === id);
-    if (!g) return null;
-    const c = measureCtxFor(g);
-    const h = healthOf(g, measureState(g.data.measure, c), g.data.measure, c, openWorkOf(reachOfGoal(id)));
-    // SAY IT ONCE, AND SAY IT IN THE CAPSULE (Dave 2026-09-09: "Goals says
-    // 'done' twice", then "Done should be marker off like 'on track'"). Both
-    // asks are the same ask: the status belongs in the status capsule, so the
-    // row's LINE gives up the word and carries the finish date instead (see
-    // goalRowRuled). Killing the capsule was the wrong half to cut -- it left
-    // the one goal on the page with no badge at all, which is what he was
-    // objecting to in the first place.
-    if (h === "done") return { text: HEALTH_LABEL[h], tone: "good" };
-    if (h === "on_track") return { text: HEALTH_LABEL[h], tone: "good" };
-    return null;
-  }, [extraOf, goals, measureCtxFor, reachOfGoal]);
+    return g ? goalStatus(g, measureCtxFor(g)) : null;
+  }, [goals, measureCtxFor]);
   // PICK 17: the drop writes the decision FIRST, then marks the goal. Order
   // matters for the same reason the meeting booking's does: a goal marked
   // dropped with no record of why is exactly the state this feature exists

@@ -241,7 +241,7 @@ export default function RemindersPage({
     // the row draws nothing for it; on any other section (a search over every day) a row due today names the day as the
     // plain amber date fact, never a chip.
     const dueToday = hasGutter && it.date === today;
-    const dayImplied = dueToday && (sectionLabel === "Now" || sectionLabel === "Later Today");
+    const dayImplied = dueToday && (sectionLabel === "Missed" || sectionLabel === "Now" || sectionLabel === "Later Today");
     const when = whenWords(r, it.date, it.time, today, area);
     // An open occurrence's date wears the reminder window, the one helper
     // every screen shares (§AM, R8): a day behind us is late (red), today or

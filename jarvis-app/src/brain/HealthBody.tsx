@@ -247,7 +247,10 @@ export default function HealthBody({
       {/* YOUR PROGRESS: up to three findings, each a door to its records. Log Something is the section's own action, on its head. */}
       <CoreSection title="Your Progress" action={<CoreDoor onClick={() => setLogOpen(true)}>Log Something</CoreDoor>}>
         {findings.length === 0
-          ? <CoreLine mark={null} title="Nothing to Read Yet" facts={["A Workout or a Night of Sleep Starts It"]} />
+          // "Nothing to Read Yet" stood over fourteen logged workouts (25 December 2026): with something to read, what is missing is a pattern.
+          ? workouts.length > 0
+            ? <CoreLine mark={null} title="No Patterns Yet" facts={["More Workouts or Sleep Show One"]} />
+            : <CoreLine mark={null} title="Nothing to Read Yet" facts={["A Workout or a Night of Sleep Starts It"]} />
           : findings.map((f) => (
             <CoreLine key={f.id} mark={kindMark("insight")} title={f.title} tone={f.hue === "lime" ? "good" : undefined} onOpen={() => onOpenFinding(f)}
               facts={[f.value, ...f.context]} />

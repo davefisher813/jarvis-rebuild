@@ -547,11 +547,12 @@ export default function TodayPage({
           <span className="st-w">{summary.moves === 1 ? "goal" : "goals"}</span>
         </span>
       )}
+      {/* It names its own scope: "0/4 Done" stood over seven tasks finished today, because it counts only what was due today (25 December 2026). */}
       {/* How far along he is, and the door to the day's sheet. It was a ring; it is words on the same line (Dave, 23 December 2026: "plain lines"). */}
       {ring && (
-        <span className="stat-tile st-quiet day-done" role="button" tabIndex={0} aria-label={`${ring.done} of ${ring.total} Done, Open Today’s Tasks`} onClick={onOpenRing}>
+        <span className="stat-tile st-quiet day-done" role="button" tabIndex={0} aria-label={`${ring.done} of ${ring.total} Due Today Done, Open Today’s Tasks`} onClick={onOpenRing}>
           <span className="st-n">{ring.done}/{ring.total}</span>
-          <span className="st-w">done</span>
+          <span className="st-w">due today done</span>
         </span>
       )}
     </div>
@@ -953,7 +954,9 @@ export default function TodayPage({
           and the stream is one grouped card. A band with nothing in it says "Nothing Needs You" once, from the stylesheet's
           :empty rule, because the mail and the reminders only know they are empty after they mount. */}
       <div className="sh2 sh2-quiet">
-        <span className="t">Needs You</span>
+        {/* NOT "NEEDS YOU" (25 December 2026): that is the ranked list on its own page, and this band holds the day's notices, mail,
+            reminders and tasks. Two lists under one name read as the app disagreeing with itself. */}
+        <span className="t">On Your Plate</span>
         {foldable && (
           <button className="see-all pill-action" onClick={() => setStreamOpen((v) => !v)}>
             {streamOpen ? "Less" : "See All"}
