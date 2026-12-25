@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcClient } from "../hub/hubClient";
 import { UploadError, type FileStore } from "../files/FileStore";
-import { GIVE_UP_MS, TRY_MS, forgetOutbox, openOutbox, outbox, post, take, tryAgain, tryNow } from "./outbox";
+import { GIVE_UP_MS, STILL_MS, TRY_MS, forgetOutbox, heldAlready, openOutbox, outbox, post, take, tryAgain, tryNow } from "./outbox";
 import { keepFile, sameAgain } from "./keep";
 
 type Call = { body: string; to: string | null; key: string };
@@ -120,6 +120,36 @@ describe("closed and opened again", () => {
 });
 
 // Dave, 24 December 2026, 8:39 PM: "This page is still extremely buggy." "Uploads don't upload." The server had stopped answering for seven minutes.
+describe("the Room has it, and the answer was lost", () => {
+  it("only the Room's copy is drawn until the next try is answered; the same words sent twice are still two", async () => {
+    const r = room((_c, n) => (n === 1 ? "lost" : "hang"));
+    openOutbox("dave", r.client, null);
+    const a = say("Ok"), b = say("Ok");
+    await run(TRY_MS + STILL_MS);
+    const there = [...r.saved.values()] as unknown as Parameters<typeof heldAlready>[1];
+    expect(there).toHaveLength(2);
+    expect(heldAlready(outbox(), there)).toEqual(new Set([a, b]));
+    expect(heldAlready(outbox(), there.slice(0, 1)).size).toBe(1);
+    expect(heldAlready(outbox(), [])).toEqual(new Set());
+    // One that failed is his to see and to send again, whatever the Room holds.
+    await run(GIVE_UP_MS + TRY_MS * 3);
+    expect([state(a), state(b)]).toEqual(["failed", "failed"]);
+    expect(heldAlready(outbox(), there)).toEqual(new Set());
+  });
+
+  it("a message to one assistant is not taken for the same words said to everyone, and one just sent is never hidden", async () => {
+    const r = room(() => "lost");
+    openOutbox("dave", r.client, null);
+    const a = say("Ok", "c-dot");
+    await run(100);
+    const mine = (to: string | null) => [{ id: "m", body: "Ok", from_kind: "user", to_connection: to, at: new Date().toISOString() }] as unknown as Parameters<typeof heldAlready>[1];
+    expect(heldAlready(outbox(), mine("c-dot")).size).toBe(0);
+    await run(STILL_MS);
+    expect(heldAlready(outbox(), mine(null)).size).toBe(0);
+    expect(heldAlready(outbox(), mine("c-dot"))).toEqual(new Set([a]));
+  });
+});
+
 describe("a bad seven minutes", () => {
   /** A store whose uploads go the way the test says. */
   function shelf(how: (n: number) => "ok" | "blink" | "no" | "hang") {
