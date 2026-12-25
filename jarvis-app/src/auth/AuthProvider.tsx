@@ -17,6 +17,7 @@ import { appleNativeAvailable, signInWithAppleNative } from "./appleSignIn";
 import { APPLE_UNAVAILABLE, isUnsupportedProvider, providerFlags } from "./providers";
 import { authRedirectTo, startAuthLinks } from "./authLink";
 import { PASSWORD_WORDS } from "./passwordRules";
+import { forgetSession, keepStorage, rememberedSession } from "./keepSession";
 import { showToast } from "../shared/toast";
 import { refreshRemotePushToken, unregisterRemotePush } from "../native/push";
 
@@ -57,6 +58,9 @@ const RECOVERY_KEY = "jarvis.auth.recovery.v1";
 const readRecovery = (): boolean => { try { return sessionStorage.getItem(RECOVERY_KEY) === "1"; } catch { return false; } };
 const writeRecovery = (on: boolean): void => { try { if (on) sessionStorage.setItem(RECOVERY_KEY, "1"); else sessionStorage.removeItem(RECOVERY_KEY); } catch { /* private mode: it lives in memory only */ } };
 
+// How long an opening waits for the hourly renewal before it goes ahead on the sign-in this phone holds.
+const RENEWAL_WAIT_MS = 3_000;
+
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -69,14 +73,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setReady(true);
       return;
     }
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      // A remembered recovery with no session behind it is stale.
-      if (!data.session) { writeRecovery(false); setRecovery(false); }
-      setReady(true);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+    // HE SIGNS IN ONCE (keepSession.ts): "no session" from a renewal that failed is not signed out. What this phone remembers stands
+    // until the server refuses it, and a renewal that takes longer than this does not hold the app shut.
+    const slow = setTimeout(() => {
+      const s = rememberedSession(supabase);
+      if (s) { setSession((now) => now ?? s); setReady(true); }
+    }, RENEWAL_WAIT_MS);
+    const settle = (answered: Session | null) => {
+      clearTimeout(slow);
+      const s = answered ?? rememberedSession(supabase);
       setSession(s);
+      // A remembered recovery with no session behind it is stale.
+      if (!s) { writeRecovery(false); setRecovery(false); }
+      setReady(true);
+    };
+    supabase.auth.getSession().then(({ data }) => settle(data.session), () => settle(null));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, answered) => {
+      const s = event === "SIGNED_OUT" ? null : answered ?? rememberedSession(supabase);
+      setSession(s);
+      if (s) keepStorage();
       if (event === "SIGNED_IN") emit({ type: "auth.signed_in" });
       // 2026-10-05: an APNs token can change, so a person who already said yes to
       // notifications has it re-stored at every sign-in. Never asks (native/push.ts);
@@ -97,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // actually running. On the web the Supabase client already reads the
     // address bar on boot, so this is a no-op there.
     const stopLinks = startAuthLinks(supabase, (message) => showToast({ message }));
-    return () => { sub.subscription.unsubscribe(); stopLinks(); };
+    return () => { clearTimeout(slow); sub.subscription.unsubscribe(); stopLinks(); };
   }, []);
 
   const value = useMemo<AuthValue>(
@@ -242,7 +257,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // this phone (native/push.ts). Best effort, never blocks the sign-out.
         await unregisterRemotePush();
         await signOutWebPush({ getToken: () => session?.access_token });
-        await supabase?.auth.signOut();
+        // This device only. The library's own default ends every device's sign-in, so signing out on a computer signed his phone out too.
+        // Changing the password still ends the others.
+        await supabase?.auth.signOut({ scope: "local" });
+        forgetSession(supabase);
+        setSession(null);
         writeRecovery(false);
         setRecovery(false);
         // One user's data on shared glass dies with the session,
@@ -283,6 +302,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           throw new Error(body?.error || `Couldn't delete your account (${res.status})`);
         }
         await supabase.auth.signOut();
+        forgetSession(supabase);
+        setSession(null);
         clearSignedOutData();
         clearUndo();
       },

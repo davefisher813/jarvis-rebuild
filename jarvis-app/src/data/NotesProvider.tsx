@@ -27,6 +27,7 @@ import { SealService } from "../review/seal";
 import { FilesService } from "../files/FilesService";
 import { MemoryFileStore, SupabaseFileStore, type FileStore } from "../files/FileStore";
 import { supabase } from "../auth/supabaseClient";
+import { rememberedSession } from "../auth/keepSession";
 import { makeStore } from "./store";
 import type { Store } from "@core";
 import { wireOfflineSync } from "./offlineSync";
@@ -105,6 +106,8 @@ async function freshToken(userId: string, dead: string): Promise<string | null> 
   let s = (await supabase.auth.getSession()).data.session;
   // Not expired by this phone's clock, yet refused: ask for a new one outright.
   if (s?.access_token === dead) s = (await supabase.auth.refreshSession()).data.session;
+  // Not renewed yet is not signed out: it reaches the store as the connection failing, so what he saved is held and sent again.
+  if (!s && rememberedSession(supabase)) throw new TypeError("The sign-in could not be renewed yet");
   return s?.user.id === userId ? s.access_token : null;
 }
 
