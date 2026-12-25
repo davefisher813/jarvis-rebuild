@@ -414,6 +414,10 @@ html .screen.screen .empty-state.empty-fill.empty-fill:not(.sheet-scrim *, .chat
 /* A section's own actions stand together at the right. */
 html .screen.screen.screen .sh2.sh2 > .see-all.see-all.see-all ~ .see-all.see-all.see-all { margin-left: var(--s-4); }
 html .screen.screen .sh2 > .see-all { flex: none; }
+/* On the smallest phone a head with three words of its own gives the room to its name ("Remi..."). */
+@media (max-width: 360px) {
+  html .screen.screen.screen .sh2.sh2 > .see-all.see-all.see-all ~ .see-all.see-all.see-all { margin-left: 0; }
+}
 /* The one Add of a page ends on the page's own margin. */
 html .screen.screen :is(.hdr-find, .pagehead-acts, .pagebar-acts) > .hdr-add { min-width: 0; padding-right: 0; }
 html .screen.screen .pagebar-acts { align-items: center; }

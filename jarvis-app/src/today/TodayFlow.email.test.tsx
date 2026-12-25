@@ -122,7 +122,7 @@ describe("Today with the Email flag on: an item an email made is drawn once (iss
       await tasks.createTask("Review the transcript", { due: TODAY, fromThread: "thread-2", source: mail });
     });
     await settled(container, "Submit the roster");
-    await waitFor(() => expect(tile(container, "st-warn")).toBe("2due"));
+    await waitFor(() => expect(tile(container, "day-done")).toBe("0/2due done"));
   });
 
   it("nothing approved disappears: in the evening the day's email tasks are in the open list, once each", async () => {

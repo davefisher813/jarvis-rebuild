@@ -521,7 +521,8 @@ export default function TodayPage({
           <span className="st-w">{summary.events === 1 ? "event" : "events"}</span>
         </span>
       )}
-      {summary.due > 0 && (
+      {/* With the day's own count drawn ("1/4 Due Done"), "3 Due" beside it said the same thing twice and pushed the line onto a second row. */}
+      {summary.due > 0 && !(ring && ring.total - ring.done === summary.due) && (
         <span className="stat-tile st-warn" role="button" tabIndex={0} onClick={onSeeAllTasks}>
           <span className="st-n"><RollingNumber value={summary.due} /></span>
           <span className="st-w">due</span>

@@ -190,6 +190,12 @@ describe("S1: the scoped selectors reach the right elements on the real page", (
     expect(container.querySelectorAll(".dring")).toHaveLength(0);
   });
 
+  it("what is due is said once: with 6/13 Due Done drawn, 7 Due beside it is not", () => {
+    const { container } = render(<TodayPage {...base} summary={{ ...base.summary, due: 7 }} />);
+    expect(container.querySelector(".day-done .st-n")).toHaveTextContent("6/13");
+    expect(container.querySelector(".today-hero .st-warn")).toBeNull();
+  });
+
   it("in the evening the hero has no ring, and the one in How Today Went sits outside the hero, so it keeps its 64", () => {
     const plan = { picks: [{ id: "p1", text: "Ship it", done: true }, { id: "p2", text: "Call", done: false }], done: 1, total: 2 };
     const evening = { doneDue: 6, dueTotal: 13, eventsLeft: 1, openCount: 7, thingsDone: 9 };
