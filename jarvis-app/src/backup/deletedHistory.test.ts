@@ -9,7 +9,8 @@ function client(pages: Array<{ data: { item_id: string }[] | null; error: unknow
   q.select.mockReturnValue(q); q.eq.mockReturnValue(q); q.in.mockReturnValue(q); q.order.mockReturnValue(q);
   q.range.mockImplementation(async () => pages.shift() ?? { data: [], error: null });
   const from = vi.fn().mockReturnValue(q);
-  return { supabase: { from } as unknown as SupabaseClient, from, q };
+  const getUser = vi.fn().mockResolvedValue({ data: { user: { id: "u" } }, error: null });
+  return { supabase: { from, auth: { getUser } } as unknown as SupabaseClient, from, q, getUser };
 }
 describe("owner-scoped deletion history", () => {
   it("queries IDs only, pages through repeated deletes and deduplicates", async () => {
@@ -30,4 +31,17 @@ describe("owner-scoped deletion history", () => {
     const { supabase } = client([{ data: null, error: { message: "unavailable" } }]);
     await expect(readDeletedBackupIds(supabase, "u", [note])).rejects.toThrow("Deletion history unavailable");
   });
+  it("does not accept an empty RLS result from a different or expired session", async () => {
+    const { supabase, from, getUser } = client([]);
+    getUser.mockResolvedValueOnce({ data: { user: { id: "other" } }, error: null });
+    await expect(readDeletedBackupIds(supabase, "u", [note])).rejects.toThrow("Deletion history unavailable");
+    expect(from).not.toHaveBeenCalled();
+  });
+  it("fails closed if the session switches while history is being read", async () => {
+    const { supabase, getUser } = client([{ data: [], error: null }]);
+    getUser.mockResolvedValueOnce({ data: { user: { id: "u" } }, error: null });
+    getUser.mockResolvedValueOnce({ data: { user: { id: "other" } }, error: null });
+    await expect(readDeletedBackupIds(supabase, "u", [note])).rejects.toThrow("Deletion history unavailable");
+  });
+
 });
