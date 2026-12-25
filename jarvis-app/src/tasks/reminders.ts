@@ -386,7 +386,7 @@ export function homeSections(items: TaskItem[], today: string, now: string, hori
 
 // THE REMINDERS PAGE (push E, 2026-09-15, Dave's interactive preview; the
 // section renamed Now on the row-anatomy correction the same day): four
-// views, each a few sections. Today is Now and Later Today; Upcoming
+// views, each a few sections. Today is Missed, Now and Later Today; Upcoming
 // is Scheduled, Unscheduled and On an Action; Routines is Repeating and
 // Contextual, then Paused; Done is Completed Today and Skipped. A search
 // replaces the view with one section over every open reminder.
@@ -415,6 +415,8 @@ function isRepeating(r: ReminderInfo): boolean {
 export function pageSections(items: TaskItem[], tab: PageTab, today: string, now: string, query = "", areaName: (id: string) => string = () => ""): PageSection[] {
   const h = homeSections(items, today, now);
   const open = (x: HomeItem): PageRow => ({ ...x, state: "open" });
+  const late = new Set(stripPick(items, today, now).missed.map((v) => v.id));
+  const missed = (x: HomeItem) => late.has(x.id);
   const q = query.trim().toLowerCase();
   if (q) {
     const rows: PageRow[] = [];
@@ -432,7 +434,10 @@ export function pageSections(items: TaskItem[], tab: PageTab, today: string, now
   let sections: PageSection[] = [];
   if (tab === "today") {
     sections = [
-      { label: "Now", rows: h.now.map(open) },
+      // ONE RULE FOR MISSED (25 December 2026): the same 1:00 PM reminder stood under Now here and under "1 Missed" in red on Full Day.
+      // Missed is what viewOf says it is, on both pages.
+      { label: "Missed", rows: h.now.filter(missed).map(open) },
+      { label: "Now", rows: h.now.filter((x) => !missed(x)).map(open) },
       { label: "Later Today", rows: h.laterToday.map(open) },
     ];
   } else if (tab === "upcoming") {

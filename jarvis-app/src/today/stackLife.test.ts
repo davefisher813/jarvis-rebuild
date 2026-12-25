@@ -25,6 +25,22 @@ describe("the stack carries Life (remodel stage 2)", () => {
     expect(briefLife(goals, [], [], [], Date.now()).goals.map((g) => g.id)).toEqual(["g2", "g1", "g5"]);
   });
 
+  // 25 December 2026: Needs You said "No Tasks Yet" for two goals that Goals called "0 of 12, On Track" and "0 of 3, Behind".
+  it("a goal says what its own page says: its measure and its status, never No Tasks Yet over a number it is counting", () => {
+    const now = new Date("2030-01-05T12:00:00").getTime(); // a Saturday, the week nearly gone
+    const goals = [
+      goal("books", { measure: { kind: "count", target: 12 } }),
+      goal("runs", { measure: { kind: "cadence", times: 3, per: "week" } }),
+      goal("squat", { measure: { kind: "training", times: 3, per: "week" } }),
+      goal("bare"),
+    ];
+    const facts = Object.fromEntries(briefLife(goals, [], [], [], now, 9).goals.map((g) => [g.id, g.facts]));
+    expect(facts.books).toEqual(["0 of 12 Done", "On Track"]);
+    expect(facts.runs).toEqual(["0 of 3 This Week", "Behind"]);
+    expect(facts.squat, "a goal whose source was not read claims nothing").not.toContain("No Tasks Yet");
+    expect(facts.bare).toEqual(["No Tasks Yet"]);
+  });
+
   it("reports today's finished tasks newest first, once each, only while still done", () => {
     const start = new Date("2030-01-02T00:00:00").getTime();
     const end = new Date("2030-01-03T00:00:00").getTime();

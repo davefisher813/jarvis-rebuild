@@ -227,10 +227,10 @@ export function HomeDoor({kind,onClick,children,left}:{/** How many the list hol
   return <button className="hg-line hg-line-door" onClick={onClick}><KindGlyph kind={kind} /><span className="hg-line-words">{children}{!!left && <span className="detail">{left} More</span>}</span></button>;
 }
 
-export function Group({title,kind,rows,open}:{title:string;kind:RowKind;rows:BriefRow[];open?:(id:string)=>void}) {
+export function Group({title,kind,rows,open,done}:{title:string;kind:RowKind;rows:BriefRow[];open?:(id:string)=>void;/** Finished work wears the green check before its icon, as on Full Day. */done?:boolean}) {
   if(!rows.length) return null;
   return <div className="hg-group"><div className="micro">{title}</div>
-    {rows.map(r=><button key={r.id} className="hg-line" disabled={!open} onClick={()=>open?.(r.id)}><KindGlyph kind={kind} /><span className="hg-line-words">{kind==="task"||kind==="project"||kind==="goal" ? titleCase(r.title) : r.title}
+    {rows.map(r=><button key={r.id} className="hg-line" disabled={!open} onClick={()=>open?.(r.id)}>{done && <span className="task-check done" aria-hidden="true" />}<KindGlyph kind={kind} /><span className="hg-line-words">{kind==="task"||kind==="project"||kind==="goal" ? titleCase(r.title) : r.title}
       {r.facts.map((f,i)=><span className="detail" key={i}>{f}</span>)}</span></button>)}</div>;
 }
 
@@ -243,6 +243,6 @@ export function Away({owner,done,open}:{owner:string;done:DoneRow[];open:(id:str
       {mail.map(m=><div className="hg-line" key={m.id}><KindGlyph kind="mail" /><span>{m.subject || m.from || "Message"} · {SECTION_NAME[m.key]}</span>
         <button className="quietbtn" onClick={()=>{fail(!reverseReceipt(owner,m));set(moveReceipts(owner));}}>Undo</button></div>)}</details>}
     {error && <div role="status">Move changed or expired · Check Email</div>}
-    <Group title="Completed today" kind="task" open={open} rows={done.map(d=>({id:d.id,title:d.text,facts:d.next?[(d.count && d.count>1 ? d.count+" Times · ":"")+"Next "+d.next]:[]}))}/>
+    <Group title="Completed Today" kind="task" done open={open} rows={done.map(d=>({id:d.id,title:d.text,facts:d.next?[(d.count && d.count>1 ? d.count+" Times · ":"")+"Next "+d.next]:[]}))}/>
   </>;
 }

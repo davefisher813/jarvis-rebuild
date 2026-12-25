@@ -20,9 +20,9 @@ describe("the Stack: the home's order", () => {
 
   // AMENDED (Dave, 23 December 2026, 12:41 AM: "Everything else lives in the side panel ... Empty sections do not render at all"). Full Day keeps what needs
   // him, his day and what was handled; The Briefing's goals, projects, health and money are on Needs You and nowhere twice.
-  it("runs Needs You, then his day, and draws no empty band", () => {
+  it("runs what is on his plate, then his day, and draws no empty band", () => {
     const { heads: h, container } = heads();
-    expect(h.indexOf("Needs You")).toBeLessThan(h.indexOf("Your Day"));
+    expect(h.indexOf("On Your Plate")).toBeLessThan(h.indexOf("Your Day"));
     expect(h).toContain("Your Day");
     expect(h).not.toContain("The Briefing");
     expect(h).not.toContain("While You Were Away");

@@ -410,6 +410,13 @@ describe("the Health week card's numbers wear a state only when they have one", 
     expect(line.querySelector(".core-line-facts")?.textContent).toBe("A Workout or a Night of Sleep Starts It");
   });
 
+  // 25 December 2026: the same line stood on a page with fourteen logged workouts.
+  it("with workouts logged and no finding, it says there is no pattern yet, never that there is nothing to read", () => {
+    render(<HealthBody {...base} findings={[]} />);
+    expect(screen.getByText("No Patterns Yet")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing to Read Yet")).toBeNull();
+  });
+
   // AMENDED 2026-10-17 (Dave: the next day IS the red button; its facts are the button's own white, never amber or grey):
   // the gym block's time still rides the facts, unsplit from AM or PM, wearing no tone inside the button.
   it("the Start button's Today rides its facts in the button's own white, and a gym block's time is never split from AM or PM", () => {
