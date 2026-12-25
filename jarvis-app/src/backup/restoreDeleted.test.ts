@@ -85,4 +85,27 @@ describe("restore with server deletion history", () => {
     await expect(svc.importBundle(bundle)).rejects.toThrow("Deletion History Could Not Be Read");
     expect(await store.listForUser("u")).toEqual([]);
   });
+
+  it("refuses to import while a local delete is still pending synchronization", async () => {
+    const store = new Store(new InMemoryAdapter());
+    const id = await store.create("u", "note", { title: "Deleting offline" });
+    const bundle = await new BackupService(store, "u").exportBundle();
+    store.goOffline();
+    await store.delete("u", id);
+    const svc = new BackupService(store, "u", async () => new Set(), async () => { throw new Error("should not run"); });
+    await expect(svc.importBundle(bundle)).rejects.toThrow("Sync Pending");
+    expect(await store.listForUser("u")).toEqual([]);
+  });
+
+  it("does not overwrite an explicit restore that already brought back the exact id", async () => {
+    const store = new Store(new InMemoryAdapter());
+    const id = await store.create("u", "note", { title: "Before deletion" });
+    const bundle = await new BackupService(store, "u").exportBundle();
+    await store.delete("u", id);
+    await store.create("u", "note", { title: "Explicitly restored then edited" }, id);
+    const svc = new BackupService(store, "u", async () => new Set(), async () => new Set([id]));
+    expect(await svc.importBundle(bundle)).toMatchObject({ imported: 0, leftDeleted: 0 });
+    expect((await store.read("u", id))?.data).toEqual({ title: "Explicitly restored then edited" });
+  });
+
 });
