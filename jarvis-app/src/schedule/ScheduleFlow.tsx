@@ -1,3 +1,4 @@
+import { readsStamp } from "../ai/levelStore";
 import DesignPicksPage from "../picks/DesignPicksPage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sourceOpener } from "../shared/openSource";
@@ -567,6 +568,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
 
   const onAIPlan = ai.available
     ? async (picks: { id: string; text: string; category: string; overdue: boolean }[], s: number, e: number, background: boolean) => {
+        const asOf = readsStamp();
         const ctx = await gatherContext();
         // Strands ride with their real ids so the model can HONESTLY say
         // which fact changed the plan (item 04 attribution). Best-effort.
@@ -582,6 +584,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           energy,
           profile: contextToText(ctx),
           strands: strandList,
+          asOf,
           unnamed: unnamed({ tasks: taskItems, events: dayEvents, projects: projList }),
           background,
         });

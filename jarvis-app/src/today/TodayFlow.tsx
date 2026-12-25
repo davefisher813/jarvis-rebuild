@@ -214,7 +214,7 @@ import { readDraft, writeDraft, draftDay, draftIsStale, reflowDay, slippedPlanEv
 import { madeBy } from "../shared/provenance";
 import { KindGlyph } from "../shared/anatomy";
 import { effectiveLevel } from "../ai/aiGate";
-import { getAIControl } from "../ai/levelStore";
+import { getAIControl, readsStamp } from "../ai/levelStore";
 import { Suspense } from "react";
 import { lazyWithRecovery } from "../shell/chunkRecovery";
 import { isOffTrack, rankOpen, reasonFor } from "../upnext/upnext";
@@ -1701,6 +1701,7 @@ export default function TodayFlow({
         // attribution). Strands are best-effort - a plan without
         // attribution beats no plan - but the profile is not: a failed
         // gatherContext here fails the same way ScheduleFlow's does.
+        const asOf = readsStamp();
         const ctx = await gatherContext();
         let strandList: { id: string; text: string; strength?: "influence" | "rule" }[] = [];
         try {
@@ -1712,6 +1713,7 @@ export default function TodayFlow({
           gentle: sizing.light,
           profile: contextToText(ctx),
           strands: strandList,
+          asOf,
           unnamed: unnamed({ tasks: taskItems, events: planEvents, projects: projList }),
           background,
         });

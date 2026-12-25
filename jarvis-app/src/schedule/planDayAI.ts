@@ -29,6 +29,8 @@ export interface AIPlanOpts {
   timeoutMs?: number;
   // What It Sees (ai/whatItSees.unnamed): these get their slot, by id and by the hour, and not a word of what they are.
   unnamed?: ReadonlySet<string>;
+  // levelStore.readsStamp() from before the day was gathered.
+  asOf?: number;
   // B5 (2026-09-04): this one function serves both a tap ("Plan It") and a
   // mount-effect auto-refine (PlanDaySheet.tsx's runAI, launched on open, no
   // tap at all) -- callers must say which, so aiCallAllowed can actually
@@ -243,7 +245,7 @@ export async function aiPlanDay(
   const timeout = new Promise<never>((_res, rej) => { timer = setTimeout(() => rej(new Error("AI planning timed out")), timeoutMs); });
   try {
     const text = await Promise.race([
-      ai.complete(messages, planDaySystem(), { kind: "plan", pin: "morningPlan", background, schema: PLAN_SCHEMA, reads: ["tasks", "schedule"] }),
+      ai.complete(messages, planDaySystem(), { kind: "plan", pin: "morningPlan", background, schema: PLAN_SCHEMA, reads: ["tasks", "schedule"], ...(opts.asOf === undefined ? {} : { asOf: opts.asOf }) }),
       timeout,
     ]);
     const strandIds = (opts.strands ?? []).map((s) => s.id);

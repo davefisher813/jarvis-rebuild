@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AIService } from "../ai/AIService";
-import { getKeepLearning } from "../ai/levelStore";
+import { getKeepLearning, readsStamp } from "../ai/levelStore";
 import { useAIContext, todayISO } from "../ai/useAIContext";
 import { suggestionsSystemPrompt, parseSuggestions, type Suggestion } from "../ai/suggestions";
 import { useTasks, useProfile, useBrainDocs, useSchedule, useRoutine, useOptionalStrands, useOptionalPeople, useOptionalCategories } from "../data/NotesProvider";
@@ -186,6 +186,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
     let on = true;
     (async () => {
       try {
+        const asOf = readsStamp();
         const ctx = await gather();
         // TODAY-F-12 (2026-09-05): a calendar day back, not 86,400,000ms,
         // which on the clocks-forward day is still today.
@@ -198,7 +199,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
         const raw = await ai.complete(
           [{ role: "user", content: "What should I focus on today?" }],
           suggestionsSystemPrompt(ctx, today, avoid),
-          { kind: "suggestions", background: true, reads: [] },
+          { kind: "suggestions", background: true, reads: [], asOf },
         );
         if (!on) return;
         const c: DayCache = { items: parseSuggestions(raw), dismissed: [], acted: [] };

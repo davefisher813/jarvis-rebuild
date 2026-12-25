@@ -5,9 +5,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { SEE_KEYS, closedRead, mayRead, readOffMessage } from "../ai/aiGate";
+import { READS_MOVED, SEE_KEYS, closedRead, mayRead, readOffMessage } from "../ai/aiGate";
 import { AIService } from "../ai/AIService";
-import { setAIReads } from "../ai/levelStore";
+import { readsStamp, setAIReads } from "../ai/levelStore";
 
 afterEach(() => setAIReads(undefined));
 
@@ -65,6 +65,25 @@ describe("law: what the AI may read", () => {
       await svc.complete([{ role: "user", content: "hi" }], undefined, { reads: [] });
       expect(sent).toBe(2);
     }
+  });
+
+  it("one closed while a call was being put together stops that call, and only that one", async () => {
+    let sent = 0;
+    const svc = new AIService({ available: true, fetchImpl: (async () => { sent++; return new Response("{}"); }) as typeof fetch });
+    const before = readsStamp();
+    setAIReads({ email: false });
+    await expect(svc.complete([{ role: "user", content: "hi" }], undefined, { reads: [], asOf: before })).rejects.toThrow(READS_MOVED);
+    await expect(svc.completeTurn([{ role: "user", content: "hi" }], undefined, { tools: ["search_items"], reads: [], asOf: before })).rejects.toThrow(READS_MOVED);
+    expect(sent).toBe(0);
+    const now = readsStamp();
+    setAIReads({ email: false }); setAIReads({}); // the same said again, and one opened: neither is a closing
+    await svc.complete([{ role: "user", content: "hi" }], undefined, { reads: [], asOf: now });
+    expect(sent).toBe(1);
+  });
+
+  it("every call built from what is gathered about him carries when the gathering began", () => {
+    for (const [f, n] of [["chat/ChatFlow.tsx", 2], ["today/TodaySuggestions.tsx", 1], ["paste/smartPaste.ts", 1], ["today/TodayFlow.tsx", 1], ["schedule/ScheduleFlow.tsx", 1]] as const)
+      expect(readFileSync(join(SRC, f), "utf8").match(/asOf = readsStamp\(\)/g)?.length, f).toBe(n);
   });
 
   it("the proxy holds the same line against the stored profile", () => {

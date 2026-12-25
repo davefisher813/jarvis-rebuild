@@ -45,7 +45,7 @@ import { routeFile, parseRouteAnswer, ROUTE_PROMPT, DESTINATION_LABEL, isPdf, ty
 import { fileStem, sizeLabel } from "../files/types";
 import { buildVisionMessage } from "../ai/AIService";
 import { encodeImageForVision } from "../shared/imageEncode";
-import { getAIControl, getAIReads } from "../ai/levelStore";
+import { getAIControl, getAIReads, readsStamp } from "../ai/levelStore";
 import { refsOpen, saidForAI } from "../ai/whatItSees";
 import { effectiveLevel, mayRead } from "../ai/aiGate";
 import ScheduleUploadFlow from "../schedule/screens/ScheduleUploadFlow";
@@ -2044,6 +2044,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // chat context.
             // A very long line looks for its records by its opening, and goes to the AI in a size it takes.
             const fit = fitForAI(text, toolsOn ? FIT_TOOLS : FIT_PLAIN);
+            const asOf = readsStamp();
             const ctx = await gather(undefined, { message: text.slice(0, 2000) });
             // Brain Manual v1: the citation rule rides the instructions
             // block, after the cache breakpoint. The filed context above is
@@ -2063,7 +2064,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 if (!request) throw new Error("Missing request");
                 await chat.recordReads(request.id, [name]);
               };
-              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), reading, stop.signal);
+              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), reading, stop.signal, asOf);
               // Too much to send at once: once more by itself and shorter, before he is told anything.
               const smaller = async (e: unknown, sent: number): Promise<Awaited<ReturnType<typeof ask>>> => {
                 const room = FIT_STEPS.find((n) => n < sent);
@@ -2116,7 +2117,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // of one prompt.
               recentTurns(await toSend(history), fit.text),
               chatSystemPrompt(contextToText(ctx), filedInstructions),
-              { kind: "chat", background: false, reads: [], signal: stop.signal },
+              { kind: "chat", background: false, reads: [], asOf, signal: stop.signal },
             );
             setPrior({ question: asked });
             logAnswered("ai");
@@ -2496,8 +2497,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     let ranOut = false;
     const limit = setTimeout(() => { ranOut = true; stop.abort(); }, ASK_MS);
     try {
-      const img = await encodeImageForVision(file);
-      const raw = await ai.complete([...recentTurns(await toSend(before), "").filter((m) => m.content), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", reads: [], signal: stop.signal });
+      const img = await encodeImageForVision(file), asOf = readsStamp();
+      const raw = await ai.complete([...recentTurns(await toSend(before), "").filter((m) => m.content), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", reads: [], asOf, signal: stop.signal });
       const read = screenClaims(raw, tools.tally([]), true).text.trim();
       if (!read) throw new Error("");
       logAnswered("ai");

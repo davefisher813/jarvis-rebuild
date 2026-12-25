@@ -5,6 +5,7 @@
 // no confirm; correction happens after the fact via refile chips and undo
 // (locked principle 1, minimum taps).
 
+import { readsStamp } from "../ai/levelStore";
 import type { AIService } from "../ai/AIService";
 import { captureSystemPrompt, parseCapture, applyCapture, areaFor, billRecurrenceOf, CAPTURE_SCHEMA, type CaptureResult } from "../ai/capture";
 import type { AIContext } from "../ai/context";
@@ -247,11 +248,12 @@ async function aiImprove(line: string, deps: PasteDeps): Promise<AiAnswer> {
   if (!deps.ai.available) return { kind: "refused" };
   let raw: string;
   try {
+    const asOf = readsStamp();
     const ctx = await deps.gather();
     raw = await deps.ai.complete(
       [{ role: "user", content: line }],
       captureSystemPrompt(ctx, deps.today),
-      { kind: "paste", pin: "pasteFallback", schema: CAPTURE_SCHEMA, reads: [] },
+      { kind: "paste", pin: "pasteFallback", schema: CAPTURE_SCHEMA, reads: [], asOf },
     );
   } catch {
     return { kind: "refused" };

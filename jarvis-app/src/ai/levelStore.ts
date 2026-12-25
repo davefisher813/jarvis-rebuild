@@ -4,7 +4,7 @@
 // pre-generation layer can consult it without hook plumbing. Applies
 // instantly: setting it takes effect on the very next call.
 
-import { AI_PIN_KEYS, DEFAULT_AI_LEVEL, type AIControlState, type AIPinKey, type AIReads } from "./aiGate";
+import { AI_PIN_KEYS, DEFAULT_AI_LEVEL, closedIn, mayRead, type AIControlState, type AIPinKey, type AIReads } from "./aiGate";
 
 let current: AIControlState = { level: DEFAULT_AI_LEVEL };
 const subs = new Set<(s: AIControlState) => void>();
@@ -61,7 +61,15 @@ export function getAIControl(): AIControlState {
 let reads: AIReads = {};
 let closedAt: string | null = null;
 /** `at`: when he last closed one. Left out, the time already known stands. */
-export function setAIReads(next: AIReads | undefined, at?: string | null): void { reads = next ?? {}; if (at !== undefined) closedAt = at; }
+export function setAIReads(next: AIReads | undefined, at?: string | null): void {
+  if (closedIn(next).some((k) => mayRead(reads, k))) closings++;
+  reads = next ?? {};
+  if (at !== undefined) closedAt = at;
+}
+/** Goes up each time one is closed. A call that took a while to put together notes it at the start and hands it to AIService as `asOf`, which
+ *  refuses the call if one was closed meanwhile: what was read a second ago is no longer his AI's to have. */
+let closings = 0;
+export function readsStamp(): number { return closings; }
 export function getReadsClosedAt(): string | null { return closedAt; }
 export function getAIReads(): AIReads { return reads; }
 
