@@ -223,7 +223,7 @@ export default function AIControlPage({ onBack, onPermissions }: { onBack: () =>
       </Card>
       {onPermissions && <>
         <Head label="What It May Do" />
-        <Card><Row icon="key" label="AI Permissions" meta="What Runs by Itself, and What Asks First" onClick={onPermissions} chev /></Card>
+        <Card><Row icon="key" label="AI Permissions" meta="What Asks You First" onClick={onPermissions} chev /></Card>
       </>}
       {/* The spending limit (Dave, 2026-09-28, $5 default). Since the date it
           started, not per day or month: he has not chosen a period, so nothing
