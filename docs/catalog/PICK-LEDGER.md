@@ -92,8 +92,8 @@ The fold: Dave asked in the Room "Is there a way to fold some of these together?
 - This changes his F3 AB pick, whose note says "No digging" and was built as "nothing folded".
 - Duet's own calls inside it: New Chat went into the Chat fold (the order does not name it, and the pencil is still in the bar); the areas follow the order he keeps in All Areas, not the order written in the post (Alfred settled this and New Chat's place at the top of Chat in the Room at 11:39 PM: "Saved order wins."); the Money area leaves the list, because Money is said once, and is under All Areas and in the search; What HAiGEN Learned and System, which the post does not name, stand in The AI and App; on a phone the switch at the top says Agents, not Your Agents, to make room for the button.
 
-## The menu is seven doors (25 December 2026; not live until Dave has seen pictures)
-The names and the order: worked out between Dave and Alfred, relayed by Alfred in the Room between 12:02 and 12:06 AM on 25 December. Alfred's posts are his report of Dave's words. This replaces the order in the section above; the fold and Quick Capture there stand.
+## The menu is seven doors (25 December 2026)
+The names and the order: worked out between Dave and Alfred, relayed by Alfred in the Room between 12:02 and 12:06 AM on 25 December. Dave was shown pictures of the finished menu, light and dark, closed and open, and answered "Put it live" at 12:49 AM. This replaces the order in the section above; the fold and Quick Capture there stand.
 - [x] Top to bottom: AI Hub (The Room first, Assistants, Brain); My Day (Needs You, Full Day and Tasks, Schedule, Reminders, Waiting On), with the Needs You count on the door; Communications (Email); Finances; Health & Wellness (Training, AI Coach Chat); Your Life (All Areas, his areas in his saved order, Goals, Projects, Memory); and the gear.
 - [x] There is no door for the conversation. It is the app itself.
 - [x] Finances was Money and Assistants was AI Hub, on the menu, on the page and on the way back to it.
