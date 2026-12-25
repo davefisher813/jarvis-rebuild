@@ -81,10 +81,9 @@ html[data-theme="dark"] .tab-bar {
 }
 /* The active tab is plain red with no glow (Dave 2026-10-11, visual catalog). */
 
-/* THE SHEET: real glass, because the page really does pass under it. */
+/* THE SHEET dims the page and never blurs it (25 December 2026). */
 html[data-theme="dark"] .sheet-scrim {
   background: rgba(0, 0, 0, 0.45);
-  -webkit-backdrop-filter: blur(6px) saturate(120%); backdrop-filter: blur(6px) saturate(120%);
 }
 html[data-theme="dark"] .sheet-scrim > .card {
   background:

@@ -798,7 +798,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
     <div className="sheet-scrim" onClick={() => { if (phase !== "saving") onClose(); }}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <div className="grp"><div className="eyebrow">{saved.length === 0 || saved.every((x) => x.removed) ? "Smart Paste" : savedToastText("Saved", heldText(), pending())}</div></div>
+        <div className="grp"><div className="eyebrow">{saved.length === 0 || saved.every((x) => x.removed) ? "Quick Capture" : savedToastText("Saved", heldText(), pending())}</div></div>
 
         {/* THE BOX STAYS (the Logging Standard, rule 4, 2026-10-17). It used to give way to the receipt, so a second
             capture was Capture Another, then the box, then Capture: three taps between two thoughts. The box is on the

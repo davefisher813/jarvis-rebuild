@@ -45,7 +45,9 @@ describe("the build refuses a blurred top bar", () => {
     expect(off((s) => { s.code[0]!.code += '<header style={{ backdropFilter: "blur(9px)" }} />'; })).toHaveLength(1);
   });
 
-  it("leaves what is not the bar alone", () => expect(plant(".sheet-scrim { backdrop-filter: blur(6px); } .shell-bar ~ .app-scroll .x { opacity: 0.5; } .back-pill:active { opacity: 0.85; }")).toEqual([]));
+  it.each([[".sheet-scrim { backdrop-filter: blur(6px); }"], ["html[data-theme=\"dark\"] .sheet-scrim { -webkit-backdrop-filter: blur(6px) saturate(120%); }"]])("refuses a sheet that blurs the page and the bar behind it: %s", (css) => expect(plant(css)).toHaveLength(1));
+
+  it("leaves what is not the bar alone", () => expect(plant(".sheet-scrim { background: var(--scrim); } .sheet-scrim > .card { filter: none; } .shell-bar ~ .app-scroll .x { opacity: 0.5; } .back-pill:active { opacity: 0.85; }")).toEqual([]));
 
   it("is part of the build", () => {
     expect(at("tools/catalog-gate.mjs")).toMatch(/bad\.push\(\.\.\.refuseBar\(/);

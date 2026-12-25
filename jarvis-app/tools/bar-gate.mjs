@@ -1,5 +1,6 @@
 // THE TOP BAR IS SHARP, AND THE BUILD HOLDS IT THERE (Dave, 23 December 2026: "I want this fixed forever."). Two halves, both refused here:
 //   1  nothing in the app may blur, frost, fade, mask or scale the bar, what is in it, or the page it sits on;
+//      (a sheet's backdrop lies over the bar, so it only dims: 25 December 2026);
 //   2  on an iPhone the bar starts below the band iOS itself blurs (measured on his phone: the clock, then about 45 points).
 // Run by tools/catalog-gate.mjs, so `npm run build` fails; laws/topBarSharp.test.ts plants each way back in and measures the real page.
 export const BAND = 45;
@@ -30,6 +31,7 @@ export function refuseBar({ sheets, html, code }) {
       for (const sel of split(m[1])) {
         const t = target(sel), last = t.split(/\s*>\s*|\s+/).pop() ?? "";
         const bar = PART.test(t), ground = GROUND.test(last) && !/::?(before|after)/.test(last);
+        if (/\.sheet-scrim(\[[^\]]*\]|[.:][\w-]+)*$/.test(t) && /(^|;)\s*(-webkit-)?(backdrop-)?filter\s*:(?!\s*none)/.test(m[2])) say(name, line(), `a blur over the page and its top bar when a sheet opens: ${sel}`);
         if (/:active/.test(t) || (!bar && !ground)) continue; // a press dims for as long as the finger is down
         for (const [re, what] of HARM) if (re.test(m[2])) say(name, line(), `${what} on the top bar: ${sel}`);
         if (/\.shell-bar(?![\w-])[^ >]*$/.test(t) && !/::/.test(t)) {
