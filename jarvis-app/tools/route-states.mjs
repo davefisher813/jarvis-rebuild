@@ -23,7 +23,7 @@
 //   BASE=http://localhost:4182 node tools/route-states.mjs            (a fresh account: every empty state)
 //   BASE=http://localhost:4183 SEEDED=1 node tools/route-states.mjs   (a DEMO=1 server: full pages and long text)
 import { chromium } from "playwright";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const BASE = process.env.BASE || "http://localhost:4182";
 const OUT = process.env.OUT || "/tmp/route-states";
@@ -40,6 +40,7 @@ const PASSES = [
 ].filter((p) => !process.env.PASS || p.name === process.env.PASS);
 
 // Lines that are not a page of their own: they start something. Each is still tapped and what opens is measured.
+const SETTINGS = [...readFileSync(new URL("../src/shell/Sidebar.tsx", import.meta.url), "utf8").matchAll(/\{ label: "([^"]+)", route: "/g)].map((m) => m[1]);
 const STARTS = new Set(["New Chat", "Quick Capture", "Waiting On"]);
 
 const MEASURE = () => {
@@ -123,6 +124,8 @@ let inventory = null;
 
 for (const pass of PASSES) {
   const ctx = await browser.newContext({ viewport: { width: pass.w, height: pass.h }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
+  // The menu folds (24 December 2026): every group stands open for the walk, and the settings, which left it for the gear, are opened by the search.
+  await ctx.addInitScript(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ open: ["agents", "today", "main", "memory", "about", "knows"] })));
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   await page.goto(BASE, { waitUntil: "networkidle" });
@@ -134,10 +137,11 @@ for (const pass of PASSES) {
   await openMenu();
   const lines = await page.$$eval(".side-line .side-words", (els) => els.map((e) => e.textContent.trim()));
   await page.keyboard.press("Escape");
-  const routes = [...new Set(lines)].filter((l) => !ONLY || ONLY.test(l));
+  const routes = [...new Set([...lines, ...SETTINGS])].filter((l) => !ONLY || ONLY.test(l));
   if (!inventory) inventory = routes;
   const open = async (label) => {
     await openMenu();
+    if (SETTINGS.includes(label)) await page.getByRole("textbox", { name: "Search Everything" }).fill(label);
     await page.locator(".side-line", { has: page.locator(".side-words", { hasText: new RegExp("^" + label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$") }) }).first().click();
     await page.waitForTimeout(450);
   };

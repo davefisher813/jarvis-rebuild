@@ -134,6 +134,7 @@ describe("the real app on an iPhone's screen, 430 wide", () => {
     await side.waitFor();
     const first = await side.locator("button, input").evaluateAll((all) => Math.min(...all.map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.bottom > 0).map((r) => r.top)));
     expect(first).toBeGreaterThanOrEqual(CLOCK + BAND);
+    await side.getByRole("button", { name: "Unfold Full Day" }).click();
     await side.locator("button", { hasText: "Schedule" }).first().click();
     await page.locator(".shell-bar .shell-back").waitFor();
     const v = await look();
