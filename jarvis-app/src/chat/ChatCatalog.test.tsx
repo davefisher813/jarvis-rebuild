@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 // CHAT, THE CATALOG ON WHAT IS DRAWN (Alfred 2026-10-04, the perfect bar 2026-10-05).
 //
-//   - the placeholder reads "Ask, Tell or Paste" (Title Case, and no dot typed into it);
-//   - the first screen is a crafted empty state, not a blank page: a glyph, a title, one line, and four starters stacked as
-//     full-width rows (the review, 2026-10-05, D9);
+//   - an empty chat is one page, the main one or a new one: the box's own words and three whole questions just above it
+//     (24 December 2026; it replaces the glyph, title and four stacked starters of 2026-10-05, D9);
 //   - the composer's attach button is the quiet tonal circle and Send is the one red circle;
 //   - "9 Tasks Due", not "9 Tasks due", in the day's count;
 //   - one grey per bubble: a records answer draws no "From your records" second line (it said nothing the answer did
@@ -42,32 +41,36 @@ async function openChat(seed: { role: "user" | "jarvis"; text: string; provenanc
 }
 
 describe("Chat catalog", () => {
-  it("the placeholder is Title Case and has no dot typed into it", async () => {
-    await openChat([]);
-    const box = screen.getByPlaceholderText("Ask, Tell or Paste");
-    expect(box).toBeInTheDocument();
-    expect(box.getAttribute("placeholder")).not.toContain("\u00b7");
+  it("an empty chat, the main one or a new one, asks the same way: three whole questions above the box", async () => {
+    // The box's own hint words are the talk bar's row, which is Alfred's; this holds the empty page above it.
+    const seen: string[][] = [];
+    for (const main of [true, false]) {
+      const user = "u-chat-empty-" + Math.random().toString(36).slice(2);
+      const view = render(<NotesProvider userId={user}><Grab /></NotesProvider>);
+      await waitFor(() => expect(chatRef && tasksRef).toBeTruthy());
+      await tasksRef!.createTask("Something He Has");
+      view.rerender(<NotesProvider userId={user}><Grab /><ChatFlow main={main} /></NotesProvider>);
+      await waitFor(() => expect(document.querySelectorAll(".draft-examples button")).toHaveLength(3));
+      seen.push([...document.querySelectorAll(".draft-examples button")].map((b) => b.textContent!));
+      expect(document.querySelector(".chat-empty")).toBeNull();
+      expect(document.body.textContent).not.toMatch(/Complete…|Move… to/);
+      cleanup();
+    }
+    expect(seen[0]).toEqual(["What’s on today?", "What’s late?", "Find a note"]);
+    expect(seen[1]).toEqual(seen[0]);
   });
 
-  it("an empty Chat is a crafted empty state with its starters stacked, and tapping one fills the field", async () => {
+  it("tapping one fills the box and sends nothing, and the row sits just above the box", async () => {
     await openChat([]);
-    const empty = document.querySelector(".empty-state.chat-empty")!;
-    expect(empty).toBeTruthy();
-    expect(empty.querySelector(".empty-icon .ic"), "a glyph").toBeTruthy();
-    expect(empty.querySelector(".empty-title")!.textContent).toBe("Ask HAiGEN Anything");
-    expect(empty.querySelector(".empty-sub")!.textContent).not.toMatch(/\. [A-Z]/);
-    // Full-width rows in a column, never a scrolling chip row that clips the last one.
-    const list = empty.querySelector(".chat-starter-list")!;
-    expect(list.classList.contains("chip-row")).toBe(false);
-    const rows = Array.from(list.querySelectorAll("button.chat-starter"));
-    expect(rows.map((r) => r.textContent)).toEqual(["What's on Today?", "What's Next?", "Complete…", "Move… to Tomorrow"]);
-    fireEvent.click(rows[3]!);
-    expect((screen.getByPlaceholderText("Ask, Tell or Paste") as HTMLInputElement).value).toBe("Move ");
+    fireEvent.click(await screen.findByText("Find a note"));
+    expect((screen.getByLabelText("Message HAiGEN") as HTMLTextAreaElement).value).toBe("Find my notes about ");
+    expect(document.querySelectorAll(".chat-text")).toHaveLength(0);
+    expect(readFileSync(join(__dirname, "../styles/components.css"), "utf8")).toMatch(/\.chat-thread \.draft-examples \{ margin: auto 0 0;/);
   });
 
   it("the empty state goes once there is a message", async () => {
     await openChat([{ role: "jarvis", text: "Nothing on today", provenance: { kind: "records" } }]);
-    expect(document.querySelector(".chat-empty")).toBeNull();
+    expect(document.querySelector(".draft-examples")).toBeNull();
   });
 
   // Alfred, 22 December 2026: "Make it the same box as the talk bar, pinned at the bottom of the Chat screen."
@@ -76,7 +79,7 @@ describe("Chat catalog", () => {
     const attach = screen.getByRole("button", { name: "Attach a File" });
     expect(attach.closest(".quietHome.inputbar .compose")).not.toBeNull();
     expect(attach).toHaveClass("chat-attach");
-    fireEvent.change(screen.getByPlaceholderText("Ask, Tell or Paste"), { target: { value: "hello" } });
+    fireEvent.change(screen.getByLabelText("Message HAiGEN"), { target: { value: "hello" } });
     const send = screen.getByRole("button", { name: "Send" });
     expect(send).toHaveClass("chat-send");
     expect(send).not.toBeDisabled();
@@ -90,7 +93,7 @@ describe("Chat catalog", () => {
 
   it("on a phone Return is a new line and only the arrow sends; on a computer Enter sends", async () => {
     await openChat([]);
-    const box = screen.getByPlaceholderText("Ask, Tell or Paste");
+    const box = screen.getByLabelText("Message HAiGEN");
     const wide = window.innerWidth;
     fireEvent.change(box, { target: { value: "one" } });
     try { window.innerWidth = 390; expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(true); } finally { window.innerWidth = wide; }
@@ -130,7 +133,7 @@ describe("Chat catalog", () => {
     const today = new Date();
     const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     for (let i = 0; i < 9; i++) await tasksRef!.createTask("Task " + i, { due: iso });
-    fireEvent.change(screen.getByPlaceholderText("Ask, Tell or Paste"), { target: { value: "what's on today?" } });
+    fireEvent.change(screen.getByLabelText("Message HAiGEN"), { target: { value: "what's on today?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     // The count leads, in Title Case. Since 10/10 item 28 each task due is named on a line under it, so the count is the answer's first line.
     await waitFor(() => expect(screen.getByText(/^Today · Nothing Scheduled · 9 Tasks Due\b/)).toBeInTheDocument());

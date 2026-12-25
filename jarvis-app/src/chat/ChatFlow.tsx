@@ -2640,16 +2640,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         { key: "keep", icon: "back", label: "Keep It", onClick: () => setDeleting(false) },
       ]} />}
       <div className="chat-thread">
-        {/* B4 (audit 2026-08-21): Chat opened on a blank wall with a text
-            field, which asks the person with the initiation problem to think
-            up the first move. Four chips, each one a thing this screen
-            actually does -- ask the records, run a command, capture -- so
-            nothing here promises a capability it does not have. They fill
-            the field rather than sending, because a chip that fires
-            immediately is a button that lies about being a suggestion. */}
-        {/* THE FIRST SCREEN IS CRAFTED, NOT BLANK (the review, 2026-10-05, D9): a glyph, a title, one warm line and the
-            moves, stacked as full-width rows so none runs off the edge, anchored above the composer where the thumb is.
-            It is the app's own empty state, and its starters are its action. */}
+        {/* The coach's own first screen: four questions it can answer, which fill the box rather than send. Every other empty chat starts with
+            the three questions above the box, further down. */}
         {shown.length === 0 && coach && (
           <div className="empty-state empty-compact chat-empty">
             <div className="empty-icon"><KindGlyph kind="gym" /></div>
@@ -2658,25 +2650,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             <div className="chat-starter-list">
               {["How was my last workout?", "What's next?", "Am I stuck on anything?", "How was my week?"].map((q) => (
                 <button type="button" className="chip chat-starter" key={q} onClick={() => putInBox(q)}>{titleCase(q)}</button>
-              ))}
-            </div>
-          </div>
-        )}
-        {shown.length === 0 && !main && !coach && (
-          <div className="empty-state empty-compact chat-empty">
-            <div className="empty-icon cat-fg-purple"><Sparkles className="ic" /></div>
-            <div className="empty-title">Ask HAiGEN Anything</div>
-            <div className="empty-sub">Ask About Your Day, Change a Task or Paste Something to File</div>
-            <div className="chat-starter-list">
-              {[
-                { label: "What's on Today?", fill: "What's on today?" },
-                { label: "What's Next?", fill: "What's next?" },
-                // These two teach the grammar rather than firing it: the chip
-                // leaves the cursor exactly where the missing word goes.
-                { label: "Complete…", fill: "Complete " },
-                { label: "Move… to Tomorrow", fill: "Move " },
-              ].map((c) => (
-                <button type="button" className="chip chat-starter" key={c.label} onClick={() => putInBox(c.fill)}>{c.label}</button>
               ))}
             </div>
           </div>
@@ -2763,10 +2736,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             {x.state === "failed" && <button type="button" className="chip chip-act" onClick={() => setSaying(boxKey, x.id, "next")}>Try Again</button>}
             <button type="button" className="chip" onClick={() => { saidIt(boxKey, x.id); x.files.forEach((f) => dropFile(f.id)); }}>{x.state === "failed" ? "Discard" : "Take Back"}</button></div>
         </div>)}
-        {shown.length === 0 && main && !busy && !approval && !review && !choice && !tools.proposals.length && (
+        {/* ONE EMPTY CHAT (24 December 2026): the main conversation and a new chat start the same way, three whole questions just above the box
+            where his thumb is. A new chat had a page of its own with "Complete…" and "Move… to Tomorrow", which read like unfinished
+            sentences. They fill the box rather than send, as they always did. */}
+        {shown.length === 0 && !coach && !busy && !approval && !review && !choice && !tools.proposals.length && (
           <div className="core-tools draft-examples">
             {/* A person who has told HAiGEN nothing is asked for one thing; the questions below answer nothing for an account that holds nothing. */}
-            {newHere ? <div className="chat-row chat-row-jarvis"><div className="chat-bubble chat-jarvis"><div className="chat-text">{FIRST_WIN_ASK}</div></div></div>
+            {main && newHere ? <div className="chat-row chat-row-jarvis"><div className="chat-bubble chat-jarvis"><div className="chat-text">{FIRST_WIN_ASK}</div></div></div>
               : [["What’s on today?"], ["What’s late?"], ["Find a note", "Find my notes about "]].map(([label, words = label!]) =>
                 <button key={label} type="button" className="core-door" onMouseDown={(e) => e.preventDefault()} onClick={() => putInBox(words)}>{label}</button>)}
           </div>

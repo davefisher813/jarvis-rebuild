@@ -2979,7 +2979,7 @@ button {
 .chat-more { display: block; min-height: 44px; padding: 0; }
 .chat-clash { padding-top: var(--s-2); } .chat-clash > p { margin: 0 0 var(--s-1); font-size: var(--t-body); color: var(--tx-1); }
 .chat-dock:has(.chat-jump, .room-fresh) { z-index: 2; }
-.chat-thread .draft-examples { margin: 0; padding-inline: 0; }
+.chat-thread .draft-examples { margin: auto 0 0; padding-inline: 0; row-gap: 0; }
 .quietHome.inputbar.chat-bar { background: transparent; }
 .chat-bar .compose { padding-left: var(--s-2); }
 .chat-bar .compose button { position: relative; display: grid; place-items: center; }
