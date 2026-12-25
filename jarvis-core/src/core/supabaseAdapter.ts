@@ -304,9 +304,11 @@ export function renewingFetch(inner: typeof fetch, fresh: FreshToken, ms: number
     // A body already read as a stream cannot be sent twice.
     if (res.status !== 401 || input instanceof Request || (init?.body != null && typeof init.body !== "string")) return res;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // A renewal that got no answer is the connection failing, never the server refusing him: the store holds that write and sends it
+    // again, where a 401 would have been told to him as a save that failed.
     const token = await Promise.race([
-      fresh().catch(() => null),
-      new Promise<null>((done) => { timer = setTimeout(() => done(null), ms); }),
+      fresh().catch((e: unknown) => { if (e instanceof TypeError) throw e; return null; }),
+      new Promise<never>((_, no) => { timer = setTimeout(() => no(new TypeError("The connection timed out")), ms); }),
     ]).finally(() => clearTimeout(timer));
     const headers = new Headers(init?.headers);
     if (!token || headers.get("Authorization") === `Bearer ${token}`) return res;
