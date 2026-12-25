@@ -75,7 +75,7 @@ export const NOT_A_THING: Record<string, Partial<Record<keyof typeof NOT_A_THING
   "schedule/screens/SkippedBlocks.tsx": { settled: ["{titleCase(b.label)}<span className=\"sched-sep\">&middot;</span><span c"] },
   "admin/AdminPanel.tsx": { fact: ["{connections.healthy}of {connections.total}{connections.total === 1 ? "] },
   "brain/CategoryDetail.tsx": { action: ["Paused for Now"] },
-  "brain/HealthBody.tsx": { message: ["Nothing to Read Yet"] },
+  "brain/HealthBody.tsx": { message: ["Nothing to Read Yet","No Patterns Yet"] },
   "capture/SaySheet.tsx": { action: ["{ex}"] },
   "connect/ConnectAssistant.tsx": { message: ["Loading","{problem}"] },
   "decisions/DecisionsFlow.tsx": { action: ["<RuleAdder onAdd={(v) => void patch(record.id, { ruledOut: [...(d.rule","Shows on Today","In Force From"], fact: ["<div className=\"row-stack\"><div className=\"facts\"><span className=\"fac","<div className=\"row-stack\"><div className=\"facts\"><span className=\"fac"] },

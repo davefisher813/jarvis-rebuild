@@ -229,6 +229,28 @@ function matchRange(lower: string): TimeHit | null {
   return { ...hit(at(h1, m1, likely)), text: m[0].trim(), ...(sure ? {} : { other: hit(at(h1, m1, likely === "pm" ? "am" : "pm")) }) };
 }
 
+// A TIME COUNTED FROM NOW (the standard audit, 23 December 2026: "call mom in 30 minutes" was saved as "Call Mom In", half an hour long, with
+// no time on it). Read only where it leads the line or ends it, and never where it says how long a thing took ("ran 5 miles in 40 minutes",
+// "finish the report in 2 hours"). It needs the clock the line was said at; a line read on another day has none and is left alone.
+const SMALL: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty five": 45, "forty-five": 45, fifty: 50, "a couple": 2, "a couple of": 2 };
+const HOW_MANY = "\\d{1,3}(?:\\.\\d)?|" + Object.keys(SMALL).sort((a, b) => b.length - a.length).join("|");
+const SOON_RE = new RegExp(`\\b(?:in\\s+(?:about\\s+|like\\s+)?(?:(half an hour|half hour)|(${HOW_MANY})\\s*(hours?|hrs?|hr|h|minutes?|mins?|min|m)(\\s+and\\s+a\\s+half)?(?:\\s+(?:and\\s+)?(\\d{1,2})\\s*(?:minutes?|mins?|min|m))?)(?:\\s+from\\s+now)?|(${HOW_MANY})\\s*(hours?|hrs?|hr|minutes?|mins?|min)\\s+from\\s+now)\\b`);
+const TOOK = /\b(?:miles?|mi|km|k|laps?|reps?|sets?|pages?|ran|did|took|done|ready|finish(?:ed|ing)?|complet(?:e|ed|ing)|wrap(?:ped)? up)\b/;
+function matchSoon(lower: string, today: string, now: string | undefined): (TimeHit & { date: string }) | null {
+  const m = now ? SOON_RE.exec(lower) : null;
+  if (!m) return null;
+  const before = lower.slice(0, m.index), after = lower.slice(m.index + m[0].length);
+  if (TOOK.test(before) || (before.trim() && !/^\s*(?:remind me|ping me|nudge me|alert me)\s*$/.test(before) && !/^\s*(?:$|[,.;!?]|please\b|pls\b|to\b)/.test(after))) return null;
+  const said = m[2] ?? m[6], unit = m[3] ?? m[7];
+  const n = said ? SMALL[said] ?? parseFloat(said) : 0;
+  const mins = m[1] ? 30 : /^h/.test(unit!) ? Math.round(n * 60) + (m[4] ? 30 : 0) + +(m[5] ?? 0) : Math.round(n);
+  if (!mins || mins >= 1440) return null;
+  const [h, mm] = now!.split(":").map(Number) as [number, number];
+  const at = h * 60 + mm + mins;
+  const day = new Date(today + "T00:00:00"); day.setDate(day.getDate() + Math.floor(at / 1440));
+  return { hhmm: hm(at % 1440), text: m[0], date: iso(day) };
+}
+
 function matchTime(lower: string): TimeHit | null {
   const range = matchRange(lower);
   if (range) return range;
@@ -478,12 +500,15 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const lower = t.toLowerCase();
   const remindLead = REMIND_RE.test(t);
   // A reminder needs a clock, and "remind me tomorrow morning" names one: the part of the day, read only on this lane.
-  const timeHit: TimeHit | null = matchTime(lower) ?? (remindLead ? partOfDayTime(lower, ctx.morning) : null);
+  const clockHit = matchTime(lower);
+  const saidDay = matchDay(lower, today, clockHit !== null);
+  const soon = clockHit || (saidDay && saidDay.iso !== today) ? null : matchSoon(lower, today, ctx.now);
+  const timeHit: TimeHit | null = clockHit ?? soon ?? (remindLead ? partOfDayTime(lower, ctx.morning) : null);
   const anyDay = matchDay(lower, today, timeHit !== null) ?? matchMonthDay(lower, today);
   // "EMAIL JOSH ABOUT FRIDAY" IS ABOUT FRIDAY (10/10 item 07): a day that is what the thing is about is not when it is due. It was
   // filed as "Email Josh About", due Friday. With a clock beside it the day is a time again ("call Kim about the trip Friday at 5").
   const dayHit = anyDay && !timeHit && new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:this\\s+|next\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`).test(lower) ? null : anyDay;
-  const date = dayHit?.iso ?? null;
+  const date = soon?.date ?? dayHit?.iso ?? null;
   const time = timeHit?.hhmm ?? null;
   const repeat = matchRepeat(lower);
   const money = matchAmount(lower);
@@ -518,6 +543,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   let area = readAreaTag(rest, ctx.categories ?? []);
   if (area) rest = cutWords(rest, area.text);
   if (!rest) { dur = null; area = null; rest = dated; }
+  // "Finish the report in 2 hours": the length is out, and the "in" that led to it goes with it.
+  if (dur) rest = rest.replace(/\s+(?:in|within)$/i, "").trim() || rest;
   // "Remind me every Monday at 6:30 to lift": the "to" belonged to the words that are out now.
   const words = remindMe ? rest.replace(/^to\s+(?=\S)/i, "") : rest;
   const clocks = (withDay: boolean): Pick<ParsedEntity, "clocks"> => {

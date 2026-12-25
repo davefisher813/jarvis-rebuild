@@ -9,6 +9,7 @@ import { NotesProvider, useChat } from "../data/NotesProvider";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { AuthProvider } from "../auth/AuthProvider";
 import AppShell from "./AppShell";
+import { recentSearches } from "../search/recent";
 
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
@@ -74,6 +75,25 @@ describe("the conversation is the app", () => {
     fireEvent.click(await side.findByText("Plan the garage"));
     expect((await screen.findAllByText("Plan the garage")).length).toBeGreaterThan(0);
     expect((await chat.in(null).list()).map((m) => m.data.text)).not.toContain("Plan the garage");
+  }, 40_000);
+});
+
+describe("recent searches (the standard audit, item 49)", () => {
+  it("a search he opened is offered next time, one tap runs it again, and another account sees none of it", async () => {
+    localStorage.removeItem("jarvis.recent-searches");
+    open("u-form-7");
+    let side = await menu();
+    const box = () => side.getByLabelText("Search Everything");
+    fireEvent.focus(box());
+    expect(side.queryByText("Recent Searches"), "nothing searched yet").toBeNull();
+    fireEvent.change(box(), { target: { value: "dentist" } });
+    fireEvent.click(await side.findByText(/Ask HAiGEN About/));
+    side = await menu();
+    expect(side.queryByText("Recent Searches"), "never before he reaches for the box").toBeNull();
+    fireEvent.focus(box());
+    fireEvent.click(side.getByText("dentist"));
+    expect(box()).toHaveValue("dentist");
+    expect(recentSearches("someone-else")).toEqual([]);
   }, 40_000);
 });
 

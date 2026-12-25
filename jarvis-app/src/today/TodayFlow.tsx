@@ -760,14 +760,14 @@ export default function TodayFlow({
   // Health in The Briefing (remodel stage 6, audit item 14): the week's workouts and metric logs, read, never written.
   const gymRead = useOptionalGym();
   const metricsRead = useOptionalMetrics();
-  const [healthData, setHealthData] = useState<{ workouts: Workout[]; defs: MetricDef[]; logs: MetricLog[] }>({ workouts: [], defs: [], logs: [] });
+  const [healthData, setHealthData] = useState<{ workouts: Workout[]; defs: MetricDef[]; logs: MetricLog[]; /** Only what was really read: a goal is never measured against a read that failed. */ seen?: { workouts?: Workout[]; metricLogs?: MetricLog[] } }>({ workouts: [], defs: [], logs: [] });
   useEffect(() => {
     let on = true;
     Promise.all([
-      gymRead ? gymRead.listWorkouts().catch(() => [] as Workout[]) : Promise.resolve([] as Workout[]),
+      gymRead ? gymRead.listWorkouts().catch(() => null) : Promise.resolve(null),
       metricsRead ? metricsRead.listDefs().catch(() => [] as MetricDef[]) : Promise.resolve([] as MetricDef[]),
-      metricsRead ? metricsRead.listLogs().catch(() => [] as MetricLog[]) : Promise.resolve([] as MetricLog[]),
-    ]).then(([workouts, defs, logs]) => { if (on) setHealthData({ workouts, defs, logs }); });
+      metricsRead ? metricsRead.listLogs().catch(() => null) : Promise.resolve(null),
+    ]).then(([workouts, defs, logs]) => { if (on) setHealthData({ workouts: workouts ?? [], defs, logs: logs ?? [], seen: { ...(workouts ? { workouts } : {}), ...(logs ? { metricLogs: logs } : {}) } }); });
     return () => { on = false; };
   }, [gymRead, metricsRead]);
   // Money in The Briefing (the remodel's finish, audit item 21): the month's payments, budgets and receipts, read, never written.
@@ -4530,7 +4530,7 @@ export default function TodayFlow({
   const moneyTiming = timing(ledgerBills,taskItems,today);
   // Today's one next action, in the words of the message: the first of what is due, in Needs You's own order.
   const first = todaysTasks(taskItems,today,emailAsNormal).find((t) => !t.data.done && !t.data.bill);
-  const lifeBrief = briefLife(goalList, projList, taskItems, samples, Date.now());
+  const lifeBrief = briefLife(goalList, projList, taskItems, samples, Date.now(), undefined, healthData.seen);
   // On the opening screen the day's own jobs run (the sweep, autopay, the draft) and nothing is drawn: the chat is the front door.
   // And Needs You's own list runs, drawing nothing, so the mark beside its name is the page's number before he opens it (10/10 item 19).
   if (jobsOnly) { const hit = imminentClash(todayEvents, nhm);

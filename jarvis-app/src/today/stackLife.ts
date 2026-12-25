@@ -3,8 +3,11 @@ import type { Project } from "../projects/types";
 import type { Goal } from "../life/types";
 import { lineCase, titleCase } from "../shared/casing";
 import { nextActionOf } from "../bigger/related";
-import { liveGoals, reachOf } from "../bigger/reach";
+import { liveGoals, reachLine, reachOf } from "../bigger/reach";
 import { rankProjects, type Progress } from "../bigger/progress";
+import { goalStatus } from "../bigger/goalStatus";
+import { measureState, type MeasureContext } from "../bigger/measure";
+import { todayISO } from "../schedule/calendar";
 
 // THE STACK CARRIES LIFE (remodel stage 2, Alfred's audit 2026-12-19, items 7 to 10: "Done work is While You Were Away, what is
 // waiting on Dave is Needs You, and anything else is a question for the talk bar"). Goals and Projects fold in, so The Briefing
@@ -31,12 +34,23 @@ function nextFact(tasks: TaskItem[], projectId: string, p: Progress | null): str
   return [next ? "Next: " + titleCase(next.data.text) : "No Next Step"];
 }
 
-export function briefLife(goals: Goal[], projects: Project[], tasks: TaskItem[], samples: { id?: string; t: number }[], now: number, each = BRIEF_EACH): BriefLife {
+/** What a goal's own page says about it: its measure ("0 of 12 Done"), then its status word. A goal with no measure falls back to the work
+ *  under it. A measure whose source was not handed in (a lift goal with no workouts read) says nothing rather than "No Tasks Yet". */
+function goalFacts(g: Goal, ctx: MeasureContext): string[] {
+  const state = measureState(g.data.measure, ctx);
+  const line = state ? state.line : reachLine(ctx.reach);
+  const word = goalStatus(g, ctx)?.text;
+  const facts = [line, word].filter((f): f is string => !!f);
+  return facts.length || g.data.measure ? facts : ["No Tasks Yet"];
+}
+
+export function briefLife(goals: Goal[], projects: Project[], tasks: TaskItem[], samples: { id?: string; t: number }[], now: number, each = BRIEF_EACH, read: Pick<MeasureContext, "workouts" | "metricLogs"> = {}): BriefLife {
+  const today = todayISO(new Date(now));
   const goalRows = liveGoals(goals)
     .slice()
     .sort((a, b) => (a.data.order ?? Number.MAX_SAFE_INTEGER) - (b.data.order ?? Number.MAX_SAFE_INTEGER))
     .slice(0, each)
-    .map((g) => ({ id: g.id, title: g.data.title, facts: progressFacts(reachOf(tasks, projects, g).progress) }));
+    .map((g) => ({ id: g.id, title: g.data.title, facts: goalFacts(g, { reach: reachOf(tasks, projects, g), tasks, projects: projects.filter((p) => p.data.goalId === g.id), samples, today, now, ...read }) }));
   const projectRows = rankProjects(projects.filter((p) => p.data.status === "active"), tasks, samples, now)
     .slice(0, each)
     .map((r) => ({

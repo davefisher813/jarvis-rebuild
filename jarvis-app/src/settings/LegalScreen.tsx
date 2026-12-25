@@ -8,7 +8,7 @@ import LargeTitleNav from "../shared/LargeTitleNav";
 // callers read exactly as they did.
 export default function LegalScreen({ title, updated, back = "About", children, onBack }: { title: string; updated?: string; back?: string; children: ReactNode; onBack: () => void }) {
   return (
-    <div className="screen ruled">
+    <div className="screen ruled legal-page">
       <LargeTitleNav title={title} lead={updated ? `Last updated ${updated}.` : "The full text, as it stands today."} back={back} onBack={onBack} />
       {/* SHELL-F-19 (2026-09-05): the banner that used to sit here read
           "Template copy. Replace with your legal-reviewed text before

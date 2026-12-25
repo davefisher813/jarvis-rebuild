@@ -18,7 +18,9 @@ export function goBackInApp(): boolean {
     else document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     return true;
   }
-  const page = [...document.querySelectorAll<HTMLElement>(".app-scroll .nav-back:not(:disabled), .shell-back .nav-back:not(:disabled)")].filter(seen).at(-1);
+  // Before he signs in there is no shell round the page: Terms, Privacy and the email form carry their own back, and Back left HAiGEN from all three.
+  const inside = document.querySelector(".app-scroll") ? ".app-scroll .nav-back:not(:disabled), .shell-back .nav-back:not(:disabled)" : ".nav-back:not(:disabled)";
+  const page = [...document.querySelectorAll<HTMLElement>(inside)].filter(seen).at(-1);
   const home = page ?? document.querySelector<HTMLElement>(".shell-back button");
   home?.click();
   return !!home;
