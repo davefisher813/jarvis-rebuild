@@ -38,6 +38,7 @@ import { lineCase, titleCase } from "../../shared/casing";
 import type { RowAction } from "../../shared/RowActionSheet";
 import { useRowMenu } from "../../shared/useRowMenu";
 import { RowMenuDoor } from "../../shared/RowMenuButton";
+import { AreaAbove } from "../../core/picks";
 
 export interface LockedRowRange {
   s: number;
@@ -170,6 +171,7 @@ export default function LockedRow({
             <div className="sched-time">{t.time}{"\u00a0"}<span className="ampm">{t.ap}</span></div>
           )}
           <div className="sched-body">
+            {plain && <AreaAbove />}
             <div className="sched-title sched-lock-title">
               <span className="fact st gray">Booked</span>
               {!holds && <LockGlyph className="ic lock-ic" />}

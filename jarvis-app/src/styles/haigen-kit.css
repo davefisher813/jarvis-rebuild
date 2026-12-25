@@ -94,6 +94,11 @@ html[data-theme][data-palette] .hdr-search { background: var(--hg-quiet); box-sh
 .hg-edge-label { display: block; margin-top: var(--s-0h); font-size: calc(10px * var(--type-scale)); font-weight: var(--w-medium);
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--hg-ink); }
 
+/* ONE EVENT LINE (events B, 24 December 2026): Schedule's mark and label on Full Day and an area's Coming Up. The mark stands at the left of
+   the body, as tall as a label and a title, and the words start one step in, whether or not the row has an area. */
+.sched-body.sched-body.sched-body:has(> .hg-edge) { position: relative; display: block; padding-left: var(--s-3); }
+.sched-body > .hg-edge { position: absolute; left: 0; top: var(--s-0h); }
+
 /* c · At the composer: "one 12px target line 8px above the composer. Tap it to inspect the scope." */
 /* d · Labeled rows: "up to 3 rows with a full name and workspace. Each row is 56.5px high." */
 .hg-choose { margin-top: var(--s-2); border-radius: var(--r-card); background: var(--hg-card); box-shadow: inset 0 0 0 1px var(--hg-border); overflow: hidden; }
@@ -417,6 +422,7 @@ html .screen.screen .sh2 > .see-all { flex: none; }
 /* On the smallest phone a head with three words of its own gives the room to its name ("Remi..."). */
 @media (max-width: 360px) {
   html .screen.screen.screen .sh2.sh2 > .see-all.see-all.see-all ~ .see-all.see-all.see-all { margin-left: 0; }
+  html[data-theme] .screen.screen.screen.screen .sh2.sh2 > .see-all.see-all.see-all.head-more.head-more { width: 32px; padding: 0; }
 }
 /* The one Add of a page ends on the page's own margin. */
 html .screen.screen :is(.hdr-find, .pagehead-acts, .pagebar-acts) > .hdr-add { min-width: 0; padding-right: 0; }

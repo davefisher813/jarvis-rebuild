@@ -1,6 +1,7 @@
 import CalendarReview from "./CalendarReview";
 import { useRef, useState } from "react";
-import { WholeDayChip, useRowChipWords } from "./rowChip";
+import { WholeDayWords, useRowChipWords } from "./rowChip";
+import { AreaAbove } from "../../core/picks";
 import EntityStar, { useRemember } from "../../shared/EntityStar";
 import type { EventItem } from "../types";
 import { useSwipe } from "../../shared/useSwipe";
@@ -288,6 +289,7 @@ export default function DayRow({
           <div className="sched-time">{t.time}{"\u00a0"}<span className="ampm">{t.ap}</span></div>
         )}
         <div className="sched-body">
+          {plain && <AreaAbove category={e.data.category} />}
           <div className="sched-title">
             <span className="sched-t">{title}</span>
             <span className="fact st gray">Booked</span>
@@ -338,7 +340,7 @@ export default function DayRow({
               a separate fact and gets the separator the rest of the app uses,
               which also brings it under the dot-break casing law instead of
               slipping past it on a technicality. */}
-          {plain && <WholeDayChip category={e.data.category} words={chipWords} />}
+          {plain && <WholeDayWords category={e.data.category} words={chipWords} />}
           {hasMeta && <div className="sched-cat">
             {/* C-28: the state word leads the facts line, in the closed
                 vocabulary every day surface now speaks. */}

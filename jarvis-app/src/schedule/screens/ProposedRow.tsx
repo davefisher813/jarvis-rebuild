@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { WholeDayChip, useRowChipWords } from "./rowChip";
+import { WholeDayChip, WholeDayWords, useRowChipWords } from "./rowChip";
+import { AreaAbove } from "../../core/picks";
 import { catColor } from "../../shared/categories";
 import { useChipInView } from "../../shared/useChipInView";
 import { useSwipe } from "../../shared/useSwipe";
@@ -158,8 +159,9 @@ export default function ProposedRow({
               the check in the star's slot, the time, then the title with "PROPOSED · 30 Min" under it. */}
           <div className="sched-time">{t.time}{"\u00a0"}<span className="ampm">{t.ap}</span></div>
           <div className="sched-body">
+            {plain && <AreaAbove category={block.category} />}
             <div className="sched-title"><span className="sched-t">{title}</span></div>
-            {plain && <WholeDayChip category={block.category} words={chipWords} />}
+            {plain && <WholeDayWords category={block.category} words={chipWords} />}
             {!plain && (
               <div className="sched-cat">
                 <span className="sched-fact"><span className="prop-tag fact st gray">Proposed</span></span>

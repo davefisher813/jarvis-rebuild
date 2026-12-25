@@ -122,15 +122,16 @@ describe("Reminders: Add All to Calendar is in the head's overflow, not a pill u
   });
 });
 
-describe("Tomorrow: one card, the area as a dot once, titles that wrap (D4, D8)", () => {
-  it("draws its rows inside a card with no category bar, so a hairline ends at the card's edge", () => {
+describe("Tomorrow: one card, the area said once, titles that wrap (D4 as amended 24 December 2026, D8)", () => {
+  it("draws its rows inside a card with the area's mark inside the words, so a hairline ends at the card's edge", () => {
     const { container } = render(<TodayPage {...base} tomorrowEvents={[ev("t1", "09:00", "family"), ev("t2", "11:00")]} />);
     const rows = [...container.querySelectorAll(".sched-row-bare")];
     expect(rows).toHaveLength(2);
     for (const r of rows) {
       expect(r.closest(".card"), "in a card, never loose on the page").not.toBeNull();
-      expect(r.querySelector(".sched-bar"), "the area is a dot, not also a bar").toBeNull();
-      expect(r.querySelector(".sched-cat .cat-dot"), "the dot stays").not.toBeNull();
+      expect(r.querySelector(".sched-bar"), "no bar on the row's own edge").toBeNull();
+      expect(r.querySelectorAll(".sched-body > .hg-edge"), "one mark").toHaveLength(1);
+      expect(r.querySelector(".cat-dot"), "and no dot beside it").toBeNull();
       expect(r.querySelector(".sched-title > .sched-t"), "the title can wrap to two lines before it ends").not.toBeNull();
     }
   });
