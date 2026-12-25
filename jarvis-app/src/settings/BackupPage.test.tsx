@@ -4,6 +4,10 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
 import BackupPage from "./BackupPage";
+import { Store, InMemoryAdapter } from "@core";
+import { BackupService } from "../backup/BackupService";
+import { readDeletedBackupIds } from "../backup/deletedHistory";
+vi.mock("../backup/deletedHistory", () => ({ readDeletedBackupIds: vi.fn() }));
 
 // S3-Q16 (2026-09-04): BackupPage had no test file at all before this one.
 // The page-level flow (export button -> saveBackupFile -> receipt copy) is
@@ -16,6 +20,7 @@ vi.mock("../backup/exportFile", () => ({
 
 beforeEach(() => {
   saveBackupFile.mockReset();
+  vi.mocked(readDeletedBackupIds).mockReset();
   try { localStorage.clear(); } catch { /* ignore */ }
 });
 
@@ -99,4 +104,21 @@ describe("BackupPage import receipt", () => {
     fireEvent.click(screen.getByText("Import"));
     await screen.findByText(/^Imported 1 Item · Duplicates Skipped$/);
   });
+
+  it("the signed-in import UI consults deletion history beyond Trash and reports the skipped log", async () => {
+    const store = new Store(new InMemoryAdapter());
+    const id = await store.create("u1", "health_lights_out", { note: "Private test log" });
+    const bundle = await new BackupService(store, "u1").exportBundle();
+    await store.delete("u1", id);
+    vi.mocked(readDeletedBackupIds).mockResolvedValue(new Set([id]));
+    render(<NotesProvider userId="u1" accessToken="test-session" store={store}><BackupPage onBack={() => {}} /></NotesProvider>);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [jsonFile(bundle)] } });
+    await screen.findByText(/Backup from /);
+    fireEvent.click(screen.getByText("Import"));
+    await screen.findByText("Nothing New · 1 Previously Deleted · Not Restored");
+    expect(readDeletedBackupIds).toHaveBeenCalledWith(null, "u1", [id]);
+    expect(await store.listForUser("u1")).toEqual([]);
+  });
+
 });

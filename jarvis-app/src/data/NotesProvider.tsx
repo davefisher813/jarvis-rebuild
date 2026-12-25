@@ -36,6 +36,7 @@ import { wireResumeRefresh } from "./resumeRefresh";
 import { wireRealtime } from "./realtimeSync";
 import { SettingsService } from "./SettingsService";
 import { withTrash, type TrashService } from "./trash";
+import { readDeletedBackupIds } from "../backup/deletedHistory";
 import { emit } from "../events";
 
 // One store per session, shared by Notes, Tasks, and Schedule, so cross-feature
@@ -154,7 +155,8 @@ export function NotesProvider({
       money: new MoneyService(store, userId, (e) => emit(e)),
       tracker: new TrackerService(store, userId, (e) => emit(e)),
       ledger: new LedgerService(store, userId, (e) => emit(e)),
-      backup: new BackupService(store, userId, async () => new Set((await withTrash(store, accessToken ? supabase : null, userId).list()).map((e) => e.id))),
+      backup: new BackupService(store, userId, async () => new Set((await withTrash(store, accessToken ? supabase : null, userId).list()).map((e) => e.id)),
+        accessToken ? (ids) => readDeletedBackupIds(supabase, userId, ids) : undefined),
       routine: new RoutineService(store, userId),
       gym: new GymService(store, userId, (e) => emit(e)),
       metrics: new MetricsService(store, userId, (e) => emit(e)),

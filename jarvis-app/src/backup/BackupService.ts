@@ -72,12 +72,15 @@ export interface ImportResult {
   // Records in the file that he deleted since and that are still in the Trash (10/10 item 29). They are left where he put them:
   // a restore never undoes a delete behind his back. He brings one back from the Trash himself.
   leftInTrash: number;
+  // Deleted records with an owner-scoped history entry, no longer in Trash.
+  leftDeleted: number;
 }
 
 export class BackupService {
   /** `trashed`: the ids he has deleted and the Trash still holds. It throws when the Trash cannot be read, and the import then
    *  changes nothing: an unread Trash is never taken for an empty one. Absent (a local build), nothing is held back. */
-  constructor(private store: Store, private ownerId: string, private trashed?: () => Promise<ReadonlySet<string>>) {}
+  constructor(private store: Store, private ownerId: string, private trashed?: () => Promise<ReadonlySet<string>>,
+    private deletedHistory?: (ids: readonly string[]) => Promise<ReadonlySet<string>>) {}
 
   async exportBundle(): Promise<BackupBundle> {
     // Deliberately untyped: export means EVERY record in the account. This is
@@ -113,7 +116,19 @@ export class BackupService {
     if (this.trashed) {
       try { gone = await this.trashed(); } catch { throw new Error("Import Failed · The Trash Could Not Be Read · Nothing Changed"); }
     }
+    // A signed-in import must not mistake pending deletes for missing data.
+    // The server history is the authoritative delete record, including health
+    // logs and notes no longer present in the thirty-day Trash.
+    let deleted = new Set<string>();
+    if (this.deletedHistory) {
+      if (this.store.pending()) throw new Error("Import Paused · Sync Pending · Nothing Changed");
+      const ids = bundle.items.filter(isImportable).map((it) => it.id).filter((id): id is string => typeof id === "string" && !!id);
+      try { deleted = new Set(await this.deletedHistory(ids)); }
+      catch { throw new Error("Import Failed · Deletion History Could Not Be Read · Nothing Changed"); }
+    }
+    const blocked = new Set([...gone, ...deleted]);
     let leftInTrash = 0;
+    let leftDeleted = 0;
     const rows = await this.store.listForUser(this.ownerId);
     // Skip exact duplicates (2026-08-09): running the same import twice used
     // to double every task, note, and event. An item identical in type and
@@ -154,7 +169,7 @@ export class BackupService {
       if (!oldId || idMap.has(oldId)) continue;
       // A deleted record keeps its own id in the map: it is not written below, and anything that pointed at it points at the id
       // the Trash restores it under, so bringing it back later mends the link.
-      if (gone.has(oldId) && !existingIds.has(oldId)) { idMap.set(oldId, oldId); continue; }
+      if (blocked.has(oldId) && !existingIds.has(oldId)) { idMap.set(oldId, oldId); continue; }
       if (existingIds.has(oldId)) { idMap.set(oldId, oldId); continue; }
       const shape = it.entityType + ":" + JSON.stringify(it.data);
       let assigned = idByShape.get(shape);
@@ -175,7 +190,7 @@ export class BackupService {
       for (const it of bundle.items) {
         if (!isImportable(it) || !KNOWN_TYPES.has(it.entityType)) continue;
         const oldId = typeof it.id === "string" && it.id ? it.id : null;
-        if (!oldId) continue;
+        if (!oldId || blocked.has(oldId)) continue;
         const mapped = idMap.get(oldId);
         if (mapped && existingIds.has(mapped)) continue; // already a row here
         const data = remapReferences(it.entityType, it.data, idMap);
@@ -185,6 +200,7 @@ export class BackupService {
       if (!changed) break;
     }
 
+    if (this.deletedHistory && this.store.pending()) throw new Error("Import Paused · Sync Pending · Nothing Changed");
     const created: string[] = [];
     const unsupportedTypes: string[] = [];
     const seenUnsupported = new Set<string>();
@@ -204,7 +220,7 @@ export class BackupService {
         // Import adds, it never overwrites, so the copy in the file (which
         // may be older than what is here) is left in the file.
         if (oldId && existingIds.has(oldId)) continue;
-        if (oldId && gone.has(oldId)) { leftInTrash++; continue; }
+        if (oldId && blocked.has(oldId)) { if (gone.has(oldId)) leftInTrash++; else leftDeleted++; continue; }
         const data = remapReferences(it.entityType, it.data, idMap);
         const key = it.entityType + ":" + JSON.stringify(data);
         if (existing.has(key)) continue;
@@ -221,6 +237,6 @@ export class BackupService {
       });
       throw new Error("Import Failed · Rolled Back · Nothing Changed");
     }
-    return { imported: n, unsupportedTypes, leftInTrash };
+    return { imported: n, unsupportedTypes, leftInTrash, leftDeleted };
   }
 }
