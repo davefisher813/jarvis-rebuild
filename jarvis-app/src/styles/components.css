@@ -2987,7 +2987,6 @@ button {
 .chat-bar .compose .chat-attach { background: transparent; color: var(--tx-2); }
 .chat-bar .compose .chat-send:disabled { background: var(--press-3); color: var(--tx-3); }
 .app-shell .screen.chat-ruled { padding-bottom: var(--s-2); }
-.chat-voice-why { padding: 0 var(--s-4); margin: 0; }
 .chat-inputbar .chat-send:disabled { background-color: var(--press-3); color: var(--tx-3); opacity: 1; }
 
 /* === CATALOG V3.1 (approved 2026-08-18, LOCKED-CSS CHANGE FLAGGED) ===

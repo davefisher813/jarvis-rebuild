@@ -4,27 +4,41 @@
 // connection gives a request no time limit. Now a tap always takes the words. They stand in the thread at once and in this list, which is on the phone, and the
 // list does the sending: one at a time, in the order he sent them, each try with a time limit, and it goes on if he leaves the page or the app is closed.
 //
-// A try that ran out of time may still have landed. Before it is tried again the Room is read, so nothing is said twice.
-import { agentHub, roomPostOnce, type RoomMessage, type RpcClient } from "../hub/hubClient";
+// IT RIDES OUT A BAD MINUTE (24 December 2026, 8:39 PM, his phone: "This page is still extremely buggy." "Uploads don't upload."). The server stopped answering
+// for seven minutes. His message had landed; the answer to it was lost. The list tried twice in eighteen seconds, read the Room to be sure, got no answer to
+// that either, and handed the words back as Not Sent, under a new id, so his next tap posted them a second time. So:
+//  - A try that ran out of time is made again under the same key, which the Room holds once however often it is sent (0090). Nothing has to be read first.
+//  - It goes on by itself, a little longer apart each time, for TEN MINUTES, and at once when the phone or the Room comes back. Only then is it his.
+//  - The picture and the message are two steps. What is up is up: a later try starts from there.
+//  - What comes back to the box keeps its id. Sent again as it is, it is the same message.
+import { agentHub, roomPostKeyed, roomPostOnce, type RoomMessage, type RpcClient } from "../hub/hubClient";
 import { dropFile, fileOf, newId, type BoxFile } from "./keep";
 import { code, mark, serverId } from "./trace";
-import type { FileStore } from "../files/FileStore";
+import { UploadError, type FileStore } from "../files/FileStore";
 
 export interface Outgoing {
-  id: string; text: string; files: (BoxFile & { line?: string })[]; to: string | null; toName: string | null; at: number;
+  id: string; text: string; files: BoxFile[]; to: string | null; toName: string | null; at: number;
   state: "waiting" | "sending" | "sent" | "failed"; tries: number;
   /** How many pieces are already there, when the Room will not take the whole at once. */
   parts?: number;
   /** The message it became, until the Room draws it. */
   msg?: string;
   why?: string;
+  /** When the next try is due, after one that did not get through. */
+  next?: number;
+  /** His last tap on it (the send, or Try Again): the ten minutes run from here. */
+  since?: number;
   /** Three seconds on and still not there: the line under it says so. The list keeps the time, so the page draws and runs no clock. */
   slow?: boolean;
 }
-// A try gets ten seconds. Then the Room is read for it by its id before anything is sent again.
+/** One try. */
 export const TRY_MS = 10_000;
 /** Past this the line under it says so. */
 export const STILL_MS = 3_000;
+/** The waits between tries; the last one repeats. */
+export const WAITS = [1_000, 2_000, 4_000, 8_000, 15_000];
+/** How long it goes on by itself. */
+export const GIVE_UP_MS = 10 * 60_000;
 const UPLOAD_MS = 90_000;
 /** A message this old is not sent by itself any more: he is asked. */
 const STALE_MS = 60 * 60_000;
@@ -52,29 +66,35 @@ export function openOutbox(owner: string | null, client: RpcClient | null, store
     who = owner;
     let kept: Outgoing[] = [];
     try { kept = owner ? JSON.parse(localStorage.getItem(KEY + owner) ?? "[]") as Outgoing[] : []; } catch { kept = []; }
-    list = (Array.isArray(kept) ? kept : []).map((o) => ({ ...o, state: o.state === "failed" || Date.now() - o.at > STALE_MS ? "failed" : "waiting", slow: true }));
+    list = (Array.isArray(kept) ? kept : []).map((o) => ({ ...o, next: undefined, since: Date.now(), state: o.state === "failed" || Date.now() - o.at > STALE_MS ? "failed" : "waiting", slow: true }));
     ears.forEach((f) => f());
   }
   line = client ? { client, store, ...(onSent ? { onSent } : line?.onSent ? { onSent: line.onSent } : {}) } : null;
   void work();
 }
 if (typeof window !== "undefined") {
-  window.addEventListener("online", () => void work());
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void work(); });
+  window.addEventListener("online", () => tryNow());
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tryNow(); });
+}
+/** The phone is back, or the Room has just answered: what was waiting for its next try goes now. */
+export function tryNow(): void {
+  if (list.some((o) => o.state === "waiting" && o.next)) save(list.map((o) => (o.state === "waiting" && o.next ? { ...o, next: undefined } : o)));
+  void work();
 }
 
-export function post(m: { text: string; files: BoxFile[]; to: string | null; toName: string | null }): string {
-  const id = newId();
+/** `again`: the id of a send that came back to the box and is sent again as it was. */
+export function post(m: { text: string; files: BoxFile[]; to: string | null; toName: string | null }, again?: string): string {
+  const id = again && !list.some((o) => o.id === again) ? again : newId();
   // Its trail (box/trace.ts): times and codes under this id, never a word of it.
   mark(id, "tap", { kind: "room" });
-  save([...list, { id, ...m, at: Date.now(), state: "waiting", tries: 0 }]);
+  save([...list, { id, ...m, at: Date.now(), since: Date.now(), state: "waiting", tries: 0 }]);
   mark(id, "local");
   watch(id);
   void work();
   return id;
 }
 const watch = (id: string) => setTimeout(() => { const o = list.find((x) => x.id === id); if (o && !o.slow && (o.state === "waiting" || o.state === "sending")) patch(id, { slow: true }); }, STILL_MS);
-export function tryAgain(id: string): void { patch(id, { state: "waiting", tries: 0, why: undefined, slow: false }); watch(id); void work(); }
+export function tryAgain(id: string): void { patch(id, { state: "waiting", tries: 0, why: undefined, slow: false, next: undefined, since: Date.now() }); watch(id); void work(); }
 /** Taken out of the list: he is editing it again, or the Room draws it now. */
 export function take(id: string): Outgoing | null {
   const o = list.find((x) => x.id === id) ?? null;
@@ -127,7 +147,8 @@ export async function postWhole(client: RpcClient, body: string, to: string | nu
 
 type Try = { ok: true; id: string } | { ok: false; why: string; again: boolean };
 async function put(o: Outgoing, body: string, key: string): Promise<Try> {
-  if (o.tries > 1) {
+  // Only a Room without 0090, which cannot tell a second try from a second message, has to be read first.
+  if (o.tries > 1 && !roomPostKeyed()) {
     const was = await there(o, body);
     if (was === "unknown") return { ok: false, why: "UNAVAILABLE", again: true };
     if (was) return { ok: true, id: was.id };
@@ -135,22 +156,37 @@ async function put(o: Outgoing, body: string, key: string): Promise<Try> {
   const r = await inTime(roomPostOnce(line!.client, body, o.to, key), TRY_MS);
   if (!r) return { ok: false, why: "UNAVAILABLE", again: true };
   if (r.ok) return { ok: true, id: r.value.id };
-  return { ok: false, why: r.code, again: r.code === "UNAVAILABLE" || r.code === "OFFLINE" };
+  return { ok: false, why: r.code, again: AGAIN.has(r.code) };
 }
+/** The answers that mean "not now". A sign-in that is being renewed is one of them. */
+const AGAIN = new Set(["UNAVAILABLE", "OFFLINE", "AUTH_REQUIRED"]);
 
 async function deliver(id: string): Promise<Try> {
   let o = list.find((x) => x.id === id)!;
+  // Signed out in the middle of it: nothing more of his goes anywhere, and never through the next person's sign-in.
+  const from = line, mine = who, left = () => who !== mine;
   for (const f of o.files) {
     if (f.line) continue;
-    const file = await fileOf(f);
-    if (!file || !line?.store) return { ok: false, why: "FILE_GONE", again: false };
-    const up = await inTime(line.store.upload("room", file).then(async (s) => ({ s, url: await line!.store!.link(s.path, LINK_S) }), (e: unknown) => ({ bad: e instanceof Error ? e.message : "" })), UPLOAD_MS);
-    if (!up || ("s" in up && !up.url)) return { ok: false, why: "UNAVAILABLE", again: true };
-    if ("bad" in up) return { ok: false, why: up.bad || "UNAVAILABLE", again: false };
-    const said = `${/^image\//.test(up.s.mime) ? "Picture" : "File"}: ${f.name}\n${up.url}`;
-    o = list.find((x) => x.id === id)!;
-    patch(id, { files: o.files.map((x) => (x.id === f.id ? { ...x, line: said } : x)) });
+    if (left()) return { ok: false, why: "UNAVAILABLE", again: true };
+    const store = from?.store;
+    if (!store) return { ok: false, why: "UNAVAILABLE", again: true }; // the app is still opening
+    const keep = (p: Partial<BoxFile>) => { const at = list.find((x) => x.id === id); if (at) patch(id, { files: at.files.map((x) => (x.id === f.id ? { ...x, ...p } : x)) }); };
+    let path = f.path, mime = f.mime;
+    if (!path) {
+      const file = await fileOf(f);
+      if (!file) return { ok: false, why: "FILE_GONE", again: false };
+      // Every try of one picture goes to one place, so a try whose answer was lost leaves no second copy.
+      const up = await inTime(store.upload("room", file, { uniq: f.id.slice(0, 8) }).then((s) => ({ s }), (e: unknown) => ({ again: e instanceof UploadError && e.again })), UPLOAD_MS);
+      if (!up) return { ok: false, why: "UNAVAILABLE", again: true };
+      if ("again" in up) return { ok: false, why: up.again ? "UNAVAILABLE" : "FILE_REFUSED", again: up.again };
+      path = up.s.path; mime = up.s.mime;
+      keep({ path, mime });
+    }
+    const url = await inTime(store.link(path, LINK_S), TRY_MS);
+    if (!url) return { ok: false, why: "UNAVAILABLE", again: true };
+    keep({ line: `${/^image\//.test(mime) ? "Picture" : "File"}: ${f.name}\n${url}` });
   }
+  if (left()) return { ok: false, why: "UNAVAILABLE", again: true };
   o = list.find((x) => x.id === id)!;
   const body = [o.text.trim(), ...o.files.map((f) => f.line!)].filter(Boolean).join("\n\n");
   if (!o.parts) {
@@ -169,25 +205,37 @@ async function deliver(id: string): Promise<Try> {
 }
 
 let working = false;
+let alarm: ReturnType<typeof setTimeout> | null = null;
+/** One at a time, in the order he sent them. One that is waiting for its next try does not hold up the one behind it. */
 async function work(): Promise<void> {
   if (working) return;
   working = true;
+  if (alarm) { clearTimeout(alarm); alarm = null; }
   try {
     for (;;) {
-      const next = list.find((o) => o.state === "waiting");
-      if (!next || !line || offline()) return;
-      const owner = who;
-      patch(next.id, { state: "sending", tries: next.tries + 1 });
+      if (!line || offline()) return;
+      const waiting = list.filter((o) => o.state === "waiting"), next = waiting.find((o) => !o.next || o.next <= Date.now());
+      if (!next) {
+        if (waiting.length) alarm = setTimeout(() => { alarm = null; void work(); }, Math.max(50, Math.min(...waiting.map((o) => o.next!)) - Date.now()));
+        return;
+      }
+      const owner = who, tries = next.tries + 1;
+      patch(next.id, { state: "sending", tries, next: undefined });
       mark(next.id, "try");
       const r = await deliver(next.id).catch((): Try => ({ ok: false, why: "UNAVAILABLE", again: true }));
       if (who !== owner) return;
-      if (r.ok) { next.files.forEach((f) => dropFile(f.id)); patch(next.id, { state: "sent", msg: r.id }); mark(next.id, "server", { msg: serverId(r.id) }); line?.onSent?.(); continue; }
+      if (r.ok) { next.files.forEach((f) => dropFile(f.id)); patch(next.id, { state: "sent", msg: r.id }); mark(next.id, "server", { msg: serverId(r.id) }); line?.onSent?.(); tryOthers(); continue; }
       if (r.again && offline()) { patch(next.id, { state: "waiting" }); return; }
-      // One more try by itself, then it is his to send again.
-      patch(next.id, r.again && next.tries < 1 ? { state: "waiting" } : { state: "failed", why: r.why });
-      if (!(r.again && next.tries < 1)) mark(next.id, "failed", { reason: code(r.why) });
+      if (r.again && Date.now() - (next.since ?? next.at) < GIVE_UP_MS) {
+        patch(next.id, { state: "waiting", slow: true, next: Date.now() + WAITS[Math.min(tries, WAITS.length) - 1]! });
+        continue;
+      }
+      patch(next.id, { state: "failed", why: r.why });
+      mark(next.id, "failed", { reason: code(r.why) });
     }
   } finally { working = false; }
 }
+/** One got through, so the server is well: the others do not sit out their wait. */
+const tryOthers = () => { if (list.some((o) => o.next)) save(list.map((o) => ({ ...o, next: undefined }))); };
 /** For tests. */
-export function forgetOutbox(): void { who = null; list = []; line = null; working = false; ears.clear(); }
+export function forgetOutbox(): void { who = null; list = []; line = null; working = false; ears.clear(); if (alarm) clearTimeout(alarm); alarm = null; }

@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { openOutbox } from "../box/outbox";
 import { signOutWebPush } from "../shared/webPush";
 import { clearSignedOutData } from "../settings/clearLocalData";
 import { clearUndo } from "../shared/undoStack";
@@ -253,6 +254,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
       signOut: async () => {
+        // First: a message still waiting to go stops here, and can never go out through the next person's sign-in.
+        openOutbox(null, null, null);
         // While the session still exists: this account stops being addressable at
         // this phone (native/push.ts). Best effort, never blocks the sign-out.
         await unregisterRemotePush();
@@ -301,6 +304,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const body = (await res.json().catch(() => null)) as { error?: string } | null;
           throw new Error(body?.error || `Couldn't delete your account (${res.status})`);
         }
+        openOutbox(null, null, null);
         await supabase.auth.signOut();
         forgetSession(supabase);
         setSession(null);

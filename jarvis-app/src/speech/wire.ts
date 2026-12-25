@@ -77,5 +77,6 @@ export function transcribeLine(code: string): string {
 
 /** Would a second try, a moment later, plausibly work? Only then is a retry offered. */
 export function transcribeRetryable(code: string): boolean {
-  return code === "TRANSCRIBE_BUSY" || code === "TRANSCRIBE_BAD_AUDIO" || code === "TRANSCRIBE_RATE";
+  // A sign-in the server could not check (it was not answering, or the sign-in was being renewed) reads as AUTH, and the clip must not go with it.
+  return code === "TRANSCRIBE_BUSY" || code === "TRANSCRIBE_AUTH" || code === "TRANSCRIBE_BAD_AUDIO" || code === "TRANSCRIBE_RATE";
 }

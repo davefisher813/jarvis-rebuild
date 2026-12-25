@@ -34,13 +34,18 @@ const put = (key: string, list: Saying[]) => {
   try { if (list.length) localStorage.setItem(KEY + key, JSON.stringify(list)); else localStorage.removeItem(KEY + key); } catch { /* still in memory */ }
   ears.forEach((f) => f());
 };
-export function sayNext(key: string, m: { text: string; files?: BoxFile[]; pasted?: string | null }): Saying {
-  const s: Saying = { id: newId(), text: m.text, files: m.files ?? [], pasted: m.pasted ?? null, at: Date.now(), state: "next" };
+export function sayNext(key: string, m: { text: string; files?: BoxFile[]; pasted?: string | null }, again?: string): Saying {
+  // `again`: a line that came back and is sent again as it was. Its save may have landed after all, so it goes under the same id and is never there twice.
+  const s: Saying = { id: again && !saying(key).some((x) => x.id === again) ? again : newId(), text: m.text, files: m.files ?? [], pasted: m.pasted ?? null, at: Date.now(), state: "next" };
   // Its trail (box/trace.ts): times and codes under this id, never a word of it.
   mark(s.id, "tap", { kind: "chat" });
   put(key, [...saying(key), s]);
   mark(s.id, "local");
   return s;
+}
+/** It could not be done and it is his again: in the box if that is empty, and in the thread with Try Again if it is not. */
+export function cameBack(key: string, m: { text: string; files: BoxFile[] }): void {
+  put(key, [...saying(key), { id: newId(), text: m.text, files: m.files, pasted: null, at: Date.now(), state: "failed" }]);
 }
 export const setSaying = (key: string, id: string, state: Saying["state"]) => {
   if (state === "saving") mark(id, "try"); else if (state === "failed") mark(id, "failed", { reason: code("SAVE_REFUSED") });

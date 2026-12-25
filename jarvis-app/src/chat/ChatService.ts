@@ -157,9 +157,10 @@ export class ChatService {
     return id;
   }
 
-  /** What he sent with a line, once the bytes are in his storage. */
-  async keepFiles(id: string, files: NonNullable<ChatMessageData["files"]>): Promise<void> {
-    await this.store.update(this.ownerId, id, { files } as unknown as ItemData);
+  /** What he sent with a line, once the bytes are in his storage. False: the line is still being saved. "gone": he deleted it. */
+  async keepFiles(id: string, files: NonNullable<ChatMessageData["files"]>): Promise<boolean | "gone"> {
+    if ((await this.store.update(this.ownerId, id, { files } as unknown as ItemData)) !== false) return true;
+    return savingFor(this.store, this.ownerId).get(id)?.saved === false ? false : "gone";
   }
 
   /** The same line, said more truly ("Sent to Alfred" becomes "Alfred has it"). */

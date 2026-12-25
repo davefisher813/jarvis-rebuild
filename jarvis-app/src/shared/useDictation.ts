@@ -29,6 +29,13 @@ import { holdReload } from "./reloadWhenSafe";
 // The contract is unchanged for every caller: the words arrive once, `final` true, into the editable draft, and this hook commits
 // nothing. A recording has no interim words, so the person sees Listening, then Writing It Down, then the draft.
 //
+// WHAT HE SAID IS NEVER THE THING THAT IS LOST (Dave, 24 December 2026: "Voice feature is awful."). The server stopped answering for seven minutes and one
+// unanswered request was the end of it: "Voice Is Busy", for him to tap. Now:
+//   - a clip the server did not answer is sent again by itself (VOICE_WAITS) before he is asked anything, and again when he or the signal comes back
+//   - clips stand in a line and leave it only as words, or by his own hand; speaking again does not throw the last one away
+//   - one microphone, one owner (`owner`): starting here finishes the recording anywhere else, and leaving the app finishes it too, because iOS takes the
+//     microphone away in the background and what was said up to then has to be kept
+//
 // The native path for the iOS build is @capacitor-community/speech-recognition,
 // a pod install and a real build, so it is deferred the way the keyboard
 // accessory note in CLAUDE.md is; nothing here depends on it, and the hook is
@@ -45,6 +52,8 @@ export interface Dictation {
   stop: () => void;
   /** Ends it and throws away what was recorded: nothing is sent and no words come. */
   cancel: () => void;
+  /** The server has not answered yet and the clip is being sent again. */
+  again: boolean;
   /** The live microphone while recording (null otherwise), for the waveform (2026-10-31). */
   stream: MediaStream | null;
   /** When the recording started (ms), for the timer. */
@@ -92,6 +101,8 @@ export function recognizerBarred(): boolean {
   return ios || standalone;
 }
 
+const onAPhone = () => recognizerBarred() || (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
+
 /** The error, as the line a person reads: one short Title Case line, as every line the app writes (shortCopy law). */
 export function dictationErrorLine(code: string): string {
   switch (code) {
@@ -102,6 +113,8 @@ export function dictationErrorLine(code: string): string {
       return "Nothing Heard, Try Again";
     case "audio-capture":
       return "No Microphone Found";
+    case "in-use":
+      return "Another App Has the Microphone · Try Again";
     case "network":
       return "Dictation Needs a Connection";
     default:
@@ -114,12 +127,23 @@ function micErrorCode(e: unknown): string {
   const name = e instanceof Error ? e.name : "";
   if (name === "NotAllowedError" || name === "SecurityError") return "not-allowed";
   if (name === "NotFoundError" || name === "OverconstrainedError") return "audio-capture";
+  if (name === "NotReadableError" || name === "AbortError" || name === "InvalidStateError") return "in-use";
   return "";
 }
 
+/** The waits before a clip the server did not answer is sent again. After the last one he is told, with Try Again; the clip is kept either way. */
+export const VOICE_WAITS = [1_500, 4_000, 8_000];
+/** How long that may go on with somebody watching. The chat box, where he can go on typing meanwhile, waits longer (`patience`). */
+const PATIENCE_MS = 40_000;
+const LOOK_AGAIN_MS = 30_000;
+/** Words he spoke before he left the page have nobody to ask, so they go on being tried this long. */
+const LATE_MS = 10 * 60_000;
+/** Who has the microphone, and how to finish it there. */
+let owner: { finish: () => void } | null = null;
+
 let lateNo = 0;
 
-export function useDictation({ onText, onLate, lang = "en-US" }: {
+export function useDictation({ onText, onLate, lang = "en-US", patience }: {
   /** The words so far: `final` false is the phrase still being said and will be
    *  replaced by the next call; `final` true is a phrase that is done and stays. */
   onText: (text: string, final: boolean) => void;
@@ -127,6 +151,8 @@ export function useDictation({ onText, onLate, lang = "en-US" }: {
    *  heard or a failure says nothing). Absent, leaving throws the clip away. */
   onLate?: ((words: string) => void) | undefined;
   lang?: string;
+  /** A page he can go on using while his words are written down: it keeps asking a slow server this long, and goes on trying after it has said so. */
+  patience?: number;
 }): Dictation {
   const session = useOptionalSession();
   const tokenRef = useRef<string | undefined>(session?.access_token);
@@ -137,7 +163,10 @@ export function useDictation({ onText, onLate, lang = "en-US" }: {
   const [error, setError] = useState<string | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
-  const kept = useRef<Blob | null>(null);
+  /** What he said that is not words yet, oldest first. */
+  const line = useRef<Blob[]>([]);
+  const [again, setAgain] = useState(false);
+  const mic = useRef({ finish: () => {} });
   const [canRetry, setCanRetry] = useState(false);
   const rec = useRef<Recognizer | null>(null);
   const clip = useRef<Recording | null>(null);
@@ -161,51 +190,77 @@ export function useDictation({ onText, onLate, lang = "en-US" }: {
 
   const fail = useCallback((line: string) => { if (!gone.current) { setError(line); setStatus("error"); } }, []);
 
-  // The recording path: stop the clip, send it, put the words in the draft. Leaving the screen drops the words, unless onLate takes them.
-  const send = useCallback(async (blob: Blob) => {
+  // One clip into words. A server that did not answer is asked again by itself; only then does the failure go up.
+  const hear = useCallback(async (clip: Blob, signal: AbortSignal): Promise<string> => {
+    const began = Date.now();
+    for (let n = 0; ; n++) {
+      try { return await transcribeAudio(clip, { token: tokenRef.current, signal }); }
+      catch (e) {
+        const code = e instanceof TranscribeError ? e.code : "";
+        const wait = Date.now() - began < (gone.current ? LATE_MS : patience ?? PATIENCE_MS) ? VOICE_WAITS[n] ?? (gone.current || patience ? VOICE_WAITS.at(-1) : undefined) : undefined;
+        if (signal.aborted || wait === undefined || (code !== "TRANSCRIBE_BUSY" && code !== "TRANSCRIBE_AUTH")) throw e;
+        if (!gone.current && n > 0) setAgain(true); // one blink is not worth a word
+        await new Promise((go) => setTimeout(go, wait));
+        if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+      }
+    }
+  }, [patience]);
+
+  // The recording path: every clip in the line, oldest first, its words into the draft. Leaving the screen drops them, unless onLate takes them.
+  const send = useCallback(async () => {
     setStatus("transcribing");
+    setError(null);
     setCanRetry(false);
     const ctl = new AbortController();
     abort.current = ctl;
+    let heard = false;
     try {
-      const words = await transcribeAudio(blob, { token: tokenRef.current, signal: ctl.signal });
-      if (!words) { fail(dictationErrorLine("no-speech")); return; }
-      kept.current = null;
-      setError(null);
+      while (line.current.length) {
+        const words = await hear(line.current[0]!, ctl.signal);
+        if (ctl.signal.aborted) return;
+        line.current.shift();
+        if (words) { heard = true; land(words, true); }
+      }
+      if (!heard) { fail(dictationErrorLine("no-speech")); return; }
       setStatus("idle");
-      land(words, true);
     } catch (e) {
-      if (gone.current) return;
-      // Keep the clip: a network that blinked or a server that was busy is not a reason to say the sentence again. A
+      if (gone.current || ctl.signal.aborted) return;
+      // The clip stays: a network that blinked or a server that was busy is not a reason to say the sentence again. A
       // missing key or a refused level is, so those are not offered again.
-      const again = e instanceof TranscribeError ? e.retryable : true;
-      kept.current = again ? blob : null;
-      setCanRetry(again);
+      const more = e instanceof TranscribeError ? e.retryable : true;
+      // Turned down for good is that clip alone. One behind it has not been heard yet.
+      if (!more) line.current.shift();
+      setCanRetry(line.current.length > 0);
       fail(e instanceof TranscribeError ? e.message : dictationErrorLine(""));
     } finally {
-      abort.current = null;
+      if (abort.current === ctl) abort.current = null;
+      if (!gone.current) setAgain(false);
     }
-  }, [fail, land]);
+  }, [fail, hear, land]);
 
   const finishRecording = useCallback(() => {
     const r = clip.current;
     if (!r) return;
     clip.current = null;
+    if (owner === mic.current) owner = null;
     setStream(null);
     setStartedAt(null);
     setStatus("transcribing");
+    const mine = attempt.current;
     begin((async () => {
       const blob = await r.stop();
-      if (gone.current && !onLateRef.current) return;
-      if (!blob) { fail(dictationErrorLine("no-speech")); return; }
-      await send(blob);
+      if (gone.current ? !onLateRef.current : mine !== attempt.current) return; // left with nowhere for it to go, or taken back
+      if (blob) line.current.push(blob);
+      if (!line.current.length) { fail(dictationErrorLine("no-speech")); return; }
+      await send();
     })());
   }, [begin, fail, send]);
+  mic.current.finish = finishRecording;
 
   const retry = useCallback(() => {
-    const b = kept.current;
-    if (!b || work.current) return;
-    begin(send(b));
+    // Never over a live recording: it would take the page's state from under it. The clips waiting go with that one when it ends.
+    if (!line.current.length || work.current || clip.current || starting.current) return;
+    begin(send());
   }, [begin, send]);
 
   const stop = useCallback(() => {
@@ -220,17 +275,22 @@ export function useDictation({ onText, onLate, lang = "en-US" }: {
     starting.current = false;
     clip.current?.cancel();
     clip.current = null;
+    if (owner === mic.current) owner = null;
     rec.current?.abort();
-    kept.current = null;
+    line.current = [];
+    abort.current?.abort();
+    work.current = null; // what was being asked is let go of: the microphone is his again at once
     setCanRetry(false);
+    setAgain(false);
     setStream(null);
     setStartedAt(null);
     setError(null);
-    setStatus((s) => (s === "transcribing" || s === "unsupported" ? s : "idle"));
+    setStatus((s) => (s === "unsupported" ? s : "idle"));
   }, []);
 
   const startRecorded = useCallback(() => {
     if (clip.current || starting.current || work.current) return;
+    if (owner && owner !== mic.current) owner.finish();
     starting.current = true;
     const mine = ++attempt.current;
     setError(null);
@@ -240,6 +300,7 @@ export function useDictation({ onText, onLate, lang = "en-US" }: {
         if (mine !== attempt.current) { r.cancel(); return; }
         starting.current = false;
         clip.current = r;
+        owner = mic.current;
         setStream(r.stream ?? null);
         setStartedAt(Date.now());
       },
@@ -294,6 +355,23 @@ export function useDictation({ onText, onLate, lang = "en-US" }: {
     return () => holdReload("dictation", false);
   }, [hearing]);
 
+  // He goes to another app while he is talking: what he said so far is finished and kept, and the microphone is let go. On a computer another window is not
+  // leaving. And when he is back, or the signal is, a clip still waiting on Try Again goes by itself.
+  useEffect(() => {
+    if (status !== "listening") return;
+    const away = () => { if (document.visibilityState === "hidden" && onAPhone()) finishRecording(); };
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
+  }, [status, finishRecording]);
+  useEffect(() => {
+    if (!canRetry) return;
+    const back = () => { if (document.visibilityState !== "hidden") retry(); };
+    window.addEventListener("online", back);
+    document.addEventListener("visibilitychange", back);
+    const look = patience ? setTimeout(back, LOOK_AGAIN_MS) : undefined;
+    return () => { clearTimeout(look); window.removeEventListener("online", back); document.removeEventListener("visibilitychange", back); };
+  }, [canRetry, retry, patience]);
+
   // Leaving the screen ends the session; words that have nowhere to land are dropped.
   useEffect(() => {
     gone.current = false;
@@ -304,6 +382,8 @@ export function useDictation({ onText, onLate, lang = "en-US" }: {
       if (onLateRef.current) {
         rec.current?.stop();
         finishRecording();
+        // One that failed and was waiting on Try Again is the only copy of what he said: it goes on being asked for behind the next page.
+        if (!work.current && line.current.length) begin(send());
         const job = work.current, key = `dictation-late-${++lateNo}`;
         if (job) { holdReload(key, true); void job.finally(() => holdReload(key, false)); }
         return;
@@ -312,11 +392,12 @@ export function useDictation({ onText, onLate, lang = "en-US" }: {
       rec.current = null;
       clip.current?.cancel();
       clip.current = null;
+      if (owner === mic.current) owner = null;
       abort.current?.abort();
     };
-  }, [finishRecording]);
+  }, [begin, finishRecording, send]);
 
-  return { status, error, supported, start, stop, cancel, stream, startedAt, canRetry, retry };
+  return { status, error, supported, start, stop, cancel, again, stream, startedAt, canRetry, retry };
 }
 
 /** Appends spoken words to a draft held in React state. `held` remembers the

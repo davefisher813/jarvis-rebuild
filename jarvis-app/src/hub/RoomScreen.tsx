@@ -27,8 +27,11 @@ import { clock12 } from "../shared/clock";
 import { STATE_WORDS, flagLines, whoLines } from "./agentState";
 import type { RoomFreshness } from "./useRoomRefresh";
 import ChatBox, { type ChatBoxHandle } from "../box/ChatBox";
-import { readBox } from "../box/keep";
-import { hearOutbox, openOutbox, outbox, post, take, tryAgain, type Outgoing } from "../box/outbox";
+import { usePicture } from "../box/usePicture";
+import { readBox, type BoxFile } from "../box/keep";
+import type { Sent } from "../box/ChatBox";
+import type { Note } from "../box/BoxNote";
+import { hearOutbox, openOutbox, outbox, post, take, tryAgain, tryNow, type Outgoing } from "../box/outbox";
 import { mark } from "../box/trace";
 import { joinParts, splitBody, type RoomFile } from "../box/roomBody";
 import { useFileStore, useUserId } from "../data/NotesProvider";
@@ -92,13 +95,18 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   useEffect(() => { openOutbox(owner, client, store, () => void changed.current()); }, [owner, client, store]);
   const held = useMemo(() => new Set(room.map((m) => m.id)), [room]);
   useEffect(() => { for (const o of sent) if (o.state === "sent" && o.msg && held.has(o.msg)) take(o.id); }, [sent, held]);
+  // The Room has just answered: what was waiting for its next try goes now.
+  const readAt = fresh?.readAt ?? null, behind = !!fresh?.behind;
+  useEffect(() => { if (readAt && !behind) tryNow(); }, [readAt, behind, room]);
   const mine = sent.filter((o) => !(o.msg && held.has(o.msg)));
   // A send that failed goes back in the box, and the arrow is the retry. If he has started on something else it waits in the thread with its own.
-  const [back, setBack] = useState(false);
+  // It keeps its id: sent again as it was, it is the same message, and the Room can never hold it twice.
+  const [back, setBack] = useState<string | null>(null);
   useEffect(() => {
     const o = sent.find((x) => x.state === "failed");
-    if (!o || o.parts || !box.current?.give({ text: o.text, files: o.files.map(({ line: _line, ...f }) => f) })) return;
-    setTo(o.to, o.toName ?? undefined); setBack(true); take(o.id);
+    if (!o || o.parts || !box.current?.give({ text: o.text, files: o.files, was: { id: o.id, text: o.text, files: o.files.map((f) => f.id), to: o.to } })) return;
+    setTo(o.to, o.toName ?? undefined); take(o.id);
+    setBack(o.why === "FILE_GONE" ? ROOM_WORDS.fileGone : o.why === "FILE_REFUSED" ? ROOM_WORDS.fileRefused : ROOM_WORDS.back);
   }, [sent]);
 
   // At the front a new message never pulls him down while he reads (useKeepFoot); his own always shows.
@@ -114,16 +122,17 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   // WHO CAN DO THIS (hub/roomCan.ts): his words go to the Room as always, and the app answers beside them from his tiers as read here.
   const [answers, setAnswers] = useState(() => roomAnswers(owner));
   const known = useRef({ agents, room, state: state ?? null, behind: !!fresh?.behind }); known.current = { agents, room, state: state ?? null, behind: !!fresh?.behind };
-  const send = useCallback((m: { text: string; files: Outgoing["files"] }) => {
+  const send = useCallback((m: Sent) => {
     const t = target.current;
     if (t.toGone) { setAskTo(true); setPicking(true); return false; }
-    setBack(false); setAskTo(false);
-    post({ text: m.text, files: m.files, to: t.to, toName: t.name });
+    setBack(null); setAskTo(false);
+    post({ text: m.text, files: m.files, to: t.to, toName: t.name }, m.again && m.again.to === t.to ? m.again.id : undefined);
     const k = known.current, can = m.text.trim() ? roomCan(m.text, k.agents, k.room, k.state, !k.behind) : null;
     if (can) setAnswers(keepRoomAnswer(owner, can));
     return true;
   }, [owner]);
 
+  const note: Note | null = askTo && toGone ? { id: "gone", text: ROOM_WORDS.gone, onAway: () => setAskTo(false) } : back ? { id: "back", text: back, onAway: () => setBack(null) } : null;
   const days = useMemo(() => byDay([...joinParts(room), ...answers].sort((x, y) => x.at.localeCompare(y.at))), [room, answers]);
   const now = new Date();
   const who = whoLines(live, state, now);
@@ -230,15 +239,13 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
             ? [{ text: STATE_WORDS.notCurrent, tone: "warn" }, fresh.readAt !== null && { text: STATE_WORDS.lastRead(clock12(new Date(fresh.readAt))) }]
             : [{ text: STATE_WORDS.slow }]} /></div>
         )}
-        {askTo && toGone && <div className="input-error chat-voice-why" role="alert">{ROOM_WORDS.gone}</div>}
-        {back && !askTo && <div className="input-error chat-voice-why" role="status">{ROOM_WORDS.back}</div>}
-        {front && !toGone ? <div className="chip-row hub-room-who" role="group" aria-label={ROOM_WORDS.pickTo}>
+        <ChatBox ref={box} boxKey={boxKey} to={picked} label={ROOM_WORDS.placeholder} placeholder={name ? ROOM_WORDS.message(name) : ROOM_WORDS.placeholder} onSend={send} note={note}
+          above={front && !toGone ? <div className="chip-row hub-room-who" role="group" aria-label={ROOM_WORDS.pickTo}>
           {[{ id: null as string | null, name: ROOM_WORDS.everyone as string }, ...people].map((a) =>
             <button key={a.id ?? "everyone"} type="button" className={"chip" + (to === a.id ? " active" : "")} aria-pressed={to === a.id} onMouseDown={(e) => e.preventDefault()} onClick={() => setTo(a.id)}>{a.name}</button>)}
         </div> : <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0 && !toGone}>
           {toAgent ? ROOM_WORDS.to(toAgent.display_name) : toGone ? ROOM_WORDS.chooseTo : ROOM_WORDS.toEveryone}
-        </button>}
-        <ChatBox ref={box} boxKey={boxKey} to={picked} label={ROOM_WORDS.placeholder} placeholder={name ? ROOM_WORDS.message(name) : ROOM_WORDS.placeholder} onSend={send} />
+        </button>} />
       </div>)}
       {picking && <OptionsSheet title={ROOM_WORDS.pickTo} onClose={() => setPicking(false)} rows={[
         { key: "everyone", icon: "everyone", label: ROOM_WORDS.everyone, value: to === null ? "Chosen" : undefined, onClick: () => { setTo(null); setPicking(false); } },
@@ -273,13 +280,20 @@ function SentFile({ f }: { f: RoomFile }) {
 
 /** One he has sent that the Room does not hold yet. */
 function Going({ o, offline }: { o: Outgoing; offline: boolean }) {
-  const line = o.state === "failed" ? ROOM_WORDS.notSent : offline && o.state === "waiting" ? ROOM_WORDS.waiting : o.state === "sent" ? ROOM_WORDS.sent : o.slow ? ROOM_WORDS.still : ROOM_WORDS.sending;
+  const line = o.state === "failed" ? ROOM_WORDS.notSent : offline && o.state === "waiting" ? ROOM_WORDS.waiting : o.state === "sent" ? ROOM_WORDS.sent
+    : o.next || o.tries > 1 ? ROOM_WORDS.trying : o.files.some((f) => !f.line) ? ROOM_WORDS.uploading : o.slow ? ROOM_WORDS.still : ROOM_WORDS.sending;
   return <div className="hub-room-msg mine" data-state={o.state}>
-    <div className="chat-bubble chat-user"><div className="chat-text">{[o.text, ...o.files.map((f) => f.name)].filter(Boolean).join("\n")}</div></div>
+    <div className="chat-bubble chat-user">{o.text && <div className="chat-text">{o.text}</div>}{o.files.map((f) => <GoingFile key={f.id} f={f} />)}</div>
     <HubFacts facts={[o.toName && { text: ROOM_WORDS.to(o.toName) }, { text: line, ...(o.state === "failed" ? { tone: "warn" as const } : {}) }]} />
     {o.state === "failed" && <div className="chip-row chat-refs"><button type="button" className="chip chip-act" onClick={() => tryAgain(o.id)}>Try Again</button>
       <button type="button" className="chip" onClick={() => take(o.id)}>Discard</button></div>}
   </div>;
+}
+
+/** The picture he sent, from this phone, while it is on its way. */
+function GoingFile({ f }: { f: BoxFile }) {
+  const src = usePicture(f);
+  return <span className="room-file">{src ? <img src={src} alt={f.name} /> : f.name}</span>;
 }
 
 /** Nobody connected yet: what this side is for, and the one step that starts it. */

@@ -7,6 +7,7 @@ import { render, screen, fireEvent, act, cleanup, waitFor } from "@testing-libra
 import "@testing-library/jest-dom";
 import { NotesProvider, useNotes, useTasks } from "../data/NotesProvider";
 import { AIService } from "../ai/AIService";
+import { VOICE_WAITS } from "../shared/useDictation";
 import QuickCapture from "./QuickCapture";
 import { readCaptureLink, withoutCaptureLink } from "./captureLink";
 import type React from "react";
@@ -54,11 +55,12 @@ describe("Opened from the mic, the box is already recording", () => {
     expect(screen.getByRole("button", { name: "Capture" })).toBeInTheDocument();
   });
 
-  it("a transcription that failed on the network keeps the clip, and Try Again sends the same clip", async () => {
+  it("a transcription that failed on the network is tried again by itself, and Try Again still sends the same clip after that", async () => {
     let calls = 0;
+    const waits = VOICE_WAITS.splice(0, VOICE_WAITS.length, 1);
     vi.stubGlobal("fetch", vi.fn(async () => {
       calls += 1;
-      if (calls === 1) throw new TypeError("Failed to fetch");
+      if (calls <= 2) throw new TypeError("Failed to fetch");
       return new Response(JSON.stringify({ text: "Call Marco About the Field" }), { status: 200 });
     }));
     render(<NotesProvider userId="u-rec-2"><Grab><QuickCapture ai={new AIService({ available: false })} onClose={() => {}} listen /></Grab></NotesProvider>);
@@ -68,7 +70,8 @@ describe("Opened from the mic, the box is already recording", () => {
     expect(screen.getByRole("button", { name: "Type Instead" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     await waitFor(() => expect((screen.getByLabelText("Paste or Type") as HTMLTextAreaElement).value).toBe("Call Marco About the Field"));
-    expect(calls).toBe(2);
+    expect(calls).toBe(3);
+    VOICE_WAITS.splice(0, VOICE_WAITS.length, ...waits);
   });
 
   it("with no voice key on the server, it says so and never pretends to have heard anything", async () => {

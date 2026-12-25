@@ -5,6 +5,7 @@ import EmailFacts from "../email/EmailFacts";
 import type { BannerModel, RecoveryNote } from "../connections/incidentView";
 import AlertWords from "../shared/AlertWords";
 import SwipeAway from "../shared/SwipeAway";
+import BoxNote from "../box/BoxNote";
 import ToastHost from "../shared/ToastHost";
 import { LineGlyph } from "../shared/lineIcons";
 import { showToast } from "../shared/toast";
@@ -68,6 +69,10 @@ createRoot(document.getElementById("root")!).render(
         <div className="grow"><div className="catchup-t">15 Min Over</div><div className="facts"><span className="fact">Shorter Rests</span></div></div>
         <div className="catchup-acts"><button className="pill-act">Use It</button><button className="pill-act pill-quiet">+5 Min</button></div></SwipeAway>
     </div></div>
+    <div className="ruled chat-dock">
+      <BoxNote note={{ id: "voice", text: "Voice Is Busy · Not Your Recording", act: { label: "Try Again", onClick: noop }, onAway: noop }} />
+      <BoxNote note={{ id: "back", text: "Not Sent · Your Words Are in the Box", onAway: noop }} />
+    </div>
     <ToastHost />
   </div></div>,
 );

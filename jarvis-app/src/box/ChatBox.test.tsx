@@ -74,3 +74,26 @@ describe("the box keeps his words", () => {
     expect(sent[0]!.text).toHaveLength(long.length);
   });
 });
+
+describe("the hint fits the box it stands in", () => {
+  const wide = window.innerWidth;
+  afterEach(() => { Object.defineProperty(window, "innerWidth", { value: wide, configurable: true }); });
+  it("the smallest phone gets the short one, whole; every other phone gets his words", () => {
+    const at = (w: number) => { Object.defineProperty(window, "innerWidth", { value: w, configurable: true }); const r = render(<ChatBox boxKey={null} label="Message" placeholder="Tell HAiGEN what you need…" shortHint="Tell HAiGEN…" onSend={() => {}} />); const h = box().placeholder; r.unmount(); return h; };
+    expect(at(320)).toBe("Tell HAiGEN…");
+    expect(at(375)).toBe("Tell HAiGEN what you need…");
+  });
+});
+
+describe("one line above the box", () => {
+  it("what the conversation has to say stands above the names, with its one action, and swipes away", () => {
+    const act = vi.fn(), away = vi.fn();
+    render(<ChatBox boxKey={null} label="Message" placeholder="Say It" onSend={() => {}} above={<div data-testid="names" />} note={{ id: "back", text: "Not Sent", act: { label: "Try Again", onClick: act }, onAway: away }} />);
+    const note = screen.getByRole("alert");
+    expect(note.compareDocumentPosition(screen.getByTestId("names")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The words and the button are two things: "Voice Is Busy · Try AgainTry Again" was one run of text on his phone.
+    expect(note.querySelector(".conn-strip-text")).not.toHaveTextContent("Try Again");
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(act).toHaveBeenCalledOnce();
+  });
+});
