@@ -12,7 +12,7 @@ import type { AttachInfo } from "../schedule/attachments";
 import type { TaskItem } from "../tasks/TasksService";
 import { fmtTime } from "../schedule/calendar";
 import { urgencyFor, distanceFor, type UrgencyKind } from "../tasks/grouping";
-import { catColor, catName } from "../shared/categories";
+import { catName } from "../shared/categories";
 import { useRef, useState } from "react";
 import type { DaySummary } from "./todayData";
 import RollingNumber from "../shared/RollingNumber";
@@ -34,10 +34,11 @@ import HeadMore from "../shared/HeadMore";
 import { lineCase, titleCase } from "../shared/casing";
 import { MorningWeatherLine, WeatherOfferRow } from "../weather/WeatherLine";
 import { CheckCircleGlyph, GiftGlyph, SunriseGlyph, SweepGlyph } from "../shared/glyphs";
-import CatChipLine, { chipArea } from "../shared/CatChipLine";
+import CatChipLine from "../shared/CatChipLine";
 import { categoriesOf } from "../tasks/categories";
 import StepCount, { StepProgress, stepsOf } from "../shared/StepCount";
 import { PageHero } from "../core/CorePage";
+import { AreaAbove } from "../core/picks";
 import { LineGlyph } from "../shared/lineIcons";
 import { fullDaySentence } from "./greeting";
 import type { ParentLine } from "../life/parent";
@@ -203,19 +204,11 @@ function SchedRow({ ev, onOpen }: { ev: EventItem; onOpen?: () => void }) {
       <KindGlyph kind="event" />
       <div className="sched-time">{t.time}{"\u00a0"}<span className="ampm">{t.ap}</span></div>
       <div className="sched-body">
+        {/* No area: the mark's room is kept and nothing is said (§AK, 2026-09-22: a row with nothing to say shows nothing). */}
+        <AreaAbove category={ev.data.category} />
         {/* THE TITLE WRAPS TO TWO LINES BEFORE IT ENDS (Dave 2026-09-26, 2026-09-27): its own span is what the ruled row
             clamps, as DayRow's does. A bare text node in the flex title was cut at the card's edge mid-letter. */}
         <div className="sched-title"><span className="sched-t">{titleCase(ev.data.title)}</span></div>
-        {/* An event with no area rendered a dot and nothing after it (Dave's
-            2026-09-04 screenshot: the call landed from an email with no
-            area, so the second line was one grey dot). It then said "No
-            category", which is a line announcing an absence (§AK, 2026-09-22:
-            a row with nothing to say shows nothing). The task rows on this
-            page already went quiet for an orphan (tasks/origin.ts); so does
-            this one: no area, no second line, and no stray dot either. */}
-        {catName(ev.data.category) && (
-          <div className="sched-cat"><span className={"cat-dot cat-bg-" + catColor(ev.data.category)} />{catName(ev.data.category)}</div>
-        )}
       </div>
     </div>
   );
@@ -834,11 +827,9 @@ export default function TodayPage({
               <KindGlyph kind="task" />
               <div className="sched-time" />
               <div className="sched-body">
+                {/* In the day's own list a task says its area the way the events beside it do. */}
+                <AreaAbove category={t.data.category} />
                 <div className="sched-title"><span className="sched-t">{titleCase(t.data.text)}</span></div>
-                {/* The area is the unified chip on a task (Dave 2026-10-09), as on every other task row. */}
-                {chipArea(t.data.category) && (
-                  <div className="sched-cat"><CatChipLine category={t.data.category} /></div>
-                )}
               </div>
               <span className="pill pill-subdued">{titleCase(t.data.recurrence ?? "")}</span>
             </div>

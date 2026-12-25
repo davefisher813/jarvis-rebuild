@@ -124,19 +124,18 @@ describe.each([["his day as lines", ".day-lines", false], ["the guide", ".sched-
     }
   });
 
-  it("the event and proposed rows keep their own title room, chip under the title", async () => {
+  it("the event and proposed rows keep their own title room, the area above the title and beside its mark", async () => {
     const rows = await page.evaluate((DAY) =>
-      [...document.querySelectorAll(`${DAY} .sched-row .sched-body`)].filter((b) => b.querySelector(".r-k")).map((body) => {
-        const row = body.closest(".sched-row")!.getBoundingClientRect();
-        const b = body.getBoundingClientRect();
-        const t = body.querySelector(".sched-t")!.getBoundingClientRect();
-        const c = body.querySelector(".r-k")!.getBoundingClientRect();
-        return { text: body.querySelector(".sched-t")!.textContent ?? "", bodyW: b.width, rowW: row.width, below: c.top >= t.bottom - 1 };
+      [...document.querySelectorAll(`${DAY} .sched-row .sched-body`)].filter((b) => b.querySelector(".hg-edge-label")).map((body) => {
+        const at = (q: string) => body.querySelector(q)!.getBoundingClientRect();
+        const row = body.closest(".sched-row")!.getBoundingClientRect(), t = at(".sched-t"), l = at(".hg-edge-label"), m = at(".hg-edge"), k = body.querySelector(".r-k")?.getBoundingClientRect();
+        return { text: body.querySelector(".sched-t")!.textContent ?? "", bodyW: body.getBoundingClientRect().width, rowW: row.width, above: l.bottom <= t.top + 1, beside: m.right < l.left && m.right < t.left, edge: Math.abs(l.left - t.left), below: !k || k.top >= t.bottom - 1 };
       }), DAY);
     expect(rows.length).toBeGreaterThanOrEqual(2);
     for (const r of rows) {
       expect(r.bodyW, `"${r.text}": the title's column is ${Math.round(r.bodyW)}px of a ${Math.round(r.rowW)}px row`).toBeGreaterThan(r.rowW * 0.5);
-      expect(r.below, `"${r.text}": the chip is under the title`).toBe(true);
+      expect(r, r.text).toMatchObject({ above: true, beside: true, below: true });
+      expect(r.edge, `"${r.text}": the area and the title start at one edge`).toBeLessThanOrEqual(1);
     }
   });
 });

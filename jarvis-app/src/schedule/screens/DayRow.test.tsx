@@ -485,7 +485,7 @@ describe("the time on the row reads as one phrase", () => {
 // THE WHOLE DAY SHOWS WHERE A ROW LIVES (Dave 2026-10-15, decisions card 1; "Unfreeze", 2026-10-18): on Home's day card (plain)
 // the row's second line is the app's one category chip, first, with the project's name after it in grey, exactly as a task row
 // draws it. No area marked, no chip and no second line. The Schedule page's rows (not plain) are untouched.
-describe("DayRow plain: the category chip under the title", () => {
+describe("DayRow plain: Schedule's event line, the area above the title", () => {
   const plainRow = (data: Partial<EventItem["data"]>, words: Record<string, string> = {}) =>
     render(
       <RowChipWordsContext.Provider value={{ event: (id) => words[id] ?? null, task: () => null }}>
@@ -493,27 +493,29 @@ describe("DayRow plain: the category chip under the title", () => {
       </RowChipWordsContext.Provider>,
     ).container;
 
-  it("a marked area is the unified chip, directly under the title, with the project's name after it", () => {
+  it("a marked area is its mark and its name above the title, with the project's name under it", () => {
     const c = plainRow({ category: "work", projectId: "p1" }, { e1: "Rebuild Calder App" });
     const body = c.querySelector(".sched-body")!;
     const line = body.querySelector(".r-k")!;
-    expect(line.querySelector(".cat-chip")).toHaveTextContent("Work");
+    expect(body.querySelector(".hg-edge-label")).toHaveTextContent("Work");
+    expect(line.querySelector(".cat-chip"), "the area is said once").toBeNull();
     expect(line.querySelector(".r-goal-t")).toHaveTextContent("Rebuild Calder App");
-    // Title first, the chip line second, and nothing else in the row (no "Flexible until", no state, no length).
-    expect([...body.children].map((n) => n.className.split(" ")[0])).toEqual(["sched-title", "r-k"]);
+    // The area, the title, the project, and nothing else in the row (no "Flexible until", no state, no length).
+    expect([...body.children].map((n) => n.className.split(" ")[0])).toEqual(["hg-edge", "hg-edge-label", "sched-title", "r-k"]);
     expect(body.querySelector(".sched-cat")).toBeNull();
   });
 
-  it("an area with no project is the chip alone", () => {
+  it("an area with no project draws nothing under the title", () => {
     const c = plainRow({ category: "work" });
-    expect(c.querySelector(".r-k .cat-chip")).toHaveTextContent("Work");
-    expect(c.querySelector(".r-k .r-goal-t")).toBeNull();
+    expect(c.querySelector(".hg-edge-label")).toHaveTextContent("Work");
+    expect(c.querySelector(".r-k")).toBeNull();
   });
 
-  it("no area marked: no chip, no second line, even when a project is named", () => {
+  it("no area marked: no name and no second line, even when a project is named, and the mark's room is kept", () => {
     const c = plainRow({ category: "" , projectId: "p1" }, { e1: "Rebuild Calder App" });
     expect(c.querySelector(".r-k")).toBeNull();
-    expect(c.querySelector(".cat-chip")).toBeNull();
+    expect(c.querySelector(".hg-edge-label")).toBeNull();
+    expect(c.querySelector(".hg-edge")).toHaveClass("hg-edge-none");
   });
 
   it("the Schedule page's own row (not plain) draws no chip line", () => {

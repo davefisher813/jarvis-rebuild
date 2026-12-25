@@ -7,6 +7,7 @@ import "../styles/jarvis-design-system.css";
 import "../styles/uniformity.css";
 import "../styles/components.css";
 import "../styles/ruled.css";
+import "../styles/haigen-kit.css"; // last, as the app loads it: the event line's mark lives there
 
 // The Whole Day bench (dev only; run by laws/wholeDayRender.test.ts in a real browser). It renders the REAL Today day card (YourDay, the TV guide
 // and every row kind it holds) through the real stylesheets, with a day that carries an area on every kind of row, because layout is the one thing
