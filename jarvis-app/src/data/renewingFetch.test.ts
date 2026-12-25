@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSupabaseAdapter, isDuplicateKey } from "@core";
+import { isNetworkError } from "../../../jarvis-core/src/core/store";
 import { renewingFetch } from "../../../jarvis-core/src/core/supabaseAdapter";
 
 // The app back from an hour in the background: its token is dead, and the first thing he sends must still land.
@@ -27,8 +28,17 @@ describe("a request turned away as expired", () => {
     expect(fresh).toHaveBeenCalledTimes(1);
   });
 
-  it("is left refused when there is no fresh token, the same one, or none in time", async () => {
-    for (const fresh of [async () => null, async () => "old", async () => { throw new Error("offline"); }, () => new Promise<string>(() => {})]) {
+  it("a renewal that got no answer is the connection failing, so the store holds the write", async () => {
+    for (const fresh of [async () => { throw new TypeError("The sign-in could not be renewed yet"); }, () => new Promise<string>(() => {})]) {
+      const f = wire(no());
+      const e = await renewingFetch(f as unknown as typeof fetch, fresh, 20)("https://x.test", init).catch((x: unknown) => x);
+      expect(isNetworkError(e)).toBe(true);
+      expect(f).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("is left refused when there is no fresh token or the same one", async () => {
+    for (const fresh of [async () => null, async () => "old", async () => { throw new Error("refused"); }]) {
       const f = wire(no());
       expect((await renewingFetch(f as unknown as typeof fetch, fresh, 20)("https://x.test", init)).status).toBe(401);
       expect(f).toHaveBeenCalledTimes(1);
