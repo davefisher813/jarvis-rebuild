@@ -121,6 +121,20 @@ export function pieces(text: string, max = ROOM_MAX - 40): string[] {
 }
 export const partHead = (i: number, n: number) => `[Part ${i} of ${n}]`;
 
+/** The message as the Room holds it, once everything in it is up. */
+const wholeOf = (o: Outgoing): string | null => (o.files.every((f) => f.line) ? [o.text.trim(), ...o.files.map((f) => f.line!)].filter(Boolean).join("\n\n") : null);
+/** THE ROOM HAS IT ALREADY, though the answer to the send was lost: the Room's own copy is drawn and this one is not, or he sees it twice until the next try is
+ *  answered. Each of the Room's messages stands for one send, so the same words sent twice on purpose are still two. One that failed is never hidden: it is his. */
+export function heldAlready(list: readonly Outgoing[], room: readonly RoomMessage[]): Set<string> {
+  const taken = new Set(list.flatMap((o) => (o.msg ? [o.msg] : []))), out = new Set<string>();
+  for (const o of list) {
+    const body = o.msg || !o.slow || !o.tries || o.parts || o.state === "failed" ? null : wholeOf(o);
+    const m = body && room.find((x) => x.from_kind === "user" && !taken.has(x.id) && x.body.trim() === body && (x.to_connection ?? null) === o.to && Date.parse(x.at) >= o.at - 5_000);
+    if (m) { taken.add(m.id); out.add(o.id); }
+  }
+  return out;
+}
+
 async function there(o: Outgoing, body: string): Promise<RoomMessage | null | "unknown"> {
   if (!line) return "unknown";
   const h = await inTime(agentHub(line.client), 8_000);
@@ -188,7 +202,7 @@ async function deliver(id: string): Promise<Try> {
   }
   if (left()) return { ok: false, why: "UNAVAILABLE", again: true };
   o = list.find((x) => x.id === id)!;
-  const body = [o.text.trim(), ...o.files.map((f) => f.line!)].filter(Boolean).join("\n\n");
+  const body = wholeOf(o)!;
   if (!o.parts) {
     const whole = await put(o, body, o.id);
     if (whole.ok || body.length <= ROOM_MAX || whole.why !== "INVALID_PAYLOAD") return whole;

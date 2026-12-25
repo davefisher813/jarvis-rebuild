@@ -31,7 +31,7 @@ import { usePicture } from "../box/usePicture";
 import { readBox, type BoxFile } from "../box/keep";
 import type { Sent } from "../box/ChatBox";
 import type { Note } from "../box/BoxNote";
-import { hearOutbox, openOutbox, outbox, post, take, tryAgain, tryNow, type Outgoing } from "../box/outbox";
+import { heldAlready, hearOutbox, openOutbox, outbox, post, take, tryAgain, tryNow, type Outgoing } from "../box/outbox";
 import { mark } from "../box/trace";
 import { joinParts, splitBody, type RoomFile } from "../box/roomBody";
 import { useFileStore, useUserId } from "../data/NotesProvider";
@@ -98,7 +98,8 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   // The Room has just answered: what was waiting for its next try goes now.
   const readAt = fresh?.readAt ?? null, behind = !!fresh?.behind;
   useEffect(() => { if (readAt && !behind) tryNow(); }, [readAt, behind, room]);
-  const mine = sent.filter((o) => !(o.msg && held.has(o.msg)));
+  const landed = useMemo(() => heldAlready(sent, room), [sent, room]);
+  const mine = sent.filter((o) => !(o.msg && held.has(o.msg)) && !landed.has(o.id));
   // A send that failed goes back in the box, and the arrow is the retry. If he has started on something else it waits in the thread with its own.
   // It keeps its id: sent again as it was, it is the same message, and the Room can never hold it twice.
   const [back, setBack] = useState<string | null>(null);
