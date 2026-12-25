@@ -21,7 +21,7 @@
 // never slip under the counter (the old version logged after, which under-counted).
 export const config = { runtime: "edge" };
 
-import { aiCallAllowed, effectiveLevel, refusalCode, refusalMessage, adminAiAllowed, ADMIN_AI_CODE, ADMIN_AI_MESSAGE, AI_PIN_KEYS, DEFAULT_AI_LEVEL, type AIControlState, type AIPinKey } from "../src/ai/aiGate";
+import { aiCallAllowed, effectiveLevel, refusalCode, refusalMessage, adminAiAllowed, ADMIN_AI_CODE, ADMIN_AI_MESSAGE, AI_PIN_KEYS, SEE_KEYS, closedRead, readOffMessage, DEFAULT_AI_LEVEL, type AIControlState, type AIPinKey, type AIReads, type SeeKey } from "../src/ai/aiGate";
 import { classifyUpstream, outageCode, providerWords, retryableCode, type ProviderFailure } from "../src/ai/providerFailure";
 import { schemaOk, toolPayload, extractText } from "../src/ai/structured";
 import { wireTools } from "../src/chat/tools/registry";
@@ -91,7 +91,7 @@ export default async function handler(req: Request): Promise<Response> {
   // (chat/readLine FIT_TOOLS), so it gets a larger envelope than a plain question. Counted in BYTES; maxVision above still bounds it.
   const maxToolInput = parseInt(process.env.AI_MAX_TOOL_INPUT_BYTES || "400000", 10);
   if (raw.length > maxVision) return json({ error: "Request too large" }, 413);
-  let body: { messages?: unknown; system?: unknown; tier?: unknown; kind?: unknown; background?: unknown; schema?: unknown; tools?: unknown; pin?: unknown; requestId?: unknown };
+  let body: { messages?: unknown; system?: unknown; tier?: unknown; kind?: unknown; background?: unknown; schema?: unknown; tools?: unknown; pin?: unknown; reads?: unknown; requestId?: unknown };
   try {
     body = JSON.parse(raw) as typeof body;
   } catch {
@@ -127,6 +127,9 @@ export default async function handler(req: Request): Promise<Response> {
   // same rule as kind above.
   const pin: AIPinKey | undefined = AI_PIN_KEYS.includes(body.pin as AIPinKey) ? (body.pin as AIPinKey) : undefined;
 
+  // What this call is about, cleaned against the gate's own list like the pin above: a made-up name is no name.
+  const wants: SeeKey[] = Array.isArray(body.reads) ? SEE_KEYS.filter((k) => (body.reads as unknown[]).includes(k)) : [];
+
   // AI CONTROL, SERVER SIDE (addendum item 21). The stored profile is the
   // authority, read with the CALLER'S token under RLS, so this works with or
   // without a service key and can only ever see the caller's own record. A
@@ -143,20 +146,25 @@ export default async function handler(req: Request): Promise<Response> {
   // effectiveLevel is the same pure function the client uses, so both sides
   // resolve a pin identically and there is one answer to argue with.
   let aiLevel = DEFAULT_AI_LEVEL;
+  let closed: SeeKey | null = null;
   try {
     const pr = await fetch(
       `${supaUrl}/rest/v1/item?entity_type=eq.profile&select=data&order=updated_at.desc&limit=1`,
       { headers: { apikey: supaAnon, Authorization: `Bearer ${token}` } },
     );
     if (pr.ok) {
-      const rows = (await pr.json()) as { data?: { ai?: AIControlState } }[];
+      const rows = (await pr.json()) as { data?: { ai?: AIControlState; aiReads?: AIReads } }[];
       aiLevel = effectiveLevel(rows[0]?.data?.ai, pin);
+      closed = closedRead(rows[0]?.data?.aiReads, wants);
     }
   } catch { /* default level applies; see above */ }
   if (!aiCallAllowed(aiLevel, background)) {
     // The code travels beside the sentence (aiGate.refusalCode) so the app can tell "AI is off" from "the provider failed".
     return json({ error: refusalMessage(aiLevel, background), code: refusalCode(aiLevel, background) }, 403);
   }
+
+  // WHAT IT SEES, SERVER SIDE: a phone that has not heard he closed his email (or a bug) is refused here, before anything is spent.
+  if (closed) return json({ error: readOffMessage(closed), code: "AI_READ_OFF" }, 403);
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const globalCap = parseInt(process.env.AI_GLOBAL_PER_DAY || "2000", 10);

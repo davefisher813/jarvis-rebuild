@@ -195,7 +195,7 @@ export default function TodaySuggestions({ ai, always = false }: { ai: AIService
         const raw = await ai.complete(
           [{ role: "user", content: "What should I focus on today?" }],
           suggestionsSystemPrompt(ctx, today, avoid),
-          { kind: "suggestions", background: true },
+          { kind: "suggestions", background: true, reads: [] },
         );
         if (!on) return;
         const c: DayCache = { items: parseSuggestions(raw), dismissed: [], acted: [] };

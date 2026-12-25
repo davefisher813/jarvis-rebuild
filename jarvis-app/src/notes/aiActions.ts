@@ -47,7 +47,7 @@ export function promptFor(key: AIActionKey, text: string): { system: string; use
  *  service refuses, so the caller can say so; never returns a guess. */
 export async function runAction(ai: AIService, key: AIActionKey, text: string): Promise<string> {
   const p = promptFor(key, text);
-  const out = await ai.complete([{ role: "user", content: p.user }], p.system, { tier: "write", kind: "notes-" + key });
+  const out = await ai.complete([{ role: "user", content: p.user }], p.system, { tier: "write", kind: "notes-" + key, reads: ["notes"] });
   const clean = noDashes(out).trim().replace(/^```(?:markdown|md)?\n([\s\S]*?)\n```$/m, "$1").trim();
   if (!clean) throw new Error("HAiGEN had nothing to offer");
   return clean;

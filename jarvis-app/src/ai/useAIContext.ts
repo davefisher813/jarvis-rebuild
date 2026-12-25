@@ -8,7 +8,10 @@ import {
 } from "../data/NotesProvider";
 import { currentProgram } from "../gym/activeProgram";
 import { todayDow } from "../gym/pins";
-import { healthIsPrivate, withoutPrivate } from "../categories/privateAreas";
+import { healthIsPrivate } from "../categories/privateAreas";
+import { closedKinds, forAI } from "./whatItSees";
+import { mayRead, type SeeKey } from "./aiGate";
+import { getAIReads } from "./levelStore";
 import type { StrandsService } from "../brain/strands/StrandsService";
 import type { DecisionService } from "../decisions/DecisionService";
 import type { NotesService } from "../notes/NotesService";
@@ -121,6 +124,14 @@ export interface MemoryCallOpts {
  *  shared `roles` key, so the per-area role editor's objects never reach the
  *  prompt. created_at/updated_at ride along for the shape; the assembler's
  *  people retrieval scores on tokens, never on dates. */
+/** Which of the switches a watched pattern came from, by what it was counted off. */
+function strandKind(derivation: string | undefined): SeeKey | null {
+  if (!derivation || derivation === "principle") return null;
+  if (/^(training|gym|sleep)/.test(derivation)) return "health";
+  if (/^(email|gone_quiet|people_rhythm)/.test(derivation)) return "email";
+  return "tasks";
+}
+
 function toPersonRows(people: Person[]): PersonRow[] {
   return people.map((p) => {
     const stamp = new Date((p as unknown as { serverTime?: number }).serverTime ?? 0).toISOString();
@@ -278,8 +289,12 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
     s.money.list().catch(() => []),
     s.docs.get("habits").catch(() => ""),
   ]);
-  // Nothing in a private area is read into a prompt (fine:96). The money math below keeps its own whole list: a bill is a number there, not a name.
-  const { categories: cs, people: ppl, tasks: tk, events: ev, goals: gl, projects: pj } = withoutPrivate({ categories: allAreas, people: allPeople, tasks: allTasks, events: allToday, goals: allGoals, projects: allProjects });
+  // WHAT IT SEES (Settings B, 25 December 2026). The profile read above is the newest word on what he has closed to the AI; the session's
+  // copy stands in where that read failed. forAI leaves out both his private areas (fine:96) and the kinds he has closed. The money math
+  // below keeps its own whole list, because a bill is a number there and not a name; it runs only while Money is open.
+  const reads = p ? p.aiReads ?? {} : getAIReads();
+  const may = (k: SeeKey) => mayRead(reads, k);
+  const { categories: cs, people: ppl, tasks: tk, events: ev, goals: gl, projects: pj } = forAI({ categories: allAreas, people: allPeople, tasks: allTasks, events: allToday, goals: allGoals, projects: allProjects }, reads);
   // EVENTS ARE FIRST-CLASS (2026-09-09), the third gap: the calendar the
   // Brain could see stopped at midnight tonight. The next week is read the way
   // the rest of the app reads a repeating calendar, through occursOn, so a
@@ -290,7 +305,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   // the calendar.
   let ahead: { id: string; date: string; data: EventItem["data"] }[] = [];
   try {
-    const all = withoutPrivate({ projects: allProjects, events: await s.schedule.listEvents() }).events;
+    const all = may("schedule") ? forAI({ categories: allAreas, projects: allProjects, events: await s.schedule.listEvents() }, reads).events : [];
     for (let i = 1; i <= 7 && ahead.length < 12; i++) {
       const iso = addDays(today, i);
       for (const e of all) if (occursOn(e.data, iso)) ahead.push({ id: e.id, date: iso, data: e.data });
@@ -322,7 +337,8 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   // C-57: the same facts with their channel, for the narrowed voice prompt.
   let writingByChannel: { text: string; channel: "email" | "text" | "general" }[] = [];
   try {
-    const ranked = s.strands ? rankForRecall(await s.strands.active(), today) : [];
+    // A pattern watched in something he has since closed is that thing said in a line: it stays home with it.
+    const ranked = s.strands ? rankForRecall(await s.strands.active(), today).filter((x) => { const from = strandKind(x.data.derivation); return !from || may(from); }) : [];
     strandLines = ranked.map((x) => x.data.text);
     const writing = ranked.filter((x) => x.data.category === "writing");
     writingFactLines = writing.map((x) => x.data.text);
@@ -341,7 +357,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   let decisionLines: string[] = [];
   try {
     decisionLines = s.decisions
-      ? withoutPrivate({ projects: allProjects, goals: allGoals, people: allPeople, events: allToday, tasks: allTasks, decisions: await s.decisions.list() }).decisions
+      ? forAI({ categories: allAreas, projects: allProjects, goals: allGoals, people: allPeople, events: allToday, tasks: allTasks, decisions: await s.decisions.list() }, reads).decisions
         // In force today only (10/10 item 16): one with a first day still ahead is not yet a thing to hold him to. list() has already
         // left out what he revoked or replaced. Where it applies rides with it, so a rule for one area is never read as a rule for all.
         .filter((d) => inForce(d.data, today))
@@ -361,14 +377,15 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   // had. Facts and counts only; a life is never scored. See seal.ts.
   let monthLines: string[] = [];
   try {
-    monthLines = s.seal ? sealLines(await s.seal.list()) : [];
+    // Counts off his tasks, his workouts and his calendar in one line, so with any of those closed there is no month to say.
+    monthLines = s.seal && may("tasks") && may("schedule") && may("health") ? sealLines(await s.seal.list()) : [];
   } catch { /* same rule again */ }
   // THE PULSE (handoff item 11, Dave's option A). One line per metric with
   // enough history, in its own units. See brain/pulse.ts for the three
   // refusals it keeps: no score, no verdict, and silence below three days.
   let pulseLinesOut: string[] = [];
   try {
-    if (s.metrics && !healthIsPrivate(allAreas)) {
+    if (s.metrics && may("health") && !healthIsPrivate(allAreas)) {
       const [defs, logs] = await Promise.all([s.metrics.listDefs(), s.metrics.listLogs()]);
       pulseLinesOut = pulseLines(defs, logs, today);
     }
@@ -381,7 +398,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   let trainingLinesOut: string[] = [];
   try {
     // A private Health area keeps its workouts and numbers out of what the AI reads (fine:96), as it keeps its tasks and notes out.
-    if (s.gym && !healthIsPrivate(allAreas)) {
+    if (s.gym && may("health") && !healthIsPrivate(allAreas)) {
       const [programs, workouts] = await Promise.all([s.gym.listPrograms(), s.gym.listWorkouts()]);
       const program = currentProgram(programs);
       // Pins count from Monday. Handing them the calendar's own Sunday-first number told the AI the wrong day's workout until 24 December 2026.
@@ -391,7 +408,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
       let nextGame: string | null = null;
       let hasGymEventToday = false;
       const catId = program?.data.inSeason ? program.data.gameCategoryId : undefined;
-      const events = await s.schedule.listEvents();
+      const events = may("schedule") ? await s.schedule.listEvents() : [];
       hasGymEventToday = events.some((e) => e.data.gym && occursOn(e.data, today));
       if (catId) {
         for (let i = 0; i <= 7; i++) {
@@ -399,7 +416,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
           if (events.some((e) => e.data.category === catId && occursOn(e.data, iso))) { nextGame = iso; break; }
         }
       }
-      const gymBlock = rt ? protectedRangesOn(rt, today).find((b) => b.kind === "gym") : undefined;
+      const gymBlock = rt && may("schedule") ? protectedRangesOn(rt, today).find((b) => b.kind === "gym") : undefined;
       trainingLinesOut = trainingLines({
         program,
         workouts,
@@ -419,10 +436,10 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   // is now everyone but Business, matching MoneyFlow's own payHalfOn -- a
   // stale "Personal only" copy of this check used to leave Student's Money
   // tab showing payday math the AI would then deny existed.
-  const openBills = activeBills(allTasks, today).filter((b) => !b.data.done);
-  const ledgerBills = s.ledger ? await s.ledger.listBills().catch(() => [] as Bill[]) : [];
+  const openBills = may("money") ? activeBills(allTasks, today).filter((b) => !b.data.done) : [];
+  const ledgerBills = s.ledger && may("money") ? await s.ledger.listBills().catch(() => [] as Bill[]) : [];
   const openLedgerBills = ledgerBills.filter((b) => !isPaid(b.data));
-  const payday = (p?.template ?? "personal") !== "business" ? p?.payday : undefined;
+  const payday = may("money") && (p?.template ?? "personal") !== "business" ? p?.payday : undefined;
   let cashFlow: { paycheck: number; nextPayday: string; billsOut: number; setAside: number; left: number; short: boolean } | null = null;
   if (payday) {
     const next = paydayNext(payday, today);
@@ -463,8 +480,8 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
   if (about && (about.personId || about.personName || about.projectId || about.threadId)) {
     try {
       const [decisionRecords, noteItems] = await Promise.all([
-        s.decisions ? s.decisions.list().then((decisions) => withoutPrivate({ projects: allProjects, goals: allGoals, people: allPeople, tasks: allTasks, decisions }).decisions).catch(() => []) : Promise.resolve([]),
-        s.notes ? s.notes.list().catch(() => []) : Promise.resolve([] as { title: string; connections?: { type: string; id: string }[] }[]),
+        s.decisions ? s.decisions.list().then((decisions) => forAI({ categories: allAreas, projects: allProjects, goals: allGoals, people: allPeople, tasks: allTasks, decisions }, reads).decisions).catch(() => []) : Promise.resolve([]),
+        s.notes && may("notes") ? s.notes.list().catch(() => []) : Promise.resolve([] as { title: string; connections?: { type: string; id: string }[] }[]),
       ]);
       const links = loadLinks();
       related = relatedLines(about, {
@@ -493,6 +510,7 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
     } catch { /* thinner context, never a broken one */ }
   }
   return assembleContext({
+    ...(closedKinds(reads).length ? { closed: closedKinds(reads) } : {}),
     name: p?.name,
     template: p?.template,
     people: ppl.map((x) => x.data.name),
@@ -553,8 +571,8 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
     // sample twice in the draft pack.
     values: [values, filed?.values].filter((x): x is string => !!x).join("\n"),
     philosophy: [philosophy, filed?.philosophy].filter((x): x is string => !!x).join("\n"),
-    routine: { workStartMin: rt.workStartMin, workEndMin: rt.workEndMin },
-    routineDetail: routineToText(rt),
+    // His routine is his day written down, so it goes with the schedule.
+    ...(may("schedule") ? { routine: { workStartMin: rt.workStartMin, workEndMin: rt.workEndMin }, routineDetail: routineToText(rt) } : {}),
     // PICK 28 (2026-08-24): THE BRAIN KNOWS THE CURRENT GOALS, not the ones
     // the record was created with. `g.data.state` is the stored status that
     // nothing anywhere updates, so every AI feature in the app has been
@@ -569,15 +587,17 @@ async function gatherFrom(s: ContextServices, about?: ContextAbout, memory?: Mem
       };
       const ms = measureState(g.data.measure, mctx);
       const open = openWorkOf(mctx.reach);
+      // How a goal is going is counted off the work under it. With his tasks closed that count is not known here, and is not guessed.
+      if (!may("tasks")) return { name: g.data.title };
       return { name: g.data.title, status: goalStatusForAI(healthOf(g, ms, g.data.measure, mctx, open), ms) };
     }),
     projects: pj.map((x) => x.data.title),
     habits,
-    completionSamples: readSamples().map((s2) => ({ h: s2.h, t: s2.t })),
+    completionSamples: !may("tasks") ? [] : readSamples().map((s2) => ({ h: s2.h, t: s2.t })),
     // HMN-F-13 (2026-09-05): what the account contributes, so a credit card
     // reaches the model as the debt it is and Chat cannot quote a total the
     // Money tab disagrees with.
-    money: mn.map((a) => ({ name: a.data.name, balance: signedBalance(a.data) })),
+    money: !may("money") ? [] : mn.map((a) => ({ name: a.data.name, balance: signedBalance(a.data) })),
     bills: [
       ...openBills.map((b) => ({
         name: b.data.text,

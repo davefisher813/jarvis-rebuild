@@ -94,7 +94,7 @@ export async function findInNote(
   const raw = await ai.complete(
     [{ role: "user", content: text.slice(0, 6000) }],
     FOUND_SYSTEM,
-    { kind: "note_found", background: true, schema: FOUND_SCHEMA as unknown as Record<string, unknown> },
+    { kind: "note_found", background: true, reads: ["notes"], schema: FOUND_SCHEMA as unknown as Record<string, unknown> },
   );
   return foundFromReply(raw, people, projects);
 }

@@ -1,7 +1,7 @@
 import type { Store, ItemData } from "@core";
 import type { EventInput } from "../events";
 import { ENTITY_CATEGORY, type Category, type CategoryData, type ColorSlot } from "./types";
-import { rememberPrivateAreas } from "./privateAreas";
+import { rememberKindAreas, rememberPrivateAreas } from "./privateAreas";
 import { DEFAULT_CATEGORIES, type TemplateKey } from "./defaults";
 
 // The user's categories, backed by the engine Store. Each category is a Store
@@ -19,6 +19,7 @@ export class CategoriesService {
       .map((i) => ({ id: i.id, data: i.data as unknown as CategoryData }))
       .sort((a, b) => a.data.order - b.data.order);
     rememberPrivateAreas(cats);
+    rememberKindAreas(cats);
     return cats;
   }
 

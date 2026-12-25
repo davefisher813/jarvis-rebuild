@@ -67,6 +67,28 @@ export function adminAiAllowed(appMetadata: unknown): boolean {
   return (appMetadata as { ai_allowed?: unknown }).ai_allowed !== false;
 }
 
+// WHAT THE AI MAY READ (Dave picked Settings B, 25 December 2026: one switch per kind of thing, on What It Sees). Seeing is separate from
+// doing: the level above says when AI may run, these say which of his things may go into a prompt at all. Absent means it may, which is what
+// the app did for every account before the switches existed; an account made after them starts with Money and Health closed
+// (profile/ProfileService, the first save). Two halves, and both are needed:
+//   - a call whose SUBJECT is one of these (a thread to read, a note to tidy, a receipt) names it in `reads`, and is refused here and
+//     again in the proxy. laws/aiReads.test.ts fails a call that does not say what it reads.
+//   - everything ASSEMBLED around a call (ai/useAIContext, the chat's lookups) leaves a closed kind out (ai/whatItSees).
+export const SEE_KEYS = ["tasks", "schedule", "notes", "email", "money", "health"] as const;
+export type SeeKey = (typeof SEE_KEYS)[number];
+export type AIReads = Partial<Record<SeeKey, boolean>>;
+export function mayRead(reads: AIReads | null | undefined, key: SeeKey): boolean {
+  return reads?.[key] !== false;
+}
+/** The first thing a call reads that he has closed, or null when it may go. */
+export function closedRead(reads: AIReads | null | undefined, wants: readonly SeeKey[] | undefined): SeeKey | null {
+  return wants?.find((k) => !mayRead(reads, k)) ?? null;
+}
+const SEE_SAID: Record<SeeKey, string> = { tasks: "your tasks", schedule: "your schedule", notes: "your notes", email: "your email", money: "your money", health: "your health" };
+export function readOffMessage(key: SeeKey): string {
+  return `The AI may not read ${SEE_SAID[key]}. Change it in What It Sees.`;
+}
+
 // The refusal message for each blocked case. Sentence case: the app talks.
 export function refusalMessage(level: AILevel, background: boolean): string {
   if (level === "off") return "AI is turned off in Settings.";
@@ -77,8 +99,8 @@ export function refusalMessage(level: AILevel, background: boolean): string {
 // THE CODE EACH REFUSAL TRAVELS UNDER (Dave 2026-10-24, "the thread says what is actually wrong"). The sentence above was the only
 // thing a refusal carried, so a caller that wanted to tell "you turned AI off" from "the provider is down" had to read English. The
 // proxy now sends the code beside the sentence and the client throws it as a typed error; the sentences are unchanged.
-export type RefusalCode = "AI_OFF" | "AI_BACKGROUND_OFF" | "AI_LEVEL";
-export const REFUSAL_CODES: readonly RefusalCode[] = ["AI_OFF", "AI_BACKGROUND_OFF", "AI_LEVEL"];
+export type RefusalCode = "AI_OFF" | "AI_BACKGROUND_OFF" | "AI_LEVEL" | "AI_READ_OFF";
+export const REFUSAL_CODES: readonly RefusalCode[] = ["AI_OFF", "AI_BACKGROUND_OFF", "AI_LEVEL", "AI_READ_OFF"];
 
 export function refusalCode(level: AILevel, background: boolean): RefusalCode {
   if (level === "off") return "AI_OFF";

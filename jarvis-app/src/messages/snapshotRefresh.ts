@@ -161,7 +161,7 @@ export async function refreshMailSnapshot(deps: SnapshotRefreshDeps): Promise<vo
         const full = mapThreadFull(await readThread(acct, apiByAccount.get(acct) ?? list[0]!.api, id));
         return { id: full.id, messages: full.messages.map((m) => ({ id: m.id, body: m.body })) };
       },
-      (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+      (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
     ).catch(() => before);
     if (map !== before) saveTriageView(deps.userId, rows, map);
   }

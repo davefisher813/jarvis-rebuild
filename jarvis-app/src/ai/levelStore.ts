@@ -4,7 +4,7 @@
 // pre-generation layer can consult it without hook plumbing. Applies
 // instantly: setting it takes effect on the very next call.
 
-import { AI_PIN_KEYS, DEFAULT_AI_LEVEL, type AIControlState, type AIPinKey } from "./aiGate";
+import { AI_PIN_KEYS, DEFAULT_AI_LEVEL, type AIControlState, type AIPinKey, type AIReads } from "./aiGate";
 
 let current: AIControlState = { level: DEFAULT_AI_LEVEL };
 const subs = new Set<(s: AIControlState) => void>();
@@ -53,3 +53,15 @@ export function getAIControl(): AIControlState {
 // Every reader calls getAIControl at the moment it is about to spend a token,
 // which is when the level has to be right; a stale subscription would be the
 // one way to spend at a level the person has since turned down.
+
+// WHAT IT MAY READ, AND WHETHER IT IS LEARNING (Settings B, 25 December 2026). Two more of the profile's own fields, mirrored here the same
+// way and by the same one writer (ProfileService), so a switch turned a second ago governs the very next call. They are fields of their own
+// and not part of `ai`: the server merges a save field by field, so a screen that saves the level can never put back a switch it did not know
+// had been turned off.
+let reads: AIReads = {};
+export function setAIReads(next: AIReads | undefined): void { reads = next ?? {}; }
+export function getAIReads(): AIReads { return reads; }
+
+let learning = true;
+export function setKeepLearning(on: boolean | undefined): void { learning = on !== false; }
+export function getKeepLearning(): boolean { return learning; }

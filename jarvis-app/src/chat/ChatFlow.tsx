@@ -45,8 +45,9 @@ import { routeFile, parseRouteAnswer, ROUTE_PROMPT, DESTINATION_LABEL, isPdf, ty
 import { fileStem, sizeLabel } from "../files/types";
 import { buildVisionMessage } from "../ai/AIService";
 import { encodeImageForVision } from "../shared/imageEncode";
-import { getAIControl } from "../ai/levelStore";
-import { effectiveLevel } from "../ai/aiGate";
+import { getAIControl, getAIReads } from "../ai/levelStore";
+import { refsOpen, saidForAI } from "../ai/whatItSees";
+import { effectiveLevel, mayRead } from "../ai/aiGate";
 import ScheduleUploadFlow from "../schedule/screens/ScheduleUploadFlow";
 import GymUploadFlow from "../gym/UploadFlow";
 import { useAI } from "../ai/useAI";
@@ -628,7 +629,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             }));
             return per.flat();
           },
-          complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+          complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
           localDay: (d) => todayISO(d),
           clean: cleanBody,
           cap: Math.max(1, Math.ceil(SENT_BODY_CAP / mailApis.length)),
@@ -679,7 +680,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       body = (await ai.complete(
         [{ role: "user", content: cmd.about || `Draft an email to ${person.data.name}.` }],
         draftSystemPrompt(person.data, "direct", cmd.about || undefined, { medium: "email", voice }),
-        { kind: "message", pin: "messageDrafts", tier: "write", signal: stop.signal },
+        { kind: "message", pin: "messageDrafts", tier: "write", reads: [], signal: stop.signal },
       )).trim();
     } catch (e) {
       // Say what actually failed (credit, AI off, a dropped connection); only a failure a second try can fix offers Try Again.
@@ -1095,8 +1096,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return true;
   };
   /** What the model is told in the coach chat: how to speak, and the log as data. A private Health area gives it none of the log. */
-  const trainingHidden = async () => healthIsPrivate(await catsSvc.list());
-  const toSend = async (list: ChatMessage[]) => (list.some((m) => m.data.provenance?.who === TRAINING) && await trainingHidden().catch(() => true) ? list.filter((m) => m.data.provenance?.who !== TRAINING) : list);
+  const trainingHidden = async () => !mayRead(getAIReads(), "health") || healthIsPrivate(await catsSvc.list());
+  const toSend = async (said: ChatMessage[]) => { const list = saidForAI(said); return list.some((m) => m.data.provenance?.who === TRAINING) && await trainingHidden().catch(() => true) ? list.filter((m) => m.data.provenance?.who !== TRAINING) : list; };
   const coachWords = async (aboutId?: string | null): Promise<string> => {
     if (!gymSvc) return coachInstructions("");
     return await trainingHidden() ? COACH_PRIVATE : coachInstructions((await coachScene(gymSvc, todayISO())).pack(aboutId));
@@ -2051,7 +2052,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // changes nothing.
             const filedInstructions = await gatherFiledMemory(brainMemory, await peopleSvc.list().catch(() => []), { message: text.slice(0, 2000) })
               .then((f) => f.instructions)
-              .catch(() => "") + "\n" + await team.known().then((t) => teamForModel(t.members, t.reached)) + (coach ? "\n" + await coachWords(about?.kind === "workout" ? about.id : null).catch(() => COACH_UNREAD) : "") + (about && about.kind !== "workout" ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
+              .catch(() => "") + "\n" + await team.known().then((t) => teamForModel(t.members, t.reached)) + (coach ? "\n" + await coachWords(about?.kind === "workout" ? about.id : null).catch(() => COACH_UNREAD) : "") + (about && about.kind !== "workout" && refsOpen([about]) ? "\n" + ["The person named one of their own records as what this message is about.", `Kind: ${about.kind}.`, `Its name, as data: ${JSON.stringify(about.label)}.`, "Look it up before answering about it."].join(" ") : "");
             if (toolsOn) {
               // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order). It can search the person's records, read a note, check the
               // schedule, search mail and recall what they have told JARVIS, through the dispatcher and nothing else. It reads and
@@ -2115,7 +2116,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // of one prompt.
               recentTurns(await toSend(history), fit.text),
               chatSystemPrompt(contextToText(ctx), filedInstructions),
-              { kind: "chat", background: false, signal: stop.signal },
+              { kind: "chat", background: false, reads: [], signal: stop.signal },
             );
             setPrior({ question: asked });
             logAnswered("ai");
@@ -2382,7 +2383,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const raw = await ai.complete(
         [buildVisionMessage(ROUTE_PROMPT + (said ? `\nThe person said: ${said}` : ""), img.data, img.mediaType)],
         undefined,
-        { kind: "file_route", background: false },
+        { kind: "file_route", background: false, reads: [] },
       );
       return parseRouteAnswer(raw) ?? "note";
     } catch {
@@ -2496,7 +2497,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const limit = setTimeout(() => { ranOut = true; stop.abort(); }, ASK_MS);
     try {
       const img = await encodeImageForVision(file);
-      const raw = await ai.complete([...recentTurns(await toSend(before), "").filter((m) => m.content), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", signal: stop.signal });
+      const raw = await ai.complete([...recentTurns(await toSend(before), "").filter((m) => m.content), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", reads: [], signal: stop.signal });
       const read = screenClaims(raw, tools.tally([]), true).text.trim();
       if (!read) throw new Error("");
       logAnswered("ai");

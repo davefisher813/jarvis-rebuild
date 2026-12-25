@@ -285,7 +285,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
       // must not block the offer.
       const identity = await gatherContext().then(identityToText).catch(() => "");
       const p = firstStepPrompt(stalled.data.title, "project", identity);
-      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system));
+      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: [] }));
       if (!step) throw new Error("empty");
       setProjStep({ projectId: stalled.id, step });
     } catch {
@@ -329,7 +329,7 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
     try {
       const identity = await gatherContext().then(identityToText).catch(() => "");
       const p = firstStepPrompt(proj.data.title, "project", identity);
-      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system));
+      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: [] }));
       if (!step) throw new Error("empty");
       setOpenStep({ projectId: proj.id, step });
     } catch {

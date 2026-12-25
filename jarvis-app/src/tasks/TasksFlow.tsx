@@ -498,7 +498,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       // failure must not block the offer, a generic step beats no step.
       const identity = await gatherContext().then(identityToText).catch(() => "");
       const p = firstStepPrompt(target.data.text, "task", identity);
-      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system));
+      const step = parseFirstStep(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: ["tasks"] }));
       if (!step) throw new Error("empty");
       setFsStep({ taskId: target.id, step });
     } catch {

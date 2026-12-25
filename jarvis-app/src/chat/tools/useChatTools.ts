@@ -107,7 +107,7 @@ export function useChatTools(ai: AIService) {
       return (await chat.list())
         .filter((m) => m.data.role === "jarvis" && m.data.provenance?.kind === "action" && Date.parse(m.data.ts) >= sinceMs)
         .reverse()
-        .map((m) => ({ at: m.data.ts, text: m.data.text }));
+        .map((m) => ({ at: m.data.ts, text: m.data.text, ...(m.data.provenance?.refs ? { refs: m.data.provenance.refs } : {}) }));
     },
     today: () => todayISO(),
     links: flagOn("memory_v1"),
@@ -129,7 +129,7 @@ export function useChatTools(ai: AIService) {
   const run = useCallback(async (history: AIMessage[], system: AISystem, recordRead?: (tool: string) => Promise<void>, signal?: AbortSignal): Promise<TurnResult> => {
     ctx.current.now = new Date();
     return runToolTurn(history, {
-      step: (messages) => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", ...(signal ? { signal } : {}) }),
+      step: (messages) => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(signal ? { signal } : {}) }),
       dispatch: { impls, proposers, proposals: store, limitVersion: store.limits.version, ctx: ctx.current },
       recordRead,
       working: setWorking,

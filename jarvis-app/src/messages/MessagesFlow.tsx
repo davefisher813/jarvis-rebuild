@@ -1140,6 +1140,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           : parseMeetingTimes(await ai.complete(
             [{ role: "user", content: meetingPrompt(displayName(r.from), full.subject, cleanBody(last.body), todayIso) }],
             MEETING_SYSTEM,
+            { reads: ["email"] },
           ), todayIso);
         if (times.length === 0) continue;
         // Every day the sender named, checked against what is actually there.
@@ -1171,7 +1172,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
     if (!ai.available) return false;
     const n = await runSentSweep({
       apis: () => g.apis("mail"),
-      complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+      complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
     });
     if (n !== null) setSweepTick((x) => x + 1);
     return n !== null;
@@ -1363,7 +1364,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           // job alone, and turning Email Drafts off still wrote a draft the
           // moment he tapped one. The catch below is what makes a refusal
           // safe: an empty body is compose with his own words in it.
-          body = noDashes((await ai.complete([{ role: "user", content: p.user }], p.system + "\n" + (chosen.instruction ?? ""), { tier: "write", pin: "emailDrafts" })).trim());
+          body = noDashes((await ai.complete([{ role: "user", content: p.user }], p.system + "\n" + (chosen.instruction ?? ""), { tier: "write", pin: "emailDrafts", reads: ["email"] })).trim());
         } catch { body = ""; }
       }
       setEditingDraftId(null);
@@ -1918,7 +1919,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           const full = mapThreadFull(await api.getThread(id));
           return { id: full.id, messages: full.messages.map((m) => ({ id: m.id, body: m.body })) };
         },
-        (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+        (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
       ).catch(() => triage);
       if (!live || next === triage) return;
       saveTriageView(userId, rows, next);
@@ -2072,7 +2073,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           }));
           return per.flat();
         },
-        complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+        complete: (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
         localDay: (d) => todayISO(d),
         clean: cleanBody,
         cap: share,
@@ -3072,7 +3073,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
           const p = handoffPrompt(target, t.subject, effTriage[t.id]?.gist || "", await voiceText(t.subject + " " + (effTriage[t.id]?.gist || "")));
           // PLUMB-F-13 (2026-09-05): the hand-off note is an email draft too.
           // Refused, the plain note stands, which is what the catch says.
-          const written = noDashes((await ai.complete([{ role: "user", content: p.user }], p.system, { tier: "write", pin: "emailDrafts" })).trim());
+          const written = noDashes((await ai.complete([{ role: "user", content: p.user }], p.system, { tier: "write", pin: "emailDrafts", reads: ["email"] })).trim());
           if (written) note = written;
         } catch { /* the plain note is a fine note */ }
       }

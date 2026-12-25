@@ -12,7 +12,9 @@
 // cannot run without the person's tap on its exact content.
 
 import { runSearch, type SearchInput } from "../../search/search";
-import { withoutPrivate } from "../../categories/privateAreas";
+import { closedKinds, forAI, refsOpen } from "../../ai/whatItSees";
+import { mayRead, readOffMessage, type SeeKey } from "../../ai/aiGate";
+import { getAIReads } from "../../ai/levelStore";
 import { overlapScore } from "../../ai/memoryAssemble";
 import { untrustedText } from "../../messages/untrusted";
 import { mapThread, type GmailThreadMeta } from "../../connections/google/map";
@@ -36,7 +38,7 @@ export interface ReadDeps {
   mail(): Promise<{ searchThreads(q: string, max: number): Promise<GmailThreadMeta[]> } | null>;
   facts(): Promise<BrainMemoryRow[]>;
   /** What JARVIS did on the person's behalf since a time, newest first. */
-  activity(sinceMs: number): Promise<{ at: string; text: string }[]>;
+  activity(sinceMs: number): Promise<{ at: string; text: string; refs?: { kind: string }[] }[]>;
   /** Today, local, YYYY-MM-DD. */
   today(): string;
   /** memory_v1: a person is also found by an alias, a task by the person it is about. */
@@ -50,6 +52,13 @@ const FENCE_END = "<<<END UNTRUSTED>>>";
 export function fence(text: string): string {
   return `${FENCE_BEGIN}\n${untrustedText(text)}\n${FENCE_END}`;
 }
+
+// WHAT IT SEES (Settings B, 25 December 2026). A lookup is the AI reading, so a kind he has closed is left out of every one of these, and a
+// lookup that is about nothing else says it is closed instead of coming back empty.
+const shut = (...keys: SeeKey[]): void => {
+  if (keys.every((k) => !mayRead(getAIReads(), k))) throw new ToolFailure("read_off", readOffMessage(keys[0]!));
+};
+const closedNote = () => { const c = closedKinds(); return c.length ? { notShared: c } : {}; };
 
 const clip = (s: string, n: number): string => {
   const one = s.replace(/\s+/g, " ").trim();
@@ -67,7 +76,8 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     const query = String(input.query);
     const kinds = new Set<string>((input.kinds as string[] | undefined) ?? ["task", "event", "note", "person", "project", "goal", "decision", "file", "fact"]);
     const limit = Math.min(10, typeof input.limit === "number" ? input.limit : 6);
-    const data = await deps.searchData();
+    const all = await deps.searchData();
+    const data: SearchInput = { ...forAI(all), ...(mayRead(getAIReads(), "money") ? {} : { accounts: [], files: [] }) };
     // Live state is rendered, never remembered: a finished task is absent unless it was asked for by name.
     const scoped: SearchInput = input.include_done === true ? data : { ...data, tasks: data.tasks.filter((t) => !t.data.done) };
     const r = runSearch(query, scoped, { links: deps.links });
@@ -88,7 +98,7 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     for (const f of r.facts) add("fact", f.id, f.text, f.why);
     const shown = hits.slice(0, limit);
     return {
-      data: { query, items: shown, total: hits.length, ...(hits.length > shown.length ? { more: hits.length - shown.length } : {}) },
+      data: { query, ...closedNote(), items: shown, total: hits.length, ...(hits.length > shown.length ? { more: hits.length - shown.length } : {}) },
       refs: shown.map((h): RecordRef => ({ kind: h.kind, id: h.ref.slice(h.kind.length + 1), label: h.title })),
     };
   };
@@ -98,6 +108,7 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     const kind = ref.slice(0, ref.indexOf(":"));
     const id = ref.slice(ref.indexOf(":") + 1);
     if (kind !== "note") throw new ToolFailure("unsupported", "Only notes can be read here for now; other kinds can be searched but not opened");
+    shut("notes");
     const n = await deps.note(id);
     if (!n) throw new ToolFailure("not_found", "That note no longer exists.");
     return {
@@ -119,8 +130,9 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
     const span = daysBetween(from, to);
     if (!Number.isFinite(span) || span < 0) throw new ToolFailure("bad_window", "The end date is before the start date.");
     if (span + 1 > MAX_WINDOW_DAYS) throw new ToolFailure("bad_window", `Ask for at most ${MAX_WINDOW_DAYS} days at a time.`);
+    shut("schedule", "tasks");
     const [allEvents, allTasks] = await Promise.all([deps.events(), deps.tasks()]);
-    const { events, tasks } = withoutPrivate({ events: allEvents, tasks: allTasks });
+    const { events, tasks } = forAI({ events: allEvents, tasks: allTasks });
     const evs: { ref: string; title: string; date: string; start: string; end?: string; location?: string }[] = [];
     for (let i = 0; i <= span && evs.length < 40; i++) {
       for (const e of eventsForDate(events, addDays(from, i))) {
@@ -141,10 +153,11 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
       ...due.map((t): RecordRef => ({ kind: "task", id: t.ref.slice(5), label: t.title })),
       ...late.map((t): RecordRef => ({ kind: "task", id: t.ref.slice(5), label: t.title })),
     ];
-    return { data: { from, to, today, events: evs, tasksDue: due, ...(late.length ? { late } : {}) }, refs };
+    return { data: { from, to, today, ...closedNote(), events: evs, tasksDue: due, ...(late.length ? { late } : {}) }, refs };
   };
 
   const search_email: ToolImpl = async (input) => {
+    shut("email");
     const api = await deps.mail();
     if (!api) throw new ToolFailure("no_mail", "No mail account is connected, so there is nothing to search.");
     const limit = Math.min(6, typeof input.limit === "number" ? input.limit : 4);
@@ -191,7 +204,7 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
 
   const get_activity: ToolImpl = async (input, ctx) => {
     const days = typeof input.days === "number" ? input.days : 3;
-    const rows = await deps.activity(ctx.now.getTime() - days * 86_400_000);
+    const rows = (await deps.activity(ctx.now.getTime() - days * 86_400_000)).filter((a) => refsOpen(a.refs));
     return { data: { days, items: rows.slice(0, 12).map((a) => ({ at: a.at, text: clip(a.text, 140) })) } };
   };
 

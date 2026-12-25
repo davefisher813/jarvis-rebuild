@@ -251,7 +251,7 @@ async function aiImprove(line: string, deps: PasteDeps): Promise<AiAnswer> {
     raw = await deps.ai.complete(
       [{ role: "user", content: line }],
       captureSystemPrompt(ctx, deps.today),
-      { kind: "paste", pin: "pasteFallback", schema: CAPTURE_SCHEMA },
+      { kind: "paste", pin: "pasteFallback", schema: CAPTURE_SCHEMA, reads: [] },
     );
   } catch {
     return { kind: "refused" };

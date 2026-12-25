@@ -651,7 +651,7 @@ export default function CategoryDetail({
         const prompt = wrow
           ? nudgePrompt(wrow, voice)
           : checkinPrompt(p.data.name, contact[p.id] != null ? agoLabel(contact[p.id]!, Date.now()) : "a while ago", voice);
-        body = noDashes((await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { tier: "write" })).trim());
+        body = noDashes((await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { tier: "write", reads: wrow ? ["email"] : [] })).trim());
       }
       const subject = wrow ? "Re: " + wrow.subject : "";
       const q = [

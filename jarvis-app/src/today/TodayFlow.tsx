@@ -2591,7 +2591,7 @@ export default function TodayFlow({
 
   const jobFor = (n: { kind: string; threadId: string }) =>
     cardDraftJob(n, loadMailSnapshot(), loadNudgeCounts(), nudgeInstruction,
-      (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system),
+      (messages, system) => ai.complete(messages as { role: "user" | "assistant"; content: string }[], system, { reads: ["email"] }),
       cardVoiceRef.current);
 
   //

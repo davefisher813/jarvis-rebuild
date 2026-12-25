@@ -40,7 +40,7 @@ import { deviceZone, isValidZone, wallInZone, weekdayOfIso } from "./zoneTime";
 
 export type ThreadBriefAI = {
   available: boolean;
-  complete: (messages: AIMessage[], system?: string) => Promise<string>;
+  complete: (messages: AIMessage[], system?: string, opts?: { reads?: readonly import("../ai/aiGate").SeeKey[] }) => Promise<string>;
 };
 
 export interface ThreadBriefArgs {
@@ -134,6 +134,7 @@ async function readChunk(
   const raw = await args.ai.complete(
     [{ role: "user", content: briefPrompt(convo, "", args.links, { zone, v4: true }) }],
     BRIEF_SYSTEM,
+    { reads: ["email"] },
   );
   const brief = parseBrief(raw, ctx);
   if (brief) writeChunk(key, brief);
@@ -272,7 +273,7 @@ export function ensureReplyNeeds(args: Omit<ThreadBriefArgs, "links">): Promise<
       const plan = planChunks(src);
       const chunk = plan.chunks[0];
       if (!chunk) return undefined;
-      const raw = await args.ai.complete([{ role: "user", content: replyNeedsPrompt(renderChunk(chunk, zone, stamp)) }], BRIEF_SYSTEM);
+      const raw = await args.ai.complete([{ role: "user", content: replyNeedsPrompt(renderChunk(chunk, zone, stamp)) }], BRIEF_SYSTEM, { reads: ["email"] });
       const obj = parseJsonObject(raw);
       if (!obj || !Array.isArray(obj.replyRequirements)) return undefined;
       const items = validateReplyRequirements(obj.replyRequirements, {

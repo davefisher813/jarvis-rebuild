@@ -140,7 +140,7 @@ export async function breakDownTask(
   let steps: string[] = [];
   try {
     const p = breakdownPrompt(text, identity);
-    steps = parseBreakdown(await ai.complete([{ role: "user", content: p.user }], p.system));
+    steps = parseBreakdown(await ai.complete([{ role: "user", content: p.user }], p.system, { reads: ["tasks"] }));
   } catch {
     steps = [];
   }

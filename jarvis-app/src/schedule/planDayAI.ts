@@ -241,7 +241,7 @@ export async function aiPlanDay(
   const timeout = new Promise<never>((_res, rej) => { timer = setTimeout(() => rej(new Error("AI planning timed out")), timeoutMs); });
   try {
     const text = await Promise.race([
-      ai.complete(messages, planDaySystem(), { kind: "plan", pin: "morningPlan", background, schema: PLAN_SCHEMA }),
+      ai.complete(messages, planDaySystem(), { kind: "plan", pin: "morningPlan", background, schema: PLAN_SCHEMA, reads: ["tasks", "schedule"] }),
       timeout,
     ]);
     const strandIds = (opts.strands ?? []).map((s) => s.id);

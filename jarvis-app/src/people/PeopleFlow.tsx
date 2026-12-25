@@ -297,7 +297,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       if (ai.available) {
         const voice = await gatherCtx().then((c) => (c ? voiceToText(c, { channel: "email" }) : "")).catch(() => "");
         const prompt = checkinPrompt(current!.data.name, lastMs != null ? agoLabel(lastMs, Date.now()) : "a while ago", voice);
-        body = noDashes((await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { tier: "write" })).trim());
+        body = noDashes((await ai.complete([{ role: "user", content: prompt.user }], prompt.system, { tier: "write", reads: [] })).trim());
       }
       window.location.href = "mailto:" + email + (body ? "?body=" + encodeURIComponent(body) : "");
     } catch {

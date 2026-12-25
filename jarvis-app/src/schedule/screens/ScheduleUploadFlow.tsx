@@ -119,7 +119,7 @@ export default function ScheduleUploadFlow({
       // system prompt at all, the one thing voice.ts says no AI surface may
       // skip. Titles stay the source's own words; the voice rules govern the
       // model's side of the exchange.
-      const out = await ai.complete([message], JARVIS_VOICE, { signal: ctl.signal });
+      const out = await ai.complete([message], JARVIS_VOICE, { signal: ctl.signal, reads: [] });
       // A plain sentence with a day and a time is an event whatever the model's reply looked like; the pasted lines are read directly
       // when it found nothing (readPlainSentences). Photos have no text to fall back on.
       const found = parseScheduleExtract(out) ?? (source === "text" ? readPlainSentences(pasted, todayISO()) : null);

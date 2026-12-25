@@ -60,7 +60,7 @@ export default function MessageDraftSheet({
       const out = await ai.complete(
         [{ role: "user", content: about ?? `Draft a message to ${person.data.name}.` }],
         draftSystemPrompt(person.data, t, about, { ...(voice ? { voice } : {}) }),
-        { kind: "message", pin: "messageDrafts", tier: "write" },
+        { kind: "message", pin: "messageDrafts", tier: "write", reads: [] },
       );
       if (mine !== seq.current) return;
       lastAI.current = out.trim();
