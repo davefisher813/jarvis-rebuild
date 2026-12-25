@@ -1566,7 +1566,7 @@ a.row.person-reach { color: inherit; text-decoration: none; }
    is more than one inbox to send from. */
 .compose-from { align-items: center; margin-bottom: 0; }
 .compose-from-label { font-size: var(--t-meta); color: var(--tx-3); flex-shrink: 0; padding-right: var(--s-1); }
-.msg-input, .msg-textarea { width: 100%; background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-2h) var(--s-3); color: var(--tx-1); font-size: var(--t-body); }
+.msg-input, .msg-textarea { width: 100%; background: var(--surface-2); border: 0.5px solid var(--field-bd); border-radius: var(--r-md); padding: var(--s-2h) var(--s-3); color: var(--tx-1); font-size: var(--t-body); font-family: inherit; }
 .msg-textarea { min-height: 160px; resize: vertical; }
 
 /* RULE-9: Admin / master-account panel. */
