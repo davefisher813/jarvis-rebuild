@@ -16,6 +16,8 @@
 .shell-bar > .shell-btn:last-child { justify-self: end; }
 .shell-btn { position: relative; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .shell-btn .ic { width: 24px; height: 24px; }
+/* A line's icon sits a step lower beside words; alone in the bar it stands on the same line as the pencil and the menu. */
+.shell-btn .core-line-glyph.core-line-glyph { width: 24px; height: 24px; margin: 0; }
 .shell-btn:active { opacity: 0.6; }
 .shell-count { position: absolute; top: 3px; right: 0; min-width: 18px; height: 18px; padding: 0 var(--s-1); display: grid; place-items: center; border-radius: var(--r-pill);
   background: var(--accent-fill); color: var(--on-accent-fill); font-size: 11px; font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
