@@ -6,6 +6,7 @@ import SwipeDelete from "../shared/SwipeDelete";
 import { FormSheet, Group, TextRow } from "../shared/FormSheet";
 import { attemptWrite } from "../shared/guard";
 import { showToast } from "../shared/toast";
+import { Lightbulb } from "../shared/icons";
 import { haptics } from "../shared/haptics";
 import type { LineIcon } from "../shared/lineIcons";
 import { fixLearned, forgetAll, forgetLearned, readLearned, wordsOf, type LearnedStores, type LearnedThing } from "../brain/learned";
@@ -109,7 +110,13 @@ export default function WhatItRemembersPage({ onBack, also }: { onBack: () => vo
         </Card>
         <Foot>Tap One to Fix It or Forget It</Foot>
       </>}
-      {things && live.length === 0 && due.length === 0 && <Card><Row icon="idea" label="Nothing Yet" meta="It Learns When You Correct It or Tell It Something" /></Card>}
+      {things && live.length === 0 && due.length === 0 && (
+        <div className="empty-state empty-compact">
+          <div className="empty-icon cat-fg-yellow"><Lightbulb className="ic" /></div>
+          <div className="empty-title">Nothing Learned Yet</div>
+          <div className="empty-sub">It Learns When You Correct It Twice or Tell It Something</div>
+        </div>
+      )}
       {failed && <Card><Row icon="warning" label="Could Not Read What It Learned" meta="Tap to Try Again" onClick={() => void reload()} chev /></Card>}
       {(live.length > 0 || due.length > 0) && <>
         <Head label="Start Over" />
@@ -125,8 +132,8 @@ export default function WhatItRemembersPage({ onBack, also }: { onBack: () => vo
       {fixing && <FormSheet title="Fix It" onCancel={() => setFixing(null)} onSave={() => void saveFix()} saveDisabled={!fixing.words.trim() || fixing.words.trim() === wordsOf(fixing.t)}>
         <Group label="What It Should Remember"><TextRow value={fixing.words} onChange={(words) => setFixing({ ...fixing, words })} ariaLabel="What it should remember" autoFocus /></Group>
       </FormSheet>}
-      {clearing && things && <ClearMemorySheet title="Forget Everything?" verb="Forget" rows={things.map((t) => ({ id: t.id, data: { text: t.text } }))}
-        note="Your tasks, notes, people and mail stay. Only what it learned about you goes"
+      {clearing && things && <ClearMemorySheet title="Forget It All?" verb="Forget" rows={things.map((t) => ({ id: t.id, data: { text: t.text } }))}
+        note="Only what it learned about you goes, and your tasks, notes, people and mail stay"
         onCancel={() => setClearing(false)} onConfirm={(kept) => void doForgetAll(kept)} />}
     </div>
   );

@@ -242,13 +242,14 @@ describe("the tiers are set on one sheet, by his tap", () => {
     expect(screen.queryByText("Move an Event You Typed")).toBeNull();
   });
 
-  it("only the settings sheet can write a tier: no other file in the app holds the setter or the key", () => {
+  it("only his own settings can write a tier: no other file in the app holds the setter or the key", () => {
     const root = join(__dirname, "..");
     const files: string[] = [];
     const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(f) && !/\.test\./.test(f)) files.push(p); } };
     walk(root);
-    const uses = files.filter((f) => /from "(\.\/|\.\.\/chat\/)power"/.test(readFileSync(f, "utf8"))).map((f) => f.slice(root.length + 1)).sort();
-    expect(uses).toEqual(["chat/ChatFlow.tsx", "chat/ToolPanel.tsx", "chat/capturePlan.ts"]);
+    const uses = files.filter((f) => /from "(\.\/|\.\.\/chat\/)power(Sheets)?"/.test(readFileSync(f, "utf8"))).map((f) => f.slice(root.length + 1)).sort();
+    // What HAiGEN May Do is the settings page (Settings B, 25 December 2026); the sheet it and the chat panel share is powerSheets.
+    expect(uses).toEqual(["chat/ChatFlow.tsx", "chat/ToolPanel.tsx", "chat/capturePlan.ts", "chat/powerSheets.tsx", "settings/WhatItMayDoPage.tsx"]);
     const flow = readFileSync(join(root, "chat/ChatFlow.tsx"), "utf8");
     expect(flow).not.toMatch(/power\.set\(|powerKey|writeMirror/);
     expect(readFileSync(join(root, "chat/capturePlan.ts"), "utf8")).toMatch(/import type \{ Tier \} from "\.\/power"/);

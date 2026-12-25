@@ -86,7 +86,7 @@ export function closedRead(reads: AIReads | null | undefined, wants: readonly Se
 }
 const SEE_SAID: Record<SeeKey, string> = { tasks: "your tasks", schedule: "your schedule", notes: "your notes", email: "your email", money: "your money", health: "your health" };
 export function readOffMessage(key: SeeKey): string {
-  return `The AI may not read ${SEE_SAID[key]}. Change it in What It Sees.`;
+  return `The AI may not read ${SEE_SAID[key]} \u00b7 Change it in What It Sees`;
 }
 
 // The refusal message for each blocked case. Sentence case: the app talks.

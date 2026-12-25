@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCategories, useProfile, useTasks } from "../data/NotesProvider";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import { readHealthSettings, updateHealthSettings } from "../health/settings";
@@ -74,7 +74,7 @@ export function webNote(status: WebPushStatus | null): string {
 /** Every kind of ping the server sends him, in the drawing's order and words. */
 const BUZZES: { kind: PingKind; label: string; icon: LineIcon }[] = [
   { kind: "message", label: "A Message to You", icon: "chat" }, { kind: "question", label: "A Question for You", icon: "question" },
-  { kind: "request", label: "Something Waiting on Your OK", icon: "hand" }, { kind: "trouble", label: "Something Went Wrong", icon: "warning" },
+  { kind: "request", label: "Waiting on Your OK", icon: "hand" }, { kind: "trouble", label: "Something Went Wrong", icon: "warning" },
 ];
 const BUZZ_WORDS = [{ value: "buzz", label: "Buzz" }, { value: "quiet", label: "Quiet" }];
 
@@ -194,7 +194,9 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
   // or nothing: the server sends every alert to every device and the four
   // switches below only shape the in-app screen. The copy says so.
   const accessToken = useAccessToken();
-  const deps = { getToken: () => accessToken };
+  // One object per token. Made afresh on every drawing it re-ran the count below, whose answer drew the page again: with alerts on, this page
+  // asked the server for the day's count without stopping for as long as it was open (found 25 December 2026).
+  const deps = useMemo(() => ({ getToken: () => accessToken }), [accessToken]);
   const [web, setWeb] = useState<WebPushStatus | null>(null);
   const [quietSync, setQuietSync] = useState<QuietSync | null>(null);
   const [webBusy, setWebBusy] = useState(false);

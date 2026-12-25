@@ -22,7 +22,7 @@ import BackupPage from "./BackupPage";
 import BrainSettingsPage from "./BrainSettingsPage";
 import HealthSettingsPage from "./HealthSettingsPage";
 import TrainingPage from "./TrainingPage";
-import LearnedRulesPage from "./LearnedRulesPage";
+import WhatItRemembersPage from "./WhatItRemembersPage";
 import AboutPage from "./AboutPage";
 import FeedbackSheet from "./FeedbackSheet";
 import LegalScreen from "./LegalScreen";
@@ -353,14 +353,15 @@ describe("What JARVIS Learned", () => {
     return null;
   }
 
-  it("a rule's name and its one grey line are Title Case, with the typed dots gone from the evidence", async () => {
+  // AMENDED 25 December 2026 (Dave, "Build B"): the grey line says where it came from and where it applies, not the correction's own words.
+  it("a rule's name and its one grey line are Title Case, with no typed dots", async () => {
     let seeded = false;
     const view = render(<NotesProvider userId="u-cat-rules"><Seed onDone={() => { seeded = true; }} /></NotesProvider>);
     await waitFor(() => expect(seeded).toBe(true));
-    view.rerender(<NotesProvider userId="u-cat-rules"><Seed onDone={() => {}} /><LearnedRulesPage onBack={() => {}} /></NotesProvider>);
+    view.rerender(<NotesProvider userId="u-cat-rules"><Seed onDone={() => {}} /><WhatItRemembersPage onBack={() => {}} /></NotesProvider>);
     const name = await screen.findByText("Dentist Means Health");
     const meta = name.closest(".row")!.querySelector(".conn-meta")!;
-    expect(norm(meta)).toBe("Keep Going, Due Today, 15m");
+    expect(norm(meta)).toMatch(/^Your Corrections on \w+ \d+, When You Capture$/);
     expect(scan(document.body)).toEqual([]);
   });
 });
