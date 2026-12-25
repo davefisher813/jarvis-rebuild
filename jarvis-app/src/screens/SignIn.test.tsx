@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SignIn from "./SignIn";
+import { EMAIL_CODE } from "../auth/emailCode";
 
 // S3-Q18 (2026-09-04): SignIn had no test file before this one. Three
 // separate gaps closed here: no Forgot Password anywhere, and the Terms /
@@ -166,7 +167,7 @@ describe("SignIn: Apple and the magic link", () => {
     fireEvent.change(screen.getByPlaceholderText("you@email.com"), { target: { value: "dave@example.com" } });
     fireEvent.click(screen.getByText("Email Me a Link"));
     await waitFor(() => expect(signInWithEmail).toHaveBeenCalledWith("dave@example.com"));
-    expect(screen.getByText(/open its link on this device/)).toBeInTheDocument();
+    expect(screen.getByText(/Check your email for a sign-in link/)).toBeInTheDocument();
   });
 
   it("asks for the address before sending, instead of sending nothing", () => {
@@ -198,7 +199,20 @@ describe("SignIn: Apple and the magic link", () => {
 
 // SIGNING IN WITH THE CODE FROM THE EMAIL (Dave, 25 December 2026: "Set it up"). The link opens in Safari, which cannot sign in the app on
 // his Home Screen; the code can.
+it("with the code switched off, sending the email leaves the page as it was", async () => {
+  expect(EMAIL_CODE.on).toBe(false);
+  openEmailSignIn();
+  fireEvent.change(screen.getByPlaceholderText("you@email.com"), { target: { value: "dave@example.com" } });
+  fireEvent.click(screen.getByText("Email Me a Link"));
+  await screen.findByText(/Check your email for a sign-in link/);
+  expect(screen.queryByLabelText("Code From the Email")).toBeNull();
+  expect(screen.getByText("Email Me a Link")).toBeInTheDocument();
+  expect(localStorage.getItem("jarvis.signin.sent.v1")).toBeNull();
+});
+
 describe("the code from the email", () => {
+  beforeEach(() => { EMAIL_CODE.on = true; });
+  afterEach(() => { EMAIL_CODE.on = false; });
   const box = () => screen.getByLabelText("Code From the Email") as HTMLInputElement;
   async function sent() {
     openEmailSignIn();

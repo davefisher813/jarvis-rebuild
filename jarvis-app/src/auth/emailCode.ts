@@ -1,6 +1,10 @@
 // SIGNING IN WITH THE CODE FROM THE EMAIL (Dave, 25 December 2026: "Set it up"). The emailed link opens in Safari, and Safari keeps its
 // sign-in apart from the app on his Home Screen, so the link alone could never sign that app in. The link still works everywhere it did.
 
+// OFF UNTIL THE EMAIL CARRIES A CODE. The wording of the sign-in email is a setting of HAiGEN's own project, not of this code, so the box
+// waits for it: with this off the sign-in page is exactly what it was. Turn it on once an email with a code in it has been seen.
+export const EMAIL_CODE = { on: false };
+
 // Supabase sends six digits unless the project says otherwise, and never more than ten.
 export const cleanCode = (typed: string): string => typed.replace(/\D/g, "").slice(0, 10);
 export const MIN_CODE = 6;
@@ -26,9 +30,11 @@ const KEY = "jarvis.signin.sent.v1";
 const LASTS_MS = 60 * 60 * 1000;
 
 export function rememberSent(email: string, now = Date.now()): void {
+  if (!EMAIL_CODE.on) return;
   try { localStorage.setItem(KEY, JSON.stringify({ email, at: now })); } catch { /* storage is off */ }
 }
 export function sentTo(now = Date.now()): string | null {
+  if (!EMAIL_CODE.on) return null;
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as { email?: unknown; at?: unknown } | null;
     return typeof s?.email === "string" && typeof s.at === "number" && now - s.at < LASTS_MS && now >= s.at ? s.email : null;

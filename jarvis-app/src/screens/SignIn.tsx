@@ -4,7 +4,7 @@ import tile from "../shared/haigen-tile.png";
 import { Mail } from "../shared/icons";
 import BackPill from "../shared/BackPill";
 import { useAuth } from "../auth/AuthProvider";
-import { CODE_WORDS, MIN_CODE, cleanCode, codeErrorOf, forgetSent, rememberSent, sentTo } from "../auth/emailCode";
+import { CODE_WORDS, EMAIL_CODE, MIN_CODE, cleanCode, codeErrorOf, forgetSent, rememberSent, sentTo } from "../auth/emailCode";
 import { appleErrorMessage, useProviderEnabled } from "../auth/providers";
 import { dismissSplash } from "../shared/splash";
 import TermsPage from "../settings/TermsPage";
@@ -104,6 +104,7 @@ export default function SignIn() {
     }
   };
 
+  const withCode = EMAIL_CODE.on && linkSent;
   const submitCode = async () => {
     setError("");
     if (code.length < MIN_CODE) { setError(CODE_WORDS.tooShort); return; }
@@ -160,7 +161,7 @@ export default function SignIn() {
               <input className="input" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder="At Least 6 Characters" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
           )}
-          {linkSent && mode === "signin" && !usePassword && (
+          {withCode && mode === "signin" && !usePassword && (
             <div className="field">
               <div className="input-label">Code</div>
               <input className="input" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" aria-label="Code From the Email" placeholder="From the Email"
@@ -169,20 +170,20 @@ export default function SignIn() {
           )}
           {error && <div className="input-error">{error}</div>}
           {resetSent && <div className="input-hint">Check your email for a reset link.</div>}
-          {linkSent && <div className="input-hint">Check your email {"\u00b7"} Type its code here if it has one, or open its link on this device</div>}
+          {linkSent && !(withCode && error) && <div className="input-hint">{withCode ? "Check your email \u00b7 Type its code here, or open its link on this device" : "Check your email for a sign-in link \u00b7 Open it on this device"}</div>}
           {/* UP-LAUNCH-11: the link first. A 15 year old does not keep a
               password, a parent on a shared phone should not have to, and
               every password that exists is a password reset waiting to
               happen. The ones that already exist still work, one tap away. */}
           {mode === "signin" && !usePassword ? (
             <>
-              {linkSent && (
+              {withCode && (
                 <button className="btn btn-primary btn-block btn-lg" onClick={() => void submitCode()} disabled={codeBusy}>
                   {codeBusy ? "Signing In..." : "Sign In"}
                 </button>
               )}
-              <button className={"btn btn-block " + (linkSent ? "btn-secondary" : "btn-primary btn-lg")} onClick={() => void emailMeALink()} disabled={linkBusy || codeBusy}>
-                {linkBusy ? "Sending..." : linkSent ? "Send Another Email" : "Email Me a Link"}
+              <button className={"btn btn-block " + (withCode ? "btn-secondary" : "btn-primary btn-lg")} onClick={() => void emailMeALink()} disabled={linkBusy || codeBusy}>
+                {linkBusy ? "Sending..." : withCode ? "Send Another Email" : "Email Me a Link"}
               </button>
               <button className="btn btn-secondary btn-block" onClick={() => { setUsePassword(true); setError(""); setLinkSent(false); forgetSent(); }}>
                 Use a Password Instead
