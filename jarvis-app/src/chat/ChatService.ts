@@ -157,9 +157,9 @@ export class ChatService {
     return id;
   }
 
-  /** What he sent with a line, once the bytes are in his storage. */
-  async keepFiles(id: string, files: NonNullable<ChatMessageData["files"]>): Promise<void> {
-    await this.store.update(this.ownerId, id, { files } as unknown as ItemData);
+  /** What he sent with a line, once the bytes are in his storage. False: the line is not there to hang them on (yet, or any more). */
+  async keepFiles(id: string, files: NonNullable<ChatMessageData["files"]>): Promise<boolean> {
+    return (await this.store.update(this.ownerId, id, { files } as unknown as ItemData)) !== false;
   }
 
   /** The same line, said more truly ("Sent to Alfred" becomes "Alfred has it"). */

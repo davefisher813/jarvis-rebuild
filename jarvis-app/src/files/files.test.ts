@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { Store, InMemoryAdapter } from "@core";
 import { FilesService } from "./FilesService";
-import { MemoryFileStore, SupabaseFileStore } from "./FileStore";
+import { MemoryFileStore, SupabaseFileStore, UPLOAD_WAITS, UploadError } from "./FileStore";
 import { sizeLabel, fileStem } from "./types";
 
 // A FILE OF YOUR OWN (2026-09-02). The row about a file, the shelf the demo
@@ -109,6 +109,26 @@ describe("SupabaseFileStore", () => {
     const first = await store.upload("ent", png());
     const second = await store.upload("ent", png());
     expect(first.path).not.toBe(second.path);
+  });
+
+  // Dave, 24 December 2026: "Uploads don't upload." One dropped answer was the end of it.
+  it("a try that got no answer is made again, to the same place; one that was turned down is not", async () => {
+    vi.useFakeTimers();
+    try {
+      const { client, calls } = fake();
+      const says: unknown[] = [{ message: "Load failed" }, { statusCode: "503" }, null, { statusCode: "413" }];
+      const bucket = (client as unknown as { storage: { from: (b: string) => { upload: (...a: unknown[]) => Promise<unknown> } } }).storage.from("user-files");
+      const real = bucket.upload;
+      bucket.upload = async (...a) => { await real(...a); return { error: says.shift() ?? null }; };
+      const store = new SupabaseFileStore(client, "uid-9"), going = store.upload("ent", png());
+      await vi.advanceTimersByTimeAsync(UPLOAD_WAITS.reduce((a, b) => a + b, 0));
+      const { path } = await going;
+      expect(calls.upload!.map((c) => (c as unknown[])[0])).toEqual([path, path, path]);
+      const no = await store.upload("ent", png()).catch((e: unknown) => e);
+      expect(no).toBeInstanceOf(UploadError);
+      expect((no as UploadError).again).toBe(false);
+      expect(calls.upload).toHaveLength(4);
+    } finally { vi.useRealTimers(); }
   });
 
   it("sweeps a folder by listing it, and skips empty paths", async () => {

@@ -291,6 +291,104 @@ describe("words that arrive after the screen was left", () => {
   });
 });
 
+// Dave, 24 December 2026: "Voice feature is awful." His phone said "Voice Is Busy": the server was not answering, and one try was all it got.
+describe("a server that is not answering", () => {
+  let d: Dictation;
+  const words = vi.fn();
+  const Box = ({ patience }: { patience?: number }) => { d = useDictation({ onText: words, ...(patience ? { patience } : {}) }); return null; };
+  const go = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const down = () => vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 504 })));
+  beforeEach(() => { words.mockReset(); plant(); vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("the clip is sent again by itself, says so, and the words land with nothing asked of him", async () => {
+    down();
+    render(<Box />);
+    act(() => d.start()); await go(0);
+    act(() => d.stop()); await go(100);
+    expect([d.status, d.again, d.error], "one blink says nothing").toEqual(["transcribing", false, null]);
+    await go(1_600);
+    expect([d.status, d.again, d.error]).toEqual(["transcribing", true, null]);
+    serverSays({ text: "Move practice to six" });
+    await go(4_000);
+    expect(words.mock.calls).toEqual([["Move practice to six", true]]);
+    expect([d.status, d.again]).toEqual(["idle", false]);
+  });
+
+  it("a sign-in the server could not check does not cost him the clip", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 })));
+    render(<Box />);
+    act(() => d.start()); await go(0);
+    act(() => d.stop()); await go(100);
+    serverSays({ text: "still here" });
+    await go(2_000);
+    expect(words.mock.calls).toEqual([["still here", true]]);
+  });
+
+  it("it gives up in time and keeps the clip; speaking again loses neither, and they land in the order he said them", async () => {
+    down();
+    render(<Box />);
+    act(() => d.start()); await go(0);
+    act(() => d.stop()); await go(20_000);
+    expect([d.status, d.error, d.canRetry]).toEqual(["error", "Voice Is Busy \u00b7 Try Again", true]);
+    let n = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ text: ["first", "second"][n++] }))));
+    act(() => d.start()); await go(0);
+    act(() => d.stop()); await go(100);
+    expect(words.mock.calls.map((c) => c[0])).toEqual(["first", "second"]);
+  });
+
+  it("where he can go on typing it keeps trying after it has said so", async () => {
+    down();
+    render(<Box patience={60_000} />);
+    act(() => d.start()); await go(0);
+    act(() => d.stop()); await go(75_000);
+    expect(d.status).toBe("error");
+    serverSays({ text: "by itself" });
+    await go(31_000);
+    expect(words.mock.calls).toEqual([["by itself", true]]);
+  });
+
+  it("Cancel while it is being written down ends it and drops the clip", async () => {
+    down();
+    render(<Box />);
+    act(() => d.start()); await go(0);
+    act(() => d.stop()); await go(100);
+    act(() => d.cancel()); await go(0);
+    expect([d.status, d.canRetry]).toEqual(["idle", false]);
+    serverSays({ text: "never" });
+    await go(20_000);
+    expect(words).not.toHaveBeenCalled();
+  });
+});
+
+describe("one microphone", () => {
+  let a: Dictation, b: Dictation;
+  const said: string[] = [];
+  const A = () => { a = useDictation({ onText: (w) => said.push("A " + w) }); return null; };
+  const B = () => { b = useDictation({ onText: (w) => said.push("B " + w) }); return null; };
+  it("starting in one place finishes it in the other, and keeps what was said there", async () => {
+    plant(); serverSays({ text: "words" }); said.length = 0;
+    render(<><A /><B /></>);
+    act(() => a.start()); await settle();
+    expect(a.status).toBe("listening");
+    act(() => b.start()); await settle();
+    expect([a.status, b.status]).toEqual(["idle", "listening"]);
+    expect(said).toEqual(["A words"]);
+  });
+  it("on a phone, leaving the app finishes the recording and lets the microphone go", async () => {
+    plant(); serverSays({ text: "said before the call" }); said.length = 0;
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("coarse") }));
+    render(<A />);
+    act(() => a.start()); await settle();
+    const state = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); }); await settle();
+    state.mockRestore();
+    expect(track.stop).toHaveBeenCalled();
+    expect(said).toEqual(["A said before the call"]);
+  });
+});
+
 describe("a long clip", () => {
   it("fits under the server's cap at 64 kbps, and is cut short on a phone that ignores the rate asked for", () => {
     expect((MAX_RECORD_SECONDS * 64_000) / 8).toBeLessThan(MAX_AUDIO_BYTES);

@@ -42,6 +42,10 @@ export function sayNext(key: string, m: { text: string; files?: BoxFile[]; paste
   mark(s.id, "local");
   return s;
 }
+/** It could not be done and it is his again: in the box if that is empty, and in the thread with Try Again if it is not. */
+export function cameBack(key: string, m: { text: string; files: BoxFile[] }): void {
+  put(key, [...saying(key), { id: newId(), text: m.text, files: m.files, pasted: null, at: Date.now(), state: "failed" }]);
+}
 export const setSaying = (key: string, id: string, state: Saying["state"]) => {
   if (state === "saving") mark(id, "try"); else if (state === "failed") mark(id, "failed", { reason: code("SAVE_REFUSED") });
   put(key, saying(key).map((s) => (s.id === id ? { ...s, state, ...(state === "next" ? { at: Date.now() } : {}) } : s)));

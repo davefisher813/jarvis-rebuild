@@ -79,6 +79,15 @@
 .chat-wait-line {display:flex;align-items:center;gap:var(--s-2)}
 .chat-bubble .room-file {display:block;color:inherit;text-decoration:underline;overflow-wrap:anywhere}
 .chat-bubble .room-file img {display:block;max-width:100%;max-height:260px;border-radius:var(--r-inner);margin:var(--s-1) 0}
+/* What the box has to say, on its own line (box/BoxNote.tsx). The alert's shape is haigen-kit.css's; this is only the line for the microphone. */
+.box-live {display:flex;align-items:center;gap:var(--s-2);min-height:44px;margin:0 var(--screen-x);color:var(--tx-1);font-size:var(--t-body);font-weight:var(--w-sub)}
+.box-live-dot {flex:none;width:10px;height:10px;border-radius:50%;background:var(--sys-red);animation:boxLive 1.4s ease-in-out infinite}
+.box-live-dot.writing {background:var(--tx-3)}
+.box-live-words {min-width:0}
+.box-live-clock {color:var(--tx-2);font-variant-numeric:tabular-nums;font-weight:var(--w-sub)}
+.box-live-act {flex:none;min-height:44px;white-space:nowrap;margin-left:auto;padding:0;border:0;background:none;color:var(--tx-1);font:inherit;font-size:var(--t-sub);font-weight:var(--w-semi);text-decoration:underline;text-underline-offset:4px}
+@keyframes boxLive {50% {opacity:.35}}
+@media (prefers-reduced-motion: reduce) {.box-live-dot {animation:none}}
 /* Said over the thread's foot, never in the dock: a read that fails while he types moves nothing. */
 .room-fresh {position:absolute;right:0;bottom:100%;left:0;display:flex;justify-content:center;padding:var(--s-1) 0;pointer-events:none;background:var(--bg)}
 @media(max-width:420px) {
