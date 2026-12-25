@@ -981,7 +981,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const line = readTeam(text, now.members) ?? (now.members.length && readProblem(text) ? { kind: "all" as const } : null);
     if (!line) return false;
     lastCapture.current = null;
-    const room = [{ kind: "room", id: "room", label: "Open Your Agents" }];
+    const room = [{ kind: "room", id: "room", label: "Open The Room" }];
     if (line.kind === "can") {
       // WHO CAN DO THIS (10/10 item 06): answered from his tiers as the server holds them now, read fresh, never from an earlier read.
       const fresh = await team.read();

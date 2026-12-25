@@ -11,7 +11,7 @@ const svg = (children: ReactNode) => (
 const Mag = () => svg(<><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></>);
 
 /** A page of the Settings flow, or one of the two sheets that belong to Needs You and are set from here. */
-type Door = MoreRoute | "arrange" | "permissions";
+type Door = MoreRoute | "arrange" | "sidebar" | "permissions";
 interface Item { label: string; route: Door; group: number; }
 // TWELVE THINGS IN FOUR GROUPS (Dave's order of 24 December 2026, relayed by Alfred: "Settings: one door only, the gear by Dave's name", and
 // "You (Account, Profile); The AI (AI Permissions and AI Control folded into one, plus Feedback Style); App (Appearance, Notifications,
@@ -28,6 +28,7 @@ const ITEMS: Item[] = [
   { label: "Appearance", route: "appearance", group: 2 },
   { label: "Notifications", route: "notifsettings", group: 2 },
   { label: "Arrange Needs You", route: "arrange", group: 2 },
+  { label: "Arrange the Sidebar", route: "sidebar", group: 2 },
   { label: "System", route: "system", group: 2 },
   { label: "Connections", route: "connections", group: 3 },
   { label: "Email Signatures", route: "emailsignatures", group: 3 },
@@ -46,7 +47,7 @@ const HUE: Partial<Record<Door, string>> = {
 };
 const GROUPS = [0, 1, 2, 3];
 /** The three with no glyph of their own in the settings set. */
-const MARKS: Partial<Record<Door, LineIcon>> = { profile: "edit", arrange: "layout", permissions: "key" };
+const MARKS: Partial<Record<Door, LineIcon>> = { profile: "edit", arrange: "full", sidebar: "layout", permissions: "key" };
 
 
 /** The profile when there is one to read. The page also renders where no profile service is mounted (a bare
@@ -66,7 +67,7 @@ const GROUP_TITLE = ["You", "The AI", "App", "Connected Things"];
 // SETTINGS, IN THE STACK'S LANGUAGE (the remodel's finish, Alfred 2026-12-19, on Dave's walk: "Settings is the old list"; audit
 // item 26). The rules he sets for HAiGEN, said once at the top; each page is a plain line under a quiet head with what it holds
 // beneath it. No icon tiles, no grouped-table cards. The search still finds a setting by its old name.
-export default function SettingsPage({ onNavigate, onArrange, onPermissions }: { onNavigate: (r: MoreRoute) => void; /** The two sheets of Needs You; without the page behind them, their lines are not drawn. */ onArrange?: (() => void) | undefined; onPermissions?: (() => void) | undefined }) {
+export default function SettingsPage({ onNavigate, onArrange, onArrangeSidebar, onPermissions }: { onNavigate: (r: MoreRoute) => void; /** The two sheets of Needs You; without the page behind them, their lines are not drawn. */ onArrange?: (() => void) | undefined; onArrangeSidebar?: (() => void) | undefined; onPermissions?: (() => void) | undefined }) {
   const [q, setQ] = useState("");
   const svc = useOptionalProfile();
   const [who, setWho] = useState("");
@@ -75,8 +76,8 @@ export default function SettingsPage({ onNavigate, onArrange, onPermissions }: {
     void svc?.get().then((p) => { if (on) setWho(p?.name?.trim() ?? ""); });
     return () => { on = false; };
   }, [svc]);
-  const has = (i: { route: Door }) => (i.route === "arrange" ? !!onArrange : i.route === "permissions" ? !!onPermissions : true);
-  const go = (d: Door) => (d === "arrange" ? onArrange?.() : d === "permissions" ? onPermissions?.() : onNavigate(d));
+  const has = (i: { route: Door }) => (i.route === "arrange" ? !!onArrange : i.route === "sidebar" ? !!onArrangeSidebar : i.route === "permissions" ? !!onPermissions : true);
+  const go = (d: Door) => (d === "arrange" ? onArrange?.() : d === "sidebar" ? onArrangeSidebar?.() : d === "permissions" ? onPermissions?.() : onNavigate(d));
   const ql = q.trim().toLowerCase();
   const found = ql ? LIVES_IN.filter((i) => has(i) && i.label.toLowerCase().includes(ql)).map((i) => ({ ...i, group: 4 })) : [];
   const rows = [...GROUPS.flatMap((g) => ITEMS.filter((i) => has(i) && i.group === g && (!ql || i.label.toLowerCase().includes(ql)))), ...found];

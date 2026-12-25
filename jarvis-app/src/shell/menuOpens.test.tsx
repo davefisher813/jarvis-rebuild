@@ -15,16 +15,16 @@ import AppShell from "./AppShell";
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
 const was = window.matchMedia;
-beforeAll(() => { window.matchMedia = ((q: string) => ({ matches: /min-width/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null })) as never; });
+beforeAll(() => { window.matchMedia = ((q: string) => ({ matches: /min-width: ?768/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null })) as never; });
 afterAll(() => { window.matchMedia = was; });
 
 /** The line, and what the page says when it is open: its own name, or the words only that page has. */
 const PLACES: [string, RegExp][] = [
-  ["Needs You", /^Needs You$/], ["Schedule", /^Schedule$/], ["Email", /^Email$/], ["Money", /^Money$/],
-  ["Reminders", /^Reminders$/], ["Training", /^(Training|No Program Yet)$/], ["AI Coach Chat", /Ask About Your Training/], ["Brain", /^Brain$/], ["Assistants", /^(AI Hub|Assistants)$/],
-  ["The Room", /One Conversation|Connect an Agent/], ["Full Day", /^Full Day$/], ["All Areas", /^(Areas|All Areas|Life)$/], ["Goals", /^Goals$/], ["Projects", /^Projects$/],
+  ["Needs You", /^Needs You$/], ["Schedule", /^Schedule$/], ["Communications", /^Email$/], ["Finances", /^Finances$/],
+  ["Reminders", /^Reminders$/], ["Training", /^(Training|No Program Yet)$/], ["AI Coach Chat", /Ask About Your Training/], ["Brain", /^Brain$/], ["Assistants", /^Assistants$/],
+  ["The Room", /One Conversation|Connect an Agent/], ["Full Day and Tasks", /^Full Day$/], ["All Areas", /^(Areas|All Areas|Life)$/], ["Goals", /^Goals$/], ["Projects", /^Projects$/],
   ["Notes", /^Notes$/], ["Contacts", /^Contacts$/], ["Decisions", /^Decisions$/], ["What HAiGEN Knows", /What HAiGEN Knows/], ["Your Routine", /Your Routine/],
-  ["Insights", /Insights/], ["Life Philosophy", /Life Philosophy/], ["How You Write", /How You Write/], ["Values", /Values/], ["Chat", /./],
+  ["Insights", /Insights/], ["Life Philosophy", /Life Philosophy/], ["How You Write", /How You Write/], ["Values", /Values/],
 ];
 const line = (label: string) => [...document.querySelectorAll<HTMLElement>(".side-line")].find((l) => l.querySelector(".side-words")?.textContent === label);
 const lit = () => [...document.querySelectorAll(".side-line[aria-current=page] .side-words")].map((n) => n.textContent);
@@ -32,7 +32,7 @@ const lit = () => [...document.querySelectorAll(".side-line[aria-current=page] .
 const page = () => [...document.querySelectorAll<HTMLElement>(".app-shell *")].filter((n) => !n.children.length && !n.closest(".side, .side-line, nav[aria-label='Menu']")).map((n) => n.textContent?.trim() ?? "");
 
 // Every fold of the menu stands open, as if he left it so.
-beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ open: ["agents", "today", "main", "memory", "about", "knows"] })));
+beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
 
 describe("the main menu", () => {
   it("opens every page it names, and lights that line and no other", async () => {
@@ -58,7 +58,7 @@ describe("the main menu", () => {
       fireEvent.click(line(label)!);
       await waitFor(() => { expect(lit()).toEqual([label]); expect(back()?.textContent).toBe("Conversation"); }, { timeout: 8000 });
       fireEvent.click(back()!);
-      await waitFor(() => expect(lit()).toEqual(["Chat"]), { timeout: 8000 });
+      await waitFor(() => expect(lit()).toEqual([]), { timeout: 8000 });
     }
   }, 60_000);
 });

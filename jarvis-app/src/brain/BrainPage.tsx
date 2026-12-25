@@ -43,7 +43,7 @@ const NAV_ROWS: BrainRow[] = [
   // what they suggested, and the receipts. Under Brain, as the spec asks (no
   // seventh tab), and only when the substrate flag is on, so a build whose
   // database has not got migrations 0044 to 0047 shows nothing new.
-  ...(flagOn("substrate_v1") ? [{ key: "aihub", name: "AI Hub", icon: filledIcon("aihub"), color: "cat-fg-fam-people" } as BrainRow] : []),
+  ...(flagOn("substrate_v1") ? [{ key: "aihub", name: "Assistants", icon: filledIcon("aihub"), color: "cat-fg-fam-people" } as BrainRow] : []),
   { key: "philosophy", name: "Life Philosophy", icon: filledIcon("philosophy"), color: "cat-fg-fam-shared" },
   { key: "writing", name: "How You Write", icon: filledIcon("writing"), color: "cat-fg-fam-shared" },
   { key: "values", name: "Values", icon: filledIcon("values"), color: "cat-fg-fam-shared" },

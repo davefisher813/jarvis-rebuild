@@ -194,7 +194,7 @@ describe("BrainFlow deep links while the tab is already open (BRAIN-F-03)", () =
 // Slice 09 QA (2026-10-04): the AI Hub row set openKey "aihub", and the guard
 // that closes an unknown key (a category deleted under a stale search result)
 // did not know it, so the hub opened and closed within a frame: a dead button.
-describe("BrainFlow: the AI Hub key opens the hub and stays open", () => {
+describe("BrainFlow: the Assistants key opens the hub and stays open", () => {
   function HubLink() {
     const [key, setKey] = useState<string | undefined>(undefined);
     const [nonce, setNonce] = useState(0);
@@ -205,14 +205,14 @@ describe("BrainFlow: the AI Hub key opens the hub and stays open", () => {
       </>
     );
   }
-  it("renders the AI Hub screen after the key arrives, and it is still there a few frames later", async () => {
+  it("renders the Assistants screen after the key arrives, and it is still there a few frames later", async () => {
     render(<NotesProvider userId="hub1"><HubLink /></NotesProvider>);
     expect(await screen.findByText("Contacts")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Open Hub"));
-    await waitFor(() => expect(screen.getAllByText("AI Hub").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Assistants").length).toBeGreaterThan(0));
     // The bug closed it on the next effect pass; give it several.
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.getAllByText("AI Hub").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Assistants").length).toBeGreaterThan(0);
     expect(screen.queryByText("Contacts")).not.toBeInTheDocument();
   });
 });

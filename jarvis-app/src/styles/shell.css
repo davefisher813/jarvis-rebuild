@@ -27,6 +27,9 @@
 .shell-back { min-width: 0; }
 .shell-title { min-width: 0; font-size: var(--t-h3); font-weight: var(--w-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shell-bar .return-pill { min-height: 48px; margin: 0; }
+/* A separate chat has its name beside the way back; on the smallest phone the way back is the one that stays. */
+.shell-back:not(:empty) + .shell-title { padding-inline-start: var(--s-3); }
+@media (max-width: 374px) { .shell-back:not(:empty) + .shell-title { visibility: hidden; } }
 /* A place's own bar is drawn only when it holds something of its own; its name is in the shell's bar now. */
 .shell-bar ~ .app-scroll .pagebar:not(:has(.pagebar-row > button, .pagebar-acts > *)) { display: none; }
 .shell-bar ~ .app-scroll .pagebar-title { visibility: hidden; }
@@ -68,7 +71,6 @@
 .side-on .side-words { font-weight: var(--w-bold); text-decoration: underline; text-underline-offset: 4px; }
 .side-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A group: its lines stand one step in, under a mark that turns when it is open. */
-.side-in { padding-left: calc(var(--s-3) + var(--s-4)); }
 .side-chev { width: 18px; height: 18px; flex: none; color: var(--tx-2); transition: transform var(--dur-normal) var(--ease-out); }
 .side-chev-open { transform: rotate(90deg); }
 /* A page with others folded in it: its name opens the page, the mark at the end shows what is inside. */
@@ -76,13 +78,13 @@
 .side-row > .side-line { padding-right: 48px; }
 .side-fold { position: absolute; top: 0; right: 0; width: 48px; height: 48px; display: flex; align-items: center; justify-content: flex-end; padding: 0 var(--s-3) 0 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .side-fact { flex: none; font-size: var(--t-sub); color: var(--tx-2); font-variant-numeric: tabular-nums; }
-.side-edge { width: 18px; display: grid; place-items: center; flex: none; }
+.side-edge { width: 22px; display: grid; place-items: center; flex: none; }
 .side-edge .hg-edge { height: 22px; }
 .side-foot { flex: none; display: flex; align-items: center; border-top: 1px solid var(--hg-border, var(--divider)); padding: var(--s-1) var(--s-2) calc(var(--s-1) + env(safe-area-inset-bottom, 0px)); }
 .side-face { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--hg-quiet, var(--surface-2)); font-size: var(--t-sub); font-weight: var(--w-bold); }
 
 .side-arrange { cursor: default; padding-inline-end: 0; }
-.side-arrange .side-words { white-space: normal; line-height: 1.25; }
+.side-arrange .side-words { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
 .side-pick { flex: none; min-height: 48px; padding: 0 var(--s-1h); border: 0; background: none; color: var(--tx-2); font: inherit; font-size: 12px; cursor: pointer; }
 .side-pick[aria-pressed="true"] { color: var(--tx-1); font-weight: var(--w-bold); }
 .side-quiet { margin-top: var(--s-4); color: var(--tx-2); }

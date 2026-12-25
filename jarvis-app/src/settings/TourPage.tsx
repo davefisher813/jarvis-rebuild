@@ -14,7 +14,7 @@ const PARTS: { head: string; rows: { icon: LineIcon; label: string; meta: string
     { icon: "task", label: "Full Day", meta: "What Is Due, and the Whole Day" },
     { icon: "calendar", label: "Schedule", meta: "Your Week, and the Time You Protect" },
     { icon: "mail", label: "Email", meta: "What Needs You, and What Is Waiting" },
-    { icon: "money", label: "Money", meta: "Bills, Balances and What You Spend" },
+    { icon: "money", label: "Finances", meta: "Bills, Balances and What You Spend" },
     { icon: "brain", label: "Brain", meta: "What HAiGEN Knows, Your Notes and Contacts" },
   ] },
   { head: "Staying in Charge", rows: [
