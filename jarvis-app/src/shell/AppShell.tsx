@@ -47,6 +47,7 @@ import { useAuth, useOptionalSession } from "../auth/AuthProvider";
 import { useAdminAiGate } from "../ai/useAdminAiGate";
 import { onNotificationTap, registerNotificationActions, ACTION_DONE, ACTION_TOMORROW, ACTION_SNOOZE, BANNER_SNOOZE_MIN } from "../shared/notifications";
 import { useConnectionStatus } from "../connections/useConnectionStatus";
+import { useMailCatchUp } from "./useMailCatchUp";
 import { useConnectionAnnouncements, useIncidentLedger } from "../connections/useConnectionAnnouncements";
 import { bannerModels } from "../connections/incidentView";
 import { nowHHMM } from "../today/todayData";
@@ -144,6 +145,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // the app. Everything else, every page and list and setting, lives in the pop-out sidebar and opens from there."). "chat" is the root;
   // every other key is a place that opens full screen over it (F4 A) with the way back at its top left.
   const [active, setActive] = useState<string>("chat");
+  // Mail is read when he opens HAiGEN, on whatever page, and not only while the Email page is open (25 December 2026).
+  useMailCatchUp({ client: supabase as unknown as RpcClient | null, token: session?.access_token, on: flagOn("email_intake_v1"), inEmail: active === "messages", onRead: () => void refreshStatus.current() });
   // F6: null is the main conversation, an id is one of his separate chats. Kept while he is in a place, so back lands in the chat he left.
   const [thread, setThread] = useState<string | null>(null);
   // Which of the two conversations of the main screen is up: HAiGEN, or every agent in one place (shell/FrontSwitch.tsx).

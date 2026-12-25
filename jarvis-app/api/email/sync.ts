@@ -1,6 +1,6 @@
 // SYNC ONE MAILBOX INTO THE CACHE (docs/jarvis-unified, slice 05;
 // IMPLEMENTATION-SPEC.md 08 E02, 11; Email v1 spec 2026-10-08 sections 8.1 and
-// 8.3, AC39, AC40). The person pulls to refresh, or opens Email, or asks for
+// 8.3, AC39, AC40). The person pulls to refresh, or opens HAiGEN or Email, or asks for
 // the next page, and the open app keeps a crawl moving while it is not done;
 // nothing here runs on its own. Three shapes of one request:
 //
