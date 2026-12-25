@@ -49,14 +49,18 @@ describe("the recorded journeys, in the real app at 390 wide", () => {
     if (cacheDir) rmSync(cacheDir, { recursive: true, force: true });
   });
 
+  // A day two ahead, by name. "Friday" said on a Friday means the next one, a week off, and the app rightly offers no day to ask by, so
+  // this walk failed every Friday (first seen 25 December 2026).
+  const SOON = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString("en-US", { weekday: "long" });
+
   it("ALLOWED, the first win: asked for one thing, saved on one approval, told where it is, found by its day, changed", async () => {
     await seen("Tell me one thing you don’t want to forget.");
-    await say("Call the dentist Friday");
+    await say(`Call the dentist ${SOON}`);
     await seen("Add Task?");
     await tap("Approve");
     await seen("Saved: Call the Dentist");
     await seen(/^It’s in your tasks, due \w+day · Say “change it to …” to fix it · Ask “what’s due \w+day\?” to find it again$/);
-    await say("What's due Friday?");
+    await say(`What's due ${SOON}?`);
     await seen(/· 1 Task Due/);
     await seen("Call the Dentist · Due");
     await say("change it to Call the orthodontist");

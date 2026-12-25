@@ -233,7 +233,9 @@ describe("a suggestion is tracked only when he says so", () => {
   it("'I told Kim I'd send the roster Friday' is something he owes: his own task, with her on it when exactly one contact fits", async () => {
     await open();
     const kim = await people!.create({ name: "Kim Lee", group: "friend" } as never);
-    await type("I told Kim I'd send the roster Friday");
+    // A day two ahead, by name: "Friday" said on a Friday means the next one, a week off, so this failed every Friday (25 December 2026).
+    const soon = new Date(addDays(TODAY, 2) + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" });
+    await type(`I told Kim I'd send the roster ${soon}`);
     const c = await card();
     expect(c).toHaveTextContent("You owe Kim Lee");
     fireEvent.click(within(c).getByRole("button", { name: "Track" }));
