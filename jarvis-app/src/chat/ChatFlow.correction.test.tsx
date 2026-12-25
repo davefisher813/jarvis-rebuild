@@ -33,7 +33,7 @@ function Seed({ children, withRudd = true }: { children: React.ReactNode; withRu
 }
 
 const say = async (line: string, review = "Add Task?") => {
-  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: line } });
+  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: line } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   if (review && flagOn("chat_tools_v1")) {
     const card = await screen.findByRole("group", { name: "Approval Required" });

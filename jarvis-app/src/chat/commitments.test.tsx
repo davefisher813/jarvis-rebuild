@@ -45,7 +45,7 @@ const open = async () => {
 };
 const waiting = () => new WaitingService(store!, user);
 const type = async (text: string) => {
-  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
+  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 const card = async () => (await screen.findByText("Track This?")).closest("[role=group]") as HTMLElement;

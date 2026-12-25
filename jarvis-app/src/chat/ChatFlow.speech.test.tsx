@@ -56,7 +56,7 @@ describe("speaking into the chat box", () => {
   it("fills the box with the words and sends nothing", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ text: "remind me to call the dentist" }))));
     render(<NotesProvider userId="u-speech-chat"><Capture /><ChatFlow /></NotesProvider>);
-    const box = await screen.findByPlaceholderText("Ask, Tell or Paste");
+    const box = await screen.findByLabelText("Message HAiGEN");
     fireEvent.click(screen.getByRole("button", { name: "Speak" }));
     await settle();
     expect(screen.getByRole("button", { name: "Stop Listening" })).toHaveAttribute("aria-pressed", "true");
@@ -85,7 +85,7 @@ describe("speaking into the chat box", () => {
   it("says when voice is not set up, and leaves the box alone", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "x", code: "TRANSCRIBE_NOT_CONFIGURED" }), { status: 503 })));
     render(<NotesProvider userId="u-speech-chat-2"><Capture /><ChatFlow /></NotesProvider>);
-    const box = await screen.findByPlaceholderText("Ask, Tell or Paste");
+    const box = await screen.findByLabelText("Message HAiGEN");
     fireEvent.click(screen.getByRole("button", { name: "Speak" }));
     await settle();
     fireEvent.click(screen.getByRole("button", { name: "Stop Listening" }));
@@ -99,7 +99,7 @@ it("moves a spoken inbox draft through Send and approval to a task receipt", asy
   const text = "Add a task to my inbox to call Henry";
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ text }))));
   render(<NotesProvider userId="u-speech-inbox"><Capture /><ChatFlow /></NotesProvider>);
-  const box = await screen.findByPlaceholderText("Ask, Tell or Paste");
+  const box = await screen.findByLabelText("Message HAiGEN");
   fireEvent.click(screen.getByRole("button", { name: "Speak" }));
   await settle();
   fireEvent.click(screen.getByRole("button", { name: "Stop Listening" }));

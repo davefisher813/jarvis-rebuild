@@ -21,7 +21,7 @@ vi.mock("../shared/toast", () => ({ showToast: (...a: unknown[]) => showToast(..
 let sched: ScheduleService | null = null;
 function Grab() { sched = useSchedule(); return null; }
 const send = (text: string) => {
-  fireEvent.change(screen.getByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
+  fireEvent.change(screen.getByLabelText("Message HAiGEN"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 const card = async (title: string | RegExp) => (await screen.findByText(title)).closest("[role=group]") as HTMLElement;

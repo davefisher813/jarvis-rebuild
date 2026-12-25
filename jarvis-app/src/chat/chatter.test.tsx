@@ -21,7 +21,7 @@ let notesRef: ReturnType<typeof useNotes> | null = null;
 function Capture() { tasksRef = useTasks(); notesRef = useNotes(); return null; }
 function renderChat(userId: string) { render(<NotesProvider userId={userId}><Capture /><ChatFlow /></NotesProvider>); }
 async function say(text: string, capture = false) {
-  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
+  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   if (capture && flagOn("chat_tools_v1")) {
     expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Add Task?");

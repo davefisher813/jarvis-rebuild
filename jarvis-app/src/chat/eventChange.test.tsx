@@ -45,7 +45,7 @@ describe("reading a change to an event", () => {
 let sched: ScheduleService | null = null;
 function Grab() { sched = useSchedule(); return null; }
 const send = (text: string) => {
-  fireEvent.change(screen.getByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
+  fireEvent.change(screen.getByLabelText("Message HAiGEN"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 
@@ -112,7 +112,7 @@ describe("a change asked at the talk bar (settled 2026-12-22: his own move is do
 
   it("the box keeps a list on its own lines", async () => {
     render(<NotesProvider userId="ev-lines"><Grab /><ChatFlow /></NotesProvider>);
-    const box = screen.getByPlaceholderText("Ask, Tell or Paste") as HTMLTextAreaElement;
+    const box = screen.getByLabelText("Message HAiGEN") as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "Milk\nEggs" } });
     expect(box.value).toBe("Milk\nEggs");
     fireEvent.keyDown(box, { key: "Enter", shiftKey: true });

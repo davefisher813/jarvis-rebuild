@@ -18,7 +18,7 @@ vi.mock("../shared/toast", () => ({ showToast: (t: { message: string; onAction?:
 const refs: { gym: ReturnType<typeof useOptionalGym>; tasks: ReturnType<typeof useTasks> | null; notes: ReturnType<typeof useNotes> | null } = { gym: null, tasks: null, notes: null };
 function Grab() { refs.gym = useOptionalGym(); refs.tasks = useTasks(); refs.notes = useNotes(); return null; }
 const say = async (line: string) => {
-  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: line } });
+  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: line } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 const sets = async () => (await refs.gym!.listWorkouts()).flatMap((w) => w.data.exercises.flatMap((e) => e.sets.map((s) => `${e.name} ${s.w}x${s.r}${s.warmup ? " warm-up" : ""}`)));

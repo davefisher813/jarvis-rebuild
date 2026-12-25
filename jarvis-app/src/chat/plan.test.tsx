@@ -40,7 +40,7 @@ const open = async (power: Partial<Power>, email: string | null = "kim@example.c
   return { id, kim };
 };
 const type = async (text: string) => {
-  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
+  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 const card = (name = "Approval Required") => screen.findByRole("group", { name });

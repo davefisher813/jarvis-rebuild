@@ -35,7 +35,7 @@ const open = async (fresh = true) => {
   await waitFor(() => expect(chat).not.toBeNull());
 };
 const type = async (text: string) => {
-  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
+  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 const settle = (ms = 400) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
@@ -96,7 +96,7 @@ describe("Astra's pass test, in the conversation", () => {
     expect(screen.queryByRole("button", { name: "Do It Now" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Say It Again" }));
     await screen.findByText("Back in the box · Say it again with the new day");
-    await waitFor(() => expect(screen.getByPlaceholderText("Ask, Tell or Paste")).toHaveValue(LINE));
+    await waitFor(() => expect(screen.getByLabelText("Message HAiGEN")).toHaveValue(LINE));
     // Nothing was done with the stale words: the model was not asked, nothing was made, and the card is gone for good.
     expect(ai.completeTurn).not.toHaveBeenCalled();
     expect(ai.complete).not.toHaveBeenCalled();
@@ -137,7 +137,7 @@ describe("Astra's pass test, in the conversation", () => {
     await open();
     failChat = true;
     await type(LINE);
-    await waitFor(() => expect(screen.getByPlaceholderText("Ask, Tell or Paste")).toHaveValue(LINE));
+    await waitFor(() => expect(screen.getByLabelText("Message HAiGEN")).toHaveValue(LINE));
     expect(screen.queryByText(LATER_WORDS)).toBeNull();
     failChat = false;
     expect(laterOpen(await chat!.list())).toHaveLength(0);

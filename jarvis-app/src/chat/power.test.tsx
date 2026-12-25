@@ -37,11 +37,11 @@ const open = async (power?: Partial<Power>) => {
   return user;
 };
 const type = async (text: string) => {
-  fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
+  fireEvent.change(await screen.findByLabelText("Message HAiGEN"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
 const paste = async (text: string) => {
-  fireEvent.paste(await screen.findByPlaceholderText("Ask, Tell or Paste"), { clipboardData: { getData: () => text } });
+  fireEvent.paste(await screen.findByLabelText("Message HAiGEN"), { clipboardData: { getData: () => text } });
   await type(text);
 };
 const card = () => screen.findByRole("group", { name: "Approval Required" });

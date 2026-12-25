@@ -2662,25 +2662,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             </div>
           </div>
         )}
-        {shown.length === 0 && !main && !coach && (
-          <div className="empty-state empty-compact chat-empty">
-            <div className="empty-icon cat-fg-purple"><Sparkles className="ic" /></div>
-            <div className="empty-title">Ask HAiGEN Anything</div>
-            <div className="empty-sub">Ask About Your Day, Change a Task or Paste Something to File</div>
-            <div className="chat-starter-list">
-              {[
-                { label: "What's on Today?", fill: "What's on today?" },
-                { label: "What's Next?", fill: "What's next?" },
-                // These two teach the grammar rather than firing it: the chip
-                // leaves the cursor exactly where the missing word goes.
-                { label: "Complete…", fill: "Complete " },
-                { label: "Move… to Tomorrow", fill: "Move " },
-              ].map((c) => (
-                <button type="button" className="chip chat-starter" key={c.label} onClick={() => putInBox(c.fill)}>{c.label}</button>
-              ))}
-            </div>
-          </div>
-        )}
         {lines}
         {/* UP-PLAT-08: refile chips, Smart Paste's anatomy applied to bytes.
             Only on the file still in hand, and only the three places it did
@@ -2763,10 +2744,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             {x.state === "failed" && <button type="button" className="chip chip-act" onClick={() => setSaying(boxKey, x.id, "next")}>Try Again</button>}
             <button type="button" className="chip" onClick={() => { saidIt(boxKey, x.id); x.files.forEach((f) => dropFile(f.id)); }}>{x.state === "failed" ? "Discard" : "Take Back"}</button></div>
         </div>)}
-        {shown.length === 0 && main && !busy && !approval && !review && !choice && !tools.proposals.length && (
+        {/* ONE EMPTY CHAT (24 December 2026): the main conversation and a new chat start the same way, three whole questions just above the box
+            where his thumb is. A new chat had a page of its own with "Complete…" and "Move… to Tomorrow", which read like unfinished
+            sentences. They fill the box rather than send, as they always did. */}
+        {shown.length === 0 && !coach && !busy && !approval && !review && !choice && !tools.proposals.length && (
           <div className="core-tools draft-examples">
             {/* A person who has told HAiGEN nothing is asked for one thing; the questions below answer nothing for an account that holds nothing. */}
-            {newHere ? <div className="chat-row chat-row-jarvis"><div className="chat-bubble chat-jarvis"><div className="chat-text">{FIRST_WIN_ASK}</div></div></div>
+            {main && newHere ? <div className="chat-row chat-row-jarvis"><div className="chat-bubble chat-jarvis"><div className="chat-text">{FIRST_WIN_ASK}</div></div></div>
               : [["What’s on today?"], ["What’s late?"], ["Find a note", "Find my notes about "]].map(([label, words = label!]) =>
                 <button key={label} type="button" className="core-door" onMouseDown={(e) => e.preventDefault()} onClick={() => putInBox(words)}>{label}</button>)}
           </div>
@@ -2804,7 +2788,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         <button type="button" className="shell-btn" aria-label={`Stop Asking About ${about.label}`} onClick={clearAbout}><XClose className="ic" /></button>
       </div>}
       {/* M035: it reads HAiGEN's last answer aloud, and is there only when there is one to read. */}
-      <ChatBox key={boxKey} ref={box} boxKey={boxKey} label="Message HAiGEN" placeholder={main && !shown.length ? (newHere ? FIRST_WIN_HINT : "Tell HAiGEN what you need…") : coach ? "Ask Your Coach" : "Ask, Tell or Paste"} onSend={onSend}
+      <ChatBox key={boxKey} ref={box} boxKey={boxKey} label="Message HAiGEN" placeholder={!coach && !shown.length ? (main && newHere ? FIRST_WIN_HINT : "Tell HAiGEN what you need…") : coach ? "Ask Your Coach" : "Ask, Tell or Paste"} onSend={onSend}
         onStop={thinking ? onStop : undefined} aside={canSpeak() && lastAnswer ? <button type="button" className="chat-attach chat-speak" aria-label={reading ? "Stop Reading" : "Read the Answer Aloud"} aria-pressed={reading}
           onClick={() => { if (reading) { stopSpeaking(); setReading(false); } else { setReading(true); speak(lastAnswer, () => setReading(false)); } }}>{reading ? <XClose className="ic" /> : <Volume2 className="ic" />}</button> : null} />
       </div>)}
