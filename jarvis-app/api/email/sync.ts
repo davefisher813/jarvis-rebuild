@@ -1,8 +1,10 @@
 // SYNC ONE MAILBOX INTO THE CACHE (docs/jarvis-unified, slice 05;
 // IMPLEMENTATION-SPEC.md 08 E02, 11; Email v1 spec 2026-10-08 sections 8.1 and
 // 8.3, AC39, AC40). The person pulls to refresh, or opens HAiGEN or Email, or asks for
-// the next page, and the open app keeps a crawl moving while it is not done;
-// nothing here runs on its own. Three shapes of one request:
+// the next page, and the open app keeps a crawl moving while it is not done.
+// While HAiGEN is closed a clock makes the same read for a mailbox nobody has
+// read lately (GET, the project's own cron and nobody else: ../_mailClock.ts).
+// The shapes of a person's request:
 //
 //   { email }                 sync: what this mailbox needs next (below).
 //   { email, page }           the next page of the inbox, appended; the
@@ -33,6 +35,7 @@
 // extraction, no inference, no cards.
 export const config = { runtime: "edge" };
 
+import { isMailClock, runMailClock } from "../_mailClock";
 import { authedUser, ensureAccount, failResponse, fail, fetchMetas, gmail, gmailFail, isEmail, json, mailboxToken, type MailboxAuth, readEnv, readBody, serviceRpc, META_FIELDS, type EmailEnv, type Fail } from "../_email";
 
 export const INBOX_PAGE = 30;
@@ -117,6 +120,7 @@ async function coverageOf(env: EmailEnv, userId: string, accountId: string): Pro
 }
 
 export default async function handler(req: Request): Promise<Response> {
+  if (isMailClock(req)) return runMailClock(req, (env, userId, email) => syncMailbox(env, userId, email, null));
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const env = readEnv();
   if (!env) return failResponse(fail("UNAVAILABLE"));
@@ -126,12 +130,16 @@ export default async function handler(req: Request): Promise<Response> {
   if (!body || !isEmail(body.email)) return failResponse(fail("INVALID_PAYLOAD"));
   const email = body.email.toLowerCase();
   const page = typeof body.page === "string" && body.page.length <= 512 ? body.page : null;
+  return syncMailbox(env, who.id, email, page);
+}
 
-  const account = await ensureAccount(env, who.id, email);
+/** One mailbox, read once: the whole of what a request does after it has proved whose it is. The person's request and the clock both end here. */
+export async function syncMailbox(env: EmailEnv, userId: string, email: string, page: string | null): Promise<Response> {
+  const account = await ensureAccount(env, userId, email);
   if ("code" in account) return failResponse(account);
-  const tok = await mailboxToken(env, who.id, email);
-  if (!tok.ok) { await recordFailure(env, who.id, account.id, tok.fail); return failResponse(tok.fail); }
-  const failed = async (f: Fail): Promise<Response> => { await recordFailure(env, who.id, account.id, f); return failResponse(f); };
+  const tok = await mailboxToken(env, userId, email);
+  if (!tok.ok) { await recordFailure(env, userId, account.id, tok.fail); return failResponse(tok.fail); }
+  const failed = async (f: Fail): Promise<Response> => { await recordFailure(env, userId, account.id, f); return failResponse(f); };
 
   // The next page: appended, nothing else moves.
   if (page) {
@@ -139,12 +147,12 @@ export default async function handler(req: Request): Promise<Response> {
     if ("code" in listed) return failed(listed);
     const metas = await fetchMetas(tok, listed.ids);
     if (metas.failed) return failed(metas.failed);
-    const applied = await serviceRpc(env, "email_sync_apply", { p_owner: who.id, p_account: account.id, p_messages: metas.rows, p_removed: metas.gone, p_cursor: null, p_advance: false });
+    const applied = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: metas.gone, p_cursor: null, p_advance: false });
     if (applied.error) return failed(fail("UNAVAILABLE"));
     return json({ ok: true, synced: metas.rows.length, removed: metas.gone.length, next_page: listed.next ?? null, complete: !listed.next, resynced: false });
   }
 
-  const cov = await coverageOf(env, who.id, account.id);
+  const cov = await coverageOf(env, userId, account.id);
   if (cov !== null && "code" in cov) return failed(cov);
   const covered = cov !== null && !cov.crawl && !!cov.verified_through_at && !!cov.cursor;
   // Before 0065 the cursor alone decides, exactly as it always did; after it, only a mailbox whose window was verified refreshes.
@@ -158,13 +166,13 @@ export default async function handler(req: Request): Promise<Response> {
     if (h.kind === "ok") {
       const metas = await fetchMetas(tok, [...h.changed]);
       if (metas.failed) return failed(metas.failed);
-      const applied = await serviceRpc(env, "email_sync_apply", { p_owner: who.id, p_account: account.id, p_messages: metas.rows, p_removed: [...h.removed, ...metas.gone], p_cursor: h.truncated ? null : (h.historyId ?? cursor), p_advance: true });
+      const applied = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: [...h.removed, ...metas.gone], p_cursor: h.truncated ? null : (h.historyId ?? cursor), p_advance: true });
       if (applied.error) return failed(fail("UNAVAILABLE"));
       const r = applied.data as { last_sync_at?: string } | null;
       const out = { ok: true, synced: metas.rows.length, removed: h.removed.size + metas.gone.length, next_page: null, complete: false, resynced: false, truncated: h.truncated, last_sync_at: r?.last_sync_at ?? null };
       if (cov === null) return json(out);
       // Current again only when the history was read to its end; cut off at the bound, it is catching up.
-      const checked = await serviceRpc(env, "email_coverage_checked", { p_owner: who.id, p_account: account.id, p_epoch: cov.sync_epoch, p_complete: !h.truncated });
+      const checked = await serviceRpc(env, "email_coverage_checked", { p_owner: userId, p_account: account.id, p_epoch: cov.sync_epoch, p_complete: !h.truncated });
       const state = (checked.data as { state?: Coverage } | null)?.state;
       return json({ ...out, coverage_complete: !checked.error && !h.truncated && state?.sync_state === "current", sync_state: state?.sync_state ?? cov.sync_state });
     }
@@ -180,13 +188,13 @@ export default async function handler(req: Request): Promise<Response> {
     if ("code" in listed) return failed(listed);
     const metas = await fetchMetas(tok, listed.ids);
     if (metas.failed) return failed(metas.failed);
-    const applied = await serviceRpc(env, "email_sync_apply", { p_owner: who.id, p_account: account.id, p_messages: metas.rows, p_removed: metas.gone, p_cursor: historyId, p_advance: true });
+    const applied = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: metas.gone, p_cursor: historyId, p_advance: true });
     if (applied.error) return failed(fail("UNAVAILABLE"));
     const r = applied.data as { last_sync_at?: string } | null;
     return json({ ok: true, synced: metas.rows.length, removed: metas.gone.length, next_page: listed.next ?? null, complete: !listed.next, resynced, last_sync_at: r?.last_sync_at ?? null });
   }
 
-  return crawl(env, who.id, account.id, tok, cov, resynced, failed);
+  return crawl(env, userId, account.id, tok, cov, resynced, failed);
 }
 
 /** The crawl's start: the history checkpoint first (the mailbox's clock now), then catching_up with a fresh epoch. */
