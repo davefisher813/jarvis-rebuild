@@ -255,14 +255,14 @@ describe("BrainFlow person deep link (BRAIN-F-04)", () => {
     // Back out of the card (the same labelled back every Brain page wears, round 2: it says where it goes), then out of Contacts,
     // then open Contacts by hand.
     fireEvent.click(screen.getByRole("button", { name: "Contacts" }));
-    await waitFor(() => expect(screen.getByText("Add Person")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add Person" })).toBeInTheDocument());
     // The list's own back is the large-title page's "‹ Brain" (the named back of PageHeader, never an icon-only "Back").
     fireEvent.click(screen.getByRole("button", { name: "Brain" }));
     await waitFor(() => expect(screen.getByText("Life Philosophy")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Contacts"));
 
     // The list, not Marco's card.
-    await waitFor(() => expect(screen.getByText("Add Person")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add Person" })).toBeInTheDocument());
     expect(screen.queryByLabelText("Edit")).not.toBeInTheDocument();
   });
 });

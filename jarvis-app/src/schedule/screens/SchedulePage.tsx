@@ -6,10 +6,11 @@ import CalendarReview from "./CalendarReview";
 import React, { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { LATE_CHOICES } from "../durations";
 import PageHeader, { BarAction, BarText } from "../../shared/PageHeader";
+import { HeadAdd } from "../../shared/LifeHeader";
 import { useSelection } from "../../shared/useSelection";
 import { RowMenus } from "../../shared/RowMenuButton";
 import SelectBar from "../../shared/SelectBar";
-import { ChevronLeft, ChevronRight, Plus, Camera, AlertTriangle } from "../../shared/icons";
+import { ChevronLeft, ChevronRight, Camera, AlertTriangle } from "../../shared/icons";
 import type { EventItem } from "../types";
 import { monthMatrix, fmtTime, openSlots, minToHHMM, addDays } from "../calendar";
 import { isFocusRange } from "../../routine/types";
@@ -506,7 +507,7 @@ export default function SchedulePage({
             and offering it there would be a control that does nothing. */}
         {onDeleteMany && mode === "day" && dayIds.length > 0 && <BarText label="Select" onClick={() => sel.enter()} />}
         {onUpload && <BarAction label="Upload a Schedule" onClick={onUpload}><Camera className="ic" /></BarAction>}
-        <BarAction label="New Event" onClick={onNew}><Plus className="ic" /></BarAction>
+        <HeadAdd label="New Event" onClick={onNew} />
       </>} />
       <RefreshLine types={REFRESH_TYPES} />
 

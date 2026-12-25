@@ -22,7 +22,7 @@ describe("PeopleFlow", () => {
       </NotesProvider>,
     );
     expect(screen.getByText("No One Here Yet")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
     expect(screen.getByText(/New Person/)).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "Sam Rivera" } });
     fireEvent.click(screen.getByText("Save"));
@@ -38,7 +38,7 @@ describe("PeopleFlow", () => {
         <PeopleFlow onBack={() => {}} />
       </NotesProvider>,
     );
-    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "Sam Rivera" } });
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(screen.getByText("Sam Rivera")).toBeInTheDocument());
@@ -81,7 +81,7 @@ describe("PeopleFlow save guard (BRAIN-F-09)", () => {
         <PeopleFlow onBack={() => {}} />
       </NotesProvider>,
     );
-    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "Ana Diaz" } });
     peopleRef!.create = () => Promise.reject(new Error("offline"));
     fireEvent.click(screen.getByText("Save"));
@@ -117,7 +117,7 @@ describe("PeopleFlow delete undo (BRAIN-F-13)", () => {
         <PeopleFlow onBack={() => {}} />
       </NotesProvider>,
     );
-    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "Marco Vidal" } });
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(screen.getByText("Marco Vidal")).toBeInTheDocument());
@@ -153,7 +153,7 @@ describe("repairing contact details out of the notes", () => {
         <PeopleFlow onBack={() => {}} />
       </NotesProvider>,
     );
-    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: name } });
     const notes = screen.getByLabelText("Notes");
     fireEvent.change(notes, { target: { value: note } });
@@ -228,7 +228,7 @@ describe("importing a file with a same-name stranger in it", () => {
         <PeopleFlow onBack={() => {}} />
       </NotesProvider>,
     );
-    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "John Smith" } });
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(screen.getAllByText("John Smith").length).toBeGreaterThan(0));
@@ -255,7 +255,7 @@ describe("importing a file with a same-name stranger in it", () => {
         <PeopleFlow onBack={() => {}} />
       </NotesProvider>,
     );
-    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "John Smith" } });
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(screen.getAllByText("John Smith").length).toBeGreaterThan(0));
@@ -271,7 +271,7 @@ describe("importing a file with a same-name stranger in it", () => {
 
   it("shows both values before two contacts become one, and a saved value stays (fine:86)", async () => {
     render(<NotesProvider userId="i2b"><PeopleFlow onBack={() => {}} /></NotesProvider>);
-    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "John Smith" } });
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(screen.getAllByText("John Smith").length).toBeGreaterThan(0));
@@ -293,7 +293,7 @@ describe("importing a file with a same-name stranger in it", () => {
         <PeopleFlow onBack={() => {}} />
       </NotesProvider>,
     );
-    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: "Linda Fisher" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "555-010-3311" } });
     fireEvent.click(screen.getByText("Save"));
@@ -377,7 +377,7 @@ describe("clearing a number that is in the notes and the field both", () => {
         <PeopleFlow onBack={() => {}} />
       </NotesProvider>,
     );
-    fireEvent.click(screen.getByText("Add Person"));
+    fireEvent.click(screen.getByRole("button", { name: "Add Person" }));
     fireEvent.change(screen.getByPlaceholderText("Full Name"), { target: { value: name } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: phone } });
     fireEvent.change(screen.getByLabelText("Notes"), { target: { value: note } });

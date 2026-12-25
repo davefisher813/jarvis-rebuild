@@ -405,6 +405,10 @@ html .screen.screen .empty-state.empty-fill.empty-fill:not(.sheet-scrim *, .chat
 /* A section's own actions stand together at the right. */
 html .screen.screen.screen .sh2.sh2 > .see-all.see-all.see-all ~ .see-all.see-all.see-all { margin-left: var(--s-4); }
 html .screen.screen .sh2 > .see-all { flex: none; }
+/* The one Add, on a section's head: the words end where a line's arrow does, and it never makes the head taller. */
+html .screen.screen .sh2 > .hdr-add { order: 3; min-width: 44px; height: 44px; margin: calc(var(--s-3) * -1) 0; padding: 0; align-self: center; }
+html .screen.screen :is(.hdr-find, .pagehead-acts, .pagebar-acts) > .hdr-add { min-width: 0; padding-right: 0; }
+html .screen.screen .pagebar-acts { align-items: center; }
 /* One word of the page's own (Edit, Select, Add) stands on the page's first line, not on a line of its own above it. */
 html .shell-bar ~ .app-scroll .screen .nav-bar:has(+ .core-hero):not(:has(.nav-large, input)) { position: absolute; top: 0; right: 0; left: auto; z-index: 2; width: auto; padding: 20px var(--screen-x) 0 0; }
 html .shell-bar ~ .app-scroll .screen:has(> .nav-bar + .core-hero) { position: relative; }

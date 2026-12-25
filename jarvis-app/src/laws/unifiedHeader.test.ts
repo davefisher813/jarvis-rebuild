@@ -63,6 +63,21 @@ describe("all five pages spend the one header", () => {
   });
 });
 
+// ONE ADD, ONE SEARCH FIELD (25 December 2026: the visual critique counted five kinds of Add, and Contacts drew a search box of its own).
+// An area page's last line, "Add to Work", is his own signed form and stays.
+describe("one Add and one search field on every page", () => {
+  const HEADS = ["people/screens/PeopleListPage.tsx", "decisions/DecisionsFlow.tsx", "schedule/screens/SchedulePage.tsx", "messages/MessagesFlow.tsx"];
+  it.each(HEADS)("%s draws the shared Add, never a bare plus or an underlined word", (f) => {
+    expect(read(f)).toMatch(/<HeadAdd label="/);
+    expect(read(f)).not.toMatch(/<BarAction label="(Add|New)[^"]*"/);
+  });
+  it("Contacts searches with the field Tasks and Notes use", () => {
+    expect(read("people/screens/PeopleListPage.tsx")).toMatch(/<HeadSearch /);
+    expect(read("people/screens/PeopleListPage.tsx")).not.toMatch(/className="search-bar"/);
+    expect(read("shared/LifeHeader.tsx")).toMatch(/<HeadSearch query=\{query\}/);
+  });
+});
+
 describe("what the handoff forbids", () => {
   // "No giant red creation banners across every page."
   it("Add is the capsule recipe with a red glyph, never a second oversized primary", () => {

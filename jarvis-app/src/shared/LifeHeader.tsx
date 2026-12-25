@@ -98,6 +98,31 @@ export function HeadAdd({ label, onClick }: { label: string; onClick: () => void
   );
 }
 
+/** THE ONE SEARCH FIELD ON A PAGE (25 December 2026: Contacts drew a box of its own). The same field, glyph and clear control wherever a page
+ *  searches its own list. The whole field is the field: the glyph and the gaps focus it, rather than being a 20px target beside a 200px one. */
+export function HeadSearch({ query, onQuery, placeholder }: { query: string; onQuery: (q: string) => void; placeholder: string }) {
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <div className="hdr-search" onClick={() => field.current?.focus()}>
+      <Search className="ic hdr-search-ic" />
+      <input
+        ref={field}
+        className="hdr-search-in"
+        type="search"
+        value={query}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        onChange={(e) => onQuery(e.target.value)}
+      />
+      {query.length > 0 && (
+        <button type="button" className="hdr-search-x" aria-label="Clear search" onClick={() => { onQuery(""); field.current?.focus(); }}>
+          <X className="ic" />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function LifeHeader({
   query, onQuery, placeholder,
   addLabel, onAdd,
@@ -144,30 +169,11 @@ export default function LifeHeader({
    *  nothing on Notes, which keeps its own place in the app. */
   children?: ReactNode;
 }) {
-  const field = useRef<HTMLInputElement>(null);
   return (
     <div className="life-hdr">
       {children}
       <div className="hdr-find">
-        {/* The whole field is the field: the glyph and the gaps focus it,
-            rather than being a 20px target beside a 200px one. */}
-        <div className="hdr-search" onClick={() => field.current?.focus()}>
-          <Search className="ic hdr-search-ic" />
-          <input
-            ref={field}
-            className="hdr-search-in"
-            type="search"
-            value={query}
-            placeholder={placeholder}
-            aria-label={placeholder}
-            onChange={(e) => onQuery(e.target.value)}
-          />
-          {query.length > 0 && (
-            <button type="button" className="hdr-search-x" aria-label="Clear search" onClick={() => { onQuery(""); field.current?.focus(); }}>
-              <X className="ic" />
-            </button>
-          )}
-        </div>
+        <HeadSearch query={query} onQuery={onQuery} placeholder={placeholder} />
         {/* ADD IS NOT A SECOND PRIMARY (handoff rule 1: "Add uses a dark
             surface with a red plus; it must not become a second oversized
             primary red action"). The red is the glyph and nothing else, so

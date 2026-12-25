@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } fro
 import FiledRows from "../brain/manual/FiledRows";
 import { useDecisions, useProjects, useGoals, useCategories, useOptionalStrands } from "../data/NotesProvider";
 import PageHeader, { BarAction } from "../shared/PageHeader";
+import { HeadAdd } from "../shared/LifeHeader";
 import InlineEdit from "../shared/InlineEdit";
 import MarkdownField from "../shared/MarkdownField";
 import DecisionCaptureSheet, { type AttachOption, type DecisionDraft } from "./DecisionCaptureSheet";
@@ -49,7 +50,6 @@ const svg = (children: ReactNode) => (
   <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">{children}</svg>
 );
 const DECISION_ICO = svg(<><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></>);
-const PLUS = svg(<><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>);
 const PEN = svg(<><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /><path d="m15 5 4 4" /></>);
 const Chev = () => (
   <div className="chev" />
@@ -667,7 +667,7 @@ function ListScreen({ live, revoked, loading, loadFailed, onRetryLoad, projCat, 
         lead="What you decided, and why."
         back="Brain"
         onBack={onBack}
-        headActions={<BarAction label="Add" onClick={onAdd}>{PLUS}</BarAction>}
+        headActions={<HeadAdd label="Add Decision" onClick={onAdd} />}
       />
       {loadFailed && <LoadFailed what="Your Decisions" onRetry={onRetryLoad} />}
       {!loading && live.length === 0 && revoked.length === 0 && filed === 0 && (

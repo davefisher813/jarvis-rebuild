@@ -14,6 +14,7 @@ import { personInitials, softAvatarClass } from "../types";
 import { searchPeople } from "../views";
 import { PeopleGlyph, SweepGlyph } from "../../shared/glyphs";
 import PageHeader from "../../shared/PageHeader";
+import { HeadAdd, HeadSearch } from "../../shared/LifeHeader";
 import HeadMore from "../../shared/HeadMore";
 import { pressable } from "../../shared/pressable";
 import { lineCase } from "../../shared/casing";
@@ -23,12 +24,6 @@ import LoadFailed from "../../shared/LoadFailed";
 
 const CHEV = (
   <div className="chev" />
-);
-const PLUS = (
-  <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-);
-const SEARCH = (
-  <svg className="ic search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
 );
 const PEOPLE = (
   <PeopleGlyph />
@@ -160,12 +155,7 @@ export default function PeopleListPage({
       )}
 
       {people.length > 3 && (
-        <div className="pad-x list-search">
-          <div className="search-bar">
-            {SEARCH}
-            <input placeholder="Search People" aria-label="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
-          </div>
-        </div>
+        <div className="hdr-find list-search"><HeadSearch query={q} onQuery={setQ} placeholder="Search People" /></div>
       )}
 
       {rolesPresent.length > 0 && (
@@ -254,11 +244,11 @@ export default function PeopleListPage({
       )}
 
       {/* THE HEAD ALWAYS STANDS, WITH ITS ONE CAPSULE AND ITS OVERFLOW (Dave 2026-10-05, locked: a section's actions live in its
-          head). Add Person is the capsule; Import from File used to be a row inside the people list, drawn like a person, and is
+          head). Add Person is the app's one Add; Import from File used to be a row inside the people list, drawn like a person, and is
           behind the head's one round overflow button now (decision D1). */}
       <div className="sh2 sh2-quiet">
         <span className="t">Your People</span>{people.length > 0 && <span className="n">{shown.length}</span>}
-        <button className="see-all pill-action" onClick={onAdd}>Add Person</button>
+        <HeadAdd label="Add Person" onClick={onAdd} />
         {onImportFile && <HeadMore label="More" actions={[{ label: "Import from File", onPick: () => fileRef.current?.click() }]} />}
       </div>
       {people.length === 0 && loadFailed ? (
@@ -268,7 +258,7 @@ export default function PeopleListPage({
           <div className="empty-icon cat-fg-teal">{PEOPLE}</div>
           <div className="empty-title">No One Here Yet</div>
           <div className="empty-sub">Add Someone, or Bring In Your Contacts From a File</div>
-          {/* ONE DOOR (the round 2 review, D9): the head's Add Person is the capsule that fills this; a second filled button
+          {/* ONE DOOR (the round 2 review, D9): the head's Add Person fills this; a second filled button
               here said the same thing. */}
         </div>
       ) : (
