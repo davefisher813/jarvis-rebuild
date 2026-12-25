@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ReminderSheet from "./ReminderSheet";
+import { WEB_ALERT_NOTE } from "../../shared/WebAlertNote";
 
 // THE REMINDER FORM (push E, to Dave's interactive preview). What would you
 // like to remember; when should it appear; the day, the time, two
@@ -19,6 +20,15 @@ describe("ReminderSheet", () => {
   it("a new reminder opens on its words, keyboard up", () => {
     render(<ReminderSheet {...base} onSave={() => {}} />);
     expect(document.activeElement).toBe(screen.getByLabelText("Reminder"));
+  });
+
+  // 25 December 2026 (the standard audit): the event form said it, this one offered a time and said nothing.
+  it("on the web it says a timed reminder rings in the iPhone app only, and says nothing for one with no time", () => {
+    render(<ReminderSheet {...base} onSave={() => {}} />);
+    expect(screen.getByText(WEB_ALERT_NOTE)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("When should it appear"));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /Unscheduled/ }));
+    expect(screen.queryByText(WEB_ALERT_NOTE)).toBeNull();
   });
 
   it("needs words and a time, says which at the field, and writes the explicit schedule", () => {

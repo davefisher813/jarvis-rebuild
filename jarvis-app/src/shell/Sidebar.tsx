@@ -6,9 +6,10 @@ import { CoreGlyph, type CoreMark } from "../core/CorePage";
 import { EdgeMark } from "../core/picks";
 import { kindMark, kindOf } from "../shared/anatomy";
 import { useFindEverything, type Found } from "../search/everything";
+import { clearSearches, keepSearch, recentSearches } from "../search/recent";
 import { lineMark } from "../shared/lineIcons";
 import { filledIcon, filledSettingsIcon, Gear, MagnifyingGlass } from "../shared/filledIcons";
-import { useChat, useOptionalLedger, useOptionalNotes, useProfile, useSchedule, useTasks, useCategories } from "../data/NotesProvider";
+import { useChat, useOptionalLedger, useOptionalNotes, useProfile, useSchedule, useTasks, useCategories, useUserId } from "../data/NotesProvider";
 import type { ChatThread } from "../chat/ChatService";
 import { COACH_THREAD } from "../chat/coachThread";
 import type { MoreRoute } from "../more/routes";
@@ -200,13 +201,18 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
     return () => { on = false; clearTimeout(t); };
   }, [words, find]);
   const found = words ? sections.flatMap((s) => s.lines).filter((l) => l.label.toLowerCase().includes(words)) : [];
-  const search = () => { if (q.trim()) go(() => doors.ask("Search for " + q.trim()))(); };
+  // Kept only when the search led somewhere he opened or asked, never as he types.
+  const owner = useUserId() ?? "";
+  const [recent, setRecent] = useState<string[] | null>(null);
+  const led = (f: () => void) => () => { keepSearch(owner, q); f(); };
+  const search = () => { if (q.trim()) led(go(() => doors.ask("Search for " + q.trim())))(); };
   const drawn: Section[] = words
     ? [...(found.length ? [{ lines: found.slice(0, 5) }] : []),
-      ...(things.hits.length ? [{ title: "Your Things", lines: things.hits.slice(0, 8).map((h) => ({ key: h.kind + h.id, label: h.label, mark: kindMark(kindOf(h.kind)), open: go(() => doors.record(h.kind, h.id)) })) }] : []),
+      ...(things.hits.length ? [{ title: "Your Things", lines: things.hits.slice(0, 8).map((h) => ({ key: h.kind + h.id, label: h.label, mark: kindMark(kindOf(h.kind)), open: led(go(() => doors.record(h.kind, h.id))) })) }] : []),
       ...(things.of === words && !things.hits.length && !found.length ? [{ title: "No Match in Your Things", lines: [] }] : []),
-      { lines: [{ key: "search", label: things.hits.length > 8 ? `See All ${things.hits.length}` : `Ask HAiGEN About “${q.trim()}”`, mark: lineMark(things.hits.length > 8 ? "search" : "chat"), open: things.hits.length > 8 ? search : go(() => doors.ask(`What do you know about ${q.trim()}?`)) }] }]
-    : sections.map((s, i) => ({ ...s, lines: [...s.lines.filter((l) => !prefs.hidden.includes(l.key)), ...(i === 0 && quick ? [{ ...quick, key: "quick", on: false, fact: "Shortcut" }] : [])] })).filter((s) => s.lines.length > 0);
+      { lines: [{ key: "search", label: things.hits.length > 8 ? `See All ${things.hits.length}` : `Ask HAiGEN About “${q.trim()}”`, mark: lineMark(things.hits.length > 8 ? "search" : "chat"), open: things.hits.length > 8 ? search : led(go(() => doors.ask(`What do you know about ${q.trim()}?`))) }] }]
+    : [...(recent?.length ? [{ title: "Recent Searches", lines: [...recent.map((w) => ({ key: "recent-" + w, label: w, mark: lineMark("clock"), open: () => setQ(w) })),
+      { key: "recent-clear", label: "Clear These", mark: lineMark("cancel"), open: () => { clearSearches(); setRecent([]); } }] }] : []), ...sections.map((s, i) => ({ ...s, lines: [...s.lines.filter((l) => !prefs.hidden.includes(l.key)), ...(i === 0 && quick ? [{ ...quick, key: "quick", on: false, fact: "Shortcut" }] : [])] })).filter((s) => s.lines.length > 0)];
 
   const line = (l: Line): ReactNode => { const on = l.on || at(l.key); return (
     <button type="button" key={l.key} className={"side-line" + (on ? " side-on" : "")} {...(on ? { "aria-current": "page" as const } : {})} onClick={l.open}>
@@ -219,7 +225,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const inside = <>
         <form className="side-search" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
           <MagnifyingGlass className="ic" />
-          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Search Everything" placeholder="Search Everything" enterKeyHint="search" value={q} onFocus={() => setRecent(recentSearches(owner))} onChange={(e) => setQ(e.target.value)} />
         </form>
         <div className="side-scroll">
           {arranging && <section className="side-sect" aria-label="Arrange the Sidebar">

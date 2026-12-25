@@ -186,7 +186,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
     {panel === "tools" && (enabled ? <ToolPanel store={store} close={close} agents={() => doors.visit("aihub")} history={()=>{
       close(); expand(true); document.getElementById("handled")?.scrollIntoView?.();
     }} /> : <OptionsSheet title="Permissions" onClose={close} rows={[
-      {key:"off",icon:"off",label:"Chat tools are off for this build."},
+      {key:"off",icon:"off",label:"Changes From Chat Are Off for Now"},
       {key:"settings",icon:"ai",label:"Connected AIs",onClick:()=>doors.visit("aihub")},
     ]} />)}
   </div>;

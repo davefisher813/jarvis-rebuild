@@ -427,6 +427,8 @@ html .screen.ruled.notes-list .note-new-tile.note-new-tile { background: none; c
 html .screen.screen .sh2 > .head-more.head-more { justify-content: flex-end; padding-right: 0; min-width: 32px; }
 /* A notice's icon stands where a line's does. */
 html .screen.screen .card .notice-card .row > .core-line-glyph:not(.sheet-scrim *) { justify-content: flex-start; }
+/* Signed out there is no shell bar over these pages, and the back button stood against the top edge of the window (the standard audit, item 14). */
+html :is(.screen.legal-page, .screen.signin) > :is(.nav-bar.nav-bar, .pagebar.pagebar):has(.nav-back) { padding: calc(var(--s-3) + var(--safe-top)) var(--screen-x) var(--s-2); }
 html .screen.signin:has(> .signin-body) { min-height: 100vh; min-height: 100dvh; padding-bottom: 0; }
 html .screen.signin > .nav-bar { border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
 html .screen.signin > .nav-bar button { background: none; padding-left: var(--s-2h); }

@@ -83,3 +83,29 @@ describe("which day", () => {
     expect(nowFor(WED, new Date(2026, 11, 23, 9, 5))).toEqual({ now: "09:05" });
   });
 });
+
+// 25 December 2026 (the standard audit): "call mom in 30 minutes" was saved as "Call Mom In", half an hour long, with no time on it.
+describe("a time counted from now", () => {
+  it.each([
+    ["call mom in 30 minutes", "Call Mom", WED, "14:37"],
+    ["coffee in 2 hours", "Coffee", WED, "16:07"],
+    ["leave in an hour", "Leave", WED, "15:07"],
+    ["in half an hour call Kim", "Call Kim", WED, "14:37"],
+    ["call Kim in an hour and a half", "Call Kim", WED, "15:37"],
+    ["call mom 45 minutes from now", "Call Mom", WED, "14:52"],
+    ["stretch in 12 hours", "Stretch", "2026-12-24", "02:07"],
+  ])("%s", (line, title, date, start) => {
+    expect(read(line, "14:07")).toMatchObject({ kind: "event", title, date, start, asks: false });
+  });
+  it("said as a reminder, it is one reminder at that time", () => {
+    for (const line of ["remind me in 20 minutes to check the oven", "remind me to check the oven in twenty minutes"])
+      expect(classifyLine(line, WED, { now: "23:50" }), line).toMatchObject({ kind: "task", title: "Check the Oven", reminder: { time: "00:10", startDate: "2026-12-24", repeat: { kind: "once" } } });
+  });
+  it("how long a thing takes is still how long it takes, and no title is left ending in In", () => {
+    for (const [line, title, min] of [["finish the report in 2 hours", "Finish the Report", 120], ["ran 5 miles in 40 minutes", "Ran 5 Miles", 40], ["workout 45 min", "Workout", 45]] as const)
+      expect(classifyLine(line, WED, { now: "14:07" }), line).toMatchObject({ kind: "task", title, estimateMin: min });
+  });
+  it("with no clock to count from it never makes one up", () => {
+    expect(classifyLine("call mom in 30 minutes", WED)).toMatchObject({ kind: "task", title: "Call Mom" });
+  });
+});

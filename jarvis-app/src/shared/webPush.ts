@@ -56,7 +56,7 @@ export function reasonFor(status: WebPushStatus): string {
     case "not-standalone": return "Add HAiGEN to your Home Screen and open it from there to turn this on";
     case "no-push": return "Needs iOS 16.4 or newer, opened from the Home Screen";
     case "denied": return "Notifications are blocked · Allow them for HAiGEN in your phone or browser settings";
-    case "no-key": return "The server has no push key yet";
+    case "no-key": return "Alerts are not ready yet · Nothing on this phone needs changing";
     case "native":
     case "off":
     case "on": return "";
