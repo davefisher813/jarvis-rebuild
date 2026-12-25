@@ -18,6 +18,14 @@ export function EdgeLabel({ category }: { category?: string | null }): ReactNode
   return area ? <span className="hg-edge-label">{area.name}</span> : null;
 }
 
+/** ONE EVENT LINE EVERYWHERE (events B: Dave asked Duet to decide, "You decide", 24 December 2026; Duet chose the look he had picked for Schedule).
+ *  The first thing inside an event row's body: its area's mark at the left and the area's name above the title. A row with no area keeps
+ *  the mark's room, so every title in the list starts at one edge. */
+export function AreaAbove({ category, area }: { category?: string | null; /** The page that is the area names it itself. */ area?: { name: string; slot: string } }): ReactNode {
+  if (area) return <><span className={"hg-edge cat-bg-" + area.slot} aria-hidden="true" /><span className="hg-edge-label">{area.name}</span></>;
+  return <><EdgeMark category={category} /><EdgeLabel category={category} /></>;
+}
+
 /** d · Clarification, B, Labeled rows: "Show up to 3 rows with a full name and workspace. Each row is 56.5px high." */
 export function ChooseRows({ rows, onPick }: { rows: readonly { id: string; label: string; sub?: string }[]; onPick: (id: string) => void }): ReactNode {
   // Three at a time; a fourth match is one tap away rather than dropped (the chooser has always offered up to four).

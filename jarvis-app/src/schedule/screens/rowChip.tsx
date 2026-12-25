@@ -22,7 +22,13 @@ export function useRowChipWords(kind: keyof RowChipWords, id: string): string | 
   return useContext(RowChipWordsContext)?.[kind](id) ?? null;
 }
 
-/** The second line of a Whole Day row. Nothing at all unless the row's area is marked and named. */
+/** What stands under a day row's title: the project's name, or nothing. The area itself is above it (core/picks AreaAbove). */
+export function WholeDayWords({ category, words }: { category?: string | null; words?: string | null }): ReactNode {
+  if (!chipArea(category) || !words?.trim()) return null;
+  return <div className="r-k"><CatChipLine text={words} /></div>;
+}
+
+/** The second line of a Whole Day row, where a page still says the area beside the words (a note's event). Nothing at all unless the row's area is marked and named. */
 export function WholeDayChip({ category, words }: { category?: string | null; words?: string | null }): ReactNode {
   if (!chipArea(category)) return null;
   return <div className="r-k"><CatChipLine category={category} text={words ?? null} /></div>;

@@ -89,7 +89,7 @@ describe("Coming Up", () => {
     expect(screen.getByText(SHOWN).closest(".sched-title")).not.toBeNull();
   });
 
-  it("the area and the day are two facts, with no typed middle dot, Today in amber and a later day a neutral date", async () => {
+  it("the area stands above the title and the day is the one fact under it, Today in amber and a later day a neutral date", async () => {
     render(<NotesProvider userId="r3-up2"><Area seed={seed} /></NotesProvider>);
     await waitFor(() => expect(screen.getByText(SHOWN)).toBeInTheDocument());
     const card = document.querySelector(".sched-coming") as HTMLElement;
@@ -97,12 +97,14 @@ describe("Coming Up", () => {
     expect(card.textContent).not.toContain("·");
     const rows = [...card.querySelectorAll(".sched-row")] as HTMLElement[];
     expect(rows).toHaveLength(2);
-    const day = (r: HTMLElement) => r.querySelector(".sched-cat > .fact:nth-of-type(2)") as HTMLElement;
+    const day = (r: HTMLElement) => r.querySelector(".sched-cat > .fact") as HTMLElement;
     expect(day(rows[0]!)).toHaveClass("fact", "warn");
     expect(day(rows[0]!)).toHaveTextContent("Today");
     expect(day(rows[1]!)).toHaveClass("fact", "date");
-    // The area is a fact of its own, so the facts line draws the dot between the two.
-    expect(rows[0]!.querySelector(".sched-cat > .fact:first-child")).toHaveTextContent("Family");
+    expect(rows[0]!.querySelectorAll(".sched-cat > .fact")).toHaveLength(1);
+    // Schedule's own event line: the mark, the area's name, then the title.
+    expect([...rows[0]!.querySelector(".sched-body")!.children].slice(0, 3).map((n) => n.className.split(" ")[0])).toEqual(["hg-edge", "hg-edge-label", "sched-title"]);
+    expect(rows[0]!.querySelector(".hg-edge-label")).toHaveTextContent("Family");
   });
 
   it("the read-only rows take the card's left inset (no lead slot held back for a star or a rail)", async () => {

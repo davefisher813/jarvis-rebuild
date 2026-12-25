@@ -76,3 +76,7 @@ Amended by Dave's redesign order, 23 December 2026: F1 A (the day as the first m
 ## Later rulings that govern over a pick (nothing to build)
 M001 and the tone pairs (the four palettes), M006 (22), M011 (hairline), M012 on pages (D3), visual:6, kit a (D3), fine:24 and menu A (the sidebar),
 depth A's tone under The Briefing (D5 B, 22 Dec, and his live check that evening: no box), fine:26 on lines (flat, 17 Dec, and D5), fine:43 (20 Dec), G1 (the approval ruling), T2 (the conversation is the screen), M035's centred place (Revision 4's bar).
+
+## Decided by Duet, not picked by Dave (24 December 2026, 10:49 PM)
+Dave was shown pictures of both and answered "You decide". These are Duet's choices under that, not his picks or his signature. He can change either with a word.
+- [x] Events B: Schedule's event line everywhere, the area's color bar at the left and its name above the title. It replaces the dot under the name on Tomorrow (D4, 5 October) and the chip under the title on the day card (15 and 18 October). The guide's scroll, window and pause are not touched.

@@ -460,11 +460,11 @@ describe("TodayPage", () => {
     const orphan: EventItem = { id: "t2", data: { title: "Phone call", date: "2026-05-21", start: "10:00", category: "" } };
     render(<TodayPage {...base} tomorrowEvents={[orphan]} />);
     const row = screen.getByText("Phone Call").closest(".sched-row")!;
-    expect(row.querySelector(".sched-cat")).toBeNull();
+    expect(row.querySelector(".hg-edge-label, .sched-cat, .cat-dot")).toBeNull();
     expect(row).not.toHaveTextContent("No category");
     // and a real area still reads as itself
     render(<TodayPage {...base} tomorrowEvents={[ev("t3", "09:00", "money")]} />);
-    expect(screen.getByText("T3").closest(".sched-row")!.querySelector(".sched-cat")).toHaveTextContent("Money");
+    expect(screen.getByText("T3").closest(".sched-row")!.querySelector(".hg-edge-label")).toHaveTextContent("Money");
   });
 });
 
@@ -519,15 +519,15 @@ describe("Today's task rows", () => {
 // The heads-up rows for tomorrow's weeklies are task rows too (Dave 2026-10-09, item 14): the area is the same chip, and a
 // row with no named area shows no chip at all.
 describe("Tomorrow's task rows", () => {
-  it("chip the area, and a row with no area shows none", () => {
+  it("say the area above the title, as the events beside them do, and a row with no area shows none", () => {
     const weekly: TaskItem = { id: "w", data: { text: "Water the Plants", category: "family", done: false, due: "2026-05-21", recurrence: "weekly" } };
     const loose: TaskItem = { id: "l", data: { text: "Take Out Bins", category: "", done: false, due: "2026-05-21", recurrence: "weekly" } };
     const { container } = render(<TodayPage {...base} tomorrowTasks={[weekly, loose]} />);
     const rows = [...container.querySelectorAll(".sched-row-bare")];
     const w = rows.find((r) => r.textContent?.includes("Water the Plants"))!;
-    expect(w.querySelector(".sched-cat .cat-chip:has(> .cat-chip-dot.cat-bg-pink)")).toHaveTextContent("Family");
+    expect(w.querySelector(".hg-edge.cat-bg-pink + .hg-edge-label")).toHaveTextContent("Family");
     expect(w.querySelector(".cat-dot"), "the dot is gone").toBeNull();
     const l = rows.find((r) => r.textContent?.includes("Take Out Bins"))!;
-    expect(l.querySelector(".sched-cat, .cat-chip")).toBeNull();
+    expect(l.querySelector(".hg-edge-label, .sched-cat, .cat-chip")).toBeNull();
   });
 });

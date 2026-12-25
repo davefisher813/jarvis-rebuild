@@ -41,6 +41,7 @@ import { completionSamples } from "../events/completions";
 import { areaWords } from "../life/areaWords";
 import { healthBrief } from "../today/healthBrief";
 import { CoreLine } from "../core/CorePage";
+import { AreaAbove } from "../core/picks";
 import { lineMark } from "../shared/lineIcons";
 import { todayISO } from "../tasks/grouping";
 import { timeLabelFor, isDone } from "../tasks/reminders";
@@ -1728,13 +1729,14 @@ export default function CategoryDetail({
               <KindGlyph kind="event" />
               <div className="sched-time">{t ? <>{t.time}{" "}<span className="ampm">{t.ap}</span></> : <span className="ampm">All Day</span>}</div>
               <div className="sched-body">
+                <AreaAbove area={{ name: cat.data.name, slot: cat.data.color }} />
                 {/* THE TITLE IS THE ROW'S .sched-t, SO IT TAKES THE TWO-LINE WRAP AND ENDS IN AN ELLIPSIS, NEVER A CUT LETTER (Dave
                     2026-09-26; the round-2 review: "Fall Clinic Walkthrou"). The bare div had no clamp to take. */}
                 <div className="sched-title"><span className="sched-t">{titleCase(e.title)}</span></div>
-                {/* The area is the line's one grey. The day wears the key where it has a meaning: today and tomorrow are due, so
+                {/* The area stands above the title. The day wears the key where it has a meaning: today and tomorrow are due, so
                     amber; a day behind us is late, red; a later one is a neutral date, small caps (§AM F5, R8). Each is a .fact, so the
                     dot between them is the facts line's own (.fact + .fact::before), never a typed middle dot. */}
-                <div className="sched-cat"><span className="fact"><span className={"cat-dot cat-bg-" + cat.data.color} />{cat.data.name}</span>{whenTone === "date" ? <span className="fact date">{when}</span> : <span className={"fact " + whenTone}>{when}</span>}</div>
+                <div className="sched-cat">{whenTone === "date" ? <span className="fact date">{when}</span> : <span className={"fact " + whenTone}>{when}</span>}</div>
               </div>
               {/* THE GYM BLOCK IS NOT A NOTICE, IT IS A DOOR (Dave 2026-09-10,
                   on making the health page read as training). Today's gym
