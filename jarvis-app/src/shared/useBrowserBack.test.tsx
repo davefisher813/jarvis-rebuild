@@ -30,6 +30,13 @@ describe("the browser's own Back", () => {
     expect(onPage).toHaveBeenCalledTimes(1);
     expect(window.history.state).toEqual({ haigen: "step" });
   });
+  it("signed out, with no shell round the page, it is still the page's own back", () => {
+    const onBack = vi.fn();
+    function SignedOut() { useBrowserBack(true); return <div className="screen"><button className="nav-back" onClick={onBack}>Sign In</button></div>; }
+    render(<SignedOut />);
+    back();
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
   it("closes the sheet on top before it touches the page", () => {
     const onPage = vi.fn(), onSheet = vi.fn();
     render(<App page sheet onPage={onPage} onSheet={onSheet} />);

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReminderInfo, RepeatRule, FollowUpConfig, LinkedItem, ContextTriggerConfig } from "../../notes/types";
 import { nextOccurrence, describeRepeat, followUpOf, repeatRuleOf, scheduleKindOf, WEEKDAYS, WEEKENDS } from "../reminders";
 import { COOLDOWNS, DEFAULT_COOLDOWN_MIN } from "../contextPrompts";
+import WebAlertNote from "../../shared/WebAlertNote";
 import { readQuick, morningTime, inMinutes } from "../quickReminder";
 import { FormSheet, Group, Row, FieldRow, MenuRow, Strip, Note, ErrorLine, SwitchRow } from "../../shared/FormSheet";
 import PickRow from "../../shared/PickRow";
@@ -291,6 +292,8 @@ export default function ReminderSheet({
           </div>
         )}
       </Group>
+      {/* The event form has said this since 23 December 2026; this form offered a time and said nothing (the standard audit, item 3). */}
+      <WebAlertNote when={when === "time"} />
       <ErrorLine text={errArea ? "Choose an area below." : errLink ? "Link a task below." : null} />
 
       <details className="exp-more rem-more" open={moreOpen} onToggle={(e) => setMoreOpen((e.target as HTMLDetailsElement).open)}>
