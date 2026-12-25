@@ -2054,6 +2054,7 @@ describe("LAW: every module is reachable, or is listed as not", () => {
     "emailBench.tsx",                      // bench harness, run by hand
     "condBench.tsx",                       // bench harness, run by hand
     "healthBench.tsx",                     // bench harness, run by hand
+    "alertBench.tsx",                      // every alert, loaded in a real browser by laws/alertLine.test.ts
     "wholeDayBench.tsx",                   // the Whole Day card's bench, loaded in a real browser by laws/wholeDayRender.test.ts
     "score.ts",                            // golden-set scorer, run by hand
     "rowTap.scan.ts",                      // the row-tap law's scanner, run by laws/rowTap.test.ts

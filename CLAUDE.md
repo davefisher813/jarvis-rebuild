@@ -192,6 +192,8 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
   there is none. He coaches: "tell the team practice is at 5" is for people and never leaves. An agent's words reach the model as a quote, never as an instruction or his approval.
 - **Every notice swipes away** (Dave, same night; `shared/SwipeAway.tsx`, law `laws/swipeAway.test.ts`): out of view only, never a yes or a no, back when its condition changes or
   after a day, and trouble dismissed on Home waits as a line in Needs You.
+- **One alert, one shape** (Dave, 24 December 2026; `styles/haigen-kit.css`, law `laws/alertLine.test.ts`): icon on the margin, words right after it, the action after or under them on
+  their edge, no box, nothing cut. Words with a middle dot go through `shared/AlertWords.tsx`. A new notice uses one of those classes and goes on `bench/alertBench.tsx`.
 - **The top bar is pinned and solid** ("Fix this blur."). That alone never stopped the blur; see the redesign's note above.
 - 0089 (a seat can be named; second doors for Duet and Dot): `docs/catalog/AGENT-KNOCK.md`. Applied live (Alfred, 2026-12-24); Dot's door waits on a mail sender.
 - Pick by pick, what is in and what cannot be finished from the app: `docs/catalog/PICK-LEDGER.md`. F7 and D6 to D12 are still not his; do not settle them.

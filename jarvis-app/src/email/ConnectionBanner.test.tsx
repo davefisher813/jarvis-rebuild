@@ -72,7 +72,7 @@ describe("the loud banner", () => {
     expect(s).toHaveClass("conn-strip");
     expect(s).toHaveTextContent("Gmail Needs Reconnecting · dave@gmail.com");
     expect(screen.getByText("Reconnect dave@gmail.com")).toBeInTheDocument();
-    fireEvent.click(screen.getByText(/Gmail Needs Reconnecting · /));
+    fireEvent.click(s.querySelector(".conn-strip-text")!);
     expect(screen.getByRole("alert")).toHaveClass("conn-banner");
   });
 

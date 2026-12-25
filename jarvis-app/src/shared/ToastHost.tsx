@@ -54,11 +54,13 @@ export default function ToastHost() {
         {/* Both, never just the label: a capsule with nothing behind it is
             a button that does nothing, which is the one thing this app does
             not ship (audit 2026-09-16). See toast.ts's hasAction. */}
-        {t.error && <button className="toast-action" onClick={hideToast}>Dismiss</button>}
-        {retry?.open && <button className="toast-action" onClick={() => { hideToast(); retry.again(); }}>Retry</button>}
-        {t.actionLabel && t.onAction && (
-          <button className="toast-action" onClick={() => { const run = t.onAction!; undoUsed(t); hideToast(); run(); }}>{t.actionLabel}</button>
-        )}
+        {(t.error || retry?.open || (t.actionLabel && t.onAction)) && <span className="toast-acts">
+          {t.error && <button className="toast-action" onClick={hideToast}>Dismiss</button>}
+          {retry?.open && <button className="toast-action" onClick={() => { hideToast(); retry.again(); }}>Retry</button>}
+          {t.actionLabel && t.onAction && (
+            <button className="toast-action" onClick={() => { const run = t.onAction!; undoUsed(t); hideToast(); run(); }}>{t.actionLabel}</button>
+          )}
+        </span>}
       </SwipeAway>
     </div>
   );

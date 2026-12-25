@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { noticesOver } from "../shared/noticeAway";
+import { Words } from "../shared/AlertWords";
 import { StripGlyph } from "../shared/lineIcons";
 import { pressable } from "../shared/pressable";
 import SwipeAway from "../shared/SwipeAway";
@@ -36,14 +37,6 @@ export interface Problem {
   action?: { label: string; run: () => void | Promise<void> };
   /** A tap on the words, for a problem whose door is not its verb. Without it the words take the verb's door, if there is one. */
   onOpen?: () => void;
-}
-
-/** The words, with a place to break after an @, a dot, a hyphen or an underscore. A narrow column (a 360 phone, large text) then
- *  cuts an address as "dave.fisher@" and "icloud.com", not "icloud.co" and "m". A <wbr> adds no character: the text, what a
- *  screen reader says and what is copied are the words themselves. */
-function Words({ text }: { text: string }) {
-  const bits = text.match(/[^@._-]+[@._-]?|[@._-]/g) ?? [text];
-  return <>{bits.map((b, i) => <Fragment key={i}>{i > 0 && <wbr />}{b}</Fragment>)}</>;
 }
 
 export default function ProblemRow({ problems }: { problems: Problem[] }) {

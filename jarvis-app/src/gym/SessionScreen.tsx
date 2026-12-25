@@ -1,5 +1,6 @@
 import SwipeAway from "../shared/SwipeAway";
 import { KindGlyph } from "../shared/anatomy";
+import { LineGlyph } from "../shared/lineIcons";
 import { openingFor } from "./opening";
 import { SAID, askAgain, askChange, askFar, askReps, askRows, askSave, askTakeOff, askTwin, askUnit } from "./spokenLines";
 import { SPOKEN_SAVE, type SpokenSave } from "./spokenSave";
@@ -1466,13 +1467,16 @@ export default function SessionScreen({
 
         {/* THE CATCH-UP LINE (D5-C): "Fall behind and one quiet banner offers the next lever." One offer, one loosener. */}
         {over != null && over >= 3 && !wait && !typed && (
-          <SwipeAway id={"gym.over:" + live.startedAt} sign={String(Math.floor(over / 15))} label={lineCase(`${spanLabel(over)} over`)} className="catchup banner-warn">
+          <SwipeAway id={"gym.over:" + live.startedAt} sign={String(Math.floor(over / 15))} label={lineCase(`${spanLabel(over)} over`)} className="catchup">
+            <LineGlyph name="timer" />
             <div className="grow">
               <div className="catchup-t">{lineCase(`${spanLabel(over)} over`)}</div>
               {lever && <div className="facts"><span className="fact">{leverName}</span>{leverSave > 0 && <span className="fact est">{`Saves ${spanLabel(leverSave)}`}</span>}</div>}
             </div>
-            {lever && <button className="pill-act" onClick={applyLever}>{leverVerb}</button>}
-            <button className="pill-act pill-quiet" onClick={() => onFit({ budgetMin: (live.budgetMin ?? 0) + 5 })}>+5 Min</button>
+            <div className="catchup-acts">
+              {lever && <button className="pill-act" onClick={applyLever}>{leverVerb}</button>}
+              <button className="pill-act pill-quiet" onClick={() => onFit({ budgetMin: (live.budgetMin ?? 0) + 5 })}>+5 Min</button>
+            </div>
           </SwipeAway>
         )}
         {(showWarm || showCool) && !wait && !typed && <button type="button" className="wl-lift" onClick={() => setWhole(true)}><LiveIcon name="motion" /><span className="wl-t"><b>{showWarm ? "Warm-Up First" : "Cool-Down Next"}</b><small>{(showWarm ? warmBlocks : coolBlocks).map((b) => b.name).join(", ")}</small></span></button>}

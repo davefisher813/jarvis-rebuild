@@ -8,8 +8,10 @@
 // tap is Review Again. Shut while offline; nothing is queued.
 
 import SwipeAway from "../shared/SwipeAway";
+import AlertWords from "../shared/AlertWords";
 import { useState } from "react";
 import PageHeader from "../shared/PageHeader";
+import { LineGlyph } from "../shared/lineIcons";
 import { Image as ImageGlyph } from "../shared/icons";
 import type { FileStore } from "../files/FileStore";
 import { useFileUrl } from "../files/useFileUrl";
@@ -89,9 +91,9 @@ export default function SendReviewScreen({ review, offline, now, sending, failur
       </div>
       <div className="email-note quiet"><span>{APPROVAL_SCOPE}</span></div>
       {holdNote && <div className="email-note quiet"><span>{holdNote}</span></div>}
-      {expired && <div className="email-note"><span>{REVIEW_EXPIRED}</span></div>}
+      {expired && <div className="email-note"><LineGlyph name="warning" /><span>{REVIEW_EXPIRED}</span></div>}
       {failure && <div className="pad-x"><div className="input-error" role="alert">{lineFor(failure)}</div></div>}
-      {offline && <SwipeAway id="offline" label={OFFLINE_SEND} className="email-note quiet"><span>{OFFLINE_SEND}</span></SwipeAway>}
+      {offline && <SwipeAway id="offline" label={OFFLINE_SEND} className="email-note quiet"><LineGlyph name="cloud" /><AlertWords text={OFFLINE_SEND} /></SwipeAway>}
       <div className="email-sheet-acts email-compose-acts">
         <button className="btn btn-primary" onClick={again ? onReviewAgain : onSend} disabled={offline || (!again && sending)}>{again ? REVIEW_AGAIN : sending ? SENDING_LINE : SEND_THIS}</button>
         <button className="quiet-action" onClick={onEdit} disabled={sending}>{EDIT_MESSAGE}</button>

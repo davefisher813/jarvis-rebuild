@@ -864,7 +864,7 @@ describe("E22: offline sends nothing and queues nothing", () => {
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
     window.dispatchEvent(new Event("offline"));
     await waitFor(() => expect(byRole(REVIEW_SEND)).toBeDisabled());
-    expect(screen.getAllByText(OFFLINE_SEND).length).toBeGreaterThan(0);
+    expect([...document.querySelectorAll(".alert-words")].map((e) => e.textContent)).toContain(OFFLINE_SEND);
     await waitFor(() => expect(screen.getByText(SAVED_HERE)).toBeInTheDocument(), { timeout: 2000 });
     expect(sendsPosted(r)).toEqual([]);
     expect(r.calls.filter((c) => c.fn === "send_review")).toEqual([]);

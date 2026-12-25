@@ -363,6 +363,9 @@ describe("M8: search", () => {
   });
 });
 
+/** An alert's words, whole: its parts are drawn one by one so a line can turn between them (shared/AlertWords). */
+const said = (words: string | RegExp) => [...document.querySelectorAll(".alert-words")].find((e) => (typeof words === "string" ? e.textContent === words : words.test(e.textContent ?? ""))) ?? null;
+
 describe("E21, E22, E28: accounts and states", () => {
   it("offline shows the saved page with the banner and asks Gmail for nothing", async () => {
     saveSnapshot(USER, { accounts, rows }, () => NOW.toISOString());
@@ -371,7 +374,7 @@ describe("E21, E22, E28: accounts and states", () => {
     mount(r);
     // The inbox is one tap in now (the remodel's finish, audit item 16): the saved page's door opens it.
     await waitFor(() => expect(subjects()).toEqual(["m3", "m2", "m1", "m0"]));
-    expect(screen.getByText(OFFLINE_LINE)).toBeInTheDocument();
+    expect(said(OFFLINE_LINE)).toBeInTheDocument();
     expect(r.posts).toEqual([]);
     // The one question asked of the database offline is which doors are open; no mail is asked for.
     expect(r.calls.filter((c) => c.fn !== "substrate_readiness")).toEqual([]);
@@ -381,7 +384,7 @@ describe("E21, E22, E28: accounts and states", () => {
     const r = rig({ accounts: [account({ state: "reauth", sync_error: "Reconnect Gmail to continue." }), accounts[1]!] });
     const { onOpenConnections } = mount(r);
     await waitFor(() => expect(subjects().length).toBe(4));
-    expect(screen.getByText(REAUTH_LINE)).toBeInTheDocument();
+    expect(said(REAUTH_LINE)).toBeInTheDocument();
     fireEvent.click(screen.getByText(RECONNECT));
     expect(onOpenConnections).toHaveBeenCalled();
   });
@@ -405,7 +408,7 @@ describe("E21, E22, E28: accounts and states", () => {
     expect(banner).toHaveTextContent("New mail may be missing.");
     expect(banner).toHaveTextContent("2 Replies Unsent · 1 Other Action Paused");
     expect([...banner.querySelectorAll("button:not(.swipe-away-key)")].map((b) => b.textContent)).toEqual(["Reconnect dave@example.test", "View Paused Actions", "Open Gmail"]);
-    expect(screen.queryByText(REAUTH_LINE)).toBeNull();
+    expect(said(REAUTH_LINE)).toBeNull();
     expect(document.body.textContent).not.toMatch(/all caught up/i);
     fireEvent.click(within(banner).getByText(/^Reconnect /));
     expect(onOpenConnections).toHaveBeenCalled();
@@ -430,7 +433,7 @@ describe("E21, E22, E28: accounts and states", () => {
     await waitFor(() => expect(screen.getByText(/Service Unavailable/)).toBeInTheDocument());
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText(RECONNECT)).toBeNull();
-    expect(screen.queryByText(REAUTH_LINE)).toBeNull();
+    expect(said(REAUTH_LINE)).toBeNull();
   });
 
   it("a trouble that has lasted gets the loud banner but never the reconnect", async () => {
@@ -475,7 +478,7 @@ describe("E21, E22, E28: accounts and states", () => {
     const unknown = { ...emptyFields(), id: "d-9", account_id: "acct-dave", account: DAVE, to_addresses: [], subject: "Re: Bus", body_text: "", send_state: "unknown", saved_at: NOW.toISOString(), revision: 2, updated_at: NOW.toISOString(), sent_action_id: "act-9", provider_message_id: null, action_state: null, action_verb: null, outbox_state: null, error_code: null, provider_ack: null };
     const r = rig({ accounts: [account({ state: "reauth" })], rpc: { draft_list: () => ({ drafts: [], sent: [unknown] }) } });
     mount(r);
-    await waitFor(() => expect(screen.getByText(REAUTH_LINE)).toBeInTheDocument());
+    await waitFor(() => expect(said(REAUTH_LINE)).toBeInTheDocument());
     // Precedence: authorization first, so the headline is the reconnect line, not the send.
     expect(document.querySelector('[data-headline="auth"]')).toBeTruthy();
     expect(document.querySelector('[data-headline="send"]')).toBeNull();
@@ -492,8 +495,8 @@ describe("E21, E22, E28: accounts and states", () => {
     const h = healthy(null);
     writeLedger(planAnnouncements(readLedger(USER), [h], new Date()).ledger);
     mount(rig({ routes: statusRoute(h) }));
-    await waitFor(() => expect(screen.getByText(/Access Restored/)).toBeInTheDocument());
-    expect(screen.queryByText(/Mail Up to Date/)).toBeNull();
+    await waitFor(() => expect(said(/Access Restored/)).toBeInTheDocument());
+    expect(said(/Mail Up to Date/)).toBeNull();
     expect(screen.queryByText("Gmail Needs Reconnecting")).toBeNull();
   });
 
@@ -512,7 +515,7 @@ describe("E21, E22, E28: accounts and states", () => {
     const r = rig({ routes: (path, body) => path.endsWith("/api/email/sync") && body.email === WORK ? { status: 503, body: { code: "UNAVAILABLE", safe_message: "Couldn't reach Gmail." } } : undefined });
     mount(r);
     await waitFor(() => expect(subjects().length).toBe(4));
-    expect(screen.getByText(/^Didn't Refresh · work@example.test/)).toBeInTheDocument();
+    expect(said(/^Didn't Refresh · work@example.test/)).toBeInTheDocument();
     const m0 = screen.getAllByRole("button").filter((b) => b.className.includes("mrow"))[3]!;
     fireEvent.click(m0);
     await waitFor(() => expect(screen.getByText("Subject m0", { selector: ".email-subject" })).toBeInTheDocument());
@@ -622,7 +625,7 @@ describe("the coverage crawl, as the inbox shows it", () => {
     const r = crawling(99, { fail: (n) => (n === 2 ? { status: 503, body: { code: "UNAVAILABLE", safe_message: "Couldn't reach Gmail." } } : undefined) });
     mount(r);
     await waitFor(() => expect(syncs(r)).toBe(2));
-    await waitFor(() => expect(screen.getByText(/^Didn't Refresh · dave@example.test/)).toBeInTheDocument());
+    await waitFor(() => expect(said(/^Didn't Refresh · dave@example.test/)).toBeInTheDocument());
     await settle();
     expect(syncs(r)).toBe(2);
     expect(document.querySelector(".email-fresh")).toHaveTextContent(/^Catching Up on Mail/);

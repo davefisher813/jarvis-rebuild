@@ -312,11 +312,50 @@ html[data-theme][data-palette] .shell-bar.shell-bar.shell-bar .back-pill.back-pi
 .shell-bar .front-switch .seg img { border-radius: var(--r-xs); }
 .shell-bar .front-count { margin-left: 0; }
 /* 9. What is wrong is one plain line with a warning icon: no orange box (the same order: "The orange Gmail box becomes one plain line"). The icon alone wears the warning colour. */
-html :is(.conn-strip, .conn-banner) { margin-left: 0; margin-right: 0; padding: var(--s-1) var(--screen-x); border-radius: 0; background: none; color: var(--tx-1); }
-html :is(.conn-strip, .conn-banner) .core-line-glyph.core-line-glyph.core-line-glyph.core-line-glyph { color: var(--warn); }
-html :is(.conn-strip-act, .conn-banner-act, .conn-banner-act.primary) { padding: 0; border: 0; background: none; color: var(--tx-1); text-decoration: underline; text-underline-offset: 4px; }
-html .conn-banner-acts { gap: 0 var(--s-5); margin-top: 0; }
-.needs-page .conn-strip, .pad-x > :is(.conn-strip, .conn-banner) { padding-left: 0; padding-right: 0; }
+/* ONE ALERT, ONE SHAPE (Dave, 24 December 2026, his picture of "Mail Not Updating" with its icon at the far left and its words at the far right: "Can you
+   please fix all of these alert visuals"). The row pushed its parts to its two edges, so an alert with no button flung its words to the right. Every
+   alert is drawn here now, and nowhere else: the icon on the page's margin, the words one step after it, any action after the words, or under them and
+   on their edge when the two do not fit. The words never leave the icon, whatever is or is not beside them. A new alert joins the lists below.
+   laws/alertLine.test.ts measures them in a browser. */
+html[data-theme] :is(.conn-strip, .conn-banner, .catchup, .email-note.email-note:has(> .core-line-glyph)) {
+  --alert-line: calc(1.4 * var(--t-body)); --alert-pad: calc((var(--row-h) - var(--alert-line)) / 2);
+  display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: flex-start; gap: var(--s-3) var(--s-5); position: relative; min-height: 0;
+  margin: 0 var(--alert-x, var(--screen-x)); padding: var(--alert-pad) 0 var(--alert-pad) calc(22px + var(--alert-step, var(--s-2h))); border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--tx-1); font-size: var(--t-body); font-weight: var(--w-sub); line-height: 1.4; }
+:is(.needs-page, .pad-x, .wl-body) { --alert-x: 0px; } /* these already hold the page's margin */
+.needs-page { --alert-step: var(--s-3); } /* the lines under it step 12 */
+html[data-theme] :is(.conn-strip, .conn-banner, .email-note.email-note:has(> .core-line-glyph)) + .email-note.email-note:has(> .core-line-glyph)::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--hg-border); }
+/* The icon stands on the first line of the words. It alone wears the warning colour, and only where something is wrong. */
+html :is(.conn-strip, .conn-banner, .catchup, .email-note) .core-line-glyph.core-line-glyph.core-line-glyph.core-line-glyph { position: absolute; left: 0;
+  top: calc(var(--alert-pad) + (var(--alert-line) - 22px) / 2); margin: 0; color: var(--warn); }
+html .email-note.quiet .core-line-glyph.core-line-glyph.core-line-glyph.core-line-glyph { color: var(--tx-1); }
+/* The words take the room there is, and are as tall as the row to a finger. */
+html :is(.conn-strip-text, .catchup > .grow, .email-note > .core-line-glyph + *) { flex: 1 1 calc(216px * var(--type-scale)); min-width: 0; }
+html .conn-strip.conn-strip .conn-strip-text { flex: 1 1 calc(216px * var(--type-scale)); align-self: flex-start; margin-block: calc(-1 * var(--alert-pad)); padding-block: var(--alert-pad); }
+.alert-words { display: flex; flex-wrap: wrap; overflow: hidden; }
+.alert-part { position: relative; min-width: 0; margin: 0 var(--s-3) 0 calc(-1 * var(--s-3)); padding-left: var(--s-3); overflow-wrap: anywhere; }
+.alert-part:last-child { margin-right: 0; }
+.alert-dot { position: absolute; left: 0; top: 0; width: var(--s-3); text-align: center; }
+/* The second thing an alert says is the one grey, under the first. */
+html[data-theme] .conn-banner.conn-banner.conn-banner.conn-banner { display: block; }
+html .conn-banner .conn-banner-title.conn-banner-title { display: block; font-size: var(--t-body); font-weight: var(--w-sub); }
+html :is(.conn-banner-addr, .conn-banner-line, .conn-banner-paused, .conn-outcome-title + div, .conn-outcome-title + div ~ div) { margin-top: var(--s-0h); font-size: var(--t-sub); font-weight: var(--w-sub); color: var(--hg-secondary); }
+html .conn-outcome .conn-outcome-title { font-weight: var(--w-sub); }
+html .email-note:has(> .core-line-glyph) .conn-meta.conn-meta { margin-top: 0; font-size: var(--t-body); color: inherit; line-height: 1.4; }
+html .email-note:has(> .core-line-glyph) .fact.fact:not(.good) { color: inherit; }
+html .email-note:has(> .core-line-glyph) .conn-meta.conn-meta > .fact { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+html .ruled.health-ruled .catchup .catchup-t { font-size: var(--t-body); font-weight: var(--w-sub); }
+/* An action is words, underlined, on the line of the words, with its whole 44 to tap. */
+html[data-theme][data-palette] :is(.conn-strip-act.conn-strip-act.conn-strip-act, .conn-banner-act.conn-banner-act.conn-banner-act, .email-note:has(> .core-line-glyph) .quiet-action.quiet-action.quiet-action, .catchup .pill-act.pill-act.pill-act) {
+  position: relative; flex: 0 1 auto; align-self: flex-start; max-width: 100%; min-width: 0; min-height: 44px; margin-block: calc((var(--alert-line) - 44px) / 2); padding: calc((44px - var(--alert-line)) / 2) 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--tx-1); font-size: var(--t-sub); font-weight: var(--w-semi); line-height: var(--alert-line); text-align: start; text-decoration: underline; text-underline-offset: 4px; white-space: normal; overflow-wrap: anywhere; }
+html :is(.conn-banner-acts, .conn-outcome-acts, .catchup-acts) { display: flex; flex-wrap: wrap; gap: var(--s-4) var(--s-5); }
+html .conn-banner-acts { margin-top: var(--s-3h); }
+/* The toast is a card that floats, and stays one. Its buttons go under its words when the two do not fit: with large text and two buttons the words were a
+   strip two letters wide. */
+html .toast { flex-wrap: wrap; row-gap: var(--s-1); }
+html .toast .toast-acts { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); margin-inline: calc(-1 * var(--s-2)); }
+html .toast .toast-msg { flex: 1 1 calc(140px * var(--type-scale)); }
 /* 10. Numbers on a page are words in a line, not tiles. */
 html .week-card .tiles { flex-wrap: wrap; gap: 0 var(--s-5); }
 html .week-card .itile.itile { flex: none; display: flex; align-items: baseline; gap: var(--s-1h); padding: 0; background: none; color: var(--tx-1); }

@@ -1,3 +1,4 @@
+import AlertWords from "../shared/AlertWords";
 import SwipeAway from "../shared/SwipeAway";
 // THE LOUD BANNER (Foundation Fix Spec 3, failure-modes section 16a).
 //
@@ -57,7 +58,7 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
           return (
             <SwipeAway {...incidentNotice(m)} className="conn-strip" role="alert" key={m.incidentId} data-incident={m.incidentId}>
               <StripGlyph name="warning" />
-              <span className="conn-strip-text" {...pressable(() => setExpanded((e) => ({ ...e, [m.incidentId]: true })))}>{m.title} · {m.address}</span>
+              <span className="conn-strip-text" {...pressable(() => setExpanded((e) => ({ ...e, [m.incidentId]: true })))}><AlertWords text={`${m.title} · ${m.address}`} /></span>
               {m.reconnect && <button className="conn-strip-act" disabled={busyEmail !== null} onClick={() => onReconnect(m.email)}>{reconnectLabel(m.email)}</button>}
             </SwipeAway>
           );
@@ -77,7 +78,7 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
           </SwipeAway>
         );
       })}
-      {checking && <SwipeAway id="mail.checking" label={CHECKING_LINE} className="email-note quiet" role="status"><LineGlyph name="sync" /><span>{CHECKING_LINE}</span></SwipeAway>}
+      {checking && <SwipeAway id="mail.checking" label={CHECKING_LINE} className="email-note quiet" role="status"><LineGlyph name="sync" /><AlertWords text={CHECKING_LINE} /></SwipeAway>}
       {outcome && (
         <SwipeAway id="mail.outcome" sign={outcome.status + outcome.copy.title} label={outcome.copy.title} className="email-note conn-outcome" role="status" data-status={outcome.status}>
           <LineGlyph name="warning" />
@@ -93,7 +94,7 @@ export default function ConnectionBanner({ models, notes, onReconnect, onViewPau
       {notes.map((n) => (
         <SwipeAway id={"restored:" + n.incidentId} sign={n.state} label={n.title} className="email-note quiet" role="status" key={n.incidentId} data-incident={n.incidentId}>
           <LineGlyph name="check" />
-          <span>{n.title} · {n.detail}</span>
+          <AlertWords text={`${n.title} · ${n.detail}`} />
           {n.state === "caught_up" && <button className="quiet-action" onClick={() => onSeen(n.incidentId)}>Done</button>}
         </SwipeAway>
       ))}
