@@ -14,7 +14,7 @@ it("both conversations are named on the main screen, one tap each way", () => {
   const pick = vi.fn();
   render(<FrontSwitch agents={false} onPick={pick} />);
   expect(screen.getByRole("tab", { name: "HAiGEN" }).getAttribute("aria-selected")).toBe("true");
-  fireEvent.click(screen.getByRole("tab", { name: "Your Agents" }));
+  fireEvent.click(screen.getByRole("tab", { name: "The Room" }));
   expect(pick).toHaveBeenCalledWith(true);
 });
 

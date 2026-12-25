@@ -16,7 +16,7 @@ import { join } from "node:path";
 afterAll(() => new Promise((done) => setTimeout(done, 100)));
 
 describe("Settings", () => {
-  const arrange = vi.fn(), permissions = vi.fn();
+  const arrange = vi.fn(), permissions = vi.fn(), sidebar = vi.fn();
   it("Appearance switches the theme", () => {
     render(<AppearanceProvider><AppearancePage onBack={() => {}} /></AppearanceProvider>);
     // the theme is a value that opens the dropdown (the sub-pages onto the rulings, 2026-09-02)
@@ -44,17 +44,19 @@ describe("Settings", () => {
       <AppearanceProvider>
         <AuthProvider>
         <NotesProvider userId="u1">
-          <MoreFlow onArrange={arrange} onPermissions={permissions} />
+          <MoreFlow onArrange={arrange} onArrangeSidebar={sidebar} onPermissions={permissions} />
         </NotesProvider>
         </AuthProvider>
       </AppearanceProvider>,
     );
     // The remodel's finish (Dave's walk, Dec 19: "Settings is the old list"): each page is a plain line under a quiet head.
     const names = [...document.querySelectorAll(".core-line .core-line-title")].map((n) => n.textContent);
-    expect(names).toEqual(["Account", "Profile", "AI Control", "Feedback Style", "What HAiGEN Learned", "Appearance", "Notifications", "Arrange Needs You", "System", "Connections", "Email Signatures", "Booking", "Training Settings"]);
+    expect(names).toEqual(["Account", "Profile", "AI Control", "Feedback Style", "What HAiGEN Learned", "Appearance", "Notifications", "Arrange Needs You", "Arrange the Sidebar", "System", "Connections", "Email Signatures", "Booking", "Training Settings"]);
     expect([...document.querySelectorAll(".core-sect .core-h2")].map((n) => n.textContent)).toEqual(["You", "The AI", "App", "Connected Things"]);
     fireEvent.click(screen.getByText("Arrange Needs You"));
     expect(arrange).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Arrange the Sidebar"));
+    expect(sidebar).toHaveBeenCalledTimes(1);
     // The two AI pages are one: the permissions open from a line of AI Control, and the search still names them.
     fireEvent.click(screen.getByText("AI Control"));
     fireEvent.click(await screen.findByText("AI Permissions"));

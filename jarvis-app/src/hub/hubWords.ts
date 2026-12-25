@@ -24,10 +24,14 @@ export const ROOM_WORDS = {
   chooseTo: "Choose Who It Is For",
   sent: "Sent",
   sending: "Sending",
+  uploading: "Uploading",
   still: "Still Sending",
+  trying: "HAiGEN Is Slow \u00b7 Still Sending",
   waiting: "Sends When You’re Back Online",
   notSent: "Not Sent",
   back: "Not Sent · Your Words Are in the Box",
+  fileGone: "That File Isn’t on This Phone Now · Attach It Again",
+  fileRefused: "That File Can’t Be Sent · Try Another",
   message: (name: string) => `Message ${name}`,
 } as const;
 

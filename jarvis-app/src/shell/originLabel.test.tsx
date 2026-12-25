@@ -3,7 +3,7 @@
 // THE RETURN PILL NAMES THE SCREEN YOU CAME FROM (Dave 2026-10-05, the ship-blocker review: a project or goal opened from the
 // Life tab wore a "Brain" pill). An area's page is Brain's screen drawn under a lit Life tab, so a jump made from it must carry
 // the Life origin, never a Brain one.
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect } from "vitest";
 import { useEffect } from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
@@ -28,6 +28,9 @@ const visit = async (label: string) => {
   fireEvent.click(row);
 };
 const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
+
+// Every door of the menu stands open, as if he left it so.
+beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
 
 describe("originPlace: where a jump returns to", () => {
   it("is the tab you are on", () => {

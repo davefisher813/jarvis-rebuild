@@ -159,14 +159,15 @@ describe("ChatFlow reschedule (SHELL-F-07)", () => {
 // SHELL-F-17 (2026-09-05): the box emptied before the first write, inside a
 // try/finally with no catch, so a store that rejected left no bubble, no
 // toast and no text. The words now stay in the box until the bubble is
-// stored, and a read that fails behind the reply says so.
+// stored, and a read that fails behind the reply says so. (24 December 2026: one notice above the box, not that and a toast.)
 describe("ChatFlow keeps the message when the store rejects (SHELL-F-17)", () => {
-  it("a rejected user bubble leaves the draft in the box with the standard toast, and the next tap sends it", async () => {
+  it("a rejected user bubble leaves the draft in the box with one notice that says so, and the next tap sends it", async () => {
     renderChat("u-chat-reject");
     await waitFor(() => expect(chatRef).toBeTruthy());
     vi.spyOn(chatRef!, "append").mockRejectedValueOnce(new Error("store down"));
     sendText("call the plumber back");
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ error: true, message: WRITE_FAILED_MESSAGE }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not Sent · Your Words Are in the Box");
+    expect(showToast).not.toHaveBeenCalled();
     const box = screen.getByPlaceholderText("Ask, Tell or Paste") as HTMLInputElement;
     expect(box.value).toBe("call the plumber back");
     expect(screen.queryByText("call the plumber back", { selector: ".chat-text" })).not.toBeInTheDocument();

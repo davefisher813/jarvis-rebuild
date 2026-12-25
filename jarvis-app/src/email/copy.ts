@@ -192,7 +192,7 @@ export const ENTERED_BY_YOU = "Entered by You";
 export const FROM_THE_EMAIL = "From the Email";
 export const NO_DUE_DATE = "No Due Date";
 export const NOTHING_FOUND = "No Useful Details Found · Capture One by Hand";
-export const UPDATE_IN: Record<string, string> = { Money: "Open Money to Update", Tasks: "Open Tasks to Update", Schedule: "Open Schedule to Update", Email: "Open Waiting to Update" };
+export const UPDATE_IN: Record<string, string> = { Money: "Open Finances to Update", Tasks: "Open Tasks to Update", Schedule: "Open Schedule to Update", Email: "Open Waiting to Update" };
 export const SAVES_ONLY: Record<string, string> = {
   bill: "Saves Only the Bill · Sends Nothing · Makes No Task",
   receipt: "Saves Only the Receipt · Sends Nothing",

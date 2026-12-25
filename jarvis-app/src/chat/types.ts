@@ -63,7 +63,7 @@ export interface ChatMessageData {
   text: string;
   reads?: string[];
   /** What he sent with the words. `path` is where it is in his storage, once it is there. */
-  files?: { name: string; mime: string; path?: string }[];
+  files?: { name: string; mime: string; path?: string; /** Until then: which file on this phone it is. */ held?: string }[];
   ts: string; // ISO
   /** The bare record of a change whose chat was deleted (R1). It is never drawn in a conversation. */
   receipt?: true;

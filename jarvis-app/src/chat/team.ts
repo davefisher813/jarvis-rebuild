@@ -155,7 +155,7 @@ export const TEAM_WORDS = {
   unseen: (who: string | null) => (who ? `Waiting for ${who} in the Room · Not picked up yet · The answer will show up here` : "Waiting in the Room · Not picked up yet · What they say will show up here"),
   unreached: "I couldn’t reach your agents · This hasn’t gone to them yet",
   /** The register answered and holds nobody. */
-  none: "No assistants are connected yet · Add one in Your Agents",
+  none: "No assistants are connected yet · Add one in Assistants",
   /** The register did not answer. Out of reach is never said as having none, and nobody is named from memory as able to do a thing. */
   unknown: "I can’t reach your agents list right now · I won’t guess · Try again in a moment",
   off: (who: string) => `${who} is not connected right now · Nothing was sent`,
@@ -220,7 +220,7 @@ export function whoWords(members: readonly Member[], room: readonly RoomMessage[
   if (one) return line(one) + "\nSay “ask " + one.name + "” and I’ll pass it on";
   // A connection two of them share is shown as them, not as itself.
   const shown = members.filter((m) => m.seat || !members.some((x) => x.seat && x.connection === m.connection));
-  return "Your team is real, and it works in Your Agents\n" + shown.map(line).join("\n");
+  return "Your team is real, and it works in The Room\n" + shown.map(line).join("\n");
 }
 export function saidWords(who: Member, room: readonly RoomMessage[], members: readonly Member[], at: (iso: string) => string): string {
   const last = [...room].reverse().find((r) => wrote(r, who, members) && r.to !== "agent");

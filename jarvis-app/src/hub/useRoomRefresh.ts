@@ -9,12 +9,16 @@ import { liveClosed, liveDown, liveUp } from "../box/trace";
 import { agentHub, roomJobs, roomState, type AgentHub, type RoomJobs, type RoomState, type RpcClient } from "./hubClient";
 
 export const ROOM_POLL_MS = 15_000;
+/** After a read that failed the next one is due this soon, not a whole poll later. A read still out is given a whole poll
+ *  before the next: a server that is not answering is not asked on top of itself. */
+export const REREAD_MS = 3_000;
 
 /** The four tables the Room is drawn from, published for realtime by 0081. */
 export const ROOM_LIVE_TABLES = ["agent_room_message", "agent_checkin", "work_request", "work_stage"] as const;
 
 /** Whether the Room on screen can be trusted as current (Astra: "a visible freshness indicator whenever the Room cannot establish that it is
- *  current"). `behind`: the last read failed, or none has come back for two and a half polls. `live`: the realtime channel is up; without it
+ *  current"). `behind`: two reads in a row failed, or none has come back for two and a half polls. One that failed is only read again. `readAt`: when the Room
+ *  last did answer, and nothing until it has. `live`: the realtime channel is up; without it
  *  the poll still carries the Room, a few seconds slower. */
 export interface RoomFreshness { behind: boolean; live: boolean; readAt: number | null }
 
@@ -39,7 +43,9 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
     let asked = 0;
     const drawn = { hub: 0, jobs: 0, state: 0 };
     const newer = (what: "jobs" | "state", n: number) => { if (n < drawn[what]) return false; drawn[what] = n; return true; };
-    const fresh: RoomFreshness = { behind: false, live: true, readAt: Date.now() };
+    const opened = Date.now();
+    let missed = 0, due = opened + everyMs, asking = 0;
+    const fresh: RoomFreshness = { behind: false, live: true, readAt: null };
     onFresh?.({ ...fresh });
     const tell = (f: Partial<RoomFreshness>) => {
       if (!on || !onFresh) return;
@@ -51,12 +57,16 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
     const refresh = (timed?: { at: number; kind: ArrivalKind }) => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       const n = ++asked;
+      due = Date.now() + everyMs;
+      asking = Date.now();
       const painted = () => {
         if (timed && typeof requestAnimationFrame === "function") requestAnimationFrame(() => requestAnimationFrame(() => recordArrival(timed.kind, Date.now() - timed.at)));
       };
       void agentHub(client).then((h) => {
+        if (n === asked) asking = 0;
         if (!on || n < drawn.hub) return;
-        if (!h.ok) { tell({ behind: true }); return; }
+        if (!h.ok) { due = Date.now() + Math.min(REREAD_MS, everyMs); if (++missed > 1) tell({ behind: true }); return; }
+        missed = 0;
         drawn.hub = n;
         tell({ behind: false, readAt: Date.now() });
         // What the live feed never announced is counted apart (10/10 item 15): only his assistants' messages, by id.
@@ -71,9 +81,10 @@ export function useRoomRefresh(client: RpcClient | null, open: boolean, offline:
     };
     const id = setInterval(() => {
       // A read that never comes back is as bad as one that fails.
-      if (document.visibilityState !== "hidden" && fresh.readAt !== null && Date.now() - fresh.readAt > everyMs * 2.5) tell({ behind: true });
+      if (document.visibilityState !== "hidden" && Date.now() - (fresh.readAt ?? opened) > everyMs * 2.5) tell({ behind: true });
+      if (Date.now() < due || (asking && Date.now() - asking < everyMs)) return;
       refresh();
-    }, everyMs);
+    }, Math.min(REREAD_MS, everyMs));
     const live = canListen(client) ? (() => {
       try {
         const ch = client.channel("room-live");

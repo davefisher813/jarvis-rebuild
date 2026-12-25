@@ -278,7 +278,7 @@ export function lifeCards(seal: MonthSealData, name: string, people: { id: strin
       id: "money",
       title: b.paid > 0 ? lineCase(`Paid ${b.paid} ${plural(b.paid, "bill", "bills")}`) : lineCase(`${b.open} ${plural(b.open, "bill", "bills")} still due`),
       facts,
-      exit: { label: "Open Money", kind: "money" },
+      exit: { label: "Open Finances", kind: "money" },
       receipts: [
         ...(b.paid > 0 ? [lineCase(`${b.paid} ${plural(b.paid, "bill", "bills")} paid in ${name}, ${formatMoney(b.total)} in all`)] : []),
         b.open > 0 ? lineCase(`${b.open} dated in ${name} and not yet paid`) : lineCase(`Nothing dated in ${name} left to pay`),

@@ -387,6 +387,8 @@ export function roomPost(client: RpcClient, body: string, to: string | null): Pr
 }
 /** His message under a key of its own (0090), so one that is sent twice lands once. A database without it takes the plain post, and is not asked again. */
 let onceMissing = false;
+/** The same key twice is one message. Not so only on a database without 0090. */
+export const roomPostKeyed = () => !onceMissing;
 export async function roomPostOnce(client: RpcClient, body: string, to: string | null, key: string, plain: typeof roomPost = roomPost): Promise<CommandResult<RoomMessage>> {
   if (onceMissing) return plain(client, body, to);
   let missing = false;

@@ -14,6 +14,7 @@ import type { ChatMessage } from "./ChatService";
 import { LISTED, placeOf } from "./oneDoor";
 import { useFileStore } from "../data/NotesProvider";
 import { useFileUrl } from "../files/useFileUrl";
+import { usePicture } from "../box/usePicture";
 import { chipArea } from "../shared/CatChipLine";
 
 // ONE CHAT BUBBLE, WITH ITS OWN MENU (Brain "Log It", 2026-09-29).
@@ -118,7 +119,7 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
       } : {})}
     >
       {kind === "team" && <div className="chat-who">{m.data.provenance?.who}</div>}
-      {m.data.files?.map((f, i) => <RowFile key={f.path ?? f.name + i} f={f} />)}
+      {m.data.files?.map((f, i) => <RowFile key={i} f={f} />)}
       {!(m.data.files?.length && m.data.text === m.data.files.map((f) => f.name).join(", ")) && <div className="chat-text"><MessageText text={shownText} {...(mine ? {} : { marks: true })} /></div>}
       {long && <button type="button" className="answer-door chat-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show Less" : "Read All"}</button>}
       {/* C-50: an AI answer can be remembered; the star leads its
@@ -198,9 +199,11 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
   );
 }
 
-/** What he sent with the line. Until the bytes are in his storage it is its name. */
-function RowFile({ f }: { f: { name: string; mime: string; path?: string } }) {
+/** What he sent with the line: from this phone until it is in his storage, and its name when neither has it. */
+function RowFile({ f }: { f: NonNullable<ChatMessage["data"]["files"]>[number] }) {
+  const here = usePicture(f.held ? { id: f.held, name: f.name, mime: f.mime } : null);
   const src = useFileUrl(useFileStore(), f.path);
+  if (!src && here) return <span className="room-file"><img src={here} alt={f.name} /></span>;
   if (!src) return <div className="chat-text">{f.name}</div>;
   return <a className="room-file" href={src} target="_blank" rel="noreferrer">{f.mime.startsWith("image/") ? <img src={src} alt={f.name} loading="lazy" /> : f.name}</a>;
 }

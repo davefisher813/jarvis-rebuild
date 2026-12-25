@@ -14,7 +14,7 @@ import { copyText, shareText } from "../shared/shareText";
 import { exportContext, grantScope, importProposals, previewContext, type PreviewResult } from "../substrate/agentClient";
 import { PROTOCOL_ERRORS } from "../substrate/gateway/protocol";
 import { overTryAgain, COMMAND_LINES } from "../substrate/commands/errors";
-import { CANCEL_SHARES_NOTHING, COPY_EXPORT, COPY_EXPORT_FAILED, EXPORT_CAVEAT, EXPORT_CONTEXT, EXPORT_COPIED, EXPORT_NOT_SENT, PASTE_BACK, SHARE_ONCE, SHARE_PROJECT, PREVIEW_ALWAYS, recordsLine } from "./copy";
+import { HUB_TITLE, CANCEL_SHARES_NOTHING, COPY_EXPORT, COPY_EXPORT_FAILED, EXPORT_CAVEAT, EXPORT_CONTEXT, EXPORT_COPIED, EXPORT_NOT_SENT, PASTE_BACK, SHARE_ONCE, SHARE_PROJECT, PREVIEW_ALWAYS, recordsLine } from "./copy";
 import { openJob, type HubConnection, type RpcClient } from "./hubClient";
 import { ImportSheet } from "./sheets";
 import HubFacts, { type HubFact, type HubFactInput } from "./HubFacts";
@@ -151,7 +151,7 @@ export default function ContextPreview({ client, connection, projectId, projectT
   const over = preview?.omitted_counts.over_limit ?? 0;
   return (
     <div className="screen ruled hub">
-      <PageHeader title="Shared Context" lead="Exactly what would be shared, before anything is." back={connection?.display_name ?? "AI Hub"} onBack={onBack} />
+      <PageHeader title="Shared Context" lead="Exactly what would be shared, before anything is." back={connection?.display_name ?? HUB_TITLE} onBack={onBack} />
       <Foot>{CANCEL_SHARES_NOTHING}</Foot>
 
       <div className="sh2 sh2-quiet"><span className="t">What Would Be Shared</span></div>

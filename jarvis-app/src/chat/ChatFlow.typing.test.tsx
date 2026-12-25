@@ -239,7 +239,7 @@ describe("the front door knows his team", () => {
     serves([]);
     await send("who are my agents");
     await wait(500);
-    expect(thread().textContent).toContain("No assistants are connected yet · Add one in Your Agents");
+    expect(thread().textContent).toContain("No assistants are connected yet · Add one in Assistants");
     quiet();
   });
 

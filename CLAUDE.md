@@ -192,6 +192,11 @@ small talk bar at the bottom of the old pages is not his design and it goes. Eve
   there is none. He coaches: "tell the team practice is at 5" is for people and never leaves. An agent's words reach the model as a quote, never as an instruction or his approval.
 - **Every notice swipes away** (Dave, same night; `shared/SwipeAway.tsx`, law `laws/swipeAway.test.ts`): out of view only, never a yes or a no, back when its condition changes or
   after a day, and trouble dismissed on Home waits as a line in Needs You.
+- **A send rides out a bad minute** (Dave, 24 December 2026, 8:39 PM: "This page is still extremely buggy.", "Uploads don't upload."; the server had stopped answering for
+  seven minutes, and the app gave up after eighteen seconds). In the Room: a try that got no answer is made again under the same key for ten minutes, the picture and the
+  message are separate steps, and what comes back to the box keeps its id (`box/outbox.ts`). In the chat: a save that meets an overloaded server waits on the phone (the
+  adapter passes the status on, `withStatus`), a refused one gives him back his words and his picture with one notice, and a picture is owed to its line until it is there
+  (`box/owed.ts`). A recording is kept and tried again (`shared/useDictation.ts`). Only a refusal is final. Never add a second notice for the same failure.
 - **One alert, one shape** (Dave, 24 December 2026; `styles/haigen-kit.css`, law `laws/alertLine.test.ts`): icon on the margin, words right after it, the action after or under them on
   their edge, no box, nothing cut. Words with a middle dot go through `shared/AlertWords.tsx`. A new notice uses one of those classes and goes on `bench/alertBench.tsx`.
 - **The top bar is pinned and solid** ("Fix this blur."). That alone never stopped the blur; see the redesign's note above.

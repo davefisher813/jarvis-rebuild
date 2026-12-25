@@ -17,8 +17,9 @@ export function closeFirstWin(owner: string): void {
 
 /** Her sentence, as HAiGEN says it. */
 export const FIRST_WIN_ASK = "Tell me one thing you don’t want to forget.";
-/** The box's own hint while that stands: short enough to fit the box at 390. */
+/** The box's own hint while that stands: short enough to fit the box at 390, and its first words on the smallest phone. */
 export const FIRST_WIN_HINT = "One thing you can’t forget…";
+export const FIRST_WIN_HINT_SHORT = "One thing…";
 
 export interface FirstSaved { kind: string; title: string; due?: string | null; date?: string; start?: string }
 

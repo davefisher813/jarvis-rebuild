@@ -49,11 +49,14 @@ export async function startRecording(opts: { maxSeconds?: number; onAutoStop?: (
       if (timer) clearTimeout(timer);
       resolve(discarded || chunks.length === 0 ? null : new Blob(chunks, { type: rec.mimeType || mime || chunks[0]?.type || "audio/webm" }));
     };
-    rec.onerror = () => { release(); resolve(null); };
+    // It broke off: what was recorded up to then is still his.
+    rec.onerror = () => { try { if (rec.state !== "inactive") { rec.stop(); return; } } catch { /* it is over */ } release(); resolve(chunks.length && !discarded ? new Blob(chunks, { type: rec.mimeType || mime }) : null); };
   });
   const halt = () => { try { if (rec.state !== "inactive") rec.stop(); else release(); } catch { release(); } };
   const timer: ReturnType<typeof setTimeout> | null = setTimeout(() => { halt(); opts.onAutoStop?.(); }, clipSeconds(rec.audioBitsPerSecond, opts.maxSeconds) * 1000);
   rec.start();
+  // A phone call or another app took the microphone: the same as his own tap to stop.
+  for (const t of stream.getTracks()) t.onended = () => { halt(); opts.onAutoStop?.(); };
   return {
     stop: () => { finished ??= (halt(), done); return finished; },
     cancel: () => { discarded = true; halt(); },

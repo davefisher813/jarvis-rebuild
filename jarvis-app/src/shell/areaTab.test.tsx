@@ -2,7 +2,7 @@
 //
 // AN AREA OPENED FROM LIFE IS LIFE'S PAGE (Dave 2026-10-05, the round-2 review: "On Health (reached from Life) the bottom bar lights
 // More in red and Life is grey"). The page is Brain's CategoryDetail, which is no tab, so the bar used to fall back to More.
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider } from "../data/NotesProvider";
@@ -25,6 +25,9 @@ const visit = async (label: string) => {
   fireEvent.click(row);
 };
 const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
+
+// Every door of the menu stands open, as if he left it so.
+beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
 
 describe("an area page reached from Life", () => {
   it("keeps Life as the way back", async () => {

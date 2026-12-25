@@ -152,7 +152,9 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // Which of the two conversations of the main screen is up: HAiGEN, or every agent in one place (shell/FrontSwitch.tsx).
   const [withAgents, setWithAgents] = useState(false);
   const [side, setSide] = useState(false);
-  const closeSide = useCallback(() => setSide(false), []);
+  const closeSide = useCallback(() => { setSide(false); setArrange(0); }, []);
+  /** Settings asked for the sidebar in its arranging state; a new number each time, so asking twice opens it twice. */
+  const [arrange, setArrange] = useState(0);
   const waiting = useWaiting();
   // AN AREA OPENED FROM LIFE IS LIFE'S PAGE (Dave 2026-10-05, the round-2 review: on Health, Work or Family reached from Life's
   // Areas list the bar lit More and left Life grey). The page itself is Brain's CategoryDetail, so `active` is "brain", which is
@@ -184,10 +186,13 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     run();
   };
   const clearAllRef = useRef<() => void>(() => {});
-  // THE CONVERSATION, FROM ANYWHERE: a new root, every pending intent cleared, in the chat he was last in.
+  // THE CONVERSATION, FROM ANYWHERE: a new root, every pending intent cleared, in the main one. No door of the menu leads there (Dave, 25
+  // December 2026: "talking is the app itself"), so "Conversation" at the top left always does.
   const goHome = () => {
     clearAllRef.current();
     setOrigin(null);
+    setThread(null);
+    setWithAgents(false);
     setActive("chat");
   };
   // How many mounted pages are offering the way home through their own back
@@ -788,7 +793,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     focus: openFocus,
     visit: (k) => {
       // A decision is reviewed in the conversation, where its card is.
-      if (k === "chat") { setThread(null); setWithAgents(false); goHome(); return; }
+      if (k === "chat") { goHome(); return; }
       jump(() => { if (k === "aihub") { brainIntent.fire("aihub"); setActive("brain"); return; } if (k === "more") setMoreRoute(null); setActive(k); });
     },
   };
@@ -797,7 +802,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // `hub` is the place the page lives inside (Contacts in Brain): its back leads to the conversation too, never to a place he was not in.
   const open = (run: () => void, hub?: string) => { clearAllRef.current(); setOrigin(hub ? { key: "chat", label: "Conversation", hub } : null); setMoreRoute(null); setRootNonce((n) => n + 1); run(); };
   const sideDoors: SideDoors = {
-    main: () => { setThread(null); setWithAgents(false); goHome(); },
+    main: goHome,
     needs: () => open(() => setActive("needs")),
     newChat,
     chat: (id) => { setOrigin(null); setWithAgents(false); setThread(id); setActive("chat"); },
@@ -849,11 +854,11 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
         Brain never reviewed. Keyed on the local day, mounted where the mail
         pump is, for the same reason. */}
     <BrainPump dayKey={dayKey} />
-    {wide && showChrome && <Sidebar docked doors={sideDoors} waiting={waiting} {...(active === "chat" && !agents ? { thread } : { here: agents ? "room" : active })} onClose={closeSide} />}
+    {wide && showChrome && <Sidebar docked arrange={arrange} doors={sideDoors} waiting={waiting} {...(active === "chat" && !agents ? { thread } : { here: agents ? "room" : active })} onClose={closeSide} />}
     <div className={"app-shell" + (active === "chat" ? " quiet-shell" : "") + (wide && showChrome ? " shell-split" : "")}>
       {/* The one bar of the app (shell/TopBar.tsx). A live workout and an open note own the whole screen, as they always have. */}
       {showChrome && <TopBar waiting={waiting} onMenu={() => setSide(true)} onCapture={() => openCapture("type")}
-        {...(active === "chat" ? { onNew: newChat, front: <FrontSwitch agents={agents} unread={agentsUnread} onPick={setWithAgents} /> } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : active === "life" && lifeList ? (lifeList === "goals" ? "Goals" : "Projects") : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
+        {...(active === "chat" && !agents && thread !== null ? { back: <ReturnPill home={goHome} />, title: thread === COACH_THREAD ? "AI Coach Chat" : "" } : active === "chat" ? { onNew: newChat, front: <FrontSwitch agents={agents} unread={agentsUnread} onPick={setWithAgents} /> } : { back: <ReturnPill home={goHome} />, title: active === "more" ? "Settings" : active === "life" && lifeList ? (lifeList === "goals" ? "Goals" : "Projects") : DESTINATIONS.find((d) => d.key === active)?.label ?? "" })} />}
       <div className="app-scroll" ref={scroller}>
         {/* key remounts the flow per tab; no transition class: tab switches
             are instant, like native iOS (RDB, Dave 2026-07-29) */}
@@ -906,6 +911,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
             onSignOut={backendConfigured ? signOut : undefined}
             openRoute={moreRoute}
             onRouteConsumed={() => setMoreRoute(null)}
+            onArrangeSidebar={() => { setArrange((n) => n + 1); setSide(true); }}
             onArrange={() => jump(() => { setActive("needs"); askDayPanel("arrange"); })}
             onPermissions={() => jump(() => { setActive("needs"); askDayPanel("tools"); })}
           />
@@ -926,7 +932,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       {/* THE BOX (Dave, 2026-12-22: "The small talk bar at the bottom of the old pages is not his design and it goes."). The conversation's
           own box stands here, pinned, and nowhere else. ChatFlow draws it, because its words are Chat's. */}
       <div id="chat-dock-host" hidden={active !== "chat"} />
-      {side && !wide && <Sidebar doors={sideDoors} waiting={waiting} {...(active === "chat" && !agents ? { thread } : { here: agents ? "room" : active })} onClose={closeSide} />}
+      {side && !wide && <Sidebar arrange={arrange} doors={sideDoors} waiting={waiting} {...(active === "chat" && !agents ? { thread } : { here: agents ? "room" : active })} onClose={closeSide} />}
       {/* Each overlay wears its own boundary (audit 2026-09-29): they mount
           outside the tab boundary above, so a failed chunk or a render crash
           used to reach the root card. Now the sheet closes, a toast says so,

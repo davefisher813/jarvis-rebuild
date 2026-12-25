@@ -4,7 +4,7 @@
 
 import type { AgentMode } from "../substrate/contracts";
 
-export const HUB_TITLE = "AI Hub";
+export const HUB_TITLE = "Assistants";
 export const TABS = [
   { key: "agents", label: "Agents" },
   { key: "review", label: "Review" },

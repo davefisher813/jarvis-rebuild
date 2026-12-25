@@ -28,7 +28,7 @@ const tab = (label: string) => screen.getByText(label, { selector: ".tab" });
 const focusUp = () => screen.queryByText("Not This One") !== null;
 
 // Every fold of the menu stands open, as if he left it so.
-beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ open: ["agents", "today", "main", "memory", "about", "knows"] })));
+beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
 
 describe("Today after a Focus visit", () => {
   it("Focus stays closed once dismissed, and the first tap on See All asks the talk bar", async () => {
@@ -49,7 +49,7 @@ describe("Today after a Focus visit", () => {
     });
     view.rerender(tree(true));
     fireEvent.click(await screen.findByRole("button", { name: /^Menu/ }, { timeout: 8000 }));
-    fireEvent.click(await screen.findByText("Full Day", { selector: ".side-words" }, { timeout: 8000 }));
+    fireEvent.click(await screen.findByText("Full Day and Tasks", { selector: ".side-words" }, { timeout: 8000 }));
     await screen.findByText("Alpha", undefined, { timeout: 8000 });
 
     // THE ONE DOOR (remodel stage 1, Alfred's audit on Dave's order, 2026-12-19: "What should I do now is the Briefing's job and

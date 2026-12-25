@@ -69,6 +69,18 @@ export function wireTime(ms: number | undefined): string | undefined {
   return new Date(ms).toISOString();
 }
 
+// A SERVER THAT IS OVERLOADED IS NOT A REFUSAL (24 December 2026, 8:39 PM: the server stopped answering for seven minutes and what he
+// said came back as Couldn't Save). The Store holds a write that met a 5xx and sends it later (isNetworkError), but the client's error never carried its
+// status, so a gateway's 502 and "no database connection free" (PostgREST's PGRST000 to 003) read as the server turning the words down.
+// Only a server that could not take ANY write gets its status here. A 500 with the database's own reason is an answer about this one
+// write: held, it would stand at the head of the queue for good, with everything he said after it behind it.
+const BUSY = /^(PGRST00[0-3]$|08|53|57P0|40001$|40P01$)/;
+export function withStatus<T>(error: T, status: number | undefined): T | (T & { status: number }) {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof status !== "number" || status < 500 || (typeof code === "string" && code !== "" && !BUSY.test(code))) return error;
+  return Object.assign(new Error(String((error as { message?: unknown } | null)?.message ?? "")), error, { status });
+}
+
 export class SupabaseAdapter implements DataAdapter {
   constructor(private readonly db: SupabaseClient) {}
 
@@ -91,7 +103,7 @@ export class SupabaseAdapter implements DataAdapter {
     // only, migration 0001), and the history trigger in 0060 reads
     // new.created_at as the insert's client_at.
     const madeAt = wireTime(createdAt);
-    const { data: row, error } = await this.db
+    const { data: row, error, status } = await this.db
       .from("item")
       .insert({
         ...(id ? { id } : {}),
@@ -118,7 +130,7 @@ export class SupabaseAdapter implements DataAdapter {
           .maybeSingle();
         if (!readError && hit) return (hit as { id: string }).id;
       }
-      throw error;
+      throw withStatus(error, status);
     }
     return (row as { id: string }).id;
   }
@@ -167,12 +179,12 @@ export class SupabaseAdapter implements DataAdapter {
     // replaying), so a live edit keeps the two argument call shape and the
     // database that has not run 0060 yet keeps resolving it.
     const at = wireTime(clientAt);
-    const { data: applied, error } = await this.db.rpc("item_apply_patch", {
+    const { data: applied, error, status } = await this.db.rpc("item_apply_patch", {
       p_id: id,
       p_patch: patch,
       ...(at ? { p_client_at: at } : {}),
     });
-    if (error) throw error;
+    if (error) throw withStatus(error, status);
     return applied === true;
   }
 
@@ -193,7 +205,7 @@ export class SupabaseAdapter implements DataAdapter {
     // at the head of the queue, the same path a build without 0032 takes.
     const at = wireTime(clientAt);
     if (at === undefined) return (await this.apply(_ownerId, id, patch)) ? "applied" : "missing";
-    const { data: outcome, error } = await this.db.rpc("item_apply_patch_if_older", {
+    const { data: outcome, error, status } = await this.db.rpc("item_apply_patch_if_older", {
       p_id: id,
       p_patch: patch,
       p_client_at: at,
@@ -208,7 +220,7 @@ export class SupabaseAdapter implements DataAdapter {
       if (isMissingFunction(error)) {
         return (await this.apply(_ownerId, id, patch)) ? "applied" : "missing";
       }
-      throw error;
+      throw withStatus(error, status);
     }
     return outcome === "applied" || outcome === "stale" ? outcome : "missing";
   }
@@ -223,8 +235,8 @@ export class SupabaseAdapter implements DataAdapter {
     // RPC that takes p_client_at is the fix, and when it exists this is the
     // one line that changes. Until then a replayed delete is dated by now().
     void clientAt;
-    const { error } = await this.db.from("item").delete().eq("id", id);
-    if (error) throw error;
+    const { error, status } = await this.db.from("item").delete().eq("id", id);
+    if (error) throw withStatus(error, status);
   }
 
   async listForUser(_ownerId: string, entityType?: string): Promise<Item[]> {

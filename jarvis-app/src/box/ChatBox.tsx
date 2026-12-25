@@ -2,9 +2,14 @@ import { forwardRef, memo, useEffect, useImperativeHandle, useRef, useState, typ
 import { Mic, X as XClose } from "../shared/icons";
 import OptionsSheet from "../shared/OptionsSheet";
 import { spokenInto, useDictation } from "../shared/useDictation";
+import { overTryAgain } from "../substrate/commands/errors";
 import { cleanPaste, plainBreaks } from "../chat/pastedWords";
+import { stopSpeaking } from "../messages/readAloud";
+import BoxNote, { VoiceLine, type Note } from "./BoxNote";
+import { MAX_PICKED } from "./picture";
 import { ALLOWED_UPLOAD_TYPES, UPLOAD_TOO_BIG_MESSAGE, MAX_UPLOAD_BYTES } from "../shared/fileStorage";
-import { dropFile, fileOf, hearBox, keepBox, keepFile, lateWords, readBox, type BoxDraft, type BoxFile } from "./keep";
+import { usePicture } from "./usePicture";
+import { dropFile, hearBox, keepBox, keepFile, lateWords, readBox, sameAgain, type BoxDraft, type BoxFile, type CameBack } from "./keep";
 
 // THE CHAT BOX, ONE FOR BOTH CONVERSATIONS (Dave, 23 December 2026: "I want this chat box full audited and improved to the max. It should have all of the
 // specs that muse has."). What he can count on, held by box/*.test.tsx and laws/chatBox.test.ts:
@@ -13,7 +18,8 @@ import { dropFile, fileOf, hearBox, keepBox, keepFile, lateWords, readBox, type 
 //  - It grows with the words by layout alone (a copy of the words in the same grid cell), so nothing is measured and nothing above it is pushed and put back.
 //  - Everything in it is on the phone as it is typed (box/keep.ts).
 
-export interface Sent { text: string; files: BoxFile[]; /** The pasted (or kept) words among them, if any. */ pasted: string | null }
+export interface Sent { text: string; files: BoxFile[]; /** The pasted (or kept) words among them, if any. */ pasted: string | null;
+  /** It is a send that came back, sent again exactly as it was. */ again?: CameBack | null }
 export interface ChatBoxHandle {
   /** Everything in it. */
   draft: () => BoxDraft;
@@ -31,15 +37,11 @@ export const onPhone = () => window.innerWidth < 760 || (typeof window.matchMedi
 const CLIP = <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>;
 const TEXTY = /\.(txt|md|csv|tsv|json|log)$/i;
 export const MAX_FILES = 10;
+/** Narrower than any phone since 2016 but the smallest, which is also a larger one with Display Zoom on. */
+const SMALL = 360;
 
 function FileChip({ f, onDrop }: { f: BoxFile; onDrop: () => void }) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!/^image\//.test(f.mime)) return;
-    let url: string | null = null, on = true;
-    void fileOf(f).then((b) => { if (b && on && typeof URL.createObjectURL === "function") { url = URL.createObjectURL(b); setSrc(url); } });
-    return () => { on = false; if (url) URL.revokeObjectURL(url); };
-  }, [f]);
+  const src = usePicture(f);
   return <span className="box-file">
     {src ? <img src={src} alt={f.name} /> : <span className="box-file-name">{f.name}</span>}
     <button type="button" aria-label={`Remove ${f.name}`} onMouseDown={(e) => e.preventDefault()} onClick={onDrop}><XClose className="ic" /></button>
@@ -51,6 +53,8 @@ interface Props {
   boxKey: string | null;
   label: string;
   placeholder: string;
+  /** The same hint for the smallest phone, where the whole one is cut off in the middle of a word. */
+  shortHint?: string;
   /** Who it is for, kept with the words so a private line never comes back addressed to everyone. */
   to?: BoxDraft["to"];
   /** The tap. False: not taken, and everything stays in the box. */
@@ -61,9 +65,15 @@ interface Props {
   onStop?: (() => void) | undefined;
   /** Beside the mic while the box is empty. */
   aside?: ReactNode;
+  /** What the conversation has to say above the box. The box's own line comes before it: there is only ever one. */
+  note?: Note | null;
+  /** Who it is for: drawn right over the box. */
+  above?: ReactNode;
 }
+/** How long the box keeps asking a server that does not answer for his words. He can go on typing meanwhile. */
+const VOICE_PATIENCE_MS = 120_000;
 
-const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey, label, placeholder, to = null, onSend, onFilled, onStop, aside }, handle) {
+const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey, label, placeholder, shortHint, to = null, onSend, onFilled, onStop, aside, note = null, above }, handle) {
   const [draft, setDraft] = useState<BoxDraft>(() => {
     const kept = readBox(boxKey);
     // Whether kept words were pasted is known only if it was written down; unsure counts as pasted, so what they would save is shown first.
@@ -79,7 +89,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   const words = (text: string) => change({ ...now.current, text, pasted: now.current.pasted && text.includes(now.current.pasted) ? now.current.pasted : null });
   useEffect(() => { keepBox(boxKey, { ...now.current, to }); }, [boxKey, to?.id]);
 
-  const dictation = useDictation({ onText: (said, final) => words(spokenInto(base, now.current.text, said, final)), onLate: (said) => lateWords(boxKey, said) });
+  const dictation = useDictation({ onText: (said, final) => words(spokenInto(base, now.current.text, said, final)), onLate: (said) => lateWords(boxKey, said), patience: VOICE_PATIENCE_MS });
   useEffect(() => (boxKey ? hearBox(boxKey, (said) => words(spokenInto(base, now.current.text, said, true))) : undefined), [boxKey]);
   const hearing = dictation.status === "listening" || dictation.status === "transcribing";
   const filled = draft.text.trim() !== "" || draft.files.length > 0;
@@ -92,7 +102,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
       const empty = !now.current.text.trim() && now.current.files.length === 0;
       if (!empty && !force) return false;
       base.current = null;
-      change({ text: d.text ?? "", files: d.files ?? [], pasted: d.pasted ?? null });
+      change({ text: d.text ?? "", files: d.files ?? [], pasted: d.pasted ?? null, was: d.was ?? null });
       return true;
     },
     focus: () => area.current?.focus(),
@@ -107,7 +117,8 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
         void f.text().then((t) => { const add = `${f.name}\n${plainBreaks(t).trim()}`; const was = now.current.text; change({ ...now.current, text: was.trim() ? `${was}\n\n${add}` : add, pasted: add }); }, () => setWhy(`Couldn’t Read ${f.name}`));
         continue;
       }
-      if (f.size > MAX_UPLOAD_BYTES) { setWhy(UPLOAD_TOO_BIG_MESSAGE); continue; }
+      // A photo is made light before it goes up (box/picture.ts), so a big one is no reason to turn it away.
+      if (f.size > (/^image\//.test(mime) ? MAX_PICKED : MAX_UPLOAD_BYTES)) { setWhy(UPLOAD_TOO_BIG_MESSAGE); continue; }
       if (!ALLOWED_UPLOAD_TYPES.includes(mime) && !/^image\//.test(mime)) { setWhy("Pictures, PDFs and Text Files Only"); continue; }
       if (now.current.files.length >= MAX_FILES) { setWhy(`${MAX_FILES} Files at a Time`); break; }
       change({ ...now.current, files: [...now.current.files, keepFile(mime === f.type ? f : new File([f], f.name, { type: mime }))] });
@@ -123,16 +134,21 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     const d = now.current, text = d.text.trim();
     if (!text && d.files.length === 0) return;
     if (dictation.status === "listening") dictation.stop();
-    if (onSend({ text, files: d.files, pasted: d.pasted && text.includes(d.pasted) ? d.pasted : null }) === false) return;
+    if (onSend({ text, files: d.files, pasted: d.pasted && text.includes(d.pasted) ? d.pasted : null, again: sameAgain(d.was, text, d.files) }) === false) return;
     base.current = null;
     setWhy(null);
     change({ text: "", files: [] });
     sentAt.current = Date.now();
   };
 
-  const line = why ?? (dictation.status === "error" ? dictation.error : null);
+  const speak = () => { stopSpeaking(); dictation.start(); };
+  const own: Note | null = why ? { id: "file", text: why, onAway: () => setWhy(null) }
+    : dictation.status === "error" && dictation.error ? { id: "voice", text: dictation.canRetry ? overTryAgain(dictation.error) : dictation.error, onAway: dictation.cancel,
+      ...(dictation.canRetry ? { act: { label: "Try Again", onClick: dictation.retry } } : {}) } : null;
+  const said = own ?? note;
   return <>
-    {line && <div className="input-error chat-voice-why" role="alert">{line}{!why && dictation.canRetry && <button type="button" className="chip" onMouseDown={(e) => e.preventDefault()} onClick={dictation.retry}>Try Again</button>}</div>}
+    {hearing ? <VoiceLine writing={dictation.status === "transcribing"} again={dictation.again} startedAt={dictation.startedAt} onCancel={dictation.cancel} /> : said && <BoxNote key={said.id} note={said} />}
+    {above}
     {draft.files.length > 0 && <div className="box-files">{draft.files.map((f) => <FileChip key={f.id} f={f} onDrop={() => drop(f.id)} />)}</div>}
     <div className="quietHome inputbar chat-bar"><div className="compose">
       <input ref={picker} className="visually-hidden-input" type="file" multiple tabIndex={-1} aria-hidden="true" accept="image/*,application/pdf,text/*,.csv,.md,.json"
@@ -140,7 +156,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
       <button type="button" className="chat-attach" aria-label="Attach a File" onMouseDown={(e) => e.preventDefault()} onClick={() => picker.current?.click()}>{CLIP}</button>
       <div className="chat-grow" data-words={draft.text + " "}>
         <textarea ref={area} rows={1} className="chat-box" aria-label={label} enterKeyHint={onPhone() ? "enter" : "send"} value={draft.text}
-          placeholder={dictation.status === "listening" ? "Listening" : dictation.status === "transcribing" ? "Writing It Down" : placeholder}
+          placeholder={shortHint && window.innerWidth < SMALL ? shortHint : placeholder}
           onChange={(e) => { base.current = null; words(e.target.value); }}
           onPaste={(e) => {
             const files = [...(e.clipboardData.files ?? [])];
@@ -160,8 +176,8 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
       {!filled && !hearing && aside}
       {!filled && !hearing && onStop ? <button type="button" key="stop" className="chat-send chat-stop" aria-label="Stop" onClick={onStop}><span className="chat-stop-mark" /></button>
         : dictation.supported ? <button type="button" key="mic" disabled={dictation.status === "transcribing"} aria-pressed={dictation.status === "listening"}
-          {...(filled && !hearing ? { className: "chat-attach" } : {})} onMouseDown={(e) => e.preventDefault()} aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
-          onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (Date.now() - sentAt.current < SEND_BEAT_MS) return; else if (micKnown()) dictation.start(); else setMicAsk(true); }}><Mic size={18} /></button>
+          {...(filled && !hearing ? { className: "chat-attach" } : dictation.status === "listening" ? { className: "chat-stop" } : {})} onMouseDown={(e) => e.preventDefault()} aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
+          onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (Date.now() - sentAt.current < SEND_BEAT_MS) return; else if (micKnown()) speak(); else setMicAsk(true); }}>{dictation.status === "listening" ? <span className="chat-stop-mark" /> : <Mic size={18} />}</button>
         : null}
       {/* The arrow keeps the keyboard up: the press never takes the focus off the words. */}
       {(filled || (!dictation.supported && !onStop)) && <button type="button" key="send" className="chat-send" aria-label="Send" disabled={!filled} onMouseDown={(e) => e.preventDefault()} onClick={send}>↑</button>}
@@ -169,7 +185,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     {micAsk && <OptionsSheet title="Talk Instead of Typing" onClose={() => setMicAsk(false)} rows={[
       { key: "why", icon: "sound", label: "Your Phone Will Ask to Use the Microphone" },
       { key: "what", icon: "text", label: "Your Words Land in This Box to Check First" },
-      { key: "go", icon: "check", label: "Start Talking", onClick: () => { knowMic(); setMicAsk(false); dictation.start(); } },
+      { key: "go", icon: "check", label: "Start Talking", onClick: () => { knowMic(); setMicAsk(false); speak(); } },
       { key: "no", icon: "cancel", label: "Not Now", onClick: () => setMicAsk(false) },
     ]} />}
   </>;

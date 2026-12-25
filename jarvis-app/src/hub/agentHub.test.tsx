@@ -167,7 +167,7 @@ describe("the Room", () => {
     await screen.findByText("Morning, all of you");
     live = [...room, later];
     expect(await screen.findByText("Keys are moving", {}, { timeout: 2000 })).toBeInTheDocument();
-    fireEvent.click(screen.getByText("AI Hub"));
+    fireEvent.click(screen.getByText("Assistants"));
     await screen.findByText(ROOM_WORDS.row);
     const after = calls.filter((c) => c.fn === "agent_hub_overview").length;
     await new Promise((r) => setTimeout(r, 200));

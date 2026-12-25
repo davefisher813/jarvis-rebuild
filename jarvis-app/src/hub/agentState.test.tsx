@@ -136,6 +136,22 @@ describe("the open Room's reads", () => {
     await act(async () => { waiting[1]!(hub("new")); await vi.advanceTimersByTimeAsync(0); waiting[0]!(hub("old")); await vi.advanceTimersByTimeAsync(0); });
     expect(got).toEqual(["new"]);
   });
+  // His picture, 8:39 PM: "Not Current · Last Read 8:38 PM" while the Room was open, after one read in a bad minute, with a time no read had given.
+  it("one read that fails is read again and never shown; two in a row are; and the time is when it was read, not when it was opened", async () => {
+    vi.useFakeTimers();
+    let fail = 1;
+    const marks: RoomFreshness[] = [];
+    const client = { rpc: () => Promise.resolve(fail-- > 0 ? { data: null, error: { message: "Load failed" } } : { data: { agents: [], room: [] }, error: null }) } as unknown as RpcClient;
+    render(<Probe client={client} onHub={() => {}} onFresh={(f) => marks.push(f)} />);
+    expect(marks[0]!.readAt).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(marks.some((m) => m.behind)).toBe(false);
+    fail = 2;
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(marks.at(-1)!.behind).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(marks.at(-1)!.behind).toBe(false);
+  });
   it("a read that never returns is said out loud, a dropped channel too, and both clear when they recover", async () => {
     vi.useFakeTimers();
     let answer = false, status: (s: string) => void = () => {};

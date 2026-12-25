@@ -46,11 +46,11 @@ const pill = () => document.querySelector(".return-pill") as HTMLElement | null;
 async function openHub() {
   render(<AppearanceProvider><AuthProvider><NotesProvider userId="u-hub-open-it"><AppShell /></NotesProvider></AuthProvider></AppearanceProvider>);
   await visit("Brain");
-  fireEvent.click(await screen.findByText("AI Hub", { selector: ".core-line-title" }, { timeout: 8000 }));
+  fireEvent.click(await screen.findByText("Assistants", { selector: ".core-line-title" }, { timeout: 8000 }));
 }
 
 // Every fold of the menu stands open, as if he left it so.
-beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ open: ["agents", "today", "main", "memory", "about", "knows"] })));
+beforeEach(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
 
 describe("Open It on a Bill or Receipt capture", () => {
   it("the Hub's own word for the destination is the one the shell now answers", () => {

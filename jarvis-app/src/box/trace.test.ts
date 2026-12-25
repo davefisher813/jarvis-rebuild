@@ -3,7 +3,7 @@
 // word of his, a hung send names the step that never happened, and the report to the server is small, quiet and never said twice in a row.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcClient } from "../hub/hubClient";
-import { TRY_MS, forgetOutbox, openOutbox, outbox, post, take } from "./outbox";
+import { TRY_MS, GIVE_UP_MS, forgetOutbox, openOutbox, outbox, post, take } from "./outbox";
 import { forgetSaying, saidIt, savedIt, sayNext, setSaying } from "./saying";
 import { FLUSH_MS, KEEP, SETTLE_MS, STUCK_MS, code, forgetTrace, liveClosed, liveDown, liveUp, mark, missingStep, modelTook, openTrace, serverId, stuckNow,
   summary, traces, wire, type Trace } from "./trace";
@@ -140,13 +140,17 @@ describe("a trail cannot carry a word of his", () => {
 });
 
 describe("a hung send, a refused one, and one taken back", () => {
-  it("a Room send that hangs: both tries are marked, then failed with the code, at the save", async () => {
+  it("a Room send that hangs: every try is marked, and only when the ten minutes are up is it failed, with the code, at the save", async () => {
     const hang: RpcClient = { rpc: (fn) => (fn === "agent_hub_overview" ? Promise.resolve({ data: { agents: [], room: [] }, error: null }) : new Promise(() => {})) };
     openOutbox("dave", hang, null);
     const id = post({ text: "A", files: [], to: null, toName: null });
     await run(TRY_MS * 3);
+    expect(outbox().find((o) => o.id === id)?.state).not.toBe("failed");
+    expect(of(id).tries).toBeGreaterThan(1);
+    expect(of(id).reason).toBeUndefined();
+    await run(GIVE_UP_MS + TRY_MS);
     expect(outbox().find((o) => o.id === id)?.state).toBe("failed");
-    expect(of(id)).toMatchObject({ tries: 2, reason: "UNAVAILABLE" });
+    expect(of(id)).toMatchObject({ reason: "UNAVAILABLE" });
     expect(missingStep(of(id))).toBe("server");
     expect(summary(traces()).lastFailure).toEqual({ code: "UNAVAILABLE", step: "server" });
   });
