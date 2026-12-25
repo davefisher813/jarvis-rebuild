@@ -130,6 +130,35 @@ say $DOT "" "Duet, and you?" "'Duet'" >/dev/null; pass 60
 check "what a woken Dot asks is charged to its wake: no chain" "0" "$(n "$(take)")"
 check "signed in cannot open a wake" "42501" "$(as_user_state $A authenticated "select continuity_wake_open('$A','$DOT','x')")"
 clean
+echo "-- 0097 owner broadcast and immediate cold knock"
+q -c "update agent_seat set holding_until=null" >/dev/null
+q -f "$here/../migrations/0097_owner_room_wake.sql" >/dev/null
+q -f "$here/../migrations/0097_owner_room_wake.sql" >/dev/null
+M=$(dave "Owner broadcast"); K=$(take)
+check "cold owner broadcast produces both doors immediately" "2" "$(n "$K")"
+W=$(python3 -c 'import json,sys;print(next(x["wake"] for x in json.loads(sys.argv[1]) if x["kind"]=="wake_email"))' "$K")
+check "broadcast email opens only for Dot and names that message" "false|true|$M" "$(j opened "$(open_ $CL "$W")")|$(open_ $DOT "$W" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(str(d["opened"]).lower()+"|"+d["message_id"])')"
+check "one take per target" "0" "$(n "$(take)")"
+clean
+q -c "update agent_seat set holding_until=clock_timestamp()+interval '25 seconds' where connection_id='$DOT'" >/dev/null
+M=$(dave "Owner broadcast while Dot holds")
+K=$(take)
+check "holding Dot gets grace; only cold Claude knocks" "1|claude_task" "$(n "$K")|$(j kind "$(one "$K")")"
+ackall $DOT ""
+pass 25
+check "acknowledged broadcast does not knock Dot after grace" "0" "$(n "$(take)")"
+clean
+q -c "update agent_seat set holding_until=null" >/dev/null
+say $CL P1 "General chatter" null information >/dev/null
+check "agent broadcast information cannot wake anyone" "0" "$(n "$(take)")"
+say $CL P1 "Dot, one?" "'Dot'" question >/dev/null
+check "directed agent question wakes cold Dot immediately" "1" "$(n "$(take)")"
+clean
+q -f "$here/../rollback/0097_owner_room_wake_down.sql" >/dev/null
+dave "Owner broadcast after rollback" >/dev/null; pass 25
+K=$(take)
+check "0097 rollback restores 0089 broadcast behavior" "1|claude_task" "$(n "$K")|$(j kind "$(one "$K")")"
+clean
 q -f "$here/../rollback/0089_second_doors_down.sql" >/dev/null
 check "the rollback leaves 0087 as it was" "0" "$(q -c "select count(*) from pg_proc where proname='continuity_wake_open'")"
 check "and the first door still knocks" "1" "$(q -c "insert into agent_knock_door (connection_id, owner_id, kind, address, seat) values ('$CL','$A','claude_task','trig_x','Duet on call')" >/dev/null; dave "Claude?" "'$CL'" >/dev/null; pass 25; n "$(take)")"
