@@ -66,7 +66,7 @@ async function stubWorld(w: Partial<World>) {
       if (address) return res(ACCT[address] ? [{ id: ACCT[address], cursor: world.cursor[address] ?? null, state: "connected" }] : []);
       const id = u.searchParams.get("id")?.replace("eq.", "") ?? "";
       const email = Object.keys(ACCT).find((e) => ACCT[e] === id) ?? DAVE;
-      return res([{ id, cursor: world.cursor[email] ?? null, state: "connected" }]);
+      return res([{ id, cursor: world.cursor[email] ?? null, state: "connected", connected_at: "2026-12-01T00:00:00+00:00" }]);
     }
     if (url.includes("/rest/v1/rpc/email_sync_apply")) return res({ account_id: body?.p_account, upserted: (body?.p_messages as unknown[]).length, removed: 0, last_sync_at: "2026-10-03T12:00:00Z" });
     if (url.includes("/rest/v1/rpc/email_sync_failed")) return res({ recorded: true });

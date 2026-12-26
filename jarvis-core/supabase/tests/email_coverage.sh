@@ -62,8 +62,13 @@ CRAWL=$(q -c "select jarvis_coverage_json(a) -> 'crawl' from email_account a whe
 CRAWL2=$(echo "$CRAWL" | sed 's/h500/h510/')
 check "the crawl's checkpoint moves from the crawl it read" "1|h510|$EPOCH" "$(move "coverage_crawl = '$CRAWL2'" "coverage_crawl = '$CRAWL'")|$(q -c "select coverage_crawl->>'history_id' || '|' || sync_epoch from email_account where id='$ACCT'")"
 check "a second one that read the old crawl changes nothing" "0|h510" "$(move "coverage_crawl = '$(echo "$CRAWL" | sed 's/h500/h505/')'" "coverage_crawl = '$CRAWL'")|$(q -c "select coverage_crawl->>'history_id' from email_account where id='$ACCT'")"
-LIVE="state = 'connected' and sync_state <> 'paused' and sync_epoch = $EPOCH and coverage_crawl = '$CRAWL2'"
+SIGNED=$(q -c "select to_jsonb(connected_at) #>> '{}' from email_account where id='$ACCT'")
+LIVE="state = 'connected' and connected_at = '$SIGNED' and sync_state <> 'paused' and sync_epoch = $EPOCH and coverage_crawl = '$CRAWL2'"
 check "paused, signed out or started again, the checkpoint stays" "0|0|0|h510" "$(q -c "update email_account set sync_state='paused' where id='$ACCT'"; move "coverage_crawl = '$CRAWL'" "$LIVE")|$(q -c "update email_account set sync_state='catching_up', state='reauth' where id='$ACCT'"; move "coverage_crawl = '$CRAWL'" "$LIVE")|$(q -c "update email_account set state='connected', sync_epoch=sync_epoch+1 where id='$ACCT'"; move "coverage_crawl = '$CRAWL'" "$LIVE")|$(q -c "update email_account set sync_epoch=$EPOCH where id='$ACCT'"; q -c "select coverage_crawl->>'history_id' from email_account where id='$ACCT'")"
+check "as it was found, it moves, by the sign-in time the server reads" "1" "$(move "coverage_crawl = '$CRAWL2'" "$LIVE")"
+q -c "update email_account set state='reauth' where id='$ACCT'" >/dev/null
+as_user $A $SVC "select email_account_upsert('$A', (select provider_subject from email_account where id='$ACCT'))" >/dev/null
+check "signed in to again: the same account, no new epoch, a new sign-in time, and the checkpoint stays" "$EPOCH|0" "$(q -c "select sync_epoch from email_account where id='$ACCT'")|$(move "coverage_crawl = '$CRAWL'" "$LIVE")"
 check "the cursor moves only from the one it read" "1|0|h-new" "$(move "cursor = 'h-new'" "cursor = 'h-old'")|$(move "cursor = 'h-late'" "cursor = 'h-old'")|$(q -c "select cursor from email_account where id='$ACCT'")"
 check "neither freshness nor the state moved" "$WAS" "$(state | sed 's/h-new/h-old/')"
 check "the browser cannot move it" 42501 "$(as_user_state $A $AUTH "update email_account set cursor = 'x' where id='$ACCT'")"
