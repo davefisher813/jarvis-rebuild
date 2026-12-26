@@ -26,7 +26,8 @@ import { effectiveKind } from "../categories/kinds";
 // everything he has for the words.
 //
 // THE DOORS (Dave worked the names through with Alfred on 25 December 2026, relayed in the Room between 12:02 and 12:06 AM; PICK-LEDGER.md).
-// Seven, and each is a part of his life: AI Hub, My Day, Communications, Finances, Health & Wellness, Your Life, and the gear. There is no
+// Seven, and each is a part of his life: AI Hub, My Day, Health & Wellness, Your Life, then Communications and Finances, and the gear. The four
+// that unfold stand above the two that open one page, by his rule of the same evening. There is no
 // door for the conversation, because talking is the app itself: "Conversation" at the top left of every page is the way back to it, and New
 // Chat is the pencil. A door with several pages shows them when it is pressed and stays the way he left it on this device; a door with one
 // page opens it. His separate chats and pinned notes stand under the doors when he has some. The search finds every page of all of it.
@@ -91,6 +92,12 @@ const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark }[] = [
   { label: "System and Backup", route: "system", mark: lineMark("wrench") }, { label: "Trash", route: "trash", mark: lineMark("trash") }, { label: "Setup Questions", route: "setupsteps", mark: lineMark("edit") },
   { label: "Tour of HAiGEN", route: "tour", mark: lineMark("full") }, { label: "About", route: "about" },
 ];
+
+/** His areas in his saved order, with Work leading them ("Your Life, Work first", the settled order of 25 December 2026). Nothing is written: the order he saved is as it was. */
+export const workFirst = <T extends { name: string }>(areas: T[]): T[] => {
+  const work = (a: T) => a.name.trim().toLowerCase() === "work";
+  return [...areas.filter(work), ...areas.filter((a) => !work(a))];
+};
 
 /** The one name too long for a narrow column says where it may break. */
 const soft = (label: string) => label.replace("Communications", "Communi\u00adcations");
@@ -194,16 +201,13 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
         { key: "reminders", label: "Reminders", mark: lineMark("bell"), open: go(doors.reminders) },
         { key: "waiting", label: "Waiting On", mark: lineMark("clock"), open: go(() => doors.ask("What am I waiting on?")) },
       ], waiting ? String(waiting) : undefined),
-      // One page each today, so the door opens it. Communications says which one; a second kind of message makes it a door of two.
-      { key: "messages", label: "Communications", also: "email mail", mark: place("messages", "fam-people"), fact: "Email", on: at("messages"), open: go(() => doors.place("messages")) },
-      { key: "money", label: "Finances", also: "money bills", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
       ...(health ? [fold("wellness", "Health & Wellness", lineMark("motion"), [
         { key: "training", label: "Training", also: "gym workout", mark: kindMark("gym"), open: go(() => doors.training(health.id)) },
         { key: "coach", label: "AI Coach Chat", also: "ask", mark: lineMark("words"), on: thread === COACH_THREAD, open: go(doors.coach) },
       ])] : []),
       fold("yourlife", "Your Life", lineMark("globe"), [
         { key: "life", label: "All Areas", mark: place("life", "fam-shared"), on: at("life"), open: go(() => doors.place("life")) },
-        ...areas.filter((a) => a.kind !== "money").map(areaLine),
+        ...workFirst(areas.filter((a) => a.kind !== "money")).map(areaLine),
         { key: "goals", label: "Goals", mark: kindMark("goal"), open: go(() => doors.list("goals")) },
         { key: "projects", label: "Projects", mark: kindMark("project"), open: go(() => doors.list("projects")) },
         fold("memory", "Memory", lineMark("read"), [
@@ -221,6 +225,11 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
           ] },
         ]),
       ]),
+      // HIS RULE FOR THE ORDER (Dave, 25 December 2026, 8:47 PM, through Alfred: "Doors with a dropdown go up top as a group ... Doors with no dropdown go
+      // to the bottom: Communications and Finances."). One page each today, so each opens it and stands under the four that unfold. Communications says
+      // which one; a second kind of message makes it a door of two, and it moves up with the others then.
+      { key: "messages", label: "Communications", also: "email mail", mark: place("messages", "fam-people"), fact: "Email", on: at("messages"), open: go(() => doors.place("messages")) },
+      { key: "money", label: "Finances", also: "money bills", mark: place("money", "fam-money"), fact: facts.bills, on: at("money"), open: go(() => doors.place("money")) },
     ] },
     { title: "Your Chats", lines: threads.map((t) => ({ key: "chat-" + t.id, label: t.title, mark: lineMark("words"), on: thread === t.id, open: go(() => doors.chat(t.id)) })) },
     { title: "Pinned", lines: pins.map((p) => ({ key: "pin-" + p.id, label: p.title, mark: kindMark("note"), open: go(() => doors.note(p.id)) })) },

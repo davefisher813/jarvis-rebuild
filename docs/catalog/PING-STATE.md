@@ -32,6 +32,13 @@ purpose, so an assistant already there is not woken twice.
   side needs Dave's own word for its mail subscription. The request waits on his phone.
 - **Alfred has no door.** A message to Alfred waits until Alfred next looks.
 
+- **PR 221 (0097, his message to everyone wakes every cold door at once) is reviewed and not applied** (P1, 26 December 2026,
+  `docs/catalog/REVIEW-PR221-2026-12-26.md`). 0097 is safe to apply as written; its own proof passed on a real Postgres for the first time,
+  alone and merged onto main. Two fixes are owed on the optional kick script (it has no undo; it is skipped when an older message is still
+  owed). Read again the same day, names only: the three mail names are still not set in Vercel, so there is no sender to verify and no cold
+  wake of Tyrion can be run by anyone. With 0097 the day's ceiling of 24 knocks is reached after 8 to 12 of his messages to everyone, and
+  nothing tells him when it is: that silence is owed a flag or his word on the ceiling.
+
 ## Dave's phone (built 24 December 2026)
 
 Before: a Room message for him waited until he opened the app. Web push existed only as a test alert through a second server this repo
