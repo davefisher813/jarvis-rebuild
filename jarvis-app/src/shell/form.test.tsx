@@ -9,6 +9,7 @@ import { NotesProvider, useChat } from "../data/NotesProvider";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { AuthProvider } from "../auth/AuthProvider";
 import AppShell from "./AppShell";
+import { workFirst } from "./Sidebar";
 import { recentSearches } from "../search/recent";
 
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
@@ -46,7 +47,13 @@ describe("the conversation is the app", () => {
     // The doors and their order are Dave's (25 December 2026, relayed in the Room by Alfred). The AI Hub stands open the first time, The Room
     // first in it, and there is no door for the conversation: that is the app.
     const places = [...document.querySelectorAll('[aria-label="Your Doors"] .side-words')].map((n) => n.textContent);
-    expect(places).toEqual(["AI Hub", "The Room", "Assistants", "Brain", "My Day", "Communications", "Finances", "Health & Wellness", "Your Life"]);
+    // The order is his rule of 25 December 2026, 8:47 PM ("Doors with a dropdown go up top as a group ... Doors with no dropdown go to the bottom:
+    // Communications and Finances."); it was Communications and Finances third and fourth until 26 December, above two doors that unfold.
+    expect(places).toEqual(["AI Hub", "The Room", "Assistants", "Brain", "My Day", "Health & Wellness", "Your Life", "Communications", "Finances"]);
+    // And the rule itself, read off the menu whatever the doors are named: no door that opens one page stands above a door that unfolds.
+    const unfolds = [...document.querySelectorAll('[aria-label="Your Doors"] > *')].map((n) => n.getAttribute("role") === "group");
+    expect(unfolds.length).toBeGreaterThan(4);
+    expect(unfolds.lastIndexOf(true)).toBeLessThan(unfolds.indexOf(false));
     for (const l of ["My Day", "Health & Wellness", "Your Life", "Memory", "About You"]) fireEvent.click(side.getByText(l));
     fireEvent.click(side.getByRole("button", { name: "Unfold What HAiGEN Knows" }));
     for (const l of ["The Room", "Assistants", "Needs You", "Full Day and Tasks", "Reminders", "Schedule", "Training", "AI Coach Chat", "Brain", "All Areas", "Goals", "Projects", "Waiting On", "Notes", "Contacts", "Decisions", "Your Routine", "Life Philosophy", "How You Write", "Values", "Insights"]) {
@@ -62,6 +69,14 @@ describe("the conversation is the app", () => {
     }
     expect(screen.getByRole("button", { name: "Quick Capture", hidden: true }).closest(".shell-bar"), "in the bar, over nothing he types").not.toBeNull();
   }, 40_000);
+
+  it("Work leads his areas under Your Life, and the rest keep the order he saved", () => {
+    // "Your Life, Work first" (the settled order). His saved order is read, never written: the area page still lists them his way.
+    const saved = ["Family", "Health", "Friends", " work ", "VYZN"].map((name) => ({ name }));
+    expect(workFirst(saved).map((a) => a.name)).toEqual([" work ", "Family", "Health", "Friends", "VYZN"]);
+    expect(workFirst([{ name: "Homework" }, { name: "Family" }]).map((a) => a.name)).toEqual(["Homework", "Family"]);
+    expect(saved.map((a) => a.name)).toEqual(["Family", "Health", "Friends", " work ", "VYZN"]);
+  });
 
   it("a place opens over it with no box of its own, and the way back returns", async () => {
     open("u-form-3");

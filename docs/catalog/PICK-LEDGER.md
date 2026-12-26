@@ -100,6 +100,13 @@ The names and the order: worked out between Dave and Alfred, relayed by Alfred i
 - [x] Arrange the Sidebar is in Settings, under App, and in the search.
 - Duet's own calls inside it, each his to change with a word: "Conversation" at the top left is the way back from every page, a separate chat and the AI Coach Chat included, and the page's own back when it was opened from inside another; a door with one page opens it and a door with several shows them; AI Hub stands open the first time, so The Room is one tap away; Your Chats and Pinned stand under the doors when he has any; the switch at the top says The Room, not Agents; Money the area is in All Areas and the search, because Finances is the money door.
 
+## The doors that unfold stand above the doors that do not (26 December 2026)
+Dave sent a picture of his menu on 26 December: Communications and Finances, which open one page each and show no arrow, still stood third and fourth, above Health & Wellness and Your Life, which unfold. His rule of 25 December, 8:47 PM, relayed by Alfred in the Room: "Doors with a dropdown go up top as a group: AI Hub, My Day, Health and Wellness, Your Life. Doors with no dropdown go to the bottom: Communications and Finances." The order to P1 on 26 December: "Land the settled order with the dropdown rule applied."
+- [x] Top to bottom now: AI Hub, My Day (the Needs You count on the door), Health & Wellness, Your Life, then Communications and Finances, and the gear. All seven doors are still there under their names; only the order moved. `shell/form.test.tsx` holds the order and the rule itself (no door of one page above a door that unfolds).
+- [x] Under Your Life, the area named Work leads his areas ("Your Life, Work first"); the rest keep the order he saved. Nothing is written to his areas, and the All Areas page lists them his way. This sits over "Saved order wins" (Alfred, 25 December) for that one line only.
+- NOT built, and why: the team's answer to his second question (Email inside My Day, Finances inside Your Life, four doors) takes two named doors off the menu. Duet put that to Dave for his yes on 26 December; it is his to say. If he says yes, it is a small change on top of this one.
+- If Communications gains a second kind of message it becomes a door that unfolds, and by the rule it moves up with the other four.
+
 ## Settings: the four pages (25 December 2026)
 Dave was shown pictures of today's pages (A) and the redesigned ones (B) and answered "Build B" at 12:08 PM Eastern.
 - [x] Settings B: What HAiGEN May Do, When It Interrupts You, What It Sees, What It Remembers. The four groups on the front page stay.
