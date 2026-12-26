@@ -55,6 +55,16 @@ check "the browser cannot begin a crawl" 42501 "$(as_user_state $A $AUTH "select
 check "another owner's account is not found" NOT_FOUND "$(as_user $B $SVC "select email_coverage_begin('$B','$ACCT','h1')" | jget error)"
 check "a label outside Inbox and Sent is refused" INVALID_PAYLOAD "$(as_user $A $SVC "select email_coverage_begin('$A','$ACCT','h1', array['SPAM'])" | jget error)"
 
+echo "-- the server moves the place to read from (api/email/sync.ts moveOn): one statement, only from the value it read, nothing else touched"
+WAS=$(state)
+move() { as_user $A $SVC "with u as (update email_account set $1 where id='$ACCT' and owner_id='$A' and state <> 'disconnected' and $2 returning 1) select count(*) from u"; }
+check "the crawl's checkpoint moves from the one it read" "1|h510|$EPOCH" "$(move "coverage_crawl = jsonb_set(coverage_crawl, '{history_id}', '\"h510\"')" "sync_epoch = $EPOCH and coverage_crawl->>'history_id' = 'h500'")|$(q -c "select coverage_crawl->>'history_id' || '|' || sync_epoch from email_account where id='$ACCT'")"
+check "a second one that read the old checkpoint changes nothing" "0|h510" "$(move "coverage_crawl = jsonb_set(coverage_crawl, '{history_id}', '\"h505\"')" "sync_epoch = $EPOCH and coverage_crawl->>'history_id' = 'h500'")|$(q -c "select coverage_crawl->>'history_id' from email_account where id='$ACCT'")"
+check "the cursor moves only from the one it read" "1|0|h-new" "$(move "cursor = 'h-new'" "cursor = 'h-old'")|$(move "cursor = 'h-late'" "cursor = 'h-old'")|$(q -c "select cursor from email_account where id='$ACCT'")"
+check "neither freshness nor the state moved" "$WAS" "$(state | sed 's/h-new/h-old/')"
+check "the browser cannot move it" 42501 "$(as_user_state $A $AUTH "update email_account set cursor = 'x' where id='$ACCT'")"
+q -c "update email_account set cursor = 'h-old', coverage_crawl = jsonb_set(coverage_crawl, '{history_id}', '\"h500\"') where id='$ACCT'" >/dev/null
+
 echo "-- pages: rows and progress together, freshness untouched"
 P1="[$(msg c1 2026-10-03T10:00:00Z 'One' '["INBOX"]'),$(msg c2 2026-10-02T10:00:00Z 'Two' '["INBOX","SENT"]')]"
 R1=$(as_user $A $SVC "select email_coverage_page('$A','$ACCT',$EPOCH,'INBOX',null,'tok2','$P1')")

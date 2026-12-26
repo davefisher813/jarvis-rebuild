@@ -106,6 +106,15 @@ async function stub(box: Mailbox) {
     if (url.includes("oauth2.googleapis.com/token")) return res({ access_token: "ya29.secret", expires_in: 3599 });
     if (url.includes("/rest/v1/google_tokens")) return res([{ email: DAVE, token_enc: enc }]);
     if (url.includes("/rest/v1/rpc/email_account_upsert")) return res({ account_id: ACCT });
+    if (url.includes("/rest/v1/email_account?") && method === "PATCH") {
+      // PostgREST: the filters and the write are one statement, so a row that no longer matches is not touched.
+      const want = (k: string, have: unknown) => !u.searchParams.has(k) || u.searchParams.get(k) === `eq.${have}`;
+      if (want("cursor", db.cursor) && want("sync_epoch", db.sync_epoch) && want("coverage_crawl->>history_id", db.crawl?.history_id)) {
+        if (typeof body!.cursor === "string") db.cursor = body!.cursor;
+        if (body!.coverage_crawl) db.crawl = body!.coverage_crawl as Crawl;
+      }
+      return res(null, 204);
+    }
     if (url.includes("/rest/v1/email_account?")) return res([{ id: ACCT, cursor: db.cursor, state: "connected" }]);
     if (url.includes("/rest/v1/email_message?")) {
       const ids = [...u.searchParams.get("provider_id")!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
@@ -253,8 +262,8 @@ describe("no premature freshness (AC40)", () => {
     expect(again.json).toMatchObject({ coverage_complete: true, sync_state: "current" });
   });
 
-  it("completion waits for every label: a reconciliation cut off at its bound stays catching up and moves nothing", async () => {
-    await stub({ pages: { INBOX: pagesOf("INBOX", 1), SENT: pagesOf("SENT", 1) }, history: () => res({ history: [], historyId: "h999", nextPageToken: "more" }) });
+  it("completion waits for every label: a reconciliation cut off at its bound stays catching up, and only the crawl's checkpoint moves", async () => {
+    await stub({ profile: "4000", pages: { INBOX: pagesOf("INBOX", 1), SENT: pagesOf("SENT", 1) }, history: (_l, _s, page) => res({ history: [{ id: String(4001 + Number(page ?? 0)) }], historyId: "9999", nextPageToken: String(Number(page ?? 0) + 1) }) });
     const r = await sync();
     expect(r.json).toMatchObject({ coverage_complete: false, sync_state: "catching_up" });
     expect(rpc("email_coverage_complete")).toEqual([]);
@@ -312,13 +321,22 @@ describe("a mailbox already verified refreshes from its cursor, as before", () =
     expect(lists()).toEqual([]);
   });
 
-  it("a history read cut off at its bound leaves the cursor and is catching up, not current", async () => {
+  it("a history read cut off at its bound moves the cursor to what was read and no further, claims no freshness, and is catching up", async () => {
     verified();
-    await stub({ pages: {}, history: () => res({ history: [], historyId: "h999", nextPageToken: "more" }) });
+    db.cursor = "4000";
+    await stub({ pages: {}, history: (_l, _s, page) => res({ history: [{ id: String(4001 + Number(page ?? 0)) }], historyId: "9999", nextPageToken: String(Number(page ?? 0) + 1) }) });
     const r = await sync();
-    expect(rpc("email_sync_apply")[0]).toMatchObject({ p_cursor: null });
+    expect(rpc("email_sync_apply")[0]).toMatchObject({ p_cursor: null, p_advance: false });
     expect(r.json).toMatchObject({ truncated: true, coverage_complete: false, sync_state: "catching_up" });
-    expect(db.verified_through_at).toBe("2026-10-09T09:00:00Z");
+    expect(db).toMatchObject({ cursor: "4020", last_sync_at: "2026-10-09T09:00:00Z", verified_through_at: "2026-10-09T09:00:00Z" });
+  });
+
+  it("cut off with nothing to say how far it got, it lists the window again instead of reading the same pages for ever", async () => {
+    verified();
+    await stub({ pages: { INBOX: pagesOf("INBOX", CRAWL_MAX_PAGES + 1), SENT: [] }, history: () => res({ history: [], historyId: "h999", nextPageToken: "more" }) });
+    expect((await sync()).json).toMatchObject({ resynced: true, coverage_complete: false, sync_state: "catching_up" });
+    expect(rpc("email_coverage_begin")).toHaveLength(1);
+    expect(db).toMatchObject({ cursor: "h100", last_sync_at: "2026-10-09T09:00:00Z" });
   });
 
   it("an expired cursor (Gmail 404) restarts the crawl as catching_up and never claims freshness for it", async () => {
@@ -361,7 +379,7 @@ describe("more changes than Gmail gives in one minute", () => {
   const quota = () => res({ error: { code: 403, errors: [{ reason: "rateLimitExceeded" }] } }, 403);
   const box = (over: Partial<Mailbox> = {}): Mailbox => ({
     pages: { INBOX: [], SENT: [] },
-    history: (label) => res({ history: label === "INBOX" ? ids.map((id, i) => ({ id: record(i), labelsAdded: [{ message: { id } }] })) : [], historyId: "9000" }),
+    history: (label, start) => res({ history: label === "INBOX" ? ids.map((id, i) => ({ id: record(i), labelsAdded: [{ message: { id } }] })).filter((h) => Number(h.id) > Number(start)) : [], historyId: "9000" }),
     meta: (id) => (left-- > 0 ? res({ ...meta(id, ["INBOX"]), historyId: record(Number(id.slice(1))) }) : quota()),
     ...over,
   });
@@ -382,7 +400,7 @@ describe("more changes than Gmail gives in one minute", () => {
       seen.push(db.rows.size);
       expect(r.json.coverage_complete).toBe(turn === 3);
       // The freshness and the cursor wait for all of it.
-      if (turn < 3) { expect(db.last_sync_at).toBeNull(); expect(db.cursor).toBeNull(); expect(db.sync_state).toBe("catching_up"); }
+      if (turn < 3) { expect(db.last_sync_at).toBeNull(); expect(db.cursor).toBeNull(); expect(db.sync_state).toBe("catching_up"); expect(db.crawl!.history_id).toBe(record(turn * READS_PER_CALL - 1)); }
     }
     expect(seen).toEqual([READS_PER_CALL, 2 * READS_PER_CALL, N]);
     expect(reads()).toBe(N);
@@ -396,7 +414,7 @@ describe("more changes than Gmail gives in one minute", () => {
     await stub(box());
     const first = await sync();
     expect(first.json).toMatchObject({ ok: true, synced: READS_PER_CALL, coverage_complete: false, sync_state: "catching_up" });
-    expect(db.cursor).toBe("4000");
+    expect(db.cursor).toBe(record(READS_PER_CALL - 1));
     expect(db.last_sync_at).toBe("2026-12-01T00:00:00Z");
     left = 300; await sync();
     left = 300;
@@ -442,5 +460,80 @@ describe("more changes than Gmail gives in one minute", () => {
     expect(r.status).toBe(200);
     expect(r.json).toMatchObject({ coverage_complete: false, rest: true, synced: 2 });
     expect(db.crawl!.labels.INBOX).toMatchObject({ next: "INBOX:1", done: false });
+  });
+
+  // Dot's two cases, 26 December 2026, each for the refresh and for the crawl's last step.
+  const current = () => { db.sync_state = "current"; db.sync_epoch = 1; db.verified_through_at = "2026-12-01T00:00:00Z"; db.last_sync_at = "2026-12-01T00:00:00Z"; db.cursor = "4000"; };
+  const until = async (turns: number) => {
+    for (let n = 1; n <= turns; n++) {
+      const before = { at: db.last_sync_at, cursor: db.cursor };
+      left = 300;
+      const r = await sync();
+      expect(r.status).toBe(200);
+      if (r.json.coverage_complete) return n;
+      // No freshness is claimed for a part.
+      expect(db.last_sync_at).toBe(before.at);
+    }
+    return Infinity;
+  };
+  for (const [name, start] of [["a refresh", current], ["the crawl's last step", listed]] as const) {
+    it(`${name}: 251 changed messages that have all left Gmail are each asked for once, and it finishes`, async () => {
+      start();
+      const some = ids.slice(0, 251);
+      await stub(box({
+        history: (label, from) => res({ history: label === "INBOX" ? some.map((id, i) => ({ id: record(i), labelsAdded: [{ message: { id } }] })).filter((h) => Number(h.id) > Number(from)) : [], historyId: "9000" }),
+        meta: () => res({ error: { code: 404 } }, 404),
+      }));
+      expect(await until(3)).toBe(2);
+      const asked = gmailCalls().filter((p) => p.includes("format=metadata")).map((p) => /messages\/([^?]+)/.exec(p)![1]);
+      expect(asked.length).toBe(251);
+      expect(new Set(asked)).toEqual(new Set(some));
+      expect(db.cursor).toBe("9000");
+    });
+
+    it(`${name}: a history longer than one call reads is read to its end over the next ones`, async () => {
+      start();
+      // 21 pages from the first cursor, ten records a page, the same few messages touched again and again.
+      const all = Array.from({ length: 210 }, (_, i) => ({ id: record(i), labelsAdded: [{ message: { id: `c${i % 30}` } }] }));
+      const last = (id: string) => String(5000 + Math.max(...all.map((h, i) => (h.labelsAdded[0]!.message.id === id ? i : -1))));
+      let furthest = 0;
+      await stub(box({
+        history: (label, from, page) => {
+          if (label !== "INBOX") return res({ history: [], historyId: "9000" });
+          const rest = all.filter((h) => Number(h.id) > Number(from)), at = Number(page ?? 0);
+          const got = rest.slice(at * 10, at * 10 + 10);
+          for (const h of got) furthest = Math.max(furthest, Number(h.id));
+          return res({ history: got, historyId: "9000", ...(rest.length > (at + 1) * 10 ? { nextPageToken: String(at + 1) } : {}) });
+        },
+        meta: (id) => res({ ...meta(id, ["INBOX"]), historyId: last(id) }),
+      }));
+      expect(await until(3)).toBeLessThanOrEqual(3);
+      expect(furthest).toBe(5209);
+      expect(db.cursor).toBe("9000");
+      expect(db.sync_state).toBe("current");
+    });
+  }
+
+  it("a message deleted in a part it read is taken out of the cache before anything moves past it", async () => {
+    current();
+    db.rows.set("dead", ["INBOX"]);
+    await stub(box({ history: (label, from) => res({ history: (label === "INBOX" ? [{ id: "4500", messagesDeleted: [{ message: { id: "dead" } }] }, ...ids.map((id, i) => ({ id: record(i), labelsAdded: [{ message: { id } }] }))] : []).filter((h) => Number(h.id) > Number(from)), historyId: "9000" }) }));
+    await sync();
+    expect(db.rows.has("dead")).toBe(false);
+    expect(Number(db.cursor)).toBeGreaterThan(4500);
+  });
+
+  it("a place someone else moved to first is never moved back", async () => {
+    current();
+    await stub(box({ meta: (id) => { db.cursor = "8000"; return res({ ...meta(id, ["INBOX"]), historyId: record(Number(id.slice(1))) }); } }));
+    await sync();
+    expect(db.cursor).toBe("8000");
+  });
+
+  it("the first of them refused while others came through: nothing moves past the one that is missing", async () => {
+    current();
+    await stub(box({ meta: (id) => (id === "c3" ? quota() : res({ ...meta(id, ["INBOX"]), historyId: record(Number(id.slice(1))) })) }));
+    expect((await sync()).json).toMatchObject({ coverage_complete: false, rest: true });
+    expect(db.cursor).toBe(record(2));
   });
 });

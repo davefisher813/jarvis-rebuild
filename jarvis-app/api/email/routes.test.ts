@@ -533,18 +533,18 @@ describe("sync honesty (Email spec section 8, AC40, AC41)", () => {
     expect(rpc("email_sync_failed")[0]).toMatchObject({ p_reauth: true });
   });
 
-  it("a history read cut off at the page bound applies what it saw but leaves the cursor where it was (AC40)", async () => {
+  it("a history read cut off at the page bound applies what it saw, claims no freshness, and never moves the cursor to the clock it answered with (AC40)", async () => {
     await stubWorld({
       cursor: { [DAVE]: "h100", [WORK]: null },
       gmail: (_m, path) => {
-        if (path.startsWith("/history")) return res({ history: [{ messagesAdded: [{ message: { id: "m7" } }] }], historyId: "h999", nextPageToken: "more" });
+        if (path.startsWith("/history")) return res({ history: [{ id: "4001", messagesAdded: [{ message: { id: "m7" } }] }], historyId: "h999", nextPageToken: "more" });
         return listingGmail()(_m, path);
       },
     });
     const r = await answer(await syncHandler(post("/api/email/sync", { email: DAVE })));
     expect(r.json).toMatchObject({ ok: true, truncated: true });
     expect(gmailCalls().filter((c) => c.startsWith("GET /history")).length).toBe(20);
-    expect(rpc("email_sync_apply")[0]).toMatchObject({ p_cursor: null, p_advance: true });
+    expect(rpc("email_sync_apply")[0]).toMatchObject({ p_cursor: null, p_advance: false });
   });
 
   it("a history read that reaches the end moves the cursor, and says it was not cut off", async () => {
