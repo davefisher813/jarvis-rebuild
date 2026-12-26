@@ -60,8 +60,9 @@ function labelDay(token: string): string {
   const t = token.trim().toLowerCase(), dow = NOW.getDay();
   if (t === "today") return day(0);
   if (t === "tomorrow") return day(1);
-  const next = t.startsWith("next "), name = next ? t.slice(5) : t, i = DOW.indexOf(name);
-  if (i >= 0) return day(next ? (((8 - dow) % 7) || 7) + ((i + 6) % 7) : ((i - dow + 7) % 7) || 7);
+  // "saturday" said on a Saturday is the coming one; "this saturday" said on a Saturday is today (it failed every Saturday, 26 December 2026).
+  const next = t.startsWith("next "), now = t.startsWith("this "), name = next || now ? t.slice(5) : t, i = DOW.indexOf(name);
+  if (i >= 0) return day(next ? (((8 - dow) % 7) || 7) + ((i + 6) % 7) : ((i - dow + 7) % 7) || (now ? 0 : 7));
   const [m, d] = t.split("/").map(Number);
   const on = new Date(NOW.getFullYear(), m! - 1, d!, 12);
   if (on.getTime() < NOW.getTime() - 36 * 3600_000) on.setFullYear(on.getFullYear() + 1);

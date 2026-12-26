@@ -96,7 +96,7 @@ task ; pick up dry cleaning ; task|Pick Up Dry Cleaning ; talk
 task ; order new cleats for the team ; task|Order New Cleats for the Team ; talk
 task ; renew car registration by 1/15 ; task|Renew Car Registration|1/15 ; talk
 task ; return the library books tomorrow ; task|Return the Library Books|tomorrow ; talk
-task ; fix the gate this saturday ; task|Fix the Gate|sat ; talk
+task ; fix the gate this saturday ; task|Fix the Gate|this sat ; talk
 task ; Milk ; task|Milk || nowrite ; talk
 task ; move call the plumber to tomorrow ; due|Call the plumber|tomorrow
 task ; push buy milk to today ; due|Buy milk|today

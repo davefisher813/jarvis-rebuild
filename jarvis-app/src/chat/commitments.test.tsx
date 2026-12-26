@@ -231,19 +231,22 @@ describe("a suggestion is tracked only when he says so", () => {
   });
 
   it("'I told Kim I'd send the roster Friday' is something he owes: his own task, with her on it when exactly one contact fits", async () => {
-    await open();
-    const kim = await people!.create({ name: "Kim Lee", group: "friend" } as never);
-    // A day two ahead, by name: "Friday" said on a Friday means the next one, a week off, so this failed every Friday (25 December 2026).
-    const soon = new Date(addDays(TODAY, 2) + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" });
-    await type(`I told Kim I'd send the roster ${soon}`);
-    const c = await card();
-    expect(c).toHaveTextContent("You owe Kim Lee");
-    fireEvent.click(within(c).getByRole("button", { name: "Track" }));
-    await screen.findByText(/^Tracking: Send the Roster/);
-    const [t] = await tasks!.listTasks();
-    expect(t!.data).toMatchObject({ text: "Send the Roster", personId: kim });
-    await type("what do I owe this week");
-    await screen.findByText(/^1 You Owe This Week/);
+    // Said on a Wednesday, so Friday is always inside this week. Read off the real clock it failed every Friday, and two days ahead failed every weekend.
+    const wed = new Date(); wed.setDate(wed.getDate() + ((3 - wed.getDay() + 7) % 7)); wed.setHours(10, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: wed });
+    try {
+      await open();
+      const kim = await people!.create({ name: "Kim Lee", group: "friend" } as never);
+      await type("I told Kim I'd send the roster Friday");
+      const c = await card();
+      expect(c).toHaveTextContent("You owe Kim Lee");
+      fireEvent.click(within(c).getByRole("button", { name: "Track" }));
+      await screen.findByText(/^Tracking: Send the Roster/);
+      const [t] = await tasks!.listTasks();
+      expect(t!.data).toMatchObject({ text: "Send the Roster", personId: kim });
+      await type("what do I owe this week");
+      await screen.findByText(/^1 You Owe This Week/);
+    } finally { vi.useRealTimers(); }
   });
 
   it("two contacts fit the name: nobody is picked, the name stays as he said it", async () => {
