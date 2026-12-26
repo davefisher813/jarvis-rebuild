@@ -3,6 +3,22 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## Speech: the first word (Dave through Alfred, 2026-12-25: "People just talk and it captures everything from the first sound"). Record: `docs/catalog/SPEECH-2026-12-26.md`
+
+- **There is one microphone** (`speech/mic.ts`), and every recording goes through it. It is opened by the first touch of the mic button (`useDictation.ready`, `onPointerDown`),
+  never by the tap, and a line says Starting until it is open and Listening only then. Do not open a second stream, and do not say Listening early: that word cost him his first one.
+- **A microphone open with no tap is the user's switch**: Keep the Mic Ready (`speech/micReady.ts`, AI Control, Voice), per account and per phone, OFF until they turn it on, offered
+  once after a start that was missed (`speech/micOffer.ts`). Never turn it on for anyone, him included, and never let it raise the phone's own question. Only with it on is a word
+  begun before the tap kept; with it off, what is said before the phone opens the microphone is lost, and that is said plainly, never claimed fixed.
+- **The recording is the truth and the stream is a preview.** Every part is on the phone (`speech/kept.ts`, keyed by account) before it is sent and is deleted only when its words are
+  in the draft; a failure retries from the recording, and one left behind is found when its draft opens again. Live words (`speech/live.ts`) are replaced by the recording's and are
+  not his draft until then: Send, the kept draft and the arrow go by what is settled (`ChatBox`'s `settled`). The live session uses `TRANSCRIBE_API_KEY`; no key reaches the phone.
+- **His tap ends a dictation; only 30 s of quiet ends one by itself** (`PAUSE.end`). A shorter number is a voice agent's, not dictation's.
+- **Tidying is rules, never a model** (`speech/tidy.ts`: fillers, new line, new paragraph, scratch that), and nothing of his records rides with speech.
+- All of it is asked for by the caller (`live: true`). The workout's voice asks for none of it and is as it was.
+- Proven in Chromium at 430 with a scripted speaker (`tools/speech/`), NOT on his iPhone and NOT against the real vendor's live session. This supersedes "the words land ONCE"
+  in the 2026-10-27 note below: they are shown as he talks, and still never save or send.
+
 ## The 10/10 program and the one chat box (Dave through Alfred, 2026-12-24). The program's record is `docs/catalog/TEN-OF-TEN.md`
 
 Astra's 31 items in six groups are the build order; his picks, tiers and design law govern, and where her spec and his record disagree his record wins and the report says so.
