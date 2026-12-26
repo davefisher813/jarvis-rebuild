@@ -45,10 +45,13 @@ export const COVERAGE_DAYS = 90;
 /** Messages listed per crawl page; each one costs a metadata read. */
 export const CRAWL_PAGE = 50;
 /** Crawl pages one call may apply. */
-export const CRAWL_MAX_PAGES = 6;
+export const CRAWL_MAX_PAGES = 5;
+/** Messages one call may read, pages and changes together. Gmail gives one person 6,000 units a minute and a message read costs 20 (its quota page,
+ *  read 25 December 2026; it was 5 of 15,000), so 300 reads is the whole minute. This leaves room for the mail he opens meanwhile. */
+export const READS_PER_CALL = 250;
 /** No new crawl page or reconciliation starts after this much of a call has gone (the edge function answers well inside 25 s). */
 export const CRAWL_BUDGET_MS = 10_000;
-/** Metadata reads in flight during a crawl: gentler than a refresh's six, because a crawl reads hundreds in a row and Gmail's per-user quota is 250 units a second (5 a read). */
+/** Metadata reads in flight during a crawl: gentler than a refresh's six, because a crawl reads hundreds in a row. */
 export const CRAWL_CONCURRENCY = 4;
 /** History pages one call reads: the refresh as it always was, and the crawl's reconciliation per label. */
 const HISTORY_PAGES = 20;
@@ -80,11 +83,12 @@ async function coveragePage(token: MailboxAuth, label: string, afterSec: number,
   return { ids: [...new Set((b.messages ?? []).map((m) => m.id))], next: b.nextPageToken ?? null };
 }
 
-type History = { kind: "expired" } | { kind: "fail"; fail: Fail } | { kind: "ok"; changed: Set<string>; removed: Set<string>; historyId?: string; truncated: boolean };
+type History = { kind: "expired" } | { kind: "fail"; fail: Fail } | { kind: "ok"; changed: Map<string, string>; removed: Set<string>; historyId?: string; truncated: boolean };
 
 /** Gmail's history since a checkpoint for one label, bounded. Cut off at the bound, the caller must not move its cursor past what was read (AC40). */
 async function readHistory(tok: MailboxAuth, start: string, label: string, maxPages: number): Promise<History> {
-  const changed = new Set<string>();
+  // Each changed message with the newest history record that touched it, so a copy already as new as that is not read again (readChanged).
+  const changed = new Map<string, string>();
   const removed = new Set<string>();
   let historyId: string | undefined;
   let pageToken: string | undefined;
@@ -93,11 +97,9 @@ async function readHistory(tok: MailboxAuth, start: string, label: string, maxPa
     const a = await gmail(tok, `/history?startHistoryId=${encodeURIComponent(start)}&labelId=${label}&maxResults=500${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`, { safeRead: true });
     if (a.status === 404) return { kind: "expired" };
     if (!a.ok) return { kind: "fail", fail: gmailFail(a) };
-    const b = a.body as { history?: Array<{ messagesAdded?: Array<{ message: { id: string } }>; messagesDeleted?: Array<{ message: { id: string } }>; labelsAdded?: Array<{ message: { id: string } }>; labelsRemoved?: Array<{ message: { id: string } }> }>; historyId?: string; nextPageToken?: string };
+    const b = a.body as { history?: Array<{ id?: string; messagesAdded?: Array<{ message: { id: string } }>; messagesDeleted?: Array<{ message: { id: string } }>; labelsAdded?: Array<{ message: { id: string } }>; labelsRemoved?: Array<{ message: { id: string } }> }>; historyId?: string; nextPageToken?: string };
     for (const h of b.history ?? []) {
-      for (const x of h.messagesAdded ?? []) changed.add(x.message.id);
-      for (const x of h.labelsAdded ?? []) changed.add(x.message.id);
-      for (const x of h.labelsRemoved ?? []) changed.add(x.message.id);
+      for (const x of [...(h.messagesAdded ?? []), ...(h.labelsAdded ?? []), ...(h.labelsRemoved ?? [])]) changed.set(x.message.id, newer(changed.get(x.message.id), h.id ?? ""));
       for (const x of h.messagesDeleted ?? []) { removed.add(x.message.id); changed.delete(x.message.id); }
     }
     historyId = b.historyId ?? historyId;
@@ -108,6 +110,42 @@ async function readHistory(tok: MailboxAuth, start: string, label: string, maxPa
     if (i === maxPages - 1) truncated = true;
   }
   return { kind: "ok", changed, removed, ...(historyId ? { historyId } : {}), truncated };
+}
+
+const isRecord = (s: string | null | undefined): s is string => !!s && /^\d{1,20}$/.test(s);
+/** The later of two history records. One that cannot be read counts as later than anything, so its message is always read. */
+function newer(a: string | undefined, b: string): string {
+  if (a === undefined) return b;
+  if (!isRecord(a) || !isRecord(b)) return "";
+  return BigInt(a) >= BigInt(b) ? a : b;
+}
+
+/** Ids asked for in one read of the cache. */
+const HELD_CHUNK = 100;
+
+/** THE CHANGES, A BOUNDED NUMBER A CALL (26 December 2026). This read every changed message in one go or kept none of them. A mailbox with more than
+ *  about 300 changes waiting can never do that inside Gmail's minute: it read 320, was refused, threw them away, and read the same 320 an hour
+ *  later. So a message whose cached copy is already as new as its last change is not read at all (Gmail stamps each message with the record that
+ *  last touched it, and the cache keeps the stamp), and one call reads so many and no more. `left` counts what is still to read. */
+async function readChanged(env: EmailEnv, userId: string, accountId: string, tok: MailboxAuth, changed: ReadonlyMap<string, string>, limit: number): Promise<{ rows: Awaited<ReturnType<typeof fetchMetas>>["rows"]; gone: string[]; failed: Fail | null; left: number }> {
+  const ids = [...changed.keys()];
+  const held = new Map<string, string | null>();
+  // A small change is simply read. The cache is asked only when it can save something.
+  if (ids.length > CRAWL_PAGE) {
+    for (let i = 0; i < ids.length; i += HELD_CHUNK) {
+      const some = ids.slice(i, i + HELD_CHUNK).map((id) => `"${id}"`).join(",");
+      const rows = await serviceSelect<{ provider_id: string; provider_revision: string | null }>(env, "email_message",
+        `owner_id=eq.${userId}&account_id=eq.${accountId}&deleted_at=is.null&provider_id=in.(${encodeURIComponent(some)})&select=provider_id,provider_revision`);
+      for (const r of rows ?? []) held.set(r.provider_id, r.provider_revision);
+    }
+  }
+  const todo = ids.filter((id) => {
+    const have = held.get(id), last = changed.get(id);
+    return !(isRecord(have) && isRecord(last) && BigInt(have) >= BigInt(last));
+  });
+  const now = todo.slice(0, Math.max(0, limit));
+  const metas = await fetchMetas(tok, now);
+  return { ...metas, left: todo.length - metas.rows.length - metas.gone.length };
 }
 
 /** The coverage facts, or null when migration 0065 is not applied (the function is not there: PostgREST answers 404). */
@@ -177,9 +215,16 @@ export async function syncMailbox(env: EmailEnv, userId: string, email: string, 
     const h = await readHistory(tok, cursor, "INBOX", HISTORY_PAGES);
     if (h.kind === "fail") return failed(h.fail);
     if (h.kind === "ok") {
-      const metas = await fetchMetas(tok, [...h.changed]);
-      if (metas.failed) return failed(metas.failed);
+      const metas = await readChanged(env, userId, account.id, tok, h.changed, READS_PER_CALL);
+      if (metas.failed && !canKeep(metas)) return failed(metas.failed);
       if (!(await mine())) return gaveWay();
+      if (metas.left > 0) {
+        // Not all of it: what was read is kept, and the cursor and the freshness stay where they were until the rest is.
+        const part = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: metas.gone, p_cursor: null, p_advance: false });
+        if (part.error) return failed(fail("UNAVAILABLE"));
+        if (cov !== null) await serviceRpc(env, "email_coverage_checked", { p_owner: userId, p_account: account.id, p_epoch: cov.sync_epoch, p_complete: false });
+        return json({ ok: true, synced: metas.rows.length, removed: metas.gone.length, next_page: null, complete: false, resynced: false, ...(cov === null ? {} : { coverage_complete: false, sync_state: "catching_up" }), ...(metas.failed ? { rest: true } : {}), last_sync_at: cov?.last_sync_at ?? null });
+      }
       const applied = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: [...h.removed, ...metas.gone], p_cursor: h.truncated ? null : (h.historyId ?? cursor), p_advance: true });
       if (applied.error) return failed(fail("UNAVAILABLE"));
       const r = applied.data as { last_sync_at?: string } | null;
@@ -212,6 +257,9 @@ export async function syncMailbox(env: EmailEnv, userId: string, email: string, 
   return crawl(env, userId, account.id, tok, cov, resynced, failed, mine);
 }
 
+/** Gmail said "wait a minute" part way: what was read before that is worth keeping, and it is not a failure. Anything else it says still is. */
+const canKeep = (m: { rows: unknown[]; gone: unknown[]; failed: Fail | null }): boolean => m.failed?.code === "RATE_LIMITED" && m.rows.length + m.gone.length > 0;
+
 /** The crawl's start: the history checkpoint first (the mailbox's clock now), then catching_up with a fresh epoch. */
 async function begin(env: EmailEnv, userId: string, accountId: string, tok: MailboxAuth): Promise<Coverage | Fail> {
   const prof = await gmail(tok, "/profile", { safeRead: true });
@@ -231,8 +279,11 @@ async function crawl(env: EmailEnv, userId: string, accountId: string, tok: Mail
   let synced = 0;
   let removed = 0;
   let pages = 0;
-  const answer = (o: { coverage_complete: boolean; last_sync_at?: string | null }) =>
-    json({ ok: true, synced, removed, next_page: null, complete: false, resynced, coverage_complete: o.coverage_complete, sync_state: o.coverage_complete ? "current" : "catching_up", last_sync_at: o.last_sync_at ?? st.last_sync_at ?? null });
+  let reads = 0;
+  // `rest`: Gmail has given this mailbox all it will this minute, so asking again right away brings nothing.
+  const answer = (o: { coverage_complete: boolean; last_sync_at?: string | null; rest?: boolean }) =>
+    json({ ok: true, synced, removed, next_page: null, complete: false, resynced, coverage_complete: o.coverage_complete, sync_state: o.coverage_complete ? "current" : "catching_up", last_sync_at: o.last_sync_at ?? st.last_sync_at ?? null, ...(o.rest ? { rest: true } : {}) });
+  const resting = (f: Fail): boolean => f.code === "RATE_LIMITED" && pages > 0;
 
   if (!st.crawl) {
     const b = await begin(env, userId, accountId, tok);
@@ -250,7 +301,7 @@ async function crawl(env: EmailEnv, userId: string, accountId: string, tok: Mail
     if (!Number.isFinite(afterSec)) return failed(fail("UNAVAILABLE"));
     const listed = await coveragePage(tok, label, afterSec, lp.next);
     if ("fail" in listed) {
-      if (!listed.badToken) return failed(listed.fail);
+      if (!listed.badToken) return resting(listed.fail) ? answer({ coverage_complete: false, rest: true }) : failed(listed.fail);
       const b = await begin(env, userId, accountId, tok);
       if ("code" in b) return failed(b);
       st = b;
@@ -259,7 +310,9 @@ async function crawl(env: EmailEnv, userId: string, accountId: string, tok: Mail
     }
     // An interrupted page (a metadata read that failed) writes nothing: the crawl resumes from the same token next call.
     const metas = await fetchMetas(tok, listed.ids, CRAWL_CONCURRENCY);
-    if (metas.failed) return failed(metas.failed);
+    // Gmail's minute ran out after earlier pages of this call were kept: that is progress, not a failure.
+    if (metas.failed) return resting(metas.failed) ? answer({ coverage_complete: false, rest: true }) : failed(metas.failed);
+    reads += listed.ids.length;
     if (!(await mine())) return answer({ coverage_complete: false });
     const applied = await serviceRpc(env, "email_coverage_page", { p_owner: userId, p_account: accountId, p_epoch: c.epoch, p_label: label, p_page: lp.next, p_next: listed.next, p_messages: metas.rows, p_removed: metas.gone });
     const d = applied.data as { error?: string; upserted?: number; removed?: number; state?: Coverage } | null;
@@ -279,12 +332,12 @@ async function crawl(env: EmailEnv, userId: string, accountId: string, tok: Mail
   // Every label listed. Reconcile what changed since the checkpoint taken at the crawl's start, for each label, before
   // calling the mailbox current (8.3). The cursor it moves to is the EARLIEST clock the reads answered with, so nothing
   // between the two reads can be skipped.
-  const changed = new Set<string>();
+  const changed = new Map<string, string>();
   const gone = new Set<string>();
   let cursor: string | undefined;
   for (const label of c.order) {
     const h = await readHistory(tok, c.history_id, label, RECONCILE_PAGES);
-    if (h.kind === "fail") return failed(h.fail);
+    if (h.kind === "fail") return resting(h.fail) ? answer({ coverage_complete: false, rest: true }) : failed(h.fail);
     if (h.kind === "expired") {
       // The crawl outlived Gmail's history: a bounded full resync of the window, from a fresh checkpoint.
       const b = await begin(env, userId, accountId, tok);
@@ -294,13 +347,23 @@ async function crawl(env: EmailEnv, userId: string, accountId: string, tok: Mail
       return answer({ coverage_complete: false });
     }
     if (h.truncated) return answer({ coverage_complete: false });
-    for (const id of h.changed) changed.add(id);
+    for (const [id, last] of h.changed) changed.set(id, newer(changed.get(id), last));
     for (const id of h.removed) { gone.add(id); changed.delete(id); }
     if (!cursor) cursor = h.historyId;
   }
-  const metas = await fetchMetas(tok, [...changed]);
-  if (metas.failed) return failed(metas.failed);
+  const metas = await readChanged(env, userId, accountId, tok, changed, READS_PER_CALL - reads);
+  if (metas.failed && !canKeep(metas)) return resting(metas.failed) ? answer({ coverage_complete: false, rest: true }) : failed(metas.failed);
   if (!(await mine())) return answer({ coverage_complete: false });
+  if (metas.left > 0) {
+    // Not all of it: what was read is kept without moving the cursor or the freshness, and the next call finds it done and reads on from there.
+    if (metas.rows.length + metas.gone.length > 0) {
+      const part = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: accountId, p_messages: metas.rows, p_removed: metas.gone, p_cursor: null, p_advance: false });
+      if (part.error) return failed(fail("UNAVAILABLE"));
+      synced += metas.rows.length;
+      removed += metas.gone.length;
+    }
+    return answer({ coverage_complete: false, rest: !!metas.failed });
+  }
   const done = await serviceRpc(env, "email_coverage_complete", { p_owner: userId, p_account: accountId, p_epoch: c.epoch, p_messages: metas.rows, p_removed: [...gone, ...metas.gone], p_cursor: cursor ?? c.history_id });
   const d = done.data as { error?: string; upserted?: number; removed?: number; last_sync_at?: string; state?: Coverage } | null;
   if (done.error || !d) return failed(fail("UNAVAILABLE"));

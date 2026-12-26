@@ -55,7 +55,7 @@ export async function catchUpMail(client: RpcClient | null, deps: CatchUpDeps): 
       const r = await syncAccount(deps.token(), a.address, null, deps.doFetch).catch(() => null);
       if (!r || !r.ok) break;
       good = true;
-      if (r.value.coverage_complete !== false) break;
+      if (r.value.coverage_complete !== false || r.value.rest) break;
       idle = r.value.synced + r.value.removed > 0 ? 0 : idle + 1;
     }
     if (good) read++;

@@ -132,9 +132,9 @@ describe("M1: the inbox", () => {
     expect([...document.querySelectorAll(".sh2 .t")].map((e) => e.textContent)).toEqual([expect.stringMatching(/^Today, [A-Z][a-z]{2} \d{1,2}$/), expect.stringMatching(/^Yesterday, [A-Z][a-z]{2} \d{1,2}$/), expect.not.stringMatching(/Today|Yesterday/)]);
     expect(document.querySelectorAll(".macct").length).toBe(4);
     expect(document.querySelector(".mfrom.strong")).toHaveTextContent("Con Edison");
-    // One sync per live account, caused by the open, and the one page after.
+    // One sync per live account, caused by the open; the list is read before it (what the server already holds) and once after.
     expect(r.posts.filter((p) => p.path.endsWith("/api/email/sync")).map((p) => p.body.email).sort()).toEqual([DAVE, WORK]);
-    expect(r.calls.filter((c) => c.fn === "email_inbox").length).toBe(1);
+    await waitFor(() => expect(r.calls.filter((c) => c.fn === "email_inbox").length).toBe(2));
     expect(screen.getByText("That's everything.")).toBeInTheDocument();
     // Spec 3.1, "Last Checked 9:12 AM": two facts and no middle dot in a string; the word is the line's one grey, the clock small caps.
     const fresh = [...document.querySelectorAll(".email-fresh .facts > .fact")];
@@ -143,6 +143,21 @@ describe("M1: the inbox", () => {
     // The account picker beside it names the mailboxes it shows.
     expect(document.querySelector(".email-acct")).toHaveTextContent("All Accounts");
     expect(document.querySelector(".email-fresh")!.textContent).not.toMatch(/\u00B7/);
+  });
+
+  // Alfred, 25 December: a fresh open showed 8 November until every mailbox had been asked again, though the day's mail was already on the server.
+  it("shows the mail the server already holds before any mailbox has answered, over this device's older copy", async () => {
+    saveSnapshot(USER, { accounts: [], rows: [row("old", "2026-09-01T10:00:00Z")] });
+    const r = rig();
+    const answers: Array<() => void> = [];
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn((u: string, o?: RequestInit) => (String(u).endsWith("/api/email/sync") ? new Promise((ok) => { answers.push(() => ok(real(u, o))); }) : real(u, o))));
+    mount(r);
+    await waitFor(() => expect(answers.length).toBe(2));
+    await waitFor(() => expect(subjects()).toEqual(["m3", "m2", "m1", "m0"]));
+    answers.forEach((go) => go());
+    await waitFor(() => expect(r.calls.filter((c) => c.fn === "email_inbox").length).toBe(2));
+    expect(subjects()).toEqual(["m3", "m2", "m1", "m0"]);
   });
 
   it("pages thirty at a time, Load More continues after the last row and appends in order", async () => {
@@ -156,7 +171,7 @@ describe("M1: the inbox", () => {
     const firstPage = subjects();
     fireEvent.click(screen.getByText(LOAD_MORE));
     await waitFor(() => expect(rowLabels().length).toBe(35));
-    const second = r.calls.filter((c) => c.fn === "email_inbox")[1]!.args;
+    const second = r.calls.filter((c) => c.fn === "email_inbox").at(-1)!.args;
     const sorted = [...many].sort(newestFirst);
     expect(second.p_before).toBe(sorted[29]!.internal_date);
     expect(second.p_before_id).toBe(sorted[29]!.provider_id);
@@ -613,9 +628,9 @@ describe("the coverage crawl, as the inbox shows it", () => {
     const fresh = [...document.querySelectorAll(".email-fresh .facts > .fact")];
     expect(fresh.map((f) => f.textContent)).toEqual(["Last Checked", expect.stringMatching(/^\d{1,2}:\d{2}\s(AM|PM)$/)]); // \s: the clock is bound to its AM or PM (issue 106 V1)
     expect(fresh[1]).toHaveClass("date");
-    // The open's sync, then two more, one after the other; each crawl call reads the cache's first page again.
+    // The open's sync, then two more, one after the other; each crawl call reads the cache's first page again, after the one read before any of them.
     expect(syncs(r)).toBe(3);
-    await waitFor(() => expect(r.calls.filter((c) => c.fn === "email_inbox").length).toBe(3));
+    await waitFor(() => expect(r.calls.filter((c) => c.fn === "email_inbox").length).toBe(4));
     await settle();
     expect(syncs(r)).toBe(3);
     expect(screen.getByText("That's everything.")).toBeInTheDocument();

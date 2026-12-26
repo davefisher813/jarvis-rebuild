@@ -33,6 +33,12 @@ describe("mail catches up when the app opens", () => {
     expect(most).toBe(1);
   });
 
+  it("leaves a mailbox be once Gmail has given it all it will this minute: what was read is kept and the next open carries on", async () => {
+    const f = vi.fn(async () => answer({ ...done, synced: 200, coverage_complete: false, rest: true }));
+    expect(await run([box("a@x.org"), box("b@x.org")], f as never)).toBe(2);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
   it("a mailbox that fails is asked once, the next one is still read, and neither is asked again at the next look", async () => {
     const f = vi.fn(async (_u: string, o: RequestInit) => (String(o.body).includes("bad") ? answer({ code: "UNAVAILABLE", safe_message: "x" }, 503) : answer(done)));
     const rows = [box("bad@x.org"), box("good@x.org")];

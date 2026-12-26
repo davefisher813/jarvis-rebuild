@@ -5,7 +5,7 @@
 // listed before completion), so what the route SENDS and what the account ends up saying are both held here; the real
 // functions are proven on Postgres by jarvis-core/supabase/tests/email_coverage.sh.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import syncHandler, { COVERAGE_DAYS, CRAWL_MAX_PAGES, CRAWL_PAGE } from "./sync";
+import syncHandler, { COVERAGE_DAYS, CRAWL_MAX_PAGES, CRAWL_PAGE, READS_PER_CALL } from "./sync";
 import { encrypt } from "../_google";
 
 const KEY = Buffer.alloc(32, 7).toString("base64");
@@ -33,9 +33,11 @@ class Db {
   crawl: Crawl | null = null;
   rows = new Map<string, string[]>();
   removed = new Set<string>();
+  /** provider_revision: the history record each cached copy is as new as. */
+  revisions = new Map<string, string>();
   json() { return { account_id: ACCT, sync_state: this.sync_state, sync_epoch: this.sync_epoch, coverage_start: this.coverage_start, verified_through_at: this.verified_through_at, last_sync_at: this.last_sync_at, cursor: this.cursor, crawl: this.crawl ? JSON.parse(JSON.stringify(this.crawl)) : null }; }
-  apply(msgs: Array<{ provider_id: string; labels: string[] }>, gone: string[], cursor: string | null, advance: boolean) {
-    for (const m of msgs) this.rows.set(m.provider_id, m.labels);
+  apply(msgs: Array<{ provider_id: string; labels: string[]; history_id?: string }>, gone: string[], cursor: string | null, advance: boolean) {
+    for (const m of msgs) { this.rows.set(m.provider_id, m.labels); if (m.history_id) this.revisions.set(m.provider_id, m.history_id); }
     for (const g of gone) { this.rows.delete(g); this.removed.add(g); }
     if (advance) { this.last_sync_at = "2026-10-10T12:00:00Z"; this.cursor = cursor ?? this.cursor; }
   }
@@ -105,6 +107,10 @@ async function stub(box: Mailbox) {
     if (url.includes("/rest/v1/google_tokens")) return res([{ email: DAVE, token_enc: enc }]);
     if (url.includes("/rest/v1/rpc/email_account_upsert")) return res({ account_id: ACCT });
     if (url.includes("/rest/v1/email_account?")) return res([{ id: ACCT, cursor: db.cursor, state: "connected" }]);
+    if (url.includes("/rest/v1/email_message?")) {
+      const ids = [...u.searchParams.get("provider_id")!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+      return res(ids.filter((id) => db.rows.has(id)).map((id) => ({ provider_id: id, provider_revision: db.revisions.get(id) ?? null })));
+    }
     if (url.includes("/rest/v1/rpc/email_sync_apply")) {
       db.apply((body!.p_messages ?? []) as Array<{ provider_id: string; labels: string[] }>, (body!.p_removed ?? []) as string[], (body!.p_cursor as string | null) ?? null, !!body!.p_advance);
       return res({ account_id: ACCT, upserted: (body!.p_messages as unknown[]).length, removed: 0, last_sync_at: db.last_sync_at });
@@ -341,5 +347,100 @@ describe("a mailbox already verified refreshes from its cursor, as before", () =
     expect(r.json).toMatchObject({ ok: true, synced: 1, next_page: null, complete: true, resynced: false });
     expect(rpc("email_sync_apply")[0]).toMatchObject({ p_cursor: null, p_advance: false });
     expect(calls.some((c) => c.url.includes("email_coverage_"))).toBe(false);
+  });
+});
+
+// HIS GMAIL MAILBOX, 25 December 2026: every hour from 5:38 PM it read about 320 changed messages, was refused by Gmail's per-minute limit, threw
+// them all away and started over. Gmail here gives 300 message reads a minute, as it does him (6,000 units, 20 a read).
+describe("more changes than Gmail gives in one minute", () => {
+  const N = 700;
+  const ids = Array.from({ length: N }, (_, i) => `c${i}`);
+  const record = (i: number) => String(5000 + i);
+  let left = 300;
+  const reads = () => gmailCalls().filter((p) => p.includes("format=metadata")).length;
+  const quota = () => res({ error: { code: 403, errors: [{ reason: "rateLimitExceeded" }] } }, 403);
+  const box = (over: Partial<Mailbox> = {}): Mailbox => ({
+    pages: { INBOX: [], SENT: [] },
+    history: (label) => res({ history: label === "INBOX" ? ids.map((id, i) => ({ id: record(i), labelsAdded: [{ message: { id } }] })) : [], historyId: "9000" }),
+    meta: (id) => (left-- > 0 ? res({ ...meta(id, ["INBOX"]), historyId: record(Number(id.slice(1))) }) : quota()),
+    ...over,
+  });
+  const listed = () => {
+    db.sync_state = "catching_up"; db.sync_epoch = 1; db.coverage_start = "2026-10-01T00:00:00Z";
+    db.crawl = { epoch: 1, history_id: "4000", order: ["INBOX", "SENT"], labels: { INBOX: { next: null, done: true, listed: 0 }, SENT: { next: null, done: true, listed: 0 } } };
+  };
+  beforeEach(() => { left = 300; });
+
+  it("the last step of the crawl keeps what it read each time, never reads it twice, and finishes", async () => {
+    listed();
+    await stub(box());
+    const seen: number[] = [];
+    for (let turn = 1; turn <= 3; turn++) {
+      left = 300;
+      const r = await sync();
+      expect(r.status).toBe(200);
+      seen.push(db.rows.size);
+      expect(r.json.coverage_complete).toBe(turn === 3);
+      // The freshness and the cursor wait for all of it.
+      if (turn < 3) { expect(db.last_sync_at).toBeNull(); expect(db.cursor).toBeNull(); expect(db.sync_state).toBe("catching_up"); }
+    }
+    expect(seen).toEqual([READS_PER_CALL, 2 * READS_PER_CALL, N]);
+    expect(reads()).toBe(N);
+    expect(db.sync_state).toBe("current");
+    expect(db.cursor).toBe("9000");
+    expect(rpc("email_sync_failed")).toEqual([]);
+  });
+
+  it("a refresh from the cursor does the same", async () => {
+    db.sync_state = "current"; db.sync_epoch = 1; db.verified_through_at = "2026-12-01T00:00:00Z"; db.last_sync_at = "2026-12-01T00:00:00Z"; db.cursor = "4000";
+    await stub(box());
+    const first = await sync();
+    expect(first.json).toMatchObject({ ok: true, synced: READS_PER_CALL, coverage_complete: false, sync_state: "catching_up" });
+    expect(db.cursor).toBe("4000");
+    expect(db.last_sync_at).toBe("2026-12-01T00:00:00Z");
+    left = 300; await sync();
+    left = 300;
+    expect((await sync()).json).toMatchObject({ coverage_complete: true, sync_state: "current" });
+    expect(reads()).toBe(N);
+    expect(db.cursor).toBe("9000");
+  });
+
+  it("refused part way, it keeps what it had and asks to be left a minute; refused at the first message, it is a failure as before", async () => {
+    listed();
+    await stub(box());
+    left = 40;
+    const r = await sync();
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ coverage_complete: false, rest: true, synced: 40 });
+    expect(db.rows.size).toBe(40);
+    expect(rpc("email_sync_failed")).toEqual([]);
+    left = 0;
+    const again = await sync();
+    expect(again.status).toBe(429);
+    expect(rpc("email_sync_failed").length).toBe(1);
+    expect(db.rows.size).toBe(40);
+  });
+
+  it("a message that changed again since it was read is read again; one that did not is not", async () => {
+    listed();
+    ids.forEach((id, i) => { db.rows.set(id, ["INBOX"]); db.revisions.set(id, i < 10 ? "4999" : record(i)); });
+    await stub(box());
+    expect((await sync()).json).toMatchObject({ coverage_complete: true });
+    expect(reads()).toBe(10);
+  });
+
+  it("the sign-in going part way is still a failure, not a rest", async () => {
+    listed();
+    await stub(box({ meta: (id) => (left-- > 260 ? res({ ...meta(id, ["INBOX"]), historyId: record(Number(id.slice(1))) }) : res({ error: { errors: [{ reason: "insufficientPermissions" }] } }, 403)) }));
+    expect((await sync()).status).toBe(410);
+    expect(rpc("email_sync_failed")[0]).toMatchObject({ p_reauth: true });
+  });
+
+  it("while listing, a page Gmail refuses after others were kept is a rest, and that page is asked for again next time", async () => {
+    await stub(box({ pages: { INBOX: [["a1", "a2"], ["b1", "b2"]], SENT: [] }, meta: (id) => (id.startsWith("b") ? quota() : undefined) }));
+    const r = await sync();
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ coverage_complete: false, rest: true, synced: 2 });
+    expect(db.crawl!.labels.INBOX).toMatchObject({ next: "INBOX:1", done: false });
   });
 });
