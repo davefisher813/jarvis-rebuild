@@ -106,7 +106,7 @@ The same in all three:
 P1's pick is **1** for the app: it answers his complaint most directly and hides nothing. **3** for Full Day alone, if he will take two.
 
 Files: `<page>-<way>-<light|dark>-<phone|whole-page>.png`. `phone` is one screen, `whole-page` is to the end. `as-it-is-now` is today's page.
-To run them: apply `directions.patch` to the commit before this folder, then open the demo with `?way=1`, `2` or `3`.
+To run them: apply `directions.patch` to the build this folder shipped with, then open the demo with `?way=1`, `2` or `3`.
 
 What a build still owes: large text; a day with nothing on it; and the parts of today's pages the drawings leave out (Full Day's monthly review and
 decision lines, an area's notes and people, Health's own logs and settings). None is dropped by a pick; each needs a place. On Full Day, the day

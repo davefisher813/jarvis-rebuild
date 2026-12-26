@@ -356,22 +356,24 @@ describe("Feedback Style: one note per card, no typed dots, and Accountability s
   });
 });
 
-describe("Areas: the tile is inside the row's own padding, the sheet says Area, and the picked colour is ringed in ink with a check", () => {
+describe("Areas: the icon and the area's mark are inside the tap, the sheet says Area, and the picked colour is ringed in ink with a check", () => {
   const cats = [
     { id: "a", data: { name: "Work", color: "blue", icon: "briefcase" } },
     { id: "b", data: { name: "Family", color: "pink", icon: "heart" } },
   ] as never;
 
-  it("each reorder row holds its tile, its name and a chevron in the press wrapper, which carries the padding", () => {
+  // The coloured tile went on 26 December 2026: "one icon set, regular weight, in ink. Colour is for ... an area's dot" (Dave, 23 December).
+  it("each reorder row holds its icon in ink, its area's mark, its name and a chevron, all inside the tap", () => {
     const { container } = render(<CategoriesPage categories={cats} onEdit={() => {}} onAdd={() => {}} onBack={() => {}} onReorder={() => {}} />);
     const rows = [...container.querySelectorAll(".reorder-row")];
     expect(rows.length).toBe(2);
     for (const r of rows) {
       const press = r.querySelector(":scope > .row-press")!;
       expect(press, "the wrapper").not.toBeNull();
-      expect(press.querySelector(".sec-ico"), "the tile is inside the padded wrapper, not beside it").not.toBeNull();
+      expect(press.firstElementChild, "the icon leads").toHaveClass("core-line-glyph");
+      expect(press.querySelector(".hg-edge"), "the area's own colour, as its mark").not.toBeNull();
       expect(press.querySelector(".chev"), "a tap cue before the handle").not.toBeNull();
-      expect(r.querySelector(":scope > .sec-ico"), "no tile left outside the padding").toBeNull();
+      expect(r.querySelector(".sec-ico"), "no coloured tile").toBeNull();
     }
     expect(norm(container.querySelector(".sh2 .n"))).toBe("2");
     expect(container.querySelector(".sh2 .n")).toHaveClass("set-n");

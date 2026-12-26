@@ -18,7 +18,7 @@ index 5c916c10..646cae08 100644
    // straight to GoalService, bypassing this page's own goals state, so
 diff --git a/jarvis-app/src/hierarchy/Draw.tsx b/jarvis-app/src/hierarchy/Draw.tsx
 new file mode 100644
-index 00000000..aa39e556
+index 00000000..09b9f687
 --- /dev/null
 +++ b/jarvis-app/src/hierarchy/Draw.tsx
 @@ -0,0 +1,56 @@
@@ -76,7 +76,7 @@ index 00000000..aa39e556
 +}
 +export default function Draw({ p, way }: { p: Page; way: Way }) {
 +  const B = { 1: Strong, 2: Says, 3: Fold }[way];
-+  return <CorePage kicker={p.kicker} title={p.title} lead={p.lead} className={"hi-page hi-way" + way}>{p.hero && <Top h={p.hero} way={way} />}<B p={p} /><Doors d={p.doors} /></CorePage>;
++  return <CorePage kicker={p.kicker} title={p.title} lead={p.lead} className={"ruled hi-page hi-way" + way}>{p.hero && <Top h={p.hero} way={way} />}<B p={p} /><Doors d={p.doors} /></CorePage>;
 +}
 diff --git a/jarvis-app/src/hierarchy/Pages.tsx b/jarvis-app/src/hierarchy/Pages.tsx
 new file mode 100644
@@ -189,10 +189,10 @@ index 00000000..6d5e25b0
 +}
 diff --git a/jarvis-app/src/hierarchy/hierarchy.css b/jarvis-app/src/hierarchy/hierarchy.css
 new file mode 100644
-index 00000000..95bccd99
+index 00000000..2fcbe843
 --- /dev/null
 +++ b/jarvis-app/src/hierarchy/hierarchy.css
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,63 @@
 +/* THE HIERARCHY DIRECTIONS (26 December 2026). Palette roles only; lines on the page, never boxes; colour only for late, due, done and an area. */
 +.hi-page .core-hero { padding-bottom: 0; }
 +.hi-page h2 { margin: 0; font-family: var(--f-display); color: var(--hg-ink); letter-spacing: -.02em; }
@@ -250,10 +250,12 @@ index 00000000..95bccd99
 +.hi-foldsay { margin: -4px 0 0; font-size: 14px; line-height: 1.5; color: var(--hg-secondary); }
 +/* The day card and the mail lines are the app's own, set on the page's margin. */
 +.hi-guide > *, .hi-guide .pad-x, .hi-mail .pad-x { margin-inline: 0; padding-inline: 0; } .hi-guide .sh2, .hi-guide .card { margin-inline: 0; padding-inline: 0; }
-+.hi-mail .notice-swipe .notice-card-asrow { background: var(--bg) !important; border-radius: 0; } .hi-mail .stream-card { background: none; }
 +.hi-guide .sh2, .hi-guide .btn-block, .hi-guide [class*="anytime"], .hi-guide .sched-more { margin-inline: 0 !important; }
 +.hi-solo { position: static; display: block; margin-top: 14px; }
 +.hi-guide .plan-cta-row, .hi-guide .draft-fold { padding-inline: 0 !important; }
++.hi-mail .notice-swipe { margin-inline: 0 !important; } .hi-mail .notice-swipe .notice-card-asrow { background: var(--bg) !important; } .hi-mail .notice-card-asrow, .hi-mail .notice-swipe { border-radius: 0 !important; }
++.hi-mail .receipt-line, .hi-mail .more-line { padding-inline: 0 !important; }
++.hi-mail .pad-x + .pad-x { border-top: 1px solid var(--hg-border); }
 diff --git a/jarvis-app/src/hierarchy/read.ts b/jarvis-app/src/hierarchy/read.ts
 new file mode 100644
 index 00000000..e84d278d

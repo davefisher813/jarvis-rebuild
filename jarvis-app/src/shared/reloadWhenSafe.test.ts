@@ -41,6 +41,9 @@ describe("a new build waits for him", () => {
   it("both of the app's own update reloads go through it", () => {
     const main = readFileSync("src/main.tsx", "utf8");
     expect(main.match(/reloadWhenSafe\(/g)?.length).toBe(2);
-    expect(main.match(/location\.reload\(\)/g)?.length).toBe(2);
+    // 26 December 2026: both use one maker, so the start note can say which it was. It holds the page's only reload, and nothing calls it bare.
+    expect(main.match(/location\.reload\(\)/g)?.length).toBe(1);
+    expect(main.match(/reloadWhenSafe\(reloadFor\("(worker|deploy)"\)\)/g)?.length).toBe(2);
+    expect(main.match(/reloadFor\(/g)?.length).toBe(2);
   });
 });
