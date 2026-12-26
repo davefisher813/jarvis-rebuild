@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { catchUpMail, forgetCatchUps, isDue, FRESH_MS, MAX_IDLE } from "./catchUp";
+import { catchUpMail, forgetCatchUps, isDue, readMailNow, FRESH_MS, MAX_IDLE } from "./catchUp";
 
 const NOW = Date.parse("2026-12-25T03:00:00Z");
 const box = (address: string, over: Record<string, unknown> = {}) => ({ id: address, address, state: "connected", last_sync_at: "2026-12-23T03:00:00Z", sync_state: "current", ...over });
@@ -37,6 +37,12 @@ describe("mail catches up when the app opens", () => {
     const f = vi.fn(async () => answer({ ...done, synced: 200, coverage_complete: false, rest: true }));
     expect(await run([box("a@x.org"), box("b@x.org")], f as never)).toBe(2);
     expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("his own tap leaves it be then too, and says the read was taken", async () => {
+    const f = vi.fn(async () => answer({ ...done, synced: 200, coverage_complete: false, rest: true }));
+    expect(await readMailNow("t", "a@x.org", f as never)).toBe(true);
+    expect(f).toHaveBeenCalledTimes(1);
   });
 
   it("a mailbox that fails is asked once, the next one is still read, and neither is asked again at the next look", async () => {
