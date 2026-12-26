@@ -112,7 +112,7 @@ export const PRIVACY: LegalDoc = {
     {
       heading: "When You Write to Us",
       blocks: [
-        { kind: "p", runs: ["Settings, Support, Send Feedback sends us what you type, plus the build number, which kind of device you are on, and which template you set up with. If you tick the switch, it also attaches the app's most recent error, which carries no text you wrote. Nothing else from your account comes with it, and we keep these messages so we can answer them and fix what they describe."] },
+        { kind: "p", runs: ["Send Feedback on the Support page (search the menu for About) sends us what you type, plus the build number, which kind of device you are on, and which template you set up with. If you tick the switch, it also attaches the app's most recent error, which carries no text you wrote. Nothing else from your account comes with it, and we keep these messages so we can answer them and fix what they describe."] },
       ],
     },
     {
@@ -151,8 +151,8 @@ export const PRIVACY: LegalDoc = {
         {
           kind: "ul",
           items: [
-            [{ b: "Export." }, " Settings, Backup lets you download everything you own as a file."],
-            [{ b: "Delete." }, " You can delete individual items in the app. Settings, Account, Delete Account erases your entire account: every task, note, event and uploaded file, your AI request counts, your event records, any connected Google tokens (revoked with Google as part of the deletion), and the sign-in itself. It happens while you wait, and it cannot be undone."],
+            [{ b: "Export." }, " Settings, Your Data, Take Your Data lets you download everything you own as a file."],
+            [{ b: "Delete." }, " You can delete individual items in the app. Settings, Your Data, Delete Your Information erases your entire account: every task, note, event and uploaded file, your AI request counts, your event records, any connected Google tokens (revoked with Google as part of the deletion), and the sign-in itself. It happens while you wait, and it cannot be undone."],
           ],
         },
       ],
@@ -220,13 +220,13 @@ export const TERMS: LegalDoc = {
     {
       heading: "Availability and Data",
       blocks: [
-        { kind: "p", runs: ["We aim for reliability and provide an export feature (Settings, Backup); we recommend keeping backups of important data. To the maximum extent permitted by law, our liability is limited to the amount you paid us in the past 12 months."] },
+        { kind: "p", runs: ["We aim for reliability and provide an export feature (Settings, Your Data, Take Your Data); we recommend keeping backups of important data. To the maximum extent permitted by law, our liability is limited to the amount you paid us in the past 12 months."] },
       ],
     },
     {
       heading: "Ending Things",
       blocks: [
-        { kind: "p", runs: ["You can stop using HAiGEN at any time, and Settings, Account, Delete Account ends it immediately and erases your data. We may terminate accounts that violate these terms."] },
+        { kind: "p", runs: ["You can stop using HAiGEN at any time, and Settings, Your Data, Delete Your Information ends it immediately and erases your data. We may terminate accounts that violate these terms."] },
       ],
     },
     {
@@ -267,7 +267,7 @@ export const SUPPORT: LegalDoc = {
     {
       heading: "Get Your Data",
       blocks: [
-        { kind: "p", runs: ["Settings, Backup exports everything you own as a single file, any time."] },
+        { kind: "p", runs: ["Settings, Your Data, Take Your Data exports everything you own as a single file, any time."] },
       ],
     },
     {

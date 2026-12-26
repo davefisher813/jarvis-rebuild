@@ -31,6 +31,9 @@ function RecentWork({client,refresh,open}:{client:RpcClient;refresh:number;open:
     <button key={r.action_id} className="hg-line" onClick={()=>open(r.action_id)}><KindGlyph kind="assistant" />{r.exact_verb} · {r.actor_display} · {new Date(r.occurred_at).toLocaleDateString()}</button>)}</div></>:null;
 }
 import PageHeader from "../shared/PageHeader";
+import SettingsGuest from "../more/SettingsGuest";
+import { AI_RULES } from "../settings/homes";
+import { Head, Card as SetCard, Row as SetRow } from "../settings/kit";
 import SkeletonRows from "../shared/SkeletonRows";
 import { usePushDepth } from "../shared/pushNav";
 import { showToast } from "../shared/toast";
@@ -127,7 +130,9 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   const [reqError, setReqError] = useState<string | null>(null);
   const [proof, setProof] = useState<{ work: WorkItem; tracks: TrackState[] } | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
-  const pushCls = usePushDepth(screen.kind === "root" ? 0 : 1);
+  // The AI's own rules left Settings (Dave's W18 ruling, adopted 26 December 2026: "Never in Settings: per-AI freedom rows") and open from here.
+  const [rule, setRule] = useState<(typeof AI_RULES)[number]["route"] | null>(null);
+  const pushCls = usePushDepth(screen.kind === "root" && !rule ? 0 : 1);
 
   const load = useCallback(async (check = false) => {
     if (!client) { setLoading(false); setError(failure("UNAVAILABLE")); return; }
@@ -396,6 +401,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
 
   // Nobody is signed in to anything: the Room says what it is for.
   if (front) return <RoomScreen front={front} client={client as unknown as RpcClient} room={NO_ROOM} agents={NO_AGENTS} offline={offline} onBack={onBack} onChanged={changed} />;
+  if (rule) return <div className={pushCls}><SettingsGuest route={rule} back={HUB_TITLE} onLeave={() => setRule(null)} /></div>;
 
   return (
     <div className={"screen ruled hub " + pushCls}>
@@ -441,6 +447,16 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
       {overview && client && tab === "activity" && (
         <ActivityTab client={client} overview={overview} refreshKey={refreshKey} filter={filter} onFilter={setFilter}
           onOpenReceipt={(actionId) => setScreen({ kind: "receipt", actionId })} onOpenDecision={(itemId) => setScreen({ kind: "decision", itemId })} onOpenEmail={onOpenEmail} onOpenReview={() => setTab("review")} />
+      )}
+      {/* WHAT THE AI MAY DO, WHERE THE AI IS. These four stood in Settings until 26 December 2026; his ruling keeps freedom rows out of it, and
+          the hub's own order ends on the permissions, so they close the Assistants tab. Drawn whether or not the hub could be read. */}
+      {tab === "agents" && (
+        <>
+          <Head label="What the AI May Do" />
+          <SetCard>
+            {AI_RULES.map((r) => <SetRow key={r.route} icon={r.icon} label={r.label} meta={r.says} onClick={() => setRule(r.route)} chev />)}
+          </SetCard>
+        </>
       )}
       <div className="screen-foot" />
       {asking && <QuestionSheet question={asking} busy={busy === "answer"} error={askError} onAnswer={(k, w) => void answer(k, w)} onCancel={() => setAsking(null)} />}

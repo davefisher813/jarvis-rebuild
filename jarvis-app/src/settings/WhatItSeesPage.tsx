@@ -19,7 +19,8 @@ const SEE_WORDS: Record<SeeKey, { label: string; icon: LineIcon }> = {
   email: { label: "Your Email", icon: "mail" }, money: { label: "Money", icon: "money" }, health: { label: "Health", icon: "water" },
 };
 
-export default function WhatItSeesPage({ onBack, onAreas, onAssistants, client = supabase as unknown as RpcClient | null }: {
+export default function WhatItSeesPage({ onBack, onAreas, onAssistants, back = "Settings", client = supabase as unknown as RpcClient | null }: {
+  back?: string;
   onBack: () => void; onAreas: () => void; onAssistants?: (() => void) | undefined; client?: RpcClient | null;
 }) {
   const profile = useProfile(), cats = useCategories();
@@ -46,7 +47,7 @@ export default function WhatItSeesPage({ onBack, onAreas, onAssistants, client =
 
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="What It Sees" lead="What the AI and your assistants may read." back="Settings" onBack={onBack} />
+      <LargeTitleNav title="What It Sees" lead="What the AI and your assistants may read." back={back} onBack={onBack} />
       <Head label="HAiGEN's Own AI May Read" />
       <Card>
         {SEE_KEYS.map((k) => <Switch key={k} icon={SEE_WORDS[k].icon} label={SEE_WORDS[k].label} on={mayRead(reads, k)} onToggle={() => void flip(k)} ariaLabel={SEE_WORDS[k].label} />)}

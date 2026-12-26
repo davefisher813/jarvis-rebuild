@@ -3,6 +3,7 @@ import { CoreSection, PageHero } from "../core/CorePage";
 import { LineGlyph } from "../shared/lineIcons";
 import GymLine from "./GymLine";
 import TrainingHome, { AskCoach, Doors, type Door } from "./TrainingHome";
+import SettingsGuest from "../more/SettingsGuest";
 import { countOf, homeLead, homeLifts, weekLead } from "./homeWords";
 import { weekdayLongDate } from "../shared/dateFormat";
 import {STARTER_EXERCISES} from "./starterLibrary";
@@ -807,6 +808,8 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   // UP-ATH-21 (2026-09-06): Your Lifts. `hiddenKeys` is read into state so a
   // hide shows immediately; the store is still the source of truth.
   const [libraryOpen, setLibraryOpen] = useState(!!startLibrary);
+  // Training Settings left Settings (Dave's W18 ruling, adopted 26 December 2026) and opens from here, the page it is about.
+  const [trainingSettings, setTrainingSettings] = useState(false);
   const [hiddenKeys, setHiddenKeys] = useState<string[]>(() => readGymSettings().hiddenKeys ?? []);
   // Health Push E (H-23): the old names, by key, read once and written on
   // every rename and merge (libraryEdit.ts owns the two moves).
@@ -3993,6 +3996,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
   }
 
   if (desk && owner) return <TrainingDesk key={owner} owner={owner} back={()=>setDesk(false)} />;
+  if (trainingSettings) return <SettingsGuest route="training" back={homeLabel} onLeave={() => setTrainingSettings(false)} />;
 
   // ---- the pages around the workout (24 December 2026, the redesign Dave asked for: "a new design") ----
   const parkedSets = parkedLive ? parkedLive.exercises.reduce((c, e) => c + e.sets.filter((x) => !x.skipped).length, 0) : 0;
@@ -4009,6 +4013,7 @@ export default function GymFlow({ onBack, backLabel = "Health", door, startDayId
       ...(newest ? { facts: [`Last: ${workoutTitle(newest.data.dayName)}, ${agoPhrase(newest.data.date, todayISO())}`] } : {}) }] : []),
     ...(library.length > 0 ? [{ key: "lifts", icon: "trend" as const, title: "Your Exercises", right: String(shownCount), onOpen: () => setLibraryOpen(true) }] : []),
     ...(owner ? [{ key: "desk", icon: "everyone" as const, title: "Coach and Client", onOpen: () => setDesk(true) }] : []),
+    { key: "settings", icon: "gear" as const, title: "Training Settings", facts: ["How Workouts Are Planned and Logged"], onOpen: () => setTrainingSettings(true) },
   ];
   const shell = (page: ReactNode) => (
     <>

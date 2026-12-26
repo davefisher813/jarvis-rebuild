@@ -22,6 +22,9 @@ import { cannotVouch, type MailState } from "../shared/freshness";
 import { onDayPanel, takeDayPanel } from "./dayPanels";
 import { useWaiting } from "../shell/useWaiting";
 import { reviewed, markReviewed } from "./reviewed";
+import SettingsGuest from "../more/SettingsGuest";
+import SuggestionSeam from "../suggest/SuggestionSeam";
+import { LineGlyph } from "../shared/lineIcons";
 
 /** A count inside a sentence is a word; the same count is the mark on the menu. */
 const COUNT = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
@@ -60,6 +63,9 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const store = owner ? storeFor(owner) : null;
   const enabled = chatToolsOn() && !!store;
   const [panel, setPanel] = useState<"tools" | "arrange" | null>(null);
+  // When It Interrupts You left Settings (Dave's W18 ruling, adopted 26 December 2026: "Never in Settings: ... notification or check-in rhythm
+  // controls") and opens from the page it is about, with Arrange Needs You beside it.
+  const [interrupts, setInterrupts] = useState(false);
   useEffect(() => { const take = () => { const p = takeDayPanel(); if (p && p !== "all") setPanel(p); }; take(); return onDayPanel(take); }, []);
   const needing = useWaiting();
   const [history, setHistory] = useState<ChatMessage[] | null>(null);
@@ -168,6 +174,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
         {fresh.length > 0 && <HomeDoor kind="insight" onClick={() => setSeen(markReviewed(owner ?? "", records.map((r) => r.m.id)))}>Mark These Reviewed</HomeDoor>}
       </section>,
   };
+  if (interrupts) return <SettingsGuest route="notifsettings" back="Needs You" onLeave={() => setInterrupts(false)} />;
   return <div className="screen core-page quietHome needs-page">
     <PageHero title="Needs You" kicker={<><span className="core-fact">{date}</span>{!navigator.onLine && <span className="core-fact">Offline</span>}</>}
       lead={<>{greet}{name && <>, {name}</>}. {line}{lead && <> Start with <button className="day-first" onClick={lead.open}>{titleCase(lead.title)}</button>.</>}</>} />
@@ -177,6 +184,12 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
       {/* With nothing to draw, the list still runs and draws nothing: a question that lands while he is here, or a read that failed, is
           not missed because the section was not on the page (10/10 items 19 and 21). */}
       {quiet && needs?.(0, { above, onLead: setPressing, onUnread: setUnread, countOnly: true })}
+      {/* The one suggestion, at the seam: after what needs him and what was done, before the page's own controls (suggest/SuggestionSeam.tsx). */}
+      <SuggestionSeam wrap={(line) => <section className="sect" id="noticed"><h2>Something I Noticed</h2>{line}</section>} />
+      <section className="sect" id="this-page"><h2>This Page</h2>
+        <button className="hg-line" onClick={() => setInterrupts(true)}><LineGlyph name="bell" /><span className="hg-line-words">When It Interrupts You<span className="detail"><span className="core-fact">Alerts</span><span className="core-fact">Quiet Hours</span></span></span></button>
+        <button className="hg-line" onClick={() => setPanel("arrange")}><LineGlyph name="full" /><span className="hg-line-words">Arrange Needs You</span></button>
+      </section>
     </div>
     <div className="screen-foot" />
     {panel === "arrange" && <OptionsSheet title="Arrange Needs You" onClose={close} rows={[

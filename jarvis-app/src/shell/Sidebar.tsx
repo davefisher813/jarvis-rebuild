@@ -83,14 +83,19 @@ const flat = (lines: Line[]): Line[] => lines.flatMap((l) => (l.kids ? [...(l.he
 const place = (key: string, hue: string): CoreMark => ({ hue, glyph: filledIcon(key) });
 const setting = (route: MoreRoute): CoreMark => ({ hue: "fam-shared", glyph: filledSettingsIcon(route) });
 
-const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark }[] = [
-  { label: "Account", route: "account" }, { label: "Profile", route: "profile", mark: lineMark("account") }, { label: "When It Interrupts You", route: "notifsettings" },
-  { label: "Appearance", route: "appearance" }, { label: "Feedback Style", route: "feedbackstyle" }, { label: "Training Settings", route: "training" },
-  { label: "Connections", route: "connections" }, { label: "Email Signatures", route: "emailsignatures" }, { label: "Booking", route: "booking" },
-  { label: "AI Control", route: "aicontrol" }, { label: "What HAiGEN May Do", route: "maydo", mark: lineMark("hand") }, { label: "What It Sees", route: "sees", mark: lineMark("eye") }, { label: "What It Remembers", route: "learned" }, { label: "Brain Settings", route: "brainsettings" },
+// SETTINGS IS A CLOSED LIST OF FIVE (Dave's W18 ruling, adopted 26 December 2026; more/SettingsPage.tsx): the first five here, by their new names.
+// Every page that left Settings (settings/homes.ts) is still found here by its name, and `also` holds the words he may reach for instead.
+const SETTINGS: { label: string; route: MoreRoute; mark?: CoreMark; also?: string }[] = [
+  { label: "You", route: "account", also: "account name password sign out" }, { label: "Your Subscription", route: "subscription", mark: lineMark("receipt"), also: "plan billing price allowance spending limit" },
+  { label: "Where Your Information Comes From", route: "connections", also: "connections google gmail accounts" }, { label: "Your Data", route: "yourdata", mark: lineMark("database"), also: "take export download delete account" },
+  { label: "Voice and Speaking", route: "voice", mark: lineMark("mic"), also: "mic microphone speech dictation read aloud" },
+  { label: "Profile", route: "profile", mark: lineMark("account") }, { label: "When It Interrupts You", route: "notifsettings", also: "notifications quiet hours alerts" },
+  { label: "Appearance", route: "appearance", also: "theme dark light colors text size" }, { label: "Feedback Style", route: "feedbackstyle" }, { label: "Training Settings", route: "training" },
+  { label: "Email Signatures", route: "emailsignatures" }, { label: "Booking", route: "booking" },
+  { label: "AI Control", route: "aicontrol", also: "ai level calls today" }, { label: "What HAiGEN May Do", route: "maydo", mark: lineMark("hand"), also: "ai permissions" }, { label: "What It Sees", route: "sees", mark: lineMark("eye"), also: "privacy" }, { label: "What It Remembers", route: "learned", also: "what haigen learned noticed correct" }, { label: "Brain Settings", route: "brainsettings" },
   { label: "Design Picks", route: "designpicks", mark: lineMark("palette") }, { label: "Learning Lab", route: "learninglab", mark: lineMark("lab") },
-  { label: "System and Backup", route: "system", mark: lineMark("wrench") }, { label: "Trash", route: "trash", mark: lineMark("trash") }, { label: "Setup Questions", route: "setupsteps", mark: lineMark("edit") },
-  { label: "Tour of HAiGEN", route: "tour", mark: lineMark("full") }, { label: "About", route: "about" },
+  { label: "System and Backup", route: "system", mark: lineMark("wrench"), also: "advanced import restore" }, { label: "Trash", route: "trash", mark: lineMark("trash"), also: "deleted" }, { label: "Setup Questions", route: "setupsteps", mark: lineMark("edit") },
+  { label: "Tour of HAiGEN", route: "tour", mark: lineMark("full") }, { label: "About", route: "about", also: "terms privacy support" },
 ];
 
 /** His areas in his saved order, with Work leading them ("Your Life, Work first", the settled order of 25 December 2026). Nothing is written: the order he saved is as it was. */
@@ -243,7 +248,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
     { key: "arrange", label: "Arrange Needs You", mark: lineMark("full"), open: go(() => { doors.needs(); askDayPanel("arrange"); }) },
     { key: "permissions", label: "AI Permissions", mark: kindMark("assistant"), open: go(() => { doors.needs(); askDayPanel("tools"); }) },
     { key: "sidebar", label: "Arrange the Sidebar", mark: lineMark("layout"), open: () => { setQ(""); setArranging(true); } },
-    ...SETTINGS.map((s) => ({ key: "set-" + s.route, label: s.label, mark: s.mark ?? setting(s.route), open: go(() => doors.setting(s.route)) })),
+    ...SETTINGS.map((s) => ({ key: "set-" + s.route, label: s.label, ...(s.also ? { also: s.also } : {}), mark: s.mark ?? setting(s.route), open: go(() => doors.setting(s.route)) })),
   ];
   const movable = sections.flatMap((s) => (s.title !== "Your Chats" && s.title !== "Pinned" ? flat(s.lines) : [])).filter((l) => !FIXED.has(l.key));
   const quick = movable.find((l) => l.key === prefs.shortcut);

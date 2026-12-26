@@ -27,6 +27,8 @@ import { urgencyFor } from "../tasks/grouping";
 import { todayISO } from "../tasks/grouping";
 import { shortDate } from "../shared/dateFormat";
 import { titleCase } from "../shared/casing";
+import { SPENT, WHEN_IT_RUNS_OUT, allowanceSpent, readAllowance, refusedAsSpent } from "../ai/allowance";
+import { useSettingsDoors } from "../more/doors";
 
 export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[], today:string) {
   const due=mergedBills(ledger,tasks,today).filter(b=>{
@@ -103,6 +105,21 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
   // cannot be mended by the tap, so the tap says where it is mended. A Safari tab and a server with no key are not his phone's to fix.
   const blocked=phone==="denied";
   const quietPhone=(phone==="off" || blocked) && !!state && state.seats.length>0;
+  // THE ALLOWANCE, SPENT (Dave's ruling, adopted 26 December 2026: "one Needs You line with three named doors"). Read from the server when the
+  // list opens and when the app comes back into view; a refusal this session already met says it sooner. A balance nobody could read draws
+  // nothing: the line is a fact or it is absent.
+  const doors=useSettingsDoors();
+  const [spent,setSpent]=useState(false);
+  const [spentOpen,setSpentOpen]=useState(false);
+  const token=session?.access_token;
+  useEffect(()=>{
+    let live=true;
+    const read=()=>{ if(document.visibilityState==="hidden") return;
+      void readAllowance(token).then(b=>{ if(live) setSpent(b ? allowanceSpent(b) : refusedAsSpent()); },()=>{}); };
+    read();
+    document.addEventListener("visibilitychange",read);
+    return ()=>{live=false;document.removeEventListener("visibilitychange",read);};
+  },[token]);
   const turnOn=()=>{
     if(blocked) { showToast({error:true,message:"Alerts Are Blocked · Allow Them in iPhone Settings"}); return; }
     // The permission dialog opens only from the tap itself, so the ask is the first thing the tap does.
@@ -160,6 +177,7 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
   const day=today ?? todayISO(), now=Date.now();
   const dayStart=new Date(day+"T00:00:00").getTime(), dayEnd=dayStart+DAY_MS-1;
   const lines:Line[]=[];
+  if(spent) lines.push({key:"allowance",about:"allowance",cls:"blocker",kind:"assistant",title:SPENT.title,why:SPENT.why,always:true,list:"allowance",open:()=>{fail("");setSpentOpen(true);}});
   if(quietPhone) lines.push({key:"phone",about:"phone",cls:"blocker",kind:"assistant",title:"This Phone Is Not Getting Pings",why:blocked ? "Alerts Are Blocked in iPhone Settings" : "Tap to Turn On Alerts",always:true,list:"phone",open:turnOn});
   for(const f of follow) lines.push({key:"follow:"+f.id,about:"waiting:"+f.id,cls:"consequence",kind:"mail",title:f.title,why:f.fact.text,tone:f.fact.tone,due:f.fact.tone==="red" ? dayStart : dayEnd,list:"follow",follow:f.id,open:()=>openWaiting?.(f.id)});
   // An action nobody can check holds its job until he says which way it went; the watchdog stopping is trouble that must show.
@@ -216,6 +234,12 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
     {raisedOpen && raised.length>0 && <OptionsSheet title={raisedHead(raised.length)} onClose={()=>setRaisedOpen(false)} rows={[
       ...raised.map(f=>{ const l=raisedLine(f,titleOf); const k=kindOfKey(f.key); return {key:f.key,icon:kindMark(k==="task"?"task":k==="reminder"?"reminder":k==="event"||k==="clash"?"event":k==="waiting"?"person":k==="question"||k==="request"?"decision":"assistant"),label:l.title,value:f.by,onClick:()=>openRaised(f)}; }),
       {key:"clear",icon:"check" as const,label:"Clear These",onClick:()=>{clearRaised(raised);setRaisedOpen(false);}},
+    ]} />}
+    {/* The two doors that are true today, then what does and does not happen. No door promises a reset date: nothing resets (ai/allowance.ts). */}
+    {spentOpen && <OptionsSheet title={SPENT.title} onClose={()=>setSpentOpen(false)} rows={[
+      {key:"more",icon:"add" as const,label:SPENT.more.label,value:SPENT.more.says,onClick:()=>{setSpentOpen(false);doors.onSubscription?.();}},
+      {key:"own",icon:"link" as const,label:SPENT.own.label,value:SPENT.own.says,onClick:()=>{setSpentOpen(false);(doors.onAssistants ?? hub)();}},
+      ...WHEN_IT_RUNS_OUT.map(l=>({key:l.label,icon:l.icon,label:l.label})),
     ]} />}
     {error && !asking && <div role="status">{error}</div>}
     {asking && <QuestionSheet question={asking} busy={busy} error={error} onAnswer={(k,w)=>void answer(k,w)} onCancel={()=>ask(null)} />}

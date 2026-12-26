@@ -107,7 +107,7 @@ export function emailFoot(native: boolean): string {
 }
 export const EMAIL_WRITE_FAILED = "Couldn't Save Email Alerts · Your Last Setting Stands";
 
-export default function NotificationsPage({ onBack }: { onBack: () => void }) {
+export default function NotificationsPage({ onBack, back = "Settings" }: { onBack: () => void; back?: string }) {
   const svc = useProfile();
   const tasks = useTasks();
   const categories = useCategories();
@@ -274,7 +274,7 @@ export default function NotificationsPage({ onBack }: { onBack: () => void }) {
   };
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="When It Interrupts You" lead="What may buzz your pocket, and when it stays quiet." back="Settings" onBack={onBack} />
+      <LargeTitleNav title="When It Interrupts You" lead="What may buzz your pocket, and when it stays quiet." back={back} onBack={onBack} />
       {!native && (
         <>
           <Head label="This Phone" />

@@ -23,7 +23,7 @@ export function scheduleLead(events: EventItem[], nowHHMM: string): string {
   return next ? `Today holds ${count}, and next is ${next.data.title} at ${clock(next.data.start)}.` : `Today held ${count}, and nothing else is scheduled.`;
 }
 
-export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew, onRemove, onDesignPicks }: {
+export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenEvent, onOpenPlanner, onNew, onRemove, onDesignPicks, onBooking }: {
   today: string;
   dateLong: string;
   events: EventItem[];
@@ -36,12 +36,14 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
   onRemove?: (id: string, date: string) => void;
   /** Design Picks, two taps from the menu (Alfred for Dave, 22 December 2026: "somewhere Dave can reach in one or two taps"). */
   onDesignPicks?: () => void;
+  /** When other people can book time with him: the Booking page, which stood in Settings until 26 December 2026. */
+  onBooking?: () => void;
 }) {
   const day = eventsForDate(events, today).slice().sort((a, b) => (a.data.start ?? "").localeCompare(b.data.start ?? ""));
   const week = Array.from({ length: 6 }, (_, i) => addDays(today, i + 1));
   return (
     <CorePage kicker={dateLong} title="Schedule" lead={scheduleLead(day, nowHHMM)}
-      tools={<><CoreDoor mark={lineMark("booking")} onClick={() => onOpenPlanner(today, "day")}>Open the Planner</CoreDoor><CoreDoor mark={lineMark("add")} onClick={onNew}>Add Event</CoreDoor><CoreDoor mark={lineMark("calendar")} onClick={() => onOpenPlanner(today, "month")}>See the Month</CoreDoor>{onDesignPicks && <CoreDoor mark={lineMark("palette")} onClick={onDesignPicks}>Design Picks</CoreDoor>}</>}>
+      tools={<><CoreDoor mark={lineMark("booking")} onClick={() => onOpenPlanner(today, "day")}>Open the Planner</CoreDoor><CoreDoor mark={lineMark("add")} onClick={onNew}>Add Event</CoreDoor><CoreDoor mark={lineMark("calendar")} onClick={() => onOpenPlanner(today, "month")}>See the Month</CoreDoor>{onBooking && <CoreDoor mark={lineMark("everyone")} onClick={onBooking}>Booking</CoreDoor>}{onDesignPicks && <CoreDoor mark={lineMark("palette")} onClick={onDesignPicks}>Design Picks</CoreDoor>}</>}>
       {day.length > 0 && (
         <CoreSection title="Today">
           {day.map((e) => (
