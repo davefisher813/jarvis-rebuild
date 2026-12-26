@@ -50,13 +50,13 @@ export class TrackerService {
     };
   }
 
-  private async write(entityType: string, id: string | null, data: unknown): Promise<string | null> {
+  private async write(entityType: string, id: string | null, data: unknown, given?: string): Promise<string | null> {
     if (id) {
       await this.store.update(this.ownerId, id, data as ItemData);
       this.onEvent({ type: "entity.updated", entityType, entityId: id });
       return id;
     }
-    const made = await this.store.create(this.ownerId, entityType, data as ItemData);
+    const made = await this.store.create(this.ownerId, entityType, data as ItemData, given);
     this.onEvent({ type: "entity.created", entityType, entityId: made });
     return made;
   }
@@ -75,7 +75,7 @@ export class TrackerService {
    *  sheet owns: the store merges, so matchedReceiptId, paysBillId, currency,
    *  source and the rest of the ledger's fields are never dropped by it, and
    *  the history is read from the stored row, never from the caller. */
-  async saveTx(id: string | null, data: TrackerTxData): Promise<string | null> {
+  async saveTx(id: string | null, data: TrackerTxData, given?: string): Promise<string | null> {
     const clean: TrackerTxData = {
       ...data,
       month: monthOf(data.date),
@@ -92,7 +92,7 @@ export class TrackerService {
         fingerprint: clean.fingerprint ?? stamp({ ...clean, source }),
         // A restored row (Undo) brings its own history back with it.
         history: clean.history?.length ? clean.history : [entry("user", "created", undefined, this.now)],
-      });
+      }, given);
     }
     const before = (await this.store.read(this.ownerId, id))?.data as unknown as TrackerTxData | undefined;
     // The ledger owns these: an edit never writes them, so a stale copy in

@@ -37,6 +37,8 @@ export class ScheduleService {
   async createEvent(
     title: string,
     opts: { date: string; start: string; category?: string; end?: string; location?: string; recurrence?: EventRecurrence; until?: string; gcalId?: string; gcalHash?: string; bookingId?: string; clientId?: string; sourceTaskId?: string; sitting?: number; taskIds?: string[]; source?: import("../shared/provenance").Source; gym?: boolean; travelMin?: number; bufferMin?: number; url?: string; notes?: string; attendees?: { email: string; name?: string }[]; days?: number[]; interval?: 1 | 2; projectId?: string; personId?: string; remindMin?: number; zone?: string },
+    // The id a waiting card already chose for it (chat/ask.ts), so a second yes or a retry is the same event and never a twin.
+    id_?: string,
   ): Promise<string | null> {
     if (!title || !title.trim() || !opts.date || !opts.start) return null;
     const data: EventData = {
@@ -93,7 +95,7 @@ export class ScheduleService {
     if (opts.personId) data.personId = opts.personId;
     if (isRemind(opts.remindMin)) data.remindMin = opts.remindMin;
     if (opts.zone) data.zone = opts.zone;
-    const id = await this.store.create(this.ownerId, ENTITY_EVENT, data as unknown as ItemData);
+    const id = await this.store.create(this.ownerId, ENTITY_EVENT, data as unknown as ItemData, id_);
     this.onEvent({ type: "entity.created", entityType: ENTITY_EVENT, entityId: id });
     return id;
   }

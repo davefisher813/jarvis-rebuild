@@ -147,8 +147,9 @@ function amountWords(c: BillCandidate): string {
 export async function fileManualBill(
   ledger: Pick<LedgerService, "addBill">,
   c: BillCandidate & { recurrence?: "weekly" | "monthly" | "yearly" | null },
+  given?: string,
 ): Promise<FiledBill> {
-  const r = await ledger.addBill({ vendor: c.vendor, amount: c.amount, dueDate: c.dueDate ?? null, notes: c.notes ?? null, recurrence: c.recurrence ?? null }, "manual", "user");
+  const r = await ledger.addBill({ vendor: c.vendor, amount: c.amount, dueDate: c.dueDate ?? null, notes: c.notes ?? null, recurrence: c.recurrence ?? null }, "manual", "user", ...(given ? [given] as const : []));
   return settled(r, c);
 }
 

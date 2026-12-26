@@ -18,7 +18,8 @@ import { flagOn } from "../substrate/flags";
 import { nowFor, parsePaste, titleCase, withClock, type ClockPick, type ParsedEntity } from "./deterministic";
 import { selfFact } from "./selfFact";
 import { readPrefix } from "./prefixes";
-import { personReceipt } from "./personLine";
+import { personReceipt, type PersonLine } from "./personLine";
+import { isDuplicateKey } from "@core";
 import type { DecisionService } from "../decisions/DecisionService";
 import type { PeopleService } from "../people/PeopleService";
 import type { PersonData } from "../people/types";
@@ -81,11 +82,30 @@ export interface SavedEntity {
   raw?: string;
 }
 
+/** What the write of one planned thing needs beyond what a card draws. Plain data on purpose (26 December 2026, the Ask record): a card can
+ *  hold it, be answered tomorrow or on the other device, and still save exactly the reading it showed. */
+export interface PlannedWrite {
+  /** The line it came from, as typed. */
+  raw: string;
+  factCategory?: StrandCategory;
+  factType?: import("../brain/strands/types").StrandType;
+  ruledOut?: string[];
+  /** A decision stated outright ("Decision: ...") says so on its record. */
+  stated?: true;
+  person?: PersonLine;
+  /** The fields a rule guessed, for the record's own stamp. */
+  inferred?: string[];
+  personChoices?: string[];
+  /** The id the record is made under. Set when the plan is put on a card, so a second yes or a retry is the same record. */
+  id?: string;
+}
+
 /** One thing a capture would write. `result` is what a task, event, note, bill or expense is saved from, its area and times filled in. */
 export interface PlannedSave {
   kind: SavedEntity["kind"]; title: string; rule?: boolean; result?: CaptureResult; known?: boolean;
   /** The reading was a guess: the model was torn or could not be read, or an event's day or time was filled in rather than said. */
   unsure?: boolean;
+  write?: PlannedWrite;
 }
 
 export interface PasteDeps {
@@ -431,13 +451,22 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
 const cardsNamed = async (name: string, people: Pick<PeopleService, "list">) => (await people.list().catch(() => []))
   .filter((p) => p.data.name.toLowerCase() === name.toLowerCase() || p.data.name.toLowerCase().startsWith(name.toLowerCase() + " "));
 
-/** The lanes that do not go through a reading: a fact, a decision, a person's card. The same tests the writes below make. */
+/** The lanes that do not go through a reading: a fact, a decision, a person's card. */
 async function laneOf(e: ParsedEntity, deps: PasteDeps): Promise<PlannedSave | null> {
-  if (e.kind === "fact" && deps.strands) return { kind: "fact", title: e.title };
-  if (e.kind === "decision" && deps.decisions) return { kind: "decision", title: e.title };
+  // QUICK ADD (handoff 5.0). A standing fact about the user goes straight into the genome as a told-rank strand: no AI call (a model never
+  // gets to decide it heard a belief about someone), no category rules (those key on app categories, which a strand does not use), no
+  // applyCapture. With no strand store the lane is closed and the line falls through to the ordinary reads: a capture is never dropped
+  // because a service was missing.
+  if (e.kind === "fact" && deps.strands) return { kind: "fact", title: e.title, write: { raw: e.raw, factCategory: e.factCategory ?? "values" } };
+  // UP-MIND-08: the decision lane. The sentence IS the decision, verbatim, and the why stays empty because inventing a reason is how a
+  // decision record stops being evidence.
+  if (e.kind === "decision" && deps.decisions) return { kind: "decision", title: e.title, write: { raw: e.raw } };
+  // UP-MIND-08: the person lane. It updates an existing card when exactly one contact answers to the name, and creates one when none does. Two
+  // matches is an ambiguity, and this refuses rather than picking: the line falls through to the ordinary reads, where it is one chip from
+  // right, which is better than the wrong person's card being edited.
   if (e.kind === "person" && e.person && deps.peopleSvc) {
     const hits = await cardsNamed(e.person.name, deps.peopleSvc);
-    if (hits.length <= 1) return { kind: "person", title: personReceipt(e.person), known: hits.length === 1 };
+    if (hits.length <= 1) return { kind: "person", title: personReceipt(e.person), known: hits.length === 1, write: { raw: e.raw, person: e.person } };
   }
   return null;
 }
@@ -450,46 +479,130 @@ async function settled(r: CaptureResult, deps: PasteDeps): Promise<CaptureResult
   return { ...rest, ...(area ? { category: area } : {}), ...(r.kind === "event" ? { date: r.date ?? deps.today, start: r.start ?? "09:00" } : {}) };
 }
 
+/** A line that says where it goes. C-49 (Astra, 2026-09-12): a stated destination beats a guessed one. "Remember ...", "Never ..." /
+ *  "Always ...", "Decision: ..." and "... instead of ..."; each lane is closed when its store is absent, and the line then falls through to the
+ *  ordinary reads, exactly as every other lane here. */
+function statedPlan(text: string, deps: PasteDeps): PlannedSave | null {
+  const pre = readPrefix(text), raw = text.trim();
+  if (pre?.kind === "remember" && deps.strands) return { kind: "fact", title: pre.text, write: { raw, factCategory: pre.category, factType: pre.type } };
+  if (pre?.kind === "rule" && deps.strands) return { kind: "fact", title: pre.text, rule: true, write: { raw, factCategory: pre.category } };
+  if (pre?.kind === "decision" && deps.decisions) return { kind: "decision", title: pre.decision, write: { raw, stated: true, ...(pre.ruledOut ? { ruledOut: pre.ruledOut } : {}) } };
+  return null;
+}
+
+/** One reading, as the thing it would save. */
+function asPlanned(e: ParsedEntity, reading: Reading, unsure = reading.unsure): PlannedSave {
+  const r = reading.result, inferred = reading.ruleRead ? e.inferred : reading.kept;
+  return {
+    kind: r.bill ? "bill" : r.expense ? "expense" : r.kind, title: r.title, result: r, ...(unsure ? { unsure: true } : {}),
+    write: { raw: e.raw, ...(inferred.length ? { inferred: [...inferred] } : {}), ...(e.personChoices ? { personChoices: e.personChoices } : {}) },
+  };
+}
+
+/**
+ * Writes one planned thing, exactly as it was read, and adds it to `saved`. "refused": its own store would not take it (the Brain is full, a
+ * bill already in Money), and the caller's `onFactRefused` or `onBillNote` has been told why.
+ */
+export async function writePlanned(p: PlannedSave, deps: PasteDeps, saved: SavedEntity[]): Promise<"saved" | "refused"> {
+  const w: PlannedWrite = p.write ?? { raw: p.title };
+  const as = w.id ? [w.id] as const : [];
+  // Our own id is there already: an earlier try landed and its answer was lost. That is this very thing, saved.
+  const once = async (make: () => Promise<string | null>): Promise<string | null> => {
+    try { return await make(); } catch (e) { if (w.id && isDuplicateKey(e)) return w.id; throw e; }
+  };
+  const done = (s: SavedEntity): "saved" => {
+    saved.push(s);
+    // Recent Captures opens a task, event, note or fact; a bill is opened in Money, which that strip has no door to, so it is not listed there.
+    if (s.kind !== "bill" && s.kind !== "expense") recordCapture({ id: s.id, kind: s.kind, title: s.title, ts: Date.now() });
+    return "saved";
+  };
+  if (p.kind === "fact") {
+    const cat = w.factCategory ?? "values";
+    // Handed on only as far as it goes, so an ordinary fact is written with exactly the call it always was.
+    const id = await once(() => p.rule
+      ? w.id ? deps.strands!.add(p.title, cat, deps.today, "rule", undefined, undefined, w.id) : deps.strands!.add(p.title, cat, deps.today, "rule")
+      : w.id ? deps.strands!.add(p.title, cat, deps.today, "influence", w.factType, undefined, w.id)
+        : w.factType ? deps.strands!.add(p.title, cat, deps.today, "influence", w.factType) : deps.strands!.add(p.title, cat, deps.today));
+    // add() returns null when the genome or the category is at its cap. That is a real refusal with a real reason, so it must not silently
+    // become a task: the caller says so on the receipt.
+    if (!id) { deps.onFactRefused?.(p.title); return "refused"; }
+    return done({ id, kind: "fact", title: p.title, factCategory: cat, ...(w.factType ? { factType: w.factType } : {}), ...(p.rule ? { rule: true } : {}), raw: w.raw });
+  }
+  if (p.kind === "decision") {
+    const id = await once(() => deps.decisions!.create({
+      decision: p.title, ...(w.ruledOut ? { ruledOut: w.ruledOut } : {}),
+      ...(w.stated ? { source: { kind: "manual" as const, at: new Date().toISOString() } } : {}),
+    }, ...as));
+    return id ? done({ id, kind: "decision", title: p.title, raw: w.raw }) : "refused";
+  }
+  if (p.kind === "person") {
+    const line = w.person!;
+    const hits = await cardsNamed(line.name, deps.peopleSvc!);
+    if (hits.length > 1) return "refused";
+    const before = hits[0];
+    // 2026-09-11: a note is ADDED to the card, never swapped in: "Mike works at Acme" used to wipe "Allergic to nuts; kids Ava, Leo".
+    const priorNotes = before?.data.notes ?? "";
+    const notes = !priorNotes ? line.value
+      : priorNotes.split("\n").some((l) => l.trim() === line.value) ? priorNotes
+        : `${priorNotes}\n${line.value}`;
+    const patch = line.field === "relationship" ? { relationship: line.value }
+      : line.field === "phone" ? { phone: line.value }
+        : line.field === "email" ? { email: line.value }
+          : { notes };
+    const id = before
+      ? (await deps.peopleSvc!.update(before.id, patch) ? before.id : null)
+      : await once(() => deps.peopleSvc!.create({ name: line.name, group: "contacts", ...patch }, ...as));
+    if (!id) return "refused";
+    return done({
+      id, kind: "person", title: p.title, raw: w.raw,
+      ...(before ? { priorPerson: before.data, personKeys: Object.keys(patch) as (keyof PersonData)[] } : {}),
+    });
+  }
+  const result = p.result!, loop = flagOn("memory_v1"), inferred = w.inferred ?? [];
+  const billFor = [
+    deps.people?.find((x) => x.id === result.personId)?.name,
+    deps.projects?.find((x) => x.id === result.projectId)?.title,
+  ].filter(Boolean).join(", ");
+  const personName = deps.people?.find((x) => x.id === result.personId)?.name;
+  let applied: Awaited<ReturnType<typeof applyCapture>>;
+  try {
+    applied = await applyCapture(result, deps, deps.categories, deps.today, pasteStamp(inferred), billFor,
+      loop ? { ...(personName ? { personName } : {}), ...(result.kind === "task" && result.notes ? { taskNotes: result.notes } : {}) } : undefined, ...as);
+  } catch (e) {
+    if (!w.id || !isDuplicateKey(e)) throw e;
+    applied = { id: w.id, kind: result.bill ? "bill" : result.expense ? "expense" : result.kind };
+  }
+  const { id } = applied;
+  if (applied.note) deps.onBillNote?.(applied.note);
+  if (!id) return "refused";
+  const isBill = applied.kind === "bill";
+  return done({
+    id,
+    kind: isBill ? "bill" : applied.kind === "expense" ? "expense" : result.kind,
+    title: result.title,
+    ...(result.date ? { date: result.date } : {}),
+    ...(result.start ? { start: result.start } : {}),
+    ...(result.category ? { category: result.category } : {}),
+    // UP-CORE-01: the extra reads, for the receipt. personChoices comes off the parse rather than the result: nobody was filed, which is the
+    // whole point of it reaching the receipt. A bill's receipt shows the repeat only if the ledger kept it.
+    ...(isBill ? (billRecurrenceOf(result.recurrence) ? { recurrence: result.recurrence! } : {}) : result.recurrence ? { recurrence: result.recurrence } : {}),
+    ...(result.reminder ? { reminder: result.reminder } : {}),
+    ...(result.bill ? { bill: result.bill } : {}),
+    ...(result.expense ? { expense: result.expense } : {}),
+    ...(result.personId ? { personId: result.personId } : {}),
+    ...(w.personChoices ? { personChoices: w.personChoices } : {}),
+    ...(result.projectId ? { projectId: result.projectId } : {}),
+    ...(inferred.length ? { inferred } : {}),
+    raw: w.raw,
+  });
+}
+
 async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[]): Promise<SavedEntity[]> {
-  // C-49 (Astra, 2026-09-12): a stated destination beats a guessed one.
-  // "Remember ...", "Never ..." / "Always ...", "Decision: ..." and
-  // "... instead of ..." say where the line goes; each lane is closed when
-  // its store is absent, and the line then falls through to the ordinary
-  // reads, exactly as every other lane here.
-  const pre = readPrefix(text);
-  if (pre && pre.kind === "remember" && deps.strands) {
-    if (deps.confirm && !await deps.confirm([{ kind: "fact", title: pre.text }])) return saved;
-    const id = await deps.strands.add(pre.text, pre.category, deps.today, "influence", pre.type);
-    if (id) {
-      const s: SavedEntity = { id, kind: "fact", title: pre.text, factCategory: pre.category, factType: pre.type, raw: text.trim() };
-      saved.push(s);
-      recordCapture({ id, kind: "fact", title: s.title, ts: Date.now() });
-      return saved;
-    }
-    deps.onFactRefused?.(pre.text);
-    return saved;
-  }
-  if (pre && pre.kind === "rule" && deps.strands) {
-    if (deps.confirm && !await deps.confirm([{ kind: "fact", title: pre.text, rule: true }])) return saved;
-    const id = await deps.strands.add(pre.text, pre.category, deps.today, "rule");
-    if (id) {
-      const s: SavedEntity = { id, kind: "fact", title: pre.text, factCategory: pre.category, rule: true, raw: text.trim() };
-      saved.push(s);
-      recordCapture({ id, kind: "fact", title: s.title, ts: Date.now() });
-      return saved;
-    }
-    deps.onFactRefused?.(pre.text);
-    return saved;
-  }
-  if (pre && pre.kind === "decision" && deps.decisions) {
-    if (deps.confirm && !await deps.confirm([{ kind: "decision", title: pre.decision }])) return saved;
-    const id = await deps.decisions.create({ decision: pre.decision, ...(pre.ruledOut ? { ruledOut: pre.ruledOut } : {}), source: { kind: "manual", at: new Date().toISOString() } });
-    if (id) {
-      const s: SavedEntity = { id, kind: "decision", title: pre.decision, raw: text.trim() };
-      saved.push(s);
-      recordCapture({ id, kind: "decision", title: s.title, ts: Date.now() });
-      return saved;
-    }
+  const stated = statedPlan(text, deps);
+  if (stated) {
+    if (deps.confirm && !await deps.confirm([stated])) return saved;
+    // A decision its own store would not take goes on to the ordinary reads; a full Brain has already said so.
+    if (await writePlanned(stated, deps, saved) === "saved" || stated.kind === "fact") return saved;
   }
   const loop = flagOn("memory_v1");
   const { entities } = parsePaste(text, deps.today, {
@@ -502,8 +615,7 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
     ...nowFor(deps.today),
   });
   // Read everything, show it, and only then write it, from the same readings that were shown.
-  const readings = deps.confirm ? new Map<ParsedEntity, Reading>() : null;
-  if (readings && deps.confirm) {
+  if (deps.confirm) {
     const plan: PlannedSave[] = [];
     for (const e of entities) {
       const lane = await laneOf(e, deps);
@@ -512,126 +624,21 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
       if (!reading) continue;
       const unsure = reading.unsure || (reading.result.kind === "event" && !(reading.result.date && reading.result.start));
       reading.result = await settled(reading.result, deps);
-      readings.set(e, reading);
-      const r = reading.result;
-      const kind = r.bill ? "bill" : r.expense ? "expense" : r.kind;
-      // Money refuses out loud when it is not here; there is nothing to approve.
-      if (!(kind === "bill" && !deps.ledger) && !(kind === "expense" && !deps.tracker)) plan.push({ kind, title: r.title, result: r, ...(unsure ? { unsure } : {}) });
+      plan.push(asPlanned(e, reading, unsure));
     }
-    if (plan.length && !await deps.confirm(plan)) return saved;
+    // Money refuses out loud when it is not here; there is nothing to approve.
+    const open = (p: PlannedSave) => !(p.kind === "bill" && !deps.ledger) && !(p.kind === "expense" && !deps.tracker);
+    const shown = plan.filter(open);
+    if (shown.length && !await deps.confirm(shown)) return saved;
+    for (const p of plan) await writePlanned(p, deps, saved);
+    return saved;
   }
   for (const e of entities) {
-    // QUICK ADD (handoff 5.0). A standing fact about the user goes straight
-    // into the genome as a told-rank strand: no AI call (a model never gets
-    // to decide it heard a belief about someone), no category rules (those
-    // key on app categories, which a strand does not use), no applyCapture.
-    //
-    // With no strand store the lane is closed and the line falls through to
-    // the ordinary reads below, which is exactly today's behaviour. A
-    // capture is never dropped because a service was missing.
-    if (e.kind === "fact" && deps.strands) {
-      const cat = e.factCategory ?? "values";
-      const id = await deps.strands.add(e.title, cat, deps.today);
-      // add() returns null when the genome or the category is at its cap.
-      // That is a real refusal with a real reason, so it must not silently
-      // become a task: the caller says so on the receipt.
-      if (id) {
-        const s: SavedEntity = { id, kind: "fact", title: e.title, factCategory: cat, raw: e.raw };
-        saved.push(s);
-        recordCapture({ id, kind: "fact", title: s.title, ts: Date.now() });
-      } else {
-        deps.onFactRefused?.(e.title);
-      }
-      continue;
-    }
-    // UP-MIND-08: the decision lane. The sentence IS the decision, verbatim,
-    // and the why stays empty because inventing a reason is how a decision
-    // record stops being evidence. With no decisions store the lane is
-    // closed and the line falls through, which is today's behaviour.
-    if (e.kind === "decision" && deps.decisions) {
-      const id = await deps.decisions.create({ decision: e.title });
-      if (id) {
-        const s: SavedEntity = { id, kind: "decision", title: e.title, raw: e.raw };
-        saved.push(s);
-        recordCapture({ id, kind: "decision", title: s.title, ts: Date.now() });
-        continue;
-      }
-    }
-    // UP-MIND-08: the person lane. It updates an existing card when exactly
-    // one contact answers to the name, and creates one when none does. Two
-    // matches is an ambiguity, and this refuses rather than picking: the
-    // line falls through to the ordinary reads, where it is one chip from
-    // right, which is better than the wrong person's card being edited.
-    if (e.kind === "person" && e.person && deps.peopleSvc) {
-      const line = e.person;
-      const hits = await cardsNamed(line.name, deps.peopleSvc);
-      if (hits.length <= 1) {
-        const before = hits[0];
-        // 2026-09-11: a note is ADDED to the card, never swapped in: "Mike
-        // works at Acme" used to wipe "Allergic to nuts; kids Ava, Leo".
-        const priorNotes = before?.data.notes ?? "";
-        const notes = !priorNotes ? line.value
-          : priorNotes.split("\n").some((l) => l.trim() === line.value) ? priorNotes
-            : `${priorNotes}\n${line.value}`;
-        const patch = line.field === "relationship" ? { relationship: line.value }
-          : line.field === "phone" ? { phone: line.value }
-            : line.field === "email" ? { email: line.value }
-              : { notes };
-        const id = before
-          ? (await deps.peopleSvc.update(before.id, patch) ? before.id : null)
-          : await deps.peopleSvc.create({ name: line.name, group: "contacts", ...patch });
-        if (id) {
-          const s: SavedEntity = {
-            id, kind: "person", title: personReceipt(line), raw: e.raw,
-            ...(before ? { priorPerson: before.data, personKeys: Object.keys(patch) as (keyof PersonData)[] } : {}),
-          };
-          saved.push(s);
-          recordCapture({ id, kind: "person", title: s.title, ts: Date.now() });
-          continue;
-        }
-      }
-    }
-    const reading = readings ? readings.get(e) : await readEntity(e, deps, loop);
-    if (!reading) continue;
-    const { result, ruleRead, kept } = reading;
-    const billFor = [
-      deps.people?.find((p) => p.id === result.personId)?.name,
-      deps.projects?.find((p) => p.id === result.projectId)?.title,
-    ].filter(Boolean).join(", ");
-    const inferred = ruleRead ? e.inferred : kept;
-    const personName = deps.people?.find((p) => p.id === result.personId)?.name;
-    const applied = await applyCapture(result, deps, deps.categories, deps.today, pasteStamp(inferred), billFor,
-      loop ? { ...(personName ? { personName } : {}), ...(result.kind === "task" && result.notes ? { taskNotes: result.notes } : {}) } : undefined);
-    const { id } = applied;
-    if (applied.note) deps.onBillNote?.(applied.note);
-    if (id) {
-      const isBill = applied.kind === "bill";
-      const s: SavedEntity = {
-        id,
-        kind: isBill ? "bill" : applied.kind === "expense" ? "expense" : result.kind,
-        title: result.title,
-        ...(result.date ? { date: result.date } : {}),
-        ...(result.start ? { start: result.start } : {}),
-        ...(result.category ? { category: result.category } : {}),
-        // UP-CORE-01: the extra reads, for the receipt. personChoices comes
-        // off the parse rather than the result: nobody was filed, which is
-        // the whole point of it reaching the receipt.
-        // A bill's receipt shows the repeat only if the ledger kept it.
-        ...(isBill ? (billRecurrenceOf(result.recurrence) ? { recurrence: result.recurrence! } : {}) : result.recurrence ? { recurrence: result.recurrence } : {}),
-        ...(result.reminder ? { reminder: result.reminder } : {}),
-        ...(result.bill ? { bill: result.bill } : {}),
-        ...(result.expense ? { expense: result.expense } : {}),
-        ...(result.personId ? { personId: result.personId } : {}),
-        ...(e.personChoices ? { personChoices: e.personChoices } : {}),
-        ...(result.projectId ? { projectId: result.projectId } : {}),
-        ...(inferred.length ? { inferred } : {}),
-        raw: e.raw,
-      };
-      saved.push(s);
-      // Recent Captures opens a task, event, note or fact; a bill is opened in
-      // Money, which that strip has no door to, so it is not listed there.
-      if (s.kind !== "bill" && s.kind !== "expense") recordCapture({ id, kind: s.kind, title: s.title, ts: Date.now() });
-    }
+    const lane = await laneOf(e, deps);
+    // A lane whose own store would not take it goes on to the ordinary reads, except a full Brain, which has already said so.
+    if (lane && (await writePlanned(lane, deps, saved) === "saved" || lane.kind === "fact")) continue;
+    const reading = await readEntity(e, deps, loop);
+    if (reading) await writePlanned(asPlanned(e, reading), deps, saved);
   }
   return saved;
 }

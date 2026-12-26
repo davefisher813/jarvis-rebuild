@@ -282,13 +282,17 @@ export async function applyCapture(
   // for a note's person connection, and the line kept on a task's Notes.
   // Absent, every write below is exactly what it was.
   extra?: { personName?: string; taskNotes?: string },
+  // The id the record is made under, when a card waiting for his answer already chose it: a second yes or a retry is the same record.
+  given?: string,
 ): Promise<Applied> {
+  // Handed on only when there is one, so every other caller's write is exactly the call it was.
+  const as = given ? [given] as const : [];
   // A PAYMENT ALREADY MADE IS MONEY'S TOO: one transaction in the tracker, on
   // the day he named (today when none), under the category this merchant last
   // had and the first account, the same defaults the New Transaction sheet opens on.
   if (r.kind === "task" && r.expense) {
     if (!svc.tracker) return { id: null, kind: "expense", note: "Money Isn't Available Right Now" };
-    const id = await fileTrackerPayment(svc.tracker, { merchant: r.expense.merchant, amountCents: r.expense.amountCents, date: r.date ?? today });
+    const id = await fileTrackerPayment(svc.tracker, { merchant: r.expense.merchant, amountCents: r.expense.amountCents, date: r.date ?? today }, ...as);
     return id ? { id, kind: "expense" } : { id: null, kind: "expense", note: "That Payment Could Not Be Saved" };
   }
   // A BILL IS MONEY'S, NEVER A TASK (ledger hard rule 1). A line that read as a
@@ -304,7 +308,7 @@ export async function applyCapture(
       dueDate: r.date ?? null,
       notes: notes || null,
       recurrence: billRecurrenceOf(r.recurrence) ?? null,
-    });
+    }, ...as);
     if (filed.status === "added") return { id: filed.id, kind: "bill" };
     return { id: null, kind: "bill", note: noteFor(filed, svc.ledger).message };
   }
@@ -315,12 +319,12 @@ export async function applyCapture(
     // repeat. EventRecurrence has no "weekdays", so that one stays a task's
     // word and is not translated into something the calendar would misread.
     const evRepeat = r.recurrence && r.recurrence !== "weekdays" ? r.recurrence : undefined;
-    id = await svc.schedule.createEvent(r.title, { date: r.date ?? today, start: r.start ?? "09:00", category: catId, source, recurrence: evRepeat, ...(r.end ? { end: r.end } : {}) });
+    id = await svc.schedule.createEvent(r.title, { date: r.date ?? today, start: r.start ?? "09:00", category: catId, source, recurrence: evRepeat, ...(r.end ? { end: r.end } : {}) }, ...as);
   } else if (r.kind === "note") {
     // UP-CORE-05 (2026-09-05): a captured note carries the same provenance
     // stamp a captured task and event have carried since item 8.
     const conns = r.personId && extra?.personName ? [newConnection("person", extra.personName, r.personId)] : [];
-    id = await svc.notes.createNote(r.title, catId ?? "", conns, source);
+    id = await svc.notes.createNote(r.title, catId ?? "", conns, source, ...as);
     // A paste-born note keeps the copied text VERBATIM as its body (Smart
     // Paste law: copied text is never rewritten).
     if (id && r.notes) await svc.notes.addBlock(id, { type: "text", text: r.notes });
@@ -339,7 +343,7 @@ export async function applyCapture(
       ...(r.projectId ? { projectId: r.projectId } : {}),
       ...(extra?.taskNotes ? { notes: extra.taskNotes } : {}),
       ...(r.estimateMin ? { estimateMin: r.estimateMin } : {}),
-    });
+    }, ...as);
   }
   return { id, kind: r.kind };
 }

@@ -87,9 +87,9 @@ export class NotesService {
   // UP-CORE-05 (2026-09-05): `source` is the provenance stamp for a note the
   // app made on its own (a capture, a paste, a file). Absent for the ones a
   // person typed, which is what keeps the line meaningful when it appears.
-  async createNote(title: string, category: string, connections: Connection[] = [], source?: Source): Promise<string | null> {
+  async createNote(title: string, category: string, connections: Connection[] = [], source?: Source, id?: string): Promise<string | null> {
     if (!title || !String(title).trim()) return null;
-    return this.insertNote(title, category, connections, source);
+    return this.insertNote(title, category, connections, source, id);
   }
 
   /** A NOTE WITH NO TITLE YET (the Blank template, click-through audit
@@ -101,9 +101,9 @@ export class NotesService {
     return this.insertNote("", category, [], undefined);
   }
 
-  private async insertNote(title: string, category: string, connections: Connection[], source?: Source): Promise<string | null> {
+  private async insertNote(title: string, category: string, connections: Connection[], source?: Source, given?: string): Promise<string | null> {
     const data: NoteData = { title, category, blocks: [], connections, ...(source ? { source } : {}) };
-    const id = await this.store.create(this.ownerId, ENTITY_NOTE, data as unknown as ItemData);
+    const id = await this.store.create(this.ownerId, ENTITY_NOTE, data as unknown as ItemData, given);
     this.onEvent({ type: "entity.created", entityType: ENTITY_NOTE, entityId: id });
     return id;
   }
