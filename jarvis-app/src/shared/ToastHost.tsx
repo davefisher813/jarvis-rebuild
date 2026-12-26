@@ -4,6 +4,7 @@ import { subscribeToast, undoUsed, hideToast, type ToastState } from "./toast";
 import SwipeAway from "./SwipeAway";
 import { bindMeridiem } from "./casing";
 import { takeSave, type SaveTry } from "./saveRetry";
+import { HAND_OFF, canHandOff, handOff } from "./handOff";
 
 // Renders the current toast docked just above the tab bar. Mounted once by the
 // app shell; reacts to showToast/hideToast from anywhere.
@@ -59,6 +60,12 @@ export default function ToastHost() {
           {retry?.open && <button className="toast-action" onClick={() => { hideToast(); retry.again(); }}>Retry</button>}
           {t.actionLabel && t.onAction && (
             <button className="toast-action" onClick={() => { const run = t.onAction!; undoUsed(t); hideToast(); run(); }}>{t.actionLabel}</button>
+          )}
+          {/* A PROBLEM NEVER JUST SITS THERE (Dave, 26 December 2026: "Just don't give me problems without solutions all day."). A failure
+              that carries no fix of its own, and has no save to retry, can be handed to his agents with its words attached. Not while the
+              phone is offline: that would be a second failure, and the first one's words already say what to do. */}
+          {t.error && !t.onAction && !retry?.open && canHandOff() && navigator.onLine !== false && (
+            <button className="toast-action" onClick={() => { const words = t.message; hideToast(); void handOff(words, "A notice in HAiGEN"); }}>{HAND_OFF}</button>
           )}
         </span>}
       </SwipeAway>

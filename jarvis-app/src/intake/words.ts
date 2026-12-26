@@ -23,3 +23,10 @@ export const INTAKE_SAYS = {
   dayOff: "Dave has not let this assistant see his day. He turns it on in the app, on this assistant's page.",
   readOff: "Reading is set to Never for this assistant.",
 } as const;
+
+/** What his assistants read when he taps Hand It to the Team on a problem (shared/handOff.ts, 26 December 2026). The app posts it to the
+ *  Room and draws none of it. The last line is there so no assistant takes the hand-off for his say-so. */
+export const HAND_OFF_SAYS = {
+  lead: "Handed to the team from HAiGEN, by the person whose app this is.",
+  close: "He tapped Hand It to the Team. Nothing here is his approval of a change.",
+} as const;

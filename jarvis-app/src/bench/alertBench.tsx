@@ -9,6 +9,7 @@ import BoxNote from "../box/BoxNote";
 import ToastHost from "../shared/ToastHost";
 import { LineGlyph } from "../shared/lineIcons";
 import { showToast } from "../shared/toast";
+import { setHandOffDoor } from "../shared/handOff";
 import "@fontsource/poppins/latin-400.css";
 import "@fontsource/poppins/latin-600.css";
 import "@fontsource/poppins/latin-700.css";
@@ -42,18 +43,20 @@ const notes: RecoveryNote[] = [
   { incidentId: "JC-R", email: TO, state: "restored", title: "Access Restored", detail: `${TO} · Catching Up` },
   { incidentId: "JC-U", email: TO, state: "caught_up", title: "Mail Up to Date", detail: `${TO} · Checked Just Now` },
 ];
-const problem = (key: string, parts: string[], label?: string) => <ProblemRow problems={[{ key, notice: key, sign: "1", parts, ...(label ? { action: { label, run: noop } } : {}) }]} />;
+// A problem always carries its fix (26 December 2026): the bench cannot draw one without a verb either.
+const problem = (key: string, parts: string[], label: string) => <ProblemRow problems={[{ key, notice: key, sign: "1", parts, action: { label, run: noop } }]} />;
 
 createRoot(document.getElementById("root")!).render(
   <div className="app-shell"><div className="app-scroll" style={{ overflow: "visible" }}>
     <div className="screen core-page quietHome needs-page"><div className="needs-body">
-      {problem("mail", ["Mail Not Updating", TO])}
-      {problem("offline", ["Offline"])}
+      {problem("mail", ["Mail Not Updating", TO], "Reconnect")}
+      {problem("offline", ["Offline"], "Check Again")}
+      {problem("refused", ["Can't Read Mail", TO], "Hand It to the Team")}
       {problem("auth", ["Gmail Needs Reconnecting", TO], "Reconnect")}
       {problem("sweep", ["Couldn't Move Yesterday's Tasks", "2 Tasks Did Not Move"], "Retry")}
     </div></div>
     <div className="screen ruled">
-      {problem("full-day", ["Mail Not Updating", TO])}
+      {problem("full-day", ["Mail Not Updating", TO], "Reconnect")}
       <ConnectionBanner models={[model({ paused: "2 Replies Unsent · 1 Other Action Paused" }), model({ kind: "degraded", title: "Gmail Isn't Updating", reconnect: false }), model({ strip: true }), model({ kind: "degraded", title: "Gmail Isn't Updating", reconnect: false, strip: true })]}
         notes={notes} checking outcome={{ status: "failed", copy: { title: "Reconnect Not Finished", lines: ["Google did not grant mail access."], actions: ["finish", "not_now"] } } as never}
         onReconnect={noop} onViewPaused={noop} onAcknowledge={noop} onSeen={noop} />
@@ -62,7 +65,7 @@ createRoot(document.getElementById("root")!).render(
       <SwipeAway id="b.failed" label="Failed" className="email-note"><LineGlyph name="warning" /><AlertWords text={"Sync Failed · " + TO} /><button className="quiet-action">Retry Sync</button></SwipeAway>
       <SwipeAway id="b.bulk" label="Bulk" className="email-note email-bulk-note"><LineGlyph name="warning" />
         <div className="email-bulk-lines"><AlertWords text="12 Archived · 3 Need Attention" /><EmailFacts wrap facts={[{ text: "3", strong: true }, { text: "Gmail Is Busy" }]} /></div><button className="quiet-action">Retry Failed</button></SwipeAway>
-      <SwipeAway id="b.issue" label="Issue" className="email-note"><LineGlyph name="warning" /><AlertWords text={`Didn't Refresh · ${TO} · Couldn't reach Gmail.`} /></SwipeAway>
+      <SwipeAway id="b.issue" label="Issue" className="email-note"><LineGlyph name="warning" /><AlertWords text={`Didn't Refresh · ${TO} · Couldn't reach Gmail.`} /><button className="quiet-action">Retry</button></SwipeAway>
     </div>
     <div className="screen ruled health-ruled wo-screen wl-page" style={{ minHeight: 0 }}><div className="wl-body">
       <SwipeAway id="b.over" label="Over" className="catchup"><LineGlyph name="timer" />
@@ -76,4 +79,8 @@ createRoot(document.getElementById("root")!).render(
     <ToastHost />
   </div></div>,
 );
-setTimeout(() => showToast({ message: "Couldn't Save the Task", error: true, actionLabel: "Retry", onAction: noop }), 0);
+// ?toast=team draws the failure that carries no fix of its own: its button is Hand It to the Team.
+if (new URLSearchParams(location.search).get("toast") === "team") {
+  setHandOffDoor(async () => true, "bench");
+  setTimeout(() => showToast({ message: "Couldn't Read That · Try a Clearer Photo", error: true }), 0);
+} else setTimeout(() => showToast({ message: "Couldn't Save the Task", error: true, actionLabel: "Retry", onAction: noop }), 0);

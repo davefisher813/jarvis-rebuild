@@ -18,6 +18,23 @@ it's not disturbing everything and it doesn't cause an issue like this." The ord
   empty reply is asked again once (`tools/turn.ts`). Tests turn the waits off (`laws/catalogSetup.ts`) unless they ask for them.
 - Tests: `chat/ChatFlow.ownWords.test.tsx`. The table: `docs/catalog/POWER-MATRIX.md`. Proven in Chromium with a scripted model, NOT on his iPhone and not against the live model.
 
+## Every problem carries its fix (Dave, 2026-12-26, on his Needs You page). A standing rule for every screen
+
+"We should have action buttons for problems when we can do it. Like when you say my email's not loading, can I click a button and connect it or something. Just don't give me problems
+without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`.
+- **A problem line is never drawn with nothing to tap.** `today/ProblemRow.tsx`'s `action` is required. What mends a connection state is one table (`connections/connectionStatus.ts` `fixFor`):
+  Reconnect ("Mail Not Updating" is his own example), Try Now, Check Again. The tap mends it on the line (`connections/useConnectionFix.ts`): the Gmail reconnect for that address,
+  then the mailbox read now, then the status asked again. Never a trip to Connections first. The Email page's headline and banners follow the same table.
+- **Where no tap of his can mend it, it carries Hand It to the Team** (`shared/handOff.ts`, one door set by the shell): the problem's own words go to the Room, once a day per
+  problem. A failure toast with no fix of its own gets it from `ToastHost`. It grants no assistant anything and nothing in it is his approval. A new failure passes its own fix
+  (`actionLabel`) where one exists; do not write a dead-end error line.
+- **A flagged row names the actual thing** (`intake/ownerSide.ts` `raisedLine`, `raisedNames`): the record's own name from ALL his tasks and reminders, his calendar and his Waiting
+  list, never only today's tasks. The kind at the right; who flagged it only when more than one assistant did. A flagged record he has since deleted is not drawn or counted.
+- **Counts on one screen agree.** Each flagged thing is a thing that needs him (`Remodel.tsx` `asked`). A copy of the list says nothing about the count until its own reads have
+  answered (`seen`): two copies once took turns saying zero and asked the server about fifty times a second.
+- Tests: `connections/connectionFix.test.tsx`, `shared/handOff.test.tsx`, `today/NeedsRaised.test.tsx`, `today/ProblemRow.test.tsx`. Walk: `tools/speech/problems.mjs`. Proven in
+  Chromium with stand-ins for mail, Google and the Room, NOT on his iPhone and NOT against his real mailbox.
+
 ## Speech: the first word (Dave through Alfred, 2026-12-25: "People just talk and it captures everything from the first sound"). Record: `docs/catalog/SPEECH-2026-12-26.md`
 
 - **There is one microphone** (`speech/mic.ts`), and every recording goes through it. It is opened by the first touch of the mic button (`useDictation.ready`, `onPointerDown`),
