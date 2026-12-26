@@ -130,6 +130,73 @@ say $DOT "" "Duet, and you?" "'Duet'" >/dev/null; pass 60
 check "what a woken Dot asks is charged to its wake: no chain" "0" "$(n "$(take)")"
 check "signed in cannot open a wake" "42501" "$(as_user_state $A authenticated "select continuity_wake_open('$A','$DOT','x')")"
 clean
+echo "-- 0097 owner broadcast and immediate cold knock"
+q -c "update agent_seat set holding_until=null" >/dev/null
+q -f "$here/../migrations/0097_owner_room_wake.sql" >/dev/null
+q -f "$here/../migrations/0097_owner_room_wake.sql" >/dev/null
+M=$(dave "Owner broadcast"); K=$(take)
+check "cold owner broadcast produces both doors immediately" "2" "$(n "$K")"
+W=$(python3 -c 'import json,sys;print(next(x["wake"] for x in json.loads(sys.argv[1]) if x["kind"]=="wake_email"))' "$K")
+check "broadcast email opens only for Dot and names that message" "false|true|$M" "$(j opened "$(open_ $CL "$W")")|$(open_ $DOT "$W" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(str(d["opened"]).lower()+"|"+d["message_id"])')"
+check "one take per target" "0" "$(n "$(take)")"
+clean
+q -c "update agent_seat set holding_until=clock_timestamp()+interval '25 seconds' where connection_id='$DOT'" >/dev/null
+M=$(dave "Owner broadcast while Dot holds")
+K=$(take)
+check "holding Dot gets grace; only cold Claude knocks" "1|claude_task" "$(n "$K")|$(j kind "$(one "$K")")"
+ackall $DOT ""
+pass 25
+check "acknowledged broadcast does not knock Dot after grace" "0" "$(n "$(take)")"
+clean
+q -c "update agent_seat set holding_until=null" >/dev/null
+say $CL P1 "General chatter" null information >/dev/null
+check "agent broadcast information cannot wake anyone" "0" "$(n "$(take)")"
+say $CL P1 "Dot, one?" "'Dot'" question >/dev/null
+check "directed agent question wakes cold Dot immediately" "1" "$(n "$(take)")"
+clean
+echo "-- optional after-commit kick (stubbed vault and HTTP; never calls a real worker)"
+q -c "create schema if not exists vault; create table vault.secrets_stub (name text, decrypted_secret text);
+  create view vault.decrypted_secrets as select name, decrypted_secret from vault.secrets_stub;
+  insert into vault.secrets_stub values ('knock_cron_secret','stub-secret-not-real');
+  create schema if not exists net; create table net.sent (url text, headers jsonb, body jsonb);
+  create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint language sql as \$f\$ insert into net.sent values (url,headers,body) returning 1::bigint \$f\$;
+  create function public.knock_cron_ok(p_token text) returns boolean language sql as \$f\$ select true \$f\$;" >/dev/null
+q -f "$here/../ops/knock_kick.sql" >/dev/null; q -f "$here/../ops/knock_kick.sql" >/dev/null
+check "install twice leaves one trigger" "1" "$(q -c "select count(*) from pg_trigger where tgname='room_knock_kick'")"
+q -c "update agent_seat set holding_until=null" >/dev/null
+dave "cold owner post" >/dev/null
+check "one empty worker call to the exact endpoint" "1|https://jarvis-rebuild.vercel.app/api/agent|knock|{}" "$(q -c "select count(*)||'|'||min(url)||'|'||min(headers->>'x-jarvis-worker')||'|'||min(body::text) from net.sent")"
+q -c "truncate net.sent" >/dev/null
+say $CL P1 "General chatter" null information >/dev/null
+check "agent chatter does not kick" "0" "$(q -c "select count(*) from net.sent")"
+take >/dev/null
+dave "while knock open" >/dev/null
+check "already open knocks do not kick" "0" "$(q -c "select count(*) from net.sent")"
+clean; q -c "truncate net.sent; update agent_seat set holding_until=clock_timestamp()+interval '25 seconds'" >/dev/null
+dave "all holding" >/dev/null
+check "all holding gets grace, no kick" "0" "$(q -c "select count(*) from net.sent")"
+clean; q -c "truncate net.sent; update agent_seat set holding_until=null; alter table agent_room_message disable trigger room_knock_kick" >/dev/null
+M=$(dave "older still owed")
+q -c "alter table agent_room_message enable trigger room_knock_kick" >/dev/null
+dave "newer owner post" >/dev/null
+check "new post kicks for the older still-owed message" "1" "$(q -c "select count(*) from net.sent")"
+check "the older message remains the due one" "2" "$(q -c "select count(*) from jarvis_knock_due() where message_id='$M'")"
+check "kick trigger function not callable by API roles" "false|false|false" "$(q -c "select has_function_privilege('anon','public.room_knock_kick()','execute')||'|'||has_function_privilege('authenticated','public.room_knock_kick()','execute')||'|'||has_function_privilege('service_role','public.room_knock_kick()','execute')")"
+clean; q -c "truncate net.sent; create or replace function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint language plpgsql as \$f\$ begin raise exception 'stub net down'; end \$f\$" >/dev/null
+M=$(dave "sender down")
+check "sender failure does not roll back a post" "1" "$(q -c "select count(*) from agent_room_message where id='$M'")"
+check "periodic recovery still sees both doors" "2" "$(n "$(take)")"
+clean
+q -f "$here/../ops/knock_kick_down.sql" >/dev/null; q -f "$here/../ops/knock_kick_down.sql" >/dev/null
+check "undo twice removes only optional trigger and function" "0|true" "$(q -c "select count(*)||'|'||(to_regprocedure('public.room_knock_kick()') is null) from pg_trigger where tgname='room_knock_kick'")"
+dave "after kick undo" >/dev/null
+check "0097 cold eligibility and fallback survive kick undo" "2" "$(n "$(take)")"
+clean
+q -f "$here/../rollback/0097_owner_room_wake_down.sql" >/dev/null
+dave "Owner broadcast after rollback" >/dev/null; pass 25
+K=$(take)
+check "0097 rollback restores 0089 broadcast behavior" "1|claude_task" "$(n "$K")|$(j kind "$(one "$K")")"
+clean
 q -f "$here/../rollback/0089_second_doors_down.sql" >/dev/null
 check "the rollback leaves 0087 as it was" "0" "$(q -c "select count(*) from pg_proc where proname='continuity_wake_open'")"
 check "and the first door still knocks" "1" "$(q -c "insert into agent_knock_door (connection_id, owner_id, kind, address, seat) values ('$CL','$A','claude_task','trig_x','Duet on call')" >/dev/null; dave "Claude?" "'$CL'" >/dev/null; pass 25; n "$(take)")"
