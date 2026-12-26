@@ -31,6 +31,26 @@ This is the record of that table: each cell, the test that holds it, and the cel
 3. **The whole agent table is walked by one test** (`substrate/gateway/tierMatrix.test.ts`, 162 checks, a revoked connection included), so a new method or action
    cannot arrive outside it.
 
+## What changed on 26 December 2026
+
+Dave, on his phone, adding his list by voice: "It was asking me to sign off and approve on adding tasks but I was still speaking and
+trying to let it know what I needed to get done." The order, through Alfred: "Adding a task from Dave's own words, typed or spoken,
+saves immediately with a receipt and Undo. No approval card, ever", on his five calls of 21 December ("his own words save tasks, notes,
+reminders and Waiting items at once. Cards are only for delete, contacting someone, spending, and agent-proposed calendar events").
+
+1. **A task, a reminder or a note in a person's own words is saved at once**, at every account and every tier, with its receipt and
+   Undo. This is not a tier and is not his level given to other people: it is the app doing what it was told by the person holding
+   the phone, as the capture box always has. The two tiers of 24 December stay what they were, events he typed.
+2. **A task the AI reads out of his own line is saved by the app as it is read** (`chat/tools/dispatcher.ts`, `own`; `approval.ts`,
+   `saveOwnAdd`), through the same approve-by-hash path a tap takes, so the receipt and Undo are the same. Only on a turn that is his
+   own typed or spoken line: never pasted words, never a line the model was asked a question in. It carries no contact the model
+   picked. It spends none of the inbox grant: that grant is for what an assistant proposes.
+3. **What still asks, on his words too:** a delete, a cancel, an event under Ask Me, money, a fact for the Brain, a decision, a
+   contact's card, any change to a task he did not add in the last ten minutes, and everything pasted. The inbox grant's scope did not
+   move.
+4. **No card is drawn while he is talking or typing** (`box/capturing.ts`), and a card set aside by his next line keeps its words
+   ("Kept for later") in place of "Left It Alone". A "no" in a line only answers a card that was on the screen when he began the line.
+
 ## The table
 
 Tiers: Never, Ask Me, You're Free. "Card" means nothing changes until his tap on the exact content.
@@ -52,8 +72,11 @@ more line on the same sheet.
 | Add an event | Saved, receipt, Undo | Card | Refused, says where to change it | Card | `chat/power.test.tsx` |
 | Move an event | Moved, receipt, Undo | Card | Refused | Card (Never still refuses) | `chat/power.test.tsx` |
 | Cancel an event | Card | Card | Card | Card | `chat/power.test.tsx`, `eventChange.test.tsx` |
-| Reminder, note, anything with an area, repeat or person | Card | Card | Card | Card | `chat/capturePlan.test.tsx` |
-| One plain inbox task | Free only under his live inbox grant (five, 30 days) | Card | Off closes the tool | Card | `chat/tools/approval.test.ts`, `capturePlan.test.tsx` |
+| A task, a reminder or a note in his own words (26 December 2026) | Saved, receipt, Undo | Saved, receipt, Undo | Saved, receipt, Undo | Card | `chat/ChatFlow.ownWords.test.tsx`, `capturePlan.test.tsx`, `power.test.tsx` |
+| A task the AI reads out of his own line, any number in one turn | Saved, one receipt, one Undo | Same | Add Tasks turned off: card refused, nothing saved | Card (three a turn) | `chat/ChatFlow.ownWords.test.tsx` |
+| His correction, minutes later, of a task he just added (its day, words, priority) | Saved, receipt, Undo | Same | Same | Card | `chat/ChatFlow.ownWords.test.tsx` |
+| A change to any other task; ticking one off | Free only under his live inbox grant (five, 30 days) | Card | Off closes the tool | Card | `chat/tools/approval.test.ts`, `ChatFlow.tools.test.tsx` |
+| Money, a fact for the Brain, a decision, a contact's card | Card | Card | Card | Card | `chat/ChatFlow.test.tsx`, `ChatFlow.brain.test.tsx` |
 | Delete a task, delete all | Card | Card | Card | Card | `ChatFlow.undo.test.tsx`, `ChatFlow.brain.test.tsx` |
 | A new account that chose nothing | Asks | | | | `chat/power.test.tsx` |
 

@@ -1,6 +1,7 @@
 import { forwardRef, memo, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
 import { Mic, X as XClose } from "../shared/icons";
 import OptionsSheet from "../shared/OptionsSheet";
+import { endCapture, noteCapture } from "./capturing";
 import { joinSpoken, spokenInto, useDictation } from "../shared/useDictation";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { offerMicReady } from "../speech/micOffer";
@@ -141,6 +142,9 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   const filled = (hearingNow.current && base.current !== null ? base.current : draft.text).trim() !== "" || draft.files.length > 0;
   const tell = useRef(onFilled); tell.current = onFilled;
   useEffect(() => { tell.current?.(filled); }, [filled]);
+  // He is talking or typing here: the conversation holds its cards until he stops (box/capturing.ts).
+  useEffect(() => { noteCapture(boxKey, { hearing, words: draft.text.trim() !== "" }); }, [boxKey, hearing, draft.text]);
+  useEffect(() => () => endCapture(boxKey), [boxKey]);
 
   useImperativeHandle(handle, () => ({
     draft: () => ({ ...now.current, text: settled() }),

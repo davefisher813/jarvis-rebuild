@@ -183,6 +183,8 @@ const STORE_PENDING_RULING: Record<string, string> = {
   "chat/ChatFlow.tsx · Filed to Money": RULING + " (filesSvc.create plus the ledger row; the upload is answered, the rows are Store writes)",
   "chat/ChatFlow.tsx · Reminder Saved": RULING + " (a plan's own reminder: the same smartPasteSave write as the chat capture, tasksSvc, read back before it is said)",
   "chat/ChatFlow.tsx · Saved to Notes": RULING + " (notes.createNote)",
+  "chat/ChatFlow.tsx · message: n === 1 ? made[0]!.done.toast : add": RULING + " (his own tasks read out of one line, 26 December 2026: each is the approval path's own Store write through approveAndRun, read back before it is counted)",
+  "chat/ChatFlow.tsx · Saved · Receipt unavailable": RULING + " (the same tasks, when the thread could not take their receipt: said so he is never left with a save and no word of it)",
   "decisions/DecisionsFlow.tsx · Rule Saved to Values · Linked to This Decisi": RULING + " (strands.add and the decision patch)",
   "gym/GymFlow.tsx · ${p.name} saved · Check days once": RULING + " (svc.createProgram from an upload)",
   "gym/GymFlow.tsx · ${week.label} added · Duplicated from ${src.": RULING + " (saveWeeks is svc.updateProgram, a Store write)",

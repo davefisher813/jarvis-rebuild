@@ -53,29 +53,33 @@ describe("the recorded journeys, in the real app at 390 wide", () => {
   // this walk failed every Friday (first seen 25 December 2026).
   const SOON = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString("en-US", { weekday: "long" });
 
-  it("ALLOWED, the first win: asked for one thing, saved on one approval, told where it is, found by its day, changed", async () => {
+  // HIS OWN WORDS SAVE AT ONCE (Dave, 26 December 2026: "It was asking me to sign off and approve on adding tasks but I was still
+  // speaking"). Until then this journey, the offline one and the double tap each waited on an "Add Task?" card.
+  it("ALLOWED, the first win: asked for one thing, saved at once with no card, told where it is, found by its day, changed", async () => {
     await seen("Tell me one thing you don’t want to forget.");
     await say(`Call the dentist ${SOON}`);
-    await seen("Add Task?");
-    await tap("Approve");
     await seen("Saved: Call the Dentist");
+    expect(await count("Add Task?")).toBe(0);
+    expect(await page.getByRole("button", { name: "Approve" }).count()).toBe(0);
     await seen(/^It’s in your tasks, due \w+day · Say “change it to …” to fix it · Ask “what’s due \w+day\?” to find it again$/);
     await say(`What's due ${SOON}?`);
     await seen(/· 1 Task Due/);
     await seen("Call the Dentist · Due");
     await say("change it to Call the orthodontist");
-    if (await count("Approve")) await tap("Approve");
     await seen("Fixed: Call the Orthodontist");
+    expect(await page.getByRole("button", { name: "Approve" }).count()).toBe(0);
   }, 90_000);
 
+  // What still asks: his calendar, on an account that has not set that to You're Free. A task he says no longer has a card to turn down.
   it("DENIED: Not Now saves nothing", async () => {
-    await say("Buy stamps");
-    await seen("Add Task?");
+    await say("Coffee with Ann tomorrow at 3pm");
+    await seen("Add to Your Calendar?");
     await tap("Not Now");
     await seen("Left It Alone · Nothing Was Saved");
+    await say("What's on tomorrow?");
+    await seen(/Nothing|Clear|No Events|Free/i);
     await say("What's open?");
     await seen("1 Open");
-    expect(await count("Buy Stamps")).toBe(1); // the card's own line, never a saved task
   }, 60_000);
 
   it("AMBIGUOUS: an event with no time is asked about, and nonsense is not filed", async () => {
@@ -108,11 +112,13 @@ describe("the recorded journeys, in the real app at 390 wide", () => {
   it("NO DUPLICATE: a double tap on Send is one message, and never a recording", async () => {
     await box().fill("Renew the passport");
     await page.getByRole("button", { name: "Send", exact: true }).dblclick();
-    await seen("Add Task?");
-    expect(await page.getByRole("button", { name: "Approve" }).count()).toBe(1);
+    await seen("Saved: Renew the Passport");
+    await page.waitForTimeout(600);
+    expect(await count("Saved: Renew the Passport")).toBe(1);
     expect(await count("Your Phone Will Ask to Use the Microphone")).toBe(0);
     expect(await page.getByRole("button", { name: "Stop Listening" }).count()).toBe(0);
-    await tap("Not Now");
+    await say("What's open?");
+    await seen("2 Open");
   }, 60_000);
 
   it("A SET: logged once, corrected in place, put back, and an unlikely number asks first", async () => {
@@ -144,10 +150,26 @@ describe("the recorded journeys, in the real app at 390 wide", () => {
     await context.setOffline(true);
     try {
       await say("Pick up the dry cleaning");
-      await seen("Add Task?");
-      await tap("Approve");
       await seen("On This Phone · Goes Up When You’re Back Online");
+      expect(await count("Add Task?")).toBe(0);
     } finally { await context.setOffline(false); }
+  }, 60_000);
+
+  // NOTHING INTERRUPTS HIM (Dave, 26 December 2026: "when I get pop ups it's not disturbing everything"). A card that is up goes out of
+  // the way while he is typing and comes back when the box is empty; one set aside by his next line keeps its words.
+  it("HELD: a card is not on the screen while he is typing, and his next line never costs him the one before", async () => {
+    await say("Dinner with Marco tomorrow at 7pm");
+    await seen("Add to Your Calendar?");
+    await box().fill("and I also need to");
+    await page.getByText("Add to Your Calendar?").waitFor({ state: "detached", timeout: 15_000 });
+    await box().fill("");
+    await seen("Add to Your Calendar?");
+    await say("Book the plumber");
+    await seen("Saved: Book the Plumber");
+    await seen("Kept for later · Nothing is saved yet");
+    expect(await count("Left It Alone · Nothing Was Saved")).toBe(1); // the one he turned down himself, earlier
+    await page.getByRole("group", { name: "Saved for Later" }).waitFor({ timeout: 15_000 });
+    await tap("Drop It");
   }, 60_000);
 
   it("INTERRUPTED: the page goes away mid-sentence and the words are in the box when it is back", async () => {

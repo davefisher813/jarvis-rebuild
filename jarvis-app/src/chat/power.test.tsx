@@ -140,10 +140,13 @@ describe("what no tier reaches", () => {
       expect(await sched!.event(id)).not.toBeNull();
     });
   }
-  it("a reminder and a note still ask at You're Free: the tier is events he typed, and nothing else", async () => {
-    await open({ eventAdd: "free", eventMove: "free" });
+  // The tiers are still events he typed and nothing else. What changed (Dave, 26 December 2026) is that a reminder he says needs no tier:
+  // his own words save a task, a note and a reminder at once, at any setting of these two.
+  it("a reminder he types is saved with no card at any tier: the tiers are his events", async () => {
+    await open({ eventAdd: "ask", eventMove: "ask" });
     await type("Remind me to take my vitamins at 9pm");
-    await card();
+    await screen.findByText(/^Saved: /);
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
   });
 });
 

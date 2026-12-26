@@ -3,6 +3,21 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## His own words save at once, and nothing interrupts him (Dave, 2026-12-26, on his phone, adding his list by voice). It governs over every older line here that says a task, reminder or note he types asks first
+
+"It was asking me to sign off and approve on adding tasks but I was still speaking and trying to let it know what I needed to get done. There has to be a way where when I get pop ups
+it's not disturbing everything and it doesn't cause an issue like this." The order: "Adding a task from Dave's own words, typed or spoken, saves immediately with a receipt and Undo. No approval card, ever."
+- **A task, a reminder or a note in his own typed or spoken words is saved with a receipt and Undo, no card**, with the AI on or off (`ChatFlow`'s `confirm`, `ownNow`). A task the AI reads
+  out of his own line is saved by the app as it is read (`tools/dispatcher.ts` `own`, `approval.ts` `saveOwnAdd`), any number in a turn, one receipt and one Undo (`ownReceipt`), no contact
+  attached, none of the inbox grant spent. His correction of a task he added in the last ten minutes is the same (`saveOwnFix`, `tools/justMade.ts`). `execute.ts` is still imported by `approval.ts` alone.
+- **Still a card, his words or not:** a delete, a cancel, an event under Ask Me, money, a fact for the Brain, a decision, a contact's card, a change to any older task, and everything pasted.
+  The 18 December inbox grant is what an ASSISTANT may do without asking; do not widen it, and do not read this note as widening it.
+- **No card and no question is drawn while he is talking or typing** (`box/capturing.ts`: the mic open, or words in the box and a key in the last 12 s). A card set aside by his next line keeps
+  its words as "Kept for later" (`saveLater`, `aside`), never "Left It Alone". A "no" only answers a card that was on the screen when he began the line (`cardsSeen`).
+- **A request that dies on the way is asked again before he is told** (`ai/again.ts`, three more tries over about eleven seconds; one step at a time, so nothing saved is repeated), and an
+  empty reply is asked again once (`tools/turn.ts`). Tests turn the waits off (`laws/catalogSetup.ts`) unless they ask for them.
+- Tests: `chat/ChatFlow.ownWords.test.tsx`. The table: `docs/catalog/POWER-MATRIX.md`. Proven in Chromium with a scripted model, NOT on his iPhone and not against the live model.
+
 ## Settings is a closed list of five (Dave through Alfred, 2026-12-26). Record: `docs/catalog/VISUAL-UPGRADE-2026-12-26.md`
 
 "A control enters Settings only if it is about the user or their account and changes rarely. Never in Settings: per-AI freedom rows, notification or check-in rhythm controls, appearance or theme pickers, any 'advanced' section."

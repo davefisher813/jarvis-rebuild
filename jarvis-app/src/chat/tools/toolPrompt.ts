@@ -18,11 +18,15 @@ export const REFUSAL_TEXT = {
   not_available: "That tool is not available to run here. Tell the person what you would have done and let them do it.",
   unseen_ref: "That ref was not returned by a search in this conversation. Search first, then use a ref the search returned.",
   failed: "That lookup failed. Tell the person you could not check it, rather than guessing.",
+  not_saved: "That task could not be saved. Tell the person it was not saved and that their words are still here to try again.",
   too_many_cards: "Three cards are already waiting this turn. Tell the person what else you would change, and let them ask for it next.",
 } as const;
 
 /** What the model is told when one of its calls has become a card: nothing happened yet, and it must not say it did. */
 export const PROPOSED_NOTE = "This is now shown to the person as a card with a button. Nothing has been changed. Tell them it is waiting for their OK, and never say it is done.";
+
+/** What the model is told when a task the person asked for in their own words was saved by the app at once. */
+export const SAVED_NOTE = "This task is saved on the person's list now, and the thread already shows its receipt with an Undo. Do not ask them to confirm it and do not list it again. When every task is saved, say so in one short line.";
 
 /** Said to the model on the last step, in the same message as the last results: no more lookups are coming. */
 export const WRAP_UP = "That is all the lookups this turn allows. Answer now, in words, from what you found, and say what you could not check.";
@@ -49,8 +53,18 @@ const TOOL_RULES = [
   "Say when you are not sure, and keep what the person stated apart from what you are inferring.",
 ];
 
-/** The chat's system prompt for a turn with tools: the same context and the same voice, with the lookup rules and a lookup-first reading of "I don't know". */
-export function chatToolPrompt(contextText: string, memoryInstructions = ""): AISystem {
+// HIS OWN TASKS SAVE AT ONCE (Dave, 26 December 2026). Said only on a turn that is his own typed or spoken line, after the rules above, so
+// where the two disagree about a new task these stand. A change to a task that exists and a decision are still cards.
+const OWN_ADD_RULES = [
+  "This line is the person's own words. When it names things they need to do, call create_task once for each one, all of them in the same step, without asking first and without stopping at three. A long line said aloud is often a list: read every item in it.",
+  "A new task they ask for this way is saved by the app the moment you call create_task, and the result says saved. That is the one change that needs no tap. Keep each task in their words, short, and put a word they gave for where it belongs, such as a place or a project, in the task's text.",
+  "A due date they give applies to every task it was said about. Work out the date from today's date above: this upcoming Friday is the next Friday after today. Never guess a due date they did not give.",
+  "After the tasks are saved say only how many were saved, in one short line. Offer nothing more unless they asked.",
+];
+
+/** The chat's system prompt for a turn with tools: the same context and the same voice, with the lookup rules and a lookup-first reading of "I don't know".
+ *  `ownAdds`: this turn is his own line, and a new task in it is saved at once (dispatcher.ts, `own`). */
+export function chatToolPrompt(contextText: string, memoryInstructions = "", ownAdds = false): AISystem {
   const base = chatSystemPrompt(contextText, memoryInstructions);
   return {
     context: base.context,
@@ -60,6 +74,10 @@ export function chatToolPrompt(contextText: string, memoryInstructions = ""): AI
         "If the data above does not contain the answer, look it up with a tool, and only if the tools do not have it either say you don't have it.",
       ),
       ...TOOL_RULES,
+      ...(ownAdds ? OWN_ADD_RULES : []),
     ].join("\n"),
   };
 }
+
+/** Said to the model, after the person's own words, when its reply to them came back with nothing in it. No screen draws it. */
+export const EMPTY_AGAIN = "(From the app, not the person: your last reply came back empty. Answer them now in words, or make the tool call their request needs.)";

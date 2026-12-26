@@ -24,9 +24,9 @@
 
 import { TOOL_REGISTRY, REF_PATTERN, WRITE_TOOL_NAMES, type ReadToolName, type ToolDef, type ToolSchema, type WriteToolName } from "./registry";
 import { validateInput } from "./validate";
-import { PROPOSED_NOTE, REFUSAL_TEXT } from "./toolPrompt";
+import { PROPOSED_NOTE, REFUSAL_TEXT, SAVED_NOTE } from "./toolPrompt";
 import { utf8Bytes, type ToolCall } from "./wire";
-import { MAX_PROPOSALS_PER_TURN, cardLines, type ProposalStore } from "./proposals";
+import { MAX_PROPOSALS_PER_TURN, cardLines, type Proposal, type ProposalStore } from "./proposals";
 import type { Proposer } from "./propose";
 
 /** Model calls in one turn. The last one must answer: it is shown no further results. */
@@ -74,10 +74,11 @@ export type ToolRefusal = "unknown_tool" | "not_available" | "bad_input" | "unse
 export interface Outcome {
   call: ToolCall;
   /**
-   * ran: it returned data. proposed: a card is waiting for the person's tap, and nothing has changed. refused: the dispatcher said no
+   * ran: it returned data. proposed: a card is waiting for the person's tap, and nothing has changed. made: a task the person asked
+   * for in their own words was saved at once, by the app, with its receipt and Undo (`own`, below). refused: the dispatcher said no
    * before running it. failed: it ran and could not answer.
    */
-  state: "ran" | "proposed" | "refused" | "failed";
+  state: "ran" | "proposed" | "made" | "refused" | "failed";
   /** For a proposal: the card in the thread. */
   proposalId?: string;
   /** Why, for a refusal or a failure. */
@@ -94,11 +95,17 @@ export interface TurnBudget {
   bytes: number;
   /** Cards this turn has put in the thread. */
   proposals: number;
+  /** Tasks this turn saved at once from the person's own words. */
+  adds: number;
 }
 
 export function newBudget(): TurnBudget {
-  return { calls: 0, bytes: 0, proposals: 0 };
+  return { calls: 0, bytes: 0, proposals: 0, adds: 0 };
 }
+
+/** Tasks one turn may save at once from his own words. A list he dictates is not three long, and nothing here waits on a tap; the
+ *  ceiling is only so that a turn cannot run away. They are not counted against the turn's lookups. */
+export const MAX_OWN_ADDS_PER_TURN = 20;
 
 export interface DispatchDeps {
   impls: Partial<Record<ReadToolName, ToolImpl>>;
@@ -109,6 +116,15 @@ export interface DispatchDeps {
   limitVersion?: number;
   ctx: ToolContext;
   budget: TurnBudget;
+  /**
+   * HIS OWN TASKS SAVE AT ONCE (Dave, 26 December 2026: "It was asking me to sign off and approve on adding tasks but I was still
+   * speaking"; his five calls of 21 December: his own words save a task at once). Handed in ONLY for a turn that is his own typed or
+   * spoken line (never pasted words, never a line brought back from earlier, never a question): a new task is then saved by the app the
+   * moment it is asked for, through the same approval path a tap takes, and the answer is the receipt's line. So is his correction of
+   * a task he added minutes ago. Null means it was not saved, and the card stands as before. Nothing else is ever made this way: any
+   * other change to a task, a decision and everything above tier 1 keep their rules. The dispatcher still writes nothing itself.
+   */
+  own?: (p: Proposal) => Promise<{ saved: string; ref?: string } | null>;
   /** The menu. Tests pass their own to prove a tier-1 tool is refused; the app always uses the real one. */
   registry?: Record<string, ToolDef>;
 }
@@ -142,7 +158,9 @@ export async function dispatch(call: ToolCall, d: DispatchDeps): Promise<Outcome
   const def = Object.prototype.hasOwnProperty.call(registry, call.name) ? registry[call.name] : undefined;
   if (!def) return refuse(call, "unknown_tool", REFUSAL_TEXT.unknown_tool);
 
-  if (d.budget.calls >= MAX_CALLS_PER_TURN || d.budget.bytes >= TURN_RESULT_BYTES) {
+  // A task of his own being saved is not a lookup: a list he dictated is saved whole, whatever else the turn looked up.
+  const ownAdd = !!d.own && (def.name === "create_task" || def.name === "update_task");
+  if ((!ownAdd && d.budget.calls >= MAX_CALLS_PER_TURN) || d.budget.bytes >= TURN_RESULT_BYTES) {
     return refuse(call, "cap", REFUSAL_TEXT.cap);
   }
 
@@ -192,11 +210,32 @@ export async function dispatch(call: ToolCall, d: DispatchDeps): Promise<Outcome
 async function propose(call: ToolCall, def: ToolDef, d: DispatchDeps): Promise<Outcome> {
   const proposer = (WRITE_TOOL_NAMES as readonly string[]).includes(def.name) ? d.proposers?.[def.name as WriteToolName] : undefined;
   if (!proposer || !d.proposals) return refuse(call, "not_available", REFUSAL_TEXT.not_available);
-  if (d.budget.proposals >= MAX_PROPOSALS_PER_TURN) return refuse(call, "cap", REFUSAL_TEXT.too_many_cards);
-  d.budget.calls += 1;
+  // A new task, or a change to a task: the two things `own` may save at once. Which changes it takes is its own rule (approval.ts).
+  const ownAdd = !!d.own && (def.name === "create_task" || def.name === "update_task");
+  if (ownAdd ? d.budget.adds >= MAX_OWN_ADDS_PER_TURN : d.budget.proposals >= MAX_PROPOSALS_PER_TURN) return refuse(call, "cap", REFUSAL_TEXT.too_many_cards);
+  if (!ownAdd) d.budget.calls += 1;
   try {
-    const content = await proposer(call.input);
+    const asked = await proposer(call.input);
+    // A name in the words never picks a person (Dave, 27 October 2026): a task saved with no tap carries no contact the model chose.
+    const content = ownAdd && asked.kind === "create_task" ? (({ personId: _i, personName: _n, ...bare }) => bare)(asked) : asked;
     const p = await d.proposals.open(def.name as WriteToolName, content, d.limitVersion);
+    if (ownAdd) {
+      let saved: { saved: string; ref?: string } | null;
+      // The write did not land: said to the model as it is, and the thread says it to him. Never a card that looks like a second ask.
+      try { saved = await d.own!(p); } catch { return outcome(call, "failed", "not_saved", { ok: false, error: { code: "not_saved", message: REFUSAL_TEXT.not_saved } }); }
+      if (saved !== null) {
+        d.budget.adds += 1;
+        // The task's ref goes back with it, and is one this conversation has now seen: "make those due Friday" needs no search.
+        if (saved.ref) d.ctx.seen.add(saved.ref);
+        const body = JSON.stringify({ ok: true, status: "saved", saved: saved.saved, ...(saved.ref ? { ref: saved.ref } : {}), note: SAVED_NOTE });
+        d.budget.bytes += utf8Bytes(body);
+        return { call, state: "made", proposalId: p.id, content: body, isError: false, refs: [] };
+      }
+      // Not saved at once (a change to a task he did not just add, or adding is switched off here): its card is up, as it always
+      // was, and a turn still puts up three cards at most.
+      if (d.budget.proposals >= MAX_PROPOSALS_PER_TURN) { d.proposals.cancel(p.id); return refuse(call, "cap", REFUSAL_TEXT.too_many_cards); }
+      d.budget.calls += 1;
+    }
     d.budget.proposals += 1;
     // What the model is shown is the card's own lines, so what it says about the proposal cannot differ from what the person reads.
     // A card that took the place of an older one for the same thing says so, with what the older one asked, so the model does not describe
