@@ -62,7 +62,8 @@ import { useAI } from "../ai/useAI";
 import { useAIContext, todayISO, gatherFiledMemory } from "../ai/useAIContext";
 import { contextToText } from "../ai/context";
 import { chatSystemPrompt, teamForModel } from "./chatPrompt";
-import { chatFailure } from "./failureWords";
+import { chatFailure, teamCanFix } from "./failureWords";
+import { HAND_OFF, canHandOff, handOff } from "../shared/handOff";
 import { readProblem } from "./readProblem";
 import type { RpcClient } from "../hub/hubClient";
 import { canWords, carry, readTeam, saidWords, TEAM_WORDS, whoWords, type Ability } from "./team";
@@ -348,6 +349,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // 2026-10-24: the words of a turn that failed in a way asking again can fix (the provider was busy, the connection dropped). Set only
   // then: a failure that retrying cannot fix (out of credit, AI turned off) leaves nothing to tap, because there is nothing to retry.
   const [retryText, setRetryText] = useState<string | null>(null);
+  // The words of a failure only the team can mend (failureWords.teamCanFix). Gone with his next line, and once it is handed over.
+  const [handText, setHandText] = useState<string | null>(null);
   // THE AI IS READING (22 December 2026): said at once, and he can stop it. Null while nothing is being asked.
   const [thinking, setThinking] = useState<AbortController | null>(null);
   const asking = useRef(false);
@@ -581,7 +584,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (page && answer && answer.offsetHeight > page.clientHeight * 0.7) { atFoot.current = false; answer.scrollIntoView({ block: "start" }); return; }
     endRef.current?.scrollIntoView({ block: "end" });
     // The chips under an answer (Try Again, Save as Task) are drawn once the turn is over, so the foot is brought up for them too.
-  }, [msgs.length, openId, !!thinking, tools.working, !busy && !!retryText]);
+  }, [msgs.length, openId, !!thinking, tools.working, !busy && !!(retryText || handText)]);
 
   /** A change from his line: done at once or put up as a card, by his own settings (ownRule.ts). Pasted words are never his own. */
   const put = async (c: ProposalContent, o: { own: boolean; tool?: ProposalTool; why?: string }): Promise<Placed> => {
@@ -762,6 +765,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       // Say what actually failed (credit, AI off, a dropped connection); only a failure a second try can fix offers Try Again.
       const f = chatFailure(e);
       if (f.retryable && retryWith) setRetryText(retryWith);
+      if (teamCanFix(e)) setHandText(f.text);
       await say("jarvis", `${f.text} · Nothing was written`, { kind: "error" });
       return;
     } finally { clearTimeout(limit); }
@@ -1184,6 +1188,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     atFoot.current = true;
     setBusy(true);
     setRetryText(null);
+    setHandText(null);
     // NO TURN HANGS (Dave, 23 December 2026: "It's just froze not doing anything?"). Whatever it is waiting on, a turn ends in an answer or in
     // a plain line that says what went wrong. A card he has not answered and an answer he can stop are not hangs.
     const mine = ++turn.current;
@@ -1667,6 +1672,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // off, a dropped connection); Try Again is offered only when a second try can actually help.
             const f = chatFailure(e);
             if (f.retryable) setRetryText(text);
+            if (teamCanFix(e)) setHandText(f.text);
             await say("jarvis", text.length > 400 ? f.text + " · Your message is still here" : f.text, { kind: "error" });
           } finally {
             clearTimeout(limit);
@@ -1910,6 +1916,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     } catch (e) {
       if (stop.signal.aborted && !ranOut) { await say("jarvis", "Stopped", { kind: "records" }); return; }
       const f = chatFailure(e);
+      if (!ranOut && teamCanFix(e)) setHandText(f.text);
       await say("jarvis", ranOut ? "That took too long · The picture is still here" : f.text, { kind: "error" });
     } finally { clearTimeout(limit); setThinking(null); }
   };
@@ -2153,11 +2160,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         {(tools.working || thinking || (slow && !openId)) && (
           <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text">{tools.working ?? (thinking ? "Thinking" : "Looking")}…</div></div>
         )}
-        {/* 2026-10-24: only after a failure that asking again can fix. An account out of credit or AI turned off shows the cause and
-            nothing to tap: a button that cannot work would be the old "Try again" lying in a new place. */}
-        {retryText && !busy && (
+        {/* 2026-10-24: Try Again only after a failure that asking again can fix: a button that cannot work would be the old "Try again"
+            lying in a new place. 26 December 2026 ("Just don't give me problems without solutions all day"): a failure only the team can
+            mend (the account out of credit, a refused key) carries Hand It to the Team instead of nothing. His own limit and his own
+            switch carry neither: their words say where they are moved. */}
+        {(retryText || (handText && canHandOff())) && !busy && (
           <div className="chip-row chat-refs">
-            <button type="button" className="chip chip-act" onClick={() => void send(retryText)}>Try Again</button>
+            {retryText && <button type="button" className="chip chip-act" onClick={() => void send(retryText)}>Try Again</button>}
+            {handText && canHandOff() && <button type="button" className="chip chip-act" onClick={() => { const w = handText; void handOff(w, "The Conversation").then((ok) => { if (ok) setHandText(null); }); }}>{HAND_OFF}</button>}
           </div>
         )}
         {/* UP-MIND-22: the draft, and the tap that opens it. The words are

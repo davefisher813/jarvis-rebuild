@@ -31,7 +31,7 @@ stops() { q -f "$UP" 2>&1 | grep -o '0091 stopped, nothing changed' | head -1 ||
 
 echo "-- the database: stub, every migration through 0089, fixtures"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 009*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 q -c "do \$\$ begin if not exists (select 1 from pg_publication where pubname='supabase_realtime') then create publication supabase_realtime; end if; end \$\$" >/dev/null
 q -c "do \$\$ begin if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and tablename='agent_room_message') then alter publication supabase_realtime add table agent_room_message; end if; end \$\$" >/dev/null

@@ -43,7 +43,7 @@ export interface HomeDoors {
 // No greeting dashboard, no Needs You block, no Your Day, no Briefing, no Goals/Projects/Health sections, no While You Were Away on the opening
 // screen", and "Nothing existing is deleted. It moves."). What stood above the conversation is this page: what needs him, the briefing, and what
 // happened while he was away, in the signed form (D3 A, D4 A, D5 B). His day is on Full Day. A section with nothing in it is not drawn.
-export default function QuietHome({ doors, name, date, now, time, events, event, problem, needs, briefing, away, first, note, parked, mail }: {
+export default function QuietHome({ doors, name, date, now, time, events, event, problem, needs, briefing, briefSays, away, first, note, parked, mail }: {
   /** Trouble he swiped out of view that still needs him: it waits here, as a plain line. */
   parked?: ReactNode;
   /** The one thing to start with (his Today pick, "one next action"). */
@@ -51,7 +51,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   /** Opens a pinned note. */
   note?: (id: string) => void;
   /** `more.above`: what this page already drew a line for, so the list does not say it again. `more.onLead`: the list's most pressing line. */
-  needs?: (limit:number, more?:{above:readonly string[];onLead:(lead:{title:string;open:()=>void}|null)=>void;onUnread:(unread:boolean)=>void;countOnly?:boolean})=>ReactNode; briefing?:ReactNode; away?:ReactNode;
+  needs?: (limit:number, more?:{above:readonly string[];onLead:(lead:{title:string;open:()=>void}|null)=>void;onUnread:(unread:boolean)=>void;countOnly?:boolean})=>ReactNode; briefing?:ReactNode; /** The Briefing in two short sentences, said under its name before anything is listed (today/briefing/push.ts). */ briefSays?:string; away?:ReactNode;
   /** NO FALSE ALL-CLEAR (10/10 item 21): his mailboxes as the server last proved them, or null when that is not known. */
   mail?: readonly MailState[] | null;
   doors: HomeDoors; name?: string | null; date: string; now: Date; time: string; events: EventItem[];
@@ -158,6 +158,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
       {needs?.(Math.max(3, 8 - waiting.length), { above, onLead: setPressing, onUnread: setUnread })}
       </section>,
     brief: <section className="sect"><h2>The Briefing</h2>
+      {briefSays && <p className="hg-brief-says">{briefSays}</p>}
       {pins.map((p) => <button key={p.id} className="hg-line" onClick={() => note?.(p.id)}><KindGlyph kind="note" /><span className="hg-line-words">{titleCase(p.title)}<span className="detail">Pinned</span></span></button>)}
       {next ? <button className="hg-line" onClick={() => event(upcoming[0]!.id)}><KindGlyph kind="event" /><span className="hg-line-words">{titleCase(next.title)}<span className="detail"><span className="core-fact">Coming Up at {clock(next.start)}</span>{leave && <span className="core-fact">Leave by {clock(leave)}</span>}</span></span></button>
         : null}
