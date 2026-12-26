@@ -29,7 +29,7 @@ check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected 
 
 echo "-- forward: stub, chain, fixtures; rollback 0076 gives 0075 back; forward twice"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 007[7-9]_*|00[89]*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 007[7-9]_*|00[89]*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 q -f "$here/../rollback/0076_agent_execution_down.sql" >/dev/null
 check "rollback removes the table" 0 "$(q -c "select count(*) from pg_class where relname='work_request'")"

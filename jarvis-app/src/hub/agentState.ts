@@ -60,6 +60,8 @@ function titleOf(f: AgentFlag): string {
     case "urgent_unclaimed": return "Nobody Took an Urgent Job";
     case "urgent_start_missed": return `${who} Never Started an Urgent Job`;
     case "knock_no_answer": return `${who} Could Not Be Woken`;
+    // 0101: the day's wakes are used and a message of his found an assistant asleep. Nothing is lost: it is handed over at the next check-in.
+    case "knock_held_back": return "No Wakes Left Today";
     case "stalled": return `${who} Stopped Making Progress`;
     case "unacknowledged": return `${who} Has Not Confirmed a Message`;
     default: return "";
@@ -73,7 +75,7 @@ export function flagLines(state: RoomState | null, now: Date = new Date()): Flag
   if (!state) return [];
   const out: FlagLine[] = state.flags.filter((f) => f.kind !== "unacknowledged" && !isSendFlag(f.kind)).map((f) => {
     const [day, clock] = momentFacts(f.raised_at, now);
-    const about = f.kind === "knock_no_answer" ? "A Message Is Waiting" : [f.work_title ? titleCase(f.work_title) : "", f.kind === "uncertain_effect" && f.target ? `To ${f.target}` : ""].filter(Boolean).join(", ");
+    const about = f.kind === "knock_no_answer" ? "A Message Is Waiting" : f.kind === "knock_held_back" ? "Assistants Get It at Check-In" : [f.work_title ? titleCase(f.work_title) : "", f.kind === "uncertain_effect" && f.target ? `To ${f.target}` : ""].filter(Boolean).join(", ");
     return {
       id: f.id, lines: [titleOf(f), about], at: day === "Today" ? clock ?? "" : day ?? "",
       act: f.kind === "uncertain_effect" ? "settle" : f.acknowledged_at ? "none" : "ack",

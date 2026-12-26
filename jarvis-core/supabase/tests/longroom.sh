@@ -33,7 +33,7 @@ stops() { q -f "$UP" 2>&1 | grep -o '0090 stopped, nothing changed' | head -1 ||
 
 echo "-- the database: stub, every migration through 0089, fixtures"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0085*|0086*|0087*|0088*|0089*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0085*|0086*|0087*|0088*|0089*|009*|01*) continue;; esac; q -f "$f" >/dev/null; done
 check "without 0085 it stops" "0090 stopped, nothing changed" "$(stops)"
 check "and leaves no column behind" 0 "$(q -c "select count(*) from information_schema.columns where table_name='agent_room_message' and column_name='client_key'")"
 for f in 0085 0086 0087 0088 0089; do q -f "$(ls "$here"/../migrations/$f*.sql)" >/dev/null; done

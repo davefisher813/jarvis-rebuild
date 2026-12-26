@@ -60,7 +60,7 @@ connect() { q -c "insert into agent_connection (id, owner_id, provider_key, disp
 
 echo "-- the guard: it stops and names what is missing, and leaves nothing"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0078_*|0079_*|008*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 0078_*|0079_*|008*|009*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 q -c "update auth.users set raw_app_meta_data = raw_app_meta_data || '{\"ai_allowed\":true}'" >/dev/null
 check "without 0078 it stops and says so" "0093 stopped, nothing changed. Missing here: agent_checkin, agent_flag, jarvis_hub_agent(uuid,uuid,text), jarvis_hub_policy(uuid,uuid). It needs 0001, 0044, 0075, 0076, 0078 and 0084." \

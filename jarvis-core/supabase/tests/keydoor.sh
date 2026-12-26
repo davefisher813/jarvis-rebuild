@@ -21,7 +21,7 @@ check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected 
 
 echo "-- forward: stub, chain to 0079, fixtures; rollback 0079; forward twice"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 008*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 008*|009*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 q -f "$here/../rollback/0079_agent_key_door_down.sql" >/dev/null
 check "rollback removes the door" 0 "$(q -c "select count(*) from pg_proc where proname='connection_key_set'")"

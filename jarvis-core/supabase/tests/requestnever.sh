@@ -31,7 +31,7 @@ DOWN="$here/../rollback/0094_request_never_down.sql"
 
 echo "-- the guard: without 0078 it stops and changes nothing"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 007[8-9]_*|008*|009*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 007[8-9]_*|008*|009*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 check "it stops and says what it needs" "0094 stopped, nothing changed. It needs 0076 and 0078." \
   "$(PGOPTIONS="-c client_min_messages=warning" psql -qAt -d "$DB" -f "$UP" 2>&1 | sed -n 's/.*ERROR:  \(0094 stopped.*\)/\1/p' | head -1)"

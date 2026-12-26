@@ -182,6 +182,10 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
 - A phone not set to get pings says so in Needs You ("This Phone Is Not Getting Pings", one tap). Never a line above the box.
 - 0091 (send trace) and 0092 are applied live with their clocks (Alfred, 2026-12-24); no ping has been proven to land on his phone yet. 0091's flags are drawn on no screen and owe no ping.
 - An assistant acks a Room message at once, before thinking: a late ack is an unconfirmed message on the board.
+- **A wake held back says so** (0097 Dot's, 0101; record `docs/catalog/WAKE-2026-12-26.md`). His message to everyone knocks every cold door at once; past the day's 24
+  knocks ONE flag a day says "No Wakes Left Today" (`knock_held_back`, `hub/agentState.ts`). The ceiling is his loop limit: never raise it in code. `jarvis_knock_owed` is 0097's
+  rule word for word (`tests/wakeheld.sh` compares the texts): change the rule in one place or the proof fails. Neither is applied live yet; Dot's mail door waits on a Resend sender.
+  A new migration numbered 01xx is skipped by the proofs that skip 009x; keep that pattern.
 
 ## The automatic intake (Dave, 2026-12-24, through Alfred: "I don't see anybody going and looking at the schedule and then bringing it to my attention, ever.")
 

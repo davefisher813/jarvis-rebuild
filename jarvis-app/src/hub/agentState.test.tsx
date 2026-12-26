@@ -26,6 +26,16 @@ describe("the one state in words", () => {
     expect(flagLines(st)[0]).toMatchObject({ lines: ["Claude Could Not Be Woken", "A Message Is Waiting"], act: "ack" });
   });
 
+  it("says the day's wakes are used, that the message is not lost, and lets him mark it seen (0101)", () => {
+    const st = state({ flags: [flag({ id: "h", kind: "knock_held_back", subject: "day", who: null as never, work_title: null as never, detail: "The day's 24 wakes are used" })] });
+    const [line] = flagLines(st);
+    expect(line).toMatchObject({ lines: ["No Wakes Left Today", "Assistants Get It at Check-In"], act: "ack" });
+    expect(needsHim(flagLines(st))).toHaveLength(1);
+    expect(JSON.stringify(line)).not.toContain("24 wakes");
+    const seen = state({ flags: [flag({ id: "h", kind: "knock_held_back", subject: "day", acknowledged_at: new Date().toISOString() })] });
+    expect(needsHim(flagLines(seen))).toHaveLength(0);
+  });
+
   it("here means a live wait; busy, unconfirmed and unreachable are different things", () => {
     const agents = [agent("a", "Dot"), agent("b", "Duet"), agent("c", "Alfred"), agent("d", "Claude"), agent("e", "Late One", { late: true })];
     const s = state({
