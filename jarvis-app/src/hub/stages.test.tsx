@@ -10,7 +10,7 @@ import WorkSection, { WORK_WORDS } from "./WorkSection";
 import HubFlow from "./HubFlow";
 import StageSheet from "./StageSheet";
 import { NotesProvider } from "../data/NotesProvider";
-import { nextStage, hisStage, trackFact, waitsOnHim } from "./stages";
+import { nextStage, hisStage, trackFact, waitsOnHim, trackProgress } from "./stages";
 import type { ContinuityOverview, HubOverview, RpcClient, StageRecord, TrackState, VerifiedWork, WorkItem } from "./hubClient";
 
 afterEach(cleanup);
@@ -139,4 +139,38 @@ describe("he stops a job (0085)", () => {
 it("a blank stage from the server is no stage, not a crash (found live, 22 December)", () => {
   render(<WorkSection work={{ items: [item()], questions: [], holds: [], rulings: [], stages: { w1: [null, null] } } as unknown as ContinuityOverview} onOpenWork={() => {}} />);
   expect(screen.getByText("The Agenda Page")).toBeInTheDocument();
+});
+
+// THE PROGRESS TRACKER (Dave, in the Room, 26 December 2026: "We should make it so users automatically get progress trackers for builds").
+describe("every job with a track gets a tracker, read from its own stage records", () => {
+  it("counts the steps reached of the steps there are, names the step in hand, and never a percent", () => {
+    expect(trackProgress(sw())).toEqual({ done: 0, total: 6, now: "Waiting on Your Approval" });
+    expect(trackProgress(sw({ reached: "approved" }))).toEqual({ done: 1, total: 6, now: "Building" });
+    expect(trackProgress(sw({ reached: "implemented" }))).toEqual({ done: 2, total: 6, now: "Testing" });
+    expect(trackProgress(sw({ reached: "deployed" }))).toEqual({ done: 5, total: 6, now: "Live, Not Checked Yet" });
+    expect(trackProgress(sw({ reached: "verified", complete: true }))).toEqual({ done: 6, total: 6, now: null });
+    expect(trackProgress({ ...sw({ reached: "approved" }), track: "schedule", last: "read_back" })).toEqual({ done: 2, total: 4, now: "Going on the Calendar" });
+  });
+
+  it("a failed step names no step in hand: the failure's own line says what failed", () => {
+    const t = sw({ reached: "implemented", failed: { stage: "tested", evidence: "two tests fail", by: "Astra", at: NOW } });
+    expect(trackProgress(t)).toEqual({ done: 2, total: 6, now: null });
+  });
+
+  it("the job's line shows its steps over a meter and says the step in hand, with nothing set up by anyone", () => {
+    render(<WorkSection work={board({ items: [item()], stages: { w1: [sw({ reached: "implemented", reached_at: NOW })] } })} />);
+    const row = document.querySelector('[data-work="w1"]')!;
+    expect(row.querySelector(".hub-prog")!.textContent).toBe("2 of 6");
+    expect(row.querySelector(".hub-prog")!.getAttribute("aria-label")).toBe("2 of 6 steps done");
+    expect((row.querySelector(".hub-prog .hg-meter > i") as HTMLElement).style.width).toMatch(/^33\.3/);
+    expect(row.textContent).toContain("Testing");
+    expect(row.textContent).not.toMatch(/%/);
+  });
+
+  it("only what waits on him is loud, and a job with no track draws no tracker", () => {
+    render(<WorkSection work={board({ items: [item(), item({ id: "w2", title: "the wake path" })], stages: { w1: [sw()] } })} />);
+    const his = document.querySelector('[data-work="w1"]')!;
+    expect([...his.querySelectorAll(".fact-warn, .warn")].map((n) => n.textContent)).toContain("Waiting on Your Approval");
+    expect(document.querySelector('[data-work="w2"] .hub-prog')).toBeNull();
+  });
 });

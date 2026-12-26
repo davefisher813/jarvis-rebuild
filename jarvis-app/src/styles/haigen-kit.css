@@ -528,13 +528,24 @@ html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"] + .sh2[dat
 /* 17. THE BRIEFING, STUCK OR MOVING (26 December 2026, today/briefing/). What it says first, how far along a moving thing is (the line under its own name),
    and the steady ones as one sentence whose names open them. Colour only where something is behind. */
 .quietHome .hg-brief-says { margin: var(--s-2) 0 0; font-size: 16px; line-height: 1.5; color: var(--hg-secondary); }
-.quietHome .hg-line > .hg-line-right { flex: none; align-self: center; margin-left: var(--s-3); font-size: 13px; color: var(--hg-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quietHome .hg-line > .hg-line-right { flex: none; align-self: center; margin-left: var(--s-3); display: grid; justify-items: end; gap: var(--s-2); font-size: 13px; color: var(--hg-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .quietHome .hg-line > .hg-line-right b { font-size: 21px; font-weight: 500; letter-spacing: -.02em; color: var(--hg-ink); }
-.quietHome .hg-line.hg-line-barred { position: relative; border-bottom-color: transparent; }
-.quietHome .hg-line > .hg-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--hg-border); }
-.quietHome .hg-line > .hg-bar i { display: block; height: 3px; background: var(--hg-ink); }
+/* How far along is a meter (Dave, 26 December 2026: "those actually look like divider lines. They don't look like progress bars"): short, round-ended, in the
+   green that means done, under its own count. Nothing that shows progress runs the width of a row. */
+.hg-meter { display: block; width: 64px; height: 6px; border-radius: var(--r-pill); background: var(--hg-border); overflow: hidden; }
+.hg-meter > i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--good-fill); }
 .quietHome .hg-line .detail.core-tone-due { color: var(--warn); }
 .quietHome .hg-said { margin: var(--s-2) 0 0; font-size: 15px; line-height: 1.7; color: var(--hg-secondary); }
+/* The same reading on a project's and a goal's own pages: their bars are 6 high with round ends, so none of them can be taken for a rule either. */
+html[data-theme][data-palette] :is(.proj-prog-bar, .bp-bar) { height: 6px; border-radius: var(--r-pill); }
+html[data-theme][data-palette] :is(.proj-prog-bar > span, .bp-bar-fill) { border-radius: var(--r-pill); }
+/* Holding Steady, shut: its name, one sentence and its count on one line he can tap (Dave, 26 December 2026: "That's a huge eyesore"). */
+.quietHome .hg-steady { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--tap-min, 48px); padding: var(--s-2) 0; text-align: start; color: var(--hg-ink); }
+.quietHome .hg-steady-words { flex: 1; min-width: 0; display: grid; gap: var(--s-1); }
+.quietHome .hg-steady-says { font-size: 15px; line-height: 1.45; color: var(--hg-secondary); }
+.quietHome .hg-steady-n { flex: none; font-size: 21px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.quietHome .hg-steady::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 var(--s-1) 0 0; border-right: 1.5px solid var(--hg-secondary); border-bottom: 1.5px solid var(--hg-secondary); rotate: 45deg; translate: 0 -2px; }
+.quietHome .hg-steady[aria-expanded="true"]::after { rotate: -135deg; translate: 0 2px; }
 /* A name in a sentence is its door: words that wrap with the sentence, underlined in the one grey. */
 .said-name { padding: var(--s-1) 0; color: var(--hg-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: var(--hg-secondary); cursor: pointer; }
 
@@ -543,3 +554,51 @@ html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"] + .sh2[dat
 .core-said { margin: var(--section-gap) 0 0; padding: var(--s-2h) var(--screen-x) 0; font-size: 15px; line-height: 1.7; color: var(--hg-secondary); }
 /* A door at the foot of Finances stands a section's distance under the last list. */
 .money-ruled .money-door { margin-top: var(--section-gap); }
+
+/* 19. THE SECOND TIER (26 December 2026). The team's hierarchy sweep named these pages after the first six and drew nothing for them; Dave the same day: "Build
+   fucking everything. I told you guys if anything I'll tell you later if I want something changed or removed". Each rule here answers one finding in
+   docs/catalog/hierarchy-sweep-2026-12-26/README.md, in its words. Taking a rule out puts that page back as it was. */
+
+/* An event opens on its day and its time ("The date and time, what he came for, are the size of everything else"). */
+.rec-lead { margin: 0 0 var(--s-3); display: grid; gap: var(--s-1); color: var(--hg-ink); }
+.rec-lead-day { font-size: calc(17px * var(--type-scale, 1)); font-weight: 500; line-height: 1.3; }
+.rec-lead-main { font-size: calc(26px * var(--type-scale, 1)); font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* One decision's page: a head names a field ("Seven heads, each over one line"), and a closed option is not as loud as the call
+   ("What was ruled out is as bold as what was chosen"). The label is the Briefing's own group label, so there are still two levels and no third. */
+html[data-theme][data-palette] .screen :is(.dec-record .sh2, .start-ruled .sh2, .sh2.sh2-label).sh2.sh2, html[data-theme][data-palette] .screen:is(.dec-record, .start-ruled) .sh2.sh2.sh2 { border-top: 0; padding-top: 0; margin-top: var(--s-4); min-height: 0; }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2.sh2-label .t, html[data-theme][data-palette] .screen:is(.dec-record, .start-ruled) .sh2.sh2.sh2 .t { font-size: 11px; font-weight: 650; line-height: 1.4; letter-spacing: .1em; text-transform: uppercase; color: var(--hg-secondary); }
+html[data-theme][data-palette] .screen.dec-record .dec-out .conn-name { color: var(--hg-secondary, var(--tx-2)); }
+
+/* 20. ONE LINE BETWEEN TWO SECTIONS (Dave, 26 December 2026, on his phone, of the hairline under a section's last row with the next head's line right
+   under it: "That little divider line, the thin one, that's right next to the main one, we don't need that ... that last item doesn't need another divider
+   line. It's too many lines."). The last line of a section draws nothing under it: the next head's own line is the divider. Every other list in the app
+   already ends this way (.core-line:last-child); Needs You's lines did not. laws/strongHeads.test.ts holds the rule; tools walk: every menu page at 430, no thin
+   line within 44px above a head's own. */
+.quietHome .sect > .hg-line:not(:has(~ .hg-line, ~ .hg-group)),
+.quietHome .sect > .hg-group:not(:has(~ .hg-group, ~ .hg-line)) > .hg-line:not(:has(~ .hg-line)) { border-bottom-color: transparent; }
+
+/* Start: the task is the page's largest words ("The section heads are larger than the task's own name"), and its three ways out wrap instead of running
+   off both edges ("Three buttons are cut at the edges"). Its heads are labels, with the decision page's (above). */
+html[data-theme][data-palette] .screen.start-ruled .start-title { font-size: calc(30px * var(--type-scale, 1)); line-height: 1.15; letter-spacing: -.02em; }
+html[data-theme][data-palette] .screen.start-ruled .start-support { flex-wrap: wrap; justify-content: flex-start; column-gap: var(--s-4); row-gap: var(--s-1); }
+
+/* New Note: a template is a line like any other ("More than 20 bold rows on a grey panel. A wall."): the row's own type on the page's own ground. */
+html[data-theme][data-palette] .screen.note-templates .lib-row { background: none; padding-inline: var(--screen-x); }
+html[data-theme][data-palette] .screen.note-templates .lib-name { font-size: var(--t-name); font-weight: var(--w-name); letter-spacing: var(--track-name); }
+
+/* The monthly review: its tiles are flat and plain ("Coloured, shadowed tiles are the old look"). The number keeps its colour, which is its meaning. */
+html[data-theme][data-palette] :is(.rep-wins .rep-win, .rep-grid .stat-tile) { background: var(--hg-quiet); box-shadow: none; border: 0; }
+
+/* Health Insights: the sentence under its head. */
+.ins-lead .core-lead { margin: var(--s-1) 0 0; }
+
+/* The progress tracker on the Hub (Dave, 26 December 2026: "users automatically get progress trackers for builds"): a job's steps, done of all, over the same
+   meter the Briefing draws. It stands at the right of the job's own line, before the chevron. */
+.hub-prog { flex: none; align-self: center; margin-left: var(--s-3); display: grid; justify-items: end; gap: var(--s-2); font-size: 13px; color: var(--hg-secondary, var(--tx-2)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hub-prog b { font-size: 21px; font-weight: 500; letter-spacing: -.02em; color: var(--hg-ink, var(--tx-1)); }
+
+/* Contact, Tracker: "A large gap in the middle of the page." An empty section under its own head was stretched to fill the screen and centred in it, which
+   left the head alone at the top. What follows a head starts under the head. */
+html .screen.screen > .sh2 + .empty-state:not(.sheet-scrim *, .chat-ruled *) { flex: 0 0 auto; min-height: 0; justify-content: flex-start; }
+

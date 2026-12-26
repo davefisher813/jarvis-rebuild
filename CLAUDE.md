@@ -45,8 +45,14 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
   measured head of D4 A (25 regular) by his order and is still large plain words, never caps. Taking rule 15 out puts the old head back. The section gap stays his 20. Sheets, cards and the workout pages keep theirs.
 - **Full Day opens one section at a time** (`today/oneOpen.ts`, `today/daySays.ts`, rule 16): the first stands open; every other head is one line with its number and one sentence read from what the page
   already holds. It is done on the page's own lines: nothing is unmounted, a row keeps its check and its swipe, and the frozen guide is not edited (it opens under its own head). No other page folds.
-- **The Briefing sorts goals and projects by what each asks of him** (`today/briefing/`): Needs a Push says why, Moving names the next step with how far along it is, Holding Steady is one sentence. Read in code
+- **The Briefing sorts goals and projects by what each asks of him** (`today/briefing/`): Needs a Push says why, Moving names the next step with n of m, Holding Steady is one line. Read in code
   from the Goals and Projects pages' own derivations, AI on or off. It holds no task and no approval: the list above it is the one queue.
+- **His three findings on his phone the same evening** ("It's too many lines", "They don't look like progress bars", "That's a huge eyesore"): the last line above a strong head draws no hairline of its
+  own (rule 20); how far along is `.hg-meter`, 64 wide and green under the count, never a bar the width of a row; three or more Holding Steady are ONE line with a count that opens on a tap, shut on every
+  open (`steadySays`). Never draw a list of names as a paragraph.
+- **The second tier and the tracker** (same record; `laws/secondTier.test.ts`): a field head on a record page is a small label (`.sh2-label`, `.dec-record`), never a strong head over one line. An event
+  sheet leads with its day and time (`RecordView.lead`). A job with a track wears its tracker on the Hub by itself (`hub/stages.ts` `trackProgress`): steps done of all over the meter, the step in hand
+  by name, never a percent, and only what waits on him is loud. A tracker in chat or on Projects, or one made the moment a build is asked for, needs a server record and is NOT built.
 - **What is due leads and what is done goes last.** Area pages: Coming Up, Up Next, Projects, Goals, then This Week, and "Add to ..." is the page's last line. Finances: Bills, tagged tasks, Accounts, Saving
   Toward, Paid This Month, and the Tracker is a door at the foot. Health: the doors stay under the week ("Do not bury it"), then Coming Up and Up Next; a reminder taken today goes under what is next.
   All Areas: while any area holds open work, the ones with none are one sentence at the foot; Health still leads.

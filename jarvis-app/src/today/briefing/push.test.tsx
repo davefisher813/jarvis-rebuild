@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { pushSays, readPush, type Pushed } from "./push";
-import StuckOrMoving from "./StuckOrMoving";
+import StuckOrMoving, { steadySays } from "./StuckOrMoving";
 import type { TaskItem } from "../../tasks/TasksService";
 import type { Project } from "../../projects/types";
 import { todayISO } from "../../tasks/grouping";
@@ -63,29 +63,56 @@ describe("how the Briefing draws them", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("what is stuck says why in the due colour, and what is moving shows how far along it is under its own name", () => {
+  it("what is stuck says why in the due colour, and how far along is a short meter under the count, never a bar across the row", () => {
     render(<StuckOrMoving things={things} open={vi.fn()} />);
     const stuck = screen.getByText("Run Three Times a Week").closest(".hg-line")!;
     expect(stuck.querySelector(".detail.core-tone-due")!.textContent).toBe("Behind");
-    expect(stuck.querySelector(".hg-bar")).toBeNull();
     const moving = screen.getByText("Rebuild the App").closest(".hg-line")!;
     expect(moving.querySelector(".detail")!.textContent).toBe("Next: Draft the Email");
     expect(moving.querySelector(".hg-line-right")!.textContent).toBe("1 of 4");
-    expect((moving.querySelector(".hg-bar i") as HTMLElement).style.width).toBe("25%");
+    // Dave, 26 December 2026: "those actually look like divider lines". The meter lives inside the count's own column.
+    expect((moving.querySelector(".hg-line-right > .hg-meter > i") as HTMLElement).style.width).toBe("25%");
+    expect(document.querySelector(".hg-bar")).toBeNull();
+    expect(document.querySelector(".hg-line-barred")).toBeNull();
   });
 
-  it("the steady ones are one sentence, and each name opens its own record", () => {
+  it("three or more steady things are one line with what they share and how many, and open as plain lines only when he taps", () => {
+    // Dave, 26 December 2026, of twenty-five names in one sentence: "That's a huge eyesore ... it's not useful whatsoever."
     const open = vi.fn();
     render(<StuckOrMoving things={things} open={open} />);
-    expect(document.querySelector(".hg-said")!.textContent!.replace(/\s+/g, " ").trim()).toBe("Summer Cookout, Read Twelve Books and Date Night are where you left them.");
-    fireEvent.click(screen.getByRole("button", { name: "Read Twelve Books" }));
+    expect(document.querySelector(".hg-said")).toBeNull();
+    const fold = screen.getByRole("button", { name: /Holding Steady/ });
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    expect(fold.querySelector(".hg-steady-n")!.textContent).toBe("3");
+    expect(screen.queryByText("Read Twelve Books")).toBeNull();
+    fireEvent.click(fold);
+    expect(fold.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByText("Read Twelve Books"));
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: "g2", kind: "goal" }));
+    fireEvent.click(fold);
+    expect(screen.queryByText("Read Twelve Books")).toBeNull();
     fireEvent.click(screen.getByText("Rebuild the App"));
     expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ id: "p1", kind: "project" }));
   });
 
-  it("one steady thing is said in the singular", () => {
-    render(<StuckOrMoving things={[thing({ title: "Summer Cookout" })]} open={vi.fn()} />);
+  it("the fold's sentence is read from the reasons the lines themselves give, and never holds a count", () => {
+    const t = (why?: string) => thing({ id: Math.random().toString(36), ...(why ? { why } : {}) });
+    expect(steadySays([t("No Tasks Yet"), t("No Tasks Yet"), t("No Tasks Yet")])).toBe("None of them has a task yet.");
+    expect(steadySays([t("Everything Is Done"), t("Everything Is Done"), t("Everything Is Done")])).toBe("Everything on them is done.");
+    expect(steadySays([t("No Tasks Yet"), t("No Tasks Yet"), t()])).toBe("Most have no tasks yet.");
+    expect(steadySays([t("No Tasks Yet"), t(), t("Everything Is Done")])).toBe("They are where you left them.");
+    for (const says of [steadySays([t(), t(), t()]), steadySays([t("No Tasks Yet"), t("No Tasks Yet"), t()])]) expect(says).not.toMatch(/\d/);
+  });
+
+  it("one or two steady things are still said by name, and a name opens its record", () => {
+    const open = vi.fn();
+    render(<StuckOrMoving things={[thing({ title: "Summer Cookout" })]} open={open} />);
     expect(document.querySelector(".hg-said")!.textContent!.replace(/\s+/g, " ").trim()).toBe("Summer Cookout is where you left it.");
+    cleanup();
+    render(<StuckOrMoving things={[thing({ id: "a", title: "Summer Cookout" }), thing({ id: "g2", kind: "goal", title: "Read Twelve Books" })]} open={open} />);
+    expect(document.querySelector(".hg-said")!.textContent!.replace(/\s+/g, " ").trim()).toBe("Summer Cookout and Read Twelve Books are where you left them.");
+    expect(document.querySelector(".hg-steady")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Read Twelve Books" }));
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: "g2", kind: "goal" }));
   });
 });
