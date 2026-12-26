@@ -86,3 +86,5 @@ this pass adds is made ready once per address, then at most every half minute, s
   out of credit or at its limit, a refused key or model, a request turned down, a build with no AI behind it) carries Hand It to the Team
   under it, beside where Try Again stands for the kind a second try can fix (`chat/failureWords.ts` `teamCanFix`, `ChatFlow.failure.test.tsx`).
   His own spending limit and his own AI switch carry neither: their words say where he moves them.
+  Walked in the real app at 430 (`tools/speech/chatHandOff.mjs`, a stand-in model and Room): out of credit shows the button and no Try
+  Again, the tap posts the problem's words once and none of his, the button goes; a busy provider shows Try Again and nothing to hand over.

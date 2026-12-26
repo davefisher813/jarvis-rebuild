@@ -1,5 +1,5 @@
 // A FAILED AI TURN CARRIES ITS FIX (Dave, 26 December 2026: "Just don't give me problems without solutions all day."): the real app at
-// 430, signed in to a stand-in account, with /api/ai answering as the proxy does when the provider account is out of credit. The thread
+// 430, signed in to a stand-in account, with /api/ai answering in the proxy's own words (ai/providerFailure.ts) when the provider account is out of credit. The thread
 // must say so, carry Hand It to the Team and no Try Again, and the tap must post the problem's own words to the Room once. Then a busy
 // provider: Try Again, and nothing to hand over. Chromium, not his iPhone; the model and the Room are stand-ins and nothing real is reached.
 //   node chatHandOff.mjs   (build: $SPEECH_LAB/dist-new)
@@ -33,8 +33,8 @@ await context.route("**/api/**", async (route) => {
   if (new URL(req.url()).pathname !== "/api/ai" || req.method() !== "POST") return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
   asks.push(mode);
   const send = (o, status) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(o) });
-  if (mode === "credit") return send({ error: "The AI provider account is out of credit. Add credit, then ask again.", code: "AI_PROVIDER_CREDIT", retryable: false, detail: null }, 502);
-  return send({ error: "The AI provider isn't answering right now. Try again in a moment.", code: "AI_PROVIDER_BUSY", retryable: true, detail: null }, 502);
+  if (mode === "credit") return send({ error: "The AI provider account is out of credit · Add credit, then ask again", code: "AI_PROVIDER_CREDIT", retryable: false, detail: null }, 502);
+  return send({ error: "The AI provider isn't answering right now · Try again in a moment", code: "AI_PROVIDER_BUSY", retryable: true, detail: null }, 502);
 });
 const page = await context.newPage();
 const errors = []; page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
