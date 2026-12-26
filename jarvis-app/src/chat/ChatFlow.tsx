@@ -893,7 +893,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const undo = r.undo;
       const taskRef = r.refs.find(ref => ref.kind === "task");
       const after = taskRef ? await tasksSvc.task(taskRef.id).catch(() => null) : null;
-      const operation = { id: r.proposalId, tool: p.content.kind };
+      const operation = { id: r.proposalId, tool: p.tool };
       const receipt = r.receipt;
       const inverse = version !== undefined && taskRef ? await inverseFor(taskRef.id,
         p.content.kind === "create_task" ? "add" : p.content.kind === "update_task" && p.content.change.done ? "complete" : "move",

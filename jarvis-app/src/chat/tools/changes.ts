@@ -1,0 +1,229 @@
+// EVERY CHANGE A CARD CAN HOLD (the team's Ask card agreement, 22 December 2026; Dave's order of 26 December 2026).
+//
+// The chat had two kinds of card. The model's three writes were data with a hash; everything the app read for itself (an event moved, a day
+// cancelled, a capture, a revoke) was a question held open in memory, with the write waiting in the code behind it. A card like that cannot
+// wait: his next message answered it "no", another device never saw it, and closing the app lost it. So each of those changes is data here
+// too, beside the three (proposals.ts, ProposalContent), and there is one card, one hash, one approval and one executor for all of them.
+//
+// WHAT IT HOLDS IS WHAT THE CARD SHOWS. A change to a record carries the few facts he was shown of it (`was`), never a copy of the record: the
+// executor reads the record again just before it is touched, compares those facts, and builds the Undo from the record as it was then.
+//
+// NEARLY RIGHT IS ENOUGH: a day or a time on a card is a part he can tap (capturePlan.ts, CardPart). `applyEdit` makes the new exact version,
+// which has its own hash, and that version is what his tap approves.
+//
+// Pure: no service, no clock but the one handed in.
+
+import type { PlannedSave } from "../../paste/smartPaste";
+import type { Correction } from "../../paste/correction";
+import type { EventData, EventItem } from "../../schedule/types";
+import type { SpokenSet } from "../../capture/spokenSet";
+import { setWords } from "../../capture/spokenSet";
+import type { TaskData } from "../../notes/types";
+import { planRows, rowText, slotParts, type CardRow } from "../capturePlan";
+import { slotWords, type Slot } from "../eventChange";
+import { clashWords, trueClashes } from "../../schedule/reality";
+import { fmtTime } from "../../schedule/calendar";
+import { lineCase, titleCase } from "../../shared/casing";
+import { weekdayShortDate } from "../../shared/dateFormat";
+import { plain } from "./plain";
+
+/** What a card shows of an event. */
+export interface EventFacts { title: string; date: string; start: string; end?: string; repeats?: true }
+/** What a card shows of a task. */
+export interface TaskFacts { text: string; due: string | null; done: boolean }
+
+export type AppChange =
+  /** What was read from his words, exactly as it will be written (paste/smartPaste.ts). `names`: its areas and people, by id, for the card. */
+  | { kind: "save"; plan: PlannedSave[]; names?: Record<string, string> }
+  | { kind: "delete_tasks"; tasks: { id: string; was: TaskFacts }[]; /** Bills and reminders were asked for too, and stay. */ stay?: true; /** One task: its area's name. */ area?: string }
+  /** `on`: the day of a repeat this is about, and `copyId` the id that one day will have on its own. `instead`: the one repair after a move
+   *  ran into something. */
+  | { kind: "move_event"; id: string; was: EventFacts; to: Slot; scope?: "one" | "all"; on?: string; copyId?: string; instead?: { clash: string; costs: string[] } }
+  | { kind: "cancel_events"; verb: "cancel" | "delete"; events: { id: string; was: EventFacts }[]; /** How many that day repeat, and so stay. */ stay?: number; /** One day of a repeat. */ on?: string }
+  /** What somebody owes him, or he owes them. `watch`: a reply he asked to be told about. */
+  | { kind: "track"; side: "owed" | "owe"; id?: string; what: string; title: string; who: string; personId?: string; due?: string; said?: string; watch?: string; at: string }
+  | { kind: "revoke_decision"; id: string; decision: string; says: string }
+  | { kind: "log_set"; set: SpokenSet; why: string }
+  | { kind: "amend_set"; from: SpokenSet; to: SpokenSet; name: string; where: "session" | "quick"; at: { idx?: number; workoutId?: string; ids: string[] }; why: string }
+  /** A correction of the thing just saved (paste/correction.ts). */
+  | { kind: "correct"; id: string; of: "task" | "event"; title: string; personId?: string; fix: Exclude<Correction, { kind: "unresolved" }>; said: string }
+  /** A message about a change, left in the composer. Nothing here sends. `about`: the event it is about, as the message says it stands. */
+  | { kind: "draft_message"; personId: string; name: string; email: string; subject: string; body: string; about?: { id: string; now: EventFacts | null } };
+
+export type AppChangeKind = AppChange["kind"];
+const APP_KINDS: readonly string[] = ["save", "delete_tasks", "move_event", "cancel_events", "track", "revoke_decision", "log_set", "amend_set", "correct", "draft_message"] satisfies AppChangeKind[];
+export const isAppChange = (c: { kind: string }): c is AppChange => APP_KINDS.includes(c.kind);
+
+export const eventFacts = (e: Pick<EventData, "title" | "date" | "start" | "end" | "recurrence">): EventFacts =>
+  ({ title: e.title, date: e.date, start: e.start, ...(e.end ? { end: e.end } : {}), ...(e.recurrence && e.recurrence !== "none" ? { repeats: true as const } : {}) });
+export const sameEvent = (a: EventFacts, b: EventFacts): boolean =>
+  a.title === b.title && a.date === b.date && a.start === b.start && (a.end ?? "") === (b.end ?? "") && !!a.repeats === !!b.repeats;
+export const taskFacts = (t: Pick<TaskData, "text" | "due" | "done">): TaskFacts => ({ text: t.text, due: t.due ?? null, done: !!t.done });
+export const sameTask = (a: TaskFacts, b: TaskFacts): boolean => a.text === b.text && a.due === b.due && a.done === b.done;
+
+/** What the change is of, so a newer card for the same thing takes the older one's place. */
+export function slotOfChange(c: AppChange): string {
+  switch (c.kind) {
+    case "save": return "save:" + c.plan.map((p) => `${p.kind}=${p.title.trim().toLowerCase()}`).join("|");
+    case "delete_tasks": return c.tasks.length === 1 ? `update:${c.tasks[0]!.id}` : "delete:" + c.tasks.map((t) => t.id).join(",");
+    case "move_event": return `event:${c.id}`;
+    case "cancel_events": return c.events.length === 1 ? `event:${c.events[0]!.id}` : "cancel:" + c.events.map((e) => e.id).join(",");
+    case "track": return `track:${c.side}:${c.who.toLowerCase()}:${c.title.toLowerCase()}`;
+    case "revoke_decision": return `revoke:${c.id}`;
+    case "log_set": return `set:${setWords(c.set, c.set.name).toLowerCase()}`;
+    case "amend_set": return `set:${c.at.ids.join(",")}`;
+    case "correct": return `correct:${c.id}`;
+    case "draft_message": return `draft:${c.personId}:${c.subject.toLowerCase()}`;
+  }
+}
+
+const n = (count: number, one: string) => `${count} ${count === 1 ? one : one + "s"}`;
+const at = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap}`; };
+const dayOf = (s: { date: string; start: string }) => slotWords(s).split(",").slice(0, 2).join(",");
+const only = (text: string): CardRow => [{ text }];
+const lookup = (names?: Record<string, string>) => ({ area: (id: string) => names?.[id], person: (id: string) => names?.[id] });
+const staying = (k: number | undefined) => (k ? `${k} That ${k === 1 ? "Repeats Stays" : "Repeat Stay"}` : "");
+
+export interface Face { title: string; rows: CardRow[]; yes: string; danger?: true }
+
+/** The card: its question, its lines, and its button named for what it does. */
+export function faceOf(c: AppChange): Face {
+  switch (c.kind) {
+    case "save": return { ...planRows(c.plan, lookup(c.names)), yes: "Approve" };
+    case "delete_tasks": {
+      const one = c.tasks.length === 1 ? c.tasks[0]! : null;
+      if (one) return { title: "Delete this task?", rows: [only(plain(one.was.text)), only(`${c.area || "My Inbox"} · ${one.was.due ? weekdayShortDate(one.was.due) : "No due date"}`)], yes: "Delete Task", danger: true };
+      const k = c.tasks.length, done = c.tasks.filter((t) => t.was.done).length;
+      return {
+        title: `Delete ${n(k, "Task")}?`, yes: `Delete ${n(k, "Task")}`, danger: true,
+        rows: [...(done && done < k ? [only(`${k - done} Open · ${done} Done`)] : []), ...c.tasks.slice(0, 5).map((t) => only(plain(t.was.text))), ...(k > 5 ? [only(`${k - 5} More`)] : []), ...(c.stay ? [only("Bills and Reminders Stay")] : [])],
+      };
+    }
+    case "move_event": {
+      if (c.instead) return { title: lineCase(`Move ${c.was.title} to ${at(c.to.start)} Instead?`), rows: [only(c.instead.clash), only(c.instead.costs.join(" · "))], yes: `Move to ${at(c.to.start)}` };
+      if (c.scope === "all") return { title: lineCase(`Move Every ${c.was.title}?`), rows: [[{ text: `Every One · ${at(c.to.start)} From ${dayOf(c.to)}` }]], yes: "Move Every One" };
+      const from = only((c.scope === "one" ? "This One · " : "") + slotWords({ date: c.on ?? c.was.date, start: c.was.start }));
+      return { title: lineCase(`Move ${c.was.title}?`), yes: "Approve", rows: [[...from, { text: "to" }, ...slotParts({ date: c.to.date, start: c.to.start }, { date: "date", start: "start" })]] };
+    }
+    case "cancel_events": {
+      const verb = titleCase(c.verb), one = c.events.length === 1 && !c.stay ? c.events[0]! : null;
+      if (one) return { title: lineCase(`${verb} ${one.was.title}?`), rows: [only((c.on ? "Just This One · " : "") + slotWords({ date: c.on ?? one.was.date, start: one.was.start }))], yes: c.verb === "delete" ? "Delete Event" : "Approve", danger: true };
+      return { title: `${verb} ${n(c.events.length, "Event")}?`, rows: [...c.events.map((e) => only(`${e.was.title} · ${slotWords(e.was)}`)), ...(c.stay ? [only(staying(c.stay))] : [])], yes: `${verb} ${n(c.events.length, "Event")}`, danger: true };
+    }
+    case "track": {
+      if (c.watch) return { title: "Watch for a Reply?", rows: [only(c.who), only(`About ${c.watch}`)], yes: "Watch" };
+      return {
+        title: "Track This?", yes: "Track",
+        rows: [only(c.side === "owed" ? `Waiting on ${c.who}` : `You owe ${c.who}`), only(c.title), c.due ? [{ text: "Due" }, { text: weekdayShortDate(c.due), edit: { key: "due", kind: "day", value: c.due, label: "Change the Day" } }] : only("No date")],
+      };
+    }
+    case "revoke_decision": return { title: "Revoke This Decision?", rows: [only(c.says)], yes: "Revoke" };
+    case "log_set": return { title: `Log ${setWords(c.set, c.set.name)}?`, rows: [only(c.why)], yes: "Log It" };
+    case "amend_set": return { title: `Log ${setWords(c.to, c.name)}?`, rows: [only(c.why)], yes: "Log It" };
+    case "correct": return { title: "Apply Correction", rows: [only(`${c.title} · ${c.said}`)], yes: "Approve" };
+    case "draft_message": return { title: lineCase(`Draft a Message to ${c.name}?`), rows: [only(c.subject)], yes: "Write Draft" };
+  }
+}
+
+/** A few words for the change: the row a waiting card folds to, and the line kept when it is set aside. */
+export function subjectOfChange(c: AppChange): string {
+  switch (c.kind) {
+    case "save": return c.plan.length === 1 ? c.plan[0]!.title : n(c.plan.length, "Item");
+    case "delete_tasks": return c.tasks.length === 1 ? plain(c.tasks[0]!.was.text) : n(c.tasks.length, "Task");
+    case "move_event": return c.was.title;
+    case "cancel_events": return c.events.length === 1 ? c.events[0]!.was.title : n(c.events.length, "Event");
+    case "track": return c.title;
+    case "revoke_decision": return titleCase(c.decision);
+    case "log_set": return setWords(c.set, c.set.name);
+    case "amend_set": return setWords(c.to, c.name);
+    case "correct": return c.title;
+    case "draft_message": return lineCase(`Message to ${c.name}`);
+  }
+}
+
+/** What the thread says when he leaves a card alone. */
+export function leftAlone(c: AppChange): string {
+  switch (c.kind) {
+    case "save": return "Left It Alone · Nothing Was Saved";
+    case "delete_tasks": return c.tasks.length === 1 ? "Left it alone · Nothing was deleted" : "Left them alone · Nothing was deleted";
+    case "move_event": return c.instead ? "Left Where You Put It" : "Not Moved · Nothing Changed";
+    case "cancel_events": return c.verb === "delete" ? "Left it alone · Nothing was deleted" : c.events.length > 1 ? "Left them alone · Nothing was cancelled" : "Not Cancelled · Nothing Changed";
+    case "track": return c.watch ? "Not Watching for a Reply" : "Not tracked · Nothing saved";
+    case "revoke_decision": return "Still in Force · Nothing Changed";
+    case "log_set": return "Not Logged · Nothing Changed";
+    case "amend_set": return "Nothing Changed";
+    case "correct": return "Left it alone · Nothing was changed";
+    case "draft_message": return "No Draft Written";
+  }
+}
+
+// ---- EDITING ON THE CARD ----
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+/** A new start keeps the length; one that would run past midnight keeps the start and drops the end. */
+function restart<T extends { start?: string; end?: string }>(s: T, start: string): T {
+  if (!s.end || !s.start) return { ...s, start };
+  const end = mins(start) + mins(s.end) - mins(s.start);
+  const { end: _was, ...rest } = s;
+  return end > mins(start) && end < 24 * 60 ? { ...s, start, end: hhmm(end) } : { ...(rest as T), start };
+}
+
+/** The new exact version of a card after he changed one part of it, or null when that is no change this card can take. */
+export function editChange(c: AppChange, key: string, value: string): AppChange | null {
+  const day = DAY.test(value), time = TIME.test(value);
+  if (c.kind === "move_event" && !c.instead && c.scope !== "all") {
+    if (key === "date" && day) return { ...c, to: { ...c.to, date: value } };
+    if (key === "start" && time) return { ...c, to: restart(c.to, value) };
+    return null;
+  }
+  if (c.kind === "track" && key === "due" && day) return { ...c, due: value };
+  if (c.kind !== "save") return null;
+  const [i, field] = [Number(key.split(".")[0]), key.split(".")[1]];
+  const p = c.plan[i], r = p?.result;
+  if (!p || !r) return null;
+  let next: typeof r | null = null;
+  if (field === "date" && day) {
+    const m = r.reminder;
+    next = m ? { ...r, ...(r.date ? { date: value } : {}), reminder: { ...m, ...(m.startDate || m.repeat?.kind === "once" ? { startDate: value } : {}) } } : { ...r, date: value };
+  } else if (field === "start" && time) next = restart(r, value);
+  else if (field === "end" && time && r.start && mins(value) > mins(r.start)) next = { ...r, end: value };
+  else if (field === "time" && time && r.reminder) next = { ...r, reminder: { ...r.reminder, time: value } };
+  return next ? { ...c, plan: c.plan.map((x, k) => (k === i ? { ...x, result: next! } : x)) } : null;
+}
+
+// ---- WHAT IT BUMPS INTO ----
+
+/** What the change runs into on his calendar, said before he taps ("Overlaps Dinner at 6:00 PM"). Empty when it runs into nothing. */
+export function clashesOf(c: { kind: string }, events: readonly EventItem[], home: string): string[] {
+  if (!isAppChange(c)) return [];
+  const lines = (moving: EventData, to: Slot, ignore?: string) => {
+    const hits = trueClashes(events, moving, to, home, ignore);
+    return hits[0] ? [clashWords(hits[0]) + (hits.length > 1 ? ` · ${hits.length - 1} More` : "")] : [];
+  };
+  if (c.kind === "move_event" && !c.instead) {
+    const ev = events.find((e) => e.id === c.id);
+    return ev ? lines(ev.data, c.to, c.id) : [];
+  }
+  if (c.kind === "save") return c.plan.flatMap((p) => {
+    const r = p.result;
+    if (p.kind !== "event" || !r?.date || !r.start) return [];
+    return lines({ title: p.title, category: "", date: r.date, start: r.start, ...(r.end ? { end: r.end } : {}) } as EventData, { date: r.date, start: r.start, ...(r.end ? { end: r.end } : {}) }, p.write?.id);
+  });
+  return [];
+}
+
+// ---- THE IDS IT WILL MAKE ----
+
+/** The change with the ids its records will have. A create keeps its id for the try, a retry and an offline replay, so it can never be made
+ *  twice, whichever device or run gets there. `id(i)` is asked once for each record that has none yet. */
+export function withChangeIds(c: AppChange, id: (i: number) => string): AppChange {
+  if (c.kind === "save") return { ...c, plan: c.plan.map((p, i) => (p.write?.id ? p : { ...p, write: { raw: p.title, ...p.write, id: id(i) } })) };
+  if (c.kind === "track") return c.id ? c : { ...c, id: id(0) };
+  if (c.kind === "move_event" && c.scope === "one") return c.copyId ? c : { ...c, copyId: id(0) };
+  return c;
+}
+
+/** The card's lines as plain words, the question first. */
+export const faceLines = (f: Face): string[] => [f.title, ...f.rows.map(rowText)];

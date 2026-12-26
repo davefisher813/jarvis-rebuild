@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { TaskData } from "../../notes/types";
 import { REFUSED_WORDS, approveAndRun } from "./approval";
 import type { WriteDeps } from "./execute";
-import { APPROVAL_MS, ProposalStore, type ProposalContent } from "./proposals";
+import { APPROVAL_MS, ProposalStore, toolFor, type ProposalContent } from "./proposals";
 
 // THE TAP (chat box order, 2026-10-24): the only road from a card to a write. A yes from the store goes on to execute; every other answer
 // is a reason in words, and nothing was written.
@@ -148,7 +148,7 @@ describe("You’re free is a closed set", () => {
       { kind: "capture_decision", decision: "Use the gym" },
     ];
     for (const c of inputs) {
-      const p = await s.store.open(c.kind, c);
+      const p = await s.store.open(toolFor(c), c);
       expect((await approveAndRun(s.store, p.id, p.hash, s.deps, s.store.limits.version)).ok).toBe(false);
     }
     for (const write of s.writes()) expect(write).not.toHaveBeenCalled();

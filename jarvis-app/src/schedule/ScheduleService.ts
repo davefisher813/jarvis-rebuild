@@ -125,6 +125,11 @@ export class ScheduleService {
     return true;
   }
 
+  /** Undo: fields put back as they were just before a change. null takes a field off again. */
+  putBack(id: string, fields: { [K in keyof EventData]?: EventData[K] | null }): Promise<boolean> {
+    return this.patch(id, fields as Partial<EventData>);
+  }
+
   // 2026-09-29: a rescheduled appointment, reviewed and applied to the event
   // it changes, is also THAT event's answer for the new detection, so the next
   // open does not offer to add it a second time. Appends; never edits clientId.

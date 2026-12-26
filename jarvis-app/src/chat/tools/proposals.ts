@@ -12,6 +12,8 @@
 //   - ONCE: the moment an approval is accepted the proposal is spent, so a double tap, a retry or a second tab cannot make the change twice.
 //   - A newer proposal for the same thing replaces the older one, which can no longer be approved: two cards for one task never both work.
 //
+// Every card in the conversation is one of these (26 December 2026): the model's writes, and what the app read from his own words (changes.ts).
+//
 // The substrate's own approvals (server side, migrations 0046 and after) cover email candidates and email-draft sends only. This is the
 // chat's version of the same rules for the writes the chat can make, held in the dispatcher where the model cannot reach them. It runs
 // nothing: executing is writeTools.ts, reachable only from an approval.
@@ -21,6 +23,9 @@ import { hashPayload } from "../../substrate/canonical";
 import type { Json } from "../../substrate/contracts";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import { titleCase } from "../../shared/casing";
+import { rowText, type CardRow } from "../capturePlan";
+import { editChange, faceOf, isAppChange, slotOfChange, subjectOfChange, withChangeIds, type AppChange } from "./changes";
+import { plain } from "./plain";
 import type { WriteToolName } from "./registry";
 
 export const APPROVAL_MS = 5 * 60_000;
@@ -30,26 +35,13 @@ export const MAX_PROPOSALS_PER_TURN = 3;
 
 export type Priority = "high" | "low";
 
-// Text a person cannot see (zero-width characters, a soft hyphen, the byte-order mark, the blank fillers, tag characters, control codes) or
-// that reorders what they read (the bidirectional marks, overrides and isolates). Written as escapes, never literal bytes
-// (laws/controlBytes.test.ts). The tab, line feed and the rest of the ordinary whitespace are collapsed to one space below.
-const HIDDEN = /[\u0000-\u0008\u000E-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\u{E0000}-\u{E007F}]/gu;
-// A zero-width joiner is real inside an emoji sequence and a word in a script that needs one, and does nothing in Latin text, where it can
-// only hide. One with plain ASCII beside it is removed; one between two such characters is left alone.
-const LATIN_JOINER = /(?<=[\u0000-\u007F])[\u200C\u200D]|[\u200C\u200D](?=[\u0000-\u007F])/g;
-
-/**
- * One line of plain, visible words. A task's words can come from a stranger (an email subject filed as a task), and a card is the one place
- * the person decides on what they read, so a line break inside a title cannot forge a second line of the card, and nothing invisible rides
- * along. New text is made plain BEFORE it is hashed, so what the card shows is exactly what would be saved.
- */
-export function plain(s: string): string {
-  return s.replace(HIDDEN, "").replace(LATIN_JOINER, "").replace(/\s+/g, " ").trim();
-}
+export { plain };
 
 export type ProposalContent =
   | {
       kind: "create_task"; text: string; due?: string; priority?: Priority; personId?: string; personName?: string;
+      /** The id the task will have, chosen when the card goes up: a retry, or the other device, makes it once. */
+      id?: string;
       /** An outside agent's request this card came from (the agent layer, Phase 3): the new task carries it as its source. Never on a chat card. */
       origin?: { agentRequest: string };
     }
@@ -64,13 +56,22 @@ export type ProposalContent =
       /** A repeating task is not finished when it is ticked off: it moves to its next date. This is that date, so the card says what will happen. */
       rollsTo?: string;
     }
-  | { kind: "capture_decision"; decision: string; why?: string; ruledOut?: string };
+  | { kind: "capture_decision"; decision: string; why?: string; ruledOut?: string; id?: string }
+  | AppChange;
+
+/** Who asked for the card: one of the model's tools, or the app itself, reading his own words ("own"), which the chat tools' switches do not govern. */
+export type ProposalTool = WriteToolName | "own";
+/** The one kind of change each tool's card may hold. */
+const MAKES: Record<WriteToolName, ProposalContent["kind"]> = { create_task: "create_task", update_task: "update_task", capture_decision: "capture_decision" };
+const fits = (tool: ProposalTool, c: ProposalContent): boolean => tool === "own" || MAKES[tool] === c.kind;
+/** The tool a card is on record under: a model write by its name, anything else as the app's own. */
+export const toolFor = (c: ProposalContent): ProposalTool => (isAppChange(c) ? "own" : c.kind);
 
 export type ProposalState = "open" | "approved" | "executed" | "failed" | "cancelled" | "expired" | "superseded";
 
 export interface Proposal {
   id: string;
-  tool: WriteToolName;
+  tool: ProposalTool;
   content: ProposalContent;
   hash: string;
   createdAt: number;
@@ -91,7 +92,14 @@ export function slotOf(c: ProposalContent): string {
     case "create_task": return `create:${c.text.trim().toLowerCase()}`;
     case "update_task": return `update:${c.taskId}`;
     case "capture_decision": return `decision:${c.decision.trim().toLowerCase()}`;
+    default: return slotOfChange(c);
   }
+}
+
+/** The change with the ids its records will have, chosen before the card is shown. `id(i)` answers for the i-th record it makes. */
+export function withIds(c: ProposalContent, id: (i: number) => string): ProposalContent {
+  if (c.kind === "create_task" || c.kind === "capture_decision") return c.id ? c : { ...c, id: id(0) };
+  return isAppChange(c) ? withChangeIds(c, id) : c;
 }
 
 export type ApprovalVerdict =
@@ -112,7 +120,7 @@ export class ProposalStore {
   private versions = new Map<string, number>();
 
   allowed(p: Proposal) {
-    return p.tool === p.content.kind && this.limits.allows(p.tool, this.versions.get(p.id) ?? -1);
+    return fits(p.tool, p.content) && (p.tool === "own" || this.limits.allows(p.tool, this.versions.get(p.id) ?? -1));
   }
 
   invalidate() {
@@ -131,15 +139,30 @@ export class ProposalStore {
    * Open a proposal. Any open one for the same thing is superseded, and can no longer be approved. The hash is made first, so the older card
    * is only taken away in the same breath as the newer one is put up: a failure while hashing leaves the person's card where it was.
    */
-  async open(tool: WriteToolName, content: ProposalContent, version = this.limits.version): Promise<Proposal> {
+  async open(tool: ProposalTool, content: ProposalContent, version = this.limits.version): Promise<Proposal> {
+    return this.put(this.newId(), tool, content, version);
+  }
+
+  /**
+   * A card kept with the conversation, put up again under its own id: opened on another device, after the app was closed, or drawn again from
+   * the record as it is now. It has five minutes from when it was drawn, and it is approved like any other.
+   */
+  async adopt(id: string, tool: ProposalTool, content: ProposalContent, drawnAt: number, version = this.limits.version): Promise<Proposal> {
+    return this.put(id, tool, content, version, drawnAt);
+  }
+
+  private async put(id: string, tool: ProposalTool, content: ProposalContent, version: number, drawnAt?: number): Promise<Proposal> {
     const hash = await contentHash(content);
-    if (tool !== content.kind || !this.limits.allows(tool, version)) throw new Error("Tool unavailable");
+    if (!fits(tool, content) || (tool !== "own" && !this.limits.allows(tool, version))) throw new Error("Tool unavailable");
+    const had = this.all.get(id);
+    // One already said yes to is being made, or was: it is never put up again.
+    if (had && (had.state === "approved" || had.state === "executed")) return had;
     const slot = slotOf(content);
     const replaced: ProposalContent[] = [];
-    for (const p of this.all.values()) if (p.state === "open" && slotOf(p.content) === slot) { p.state = "superseded"; replaced.push(p.content); }
+    for (const p of this.all.values()) if (p.state === "open" && p.id !== id && slotOf(p.content) === slot) { p.state = "superseded"; replaced.push(p.content); }
     this.prune();
-    const createdAt = this.now();
-    const p: Proposal = { id: this.newId(), tool, content, hash, createdAt, expiresAt: createdAt + APPROVAL_MS, state: "open", ...(replaced.length ? { replaced } : {}) };
+    const createdAt = drawnAt ?? this.now();
+    const p: Proposal = { id, tool, content, hash, createdAt, expiresAt: createdAt + APPROVAL_MS, state: "open", ...(replaced.length ? { replaced } : {}) };
     this.versions.set(p.id, version);
     this.all.set(p.id, p);
     this.changed();
@@ -240,31 +263,53 @@ function dayLabel(iso: string, now: Date): string {
   return year === now.getFullYear() ? weekdayShortDate(iso) : `${weekdayShortDate(iso)}, ${year}`;
 }
 
-export function cardLines(c: ProposalContent, now: Date = new Date()): string[] {
+const only = (text: string): CardRow => [{ text }];
+const dueRow = (due: string, now: Date, was = ""): CardRow =>
+  [{ text: "Due" }, { text: dayLabel(due, now), edit: { key: "due", kind: "day", value: due, label: "Change the Day" } }, ...(was ? [{ text: was }] : [])];
+
+/** The card: its question, its lines (a day or a time in them can be tapped), and whether it takes something away. */
+export function cardFace(c: ProposalContent, now: Date = new Date()): { title: string; rows: CardRow[]; danger?: true } {
   switch (c.kind) {
     case "create_task":
-      return [
-        "Add this task?",
-        c.text,
-        ...(c.due ? [`Due ${dayLabel(c.due, now)}`] : []),
-        ...(c.priority ? [`${titleCase(c.priority)} Priority`] : []),
-        ...(c.personName ? [`About ${plain(c.personName)}`] : []),
-      ];
+      return { title: "Add this task?", rows: [
+        only(c.text),
+        ...(c.due ? [dueRow(c.due, now)] : []),
+        ...(c.priority ? [only(`${titleCase(c.priority)} Priority`)] : []),
+        ...(c.personName ? [only(`About ${plain(c.personName)}`)] : []),
+      ] };
     case "update_task": {
-      const lines = ["Change this task?", plain(c.title)];
+      const rows = [only(plain(c.title))];
       const ch = c.change;
-      if (ch.done) lines.push(c.rollsTo ? `Tick it off for today (repeats, next due ${dayLabel(c.rollsTo, now)})` : "Mark it done");
-      if (ch.text !== undefined) lines.push(`New words: ${ch.text}`, `Old words: ${plain(c.basis.text)}`);
+      if (ch.done) rows.push(only(c.rollsTo ? `Tick it off for today (repeats, next due ${dayLabel(c.rollsTo, now)})` : "Mark it done"));
+      if (ch.text !== undefined) rows.push(only(`New words: ${ch.text}`), only(`Old words: ${plain(c.basis.text)}`));
       if (ch.due !== undefined) {
-        const was = c.basis.due ? ` (was ${dayLabel(c.basis.due, now)})` : "";
-        lines.push(ch.due === null ? `Clear the due date${was}` : `Due ${dayLabel(ch.due, now)}${was}`);
+        const was = c.basis.due ? `(was ${dayLabel(c.basis.due, now)})` : "";
+        rows.push(ch.due === null ? only(`Clear the due date${was ? " " + was : ""}`) : dueRow(ch.due, now, was));
       }
-      if (ch.priority !== undefined) lines.push((ch.priority === null ? "Clear the priority" : `${titleCase(ch.priority)} Priority`) + ` (was ${c.basis.priority ? titleCase(c.basis.priority) : "None"})`);
-      return lines;
+      if (ch.priority !== undefined) rows.push(only((ch.priority === null ? "Clear the priority" : `${titleCase(ch.priority)} Priority`) + ` (was ${c.basis.priority ? titleCase(c.basis.priority) : "None"})`));
+      return { title: "Change this task?", rows };
     }
     case "capture_decision":
-      return ["Save this decision?", c.decision, ...(c.why ? [`Why: ${c.why}`] : []), ...(c.ruledOut ? [`Instead of: ${c.ruledOut}`] : [])];
+      return { title: "Save this decision?", rows: [only(c.decision), ...(c.why ? [only(`Why: ${c.why}`)] : []), ...(c.ruledOut ? [only(`Instead of: ${c.ruledOut}`)] : [])] };
+    default: {
+      const f = faceOf(c);
+      return { title: f.title, rows: f.rows, ...(f.danger ? { danger: true as const } : {}) };
+    }
   }
+}
+
+export function cardLines(c: ProposalContent, now: Date = new Date()): string[] {
+  const f = cardFace(c, now);
+  return [f.title, ...f.rows.map(rowText)];
+}
+
+/** The new exact version of a card after he changed the day or the time on it, or null when the card cannot take that. */
+export function applyEdit(c: ProposalContent, key: string, value: string): ProposalContent | null {
+  if (isAppChange(c)) return editChange(c, key, value);
+  if (key !== "due" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  if (c.kind === "create_task") return { ...c, due: value };
+  if (c.kind === "update_task" && c.change.due) return value === c.basis.due ? null : { ...c, change: { ...c.change, due: value } };
+  return null;
 }
 
 /** The button that makes the change, named for what it does (Title Case: it is a control). */
@@ -279,6 +324,7 @@ export function confirmLabel(c: ProposalContent): string {
       if (keys.length === 1 && ch.due !== undefined) return ch.due === null ? "Clear Date" : "Move Task";
       return "Change Task";
     }
+    default: return faceOf(c).yes;
   }
 }
 
@@ -290,5 +336,6 @@ export function subjectOf(c: ProposalContent): string {
     case "create_task": return c.text;
     case "update_task": return plain(c.title);
     case "capture_decision": return c.decision;
+    default: return subjectOfChange(c);
   }
 }

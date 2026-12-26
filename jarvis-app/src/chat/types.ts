@@ -26,7 +26,7 @@ export interface ChatProvenance {
   who?: string;
   /** His words went to his agents and an answer is owed here (chat/team.ts). `id` is the Room message. `has`: it is confirmed. */
   asked?: { id: string; at: string; to: string | null; name: string | null; has?: boolean };
-  operation?: { id: string; tool: "create_task" | "update_task" | "capture_decision" | "delete_task"; state: "saved" | "undone" };
+  operation?: { id: string; tool: import("./tools/proposals").ProposalTool | "delete_task"; state: "saved" | "undone" };
   /** `sub`: the exact line that put the record in a search answer, with the field it came from. `when`: its day. */
   refs?: { kind: string; id: string; label: string; area?: string; sub?: string; when?: string }[];
   /** A line kept for when the AI is back (10/10 item 11; chat/later.ts): his words, when he said them and what he was looking at. */

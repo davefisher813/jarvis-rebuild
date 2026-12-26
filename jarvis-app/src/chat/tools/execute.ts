@@ -10,20 +10,28 @@
 // The record is looked at once more before it is touched. A card is a promise about a task as the person saw it; if the task has changed since
 // (edited, finished, deleted somewhere else) the change is not made, and the person is told, instead of a stale card overwriting something new.
 //
+// The three writes the model may propose are made here. What the app reads from his own words (changes.ts) is made by carryOut.ts, which only
+// this file calls: one road to a write, whoever asked.
+//
 // HONESTY ABOUT WHAT WAS DONE. A write the service refuses (it answers false), or that did nothing, is not a success and gets no receipt. A
 // change that fails part-way is put back step by step, and if a step cannot be put back the person is told it was saved in part, never that
 // nothing changed. An Undo that cannot put a step back says so too (it throws, and the screen's standard failure toast speaks).
 
+import { isDuplicateKey } from "@core";
 import { eligible } from "./freedom";
 import type { TaskData } from "../../notes/types";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import type { RecordRef } from "./dispatcher";
+import { carryOut, type OwnWrites } from "./carryOut";
+import { isAppChange, type AppChange } from "./changes";
+import { LINE_UNDO_ROOM, undoSpec, type JobUndo } from "./jobUndo";
+import { fingerprint } from "./undoSteps";
 import { plain, type Priority, type ProposalContent } from "./proposals";
 
 /** The writes a proposal may make, and the reads that check the record first. Handed in by the hook; nothing else reaches the services. */
 export interface WriteDeps {
   task(id: string): Promise<TaskData | null>;
-  createTask(text: string, opts: { due?: string; priority?: Priority; personId?: string; agentRequest?: string }): Promise<string | null>;
+  createTask(text: string, opts: { due?: string; priority?: Priority; personId?: string; agentRequest?: string; id?: string }): Promise<string | null>;
   deleteTask(id: string): Promise<void>;
   restoreMove?(id: string, before: TaskData): Promise<boolean>;
   setDue(id: string, due: string | null): Promise<boolean>;
@@ -32,8 +40,10 @@ export interface WriteDeps {
   restoreCompletion(id: string, before: TaskData): Promise<boolean>;
   editText(id: string, text: string): Promise<boolean>;
   setPriority(id: string, priority: Priority | null): Promise<boolean>;
-  createDecision(d: { decision: string; why?: string; ruledOut?: string }): Promise<string | null>;
+  createDecision(d: { decision: string; why?: string; ruledOut?: string; id?: string }): Promise<string | null>;
   removeDecision(id: string): Promise<void>;
+  /** The writes behind the app's own changes. Absent where only the three above are in play (the AI Hub). */
+  own?: OwnWrites;
 }
 
 export type Executed =
@@ -46,6 +56,12 @@ export type Executed =
       refs: RecordRef[];
       undo: () => Promise<void>;
       before?: TaskData;
+      /** The same Undo as data, for the line in the conversation (jobUndo.ts). Absent when there is nothing to put back. */
+      kept?: JobUndo;
+      /** What the line says once it is undone. */
+      back?: string;
+      /** What of it could not be done, exactly, so trying again does only that. */
+      rest?: AppChange;
     }
   | { ok: false; message: string };
 
@@ -68,9 +84,14 @@ async function putBack(steps: readonly (() => Promise<unknown>)[]): Promise<bool
 export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?: () => boolean): Promise<Executed> {
   try {
     if (free && (!free() || (c.kind !== "update_task" && !eligible(c, null)))) return failed("Review required");
+    if (isAppChange(c)) return deps.own ? await carryOut(c, deps.own) : failed("That cannot be done from here · Nothing was changed");
+    // Our own id is there already: an earlier try landed and its answer was lost. That is this very thing, made.
+    const once = async (id: string | undefined, make: () => Promise<string | null>): Promise<string | null> => {
+      try { return await make(); } catch (e) { if (id && isDuplicateKey(e)) return id; throw e; }
+    };
     switch (c.kind) {
       case "create_task": {
-        const id = await deps.createTask(c.text, { ...(c.due ? { due: c.due } : {}), ...(c.priority ? { priority: c.priority } : {}), ...(c.personId ? { personId: c.personId } : {}), ...(c.origin ? { agentRequest: c.origin.agentRequest } : {}) });
+        const id = await once(c.id, () => deps.createTask(c.text, { ...(c.due ? { due: c.due } : {}), ...(c.priority ? { priority: c.priority } : {}), ...(c.personId ? { personId: c.personId } : {}), ...(c.origin ? { agentRequest: c.origin.agentRequest } : {}), ...(c.id ? { id: c.id } : {}) }));
         if (!id) return failed("That task could not be saved · Nothing was added");
         return {
           ok: true,
@@ -78,6 +99,8 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
           toast: "Task added",
           refs: [{ kind: "task", id, label: c.text }],
           undo: () => deps.deleteTask(id),
+          kept: { kind: "delete_task", id },
+          back: `Undone · Added: ${c.text}`,
         };
       }
 
@@ -114,18 +137,22 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
             ? "That change was only saved in part · Check the task"
             : e instanceof StepStopped ? e.said : "That change could not be saved · Nothing was changed");
         }
+        const refs = [{ kind: "task", id: c.taskId, label: ch.text ?? plain(c.title) }];
+        const kept = undoSpec(c, refs, now, LINE_UNDO_ROOM), v = await fingerprint(await deps.task(c.taskId).catch(() => null));
         return {
           ok: true,
           ...(free ? { before: now } : {}),
+          ...(kept ? { kept: kept.kind === "restore_task" && v ? { ...kept, v } : kept } : {}),
+          back: `Undone · ${receiptFor(c, ticked)}`,
           receipt: receiptFor(c, ticked),
           toast: ticked?.rolled ? "Ticked off for today" : ch.done ? "Task completed" : ch.due !== undefined ? "Task moved" : "Task changed",
-          refs: [{ kind: "task", id: c.taskId, label: ch.text ?? plain(c.title) }],
+          refs,
           undo: async () => { if (await putBack(landed)) throw new Error("undo incomplete"); },
         };
       }
 
       case "capture_decision": {
-        const id = await deps.createDecision({ decision: c.decision, ...(c.why ? { why: c.why } : {}), ...(c.ruledOut ? { ruledOut: c.ruledOut } : {}) });
+        const id = await once(c.id, () => deps.createDecision({ decision: c.decision, ...(c.why ? { why: c.why } : {}), ...(c.ruledOut ? { ruledOut: c.ruledOut } : {}), ...(c.id ? { id: c.id } : {}) }));
         if (!id) return failed("That decision could not be saved · Nothing was added");
         return {
           ok: true,
@@ -133,6 +160,8 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
           toast: "Saved decision",
           refs: [{ kind: "decision", id, label: c.decision }],
           undo: () => deps.removeDecision(id),
+          kept: { kind: "remove_decision", id },
+          back: `Undone · Saved decision · ${c.decision}`,
         };
       }
     }

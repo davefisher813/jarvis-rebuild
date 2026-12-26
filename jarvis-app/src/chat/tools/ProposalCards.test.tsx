@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import ProposalCards from "./ProposalCards";
 import AskCard from "../AskCard";
-import type { Proposal, ProposalContent, ProposalState } from "./proposals";
+import { toolFor, type Proposal, type ProposalContent, type ProposalState } from "./proposals";
 
 // THE CARDS IN THE THREAD (chat box order, 2026-10-24): the exact content, whole, on one card with what acts on it inside (Duet's markup, 23 December
 // 2026). The catalog is checked on the DOM: no dots baked into the words, no pill inside a card, Title Case controls.
@@ -17,7 +17,7 @@ const moveTask: ProposalContent = {
 const decision: ProposalContent = { kind: "capture_decision", decision: "Use Ridgeline for the roof", why: "Best warranty" };
 
 const proposal = (content: ProposalContent, state: ProposalState = "open", id = "p1"): Proposal => ({
-  id, tool: content.kind, content, hash: "h".repeat(64), createdAt: 0, expiresAt: 300_000, state,
+  id, tool: toolFor(content), content, hash: "h".repeat(64), createdAt: 0, expiresAt: 300_000, state,
 });
 
 function draw(proposals: Proposal[]) {

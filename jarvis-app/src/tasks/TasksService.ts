@@ -764,6 +764,14 @@ export class TasksService {
   // UP-CORE-17: the contact this task is about. Null clears it. Never a
   // name: the chooser hands back an id, so a person who gets renamed keeps
   // their tasks and a task never claims a person the app cannot open.
+  /** Undo: fields put back as they were just before a change. null takes a field off again. */
+  async putBack(id: string, fields: Record<string, unknown>): Promise<boolean> {
+    if (!await this.getTask(id)) return false;
+    if (await this.store.update(this.ownerId, id, fields as ItemData) === false) return false;
+    this.onEvent({ type: "entity.updated", entityType: ENTITY_TASK, entityId: id });
+    return true;
+  }
+
   async setPerson(id: string, personId: string | null): Promise<boolean> {
     const t = await this.getTask(id);
     if (!t) return false;

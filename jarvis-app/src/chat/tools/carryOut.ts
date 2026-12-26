@@ -1,0 +1,268 @@
+// MAKING THE APP'S OWN CHANGES (26 December 2026). The other half of execute.ts, and reached only through it: what the app read from his
+// words and he said yes to, or may do at once under his own settings (chat/power.ts), is written here and nowhere else.
+//
+// The rules are execute.ts's. The record is read again just before it is touched and must still say what the card said. A write that is
+// refused is no success. Each change hands back its receipt, the records it is about, and its Undo as data (undoSteps.ts), built from the
+// record as it was at that moment. A change of several parts does what it can and says what it could not; `rest` is that remainder, exactly,
+// so trying again never does a finished part twice.
+
+import type { TaskData } from "../../notes/types";
+import type { EventData } from "../../schedule/types";
+import type { PlannedSave, SavedEntity } from "../../paste/smartPaste";
+import type { SetLogged } from "../../capture/logSpokenSet";
+import type { SpokenSet } from "../../capture/spokenSet";
+import { setWords } from "../../capture/spokenSet";
+import { carriedFields } from "../../schedule/dayEdit";
+import { fmtTime } from "../../schedule/calendar";
+import { lineCase, titleCase } from "../../shared/casing";
+import { weekdayShortDate } from "../../shared/dateFormat";
+import { planLines } from "../capturePlan";
+import { slotWords, type Slot } from "../eventChange";
+import type { RecordRef } from "./dispatcher";
+import type { Executed } from "./execute";
+import { eventFacts, sameEvent, sameTask, taskFacts, type AppChange } from "./changes";
+import { fingerprint, playSteps, type StepKind, type UndoStep } from "./undoSteps";
+
+type Logged = Pick<SetLogged, "where" | "name" | "at">;
+
+/** Every write behind the app's own changes. Made in writeDeps.ts, the one place the tool layer touches a service. */
+export interface OwnWrites {
+  /** A record as it is now, or null. */
+  read(of: StepKind, id: string): Promise<unknown>;
+  /** A thing his words saved, as it is now. undefined for a kind that is not read back. */
+  readSaved(s: SavedEntity): Promise<unknown>;
+  save(p: PlannedSave): Promise<{ saved: SavedEntity[]; /** The Brain has no room for it. */ full?: true; /** Why Money would not take it. */ note?: string }>;
+  unsave(s: SavedEntity): Promise<void>;
+  drop(of: StepKind, id: string): Promise<void>;
+  put(of: "task" | "event", id: string, data: Record<string, unknown>): Promise<boolean>;
+  fields(of: "task" | "event", id: string, data: Record<string, unknown>): Promise<boolean>;
+  moveEvent(id: string, was: Slot, to: Slot): Promise<boolean>;
+  /** One day of a repeat on its own: the day comes off the series and a copy stands where it was moved to. Its id, or null with nothing changed. */
+  moveOneDay(id: string, day: string, copy: { title: string; opts: Parameters<import("../../schedule/ScheduleService").ScheduleService["createEvent"]>[1] }, copyId?: string): Promise<string | null>;
+  /** A repeat from one day on, at a new time. The id the days ahead belong to now, or null. */
+  moveFrom(id: string, day: string, to: Slot): Promise<string | null>;
+  skipDay(id: string, day: string): Promise<boolean>;
+  track(c: Extract<AppChange, { kind: "track" }>): Promise<string | null>;
+  revoke(id: string): Promise<boolean>;
+  unrevoke(id: string): Promise<boolean>;
+  logSet(s: SpokenSet): Promise<Logged | null>;
+  amendSet(l: Logged, patch: { w?: number; r?: number }): Promise<boolean>;
+  removeSet(l: Logged): Promise<boolean>;
+  /** The composer holds this now. Nothing is sent. */
+  draft(d: { to: string; subject: string; body: string }): boolean;
+}
+
+const failed = (message: string): Executed => ({ ok: false, message });
+const OFFLINE = "Couldn't Save · Check Your Connection";
+const at = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap}`; };
+const dayOf = (s: { date: string; start: string }) => slotWords(s).split(",").slice(0, 2).join(",");
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : one + "s"}`;
+const ref = (kind: string, id: string, label: string): RecordRef => ({ kind, id, label });
+
+type Done = { receipt: string; toast: string; refs: RecordRef[]; steps: UndoStep[]; /** The line once it is undone. */ back: string; rest?: AppChange };
+const done = (own: OwnWrites, d: Done): Executed => ({
+  ok: true, receipt: d.receipt, toast: d.toast, refs: d.refs, back: d.back,
+  undo: async () => { await playSteps(d.steps, own); },
+  ...(d.steps.length ? { kept: { kind: "steps" as const, steps: d.steps } } : {}),
+  ...(d.rest ? { rest: d.rest } : {}),
+});
+
+export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> {
+  switch (c.kind) {
+    case "save": return save(c, own);
+
+    case "delete_tasks": {
+      const gone: { id: string; data: TaskData }[] = [];
+      let why = "";
+      for (const t of c.tasks) {
+        // Exactly what the card showed: one that changed while it waited is left where it is.
+        const now = await own.read("task", t.id).catch(() => null) as TaskData | null;
+        if (!now) { why = "That task is gone · Nothing was changed"; continue; }
+        if (!sameTask(taskFacts(now), t.was)) { why = "That task changed since this card was drawn · Nothing was changed"; continue; }
+        try { await own.drop("task", t.id); gone.push({ id: t.id, data: now }); } catch { why = "Couldn't delete that · Nothing was deleted"; break; }
+      }
+      const one = c.tasks.length === 1;
+      if (!gone.length) return failed(one ? why : "Couldn't delete them · Nothing was deleted");
+      const left = c.tasks.length - gone.length;
+      return done(own, {
+        receipt: one ? `Deleted: ${gone[0]!.data.text}` : `Deleted ${count(gone.length, "Task")}${left ? ` · ${left} Left · Changed or Not Reached` : ""}`,
+        toast: one ? `Deleted: ${gone[0]!.data.text}` : `Deleted ${count(gone.length, "Task")}`,
+        refs: [],
+        steps: gone.map((g) => ({ act: "put", of: "task", id: g.id, name: g.data.text, data: g.data as unknown as Record<string, unknown> })),
+        back: one ? `Undone · Deleted: ${gone[0]!.data.text}` : `Undone · ${count(gone.length, "Task")} Back`,
+      });
+    }
+
+    case "move_event": {
+      const now = await own.read("event", c.id) as EventData | null;
+      if (!now) return failed("That Event Is Gone · Nothing Was Changed");
+      if (!sameEvent(eventFacts(now), c.was)) return failed("That Event Changed Since the Card · Nothing Was Changed");
+      return c.scope === "one" ? moveOne(c, now, own) : c.scope === "all" ? moveAll(c, now, own) : move(c, now, own);
+    }
+
+    case "cancel_events": {
+      const verb = c.verb === "delete" ? "Deleted" : "Cancelled";
+      if (c.on) {
+        const ev = c.events[0]!, now = await own.read("event", ev.id) as EventData | null;
+        if (!now) return failed("That Event Is Gone · Nothing Was Changed");
+        if (!sameEvent(eventFacts(now), ev.was)) return failed("That Event Changed Since the Card · Nothing Was Changed");
+        if (!await own.skipDay(ev.id, c.on)) return failed("Not Saved · Check the Event");
+        return done(own, {
+          receipt: lineCase(`${verb} ${now.title}, ${dayOf({ date: c.on, start: now.start })}`) + "\nJust This One · The Rest Stay as They Were", toast: lineCase(`${verb} ${now.title}`), refs: [ref("event", ev.id, now.title)],
+          steps: [{ act: "fields", of: "event", id: ev.id, name: now.title, data: { exdates: now.exdates ?? null }, ...(await v(own, "event", ev.id)) }],
+          back: lineCase(`Undone, ${now.title} Is Back`),
+        });
+      }
+      const gone: { id: string; data: EventData }[] = [];
+      let why = "Not Saved · Check the Event";
+      for (const e of c.events) {
+        const now = await own.read("event", e.id).catch(() => null) as EventData | null;
+        if (!now) { why = "That Event Is Gone · Nothing Was Changed"; continue; }
+        if (!sameEvent(eventFacts(now), e.was)) { why = "That Event Changed Since the Card · Nothing Was Changed"; continue; }
+        try { await own.drop("event", e.id); gone.push({ id: e.id, data: now }); } catch { break; }
+      }
+      const one = c.events.length === 1 && !c.stay;
+      if (!gone.length) return failed(one ? why : "Couldn't cancel them · Nothing was cancelled");
+      const left = c.events.length - gone.length;
+      return done(own, {
+        receipt: one ? lineCase(`${verb} ${gone[0]!.data.title}`)
+          : [`${verb} ${count(gone.length, "Event")}`, left ? `${left} Left · Changed or Not Reached` : "", c.stay ? `${c.stay} That ${c.stay === 1 ? "Repeats Stays" : "Repeat Stay"}` : ""].filter(Boolean).join(" · "),
+        toast: one ? lineCase(`${verb} ${gone[0]!.data.title}`) : `${verb} ${count(gone.length, "Event")}`, refs: [],
+        steps: gone.map((g) => ({ act: "put", of: "event", id: g.id, name: g.data.title, data: g.data as unknown as Record<string, unknown> })),
+        back: one ? lineCase(`Undone, ${gone[0]!.data.title} Is Back`) : `Undone · ${count(gone.length, "Event")} Back`,
+      });
+    }
+
+    case "track": {
+      const id = await own.track(c);
+      if (!id) return failed("Couldn’t save that · Nothing is tracked");
+      const of = c.side === "owed" ? "waiting" as const : "task" as const;
+      return done(own, {
+        receipt: c.watch ? `Watching for a Reply\n${c.who} · About ${c.watch}` : `Tracking: ${c.title}\n${c.side === "owed" ? `Waiting on ${c.who}` : `You owe ${c.who}`}${c.due ? " · Due " + weekdayShortDate(c.due) : ""}`,
+        toast: c.watch ? "Watching for a Reply" : "Tracking It", refs: [ref(of, id, c.title)],
+        steps: [{ act: "drop", of, id, name: c.title, ...(await v(own, of, id)) }],
+        back: c.watch ? "Undone · Not Watching" : "Undone · Nothing Is Tracked",
+      });
+    }
+
+    case "revoke_decision":
+      if (!await own.revoke(c.id)) return failed("That decision is gone or revoked already · Nothing was changed");
+      return done(own, { receipt: `Revoked · ${titleCase(c.decision)}`, toast: "Decision Revoked", refs: [ref("decision", c.id, titleCase(c.decision))], steps: [{ act: "unrevoke", id: c.id, name: c.decision }], back: `Back in Force · ${titleCase(c.decision)}` });
+
+    case "log_set": {
+      const made = await own.logSet(c.set);
+      if (!made) return failed("Couldn't Log That Set · Open Training to Log It");
+      const words = setWords(c.set, made.name);
+      return done(own, { receipt: `Logged ${words}${made.where === "quick" ? " to Quick Log" : ""}`, toast: `Logged ${words}`, refs: [], steps: [{ act: "set", ...made }], back: `Took Back ${words}` });
+    }
+
+    case "amend_set": {
+      const l: Logged = { where: c.where, name: c.name, at: c.at };
+      if (!await own.amendSet(l, { ...(c.to.w !== c.from.w && c.to.w !== undefined ? { w: c.to.w } : {}), ...(c.to.r !== c.from.r && c.to.r !== undefined ? { r: c.to.r } : {}) })) return failed("That Set Is Gone · Nothing Changed");
+      return done(own, { receipt: `Changed to ${setWords(c.to, c.name)}`, toast: `Changed to ${setWords(c.to, c.name)}`, refs: [], steps: [{ act: "set", ...l, back: { ...(c.from.w !== undefined ? { w: c.from.w } : {}), ...(c.from.r !== undefined ? { r: c.from.r } : {}) } }], back: `Back to ${setWords(c.from, c.name)}` });
+    }
+
+    case "correct": {
+      const now = await own.read(c.of, c.id) as (TaskData & EventData) | null;
+      if (!now) return failed(c.of === "task" ? "That task is gone · Nothing was changed" : "That Event Is Gone · Nothing Was Changed");
+      const words = c.of === "task" ? "text" : "title", title = c.of === "task" ? now.text : now.title;
+      const change: Record<string, unknown> = c.fix.kind === "retitle" ? { [words]: c.fix.title } : { personId: c.fix.kind === "person" ? c.fix.personId : null };
+      const was: Record<string, unknown> = c.fix.kind === "retitle" ? { [words]: title } : { personId: now.personId ?? null };
+      if (!await own.fields(c.of, c.id, change)) return failed("Couldn't Save · Check Your Connection");
+      const name = c.fix.kind === "retitle" ? c.fix.title : title;
+      return done(own, {
+        receipt: c.fix.kind === "retitle" ? `Fixed: ${name}` : c.fix.kind === "person" ? `Fixed: ${name} · With ${c.fix.name}` : `Fixed: ${name} · Person Taken Off`,
+        toast: "Fixed", refs: [ref(c.of, c.id, name)], steps: [{ act: "fields", of: c.of, id: c.id, name, data: was, ...(await v(own, c.of, c.id)) }], back: `Undone · ${title} Is as It Was`,
+      });
+    }
+
+    case "draft_message": {
+      if (c.about) {
+        // The message is about the event as it stands NOW: one moved again since is not written about from memory.
+        const now = await own.read("event", c.about.id) as EventData | null;
+        if (c.about.now ? !now || !sameEvent(eventFacts(now), c.about.now) : !!now) return failed("The event changed since · Check it first");
+      }
+      if (!c.email) return failed(`${c.name} has no email on file · Add one and try again`);
+      if (!own.draft({ to: c.email, subject: c.subject, body: c.body })) return failed("The draft could not be saved on this phone");
+      return done(own, { receipt: `Draft for ${c.name} · Not sent\n\n${c.body}`, toast: "Draft Ready", refs: [ref("person", c.personId, c.name)], steps: [], back: "" });
+    }
+  }
+}
+
+/** The record as this change left it, so the Undo can tell a newer edit from its own. */
+async function v(own: OwnWrites, of: StepKind, id: string): Promise<{ v?: string }> {
+  const print = await fingerprint(await own.read(of, id).catch(() => null));
+  return print ? { v: print } : {};
+}
+
+async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Promise<Executed> {
+  const saved: SavedEntity[] = [], missed: PlannedSave[] = [];
+  let full = false, note: string | undefined;
+  for (const p of c.plan) {
+    try {
+      const r = await own.save(p);
+      if (r.full) full = true;
+      if (r.note) note = r.note;
+      if (r.saved.length) saved.push(...r.saved); else missed.push(p);
+    } catch { missed.push(p); }
+  }
+  if (!saved.length) return failed(full ? "The Brain is full · Prune it in What HAiGEN Knows" : note ?? OFFLINE);
+  const names = { area: (id: string) => c.names?.[id], person: (id: string) => c.names?.[id] };
+  const kept = c.plan.filter((p) => !missed.includes(p));
+  const steps: UndoStep[] = [];
+  for (const s of saved) {
+    const print = await fingerprint(await own.readSaved(s).catch(() => undefined));
+    steps.push({ act: "unsave", entity: s, ...(print ? { v: print } : {}) });
+  }
+  const first = saved[0]!, one = saved.length === 1;
+  const lines = [
+    one ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : `Saved: ${planLines(kept, names)}`) : `Saved ${saved.length} items\n\n${planLines(kept, names)}`,
+    ...missed.map((p) => `Not Saved: ${p.title}${full && p.kind === "fact" ? " · The Brain is full" : ""}`),
+  ];
+  return done(own, {
+    receipt: lines.join("\n"), toast: one ? "Saved" : `Saved ${saved.length} items`,
+    refs: saved.map((s) => ref(s.kind, s.id, s.title)), steps,
+    back: "Undone · Nothing Is Saved",
+    ...(missed.length ? { rest: { ...c, plan: missed } } : {}),
+  });
+}
+
+type Move = Extract<AppChange, { kind: "move_event" }>;
+const slotOf = (e: Pick<EventData, "date" | "start" | "end">): Slot => ({ date: e.date, start: e.start, ...(e.end ? { end: e.end } : {}) });
+
+async function move(c: Move, now: EventData, own: OwnWrites): Promise<Executed> {
+  if (!await own.moveEvent(c.id, slotOf(now), c.to)) return failed("Not Saved · Check the Event");
+  return done(own, {
+    receipt: lineCase(`Moved ${now.title}, Now ${slotWords(c.to)}`) + "\n" + (c.instead ? "Nothing Overlaps" : `Was ${slotWords(now)}`), toast: lineCase(`Moved ${now.title}`), refs: [ref("event", c.id, now.title)],
+    steps: [{ act: "fields", of: "event", id: c.id, name: now.title, data: { date: now.date, start: now.start, end: now.end ?? null }, ...(await v(own, "event", c.id)) }],
+    back: lineCase(`Undone, ${now.title} Is Back to ${slotWords(now)}`),
+  });
+}
+
+async function moveOne(c: Move, now: EventData, own: OwnWrites): Promise<Executed> {
+  const day = c.on ?? now.date;
+  const made = await own.moveOneDay(c.id, day, { title: now.title, opts: { date: c.to.date, start: c.to.start, ...(c.to.end ? { end: c.to.end } : {}), ...(now.category ? { category: now.category } : {}), ...(now.location ? { location: now.location } : {}), ...carriedFields(now) } }, c.copyId);
+  if (!made) return failed("Not Saved · Check the Event");
+  return done(own, {
+    receipt: lineCase(`Moved ${now.title}, Now ${slotWords(c.to)}`) + "\nJust This One · The Rest Stay as They Were", toast: lineCase(`Moved ${now.title}`), refs: [ref("event", made, now.title)],
+    steps: [
+      { act: "drop", of: "event", id: made, name: now.title, ...(await v(own, "event", made)) },
+      { act: "fields", of: "event", id: c.id, name: now.title, data: { exdates: now.exdates ?? null } },
+    ],
+    back: lineCase(`Undone, ${now.title} Is Back to ${slotWords({ date: day, start: now.start })}`),
+  });
+}
+
+async function moveAll(c: Move, now: EventData, own: OwnWrites): Promise<Executed> {
+  const day = c.on ?? now.date;
+  // From this day on: the days already gone keep the time they had.
+  const series = await own.moveFrom(c.id, day, c.to);
+  if (!series) return failed("Not Saved · Check the Event");
+  return done(own, {
+    receipt: lineCase(`Moved Every ${now.title} to ${at(c.to.start)}`) + `\nFrom ${dayOf({ date: day, start: c.to.start })} · Was ${at(now.start)}`, toast: lineCase(`Moved Every ${now.title}`), refs: [ref("event", series, now.title)],
+    steps: series === c.id
+      ? [{ act: "fields", of: "event", id: c.id, name: now.title, data: { start: now.start, end: now.end ?? null }, ...(await v(own, "event", c.id)) }]
+      : [{ act: "drop", of: "event", id: series, name: now.title, ...(await v(own, "event", series)) }, { act: "fields", of: "event", id: c.id, name: now.title, data: { until: now.until ?? null } }],
+    back: lineCase(`Undone, Every ${now.title} Is Back`),
+  });
+}

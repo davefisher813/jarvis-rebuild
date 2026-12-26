@@ -192,7 +192,7 @@ export function useAgentRequests() {
       return landed(content, { taskBySource: list.some((t) => t.data.source?.type === "agent" && t.data.source.ref === requestId) });
     }
     if (content.kind === "capture_decision") return landed(content, { decisionTexts: (await decisions.list()).map((d) => d.data.decision) });
-    return landed(content, { task: await tasks.task(content.taskId) });
+    return landed(content, { task: content.kind === "update_task" ? await tasks.task(content.taskId) : null });
   }, [tasks, decisions]);
   return { ready: !!writes, card, run, check, undo };
 }
