@@ -59,6 +59,9 @@ export function minutesBetween(from: string, to: string): number {
   return m(to) - m(from);
 }
 
+/** The whole day is its: midnight with no end, the shape every importer has always stored one in (connections/google/map.ts). */
+export const isAllDay = (e: Pick<EventData, "start" | "end">): boolean => e.start === "00:00" && !e.end;
+
 export function fmtRange(start: string, end?: string): string {
   const s = fmtTime(start);
   if (!end) return `${s.time} ${s.ap}`;

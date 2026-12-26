@@ -45,6 +45,7 @@ export interface SavedEntity {
   title: string;
   date?: string;
   start?: string;
+  end?: string;
   category?: string;
   // Fact only: the strand category it was filed under.
   factCategory?: StrandCategory;
@@ -55,6 +56,8 @@ export interface SavedEntity {
   // UP-CORE-01 (2026-09-05): what else the capture read, so the receipt can
   // show it ("Reminder · 9:00 PM · Daily") and the person can flip it there.
   recurrence?: import("../notes/types").Recurrence;
+  /** An event's weekdays, when the line named them ("Tuesdays and Thursdays"). */
+  days?: number[];
   reminder?: { time: string; days?: number[]; repeat?: import("../notes/types").RepeatRule; startDate?: string };
   bill?: { amount: number };
   // "expense": a payment already made, filed in Money's tracker; Undo removes it.
@@ -107,6 +110,8 @@ export interface PlannedSave {
   kind: SavedEntity["kind"]; title: string; rule?: boolean; result?: CaptureResult; known?: boolean;
   /** The reading was a guess: the model was torn or could not be read, or an event's day or time was filled in rather than said. */
   unsure?: boolean;
+  /** AM or PM nobody said: the other half, whole. The likelier one is what `result` holds; the surface offers this one tap away. */
+  alt?: ClockPick;
   write?: PlannedWrite;
 }
 
@@ -130,7 +135,7 @@ export interface PasteDeps {
   // stands, as it always did.
   askKind?: (line: string, choices: readonly ["task" | "event" | "note", "task" | "event" | "note"]) => Promise<"task" | "event" | "note" | null>;
   // AM OR PM, when nobody said and the words do not settle it: both, whole, and his pick (null: he backed out, nothing is saved). Absent,
-  // the likelier one stands and is marked a guess, so a surface that shows a card first shows it.
+  // the likelier one stands and the other half rides on the plan (`alt`), one tap from it.
   askClock?: (e: ParsedEntity, picks: readonly [ClockPick, ClockPick]) => Promise<ClockPick | null>;
   // SHOWN BEFORE IT IS SAVED (Chat, 2026-12-22). Given exactly what this capture would write, after every read (the model's included) and
   // before any write. False saves nothing. Absent, a capture saves as it always did.
@@ -242,6 +247,7 @@ function toCaptureResult(e: ParsedEntity, kind: CaptureResult["kind"]): CaptureR
     // words named ride through to the writer (applyCapture).
     ...(e.estimateMin ? { estimateMin: e.estimateMin } : {}),
     ...(e.end ? { end: e.end } : {}),
+    ...(kind === "event" ? { ...(e.days ? { days: e.days } : {}), ...(e.interval ? { interval: e.interval } : {}), ...(e.until ? { until: e.until } : {}) } : {}),
     ...(e.category ? { category: e.category } : {}),
   };
 }
@@ -353,7 +359,7 @@ export async function smartPasteSave(text: string, deps: PasteDeps, saved: Saved
   }
 }
 
-interface Reading { result: CaptureResult; ruleRead: boolean; kept: string[]; unsure?: boolean }
+interface Reading { result: CaptureResult; ruleRead: boolean; kept: string[]; unsure?: boolean; alt?: ClockPick }
 
 /** What one line reads as. null: nothing is to be saved for it (it was handed back unread, or he backed out of the question). */
 async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Promise<Reading | null> {
@@ -364,7 +370,7 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
   // Phase 0.5: the rule fields that survived onto a reading that is not
   // the rule's own (keepRuleLinks), so the stamp still names them.
   let kept: string[] = [];
-  let unsure = false;
+  let unsure = false, alt: ClockPick | undefined;
   if (e.kind === "fact") {
     // The lane is closed (no strand store). Read it the way this pipeline
     // read it before Quick Add existed: a short line with no date is a
@@ -381,7 +387,7 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
         const pick = await deps.askClock(e, e.clocks);
         if (!pick) return null;
         e = withClock(e, pick);
-      } else unsure = true;
+      } else alt = e.clocks.find((c) => c.start !== (e.reminder?.time ?? e.start));
     }
     result = toCaptureResult(e, kind);
   } else {
@@ -447,7 +453,7 @@ async function readEntity(e: ParsedEntity, deps: PasteDeps, loop: boolean): Prom
   // and over whatever the model answered (rule 3, 2026-10-17).
   if (e.category) result = { ...result, category: e.category };
   else result = await categoryFromRule(result, e.raw, deps);
-  return { result, ruleRead, kept, unsure };
+  return { result, ruleRead, kept, unsure, ...(alt ? { alt } : {}) };
 }
 
 const cardsNamed = async (name: string, people: Pick<PeopleService, "list">) => (await people.list().catch(() => []))
@@ -496,7 +502,7 @@ function statedPlan(text: string, deps: PasteDeps): PlannedSave | null {
 function asPlanned(e: ParsedEntity, reading: Reading, unsure = reading.unsure): PlannedSave {
   const r = reading.result, inferred = reading.ruleRead ? e.inferred : reading.kept;
   return {
-    kind: r.bill ? "bill" : r.expense ? "expense" : r.kind, title: r.title, result: r, ...(unsure ? { unsure: true } : {}),
+    kind: r.bill ? "bill" : r.expense ? "expense" : r.kind, title: r.title, result: r, ...(unsure ? { unsure: true } : {}), ...(reading.alt ? { alt: reading.alt } : {}),
     write: { raw: e.raw, ...(inferred.length ? { inferred: [...inferred] } : {}), ...(e.personChoices ? { personChoices: e.personChoices } : {}) },
   };
 }
@@ -585,10 +591,12 @@ export async function writePlanned(p: PlannedSave, deps: PasteDeps, saved: Saved
     title: result.title,
     ...(result.date ? { date: result.date } : {}),
     ...(result.start ? { start: result.start } : {}),
+    ...(result.end ? { end: result.end } : {}),
     ...(result.category ? { category: result.category } : {}),
     // UP-CORE-01: the extra reads, for the receipt. personChoices comes off the parse rather than the result: nobody was filed, which is the
     // whole point of it reaching the receipt. A bill's receipt shows the repeat only if the ledger kept it.
     ...(isBill ? (billRecurrenceOf(result.recurrence) ? { recurrence: result.recurrence! } : {}) : result.recurrence ? { recurrence: result.recurrence } : {}),
+    ...(result.days ? { days: result.days } : {}),
     ...(result.reminder ? { reminder: result.reminder } : {}),
     ...(result.bill ? { bill: result.bill } : {}),
     ...(result.expense ? { expense: result.expense } : {}),
@@ -600,6 +608,11 @@ export async function writePlanned(p: PlannedSave, deps: PasteDeps, saved: Saved
   });
 }
 
+/** What he already has on his calendar, by name and start. A calendar that cannot be read teaches nothing this time. */
+export async function usualTimes(schedule: Pick<ScheduleService, "listEvents">): Promise<{ title: string; start: string }[]> {
+  try { return (await schedule.listEvents()).map((e) => ({ title: e.data.title, start: e.data.start })); } catch { return []; }
+}
+
 async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[]): Promise<SavedEntity[]> {
   const stated = statedPlan(text, deps);
   if (stated) {
@@ -608,6 +621,8 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
     if (await writePlanned(stated, deps, saved) === "saved" || stated.kind === "fact") return saved;
   }
   const loop = flagOn("memory_v1");
+  // His own calendar settles an hour he said with no AM or PM: "practice at 6" is his evening practice.
+  const habit = await usualTimes(deps.schedule);
   const { entities } = parsePaste(text, deps.today, {
     people: deps.people, projects: deps.projects,
     // The areas a #tag can name (rule 3, 2026-10-17).
@@ -615,6 +630,7 @@ async function saveEntities(text: string, deps: PasteDeps, saved: SavedEntity[])
     ...(loop ? { followUp: true } : {}),
     // "Remind me tomorrow morning" means his morning (the speech box, 2026-10-31).
     morning: morningTime(),
+    habit,
     ...nowFor(deps.today),
   });
   // Read everything, show it, and only then write it, from the same readings that were shown.

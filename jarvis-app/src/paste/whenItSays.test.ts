@@ -29,7 +29,16 @@ describe("a time with no AM or PM", () => {
   });
 
   it("each reading knows its own day when none was said", () => {
-    expect(classifyLine("call mom at 9:15", WED, { now: "12:00" }).clocks).toEqual([{ start: "09:15", date: "2026-12-24" }, { start: "21:15", date: WED }]);
+    expect(classifyLine("call mom at 9:15", WED, { now: "08:00" }).clocks).toEqual([{ start: "09:15", date: WED }, { start: "21:15", date: WED }]);
+    expect(classifyLine("call mom at 9:15", WED, { now: "22:00" }).clocks).toEqual([{ start: "09:15", date: "2026-12-24" }, { start: "21:15", date: "2026-12-24" }]);
+  });
+
+  // Changed 26 December 2026 (Dave: "Seamless, quick, no friction ... it's like if I asked you to do it"). Said at noon with no day, only the
+  // evening one is still ahead today, so it is tonight's and nothing is asked. A reminder has always been read this way (below).
+  it("the clock now settles it when one of them is already past", () => {
+    const e = classifyLine("call mom at 9:15", WED, { now: "12:00" });
+    expect(e).toMatchObject({ kind: "event", date: WED, start: "21:15" });
+    expect(e.clocks).toBeUndefined();
   });
 
   it("a count is not a clock", () => {

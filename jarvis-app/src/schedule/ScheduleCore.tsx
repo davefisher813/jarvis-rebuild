@@ -1,6 +1,6 @@
 import { lineMark } from "../shared/lineIcons";
 import type { EventItem } from "./types";
-import { eventsForDate, fmtTime, addDays } from "./calendar";
+import { eventsForDate, fmtTime, addDays, isAllDay } from "./calendar";
 import { CorePage, CoreSection, CoreLine, CoreDoor } from "../core/CorePage";
 import { kindMark } from "../shared/anatomy";
 import { lineCase } from "../shared/casing";
@@ -49,7 +49,7 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
           {day.map((e) => (
             <GymSwipeRow key={e.id} name={e.data.title} deleteLabel={(e.data.recurrence ?? "none") === "none" ? "Delete" : "Skip"} {...(onRemove ? { onDelete: () => onRemove(e.id, today) } : {})}
               menu={[{ label: "Open", onPick: () => onOpenEvent(e.id, today) }, ...(onRemove ? [{ label: (e.data.recurrence ?? "none") === "none" ? "Delete" : "Skip This Day", destructive: true, onPick: () => onRemove(e.id, today) }] : [])]}>
-            <CoreLine mark={kindMark("event")} lead={e.data.start ? clock(e.data.start) : "All Day"} title={e.data.title} area={e.data.category ?? null}
+            <CoreLine mark={kindMark("event")} lead={e.data.start && !isAllDay(e.data) ? clock(e.data.start) : "All Day"} title={e.data.title} area={e.data.category ?? null}
               facts={[e.data.location]} onOpen={() => onOpenEvent(e.id, today)} /></GymSwipeRow>
           ))}
         </CoreSection>
@@ -60,7 +60,7 @@ export default function ScheduleCore({ today, dateLong, events, nowHHMM, onOpenE
           const first = on[0];
           return (
             <CoreLine key={d} mark={kindMark("event")} lead={weekday(d)} title={on.length === 0 ? "Open Day" : on.length === 1 ? "One Event" : lineCase(`${on.length} events`)}
-              facts={first ? [`${first.data.title} ${clock(first.data.start)}`] : []} onOpen={() => onOpenPlanner(d, "day")} />
+              facts={first ? [`${first.data.title} ${isAllDay(first.data) ? "All Day" : clock(first.data.start)}`] : []} onOpen={() => onOpenPlanner(d, "day")} />
           );
         })}
       </CoreSection>

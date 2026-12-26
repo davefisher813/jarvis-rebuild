@@ -12,6 +12,13 @@ import type { Tier } from "./power";
 
 const REPEATS: Record<string, string> = { daily: "Every Day", weekdays: "Weekdays", weekly: "Every Week", monthly: "Every Month" };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** How an event repeats, in the words he used: "Every Tue, Thu", "Every Other Week", "Every Day · Through Sun, Jan 3". */
+function seriesWords(r: Pick<CaptureResult, "recurrence" | "days" | "interval" | "until">): CardRow[] {
+  if (!r.recurrence || r.recurrence === "weekdays") return [];
+  const days = r.days ?? [], every = r.interval ? "Every Other" : "Every";
+  const how = r.recurrence !== "weekly" ? REPEATS[r.recurrence]! : days.join("") === "12345" && !r.interval ? "Every Weekday" : `${every} ${days.length ? days.map((d) => DAYS[d]).join(", ") : "Week"}`;
+  return [only(how), ...(r.until ? [only(`Through ${weekdayShortDate(r.until)}`)] : [])];
+}
 const clock = (t: string) => { const c = fmtTime(t); return `${c.time} ${c.ap}`; };
 
 const HEAD: Record<PlannedSave["kind"], string> = {
@@ -63,8 +70,9 @@ function factRows(p: PlannedSave, names: PlanNames, i: number | null): CardRow[]
   } else if (r.date) {
     out.push([{ text: p.kind === "expense" ? "Paid" : "Due" }, { text: weekdayShortDate(r.date), ...(day(r.date) ? { edit: day(r.date)! } : {}) }]);
   }
-  // The calendar has no weekdays repeat, and the save leaves it off (applyCapture); so does the card.
-  if (r.recurrence && !(p.kind === "event" && r.recurrence === "weekdays")) out.push(only(REPEATS[r.recurrence] ?? r.recurrence));
+  // The calendar has no weekdays repeat, and the save leaves it off (applyCapture); so does the card. A week on named days says them.
+  if (p.kind === "event") out.push(...seriesWords(r));
+  else if (r.recurrence) out.push(only(REPEATS[r.recurrence] ?? r.recurrence));
   if (r.bill) out.push(only(formatMoney(r.bill.amount, { always: true })));
   if (r.expense) out.push(only(formatMoney(r.expense.amountCents / 100, { always: true })));
   if (r.estimateMin && p.kind === "task") out.push(only(`${r.estimateMin} Minutes`));

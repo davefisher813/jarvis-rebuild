@@ -1,22 +1,97 @@
-// SCHEDULE AS A VIEW (remodel stage 5, Alfred's audit 2026-12-19, item 15: "A view HAiGEN opens for him. The Today strip is the door,
-// changes go through the approval card, the month grid is for looking."). A change to an event asked at the talk bar ("move dinner
-// with Marco to 8pm", "push the dentist to Thursday", "cancel lunch with Sam") is read here, and the thread puts the exact change on
-// an approval card when it is a cancel. A move in his own words is done at once (settled 2026-12-22), with a receipt and an Undo. A repeating event is not changed from here: one occurrence or the whole rule is a choice the
-// event's own sheet makes.
-import { readWhen } from "../messages/meetingRead";
-import { addMinutes, fmtTime, minutesBetween, shiftFitsDay } from "../schedule/calendar";
-import type { EventData } from "../schedule/types";
+// A CHANGE TO SOMETHING ON HIS CALENDAR, IN HIS WORDS (remodel stage 5, 2026-12-19; any wording since 26 December 2026, Dave: "it's like if I
+// asked you to do it why doesn't it feel like that?"). Asked for ("move dinner with Marco to 8pm", "push practice back an hour", "cancel my
+// 3pm") or told as news ("practice got moved to 6", "practice is cancelled tomorrow", "there's no practice Friday"). A move in his own words
+// is done at once, with a receipt and an Undo (settled 2026-12-22); a cancel is always a card.
+//
+// Pure: his events are handed in. What it cannot find or cannot place is null, and the caller says so.
+import { normalizeSpoken } from "../paste/spoken";
+import { onlyWhen, readWhen } from "../paste/when";
+import { addDays, addMinutes, fmtTime, isAllDay, minutesBetween, nextOccurrence, occursOn, shiftFitsDay } from "../schedule/calendar";
+import type { EventData, EventItem } from "../schedule/types";
 
-export type EventChange = { kind: "move"; query: string; when: string } | { kind: "cancel"; query: string };
+export type EventChange = ({ kind: "move"; query: string; when: string } | { kind: "cancel"; query: string }) & {
+  /** Told as news, not asked for: when nothing on the calendar fits, it was never about a change and is read as what it is. */
+  stated?: true;
+  /** Which of a repeat, when he said: every one, or only the one. */
+  scope?: "all" | "one";
+};
 
-/** "move X to Y", "push X to Y", "reschedule X to Y", "cancel X". The day or time is read later, against the event it names. */
+const ASKED = /^(?:(?:hey|ok|okay)[,\s]+)?(?:haigen[,:]?\s+)?(?:(?:so|um+|uh+|like|yeah|also|please|just|then)[,\s]+)*(?:(?:can|could|would|will)\s+you\s+(?:(?:please|just|like|maybe)\s+)*)?(?:(?:i|we)\s+(?:need|want|have)\s+(?:you\s+)?to\s+|i'?d\s+like\s+(?:you\s+)?to\s+|let'?s\s+)?/i;
+const TAIL = /[,\s]+(?:please|thanks|thank you|now|for me)$/i;
+const MOVES = "move|push|bump|reschedule|re-schedule|shift|change|switch|slide";
+const MOVED = "moved|pushed|bumped|rescheduled|shifted|changed|switched";
+const LENGTH = "(?:an?\\s+)?(?:half\\s+(?:an\\s+)?hour|hour(?:\\s+and\\s+a\\s+half)?|day|week)|(?:\\d{1,3}|two|three|four|five|ten|fifteen|twenty|thirty|forty-?\\s?five)\\s*(?:minutes?|mins?|hours?|hrs?|days?|weeks?)(?:\\s+and\\s+a\\s+half)?";
+const LATER = "later|back|out|down|behind", SOONER = "earlier|sooner|up|ahead";
+const NUM: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, "forty five": 45, "forty-five": 45 };
+
+/** "an hour" as "60 minutes", so a shift is one of the ways to say when and `landing` reads it like the rest. */
+function shift(length: string, way: "later" | "earlier"): string {
+  const l = length.toLowerCase().replace(/\s+/g, " ").trim(), half = / and a half$/.test(l);
+  if (/^(?:an? )?half (?:an )?hour$/.test(l)) return `30 minutes ${way}`;
+  const n = Number(/^\d+/.exec(l)?.[0] ?? NUM[/^(?:forty-?\s?five|[a-z]+)/.exec(l)?.[0] ?? ""] ?? 1);
+  if (/day/.test(l)) return `${n} days ${way}`;
+  if (/week/.test(l)) return `${n * 7} days ${way}`;
+  return `${(/hour|hr/.test(l) ? n * 60 : n) + (half ? 30 : 0)} minutes ${way}`;
+}
+
+const tidy = (raw: string) => {
+  let t = raw.trim().replace(/[.!?]+$/, "").replace(ASKED, "");
+  for (let i = 0; i < 2; i++) t = t.replace(TAIL, "");
+  return t.trim();
+};
+/** "My dinner with Marco" is dinner with Marco; the day and the clock in it stay, because they say which one (`eventsNamed`). */
+const naming = (s: string) => s.trim().replace(/^(?:my|the|our)\s+/i, "");
+const EVERY = /\b(?:from now on|going forward|for good|permanently|every (?:time|one|week)|each week)\b/i, JUST = /\b(?:just|only)\s+(?:this|the)\s+(?:one|once|time|week(?:'?s)?)\b|\bjust\s+(?:this once|once|this)\b|\bthis\s+(?:one|time)\s+only\b/i;
+
+/** Which half is the thing and which is the time: the first "to" with nothing but a day or a clock behind it ("my flight to Boston to Friday"). */
+function splitTo(rest: string): { query: string; when: string } | null {
+  const cuts = [...rest.matchAll(/\s+(?:(?:up|back|out|over|down|ahead|forward)\s+)?(?:to|for|until|till)\s+/gi)];
+  if (!cuts.length) return null;
+  const at = (m: RegExpMatchArray) => ({ query: naming(rest.slice(0, m.index)), when: rest.slice(m.index! + m[0].length).trim() });
+  const pure = cuts.find((m) => onlyWhen(normalizeSpoken(at(m).when).toLowerCase(), "2026-01-05"));
+  const first = at(pure ?? cuts.find((m) => /\bto\s*$/i.test(m[0])) ?? cuts[0]!);
+  // "Move my call for the roof" names no time at all, and "for" alone is part of a name.
+  return !pure && !/\bto\s*$/i.test((cuts.find((m) => /\bto\s*$/i.test(m[0])) ?? cuts[0]!)[0]) ? null : first;
+}
+
+/** What the line changes on his calendar, or null. The day and the time are read later, against the event it names. */
 export function readEventChange(raw: string): EventChange | null {
-  // How he asked comes off first: "can you move the dinner with Marco to 8:30pm" was answered "that one needs AI" (10/10 item 07).
-  const t = raw.trim().replace(/[.!?]+$/, "").replace(/^(?:(?:hey|ok|okay)[,\s]+)?(?:haigen[,:]?\s+)?(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?/i, "").replace(/[,\s]+(?:please|thanks)$/i, "");
-  const move = t.match(/^(?:move|push|bump|reschedule|shift|change|switch)\s+(?:my\s+|the\s+)?(.+?)\s+to\s+(.+)$/i);
-  if (move) return { kind: "move", query: move[1]!.trim(), when: move[2]!.trim() };
-  const cancel = t.match(/^(?:cancel|call off)\s+(?:my\s+|the\s+)?(.+)$/i);
-  if (cancel) return { kind: "cancel", query: cancel[1]!.trim() };
+  if (raw.length > 240 || /\n/.test(raw.trim())) return null;
+  let t = tidy(raw);
+  const scope = EVERY.test(t) || new RegExp(`^(?:${MOVES}|cancel)\\s+(?:all|every)\\b`, "i").test(t) ? "all" as const : JUST.test(t) ? "one" as const : undefined;
+  t = t.replace(EVERY, " ").replace(JUST, " ").replace(new RegExp(`^(${MOVES}|cancel)\\s+(?:all(?:\\s+of)?(?:\\s+(?:my|the))?|every)\\s+`, "i"), "$1 ").replace(/\s{2,}/g, " ").trim();
+  const out = <T extends EventChange>(c: T, stated = false): EventChange | null => (c.query && !/^(?:it|that|this|them)$/i.test(c.query) ? { ...c, ...(stated ? { stated: true as const } : {}), ...(scope ? { scope } : {}) } : null);
+
+  // "Push practice back an hour", "start practice 30 minutes earlier", "practice is an hour later tomorrow".
+  const by = new RegExp(`^(${MOVES}|start|make)\\s+(.+?)\\s+(?:(${LATER}|${SOONER})\\s+)?(?:by\\s+)?(${LENGTH})(?:\\s+(${LATER}|${SOONER}))?$`, "i").exec(t)
+    ?? new RegExp(`^(${MOVES})\\s+(?:(${LATER}|${SOONER})\\s+)(.+?)\\s+(?:by\\s+)?(${LENGTH})$`, "i").exec(t)?.reduce((_a, _b, _i, m) => [m[0]!, m[1]!, m[3]!, m[2]!, m[4]!] as unknown as RegExpExecArray, null as unknown as RegExpExecArray);
+  if (by) {
+    const way = by[3] ?? by[5] ?? (/^(?:push|bump)$/i.test(by[1]!) ? "later" : null);
+    if (way) return out({ kind: "move", query: naming(by[2]!), when: shift(by[4]!, new RegExp(`^(?:${LATER})$`, "i").test(way) ? "later" : "earlier") });
+  }
+  const news = new RegExp(`^(.+?)(?:\\s+(?:is|are|will be|starts|got|was)|['\\u2019]s)\\s+(${LENGTH})\\s+(later|earlier)(?:\\s+(.+))?$`, "i").exec(t);
+  if (news && !/^(?:i|we|he|she|they|it)$/i.test(news[1]!)) return out({ kind: "move", query: naming(news[1]! + (news[4] ? " " + news[4] : "")), when: shift(news[2]!, news[3]!.toLowerCase() as "later" | "earlier") }, true);
+
+  // "Move X to Y", "change the time of X to Y", "move up X to 4".
+  const ask = new RegExp(`^(?:${MOVES})\\s+(?:(?:up|back|out)\\s+)?(?:the\\s+(?:time|date|day)\\s+(?:of|for)\\s+)?(.+)$`, "i").exec(t);
+  if (ask) { const s = splitTo(ask[1]!); return s ? out({ kind: "move", ...s }) : null; }
+  const make = /^make\s+(.+?)\s+(?:at\s+|on\s+|start at\s+|be at\s+)?((?:\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.?|p\.m\.?)?|noon|midnight)(?:\s+.*)?)$/i.exec(t);
+  if (make && !/^(?:it|that|this|a|an|sure|time|\d)\b/i.test(make[1]!) && onlyWhen(normalizeSpoken(make[2]!).toLowerCase(), "2026-01-05")) return out({ kind: "move", query: naming(make[1]!), when: make[2]!.trim() });
+
+  // Told as news.
+  const told = new RegExp(`^(.+?)(?:\\s+(?:has been|have been|had been|was|were|is|are|got|gets|is being|is getting)|['\\u2019]s(?:\\s+been)?)\\s+(?:just\\s+|now\\s+|been\\s+)?(?:${MOVED})\\s+(.+)$`, "i").exec(t);
+  if (told) { const s = splitTo("x " + told[2]!.replace(/^(?=(?:up|back|out|over)?\s*(?:to|for|until|till)\b)/i, "")); return s ? out({ kind: "move", query: naming(told[1]! + s.query.replace(/^x\b/, "")), when: s.when }, true) : null; }
+  const did = new RegExp(`^(?:i|we|they|he|she|coach|[A-Z][a-z]+(?:\\s+[A-Z][a-z]+)?)\\s+(?:just\\s+|already\\s+)?(?:${MOVED})\\s+(.+)$`).exec(t);
+  if (did) { const s = splitTo(did[1]!); return s ? out({ kind: "move", ...s }, true) : null; }
+  const now = /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+now\s+(?:at\s+|on\s+|from\s+)?(.+)$/i.exec(t) ?? /^(.+?)(?:\s+(?:is|are|will be|starts|start)|['\u2019]s)\s+(?:at\s+|on\s+|from\s+)?(.+?)\s+instead(?:\s+of\s+.+)?$/i.exec(t);
+  if (now && onlyWhen(normalizeSpoken(now[2]!).toLowerCase(), "2026-01-05")) return out({ kind: "move", query: naming(now[1]!), when: now[2]!.trim() }, true);
+
+  const cancel = /^(?:cancel|call off|scratch|scrap|nix|skip)\s+(.+)$/i.exec(t) ?? /^take\s+(.+?)\s+off\s+(?:of\s+)?(?:my\s+|the\s+)?(?:calendar|schedule)$/i.exec(t);
+  if (cancel) return out({ kind: "cancel", query: naming(cancel[1]!.replace(/\s+(?:from|on|off)\s+(?:my\s+|the\s+)?(?:calendar|schedule)$/i, "")) }, /^skip/i.test(t));
+  const off = /^(.+?)(?:\s+(?:is|was|are|were|has been|have been|got|gets)|['\u2019]s(?:\s+been)?)\s+(?:now\s+|officially\s+|been\s+)?(?:cancell?ed|called off|scrapped|rained out|off)(?:\s+(.+))?$/i.exec(t);
+  if (off && !/^(?:i|we|he|she|they|it|that|this|who|what|when|if)\b/i.test(off[1]!)) return out({ kind: "cancel", query: naming(off[1]! + (off[2] ? " " + off[2] : "")) }, true);
+  const none = /^(?:there(?:['\u2019]s|\s+is|\s+isn['\u2019]?t)\s+|(?:i|we)\s+(?:have|don['\u2019]?t\s+have|no longer have)\s+)?(?:no\s+(?:more\s+)?|any\s+|a\s+)?(.+)$/i.exec(t);
+  if (none && /^(?:no\s+(?!,)|there(?:['\u2019]s|\s+is)\s+no\s|there\s+isn|(?:i|we)\s+(?:have\s+no\s|don['\u2019]?t\s+have\s|no longer have\s))/i.test(t)) return out({ kind: "cancel", query: naming(none[1]!) }, true);
   return null;
 }
 
@@ -26,6 +101,8 @@ export function readMoveAgain(raw: string): string | null {
   const when = (m?.[1] ?? m?.[2])?.trim();
   if (!when || when.split(/\s+/).length > 5) return null;
   if (/^\d{1,2}(?::\d{2})?$/.test(when)) return when;
+  const by = new RegExp(`^(${LENGTH})\\s+(later|earlier)$`, "i").exec(when);
+  if (by) return shift(by[1]!, by[2]!.toLowerCase() as "later" | "earlier");
   const left = when.replace(/\b(?:\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m|p\.m)?|today|tonight|tomorrow|next|this|morning|afternoon|evening|noon|midnight|at|on|(?:sun|mon|tues|wednes|thurs|fri|satur)day|sun|mon|tue|wed|thu|fri|sat)\b/gi, "").trim();
   return left === "" ? when : null;
 }
@@ -34,37 +111,71 @@ export function readMoveAgain(raw: string): string | null {
 export function readCancelDay(raw: string, today: string): string | null {
   const m = /^(?:please\s+)?(?:cancel|clear|call off|wipe)\s+(?:out\s+)?(?:everything|all(?:\s+of)?(?:\s+my)?(?:\s+(?:events|meetings|plans|appointments))?|my\s+(?:whole\s+|entire\s+)?(?:day|schedule|calendar|plans))\s*(?:on|for|i have|i've got)?\s+(.+)$/i.exec(raw.trim().replace(/[.!?]+$/, ""));
   if (!m) return null;
-  const w = readWhen(m[1]!, today);
-  return w.date && !w.start ? w.date : null;
+  const w = readWhen(normalizeSpoken(m[1]!).toLowerCase(), today);
+  return w.day && !w.day.past && !w.time ? w.day.iso : null;
+}
+
+/** One of his events, on the day his words mean. `named`: he said that day, so which one of a repeat is known. */
+export interface NamedEvent { ev: EventItem; on: string; named: boolean }
+const FILLER = new Set(["my", "the", "that", "this", "our", "a", "an", "thing", "event", "appointment", "appt", "one", "with", "w", "for", "at", "on", "of", "from", "about", "to", "in", "and", "next", "time", "clock", "o'clock", "up", "his", "her", "their"]);
+const repeats = (e: EventData) => !!e.recurrence && e.recurrence !== "none";
+/** The events ahead that his words name, the soonest first. A day or a clock in the words is which one, not part of its name. */
+export function eventsNamed(query: string, events: readonly EventItem[], today: string): NamedEvent[] {
+  const lower = normalizeSpoken(query).toLowerCase().replace(/['\u2019]s\b/g, "");
+  const w = readWhen(/^\d{1,2}(?::\d{2})?$/.test(lower.trim()) ? `at ${lower.trim()}` : lower, today), day = w.day && !w.day.past ? w.day.iso : null;
+  const strip = (skipDay: boolean) => [w.time?.text, skipDay ? null : w.day?.text].reduce<string>((t, span) => (span ? t.replace(span, " ") : t), lower)
+    .split(/[^a-z0-9']+/).filter((x) => x.length > 1 && !FILLER.has(x));
+  const find = (day: string | null, words: string[]): NamedEvent[] => {
+    if (!words.length && !day && !w.time) return [];
+    return events.flatMap((ev) => {
+      const on = day ? (occursOn(ev.data, day) ? day : null) : repeats(ev.data) ? nextOccurrence(ev.data, today) : ev.data.date >= today ? ev.data.date : null;
+      if (!on || (w.time && ev.data.start !== w.time.hhmm && ev.data.start !== w.time.other?.hhmm)) return [];
+      const title = ev.data.title.toLowerCase().replace(/['\u2019]s\b/g, "");
+      return words.every((x) => title.includes(x) || (x.length > 3 && title.includes(x.replace(/s$/, "")))) ? [{ ev, on, named: !!day }] : [];
+    }).sort((a, b) => (a.on + a.ev.data.start).localeCompare(b.on + b.ev.data.start));
+  };
+  const hits = find(day, strip(false));
+  // "Friday" may be in its name ("Friday Night Lights"), and then it is not the day at all.
+  const all = hits.length || !day ? hits : find(null, strip(true));
+  return /\bnext\b/.test(lower) && !day ? all.slice(0, 1) : all;
 }
 
 export interface Slot { date: string; start: string; end?: string }
 
 /** Where the event lands: the day and time the words give, the rest kept as it was, its length kept. null when the words name neither,
- *  or the kept length would run past midnight. */
+ *  or the kept length would run past midnight. AM or PM he did not say is the one nearest where it was. */
 export function landing(e: Pick<EventData, "date" | "start" | "end">, when: string, today: string): Slot | null {
-  // "to 5" with no AM or PM keeps the event's own half of the day: practice at 3 PM moves to 5 PM.
-  const said = when.replace(/^(?:at\s+)?(\d{1,2})(?::(\d{2}))?$/, (all, h: string, m?: string) => {
-    const n = Number(h);
-    return n >= 1 && n <= 12 ? `${n}:${m ?? "00"} ${Number(e.start.slice(0, 2)) >= 12 ? "pm" : "am"}` : all;
-  });
-  const w = readWhen(said, today);
-  if (!w.date && !w.start) return null;
-  const date = w.date ?? e.date;
-  const start = w.start ?? e.start;
+  const lower = normalizeSpoken(when).toLowerCase().trim(), len = e.end ? minutesBetween(e.start, e.end) : 0;
+  const by = /^(\d+) (minutes|days) (later|earlier)$/.exec(lower);
+  if (by) {
+    const n = Number(by[1]) * (by[3] === "later" ? 1 : -1);
+    if (by[2] === "days") return { date: addDays(e.date, n), start: e.start, ...(e.end ? { end: e.end } : {}) };
+    return isAllDay(e) || !shiftFitsDay(e.start, e.end, n) ? null : { date: e.date, start: addMinutes(e.start, n), ...(e.end ? { end: addMinutes(e.end, n) } : {}) };
+  }
+  if (/^(?:the )?(?:next|following) week(?: same time)?$/.test(lower)) return { date: addDays(e.date, 7), start: e.start, ...(e.end ? { end: e.end } : {}) };
+  const w = readWhen(/^\d{1,2}(?::\d{2})?(?!\d|\/|(?:st|nd|rd|th)\b)/.test(lower) ? "at " + lower : lower, today);
+  const day = w.day && !w.day.past ? w.day.iso : null;
+  if (!day && !w.time) return null;
+  const from = Number(e.start.slice(0, 2)) * 60 + Number(e.start.slice(3)), mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  // Near where it was, and not in the middle of the night unless that is where it was.
+  const cost = (t: string) => Math.abs(mins(t) - from) + ((mins(t) < 360 || mins(t) >= 1290) && from >= 420 ? 600 : 0);
+  const t = !w.time ? null : w.time.other && cost(w.time.other.hhmm) < cost(w.time.hhmm) ? w.time.other : w.time;
+  // "Tomorrow morning" for something in the evening is a new time he has not said yet.
+  const part = /\b(morning|afternoon|evening|night)\b/.exec(lower)?.[1];
+  if (!t && part && part !== (from < 720 ? "morning" : from < 1020 ? "afternoon" : part === "night" ? "night" : "evening")) return null;
+  const date = day ?? e.date, start = t?.hhmm ?? e.start;
+  if (t?.end) return { date, start, end: t.end };
   if (!e.end) return { date, start };
-  const len = minutesBetween(e.start, e.end);
-  if (!shiftFitsDay(start, start, len)) return null;
-  return { date, start, end: addMinutes(start, len) };
+  return shiftFitsDay(start, start, len) ? { date, start, end: addMinutes(start, len) } : null;
 }
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "Thu, Dec 24, 7:00 PM": the day and its 12-hour time, as the card and the receipt say it. */
-export function slotWords(s: { date: string; start: string }): string {
+export function slotWords(s: { date: string; start: string; end?: string }): string {
   const [y, m, d] = s.date.split("-").map(Number);
   const day = new Date(y!, (m ?? 1) - 1, d ?? 1);
   const t = fmtTime(s.start);
-  return `${DOW[day.getDay()]}, ${MON[day.getMonth()]} ${day.getDate()}, ${t.time} ${t.ap}`;
+  return `${DOW[day.getDay()]}, ${MON[day.getMonth()]} ${day.getDate()}, ${isAllDay(s) ? "All Day" : `${t.time} ${t.ap}`}`;
 }

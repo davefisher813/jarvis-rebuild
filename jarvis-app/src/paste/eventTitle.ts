@@ -1,0 +1,61 @@
+// WHAT HE CALLS IT (26 December 2026). A person says "Tomorrow I have an elite
+// squad workout", "my flight leaves at 6:15", "I'm meeting with Marco". The
+// calendar wants Elite Squad Workout, Flight, Meeting with Marco. What is cut
+// is how he said that he has it, never a word of what it is, and the line he
+// said is kept whole beside it (`raw`).
+//
+// Pure. It is given the line with its day and time words already out.
+
+import { EVENT_WORD } from "./when";
+
+const I_AM = "(?:i|we)(?:['\\u2019](?:m|re)|\\s+(?:am|are))";
+const I_WILL = "(?:i|we)(?:['\\u2019]ll|\\s+will)";
+const KEEP_GOING = "(?:\\s+(?:also|still|just|actually))?";
+
+/** Words that join a thing to the one said before it. */
+export const JOINED = /^(?:(?:and|then|so|also|plus|oh|ok|okay|um|uh|well|alright|next|finally|first|after that|followed by|later(?: on)?|right after(?: that)?|before that)\b[,\s]*)+(?=\S)/i;
+
+const ORDER = new RegExp("^(?:" + [
+  // "Block off for film", "hold for the parents meeting": the calendar's own word for time kept free.
+  "(?:block|hold|save|reserve)(?:\\s+(?:off|out))?(?:\\s+(?:the\\s+time|time|my\\s+calendar|the\\s+calendar))?(?:\\s+for)?",
+  // "Schedule me a lesson", "book a haircut", "pencil in a call", "add a new event called Team Dinner"
+  "(?:schedule|book|set\\s+up|pencil(?:\\s+in)?|add|put|throw|create|log|enter|mark)(?:\\s+(?:me|us))?(?:\\s+(?:in|down))?(?:\\s+for)?",
+].join("|") + ")\\s+(?=\\S)", "i");
+const HAVE = new RegExp("^(?:" + [
+  `(?:i|we)${KEEP_GOING}\\s+(?:have|had|got)(?:\\s+got)?`,
+  `(?:i|we)['\\u2019]ve${KEEP_GOING}(?:\\s+got)?`,
+  `${I_WILL}${KEEP_GOING}\\s+(?:have|be\\s+having|be\\s+doing|do)`,
+  "there(?:['\\u2019]s|\\s+is|\\s+are|\\s+will\\s+be)(?:\\s+going\\s+to\\s+be)?",
+  "my\\s+(?:day|schedule|calendar)\\s+has",
+].join("|") + ")\\s+(?=\\S)", "i");
+/** "I'm doing a lesson", "I'm running practice": the doing word goes only where the thing itself is named after it. */
+const DOING = new RegExp(`^${I_AM}${KEEP_GOING}\\s+(?:having|doing|hosting|holding|running|attending|leading|teaching)\\s+(?=\\S)`, "i");
+const MEETING = new RegExp(`^(?:${I_AM}${KEEP_GOING}\\s+)meeting\\s+(?:up\\s+)?(?:with\\s+)?(?!(?:at|in|on|about|to|for)\\b)(?=\\S)`, "i");
+const GOING_TO = new RegExp(`^${I_AM}${KEEP_GOING}\\s+(?:going|heading|headed)\\s+to\\s+(?=\\S)`, "i");
+const AM = new RegExp(`^(?:${I_AM}|${I_WILL}\\s+be)${KEEP_GOING}\\s+(?=\\S)`, "i");
+const NAMED = /^(?:(?:an?|the|new)\s+)*(?:calendar\s+)?(?:event|entry)\s+(?:called|named|titled|for|:)\s*(?=\S)/i;
+const ARTICLE = /^(?:an?|my|our|that|some)\s+(?=\S)/i;
+/** "The dentist" is Dentist; "The Masters" keeps its name. */
+const THE = /^[Tt]he\s+(?=[a-z0-9])/;
+/** What was said about it, not what it is: "practice is", "my flight leaves", "the game starts". */
+const SAYS = /[\s,]+(?:is|are|was|will be|starts?|begins?|kicks? off|tips? off|runs?|goes|leaves?|happens?|(?:is|are|has been|got)\s+(?:set|scheduled|booked|on|going|now))$/i;
+const HANGING = /[\s,]+(?:for|from|at|on|by|until|till|of|about|around|to|and|then|is|are)$/i;
+
+/** The name a line gives an event, or the line itself when nothing would be left. */
+export function eventTitle(line: string): string {
+  const t = line.replace(JOINED, "").trim();
+  let out = t;
+  const cut = (re: RegExp) => { const next = out.replace(re, "").trim(); if (!next) return false; const was = out; out = next; return was !== next; };
+  if (/^(?:block|hold|save|reserve)(?:\s+(?:off|out))?$/i.test(out)) return "Blocked Off";
+  if (cut(ORDER)) { cut(NAMED); }
+  if (MEETING.test(out)) out = "Meeting with " + out.replace(MEETING, "");
+  else if (DOING.test(out)) {
+    const rest = out.replace(DOING, "");
+    out = ARTICLE.test(rest) || THE.test(rest) || EVENT_WORD.test(rest.split(/\s+/).slice(0, 3).join(" ").toLowerCase()) ? rest : out.replace(AM, "");
+  } else if (!cut(HAVE) && !cut(GOING_TO)) cut(AM);
+  cut(NAMED);
+  cut(ARTICLE);
+  cut(THE);
+  for (let i = 0; i < 3; i++) if (!cut(SAYS) && !cut(HANGING)) break;
+  return out.replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "") || t;
+}

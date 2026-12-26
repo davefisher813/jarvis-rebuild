@@ -46,6 +46,10 @@ export interface CaptureResult {
   // the deterministic layer only (toCaptureResult); the model is not asked.
   estimateMin?: number;
   end?: string; // HH:MM 24h
+  // What a repeat said beyond its word (26 December 2026): the weekdays it runs on, every other week, and the last day of it. An event's only.
+  days?: number[];
+  interval?: 2;
+  until?: string; // yyyy-mm-dd
 }
 
 // Structured-output schema (item 12): sent with the capture call so the proxy
@@ -319,7 +323,10 @@ export async function applyCapture(
     // repeat. EventRecurrence has no "weekdays", so that one stays a task's
     // word and is not translated into something the calendar would misread.
     const evRepeat = r.recurrence && r.recurrence !== "weekdays" ? r.recurrence : undefined;
-    id = await svc.schedule.createEvent(r.title, { date: r.date ?? today, start: r.start ?? "09:00", category: catId, source, recurrence: evRepeat, ...(r.end ? { end: r.end } : {}) }, ...as);
+    id = await svc.schedule.createEvent(r.title, {
+      date: r.date ?? today, start: r.start ?? "09:00", category: catId, source, recurrence: evRepeat, ...(r.end ? { end: r.end } : {}),
+      ...(evRepeat ? { ...(r.days ? { days: r.days } : {}), ...(r.interval ? { interval: r.interval } : {}), ...(r.until ? { until: r.until } : {}) } : {}),
+    }, ...as);
   } else if (r.kind === "note") {
     // UP-CORE-05 (2026-09-05): a captured note carries the same provenance
     // stamp a captured task and event have carried since item 8.

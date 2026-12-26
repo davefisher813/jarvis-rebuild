@@ -7,7 +7,7 @@ import type { EventItem } from "../types";
 import { useSwipe } from "../../shared/useSwipe";
 import { SCHED_ACT_W } from "./schedRail";
 import { useChipInView } from "../../shared/useChipInView";
-import { fmtTime, fmtDistance } from "../calendar";
+import { fmtTime, fmtDistance, isAllDay } from "../calendar";
 import { catColor, catName } from "../../shared/categories";
 import { attachLabel } from "../attachments";
 import { DUR_CHOICES, durLabel, minutesBetween, endFor } from "../durations";
@@ -139,6 +139,9 @@ export default function DayRow({
 }) {
   const t = fmtTime(e.data.start);
   const endT = e.data.end ? fmtTime(e.data.end) : null;
+  // A whole day says so (26 December 2026). The day card on Today (`plain`) is frozen by Dave's word and keeps the clock it has always drawn.
+  const wholeDay = !plain && isAllDay(e.data);
+  const when = wholeDay ? <span className="ampm">All Day</span> : <>{t.time}{"\u00a0"}<span className="ampm">{t.ap}</span></>;
   const rep = e.data.recurrence && e.data.recurrence !== "none" ? e.data.recurrence : null;
   const dist = isNext && now ? fmtDistance(e.data.start, now) : null;
 
@@ -277,16 +280,16 @@ export default function DayRow({
           >{picked && <CheckGlyph className="ic" />}</button>
         )}
         {selecting ? (
-          <div className="sched-time">{t.time}{"\u00a0"}<span className="ampm">{t.ap}</span></div>
+          <div className="sched-time">{when}</div>
         ) : onMoveTo ? (
           <button
             type="button"
             className="sched-time sched-time-btn"
-            aria-label={"Change time or length, currently " + t.time + " " + t.ap}
+            aria-label={"Change time or length, currently " + (wholeDay ? "All Day" : t.time + " " + t.ap)}
             onClick={(ev) => { ev.stopPropagation(); setPicking(true); }}
-          >{t.time}{"\u00a0"}<span className="ampm">{t.ap}</span></button>
+          >{when}</button>
         ) : (
-          <div className="sched-time">{t.time}{"\u00a0"}<span className="ampm">{t.ap}</span></div>
+          <div className="sched-time">{when}</div>
         )}
         <div className="sched-body">
           {plain && <AreaAbove category={e.data.category} />}

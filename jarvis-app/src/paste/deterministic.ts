@@ -58,6 +58,17 @@ export interface ParsedEntity {
   // stays in the title and nothing is guessed. Stated, never inferred.
   estimateMin?: number;
   end?: string; // HH:MM 24h
+  // A REPEAT AS HE SAID IT (26 December 2026): "every Tuesday and Thursday" is one series on two weekdays, "every other Saturday" skips a
+  // week, "until March 3rd" ends it. The calendar has held all three since UP-CORE-11; the words just never reached it.
+  days?: number[];
+  interval?: 2;
+  until?: string;
+  /** No clock belongs to it: "I'm off Friday", "tournament all day Saturday". Stored as the calendar's own all-day shape, 00:00 with no end. */
+  allDay?: true;
+  /** The same thing on other days too ("practice Monday, Wednesday and Friday at 5"): one record each. */
+  alsoOn?: string[];
+  /** The weekday and the date he said are two different days ("Friday the 3rd", a Saturday). Both, for him to pick; neither is chosen. */
+  dayClash?: readonly [string, string];
   // AM OR PM WAS NOT SAID, and the words around it do not settle it ("gym tomorrow at 6:30"). What stands above is the likelier reading;
   // these are the two, whole, so a surface that can ask puts both to him and takes his pick (Duet's find, 22 December 2026: "haircut
   // tomorrow at 3:45" was saved for the middle of the night). Absent, the time was said or its words settle it.
@@ -95,186 +106,19 @@ import type { Recurrence, RepeatRule } from "../notes/types";
 import { normalizeSpoken, partOfDayTime } from "./spoken";
 import { exactMentions } from "../people/mentions";
 import { readDuration, readAreaTag, cutWords } from "../tasks/quickWords";
-import { addMinutes } from "../schedule/calendar";
+import { addDays, minToHHMM, todayISO } from "../schedule/calendar";
+import { EVENT_WORD, endAfter, firstOf, matchRepeat, matchSoon, readWhen, settle, type TimeHit } from "./when";
+import { eventTitle } from "./eventTitle";
+import { readParts } from "./parts";
+export { resolveDay, resolveRepeat, resolveTime } from "./when";
 
-const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 // Title Case is one implementation for the whole app; the number rule lives
 // there too (Dave 2026-08-20). Re-exported so existing importers keep working.
 import { titleCase } from "../shared/casing";
 export { titleCase };
 
-function iso(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-// PLUMB-F-05 (2026-09-05): a day or a time match now carries the EXACT text it
-// matched, because the title cleaner used to run its own second copy of these
-// patterns. The two copies could disagree, and did: a line whose date was
-// rejected still lost the words to the cleaner, so "separate 2 accounts"
-// became a task called "Accounts". One match, one removal.
 /** One reading of a time with no AM or PM, with the day it falls on. */
 export interface ClockPick { start: string; end?: string; date?: string }
-interface DayHit { iso: string; text: string }
-interface TimeHit { hhmm: string; text: string; end?: string; other?: { hhmm: string; end?: string } }
-
-// Month names, full and the standard abbreviation. This used to be
-// `(jan|feb|...)[a-z]*`, which read "Nova 2" as November 2 and "September"
-// out of "separate". A month is spelled one of these two ways or it is not a
-// month.
-const MONTHS: string[][] = [
-  ["january", "jan"], ["february", "feb"], ["march", "mar"], ["april", "apr"],
-  ["may"], ["june", "jun"], ["july", "jul"], ["august", "aug"],
-  ["september", "sept", "sep"], ["october", "oct"], ["november", "nov"], ["december", "dec"],
-];
-const MONTH_RE = new RegExp(`\\b(${MONTHS.flat().join("|")})\\.?\\s+(\\d{1,2})\\b`);
-
-// PLUMB-F-05: "email Jan 4 times" is a count, not January the 4th, and Jan is
-// a person. A number that is doing the work of a quantity cannot also be a
-// day of the month, so a month-day read is dropped when a counting noun
-// follows the number.
-const COUNTED = /^\s*(times?|more|people|others|items?|things?|weeks?|days?|hours?|minutes?|months?|years?)\b/;
-
-function monthIndex(word: string): number {
-  return MONTHS.findIndex((names) => names.includes(word));
-}
-
-// Resolve a day mention against today. Named weekdays mean the NEXT such day.
-// `hasTime` licenses the three-letter weekday abbreviations: "sat", "sun",
-// "mon" and "wed" are ordinary English words ("I sat with Dave", "Mark 5 items
-// done"), so on their own they are not a day. Next to a clock time they are.
-export function resolveDay(lower: string, today: string, hasTime = false): string | null {
-  return matchDay(lower, today, hasTime)?.iso ?? null;
-}
-
-function matchDay(lower: string, today: string, hasTime: boolean): DayHit | null {
-  const base = new Date(today + "T00:00:00");
-  const after = lower.match(/\b(?:the\s+)?day after tomorrow\b/);
-  if (after) { base.setDate(base.getDate() + 2); return { iso: iso(base), text: after[0] }; }
-  const tom = lower.match(/\btomorrow\b/);
-  if (tom) { base.setDate(base.getDate() + 1); return { iso: iso(base), text: tom[0] }; }
-  const tod = lower.match(/\btoday\b|\btonight\b/);
-  if (tod) return { iso: iso(base), text: tod[0] };
-  for (let i = 0; i < WEEKDAYS.length; i++) {
-    const w = WEEKDAYS[i]!;
-    const short = i === 2 ? "tues?" : i === 4 ? "thu(?:rs?)?" : w.slice(0, 3);
-    const pattern = hasTime ? `\\b(?:(this|next)\\s+)?(?:${w}|${short})\\b` : `\\b(?:(this|next)\\s+)?${w}\\b`;
-    const hit = lower.match(new RegExp(pattern));
-    if (hit) {
-      // "Next Friday" is the Friday of next week everywhere in the app (messages/meetingRead.ts reads it the same way); a bare Friday is
-      // the coming one, and "this Friday" said on a Friday is today.
-      const ahead = (i - base.getDay() + 7) % 7;
-      const diff = hit[1] === "next" ? (((8 - base.getDay()) % 7) || 7) + ((i + 6) % 7) : hit[1] === "this" ? ahead : ahead || 7;
-      base.setDate(base.getDate() + diff);
-      return { iso: iso(base), text: hit[0] };
-    }
-  }
-  // "aug 20", "august 20", "8/20"
-  const mn = lower.match(MONTH_RE);
-  if (mn && !COUNTED.test(lower.slice(mn.index! + mn[0].length))) {
-    const d = new Date(base.getFullYear(), monthIndex(mn[1]!), parseInt(mn[2]!, 10));
-    if (d.getTime() < base.getTime() - 86400000) d.setFullYear(d.getFullYear() + 1);
-    return { iso: iso(d), text: mn[0] };
-  }
-  const slash = lower.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
-  if (slash) {
-    const y = slash[3] ? (slash[3].length === 2 ? 2000 + parseInt(slash[3], 10) : parseInt(slash[3], 10)) : base.getFullYear();
-    const d = new Date(y, parseInt(slash[1]!, 10) - 1, parseInt(slash[2]!, 10));
-    if (!slash[3] && d.getTime() < base.getTime() - 86400000) d.setFullYear(d.getFullYear() + 1);
-    return { iso: iso(d), text: slash[0] };
-  }
-  return null;
-}
-
-export function resolveTime(lower: string): string | null {
-  return matchTime(lower)?.hhmm ?? null;
-}
-
-const hm = (mins: number) => `${String(Math.floor(mins / 60) % 24).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
-
-// AM OR PM, WHEN NOBODY SAID (22 December 2026). The words settle it where they can: dinner is evening, breakfast is morning, and 12:30 is
-// lunchtime. One to six with nothing else said is the afternoon, because nobody books a haircut for 3:45 in the morning; the box shows the
-// time before it saves. Six to midnight could be either, so it is asked.
-const AM_WORDS = /\b(?:breakfast|morning|sunrise|wake ?up|alarm)\b/;
-const PM_WORDS = /\b(?:dinner|supper|evening|tonight|night|afternoon|happy hour|drinks|bedtime|after (?:work|school|practice)|lunch)\b/;
-function halves(h: number, lower: string): { likely: "am" | "pm"; sure: boolean } {
-  if (h === 12) return { likely: "pm", sure: true };
-  if (/\b(?:lunch|brunch)\b/.test(lower)) return { likely: h >= 9 ? "am" : "pm", sure: true };
-  const am = AM_WORDS.test(lower), pm = PM_WORDS.test(lower);
-  if (am !== pm) return { likely: am ? "am" : "pm", sure: true };
-  return h < 6 ? { likely: "pm", sure: true } : { likely: h === 6 ? "pm" : "am", sure: false };
-}
-const at = (h: number, m: number, ap: "am" | "pm") => ((h % 12) + (ap === "pm" ? 12 : 0)) * 60 + m;
-
-// "6-8pm", "4:30-6", "from 9 to 11am": a start and an end. One side has to say AM, PM or a colon, or it is a count or a date.
-const RANGE_RE = /(?<![\d/$.:-])(?:\bfrom\s+)?\b(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?\s*(?:-|\u2013|\bto\b|\buntil\b|\btill\b)\s*(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?\b(?![/\d%:])/;
-function matchRange(lower: string): TimeHit | null {
-  const m = RANGE_RE.exec(lower);
-  if (!m || (!m[2] && !m[3] && !m[5] && !m[6])) return null;
-  const h1 = +m[1]!, h2 = +m[4]!, m1 = +(m[2] ?? 0), m2 = +(m[5] ?? 0);
-  if (h1 < 1 || h1 > 12 || h2 < 1 || h2 > 12) return null;
-  const a1 = m[3] as "am" | "pm" | undefined, a2 = m[6] as "am" | "pm" | undefined;
-  /** The end is the first time the clock reads it after the start, where nobody said. */
-  const endFrom = (start: number) => { const e = at(h2, m2, a2 ?? "am"); return a2 ? e : [e, e + 720].find((x) => x > start) ?? e; };
-  const hit = (start: number) => { const end = endFrom(start); return { hhmm: hm(start), ...(end > start && end < 1440 ? { end: hm(end) } : {}) }; };
-  if (a1) return { ...hit(at(h1, m1, a1)), text: m[0].trim() };
-  if (a2) {
-    // "6-8pm" is evening on both sides; "11-1pm" starts in the morning.
-    const same = at(h1, m1, a2);
-    return { ...hit(same < at(h2, m2, a2) ? same : at(h1, m1, a2 === "pm" ? "am" : "pm")), text: m[0].trim() };
-  }
-  const { likely, sure } = halves(h1, lower);
-  return { ...hit(at(h1, m1, likely)), text: m[0].trim(), ...(sure ? {} : { other: hit(at(h1, m1, likely === "pm" ? "am" : "pm")) }) };
-}
-
-// A TIME COUNTED FROM NOW (the standard audit, 23 December 2026: "call mom in 30 minutes" was saved as "Call Mom In", half an hour long, with
-// no time on it). Read only where it leads the line or ends it, and never where it says how long a thing took ("ran 5 miles in 40 minutes",
-// "finish the report in 2 hours"). It needs the clock the line was said at; a line read on another day has none and is left alone.
-const SMALL: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty five": 45, "forty-five": 45, fifty: 50, "a couple": 2, "a couple of": 2 };
-const HOW_MANY = "\\d{1,3}(?:\\.\\d)?|" + Object.keys(SMALL).sort((a, b) => b.length - a.length).join("|");
-const SOON_RE = new RegExp(`\\b(?:in\\s+(?:about\\s+|like\\s+)?(?:(half an hour|half hour)|(${HOW_MANY})\\s*(hours?|hrs?|hr|h|minutes?|mins?|min|m)(\\s+and\\s+a\\s+half)?(?:\\s+(?:and\\s+)?(\\d{1,2})\\s*(?:minutes?|mins?|min|m))?)(?:\\s+from\\s+now)?|(${HOW_MANY})\\s*(hours?|hrs?|hr|minutes?|mins?|min)\\s+from\\s+now)\\b`);
-const TOOK = /\b(?:miles?|mi|km|k|laps?|reps?|sets?|pages?|ran|did|took|done|ready|finish(?:ed|ing)?|complet(?:e|ed|ing)|wrap(?:ped)? up)\b/;
-function matchSoon(lower: string, today: string, now: string | undefined): (TimeHit & { date: string }) | null {
-  const m = now ? SOON_RE.exec(lower) : null;
-  if (!m) return null;
-  const before = lower.slice(0, m.index), after = lower.slice(m.index + m[0].length);
-  if (TOOK.test(before) || (before.trim() && !/^\s*(?:remind me|ping me|nudge me|alert me)\s*$/.test(before) && !/^\s*(?:$|[,.;!?]|please\b|pls\b|to\b)/.test(after))) return null;
-  const said = m[2] ?? m[6], unit = m[3] ?? m[7];
-  const n = said ? SMALL[said] ?? parseFloat(said) : 0;
-  const mins = m[1] ? 30 : /^h/.test(unit!) ? Math.round(n * 60) + (m[4] ? 30 : 0) + +(m[5] ?? 0) : Math.round(n);
-  if (!mins || mins >= 1440) return null;
-  const [h, mm] = now!.split(":").map(Number) as [number, number];
-  const at = h * 60 + mm + mins;
-  const day = new Date(today + "T00:00:00"); day.setDate(day.getDate() + Math.floor(at / 1440));
-  return { hhmm: hm(at % 1440), text: m[0], date: iso(day) };
-}
-
-function matchTime(lower: string): TimeHit | null {
-  const range = matchRange(lower);
-  if (range) return range;
-  const ap = lower.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
-  if (ap) {
-    let h = parseInt(ap[1]!, 10);
-    const m = ap[2] ? parseInt(ap[2], 10) : 0;
-    if (ap[3] === "pm" && h < 12) h += 12;
-    if (ap[3] === "am" && h === 12) h = 0;
-    return { hhmm: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`, text: ap[0] };
-  }
-  const noon = lower.match(/\b(noon|midnight)\b/);
-  if (noon) return { hhmm: noon[1] === "noon" ? "12:00" : "00:00", text: noon[0] };
-  const colon = lower.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
-  // 15:00 and 08:30 are a 24-hour clock and read themselves; 3:45 does not.
-  if (colon && (+colon[1]! > 12 || colon[1]![0] === "0")) return { hhmm: `${colon[1]!.padStart(2, "0")}:${colon[2]}`, text: colon[0] };
-  // "at 9": an hour and nothing else. "At 3 players" and "at 10%" are not clocks.
-  const bare = colon ?? lower.match(/(?:\bat|@)\s+(\d{1,2})\b(?!\s*(?:%|:|\/|-|\d|st\b|nd\b|rd\b|th\b|people|players|kids|fields|spots|places|locations|games|of\b|per\b|items|miles?|percent|reps?|sets?))/);
-  if (!bare) return null;
-  const h = +bare[1]!, m = +(colon?.[2] ?? 0);
-  if (h < 1 || h > 12) return null;
-  const { likely, sure } = halves(h, lower);
-  return { hhmm: hm(at(h, m, likely)), text: bare[0], ...(sure ? {} : { other: { hhmm: hm(at(h, m, likely === "pm" ? "am" : "pm")) } }) };
-}
 
 // WHAT ELSE THE LINE SAYS (UP-CORE-01, 2026-09-05).
 //
@@ -303,6 +147,13 @@ export interface CaptureContext {
   now?: string;
   // The person's own "morning" (tasks/quickReminder morningTime), for "remind me tomorrow morning". Absent means 08:00.
   morning?: string;
+  // What his calendar already holds, by name and start: practice at 5 PM every week settles "practice at 6" (when.ts settle).
+  habit?: readonly { title: string; start: string }[];
+  // ONE SENTENCE, SEVERAL THINGS (26 December 2026, paste/parts.ts): the day the sentence is on when this part of it names none, and when
+  // the thing said just before it on that day ends. Said once, they hold for what follows, the way he means them.
+  day?: string;
+  after?: string;
+  before?: string;
 }
 
 // WHAT HE IS ASKING FOR, WITHOUT HOW HE ASKED (10/10 item 07). "Can you add dentist next Wednesday at 9am" was filed as an event
@@ -313,30 +164,25 @@ const POLITE = /^(?:(?:hey|hi|ok|okay|yo)[,\s]+)?(?:haigen[,:]?\s+)?(?:(?:please
 // magic loop's own sentence), where "I need to", "don't forget to" and "todo:" are him talking to the app.
 const MUST = /^(?:i\s+(?:need|have|got|want)\s+to|i(?:'ve|\s+have)\s+got\s+to|i\s+gotta|i\s+should|i\s+must|don'?t\s+(?:let\s+me\s+)?forget\s+to|remember\s+to|to-?do\s*[:\-]|task\s*[:\-])\s+(?=\S)/i;
 const ON_CALENDAR = /^(?:add|put|schedule|book|set\s+up|create|make|pencil\s+in)\s+(?:an?\s+|the\s+|my\s+)?(.+?)\s+(?:to|on|in|into)\s+(?:my\s+|the\s+)?(?:calendar|schedule)\b[,\s]*/i;
+// "On my calendar: practice tomorrow at 5", "put on my calendar practice tomorrow at 5", "new event: practice tomorrow at 5".
+const CALENDAR_FIRST = /^(?:(?:add|put|schedule|book|create|make)\s+(?:this\s+)?(?:to|on|in|into)\s+(?:my\s+|the\s+)?(?:calendar|schedule)\b[,:\s]*(?:that\s+)?|(?:on\s+)?(?:my\s+)?(?:calendar|schedule)\s*:\s*|(?:new\s+)?event\s*:\s*)(?=\S)/i;
+// "Remember I have practice tomorrow", "just so you know we play Saturday": he is telling the app, and the thing is what follows. "Remember
+// the milk" is a thing to do and keeps its words.
+const ASIDE = /^(?:(?:please\s+)?(?:remember|keep in mind)(?:\s+that)?|don['\u2019]?t\s+(?:let\s+me\s+)?forget(?:\s+that)?|just so you know|so you know|fyi|(?:just\s+a\s+)?heads up|by the way|btw)[,:]?\s+(?:that\s+)?(?=(?:i|we|my|our|there|tomorrow|today|tonight|this|next|on|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b)/i;
 export function plainWords(line: string): string {
   let t = line.trim();
   const polite = t.replace(POLITE, "");
   if (polite && polite !== t) t = polite.replace(/\s*(?:please|pls)?\s*\?+$/i, "").trim() || t;
   // "... tomorrow at 10am please", "... thanks": the asking words at the end go the same way.
   t = t.replace(/[,\s]+(?:please|pls|thanks|thank you|thx)[.!]*$/i, "").trim() || t;
-  t = t.replace(MUST, "");
+  t = t.replace(MUST, "").replace(ASIDE, "").replace(CALENDAR_FIRST, "");
   const cal = ON_CALENDAR.exec(t);
   if (cal) t = (cal[1] + " " + t.slice(cal[0].length)).trim();
   return t || line.trim();
 }
-// "Schedule a haircut Tuesday 3pm" is a haircut. Read only on a line that already holds a day and a time, so "Book a flight" stays a thing to do.
-// "I have a dentist appointment tomorrow at 9am" is a dentist appointment, the same way.
-const TO_SCHEDULE = /^(?:(?:schedule|book|set\s+up|pencil\s+in|add)\s+(?:an?\s+|the\s+|my\s+)?|(?:i\s+have|i(?:'|\u2019)?ve\s+got|i\s+got|there(?:'|\u2019)?s|we\s+have)\s+(?:an?\s+|the\s+|my\s+)?)(?=\S)/i;
-
-const REPEAT_RE = new RegExp(
-  "\\b(?:every\\s+(day|morning|night|weekday|weekdays|week|month|" + WEEKDAYS.join("|") + ")|(daily|nightly|weekly|monthly))\\b",
-);
-
-interface RepeatHit { recurrence: Recurrence; days?: number[]; text: string }
-
 /** The clock, for a line read on the day it is written: a time that has passed is tomorrow's. Another day's reading has no clock. */
 export function nowFor(today: string, at = new Date()): { now?: string } {
-  return today === iso(at) ? { now: hm(at.getHours() * 60 + at.getMinutes()) } : {};
+  return today === todayISO(at) ? { now: minToHHMM(at.getHours() * 60 + at.getMinutes()) } : {};
 }
 
 /** The line again, with the time he picked. */
@@ -344,31 +190,6 @@ export function withClock(e: ParsedEntity, pick: ClockPick): ParsedEntity {
   const { clocks: _asked, end: _end, ...rest } = e;
   if (e.reminder) return { ...rest, reminder: { ...e.reminder, time: pick.start, ...(pick.date ? { startDate: pick.date } : {}) } };
   return { ...rest, start: pick.start, ...(pick.end ? { end: pick.end } : {}), ...(pick.date ? { date: pick.date } : {}) };
-}
-
-/** The repeat a line names, for the reminder sheet's quick read. */
-export function resolveRepeat(lower: string): { recurrence: Recurrence; days?: number[]; text: string } | null {
-  return matchRepeat(lower);
-}
-
-// "MONTHLY REPORT" NAMES THE REPORT (10/10 item 07, Astra's own case: "Finish the monthly report" was filed as "Finish the Report",
-// repeating every month). A bare weekly, monthly, daily or nightly is a repeat only where it stands as one: at the end of the line,
-// or before a day, a time or a word that leads to one. In front of the thing it describes it is part of that thing's name.
-const REPEAT_STANDS = /^\s*(?:$|[,.;!)]|(?:on|at|by|from|starting|until|till|for|in|each|every|before|after|and|\d|mon|tue|wed|thu|fri|sat|sun|morning|night|evening|afternoon|today|tomorrow|tonight)\b)/;
-function matchRepeat(lower: string): RepeatHit | null {
-  const m = lower.match(REPEAT_RE);
-  if (!m) return null;
-  if (m[2] && !REPEAT_STANDS.test(lower.slice(m.index! + m[0].length))) return null;
-  const word = (m[1] ?? m[2] ?? "").toLowerCase();
-  if (word === "day" || word === "morning" || word === "night" || word === "daily" || word === "nightly") {
-    return { recurrence: "daily", text: m[0] };
-  }
-  if (word === "weekday" || word === "weekdays") return { recurrence: "weekdays", text: m[0] };
-  if (word === "week" || word === "weekly") return { recurrence: "weekly", text: m[0] };
-  if (word === "month" || word === "monthly") return { recurrence: "monthly", text: m[0] };
-  const idx = WEEKDAYS.indexOf(word);
-  if (idx >= 0) return { recurrence: "weekly", days: [idx], text: m[0] };
-  return null;
 }
 
 // "$1,200", "$45.50". A bare number is never money: "call 3 people" would be
@@ -417,22 +238,6 @@ function matchAmount(lower: string): { amount: number; text: string } | null {
   const amount = Number(m[1]!.replace(/,/g, ""));
   if (!Number.isFinite(amount) || amount <= 0) return null;
   return { amount, text: m[0] };
-}
-
-// "on the 1st", "on the 15th": a day of the month, resolved to its next
-// occurrence. Rent is written this way and no other date pattern reads it.
-function matchMonthDay(lower: string, today: string): DayHit | null {
-  const m = lower.match(/\bon the (\d{1,2})(?:st|nd|rd|th)\b/);
-  if (!m) return null;
-  const day = parseInt(m[1]!, 10);
-  if (day < 1 || day > 31) return null;
-  const base = new Date(today + "T00:00:00");
-  const d = new Date(base.getFullYear(), base.getMonth(), day);
-  if (d.getTime() < base.getTime()) d.setMonth(d.getMonth() + 1);
-  // A month that has no such day (February the 30th) rolls, which would
-  // silently pick a different date than the one written. Refuse instead.
-  if (d.getDate() !== day) return null;
-  return { iso: iso(d), text: m[0] };
 }
 
 // "remind me", the one phrase that says outright which lane this belongs in.
@@ -490,6 +295,18 @@ function followUpOpener(t: string, spans: string[]): boolean {
   return FOLLOW_UP_LEAD.test(s.slice(0, m.index).replace(/[\s:;,.-]+$/, "").trim());
 }
 
+// A DAY WITH NO CLOCK THAT IS STILL HIS CALENDAR'S (26 December 2026). "I'm off Friday", "I'm in Boston Thursday through Sunday", "tournament
+// all day Saturday": said about the whole day, so nothing is missing and nothing is asked.
+const ALL_DAY = /\ball[- ]day(?:\s+long)?\b|\bthe (?:whole|entire) day\b/i;
+const AWAY = /^(?:i|we)(?:['\u2019](?:m|re|ll be)|\s+(?:am|are|will be))\s+(?:also\s+|still\s+)?(?:off|out|away|gone|on (?:vacation|pto|leave|the road)|out of (?:town|office|the office)|travell?ing|in\s+(?!a\b|the middle|trouble|charge)\S+|(?:going|headed|heading|flying|driving) to\b)/i;
+/** "I'm free tomorrow at 5" says there is nothing there. It is not a thing on the calendar. */
+const FREE = /^(?:i|we)(?:['\u2019](?:m|re|ll be)|\s+(?:am|are|will be))\s+(?:also\s+|still\s+|totally\s+)?(?:free|available|open|around|good)\b/i;
+/** A thing people meet for. Every day at one clock it is still an appointment; "vitamins every day at 9" is a habit, which is a reminder. */
+const MET = /\b(?:meetings?|class(?:es)?|practices?|camps?|calls?|stand-?up|shift|church|mass|lessons?|sessions?|training|appointments?|games?)\b/i;
+const HAS = /^(?:i|we)(?:['\u2019]ve(?:\s+got)?|['\u2019]ll have|\s+(?:also\s+)?(?:have|got|will have))\s+(?!to\b)|^there(?:['\u2019]s|\s+is|\s+are|\s+will be)\b/i;
+/** "Send the report by 5pm tomorrow": a clock something is due by is a deadline, not an appointment. */
+const DEADLINE = /\b(?:by|before|no later than)\s+$/i;
+
 // One line, one verdict.
 export function classifyLine(line: string, today: string, ctx: CaptureContext = {}): ParsedEntity {
   // THE WORDS AS SPOKEN, READ AS WRITTEN (the speech box, 2026-10-31). "7 p.m." and "42 dollars" are how transcription spells
@@ -499,21 +316,24 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const t = plainWords(normalizeSpoken(orig));
   const lower = t.toLowerCase();
   const remindLead = REMIND_RE.test(t);
+  const when = readWhen(lower, today);
+  const repeat = when.repeat;
+  const anyDay = when.day && !when.day.past ? when.day : null;
   // A reminder needs a clock, and "remind me tomorrow morning" names one: the part of the day, read only on this lane.
-  const clockHit = matchTime(lower);
-  const saidDay = matchDay(lower, today, clockHit !== null);
-  const soon = clockHit || (saidDay && saidDay.iso !== today) ? null : matchSoon(lower, today, ctx.now);
-  const timeHit: TimeHit | null = clockHit ?? soon ?? (remindLead ? partOfDayTime(lower, ctx.morning) : null);
-  const anyDay = matchDay(lower, today, timeHit !== null) ?? matchMonthDay(lower, today);
+  const soon = when.time || (anyDay && anyDay.iso !== today) ? null : matchSoon(lower, today, ctx.now);
+  const heard: TimeHit | null = when.time ?? soon ?? (remindLead ? partOfDayTime(lower, ctx.morning) : null);
   // "EMAIL JOSH ABOUT FRIDAY" IS ABOUT FRIDAY (10/10 item 07): a day that is what the thing is about is not when it is due. It was
   // filed as "Email Josh About", due Friday. With a clock beside it the day is a time again ("call Kim about the trip Friday at 5").
-  const dayHit = anyDay && !timeHit && new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:this\\s+|next\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`).test(lower) ? null : anyDay;
-  const date = soon?.date ?? dayHit?.iso ?? null;
+  const dayHit = anyDay && !heard && new RegExp(`\\b(?:about|regarding|re:?)\\s+(?:this\\s+|next\\s+)?${anyDay.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[.!?]*$`).test(lower) ? null : anyDay;
+  const named = soon?.date ?? dayHit?.iso ?? null;
+  // AM OR PM NOBODY SAID is settled from the sentence, the clock now and his own calendar before it is ever called open (when.ts).
+  const timeHit = heard ? settle(heard, lower, { today, date: named ?? ctx.day, ...(repeat ? {} : { now: ctx.now, after: ctx.after, before: ctx.before }), habit: ctx.habit }) : null;
   const time = timeHit?.hhmm ?? null;
-  const repeat = matchRepeat(lower);
+  // The day: the one he named, the one the sentence is on, or the first a repeat lands on.
+  const date = named ?? ctx.day ?? (repeat?.days ? firstOf(repeat.days, today, time ?? undefined, ctx.now) : null);
   const money = matchAmount(lower);
   const remindMe = remindLead ? REMIND_RE.exec(t) : null;
-  const spans = [dayHit?.text, timeHit?.text, repeat?.text, money?.text, remindMe?.[0]].filter(Boolean) as string[];
+  const spans = [dayHit?.text, timeHit?.text, repeat && !repeat.odd ? repeat.text : null, when.until?.text, money?.text, remindMe?.[0]].filter(Boolean) as string[];
 
   // WHO AND WHICH PROJECT. Attached to whatever the line turns out to be,
   // because "call Marco about the Kitchen remodel invoice" is one line with
@@ -543,44 +363,59 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   let area = readAreaTag(rest, ctx.categories ?? []);
   if (area) rest = cutWords(rest, area.text);
   if (!rest) { dur = null; area = null; rest = dated; }
-  // "Finish the report in 2 hours": the length is out, and the "in" that led to it goes with it.
-  if (dur) rest = rest.replace(/\s+(?:in|within)$/i, "").trim() || rest;
+  // "Finish the report in 2 hours", "a lesson with Josh for 1 hour": the length is out, and the word that led to it goes with it.
+  if (dur) rest = rest.replace(/\s+(?:in|within|for|about|of)$/i, "").trim() || rest;
   // "Remind me every Monday at 6:30 to lift": the "to" belonged to the words that are out now.
   const words = remindMe ? rest.replace(/^to\s+(?=\S)/i, "") : rest;
   const clocks = (withDay: boolean): Pick<ParsedEntity, "clocks"> => {
     if (!timeHit?.other) return {};
-    const pick = (h: { hhmm: string; end?: string }): ClockPick => ({ start: h.hhmm, ...(h.end ? { end: h.end } : dur ? { end: addMinutes(h.hhmm, dur.minutes) } : {}), ...(withDay ? {} : { date: nextTime(h.hhmm) }) });
+    const pick = (h: { hhmm: string; end?: string }): ClockPick => {
+      const end = h.end ?? (dur ? endAfter(h.hhmm, dur.minutes) : undefined);
+      return { start: h.hhmm, ...(end ? { end } : {}), ...(withDay ? {} : { date: nextTime(h.hhmm) }) };
+    };
     const two = [pick(timeHit), pick(timeHit.other)].sort((a, b) => a.start.localeCompare(b.start));
     return { clocks: [two[0]!, two[1]!] };
   };
   /** The day a time with no day falls on: today, or tomorrow once it has passed. */
-  const nextTime = (hhmm: string) => {
-    if (!ctx.now || hhmm > ctx.now) return today;
-    const d = new Date(today + "T00:00:00"); d.setDate(d.getDate() + 1); return iso(d);
-  };
+  const nextTime = (hhmm: string) => (!ctx.now || hhmm > ctx.now ? today : addDays(today, 1));
   const taskExtra = { ...(dur ? { estimateMin: dur.minutes } : {}), ...(area ? { category: area.id } : {}) };
-  const eventExtra = (start: string) => ({ ...(timeHit?.end ? { end: timeHit.end } : dur ? { end: addMinutes(start, dur.minutes) } : {}), ...(area ? { category: area.id } : {}) });
+  /** A repeat as the calendar holds it. Every weekday is a week on five days, because a series has no other word for it. */
+  const series = (): Partial<ParsedEntity> => {
+    const more = dayHit?.more ? { alsoOn: dayHit.more } : {};
+    const until = when.until?.iso ?? dayHit?.through;
+    if (repeat?.recurrence === "weekdays") return { recurrence: "weekly", days: [1, 2, 3, 4, 5], ...(until ? { until } : {}) };
+    if (repeat) return { recurrence: repeat.recurrence, ...(repeat.days && repeat.days.length > 1 ? { days: repeat.days } : {}), ...(repeat.interval ? { interval: repeat.interval } : {}), ...(until ? { until } : {}) };
+    // "Camp Monday through Wednesday, 9 to 12": the same clock on each of those days.
+    return dayHit?.through ? { recurrence: "daily", until: dayHit.through } : more;
+  };
+  const eventExtra = (start: string) => {
+    const end = timeHit?.end ?? (dur ? endAfter(start, dur.minutes) : start === "00:00" ? "01:00" : undefined);
+    return { ...(end ? { end } : {}), ...series(), ...(area ? { category: area.id } : {}) };
+  };
+  /** Nothing about when is left open: the two days he said agree, and the repeat is one the calendar can hold. */
+  const settled = !dayHit?.clash && !repeat?.odd;
+  const clash = dayHit?.clash ? { dayClash: dayHit.clash } : {};
 
   // A PAYMENT ALREADY MADE IS A TRANSACTION, NOT A NOTE (the research standard,
   // rule 5, 2026-10-18). Past tense and an amount and who it went to: "Spent
   // 30 on gas", "Paid $1,200 for rent". The imperative "Pay $50 rent" is
   // still a bill (owed), and a line without all three words is read as it
   // always was. The day is only the one he named; none means today.
-  const spent = readExpense(t, [dayHit?.text, timeHit?.text].filter(Boolean) as string[]);
+  const gone = when.day?.past ? when.day : null;
+  const spent = readExpense(t, [dayHit?.text, gone?.text, timeHit?.text].filter(Boolean) as string[]);
   // "Spent 30 on gas yesterday" was filed today, at a place called Gas Yesterday.
   const saidYesterday = /\byesterday\b/i.test(t);
-  const dayBefore = (d: string) => { const x = new Date(d + "T00:00:00"); x.setDate(x.getDate() - 1); return iso(x); };
   if (spent) {
     const merchant = titleCase(spent.merchant);
     return {
       kind: "task",
       title: merchant,
       expense: { amountCents: spent.amountCents, merchant },
-      date: date ?? (saidYesterday ? dayBefore(today) : today),
+      date: gone?.iso ?? date ?? (saidYesterday ? addDays(today, -1) : today),
       confident: true,
       raw: orig,
       ...who,
-      inferred: date || saidYesterday ? who.inferred : [...who.inferred, "date"],
+      inferred: gone || date || saidYesterday ? who.inferred : [...who.inferred, "date"],
     };
   }
 
@@ -612,8 +447,23 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // resolveDay) is an event, confidently.
   // "Remind me every Monday at 6:30" is a reminder on Mondays, never an event (22 December 2026).
   const weekly = !!repeat && repeat.recurrence !== "monthly";
-  if (time && date && !(remindMe && weekly)) {
-    return { kind: "event", title: titleCase(words.replace(TO_SCHEDULE, "") || words), date, start: time, ...eventExtra(time), ...(repeat ? { recurrence: repeat.recurrence } : {}), ...clocks(true), confident: true, raw: orig, ...who };
+  // "Send the report by 5pm tomorrow" is due tomorrow. The clock is how late it can be, so it stays in his words.
+  const led = timeHit && !remindMe ? DEADLINE.test(lower.slice(0, lower.indexOf(timeHit.text))) : false;
+  if (time && date && led && sureOpener(t)) {
+    const whole = stripDateWords(t, spans.filter((s) => s !== timeHit!.text));
+    return { kind: "task", title: titleCase(whole), date, ...taskExtra, confident: settled, raw: orig, ...who };
+  }
+  // A thing people meet for, or one he says he has, is an appointment on every day it runs. A habit with a clock is a reminder (below).
+  const met = !!repeat && !remindMe && (!!timeHit?.end || HAS.test(t) || MET.test(t));
+  const starts = date ?? (met && time ? firstOf(repeat!.recurrence === "weekdays" ? [1, 2, 3, 4, 5] : undefined, today, time, ctx.now) : null);
+  if (time && starts && !(remindMe && weekly) && !FREE.test(t)) {
+    return { kind: "event", title: titleCase(eventTitle(words)), date: starts, start: time, ...eventExtra(time), ...clocks(true), ...clash, confident: settled, raw: orig, ...who };
+  }
+  // The whole day is his, or a stretch of days is ("camp Monday through Wednesday"): nothing is missing, so nothing is asked.
+  const whole = !time && date && !remindMe && !money && !repeat ? ALL_DAY.test(t) || AWAY.test(t) || (!!dayHit?.through && EVENT_WORD.test(lower)) : false;
+  if (whole && date && !sureOpener(t)) {
+    const title = eventTitle(words.replace(ALL_DAY, " ").replace(/\s{2,}/g, " ").trim() || words);
+    return { kind: "event", title: titleCase(title), date, start: "00:00", allDay: true, ...series(), ...(area ? { category: area.id } : {}), ...clash, confident: settled, raw: orig, ...who };
   }
   // QUICK ADD (handoff 5.0): a standing fact about the user, before the
   // to-do reads. It sits here and not lower because "I never work out on
@@ -702,8 +552,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // clock time is an appointment; with no day named, it is today's, which is
   // what the AI-less fallback in ai/capture.ts has always assumed. It sits
   // below the fact read so "I don't do anything before 7am" is still a fact.
-  if (time) {
-    return { kind: "event", title: titleCase(words), date: nextTime(time), start: time, ...eventExtra(time), ...(repeat ? { recurrence: repeat.recurrence } : {}), ...clocks(false), confident: true, raw: orig, ...who, inferred: [...who.inferred, "date"] };
+  if (time && !FREE.test(t)) {
+    return { kind: "event", title: titleCase(eventTitle(words)), date: nextTime(time), start: time, ...eventExtra(time), ...clocks(false), confident: settled, raw: orig, ...who, inferred: [...who.inferred, "date"] };
   }
   // Long prose, URLs, confirmation codes: kept verbatim as a note (below).
   const prose = t.length > 160 || /https?:\/\//.test(t) || t.split(/[.!?]\s/).length > 2;
@@ -770,6 +620,13 @@ export interface ParseOutcome {
   confident: boolean;
 }
 
+/** "Practice Monday, Wednesday and Friday at 5" is three practices: the same record on each day he named. */
+function eachDay(e: ParsedEntity): ParsedEntity[] {
+  if (!e.alsoOn?.length) return [e];
+  const { alsoOn, ...first } = e;
+  return [first, ...alsoOn.map((date) => ({ ...first, date }))];
+}
+
 // The whole paste. Multi-entity ONLY on the unambiguous split: two or more
 // non-empty lines, each read on its own. Anything single-line is one entity.
 // A paste of many long lines that all read as notes collapses to ONE note
@@ -778,10 +635,14 @@ export function parsePaste(text: string, today: string, ctx: CaptureContext = {}
   const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return { entities: [], confident: true };
   if (lines.length === 1) {
+    // ONE SENTENCE, SEVERAL THINGS (Dave, 26 December 2026: "Tomorrow I have an elite squad workout from 10:30 to 12:30 and then a lesson
+    // with Ryan Lem from 12:30 to 1:30"). Split only when every part of it is sure on its own; otherwise it is read whole, as it always was.
+    const parts = readParts(lines[0]!, today, ctx, classifyLine);
+    if (parts && parts.every((p) => p.confident)) return { entities: parts.flatMap(eachDay), confident: true };
     const one = classifyLine(lines[0]!, today, ctx);
-    return { entities: [one], confident: one.confident };
+    return { entities: eachDay(one), confident: one.confident };
   }
-  const parsed = lines.map((l) => classifyLine(l, today, ctx));
+  const parsed = lines.map((l) => classifyLine(l, today, ctx)).flatMap(eachDay);
   const noteish = parsed.filter((p) => p.kind === "note").length;
   if (noteish > parsed.length / 2) {
     // Mostly prose: one note, paste kept verbatim.

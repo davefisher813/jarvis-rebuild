@@ -57,8 +57,8 @@ export function liveRead(text: string, today: string, ctx: CaptureContext, lanes
   const entity: SavedEntity = {
     id: LIVE_ID, kind, title: e.title,
     ...(e.date && !guessedDay ? { date: e.date } : {}),
-    ...(e.start ? { start: e.start } : {}),
-    ...(e.recurrence ? { recurrence: e.recurrence } : {}),
+    ...(e.start ? { start: e.start } : {}), ...(e.end ? { end: e.end } : {}),
+    ...(e.recurrence ? { recurrence: e.recurrence } : {}), ...(e.days ? { days: e.days } : {}),
     ...(e.reminder ? { reminder: e.reminder } : {}),
     ...(kind === "bill" && e.bill ? { bill: e.bill } : {}),
     ...(kind === "expense" && e.expense ? { expense: e.expense } : {}),

@@ -1,0 +1,192 @@
+// ONE SENTENCE, SEVERAL THINGS (Dave, 26 December 2026, on his phone: "Tomorrow
+// I have an elite squad workout from 10:30 to 12:30 and then a lesson with Ryan
+// Lem from 12:30 to 1:30." The app offered to save tasks instead. His words:
+// "it's like if I asked you to do it why doesn't it feel like that?").
+//
+// A sentence is cut only where each side is a thing by itself: it has its own
+// clock, or it is something to do. "Dinner with Kim and Marco at 7" is one
+// dinner, "buy milk and eggs" is one errand, and "workout at 10:30 and a lesson
+// at 12:30" is two. What he says once holds for what follows, the way he means
+// it: the day, "remind me to", "lessons with". The next thing starts after the
+// one before it, which is also what settles its AM or PM.
+//
+// Pure, and it decides nothing about what a part IS: the line reader does that
+// (paste/deterministic.ts classifyLine, handed in), one part at a time, so a
+// part reads exactly as it would said alone.
+
+import type { CaptureContext, ParsedEntity } from "./deterministic";
+import { EVENT_WORD, daysIn, matchRepeat, onlyWhen, readWhen, type WhenRead } from "./when";
+import { normalizeSpoken } from "./spoken";
+import { JOINED } from "./eventTitle";
+import { readQuestion } from "../capture/intent";
+import { fmtTime } from "../schedule/calendar";
+
+type Classify = (line: string, today: string, ctx?: CaptureContext) => ParsedEntity;
+/** One part in his own words, and the words that joined it to the one before. */
+export interface Said { text: string; seam: string }
+
+/** What he said may not happen, or is one of two things: never cut into sure ones. */
+const OPEN = /\b(?:if|unless|except|instead of|rather than|but not|maybe|either|or|whether|do not)\b|\bdon'?t\b(?!\s+(?:let me\s+)?forget\b)/i;
+const WHEN_WORD = /^\s+(?:sun|mon|tue|wed|thu|fri|sat|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|today|tonight|tomorrow|eastern|central|pacific|est?\b|edt\b)/i;
+/** "p.m." is not the end of a sentence unless a new one starts behind it. */
+const plainMeridiem = (line: string): string => line.replace(/\b([ap])\.\s?m\b\.?/gi, (all, a: string, at: number, whole: string) => {
+  const rest = whole.slice(at + all.length);
+  return a.toLowerCase() + "m" + (/^\s+[A-Z]/.test(rest) && !WHEN_WORD.test(rest) ? "." : "");
+});
+/** The seams. A full stop ends a thing, but not in "Dr."; "between 5 and 7" is one stretch. */
+const SEAM = new RegExp([
+  "(?<!\\b(?:mr|mrs|ms|dr|st|jr|sr|vs|no|[a-z]))[.!]+\\s+(?=\\S)",
+  "\\s*;\\s*",
+  "\\s*,?\\s*\\b(?:and\\s+)?(?:right after(?:\\s+that)?|straight after(?:\\s+that)?|immediately after(?:\\s+that)?|after that|followed by)\\b,?\\s+",
+  "\\s*,?\\s*\\b(?:and\\s+)?before that\\b,?\\s+",
+  "\\s*,?\\s*\\band\\s+(?:then|also|later(?:\\s+on)?|finally)\\b,?\\s+",
+  "\\s*,?\\s*\\b(?:then|also|plus|as well as)\\b,?\\s+",
+  "\\s*,?\\s*(?<!\\bbetween\\s+[\\d:apm ]{1,8})\\band\\b\\s+",
+  "\\s*,\\s+",
+  "\\s+&\\s+",
+].join("|"), "gi");
+/** The words that say this one starts when the last one ends. */
+const NEXT_UP = /\b(?:right|straight|immediately) after\b|\bafter that\b|\bfollowed by\b/i;
+
+const TO_DO = /^(?:call|email|text|send|pay|buy|book|schedule|renew|cancel|fix|finish|check|review|pick up|drop off|order|sign|submit|follow up|confirm|complete|return|clean|wash|mow|water|feed|walk|pack|print|mail|ship|replace|install|grab|get|bring|take|cook|register|ask|tell|forward|message|set|write|make|move|find|look|talk|meet|go|stop by|give|update|post|read|watch|build|plan|prep|prepare|draft|remind|reply|respond|invite|charge|refill|cut|paint|organize|sort|file|scan|upload|download|swap|tidy|vacuum|fold|put|start|open|close|lock|shovel|rake|wrap|bake|study|stretch)\b/i;
+const WANTS = /^(?:i|we)\s+(?:need|have|got|want|should|must|gotta|ought)\s+(?:to\s+)?(?=\S)|^(?:need|have|got|want)\s+to\s+(?=\S)|^don'?t\s+(?:let\s+me\s+)?forget\s+(?:to\s+)?(?=\S)|^remember\s+to\s+(?=\S)|^to-?do\s*[:-]\s*/i;
+const REMIND = /^(?:please\s+)?remind me\b/i;
+/** "Call Josh and ask about the field", "pick up the form and sign it": the second half needs the first to mean anything. */
+const LEANS = /^(?:ask|tell|say|see|let|find out|make sure|check (?:if|whether|on)|confirm)\b|\b(?:him|her|them|it|there)\b/i;
+const NAME = /^[A-Za-z][\w'\u2019.-]*(?:\s+[A-Za-z][\w'\u2019.-]*){0,2}$/;
+/** The part of a first thing that its neighbours share: "lessons with", "remind me to call". */
+const SHARED = /^(.*?\b(?:with|for|call|text|email|message|see|train|pick up|drop off)\s+)([A-Za-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019.-]*)*)$/i;
+const PLURAL_HEAD = /\b(lesson|session|meeting|call|workout|practice|game|class|appointment|training)e?s\b/i;
+const LIST_HEAD = /\b(?:to-?dos?|tasks?|things?|list|reminders?|errands|schedule|plan|calendar)\b/i;
+
+const bare = (s: string) => s.replace(JOINED, "").trim();
+const lowerOf = (s: string) => normalizeSpoken(bare(s)).toLowerCase();
+const clockWords = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap}`; };
+
+function cutAtSeams(line: string): Said[] {
+  const out: Said[] = [];
+  let from = 0, seam = "";
+  for (const m of line.matchAll(SEAM)) {
+    const before = line.slice(from, m.index), after = line.slice(m.index! + m[0].length);
+    if (!before.trim() || !after.trim()) continue;
+    // "5 and 6 year olds", "2 and a half": two numbers that count one thing.
+    if (/\d\s*$/.test(before) && /^(?:\d+\s+(?!am\b|pm\b|today\b|tonight\b|tomorrow\b|on\b|(?:sun|mon|tue|wed|thu|fri|sat))[a-z]|a\s+(?:half|quarter)\b)/i.test(after)) continue;
+    out.push({ text: before, seam });
+    seam = m[0]; from = m.index! + m[0].length;
+  }
+  out.push({ text: line.slice(from), seam });
+  return out;
+}
+
+/** "$45 on groceries" right after "spent $20 on gas". */
+const PAID = /\b(?:paid|spent)\b/i, AMOUNT_FIRST = /^\$?\s?\d[\d,]*(?:\.\d{1,2})?\s+(?:on|for|at|to)\s+\S/;
+/** Whether these words are a thing by themselves, with `before` the thing said ahead of them and `seam` what joined the two. */
+function stands(raw: string, today: string, before: string | undefined, seam = ""): boolean {
+  const text = bare(raw), lower = lowerOf(raw);
+  if (!text) return false;
+  if (onlyWhen(lower, today)) return before !== undefined;
+  const w = readWhen(lower, today), lead = lower.replace(WANTS, "");
+  const does = TO_DO.test(lead) && /^\S+(?:\s+(?:up|off|out|by|to))?\s+\S/.test(lead) && !/^\S+\s+(?:it|that|this|them)$/.test(lead);
+  if (before !== undefined && does && !w.time && LEANS.test(lead)) return false;
+  if (w.time || does || REMIND.test(text)) return true;
+  if (/\$\s?\d|\b(?:paid|spent)\s+\d/.test(lower) || (before !== undefined && PAID.test(before) && AMOUNT_FIRST.test(lower))) return true;
+  if (NEXT_UP.test(seam) && EVENT_WORD.test(lower)) return true;
+  // "I have practice", "a game tomorrow": a thing he goes to, said as one. No clock on it is the reader's question, not this one's.
+  return EVENT_WORD.test(lower) && (/^(?:i|we)\b|^there\b/.test(lower) || (/^(?:an?|the|my|our)\s/.test(lower) && !!(w.day || w.repeat)));
+}
+
+/** Where one line is cut, each part in his own words. Null when it is one thing, a question, or something that may not happen. */
+export function splitParts(line: string, today: string): Said[] | null {
+  if (OPEN.test(line) || readQuestion(line)) return null;
+  const text = plainMeridiem(line.trim()).replace(/\?+$/, "");
+  // "Tomorrow: call Kim, buy milk, pay rent" names the list first. Everything after the colon is its own line on it.
+  const list = /^([^:]{2,60}[^:\d]):\s+(\S.*)$/.exec(text);
+  const listed = !!list && (LIST_HEAD.test(list[1]!) || onlyWhen(lowerOf(list[1]!), today));
+  const pieces = cutAtSeams(listed ? list![2]! : text);
+  if (listed) return pieces.map((p, i) => ({ text: p.text.trim(), seam: i ? p.seam : list![1]! + ": " })).filter((p) => p.text);
+  if (pieces.length < 2) return null;
+  const parts: Said[] = [];
+  let open: Said | null = null; // what has been said so far that is not a thing by itself yet
+  for (const [i, p] of pieces.entries()) {
+    const joined: Said = open ? { text: open.text + p.seam + p.text, seam: open.seam } : p;
+    const last = parts[parts.length - 1];
+    if (stands(joined.text, today, last?.text, joined.seam)) { parts.push(joined); open = null; continue; }
+    // What does not stand belongs to what was said before it ("lunch with Kim at noon and Marco"), unless the words after it finish it.
+    const whole = [joined, ...pieces.slice(i + 1)].reduce((t, x, k) => t + (k ? x.seam : "") + x.text, "");
+    if (last && !stands(whole, today, last.text, joined.seam)) { last.text += joined.seam + joined.text; open = null; continue; }
+    open = joined;
+  }
+  if (open) { const last = parts[parts.length - 1]; if (!last) return null; last.text += open.seam + open.text; }
+  return parts.length > 1 && parts.length <= 12 ? parts.map((p) => ({ ...p, text: p.text.trim() })) : null;
+}
+
+/**
+ * The things one line says, each read on its own, or null when it says one. A part that is not sure comes back as it read, so a caller can
+ * do the sure ones and say which was not; the line reader takes the split only when every part is sure.
+ */
+export function readParts(line: string, today: string, ctx: CaptureContext, classify: Classify): ParsedEntity[] | null {
+  const parts = splitParts(line, today);
+  if (!parts) return null;
+  const heads = parts[0]!.seam.endsWith(": ") ? parts[0]!.seam.slice(0, -2) : "";
+  const lowers = parts.map((p) => lowerOf(p.text));
+  const own = lowers.map((l) => daysIn(l, today, true).find((d) => !d.past) ?? null);
+  const repeats = lowers.map((l) => !!matchRepeat(l));
+  const timed = lowers.map((l) => !!readWhen(l, today).time);
+  // THE DAY SAID ONCE. First in the sentence it holds for everything after it; last in the sentence it holds for everything before.
+  // Said in the middle of a thing it is that thing's, and only the next thing with a clock still means it.
+  const headDay = heads ? daysIn(lowerOf(heads), today, true)[0]?.iso : undefined;
+  const lead = headDay ?? (own[0] && own[0].at <= 4 ? own[0].iso : undefined);
+  const n = parts.length, tail = own[n - 1];
+  const trail = !lead && tail && /^[\s.!]*$/.test(lowers[n - 1]!.slice(tail.end)) && !own.slice(0, -1).some(Boolean) ? tail.iso : undefined;
+  const dayFor = (i: number): string | undefined => {
+    if (own[i] || repeats[i]) return undefined;
+    if (trail && i < n - 1) return trail;
+    for (let k = i - 1; k >= 0; k--) if (own[k]) return timed[i] ? own[k]!.iso : lead;
+    return lead;
+  };
+  const texts: string[] = [], out: ParsedEntity[] = [];
+  for (const p of parts) texts.push(texts.length ? withHead(bare(p.text), texts[0]!, texts[texts.length - 1]!, today) : bare(p.text));
+  // "Lessons with Josh at 3, Marco at 4": the word they share was said once, for all of them. Each is a lesson.
+  if (texts.some((t, i) => i && PLURAL_HEAD.test(texts[0]!) && t !== bare(parts[i]!.text) && t.endsWith(bare(parts[i]!.text)))) texts[0] = texts[0]!.replace(PLURAL_HEAD, (_m, one: string) => one);
+  const read = (i: number, more: Partial<CaptureContext> = {}, text = texts[i]!): ParsedEntity => {
+    const day = dayFor(i);
+    return { ...classify(text, today, { ...ctx, ...(day ? { day } : {}), ...more }), raw: parts[i]!.text };
+  };
+  for (const i of parts.keys()) {
+    const prev = out[i - 1], day = own[i]?.iso ?? dayFor(i) ?? prev?.date;
+    const ends = prev?.kind === "event" && !prev.allDay && prev.date === day ? prev.end ?? prev.start : undefined;
+    const asked = out[0]?.reminder;
+    if (ends && !timed[i] && NEXT_UP.test(parts[i]!.seam) && EVENT_WORD.test(lowers[i]!)) out.push(read(i, { day: prev!.date! }, `${texts[i]!} at ${clockWords(ends)}`));
+    // "Remind me at 9 to call Kim and buy milk": both at 9.
+    else if (asked && !timed[i] && !own[i] && REMIND.test(texts[i]!)) out.push(read(i, asked.startDate ? { day: asked.startDate } : {}, `${texts[i]!} at ${clockWords(asked.time)}`));
+    else out.push(read(i, ends ? { after: ends } : {}));
+  }
+  // What comes after settles what is still open: "practice at 9, then lunch at noon" is the morning.
+  for (let i = out.length - 2; i >= 0; i--) {
+    const e = out[i]!, next = out[i + 1]!;
+    if (e.clocks && e.kind === "event" && next.kind === "event" && !next.clocks && next.date === e.date && next.start) out[i] = read(i, { before: next.start });
+  }
+  // A line on a list is a thing to do, whatever it opens with: "to do tomorrow: milk, eggs".
+  return heads ? out.map((e) => (e.kind === "task" && !e.confident ? { ...e, confident: true } : e)) : out;
+}
+
+const spanned = (text: string, w: WhenRead): string =>
+  [w.time?.text, w.day?.text].reduce<string>((t, span) => (span ? t.replace(new RegExp(`(?:\\b(?:at|on|from)\\s+)?${span.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i"), " ") : t), text).replace(/\s{2,}/g, " ").trim();
+
+/** What a part leaves out because the first one said it: "Marco at 4", "stretch at 10", "7 on Friday". */
+function withHead(text: string, first: string, before: string, today: string): string {
+  const plain = normalizeSpoken(text), lower = plain.toLowerCase(), w = readWhen(lower, today);
+  if (onlyWhen(lower, today)) {
+    // "Game at 5 and 7", "practice Monday at 5 and Wednesday": the same thing again, with whatever this part does not say kept.
+    const was = normalizeSpoken(before), r = readWhen(was.toLowerCase(), today);
+    const clocked = /\d|\b(?:noon|midnight)\b/.test(lower.replace(/\b\d{1,2}(?:st|nd|rd|th)\b|\d+\/\d+/g, "")), dayed = daysIn(lower, today, true).length > 0;
+    const head = spanned(was, { ...r, time: clocked ? r.time : null, day: dayed ? r.day : null });
+    return `${head} ${/^\d/.test(plain) && clocked ? "at " : ""}${plain}`;
+  }
+  if (REMIND.test(first) && !REMIND.test(text) && !EVENT_WORD.test(lower) && !/^(?:i|we)\b/i.test(text)) return `remind me to ${text.replace(WANTS, "")}`;
+  if (PAID.test(first) && !PAID.test(text) && AMOUNT_FIRST.test(lower)) return `spent ${text}`;
+  if (TO_DO.test(lower) || EVENT_WORD.test(lower)) return text;
+  if (!NAME.test(spanned(plain, w))) return text;
+  const said = normalizeSpoken(first), head = SHARED.exec(spanned(said, readWhen(said.toLowerCase(), today)));
+  return head ? `${head[1]!.replace(PLURAL_HEAD, (_m, one: string) => one)}${text}` : text;
+}
