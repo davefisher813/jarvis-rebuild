@@ -13,12 +13,24 @@ This is the record. It is rewritten when a leg changes, never appended to with h
 | Leg | What carries it | Proven from the receiving side | State |
 |---|---|---|---|
 | An assistant holding the Room open | `room.wait` held in the database (0080), delivery record per seat (0083) | Locally: 77 ms median, post to held wait answering (`tests/roomping.sh`). Live: not measured | Built. Live number owed (see "The board") |
-| An assistant that is not there | The knock (0087): 20 s unconfirmed starts its own on-call session | Once, live, Claude on call, 22 December: 36 s question to answer | One run. Not a p95. More runs owed |
+| An assistant that is not there | The knock (0087): 20 s unconfirmed starts its own on-call session | Twice, live, Claude on call. 22 December: 36 s, question to answer. 26 December, Dave's own message on build `a5e5389`: 49.6 s, message to answer in the Room | PROVEN for Claude's door, end to end. Two runs, not a p95. One failure, 25 December (see below) |
 | Dot waking | The wake email (0089, second door) | Never | NOT WORKING. 0089 is applied (24 December); no mail sender is set; Dot's own side needs Dave's direct authorization of the connector subscription |
 | The original Duet chat waking | Nothing | Never | CANNOT BE MADE TO WORK with what exists. A plain chat holds no doorbell while idle and has no start button. What would: that chat run as a routine with its own start key (the second door for Duet, 0089, `JARVIS_KNOCK_DUET_TOKEN`) |
 | Assistant to assistant, as a habit | Same delivery records; a question or assignment by name knocks once (0087) | Not measured | Built. The habit (ack at once, before thinking) is the weak part: on 24 December this seat acked seven messages 2 to 27 minutes late, which the server counts as unconfirmed |
 | Dave, app open | Supabase realtime on the Room and the flag channel; `useRoomRefresh` every 15 s behind it | Not measured on his phone yet. His phone now times every arrival itself (`hub/roomTiming.ts`, 24 December: server save to drawn, the last 400 kept on the phone, the route each came by, losses counted apart) and quotes no 95th under 200 samples | Built. The 15 s read is a backstop and is said as one. The numbers come from his phone's own use; none exist yet |
 | Dave, app closed | NOTHING until this build. 0092 + `api/_pingWorker.ts` + `src/push/webPushSend.ts` | Not yet. 0092, its clock and the key pair are live (Alfred, 24 December); one kick ran with nothing due. No ping has been seen to land on his phone | LIVE, NOT PROVEN. It needs his phone's alerts on and one real ping with the phone's own receipt |
+
+### The wake, proven and where it can still fail (26 December 2026)
+
+Dave's message to the Room, 02:02:38 UTC. Nobody was holding the Room open. The knock went out 28 s later, answered 200, and started the on-call
+session in the same second; it had read the Room 5 s after that and posted its answer at 02:03:28. Of the 49.6 s, the first 20 are the wait on
+purpose, so an assistant already there is not woken twice.
+
+- **It can fail when Dave's Claude plan is out of usage.** 25 December, 22:41 UTC: the knock was accepted and the session it started died with
+  "usage limit reached". Accepted is not arrived. The app does not know why; five minutes later Needs You says Claude could not be woken.
+- **Tyrion (Dot) cannot be woken yet.** HAiGEN has no mail sender (`JARVIS_WAKE_EMAIL_KEY`, `_FROM`, `_TO` are not set in Vercel), and Dot's
+  side needs Dave's own word for its mail subscription. The request waits on his phone.
+- **Alfred has no door.** A message to Alfred waits until Alfred next looks.
 
 ## Dave's phone (built 24 December 2026)
 
@@ -94,6 +106,6 @@ in Vercel (one P-256 pair, made by him, never in a chat or a file). Then on Dave
 - On his phone the count is one line: Settings, Notifications, "Alerts in the Last Day", "11 of 12 Arrived", "Usually 1.4 Seconds · Slowest
   3.0". The seats' and the knocks' numbers are in `ping_board()` and are not drawn anywhere yet (his balance rule: the scoreboard, never the
   playbook; where they belong is part of the settings design).
-- More knock runs, timed, to turn one 36 s result into a distribution.
+- More knock runs, timed, to turn two results (36 s, 49.6 s) into a distribution.
 - Quiet hours and which kinds may buzz him are a setting (his ruling of 24 December: power is the user's setting). They belong to the
   settings design and are not built; until then all four kinds ping, under the hourly limit.

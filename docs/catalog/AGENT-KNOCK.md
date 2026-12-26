@@ -26,6 +26,8 @@ To stop it: `select cron.unschedule('jarvis-knock');`
 
 Proof: `tests/knock.sh`, `api/_knockWorker.test.ts`. What really happened, with times: `tests/live_knocks.sql`.
 
+Live runs, 22 and 26 December, and the one that failed: `PING-STATE.md`, "The wake, proven and where it can still fail".
+
 ## Not covered
 
 Dot has no door yet: it needs Dave's own word for the Gmail subscription. Alfred has none.
