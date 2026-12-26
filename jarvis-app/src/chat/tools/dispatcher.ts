@@ -221,7 +221,7 @@ async function propose(call: ToolCall, def: ToolDef, d: DispatchDeps): Promise<O
     for (const r of refs) d.ctx.seen.add(`${r.kind}:${r.id}`);
     const body = JSON.stringify(p.state === "done"
       ? { ok: true, status: "done", receipt: p.text.split("\n"), ...(refs.length ? { records: refs.map((r) => ({ ref: `${r.kind}:${r.id}`, title: r.label })) } : {}), note: DONE_NOTE }
-      : { ok: true, status: "awaiting_approval", card: p.lines, note: PROPOSED_NOTE });
+      : { ok: true, status: "awaiting_approval", card: p.lines, ...(p.replaced?.length ? { replaced_earlier_card: p.replaced } : {}), note: PROPOSED_NOTE });
     d.budget.bytes += utf8Bytes(body);
     return { call, state: p.state === "done" ? "done" : "proposed", proposalId: p.id, content: body, isError: false, refs };
   } catch (e) {

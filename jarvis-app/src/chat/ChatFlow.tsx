@@ -556,6 +556,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       return reads.length ? proofOf(reads) : Promise.resolve(undefined);
     },
     done: afterDone, undone: afterUndone,
+    // The conversation cannot hold what happened to its own receipt, so the screen says it, and it stays until he closes it.
+    unsaid: (back) => showToast({ error: true, message: back ? "Receipt failed · Change reversed" : "Receipt failed · Check it before you try again" }),
   }, msgs, {
     turn: (words, key) => setPicked({ words, key }),
     answerIn: (m, a) => { setAnswering({ id: m.id, title: a.title }); box.current?.focus(); },
@@ -564,6 +566,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // The ask he was answering has been settled, here or on his other device: the box is only the box again.
   useEffect(() => { if (answering && !isOpen(askOf(msgs.find((m) => m.id === answering.id)))) setAnswering(null); }, [msgs, answering]);
   // What was being done when the app went away goes on from where its record stands (asks.ts, resume). Once for each conversation opened.
+  // A tool he turns off takes its waiting card with it.
+  useEffect(() => tools.store.subscribe(() => { const l = tools.store.limits; void asks.turnedOff((t) => t === "own" || l.allows(t, l.version)).catch(() => {}); }), [tools.store, asks]);
   const resumed = useRef<unknown>(null);
   useEffect(() => { if (!msgs.length || resumed.current === chat) return; resumed.current = chat; void asks.resume(msgs).catch(() => {}); }, [msgs, chat, asks]);
   const toFoot = () => { setFresh(false); endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); };
@@ -1003,7 +1007,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     }
     // The details he was just asked for. Anything that is plainly something else goes its own way.
     if (waiting && !looksLikeQuestion(text) && !readChatter(text) && !readCorrectionOrCommand(text) && text.length <= 400) {
-      await put({ kind: "save", plan: [{ kind: "task", title: waiting.task, result: { kind: "task", title: waiting.task, notes: text }, write: { raw: text } }] }, { own: true });
+      await put({ kind: "save", plan: [{ kind: "task", title: waiting.task, result: { kind: "task", title: waiting.task }, write: { raw: text, details: text } }] }, { own: true });
       return true;
     }
     return false;

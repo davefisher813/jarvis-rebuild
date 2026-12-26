@@ -11,14 +11,14 @@
 //
 // No React and no service in here: everything it touches is handed in, so every rule above is tested without a screen.
 
-import { actOf, askOf, askWords, isStale, jobsOf, keepAct, planNext, wasCutOff, type Ask, type AskOption, type Plan } from "./ask";
+import { actOf, askOf, askWords, isStale, jobsOf, keepAct, openAsks, planNext, wasCutOff, type Ask, type AskOption, type Plan } from "./ask";
 import type { ChatMessage } from "./ChatService";
 import type { ChatProvenance } from "./types";
 import { idsFrom } from "./sameId";
 import { ruleFor } from "./ownRule";
 import { POWER_NEVER, type Power } from "./power";
 import { clashesOf, isAppChange, leftAlone } from "./tools/changes";
-import { applyEdit, cardFace, cardLines, confirmLabel, subjectOf, withIds, type ProposalContent, type ProposalTool } from "./tools/proposals";
+import { applyEdit, cardFace, cardLines, confirmLabel, slotOf, subjectOf, withIds, type ProposalContent, type ProposalTool } from "./tools/proposals";
 import type { Executed } from "./tools/execute";
 import type { EventItem } from "../schedule/types";
 import { lineCase } from "../shared/casing";
@@ -69,7 +69,8 @@ export interface PlaceOpts {
 }
 export type Placed =
   | { state: "done"; id: string; text: string; refs: Refs }
-  | { state: "open"; id: string; lines: string[] }
+  /** `replaced`: what the cards this one took the place of had said. */
+  | { state: "open"; id: string; lines: string[]; replaced?: string[][] }
   | { state: "never"; text: string }
   | { state: "failed"; id: string; text: string };
 
@@ -127,12 +128,38 @@ export class Asks {
         return { state: "failed", id: line!, text: back ? "Receipt failed · Change reversed" : "Receipt failed · Check it before you try again" };
       }
       if (!ran.ok) return { state: "failed", id: line!, text: end.text };
+      await this.instead(content, line!, "What You Said Next");
       await d.done?.(content, ran, line!, false);
       return { state: "done", id: line!, text: end.text, refs: ran.refs };
     }
     const ask = await this.drawn(base, content);
     await put(askWords(ask), { kind: "records", ask });
-    return { state: "open", id: line!, lines: askWords(ask).split("\n") };
+    const replaced = await this.instead(content, line!, "a Newer Card");
+    return { state: "open", id: line!, lines: askWords(ask).split("\n"), ...(replaced.length ? { replaced } : {}) };
+  }
+
+  /** Two cards for one thing never both work (tools/proposals.ts, slotOf): a newer word about it takes the place of the one still waiting,
+   *  which says so where it stands. */
+  private async instead(c: ProposalContent, id: string, by: string): Promise<string[][]> {
+    const slot = slotOf(c), said: string[][] = [];
+    for (const m of openAsks(await this.d().list())) {
+      const a = askOf(m)!, was = actOf(a.act);
+      if (m.id === id || !was || slotOf(was) !== slot) continue;
+      said.push([a.title, ...(a.lines ?? [])]);
+      await this.settle(m.id, { ...bare(a), state: "declined", at: this.d().now() }, `${subjectOf(was)}\nReplaced by ${by}`);
+      if (a.plan) await this.advance(a.plan.id);
+    }
+    return said;
+  }
+
+  /** One of the assistant's tools was turned off (Chat Tools): a card it had put up goes with it. */
+  async turnedOff(allows: (tool: ProposalTool) => boolean): Promise<void> {
+    for (const m of openAsks(await this.d().list())) {
+      const a = askOf(m)!, c = actOf(a.act);
+      if (!a.tool || allows(a.tool)) continue;
+      await this.settle(m.id, { ...bare(a), state: "declined", at: this.d().now() }, `Left it alone: ${c ? subjectOf(c) : a.title}\nTurned Off in Chat Tools`);
+      if (a.plan) await this.advance(a.plan.id);
+    }
   }
 
   /** A choice of his to make: named options, and always his own words instead. */
@@ -294,7 +321,8 @@ export class Asks {
     const m = (await d.list()).find((x) => x.id === line), a = askOf(m);
     if (a?.state === "done") return { state: "done", id: line!, text: m!.data.text, refs: m!.data.provenance?.refs ?? [] };
     if (a?.state === "failed" || a?.state === "blocked") return { state: "failed", id: line!, text: m!.data.text };
-    return { state: "open", id: line!, lines: [...(a?.state === "queued" ? [`Waits for Step ${(j.after ?? 0) + 1}`] : []), ...askWords(a ?? ask).split("\n")] };
+    const replaced = await this.instead(content, line!, "a Newer Card");
+    return { state: "open", id: line!, lines: [...(a?.state === "queued" ? [`Waits for Step ${(j.after ?? 0) + 1}`] : []), ...askWords(a ?? ask).split("\n")], ...(replaced.length ? { replaced } : {}) };
   }
 
   /** Takes a plan as far as it goes without him. Safe to call at any time, from any device: it reads where each job stands. */

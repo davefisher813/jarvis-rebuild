@@ -100,11 +100,11 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
     case "update_task": {
       // He asked for a change now, to a task he named or that the two of them were just looking at, and every part of the change is his.
       const about = hisWords(c.title, s.line) || roots(s.line).some((w) => w.length >= 4 && roots(c.title).includes(w)) || near(c.title), { change } = c, on = due(change.due);
-      if (!about || !asked(s.line) || (change.due && !on) || (change.text && !hisWords(change.text, said)) || (change.priority && !PRIORITY.test(said))) return null;
+      if (!about || !tells(s.line) || !asked(s.line) || (change.due && !on) || (change.text && !hisWords(change.text, said)) || (change.priority && !PRIORITY.test(said))) return null;
       return on && on !== change.due ? { ...c, change: { ...change, due: on } } : c;
     }
     // His calendar is read to the minute: the day and the time are the ones he said, or it is a card.
-    case "move_event": return asked(s.line) && (hisWords(c.was.title, s.line) || near(c.was.title))
+    case "move_event": return tells(s.line) && asked(s.line) && (hisWords(c.was.title, s.line) || near(c.was.title))
       && (c.to.date === (c.on ?? c.was.date) || day(c.to.date)) && (c.to.start === c.was.start || time(c.to.start)) ? c : null;
     case "track": {
       if (!tells(s.line) || !hisWords(c.what, said) || !hisWords(c.who, said)) return null;

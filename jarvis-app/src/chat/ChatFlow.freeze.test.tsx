@@ -61,16 +61,18 @@ describe("a question is never left hanging", () => {
     expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
   });
 
-  it("lets him talk over a card: the change is not made and his question is answered", async () => {
+  // "WHAT HE SAYS IS NEVER AN ANSWER TO A CARD" (26 December 2026: his next message turned down every card he had not got to). The card folds
+  // to one row and waits; it used to be marked left alone.
+  it("lets him talk over a card: the change is not made, his question is answered, and the card waits as one row", async () => {
     await start();
     await act(async () => { await tasks.createTask("Buy eggs"); });
     await ask("Delete all my tasks");
     await wait(100);
-    expect(screen.getByRole("button", { name: "Delete 1 Task" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Task" })).toBeInTheDocument();
     await ask("What's my schedule tomorrow");
     await wait(500);
-    expect(screen.queryByRole("button", { name: "Delete 1 Task" })).toBeNull();
-    expect(thread()).toContain("Nothing was deleted");
+    expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Delete this task\?/ })).toBeInTheDocument();
     expect(thread()).toContain("Practice · 8:30 AM");
     expect(await tasks.listTasks()).toHaveLength(1);
   });
@@ -82,8 +84,9 @@ describe("a question is never left hanging", () => {
     await wait(100);
     await ask("actually never mind");
     await wait(300);
-    expect(screen.queryByRole("button", { name: "Delete 1 Task" })).toBeNull();
-    expect(thread()).toMatch(/actually never mind.*Nothing was deleted/);
+    expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();
+    // The card itself says so now, above his "never mind", in place of a line of its own under it.
+    expect(thread()).toMatch(/Left it alone[\s\S]*Nothing was deleted[\s\S]*actually never mind/);
     expect(await tasks.listTasks()).toHaveLength(1);
   });
 

@@ -96,6 +96,8 @@ export interface PlannedWrite {
   /** The fields a rule guessed, for the record's own stamp. */
   inferred?: string[];
   personChoices?: string[];
+  /** What he said about a task beyond its name, kept in its notes and shown on the card and the receipt. */
+  details?: string;
   /** The id the record is made under. Set when the plan is put on a card, so a second yes or a retry is the same record. */
   id?: string;
 }
@@ -567,7 +569,8 @@ export async function writePlanned(p: PlannedSave, deps: PasteDeps, saved: Saved
   let applied: Awaited<ReturnType<typeof applyCapture>>;
   try {
     applied = await applyCapture(result, deps, deps.categories, deps.today, pasteStamp(inferred), billFor,
-      loop ? { ...(personName ? { personName } : {}), ...(result.kind === "task" && result.notes ? { taskNotes: result.notes } : {}) } : undefined, ...as);
+      loop ? { ...(personName ? { personName } : {}), ...(result.kind === "task" && (w.details ?? result.notes) ? { taskNotes: w.details ?? result.notes } : {}) }
+        : w.details && result.kind === "task" ? { taskNotes: w.details } : undefined, ...as);
   } catch (e) {
     if (!w.id || !isDuplicateKey(e)) throw e;
     applied = { id: w.id, kind: result.bill ? "bill" : result.expense ? "expense" : result.kind };

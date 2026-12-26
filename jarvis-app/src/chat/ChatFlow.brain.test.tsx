@@ -36,6 +36,8 @@ const ask = async (text: string) => {
   await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
+/** The way back is on the line that says what was done (26 December 2026: one record from the question to the receipt). It was a toast. */
+const undoIt = async () => fireEvent.click((await screen.findAllByRole("button", { name: "Undo" })).at(-1)!);
 const last = async () => (await chat.list()).filter((m) => m.data.role === "jarvis").at(-1)?.data.text ?? "";
 const roads = [["tools on", () => {}], ["tools off", () => { flags.tools = false; }], ["no AI", () => { ai.available = false; }],
   ["the AI failing", () => { ai.complete.mockRejectedValue(new Error("boom")); ai.completeTurn.mockRejectedValue(new Error("boom")); }]] as const;
@@ -58,8 +60,7 @@ describe.each(roads)("with %s", (_name, set) => {
     fireEvent.click(yes);
     await waitFor(async () => expect(await tasks.listTasks()).toHaveLength(0));
     await waitFor(async () => expect(await last()).toBe("Deleted 3 Tasks"));
-    const undo = toast.show.mock.calls.at(-1)![0] as { onAction: () => void };
-    undo.onAction(); undo.onAction();
+    await undoIt();
     await waitFor(async () => expect(await tasks.listTasks()).toHaveLength(3));
     await waitFor(async () => expect(await last()).toBe("Undone · 3 Tasks Back"));
   });
@@ -78,14 +79,14 @@ describe.each(roads)("with %s", (_name, set) => {
     expect(await tasks.listTasks()).toHaveLength(0);
     expect(screen.getByRole("button", { name: "Save as Note" })).toBeInTheDocument();
   });
-  it("Book me a flight to Boston: asks for what is missing, then puts the answer on a card", async () => {
+  it("Book me a flight to Boston: asks for what is missing, then keeps the answer as he gave it", async () => {
     open();
     await ask("Book me a flight to Boston.");
     await waitFor(async () => expect(await last()).toMatch(/What day do you leave/));
     expect(await tasks.listTasks()).toHaveLength(0);
     await waitFor(() => expect(screen.getByPlaceholderText("Ask, Tell or Paste")).toHaveValue(""));
     await ask("Jan 5 to Jan 8 from Philly");
-    fireEvent.click(await screen.findByRole("button", { name: "Save Task" }));
+    // His own words, so there is no card (26 December 2026). It was one.
     await waitFor(async () => expect((await tasks.listTasks()).map((t) => [t.data.text, t.data.notes])).toEqual([["Book a Flight to Boston", "Jan 5 to Jan 8 from Philly"]]));
   });
   it("What's my schedule tomorrow: the answer, from the records", async () => {
@@ -110,7 +111,7 @@ describe("a delete by name", () => {
     open();
     await tasks.createTask("Buy eggs");
     await ask("delete the banquet");
-    await waitFor(async () => expect(await last()).toMatch(/can't find .*Nothing was deleted/));
+    await waitFor(async () => expect(await last()).toMatch(/can't find [\s\S]*Nothing was deleted/));
     expect(await tasks.listTasks()).toHaveLength(1);
   });
 });
@@ -175,16 +176,14 @@ describe.each(roads)("Duet's lines, %s", (_name, set) => {
     await ask("undo that");
     await waitFor(async () => expect(await start(id)).toBe("17:00"));
   });
-  it("money he spent goes to his tracker, after a card", async () => {
+  // "his own words save tasks, notes, reminders, paid expenses and Waiting items at once" (Dave, 26 December 2026). It took a card.
+  it("money he spent goes to his tracker at once, and Undo takes it out again", async () => {
     open();
     await ask("spent 42 on gas");
-    // The build with no tools has no cards for a capture; it keeps its old save and Undo.
-    if (!flags.tools) return waitFor(async () => expect((await tracker.load()).txs).toHaveLength(1));
-    const yes = await screen.findByRole("button", { name: "Approve" });
-    expect((await tracker.load()).txs).toHaveLength(0);
-    fireEvent.click(yes);
     await waitFor(async () => expect((await tracker.load()).txs).toHaveLength(1));
     expect(await tasks.listTasks()).toHaveLength(0);
+    await undoIt();
+    await waitFor(async () => expect((await tracker.load()).txs).toHaveLength(0));
   });
   it("what's next is the next thing on the calendar", async () => {
     open();
@@ -196,13 +195,12 @@ describe.each(roads)("Duet's lines, %s", (_name, set) => {
     open();
     await practice();
     await ask("cancel everything tomorrow");
-    const yes = await screen.findByRole("button", { name: "Cancel 1 Event" });
+    const yes = await screen.findByRole("button", { name: /^(?:Approve|Cancel (?:1 )?Event)$/ });
     expect(document.querySelector(".ask-card")!.textContent).toContain("Practice");
     expect(await schedule.listEvents()).toHaveLength(1);
     fireEvent.click(yes);
     await waitFor(async () => expect(await schedule.listEvents()).toHaveLength(0));
-    await waitFor(() => expect(toast.show).toHaveBeenCalled());
-    (toast.show.mock.calls.at(-1)![0] as { onAction: () => void }).onAction();
+    await undoIt();
     await waitFor(async () => expect(await schedule.listEvents()).toHaveLength(1));
   });
 });

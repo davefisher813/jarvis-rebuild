@@ -72,6 +72,7 @@ function factRows(p: PlannedSave, names: PlanNames, i: number | null): CardRow[]
   if (who) out.push(only(`With ${who}`));
   const area = r.category ? names.area(r.category) : undefined;
   if (area) out.push(only(area));
+  if (p.write?.details) out.push(only(p.write.details));
   // The note keeps his words as its body when the title is not all of them.
   if (p.kind === "note" && r.notes && r.notes.trim().toLowerCase() !== p.title.trim().toLowerCase()) out.push(only(r.notes.trim()));
   return out;
