@@ -178,6 +178,8 @@ export class ChatService {
     this.listeners.forEach(fn => fn());
     const save = async () => {
       await was?.landing?.catch(() => {});
+      // A newer version of the same line is on its way behind this one, with everything this one says: only that one is written.
+      if (saving.get(id) !== next) return;
       for (let tries = 1; ; tries++) {
         try { if (await this.store.update(this.ownerId, id, { text, provenance } as unknown as ItemData) === false) throw new Error("Not saved"); return; }
         catch (e) { if (tries >= 3) throw e; await new Promise((r) => setTimeout(r, tries * 400)); }
@@ -187,6 +189,19 @@ export class ChatService {
     next.landing = write;
     write.catch(() => { if (saving.get(id) === next) { saving.delete(id); this.listeners.forEach(fn => fn()); } });
     await within(write, SAID_WAIT_MS, () => undefined);
+  }
+
+  /** The line as the server has it at this moment, and from here on every screen shows that. Null: it is gone. undefined: it could not be had in
+   *  time, and what is on the screen stands. */
+  async fresh(id: string): Promise<ChatMessage | null | undefined> {
+    const saving = savingFor(this.store, this.ownerId);
+    // A change of ours still on its way is newer than anything the server can say.
+    if (saving.get(id)?.saved === false) return undefined;
+    const row = await within(this.store.read(this.ownerId, id).then((r) => r, () => undefined), SAID_WAIT_MS, () => undefined);
+    if (!row) return row;
+    const data = row.data as unknown as ChatMessageData, had = saving.get(id)?.data ?? LAST.get(this.store)?.find((i) => i.id === id)?.data as unknown as ChatMessageData | undefined;
+    if (JSON.stringify(had?.provenance) !== JSON.stringify(data.provenance)) { saving.set(id, { data, saved: true, landed: ++turns }); this.listeners.forEach(fn => fn()); }
+    return { id: row.id, data };
   }
 
   /** Everything in his conversations still waiting on him, in every chat, oldest first (chat/ask.ts). */

@@ -96,6 +96,8 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
     case "move_event": {
       const now = await own.read("event", c.id) as EventData | null;
       if (!now) return failed("That Event Is Gone · Nothing Was Changed");
+      // Already where he asked for it: this very move landed before (the app closed on it), or somebody made the same one. It is done.
+      if (!c.scope && now.title === c.was.title && sameSlot(slotOf(now), c.to)) return moved(c, now, own);
       if (!sameEvent(eventFacts(now), c.was)) return failed("That Event Changed Since the Card · Nothing Was Changed");
       return c.scope === "one" ? moveOne(c, now, own) : c.scope === "all" ? moveAll(c, now, own) : move(c, now, own);
     }
@@ -228,14 +230,23 @@ async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Pr
 }
 
 type Move = Extract<AppChange, { kind: "move_event" }>;
-const slotOf = (e: Pick<EventData, "date" | "start" | "end">): Slot => ({ date: e.date, start: e.start, ...(e.end ? { end: e.end } : {}) });
+const slotOf = (e: { date: string; start: string; end?: string }): Slot => ({ date: e.date, start: e.start, ...(e.end ? { end: e.end } : {}) });
+
+const sameSlot = (a: Slot, b: Slot): boolean => a.date === b.date && a.start === b.start && (b.end === undefined || a.end === b.end);
 
 async function move(c: Move, now: EventData, own: OwnWrites): Promise<Executed> {
   if (!await own.moveEvent(c.id, slotOf(now), c.to)) return failed("Not Saved · Check the Event");
+  return moved(c, now, own);
+}
+
+/** What is said of a move once the event stands where he asked for it, and the way back to where the card found it. */
+async function moved(c: Move, now: EventData, own: OwnWrites): Promise<Executed> {
+  const was = slotOf(c.was), stayed = sameSlot(was, c.to);
   return done(own, {
-    receipt: lineCase(`Moved ${now.title}, Now ${slotWords(c.to)}`) + "\n" + (c.instead ? "Nothing Overlaps" : `Was ${slotWords(now)}`), toast: lineCase(`Moved ${now.title}`), refs: [ref("event", c.id, now.title)],
-    steps: [{ act: "fields", of: "event", id: c.id, name: now.title, data: { date: now.date, start: now.start, end: now.end ?? null }, ...(await v(own, "event", c.id)) }],
-    back: lineCase(`Undone, ${now.title} Is Back to ${slotWords(now)}`),
+    receipt: stayed ? lineCase(`${now.title} Is Already ${slotWords(c.to)}`) : lineCase(`Moved ${now.title}, Now ${slotWords(c.to)}`) + "\n" + (c.instead ? "Nothing Overlaps" : `Was ${slotWords(was)}`),
+    toast: lineCase(`Moved ${now.title}`), refs: [ref("event", c.id, now.title)],
+    steps: stayed ? [] : [{ act: "fields", of: "event", id: c.id, name: now.title, data: { date: was.date, start: was.start, end: was.end ?? null }, ...(await v(own, "event", c.id)) }],
+    back: lineCase(`Undone, ${now.title} Is Back to ${slotWords(was)}`),
   });
 }
 

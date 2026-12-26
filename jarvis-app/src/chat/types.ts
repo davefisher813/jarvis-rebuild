@@ -41,6 +41,8 @@ export interface ChatProvenance {
   hold?: HoldExpect;
   /** Something this line needs of him, or did (chat/ask.ts): the card, and then its receipt, in one record. */
   ask?: import("./ask").Ask;
+  /** One ask of his that holds several jobs (chat/ask.ts, "Several jobs in one ask"). */
+  plan?: import("./ask").Plan;
   /** F5 A (Dave, 2026-12-20): an answer that shows a place carries the way to it. The rows are drawn on one card with the door beside its name. */
   card?: AnswerCard;
 }

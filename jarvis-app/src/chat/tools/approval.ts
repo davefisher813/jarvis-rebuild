@@ -64,3 +64,13 @@ export async function approveRequestAndRun(decide: () => Promise<RequestVerdict>
   if (!verdict.ok) return { ok: false, message: verdict.message };
   return executeProposal(content, deps);
 }
+
+/** HIS OWN WORDS, DONE AT ONCE (Dave, 26 December 2026). What he said himself, under a setting of his own that says free (chat/ownRule.ts):
+ *  no card, the same executor, the same receipt and Undo. `allowed` reads his setting at this moment, so one he changed a second ago holds.
+ *  What always asks can never come in by this door, whoever calls it. */
+export async function runOwnWords(content: ProposalContent, deps: WriteDeps, allowed: () => boolean): Promise<Executed> {
+  if (ALWAYS_ASKS(content) || !allowed()) return { ok: false, message: "That one needs your OK · Nothing was changed" };
+  return executeProposal(content, deps);
+}
+const ALWAYS_ASKS = (c: ProposalContent): boolean =>
+  c.kind === "delete_tasks" || c.kind === "cancel_events" || c.kind === "revoke_decision" || (c.kind === "save" && c.plan.some((p) => p.kind === "bill"));

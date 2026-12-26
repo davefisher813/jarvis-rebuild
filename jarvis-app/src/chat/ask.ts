@@ -40,12 +40,15 @@ export interface Ask {
   at: number;
   title: string;
   lines?: string[];
+  /** The button that does it, named for what it does. */
+  yes?: string;
   danger?: true;
   /** The exact change (ProposalContent as text), and who asked for it. */
   act?: string;
   tool?: ProposalTool;
-  /** His own words, under his own setting: it was done with no card, and trying it again needs none. */
-  free?: true;
+  /** His own words, read surely: his settings decide whether it asks (ownRule.ts). Absent: a paste, a guess or somebody else's idea, and it
+   *  always asks. */
+  own?: true;
   /** What it runs into on his calendar. Worked out again each time the card is drawn, and no part of what he approves. */
   clash?: string[];
   options?: AskOption[];
@@ -73,6 +76,9 @@ export interface Ask {
 
 /** A card is good for this long from when it was drawn (tools/proposals.ts, APPROVAL_MS). */
 export const CARD_MS = 5 * 60_000;
+/** A record of the conversation that holds several jobs: the outcome in his words. Its jobs are asks of their own (`Ask.plan`). */
+export interface Plan { title: string; n: number }
+
 /** How long an Undo stays on the line. */
 export const UNDO_FOR_MS = 7 * 86_400_000;
 /** A change that was being made this long ago, with no end written, was cut off: the app closed on it. */
@@ -124,5 +130,32 @@ function hasOpenBefore(msgs: readonly ChatMessage[], m: ChatMessage): boolean {
 export const isStale = (a: Ask, now: number): boolean => !!a.act && now - a.at >= CARD_MS;
 /** Can the line still be undone? */
 export const canUndo = (a: Ask | null, now: number): a is Ask & { undo: string } => a?.state === "done" && !!a.undo && now - a.at < UNDO_FOR_MS;
-/** A change the app was making when it closed. A free one is made again (its ids and its check make that safe); any other is put back up. */
+/** A change the app was making when it closed. One of his own free ones is made again (its ids and its check make that safe); any other is
+ *  put back up for him. */
 export const wasCutOff = (a: Ask | null, now: number): a is Ask => a?.state === "running" && now - a.at > CUT_OFF_MS;
+
+// ---- SEVERAL JOBS IN ONE ASK ----
+//
+// Done in order, each with its own permission and its own receipt. A job that waits on nothing is never held by one that is waiting for him or
+// that failed. A job that depends on another waits for it, and is blocked, and says so, when that one does not go through; it is never done
+// anyway, and it goes on by itself if he tries the first again and it works.
+
+export interface Job { id: string; ask: Ask }
+export type PlanStepNow = { id: string; to: "start" } | { id: string; to: "blocked"; on: number } | { id: string; to: "queued" };
+
+export const jobsOf = (msgs: readonly ChatMessage[], plan: string): Job[] =>
+  msgs.flatMap((m) => { const a = askOf(m); return a?.plan?.id === plan ? [{ id: m.id, ask: a }] : []; }).sort((x, y) => x.ask.plan!.n - y.ask.plan!.n);
+
+/** The next thing to do with a plan, from its jobs' own records, or null when nothing can move. */
+export function planNext(jobs: readonly Job[]): PlanStepNow | null {
+  for (const j of jobs) {
+    const a = j.ask;
+    if (a.state !== "queued" && a.state !== "blocked") continue;
+    const on = a.plan!.after === undefined ? null : jobs.find((x) => x.ask.plan!.n === a.plan!.after) ?? null;
+    if (!on || on.ask.state === "done") return { id: j.id, to: "start" };
+    const over = on.ask.state === "failed" || on.ask.state === "declined" || on.ask.state === "undone" || on.ask.state === "blocked";
+    if (over && a.state === "queued") return { id: j.id, to: "blocked", on: on.ask.plan!.n };
+    if (!over && a.state === "blocked") return { id: j.id, to: "queued" };
+  }
+  return null;
+}
