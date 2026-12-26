@@ -19,7 +19,8 @@ export interface ToolCall {
   input: Record<string, unknown>;
 }
 
-export const MAX_TOOL_USE_PER_REPLY = 4;
+/** A list he dictates is one call for each thing in it, all in one reply (26 December 2026: he said seven tasks; four was the most that got through). */
+export const MAX_TOOL_USE_PER_REPLY = 24;
 export const MAX_TOOL_INPUT_BYTES = 2000;
 export const MAX_TOOL_RESULT_BYTES = 6000;
 
@@ -65,7 +66,7 @@ interface ReplyBlock { type?: string; text?: string; id?: string; name?: string;
 /**
  * The model's reply as the app receives it: its words, and the calls it asked for. A call that names a tool this request did not offer,
  * carries an id of the wrong shape or an input that is not a plain object is dropped here rather than forwarded, and so are the calls
- * past the fourth: the app answers exactly the calls it was shown, so the conversation it carries stays whole.
+ * past the limit: the app answers exactly the calls it was shown, so the conversation it carries stays whole.
  */
 export function shapeReply(content: ReplyBlock[] | undefined, allowed: ReadonlySet<string>): Reply {
   const blocks = content ?? [];

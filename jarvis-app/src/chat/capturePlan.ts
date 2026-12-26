@@ -78,19 +78,6 @@ function factRows(p: PlannedSave, names: PlanNames, i: number | null): CardRow[]
 }
 const facts = (p: PlannedSave, names: PlanNames): string[] => factRows(p, names, null).map(rowText);
 
-/** A plan that is his own clear words for events and nothing else: the only thing the "Add an Event You Typed" tier governs. A reading
- *  that was a guess is not his words yet, so it is never this. */
-export function typedEvents(plan: PlannedSave[]): boolean {
-  return plan.length > 0 && plan.every((p) => !p.unsure && p.kind === "event");
-}
-
-/** What his own words save at once, with a receipt and an Undo: events, and only events, and only where HE has set that tier to
- *  You're Free (chat/power.ts). "Save Events Right Away" (Dave, 2026-12-22) is his own level; it was one rule for every account until
- *  his ruling of 24 December 2026 made it each person's setting. */
-export function savesRightAway(plan: PlannedSave[], tier: Tier): boolean {
-  return tier === "free" && typedEvents(plan);
-}
-
 /** The receipt's own lines, from the same reading: the title, then the day, the time, the area. */
 export function planLines(plan: PlannedSave[], names: PlanNames): string {
   return plan.map((p) => [p.title, ...facts(p, names)].join("\n")).join("\n\n");
@@ -112,14 +99,4 @@ export function planRows(plan: PlannedSave[], names: PlanNames): { title: string
 export function planCard(plan: PlannedSave[], names: PlanNames): { title: string; preview: string } {
   const { title, rows } = planRows(plan, names);
   return { title, preview: rows.map(rowText).join("\n") };
-}
-
-/** One task for his own inbox and nothing more: the one capture the free grant covers (the approval ruling, 2026-12-18). Anything it also
- *  carries (an area, a repeat, a reminder, money, a person, a length, kept words) is more than an inbox add, and is shown on a card. */
-export function plainInboxTask(plan: PlannedSave[]): { text: string; due?: string } | null {
-  const p = plan[0];
-  if (plan.length !== 1 || !p || p.kind !== "task" || !p.result) return null;
-  const { kind: _k, title, date, ...rest } = p.result;
-  if (Object.values(rest as Partial<CaptureResult>).some((v) => v !== undefined)) return null;
-  return title.length <= 200 ? { text: title, ...(date ? { due: date } : {}) } : null;
 }

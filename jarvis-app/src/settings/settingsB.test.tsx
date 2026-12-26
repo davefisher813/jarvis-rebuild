@@ -18,6 +18,7 @@ import WhatItMayDoPage from "./WhatItMayDoPage";
 import NotificationsPage from "./NotificationsPage";
 import * as webPush from "../shared/webPush";
 import SettingsPage from "../more/SettingsPage";
+import { AI_RULES, MOVED } from "./homes";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => { setAIReads(undefined); vi.unstubAllEnvs(); });
@@ -141,17 +142,24 @@ describe("When It Interrupts You, with alerts on", () => {
   });
 });
 
-describe("the front page keeps its four groups", () => {
-  it("the new names are lines in them, and a search for an old name still finds the page", () => {
+// THE FRONT PAGE IS NO LONGER BUILD B'S (26 December 2026). Dave's W18 ruling, adopted that day, makes Settings a closed list of five and takes
+// these three pages out of it ("Never in Settings: per-AI freedom rows, notification or check-in rhythm controls"). The pages above are unchanged
+// and stand where their subject is: What HAiGEN May Do and What It Sees on the AI Hub, When It Interrupts You on Needs You (settings/homes.ts).
+describe("the front page is the closed five", () => {
+  it("draws none of Build B's three, and each of its five lines opens its own page", () => {
     const go = vi.fn();
     const { container } = render(<NotesProvider userId="u-front"><SettingsPage onNavigate={go} /></NotesProvider>);
-    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["You", "The AI", "App", "Connected Things"]);
-    for (const [label, route] of [["What HAiGEN May Do", "maydo"], ["What It Sees", "sees"], ["What It Remembers", "learned"], ["When It Interrupts You", "notifsettings"]] as const) {
+    expect([...container.querySelectorAll("h2")]).toHaveLength(0);
+    expect(screen.queryByLabelText("Search Settings")).toBeNull();
+    for (const gone of ["What HAiGEN May Do", "What It Sees", "What It Remembers", "When It Interrupts You"]) expect(screen.queryByText(gone)).toBeNull();
+    for (const [label, route] of [["You", "account"], ["Your Subscription", "subscription"], ["Where Your Information Comes From", "connections"], ["Your Data", "yourdata"], ["Voice and Speaking", "voice"]] as const) {
       fireEvent.click(screen.getByText(label)); expect(go).toHaveBeenLastCalledWith(route);
     }
-    for (const [old, route] of [["AI Permissions", "maydo"], ["Notifications", "notifsettings"], ["What HAiGEN Learned", "learned"], ["Quiet Hours", "notifsettings"]] as const) {
-      fireEvent.change(screen.getByLabelText("Search Settings"), { target: { value: old } });
-      fireEvent.click(screen.getByText(old)); expect(go).toHaveBeenLastCalledWith(route);
-    }
+  });
+
+  it("each page that left has a home that is not Settings, and a word that finds it", () => {
+    expect(MOVED.map((m) => m.route)).toEqual(expect.arrayContaining(["aicontrol", "maydo", "sees", "feedbackstyle", "notifsettings", "appearance", "booking", "training", "emailsignatures", "system"]));
+    for (const m of MOVED) expect(m.home, m.route).not.toBe("Settings");
+    expect(AI_RULES.map((r) => r.route)).toEqual(["aicontrol", "maydo", "sees", "feedbackstyle"]);
   });
 });

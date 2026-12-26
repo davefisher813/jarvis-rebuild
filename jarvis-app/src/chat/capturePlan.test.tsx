@@ -8,7 +8,8 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useTasks, useSchedule, useNotes, useCategories } from "../data/NotesProvider";
 import ChatFlow from "./ChatFlow";
-import { planCard, plainInboxTask, savesRightAway } from "./capturePlan";
+import { planCard } from "./capturePlan";
+import { ruleFor } from "./ownRule";
 import { smartPasteSave, type PlannedSave } from "../paste/smartPaste";
 import { slotWords } from "./eventChange";
 import { storeFor } from "./tools/useChatTools";
@@ -75,15 +76,19 @@ describe("the card", () => {
     expect(await tasks.listTasks()).toHaveLength(0);
   });
 
-  it("the area history would file it under is on the card, and is the one saved", async () => {
+  // His own task saves at once now (Dave, 26 December 2026), so the area is no longer read off a card: it is the one saved, and pasted
+  // words still show it on their card.
+  it("the area history would file it under is the one saved, and is on the card for pasted words", async () => {
     await open("cp-area");
     const work = (await cats.create("Work", "blue"))!;
     for (const t of ["Call the Plumber Back", "Pay the Plumber"]) await tasks.createTask(t, { category: work });
-    free("cp-area");
-    await say("Call the plumber back");
+    await paste("Call the plumber back");
     expect(await card()).toHaveTextContent("Work");
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(screen.getByRole("button", { name: "Not Now" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull());
+    await say("Call the plumber back");
     await screen.findByText(/^Saved: /);
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     const all = await tasks.listTasks();
     expect(all).toHaveLength(3);
     expect(new Set(all.map((t) => t.data.category)).size).toBe(1);
@@ -95,11 +100,12 @@ describe("free means it does not ask", () => {
     await open("cp-free");
     free("cp-free");
     await say("Call the plumber back");
-    expect(await screen.findByText(/^Added: Call the Plumber Back/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Saved: Call the Plumber Back/)).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull();
     expect(await tasks.listTasks()).toHaveLength(1);
-    expect(storeFor("cp-free").limits.remaining).toBe(4);
+    // His own words do not draw on the grant (26 December 2026): that is for what an assistant proposes.
+    expect(storeFor("cp-free").limits.remaining).toBe(5);
     const t = toast.show.mock.calls.map((c) => c[0] as { actionLabel?: string; onAction?: () => Promise<void> }).find((x) => x.actionLabel === "Undo")!;
     await t.onAction!();
     await waitFor(async () => expect(await tasks.listTasks()).toHaveLength(0));
@@ -118,11 +124,16 @@ describe("free means it does not ask", () => {
     expect([(await tasks.listTasks()).length, (await sched.listEvents()).length, (await notes.listNotes()).length]).toEqual([0, 0, 0]);
   });
 
-  it("without the grant the same task asks", async () => {
+  // Dave, 26 December 2026: "It was asking me to sign off and approve on adding tasks but I was still speaking". This asked.
+  it("without the grant his own task is saved all the same, and the same words pasted ask", async () => {
     await open("cp-ask");
     await say("Call the plumber back");
+    expect(await screen.findByText(/^Saved: Call the Plumber Back/)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
+    expect(await tasks.listTasks()).toHaveLength(1);
+    await paste("Pay the electrician");
     expect(await card()).toHaveTextContent("Add Task?");
-    expect(await tasks.listTasks()).toHaveLength(0);
+    expect(await tasks.listTasks()).toHaveLength(1);
   });
 });
 
@@ -140,15 +151,18 @@ describe("his own words save at once (Dave, 2026-12-22: \"Save Events Right Away
     expect(await sched.listEvents()).toHaveLength(0);
     expect(await screen.findByText("Undone · Nothing Is Saved")).toBeInTheDocument();
   });
-  it("a reminder and a note he types still ask: the ruling is events", async () => {
+  // His later word (26 December 2026; his five calls of 21 December: "his own words save tasks, notes, reminders and Waiting items at
+  // once"). This held that a reminder and a note he typed still asked.
+  it("a reminder and a note he types are saved with no card", async () => {
     await open("cp-own2");
+    let n = 0;
     for (const line of ["Remind me to take my vitamins at 9pm", "Note to self the gym closes early in January"]) {
       await say(line);
-      await card();
-      fireEvent.click(screen.getByRole("button", { name: "Not Now" }));
-      await waitFor(() => expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull());
+      n += 1;
+      await waitFor(() => expect(screen.getAllByText(/^Saved: /)).toHaveLength(n));
+      expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
     }
-    expect([(await tasks.listTasks()).length, (await notes.listNotes()).length]).toEqual([0, 0]);
+    expect([(await tasks.listTasks()).length, (await notes.listNotes()).length]).toEqual([1, 1]);
   });
   it("a reading the AI was torn on is shown first, and so is an event with no time said", async () => {
     await open("cp-torn");
@@ -159,9 +173,10 @@ describe("his own words save at once (Dave, 2026-12-22: \"Save Events Right Away
       await smartPasteSave("the marco thing with the guys from work maybe", { ai: ai as unknown as AIService, gather: async () => emptyCtx, tasks, schedule: sched, notes, categories: [], today: todayISO(), confirm: async (p) => { plans.push(p); return false; } });
     }
     // Only his own clear words are ever his to save at once, and only where he set that tier to You're Free (24 December 2026).
-    expect(plans.map((p) => savesRightAway(p, "free"))).toEqual([false, false, true]);
-    expect(plans.map((p) => savesRightAway(p, "ask"))).toEqual([false, false, false]);
-    expect(plans.map((p) => savesRightAway(p, "never"))).toEqual([false, false, false]);
+    const rule = (eventAdd: "free" | "ask" | "never") => plans.map((plan) => ruleFor({ kind: "save", plan }, { eventAdd, eventMove: "ask" }, true).rule);
+    expect(rule("free")).toEqual(["card", "card", "free"]);
+    expect(rule("ask")).toEqual(["card", "card", "ask"]);
+    expect(rule("never")).toEqual(["never", "never", "never"]);
   });
 });
 
@@ -193,12 +208,5 @@ describe("in words", () => {
     const event = { kind: "event" as const, title: "Dinner", date: "2026-12-24", start: "19:00", end: "20:00" };
     const plan = [{ kind: "task" as const, title: "Buy Milk", result: task }, { kind: "event" as const, title: "Dinner", result: event }];
     expect(planCard(plan, names)).toEqual({ title: "Save 2 Items?", preview: "Task: Buy Milk\n\nEvent: Dinner\nThu, Dec 24, 7:00 PM to 8:00 PM" });
-    expect(plainInboxTask(plan)).toBeNull();
-  });
-  it("anything carried with a task makes it more than a plain inbox add", () => {
-    const base = { kind: "task" as const, title: "Call Sam" };
-    expect(plainInboxTask([{ kind: "task", title: "Call Sam", result: base }])).toEqual({ text: "Call Sam" });
-    for (const extra of [{ category: "c" }, { recurrence: "daily" as const }, { notes: "x" }, { personId: "p" }, { projectId: "p" }, { estimateMin: 5 }, { reminder: { time: "09:00" } }])
-      expect(plainInboxTask([{ kind: "task", title: "Call Sam", result: { ...base, ...extra } }])).toBeNull();
   });
 });

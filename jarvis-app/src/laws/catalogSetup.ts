@@ -9,6 +9,7 @@ import { afterEach, beforeEach } from "vitest";
 import { appendFileSync } from "node:fs";
 import { capsuleSites, loneActionBoxes, numberCaseViolations } from "./catalogCheck";
 import { CAPSULE_ROSTER, LONE_ACTION_ROSTER, NUMBER_CASE_ROSTER } from "./catalogRoster";
+import { setAgainWaits } from "../ai/again";
 
 // jsdom's File and Blob have no arrayBuffer(), and the box copies a file's bytes the moment it is picked (box/keep.ts). Give them the one every browser has.
 if (typeof Blob !== "undefined" && typeof FileReader !== "undefined" && !Blob.prototype.arrayBuffer) {
@@ -16,6 +17,10 @@ if (typeof Blob !== "undefined" && typeof FileReader !== "undefined" && !Blob.pr
     return new Promise((done, no) => { const r = new FileReader(); r.onload = () => done(r.result as ArrayBuffer); r.onerror = () => no(r.error); r.readAsArrayBuffer(this); });
   };
 }
+
+// A request that dies on the way is asked again over eleven seconds (ai/again.ts). A test that scripts one failure means that failure,
+// so here every failure is final at once; the tests of asking again turn the waits on themselves (setAgainWaits).
+beforeEach(() => setAgainWaits([]));
 
 let seen: Set<string> | null = null;
 let obs: MutationObserver | null = null;

@@ -1507,7 +1507,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
 
       <div className={"email-pull" + (armed || refreshing ? " on" : "")} aria-hidden="true">{refreshing ? REFRESHING : PULL_HINT}</div>
       {offline && <SwipeAway id="offline" label={OFFLINE_LINE} className="email-note quiet"><LineGlyph name="cloud" /><AlertWords text={OFFLINE_LINE} /></SwipeAway>}
-      <ConnectionBanner models={banners} notes={recovery} onReconnect={(email) => void reconnect.start(email)} busyEmail={reconnect.busy} outcome={reconnect.outcome} checking={reconnect.checking} onOutcomeAction={reconnect.act} {...(client && somethingPaused ? { onViewPaused: openPaused } : {})} onAcknowledge={incidents.acknowledge} onSeen={incidents.seen} />
+      <ConnectionBanner models={banners} notes={recovery} onReconnect={(email) => void reconnect.start(email)} onTryNow={() => void load("refresh")} busyEmail={reconnect.busy} outcome={reconnect.outcome} checking={reconnect.checking} onOutcomeAction={reconnect.act} {...(client && somethingPaused ? { onViewPaused: openPaused } : {})} onAcknowledge={incidents.acknowledge} onSeen={incidents.seen} />
       {/* Reconnect is one tap, the same path as the banner's (useReconnect), never a detour through Connections. */}
       {headlineShown && headline.tier === "auth" && headline.action?.kind === "reconnect" ? (
         <SwipeAway id="mail.headline" sign="auth" label={REAUTH_LINE} className="email-note" data-headline="auth"><LineGlyph name="warning" /><AlertWords text={REAUTH_LINE} /><button className="quiet-action" onClick={() => runHeadline(headline.action!)} disabled={reconnect.busy !== null}>{RECONNECT}</button></SwipeAway>
@@ -1518,7 +1518,7 @@ export default function EmailFlow({ onOpenConnections, onOpenEntity, onOpenModul
           {headline.action && <button className="quiet-action" onClick={() => runHeadline(headline.action!)}>{headlineLabel(headline.action)}</button>}
         </SwipeAway>
       )}
-      {issueLines.map((l) => <SwipeAway id={"mail.sync:" + l.address} sign={l.line} label={l.text} className="email-note" key={l.address}><LineGlyph name="warning" /><AlertWords text={l.text} /></SwipeAway>)}
+      {issueLines.map((l) => <SwipeAway id={"mail.sync:" + l.address} sign={l.line} label={l.text} className="email-note" key={l.address}><LineGlyph name="warning" /><AlertWords text={l.text} /><button className="quiet-action" onClick={() => void load("refresh")}>{RETRY}</button></SwipeAway>)}
       {error && rows.length > 0 && <SwipeAway id="mail.refresh" label={REFRESH_FAILED} className="email-note"><LineGlyph name="warning" /><AlertWords text={REFRESH_FAILED} /><button className="quiet-action" onClick={() => void load("refresh")}>{RETRY}</button></SwipeAway>}
 
       {!client && (

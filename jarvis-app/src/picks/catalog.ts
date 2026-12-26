@@ -25,7 +25,7 @@ export interface Pick {
 
 export const PICKS: Pick[] = [
   {
-    id: "d3", part: "head", title: "The Page Head", ask: "How Should Every Page Open?", usedOn: 112, ours: "A",
+    id: "d3", part: "head", title: "The Page Head", ask: "How Should Every Page Open?", usedOn: 125, ours: "A",
     why: "The Sentence Tells You What Matters Before You Read the List",
     options: [
       { key: "A", name: "Large Name and a Sentence", rule: "A page opens with its name large and one sentence about what matters there", tradeoff: "Takes the Most Room Before the List" },
@@ -42,7 +42,7 @@ export const PICKS: Pick[] = [
     ],
   },
   {
-    id: "d5", part: "line", title: "The Line", ask: "How Should One Item in a List Look?", usedOn: 68, ours: "A",
+    id: "d5", part: "line", title: "The Line", ask: "How Should One Item in a List Look?", usedOn: 75, ours: "A",
     why: "Your Words Come First and Nothing Competes With Them",
     options: [
       { key: "A", name: "Plain Line", rule: "An item is its words on the page with a thin rule under it", tradeoff: "No Picture to Spot It By" },

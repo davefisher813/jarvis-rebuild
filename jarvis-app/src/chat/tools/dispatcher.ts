@@ -97,11 +97,18 @@ export interface TurnBudget {
   bytes: number;
   /** Cards this turn has put in the thread. */
   proposals: number;
+  /** Changes this turn has made at once from the person's own words. */
+  made: number;
 }
 
 export function newBudget(): TurnBudget {
-  return { calls: 0, bytes: 0, proposals: 0 };
+  return { calls: 0, bytes: 0, proposals: 0, made: 0 };
 }
+
+/** Changes one turn may make at once from his own words (26 December 2026: he said seven tasks and three went through). A list he dictates is
+ *  not three long, and nothing here waits on a tap; the ceiling is only so that a turn cannot run away. A change is never counted against the
+ *  turn's lookups, so what he asked for is done whatever else was looked up on the way. */
+export const MAX_MADE_PER_TURN = 20;
 
 export interface DispatchDeps {
   impls: Partial<Record<ReadToolName, ToolImpl>>;
@@ -147,7 +154,7 @@ export async function dispatch(call: ToolCall, d: DispatchDeps): Promise<Outcome
   const def = Object.prototype.hasOwnProperty.call(registry, call.name) ? registry[call.name] : undefined;
   if (!def) return refuse(call, "unknown_tool", REFUSAL_TEXT.unknown_tool);
 
-  if (d.budget.calls >= MAX_CALLS_PER_TURN || d.budget.bytes >= TURN_RESULT_BYTES) {
+  if (def.tier === 0 && (d.budget.calls >= MAX_CALLS_PER_TURN || d.budget.bytes >= TURN_RESULT_BYTES)) {
     return refuse(call, "cap", REFUSAL_TEXT.cap);
   }
 
@@ -198,12 +205,11 @@ export async function dispatch(call: ToolCall, d: DispatchDeps): Promise<Outcome
 async function propose(call: ToolCall, def: ToolDef, d: DispatchDeps): Promise<Outcome> {
   const proposer = (WRITE_TOOL_NAMES as readonly string[]).includes(def.name) ? d.proposers?.[def.name as WriteToolName] : undefined;
   if (!proposer || !d.place) return refuse(call, "not_available", REFUSAL_TEXT.not_available);
-  if (d.budget.proposals >= MAX_PROPOSALS_PER_TURN) return refuse(call, "cap", REFUSAL_TEXT.too_many_cards);
-  d.budget.calls += 1;
+  if (d.budget.proposals >= MAX_PROPOSALS_PER_TURN || d.budget.made >= MAX_MADE_PER_TURN) return refuse(call, "cap", REFUSAL_TEXT.too_many_cards);
   try {
     const content = await proposer(call.input);
     const p = await d.place(def.name as WriteToolName, content);
-    d.budget.proposals += 1;
+    if (p.state === "done") d.budget.made += 1; else if (p.state === "open") d.budget.proposals += 1;
     if (p.state === "never" || p.state === "failed") {
       const body = JSON.stringify({ ok: false, error: { code: p.state === "never" ? "switched_off" : "not_saved", message: p.text } });
       d.budget.bytes += utf8Bytes(body);

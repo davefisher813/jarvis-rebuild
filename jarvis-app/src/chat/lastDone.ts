@@ -4,11 +4,23 @@
 // is a new line like any other.
 import { actOf, askOf } from "./ask";
 import type { ChatMessage } from "./ChatService";
+import type { ProposalContent } from "./tools/proposals";
 
 export interface LastSaved { id: string; of: "task" | "event"; title: string; personId?: string }
 export interface LastDone { saved: LastSaved | null; moved: { id: string; title: string } | null }
 
 export const LAST_FOR_MS = 10 * 60_000;
+
+/** The same task, on the same day, that this conversation put on his list a few minutes ago and that still stands: he said his list again
+ *  because he was not sure it was heard, and it is there once. */
+export function madeJustNow(msgs: readonly ChatMessage[], c: ProposalContent, now: number): ChatMessage | null {
+  if (c.kind !== "create_task") return null;
+  const same = (text: string, due: string | null | undefined) => text.trim().toLowerCase() === c.text.trim().toLowerCase() && (due ?? null) === (c.due ?? null);
+  return msgs.find((m) => {
+    const a = askOf(m), was = a?.state === "done" && now - a.at < LAST_FOR_MS ? actOf(a.act) : null;
+    return was?.kind === "create_task" ? same(was.text, was.due) : was?.kind === "save" && was.plan.length === 1 && was.plan[0]!.kind === "task" && same(was.plan[0]!.title, was.plan[0]!.result?.date);
+  }) ?? null;
+}
 
 /** `msgs` ends with the line he has just said. */
 export function lastDone(msgs: readonly ChatMessage[], now: number): LastDone {

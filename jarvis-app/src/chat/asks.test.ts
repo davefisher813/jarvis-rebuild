@@ -11,6 +11,7 @@ import type { EventItem } from "../schedule/types";
 import type { Power } from "./power";
 
 const task = (title: string): ProposalContent => ({ kind: "save", plan: [{ kind: "task", title, result: { kind: "task", title } }] });
+const event = (title: string): ProposalContent => ({ kind: "save", plan: [{ kind: "event", title, result: { kind: "event", title, date: "2099-01-02", start: "19:00" } }] });
 const bill = (title: string): ProposalContent => ({ kind: "save", plan: [{ kind: "bill", title }] });
 const day = "2030-05-10";
 const dinner: EventItem = { id: "ev1", data: { title: "Dinner with Marco", date: day, start: "18:00", end: "19:00", category: "" } } as EventItem;
@@ -32,7 +33,7 @@ const textOf = (id: string) => msgs.find((m) => m.id === id)!.data.text;
 
 beforeEach(() => {
   now = Date.parse("2030-05-01T12:00:00Z");
-  power = { eventAdd: "free", eventMove: "free", save: "free" };
+  power = { eventAdd: "free", eventMove: "free" };
   msgs = []; ran = []; undone = []; fail = new Set(); server = new Map(); done = [];
   const deps: AskDeps = {
     now: () => now, power: () => power, list: async () => msgs,
@@ -108,12 +109,14 @@ describe("free things never ask, and what always asks always does", () => {
     expect((await asks.place(c, { own: true, seed: "l1" })).state).toBe("open");
     expect(ran).toHaveLength(0);
   });
-  it("Ask Me is a card and Never is not done, and says where to change it", async () => {
-    power.save = "ask";
-    expect((await asks.place(task("Milk"), { own: true, seed: "l1" })).state).toBe("open");
-    power.save = "never";
-    expect(await asks.place(task("Bread"), { own: true, seed: "l2" })).toMatchObject({ state: "never", text: expect.stringContaining("Change It in AI Permissions") });
+  it("an event he typed follows his setting: Ask Me is a card, and Never is not done and says where to change it", async () => {
+    power.eventAdd = "ask";
+    expect((await asks.place(event("Dinner"), { own: true, seed: "l1" })).state).toBe("open");
+    power.eventAdd = "never";
+    expect(await asks.place(event("Lunch"), { own: true, seed: "l2" })).toMatchObject({ state: "never", text: expect.stringContaining("Change It in AI Permissions") });
     expect(ran).toHaveLength(0);
+    // What he tells it to keep is kept, whatever those two say, and for every account.
+    expect((await asks.place(task("Milk"), { own: true, seed: "l3" })).state).toBe("done");
   });
 });
 

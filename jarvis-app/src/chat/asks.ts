@@ -109,7 +109,7 @@ export class Asks {
     const was = (await d.list()).find((m) => m.id === line), had = askOf(was);
     if (was && had?.act && !OVER.has(had.state)) return had.state === "done" ? { state: "done", id: line!, text: was.data.text, refs: was.data.provenance?.refs ?? [] } : { state: "open", id: line!, lines: askWords(had).split("\n") };
     const said = ruleFor(content, d.power(), o.own);
-    if (said.rule === "never") return { state: "never", text: POWER_NEVER[said.by ?? "save"] };
+    if (said.rule === "never") return { state: "never", text: POWER_NEVER[said.by!] };
     const base: Ask = {
       kind: o.kind ?? "approval", state: "open", at: d.now(), title: cardFace(content).title, act: keepAct(content),
       ...(o.own ? { own: true as const } : {}), ...(o.tool && o.tool !== "own" ? { tool: o.tool } : {}),
@@ -272,7 +272,9 @@ export class Asks {
   /** One ask turned out to hold a second job: the first one's line becomes a job of a plan, and the rest are added to it (`add`). */
   async together(title: string, first: string, seed: string): Promise<string> {
     const [id] = await idsFrom(`${seed}:plan`, 1);
-    const m = (await this.d().list()).find((x) => x.id === first), a = askOf(m);
+    const list = await this.d().list(), m = list.find((x) => x.id === first), a = askOf(m);
+    // The same line answered again: its plan is there already.
+    if (list.some((x) => x.id === id)) return id!;
     await this.d().append(title, { kind: "records", plan: { title, n: 1 } }, id!);
     if (m && a) await this.d().revise(first, m.data.text, { ...m.data.provenance!, ask: { ...a, plan: { id: id!, n: 0 } } });
     return id!;
@@ -281,9 +283,10 @@ export class Asks {
   /** One more job for a plan that is up. It is done, asked or held by the plan's own order, and what became of it is handed back. */
   async add(plan: string, j: PlanJob, seed: string): Promise<Placed> {
     const d = this.d(), list = await d.list(), parent = list.find((m) => m.id === plan), n = jobsOf(list, plan).length;
-    const [line, ...ids] = await idsFrom(seed, sizeOf(j.content) + 1);
+    const [line, ...ids] = await idsFrom(seed, sizeOf(j.content) + 1), stood = list.find((m) => m.id === line), had = askOf(stood);
+    if (stood && had?.act && !OVER.has(had.state)) return had.state === "done" ? { state: "done", id: line!, text: stood.data.text, refs: stood.data.provenance?.refs ?? [] } : { state: "open", id: line!, lines: askWords(had).split("\n") };
     const content = withIds(j.content, (i) => ids[i]!), said = ruleFor(content, d.power(), j.own);
-    if (said.rule === "never") return { state: "never", text: POWER_NEVER[said.by ?? "save"] };
+    if (said.rule === "never") return { state: "never", text: POWER_NEVER[said.by!] };
     const ask: Ask = { kind: "approval", state: "queued", at: d.now(), title: cardFace(content).title, act: keepAct(content), ...(j.own ? { own: true as const } : {}), ...(j.tool && j.tool !== "own" ? { tool: j.tool } : {}), plan: { id: plan, n, ...(j.after === undefined ? {} : { after: j.after }) } };
     await d.append(askWords(ask), { kind: "records", ask }, line!);
     if (parent) await d.revise(plan, parent.data.text, { ...parent.data.provenance!, plan: { ...parent.data.provenance!.plan!, n: n + 1 } });
@@ -311,7 +314,7 @@ export class Asks {
           continue;
         }
         const said = ruleFor(c, this.d().power(), !!j.ask.own);
-        if (said.rule === "never") { await this.settle(j.id, { ...j.ask, state: "failed", at: this.d().now(), error: POWER_NEVER[said.by ?? "save"] }, POWER_NEVER[said.by ?? "save"]); continue; }
+        if (said.rule === "never") { await this.settle(j.id, { ...j.ask, state: "failed", at: this.d().now(), error: POWER_NEVER[said.by!] }, POWER_NEVER[said.by!]); continue; }
         if (said.rule === "free") { await this.free(j.id, j.ask, c); continue; }
         const given = j.ask.own ? await this.d().grant?.(c).catch(() => null) : null;
         if (given) { const end = await this.ended(bare(j.ask), c, given); await this.d().revise(j.id, end.text, { ...end.provenance, ...(given.ok ? { free: true as const } : {}) }); if (given.ok) await this.d().done?.(c, given, j.id, false); continue; }

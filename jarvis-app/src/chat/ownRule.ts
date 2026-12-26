@@ -3,12 +3,13 @@
 // the approval card."). One table, read by every door his words come in by, so a change is never free at one and a card at another.
 //
 //   card    always a card, whatever he has set: a delete, a cancel, a decision taken back, a bill (it is money owed).
-//   free    done at once, with its receipt and its Undo.
-//   ask     a card, because he has set that kind to Ask Me.
+//   free    done at once, with its receipt and its Undo. What a person tells the app to keep is kept, for every account: it is the app doing
+//           what it was told, as the capture box always has, and it is not one of his tiers given to other people (docs/catalog/POWER-MATRIX.md).
+//   ask     a card, because he has set that kind to Ask Me. The two kinds with a setting are adding and moving an event he typed.
 //   never   not done, and the line says where to change it.
 //
-// It is about HIS OWN words. A paste, a guessed reading and anything an assistant came up with is a card before this is ever asked
-// (`own: false`). Pure: the tiers are handed in at the moment of the change.
+// It is about HIS OWN words. A paste, a guessed reading and anything an assistant came up with is a card (`own: false`). Pure: the tiers are
+// handed in at the moment of the change.
 import type { Power, PowerAction, Tier } from "./power";
 import type { ProposalContent } from "./tools/proposals";
 
@@ -24,14 +25,11 @@ export function ruleFor(c: ProposalContent, power: Power, own: boolean): Ruled {
     switch (c.kind) {
       case "delete_tasks": case "cancel_events": case "revoke_decision": return { rule: "card" };
       case "move_event": return tier("eventMove");
-      // Several things in one save: the strictest of them holds for the whole.
-      case "save": return strictest(c.plan.map((p) => p.kind === "event" ? tier("eventAdd") : p.kind === "bill" ? strictest([{ rule: "card" }, tier("save")]) : tier("save")));
-      // A set he says between two lifts is written as he says it, as it was before there were settings for this: a card there would cost him
-      // his rest. The one thing his setting can do is stop it.
-      case "log_set": case "amend_set": return power.save === "never" ? tier("save") : { rule: "free" };
-      // Words put in the composer for him to read. Nothing leaves.
-      case "draft_message": return { rule: "free" };
-      default: return tier("save");
+      // Several things in one save: the strictest of them holds for the whole. An event whose day or time was a guess is not his words yet.
+      case "save": return strictest(c.plan.map((p) => p.kind === "event" ? (p.unsure ? strictest([tier("eventAdd"), { rule: "card" }]) : tier("eventAdd")) : { rule: p.kind === "bill" ? "card" as const : "free" as const }));
+      // A task, a change to one, what he waits for, a set he says between two lifts, a decision, a correction, and words put in the composer
+      // for him to read: nothing leaves, and every one of them can be taken back.
+      default: return { rule: "free" };
     }
   })();
   return own || said.rule === "never" || c.kind === "draft_message" ? said : { ...said, rule: "card" };

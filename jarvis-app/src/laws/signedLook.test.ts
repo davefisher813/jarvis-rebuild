@@ -74,7 +74,8 @@ describe("planted pages the gate must refuse", () => {
     const loose = (src("today/QuietHome.tsx") + src("today/Remodel.tsx")).split("\n").filter((l) => /className="quietbtn"/.test(l) && !/secthead|>Undo</.test(l));
     expect(loose).toEqual([]);
     const tools = src("schedule/ScheduleCore.tsx").match(/<CoreDoor [^>]*/g) ?? [];
-    expect(tools).toHaveLength(4);
+    // Five since 26 December 2026: Booking came to Schedule when Settings became a closed list of five.
+    expect(tools).toHaveLength(5);
     for (const t of tools) expect(t).toContain("mark={lineMark(");
   });
   it("D5: a line with no icon, drawn by hand, by the kit, from a list or on one line of code", () => {

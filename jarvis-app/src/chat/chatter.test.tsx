@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { flagOn } from "../substrate/flags";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
@@ -23,10 +22,10 @@ function renderChat(userId: string) { render(<NotesProvider userId={userId}><Cap
 async function say(text: string, capture = false) {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  if (capture && flagOn("chat_tools_v1")) {
-    expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Add Task?");
-    expect(await taskCount()).toBe(0);
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  // A task he types is saved at once (Dave, 26 December 2026): no card stands in front of it.
+  if (capture) {
+    await screen.findByText(/^Saved: /);
+    expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
   }
 }
 const taskCount = async () => (await tasksRef!.listTasks()).length;

@@ -229,6 +229,9 @@ html[data-palette="glacier"][data-theme="dark"] {
 .hg-line:has(> .core-line-glyph), .quietHome .hg-line:has(> .core-line-glyph), .hg-found button.row { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
 .hg-line-words { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: start; }
 .hg-line > .quietbtn { margin-left: auto; }
+/* A line that is a problem names its fix at the right, in the link colour: the whole line is the tap (Dave, 26 December 2026: a problem
+   carries its fix). Never a capsule: a line's own action is words. */
+.hg-line > .hg-line-act { flex: none; margin-left: auto; color: var(--hg-link); font-weight: var(--w-semibold, 600); white-space: nowrap; }
 /* The list takes the thread's width, so its hairlines are one length whatever the longest name is (seen at 390, 24 December 2026:
    a short hit drew a short line under it). */
 .chat-bubble:has(> .hg-found) { width: 100%; }

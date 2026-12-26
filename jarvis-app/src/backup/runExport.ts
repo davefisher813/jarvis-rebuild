@@ -41,3 +41,18 @@ export async function runReadableExport(backup: Pick<BackupService, "exportBundl
     return { kind: "failed" };
   }
 }
+
+/** TAKE YOUR DATA (Dave's ruling, adopted 26 December 2026): one act, one file he can open, his five things first, its date and what it does not
+ *  hold said at the top (backup/takeData.ts). It reads his own records and asks no model, so it works whatever his AI allowance is. */
+export async function runTakeData(backup: Pick<BackupService, "exportBundle">): Promise<ExportOutcome> {
+  try {
+    const bundle = await backup.exportBundle();
+    const stamp = bundle.exportedAt.slice(0, 10);
+    const [{ takeDataDoc }, { buildExport }] = await Promise.all([import("./takeData"), import("../notes/exportDoc")]);
+    const pdf = await buildExport("pdf", { doc: takeDataDoc(bundle).doc, title: "Your HAiGEN Data", includeTitle: true, images: [], attachmentNames: [] });
+    if (!(await saveFile(pdf, `haigen-your-data-${stamp}.pdf`, { title: "Your HAiGEN Data" }))) return { kind: "cancelled" };
+    return { kind: "sent", count: bundle.items.length, stamp };
+  } catch {
+    return { kind: "failed" };
+  }
+}

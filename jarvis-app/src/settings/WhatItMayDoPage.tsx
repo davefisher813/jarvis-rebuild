@@ -17,7 +17,7 @@ import { Card, Foot, Head, Row } from "./kit";
 // grant he renews, so this page says that and not the drawing.
 const HAIGEN = "HAiGEN";
 
-export default function WhatItMayDoPage({ onBack, onTools }: { onBack: () => void; /** The chat's own lookups and changes, on or off, each by name. */ onTools?: (() => void) | undefined }) {
+export default function WhatItMayDoPage({ onBack, onTools, back = "Settings" }: { onBack: () => void; back?: string; /** The chat's own lookups and changes, on or off, each by name. */ onTools?: (() => void) | undefined }) {
   const power = usePower();
   const owner = useUserId();
   const store = owner && chatToolsOn() ? storeFor(owner) : null;
@@ -47,7 +47,7 @@ export default function WhatItMayDoPage({ onBack, onTools }: { onBack: () => voi
   const when = (ts: string) => new Date(ts).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="What HAiGEN May Do" lead="You decide how much it does without asking." back="Settings" onBack={onBack} />
+      <LargeTitleNav title="What HAiGEN May Do" lead="You decide how much it does without asking." back={back} onBack={onBack} />
       <div className="pad-x"><ByFreedom rows={rows} empty={{ free: "Nothing Yet · Everything Asks First", ask: "Nothing Here", never: "Nothing Is Blocked" }} /></div>
       <Head label="Always Asks" />
       <Card>

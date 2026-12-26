@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useBrainDocs, useCategories, useOptionalBrainMemory, useOptionalStrands, useProfile, useRules } from "../data/NotesProvider";
+import { useBrainDocs, useCategories, useOptionalBrainMemory, useOptionalStrands, useProfile, useRules, useUserId } from "../data/NotesProvider";
+import { KIND_NAME, readMemory, resumed, writeMemory, type SuggestKind } from "../suggest/behaviour";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import RowActionSheet from "../shared/RowActionSheet";
 import SwipeDelete from "../shared/SwipeDelete";
@@ -20,7 +21,7 @@ import { AlsoHere, Card, DangerRow, Foot, Head, Row, Switch } from "./kit";
 // Everything it learned is one list here, each line says where it came from, and starting over asks first, with the list in front of him.
 const FIRST = 3;
 
-export default function WhatItRemembersPage({ onBack, also }: { onBack: () => void; also?: { label: string; icon: LineIcon; onOpen: () => void }[] }) {
+export default function WhatItRemembersPage({ onBack, also, back: backTo = "Settings" }: { onBack: () => void; back?: string; also?: { label: string; icon: LineIcon; onOpen: () => void }[] }) {
   const rules = useRules(), strands = useOptionalStrands(), memory = useOptionalBrainMemory(), docs = useBrainDocs(), cats = useCategories(), profile = useProfile();
   const stores = useMemo<LearnedStores>(() => ({ rules, strands, memory, docs }), [rules, strands, memory, docs]);
   const [things, setThings] = useState<LearnedThing[] | null>(null);
@@ -41,6 +42,15 @@ export default function WhatItRemembersPage({ onBack, also }: { onBack: () => vo
     const next = !learning;
     setLearning(next); setKeepLearning(next);
     if (!(await attemptWrite(() => profile.save({ learning: next })))) { setLearning(!next); setKeepLearning(!next); }
+  };
+
+  // A kind of suggestion he stopped is his to turn back on, here, behind the same door (suggest/behaviour.ts).
+  const owner = useUserId() ?? "local";
+  const [stoppedKinds, setStoppedKinds] = useState<SuggestKind[]>(() => readMemory(owner).stopped);
+  const suggestAgain = (kind: SuggestKind) => {
+    const next = resumed(readMemory(owner), kind);
+    writeMemory(owner, next); setStoppedKinds(next.stopped);
+    showToast({ message: `Suggesting Again \u00b7 ${KIND_NAME[kind]}` });
   };
 
   const [all, setAll] = useState(false);
@@ -93,7 +103,7 @@ export default function WhatItRemembersPage({ onBack, also }: { onBack: () => vo
   const shown = all ? live : live.slice(0, FIRST);
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="What It Remembers" lead="What HAiGEN learned about you, and where from." back="Settings" onBack={onBack} />
+      <LargeTitleNav title="What It Remembers" lead="What HAiGEN learned about you, and where from." back={backTo} onBack={onBack} />
       <Head label="Learning" />
       <Card><Switch icon="brain" label="Keep Learning" meta="Off Keeps What It Has and Adds Nothing" on={learning} onToggle={() => void toggle()} ariaLabel="Keep Learning" /></Card>
       {/* A rule ninety days old waits for his word and answers nothing until he gives it (M3). */}
@@ -118,6 +128,10 @@ export default function WhatItRemembersPage({ onBack, also }: { onBack: () => vo
         </div>
       )}
       {failed && <Card><Row icon="warning" label="Could Not Read What It Learned" meta="Tap to Try Again" onClick={() => void reload()} chev /></Card>}
+      {stoppedKinds.length > 0 && <>
+        <Head label="Suggestions You Stopped" />
+        <Card>{stoppedKinds.map((k) => <Row key={k} icon="off" label={KIND_NAME[k]} meta="Tap to Suggest Again" onClick={() => suggestAgain(k)} />)}</Card>
+      </>}
       {(live.length > 0 || due.length > 0) && <>
         <Head label="Start Over" />
         <Card><DangerRow icon="trash" label="Forget Everything It Learned" onClick={() => setClearing(true)} /></Card>

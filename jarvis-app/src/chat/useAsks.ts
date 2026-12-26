@@ -3,7 +3,6 @@ import type { ChatMessage } from "./ChatService";
 import { askOf, isStale, openAsks, whichOpen, CARD_MS, type Ask, type LastAnswer } from "./ask";
 import type { AskActs } from "./AskLine";
 import { Asks, type AskDeps } from "./asks";
-import { hearBusy, isBusy } from "./busy";
 import { hearOpen, takeOpen } from "./askOpen";
 import { showToast } from "../shared/toast";
 import { WRITE_FAILED_MESSAGE } from "../shared/guard";
@@ -21,29 +20,39 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
   turn: (words: string, key: string) => void;
   /** He answers in his own words: the one box is his, with the question above it. */
   answerIn: (m: ChatMessage, a: Ask) => void;
-}): { asks: Asks; openId: string | null; held: ReadonlySet<string>; on: AskActs; now: number; said: () => void } {
+  /** He is talking or typing in the box (box/capturing.ts). */
+  busy: boolean;
+}): { asks: Asks; openId: string | null; held: ReadonlySet<string>; on: AskActs; now: number; said: () => void; /** The card that was open when he began the line he is on. */ up: () => string | null } {
   const latest = useRef({ deps, o });
   latest.current = { deps, o };
   const asks = useMemo(() => new Asks(() => latest.current.deps), []);
-  const [tapped, setTapped] = useState<string | null>(null);
+  const [tap, setTap] = useState<{ id: string; at: number } | null>(null);
+  const tapped = tap?.id ?? null, setTapped = useCallback((id: string | null) => setTap(id ? { id, at: Date.now() } : null), []);
   const [last, setLast] = useState<LastAnswer | null>(null);
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const now = Date.now();
 
-  // WHAT CAME UP WHILE HE WAS TALKING OR TYPING IS NOT DRAWN UNTIL HE STOPS. It is in Needs You at once, and it is in the conversation the
-  // moment he is done. A card that was on the screen before he began stays where it is. His typing is only listened to while something is
-  // being kept back, so a key never draws the conversation again.
-  const drawn = useRef(new Set<string>());
-  const busy = isBusy(), open = openAsks(msgs).map((m) => m.id), back = busy ? open.filter((id) => !drawn.current.has(id)).join(",") : "";
+  // WHILE HE IS TALKING OR TYPING NOTHING COMES UP AND NOTHING ASKS. What was raised meanwhile is not drawn at all until he stops (it is in
+  // Needs You at once). A card that was open before he began folds to its one row, so he keeps his place and nothing is put in front of him;
+  // it opens again when he stops. A row he taps himself is his own doing, and opens.
+  const { busy } = o, drawn = useRef(new Set<string>()), from = useRef(0), was = useRef(false);
+  if (busy !== was.current) { was.current = busy; from.current = now; }
+  const open = openAsks(msgs).map((m) => m.id), back = busy ? open.filter((id) => !drawn.current.has(id)).join(",") : "";
   const held = useMemo(() => (back ? new Set(back.split(",")) : NONE), [back]);
+  // One that came up meanwhile has not been in front of him yet, so it still opens by itself when he stops, whatever he said in between.
+  const unseen = useRef(new Set<string>());
+  useEffect(() => { for (const id of held) unseen.current.add(id); }, [held]);
   useEffect(() => { if (!busy) drawn.current = new Set(open); });
-  useEffect(() => (back ? hearBusy(() => { if (!isBusy()) tick(); }) : undefined), [back]);
 
   // A line in Needs You opens the card it is about.
-  useEffect(() => { const look = () => { const id = takeOpen(); if (id) setTapped(id); }; look(); return hearOpen(look); }, []);
+  useEffect(() => { const look = () => { const id = takeOpen(); if (id) setTapped(id); }; look(); return hearOpen(look); }, [setTapped]);
 
   const shown = msgs.filter((m) => !held.has(m.id));
-  const openId = whichOpen(shown, tapped, last, now);
+  const openId = busy ? (tap && tap.at > from.current ? tap.id : null) : whichOpen(shown, tapped, last, now, unseen.current);
+  // What was in front of him when he began the line he is on. A "no" in it can be about that card and about no other.
+  const before = useRef<string | null>(null);
+  useEffect(() => { if (!busy || openId) before.current = openId; });
+  const up = useCallback(() => before.current, []);
   // A card folds by itself when its five minutes are over, and never while he is in the middle of something.
   useEffect(() => {
     const a = openId ? askOf(msgs.find((m) => m.id === openId)) : null;
@@ -57,7 +66,7 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
     if (m && a?.state === "open" && isStale(a, Date.now())) saysSo(asks.redraw(m.id, a));
   }, [tapped, asks]);
 
-  const answered = useCallback((a: Ask) => { setLast({ at: Date.now(), kind: a.kind }); setTapped(null); }, []);
+  const answered = useCallback((a: Ask) => { setLast({ at: Date.now(), kind: a.kind }); setTapped(null); }, [setTapped]);
   const on = useMemo<AskActs>(() => ({
     yes: (m, a) => { if (!asks.tap()) return; answered(a); saysSo(asks.yes(m.id, a)); },
     no: (m, a) => { if (!asks.tap()) return; answered(a); saysSo(asks.no(m.id, a)); },
@@ -67,7 +76,12 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
     open: (m) => { asks.opened(); setTapped(m.id); },
     retry: (m, a) => { if (asks.tap()) saysSo(asks.retry(m.id, a)); },
     undo: (m) => { saysSo(asks.undo(m.id)); },
-  }), [asks, answered]);
-  const said = useCallback(() => { asks.said(); setTapped(null); }, [asks]);
-  return { asks, openId, held, on, now, said };
+    undoAll: (ids) => { saysSo((async () => { for (const id of [...ids].reverse()) await asks.undo(id); })()); },
+  }), [asks, answered, setTapped]);
+  const said = useCallback(() => {
+    asks.said(); setTapped(null);
+    // What he has had in front of him folds when he goes on to something else.
+    for (const id of unseen.current) if (drawn.current.has(id)) unseen.current.delete(id);
+  }, [asks, setTapped]);
+  return { asks, openId, held, on, now, said, up };
 }

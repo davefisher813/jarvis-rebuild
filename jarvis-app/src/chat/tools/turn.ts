@@ -12,7 +12,7 @@
 import type { AIMessage, AIBlock, AITurn } from "../../ai/AIService";
 import { TOOL_REGISTRY } from "./registry";
 import { MAX_STEPS, dispatch, newBudget, type DispatchDeps, type Outcome, type RecordRef } from "./dispatcher";
-import { WRAP_UP } from "./toolPrompt";
+import { WRAP_UP, EMPTY_AGAIN } from "./toolPrompt";
 
 export interface TurnDeps {
   /** One model step: the messages so far in, the model's words and its calls out. ChatFlow binds the system prompt, the tool names and the gate. */
@@ -76,6 +76,7 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
   const outcomes: Outcome[] = [];
   const budget = newBudget();
   let left = MAX_CONTINUES;
+  let emptyLeft = 1;
   // A long answer that went on to look something up: its words so far, which the last step's words follow.
   let before = "";
   // One step, its answer whole. Each part is its own request, reserved and settled like any other.
@@ -104,7 +105,18 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
   try {
     for (let step = 1; step <= max; step++) {
       // A copy: the step's caller may keep what it was handed, and this array grows as the turn goes on.
-      const { turn, text: said, joined, cut } = await ask();
+      let { turn, text: said, joined, cut } = await ask();
+      // AN EMPTY REPLY IS ASKED AGAIN, ONCE (26 December 2026: "I didn't get an answer back · Try again" on a message the server had
+      // answered with a 200). The model sometimes ends a turn with no words and no call. Nothing was done with that reply, so the same
+      // step is asked once more, with a line saying what happened; only a second empty one reaches him.
+      if (turn.toolCalls.length === 0 && !said.trim() && !before && emptyLeft-- > 0) {
+        const last = messages.at(-1);
+        const nudged: AIMessage[] = last && last.role === "user"
+          ? [...messages.slice(0, -1), { role: "user", content: typeof last.content === "string" ? `${last.content}\n\n${EMPTY_AGAIN}` : [...last.content, { type: "text", text: EMPTY_AGAIN }] }]
+          : [...messages];
+        const again = await deps.step(nudged).catch((e) => { if (stopped(e)) throw e; return null; });
+        if (again && (again.text.trim() || again.toolCalls.length)) { turn = again; said = again.text; joined = false; cut = false; }
+      }
       const text = said.trim();
       const whole = [before, text].filter(Boolean).join("\n\n");
       if (turn.toolCalls.length === 0) return { text: whole, outcomes, steps: step, ended: whole ? "answered" : "empty", ...(cut ? { cut } : {}) };

@@ -21,6 +21,7 @@ import type { ProposalContent, ProposalTool } from "./proposals";
 import type { Executed } from "./execute";
 import { eligible } from "./freedom";
 import { playUndo, readLineUndo, undoSpec, type JobUndo } from "./jobUndo";
+import { stepAgain } from "../../ai/again";
 
 // THE CHAT'S TOOLS, WIRED TO THE APP'S OWN SERVICES (chat box order, 2026-10-24).
 //
@@ -140,7 +141,9 @@ export function useChatTools(ai: AIService) {
   const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, signal, asOf }: TurnOpts): Promise<TurnResult> => {
     ctx.current.now = new Date();
     return runToolTurn(history, {
-      step: (messages) => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }),
+      // A REQUEST THAT DIED ON THE WAY IS ASKED AGAIN (26 December 2026: "Couldn't reach HAiGEN" while the server was answering every
+      // request). One step is one request, and nothing has been done with its answer yet, so asking the same step again repeats nothing.
+      step: (messages) => stepAgain(() => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }), signal),
       dispatch: { impls, proposers, place, proposals: store, limitVersion: store.limits.version, ctx: ctx.current },
       ...(recordRead ? { recordRead } : {}),
       working: setWorking,

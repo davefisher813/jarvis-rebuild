@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChooseRows } from "../core/picks";
 import { KindGlyph, type RowKind } from "../shared/anatomy";
+import { Check } from "../shared/icons";
 import AskCard from "./AskCard";
 import { actOf, canUndo, isStale, type Ask, type Job, type Plan } from "./ask";
 import type { ChatMessage } from "./ChatService";
@@ -22,6 +23,8 @@ export interface AskActs {
   open(m: ChatMessage, a: Ask): void;
   retry(m: ChatMessage, a: Ask): void;
   undo(m: ChatMessage): void;
+  /** Every job of a plan that can still be taken back, last one first. */
+  undoAll(ids: string[]): void;
 }
 /** A quiet way on under a finished line. */
 export interface LineAct { label: string; onTap: () => void }
@@ -92,7 +95,8 @@ export default function AskLine({ m, a, open, now, on, line }: {
   return <>{line(m, acts)}</>;
 }
 
-/** Several jobs from one ask: what he asked for, how far it is, and every job's own line, in order. */
+/** Several jobs from one ask: what he asked for, how far it is, and every job's own line, in order. A job that is done is one short line, and a
+ *  tap opens the whole of it, with its own Undo. One that needs him, or did not go through, stands open: it is the part to look at. */
 export function PlanLine({ m, plan, jobs, openId, now, on, line, find }: {
   m: ChatMessage;
   plan: Plan;
@@ -103,10 +107,29 @@ export function PlanLine({ m, plan, jobs, openId, now, on, line, find }: {
   line: (m: ChatMessage, acts: LineAct[]) => ReactNode;
   find: (id: string) => ChatMessage | undefined;
 }) {
-  const done = jobs.filter((j) => j.ask.state === "done").length, not = jobs.filter((j) => j.ask.state === "failed" || j.ask.state === "blocked").length;
+  const [shown, setShown] = useState<string | null>(null);
+  const done = jobs.filter((j) => j.ask.state === "done"), not = jobs.filter((j) => j.ask.state === "failed" || j.ask.state === "blocked").length, back = jobs.filter((j) => j.ask.state === "undone").length;
+  const undo = done.filter((j) => canUndo(j.ask, now)), one = (n: number, w: string) => (n > 0 ? `${n} ${w}` : null);
   return <div className="ask-plan" role="group" aria-label="Plan" data-mid={m.id}>
     <div className="ask-plan-title chat-text">{plan.title}</div>
-    <div className="facts"><span className="fact">{done === plan.n ? `All ${plan.n} Done` : `${done} of ${plan.n} Done`}</span>{not > 0 && <span className="fact warn">{not} Not Done</span>}</div>
-    {jobs.map((j) => { const x = find(j.id); return x ? <AskLine key={j.id} m={x} a={j.ask} open={openId === j.id} now={now} on={on} line={line} /> : null; })}
+    <div className="facts">
+      <span className={done.length === plan.n ? "fact good" : "fact"}>{done.length === plan.n ? `All ${plan.n} Done` : `${done.length} of ${plan.n} Done`}</span>
+      {not > 0 && <span className="fact warn">{one(not, "Not Done")}</span>}
+      {back > 0 && <span className="fact">{one(back, "Undone")}</span>}
+    </div>
+    {jobs.map((j) => {
+      const x = find(j.id);
+      if (!x) return null;
+      const a = j.ask, whole = <AskLine key={j.id} m={x} a={a} open={openId === j.id} now={now} on={on} line={line} />;
+      if (a.state !== "done" || a.rest) return whole;
+      const [first, ...rest] = x.data.text.split("\n").filter(Boolean);
+      return <div key={j.id} className="ask-job">
+        <button type="button" className="hg-line ask-row" aria-expanded={shown === j.id} onClick={() => setShown(shown === j.id ? null : j.id)}>
+          <Check className="ic ask-job-done" /><span className="hg-line-words"><span>{first}</span>{rest.length > 0 && <span className="facts">{rest.map((t, i) => <span className="fact" key={i}>{t}</span>)}</span>}</span>
+        </button>
+        {shown === j.id && whole}
+      </div>;
+    })}
+    {undo.length > 1 && <div className="chat-acts"><button type="button" className="answer-door" onClick={() => on.undoAll(undo.map((j) => j.id))}>Undo All {undo.length}</button></div>}
   </div>;
 }

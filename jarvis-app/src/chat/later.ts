@@ -22,9 +22,13 @@ export interface Later {
   day: string;
   clock: string;
   about?: { kind: string; id: string; label: string };
+  /** Kept because the card it was waiting on was set aside by his next line (26 December 2026), not because the AI was off. It is
+   *  offered again when he has stopped, with the AI on or off, and it asks again before anything is saved. */
+  aside?: true;
 }
 
 export const LATER_WORDS = "Saved for later · I’ll bring it back when the AI is on";
+export const LATER_ASIDE = "Kept for later · Nothing is saved yet";
 export const LATER_STILL = "Still saved for later · The AI isn’t back yet";
 
 /** The lines still waiting, oldest first: saved for later and neither picked up nor dropped since. */

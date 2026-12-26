@@ -26,11 +26,11 @@ import AskLine, { PlanLine, type LineAct } from "./AskLine";
 import { useAsks } from "./useAsks";
 import type { Placed, PlanJob } from "./asks";
 import { cancelOf, filedAs, keepAs, moveOf, outcomeOf, repeatMove, taskChange, trackOf } from "./build";
-import { lastDone } from "./lastDone";
+import { lastDone, madeJustNow } from "./lastDone";
 import { clashesOf, eventFacts, taskFacts } from "./tools/changes";
-import type { ProposalContent, ProposalTool } from "./tools/proposals";
+import { slotOf, type ProposalContent, type ProposalTool } from "./tools/proposals";
 import type { Executed } from "./tools/execute";
-import { ownWords } from "./tools/own";
+import { asHis } from "./tools/own";
 import { weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
@@ -84,6 +84,8 @@ import { LOOK_PROMPT } from "./lookPrompt";
 import { takePasted } from "./pastedWords";
 import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
 import { chatBegun, fileOf, dropFile, type BoxFile } from "../box/keep";
+import { useCapturing } from "../box/capturing";
+import { stepAgain } from "../ai/again";
 import { bringOver, cameBack, hearSaying, saidIt, savedIt, saying, sayNext, setSaying, type Saying } from "../box/saying";
 import { mark, modelTook } from "../box/trace";
 import { fmtTime, nextOccurrence } from "../schedule/calendar";
@@ -107,7 +109,6 @@ import { parseCommand, resolveTarget, type ChatCommand, type CommandTarget } fro
 import { readCancelDay, readEventChange, readMoveAgain, landing, slotWords } from "./eventChange";
 import { lineCase } from "../shared/casing";
 import { smartPasteSave, type PlannedSave } from "../paste/smartPaste";
-import { plainInboxTask } from "./capturePlan";
 import { POWER_NEVER, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast, takeLastUndo } from "../shared/toast";
@@ -534,7 +535,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     await asks.place({ kind: "draft_message", personId: told.personId, name: told.name, email: told.email, subject: `${was.title}, no change after all`,
       body: `Hi ${first},\n\nPlease ignore my last message, ${was.title} is staying at ${slotWords(was)}.`, note: `If you sent ${first} the first message, a correction is ready · You send it` }, { own: true, seed: `${id}:correction` });
   };
-  const { asks, openId, held, on, now: at, said: heSpoke } = useAsks({
+  const capturing = useCapturing(boxKey);
+  const { asks, openId, held, on, now: at, said: heSpoke, up } = useAsks({
     now: () => Date.now(), power: () => power.now(), list: () => chat.list(),
     append: async (text, provenance, id) => {
       spoke.current = true;
@@ -557,6 +559,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   }, msgs, {
     turn: (words, key) => setPicked({ words, key }),
     answerIn: (m, a) => { setAnswering({ id: m.id, title: a.title }); box.current?.focus(); },
+    busy: capturing,
   });
   // The ask he was answering has been settled, here or on his other device: the box is only the box again.
   useEffect(() => { if (answering && !isOpen(askOf(msgs.find((m) => m.id === answering.id)))) setAnswering(null); }, [msgs, answering]);
@@ -629,7 +632,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
   // The oldest line still waiting, once the AI can be asked again. One at a time, and never while something else is up.
   const laterDoing = useRef(new Set<string>());
-  const answerLater = async (id: string, text: string, run: string | null, how: "do" | "box" | "drop") => {
+  const answerLater = async (id: string, text: string, run: string | null, how: "do" | "box" | "drop", aside = false) => {
     if (laterDoing.current.has(id) || busy) return;
     laterDoing.current.add(id);
     // Written down BEFORE anything is done with it: it cannot be offered, or done, a second time.
@@ -637,7 +640,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     catch { laterDoing.current.delete(id); showToast({ error: true, message: WRITE_FAILED_MESSAGE }); return; }
     await reload();
     if (how === "box") putInBox(text);
-    if (how === "do" && run) await sendRef.current(run);
+    if (how === "do" && run) {
+      // A line that was set aside from a card asks again before it saves: whether its words were pasted is no longer known.
+      if (aside) pastedWords.current = run;
+      await sendRef.current(run);
+    }
   };
   // UP-MIND-05 (2026-09-05): Chat emitted nothing at all, so the box that
   // answers, acts and captures taught the Brain nothing about any of it.
@@ -1087,7 +1094,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     // WHAT HE SAYS IS NEVER AN ANSWER TO A CARD (26 December 2026: his next message turned down every card he had not got to). A card stays
     // where it is until he taps it, or tells it never mind. Words he sends while he is answering one belong to that one.
     if (answering) { answers.current.set(s.id, answering.id); setAnswering(null); }
-    upThen.current = openId;
+    upThen.current = up();
     heSpoke();
     chatBegun(owner, thread);
   };
@@ -1572,16 +1579,23 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               const mineBefore = history.filter((m) => m.data.role === "user" && !m.data.pasted && m.id !== request?.id).slice(-12).reverse().map((m) => m.data.text);
               const near = history.slice(-8).flatMap((m) => m.data.provenance?.refs?.map((r) => r.label) ?? []);
               let first: string | null = null, plan: string | null = null;
-              const place = async (tool: ProposalTool, content: ProposalContent): Promise<Placed> => {
-                const own = !pasted && ownWords(content, { line: text, before: mineBefore, near, today: todayISO() });
+              // The ids of what it makes come from his line and from what is being made, never from the order it was asked for in: the same line
+              // answered again finds what it made, however the model lists it the second time.
+              const times = new Map<string, number>();
+              const seedOf = (c: ProposalContent) => { const k = slotOf(c), n = times.get(k) ?? 0; times.set(k, n + 1); return `${lineNow.current.id}:ai:${k}:${n}`; };
+              const place = async (tool: ProposalTool, asked_: ProposalContent): Promise<Placed> => {
+                const his = pasted ? null : asHis(asked_, { line: text, before: mineBefore, near, today: todayISO() }), content = his ?? asked_, own = !!his;
+                // The same thing asked for twice in a few minutes is on his list once.
+                const there = madeJustNow(await chat.list(), content, Date.now());
+                if (there) return { state: "done", id: there.id, text: there.data.text, refs: there.data.provenance?.refs ?? [] };
                 making.current++;
                 try {
-                  if (!first) { const p = await asks.place(content, { own, tool, seed: seed() }); if ("id" in p) first = p.id; return p; }
+                  if (!first) { const p = await asks.place(content, { own, tool, seed: seedOf(content) }); if ("id" in p) first = p.id; return p; }
                   plan ??= await asks.together(outcomeOf(text), first, lineNow.current.id);
-                  return await asks.add(plan, { content, own, tool }, seed());
+                  return await asks.add(plan, { content, own, tool }, seedOf(content));
                 } finally { making.current--; }
               };
-              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), { recordRead: reading, place, signal: stop.signal, asOf });
+              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions, !pasted && !chatter && (handoff || !looksLikeQuestion(asked) || asksForChange(asked))), { recordRead: reading, place, signal: stop.signal, asOf });
               // Too much to send at once: once more by itself and shorter, before he is told anything.
               const smaller = async (e: unknown, sent: number): Promise<Awaited<ReturnType<typeof ask>>> => {
                 const room = FIT_STEPS.find((n) => n < sent);
@@ -1624,16 +1638,18 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               if (turn.cut) await say("jarvis", "That answer stopped short · Say go on for the rest", { kind: "records" });
               return;
             }
-            const raw = await ai.complete(
+            // A request that died on the way is asked again before he is told anything (ai/again.ts).
+            const turns = recentTurns(await toSend(history), fit.text);
+            const raw = await stepAgain(() => ai.complete(
               // UP-MIND-04: the last six turns ride along, so "and what
               // about the week after" is a question rather than a fragment.
               // Capped hard: the proxy refuses an input over 32 KB
               // (api/ai.ts:61) and the context block below is already most
               // of one prompt.
-              recentTurns(await toSend(history), fit.text),
+              turns,
               chatSystemPrompt(contextToText(ctx), filedInstructions),
               { kind: "chat", background: false, reads: [], asOf, signal: stop.signal },
-            );
+            ), stop.signal);
             setPrior({ question: asked });
             logAnswered("ai");
             await say("jarvis", raw.trim(), { kind: "ai" });
@@ -1677,12 +1693,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           await say("jarvis", got.note ?? "Nothing to save in that", { kind: "records" });
           return;
         }
-        // One plain task for his own inbox goes the way "add X to my inbox" goes, so his free grant covers it with its own count.
-        const plain = !pasted && power.now().save === "ask" && tools.store.limits.remaining ? plainInboxTask(plan) : null;
-        if (plain) await put({ kind: "create_task", text: plain.text, ...(plain.due ? { due: plain.due } : {}) }, { own: true, tool: "create_task" });
         // SEVERAL THINGS HE SAID ARE SEVERAL JOBS (Dave, 26 December 2026): each its own line, its own permission and its own receipt, and one that
         // fails leaves the rest standing. Something he pasted is one thing he pasted, and one card.
-        else if (!pasted && plan.length > 1) await planOf(text, plan.map((p) => ({ content: { kind: "save", plan: [p], names: got.names }, own: true })));
+        if (!pasted && plan.length > 1) await planOf(text, plan.map((p) => ({ content: { kind: "save", plan: [p], names: got.names }, own: true })));
         else await put({ kind: "save", plan, names: got.names }, { own: true });
         // J-01: some lines of a paste were read and some could not be; the ones that could not were not saved, and the thread says so.
         if (got.unread.length) await say("jarvis", `Not saved · I couldn't read ${got.unread.length === 1 ? "one line" : "more than one line"} without the AI`, { kind: "records" });
@@ -2126,11 +2139,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         )}
         {/* SAVED FOR LATER, BROUGHT BACK (10/10 item 11): the oldest waiting line, with the day it meant. A day that has passed is never acted on. */}
         {(() => {
-          const w = ai.available && !busy && !openId ? laterOpen(msgs)[0] : undefined;
+          const waiting = !busy && !openId && !capturing ? laterOpen(msgs) : [], w = ai.available ? waiting[0] : waiting.find((l) => l.later.aside);
           if (!w) return null;
           const r = readLater(w.later, todayISO(), hhmm());
           return <AskCard name="Saved for Later" lines={laterLines(w.later, r)} yes={r.stale ? "Say It Again" : "Do It Now"} no="Drop It"
-            onYes={() => void answerLater(w.id, w.later.text, r.run, r.stale ? "box" : "do")} onNo={() => void answerLater(w.id, w.later.text, null, "drop")} />;
+            onYes={() => void answerLater(w.id, w.later.text, r.run, r.stale ? "box" : "do", !!w.later.aside)} onNo={() => void answerLater(w.id, w.later.text, null, "drop")} />;
         })()}
         {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands. */}
         {(tools.working || thinking || (slow && !openId)) && (

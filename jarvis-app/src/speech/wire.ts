@@ -86,5 +86,7 @@ export function transcribeLine(code: string): string {
 /** Would a second try, a moment later, plausibly work? Only then is a retry offered. */
 export function transcribeRetryable(code: string): boolean {
   // A sign-in the server could not check (it was not answering, or the sign-in was being renewed) reads as AUTH, and the clip must not go with it.
-  return code === "TRANSCRIBE_BUSY" || code === "TRANSCRIBE_AUTH" || code === "TRANSCRIBE_BAD_AUDIO" || code === "TRANSCRIBE_RATE";
+  // A code this build does not know reads "Voice Stopped · Try Again": the line promises a second try, so the recording is kept for one
+  // (26 December 2026). Only the four that a second try cannot change give the recording up.
+  return code !== "TRANSCRIBE_NOT_CONFIGURED" && code !== "TRANSCRIBE_TOO_LARGE" && code !== "TRANSCRIBE_REJECTED" && code !== "TRANSCRIBE_OFF";
 }

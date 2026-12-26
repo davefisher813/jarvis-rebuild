@@ -31,7 +31,7 @@ import type { WriteToolName } from "./registry";
 export const APPROVAL_MS = 5 * 60_000;
 export const PROPOSAL_SCHEMA = 1;
 /** Cards one turn may put in the thread. A turn that wants more is told to stop: a wall of cards is not a review. */
-export const MAX_PROPOSALS_PER_TURN = 3;
+export const MAX_PROPOSALS_PER_TURN = 10;
 
 export type Priority = "high" | "low";
 

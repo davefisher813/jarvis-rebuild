@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, act, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { NotesProvider, useProfile } from "../data/NotesProvider";
 import { AuthProvider } from "../auth/AuthProvider";
@@ -103,42 +103,30 @@ describe("AccountPage Sign Out (S3-Q18: armed two-tap, same as Redo Setup)", () 
   });
 });
 
-// fine:59 "Export offer then explicit confirmation" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins): the
-// row opens a sheet with the exports in it, and the armed two-tap lives at its foot.
-describe("AccountPage Delete Account (S3-Q18, fine:59)", () => {
-  const open = () => { fireEvent.click(screen.getByText("Delete Account")); return within(document.querySelector<HTMLElement>(".form-sheet")!); };
-  it("offers a copy and says what goes before anything can be deleted", () => {
+// DELETE ACCOUNT LEFT THIS PAGE (26 December 2026). Dave's ruling: "Delete everything lives only behind Settings' Delete door", which is Your Data
+// (settings/YourDataPage.test.tsx holds the card and its typed confirmation). You keeps no way to delete anything.
+describe("You holds no delete", () => {
+  it("draws no Delete Account row and no delete card", () => {
     renderPage();
-    const sheet = open();
-    expect(sheet.getByText("Export All Data")).toBeInTheDocument();
-    expect(sheet.getByText("Export as PDF")).toBeInTheDocument();
-    expect(sheet.getByText("Every Record")).toBeInTheDocument();
-    expect(sheet.getByText(/Permanent/)).toBeInTheDocument();
-    fireEvent.click(sheet.getAllByText("Delete Account").at(-1)!);
-    expect(sheet.getByText("Tap Again to Delete Account")).toBeInTheDocument();
+    expect(screen.queryByText("Delete Account")).toBeNull();
+    expect(screen.queryByText(/Delete Your Information|Delete Everything/)).toBeNull();
+    expect(document.querySelector(".form-sheet")).toBeNull();
   });
+});
 
-  // No Supabase env is set in tests, so the real AuthProvider's deleteAccount
-  // throws "Auth backend not configured" -- exactly the honest-failure path
-  // this item exists to add. It must surface as a real message, never a
-  // silent success and never a hang.
-  it("a real failure surfaces as a real message, never a silent success", async () => {
-    renderPage();
-    const sheet = open();
-    fireEvent.click(sheet.getAllByText("Delete Account").at(-1)!);
-    fireEvent.click(sheet.getByText("Tap Again to Delete Account"));
-    await waitFor(() => expect(screen.getByText(/Auth backend not configured/)).toBeInTheDocument());
-    // Back to the row's own label, not stuck on "Deleting...".
-    expect(screen.getByText("Delete Account")).toBeInTheDocument();
-  });
-
-  it("disarms after a few seconds without a second tap", () => {
-    vi.useFakeTimers();
-    renderPage();
-    const sheet = open();
-    fireEvent.click(sheet.getAllByText("Delete Account").at(-1)!);
-    act(() => { vi.advanceTimersByTime(4100); });
-    expect(sheet.queryByText("Tap Again to Delete Account")).not.toBeInTheDocument();
+// THE DOOR HE RULED, IN HIS WORDS (Dave's W18 ruling, adopted 26 December 2026: "(1) You: his name and a 'Here's what I've noticed about how you
+// work, correct me' door"). It stands right under his name, ahead of how he signs in.
+describe("You: the noticed door", () => {
+  it("is the first line under his name, says Correct Me, and opens what HAiGEN has noticed", () => {
+    const noticed = vi.fn();
+    render(<AuthProvider><NotesProvider userId="u-acct"><AccountPage onBack={() => {}} onEditProfile={() => {}} onNoticed={noticed} /></NotesProvider></AuthProvider>);
+    const rows = [...document.querySelectorAll(".set-card .conn-name")].map((n) => n.textContent);
+    expect(rows[0]).toBe("Here's What I've Noticed About How You Work");
+    const row = screen.getByText("Here's What I've Noticed About How You Work").closest(".row")!;
+    expect(row).toHaveTextContent("Correct Me");
+    fireEvent.click(row);
+    expect(noticed).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("You");
   });
 });
 
@@ -200,7 +188,8 @@ describe("AccountPage Change Password row", () => {
       </AuthProvider>,
     );
     const rows = [...document.querySelectorAll(".set-card .conn-name")].map((n) => n.textContent);
-    expect(rows.slice(0, 3)).toEqual(["Edit Profile", "Change Password", "Template"]);
+    // His plan and his status are on Your Subscription since 26 December 2026; the template is set in Edit Profile.
+    expect(rows.slice(0, 3)).toEqual(["Edit Profile", "Change Password", "Redo Setup"]);
   });
 
   it("opens the sheet on a tap and closes it on Cancel", () => {
@@ -212,22 +201,16 @@ describe("AccountPage Change Password row", () => {
   });
 });
 
-// THE VISUAL CATALOG ON ACCOUNT (Dave 2026-10-05, "I am sick of this"). On a
-// build with a backend the page draws Status, Change Password and Delete
-// Account too, so it is read here, where that flag is on.
-describe("AccountPage follows the catalog", () => {
-  it("an active account is on track, so its Status value is the key's green fact", () => {
-    renderPage();
-    const status = [...document.querySelectorAll(".row")].find((r) => r.querySelector(".conn-name")?.textContent === "Status")!;
-    const value = status.querySelector(".row-value .fact")!;
-    expect(value.textContent).toBe("Active");
-    expect(value).toHaveClass("good");
-  });
-
-  it("the plan line under the name is Title Case, and no grey line on the page carries a typed dot", async () => {
+// THE VISUAL CATALOG ON YOU (Dave 2026-10-05, "I am sick of this"). On a build with a backend the page draws Change Password too, so it is read
+// here, where that flag is on. His status moved to Your Subscription with its green fact (SubscriptionPage.test.tsx), and the plan line under his
+// name went with it: the template is not a plan, and nothing is sold here.
+describe("You follows the catalog", () => {
+  it("no plan line stands under the name, and no grey line on the page carries a typed dot", async () => {
     const { container } = renderPage();
-    await waitFor(() => expect(container.querySelector(".account-sub")!.textContent).toBe("Personal Plan"));
-    for (const el of container.querySelectorAll(".conn-meta, .fact, .facts, .row-value, .account-sub")) {
+    await waitFor(() => expect(container.querySelector(".conn-meta")).not.toBeNull());
+    expect(container.querySelector(".account-sub")).toBeNull();
+    expect(screen.queryByText("Status")).toBeNull();
+    for (const el of container.querySelectorAll(".conn-meta, .fact, .facts, .row-value")) {
       expect(el.textContent, el.className).not.toContain("·");
     }
   });

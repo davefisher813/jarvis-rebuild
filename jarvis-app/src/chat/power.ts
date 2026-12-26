@@ -3,11 +3,10 @@
 // fucking decide that for people."). 10/10 item 08: the one rule `savesRightAway` held for every account is a tier each person sets,
 // in his own three words: Never, Ask Me, You're Free.
 //
-// What is governed here is only what HIS OWN typed or spoken words do: adding an event, moving one, and, since 26 December 2026, saving
-// what he says ("his own words save tasks, notes, reminders, paid expenses and Waiting items at once, and his own calendar events save
-// directly; agent-proposed events, delete, contacting someone and spending take the approval card"). Everything his approval ruling of
-// 18 December puts behind a card stays behind it whatever this says: a cancel, pasted words, a guessed reading, a bill, anything an
-// assistant proposes, a delete, a send, anything that spends. Which change falls under which word is chat/ownRule.ts.
+// What is governed here is only what HIS OWN typed or spoken words do to his calendar: adding an event, and moving one. Everything his
+// approval ruling of 18 December puts behind a card stays behind it whatever this says: a cancel, pasted words, a guessed reading,
+// anything an assistant proposes, a delete, a send, anything that spends. This file can only make the app ask MORE, or as much as it
+// already did; it grants nothing new.
 //
 // The value follows the account (the `scalar_setting` table, through SettingsService) and is mirrored on the phone under a key that
 // carries the account's id, so another person signed in on the same phone never reads it.
@@ -17,20 +16,19 @@ import { useSettings, useUserId } from "../data/NotesProvider";
 import { readMirror, writeMirror } from "../data/SettingsService";
 
 export type Tier = "free" | "ask" | "never";
-export type PowerAction = "eventAdd" | "eventMove" | "save";
-export interface Power { eventAdd: Tier; eventMove: Tier; /** Tasks, notes, reminders, paid expenses, Waiting items and what he states to remember. */ save: Tier }
+export type PowerAction = "eventAdd" | "eventMove";
+export interface Power { eventAdd: Tier; eventMove: Tier }
 
-export const POWER_ACTIONS: readonly PowerAction[] = ["eventAdd", "eventMove", "save"];
-export const POWER_WORDS: Record<PowerAction, string> = { eventAdd: "Add an Event You Typed", eventMove: "Move an Event You Typed", save: "Save What You Tell It" };
+export const POWER_ACTIONS: readonly PowerAction[] = ["eventAdd", "eventMove"];
+export const POWER_WORDS: Record<PowerAction, string> = { eventAdd: "Add an Event You Typed", eventMove: "Move an Event You Typed" };
 /** What the thread says when the tier is Never. Cause, then where to change it. */
 export const POWER_NEVER: Record<PowerAction, string> = {
   eventAdd: "Adding Events From Chat Is Set to Never · Change It in AI Permissions",
   eventMove: "Moving Events From Chat Is Set to Never · Change It in AI Permissions",
-  save: "Saving From Chat Is Set to Never · Change It in AI Permissions",
 };
 
-const ASK: Power = { eventAdd: "ask", eventMove: "ask", save: "ask" };
-const FREE: Power = { eventAdd: "free", eventMove: "free", save: "free" };
+const ASK: Power = { eventAdd: "ask", eventMove: "ask" };
+const FREE: Power = { eventAdd: "free", eventMove: "free" };
 
 /** The day the one rule ended. An account older than this had been living under "Save Events Right Away" (Dave, 22 December 2026) as
  *  the app's only behaviour, so it keeps what the app already did for it until its owner changes it. That is how his own level stands
@@ -48,11 +46,7 @@ const isTier = (v: unknown): v is Tier => v === "free" || v === "ask" || v === "
 export function resolvePower(stored: unknown, createdAt: string | null | undefined): Power {
   if (!stored || typeof stored !== "object") return startingPower(createdAt);
   const s = stored as Partial<Record<PowerAction, unknown>>;
-  const read = (v: unknown): Tier => (isTier(v) ? v : "ask");
-  // What was stored before there was a third setting says nothing about it. An account from under the old rule that still leaves its events
-  // free starts free here too; one whose owner has asked for a card on events, and every newer account, starts at Ask Me.
-  const save = "save" in s ? read(s.save) : s.eventAdd === "free" ? startingPower(createdAt).save : "ask";
-  return { eventAdd: read(s.eventAdd), eventMove: read(s.eventMove), save };
+  return { eventAdd: isTier(s.eventAdd) ? s.eventAdd : "ask", eventMove: isTier(s.eventMove) ? s.eventMove : "ask" };
 }
 
 /** The account's key. The id is in it so the phone's mirror is that account's alone. */

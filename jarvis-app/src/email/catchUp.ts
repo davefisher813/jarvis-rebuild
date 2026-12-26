@@ -62,3 +62,19 @@ export async function catchUpMail(client: RpcClient | null, deps: CatchUpDeps): 
   }
   return read;
 }
+
+/** ONE MAILBOX, READ NOW, because he tapped (Dave, 26 December 2026: a problem carries its fix). The same bounded read as above with no
+ *  wait for "lately": a tap is the asking. Answers whether the server took the read. Never throws. */
+export async function readMailNow(token: string | null | undefined, address: string, doFetch?: Fetch): Promise<boolean> {
+  if (!token) return false;
+  let idle = 0, good = false;
+  for (let round = 0; round < MAX_ROUNDS && idle < MAX_IDLE; round++) {
+    asked.set(address, Date.now());
+    const r = await syncAccount(token, address, null, doFetch).catch(() => null);
+    if (!r || !r.ok) return good;
+    good = true;
+    if (r.value.coverage_complete !== false) break;
+    idle = r.value.synced + r.value.removed > 0 ? 0 : idle + 1;
+  }
+  return good;
+}

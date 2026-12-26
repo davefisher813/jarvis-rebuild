@@ -9,7 +9,7 @@
 // (tools/proposals.ts, ProposalContent) and what it runs into. A suggestion is a change or a page, with why now, to take or wave off.
 //
 // ONE OPEN AT A TIME. `whichOpen` decides which, from the records and from what he has tapped. The rest are one line each. Nothing here
-// steals the screen or the keyboard, and nothing new is drawn while he is talking or typing (busy.ts).
+// steals the screen or the keyboard, and nothing new is drawn while he is talking or typing (box/capturing.ts).
 //
 // THE CHANGE IS KEPT AS TEXT. The database drops every null inside a record it merges (0031), and "no due date" is a null: kept as data, an
 // approval would come back as a different one. As text it comes back to the letter, and so does its hash.
@@ -103,21 +103,23 @@ export const waitingAsks = (msgs: readonly ChatMessage[]): ChatMessage[] => open
 /** What a screen reader and the assistant's own memory hear of a card: its question, then its lines. */
 export const askWords = (a: Pick<Ask, "title" | "lines" | "clash" | "why">): string => [a.title, ...(a.lines ?? []), ...(a.clash ?? []), ...(a.why ? [a.why] : [])].filter((l) => l !== "").join("\n");
 
+const NONE: ReadonlySet<string> = new Set();
 /** What he did last with a card, on this screen. */
 export interface LastAnswer { at: number; kind: AskKind }
 
 /**
  * The one card drawn open, by its message id; every other open ask is one line. In order:
  *   the one he tapped, while it is still open;
- *   the newest one that came up since he last said something. An approval does not open by itself right after he answered an approval: the
- *   next one would land under a thumb that is still tapping. It opens on his tap. A question may follow a question.
+ *   the newest one that came up since he last said something, or that he has not seen yet because it came up while he was talking or typing
+ *   (`unseen`). An approval does not open by itself right after he answered an approval: the next one would land under a thumb that is still
+ *   tapping. It opens on his tap. A question may follow a question.
  */
-export function whichOpen(msgs: readonly ChatMessage[], tapped: string | null, last: LastAnswer | null, now: number): string | null {
+export function whichOpen(msgs: readonly ChatMessage[], tapped: string | null, last: LastAnswer | null, now: number, unseen: ReadonlySet<string> = NONE): string | null {
   const open = openAsks(msgs).filter((m) => !askOf(m)!.plan || !hasOpenBefore(msgs, m));
   if (tapped && open.some((m) => m.id === tapped)) return tapped;
   const said = [...msgs].reverse().find((m) => m.data.role === "user");
   const since = said ? said.data.ts : "";
-  const fresh = open.filter((m) => m.data.ts >= since && now - askOf(m)!.at < CARD_MS);
+  const fresh = open.filter((m) => (m.data.ts >= since || unseen.has(m.id)) && now - askOf(m)!.at < CARD_MS);
   const top = fresh[fresh.length - 1];
   if (!top) return null;
   const kind = askOf(top)!.kind;
