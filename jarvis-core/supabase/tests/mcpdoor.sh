@@ -46,7 +46,7 @@ check "the consent page's code is issued for a live key" 200 "$(val "$R" code_st
 check "the PKCE exchange answers" 200 "$(val "$R" token_status)"
 check "the access token is Duet's key" true "$(val "$R" token_is_key)"
 check "MCP initialize with it" 200 "$(val "$R" init_status)"
-check "every gateway method but two is a tool (37)" 37 "$(val "$R" tools)"
+check "every gateway method but two is a tool (40: the three intake methods joined the 37, 0093)" 40 "$(val "$R" tools)"
 check "checkin through MCP" false "$(val "$R" checkin_error)"
 check "the Room post through MCP" false "$(val "$R" post_error)"
 check "room_read through MCP sees it" true "$(val "$R" read_has_it)"

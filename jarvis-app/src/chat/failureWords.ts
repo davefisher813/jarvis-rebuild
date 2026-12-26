@@ -10,7 +10,7 @@
 
 import { isBudgetError } from "../ai/aiBudget";
 import { isUnavailableError } from "../ai/aiGate";
-import { isProviderError } from "../ai/providerFailure";
+import { isProviderError, outageCode } from "../ai/providerFailure";
 
 export interface ChatFailure {
   text: string;
@@ -65,4 +65,14 @@ export function chatFailure(e: unknown): ChatFailure {
 
   // Nothing says what happened. Assume the kind that a second try can fix, and say only what is known: the line this used to be for everything.
   return { text: "Couldn't reach the AI · Try again", retryable: true };
+}
+
+/** A failure no tap of his can mend and somebody who keeps the app running can: the provider account out of credit, at its limit, its key
+ *  or model refused, a request the provider turned down, or a build with no AI behind it. Dave, 26 December 2026: "Just don't give me
+ *  problems without solutions all day." Such a line carries Hand It to the Team (shared/handOff.ts). Never his own limit or his own switch:
+ *  those are his to move and their words say where. Never one a second try can fix: that one carries Try Again. */
+export function teamCanFix(e: unknown): boolean {
+  if (isProviderError(e)) return !e.retryable && (outageCode(e.code) || e.code === "AI_PROVIDER_REJECTED");
+  if (isUnavailableError(e)) return e.code === "AI_NOT_CONFIGURED";
+  return false;
 }

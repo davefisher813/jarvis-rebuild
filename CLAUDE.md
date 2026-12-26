@@ -28,6 +28,8 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - **Where no tap of his can mend it, it carries Hand It to the Team** (`shared/handOff.ts`, one door set by the shell): the problem's own words go to the Room, once a day per
   problem. A failure toast with no fix of its own gets it from `ToastHost`. It grants no assistant anything and nothing in it is his approval. A new failure passes its own fix
   (`actionLabel`) where one exists; do not write a dead-end error line.
+  In the conversation a failed AI turn carries Try Again when a second try can work and Hand It to the Team when only the team can mend it
+  (`chat/failureWords.ts` `teamCanFix`); his own limit and his own switch carry neither.
 - **A flagged row names the actual thing** (`intake/ownerSide.ts` `raisedLine`, `raisedNames`): the record's own name from ALL his tasks and reminders, his calendar and his Waiting
   list, never only today's tasks. The kind at the right; who flagged it only when more than one assistant did. A flagged record he has since deleted is not drawn or counted.
 - **Counts on one screen agree.** Each flagged thing is a thing that needs him (`Remodel.tsx` `asked`). A copy of the list says nothing about the count until its own reads have

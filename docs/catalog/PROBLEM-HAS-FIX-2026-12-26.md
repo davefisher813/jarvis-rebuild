@@ -82,4 +82,7 @@ this pass adds is made ready once per address, then at most every half minute, s
   it on. The server side of mail is another seat's work in progress.
 - About 150 failure toasts in the app carry no fix of their own. They now get Hand It to the Team from the toast itself; they were not each
   rewritten to carry a more exact fix.
-- Chat's own failure lines (credit, limit, key) were not changed in this pass.
+- Chat's own failure lines: done later the same day. A failure only the people who keep the app running can mend (the provider account
+  out of credit or at its limit, a refused key or model, a request turned down, a build with no AI behind it) carries Hand It to the Team
+  under it, beside where Try Again stands for the kind a second try can fix (`chat/failureWords.ts` `teamCanFix`, `ChatFlow.failure.test.tsx`).
+  His own spending limit and his own AI switch carry neither: their words say where he moves them.

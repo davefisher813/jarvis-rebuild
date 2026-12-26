@@ -8,6 +8,7 @@ import type { AIService } from "../ai/AIService";
 import { AIProviderError } from "../ai/providerFailure";
 import { AIBudgetError } from "../ai/aiBudget";
 import { AIUnavailableError } from "../ai/aiGate";
+import { setHandOffDoor } from "../shared/handOff";
 
 // THE THREAD SAYS WHAT IS ACTUALLY WRONG (Dave 2026-10-24). Every way the AI lane could fail used to produce one line,
 // "Couldn't reach the AI · Try again". This drives a real question through the real ChatFlow with the AI call failing in each way
@@ -41,7 +42,7 @@ async function ask(text: string) {
 // The chip under a failure. The newest answer has a Try Again of its own, an icon, which is not this.
 const tryAgain = () => screen.queryByText("Try Again");
 
-beforeEach(() => { ai.complete.mockReset(); chatRef = null; });
+beforeEach(() => { ai.complete.mockReset(); chatRef = null; setHandOffDoor(null); });
 
 describe("a failed AI turn names its cause", () => {
   it("an account out of credit says so and offers nothing to retry", async () => {
@@ -130,5 +131,77 @@ describe("Try Again", () => {
     await ask("What is the capital of Spain?");
     await screen.findByText("Paris.");
     expect(tryAgain()).toBeNull();
+  });
+});
+
+// EVERY PROBLEM CARRIES ITS FIX (Dave, 26 December 2026: "Just don't give me problems without solutions all day."). A failure a second
+// try can fix carries Try Again. One only the people who keep the app running can fix carries Hand It to the Team. His own limit and his
+// own switch carry neither: their words say where he moves them.
+describe("a failure only the team can mend is handed to them", () => {
+  const hand = () => screen.queryByText("Hand It to the Team");
+
+  it("an account out of credit carries Hand It to the Team, and the tap sends the problem's own words once", async () => {
+    const posted: string[] = [];
+    setHandOffDoor(async (body) => { posted.push(body); return true; }, "abc1234");
+    ai.complete.mockRejectedValue(new AIProviderError("AI_PROVIDER_CREDIT"));
+    renderChat("u-hand-credit");
+    await ask(Q);
+    await screen.findByText(/out of credit/);
+    expect(tryAgain()).toBeNull();
+    fireEvent.click(hand()!);
+    await waitFor(() => expect(hand()).toBeNull());
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toContain("Problem: The AI provider account is out of credit · Add credit, then ask again");
+    expect(posted[0]).toContain("Shown on: The Conversation");
+    // Nothing of what he asked rides with it.
+    expect(posted[0]).not.toContain("France");
+  });
+
+  it("a hand-over that did not land keeps the button", async () => {
+    setHandOffDoor(async () => false);
+    ai.complete.mockRejectedValue(new AIProviderError("AI_PROVIDER_AUTH"));
+    renderChat("u-hand-miss");
+    await ask(Q);
+    await waitFor(() => expect(hand()).not.toBeNull());
+    fireEvent.click(hand()!);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(hand()).not.toBeNull();
+  });
+
+  it("with no team to hand it to, no button is drawn", async () => {
+    ai.complete.mockRejectedValue(new AIProviderError("AI_PROVIDER_CREDIT"));
+    renderChat("u-hand-nodoor");
+    await ask(Q);
+    await screen.findByText(/out of credit/);
+    expect(hand()).toBeNull();
+  });
+
+  it("his own limit, his own switch and a failure a second try can fix are never handed over", async () => {
+    setHandOffDoor(async () => true);
+    ai.complete.mockRejectedValueOnce(new AIBudgetError({ code: "AI_BUDGET_REACHED", limitMicrousd: 5_000_000, remainingMicrousd: 0 }));
+    renderChat("u-hand-his");
+    await ask(Q);
+    await screen.findByText("AI paused. You reached your $5 limit.");
+    expect(hand()).toBeNull();
+    ai.complete.mockRejectedValueOnce(new AIUnavailableError("AI_OFF", "AI is turned off in Settings."));
+    await ask("What is the capital of Spain?");
+    await screen.findByText(/AI is turned off in Settings/);
+    expect(hand()).toBeNull();
+    ai.complete.mockRejectedValueOnce(new AIProviderError("AI_PROVIDER_BUSY"));
+    await ask("What is the capital of Italy?");
+    await screen.findByText(/isn't answering/);
+    expect(tryAgain()).not.toBeNull();
+    expect(hand()).toBeNull();
+  });
+
+  it("his next line retires the button", async () => {
+    setHandOffDoor(async () => true);
+    ai.complete.mockRejectedValueOnce(new AIProviderError("AI_PROVIDER_CREDIT")).mockResolvedValueOnce("Madrid.");
+    renderChat("u-hand-next");
+    await ask(Q);
+    await waitFor(() => expect(hand()).not.toBeNull());
+    await ask("What is the capital of Spain?");
+    await screen.findByText("Madrid.");
+    expect(hand()).toBeNull();
   });
 });

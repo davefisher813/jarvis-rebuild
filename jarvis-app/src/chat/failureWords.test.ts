@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chatFailure } from "./failureWords";
+import { chatFailure, teamCanFix } from "./failureWords";
 import { AIBudgetError } from "../ai/aiBudget";
 import { AIUnavailableError, ADMIN_AI_CODE, ADMIN_AI_MESSAGE } from "../ai/aiGate";
 import { AIProviderError, PROVIDER_CODES } from "../ai/providerFailure";
@@ -95,5 +95,26 @@ describe("chatFailure: untyped failures", () => {
       chatFailure(new Error("x")),
     ];
     for (const f of all) expect(f.text).not.toMatch(/[–—]|\. [A-Z]/);
+  });
+});
+
+describe("teamCanFix: which failures are handed to the team", () => {
+  it("is every provider failure a second try cannot fix and he cannot fix himself, and a build with no AI behind it", () => {
+    const yes = PROVIDER_CODES.filter((c) => teamCanFix(new AIProviderError(c)));
+    expect([...yes].sort()).toEqual(["AI_PROVIDER_ACCESS", "AI_PROVIDER_AUTH", "AI_PROVIDER_CREDIT", "AI_PROVIDER_LIMIT", "AI_PROVIDER_REJECTED"]);
+    expect(teamCanFix(new AIUnavailableError("AI_NOT_CONFIGURED", "AI is not configured in this build."))).toBe(true);
+  });
+
+  it("is never his own limit, his own switch, the admin switch, a dropped connection or something unknown", () => {
+    expect(teamCanFix(new AIBudgetError({ code: "AI_BUDGET_REACHED", limitMicrousd: 5_000_000, remainingMicrousd: 0 }))).toBe(false);
+    expect(teamCanFix(new AIUnavailableError("AI_OFF", "AI is turned off in Settings."))).toBe(false);
+    expect(teamCanFix(new AIUnavailableError(ADMIN_AI_CODE, ADMIN_AI_MESSAGE))).toBe(false);
+    expect(teamCanFix(new TypeError("Failed to fetch"))).toBe(false);
+    expect(teamCanFix(new Error("kaboom"))).toBe(false);
+    expect(teamCanFix(undefined)).toBe(false);
+  });
+
+  it("never offers both: what is handed over is never what Try Again is offered for", () => {
+    for (const c of PROVIDER_CODES) { const e = new AIProviderError(c); expect(teamCanFix(e) && chatFailure(e).retryable, c).toBe(false); }
   });
 });

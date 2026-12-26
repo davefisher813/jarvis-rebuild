@@ -92,10 +92,11 @@ check "Dot has no door: nothing is knocked, and nothing pretends to be" "0" "$(n
 check "the message stays owed and unconfirmed on Dot's own record" "1" "$(q -c "select count(*) from agent_room_delivery d join agent_room_message m on m.id = d.message_id where d.connection_id='$DOT' and m.body = 'Dot, are you there?' and d.acked_at is null")"
 q -c "insert into agent_knock_door (connection_id, owner_id, kind, address, seat) values ('$CL','$A','claude_task','trig_test','Duet on call')" >/dev/null
 as_user $A authenticated "select room_post('Claude, are you there?', '$CL')" >/dev/null
-check "Claude has a door, but not in the first seconds" "0" "$(n "$(q -c "select room_knock_take()")")"
-pass 25
+# 0097 (26 December 2026): a seat that is not on a held wait is knocked at once. It was "not in the first seconds, then one knock at 20";
+# the 20 seconds now belong only to a seat that is holding the Room open, and tests/doors.sh holds that case.
 K=$(q -c "select room_knock_take()")
-check "20 seconds unconfirmed: one knock, on Claude's own door" "1" "$(n "$K")"
+check "Claude has a door and is not there: one knock, at once, on Claude's own door" "1" "$(n "$K")"
+check "and only one: a second look takes nothing" "0" "$(n "$(q -c "select room_knock_take()")")"
 KID=$(q -c "select id from agent_knock order by asked_at desc limit 1")
 q -c "select room_knock_settle('$KID','accepted',null,'session_x')" >/dev/null
 check "the door saying yes is accepted, not arrived" "accepted" "$(q -c "select state from agent_knock where id='$KID'")"
