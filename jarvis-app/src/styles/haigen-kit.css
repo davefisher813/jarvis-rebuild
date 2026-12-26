@@ -484,3 +484,62 @@ html .screen.screen .row-press:has(> .hg-edge) { padding-inline: 0; }
 html .screen.screen .proj-detail-hero.proj-detail-hero { align-items: flex-start; text-align: start; padding: var(--s-2) 0 0; gap: var(--s-2); }
 html .screen.screen .proj-detail-hero > :is(.proj-icon, .bp-goal-ic) { display: none; }
 html .screen.screen .proj-detail-hero :is(.facts, .conn-meta, .bp-sub) { justify-content: flex-start; text-align: start; margin-inline: 0; }
+
+/* 15. STRONG HEADS (26 December 2026). Dave: "How can we do a better job with subheaders, sectioning off, heirachy, constrasting, color coding ect?", and of the
+   team's drawn answers in the Room: "finish brainstorming then apply all of them". The sweep of 51 pages found the cause on every one: a section's name was 25
+   points and thin over rows at 15 to 17, some of them heavier than it, so a page read as one long list. A section now opens on a rule in ink the width of the
+   page's lines, its name in bold, and what it holds at the right. The room above it is still his 20 (M016); the rule does the parting. It is still D4 A, a section named in
+   large plain words. Not in a card, a sheet, the first-run seed or the workout's own pages (those keep their own three sizes), and not the other options
+   Design Picks draws. Record: docs/catalog/STRONG-HEADS-2026-12-26.md. */
+html[data-theme][data-palette] :is(.screen, .search-overlay) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2, .wl-page .sh2),
+html[data-theme][data-palette] .core-sect:not(.core-sect-caps, .sheet-scrim .core-sect, .wl-page .core-sect, .chat-thread .core-sect) > .core-secthead,
+html[data-theme][data-palette] .quietHome .sect > :is(.secthead, h2) { border-top: 2px solid var(--hg-ink); padding-top: var(--s-2h); align-items: baseline; }
+html[data-theme][data-palette] :is(.screen, .search-overlay) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2, .wl-page .sh2) .t,
+html[data-theme][data-palette] .core-sect:not(.core-sect-caps, .sheet-scrim .core-sect, .wl-page .core-sect, .chat-thread .core-sect) > .core-secthead > .core-h2,
+html[data-theme][data-palette] .quietHome .sect > h2, html[data-theme][data-palette] .quietHome .sect > .secthead > h2 { font-size: calc(24px * var(--type-scale, 1)); font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+/* What a section holds stands at the right of its head, in the one grey, unless a door already stands there. */
+html[data-theme][data-palette] :is(.screen, .search-overlay) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2, .wl-page .sh2) .n { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+html[data-theme][data-palette] :is(.screen, .search-overlay) .sh2:not(.card .sh2, .sheet-scrim .sh2, .ob-seed .sh2, .wl-page .sh2, :has(> :is(.see-all, .sec-left, .head-more, button))) .n { margin-left: auto; }
+html[data-theme][data-palette] .core-sect > .core-secthead .core-h2-marked .hg-edge { height: 22px; }
+
+/* 16. FULL DAY OPENS ONE SECTION AT A TIME (26 December 2026, today/oneOpen.ts). The team's pick for this page alone: a short list of its sections, each
+   with what it holds at the right and one sentence under its name, and one of them open. A shut head is a quiet line between hairlines; the open one is the
+   strong head above. What is under a shut head is out of view and still in the page. */
+html .screen [data-folded] { display: none !important; }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold] { cursor: pointer; min-height: var(--tap-min); -webkit-tap-highlight-color: transparent; }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold] .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-0h); outline-offset: 4px; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold]::after { content: ""; order: 9; flex: none; align-self: center; width: 8px; height: 8px; margin: 0 var(--s-1) 0 var(--s-2); border-right: 1.5px solid var(--hg-secondary);
+  border-bottom: 1.5px solid var(--hg-secondary); rotate: 45deg; translate: 0 -2px; }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="open"]::after { rotate: -135deg; translate: 0 2px; }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"] { border-top: 1px solid var(--hg-border); margin-top: 0; margin-bottom: 0; padding: var(--s-3) 0; align-items: flex-start; }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"] > :not(.t) { display: none; }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"] .t { font-size: calc(21px * var(--type-scale, 1)); font-weight: 500; }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"] .t[data-say]::after { content: attr(data-say); font-family: var(--f-body, inherit); font-size: 14px; font-weight: 400; line-height: 1.45; letter-spacing: 0; color: var(--hg-secondary); }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"][data-mark]::before { content: attr(data-mark); order: 8; flex: none; margin-left: var(--s-3); font-family: var(--f-display); font-size: calc(21px * var(--type-scale, 1)); font-weight: 500;
+  line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--hg-ink); }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"]::after { margin-top: var(--s-2); align-self: flex-start; }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"][data-tone="late"]::before { color: var(--sys-red); }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"][data-tone="due"]::before { color: var(--warn); }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"][data-tone="good"]::before { color: var(--good); }
+/* The open section keeps the room a section has; the list of shut ones closes on a hairline. */
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="open"] { margin-top: 0; padding-bottom: var(--s-1); }
+html[data-theme][data-palette] .screen .sh2.sh2.sh2[data-fold="shut"] + .sh2[data-fold="open"], html[data-theme][data-palette] .screen [data-folded] + .sh2[data-fold="open"] { margin-top: 0; }
+
+/* 17. THE BRIEFING, STUCK OR MOVING (26 December 2026, today/briefing/). What it says first, how far along a moving thing is (the line under its own name),
+   and the steady ones as one sentence whose names open them. Colour only where something is behind. */
+.quietHome .hg-brief-says { margin: var(--s-2) 0 0; font-size: 16px; line-height: 1.5; color: var(--hg-secondary); }
+.quietHome .hg-line > .hg-line-right { flex: none; align-self: center; margin-left: var(--s-3); font-size: 13px; color: var(--hg-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quietHome .hg-line > .hg-line-right b { font-size: 21px; font-weight: 500; letter-spacing: -.02em; color: var(--hg-ink); }
+.quietHome .hg-line.hg-line-barred { position: relative; border-bottom-color: transparent; }
+.quietHome .hg-line > .hg-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--hg-border); }
+.quietHome .hg-line > .hg-bar i { display: block; height: 3px; background: var(--hg-ink); }
+.quietHome .hg-line .detail.core-tone-due { color: var(--warn); }
+.quietHome .hg-said { margin: var(--s-2) 0 0; font-size: 15px; line-height: 1.7; color: var(--hg-secondary); }
+/* A name in a sentence is its door: words that wrap with the sentence, underlined in the one grey. */
+.said-name { padding: var(--s-1) 0; color: var(--hg-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: var(--hg-secondary); cursor: pointer; }
+
+/* 18. WHAT IS QUIET IS ONE SENTENCE (26 December 2026, the hierarchy sweep). All Areas folds the areas with nothing open into a sentence at the foot;
+   each name is still its door. The same words as the Briefing's Holding Steady line, on a page that is not Needs You. */
+.core-said { margin: var(--section-gap) 0 0; padding: var(--s-2h) var(--screen-x) 0; font-size: 15px; line-height: 1.7; color: var(--hg-secondary); }
+/* A door at the foot of Finances stands a section's distance under the last list. */
+.money-ruled .money-door { margin-top: var(--section-gap); }
