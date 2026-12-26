@@ -165,7 +165,8 @@ async function transcribe(req: Request, who: TranscribeCaller): Promise<Response
     const named = process.env.TRANSCRIBE_MODEL;
     up = await ask(named || DEFAULT_MODEL);
     // The newer model, or a field of its own, turned down: the one that has always answered is asked, once.
-    if (!named && (up.status === 400 || up.status === 404)) up = await ask(BEFORE_MODEL);
+    // 403 too: a key that has not been given the newer model is turned down that way.
+    if (!named && (up.status === 400 || up.status === 403 || up.status === 404)) up = await ask(BEFORE_MODEL);
   } catch {
     return refuse("TRANSCRIBE_BUSY");
   }

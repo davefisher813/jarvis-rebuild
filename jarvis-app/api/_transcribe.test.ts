@@ -61,6 +61,13 @@ describe("the speech door", () => {
     expect(init.body.get("language")).toBeNull();
   });
 
+  it("a key that has not been given the newer model (403) is answered by the one before it too", async () => {
+    let n = 0;
+    stub({ vendor: () => (++n === 1 ? reply({ error: { code: "model_not_found" } }, 403) : reply({ text: "his words" })) });
+    const r = await transcribeRequest(clip("audio/wav"), who);
+    expect(await r.json()).toEqual({ text: "his words" });
+  });
+
   it("asks the model production has always used when the newer one, or a field of its own, is turned down", async () => {
     let n = 0;
     stub({ vendor: () => (++n === 1 ? reply({ error: { code: "model_not_found" } }, 404) : reply({ text: "still his words" })) });

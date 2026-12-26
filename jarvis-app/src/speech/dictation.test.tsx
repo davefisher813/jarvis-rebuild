@@ -46,7 +46,7 @@ vi.mock("../data/store", () => ({ backendConfigured: true }));
 vi.mock("../auth/AuthProvider", () => ({ useOptionalSession: () => ({ access_token: "tok", user: { id: "u1" } }) }));
 vi.mock("../shared/haptics", () => ({ haptics: { confirm: vi.fn(), selection: vi.fn() } }));
 
-import { spokenInto, useDictation, VOICE_WAITS, type Dictation } from "../shared/useDictation";
+import { forgetLiveRest, spokenInto, useDictation, VOICE_WAITS, type Dictation } from "../shared/useDictation";
 import { haptics } from "../shared/haptics";
 import { forgetReload } from "../shared/reloadWhenSafe";
 
@@ -102,6 +102,7 @@ beforeEach(() => {
   calls = [];
   waits = VOICE_WAITS.splice(0, VOICE_WAITS.length, 1, 1);
   vi.mocked(haptics.confirm).mockClear();
+  forgetLiveRest();
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); VOICE_WAITS.splice(0, VOICE_WAITS.length, ...waits); forgetReload(); });
 
@@ -220,6 +221,28 @@ describe("the words come onto the page while he talks, and the recording has the
     await stop();
     expect(box().value).toBe("Call the dentist tomorrow.");
     expect(api.d.status).toBe("idle");
+  });
+
+  it("a preview that went down before it said a word is not asked for again on the next recording, and is once it has rested", async () => {
+    server("One.");
+    render(<Box />);
+    const t = await start();
+    talk(t, 400);
+    act(() => live.on!.down());
+    await stop();
+    const asked = live.asked;
+    server("Two.");
+    const t2 = await start();
+    talk(t2, 400);
+    await stop();
+    expect(live.asked).toBe(asked); // no secret was asked for: no count against his hour
+    expect(box().value).toContain("Two.");
+    forgetLiveRest();
+    server("Three.");
+    const t3 = await start();
+    talk(t3, 400);
+    await stop();
+    expect(live.asked).toBe(asked + 1);
   });
 
   it("the transcriber's words are tidied by rule and the untouched words ride beside them", async () => {

@@ -166,6 +166,12 @@ const inHand = new Set<string>();
 
 let lateNo = 0;
 let takeNo = 0;
+/** A preview that went down before it showed one word is not asked for again for this long (ms): every ask is a count against his hour of
+ *  AI calls, and a vendor that will not open a session now will not open one a tap later. The recording writes the words all the same. */
+const LIVE_REST_MS = 10 * 60_000;
+let noLiveUntil = 0;
+/** Tests only. */
+export function forgetLiveRest(): void { noLiveUntil = 0; }
 
 /** One stretch of what he said that is not words yet. */
 interface Part {
@@ -502,9 +508,10 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
     const r: NonNullable<typeof run.current> = { id: `${Date.now().toString(36)}-${++takeNo}`, from: 0, part: 0, pause: pauseStart(), marks: [], n: 0, live: null, tail: null, savedAt: Date.now(), cold: false };
     if (live) {
       // The preview is asked for at once and waited for by nothing: the samples queue from the first one and go up when it is there.
-      r.live = openLive(liveGrant(tokenRef.current), {
+      if (Date.now() >= noLiveUntil) r.live = openLive(liveGrant(tokenRef.current), {
         words: (part, text, done) => { const p = preview.current; if (p.landed.has(part)) return; p.words.set(part, text); if (done) p.done.add(part); showPreview(); },
-        down: () => { /* the recording writes the words by itself */ },
+        // The recording writes the words by itself. A preview that never said a word is left alone for a while.
+        down: () => { if (preview.current.words.size === 0) noLiveUntil = Date.now() + LIVE_REST_MS; },
       });
       run.current = r;
     }
