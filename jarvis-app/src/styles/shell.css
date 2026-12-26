@@ -49,6 +49,22 @@
 .ask-card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-4); }
 .ask-card-no { min-height: 48px; padding: 0 var(--s-4); border: 0; background: none; color: var(--tx-1); font: inherit; font-weight: var(--w-semi); }
 .ask-card-no:first-child { padding-left: 0; }
+/* A day or a time he can change where it stands: the phone's own picker lies over the words (DateChips' pattern). */
+.ask-edit { position: relative; display: inline-block; text-decoration: underline; text-underline-offset: 3px; }
+/* What it runs into, and why it is asked: plain lines; only the mark of the first wears the colour. */
+.ask-card-clash { display: flex; align-items: flex-start; gap: var(--s-2); margin-top: var(--s-2); }
+.ask-card-clash .ic { flex: none; width: 20px; height: 20px; color: var(--warn); }
+.ask-card-why { margin-top: var(--s-2); color: var(--tx-2); }
+.ask-card .hg-choose { margin-top: var(--s-4); }
+.ask-card .ask-other { display: block; }
+/* Folded, and next in a plan: one line on the page. */
+.ask-row { width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: var(--tx-1); font: inherit; cursor: pointer; }
+.ask-next { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 44px; color: var(--tx-1); }
+.ask-next-words { min-width: 0; overflow-wrap: anywhere; }
+.chat-acts { display: flex; flex-wrap: wrap; gap: 0 var(--s-5); }
+/* One ask that holds several jobs. */
+.ask-plan { width: 100%; display: flex; flex-direction: column; gap: var(--s-2); }
+.ask-plan-title { font-weight: var(--w-bold); }
 
 /* A page pulled down from its top (shared/useTouchMoves.ts). */
 .pull-mark { position: fixed; z-index: 42; top: calc(var(--safe-top) + 58px); left: 50%; transform: translateX(-50%); padding: var(--s-2) var(--s-4); border-radius: var(--r-pill);

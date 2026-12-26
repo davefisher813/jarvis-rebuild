@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalFiles, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
+import { useStore, useOptionalGym, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalFiles, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
 import { useOptionalGoogle } from "../../connections/google/GoogleSession";
 import { noteBlockText } from "../../search/search";
-import { todayISO } from "../../ai/useAIContext";
+import { todayISO, useAIContext } from "../../ai/useAIContext";
+import { WaitingService } from "../../substrate/waiting/WaitingService";
 import { flagOn } from "../../substrate/flags";
 import type { AIService, AIMessage, AISystem } from "../../ai/AIService";
 import { makeReadTools } from "./readTools";
@@ -13,10 +14,12 @@ import { ProposalStore } from "./proposals";
 import { makeProposers } from "./propose";
 import { makeWriteDeps } from "./writeDeps";
 import { ToolLimits, watchLimits } from "./limits";
-import { approveAndRun, approveRequestAndRun, type RequestVerdict } from "./approval";
+import { approveAndRun, approveRequestAndRun, runOwnWords, type RequestVerdict } from "./approval";
+import { asItStands } from "./asItStands";
 import { agentCard, asked, landed, type AgentCard, type AgentOperation } from "./agentRequests";
-import type { ProposalContent } from "./proposals";
-import { playUndo, undoSpec, type JobUndo } from "./jobUndo";
+import type { ProposalContent, ProposalTool } from "./proposals";
+import type { Executed } from "./execute";
+import { playUndo, readLineUndo, undoSpec, type JobUndo } from "./jobUndo";
 
 // THE CHAT'S TOOLS, WIRED TO THE APP'S OWN SERVICES (chat box order, 2026-10-24).
 //
@@ -61,6 +64,8 @@ export function useChatTools(ai: AIService) {
   const brainMemory = useOptionalBrainMemory();
   const google = useOptionalGoogle();
   const userId = useUserId();
+  const ledger = useOptionalLedger(), tracker = useOptionalTracker(), gym = useOptionalGym(), store0 = useStore();
+  const gather = useAIContext();
 
   const [working, setWorking] = useState<string | null>(null);
   const ctx = useRef<ToolContext>({ seen: new Set(), now: new Date() });
@@ -123,8 +128,21 @@ export function useChatTools(ai: AIService) {
     today: () => todayISO(),
   }), [tasks, people]);
 
-  // The writes a tap may make. Handed to the approval path and to nothing else.
-  const writes = useMemo(() => makeWriteDeps({ tasks, decisions }), [tasks, decisions]);
+  // The writes a card may make. Handed to the approval path and to nothing else.
+  const writes = useMemo(() => makeWriteDeps({ tasks, decisions, own: {
+    schedule, today: todayISO,
+    async paste() {
+      const none = () => [] as never[], whole = flagOn("memory_v1");
+      const [cats, who, plans] = await Promise.all([categories.list().catch(none), whole ? people.list().catch(none) : [], whole ? projects.list().catch(none) : []]);
+      return {
+        ai, gather, tasks, schedule, notes, categories: cats, today: todayISO(), peopleSvc: people, decisions,
+        ...(strands ? { strands } : {}), ...(ledger ? { ledger } : {}), ...(tracker ? { tracker } : {}),
+        ...(whole ? { people: who.map((p) => ({ id: p.id, name: p.data.name })), projects: plans.map((p) => ({ id: p.id, title: p.data.title })) } : {}),
+      };
+    },
+    gym: () => gym,
+    waiting: () => (store0 && userId ? new WaitingService(store0, userId) : null),
+  } }), [tasks, decisions, schedule, notes, categories, people, projects, strands, ledger, tracker, gym, store0, userId, ai, gather]);
 
   const run = useCallback(async (history: AIMessage[], system: AISystem, recordRead?: (tool: string) => Promise<void>, signal?: AbortSignal, asOf?: number): Promise<TurnResult> => {
     ctx.current.now = new Date();
@@ -140,6 +158,21 @@ export function useChatTools(ai: AIService) {
   const approve = useCallback((id: string, shownHash: string) => approveAndRun(store, id, shownHash, writes), [store, writes]);
   const delegated = useCallback((id: string, hash: string, version: number) =>
     approveAndRun(store, id, hash, writes, version), [store, writes]);
+  /** A card kept in the conversation, answered: put up under its own id with the time it was drawn, approved with its hash, and made. */
+  const answer = useCallback(async (card: string, tool: ProposalTool, content: ProposalContent, drawnAt: number): Promise<Executed> => {
+    const p = await store.adopt(card, tool, content, drawnAt);
+    const done = await approve(p.id, p.hash);
+    store.finish(p.id, done.ok);
+    return done;
+  }, [store, approve]);
+  /** His own words under his own setting, with no card (approval.ts). */
+  const ownWords = useCallback((content: ProposalContent, allowed: () => boolean) => runOwnWords(content, writes, allowed), [writes]);
+  const playBack = useCallback(async (kept: string): Promise<{ left: string[] }> => {
+    const u = readLineUndo(kept);
+    if (!u) throw new Error("no way back");
+    return playUndo(u, writes);
+  }, [writes]);
+  const again = useCallback((content: ProposalContent) => asItStands(content, writes, todayISO()), [writes]);
   const cancel = useCallback((id: string) => store.cancel(id), [store]);
   const dismiss = useCallback((id: string) => store.dismiss(id), [store]);
   /** The receipt is written (or the failure said): the card has done its job. */
@@ -154,7 +187,7 @@ export function useChatTools(ai: AIService) {
   const decision = (words: string) => proposeDecision(words, {
     impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
   });
-  return { store, delegated, decision, inbox, run, working, proposals: store.list(), approve, cancel, dismiss, settle, tally };
+  return { store, delegated, decision, inbox, run, working, proposals: store.list(), approve, answer, ownWords, playBack, again, cancel, dismiss, settle, tally };
 }
 
 // AN OUTSIDE AGENT'S REQUEST, MADE ON THE AI HUB (the agent layer, Phase 3, migration 0076). The Hub draws the card and asks the server

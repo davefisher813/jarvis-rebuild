@@ -96,10 +96,21 @@ describe("one card, answered in place", () => {
     expect(msgs).toHaveLength(1);
     expect(textOf(id)).toBe("Did Old");
     expect(ran.map((x) => x.how)).toEqual(["tap"]);
-    now += THUMB_MS;
     await asks.yes(id, shown);
     expect(ran).toHaveLength(1);
     expect(done).toEqual([{ id, byTap: true }]);
+  });
+  it("a tap that lands on the card that took the last one's place is the end of the last tap, and does nothing", () => {
+    expect(asks.tap()).toBe(true);
+    now += THUMB_MS - 1;
+    expect(asks.tap()).toBe(false);
+    now += 1;
+    expect(asks.tap()).toBe(true);
+    // He has said something since: what he taps now is what he sees now.
+    asks.said();
+    expect(asks.tap()).toBe(true);
+    asks.opened();
+    expect(asks.tap()).toBe(false);
   });
   it("no: nothing is done and the line says so", async () => {
     const id = (await asks.place(drop("Old"), { own: true, seed: "l1" }) as { id: string }).id;
@@ -134,7 +145,6 @@ describe("one card, answered in place", () => {
     await asks.yes(id, shown);
     expect(ran).toHaveLength(0);
     expect(ask(id)).toMatchObject({ state: "open", at: now });
-    now += THUMB_MS;
     await asks.yes(id, ask(id));
     expect(ran).toHaveLength(1);
   });
@@ -162,7 +172,6 @@ describe("a choice and a question", () => {
     expect(await asks.pick(id, ask(id), "a")).toBeNull();
     expect(textOf(id)).toBe("Did 14:00");
     const two = await asks.choose("Which One?", [{ key: "b", label: "Say More", say: "the gym one" }], { seed: "l2" });
-    now += THUMB_MS;
     expect(await asks.pick(two, ask(two), "b")).toEqual({ say: "the gym one" });
     expect(textOf(two)).toBe("Which One?\nSay More");
   });

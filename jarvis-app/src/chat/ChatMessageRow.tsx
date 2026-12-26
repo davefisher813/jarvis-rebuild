@@ -59,8 +59,10 @@ function selectionInside(el: HTMLElement | null): boolean {
 const KIND_WORDS: Record<string, string> = { category: "Area", fact: "Fact", account: "Account", file: "File", task: "Task", person: "Contact", event: "Event", note: "Note", decision: "Decision", email: "Email", project: "Project", goal: "Goal", reminder: "Reminder", bill: "Bill", waiting: "Waiting", schedule: "Schedule", thread: "Email", receipt: "Receipt", said: "Chat Line", job: "Job", workout: "Workout" };
 const kindWord = (k: string) => KIND_WORDS[k] ?? "Record";
 
-export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, holdCheck, onEdit, onAgain }: {
+export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, holdCheck, onEdit, onAgain, acts }: {
   m: ChatMessage;
+  /** What can still be done with a finished change, on the line that says what was done: Undo, Try Again (chat/AskLine.tsx). */
+  acts?: readonly { label: string; onTap: () => void }[];
   // The provenance line's words, worked out by ChatFlow (it owns the wording).
   prov: string | null;
   refs: Found[];
@@ -135,6 +137,7 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
             : prov}
         </div>
       )}
+      {acts && acts.length > 0 && <div className="chat-acts">{acts.map((a) => <button key={a.label} type="button" className="answer-door" onClick={a.onTap}>{a.label}</button>)}</div>}
       {/* i · Hold card: the outcome could not be confirmed. Checks at 30 seconds and 5 minutes; never sent again. */}
       {m.data.provenance?.hold && <HoldCard what={m.data.provenance.hold.what} since={m.data.provenance.hold.since}
         clock={(ms) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}

@@ -14,6 +14,7 @@ import { undoSaved, writePlanned } from "../../paste/smartPaste";
 import type { GymService } from "../../gym/GymService";
 import type { WaitingService } from "../../substrate/waiting/WaitingService";
 import type { EventData } from "../../schedule/types";
+import type { ScheduleService } from "../../schedule/ScheduleService";
 import { isDuplicateKey } from "@core";
 import { amendLogged, logSpokenSet, removeLogged, setScene } from "../../capture/logSpokenSet";
 import { composeDraftHolds, putComposeDraft } from "../composeDraft";
@@ -23,8 +24,10 @@ import type { WriteDeps } from "./execute";
 
 /** What `own` is made from: the services a capture already writes to, his training, and what he is waiting on. */
 export interface OwnServices {
-  /** Smart Paste's own dependencies: the same writes, the same rules. */
-  paste: () => PasteDeps;
+  schedule: ScheduleService;
+  /** Smart Paste's own dependencies: the same writes, the same rules. Asked for at each save, so his areas and people are today's. */
+  paste: () => Promise<PasteDeps>;
+  today: () => string;
   gym: () => GymService | null;
   waiting: () => WaitingService | null;
 }
@@ -54,7 +57,7 @@ export function makeWriteDeps(s: { tasks: TasksService; decisions: DecisionServi
 }
 
 function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServices): OwnWrites {
-  const events = () => s.paste().schedule;
+  const events = () => s.schedule;
   /** A create under an id chosen before the card went up: there already means an earlier try made it. */
   const once = async (id: string | undefined, make: () => Promise<string | null>): Promise<string | null> => {
     try { return await make(); } catch (e) { if (id && isDuplicateKey(e)) return id; throw e; }
@@ -66,10 +69,10 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
     save: async (p) => {
       const saved: SavedEntity[] = [];
       let full = false, note: string | undefined;
-      const r = await writePlanned(p, { ...s.paste(), onFactRefused: () => { full = true; }, onBillNote: (m) => { note = m; } }, saved);
+      const r = await writePlanned(p, { ...await s.paste(), onFactRefused: () => { full = true; }, onBillNote: (m) => { note = m; } }, saved);
       return { saved: r === "saved" ? saved : [], ...(full ? { full: true as const } : {}), ...(note ? { note } : {}) };
     },
-    unsave: (e) => undoSaved(e, s.paste()),
+    unsave: async (e) => undoSaved(e, await s.paste()),
     drop: async (of, id) => { if (of === "task") await tasks.deleteTask(id); else if (of === "event") await events().deleteEvent(id); else await s.waiting()?.remove(id); },
     put: async (of, id, data) => !!(of === "task" ? await tasks.recreateFrom(data as never, id) : await events().recreateFrom(data as unknown as EventData, id)),
     fields: (of, id, data) => (of === "task" ? tasks.putBack(id, data) : events().putBack(id, data)),
@@ -101,7 +104,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
     logSet: async (set) => {
       const gym = s.gym();
       if (!gym) return null;
-      const made = await logSpokenSet(set, { gym, library: (await setScene(gym)).library, today: s.paste().today });
+      const made = await logSpokenSet(set, { gym, library: (await setScene(gym)).library, today: s.today() });
       return made && { where: made.where, name: made.name, at: made.at };
     },
     amendSet: async (l, patch) => !!await amendLogged({ ...l, undo: async () => {} }, patch, () => s.gym()),

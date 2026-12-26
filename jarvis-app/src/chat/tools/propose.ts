@@ -55,6 +55,15 @@ function idOf(ref: unknown, kind: string): string {
   return s.slice(i + 1);
 }
 
+/** The date a repeating task moves to when it is ticked off today, or null when it has been ticked today already. */
+export function rollOf(t: Pick<TaskData, "due" | "lastDone" | "recurrence">, today: string): string | null {
+  if (!t.recurrence || (t.lastDone === today && t.due && t.due > today)) return null;
+  let next = t.due || today;
+  let guard = 0;
+  do { next = nextDue(next, t.recurrence); } while (next <= today && guard++ < 400);
+  return next;
+}
+
 export function makeProposers(deps: ProposeDeps): Record<WriteToolName, Proposer> {
   const create_task: Proposer = async (input) => {
     const text = clean(input.text);
@@ -92,13 +101,10 @@ export function makeProposers(deps: ProposeDeps): Record<WriteToolName, Proposer
       // A repeating task is not finished by a tick: it is done for today and moves to its next date (TasksService.completeTask). The card
       // says that, with the date, and a tick that would change nothing (already ticked today) gets no card.
       if (t.recurrence) {
-        const today = deps.today();
         const other = input.due !== undefined || input.clear_due === true || input.text !== undefined || input.priority !== undefined;
         if (other) throw new ToolFailure("bad_input", "A repeating task moves to its next date when it is ticked off, so ask for that on its own.");
-        if (t.lastDone === today && t.due && t.due > today) throw new ToolFailure("already_done", "That repeating task has already been ticked off today.");
-        let next = t.due || today;
-        let guard = 0;
-        do { next = nextDue(next, t.recurrence); } while (next <= today && guard++ < 400);
+        const next = rollOf(t, deps.today());
+        if (!next) throw new ToolFailure("already_done", "That repeating task has already been ticked off today.");
         rollsTo = next;
       }
     }

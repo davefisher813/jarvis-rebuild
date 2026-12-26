@@ -1,13 +1,25 @@
-import { Trash2 } from "../shared/icons";
+import { useRef, type ReactNode } from "react";
+import { AlertTriangle, Trash2 } from "../shared/icons";
+import type { CardPart, CardRow } from "./capturePlan";
 
 // ONE CARD FOR EVERY YES HE IS ASKED FOR IN THE CHAT (Duet's markup of 23 December 2026, on Dave's pop-up brief). The question leads, the
 // thing it is about under it, then what changes. What acts on it stands inside it on its left edge: the change solid and named for what it
 // does, the other one words only. A delete wears its own mark and colour, so it never reads as one more suggestion. While the change is
 // being made the card says so and takes no second tap.
-export default function AskCard({ name, lines, yes, no = "Not Now", danger = false, working = false, ended, onYes, onNo, also, onAlso }: {
+//
+// NEARLY RIGHT IS ENOUGH (the team's agreement, 22 December 2026): the day or the time in a line can be tapped, and the phone's own picker
+// opens over it (DateChips' pattern: the input lies on the words). What he picks is a new card, in place, and that is what the button does.
+// What it runs into is said on it, before the tap.
+export default function AskCard({ name, lines, rows, clash, why, yes, no = "Not Now", danger = false, working = false, ended, onYes, onNo, also, onAlso, onEdit, children }: {
   /** What a screen reader calls it. */
   name: string;
   lines: readonly string[];
+  /** The lines after the first, with the parts of them he can change. Absent: `lines` as they are. */
+  rows?: readonly CardRow[];
+  /** What it runs into on his calendar. */
+  clash?: readonly string[];
+  /** Why it is being asked now. */
+  why?: string;
   /** Absent once nothing can be approved any more. */
   yes?: string;
   no?: string;
@@ -20,11 +32,22 @@ export default function AskCard({ name, lines, yes, no = "Not Now", danger = fal
   /** A second way to say yes (this one or every one of a repeat), in words only: the card still has one solid action. */
   also?: string;
   onAlso?: () => void;
+  onEdit?: (key: string, value: string) => void;
+  /** A longer choice, under the words, and what stands beside Not Now. */
+  children?: ReactNode;
 }) {
+  const under: readonly CardRow[] = rows ?? lines.slice(1).map((text) => [{ text }]);
+  const last = under.length;
   return (
     <div className="ask-card" role="group" aria-label={name} aria-busy={working}>
-      <div className="ask-card-words chat-text">{lines.map((l, i) => <div key={i} className={i === 0 ? "ask-card-title" : undefined}>{i === 0 && danger && <Trash2 className="ic" />}{l}{i < lines.length - 1 ? "\n" : ""}</div>)}</div>
+      <div className="ask-card-words chat-text">
+        <div className="ask-card-title">{danger && <Trash2 className="ic" />}{lines[0]}{last > 0 ? "\n" : ""}</div>
+        {under.map((r, i) => <div key={i}>{r.map((p, k) => <Part key={k} p={p} lead={k > 0} {...(onEdit && !working ? { onEdit } : {})} />)}{i < last - 1 ? "\n" : ""}</div>)}
+        {clash?.map((l) => <div key={l} className="ask-card-clash"><AlertTriangle className="ic" /><span>{l}</span></div>)}
+        {why && <div className="ask-card-why">{why}</div>}
+      </div>
       {ended && <div className="chat-prov">{ended}</div>}
+      {children}
       <div className="ask-card-acts">
         {yes && <button type="button" className={"btn " + (danger ? "btn-danger" : "btn-primary")} disabled={working} onClick={onYes}>{working ? "Working…" : yes}</button>}
         {!working && also && onAlso && <button type="button" className="ask-card-no" onClick={onAlso}>{also}</button>}
@@ -32,4 +55,16 @@ export default function AskCard({ name, lines, yes, no = "Not Now", danger = fal
       </div>
     </div>
   );
+}
+
+/** One part of a line: plain words, or a day or a time he can change where it stands. */
+function Part({ p, lead, onEdit }: { p: CardPart; lead: boolean; onEdit?: (key: string, value: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const e = p.edit;
+  if (!e || !onEdit) return <>{lead ? " " : ""}{p.text}</>;
+  return <>{lead ? " " : ""}<span className="ask-edit">{p.text}
+    <input ref={input} type={e.kind === "day" ? "date" : "time"} className="date-chip-in" aria-label={e.label} value={e.value}
+      onChange={(x) => { if (x.target.value) onEdit(e.key, x.target.value); }}
+      onClick={() => { try { input.current?.showPicker?.(); } catch { /* the native tap opens it */ } }} />
+  </span></>;
 }

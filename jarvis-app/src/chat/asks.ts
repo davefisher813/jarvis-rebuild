@@ -85,7 +85,8 @@ export class Asks {
   said(): void { this.tapAt = 0; }
   /** A waiting row was opened under his thumb. */
   opened(): void { this.tapAt = this.d().now(); }
-  private thumb(): boolean {
+  /** Asked by the screen before it does anything with a tap on a card: is this a tap of its own, or the end of the last one? */
+  tap(): boolean {
     const now = this.d().now();
     if (now - this.tapAt < THUMB_MS) return false;
     this.tapAt = now;
@@ -139,13 +140,11 @@ export class Asks {
 
   /** Yes, to the card as it was drawn. */
   async yes(id: string, shown: Ask): Promise<void> {
-    if (!this.thumb()) return;
     await this.act(id, shown, shown.act ?? null, shown.tool ?? "own");
   }
 
   /** One of a choice's options. True when it was a change and is made; false when the words it stands for are the caller's to answer. */
   async pick(id: string, shown: Ask, key: string): Promise<{ say: string } | null> {
-    if (!this.thumb()) return null;
     const o = shown.options?.find((x) => x.key === key);
     if (!o) return null;
     if (o.act) { await this.act(id, shown, o.act, "own", key); return null; }
@@ -161,7 +160,6 @@ export class Asks {
   }
 
   async no(id: string, shown: Ask): Promise<void> {
-    if (!this.thumb()) return;
     if (!(await this.stands(id, shown))) return;
     const c = actOf(shown.act);
     const text = c && isAppChange(c) ? leftAlone(c) : c ? `Left it alone: ${subjectOf(c)}` : `${shown.title}\nLeft It`;
@@ -195,7 +193,6 @@ export class Asks {
 
   /** Try again, only what did not go through. */
   async retry(id: string, shown: Ask): Promise<void> {
-    if (!this.thumb()) return;
     const rest = actOf(shown.rest);
     if (shown.state === "done" && rest) {
       // The finished part stands as it is. What is left is its own line from here.
