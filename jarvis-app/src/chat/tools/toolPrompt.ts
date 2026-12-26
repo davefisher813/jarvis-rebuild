@@ -24,6 +24,9 @@ export const REFUSAL_TEXT = {
 /** What the model is told when one of its calls has become a card: nothing happened yet, and it must not say it did. */
 export const PROPOSED_NOTE = "This is now shown to the person as a card with a button. Nothing has been changed. Tell them it is waiting for their OK, and never say it is done.";
 
+/** What the model is told when a change was the person's own words and is made. */
+export const DONE_NOTE = "This is done. The person can see this receipt in the conversation, with a way to undo it, so do not repeat it. Answer anything else they asked, or say nothing more.";
+
 /** Said to the model on the last step, in the same message as the last results: no more lookups are coming. */
 export const WRAP_UP = "That is all the lookups this turn allows. Answer now, in words, from what you found, and say what you could not check.";
 

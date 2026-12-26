@@ -35,15 +35,6 @@ export interface TurnResult {
   cut?: boolean;
 }
 
-/** Explicit user requests use the same validation and proposal store as model calls. */
-export function proposeInboxTask(text: string, deps: TurnDeps["dispatch"], due?: string) {
-  return dispatch({ id: "local_inbox", name: "create_task", input: { text, ...(due ? { due } : {}) } }, { ...deps, budget: newBudget() });
-}
-
-export function proposeDecision(decision: string, deps: TurnDeps["dispatch"]) {
-  return dispatch({ id: "local_decision", name: "capture_decision", input: { decision } }, { ...deps, budget: newBudget() });
-}
-
 /** Further calls one turn may make to finish an answer that ran out of room. */
 export const MAX_CONTINUES = 4;
 const CONTINUE = "Continue your answer from exactly where it was cut off, starting with the very next word: repeat nothing, and add no introduction";

@@ -8,9 +8,11 @@
 //   3. THE INPUT passes the tool's own schema (validate.ts), or the call is refused with the reason.
 //   4. THE IDS are ones this conversation was handed. Any field shaped like a ref must be a ref a search in this chat already returned
 //      (`seen`). The model cannot invent a record, and cannot point at one it never found: it searches first.
-//   5. THE TIER decides what happens. Tier 0 reads run. Tier 1 is PROPOSED: the call becomes a card that shows the exact content, and
-//      nothing is written here, ever; the change is made only by the person's tap (proposals.ts approves it, execute.ts makes it). Tier 2
-//      and 3 are refused with the reason until they are built: a send is never the agent's to dispatch.
+//   5. THE TIER decides what happens. Tier 0 reads run. Tier 1 is PLACED: the call becomes the exact content of a change, and nothing is
+//      written here, ever. It is handed to the conversation's own engine (chat/asks.ts), which does it at once only where it is the person's
+//      own words under a setting of theirs that says so (own.ts, ownRule.ts), and otherwise puts it up as a card for a tap. Which of the two
+//      it was comes back, and that is what the model is told. Tier 2 and 3 are refused with the reason: a send is never the agent's to
+//      dispatch.
 //
 // What a tool returns is bounded before the model sees it (RESULT_BYTES a call, TURN_RESULT_BYTES a turn), so one big note or one hostile
 // mailbox cannot flood the context.
@@ -24,10 +26,11 @@
 
 import { TOOL_REGISTRY, REF_PATTERN, WRITE_TOOL_NAMES, type ReadToolName, type ToolDef, type ToolSchema, type WriteToolName } from "./registry";
 import { validateInput } from "./validate";
-import { PROPOSED_NOTE, REFUSAL_TEXT } from "./toolPrompt";
+import { DONE_NOTE, PROPOSED_NOTE, REFUSAL_TEXT } from "./toolPrompt";
 import { utf8Bytes, type ToolCall } from "./wire";
-import { MAX_PROPOSALS_PER_TURN, cardLines, type ProposalStore } from "./proposals";
+import { MAX_PROPOSALS_PER_TURN, type ProposalContent, type ProposalStore } from "./proposals";
 import type { Proposer } from "./propose";
+import type { Placed } from "../asks";
 
 /** Model calls in one turn. The last one must answer: it is shown no further results. */
 export const MAX_STEPS = 5;
@@ -74,11 +77,11 @@ export type ToolRefusal = "unknown_tool" | "not_available" | "bad_input" | "unse
 export interface Outcome {
   call: ToolCall;
   /**
-   * ran: it returned data. proposed: a card is waiting for the person's tap, and nothing has changed. refused: the dispatcher said no
-   * before running it. failed: it ran and could not answer.
+   * ran: it returned data. done: a change was made, and its receipt is in the thread. proposed: a card is waiting for the person's tap, and
+   * nothing has changed. refused: the dispatcher said no before running it. failed: it ran and could not answer, or could not be saved.
    */
-  state: "ran" | "proposed" | "refused" | "failed";
-  /** For a proposal: the card in the thread. */
+  state: "ran" | "done" | "proposed" | "refused" | "failed";
+  /** For a change: its line in the thread, whichever it became. */
   proposalId?: string;
   /** Why, for a refusal or a failure. */
   code?: ToolRefusal | "failed" | string;
@@ -104,7 +107,9 @@ export interface DispatchDeps {
   impls: Partial<Record<ReadToolName, ToolImpl>>;
   /** Tier 1: what turns a call into the content of a card. Read-only (propose.ts). */
   proposers?: Partial<Record<WriteToolName, Proposer>>;
-  /** Where the cards live. Without it a tier 1 call is refused. */
+  /** Puts a change where it belongs, and says what became of it (chat/asks.ts). Without it a tier 1 call is refused. */
+  place?(tool: WriteToolName, content: ProposalContent): Promise<Placed>;
+  /** Which tools the person has turned off (limits.ts). */
   proposals?: ProposalStore;
   limitVersion?: number;
   ctx: ToolContext;
@@ -158,7 +163,7 @@ export async function dispatch(call: ToolCall, d: DispatchDeps): Promise<Outcome
     }
   }
 
-  // THE TIER RULE. A read runs. A write is proposed, never made. Anything above that is not built.
+  // THE TIER RULE. A read runs. A write is placed, never made here. Anything above that is not built.
   const version = d.limitVersion ?? d.proposals?.limits.version;
   const denied = () => refuse(call, "not_available", "Tool unavailable · Review Chat Tools");
   if (d.proposals && !d.proposals.limits.allows(call.name, version!)) return denied();
@@ -187,24 +192,32 @@ export async function dispatch(call: ToolCall, d: DispatchDeps): Promise<Outcome
   return { call, state: "ran", content, isError: false, refs };
 }
 
-// Tier 1. The call becomes a card; the model is told one is waiting and that nothing has changed. The proposer only READS (propose.ts);
-// the write itself is execute.ts, reached from the person's tap and from nowhere in here.
+// Tier 1. The call becomes the content of a change, and the model is told what became of it: done, with the receipt the person reads, or
+// waiting for their tap with nothing changed. The proposer only READS (propose.ts); the write itself is execute.ts, reached through
+// approval.ts from the person's own words or their tap, and from nowhere in here.
 async function propose(call: ToolCall, def: ToolDef, d: DispatchDeps): Promise<Outcome> {
   const proposer = (WRITE_TOOL_NAMES as readonly string[]).includes(def.name) ? d.proposers?.[def.name as WriteToolName] : undefined;
-  if (!proposer || !d.proposals) return refuse(call, "not_available", REFUSAL_TEXT.not_available);
+  if (!proposer || !d.place) return refuse(call, "not_available", REFUSAL_TEXT.not_available);
   if (d.budget.proposals >= MAX_PROPOSALS_PER_TURN) return refuse(call, "cap", REFUSAL_TEXT.too_many_cards);
   d.budget.calls += 1;
   try {
     const content = await proposer(call.input);
-    const p = await d.proposals.open(def.name as WriteToolName, content, d.limitVersion);
+    const p = await d.place(def.name as WriteToolName, content);
     d.budget.proposals += 1;
-    // What the model is shown is the card's own lines, so what it says about the proposal cannot differ from what the person reads.
-    // A card that took the place of an older one for the same thing says so, with what the older one asked, so the model does not describe
-    // both as waiting when the person sees one.
-    const replaced = (p.replaced ?? []).map((r) => cardLines(r));
-    const body = JSON.stringify({ ok: true, status: "awaiting_approval", card: cardLines(content), ...(replaced.length ? { replaced_earlier_card: replaced } : {}), note: PROPOSED_NOTE });
+    if (p.state === "never" || p.state === "failed") {
+      const body = JSON.stringify({ ok: false, error: { code: p.state === "never" ? "switched_off" : "not_saved", message: p.text } });
+      d.budget.bytes += utf8Bytes(body);
+      return { call, state: "failed", code: p.state === "never" ? "switched_off" : "not_saved", ...("id" in p ? { proposalId: p.id } : {}), content: body, isError: true, refs: [] };
+    }
+    // What the model is shown is the card's own lines, or the receipt's, so what it says about the change cannot differ from what the person
+    // reads. A record it made can be named again: "move that one to Friday".
+    const refs = p.state === "done" ? p.refs.map((r) => ({ kind: r.kind, id: r.id, label: r.label })) : [];
+    for (const r of refs) d.ctx.seen.add(`${r.kind}:${r.id}`);
+    const body = JSON.stringify(p.state === "done"
+      ? { ok: true, status: "done", receipt: p.text.split("\n"), ...(refs.length ? { records: refs.map((r) => ({ ref: `${r.kind}:${r.id}`, title: r.label })) } : {}), note: DONE_NOTE }
+      : { ok: true, status: "awaiting_approval", card: p.lines, note: PROPOSED_NOTE });
     d.budget.bytes += utf8Bytes(body);
-    return { call, state: "proposed", proposalId: p.id, content: body, isError: false, refs: [] };
+    return { call, state: p.state === "done" ? "done" : "proposed", proposalId: p.id, content: body, isError: false, refs };
   } catch (e) {
     if (e instanceof ToolFailure) return outcome(call, "failed", e.code, { ok: false, error: { code: e.code, message: e.message } });
     return outcome(call, "failed", "failed", { ok: false, error: { code: "failed", message: REFUSAL_TEXT.failed } });

@@ -1,15 +1,14 @@
 import { holdReload } from "../shared/reloadWhenSafe";
 import { isProviderError } from "../ai/providerFailure";
 import { KindGlyph, kindOf } from "../shared/anatomy";
-import { dayAskAnswer, deleteCard, fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, nextAskAnswer, readClock, readDayAsk, readDueAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete, type DeleteAsk } from "./readLine";
+import { dayAskAnswer, fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, nextAskAnswer, readClock, readDayAsk, readDueAsk, readDelete, readErrand, readNeverMind, readNextAsk, readNonsense, readUndo, tasksToDelete, type DeleteAsk } from "./readLine";
 import { understand, exactTask } from "./understand";
 import { undoRecord } from "./record";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { refileWith, type Undo } from "./refile";
-import PageHeader, { BarAction } from "../shared/PageHeader";
-import { ArrowDown, Mic, Sparkles, Volume2, X as XClose } from "../shared/icons";
-import { bus } from "../events";
+import PageHeader from "../shared/PageHeader";
+import { ArrowDown, Volume2, X as XClose } from "../shared/icons";
 import { RecordDoor, type JobProof } from "../core/recordViews";
 import { continuityOverview } from "../hub/hubClient";
 import { STAGE_WORDS } from "../hub/stages";
@@ -22,7 +21,16 @@ import { clearAbout, readAbout, useAboutRecord } from "./aboutRecord";
 import { COACH_THREAD } from "./coachThread";
 import { COACH_PRIVATE, COACH_UNREAD, coachInstructions, coachScene } from "../gym/coach";
 import { healthIsPrivate } from "../categories/privateAreas";
-import { recordRows } from "./record";
+import { actOf, askOf, canUndo, CARD_MS, isOpen, jobsOf, keepAct, wasCutOff, type Ask, type AskOption } from "./ask";
+import AskLine, { PlanLine, type LineAct } from "./AskLine";
+import { useAsks } from "./useAsks";
+import type { Placed, PlanJob } from "./asks";
+import { cancelOf, filedAs, keepAs, moveOf, outcomeOf, repeatMove, taskChange, trackOf } from "./build";
+import { lastDone } from "./lastDone";
+import { clashesOf, eventFacts, taskFacts } from "./tools/changes";
+import type { ProposalContent, ProposalTool } from "./tools/proposals";
+import type { Executed } from "./tools/execute";
+import { ownWords } from "./tools/own";
 import { weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
@@ -63,24 +71,19 @@ import { clock12 } from "../shared/clock";
 import { supabase } from "../auth/supabaseClient";
 import OptionsSheet from "../shared/OptionsSheet";
 import ToolPanel from "./ToolPanel";
-import { eligible, ownInbox } from "./tools/freedom";
-import type { TaskData } from "../notes/types";
 import { decisionWords, asksHandled, handled, inboxTitle } from "./handled";
 import { chatToolPrompt } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
 import { chatToolsOn, useChatTools } from "./tools/useChatTools";
 import AskCard from "./AskCard";
 import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/reality";
-import { carriedFields } from "../schedule/dayEdit";
 import { classifyLine, plainWords } from "../paste/deterministic";
-import ProposalCards from "./tools/ProposalCards";
-import { ChooseRows, NextAction, type HoldVerdict } from "../core/picks";
+import type { HoldVerdict } from "../core/picks";
 import { chipArea } from "../shared/CatChipLine";
-import { cardLines } from "./tools/proposals";
 import { LOOK_PROMPT } from "./lookPrompt";
 import { takePasted } from "./pastedWords";
 import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
-import { chatBegun, fileOf, keepBox, readBox, dropFile, type BoxFile } from "../box/keep";
+import { chatBegun, fileOf, dropFile, type BoxFile } from "../box/keep";
 import { bringOver, cameBack, hearSaying, saidIt, savedIt, saying, sayNext, setSaying, type Saying } from "../box/saying";
 import { mark, modelTook } from "../box/trace";
 import { fmtTime, nextOccurrence } from "../schedule/calendar";
@@ -93,11 +96,9 @@ import { lineMark } from "../shared/lineIcons";
 const shownOf = (msgs: ChatMessage[], today: boolean) => { if (!today) return msgs; const d = new Date(); d.setHours(0, 0, 0, 0); return msgs.filter((m) => Date.parse(m.data.ts) >= d.getTime()); };
 
 const clockWords = (t: string) => { const { time, ap } = fmtTime(t); return time + " " + ap; };
-import { subjectOf, type Proposal } from "./tools/proposals";
-import { asksForChange, looksLikeEdit, notDoneLine, screenClaims } from "./tools/turnWords";
-import { WRITE_TOOL_NAMES } from "./tools/registry";
+import { asksForChange, looksLikeEdit, notDoneLine, screenClaims, tallyOf } from "./tools/turnWords";
+import { WRITE_TOOL_NAMES, type WriteToolName } from "./tools/registry";
 import { nowHHMM } from "../today/todayData";
-import { addDays } from "../schedule/calendar";
 import { answerQuestion, looksLikeQuestion, rewriteFollowUp, detectDecision, type AnswerSnapshot, type Prior } from "./answers";
 // S6-Q42 (2026-09-05): the same needs-you snapshot the Email tab and Today
 // already read -- a synchronous cache read, no network, no AI call.
@@ -105,8 +106,8 @@ import { loadMailSnapshot } from "../messages/home";
 import { parseCommand, resolveTarget, type ChatCommand, type CommandTarget } from "./commands";
 import { readCancelDay, readEventChange, readMoveAgain, landing, slotWords } from "./eventChange";
 import { lineCase } from "../shared/casing";
-import { smartPasteSave, undoSaved, type PlannedSave, type SavedEntity } from "../paste/smartPaste";
-import { planCard, plainInboxTask, planLines, savesRightAway, typedEvents } from "./capturePlan";
+import { smartPasteSave, type PlannedSave } from "../paste/smartPaste";
+import { plainInboxTask } from "./capturePlan";
 import { POWER_NEVER, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast, takeLastUndo } from "../shared/toast";
@@ -115,16 +116,16 @@ import { FIRST_WIN_ASK, FIRST_WIN_HINT, FIRST_WIN_HINT_SHORT, closeFirstWin, fir
 import { heaviestWords, readSpokenSet, reportedLift, setWords, unlikelySet } from "../capture/spokenSet";
 import { readSetCorrection } from "../capture/setCorrection";
 import { forgetSet, recallSet, rememberSet } from "../capture/lastSet";
-import { amendLogged, logSpokenSet, removeLogged, setScene } from "../capture/logSpokenSet";
+import { removeLogged, setScene } from "../capture/logSpokenSet";
 import type { ChatMessage } from "./ChatService";
 import { hashPayload } from "../substrate/canonical";
 import type { Json } from "../substrate/contracts";
-import type { ChatProvenance, InboxReversal } from "./types";
+import type { ChatProvenance } from "./types";
 import type { EventItem } from "../schedule/types";
 import type { SheetCategory } from "../tasks/screens/TaskSheet";
 import { emit } from "../events";
-import { composeDraftHolds, putComposeDraft } from "./composeDraft";
-import { readPlan, standing, tellWords, type PlanStep, type StepState } from "./plan";
+import { putComposeDraft } from "./composeDraft";
+import { readPlan, tellWords, type PlanStep } from "./plan";
 import { LATER_STILL, LATER_WORDS, laterLines, laterOpen, readLater } from "./later";
 import { draftSystemPrompt } from "../people/messageDraft";
 import { voiceToText } from "../ai/context";
@@ -132,12 +133,9 @@ import MessageDraftSheet from "../people/MessageDraftSheet";
 import type { Person } from "../people/types";
 import ChatMessageRow from "./ChatMessageRow";
 import { haptics } from "../shared/haptics";
-import { useDictation, spokenInto } from "../shared/useDictation";
 import { readChatter } from "./chatter";
-import { correctionLead, resolveCorrection, applyCorrection, type Fixed } from "../paste/correction";
-import { applyCapture } from "../ai/capture";
+import { correctionLead, resolveCorrection } from "../paste/correction";
 import { titleCase } from "../paste/deterministic";
-import { madeBy } from "../shared/provenance";
 import FilingSheet from "../ai/FilingSheet";
 import { chatFilingText } from "./filingText";
 import { flagOn } from "../substrate/flags";
@@ -172,6 +170,8 @@ const OWED_AGAIN_MS = 15_000;
 const TURN_MS = 15_000, ASK_MS = 60_000;
 // A long answer comes in up to five parts, each its own request.
 const ASK_TOOLS_MS = 150_000, HISTORY_TOOLS = 60_000;
+/** "Undo that", in words, is about something just done. A change from this morning is undone on its own line, where it says what it is. */
+const UNDO_WORDS_MS = 30 * 60_000;
 const HISTORY_TURNS = 6;
 const HISTORY_CHARS = 6000;
 /** Marks an answer read from his training log, so it can be left out of what the model is sent while his Health area is private. */
@@ -203,16 +203,6 @@ export function recentTurns(
   }
   while (kept.length && kept[0]!.role !== "user") kept.shift();
   return [...kept, { role: "user" as const, content: latest }];
-}
-
-interface PendingChoice {
-  // A command that matched more than one task (the Uncertainty Protocol).
-  command?: ChatCommand;
-  // UP-MIND-03 (2026-09-05): a QUESTION that named more than one person.
-  // Same bounded chooser, same tap, so ambiguity is a question back rather
-  // than a confident answer about the wrong Marco.
-  question?: string;
-  options: CommandTarget[];
 }
 
 export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonce, onAskConsumed, askText, askTextNonce, onAskTextConsumed, thread, main = false, onDeleteThread }: {
@@ -255,8 +245,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const coach = thread === COACH_THREAD;
   const liveOwner = useRef(owner);
   liveOwner.current = owner;
-  const [review, setReview] = useState<{ cmd: ChatCommand; target: CommandTarget; before: TaskData; until: number; who: string | null } | null>(null);
-  const consumed = useRef(new WeakSet<object>());
   const tasksSvc = useTasks();
   const schedule = useSchedule();
   const notes = useNotes();
@@ -324,56 +312,26 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     box.current.focus();
     if (was && (was.text.trim() || was.files.length) && was.text !== text) showToast({ message: "Your Unsent Words Were Set Aside", actionLabel: "Undo", onAction: () => { box.current?.give(was, true); } });
   };
-  const [approval, setApproval] = useState<{ title: string; preview: string; yes?: string; also?: string; answer: (accept: boolean | "also") => void } | null>(null);
-  const approvalStop = useRef<(() => void) | null>(null);
-  // A card still waiting when he leaves Chat saves nothing, and his words go back where unsent words wait (22 December 2026: the card was
-  // simply gone). Unsent words he had already started are never written over.
-  const sending = useRef<string | null>(null);
+  // THE ASKS (26 December 2026). Everything here that needs him, or did, is one line of this conversation (ask.ts) and is done by one engine
+  // (asks.ts): a card, a choice, a question, each job of a plan. Nothing waits on a promise in this screen, so nothing is lost when it closes.
+  /** His line being answered. What it makes takes its ids from it (sameId.ts), so the same line answered twice makes nothing twice. */
+  const lineNow = useRef({ id: crypto.randomUUID() as string, n: 0, text: "" });
+  const seed = () => `${lineNow.current.id}:${lineNow.current.n++}`;
+  /** The ask he is answering in his own words: the one box is his, with the question over it. `answers`: which line was said to which ask. */
+  const [answering, setAnswering] = useState<{ id: string; title: string } | null>(null);
+  const answers = useRef(new Map<string, string>());
+  /** Of several his words fit, the one he picked: the same words are answered again, about that one. */
+  const [picked, setPicked] = useState<{ words: string; key: string } | null>(null);
+  /** The card that was open when he said the line being read. "Never mind" is about that one and no other. */
+  const upThen = useRef<string | null>(null);
+  /** A change is being made. That is not a hang, and not a moment for the app to load a new version of itself. */
+  const making = useRef(0);
   // Did this turn put anything in front of him: words, or a card? A turn may never end in silence (Dave, 22 December 2026).
   const spoke = useRef(false);
+  // The words last pasted into the box. A line that holds them is not taken as his own command to save or move.
+  const pastedWords = useRef<string | null>(null);
   // Something he asked for that this app cannot do, waiting for the details it asked him for.
   const errand = useRef<{ task: string; at: number } | null>(null);
-  useEffect(() => () => {
-    if (approvalStop.current && sending.current && !readBox(boxKey).text.trim()) keepBox(boxKey, { text: sending.current, files: [] });
-    approvalStop.current?.();
-  }, [owner]);
-  // `also`: a second yes on the same card ("Every One" beside "Just This One"). The answer says which; no answer, a late one, or another
-  // account's, is a no.
-  const askWhich = (title: string, preview: string, yes?: string, also?: string) => new Promise<"yes" | "also" | null>(resolve => {
-    spoke.current = true;
-    approvalStop.current?.();
-    let ended = false;
-    const expires = Date.now() + 300000;
-    const answer = (accept: boolean | "also") => {
-      if (ended) return;
-      ended = true;
-      clearTimeout(timer);
-      approvalStop.current = null;
-      setApproval(null);
-      resolve(accept && Date.now() < expires && liveOwner.current === owner ? (accept === "also" ? "also" : "yes") : null);
-    };
-    const timer = setTimeout(() => answer(false), 300000);
-    approvalStop.current = () => answer(false);
-    setApproval({ title, preview, answer, ...(yes ? { yes } : {}), ...(also ? { also } : {}) });
-  });
-  const askFirst = (title: string, preview: string, yes?: string) => askWhich(title, preview, yes).then((a) => a === "yes");
-  // THE CALENDAR CARD IS LOCKED TO WHAT IT SHOWED (2026-12-22), as the task cards are: a card can wait five minutes, and the event may
-  // have been moved or removed meanwhile (his other device, the Schedule). Then his yes was to something else, and nothing is changed.
-  const asShown = async (id: string, was: EventItem["data"], refs: { kind: string; id: string; label: string }[]) => {
-    const now = await schedule.event(id);
-    if (now && await hashPayload(1, now as unknown as Json) === await hashPayload(1, was as unknown as Json)) return true;
-    await say("jarvis", now ? "That Event Changed Since the Card · Nothing Was Changed" : "That Event Is Gone · Nothing Was Changed", { kind: "records", ...(now ? { refs } : {}) });
-    return false;
-  };
-  // HONEST UNDO (10/10 item 10: "Change the record elsewhere before Undo. Show the conflict and preserve the newer edit."). An Undo
-  // puts back what the app changed, and only while the record is still as the app left it. Edited since, on any page or device, it is
-  // left alone and the thread says so. `after` is the record read back right after the change.
-  const stillAs = async (id: string, after: EventItem["data"] | null) => {
-    const now = await schedule.event(id).catch(() => null);
-    return !!now && !!after && JSON.stringify(now) === JSON.stringify(after);
-  };
-  const changedSince = (title: string, refs: { kind: string; id: string; label: string }[]) =>
-    say("jarvis", lineCase(`${title} Changed Since · Undo Left It Alone`), { kind: "records", refs });
   /** Where a change stands once it is written: on the server and read back, on this phone only, or not shown by the read-back. */
   const proofOf = async (read: (() => Promise<unknown>)[]): Promise<ChatProvenance["proof"] | undefined> => {
     const sync = waitingStore?.syncState();
@@ -384,7 +342,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
   const [busy, setBusy] = useState(false);
   // An update never lands on an answer that is on its way (shared/reloadWhenSafe.ts).
-  useEffect(() => { holdReload("chat", busy); return () => holdReload("chat", false); }, [busy]);
+  const beingMade = msgs.some((m) => askOf(m)?.state === "running" && !wasCutOff(askOf(m), Date.now()));
+  useEffect(() => { holdReload("chat", busy || beingMade); return () => holdReload("chat", false); }, [busy, beingMade]);
   // 2026-10-24: the words of a turn that failed in a way asking again can fix (the provider was busy, the connection dropped). Set only
   // then: a failure that retrying cannot fix (out of credit, AI turned off) leaves nothing to tap, because there is nothing to retry.
   const [retryText, setRetryText] = useState<string | null>(null);
@@ -398,16 +357,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const t = setTimeout(() => setSlow(true), 500);
     return () => clearTimeout(t);
   }, [busy]);
-  // J-01: a line the chat could not read without the AI, handed back unsaved. The two chips are the manual path (the person decides
-  // what it is); nothing is filed until one is tapped.
-  const [unread, setUnread] = useState<string | null>(null);
-  // The one item the last turn captured, for a correction to edit (paste/correction.ts). Cleared by any other turn, and stale after ten minutes.
-  const lastCapture = useRef<{ entity: Awaited<ReturnType<typeof smartPasteSave>>[number]; at: number } | null>(null);
-  // The event he just moved, for "actually 5:30" to move again. Any other turn clears it.
-  const lastMove = useRef<{ id: string; title: string; at: number } | null>(null);
-  // The line he was just asked "What time?" about (10/10 item 07: one short question for the missing detail).
-  const needTime = useRef<{ text: string; at: number } | null>(null);
-  const [choice, setChoice] = useState<PendingChoice | null>(null);
   // UP-MIND-04 (2026-09-05): the last question this conversation actually
   // answered, and the records it cited. "And tomorrow?" resolves against
   // this instead of starting cold. In state, not in the store: it is about
@@ -493,8 +442,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return list;
   }, [chat]);
   useEffect(() => { void reload(); }, [reload]);
-  // An Undo tapped on another page is said in this conversation too.
-  useEffect(() => (main ? chat.subscribe(() => void reload()) : undefined), [chat, reload, main]);
+  // A line that changed anywhere is drawn as it stands: a card answered in Needs You, an Undo on another page, his agents' answer.
+  useEffect(() => chat.subscribe(() => void reload()), [chat, reload]);
   // Where he is on the page: at the foot, a little up, or far enough that the way back down is worth a button.
   const atFoot = useRef(true);
   const [away, setAway] = useState(false);
@@ -519,19 +468,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (endRef.current?.parentElement) room?.observe(endRef.current.parentElement);
     return () => { page.removeEventListener("scroll", look); room?.disconnect(); };
   }, []);
-  const toFoot = () => { setFresh(false); endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); };
-  useEffect(() => {
-    // HE IS READING (22 December 2026): an answer that lands while he is up the page never pulls him down; the way down says it is there.
-    const last = msgs.at(-1);
-    if (last && last.data.role === "jarvis" && !atFoot.current && !approval && !review && !choice) { setFresh(true); return; }
-    const page = endRef.current?.closest<HTMLElement>(".app-scroll");
-    const answer = page && last?.data.role === "jarvis" ? page.querySelector<HTMLElement>(`[data-mid="${last.id}"]`) : null;
-    // An answer longer than the page starts at its first line, not its last.
-    if (page && answer && answer.offsetHeight > page.clientHeight * 0.7) { atFoot.current = false; answer.scrollIntoView({ block: "start" }); return; }
-    endRef.current?.scrollIntoView({ block: "end" });
-    // The chips under an answer (Try Again, Save as Task) are drawn once the turn is over, so the foot is brought up for them too.
-  }, [msgs.length, choice, review, approval, !!thinking, tools.working, tools.proposals.length, !busy && !!(retryText || unread)]);
-
   // DRAWN THE MOMENT IT IS SAID (Dave's recording, 23 December 2026: his words sat in the box for half a second after Send). The line is on the page
   // before the save is asked for, under the id it is saved with, so nothing is drawn twice.
   const draw = (data: Omit<ChatMessage["data"], "ts">, id: string = crypto.randomUUID()): string => {
@@ -545,9 +481,138 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     await reload();
   };
 
+  /** Reads a record back by what a receipt calls it: the proof on a receipt is that it is there. */
+  const readRef = (r: { kind: string; id: string }) => async (): Promise<unknown> => {
+    switch (r.kind) {
+      case "task": return tasksSvc.task(r.id);
+      case "event": return schedule.event(r.id);
+      case "note": return notes.note(r.id);
+      case "person": return peopleSvc.get(r.id);
+      case "waiting": return waitingStore && waitingUid ? new WaitingService(waitingStore, waitingUid).get(r.id) : null;
+      case "decision": return decisionsSvc ? (await decisionsSvc.listAll()).find((d) => d.id === r.id) ?? null : null;
+      // Money's own records and what the Brain holds are read where they are kept.
+      default: return true;
+    }
+  };
+  const chatKey = `chat:${thread ?? "main"}`;
+  /** What follows from a change once it is made. The line itself, with its receipt and its Undo, is written by then. */
+  const afterDone = async (c: ProposalContent, ran: Extract<Executed, { ok: true }>, id: string): Promise<void> => {
+    logAnswered(c.kind === "save" ? "capture" : "action");
+    // A message nobody has sent is no success to feel.
+    if (c.kind === "draft_message") { setEmailDraft({ to: c.email, name: c.name, body: c.body }); return; }
+    haptics.confirm();
+    // The set "Actually six" would be about, for the few minutes that can be said (capture/lastSet.ts).
+    if (c.kind === "log_set" || c.kind === "amend_set") {
+      const step = ran.kept?.kind === "steps" ? ran.kept.steps.find((x) => x.act === "set") : undefined;
+      if (step?.act === "set") rememberSet({ text: lineNow.current.text, set: c.kind === "log_set" ? c.set : c.to, logged: { where: step.where, name: step.name, at: step.at, undo: async () => {} }, at: Date.now(), where: chatKey });
+    }
+    // THE FIRST THING A NEW PERSON SAVES is answered once with where it is, how to change it and the words that find it (10/10 item 28).
+    if (newHere && main && owner && (c.kind === "save" || c.kind === "create_task")) {
+      setNewHere(false);
+      closeFirstWin(owner);
+      const ref = ran.refs[0], p = c.kind === "save" ? c.plan[0] : null, r = p?.result;
+      const due = ref?.kind === "task" ? (await tasksSvc.task(ref.id).catch(() => null))?.due ?? null : null;
+      const words = ref && (!p || (c.kind === "save" && c.plan.length === 1)) ? firstWinLine({ kind: ref.kind === "expense" ? "bill" : ref.kind, title: ref.label, due, ...(r?.date ? { date: r.date } : {}), ...(r?.start ? { start: r.start } : {}) }, todayISO()) : null;
+      if (words) await say("jarvis", words, { kind: "records" });
+    }
+    // ONE REPAIR, WITH WHAT IT COSTS (10/10 item 20). A card, so nothing more moves without his tap; no room that day, no offer.
+    if (c.kind === "move_event" && !c.scope && !c.instead) {
+      const all = await schedule.listEvents().catch(() => []), after = await schedule.event(c.id).catch(() => null), home = homeZone();
+      const hits = after ? trueClashes(all, after, c.to, home, c.id) : [], fix = after && hits.length ? repairFor(all, after, c.to, home, c.id) : null;
+      if (after && fix) await asks.place({ kind: "move_event", id: c.id, was: eventFacts(after), to: fix.slot, instead: { clash: clashWords(hits[0]!) + (hits.length > 1 ? ` · ${hits.length - 1} More` : ""), costs: fix.costs } }, { own: false, seed: `${id}:repair` });
+    }
+  };
+  const afterUndone = async (c: ProposalContent, a: Ask, id: string): Promise<void> => {
+    if (c.kind === "log_set") forgetSet();
+    if (c.kind === "amend_set") { const l = recallSet(Date.now(), chatKey); if (l) rememberSet({ ...l, set: c.from, at: Date.now() }); }
+    // A MESSAGE ALREADY WRITTEN ABOUT IT GETS A CORRECTION, NOT SILENCE (10/10 item 10). The app cannot know whether he sent the first one, so
+    // the correction is offered as a draft, never sent.
+    if ((c.kind !== "move_event" && c.kind !== "cancel_events") || !a.plan) return;
+    const told = jobsOf(await chat.list(), a.plan.id).map((j) => ({ state: j.ask.state, c: actOf(j.ask.act) })).find((j) => j.state === "done" && j.c?.kind === "draft_message")?.c;
+    if (told?.kind !== "draft_message") return;
+    const was = c.kind === "move_event" ? c.was : c.events[0]!.was, first = told.name.split(/\s+/)[0]!;
+    await asks.place({ kind: "draft_message", personId: told.personId, name: told.name, email: told.email, subject: `${was.title}, no change after all`,
+      body: `Hi ${first},\n\nPlease ignore my last message, ${was.title} is staying at ${slotWords(was)}.`, note: `If you sent ${first} the first message, a correction is ready · You send it` }, { own: true, seed: `${id}:correction` });
+  };
+  const { asks, openId, held, on, now: at, said: heSpoke } = useAsks({
+    now: () => Date.now(), power: () => power.now(), list: () => chat.list(),
+    append: async (text, provenance, id) => {
+      spoke.current = true;
+      // The same line answered again keeps the line it had.
+      if (id && (await chat.list()).some((m) => m.id === id)) { await chat.revise(id, text, provenance); return; }
+      await chat.append({ role: "jarvis", text, provenance }, draw({ role: "jarvis", text, provenance }, id));
+      await reload();
+    },
+    revise: (id, text, provenance) => { spoke.current = true; return chat.revise(id, text, provenance); },
+    fresh: (id) => chat.fresh(id),
+    approve: tools.answer, own: tools.ownWords, grant: tools.granted, undo: tools.playBack, again: tools.again,
+    events: () => schedule.listEvents().catch(() => []), home: homeZone,
+    // What it made is there, and what it took away is not.
+    proof: (ran) => {
+      const gone = ran.kept?.kind === "steps" ? ran.kept.steps.flatMap((x) => (x.act === "put" ? [async () => !(await readRef({ kind: x.of, id: x.id })())] : [])) : [];
+      const reads = [...ran.refs.map(readRef), ...gone];
+      return reads.length ? proofOf(reads) : Promise.resolve(undefined);
+    },
+    done: afterDone, undone: afterUndone,
+  }, msgs, {
+    turn: (words, key) => setPicked({ words, key }),
+    answerIn: (m, a) => { setAnswering({ id: m.id, title: a.title }); box.current?.focus(); },
+  });
+  // The ask he was answering has been settled, here or on his other device: the box is only the box again.
+  useEffect(() => { if (answering && !isOpen(askOf(msgs.find((m) => m.id === answering.id)))) setAnswering(null); }, [msgs, answering]);
+  // What was being done when the app went away goes on from where its record stands (asks.ts, resume). Once for each conversation opened.
+  const resumed = useRef<unknown>(null);
+  useEffect(() => { if (!msgs.length || resumed.current === chat) return; resumed.current = chat; void asks.resume(msgs).catch(() => {}); }, [msgs, chat, asks]);
+  const toFoot = () => { setFresh(false); endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); };
+  useEffect(() => {
+    // HE IS READING (22 December 2026): an answer that lands while he is up the page never pulls him down; the way down says it is there.
+    const last = msgs.at(-1);
+    if (last && last.data.role === "jarvis" && !atFoot.current) { setFresh(true); return; }
+    const page = endRef.current?.closest<HTMLElement>(".app-scroll");
+    const answer = page && last?.data.role === "jarvis" ? page.querySelector<HTMLElement>(`[data-mid="${last.id}"]`) : null;
+    // An answer longer than the page starts at its first line, not its last.
+    if (page && answer && answer.offsetHeight > page.clientHeight * 0.7) { atFoot.current = false; answer.scrollIntoView({ block: "start" }); return; }
+    endRef.current?.scrollIntoView({ block: "end" });
+    // The chips under an answer (Try Again, Save as Task) are drawn once the turn is over, so the foot is brought up for them too.
+  }, [msgs.length, openId, !!thinking, tools.working, !busy && !!retryText]);
+
+  /** A change from his line: done at once or put up as a card, by his own settings (ownRule.ts). Pasted words are never his own. */
+  const put = async (c: ProposalContent, o: { own: boolean; tool?: ProposalTool; why?: string }): Promise<Placed> => {
+    making.current++;
+    try {
+      const p = await asks.place(c, { ...o, own: o.own && !pastedWords.current, seed: seed() });
+      spoke.current = true;
+      if (p.state === "never") await say("jarvis", p.text, { kind: "records" });
+      return p;
+    } finally { making.current--; }
+  };
+  const askWhich = (title: string, options: AskOption[], lines?: string[], clash?: string[]) => asks.choose(title, options, { seed: seed(), ...(lines ? { lines } : {}), ...(clash?.length ? { clash } : {}) });
+  /** Several jobs from one line of his: the outcome in his words, and a line of its own for each job (asks.ts, plan). */
+  const planOf = async (text: string, jobs: PlanJob[], refs?: { kind: string; id: string; label: string }[]): Promise<void> => {
+    making.current++;
+    try { spoke.current = true; await asks.plan({ title: outcomeOf(text), n: jobs.length }, outcomeOf(text), jobs, lineNow.current.id, refs); } finally { making.current--; }
+  };
+  /** Is this tool on? He can turn any of them off (Chat Tools). */
+  const mayUse = (name: WriteToolName) => tools.store.limits.allows(name, tools.store.limits.version);
+  /** A line it could not place: he says what it is, or says it another way. Nothing is saved until he does. */
+  const askMeaning = (text: string, lines: string[]) => asks.choose("What Did You Mean?", keepAs(text), { seed: seed(), lines, quiet: true });
+  const areaName = async (id: string | undefined) => (id ? (await catsSvc.list().catch(() => [])).find((c) => c.id === id)?.data.name : undefined);
+
   // SAVED FOR LATER (10/10 item 11; chat/later.ts). The line is written into his conversation first, with when he said it, and the
   // words "Saved for later" are shown only once that write has landed. One that cannot be written says so and gives him his words back.
   const hhmm = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  /** A line kept for later, filed by his own hand: exactly as he said it, as the one thing he says it is. */
+  const fileByHand = async (m: ChatMessage, kind: "task" | "note"): Promise<void> => {
+    const l = m.data.provenance?.later;
+    if (!l || laterDoing.current.has(m.id) || busy) return;
+    laterDoing.current.add(m.id);
+    try {
+      const p = await asks.place(filedAs(kind, l.text), { own: true, seed: `${m.id}:${kind}` });
+      if (p.state === "never") { await say("jarvis", p.text, { kind: "records" }); return; }
+      // Filed, so it is not brought back: the line that kept it says so, on every device.
+      if (p.state !== "failed") await chat.revise(m.id, "Filed by Hand", { kind: "records" });
+    } catch { showToast({ error: true, message: WRITE_FAILED_MESSAGE }); } finally { laterDoing.current.delete(m.id); }
+  };
   const saveLater = async (text: string, aboutIt?: { kind: string; id: string; label: string } | null) => {
     spoke.current = true;
     if (laterOpen(await chat.list().catch(() => [])).some((l) => l.later.text === text)) { await say("jarvis", LATER_STILL, { kind: "records" }); return true; }
@@ -699,121 +764,28 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     logAnswered("action");
   };
 
-  const versionOf = (task: TaskData) => hashPayload(1, task as unknown as Json);
-  const inverseFor = async (task: string, effect: InboxReversal["effect"], after: TaskData | null, prior?: TaskData): Promise<InboxReversal | undefined> => {
-    if (!after || !ownInbox(after)) return;
-    const before = prior ? tasksSvc.undoSnapshot(prior) : undefined;
-    return { task, effect, version: await versionOf(after), ...(before ? { before } : {}) };
-  };
-  // A failed receipt must not silently strand a free change. Reload errors
-  // are distinct from failed persistence. Never roll back over a later edit.
-  const recordInbox = async (text: string, provenance: ChatProvenance, id: string,
-    after: TaskData | null, undo: () => Promise<unknown>) => {
-    try {
-      if (!provenance.inverse || !after) throw Error("Missing reversal");
-      await chat.append({ role: "jarvis", text, provenance });
-    } catch {
-      try {
-        if (!after || owner !== liveOwner.current ||
-            JSON.stringify(await tasksSvc.task(id)) !== JSON.stringify(after) || await undo() === false) throw Error();
-        showToast({ message: "Receipt failed · Change reversed" });
-      } catch { showToast({ message: "Receipt failed · Check the task before retrying" }); }
-      return false;
-    }
-    await reload().catch(() => showToast({ message: "Reopen Chat to check your receipt" }));
-    return true;
-  };
   const reverseReceipt = (m: ChatMessage) => {
     setPanel(null);
     return undoRecord(m, chat, tasksSvc, () => owner === liveOwner.current, reload);
   };
 
-  const runCommand = async (cmd: ChatCommand, target: CommandTarget, card?: typeof review) => {
-    if (cmd.kind === "draft") return;
-    if (card) {
-      if (consumed.current.has(card)) return;
-      consumed.current.add(card);
-      setReview(null);
-    }
+  /** A command about one of his tasks. `sure`: his words name it exactly, or he picked it. A guess at which one is always a card. */
+  const runCommand = async (cmd: Exclude<ChatCommand, { kind: "draft" }>, target: CommandTarget, sure: boolean): Promise<void> => {
+    const limits = tools.store.limits, ref = [{ kind: "task", id: target.id, label: target.text }];
+    if (cmd.kind !== "deleteTask" && !limits.allows("update_task", limits.version)) { await say("jarvis", "Task changes are off · Nothing changed", { kind: "records" }); return; }
     const before = await tasksSvc.task(target.id);
-    if (!before || before.text !== target.text || owner !== liveOwner.current ||
-        (card && (card.who !== owner || card.until <= Date.now() || JSON.stringify(card.before) !== JSON.stringify(before)))) {
-      await say("jarvis", "That review changed or expired · Nothing changed", { kind: "error" });
-      return;
-    }
-    const limits = tools.store.limits;
-    const version = limits.version;
-    if (cmd.kind !== "deleteTask" && !limits.allows("update_task", version)) {
-      await say("jarvis", "Task changes are off · Nothing changed", { kind: "records" });
-      return;
-    }
-    if (!card && (cmd.kind === "deleteTask" || !ownInbox(before) || !exactTask(cmd.query, before.text) ||
-        !owner || !limits.reserve(version))) {
-      spoke.current = true;
-      setReview({ cmd, target, before, until: Date.now() + 300000, who: owner });
-      return;
-    }
-    const deleting = cmd.kind === "deleteTask";
-    const move = cmd.kind === "reschedule";
-    const operation = { id: crypto.randomUUID(), tool: deleting ? "delete_task" as const : "update_task" as const };
-    const receipt = (deleting ? "Deleted" : move ? "Moved to " + cmd.when : "Done") + ": " + target.text;
-    const when = move ? (cmd.when === "today" ? todayISO() : addDays(todayISO(), 1)) : null;
-    const ok = await attemptWrite(async () => {
-      if (deleting) await tasksSvc.deleteTask(target.id);
-      else if (move) {
-        if (!(await tasksSvc.setDue(target.id, when))) throw new Error("not written");
-      } else {
-        const result = await tasksSvc.completeTask(target.id);
-        if (!result.ok || !result.changed) throw new Error("not written");
-      }
-    });
-    if (!ok) return;
-    const after = await tasksSvc.task(target.id);
-    if (!card && !await recordInbox(receipt, { kind: "action", operation: { ...operation, state: "saved" },
-      inverse: await inverseFor(target.id, move ? "move" : "complete", after, before),
-      refs: [{ kind: "task", id: target.id, label: target.text }] }, target.id, after,
-      async () => {
-        try {
-          return move ? await tasksSvc.restoreMove(target.id, before) : await tasksSvc.restoreCompletion(target.id, before);
-        } catch { return false; }
-      })) return;
-    let used = false;
-    showToast({
-      operationId: operation.id, message: deleting ? "Task deleted" : move ? "Moved to " + cmd.when : "Task completed", actionLabel: "Undo",
-      onAction: async () => {
-        if (used || owner !== liveOwner.current) return;
-        used = true;
-        const reversed = await attemptWrite(async () => {
-          if (JSON.stringify(await tasksSvc.task(target.id)) !== JSON.stringify(after)) throw new Error("task changed");
-          const restored = deleting ? await tasksSvc.recreateFrom(before, target.id) :
-            move ? await tasksSvc.restoreMove(target.id, before) : await tasksSvc.restoreCompletion(target.id, before);
-          if (!restored) throw new Error("not restored");
-        });
-        if (reversed) await say("jarvis", "Undone · " + receipt, { kind: "action", operation: { ...operation, state: "undone" } });
-      },
-    });
-    if (card) await say("jarvis", receipt, { kind: "action", operation: { ...operation, state: "saved" },
-      refs: deleting ? [] : [{ kind: "task", id: target.id, label: target.text }] });
+    if (!before) { await say("jarvis", "That task is gone · Nothing was changed", { kind: "records" }); return; }
+    const c = taskChange(cmd, target.id, before, todayISO(), await areaName(before.category));
+    if (!c) { await say("jarvis", lineCase(`${before.text} Is ${before.recurrence ? "Ticked Off for Today" : "Done"} Already`), { kind: "records", refs: ref }); return; }
+    await put(c, { own: sure });
   };
-
-  const pickChoice = async (target: CommandTarget) => {
-    if (!choice) return;
-    const { command: cmd, question } = choice;
-    setChoice(null);
-    // UP-MIND-03: the tap on a person chip re-runs the same question with
-    // that person pinned, so the tap is both the answer to "which one" and
-    // the answer to what was actually asked.
-    if (question) {
-      const ans = await answerQuestion(question, await snapshot(), { id: target.id });
-      if (ans) await say("jarvis", ans.text, ans.provenance);
-      return;
-    }
-    if (cmd?.kind === "draft") {
-      const p = (await peopleSvc.list().catch(() => [])).find((x) => x.id === target.id);
-      if (p) await runDraft(cmd, p);
-      return;
-    }
-    if (cmd) await runCommand(cmd, target);
+  /** More than one task fits what he said: each is an option that says what it is, and his tap is the answer. */
+  const pickTask = async (cmd: Exclude<ChatCommand, { kind: "draft" }>, options: CommandTarget[]): Promise<void> => {
+    const rows = await Promise.all(options.map(async (o): Promise<AskOption | null> => {
+      const t = await tasksSvc.task(o.id).catch(() => null), area = t ? await areaName(t.category) : undefined, c = t && taskChange(cmd, o.id, t, todayISO(), area);
+      return c ? { key: o.id, label: o.text, sub: `${area ?? "My Inbox"} · ${t.due ? weekdayShortDate(t.due) : "No Date"}`, act: keepAct(c) } : null;
+    }));
+    await askWhich("Which One?", rows.filter((r): r is AskOption => !!r));
   };
 
   // UP-MIND-24: one-shot, same shape as every intent the shell owns: act on
@@ -846,117 +818,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     sayNext(boxKey, { text: askText.trim(), pasted: takePasted() });
   }, [askText, askTextNonce]);
 
-  // THE CARDS (2026-10-24, chat box order). Outside the Dec 18 personal inbox grant, require a tap. the hook's approve checks the
-  // card is still open, inside its five minutes and the very content this tap drew, and only then makes it. The receipt in the thread comes
-  // from what was made, never from the model's words; the card stays, resting, until the receipt is written, and Undo comes with the toast.
-  const approveCard = async (p: Proposal) => {
-    await finishAction(p);
-  };
-
-  const maybeFree = async (id: string | undefined, version: number) => {
-    if (!id || !owner || !tools.store.limits.remaining || liveOwner.current !== owner) return false;
-    const p = tools.store.get(id);
-    if (!p || p.state !== "open" || !tools.store.allowed(p)) return false;
-    const t = p.content.kind === "update_task" ? await tasksSvc.task(p.content.taskId) : null;
-    if (!eligible(p.content, t) || liveOwner.current !== owner || version !== tools.store.limits.version) return false;
-    return await finishAction(p, version) ?? true;
-  };
-
-  /** The task it made or changed, when it did. */
-  const finishAction = async (p: Proposal, version?: number): Promise<{ id: string; label: string } | undefined> => {
-    let r: Awaited<ReturnType<typeof tools.approve>>;
-    try {
-      r = version === undefined ? await tools.approve(p.id, p.hash) : await tools.delegated(p.id, p.hash, version);
-    } catch {
-      // Nothing was claimed or written (the only thing that can throw before a write is checking the card), so the card is still there.
-      showToast({ message: WRITE_FAILED_MESSAGE });
-      return;
-    }
-    // A tap that could not count (it ran out, was replaced, was already handled) says so and changes nothing.
-    if (!r.ok && r.reason !== "failed") { showToast({ message: r.message }); return; }
-    try {
-      if (!r.ok) {
-        // i · Hold card: a write that may have landed (part-way, or the connection dropped mid-write) is held, not retried. Its status is
-        // read from the record at 30 seconds and 5 minutes; nothing sends it again.
-        const unsure = /saved in part|Check Your Connection/i.test(r.message);
-        const c = p.content;
-        await say("jarvis", r.message, { kind: "error", ...(unsure ? { hold: {
-          what: cardLines(c).slice(0, 2).join(" · "), since: Date.now(),
-          ...(c.kind === "update_task" ? { taskId: c.taskId, ...(c.change.done ? { done: true } : {}), ...(c.change.due !== undefined ? { due: c.change.due } : {}), ...(c.change.text !== undefined ? { text: c.change.text } : {}) } : {}),
-          ...(c.kind === "create_task" ? { text: c.text, had: (await tasksSvc.listTasks().catch(() => [])).filter((t) => t.data.text === c.text).length } : {}),
-        } } : {}) });
-        return;
-      }
-      haptics.confirm();
-      logAnswered("action");
-      // The toast first: it carries the Undo, and it is feedback even if the thread's own write is the thing that is failing.
-      const undo = r.undo;
-      const taskRef = r.refs.find(ref => ref.kind === "task");
-      const after = taskRef ? await tasksSvc.task(taskRef.id).catch(() => null) : null;
-      const operation = { id: r.proposalId, tool: p.tool };
-      const receipt = r.receipt;
-      const inverse = version !== undefined && taskRef ? await inverseFor(taskRef.id,
-        p.content.kind === "create_task" ? "add" : p.content.kind === "update_task" && p.content.change.done ? "complete" : "move",
-        after, r.before) : undefined;
-      if (version !== undefined && taskRef && !await recordInbox(receipt,
-        { kind: "action", refs: r.refs, inverse, operation: { ...operation, state: "saved" } }, taskRef.id, after, undo)) return;
-      let undoing = false;
-      showToast({ operationId: operation.id, message: r.toast, actionLabel: "Undo", onAction: async () => {
-        if (undoing) return;
-        undoing = true;
-        if (!await attemptWrite(async () => {
-          if (owner !== liveOwner.current || (taskRef && (!after || JSON.stringify(await tasksSvc.task(taskRef.id)) !== JSON.stringify(after)))) throw new Error("Review the changed task");
-          await undo();
-        })) return;
-        try {
-          await say("jarvis", "Undone · " + receipt, { kind: "action", operation: { ...operation, state: "undone" } });
-        } catch {
-          showToast({ message: "Undone · Receipt unavailable" });
-        }
-      } });
-      if (version === undefined) await say("jarvis", receipt, { kind: "action", refs: r.refs, operation: { ...operation, state: "saved" } });
-      return taskRef ? { id: taskRef.id, label: taskRef.label } : undefined;
-    } catch {
-      showToast({ message: "Check the record · Receipt unavailable" });
-    } finally {
-      tools.settle(p.id, r.ok);
-    }
-  };
-
-  const cancelCard = async (p: Proposal) => {
-    if (!tools.cancel(p.id)) return;
-    await say("jarvis", `Left it alone: ${subjectOf(p.content)}`, { kind: "records" });
-  };
-
-  // THE MANUAL PATH (J-01). The person says what the line is; it is filed exactly as written, with the same receipt and Undo as any
-  // capture. Only a tap gets here.
-  const saveUnread = async (kind: "task" | "note") => {
-    const text = unread;
-    if (!text || busy) return;
-    setUnread(null);
-    setRetryText(null);
-    const cats = await catsSvc.list().catch(() => []);
-    let made: { id: string } | null = null;
-    const ok = await attemptWrite(async () => {
-      const applied = await applyCapture(
-        { kind, title: titleCase(text.trim()), ...(kind === "note" ? { notes: text.trim() } : {}) },
-        { tasks: tasksSvc, schedule, notes }, cats, todayISO(), madeBy("paste"), "",
-      );
-      if (applied.id) made = { id: applied.id };
-    });
-    if (!ok || !made) return;
-    // Filed by hand: the same words are no longer waiting for the AI, or they would be offered again and saved twice.
-    for (const l of laterOpen(await chat.list().catch(() => [])).filter((x) => x.later.text === text)) await chat.appendSaved({ role: "jarvis", text: "Filed by hand", provenance: { kind: "records", laterDone: l.id } }).catch(() => {});
-    const entity = { id: (made as { id: string }).id, kind, title: titleCase(text.trim()), raw: text.trim() } as const;
-    haptics.confirm();
-    await say("jarvis", `Saved: ${entity.title}`, { kind: "action", refs: [{ kind, id: entity.id, label: entity.title }] });
-    showToast({
-      message: "Saved",
-      actionLabel: "Undo",
-      onAction: async () => { await attemptWrite(() => undoSaved(entity, { tasks: tasksSvc, schedule, notes })); },
-    });
-  };
-
   // THE LINES THAT MUST NEVER BECOME A RECORD (chat/readLine.ts; Dave, 22 December 2026). Read first, on every road: tools on or off, the AI
   // there or not. Each one ends in words or a card. True means the line is dealt with.
   // conflict B: two of his decisions are put side by side when both are about what he just said, two of its words at least. Read once, from what he
@@ -981,7 +842,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (!supabase) return false;
     const line = readTeam(text, now.members) ?? (now.members.length && readProblem(text) ? { kind: "all" as const } : null);
     if (!line) return false;
-    lastCapture.current = null;
     const room = [{ kind: "room", id: "room", label: "Open The Room" }];
     if (line.kind === "can") {
       // WHO CAN DO THIS (10/10 item 06): answered from his tiers as the server holds them now, read fresh, never from an earlier read.
@@ -1032,35 +892,27 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const sayASet = async (text: string): Promise<boolean> => {
     if (!gymSvc) return false;
     // This conversation's own last set only: a set logged in another chat or in the capture box is not what "Actually six" means here.
-    const here = `chat:${thread ?? "main"}`;
-    const last = recallSet(Date.now(), here);
+    const last = recallSet(Date.now(), chatKey);
     const fix = last ? readSetCorrection(text, last.set) : null;
-    const receipt = (words: string, undo?: () => Promise<void>, undone?: string) => {
-      void say("jarvis", words, { kind: "action" });
-      if (undo) showToast({ message: words, actionLabel: "Undo", onAction: () => { void attemptWrite(undo).then((ok) => { if (ok && undone) void say("jarvis", undone, { kind: "action" }); }); } });
-    };
     if (last && fix) {
+      const name = last.logged.name, set = last.set;
+      const amend = (patch: { w?: number; r?: number }, why = ""): ProposalContent => ({ kind: "amend_set", from: set, to: { ...set, ...patch }, name, where: last.logged.where, at: last.logged.at, why });
       if (fix.kind === "undo") {
-        const gone: { ok: boolean } = { ok: false };
-        if (!(await attemptWrite(async () => { gone.ok = await removeLogged(last.logged, gymSvc); }))) return true;
         forgetSet();
-        receipt(gone.ok ? `Took Back ${setWords(last.set, last.logged.name)}` : "That Set Is Gone · Nothing Changed");
+        // The receipt it was logged with is the one that is taken back.
+        const line = (await chat.list()).reverse().find((m) => { const a = askOf(m); return a?.state === "done" && actOf(a.act)?.kind === "log_set" && !!a.undo && last.logged.at.ids.every((x) => a.undo!.includes(x)); });
+        if (line) { spoke.current = true; await asks.undo(line.id); return true; }
+        const gone = await removeLogged(last.logged, gymSvc).catch(() => false);
+        await say("jarvis", gone ? `Took Back ${setWords(set, name)}` : "That Set Is Gone · Nothing Changed", { kind: "action" });
         return true;
       }
-      let patch: { w?: number; r?: number };
       if (fix.kind === "ask") {
-        const pick = await askWhich(`${fix.n} Reps or ${fix.n} ${last.set.unit}?`, setWords(last.set, last.logged.name), `${fix.n} Reps`, `${fix.n} ${last.set.unit}`);
-        if (!pick) { receipt("Nothing Changed"); return true; }
-        patch = pick === "yes" ? { r: fix.n } : { w: fix.n };
-      } else patch = { ...(fix.w !== undefined ? { w: fix.w } : {}), ...(fix.r !== undefined ? { r: fix.r } : {}) };
-      const next = { ...last.set, ...patch };
-      if (unlikelySet(next) && !(await askFirst(`Log ${setWords(next, last.logged.name)}?`, "That Is an Unusual Number", "Log It"))) { receipt("Nothing Changed"); return true; }
-      const got: { back: (() => Promise<void>) | null } = { back: null };
-      if (!(await attemptWrite(async () => { got.back = await amendLogged(last.logged, patch, () => gymSvc); }))) return true;
-      const back = got.back;
-      if (!back) { forgetSet(); receipt("That Set Is Gone · Nothing Changed"); return true; }
-      rememberSet({ ...last, set: next, at: Date.now(), where: here });
-      receipt(`Changed to ${setWords(next, last.logged.name)}`, async () => { await back(); rememberSet({ ...last, at: Date.now() }); }, `Back to ${setWords(last.set, last.logged.name)}`);
+        // Which number he means is not in his words, so both are shown and his tap says which.
+        await askWhich(`${fix.n} Reps or ${fix.n} ${set.unit}?`, [{ key: "r", label: `${fix.n} Reps`, act: keepAct(amend({ r: fix.n })) }, { key: "w", label: `${fix.n} ${set.unit}`, act: keepAct(amend({ w: fix.n })) }], [setWords(set, name)]);
+        return true;
+      }
+      const patch = { ...(fix.w !== undefined ? { w: fix.w } : {}), ...(fix.r !== undefined ? { r: fix.r } : {}) }, odd = unlikelySet({ ...set, ...patch });
+      await put(amend(patch, odd ? "That Is an Unusual Number" : ""), { own: !odd });
       return true;
     }
     forgetSet();
@@ -1069,18 +921,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const scene = await setScene(gymSvc);
     const set = readSpokenSet(text, scene.names);
     if (!set || !(reportedLift(text, set) || /^log (?:a |one )?set[.,: ]/i.test(text))) return false;
-    const heaviest = scene.heaviest(set.name);
-    if (unlikelySet(set, heaviest ? { w: heaviest } : null) && !(await askFirst(`Log ${setWords(set, set.name)}?`, heaviest ? heaviestWords(heaviest) : "That Is an Unusual Number", "Log It"))) {
-      receipt("Not Logged · Nothing Changed");
-      return true;
-    }
-    const got: { done: Awaited<ReturnType<typeof logSpokenSet>> } = { done: null };
-    if (!(await attemptWrite(async () => { got.done = await logSpokenSet(set, { gym: gymSvc, library: scene.library, today: todayISO() }); }))) return true;
-    const done = got.done;
-    if (!done) { receipt("Couldn't Log That Set · Open Training to Log It"); return true; }
-    rememberSet({ text, set, logged: done, at: Date.now(), where: here });
-    const words = setWords(set, done.name);
-    receipt(`Logged ${words}${done.where === "quick" ? " to Quick Log" : ""}`, async () => { forgetSet(); await done.undo(); }, `Took Back ${words}`);
+    const heaviest = scene.heaviest(set.name), odd = unlikelySet(set, heaviest ? { w: heaviest } : null);
+    await put({ kind: "log_set", set, why: odd ? (heaviest ? heaviestWords(heaviest) : "That Is an Unusual Number") : "" }, { own: !odd });
     return true;
   };
 
@@ -1103,18 +945,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return await trainingHidden() ? COACH_PRIVATE : coachInstructions((await coachScene(gymSvc, todayISO())).pack(aboutId));
   };
   const readFirst = async (text: string): Promise<boolean> => {
-    const up = tools.store.list().filter((p) => p.state === "open");
-    if ((up.length || review) && readNeverMind(text)) {
-      setReview(null);
-      for (const p of up) await cancelCard(p);
-      if (!up.length) await say("jarvis", "Left it alone · Nothing was changed", { kind: "records" });
-      return true;
-    }
+    const thread = await chat.list().catch(() => [] as ChatMessage[]);
+    // "Never mind" is about the card that was open when he said it. The ones folded under it are left where they are.
+    const open = upThen.current ? thread.find((m) => m.id === upThen.current) : undefined, asked = askOf(open);
+    if (open && isOpen(asked) && readNeverMind(text)) { await asks.no(open.id, asked); spoke.current = true; return true; }
     const waiting = errand.current && Date.now() - errand.current.at < 10 * 60_000 ? errand.current : null;
     errand.current = null;
     const records = (words: string, refs?: { kind: string; id: string; label: string }[]) => say("jarvis", words, { kind: "records", ...(refs?.length ? { refs } : {}) });
     const del = readDelete(text);
-    if (del) { lastCapture.current = null; return deleteAsked(del, text); }
+    if (del) return deleteAsked(del, text);
     const now = readClock(text);
     if (now) { logAnswered("records"); await records(now); return true; }
     const day = readDayAsk(rewriteFollowUp(text, prior) ?? text) ?? readDueAsk(text);
@@ -1135,17 +974,18 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     }
     if (/^[\s?!.]+$/.test(text)) { await records("What do you want to ask?"); return true; }
     if (readUndo(text)) {
-      const took = takeLastUndo();
-      await records(took ? `Undoing: ${took}` : "Nothing recent to undo · Tell me what to change back");
+      // The newest thing done, here or on another page. One from hours ago is not undone on three words.
+      const line = [...thread].reverse().find((m) => canUndo(askOf(m), Date.now()) && Date.now() - askOf(m)!.at < UNDO_WORDS_MS), took = takeLastUndo(line ? askOf(line)!.at : 0);
+      if (took) { await records(`Undoing: ${took}`); return true; }
+      if (line) { spoke.current = true; await asks.undo(line.id); return true; }
+      await records("Nothing recent to undo · Tell me what to change back");
       return true;
     }
     const day2 = readCancelDay(text, todayISO());
     if (day2) return cancelDay(day2);
     const people = (await peopleSvc.list().catch(() => [])).map((p) => p.data.name);
     if (readNonsense(text, people)) {
-      lastCapture.current = null;
-      setUnread(text);
-      await records("That doesn't look like a task or a note · Nothing was saved · What did you mean?");
+      await askMeaning(text, ["That doesn't look like a task or a note", "Nothing was saved"]);
       return true;
     }
     const cannot = readErrand(text);
@@ -1156,13 +996,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     }
     // The details he was just asked for. Anything that is plainly something else goes its own way.
     if (waiting && !looksLikeQuestion(text) && !readChatter(text) && !readCorrectionOrCommand(text) && text.length <= 400) {
-      if (!await askFirst("Save This as a Task?", `${waiting.task}\n${text}`, "Save Task")) { await records("Left it alone · Nothing was saved"); return true; }
-      let id: string | null = null;
-      if (!await attemptWrite(async () => { id = await tasksSvc.createTask(waiting.task, { notes: text }); }) || !id) return true;
-      const made: string = id;
-      haptics.confirm();
-      await say("jarvis", `Saved: ${waiting.task}`, { kind: "action", refs: [{ kind: "task", id: made, label: waiting.task }] });
-      showToast({ message: "Saved", actionLabel: "Undo", onAction: () => { void attemptWrite(() => tasksSvc.deleteTask(made)); } });
+      await put({ kind: "save", plan: [{ kind: "task", title: waiting.task, result: { kind: "task", title: waiting.task, notes: text }, write: { raw: text } }] }, { own: true });
       return true;
     }
     return false;
@@ -1172,25 +1006,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const cancelDay = async (day: string): Promise<boolean> => {
     const records = (words: string) => say("jarvis", words, { kind: "records" });
     const all = await schedule.eventsOn(day);
-    const rows = all.filter((e) => !e.data.recurrence || e.data.recurrence === "none").map((e) => ({ id: e.id, was: { ...e.data } }));
-    const stays = all.length - rows.length, words = (n: number) => `${n} ${n === 1 ? "Event" : "Events"}`;
-    const left = stays ? ` · ${stays} That ${stays === 1 ? "Repeats Stays" : "Repeat Stay"}` : "";
-    if (rows.length === 0) { await records((stays ? "Everything that day repeats · Change it on its sheet" : "Nothing scheduled that day") + " · Nothing was cancelled"); return true; }
-    if (!await askFirst(`Cancel ${words(rows.length)}?`, [...rows.map((r) => `${r.was.title} · ${slotWords(r.was)}`), ...(left ? [left.slice(3)] : [])].join("\n"), `Cancel ${words(rows.length)}`)) { await records("Left them alone · Nothing was cancelled"); return true; }
-    const gone: typeof rows = [];
-    for (const r of rows) {
-      const now = (await schedule.listEvents().catch(() => [])).find((e) => e.id === r.id);
-      if (!now || JSON.stringify(now.data) !== JSON.stringify(r.was)) continue; // changed while the card waited: left where it is
-      try { await schedule.deleteEvent(r.id); gone.push(r); } catch { break; }
-    }
-    if (gone.length === 0) { await say("jarvis", "Couldn't cancel them · Nothing was cancelled", { kind: "error" }); return true; }
-    haptics.confirm();
-    await say("jarvis", `Cancelled ${words(gone.length)}` + (gone.length < rows.length ? ` · ${rows.length - gone.length} Left · Changed or Not Reached` : "") + left, { kind: "action" });
-    showToast({ message: `Cancelled ${words(gone.length)}`, actionLabel: "Undo", onAction: () => { void (async () => {
-      let back = 0;
-      await attemptWrite(async () => { for (const r of gone) if (await schedule.recreateFrom(r.was, r.id)) back++; });
-      await records(back === gone.length ? `Undone · ${words(back)} Back` : `${back} of ${words(gone.length)} Back`);
-    })(); } });
+    const rows = all.filter((e) => !e.data.recurrence || e.data.recurrence === "none"), stay = all.length - rows.length;
+    if (rows.length === 0) { await records((stay ? "Everything that day repeats · Change it on its sheet" : "Nothing scheduled that day") + " · Nothing was cancelled"); return true; }
+    await put({ kind: "cancel_events", verb: "cancel", events: rows.map((e) => ({ id: e.id, was: eventFacts(e.data) })), ...(stay ? { stay } : {}) }, { own: true });
     return true;
   };
 
@@ -1207,7 +1025,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const refs = (await chat.list()).filter((m) => m.data.role === "jarvis").at(-1)?.data.provenance?.refs?.filter((x) => x.kind === "task") ?? [];
       const one = /last/i.test(del.query) ? refs.at(-1) : refs.length === 1 ? refs[0] : undefined;
       const row = one && await tasksSvc.task(one.id).catch(() => null);
-      if (one && row) { logAnswered("action"); await runCommand({ kind: "deleteTask", query: row.text }, { id: one.id, text: row.text }); return true; }
+      if (one && row) { await runCommand({ kind: "deleteTask", query: row.text }, { id: one.id, text: row.text }, true); return true; }
       await records("Which one? · Say its name · Nothing was deleted");
       return true;
     }
@@ -1221,56 +1039,31 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       }
       const rows = tasksToDelete(all, del, todayISO(), area?.id);
       if (rows.length === 0) { await records("No tasks like that · Nothing was deleted"); return true; }
-      const card = deleteCard(rows, all.some((t) => t.data.bill || t.data.reminder) ? 1 : 0);
-      if (!await askFirst(card.title, card.preview, card.yes)) { await records("Left them alone · Nothing was deleted"); return true; }
-      const gone: typeof rows = [];
-      for (const r of rows) {
-        // Exactly what the card showed: one that changed while it waited is left where it is.
-        const now = await tasksSvc.task(r.id).catch(() => null);
-        if (!now || JSON.stringify(now) !== JSON.stringify(r.data)) continue;
-        try { await tasksSvc.deleteTask(r.id); gone.push(r); } catch { break; }
-      }
-      const words = (n: number) => `${n} ${n === 1 ? "Task" : "Tasks"}`;
-      if (gone.length === 0) { await say("jarvis", "Couldn't delete them · Nothing was deleted", { kind: "error" }); return true; }
-      haptics.confirm();
-      await say("jarvis", `Deleted ${words(gone.length)}` + (gone.length < rows.length ? ` · ${rows.length - gone.length} Left · Changed or Not Reached` : ""), { kind: "action" });
-      let used = false;
-      showToast({ message: `Deleted ${words(gone.length)}`, actionLabel: "Undo", onAction: () => { void (async () => {
-        if (used || liveOwner.current !== owner) return;
-        used = true;
-        let back = 0;
-        await attemptWrite(async () => { for (const r of gone) if (await tasksSvc.recreateFrom(r.data, r.id)) back++; });
-        await say("jarvis", back === gone.length ? `Undone · ${words(back)} Back` : `${back} of ${words(gone.length)} Back`, { kind: "records" });
-      })(); } });
+      await put({ kind: "delete_tasks", tasks: rows.map((t) => ({ id: t.id, was: taskFacts(t.data) })), ...(all.some((t) => t.data.bill || t.data.reminder) ? { stay: true as const } : {}) }, { own: true });
       return true;
     }
     // One thing by its name: his tasks, then the events ahead.
     const named = all.filter((t) => exactTask(del.query, t.data.text));
     const open = (named.length ? named : all.filter((t) => !t.data.done)).map((t) => ({ id: t.id, text: t.data.text }));
     const hit = named.length === 1 ? { kind: "one" as const, target: open[0]! } : resolveTarget(open, del.query);
-    const cmd: ChatCommand = { kind: "deleteTask", query: del.query };
-    if (hit.kind === "one") { logAnswered("action"); await runCommand(cmd, hit.target); return true; }
-    if (hit.kind === "choose") {
-      await records("Which one?");
-      setChoice({ command: cmd, options: hit.options });
-      return true;
-    }
+    const cmd = { kind: "deleteTask" as const, query: del.query };
+    if (hit.kind === "one") { await runCommand(cmd, hit.target, true); return true; }
+    if (hit.kind === "choose") { await pickTask(cmd, hit.options); return true; }
     const today = todayISO();
     const events = (await schedule.listEvents().catch(() => [])).filter((e) => e.data.date >= today || e.data.recurrence);
     const ev = resolveTarget(events.map((e) => ({ id: e.id, text: e.data.title })), del.query);
     if (ev.kind === "one") {
-      const was = events.find((e) => e.id === ev.target.id)!.data, ref = [{ kind: "event", id: ev.target.id, label: was.title }];
-      if (was.recurrence) { await records("It Repeats · Change it on its sheet · Nothing was deleted", ref); return true; }
-      if (!await askFirst(lineCase(`Delete ${was.title}?`), slotWords(was), "Delete Event")) { await records("Left it alone · Nothing was deleted", ref); return true; }
-      if (!await asShown(ev.target.id, was, ref)) return true;
-      if (!await attemptWrite(() => schedule.deleteEvent(ev.target.id))) return true;
-      await say("jarvis", lineCase(`Deleted ${was.title}`), { kind: "action" });
-      showToast({ message: lineCase(`Deleted ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
-        if (await attemptWrite(async () => { if (!await schedule.recreateFrom(was, ev.target.id)) throw new Error("not restored"); })) await records(lineCase(`Undone, ${was.title} Is Back`), ref);
-      })(); } });
+      const it = events.find((e) => e.id === ev.target.id)!;
+      if (it.data.recurrence && it.data.recurrence !== "none") { await records("It Repeats · Change it on its sheet · Nothing was deleted", [{ kind: "event", id: it.id, label: it.data.title }]); return true; }
+      await put(cancelOf(it, "delete"), { own: true });
       return true;
     }
-    if (ev.kind === "choose") { await records("Which one? · Say more of its name · Nothing was deleted", ev.options.map((o) => ({ kind: "event", id: o.id, label: o.text }))); return true; }
+    if (ev.kind === "choose") {
+      const rows = ev.options.map((o) => events.find((e) => e.id === o.id)!).filter((e) => !e.data.recurrence || e.data.recurrence === "none");
+      if (rows.length) await askWhich("Which One?", rows.map((e) => ({ key: e.id, label: e.data.title, sub: slotWords(e.data), act: keepAct(cancelOf(e, "delete")) })), ["Nothing is deleted yet"]);
+      else await records("They Repeat · Change it on its sheet · Nothing was deleted", ev.options.map((o) => ({ kind: "event", id: o.id, label: o.text })));
+      return true;
+    }
     const note = resolveTarget((await notes.listNotes().catch(() => [])).map((n) => ({ id: n.id, text: String(n.data.title ?? "") })), del.query);
     if (note.kind !== "none") {
       const found = note.kind === "one" ? [note.target] : note.options;
@@ -1278,15 +1071,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       return true;
     }
     // It may be a chore ("delete old photos"). It is his to say so.
-    setUnread(text);
-    await records(`I can't find ${titleCase(del.query)} in your tasks, events or notes · Nothing was deleted`);
+    await askMeaning(text, [`I can't find ${titleCase(del.query)} in your tasks, events or notes`, "Nothing was deleted"]);
     return true;
   };
 
   // `retryOf` is Try Again (2026-10-24): the words of a turn that already sits in the thread, answered again. It stores no second copy of
   // them and leaves whatever is in the box alone.
-  // The words last pasted into the box. A line that holds them is not taken as his own command to save or move.
-  const pastedWords = useRef<string | null>(null);
   // The turn being answered. One that has run out of time is let go of, and says nothing more over the next.
   const turn = useRef(0);
   /** The tap. It always takes the words: they are on the phone and in the thread before anything is asked of the network. */
@@ -1294,236 +1084,101 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     atFoot.current = true;
     setBack(null);
     const s = sayNext(boxKey, m, m.again?.id);
+    // WHAT HE SAYS IS NEVER AN ANSWER TO A CARD (26 December 2026: his next message turned down every card he had not got to). A card stays
+    // where it is until he taps it, or tells it never mind. Words he sends while he is answering one belong to that one.
+    if (answering) { answers.current.set(s.id, answering.id); setAnswering(null); }
+    upThen.current = openId;
+    heSpoke();
     chatBegun(owner, thread);
-    // A CARD NEVER HOLDS THE CONVERSATION (23 December 2026): what he says next is his answer. The card's change is not made, and his line is read.
-    if (busy && approvalStop.current) {
-      if (readNeverMind(m.text) && !m.files.length) {
-        setSaying(boxKey, s.id, "saving");
-        void chat.append({ role: "user", text: m.text }, s.id, (ok) => (ok ? savedIt(boxKey, s.id) : setSaying(boxKey, s.id, "failed"))).catch(() => {});
-      }
-      approvalStop.current();
-    }
   };
   // `retryOf` answers a line that is in the thread already. `say_` is one he has just sent (box/saying.ts).
   // ONE REQUEST, SEPARATE EFFECTS (10/10 item 09; chat/plan.ts). Everything is found before anything is done: the event, where it
   // lands, who hears about it. Then the steps run in order, each under its own rule (his tier for a move, a card for a cancel and for
   // a watch, a draft for the message), and a step that does not happen holds every step after it. What was done is kept, so a retry
   // does only what is missing and never moves the event twice.
-  /** "Kim said she'd send the contract by Friday": put to him as something to track. Nothing is kept until he taps, the person is a saved
-   *  contact only when exactly one fits the name, and a day is the day he said. False when he said no: the line is then read as any other. */
+  /** "Kim said she'd send the contract by Friday" (chat/commitments.ts). His own words, so it is kept as he said it, with its Undo, or asked
+   *  about first where he has set saving to Ask Me. The person is a saved contact only when exactly one fits the name. */
   const trackCommitment = async (text: string, c: import("./commitments").Suggested): Promise<boolean> => {
-    const today = todayISO();
-    const read = classifyLine(c.what, today);
-    const what = (read.title || c.what).trim();
-    const due = read.date ?? null;
-    const all = await peopleSvc.list().catch(() => []);
-    const fits = all.filter((p) => namePatterns(p.data.name).some((re) => re.test(c.who)));
-    const person = fits.length === 1 ? fits[0]! : null;
-    const who = person?.data.name ?? c.who;
-    const dueLine = due ? `\nDue ${weekdayShortDate(due)}` : "\nNo date";
-    if (c.side === "owed") {
-      if (!waitingStore || !waitingUid) return false;
-      if (!(await askFirst("Track This?", `Waiting on ${who}\n${titleCase(what)}${dueLine}`, "Track"))) { await say("jarvis", "Not tracked · Nothing saved", { kind: "records" }); return true; }
-      const svc = new WaitingService(waitingStore, waitingUid);
-      let id = "";
-      const made = await attemptWrite(async () => {
-        id = await svc.create({ title: titleCase(what), waitingFor: what, counterpartyDisplay: who, ...(person ? { contactId: person.id } : {}), status: "open", startedAt: new Date().toISOString(),
-          said: text, ...(due ? { dueOn: due, followUpOn: due } : {}), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-      });
-      if (!made || !id) { await say("jarvis", "Couldn’t save that · Nothing is tracked", { kind: "error" }); return true; }
-      const proof = await proofOf([() => svc.get(id)]);
-      await say("jarvis", `Tracking: ${titleCase(what)}\nWaiting on ${who}${due ? " · Due " + weekdayShortDate(due) : ""}`, { kind: "action", refs: [{ kind: "waiting", id, label: titleCase(what) }], ...(proof ? { proof } : {}) });
-      showToast({ message: "Tracking It", actionLabel: "Undo", onAction: () => { void attemptWrite(() => svc.remove(id)); } });
-      return true;
-    }
-    if (!(await askFirst("Track This?", `You owe ${who}\n${titleCase(what)}${dueLine}`, "Track"))) { await say("jarvis", "Not tracked · Nothing saved", { kind: "records" }); return true; }
-    let id: string | null = null;
-    const made = await attemptWrite(async () => { id = await tasksSvc.createTask(what, { ...(due ? { due } : {}), ...(person ? { personId: person.id } : { owedTo: c.who }) }); if (!id) throw new Error("not written"); });
-    if (!made || !id) { await say("jarvis", "Couldn’t save that · Nothing is tracked", { kind: "error" }); return true; }
-    const made_ = id as string;
-    const proof = await proofOf([() => tasksSvc.task(made_)]);
-    await say("jarvis", `Tracking: ${titleCase(what)}\nYou owe ${who}${due ? " · Due " + weekdayShortDate(due) : ""}`, { kind: "action", refs: [{ kind: "task", id: made_, label: titleCase(what) }], ...(proof ? { proof } : {}) });
-    showToast({ message: "Tracking It", actionLabel: "Undo", onAction: () => { void attemptWrite(() => tasksSvc.deleteTask(made_)); } });
+    if (c.side === "owed" && (!waitingStore || !waitingUid)) return false;
+    await put(trackOf(text, c, await peopleSvc.list().catch(() => []), todayISO(), new Date().toISOString()), { own: true });
     return true;
   };
-  const planRun = useRef<{ text: string; steps: PlanStep[]; states: StepState[]; eventId: string; was: EventItem["data"]; to: { date: string; start: string; end?: string } | null; personId: string | null; at: number } | null>(null);
-  // What stands on nothing is done whatever became of the rest (Dot, 24 December 2026), and once: the words it was saved for are kept for
-  // as long as the rest of the same line can still be tried again.
-  const reminded = useRef<{ text: string; at: number } | null>(null);
-  const runPlan = async (text: string, all: PlanStep[], pasted: boolean) => {
-    const own = all.find((s): s is Extract<PlanStep, { kind: "remind" }> => s.kind === "remind");
-    if (!own) { await runChain(text, all, pasted, null); return; }
-    const chain = all.filter((s) => s !== own);
-    try { await runChain(text, chain, pasted, own.words); }
-    finally {
-      const had = reminded.current;
-      if (!(had && had.text === text && Date.now() - had.at < 10 * 60_000)) await saveReminder(text, own.words);
-      if (planRun.current === null) reminded.current = null;
-    }
-  };
-  const saveReminder = async (text: string, words: string) => {
-    let left = false;
-    let saved: Awaited<ReturnType<typeof smartPasteSave>> = [];
-    const cats = await catsSvc.list().catch(() => []);
-    const made = await attemptWrite(async () => {
-      saved = await smartPasteSave(words, { ai, gather, tasks: tasksSvc, schedule, notes, categories: cats, today: todayISO(), onUnread: () => {},
-        confirm: async (plan) => { const card = planCard(plan, { area: () => undefined, person: () => undefined }); const yes = await askFirst(card.title, card.preview); left = !yes; return yes; } });
-    });
-    if (left) { await say("jarvis", standing([{ kind: "remind", words }], ["refused"]), { kind: "records" }); return; }
-    if (!made || !saved.length) { await say("jarvis", "Reminder not saved · Say it again on its own", { kind: "error" }); return; }
-    reminded.current = { text, at: Date.now() };
-    const proof = await proofOf(saved.map((x) => () => tasksSvc.task(x.id)));
-    await say("jarvis", `Reminder saved: ${saved[0]!.title}`, { kind: "action", refs: saved.map((x) => ({ kind: x.kind, id: x.id, label: x.title })), ...(proof ? { proof } : {}) });
-    const kept = saved;
-    showToast({ message: "Reminder Saved", actionLabel: "Undo", onAction: () => { void attemptWrite(async () => { for (const x of kept) await undoSaved(x, { tasks: tasksSvc, schedule, notes }); if (reminded.current?.text === text) reminded.current = null; }); } });
-  };
-  const runChain = async (text: string, steps: PlanStep[], pasted: boolean, beside: string | null) => {
-    const today = todayISO();
+  // ONE REQUEST, SEPARATE JOBS (10/10 item 09; chat/plan.ts; Dave, 26 December 2026). Everything is found before anything is written: the event,
+  // where it lands, who hears about it. Then each job is its own line with its own permission and its own receipt (asks.ts, plan): the message
+  // waits on the change and the watch on the message, the reminder waits on nothing, and one that fails holds only what stands on it.
+  const runPlan = async (text: string, steps: PlanStep[]): Promise<void> => {
+    const today = todayISO(), jobs: PlanJob[] = [], refs: { kind: string; id: string; label: string }[] = [];
     const change = (steps[0] as Extract<PlanStep, { kind: "change" }>).change;
+    const events = (await schedule.listEvents().catch(() => [])).filter((e) => e.data.date >= today);
+    const hit = resolveTarget(events.map((e) => ({ id: e.id, text: e.data.title })), change.query);
+    const own = steps.find((s): s is Extract<PlanStep, { kind: "remind" }> => s.kind === "remind");
+    // The reminder stands on nothing (Dot, 24 December 2026): it is his whatever becomes of the rest.
+    const remind = async (): Promise<PlanJob[]> => (own ? (await readOnly(own.words)).plan.map((p) => ({ content: { kind: "save", plan: [p] }, own: true })) : []);
+    const alone = async (words: string, about: typeof refs = []) => { await say("jarvis", words, { kind: "records", ...(about.length ? { refs: about } : {}) }); for (const j of await remind()) await put(j.content, { own: true }); };
+    if (hit.kind === "none") { await alone("I can’t find that on your calendar · Nothing changed"); return; }
+    if (hit.kind === "choose") { await alone("Which One? · Say More of Its Name", hit.options.map((o) => ({ kind: "event", id: o.id, label: o.text }))); return; }
+    const ev = events.find((e) => e.id === hit.target.id)!, was = ev.data;
+    refs.push({ kind: "event", id: ev.id, label: was.title });
+    if (was.recurrence && was.recurrence !== "none") { await alone("It Repeats · Change It on Its Sheet", refs); return; }
+    const to = change.kind === "move" ? landing(was, change.when, today) : null;
+    if (change.kind === "move" && !to) { await alone("When To? · Nothing Changed", refs); return; }
+    jobs.push({ content: to ? moveOf(ev, to) : cancelOf(ev, "cancel"), own: true });
     const tell = steps.find((s): s is Extract<PlanStep, { kind: "tell" }> => s.kind === "tell");
-    const kept = planRun.current;
-    let run = kept && kept.text === text && kept.states[0] === "done" && Date.now() - kept.at < 10 * 60_000 ? kept : null;
-    logAnswered("action");
-    if (!run) {
-      planRun.current = null;
-      const events = (await schedule.listEvents().catch(() => [])).filter((e) => e.data.date >= today);
-      const hit = resolveTarget(events.map((e) => ({ id: e.id, text: e.data.title })), change.query);
-      if (hit.kind === "none") { await say("jarvis", "I can’t find that on your calendar · Nothing changed", { kind: "records" }); return; }
-      if (hit.kind === "choose") { await say("jarvis", "Which One? · Say More of Its Name", { kind: "records", refs: hit.options.map((o) => ({ kind: "event", id: o.id, label: o.text })) }); return; }
-      const ev = events.find((e) => e.id === hit.target.id)!;
-      const was = { ...ev.data };
-      const ref = [{ kind: "event", id: ev.id, label: was.title }];
-      if (was.recurrence) { await say("jarvis", "It Repeats · Change It on Its Sheet", { kind: "records", refs: ref }); return; }
-      const to = change.kind === "move" ? landing(was, change.when, today) : null;
-      if (change.kind === "move" && !to) { await say("jarvis", "When To? · Nothing Changed", { kind: "records", refs: ref }); return; }
-      let person: Person | null = null;
-      if (tell) {
-        const all = await peopleSvc.list().catch(() => []);
-        const named = tell.who;
-        const found = named ? all.filter((p) => namePatterns(p.data.name).some((re) => re.test(named)))
-          : was.personId ? all.filter((p) => p.id === was.personId)
-          : all.filter((p) => namePatterns(p.data.name).some((re) => re.test(was.title)));
-        if (found.length !== 1) {
-          await say("jarvis", found.length ? "Which one should hear about it? · Say the full name · Nothing changed" : "Who should hear about it? · Nothing changed",
-            { kind: "records", refs: found.slice(0, 4).map((p) => ({ kind: "person", id: p.id, label: p.data.name })) });
-          return;
-        }
-        person = found[0]!;
-      }
-      run = { text, steps, states: steps.map(() => "waiting" as StepState), eventId: ev.id, was, to, personId: person?.id ?? null, at: Date.now() };
-      const first = person?.data.name.split(/\s+/)[0] ?? "";
-      // The one summary: every step, in order, and what each waits on.
-      await say("jarvis", `${steps.length + (beside ? 1 : 0)} Steps · ${beside ? "The Reminder Waits on Nothing" : "Each Waits on the One Before"}\n` + steps.map((s, i) => `${i + 1}. ` + (s.kind === "change"
-        ? (to ? `Move ${was.title} to ${slotWords(to)}` : `Cancel ${was.title}`) : s.kind === "tell" ? `Draft a message to ${person!.data.name} · You send it` : `Watch for ${first}’s reply`)).join("\n") + (beside ? `\n${steps.length + 1}. ${beside.charAt(0).toUpperCase() + beside.slice(1)}` : ""),
-        { kind: "records", refs: [...ref, ...(person ? [{ kind: "person", id: person.id, label: person.data.name }] : [])] });
-      const stop = async (state: StepState, why: string) => {
-        run!.states = run!.states.map((_, i) => (i === 0 ? state : "held"));
-        await say("jarvis", `${standing(steps, run!.states)}\n${why}`, { kind: state === "failed" ? "error" : "records", refs: ref });
-      };
-      // Step 1, the change, under the same rule as the change asked for alone.
-      if (to) {
-        const tier = power.now().eventMove;
-        if (tier === "never") { await stop("refused", POWER_NEVER.eventMove); return; }
-        if (!((!pasted && tier === "free") || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} to ${slotWords(to)}`))) { await stop("refused", "Nothing changed"); return; }
-      } else if (!await askFirst(lineCase(`Cancel ${was.title}?`), slotWords(was))) { await stop("refused", "Nothing changed"); return; }
-      if (!await asShown(ev.id, was, ref)) { run.states = run.states.map((_, i) => (i === 0 ? "refused" : "held")); return; }
-      // A write that throws says so like one that is refused: the step is not done and every step after it is held.
-      const did = await attemptWrite(async () => {
-        if (!to) { await schedule.deleteEvent(ev.id); return; }
-        const ok = (to.date === was.date || await schedule.moveDay(ev.id, to.date)) && (to.start === was.start || await schedule.editTime(ev.id, to.start)) && (!to.end || to.end === was.end || await schedule.editEnd(ev.id, to.end));
-        if (!ok) throw new Error("not moved");
-      });
-      if (!did) { await stop("failed", "Not saved · Check the event"); return; }
-      run.states[0] = "done";
-      planRun.current = run;
-      if (to) lastMove.current = { id: ev.id, title: was.title, at: Date.now() };
-      const after = to ? await schedule.event(ev.id).catch(() => null) : null;
-      const proof = to ? await proofOf([() => schedule.event(ev.id)]) : undefined;
-      await say("jarvis", to ? lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) : lineCase(`Cancelled ${was.title}`), { kind: "action", ...(to ? { refs: ref } : {}), ...(to && !pasted && power.now().eventMove === "free" ? { free: true as const } : {}), ...(proof ? { proof } : {}) });
-      const planned = run;
-      showToast({ message: lineCase(`${to ? "Moved" : "Cancelled"} ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
-        if (to && !await stillAs(ev.id, after)) { await changedSince(was.title, ref); return; }
-        const back = await attemptWrite(async () => {
-          const ok = to
-            ? (to.date === was.date || await schedule.moveDay(ev.id, was.date)) && (to.start === was.start || await schedule.editTime(ev.id, was.start)) && (!was.end || to.end === was.end || await schedule.editEnd(ev.id, was.end))
-            : await schedule.recreateFrom(was, ev.id);
-          if (!ok) throw new Error("not restored");
-        });
-        if (!back) return;
-        await say("jarvis", lineCase(to ? `Undone, ${was.title} Is Back to ${slotWords(was)}` : `Undone, ${was.title} Is Back`), { kind: "records", refs: ref });
-        // A MESSAGE ALREADY WRITTEN ABOUT IT GETS A CORRECTION, NOT SILENCE (item 10: "For an already sent message offer a correction
-        // draft."). The app cannot know whether he sent the first one, so the correction is offered as a draft, never sent.
-        const tellAt = planned.steps.findIndex((s) => s.kind === "tell");
-        const who = tellAt > 0 && planned.states[tellAt] === "done" && planned.personId ? (await peopleSvc.list().catch(() => [])).find((p) => p.id === planned.personId) : null;
-        if (who?.data.email) {
-          const body = `Hi ${who.data.name.split(/\s+/)[0]},\n\nPlease ignore my last message, ${was.title} is staying at ${slotWords(was)}.`;
-          putComposeDraft({ to: who.data.email, subject: `${was.title}, no change after all`, body });
-          setEmailDraft({ to: who.data.email, name: who.data.name, body });
-          await say("jarvis", `If you sent ${who.data.name.split(/\s+/)[0]} the first message, a correction is ready · You send it\n\n${body}`, { kind: "records", refs: [{ kind: "person", id: who.id, label: who.data.name }] });
-        }
-      })(); } });
+    if (tell) {
+      const all = await peopleSvc.list().catch(() => []), named = tell.who;
+      const found = named ? all.filter((p) => namePatterns(p.data.name).some((re) => re.test(named)))
+        : was.personId ? all.filter((p) => p.id === was.personId) : all.filter((p) => namePatterns(p.data.name).some((re) => re.test(was.title)));
+      if (found.length !== 1) { await alone(found.length ? "Which one should hear about it? · Say the full name · Nothing changed" : "Who should hear about it? · Nothing changed", found.slice(0, 4).map((p) => ({ kind: "person", id: p.id, label: p.data.name }))); return; }
+      const p = found[0]!, first = p.data.name.split(/\s+/)[0]!, words = tellWords(first, was.title, to ? { kind: "move", was: slotWords(was), now: slotWords(to) } : { kind: "cancel", was: slotWords(was) });
+      refs.push({ kind: "person", id: p.id, label: p.data.name });
+      jobs.push({ content: { kind: "draft_message", personId: p.id, name: p.data.name, email: p.data.email ?? "", subject: words.subject, body: words.body, about: { id: ev.id, now: to ? { ...eventFacts(was), date: to.date, start: to.start, ...(to.end ? { end: to.end } : {}) } : null } }, own: true, after: 0 });
+      // He asked for the watch in so many words, so it is one of his own Waiting items.
+      if (steps.some((s) => s.kind === "watch")) jobs.push({ content: { kind: "track", side: "owed", what: `a reply about ${was.title}`, title: `Reply from ${p.data.name}`, who: p.data.name, personId: p.id, watch: was.title, at: new Date().toISOString() }, own: true, after: 1 });
     }
-    // Steps 2 and 3, the first time through and on every retry: only what is not done yet.
-    const { was, to } = run;
-    const person = run.personId ? (await peopleSvc.list().catch(() => [])).find((p) => p.id === run!.personId) ?? null : null;
-    const fail = async (i: number, why: string) => {
-      run!.states = run!.states.map((st, n) => (n < i ? st : n === i ? "failed" : "held"));
-      run!.at = Date.now();
-      setRetryText(text);
-      await say("jarvis", `${standing(steps, run!.states)}\n${why}`, { kind: "error" });
-    };
-    const tellAt = steps.findIndex((s) => s.kind === "tell");
-    if (tellAt > 0 && run.states[tellAt] !== "done") {
-      // The message is about the change as it stands NOW: an event moved again since is not written about from memory.
-      const now = await schedule.event(run.eventId).catch(() => null);
-      if (to ? !now || now.date !== to.date || now.start !== to.start : !!now) { await fail(tellAt, "The event changed since · Check it first"); return; }
-      if (!person) { await fail(tellAt, "That contact is gone"); return; }
-      if (!person.data.email) { await fail(tellAt, `${person.data.name} has no email on file · Add one and try again`); return; }
-      const words = tellWords(person.data.name.split(/\s+/)[0]!, was.title, to ? { kind: "move", was: slotWords(was), now: slotWords(to) } : { kind: "cancel", was: slotWords(was) });
-      putComposeDraft({ to: person.data.email, subject: words.subject, body: words.body });
-      if (!composeDraftHolds(words.body)) { await fail(tellAt, "The draft could not be saved on this phone"); return; }
-      setEmailDraft({ to: person.data.email, name: person.data.name, body: words.body });
-      run.states[tellAt] = "done";
-      // Not an action receipt: a green "Done" under a message nobody has sent would say it went (seen in the app, 24 December 2026).
-      await say("jarvis", `Draft for ${person.data.name} · Not sent\n\n${words.body}`, { kind: "records", refs: [{ kind: "person", id: person.id, label: person.data.name }] });
-    }
-    const watchAt = steps.findIndex((s) => s.kind === "watch");
-    if (watchAt > 0 && run.states[watchAt] !== "done" && person) {
-      if (await askFirst("Watch for a Reply?", `${person.data.name}\nAbout ${was.title}`, "Watch")) {
-        let id = "";
-        if (!waitingStore || !waitingUid) { await fail(watchAt, "The watch could not be saved"); return; }
-        const svc = new WaitingService(waitingStore, waitingUid);
-        const made = await attemptWrite(async () => {
-          id = await svc.create({ title: `Reply from ${person.data.name}`, waitingFor: `a reply about ${was.title}`, counterpartyDisplay: person.data.name, contactId: person.id, status: "open", startedAt: new Date().toISOString() });
-        });
-        if (!made || !id) { await fail(watchAt, "The watch could not be saved"); return; }
-        run.states[watchAt] = "done";
-        showToast({ message: "Watching for a Reply", actionLabel: "Undo", onAction: () => { void attemptWrite(() => svc.remove(id)); } });
-      } else run.states[watchAt] = "refused";
-    }
-    planRun.current = null;
-    if (steps.length > 1) await say("jarvis", standing(steps, run.states), { kind: "records" });
+    const beside = await remind();
+    jobs.push(...beside);
+    await planOf(text, jobs, refs);
+    if (own && !beside.length) await say("jarvis", "Reminder not saved · Say it again on its own", { kind: "error" });
+  };
+  /** His words read whole and written nowhere: what each part of them would be saved as (paste/smartPaste.ts). */
+  const readOnly = async (text: string): Promise<{ plan: PlannedSave[]; unread: string[]; note: string | null; full: boolean; names: Record<string, string> }> => {
+    const got: { plan: PlannedSave[]; unread: string[]; note: string | null; full: boolean } = { plan: [], unread: [], note: null, full: false };
+    const [cats, all] = await Promise.all([catsSvc.list().catch(() => []), peopleSvc.list().catch(() => [])]);
+    // Phase 0.5 (behind memory_v1): Chat matches the same contacts Quick Capture does, so a person named in a capture typed here is linked.
+    const ps = flagOn("memory_v1") ? capturePeople(all) : undefined;
+    await smartPasteSave(text, {
+      ai, gather, tasks: tasksSvc, schedule, notes, categories: cats, today: todayISO(), peopleSvc, ...money,
+      ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(ps ? { people: ps } : {}),
+      onBillNote: (m) => { got.note = m; }, onFactRefused: () => { got.full = true; },
+      // J-01: where the rules cannot read a line and the AI cannot be asked, nothing is saved (it used to become a task).
+      onUnread: (l) => { got.unread.push(l); },
+      confirm: async (plan) => { got.plan = plan; return false; },
+    });
+    const names = Object.fromEntries([...cats.map((c) => [c.id, c.data.name] as const), ...all.map((p) => [p.id, p.data.name] as const)]);
+    const used = JSON.stringify(got.plan);
+    return { ...got, names: Object.fromEntries(Object.entries(names).filter(([id]) => used.includes(id))) };
   };
 
-  const send = async (retryOf?: string, say_?: Saying) => {
+  /** `retryOf` answers words that are in the thread already. `pin`: the one he picked, of several his words fit. `line`: the line they came from. */
+  const send = async (retryOf?: string, say_?: Saying, o: { pin?: string; line?: string } = {}) => {
     const text = retryOf ?? (say_ ? say_.text || say_.files.map((f) => f.name).join(", ") : "");
     if (!text || busy) return;
     if (say_) pastedWords.current = say_.pasted;
     const pasted = !!pastedWords.current && text.includes(pastedWords.current);
     if (!pasted) pastedWords.current = null;
-    sending.current = text;
+    const pin = o.pin, from = o.line ?? say_?.id ?? [...msgs].reverse().find((m) => m.data.role === "user" && m.data.text === text)?.id ?? crypto.randomUUID();
+    lineNow.current = { id: pin ? `${from}:${pin}` : from, n: 0, text };
     spoke.current = false;
     // He spoke: from here the foot is what he is looking at, the first words of the day included.
     atFoot.current = true;
     setBusy(true);
     setRetryText(null);
-    setUnread(null);
     // NO TURN HANGS (Dave, 23 December 2026: "It's just froze not doing anything?"). Whatever it is waiting on, a turn ends in an answer or in
     // a plain line that says what went wrong. A card he has not answered and an answer he can stop are not hangs.
     const mine = ++turn.current;
     let clock = setTimeout(function late() {
       if (turn.current !== mine) return;
-      if (approvalStop.current || asking.current) { clock = setTimeout(late, TURN_MS); return; }
+      if (making.current || asking.current) { clock = setTimeout(late, TURN_MS); return; }
       turn.current++;
       setBusy(false);
       setRetryText(text);
@@ -1533,7 +1188,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       if (say_) {
         setSaying(boxKey, say_.id, "saving");
         const files = say_.files.map((f) => ({ name: f.name, mime: f.mime, held: f.id }));
-        const line = { role: "user" as const, text, ...(files.length ? { files } : {}) };
+        // Pasted words are kept as pasted: they may be somebody else's, and nothing in them is ever taken for his own (tools/own.ts).
+        const line = { role: "user" as const, text, ...(files.length ? { files } : {}), ...(pasted ? { pasted: true as const } : {}) };
         if (files.length) holdOwed(say_.id);
         // Saved with a picture: the picture is owed to the line before the line leaves this list, so there is no moment when nothing holds it.
         const stored = await chat.append(line, draw(line, say_.id), (ok) => { if (!ok) { setSaying(boxKey, say_.id, "failed"); return; } if (files.length) owe(boxKey, say_.id, say_.files); savedIt(boxKey, say_.id); }).then(() => true, () => false);
@@ -1544,28 +1200,29 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       try {
         const history = await reload();
         if (turn.current !== mine) return;
+        // SAID TO A QUESTION. He opened it and answered in his own words, or it asked what time and he said a time and nothing else.
+        const askedId = say_ ? answers.current.get(say_.id) : undefined;
+        if (say_) answers.current.delete(say_.id);
+        const hour = pasted ? null : /^(?:at\s+)?(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.?|p\.m\.?)?|noon|midnight)$/i.exec(text.trim().replace(/[.!]+$/, ""));
+        const to_ = history.find((m) => m.id === askedId) ?? (hour ? [...history].reverse().find((m) => { const a = askOf(m); return a?.kind === "question" && !!a.fill && Date.now() - a.at < CARD_MS; }) : undefined), said_to = askOf(to_);
+        if (to_ && isOpen(said_to) && !pasted) {
+          await asks.words(to_.id, said_to, text);
+          if (said_to.fill !== undefined) { await send(said_to.fill + (hour && / at $/.test(said_to.fill) ? hour[1]! : text), undefined, { line: from }); return; }
+        }
         if (say_?.files.length) { await withFiles(say_, history); return; }
         if (!pasted && await toTheTeam(text, history, about)) return;
         if (turn.current !== mine) return;
         if (!pasted && !about && await sayASet(text)) return;
         if (!pasted && await coachSays(text, about?.kind === "workout" ? about.id : null)) return;
         if (await readFirst(text)) return;
-        void sideBySide(text);
+        if (!pin) void sideBySide(text);
 
-        // "Actually 5:30" right after a move is the same event again, and money he says he spent goes to his tracker: the AI has no hands for either.
-        const again = lastMove.current && Date.now() - lastMove.current.at < 10 * 60_000 ? readMoveAgain(text) : null, moved_ = lastMove.current;
-        lastMove.current = null;
-        // "What time?" answered with a clock and nothing else: the line he was asked about, read again with its time. Anything else
-        // he says instead is read for itself, and the question is dropped.
-        const owedTime = needTime.current;
-        needTime.current = null;
-        if (owedTime && !pasted && Date.now() - owedTime.at < 5 * 60_000) {
-          const at = /^(?:at\s+)?(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.?|p\.m\.?)?|noon|midnight)$/i.exec(text.trim().replace(/[.!]+$/, ""));
-          if (at) { await send(`${owedTime.text.replace(/[.!?]+$/, "")} at ${at[1]}`); return; }
-        }
+        // WHAT HIS LAST LINE DID (lastDone.ts). "Actually 5:30" right after a move is the same event again, and "no, Josh Rudd" right after a save
+        // is about that save.
+        const last = lastDone(history, Date.now()), moved_ = last.moved, again = moved_ ? readMoveAgain(text) : null;
         // One sentence, more than one thing, all of them the app's own to do: the plan, with the AI on or off.
         const steps = pasted ? null : readPlan(text, todayISO());
-        if (steps) { await runPlan(text, steps, pasted); return; }
+        if (steps) { await runPlan(text, steps); return; }
         // A COMMITMENT HE MENTIONS IS A SUGGESTION UNTIL HE SAYS SO (10/10 item 12). Read from his own typed words, never from a paste.
         const promise = pasted ? null : readCommitment(text);
         if (promise && await trackCommitment(text, promise)) return;
@@ -1599,58 +1256,40 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               await say("jarvis", words ? "Use up to 300 characters for the decision" : "What did you decide?", { kind: "records" });
               return;
             }
-            lastCapture.current = null;
-            const result = await tools.decision(words);
-            if (result.state !== "proposed") {
+            if (!mayUse("capture_decision")) {
               box.current?.give({ text });
               await say("jarvis", "Couldn’t prepare the decision · Nothing saved", { kind: "error" });
+              return;
             }
+            await put({ kind: "capture_decision", decision: words, from }, { own: true, tool: "capture_decision" });
             return;
           }
           const title = toolsOn ? fits(inboxTitle(text), 200) : null;
           if (title !== null) {
-            lastCapture.current = null;
             if (!title || title.length > 200) {
               box.current?.give({ text });
               await say("jarvis", title ? "Use up to 200 characters for the task" : "What should the task say?", { kind: "records" });
               return;
             }
-            const version = tools.store.limits.version;
-            const result = await tools.inbox(title);
-            if (result.state === "proposed") await maybeFree(result.proposalId, version);
-            if (result.state !== "proposed") {
+            if (!mayUse("create_task")) {
               box.current?.give({ text });
               await say("jarvis", "Couldn’t prepare the task · Nothing added", { kind: "error" });
+              return;
             }
+            await put({ kind: "create_task", text: title }, { own: true, tool: "create_task" });
             return;
           }
 
           // A CORRECTION EDITS WHAT WAS JUST CAPTURED (Dave, 2026-10-27: "no, Josh Rudd" was saved as a second task). Read before anything else
           // can take the line, and never handed to the capture lane: it fixes the item, or says it could not and offers the manual buttons.
-          const prevCapture = lastCapture.current;
-          lastCapture.current = null;
-          const lead = prevCapture && Date.now() - prevCapture.at < 10 * 60_000 ? correctionLead(text) : null;
-          if (prevCapture && lead) {
+          const lead = last.saved ? correctionLead(text) : null;
+          if (last.saved && lead) {
             const people = (await peopleSvc.list().catch(() => [])).map((p) => ({ id: p.id, name: p.data.name, ...(p.data.aliases?.length ? { aliases: p.data.aliases } : {}) }));
-            const c = resolveCorrection(lead, people);
-            const got: { fixed: Fixed | null } = { fixed: null };
-            if (toolsOn && !await askFirst("Apply Correction", prevCapture.entity.title + " · " + text)) return;
-            const wrote = await attemptWrite(async () => { got.fixed = await applyCorrection(c, prevCapture.entity, { tasks: tasksSvc, schedule }); });
-            if (!wrote) { lastCapture.current = prevCapture; return; }
-            const f = got.fixed;
-            if (f) {
-              lastCapture.current = { entity: f.entity, at: Date.now() };
-              haptics.confirm();
-              await say("jarvis", f.words, { kind: "action", refs: [{ kind: f.entity.kind, id: f.entity.id, label: f.entity.title }] });
-              showToast({ message: "Fixed", actionLabel: "Undo", onAction: () => void attemptWrite(f.undo) });
-            } else {
-              lastCapture.current = prevCapture;
-              setUnread(text);
-              await say("jarvis", "I couldn't tell what to fix · Nothing was saved", { kind: "records" });
-            }
+            const fix = resolveCorrection(lead, people);
+            if (fix.kind === "unresolved") { await askMeaning(text, ["I couldn't tell what to fix", "Nothing was saved"]); return; }
+            await put({ kind: "correct", ...last.saved, fix, said: text }, { own: true });
             return;
           }
-
 
           // C-52 (Astra, 2026-09-12): a decision said out loud. Before the
           // parsers, because none of them reads "use X instead of Y" as one
@@ -1658,180 +1297,51 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           // it closed. Deterministic, user turn only (law 9), a receipt with
           // Undo, nothing sent, nothing made a rule.
           if (decisionsSvc) {
-            // A failure bubble is not something JARVIS proposed, so a "yes" never resolves against one.
-            const prevJ = [...history].reverse().find((m) => m.data.role === "jarvis" && m.data.provenance?.kind !== "error");
-            const mine = [...history].reverse().find((m) => m.data.role === "user");
+            // A failure bubble is not something HAiGEN proposed, and a card is answered with a tap, so a "yes" never resolves against either.
+            const prevJ = [...history].reverse().find((m) => m.data.role === "jarvis" && m.data.provenance?.kind !== "error" && !askOf(m) && !m.data.provenance?.plan);
             const cap = detectDecision({ role: "user", text }, prevJ ? { role: "assistant", text: prevJ.data.text } : null);
             if (cap) {
-              if (toolsOn && !await askFirst("Save Decision", [cap.decision, cap.why, cap.ruledOut].filter(Boolean).join(" · "))) return;
-              let id: string | null = null;
-              const okD = await attemptWrite(async () => {
-                id = await decisionsSvc.create({
-                  decision: cap.decision,
-                  ...(cap.ruledOut ? { ruledOut: cap.ruledOut } : {}),
-                  ...(cap.why ? { why: cap.why } : {}),
-                  source: { kind: "chat", ...(mine ? { entityId: mine.id } : {}), at: new Date().toISOString() },
-                });
-              });
-              if (okD && id) {
-                const savedId: string = id;
-                logAnswered("capture");
-                await say("jarvis", `Saved decision · ${cap.decision}`, { kind: "action", refs: [{ kind: "decision", id: savedId, label: cap.decision }] });
-                showToast({ message: "Saved decision", actionLabel: "Undo", onAction: () => void attemptWrite(() => decisionsSvc.remove(savedId)) });
-                return;
-              }
+              await put({ kind: "capture_decision", decision: cap.decision, ...(cap.why ? { why: cap.why } : {}), ...(cap.ruledOut?.length ? { ruledOut: cap.ruledOut.join(", ") } : {}), from }, { own: true, tool: "capture_decision" });
+              return;
             }
           }
-
           // 1. Commands, before any AI call (cost guard).
-          // SCHEDULE AS A VIEW (remodel stage 5, audit item 15). A cancel is put on an approval card first and nothing is written until it is
-          // approved; a move in his own words is done at once with an Undo (settled 2026-12-22, over the card this lane had). A task that matches the same words keeps the old lane.
+          // SCHEDULE AS A VIEW (remodel stage 5, audit item 15). A cancel is a card and nothing is written until it is approved; a move in his own
+          // words is his setting's to decide (ownRule.ts). A task that matches the same words keeps the old lane.
           const evChange = again && moved_ ? { kind: "move" as const, query: moved_.title, when: again } : readEventChange(asked);
           if (evChange) {
             const today = todayISO();
             // A repeat written before today is still on his calendar while it has a day to come.
             const everyEvent = await schedule.listEvents().catch(() => []);
             const repeats = (e: EventItem) => !!e.data.recurrence && e.data.recurrence !== "none";
-            const events = everyEvent.filter((e) => (e.data.date >= today || (repeats(e) && !!nextOccurrence(e.data, today))) && (!again || e.id === moved_?.id));
+            const events = everyEvent.filter((e) => (e.data.date >= today || (repeats(e) && !!nextOccurrence(e.data, today))) && (!(pin ?? (again && moved_)) || e.id === (pin ?? moved_?.id)));
             const hit = resolveTarget(events.map((e) => ({ id: e.id, text: e.data.title })), evChange.query);
             const taskCmd = parseCommand(asked);
             const taskHit = taskCmd && taskCmd.kind !== "draft" ? resolveTarget((await tasksSvc.listTasks().catch(() => [])).filter((t) => !t.data.done).map((t) => ({ id: t.id, text: t.data.text })), taskCmd.query) : { kind: "none" as const };
             if (hit.kind !== "none" && taskHit.kind === "none") {
-              logAnswered("action");
               if (hit.kind === "choose") {
-                await say("jarvis", "Which One? · Say More of Its Name", { kind: "records", refs: hit.options.map((o) => ({ kind: "event", id: o.id, label: o.text })) });
+                // Each one as it would land, so his tap is on the change and not only on the name.
+                await askWhich("Which One?", hit.options.map((x): AskOption => {
+                  const e = events.find((y) => y.id === x.id)!, there = evChange.kind === "move" && !repeats(e) ? landing(e.data, evChange.when, today) : null;
+                  const c = repeats(e) ? null : evChange.kind === "cancel" ? cancelOf(e, "cancel") : there ? moveOf(e, there) : null;
+                  return { key: e.id, label: e.data.title, sub: slotWords(e.data) + (there ? ` to ${slotWords(there)}` : ""), ...(c ? { act: keepAct(c) } : { say: text }) };
+                }));
                 return;
               }
-              const ev = events.find((e) => e.id === hit.target.id)!;
-              const was = { ...ev.data };
-              const ref = [{ kind: "event", id: ev.id, label: was.title }];
-              const home = homeZone();
-              if (repeats(ev) && evChange.kind === "move") {
-                // A REPEAT IS ASKED ABOUT, ALWAYS (10/10 item 20, Astra: "Preview one occurrence versus the series."). Which one he means
-                // is not in his words, so both are shown as they would land, with what each collides with, and nothing moves before a tap.
-                const occ = nextOccurrence(was, today);
-                const to = occ ? landing({ ...was, date: occ }, evChange.when, today) : null;
-                if (!occ || !to) { await say("jarvis", "When To? · Nothing Changed", { kind: "records", refs: ref }); return; }
-                if (power.now().eventMove === "never") { await say("jarvis", POWER_NEVER.eventMove, { kind: "records", refs: ref }); return; }
-                const hits = trueClashes(everyEvent, was, to, home, ev.id);
-                const whole = to.date === occ;
-                const t = fmtTime(to.start);
-                const pick = await askWhich(lineCase(`Move ${was.title}?`), [
-                  `This One · ${slotWords({ date: occ, start: was.start })} to ${slotWords(to)}`,
-                  ...(hits[0] ? [clashWords(hits[0]) + (hits.length > 1 ? ` · ${hits.length - 1} More` : "")] : []),
-                  whole ? `Every One · ${t.time} ${t.ap} From ${slotWords({ date: occ, start: to.start }).split(",").slice(0, 2).join(",")}` : "Every One · Change the Days on Its Sheet",
-                ].join("\n"), "Just This One", whole ? "Every One" : undefined);
-                if (!pick) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
-                if (!await asShown(ev.id, was, ref)) return;
-                if (pick === "yes") {
-                  let copy: string | null = null;
-                  const done = await attemptWrite(async () => {
-                    await schedule.addExdate(ev.id, occ);
-                    copy = await schedule.createEvent(was.title, { date: to.date, start: to.start, ...(to.end ? { end: to.end } : {}), ...(was.category ? { category: was.category } : {}), ...(was.location ? { location: was.location } : {}), ...carriedFields(was) });
-                    if (!copy) { await schedule.removeExdate(ev.id, occ); throw new Error("not made"); }
-                  });
-                  if (!done || !copy) { await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref }); return; }
-                  const made = copy as string;
-                  const proof = await proofOf([() => schedule.event(made)]);
-                  await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nJust This One · The Rest Stay as They Were", { kind: "action", refs: [{ kind: "event", id: made, label: was.title }], ...(proof ? { proof } : {}) });
-                  showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
-                    const back = await attemptWrite(async () => { await schedule.deleteEvent(made); await schedule.removeExdate(ev.id, occ); });
-                    if (back) await say("jarvis", lineCase(`Undone, ${was.title} Is Back to ${slotWords({ date: occ, start: was.start })}`), { kind: "records", refs: ref });
-                  })(); } });
-                  return;
-                }
-                // Every one, from this day on: the days already gone keep the time they had.
-                let later: string | null = null;
-                const done = await attemptWrite(async () => {
-                  later = await schedule.splitFrom(ev.id, occ);
-                  if (!later) throw new Error("not split");
-                  if (!await schedule.editTime(later, to.start) || (to.end && !await schedule.editEnd(later, to.end))) throw new Error("not saved");
-                });
-                if (!done || !later) { await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref }); return; }
-                const series = later as string;
-                const proof = await proofOf([() => schedule.event(series)]);
-                await say("jarvis", lineCase(`Moved Every ${was.title} to ${t.time} ${t.ap}`) + `\nFrom ${slotWords({ date: occ, start: to.start }).split(",").slice(0, 2).join(",")} · Was ${fmtTime(was.start).time} ${fmtTime(was.start).ap}`, { kind: "action", refs: [{ kind: "event", id: series, label: was.title }], ...(proof ? { proof } : {}) });
-                showToast({ message: lineCase(`Moved Every ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
-                  const back = await attemptWrite(async () => {
-                    if (series === ev.id) { await schedule.editTime(ev.id, was.start); if (was.end) await schedule.editEnd(ev.id, was.end); }
-                    else { await schedule.deleteEvent(series); await schedule.editUntil(ev.id, was.until ?? null); }
-                  });
-                  if (back) await say("jarvis", lineCase(`Undone, Every ${was.title} Is Back`), { kind: "records", refs: ref });
-                })(); } });
+              const ev = events.find((e) => e.id === hit.target.id)!, was = ev.data, occ = repeats(ev) ? nextOccurrence(was, today) : null;
+              // One of a repeat is taken out for its day only. Ending the whole of it is done on its own sheet, where the days are.
+              if (evChange.kind === "cancel") { await put(cancelOf(ev, "cancel", occ ?? undefined), { own: true }); return; }
+              const to = landing(occ ? { ...was, date: occ } : was, evChange.when, today);
+              if (!to) { await asks.question("When To?", `Move ${was.title} to `, { seed: seed(), lines: ["Nothing Changed"] }); return; }
+              if (occ) {
+                // A REPEAT IS ASKED ABOUT, ALWAYS (10/10 item 20, Astra: "Preview one occurrence versus the series."). Which one he means is not in
+                // his words, so both are shown as they would land, with what they run into, and nothing moves before a tap.
+                if (power.now().eventMove === "never") { await say("jarvis", POWER_NEVER.eventMove, { kind: "records", refs: [{ kind: "event", id: ev.id, label: was.title }] }); return; }
+                const r = repeatMove(ev, occ, to);
+                await askWhich(r.title, r.options, r.lines, clashesOf(moveOf(ev, to), everyEvent, homeZone()));
                 return;
               }
-              if (was.recurrence && was.recurrence !== "none") {
-                await say("jarvis", "It Repeats · Change It on Its Sheet", { kind: "records", refs: ref });
-                return;
-              }
-              if (evChange.kind === "cancel") {
-                const ok = await askFirst(lineCase(`Cancel ${was.title}?`), slotWords(was));
-                if (!ok) { await say("jarvis", "Not Cancelled · Nothing Changed", { kind: "records", refs: ref }); return; }
-                if (!await asShown(ev.id, was, ref)) return;
-                await schedule.deleteEvent(ev.id);
-                await say("jarvis", lineCase(`Cancelled ${was.title}`), { kind: "action" });
-                showToast({ message: lineCase(`Cancelled ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
-                  const back = await attemptWrite(async () => { if (!await schedule.recreateFrom(was, ev.id)) throw new Error("not restored"); });
-                  if (back) await say("jarvis", lineCase(`Undone, ${was.title} Is Back`), { kind: "records", refs: ref });
-                })(); } });
-                return;
-              }
-              const to = landing(was, evChange.when, today);
-              if (!to) {
-                await say("jarvis", "When To? · Nothing Changed", { kind: "records", refs: ref });
-                return;
-              }
-              // His own move is done at once, with a receipt and an Undo, where HE set that tier to You're Free (his own level, settled
-              // 2026-12-22; each person's setting since 24 December 2026). Ask Me is the card; Never changes nothing and says where to change it.
-              const moveTier = power.now().eventMove;
-              if (moveTier === "never") { await say("jarvis", POWER_NEVER.eventMove, { kind: "records", refs: ref }); return; }
-              // THE TRUE CONFLICT (item 20): what the new time really collides with, drives, repeats and the clock change counted. It never
-              // blocks his move. The card says it where there is a card, the receipt says it either way, and one repair is offered after.
-              const hits = trueClashes(everyEvent, was, to, home, ev.id);
-              const clash = hits[0] ? clashWords(hits[0]) + (hits.length > 1 ? ` · ${hits.length - 1} More` : "") : "";
-              const ok = (!pasted && moveTier === "free") || await askFirst(lineCase(`Move ${was.title}?`), `${slotWords(was)} to ${slotWords(to)}` + (clash ? "\n" + clash : ""));
-              if (!ok) { await say("jarvis", "Not Moved · Nothing Changed", { kind: "records", refs: ref }); return; }
-              if (!await asShown(ev.id, was, ref)) return;
-              const moved = (to.date === was.date || await schedule.moveDay(ev.id, to.date))
-                && (to.start === was.start || await schedule.editTime(ev.id, to.start))
-                && (!to.end || to.end === was.end || await schedule.editEnd(ev.id, to.end));
-              if (!moved) {
-                await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref });
-                return;
-              }
-              lastMove.current = { id: ev.id, title: was.title, at: Date.now() };
-              const after = await schedule.event(ev.id).catch(() => null);
-              const proof = await proofOf([() => schedule.event(ev.id)]);
-              await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(to)}`) + "\nWas " + slotWords(was) + (clash ? "\n" + clash : ""), { kind: "action", refs: ref, ...(!pasted && moveTier === "free" ? { free: true as const } : {}), ...(proof ? { proof } : {}) });
-              showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
-                if (!await stillAs(ev.id, after)) { await changedSince(was.title, ref); return; }
-                const back = await attemptWrite(async () => {
-                  const ok = (to.date === was.date || await schedule.moveDay(ev.id, was.date))
-                    && (to.start === was.start || await schedule.editTime(ev.id, was.start))
-                    && (!was.end || to.end === was.end || await schedule.editEnd(ev.id, was.end));
-                  if (!ok) throw new Error("not restored");
-                });
-                // The thread says so too: the receipt above it still reads Moved (22 December 2026).
-                if (back) await say("jarvis", lineCase(`Undone, ${was.title} Is Back to ${slotWords(was)}`), { kind: "records", refs: ref });
-              })(); } });
-              // ONE REPAIR, WITH WHAT IT COSTS (item 20). A card, so nothing more moves without his tap; no room that day, no offer.
-              const fix = hits.length && after ? repairFor(everyEvent, after, to, home, ev.id) : null;
-              if (fix && after) {
-                const ft = fmtTime(fix.slot.start), label = `${ft.time} ${ft.ap}`;
-                const yes = await askFirst(lineCase(`Move ${was.title} to ${label} Instead?`), clash + "\n" + fix.costs.join(" · "), `Move to ${label}`);
-                if (!yes) return;
-                if (!await asShown(ev.id, after, ref)) return;
-                const fixed = await schedule.editTime(ev.id, fix.slot.start) && (!fix.slot.end || await schedule.editEnd(ev.id, fix.slot.end));
-                if (!fixed) { await say("jarvis", "Not Saved · Check the Event", { kind: "error", refs: ref }); return; }
-                const proof2 = await proofOf([() => schedule.event(ev.id)]);
-                const then = await schedule.event(ev.id).catch(() => null);
-                await say("jarvis", lineCase(`Moved ${was.title}, Now ${slotWords(fix.slot)}`) + "\nNothing Overlaps", { kind: "action", refs: ref, ...(proof2 ? { proof: proof2 } : {}) });
-                showToast({ message: lineCase(`Moved ${was.title}`), actionLabel: "Undo", onAction: () => { void (async () => {
-                  if (!await stillAs(ev.id, then)) { await changedSince(was.title, ref); return; }
-                  const back = await attemptWrite(async () => { if (!(await schedule.editTime(ev.id, to.start) && (!to.end || await schedule.editEnd(ev.id, to.end)))) throw new Error("not restored"); });
-                  if (back) await say("jarvis", lineCase(`Undone, ${was.title} Is Back to ${slotWords(to)}`), { kind: "records", refs: ref });
-                })(); } });
-              }
+              await put(moveOf(ev, to), { own: true });
               return;
             }
             // A CHANGE TO SOMETHING THAT IS NOT THERE IS NEVER A NEW EVENT (10/10 item 07: zero wrong writes). "Cancel yoga Friday at 6"
@@ -1851,10 +1361,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           // tasks, so it branches before the task chooser below.
           if (cmd?.kind === "draft") {
             const all = await peopleSvc.list().catch(() => []);
-            const matches = all.filter((p) => namePatterns(p.data.name).some((re) => re.test(cmd.query)));
+            const matches = all.filter((p) => (pin ? p.id === pin : namePatterns(p.data.name).some((re) => re.test(cmd.query))));
             if (matches.length > 1) {
-              await say("jarvis", "Which one?", { kind: "records", refs: matches.slice(0, 4).map((p) => ({ kind: "person", id: p.id, label: p.data.name })) });
-              setChoice({ command: cmd, options: matches.slice(0, 4).map((p) => { const sub = chipArea(p.data.categoryIds?.[0])?.name ?? p.data.email; return { id: p.id, text: p.data.name, ...(sub ? { sub } : {}) }; }) });
+              await askWhich("Which One?", matches.slice(0, 4).map((p) => { const sub = chipArea(p.data.categoryIds?.[0])?.name ?? p.data.email; return { key: p.id, label: p.data.name, ...(sub ? { sub } : {}), say: text }; }));
               return;
             }
             if (matches[0]) {
@@ -1868,20 +1377,20 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             const named = about?.kind === "task" && exactTask(cmd.query, about.label) ? open.find((t) => t.id === about.id && exactTask(cmd.query, t.text)) : undefined;
             const res = named ? { kind: "one" as const, target: named } : resolveTarget(open, cmd.query);
             if (res.kind === "one" && exactTask(cmd.query, res.target.text)) {
-              logAnswered("action");
-              await runCommand(cmd, res.target);
+              await runCommand(cmd, res.target, true);
               return;
             }
             // "Finish" and "complete" also open a task's own name. With no model to ask: the whole line being one of his tasks, or its
             // words naming exactly one, puts that task to him on the review card (never ticked on a guess); several are a chooser; and
             // one that names none of his goes on to be read as a new thing to do. Every other command with no exact task waits for the AI.
-            const titled = cmd.kind === "complete" && !ai.available && /^\s*(?:finish|complete)\b/i.test(asked);
+            const opens = cmd.kind === "complete" && /^\s*(?:finish|complete)\b/i.test(asked), titled = opens && !ai.available;
+            if (res.kind === "choose" && !opens) { await pickTask(cmd, res.options); return; }
             if (!titled) handoff = true;
             else {
               const whole = open.filter((t) => exactTask(asked.replace(/[.!]+$/, ""), t.text));
               const one = whole.length === 1 ? whole[0]! : res.kind === "one" ? res.target : null;
-              if (one) { logAnswered("action"); await runCommand(cmd, one); return; }
-              if (res.kind === "choose") { await say("jarvis", "Which one?", { kind: "records" }); setChoice({ command: cmd, options: res.options }); return; }
+              if (one) { await runCommand(cmd, one, false); return; }
+              if (res.kind === "choose") { await pickTask(cmd, res.options); return; }
             }
           }
         }
@@ -1903,12 +1412,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             const id = a ? a.rule?.id ?? null : lastRuleIn(await chat.list().catch(() => []));
             const target = id ? all.find((d) => d.id === id && !d.data.revokedAt && !d.data.supersededById) ?? null : null;
             if (!target) { await say("jarvis", a && !a.rule ? a.text : "Which decision? · Ask What You Decided First", { kind: "records", ...(a?.card ? { card: a.card } : {}) }); return; }
-            if (!await askFirst("Revoke This Decision?", revokePreview(target), "Revoke")) return;
-            const ok = await attemptWrite(() => decisionsSvc.revoke(target.id));
-            if (!ok) { await say("jarvis", "Couldn’t revoke it · Nothing changed", { kind: "error" }); return; }
-            logAnswered("action");
-            await say("jarvis", `Revoked · ${titleCase(target.data.decision)}`, { kind: "action", refs: [{ kind: "decision", id: target.id, label: target.data.decision }] });
-            showToast({ message: "Revoked", actionLabel: "Undo", onAction: () => void attemptWrite(() => decisionsSvc.unrevoke(target.id)).then((back) => { if (back) void say("jarvis", `Back in Force · ${titleCase(target.data.decision)}`, { kind: "action", refs: [{ kind: "decision", id: target.id, label: target.data.decision }] }); }) });
+            await put({ kind: "revoke_decision", id: target.id, decision: target.data.decision, says: revokePreview(target) }, { own: true });
             return;
           }
           if (readWhy(asked)) {
@@ -2014,15 +1518,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const clear = !!mine_ && mine_.confident && !handoff && !chatter && !looksLikeEdit(asked) && !looksLikeEdit(plainWords(text)) && !looksLikeQuestion(plainWords(text))
           && (mine_.kind === "event" ? !!(mine_.date && mine_.start) : mine_.kind === "note" || !!mine_.reminder || !!mine_.recurrence);
         if (!clear && (looksLikeQuestion(asked) || editAsk || chatter || handoff || (toolsOn && ai.available && !paid))) {
-          const ans = handoff || editAsk || chatter || !looksLikeQuestion(asked) ? null : await answerQuestion(asked, await snapshot());
+          const ans = handoff || editAsk || chatter || !looksLikeQuestion(asked) ? null : await answerQuestion(asked, await snapshot(), pin ? { id: pin } : undefined);
           if (ans) {
+            // More than one person answers to that name (UP-MIND-03): his tap says which, and the same question is answered for them.
+            if (ans.choose) { await askWhich("Which One?", ans.choose.map((x) => ({ key: x.id, label: x.text, ...(x.sub ? { sub: x.sub } : {}), say: text }))); return; }
             // The turn that a follow-up will resolve against next.
-            if (!ans.choose) setPrior({ question: asked, ...(ans.provenance.refs ? { refs: ans.provenance.refs } : {}) });
+            setPrior({ question: asked, ...(ans.provenance.refs ? { refs: ans.provenance.refs } : {}) });
             logAnswered("records");
             await say("jarvis", ans.text, ans.provenance);
-            // UP-MIND-03: more than one person answers to that name. The
-            // chips are the same bounded chooser the command path renders.
-            if (ans.choose) setChoice({ question: text, options: ans.choose.map((o) => ({ id: o.id, text: o.text, ...(o.sub ? { sub: o.sub } : {}) })) });
             return;
           }
           // 3. Grounded AI for the questions the rules cannot read.
@@ -2058,13 +1561,27 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // THE MODEL MAY LOOK THINGS UP (2026-10-24, chat box order). It can search the person's records, read a note, check the
               // schedule, search mail and recall what they have told JARVIS, through the dispatcher and nothing else. It reads and
               // answers; it changes nothing, and what the thread says about the turn comes from what the dispatcher did.
-              const version = tools.store.limits.version;
               const request = [...history].reverse().find(m => m.data.role === "user" && m.data.text === text);
               const reading = async (name: string) => {
                 if (!request) throw new Error("Missing request");
                 await chat.recordReads(request.id, [name]);
               };
-              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), reading, stop.signal, asOf);
+              // WHAT IT ASKS FOR IS PLACED LIKE EVERYTHING ELSE. The model is how his words are read, so a change it asks for may be his own words
+              // or its own idea, and code says which (tools/own.ts): his own goes by his settings, with a receipt and an Undo, and anything else is
+              // a card. A second change makes it a plan, each job with its own permission (asks.ts, together).
+              const mineBefore = history.filter((m) => m.data.role === "user" && !m.data.pasted && m.id !== request?.id).slice(-12).reverse().map((m) => m.data.text);
+              const near = history.slice(-8).flatMap((m) => m.data.provenance?.refs?.map((r) => r.label) ?? []);
+              let first: string | null = null, plan: string | null = null;
+              const place = async (tool: ProposalTool, content: ProposalContent): Promise<Placed> => {
+                const own = !pasted && ownWords(content, { line: text, before: mineBefore, near, today: todayISO() });
+                making.current++;
+                try {
+                  if (!first) { const p = await asks.place(content, { own, tool, seed: seed() }); if ("id" in p) first = p.id; return p; }
+                  plan ??= await asks.together(outcomeOf(text), first, lineNow.current.id);
+                  return await asks.add(plan, { content, own, tool }, seed());
+                } finally { making.current--; }
+              };
+              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), { recordRead: reading, place, signal: stop.signal, asOf });
               // Too much to send at once: once more by itself and shorter, before he is told anything.
               const smaller = async (e: unknown, sent: number): Promise<Awaited<ReturnType<typeof ask>>> => {
                 const room = FIT_STEPS.find((n) => n < sent);
@@ -2076,14 +1593,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               const turn = await ask(recentTurns(await toSend(history), fit.text, HISTORY_TOOLS)).catch((e) => smaller(e, Math.min(fit.text.length + 1, FIT_TOOLS + 1)));
               setPrior({ question: asked });
               logAnswered("ai");
-              // WHAT THE TURN ACTUALLY DID. The cards it put up, and where each stands now (the person may have tapped one while the model was
-              // still writing). Nothing a tool does is a change until a tap, so a claim in the model's words that something was done is
-              // never true: those sentences come out, and the thread says where the person really stands. A turn that is about changing
-              // something is read strictly; one that only read the activity log is reporting earlier work, which is true and is left alone.
-              const proposals = turn.outcomes.filter(o => o.state === "proposed");
-              if (!handoff && proposals.length === 1 && turn.ended === "answered" && (editAsk || asksForChange(text)) &&
-                  await maybeFree(proposals[0]!.proposalId, version)) return;
-              const cards = tools.tally(turn.outcomes.flatMap((o) => (o.state === "proposed" && o.proposalId ? [o.proposalId] : [])));
+              // WHAT THE TURN ACTUALLY DID: what it asked for, and where each of those stands now (he may have tapped a card while the model was still
+              // writing). What it says it did is shown only when all of it is so; otherwise those sentences come out, and the thread says where he
+              // really stands. A turn that is about changing something is read strictly; one that only read the activity log is reporting earlier
+              // work, which is true and is left alone.
+              const now_ = await chat.list().catch(() => [] as ChatMessage[]);
+              const cards = tallyOf(turn.outcomes, (id) => askOf(now_.find((m) => m.id === id))?.state);
               const strict = turn.outcomes.some((o) => (WRITE_TOOL_NAMES as readonly string[]).includes(o.call.name)) || asksForChange(text) || asksForChange(asked);
               const reportOnly = !strict && turn.outcomes.some((o) => o.call.name === "get_activity" && o.state === "ran");
               const said = reportOnly ? { text: turn.text, screened: false } : screenClaims(turn.text, cards, strict);
@@ -2132,8 +1647,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             // off, a dropped connection); Try Again is offered only when a second try can actually help.
             const f = chatFailure(e);
             if (f.retryable) setRetryText(text);
-            // Long words are never lost to a failure: he can keep them as they are.
-            if (text.length > 400) setUnread(text);
             await say("jarvis", text.length > 400 ? f.text + " · Your message is still here" : f.text, { kind: "error" });
           } finally {
             clearTimeout(limit);
@@ -2148,8 +1661,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         // due that day or handed back unread. With no model to ask it, the app asks the one thing missing, and his answer finishes it.
         if (!ai.available && mine_ && mine_.kind === "task" && !mine_.confident && mine_.date && !mine_.start && !mine_.recurrence
             && /\b(?:coffee|lunch|dinner|breakfast|brunch|drinks|meeting|meet(?:ing)? with|appointment|appt|call with|session|practice|game|interview|party|flight|haircut|dentist|doctor|class|lesson)\b/i.test(mine_.title)) {
-          needTime.current = { text, at: Date.now() };
-          await say("jarvis", "What time? · Nothing saved yet", { kind: "records" });
+          await asks.question("What Time?", `${text.replace(/[.!?]+$/, "")} at `, { seed: seed(), lines: ["Nothing saved yet"] });
           return;
         }
         if (toolsOn && !ai.available && looksLikeEdit(asked)) {
@@ -2157,150 +1669,23 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           return;
         }
         // 4. Everything else is a capture: the Smart Paste pipeline, verbatim.
-        const cats = await catsSvc.list().catch(() => []);
-        // Phase 0.5 (behind memory_v1): Chat matches the same contacts Quick
-        // Capture does, so a person named in a capture typed here is linked.
-        const ps = flagOn("memory_v1") ? capturePeople(await peopleSvc.list().catch(() => [])) : undefined;
-        let saved: Awaited<ReturnType<typeof smartPasteSave>> = [];
-        let refusedFact = false;
-        const unreadLines: string[] = [];
-        // READ FIRST, THEN ASK, THEN SAVE (2026-12-22). The card is drawn from exactly what will be saved. One plain task for his own inbox
-        // does not ask while his free grant is on: it goes the way "add X to my inbox" goes, with the same limit, receipt and Undo.
-        let settledAs: "free" | "declined" | "never" | null = null;
-        // His own words save an event at once (Dave, 2026-12-22). Pasted words may be somebody else's, so they are shown.
-        let receipt: string | null = null, billNote: string | null = null;
-        const confirm = async (plan: PlannedSave[]) => {
-          const plain = tools.store.limits.remaining ? plainInboxTask(plan) : null;
-          if (plain) {
-            const version = tools.store.limits.version;
-            const p = await tools.inbox(plain.text, plain.due);
-            if (p.state === "proposed") {
-              const made = await maybeFree(p.proposalId, version);
-              if (typeof made === "object") lastCapture.current = { entity: { id: made.id, kind: "task", title: made.label, ...(plain.due ? { date: plain.due } : {}), raw: text }, at: Date.now() };
-              // Not made free (the grant ended just now): its own card is up, and it is the one he answers.
-              settledAs = "free";
-              return false;
-            }
-          }
-          const all = await peopleSvc.list().catch(() => []);
-          const names = { area: (id: string) => cats.find((c) => c.id === id)?.data.name, person: (id: string) => all.find((x) => x.id === id)?.data.name };
-          // His own typed event: at once where HE set that to You're Free, a card at Ask Me, nothing at Never. Pasted words always ask.
-          if (!pasted && typedEvents(plan)) {
-            const tier = power.now().eventAdd;
-            if (savesRightAway(plan, tier)) { receipt = planLines(plan, names); return true; }
-            if (tier === "never") { settledAs = "never"; return false; }
-          }
-          const card = planCard(plan, names);
-          const yes = await askFirst(card.title, card.preview);
-          if (!yes) settledAs = "declined";
-          return yes;
-        };
-        const ok = await attemptWrite(async () => {
-          // The genome rides along (Quick Add, handoff 5.0): "I never work out
-          // on Sundays" typed into chat is a fact about the person, and the one
-          // box that answers, acts and captures now also remembers.
-          saved = await smartPasteSave(text, {
-            ai, gather, tasks: tasksSvc, schedule, notes, categories: cats, today: todayISO(),
-            ...(strands ? { strands } : {}),
-            // UP-MIND-08 (2026-09-05): "we're going with Ridgeline" typed into
-            // Chat lands in the Decisions log, and "Marco is my dentist"
-            // updates his card, the same as through Quick Add.
-            ...(decisionsSvc ? { decisions: decisionsSvc } : {}),
-            peopleSvc,
-            ...(ps ? { people: ps } : {}),
-            ...money,
-            onBillNote: (m) => { billNote = m; },
-            onFactRefused: () => { refusedFact = true; },
-            // J-01: where the rules cannot read a line and the AI cannot be asked, nothing is saved (it used to become a task).
-            onUnread: (l) => { unreadLines.push(l); },
-            ...(toolsOn ? { confirm } : {}),
-          });
-        });
-        if (!ok || settledAs === "free") return;
-        if (settledAs === "never") { await say("jarvis", POWER_NEVER.eventAdd, { kind: "records" }); return; }
-        if (settledAs === "declined") {
-          if (liveOwner.current === owner) await say("jarvis", "Left It Alone · Nothing Was Saved", { kind: "records" });
+        // READ FIRST, WRITTEN AFTER (2026-12-22): every line is read whole, and what is saved is exactly what those readings say.
+        const got = await readOnly(text), plan = got.plan;
+        if (!plan.length) {
+          // THE BRAIN CANNOT RUN: it is kept and brought back, and it is his to file by hand right now (the two on its own line).
+          if (got.unread.length) { await saveLater(text, about); return; }
+          await say("jarvis", got.note ?? "Nothing to save in that", { kind: "records" });
           return;
         }
-        if (saved.length === 0 && unreadLines.length > 0) {
-          // THE BRAIN CANNOT RUN: SAY SO, AND OFFER THE MANUAL PATH. Try Again where a second try can work, and for one line the two
-          // chips that let the person say what it is.
-          // Kept for later, and still his to file by hand right now: the two chips save it as it is.
-          if (await saveLater(text, about) && unreadLines.length === 1) setUnread(text);
-          return;
-        }
-        if (saved.length === 0) {
-          await say("jarvis", refusedFact ? "The Brain is full · Prune it in What HAiGEN Knows" : billNote ?? "Nothing to save in that", { kind: "records" });
-          return;
-        }
-        logAnswered("capture");
-        haptics.confirm();
-        const first = saved[0]!;
-        // The item a correction in the next turn would edit: one task or event, never a paste of several.
-        lastCapture.current = saved.length === 1 && (first.kind === "task" || first.kind === "event") ? { entity: first, at: Date.now() } : null;
-        // Read back what was just made: it is the proof on the receipt, and what an Undo must still find before it takes anything away.
-        const readBack = (s: SavedEntity) => (s.kind === "event" ? schedule.event(s.id) : s.kind === "task" && !s.bill && !s.expense ? tasksSvc.task(s.id) : Promise.resolve(true as unknown)) as Promise<unknown>;
-        const asSaved = new Map<string, string>();
-        for (const s of saved) if (s.kind === "event" || (s.kind === "task" && !s.bill && !s.expense)) { const r = await readBack(s).catch(() => null); if (r) asSaved.set(s.id, JSON.stringify(r)); }
-        const proof = await proofOf(saved.map((s) => () => readBack(s)));
-        await say(
-          "jarvis",
-          saved.length === 1
-            // A fact is not "saved" the way a task is: it was remembered. The
-            // receipt says which, because the two land in different places.
-            ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : `Saved: ${receipt ?? first.title}`)
-            : `Saved ${saved.length} items` + (receipt ? "\n\n" + receipt : ""),
-          { kind: "action", refs: saved.map((s) => ({ kind: s.kind, id: s.id, label: s.title })), ...(receipt ? { free: true as const } : {}), ...(proof ? { proof } : {}) },
-        );
-        // THE FIRST THING A NEW PERSON SAVES is answered once with where it is, how to change it and the words that find it (10/10 item 28).
-        if (newHere && main && owner) {
-          setNewHere(false);
-          closeFirstWin(owner);
-          const made = saved.length === 1 && first.kind === "task" && !first.bill && !first.expense ? await tasksSvc.task(first.id).catch(() => null) : null;
-          const line = saved.length === 1 ? firstWinLine({ kind: first.bill || first.expense ? "bill" : first.kind, title: first.title, due: made?.due ?? null, ...(first.date ? { date: first.date } : {}), ...(first.start ? { start: first.start } : {}) }, todayISO()) : null;
-          if (line) await say("jarvis", line, { kind: "records" });
-        }
+        // One plain task for his own inbox goes the way "add X to my inbox" goes, so his free grant covers it with its own count.
+        const plain = !pasted && power.now().save === "ask" && tools.store.limits.remaining ? plainInboxTask(plan) : null;
+        if (plain) await put({ kind: "create_task", text: plain.text, ...(plain.due ? { due: plain.due } : {}) }, { own: true, tool: "create_task" });
+        // SEVERAL THINGS HE SAID ARE SEVERAL JOBS (Dave, 26 December 2026): each its own line, its own permission and its own receipt, and one that
+        // fails leaves the rest standing. Something he pasted is one thing he pasted, and one card.
+        else if (!pasted && plan.length > 1) await planOf(text, plan.map((p) => ({ content: { kind: "save", plan: [p], names: got.names }, own: true })));
+        else await put({ kind: "save", plan, names: got.names }, { own: true });
         // J-01: some lines of a paste were read and some could not be; the ones that could not were not saved, and the thread says so.
-        if (unreadLines.length > 0) {
-          await say("jarvis", `Not saved · I couldn't read ${unreadLines.length === 1 ? "one line" : "more than one line"} without the AI`, { kind: "records" });
-        }
-        // S4-Q23 (2026-09-04): provLine below has always printed "Done · Undo
-        // on the toast" for this reply, and nothing here ever raised one, on
-        // every kind of capture chat can produce, facts included. A told-rank
-        // fact is the highest-priority thing JARVIS remembers, which makes an
-        // untappable Undo the most consequential case of this bug, not the
-        // only one. undoSaved already handles every kind (Quick Capture's own
-        // Undo button calls the same function), so this is wiring an existing
-        // capability to the reply that already promised it, not new behaviour.
-        const justSaved = saved;
-        showToast({
-          message: justSaved.length === 1 ? "Saved" : `Saved ${justSaved.length} items`,
-          actionLabel: "Undo",
-          onAction: async () => {
-            await attemptWrite(async () => {
-              // UP-MIND-08: the two new kinds undo too. A decision record
-              // is removed; a person's card is put BACK to what it held,
-              // never deleted, because it almost always existed first.
-              let left = 0;
-              for (const s of justSaved) {
-                // Edited since it was saved: his newer edit stands, and the Undo says it left it alone.
-                const kept = asSaved.get(s.id);
-                if (kept !== undefined && JSON.stringify(await readBack(s).catch(() => null)) !== kept) {
-                  left++;
-                  if (liveOwner.current === owner) await say("jarvis", lineCase(`${s.title} Changed Since · Undo Left It Alone`), { kind: "records", refs: [{ kind: s.kind, id: s.id, label: s.title }] });
-                  continue;
-                }
-                await undoSaved(s, {
-                  tasks: tasksSvc, schedule, notes, ...money,
-                  ...(strands ? { strands } : {}),
-                  ...(decisionsSvc ? { decisions: decisionsSvc } : {}),
-                  peopleSvc,
-                });
-              }
-              if (receipt && left < justSaved.length && liveOwner.current === owner) await say("jarvis", left ? "Undone · The Rest Is Left as It Is" : "Undone · Nothing Is Saved", { kind: "records" });
-            });
-          },
-        });
+        if (got.unread.length) await say("jarvis", `Not saved · I couldn't read ${got.unread.length === 1 ? "one line" : "more than one line"} without the AI`, { kind: "records" });
       } catch {
         // The bubble is in the thread; what failed is reading the records
         // behind the reply (listTasks, the snapshot, a reply's own write).
@@ -2309,7 +1694,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         showToast({ error: true, message: "Couldn't reach your records · Try again" });
       } finally {
         // NEVER SILENCE. Whatever lane a line went down, it ends in words or a card.
-        if (turn.current === mine && !spoke.current && liveOwner.current === owner && !tools.store.list().some((p) => p.state === "open") && (await chat.list().catch(() => [])).at(-1)?.data.role === "user") {
+        if (turn.current === mine && !spoke.current && (await chat.list().catch(() => [])).at(-1)?.data.role === "user") {
           setRetryText(text);
           await say("jarvis", "I don't have an answer for that yet · Nothing was changed", { kind: "records" }).catch(() => {});
         }
@@ -2323,9 +1708,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
   const sendRef = useRef(send);
   sendRef.current = send;
+  // One he picked that stands for words is answered like a line of his, once nothing else is being answered.
+  useEffect(() => { if (!busy && picked) { setPicked(null); void sendRef.current(picked.words, undefined, { pin: picked.key }); } }, [busy, picked]);
   // One at a time, in the order he sent them.
   const next = said_.find((x) => x.state === "next");
-  useEffect(() => { if (!busy && next) void sendRef.current(undefined, next); }, [busy, next?.id]);
+  useEffect(() => { if (!busy && !picked && next) void sendRef.current(undefined, next); }, [busy, !!picked, next?.id]);
   // Not saved: the words and files go back in the box, where the arrow is the retry. If he has started on something else, the line waits in the thread.
   const [back, setBack] = useState<"words" | "file" | null>(null);
   useEffect(() => {
@@ -2499,7 +1886,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     try {
       const img = await encodeImageForVision(file), asOf = readsStamp();
       const raw = await ai.complete([...recentTurns(await toSend(before), "").filter((m) => m.content), buildVisionMessage(LOOK_PROMPT + asked, img.data, img.mediaType)], contextToText(await gather(undefined, { message: asked.slice(0, 2000) })), { kind: "chat_picture", reads: [], asOf, signal: stop.signal });
-      const read = screenClaims(raw, tools.tally([]), true).text.trim();
+      const read = screenClaims(raw, { opened: 0, waiting: 0, made: 0 }, true).text.trim();
       if (!read) throw new Error("");
       logAnswered("ai");
       await say("jarvis", n + read, { kind: "ai" });
@@ -2626,7 +2013,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   // The main conversation reads forward from today: what was said before folds into one line.
   const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
-  const isEarlier = (m: ChatMessage) => main && Date.parse(m.data.ts) < dayStart.getTime();
+  // Something still waiting on him, or still being done, stands in today whenever it was asked.
+  const going = (m: ChatMessage): boolean => {
+    const a = askOf(m);
+    if (a?.plan) return false;
+    return (isOpen(a) && !a.quiet) || (!!m.data.provenance?.plan && jobsOf(msgs, m.id).some((j) => j.ask.state === "open" || j.ask.state === "queued" || j.ask.state === "running"));
+  };
+  const isEarlier = (m: ChatMessage) => main && Date.parse(m.data.ts) < dayStart.getTime() && !going(m);
   const earlier = msgs.filter(isEarlier);
   const shown = main ? msgs.filter((m) => !isEarlier(m)) : msgs;
   // The newest answer wears its actions. Try Again is there only for the AI's own words: a receipt or an answer read from his records
@@ -2635,15 +2028,16 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   const askedBefore = newestAnswer?.data.provenance?.kind === "ai" ? [...shown].reverse().find((m) => m.data.role === "user")?.data.text ?? null : null;
   // A KEY REDRAWS THE BOX, NEVER THE THREAD: the lines are kept as drawn until the conversation itself changes. What a line can do is read from
   // `now`, so a kept line never acts on an old page.
-  const now = useRef({ send, openMessageFiling, checkHold, onOpen, putInBox, tap });
-  now.current = { send, openMessageFiling, checkHold, onOpen, putInBox, tap };
+  const now = useRef({ send, openMessageFiling, checkHold, onOpen, putInBox, tap, fileByHand });
+  now.current = { send, openMessageFiling, checkHold, onOpen, putInBox, tap, fileByHand };
   const onSend = useCallback((m: Sent) => now.current.tap(m), []);
   const onStop = useCallback(() => thinking?.abort(), [thinking]);
   const hold = useCallback((m: ChatMessage) => now.current.checkHold(m), []);
-  const row = (m: ChatMessage) => (
+  const row = (m: ChatMessage, acts?: readonly LineAct[]) => (
     <ChatMessageRow
       key={m.id}
       m={m}
+      {...(acts?.length ? { acts } : {})}
       prov={provLine(m)}
       refs={refsOf(m)}
       {...(onOpen ? { onOpen: (k: string, id: string) => now.current.onOpen?.(k, id) } : {})}
@@ -2654,10 +2048,22 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     />
   );
   const today = dayStart.getTime();
+  const byId = new Map(msgs.map((m) => [m.id, m]));
+  /** Kept for when the AI is back, and still his to file by hand: the two ways stand on its own line. */
+  const later = new Set(laterOpen(msgs).map((l) => l.id));
+  // ONE LINE OF THE CONVERSATION, WHATEVER IT IS: words, a card in any of its states, or a plan with its jobs in it (AskLine.tsx).
+  const lineOf = (m: ChatMessage): ReactNode => {
+    if (held.has(m.id)) return null;
+    const a = askOf(m), plan = m.data.provenance?.plan;
+    if (plan) return <PlanLine key={m.id} m={m} plan={plan} jobs={jobsOf(msgs, m.id).filter((j) => !held.has(j.id))} openId={openId} now={at} on={on} line={row} find={(id) => byId.get(id)} />;
+    if (a?.plan && byId.has(a.plan.id)) return null;
+    if (a) return <AskLine key={m.id} m={m} a={a} open={openId === m.id} now={at} on={on} line={row} />;
+    return row(m, later.has(m.id) ? keepAs("").map((o) => ({ label: o.label, onTap: () => void now.current.fileByHand(m, o.key as "task" | "note") })) : undefined);
+  };
    
-  const lines = useMemo(() => shown.map(row), [msgs, today, busy, main, !!onOpen, !!brainMemory]);
+  const lines = useMemo(() => shown.map(lineOf), [msgs, today, busy, main, openId, held, on, !!onOpen, !!brainMemory]);
    
-  const earlierLines = useMemo(() => (past ? earlier.map(row) : null), [past, msgs, today, busy, !!onOpen, !!brainMemory]);
+  const earlierLines = useMemo(() => (past ? earlier.map(lineOf) : null), [past, msgs, today, busy, openId, held, on, !!onOpen, !!brainMemory]);
 
   return (
     <>
@@ -2673,6 +2079,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           ...msgs.filter(m => m.data.provenance?.inverse && Date.now() - Date.parse(m.data.ts) < 7 * 86400000 &&
             !msgs.some(a => a.data.provenance?.operation?.state === "undone" && a.data.provenance.operation.id === m.data.provenance?.operation?.id))
             .reverse().map(m => ({ key: "undo" + m.id, icon: "redo" as const, label: "Undo · " + m.data.text, onClick: () => void reverseReceipt(m) })),
+          ...msgs.filter(m => canUndo(askOf(m), Date.now())).reverse().map(m => ({ key: "undo" + m.id, icon: "redo" as const, label: "Undo · " + m.data.text.split("\n")[0], onClick: () => { setPanel(null); on.undo(m); } })),
           ...msgs.filter(m => m.data.reads?.length).slice(-5).reverse().map(m => ({ key: m.id, icon: "read" as const, label: "Read · " + m.data.reads!.join(", ").replaceAll("_", " "), value: new Date(m.data.ts).toLocaleDateString() })),
         ]} />}
       {/* The shell's own bar names the conversation, so only a chat drawn without one (a separate chat's tools stay with it) has a head. */}
@@ -2717,48 +2124,23 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               ))}
           </div>
         )}
-        {/* d · Clarification, B, Labeled rows (Dave's final picks, 2026-12-18) */}
-        {choice && (<>
-          <ChooseRows rows={choice.options.map((o) => ({ id: o.id, label: o.text, ...(o.sub ? { sub: o.sub } : {}) }))}
-            onPick={(id) => { const o = choice.options.find((x) => x.id === id); if (o) void pickChoice(o); }} />
-          <div className="chip-row chip-picker-open">
-            <div className="chip" role="button" tabIndex={0} onClick={() => setChoice(null)}>Never Mind</div>
-          </div>
-        </>)}
-        {/* THE CARDS: a change the model asked for, shown whole, waiting for a tap. Not stored: they last five minutes and no longer. */}
-        {approval && <AskCard name="Approval Required" lines={[approval.title, ...approval.preview.split("\n")]} yes={approval.yes ?? "Approve"} danger={/^(delete|cancel)\b/i.test(approval.title)}
-          onYes={() => approval.answer(true)} onNo={() => approval.answer(false)} {...(approval.also ? { also: approval.also, onAlso: () => approval.answer("also") } : {})} />}
         {/* SAVED FOR LATER, BROUGHT BACK (10/10 item 11): the oldest waiting line, with the day it meant. A day that has passed is never acted on. */}
         {(() => {
-          const w = ai.available && !busy && !approval && !review && !choice ? laterOpen(msgs)[0] : undefined;
+          const w = ai.available && !busy && !openId ? laterOpen(msgs)[0] : undefined;
           if (!w) return null;
           const r = readLater(w.later, todayISO(), hhmm());
           return <AskCard name="Saved for Later" lines={laterLines(w.later, r)} yes={r.stale ? "Say It Again" : "Do It Now"} no="Drop It"
             onYes={() => void answerLater(w.id, w.later.text, r.run, r.stale ? "box" : "do")} onNo={() => void answerLater(w.id, w.later.text, null, "drop")} />;
         })()}
-        {review && review.who === owner && <AskCard name="Review Task Change" danger={review.cmd.kind === "deleteTask"}
-          lines={[review.cmd.kind === "deleteTask" ? "Delete this task?" : review.cmd.kind === "reschedule" ? "Move to " + review.cmd.when + "?" : "Complete this task?",
-            review.target.text, (review.before.category || "My Inbox") + " · " + (review.before.due || "No due date")]}
-          yes={review.cmd.kind === "deleteTask" ? "Delete Task" : review.cmd.kind === "reschedule" ? "Move Task" : "Mark Done"}
-          onYes={() => void runCommand(review.cmd, review.target, review)} onNo={() => setReview(null)} />}
-        {/* e · Multiple requests, A, Next action (Dave's final picks, 2026-12-18): each card stays its own approval */}
-        <NextAction steps={tools.proposals} label={(card) => cardLines(card.content)[1] ?? cardLines(card.content)[0] ?? "Change"} render={(card) => <ProposalCards key={card.id}
-          proposals={[card]}
-          onApprove={(p) => void approveCard(p)}
-          onCancel={(p) => void cancelCard(p)}
-          onDismiss={(p) => tools.dismiss(p.id)}
-        />} />
         {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands. */}
-        {(tools.working || thinking || (slow && !approval)) && (
+        {(tools.working || thinking || (slow && !openId)) && (
           <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text">{tools.working ?? (thinking ? "Thinking" : "Looking")}…</div></div>
         )}
         {/* 2026-10-24: only after a failure that asking again can fix. An account out of credit or AI turned off shows the cause and
             nothing to tap: a button that cannot work would be the old "Try again" lying in a new place. */}
-        {(retryText || unread) && !busy && (
+        {retryText && !busy && (
           <div className="chip-row chat-refs">
-            {retryText && <button type="button" className="chip chip-act" onClick={() => void send(retryText)}>Try Again</button>}
-            {unread && <button type="button" className="chip" onClick={() => void saveUnread("task")}>Save as Task</button>}
-            {unread && <button type="button" className="chip" onClick={() => void saveUnread("note")}>Save as Note</button>}
+            <button type="button" className="chip chip-act" onClick={() => void send(retryText)}>Try Again</button>
           </div>
         )}
         {/* UP-MIND-22: the draft, and the tap that opens it. The words are
@@ -2786,7 +2168,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         {/* ONE EMPTY CHAT (24 December 2026): the main conversation and a new chat start the same way, three whole questions just above the box
             where his thumb is. A new chat had a page of its own with "Complete…" and "Move… to Tomorrow", which read like unfinished
             sentences. They fill the box rather than send, as they always did. */}
-        {shown.length === 0 && !coach && !busy && !approval && !review && !choice && !tools.proposals.length && (
+        {shown.length === 0 && !coach && !busy && (
           <div className="core-tools draft-examples">
             {/* A person who has told HAiGEN nothing is asked for one thing; the questions below answer nothing for an account that holds nothing. */}
             {main && newHere ? <div className="chat-row chat-row-jarvis"><div className="chat-bubble chat-jarvis"><div className="chat-text">{FIRST_WIN_ASK}</div></div></div>
@@ -2821,6 +2203,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       )}
       {((bar: ReactNode) => dock ? createPortal(bar, dock) : bar)(<div className="ruled chat-dock">
       {(fresh || (away && shown.length > 0)) && <div className="chat-jump"><button type="button" className="chip" onClick={toFoot}>{fresh ? "New Answer" : "Latest"}<ArrowDown className="ic" /></button></div>}
+      {/* His words are the answer to this, until he sends them or closes it. */}
+      {answering && <div className="chat-about">
+        <span className="chat-about-name"><KindGlyph kind="insight" /><span className="chat-about-words">Answering · {answering.title}</span></span>
+        <button type="button" className="shell-btn" aria-label="Stop Answering" onClick={() => setAnswering(null)}><XClose className="ic" /></button>
+      </div>}
       {about && <div className="chat-about">
         <button type="button" className="chat-about-name" onClick={() => onOpen?.(about.kind, about.id)}><KindGlyph kind={kindOf(about.kind)} /><span className="chat-about-words">About {about.label}</span></button>
         <button type="button" className="shell-btn" aria-label={`Stop Asking About ${about.label}`} onClick={clearAbout}><XClose className="ic" /></button>

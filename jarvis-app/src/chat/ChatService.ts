@@ -1,7 +1,7 @@
 import { isDuplicateKey, type Store, type Item, type ItemData } from "@core";
 import { ENTITY_CHAT, type ChatMessageData } from "./types";
 import { COACH_THREAD } from "./coachThread";
-import { openAsks } from "./ask";
+import { waitingAsks } from "./ask";
 
 export interface ChatMessage {
   id: string;
@@ -205,7 +205,7 @@ export class ChatService {
   }
 
   /** Everything in his conversations still waiting on him, in every chat, oldest first (chat/ask.ts). */
-  async asks(): Promise<ChatMessage[]> { return openAsks(await new ChatService(this.store, this.ownerId).list()); }
+  async asks(): Promise<ChatMessage[]> { return waitingAsks(await new ChatService(this.store, this.ownerId).list()); }
 
   // The Settings button. Hard deletes, every word; what was changed keeps its bare receipt.
   async clearAll(): Promise<number> {

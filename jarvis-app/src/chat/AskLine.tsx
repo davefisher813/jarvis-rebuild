@@ -30,6 +30,7 @@ export interface LineAct { label: string; onTap: () => void }
 export function askName(a: Ask): string {
   if (a.kind === "suggestion") return "Suggestion";
   if (a.kind === "question") return "Question";
+  if (a.kind === "choice") return "Choice";
   return a.tool ? "Proposed Change" : "Approval Required";
 }
 const glyphFor = (a: Ask): RowKind => {

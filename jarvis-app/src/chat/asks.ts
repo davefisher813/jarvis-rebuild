@@ -46,10 +46,14 @@ export interface AskDeps {
   events(): Promise<EventItem[]>;
   home(): string;
   /** Where a change stands once it is written: read back, on this phone only, or not shown by the read-back. */
-  proof(refs: Refs): Promise<ChatProvenance["proof"] | undefined>;
+  proof(ran: Ran): Promise<ChatProvenance["proof"] | undefined>;
   /** The change is made. What follows from it (the last thing he moved, a repair to offer) is the screen's. */
   done?(content: ProposalContent, ran: Ran, id: string, byTap: boolean): void | Promise<void>;
   undone?(content: ProposalContent, ask: Ask, id: string): void | Promise<void>;
+  /** A change was made and its receipt could not be written. `back`: the change was taken away again, so the two agree. */
+  unsaid?(back: boolean): void;
+  /** His live free grant for his own inbox (18 December 2026; tools/freedom.ts): the change made under it, or null when it does not cover this. */
+  grant?(content: ProposalContent): Promise<Executed | null>;
 }
 
 export interface PlaceOpts {
@@ -100,6 +104,10 @@ export class Asks {
     const d = this.d();
     const [line, ...ids] = await idsFrom(o.seed, sizeOf(c) + 1);
     const content = withIds(c, (i) => ids[i]!);
+    // The same line answered again (a retry, the app opened again): what it made already stands, and is not made or asked twice. A question
+    // that stood in its place ("What did you mean?") has its answer now, and becomes this.
+    const was = (await d.list()).find((m) => m.id === line), had = askOf(was);
+    if (was && had?.act && !OVER.has(had.state)) return had.state === "done" ? { state: "done", id: line!, text: was.data.text, refs: was.data.provenance?.refs ?? [] } : { state: "open", id: line!, lines: askWords(had).split("\n") };
     const said = ruleFor(content, d.power(), o.own);
     if (said.rule === "never") return { state: "never", text: POWER_NEVER[said.by ?? "save"] };
     const base: Ask = {
@@ -107,31 +115,38 @@ export class Asks {
       ...(o.own ? { own: true as const } : {}), ...(o.tool && o.tool !== "own" ? { tool: o.tool } : {}),
       ...(o.plan ? { plan: o.plan } : {}), ...(o.why ? { why: o.why } : {}),
     };
-    if (said.rule === "free") {
-      const ran = await d.own(content, () => ruleFor(content, this.d().power(), true).rule === "free").catch(lost);
+    const put = (text: string, p: ChatProvenance) => (was ? d.revise(line!, text, p) : d.append(text, p, line!));
+    const ran = said.rule === "free" ? await d.own(content, () => ruleFor(content, this.d().power(), true).rule === "free").catch(lost) : o.own ? await d.grant?.(content).catch(() => null) : null;
+    if (ran) {
       const end = await this.ended(base, content, ran);
-      await d.append(end.text, { ...end.provenance, ...(ran.ok ? { free: true as const } : {}) }, line!);
+      try { await put(end.text, { ...end.provenance, ...(ran.ok ? { free: true as const } : {}) }); } catch (e) {
+        if (!ran.ok) throw e;
+        // No change stands without its receipt: it is taken back, and he is told, on the screen, since the conversation cannot hold it.
+        const back = await ran.undo().then(() => true, () => false);
+        d.unsaid?.(back);
+        return { state: "failed", id: line!, text: back ? "Receipt failed · Change reversed" : "Receipt failed · Check it before you try again" };
+      }
       if (!ran.ok) return { state: "failed", id: line!, text: end.text };
       await d.done?.(content, ran, line!, false);
       return { state: "done", id: line!, text: end.text, refs: ran.refs };
     }
     const ask = await this.drawn(base, content);
-    await d.append(askWords(ask), { kind: "records", ask }, line!);
+    await put(askWords(ask), { kind: "records", ask });
     return { state: "open", id: line!, lines: askWords(ask).split("\n") };
   }
 
   /** A choice of his to make: named options, and always his own words instead. */
-  async choose(title: string, options: AskOption[], o: { seed: string; lines?: string[]; clash?: string[]; plan?: Ask["plan"] }): Promise<string> {
+  async choose(title: string, options: AskOption[], o: { seed: string; lines?: string[]; clash?: string[]; plan?: Ask["plan"]; quiet?: boolean }): Promise<string> {
     const [id] = await idsFrom(o.seed, 1);
-    const ask: Ask = { kind: "choice", state: "open", at: this.d().now(), title, options, ...(o.lines?.length ? { lines: o.lines } : {}), ...(o.clash?.length ? { clash: o.clash } : {}), ...(o.plan ? { plan: o.plan } : {}) };
+    const ask: Ask = { kind: "choice", state: "open", at: this.d().now(), title, options, ...(o.lines?.length ? { lines: o.lines } : {}), ...(o.clash?.length ? { clash: o.clash } : {}), ...(o.plan ? { plan: o.plan } : {}), ...(o.quiet ? { quiet: true as const } : {}) };
     await this.d().append(askWords(ask), { kind: "records", ask }, id!);
     return id!;
   }
 
   /** One thing it has to know, answered in the box. `fill` are his words up to the gap. */
-  async question(title: string, fill: string, o: { seed: string }): Promise<string> {
+  async question(title: string, fill: string, o: { seed: string; lines?: string[] }): Promise<string> {
     const [id] = await idsFrom(o.seed, 1);
-    const ask: Ask = { kind: "question", state: "open", at: this.d().now(), title, fill };
+    const ask: Ask = { kind: "question", state: "open", at: this.d().now(), title, fill, ...(o.lines?.length ? { lines: o.lines } : {}) };
     await this.d().append(askWords(ask), { kind: "records", ask }, id!);
     return id!;
   }
@@ -147,8 +162,15 @@ export class Asks {
   async pick(id: string, shown: Ask, key: string): Promise<{ say: string } | null> {
     const o = shown.options?.find((x) => x.key === key);
     if (!o) return null;
-    if (o.act) { await this.act(id, shown, o.act, "own", key); return null; }
+    const c = actOf(o.act);
+    // His tap on a named option is his yes to it, unless it is one of the things that always take a card of their own (a delete, a cancel).
+    if (c && ruleFor(c, this.d().power(), true).rule !== "card") { await this.act(id, shown, o.act!, "own", key); return null; }
     if (!(await this.stands(id, shown))) return null;
+    if (c) {
+      await this.settle(id, { ...bare(shown), state: "done", at: this.d().now(), answer: { key, at: this.d().now() } }, `${shown.title}\n${o.label}`);
+      await this.place(c, { own: false, seed: `${id}:${key}` });
+      return null;
+    }
     await this.settle(id, { ...shown, state: "done", at: this.d().now(), answer: { key, at: this.d().now() } }, `${shown.title}\n${o.label}`);
     return { say: o.say ?? o.label };
   }
@@ -234,6 +256,8 @@ export class Asks {
   async plan(p: Plan, text: string, jobs: PlanJob[], seed: string, refs?: Refs): Promise<string> {
     const d = this.d();
     const [id, ...lines] = await idsFrom(`${seed}:plan`, jobs.length + 1);
+    // The same line answered again: its plan is there already, and goes on from where it stands.
+    if ((await d.list()).some((m) => m.id === id)) { await this.advance(id!); return id!; }
     await d.append(text, { kind: "records", plan: p, ...(refs?.length ? { refs } : {}) }, id!);
     for (const [n, j] of jobs.entries()) {
       const made = await idsFrom(`${seed}:${n}`, sizeOf(j.content));
@@ -243,6 +267,31 @@ export class Asks {
     }
     await this.advance(id!);
     return id!;
+  }
+
+  /** One ask turned out to hold a second job: the first one's line becomes a job of a plan, and the rest are added to it (`add`). */
+  async together(title: string, first: string, seed: string): Promise<string> {
+    const [id] = await idsFrom(`${seed}:plan`, 1);
+    const m = (await this.d().list()).find((x) => x.id === first), a = askOf(m);
+    await this.d().append(title, { kind: "records", plan: { title, n: 1 } }, id!);
+    if (m && a) await this.d().revise(first, m.data.text, { ...m.data.provenance!, ask: { ...a, plan: { id: id!, n: 0 } } });
+    return id!;
+  }
+
+  /** One more job for a plan that is up. It is done, asked or held by the plan's own order, and what became of it is handed back. */
+  async add(plan: string, j: PlanJob, seed: string): Promise<Placed> {
+    const d = this.d(), list = await d.list(), parent = list.find((m) => m.id === plan), n = jobsOf(list, plan).length;
+    const [line, ...ids] = await idsFrom(seed, sizeOf(j.content) + 1);
+    const content = withIds(j.content, (i) => ids[i]!), said = ruleFor(content, d.power(), j.own);
+    if (said.rule === "never") return { state: "never", text: POWER_NEVER[said.by ?? "save"] };
+    const ask: Ask = { kind: "approval", state: "queued", at: d.now(), title: cardFace(content).title, act: keepAct(content), ...(j.own ? { own: true as const } : {}), ...(j.tool && j.tool !== "own" ? { tool: j.tool } : {}), plan: { id: plan, n, ...(j.after === undefined ? {} : { after: j.after }) } };
+    await d.append(askWords(ask), { kind: "records", ask }, line!);
+    if (parent) await d.revise(plan, parent.data.text, { ...parent.data.provenance!, plan: { ...parent.data.provenance!.plan!, n: n + 1 } });
+    await this.advance(plan);
+    const m = (await d.list()).find((x) => x.id === line), a = askOf(m);
+    if (a?.state === "done") return { state: "done", id: line!, text: m!.data.text, refs: m!.data.provenance?.refs ?? [] };
+    if (a?.state === "failed" || a?.state === "blocked") return { state: "failed", id: line!, text: m!.data.text };
+    return { state: "open", id: line!, lines: [...(a?.state === "queued" ? [`Waits for Step ${(j.after ?? 0) + 1}`] : []), ...askWords(a ?? ask).split("\n")] };
   }
 
   /** Takes a plan as far as it goes without him. Safe to call at any time, from any device: it reads where each job stands. */
@@ -264,6 +313,8 @@ export class Asks {
         const said = ruleFor(c, this.d().power(), !!j.ask.own);
         if (said.rule === "never") { await this.settle(j.id, { ...j.ask, state: "failed", at: this.d().now(), error: POWER_NEVER[said.by ?? "save"] }, POWER_NEVER[said.by ?? "save"]); continue; }
         if (said.rule === "free") { await this.free(j.id, j.ask, c); continue; }
+        const given = j.ask.own ? await this.d().grant?.(c).catch(() => null) : null;
+        if (given) { const end = await this.ended(bare(j.ask), c, given); await this.d().revise(j.id, end.text, { ...end.provenance, ...(given.ok ? { free: true as const } : {}) }); if (given.ok) await this.d().done?.(c, given, j.id, false); continue; }
         const ask = await this.drawn({ ...bare(j.ask), state: "open", at: this.d().now() }, c);
         await this.d().revise(j.id, askWords(ask), { kind: "records", ask });
       }
@@ -347,7 +398,7 @@ export class Asks {
     }
     // What it runs into is said on the receipt too: a change made with no card had no other place to say it.
     const clash = c.kind === "move_event" || c.kind === "save" ? clashesOf(c, await this.d().events().catch(() => []), this.d().home()) : [];
-    const proof = await this.d().proof(ran.refs).catch(() => undefined);
+    const proof = await this.d().proof(ran).catch(() => undefined);
     const draft = c.kind === "draft_message";
     return {
       text: [ran.receipt, ...clash].join("\n"),
@@ -362,6 +413,8 @@ export class Asks {
   private async settle(id: string, ask: Ask, text: string): Promise<void> { await this.d().revise(id, text, { kind: "records", ask }); }
 }
 
+/** A line that is over: the same words said again may put it up again. */
+const OVER = new Set<Ask["state"]>(["failed", "undone", "declined"]);
 const lost = (): Executed => ({ ok: false, message: "Couldn't Save · Check Your Connection" });
 /** The record without what belongs to a card that is up, or to a try that is over. */
 function bare(a: Ask): Ask {

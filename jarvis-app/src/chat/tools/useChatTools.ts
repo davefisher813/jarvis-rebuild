@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore, useOptionalGym, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalFiles, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
 import { useOptionalGoogle } from "../../connections/google/GoogleSession";
 import { noteBlockText } from "../../search/search";
@@ -7,9 +7,9 @@ import { WaitingService } from "../../substrate/waiting/WaitingService";
 import { flagOn } from "../../substrate/flags";
 import type { AIService, AIMessage, AISystem } from "../../ai/AIService";
 import { makeReadTools } from "./readTools";
-import { proposeDecision, proposeInboxTask, runToolTurn, type TurnResult } from "./turn";
+import { runToolTurn, type TurnResult } from "./turn";
 import { TOOL_NAMES } from "./registry";
-import type { ToolContext } from "./dispatcher";
+import type { DispatchDeps, ToolContext } from "./dispatcher";
 import { ProposalStore } from "./proposals";
 import { makeProposers } from "./propose";
 import { makeWriteDeps } from "./writeDeps";
@@ -19,6 +19,7 @@ import { asItStands } from "./asItStands";
 import { agentCard, asked, landed, type AgentCard, type AgentOperation } from "./agentRequests";
 import type { ProposalContent, ProposalTool } from "./proposals";
 import type { Executed } from "./execute";
+import { eligible } from "./freedom";
 import { playUndo, readLineUndo, undoSpec, type JobUndo } from "./jobUndo";
 
 // THE CHAT'S TOOLS, WIRED TO THE APP'S OWN SERVICES (chat box order, 2026-10-24).
@@ -30,12 +31,11 @@ import { playUndo, readLineUndo, undoSpec, type JobUndo } from "./jobUndo";
 // `seen` is the dispatcher's memory of the records it has handed back in this conversation. It lives as long as the screen does and no
 // longer: a ref from last week is not a ref the model may use, it searches again.
 //
-// THE CARDS. A write the model asks for becomes a proposal in a ProposalStore (proposals.ts), and the screen draws one card for each. The
-// store outlives the screen for the five minutes a card is good for, so leaving Chat for another tab and coming back does not lose a card
-// the thread still says is waiting; it is keyed to the SIGNED-IN USER, so another account never sees it. (Not to the task service: the
-// provider rebuilds every service whenever the session's token refreshes, which happens on its own, and a card must not vanish then, nor a
-// turn already in flight file its card where nobody is looking.) The hook hands the screen three things to do with a card: approve (the only
-// road to a write, approval.ts), cancel, and settle (the receipt is written; the card goes).
+// THE CARDS are lines of the conversation (chat/ask.ts), so they are on every device he has and outlive the screen. What is kept here is the
+// approval of one: a ProposalStore (proposals.ts), keyed to the SIGNED-IN USER, that says yes to one exact content, once, inside its five
+// minutes. (Not keyed to a service: the provider rebuilds every service whenever the session's token refreshes, which happens on its own.)
+// The hook hands the conversation's engine (chat/asks.ts) its roads to a write and no others: `answer`, from a tap on a card; `ownWords`,
+// for his own words under his own setting; `granted`, his free grant for his own inbox; and `playBack`, an Undo he taps.
 
 /** Is the model's tool layer switched on in this build? (VITE_JARVIS_FLAGS, per deploy; unset means the chat is exactly what it was.) */
 export const chatToolsOn = (): boolean => flagOn("chat_tools_v1");
@@ -47,6 +47,9 @@ export function storeFor(userId: string): ProposalStore {
   if (!s) { s = new ProposalStore(undefined, undefined, new ToolLimits("haigen.tools." + encodeURIComponent(userId) + ".v1")); stores.set(userId, s); }
   return s;
 }
+
+/** What a turn is given besides the conversation. `place` is the engine's (chat/asks.ts): the one thing a change it asks for is handed to. */
+export interface TurnOpts { place: NonNullable<DispatchDeps["place"]>; recordRead?: (tool: string) => Promise<void>; signal?: AbortSignal; asOf?: number }
 
 export function useChatTools(ai: AIService) {
   const tasks = useTasks();
@@ -70,21 +73,11 @@ export function useChatTools(ai: AIService) {
   const [working, setWorking] = useState<string | null>(null);
   const ctx = useRef<ToolContext>({ seen: new Set(), now: new Date() });
 
-  // The cards. A subscription redraws the screen when one changes; a timer marks the next one that runs out of time.
   const store = useMemo(() => storeFor(userId ?? "signed-out"), [userId]);
   useEffect(() => {
     const sync = () => store.invalidate();
     return watchLimits(sync);
   }, [store]);
-  const [version, bump] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => { store.sweep(); return store.subscribe(bump); }, [store]);
-  useEffect(() => {
-    const next = store.list().filter((p) => p.state === "open").map((p) => p.expiresAt).sort((a, b) => a - b)[0];
-    if (next === undefined) return;
-    const t = setTimeout(() => store.sweep(), Math.max(0, next - Date.now()) + 25);
-    return () => clearTimeout(t);
-  }, [store, version]);
-
   const impls = useMemo(() => makeReadTools({
     // Every list Search reads, each answering with nothing on its own failure so a broken read cannot blank the rest.
     async searchData() {
@@ -144,20 +137,18 @@ export function useChatTools(ai: AIService) {
     waiting: () => (store0 && userId ? new WaitingService(store0, userId) : null),
   } }), [tasks, decisions, schedule, notes, categories, people, projects, strands, ledger, tracker, gym, store0, userId, ai, gather]);
 
-  const run = useCallback(async (history: AIMessage[], system: AISystem, recordRead?: (tool: string) => Promise<void>, signal?: AbortSignal, asOf?: number): Promise<TurnResult> => {
+  const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, signal, asOf }: TurnOpts): Promise<TurnResult> => {
     ctx.current.now = new Date();
     return runToolTurn(history, {
       step: (messages) => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }),
-      dispatch: { impls, proposers, proposals: store, limitVersion: store.limits.version, ctx: ctx.current },
-      recordRead,
+      dispatch: { impls, proposers, place, proposals: store, limitVersion: store.limits.version, ctx: ctx.current },
+      ...(recordRead ? { recordRead } : {}),
       working: setWorking,
     });
   }, [ai, impls, proposers, store]);
 
   /** The person tapped a card, which drew `shownHash`. The one road to a write. */
   const approve = useCallback((id: string, shownHash: string) => approveAndRun(store, id, shownHash, writes), [store, writes]);
-  const delegated = useCallback((id: string, hash: string, version: number) =>
-    approveAndRun(store, id, hash, writes, version), [store, writes]);
   /** A card kept in the conversation, answered: put up under its own id with the time it was drawn, approved with its hash, and made. */
   const answer = useCallback(async (card: string, tool: ProposalTool, content: ProposalContent, drawnAt: number): Promise<Executed> => {
     const p = await store.adopt(card, tool, content, drawnAt);
@@ -167,27 +158,25 @@ export function useChatTools(ai: AIService) {
   }, [store, approve]);
   /** His own words under his own setting, with no card (approval.ts). */
   const ownWords = useCallback((content: ProposalContent, allowed: () => boolean) => runOwnWords(content, writes, allowed), [writes]);
+  /** His live free grant for his own inbox (18 December 2026; limits.ts, freedom.ts): one plain add, move or completion, inside its count and its
+   *  thirty days. Null when it does not cover this, and then it is a card like any other. */
+  const granted = useCallback(async (content: ProposalContent): Promise<Executed | null> => {
+    const limits = store.limits, free = limits.version;
+    if (!userId || !limits.remaining || (content.kind !== "create_task" && content.kind !== "update_task")) return null;
+    if (!eligible(content, content.kind === "update_task" ? await tasks.task(content.taskId) : null)) return null;
+    const p = await store.open(content.kind, content, free);
+    const done = await approveAndRun(store, p.id, p.hash, writes, free);
+    if (!done.ok) store.cancel(p.id);
+    store.finish(p.id, done.ok);
+    return done.ok || done.reason === "failed" ? done : null;
+  }, [store, userId, tasks, writes]);
   const playBack = useCallback(async (kept: string): Promise<{ left: string[] }> => {
     const u = readLineUndo(kept);
     if (!u) throw new Error("no way back");
     return playUndo(u, writes);
   }, [writes]);
   const again = useCallback((content: ProposalContent) => asItStands(content, writes, todayISO()), [writes]);
-  const cancel = useCallback((id: string) => store.cancel(id), [store]);
-  const dismiss = useCallback((id: string) => store.dismiss(id), [store]);
-  /** The receipt is written (or the failure said): the card has done its job. */
-  const settle = useCallback((id: string, ok: boolean) => store.finish(id, ok), [store]);
-  /** Where this turn's cards stand NOW (still waiting, already made), for the line the thread writes when the turn ends. */
-  const tally = useCallback((ids: readonly string[]) => store.tally(ids), [store]);
-
-  const inbox = (text: string, due?: string) => proposeInboxTask(text, {
-    impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
-  }, due);
-
-  const decision = (words: string) => proposeDecision(words, {
-    impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
-  });
-  return { store, delegated, decision, inbox, run, working, proposals: store.list(), approve, answer, ownWords, playBack, again, cancel, dismiss, settle, tally };
+  return { store, run, working, answer, ownWords, granted, playBack, again };
 }
 
 // AN OUTSIDE AGENT'S REQUEST, MADE ON THE AI HUB (the agent layer, Phase 3, migration 0076). The Hub draws the card and asks the server

@@ -186,7 +186,7 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       }
       if (!c.email) return failed(`${c.name} has no email on file · Add one and try again`);
       if (!own.draft({ to: c.email, subject: c.subject, body: c.body })) return failed("The draft could not be saved on this phone");
-      return done(own, { receipt: `Draft for ${c.name} · Not sent\n\n${c.body}`, toast: "Draft Ready", refs: [ref("person", c.personId, c.name)], steps: [], back: "" });
+      return done(own, { receipt: `${c.note ?? `Draft for ${c.name} · Not sent`}\n\n${c.body}`, toast: "Draft Ready", refs: [ref("person", c.personId, c.name)], steps: [], back: "" });
     }
   }
 }
@@ -199,16 +199,16 @@ async function v(own: OwnWrites, of: StepKind, id: string): Promise<{ v?: string
 
 async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Promise<Executed> {
   const saved: SavedEntity[] = [], missed: PlannedSave[] = [];
-  let full = false, note: string | undefined;
+  let full = false, note: string | undefined, lost = false;
   for (const p of c.plan) {
     try {
       const r = await own.save(p);
       if (r.full) full = true;
       if (r.note) note = r.note;
       if (r.saved.length) saved.push(...r.saved); else missed.push(p);
-    } catch { missed.push(p); }
+    } catch { missed.push(p); lost = true; }
   }
-  if (!saved.length) return failed(full ? "The Brain is full · Prune it in What HAiGEN Knows" : note ?? OFFLINE);
+  if (!saved.length) return failed(full ? "The Brain is full · Prune it in What HAiGEN Knows" : lost ? OFFLINE : note ?? "Nothing to save in that");
   const names = { area: (id: string) => c.names?.[id], person: (id: string) => c.names?.[id] };
   const kept = c.plan.filter((p) => !missed.includes(p));
   const steps: UndoStep[] = [];

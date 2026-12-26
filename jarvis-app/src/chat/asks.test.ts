@@ -64,11 +64,40 @@ describe("free things never ask, and what always asks always does", () => {
   });
   it("the same line done twice is one thing: the ids come from the line", async () => {
     await asks.place(task("Milk"), { own: true, seed: "l1" });
+    expect((await asks.place(task("Milk"), { own: true, seed: "l1" })).state).toBe("done");
+    expect([msgs.length, ran.length]).toEqual([1, 1]);
+    // Even with its line lost, what it makes has the same id, so the record itself cannot be made twice.
+    msgs = [];
     await asks.place(task("Milk"), { own: true, seed: "l1" });
-    expect(msgs).toHaveLength(1);
     const ids = ran.map((x) => (x.c.kind === "save" ? x.c.plan[0]!.write!.id : ""));
     expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(ids[0]).toBe(ids[1]);
+  });
+  it("a named option is its own yes, except for what always takes a card of its own", async () => {
+    const id = await asks.choose("Which One?", [{ key: "a", label: "Milk", act: JSON.stringify(task("Milk")) }, { key: "b", label: "Roof", act: JSON.stringify(drop("Roof")) }], { seed: "c1" });
+    await asks.pick(id, ask(id), "b");
+    expect(ran).toEqual([]);
+    expect(ask(id).state).toBe("done");
+    const card = msgs.at(-1)!;
+    expect(ask(card.id)).toMatchObject({ kind: "approval", state: "open", danger: true });
+    const two = await asks.choose("Which One?", [{ key: "a", label: "Milk", act: JSON.stringify(task("Milk")) }], { seed: "c2" });
+    await asks.pick(two, ask(two), "a");
+    expect(ran.map((r) => r.how)).toEqual(["tap"]);
+  });
+  it("two changes from one ask become one plan, and a third joins it", async () => {
+    const one = await asks.place(task("Milk"), { own: true, seed: "l1:0" });
+    const plan = await asks.together("Milk, eggs and the roofer", one.state === "never" ? "" : one.id, "l1");
+    const two = await asks.add(plan, { content: task("Eggs"), own: true }, "l1:1");
+    const three = await asks.add(plan, { content: task("Roofer"), own: false }, "l1:2");
+    expect([two.state, three.state]).toEqual(["done", "open"]);
+    expect(jobsOf(msgs, plan).map((j) => j.ask.state)).toEqual(["done", "done", "open"]);
+    expect(msgs.find((m) => m.id === plan)!.data.provenance!.plan).toEqual({ title: "Milk, eggs and the roofer", n: 3 });
+    // One that waits on the card is held, and goes by itself when he says yes.
+    const four = await asks.add(plan, { content: task("Pay"), own: true, after: 2 }, "l1:3");
+    expect(four).toMatchObject({ state: "open", lines: ["Waits for Step 3", "Add Task?"] });
+    const card = jobsOf(msgs, plan)[2]!;
+    await asks.yes(card.id, card.ask);
+    expect(jobsOf(msgs, plan).map((j) => j.ask.state)).toEqual(["done", "done", "done", "done"]);
   });
   it("a paste, a guess or somebody else's idea is a card at every setting", async () => {
     const r = await asks.place(task("Milk"), { own: false, seed: "l1" });

@@ -48,7 +48,7 @@ export type AppChange =
   /** A correction of the thing just saved (paste/correction.ts). */
   | { kind: "correct"; id: string; of: "task" | "event"; title: string; personId?: string; fix: Exclude<Correction, { kind: "unresolved" }>; said: string }
   /** A message about a change, left in the composer. Nothing here sends. `about`: the event it is about, as the message says it stands. */
-  | { kind: "draft_message"; personId: string; name: string; email: string; subject: string; body: string; about?: { id: string; now: EventFacts | null } };
+  | { kind: "draft_message"; personId: string; name: string; email: string; subject: string; body: string; about?: { id: string; now: EventFacts | null }; /** Said over it in place of "Draft for X". */ note?: string };
 
 export type AppChangeKind = AppChange["kind"];
 const APP_KINDS: readonly string[] = ["save", "delete_tasks", "move_event", "cancel_events", "track", "revoke_decision", "log_set", "amend_set", "correct", "draft_message"] satisfies AppChangeKind[];

@@ -56,7 +56,8 @@ export type ProposalContent =
       /** A repeating task is not finished when it is ticked off: it moves to its next date. This is that date, so the card says what will happen. */
       rollsTo?: string;
     }
-  | { kind: "capture_decision"; decision: string; why?: string; ruledOut?: string; id?: string }
+  /** `from`: the line of his it was said in. */
+  | { kind: "capture_decision"; decision: string; why?: string; ruledOut?: string; id?: string; from?: string }
   | AppChange;
 
 /** Who asked for the card: one of the model's tools, or the app itself, reading his own words ("own"), which the chat tools' switches do not govern. */

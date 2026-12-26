@@ -40,7 +40,7 @@ export interface WriteDeps {
   restoreCompletion(id: string, before: TaskData): Promise<boolean>;
   editText(id: string, text: string): Promise<boolean>;
   setPriority(id: string, priority: Priority | null): Promise<boolean>;
-  createDecision(d: { decision: string; why?: string; ruledOut?: string; id?: string }): Promise<string | null>;
+  createDecision(d: { decision: string; why?: string; ruledOut?: string; id?: string; from?: string }): Promise<string | null>;
   removeDecision(id: string): Promise<void>;
   /** The writes behind the app's own changes. Absent where only the three above are in play (the AI Hub). */
   own?: OwnWrites;
@@ -152,7 +152,7 @@ export async function executeProposal(c: ProposalContent, deps: WriteDeps, free?
       }
 
       case "capture_decision": {
-        const id = await once(c.id, () => deps.createDecision({ decision: c.decision, ...(c.why ? { why: c.why } : {}), ...(c.ruledOut ? { ruledOut: c.ruledOut } : {}), ...(c.id ? { id: c.id } : {}) }));
+        const id = await once(c.id, () => deps.createDecision({ decision: c.decision, ...(c.why ? { why: c.why } : {}), ...(c.ruledOut ? { ruledOut: c.ruledOut } : {}), ...(c.id ? { id: c.id } : {}), ...(c.from ? { from: c.from } : {}) }));
         if (!id) return failed("That decision could not be saved · Nothing was added");
         return {
           ok: true,

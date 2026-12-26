@@ -26,6 +26,9 @@ export function ruleFor(c: ProposalContent, power: Power, own: boolean): Ruled {
       case "move_event": return tier("eventMove");
       // Several things in one save: the strictest of them holds for the whole.
       case "save": return strictest(c.plan.map((p) => p.kind === "event" ? tier("eventAdd") : p.kind === "bill" ? strictest([{ rule: "card" }, tier("save")]) : tier("save")));
+      // A set he says between two lifts is written as he says it, as it was before there were settings for this: a card there would cost him
+      // his rest. The one thing his setting can do is stop it.
+      case "log_set": case "amend_set": return power.save === "never" ? tier("save") : { rule: "free" };
       // Words put in the composer for him to read. Nothing leaves.
       case "draft_message": return { rule: "free" };
       default: return tier("save");

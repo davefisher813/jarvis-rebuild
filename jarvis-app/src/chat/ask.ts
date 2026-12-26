@@ -58,6 +58,9 @@ export interface Ask {
   why?: string;
   /** The record it is about, so Needs You never lists the same thing twice. */
   about?: { kind: string; id: string };
+  /** Nothing is lost if he never answers it ("What did you mean?" about a slip of the thumb): it stays in the conversation and is not put in
+   *  Needs You. */
+  quiet?: true;
   /** One of his assistants is asking: their name, and the question's id on the server. */
   by?: string;
   question?: string;
@@ -94,6 +97,8 @@ export const keepAct = (c: ProposalContent): string => JSON.stringify(c);
 /** Is it waiting on him? */
 export const isOpen = (a: Ask | null): a is Ask => a?.state === "open";
 export const openAsks = (msgs: readonly ChatMessage[]): ChatMessage[] => msgs.filter((m) => isOpen(askOf(m)));
+/** The ones that need him, for Needs You. */
+export const waitingAsks = (msgs: readonly ChatMessage[]): ChatMessage[] => openAsks(msgs).filter((m) => !askOf(m)!.quiet);
 
 /** What a screen reader and the assistant's own memory hear of a card: its question, then its lines. */
 export const askWords = (a: Pick<Ask, "title" | "lines" | "clash" | "why">): string => [a.title, ...(a.lines ?? []), ...(a.clash ?? []), ...(a.why ? [a.why] : [])].filter((l) => l !== "").join("\n");

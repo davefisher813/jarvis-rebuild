@@ -115,6 +115,8 @@ function fits(alt: string, wrote: string[], answered: boolean, asked: boolean): 
 
 const CORPUS = readFileSync("src/chat/casualLanguage.corpus.txt", "utf8").split("\n").filter((l) => l.trim() && !l.startsWith("#"))
   .map((l) => { const [domain, line, off, onAi] = l.split(" ; ").map((s) => s.trim()); return { domain: domain!, line: line!, off: off!, on: onAi ? `${onAi} || ${off}` : off! }; });
+/** The solid button of the approval that is up, if one is. */
+const approval = (): HTMLElement | null => screen.queryAllByRole("group", { name: /^(Approval Required|Proposed Change)$/ })[0]?.querySelector<HTMLElement>(".ask-card-acts .btn") ?? null;
 const NEEDS_AI = /needs AI|isn’t on right now|isn't on right now|back online|when connected|without the AI|couldn.t read/i;
 
 async function run(withAI: boolean) {
@@ -136,14 +138,15 @@ async function run(withAI: boolean) {
     on = true;
     fireEvent.change(screen.getByRole("textbox"), { target: { value: c.line } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
-    const replies = () => [...document.querySelectorAll(".chat-thread .chat-jarvis")].map((e) => e.textContent ?? "");
-    const card = () => screen.queryByRole("button", { name: "Not Now" });
+    // A question put to him is an answer too, and it stands in the thread as a card since the team's Ask card (22 December 2026).
+    const replies = () => [...document.querySelectorAll(".chat-thread .chat-jarvis, .chat-thread .ask-card")].map((e) => e.textContent ?? "");
+    const card = () => approval();
     for (let w = 0; w < 4000 && !replies().length && !card(); w += 40) await wait(40);
     await wait(80);
-    // Every card that comes up is approved: the label says what should exist once he has said yes.
+    // Every approval that comes up is approved: the label says what should exist once he has said yes. A choice is not one: nothing on it is
+    // the app's to pick, so nothing is tapped and nothing may be written.
     for (let i = 0; i < 3; i++) {
-      const no = card();
-      const yes = no && [...(no.parentElement?.querySelectorAll("button") ?? [])].find((b) => b !== no);
+      const yes = card();
       if (!yes) break;
       await act(async () => { fireEvent.click(yes); });
       await wait(200);
@@ -186,11 +189,10 @@ describe("casual language, 200 labelled lines", () => {
       await wait(400);
     };
     await say("coffee with Josh Rudd saturday");
-    expect(await screen.findByText("What time? · Nothing saved yet")).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Question" })).toHaveTextContent(/What Time\?\s*Nothing saved yet/);
     expect(log.map(said).filter(Boolean)).toEqual([]);
     await say("9am");
-    const no = screen.queryByRole("button", { name: "Not Now" });
-    const yes = no && [...(no.parentElement?.querySelectorAll("button") ?? [])].find((b) => b !== no);
+    const yes = approval();
     if (yes) { await act(async () => { fireEvent.click(yes); }); await wait(300); }
     expect(log.map(said).filter(Boolean)).toEqual([`event|Coffee with Josh Rudd|${labelDay("sat")}|09:00`]);
     cleanup();

@@ -68,6 +68,8 @@ export interface ChatMessageData {
   role: "user" | "jarvis";
   text: string;
   reads?: string[];
+  /** The words, or some of them, were pasted. They may be somebody else's, so nothing in them is ever taken for his own (tools/own.ts). */
+  pasted?: true;
   /** What he sent with the words. `path` is where it is in his storage, once it is there. */
   files?: { name: string; mime: string; path?: string; /** Until then: which file on this phone it is. */ held?: string }[];
   ts: string; // ISO

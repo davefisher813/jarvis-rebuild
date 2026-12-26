@@ -45,11 +45,11 @@ export function makeWriteDeps(s: { tasks: TasksService; decisions: DecisionServi
     restoreCompletion: (id, before) => s.tasks.restoreCompletion(id, before),
     editText: (id, text) => s.tasks.editText(id, text),
     setPriority: (id, priority) => s.tasks.setPriority(id, priority),
-    createDecision: ({ decision, why, ruledOut, id }) => s.decisions.create({
+    createDecision: ({ decision, why, ruledOut, id, from }) => s.decisions.create({
       decision,
       ...(why ? { why } : {}),
       ...(ruledOut ? { ruledOut: [ruledOut] } : {}),
-      source: { kind: "chat", at: new Date().toISOString() },
+      source: { kind: "chat", ...(from ? { entityId: from } : {}), at: new Date().toISOString() },
     }, ...(id ? [id] as const : [])),
     removeDecision: (id) => s.decisions.remove(id),
     ...(s.own ? { own: ownWrites(s.tasks, s.decisions, s.own) } : {}),
