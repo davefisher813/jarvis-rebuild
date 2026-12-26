@@ -27,8 +27,8 @@ app's black and white palette, in Chromium. The live Briefing is unchanged until
 **The fix.** It now also asks the database's own record of deletes. What he deleted stays deleted, the receipt says how many, and one tap
 brings them back if he wants them. If that record cannot be read, the restore stops and changes nothing.
 
-**The proof.** 12 tests, a test of the Backup page, and 8 checks on a real Postgres. The full suite passed on the shipped commit (15,788, none
-failed). On the live site the new restore checks are in
+**The proof.** 12 tests, a test of the Backup page, and 8 checks on a real Postgres. The full suite passed on the shipped commit in GitHub's
+own check (`jarvis-app`, green on `a5e5389`). An earlier version of this line gave a count read from an older run; that count is withdrawn. On the live site the new restore checks are in
 the files it serves, and it opens at 430 with no error. I have not run a restore on the live app: that needs a signed-in account.
 
 **A limit.** Deletes from before the database kept that record left no trace (migration 0060; it was live by 31 October). The app says when a record could be one of those.
