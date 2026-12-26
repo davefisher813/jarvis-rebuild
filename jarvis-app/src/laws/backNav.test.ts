@@ -116,19 +116,30 @@ describe("a back says where it leads", () => {
     for (const door of ["brain", "area", "training", "reminders"]) expect(SIDE.split("\n").find((l) => l.trim().startsWith(door + ":")), door).toMatch(/, "(Brain|Full Day)"\)/);
   });
 
+  // Since 26 December 2026 Settings is a closed list of five, and a page that left it is opened by its key from more than one place (the
+  // sidebar's search, its subject's page as a guest, a page it stands inside). So a page that can be reached two ways is TOLD its back by the
+  // flow, and only a page with one way in says it itself.
   it("each Settings page names the page its back opens", () => {
-    const NAMES: Record<string, string> = { hub: "Settings", appearance: "Appearance", account: "Account", connections: "Connections", learned: "What It Remembers", system: "System", about: "About" };
+    const NAMES: Record<string, string> = { hub: "Settings", account: "You", learned: "What It Remembers", system: "System", about: "About" };
     const flow = read("more/MoreFlow.tsx");
     const seen: string[] = [];
-    for (const m of flow.matchAll(/<(\w+Page) onBack=\{(?:home|\(\) => setRoute\("(\w+)"\))\}/g)) {
+    for (const m of flow.matchAll(/<(\w+Page)\b[^\n]*?onBack=\{(home|b\.run|\(\) => setRoute\("(\w+)"\))\}/g)) {
+      const tag = flow.slice(m.index!, flow.indexOf("/>", m.index!));
       let src: string;
-      try { src = read("settings/" + m[1] + ".tsx"); } catch { continue; }
-      const said = /back="([^"]+)"/.exec(src);
-      if (!said) continue;
+      try { src = read("settings/" + m[1] + ".tsx"); } catch { try { src = read("picks/" + m[1] + ".tsx"); } catch { continue; } }
+      // The three legal pages are drawn by one screen, which holds their back.
+      if (/<LegalScreen\b/.test(src)) src = read("settings/LegalScreen.tsx");
+      const own = /back="([^"]+)"/.exec(src)?.[1] ?? /back(?:: \w+)? = "([^"]+)"/.exec(src)?.[1];
       seen.push(m[1]!);
-      expect(said[1], m[1]).toBe(NAMES[m[2] ?? "hub"]);
+      // Out to Settings, or to the host for a guest: the flow says which, unless Settings is the page's only way in.
+      if (m[2] === "home") expect(/back=\{top\}/.test(tag) || own === "Settings", m[1]).toBe(true);
+      // One tap inside another page, by whichever page opened it.
+      else if (m[2] === "b.run") expect(tag, m[1]).toMatch(/back=\{b\.label\}/);
+      else expect(own, m[1]).toBe(NAMES[m[3]!]);
     }
-    expect(seen.length).toBeGreaterThan(12);
+    expect(seen.length).toBeGreaterThan(20);
+    // A back told by the flow is the guest's host or Settings, and never a third word.
+    expect(flow).toMatch(/const top = guest\?\.back \?\? "Settings";/);
   });
 });
 

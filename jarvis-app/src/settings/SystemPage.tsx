@@ -7,10 +7,24 @@ import { Card, Row } from "./kit";
 // sections, in this order: Backup (your data, account sync), Advanced (this device, the switches, the danger rows), About.
 // Alfred's live check (2026-12-19) found the page drawn as one long run with neither word on it; each folded page now sits
 // under its own name. The two pages' own code draws their sections, embedded, so nothing they do changed.
-export default function SystemPage({ onBack, onLearningLab, onAbout, onDesignPicks, onTrash }: { onTrash?: () => void; onBack: () => void; onLearningLab: () => void; onAbout: () => void; onDesignPicks: () => void }) {
+//
+// IT LEFT SETTINGS (Dave's W18 ruling, adopted 26 December 2026: "Never in Settings: ... appearance or theme pickers, any 'advanced' section").
+// It is the app's own page now, found by its name in the sidebar's search, and it holds the two lines of the old App group that have no page of
+// their own subject to stand on: Appearance and Arrange the Sidebar.
+export default function SystemPage({ onBack, onLearningLab, onAbout, onDesignPicks, onTrash, onAppearance, onArrangeSidebar, back = "Settings" }: {
+  onTrash?: () => void; onBack: () => void; onLearningLab: () => void; onAbout: () => void; onDesignPicks: () => void;
+  onAppearance?: (() => void) | undefined; onArrangeSidebar?: (() => void) | undefined; back?: string;
+}) {
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="System" lead="Your backup, the advanced tools, and what you are running." back="Settings" onBack={onBack} />
+      <LargeTitleNav title="System" lead="How the app looks, your backup, the advanced tools, and what you are running." back={back} onBack={onBack} />
+      {(onAppearance || onArrangeSidebar) && <>
+        <div className="core-micro sys-group" role="heading" aria-level={2}>The App</div>
+        <Card>
+          {onAppearance && <Row icon="palette" label="Appearance" meta="Colors, Text Size and Motion" onClick={onAppearance} chev />}
+          {onArrangeSidebar && <Row icon="layout" label="Arrange the Sidebar" onClick={onArrangeSidebar} chev />}
+        </Card>
+      </>}
       <div className="core-micro sys-group" role="heading" aria-level={2}>Backup</div>
       <BackupPage onBack={onBack} embedded />
       {onTrash && <div className="set-gap"><Card>

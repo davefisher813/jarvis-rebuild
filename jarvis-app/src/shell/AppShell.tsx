@@ -41,6 +41,7 @@ import { openTrace } from "../box/trace";
 import { newChatId } from "../box/keep";
 import type { RpcClient } from "../hub/hubClient";
 import { askDayPanel } from "../today/dayPanels";
+import { SettingsDoorsContext, type SettingsDoors } from "../more/doors";
 import { useWaiting } from "./useWaiting";
 import { useChat, useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings, useFileStore, useUserId } from "../data/NotesProvider";
 import { useAuth, useOptionalSession } from "../auth/AuthProvider";
@@ -820,8 +821,20 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     record: (kind, id) => { if (kind === "category") open(() => { brainIntent.fire(id); setActive("brain"); }, "Brain"); else void navigateToEntity(kind, id); },
   };
 
+  // The shell's own doors a settings page asks for, wherever that page is opened from (more/doors.tsx): Settings itself, or the page of its
+  // subject since Settings became a closed list of five (26 December 2026).
+  const settingsDoors: SettingsDoors = {
+    onSignOut: backendConfigured ? signOut : undefined,
+    onArrangeSidebar: () => { setArrange((n) => n + 1); setSide(true); },
+    onArrange: () => jump(() => { setActive("needs"); askDayPanel("arrange"); }),
+    onPermissions: () => jump(() => { setActive("needs"); askDayPanel("tools"); }),
+    onAssistants: () => jump(() => { brainIntent.fire("aihub"); setActive("brain"); }),
+    onSubscription: () => sideDoors.setting("subscription"),
+  };
+
   return (
     <NavOriginProvider value={{ origin, back: navBack, claim, claimed: claims > 0, clear: clearOrigin }}>
+    <SettingsDoorsContext.Provider value={settingsDoors}>
     <GoogleSessionProvider>
     <GoogleAutoImport />
     {/* TRACK 3 (2026-09-19): a stranger books an hour through the public link
@@ -908,13 +921,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
 
         {active === "more" && (
           <MoreFlow
-            onSignOut={backendConfigured ? signOut : undefined}
             openRoute={moreRoute}
             onRouteConsumed={() => setMoreRoute(null)}
-            onArrangeSidebar={() => { setArrange((n) => n + 1); setSide(true); }}
-            onArrange={() => jump(() => { setActive("needs"); askDayPanel("arrange"); })}
-            onPermissions={() => jump(() => { setActive("needs"); askDayPanel("tools"); })}
-            onAssistants={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })}
           />
         )}
         </div>
@@ -941,6 +949,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       {captureOpen && <ErrorBoundary fallback={null} onFail={() => { setCaptureOpen(false); showToast({ error: true, message: "Couldn't Open Quick Capture · Try Again" }); }}><Suspense fallback={null}><QuickCapture ai={ai} screen={active} listen={captureListen} onClose={() => { setCaptureOpen(false); setCaptureListen(false); }} onOpen={(kind, id) => void navigateToEntity(kind, id)} onAsk={(q) => { setCaptureOpen(false); askTalkBar(q); }} /></Suspense></ErrorBoundary>}
     </div>
     </GoogleSessionProvider>
+    </SettingsDoorsContext.Provider>
     </NavOriginProvider>
   );
 }

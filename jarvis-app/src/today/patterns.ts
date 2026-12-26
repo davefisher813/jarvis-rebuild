@@ -5,7 +5,9 @@ import type { ProfileData } from "../profile/types";
 // lecture. Everything here is deterministic: if the data does not clearly show
 // a pattern, we say nothing. Silence beats a guess, and guilt is banned.
 
-export interface PatternObservation { id: string; text: string }
+export interface PatternObservation { id: string; text: string;
+  /** How many times it was seen, where the observation is a count (the evenings of that weekday, each one heavy). */
+  count?: number }
 
 type CheckinMap = NonNullable<ProfileData["checkin"]>;
 
@@ -69,7 +71,7 @@ export function patternObservation(checkin: CheckinMap | undefined, _todayIso: s
     for (let dow = 0; dow < 7; dow++) {
       const c = byDow.get(dow);
       if (c && c.total >= 2 && c.under === c.total) {
-        return { id: `heavy-${dow}`, text: `${DOW_NAME[dow]} run heavy, plan lighter?` };
+        return { id: `heavy-${dow}`, text: `${DOW_NAME[dow]} run heavy, plan lighter?`, count: c.total };
       }
     }
   }
