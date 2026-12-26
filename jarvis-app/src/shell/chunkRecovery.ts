@@ -1,3 +1,5 @@
+import { noteReload } from "../shared/startNote";
+import { reloadWhenSafe } from "../shared/reloadWhenSafe";
 import { createElement, lazy, type ComponentProps, type ComponentType } from "react";
 
 // THE TAB THAT NEVER LOADED (Dave 2026-08-30, screenshot: the More tab
@@ -59,7 +61,8 @@ export async function recoverImport<T>(load: () => Promise<T>, fx: RecoveryEffec
   const timeoutMs = fx.timeoutMs ?? TIMEOUT_MS;
   const retryPauseMs = fx.retryPauseMs ?? RETRY_PAUSE_MS;
   const storage = fx.storage ?? sessionStore();
-  const reload = fx.reload ?? (() => window.location.reload());
+  // Like every other reload the app makes itself, it waits while words, a sheet or a workout would be lost (26 December 2026).
+  const reload = fx.reload ?? (() => reloadWhenSafe(() => { noteReload("page"); window.location.reload(); }));
 
   try {
     return await withTimeout(load(), timeoutMs);

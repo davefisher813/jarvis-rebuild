@@ -16,12 +16,16 @@ describe("which lines are for his agents", () => {
     ["ask my agents what they think", "all"], ["What does the team think?", "all"], ["Tell my agents the briefing is wrong", "all"],
     ["Who is Alfred?", "who:Alfred"], ["Is Alfred here?", "who:Alfred"], ["This is supposed to be the app you all build as a team", "who"], ["Who are my agents", "who"], ["Is there a team?", "who"], ["Are you alone?", "who"], ["Who is here", "who"],
     ["What did Alfred say?", "said:Alfred"], ["Has Dot answered", "said:Dot"], ["what is P1 working on", "said:P1"],
+    // The brain said there was no team (23 December 2026). However he asks, and whichever of its two names he calls it by, the answer is his own roster.
+    ["Jarvis, is there a team?", "who"], ["Hey Jarvis, who is Tyrion?", "who:Dot"], ["Jarvis, wait for Alfred", "one:Alfred"], ["HAiGEN, who are my agents", "who"], ["Do I have a team of agents?", "who"],
+    ["Is there an AI team in here?", "who"], ["Who’s on my agent team", "who"], ["Do you know my agents?", "who"], ["Who’s Duet", "who:Duet"],
   ])("%s → %s", (t, want) => expect(read(t)).toBe(want));
 
   // His life, his other people and his own tasks stay here.
   it.each([
     "Do Alfred Selections", "Schedule Tasks for Alfred", "Add Alfred to brain", "Remind me to ask Alfred", "Call Alfredo Delgado", "Ask Alfredo about the lease", "Tell the team practice is at 5", "Tell my team the bus leaves at 6",
     "Ask Josh about Friday", "Brainstorm names for the camp", "Challenge Marco to a race", "What's on today?", "Milk", "Dinner with the team Thursday 7pm", "Tell everyone practice is cancelled", "wait for the plumber",
+    "Tell me about the team", "Do I have a team dinner Friday?", "Is there a team meeting tomorrow?", "Jarvis, call Marco",
   ])("%s is not for them", (t) => expect(read(t)).toBeNull());
 
   it("reads no name as theirs when he has no agents, and still reads a line that says agents", () => {

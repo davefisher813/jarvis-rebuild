@@ -94,7 +94,8 @@ const FIGHT = "(?:brainstorm|challeng\\w*|debat\\w*|argu\\w*|fight\\w*|push back
 /** What a line has to do with his agents, or null. A name in passing ("Schedule Tasks for Alfred") is not a line to that agent. */
 export function readTeam(raw: string, members: readonly Member[]): TeamLine | null {
   // Who a long message is for is said at the start of it.
-  const t = raw.trim().slice(0, 600).replace(/[’]/g, "'").replace(/\s+/g, " ");
+  // Calling the app by name first, HAiGEN or Jarvis, changes nothing about what he asks (26 December 2026).
+  const t = raw.trim().slice(0, 600).replace(/[’]/g, "'").replace(/\s+/g, " ").replace(/^(?:(?:hey|hi|ok(?:ay)?|yo) )?(?:haigen|jarvis)[, :]+(?=\S)/i, "");
   if (!t) return null;
   const is = (p: string) => new RegExp(p, "i").test(t);
   const by = members.map((m) => ({ m, n: "(?:" + [m.name, ...(m.also ?? [])].map(esc).join("|") + ")" }));
@@ -135,8 +136,10 @@ export function readTeam(raw: string, members: readonly Member[]): TeamLine | nu
   if (is(`\\b${FIGHT}\\b.*\\b${YOU_ALL}\\b`) || is(`\\b${YOU_ALL}\\b.*\\b${FIGHT}\\b`) || is(`\\byou(?:r|rs)?\\b.*\\b(?:brainstorm|challeng\\w*|debat\\w*|critique|argue with|fight)\\b.*\\beach other`)
     || is(`^(?:challenge|debate|critique|argue|fight over) each other'?s?\\b`)
     || is("^(?:please |can you |just )?(?:tell|ask|let|get|ping|message) (?:my |the |all (?:my |the )?|your )?(?:agents|assistants|ai team|agent team)\\b") || is("^what (?:do|does|would|did) (?:my |the |your )?(?:agents|assistants|ai team|agent team|team) (?:think|say|recommend)")) return { kind: "all" };
-  if (is("^(?:so )?who(?:'s| is| are) (?:you all|you guys|(?:my|the|your) (?:agents|assistants|ai team)|on (?:the|your) team|in (?:here|the room)|here)\\s*\\??$") || is("\\b(?:is|are|isn'?t|aren'?t) (?:there|you|this|it) (?:not )?(?:really |actually |just )?(?:a team|an? (?:ai )?agents?|any agents|alone|agents)\\b")
-    || is("\\byou (?:all |guys )?(?:\\w+ ){0,3}as a team\\b") || is("^(?:where|how many)(?:'s| is| are)? (?:my|the) (?:agents|ai team|agent team)\\b") || is("\\bagent family\\b.*\\?$")) return { kind: "who" };
+  // "Is there a team meeting tomorrow" is his calendar, not his agents (26 December 2026): a team is theirs only when nothing is said to be the team's.
+  if (is("^(?:so )?who(?:'s| is| are) (?:you all|you guys|(?:my|the|your) (?:agents|assistants|ai team)|on (?:the|your) team|in (?:here|the room)|here)\\s*\\??$") || is("\\b(?:is|are|isn'?t|aren'?t) (?:there|you|this|it) (?:not )?(?:really |actually |just )?(?:a team(?=\\s*(?:[?.!,]|$|(?:here|in|of|behind|working|on this|that|at all|or)\\b))|an? (?:ai )?agents?|any agents|alone|agents)\\b")
+    || is("\\byou (?:all |guys )?(?:\\w+ ){0,3}as a team\\b") || is("^(?:where|how many)(?:'s| is| are)? (?:my|the) (?:agents|ai team|agent team)\\b") || is("\\bagent family\\b.*\\?$")
+    || is("^(?:so |and )?(?:do i (?:even |really |actually )?have|is there|have i got|do you (?:even )?know(?: about)?|what about|who(?:'s| is| are) (?:on|in)) (?:(?:an?|my|the|any) )?(?:ai team|agent team|agents|assistants|team of (?:ai |agents)\\w*)\\b[^.!]*$")) return { kind: "who" };
   return null;
 }
 

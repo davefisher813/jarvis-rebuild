@@ -17,6 +17,7 @@ import { useSubstrateReadiness } from "../substrate/useReadiness";
 import { flagsOn } from "../substrate/flags";
 import { CAPTURE_KINDS, type CaptureKind } from "../substrate/contracts";
 import { fetchLatestBuild, readDevice, readoutLines, readoutText, type DeviceReading, type LatestBuild } from "../shared/deviceCheck";
+import { startLines } from "../shared/startNote";
 import { runningBundle } from "../shared/buildCheck";
 
 // THE UNIFIED SUBSTRATE'S OWN READINESS (docs/jarvis-unified, slice 01). The
@@ -30,7 +31,7 @@ const CAPTURE_ICON: Record<CaptureKind, LineIcon> = { bill: "money", receipt: "r
 // What each line of This Device is about (shared/deviceCheck.ts, readoutLines). Every line that is a measurement wears the ruler.
 const DEVICE_ICON: Record<string, LineIcon> = { "Running Build": "build", "Latest Build": "latest", "This Copy": "check", "Opened From": "globe", "Installed": "device",
   "Full Height Rule": "full", "Update Worker": "sync", "iOS": "apple", "Window": "window", "Visible Area": "eye", "Screen": "screen", "Shell": "layers", "Scroll Area": "layers",
-  "Page Bar": "layers", "Tab Bar": "layers", "Room Post to Screen": "chat", "Job to Screen": "chat" };
+  "Last Start": "clock", "Start 2": "clock", "Start 3": "clock", "Start 4": "clock", "Start 5": "clock", "Page Bar": "layers", "Tab Bar": "layers", "Room Post to Screen": "chat", "Job to Screen": "chat" };
 
 // THE LAYER OUTLINES (issue 110, 2026-10-18). One switch draws a hairline round the shell, the scroll area, the page bar and
 // the tab bar (styles/components.css, html[data-outline-layers]), so a screenshot of Life or any other page shows where each
@@ -57,7 +58,7 @@ export default function AdvancedPage({ onBack, onLearningLab, embedded }: { onBa
     return () => { window.removeEventListener("resize", measure); window.visualViewport?.removeEventListener("resize", measure); };
   }, [measure, askLatest]);
   // The Room's live timings sit with the device's own readout, so Copy carries them (hub/roomTiming).
-  const lines = [...readoutLines(reading, stamp, latest), ...arrivalLines()];
+  const lines = [...readoutLines(reading, stamp, latest), ...startLines(), ...arrivalLines()];
   const toggleOutline = () => {
     const root = document.documentElement;
     if (root.hasAttribute(OUTLINE_ATTR)) root.removeAttribute(OUTLINE_ATTR); else root.setAttribute(OUTLINE_ATTR, "");
