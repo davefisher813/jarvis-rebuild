@@ -1,5 +1,7 @@
 -- OPS, not migration: run only after reviewed 0097, 0087 knock cron and the relay are set up.
--- Queue one after-commit wake request for any newly due owner post or directed agent question/assignment. The job remains the recovery path.
+-- Queue one after-commit wake request when an eligible post leaves ANY wake owed for this owner.
+-- Due returns the oldest owed message per connection, not necessarily NEW.id. The job remains the recovery path.
+-- Undo: ops/knock_kick_down.sql (leaves 0097 and the periodic recovery clock intact).
 -- pg_net performs the real HTTP call after commit. Never pass message text or a wake ID.
 begin;
 do $$ begin
@@ -15,7 +17,7 @@ create or replace function public.room_knock_kick()
 returns trigger language plpgsql security definer set search_path = public, vault as $$
 begin
   begin
-    if exists (select 1 from public.jarvis_knock_due() d where d.owner_id=new.owner_id and d.message_id=new.id) then
+    if exists (select 1 from public.jarvis_knock_due() d where d.owner_id=new.owner_id) then
       perform net.http_post(
         url := 'https://jarvis-rebuild.vercel.app/api/agent',
         headers := jsonb_build_object('content-type','application/json','x-jarvis-worker','knock','authorization','Bearer ' ||
