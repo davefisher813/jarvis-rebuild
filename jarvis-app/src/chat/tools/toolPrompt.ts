@@ -78,3 +78,6 @@ export function chatToolPrompt(contextText: string, memoryInstructions = "", own
     ].join("\n"),
   };
 }
+
+/** Said to the model, after the person's own words, when its reply to them came back with nothing in it. No screen draws it. */
+export const EMPTY_AGAIN = "(From the app, not the person: your last reply came back empty. Answer them now in words, or make the tool call their request needs.)";

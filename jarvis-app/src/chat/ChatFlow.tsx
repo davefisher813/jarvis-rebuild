@@ -979,7 +979,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const asLeft = new Map<string, string>();
     for (const r of refs) if (r.kind === "task") { const t = await tasksSvc.task(r.id).catch(() => null); if (t) asLeft.set(r.id, JSON.stringify(t)); }
     let undoing = false;
-    showToast({ operationId: operation.id, message: n === 1 ? made[0]!.done.toast : adds === n ? `${n} tasks added` : `${n} changes saved`, actionLabel: "Undo", onAction: async () => {
+    showToast({ operationId: operation.id, message: n === 1 ? made[0]!.done.toast : adds === n ? `${n} Tasks Added` : `${n} Changes Saved`, actionLabel: "Undo", onAction: async () => {
       if (undoing || liveOwner.current !== owner) return;
       undoing = true;
       let left = 0;

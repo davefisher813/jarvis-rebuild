@@ -12,7 +12,7 @@
 import type { AIMessage, AIBlock, AITurn } from "../../ai/AIService";
 import { TOOL_REGISTRY } from "./registry";
 import { MAX_STEPS, dispatch, newBudget, type DispatchDeps, type Outcome, type RecordRef } from "./dispatcher";
-import { WRAP_UP } from "./toolPrompt";
+import { WRAP_UP, EMPTY_AGAIN } from "./toolPrompt";
 
 export interface TurnDeps {
   /** One model step: the messages so far in, the model's words and its calls out. ChatFlow binds the system prompt, the tool names and the gate. */
@@ -44,8 +44,6 @@ export function proposeDecision(decision: string, deps: TurnDeps["dispatch"]) {
   return dispatch({ id: "local_decision", name: "capture_decision", input: { decision } }, { ...deps, budget: newBudget() });
 }
 
-/** Said to the model, after the person's own words, when its reply to them came back with nothing in it. */
-export const EMPTY_AGAIN = "(From the app, not the person: your last reply came back empty. Answer them now in words, or make the tool call their request needs.)";
 
 /** Further calls one turn may make to finish an answer that ran out of room. */
 export const MAX_CONTINUES = 4;

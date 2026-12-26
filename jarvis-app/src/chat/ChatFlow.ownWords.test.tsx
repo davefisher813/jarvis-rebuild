@@ -83,7 +83,7 @@ describe("his own tasks save at once", () => {
     for (const r of results) expect(r).toMatchObject({ ok: true, status: "saved" });
     expect(String((ai.completeTurn.mock.calls[0]![1] as { instructions: string }).instructions)).toContain("call create_task once for each one");
     // One Undo for the turn takes all seven back.
-    expect(undo()).toMatchObject({ message: "7 tasks added" });
+    expect(undo()).toMatchObject({ message: "7 Tasks Added" });
     await undo().onAction!();
     await waitFor(async () => expect(await tasksRef!.listTasks()).toHaveLength(0));
   });
@@ -255,6 +255,6 @@ describe("a sent message always gets an answer", () => {
     await ask("I need to finish modules and the workout app by Friday");
     await screen.findByText(/^Added 2 tasks/);
     expect(await texts()).toEqual(["Finish modules", "Workout app"]);
-    expect(undo()).toMatchObject({ message: "2 tasks added" });
+    expect(undo()).toMatchObject({ message: "2 Tasks Added" });
   });
 });
