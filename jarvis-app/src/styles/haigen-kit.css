@@ -467,3 +467,17 @@ html .screen.screen .empty-state.empty-state:not(.sheet-scrim *, .chat-ruled *) 
 /* The arrow is a square turned on its corner, so its point stands past its own box: it keeps 4px, or the list's edge cuts it. */
 html .screen.screen .card .chev.chev { flex: none; margin-right: var(--s-1); }
 html .screen.screen .msg-fold > .card.card { overflow: visible; }
+/* A decision, a first step and an area in Settings were the last things in boxes with a coloured disc or tile (the hierarchy sweep, 26 December 2026).
+   Lines on the page: the icon in ink at a line's own size, no fill, no shadow. */
+html[data-theme] .screen.screen .promo-card.promo-card { background: none; border: 0; border-radius: 0; box-shadow: none; margin-bottom: 0; padding: var(--s-3) 0; }
+html .screen.screen .promo-card .promo-head { gap: var(--s-3); align-items: flex-start; }
+html .screen.screen .promo-card .promo-chev { align-self: center; }
+html .screen.screen .promo-card .promo-badge.promo-badge { width: 20px; height: 24px; border-radius: 0; background: none; color: var(--hg-ink); }
+html .screen.screen .promo-card .promo-badge .ic { width: 20px; height: 20px; }
+html .screen.screen .promo-card .promo-title { font-size: 17px; font-weight: var(--w-medium); }
+/* An area's own mark and icon stand on the margin in Settings, as every line's does. */
+html .screen.screen .row-press:has(> .hg-edge) { padding-inline: 0; }
+/* A goal and a project say how far along they are at the left, under their name: no floating letter or target, and no empty third of a screen. */
+html .screen.screen .proj-detail-hero.proj-detail-hero { align-items: flex-start; text-align: start; padding: var(--s-2) 0 0; gap: var(--s-2); }
+html .screen.screen .proj-detail-hero > :is(.proj-icon, .bp-goal-ic) { display: none; }
+html .screen.screen .proj-detail-hero :is(.facts, .conn-meta, .bp-sub) { justify-content: flex-start; text-align: start; margin-inline: 0; }

@@ -64,7 +64,7 @@ export default function CategoriesPage({
                       0px from the card's rounded border. Inside, it is 20px from the edge and 12px from the name, the same as every
                       other row, and the whole row (tile, name, chevron) is the tap to open Edit Area. */}
                   <div className="row-grow row-press" role="button" tabIndex={0} onClick={() => onEdit(c.id)}>
-                    <div className={"sec-ico cat-bg-" + c.data.color}>{catIcon(c.data.icon)}</div>
+                    <span className="core-line-glyph" aria-hidden="true">{catIcon(c.data.icon)}</span><span className={"hg-edge cat-bg-" + c.data.color} aria-hidden="true" />
                     <div className="row-grow"><div className="conn-name">{titleCase(c.data.name)}</div></div>
                     {!reordering && CHEV}
                   </div>
@@ -76,7 +76,7 @@ export default function CategoriesPage({
         <div className="card list-card-ruled">
           {categories.map((c) => (
             <div className="row" role="button" tabIndex={0} key={c.id} onClick={() => onEdit(c.id)}>
-              <div className={"sec-ico cat-bg-" + c.data.color}>{catIcon(c.data.icon)}</div>
+              <span className="core-line-glyph" aria-hidden="true">{catIcon(c.data.icon)}</span><span className={"hg-edge cat-bg-" + c.data.color} aria-hidden="true" />
               <div className="row-grow"><div className="conn-name">{titleCase(c.data.name)}</div></div>
               {CHEV}
             </div>
