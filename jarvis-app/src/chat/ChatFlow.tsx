@@ -82,6 +82,8 @@ import { takePasted } from "./pastedWords";
 import ChatBox, { type ChatBoxHandle, type Sent } from "../box/ChatBox";
 import { chatBegun, fileOf, keepBox, readBox, dropFile, type BoxFile } from "../box/keep";
 import { bringOver, cameBack, hearSaying, saidIt, savedIt, saying, sayNext, setSaying, type Saying } from "../box/saying";
+import { useCapturing } from "../box/capturing";
+import { stepAgain } from "../ai/again";
 import { mark, modelTook } from "../box/trace";
 import { fmtTime, nextOccurrence } from "../schedule/calendar";
 import { CoreDoor } from "../core/CorePage";
@@ -93,7 +95,8 @@ import { lineMark } from "../shared/lineIcons";
 const shownOf = (msgs: ChatMessage[], today: boolean) => { if (!today) return msgs; const d = new Date(); d.setHours(0, 0, 0, 0); return msgs.filter((m) => Date.parse(m.data.ts) >= d.getTime()); };
 
 const clockWords = (t: string) => { const { time, ap } = fmtTime(t); return time + " " + ap; };
-import { subjectOf, type Proposal } from "./tools/proposals";
+import { subjectOf, type Proposal, type ProposalContent } from "./tools/proposals";
+import type { Approved } from "./tools/approval";
 import { asksForChange, looksLikeEdit, notDoneLine, screenClaims } from "./tools/turnWords";
 import { WRITE_TOOL_NAMES } from "./tools/registry";
 import { nowHHMM } from "../today/todayData";
@@ -125,7 +128,7 @@ import type { SheetCategory } from "../tasks/screens/TaskSheet";
 import { emit } from "../events";
 import { composeDraftHolds, putComposeDraft } from "./composeDraft";
 import { readPlan, standing, tellWords, type PlanStep, type StepState } from "./plan";
-import { LATER_STILL, LATER_WORDS, laterLines, laterOpen, readLater } from "./later";
+import { LATER_ASIDE, LATER_STILL, LATER_WORDS, laterLines, laterOpen, readLater } from "./later";
 import { draftSystemPrompt } from "../people/messageDraft";
 import { voiceToText } from "../ai/context";
 import MessageDraftSheet from "../people/MessageDraftSheet";
@@ -169,6 +172,10 @@ import { capturePeople } from "../paste/captureContext";
 /** The longest a turn may wait on his records, and on the AI, before it says so. */
 /** How long after a picture did not get to its line it is tried again. */
 const OWED_AGAIN_MS = 15_000;
+/** While he is talking or typing, no card is drawn. */
+const NO_CARDS: Proposal[] = [];
+/** A task his own words saved, as the turn went: what was made, and what was asked for. */
+type OwnMade = { done: Extract<Approved, { ok: true }>; content: ProposalContent };
 const TURN_MS = 15_000, ASK_MS = 60_000;
 // A long answer comes in up to five parts, each its own request.
 const ASK_TOOLS_MS = 150_000, HISTORY_TOOLS = 60_000;
@@ -326,6 +333,15 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
   const [approval, setApproval] = useState<{ title: string; preview: string; yes?: string; also?: string; answer: (accept: boolean | "also") => void } | null>(null);
   const approvalStop = useRef<(() => void) | null>(null);
+  // NOTHING INTERRUPTS HIM (Dave, 26 December 2026: "It was asking me to sign off ... but I was still speaking"). While he is talking or
+  // typing in the box no card and no question is drawn; they come up when he stops (box/capturing.ts). `pushedAside`: the card that was
+  // waiting was set aside by his next line and not by his no. `cardsSeen`: a card was on the screen when he began the line he is on,
+  // so a "no" or a "stop" in it can be about that card. One that came up while he was talking was never in front of him, and a "no"
+  // in what he was saying is not its answer.
+  const capturing = useCapturing(boxKey);
+  const pushedAside = useRef(false);
+  const cardUp = useRef(false);
+  const cardsSeen = useRef(false);
   // A card still waiting when he leaves Chat saves nothing, and his words go back where unsent words wait (22 December 2026: the card was
   // simply gone). Unsent words he had already started are never written over.
   const sending = useRef<string | null>(null);
@@ -341,6 +357,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // account's, is a no.
   const askWhich = (title: string, preview: string, yes?: string, also?: string) => new Promise<"yes" | "also" | null>(resolve => {
     spoke.current = true;
+    pushedAside.current = false;
     approvalStop.current?.();
     let ended = false;
     const expires = Date.now() + 300000;
@@ -520,6 +537,16 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     return () => { page.removeEventListener("scroll", look); room?.disconnect(); };
   }, []);
   const toFoot = () => { setFresh(false); endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); };
+  // A card is up once it has been drawn with him not busy in the box. What he saw when he began a line is fixed as he begins it.
+  const anyCard = !!approval || !!review || !!choice || tools.proposals.some((p) => p.state === "open");
+  useEffect(() => {
+    if (!anyCard) { cardUp.current = false; cardsSeen.current = false; return; }
+    if (capturing) return;
+    cardUp.current = true;
+    // Held while he talked, drawn now: brought into view only if he is at the foot of the page.
+    if (atFoot.current) endRef.current?.scrollIntoView({ block: "end" });
+  }, [anyCard, capturing]);
+  useEffect(() => { if (capturing) cardsSeen.current = cardUp.current; }, [capturing]);
   useEffect(() => {
     // HE IS READING (22 December 2026): an answer that lands while he is up the page never pulls him down; the way down says it is there.
     const last = msgs.at(-1);
@@ -548,12 +575,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // SAVED FOR LATER (10/10 item 11; chat/later.ts). The line is written into his conversation first, with when he said it, and the
   // words "Saved for later" are shown only once that write has landed. One that cannot be written says so and gives him his words back.
   const hhmm = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
-  const saveLater = async (text: string, aboutIt?: { kind: string; id: string; label: string } | null) => {
+  const saveLater = async (text: string, aboutIt?: { kind: string; id: string; label: string } | null, aside = false) => {
     spoke.current = true;
-    if (laterOpen(await chat.list().catch(() => [])).some((l) => l.later.text === text)) { await say("jarvis", LATER_STILL, { kind: "records" }); return true; }
+    if (laterOpen(await chat.list().catch(() => [])).some((l) => l.later.text === text)) { if (!aside) await say("jarvis", LATER_STILL, { kind: "records" }); return true; }
     try {
-      await chat.appendSaved({ role: "jarvis", text: LATER_WORDS, provenance: { kind: "records",
-        later: { text, saidAt: new Date().toISOString(), day: todayISO(), clock: hhmm(), ...(aboutIt ? { about: { kind: aboutIt.kind, id: aboutIt.id, label: aboutIt.label } } : {}) } } });
+      await chat.appendSaved({ role: "jarvis", text: aside ? LATER_ASIDE : LATER_WORDS, provenance: { kind: "records",
+        later: { text, saidAt: new Date().toISOString(), day: todayISO(), clock: hhmm(), ...(aside ? { aside: true as const } : {}), ...(aboutIt ? { about: { kind: aboutIt.kind, id: aboutIt.id, label: aboutIt.label } } : {}) } } });
       await reload();
       return true;
     } catch {
@@ -564,7 +591,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
   // The oldest line still waiting, once the AI can be asked again. One at a time, and never while something else is up.
   const laterDoing = useRef(new Set<string>());
-  const answerLater = async (id: string, text: string, run: string | null, how: "do" | "box" | "drop") => {
+  const answerLater = async (id: string, text: string, run: string | null, how: "do" | "box" | "drop", aside = false) => {
     if (laterDoing.current.has(id) || busy) return;
     laterDoing.current.add(id);
     // Written down BEFORE anything is done with it: it cannot be offered, or done, a second time.
@@ -572,7 +599,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     catch { laterDoing.current.delete(id); showToast({ error: true, message: WRITE_FAILED_MESSAGE }); return; }
     await reload();
     if (how === "box") putInBox(text);
-    if (how === "do" && run) await sendRef.current(run);
+    if (how === "do" && run) {
+      // A line set aside from a card asks again before it saves: whether its words were pasted is no longer known.
+      if (aside) pastedWords.current = run;
+      await sendRef.current(run);
+    }
   };
   // UP-MIND-05 (2026-09-05): Chat emitted nothing at all, so the box that
   // answers, acts and captures taught the Brain nothing about any of it.
@@ -853,6 +884,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     await finishAction(p);
   };
 
+  // HIS OWN TASK SAVES AT ONCE (Dave, 26 December 2026): a task he asked for in his own typed or spoken words is saved with its receipt
+  // and Undo, and no card. Pasted words may be somebody else's, so they keep the grant's rule below.
+  const ownNow = async (id: string | undefined, version: number, pasted: boolean) => {
+    const p = id && !pasted && owner && liveOwner.current === owner ? tools.store.get(id) : undefined;
+    if (!p || p.state !== "open" || p.content.kind !== "create_task" || p.content.personId) return maybeFree(id, version);
+    return await finishAction(p, undefined, true) ?? true;
+  };
   const maybeFree = async (id: string | undefined, version: number) => {
     if (!id || !owner || !tools.store.limits.remaining || liveOwner.current !== owner) return false;
     const p = tools.store.get(id);
@@ -863,10 +901,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
 
   /** The task it made or changed, when it did. */
-  const finishAction = async (p: Proposal, version?: number): Promise<{ id: string; label: string } | undefined> => {
+  const finishAction = async (p: Proposal, version?: number, own = false): Promise<{ id: string; label: string } | undefined> => {
     let r: Awaited<ReturnType<typeof tools.approve>>;
     try {
-      r = version === undefined ? await tools.approve(p.id, p.hash) : await tools.delegated(p.id, p.hash, version);
+      r = own ? await tools.own(p.id) : version === undefined ? await tools.approve(p.id, p.hash) : await tools.delegated(p.id, p.hash, version);
     } catch {
       // Nothing was claimed or written (the only thing that can throw before a write is checking the card), so the card is still there.
       showToast({ message: WRITE_FAILED_MESSAGE });
@@ -895,11 +933,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const after = taskRef ? await tasksSvc.task(taskRef.id).catch(() => null) : null;
       const operation = { id: r.proposalId, tool: p.content.kind };
       const receipt = r.receipt;
-      const inverse = version !== undefined && taskRef ? await inverseFor(taskRef.id,
+      const inverse = (version !== undefined || own) && taskRef ? await inverseFor(taskRef.id,
         p.content.kind === "create_task" ? "add" : p.content.kind === "update_task" && p.content.change.done ? "complete" : "move",
         after, r.before) : undefined;
-      if (version !== undefined && taskRef && !await recordInbox(receipt,
-        { kind: "action", refs: r.refs, inverse, operation: { ...operation, state: "saved" } }, taskRef.id, after, undo)) return;
+      // Saved with no card: the receipt is kept with its way back, so the Undo is still there after the toast and after a reload.
+      const kept = version !== undefined || (own && !!inverse);
+      if (kept && taskRef && !await recordInbox(receipt,
+        { kind: "action", refs: r.refs, inverse, ...(own ? { free: true as const } : {}), operation: { ...operation, state: "saved" } }, taskRef.id, after, undo)) return;
       let undoing = false;
       showToast({ operationId: operation.id, message: r.toast, actionLabel: "Undo", onAction: async () => {
         if (undoing) return;
@@ -914,13 +954,48 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           showToast({ message: "Undone · Receipt unavailable" });
         }
       } });
-      if (version === undefined) await say("jarvis", receipt, { kind: "action", refs: r.refs, operation: { ...operation, state: "saved" } });
+      if (!kept) await say("jarvis", receipt, { kind: "action", refs: r.refs, ...(own ? { free: true as const } : {}), operation: { ...operation, state: "saved" } });
       return taskRef ? { id: taskRef.id, label: taskRef.label } : undefined;
     } catch {
       showToast({ message: "Check the record · Receipt unavailable" });
     } finally {
       tools.settle(p.id, r.ok);
     }
+  };
+
+  /** ONE RECEIPT FOR WHAT HIS OWN WORDS SAVED IN A TURN: each task on its own lines, each a way to open it, and one Undo for all of it.
+   *  An Undo leaves alone a task he has changed since (the rule of every Undo here). Answers how many were saved. */
+  const ownReceipt = async (made: OwnMade[]): Promise<number> => {
+    if (!made.length || liveOwner.current !== owner) return 0;
+    haptics.confirm();
+    logAnswered("action");
+    const refs = made.flatMap((m) => m.done.refs);
+    const adds = made.filter((m) => m.content.kind === "create_task").length, n = made.length;
+    const head = n === 1 ? (adds ? "Added" : "Changed") : adds === n ? `Added ${n} tasks` : adds === 0 ? `Changed ${n} tasks` : `Saved ${n} changes`;
+    const lines = made.map((m) => cardLines(m.content).slice(1).join("\n"));
+    const receipt = n === 1 ? `${head}: ${lines[0]}` : `${head}\n\n${lines.join("\n\n")}`;
+    const operation = { id: made[0]!.done.proposalId, tool: made[0]!.content.kind };
+    // As each stands now, so the Undo can tell a task he has touched since from one it may take back.
+    const asLeft = new Map<string, string>();
+    for (const r of refs) if (r.kind === "task") { const t = await tasksSvc.task(r.id).catch(() => null); if (t) asLeft.set(r.id, JSON.stringify(t)); }
+    let undoing = false;
+    showToast({ operationId: operation.id, message: n === 1 ? made[0]!.done.toast : adds === n ? `${n} tasks added` : `${n} changes saved`, actionLabel: "Undo", onAction: async () => {
+      if (undoing || liveOwner.current !== owner) return;
+      undoing = true;
+      let left = 0;
+      const ok = await attemptWrite(async () => {
+        for (const m of [...made].reverse()) {
+          const id = m.done.refs.find((r) => r.kind === "task")?.id;
+          const kept = id ? asLeft.get(id) : undefined;
+          if (!id || kept === undefined || JSON.stringify(await tasksSvc.task(id).catch(() => null)) !== kept) { left++; continue; }
+          await m.done.undo();
+        }
+      });
+      if (!ok) return;
+      await say("jarvis", (left ? (left === n ? "Changed Since · Undo Left Them Alone" : `Undone · ${left} Changed Since and Were Left Alone`) : "Undone · " + receipt.split("\n")[0]), { kind: left === n ? "records" : "action", ...(left === n ? {} : { operation: { ...operation, state: "undone" as const } }) }).catch(() => showToast({ message: "Undone · Receipt unavailable" }));
+    } });
+    await say("jarvis", receipt, { kind: "action", refs, free: true, operation: { ...operation, state: "saved" } }).catch(() => showToast({ message: "Saved · Receipt unavailable" }));
+    return n;
   };
 
   const cancelCard = async (p: Proposal) => {
@@ -1104,7 +1179,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
   const readFirst = async (text: string): Promise<boolean> => {
     const up = tools.store.list().filter((p) => p.state === "open");
-    if ((up.length || review) && readNeverMind(text)) {
+    if ((up.length || review) && cardsSeen.current && readNeverMind(text)) {
       setReview(null);
       for (const p of up) await cancelCard(p);
       if (!up.length) await say("jarvis", "Left it alone · Nothing was changed", { kind: "records" });
@@ -1297,11 +1372,16 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     chatBegun(owner, thread);
     // A CARD NEVER HOLDS THE CONVERSATION (23 December 2026): what he says next is his answer. The card's change is not made, and his line is read.
     if (busy && approvalStop.current) {
-      if (readNeverMind(m.text) && !m.files.length) {
+      if (cardsSeen.current && readNeverMind(m.text) && !m.files.length) {
         setSaying(boxKey, s.id, "saving");
         void chat.append({ role: "user", text: m.text }, s.id, (ok) => (ok ? savedIt(boxKey, s.id) : setSaying(boxKey, s.id, "failed"))).catch(() => {});
+        approvalStop.current();
+      } else {
+        // Not a no: he went on talking. What the card was about is kept by whoever asked, never dropped.
+        const stop = approvalStop.current;
+        stop();
+        pushedAside.current = true;
       }
-      approvalStop.current();
     }
   };
   // `retryOf` answers a line that is in the thread already. `say_` is one he has just sent (box/saying.ts).
@@ -1357,17 +1437,18 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     try { await runChain(text, chain, pasted, own.words); }
     finally {
       const had = reminded.current;
-      if (!(had && had.text === text && Date.now() - had.at < 10 * 60_000)) await saveReminder(text, own.words);
+      if (!(had && had.text === text && Date.now() - had.at < 10 * 60_000)) await saveReminder(text, own.words, pasted);
       if (planRun.current === null) reminded.current = null;
     }
   };
-  const saveReminder = async (text: string, words: string) => {
+  const saveReminder = async (text: string, words: string, pasted: boolean) => {
     let left = false;
     let saved: Awaited<ReturnType<typeof smartPasteSave>> = [];
     const cats = await catsSvc.list().catch(() => []);
     const made = await attemptWrite(async () => {
       saved = await smartPasteSave(words, { ai, gather, tasks: tasksSvc, schedule, notes, categories: cats, today: todayISO(), onUnread: () => {},
-        confirm: async (plan) => { const card = planCard(plan, { area: () => undefined, person: () => undefined }); const yes = await askFirst(card.title, card.preview); left = !yes; return yes; } });
+        // His own reminder saves at once (26 December 2026); pasted words, and anything that is not a task or a note, still ask.
+        confirm: async (plan) => { if (!pasted && plan.length > 0 && plan.every((p) => p.kind === "task" || p.kind === "note")) return true; const card = planCard(plan, { area: () => undefined, person: () => undefined }); const yes = await askFirst(card.title, card.preview); left = !yes; return yes; } });
     });
     if (left) { await say("jarvis", standing([{ kind: "remind", words }], ["refused"]), { kind: "records" }); return; }
     if (!made || !saved.length) { await say("jarvis", "Reminder not saved · Say it again on its own", { kind: "error" }); return; }
@@ -1617,7 +1698,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             }
             const version = tools.store.limits.version;
             const result = await tools.inbox(title);
-            if (result.state === "proposed") await maybeFree(result.proposalId, version);
+            if (result.state === "proposed") await ownNow(result.proposalId, version, pasted);
             if (result.state !== "proposed") {
               box.current?.give({ text });
               await say("jarvis", "Couldn’t prepare the task · Nothing added", { kind: "error" });
@@ -1634,7 +1715,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             const people = (await peopleSvc.list().catch(() => [])).map((p) => ({ id: p.id, name: p.data.name, ...(p.data.aliases?.length ? { aliases: p.data.aliases } : {}) }));
             const c = resolveCorrection(lead, people);
             const got: { fixed: Fixed | null } = { fixed: null };
-            if (toolsOn && !await askFirst("Apply Correction", prevCapture.entity.title + " · " + text)) return;
+            // His own correction of what he just saved is his own words: applied at once (26 December 2026). An event keeps its card.
+            if (toolsOn && (pasted || prevCapture.entity.kind === "event") && !await askFirst("Apply Correction", prevCapture.entity.title + " · " + text)) return;
             const wrote = await attemptWrite(async () => { got.fixed = await applyCorrection(c, prevCapture.entity, { tasks: tasksSvc, schedule }); });
             if (!wrote) { lastCapture.current = prevCapture; return; }
             const f = got.fixed;
@@ -2037,6 +2119,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           asking.current = true;
           const askedAt = Date.now();
           let ranOut = false;
+          // What his own words saved as the turn went (dispatcher.ts, `own`). Said in ONE receipt with one Undo, and said whatever
+          // became of the rest of the turn: a reply that failed half-way never hides a task that is already on his list.
+          const ownMade: OwnMade[] = [];
+          const flushOwn = () => ownReceipt(ownMade.splice(0));
           const limit = setTimeout(() => { ranOut = true; stop.abort(); }, toolsOn ? ASK_TOOLS_MS : ASK_MS);
           try {
             // Brain Manual v1: the user's question drives the assembler's
@@ -2064,7 +2150,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 if (!request) throw new Error("Missing request");
                 await chat.recordReads(request.id, [name]);
               };
-              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions), reading, stop.signal, asOf);
+              // HIS OWN TASKS SAVE AT ONCE (Dave, 26 December 2026). His own typed or spoken line that tells, lists or asks for a change:
+              // a task the model reads out of it is saved by the app as it is read, and so is his correction of one he added minutes ago.
+              // Pasted words may be somebody else's, and a question asked for nothing, so neither is this.
+              const ownTurn = !pasted && !chatter && (handoff || !looksLikeQuestion(asked) || asksForChange(asked));
+              const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions, ownTurn), reading, stop.signal, asOf,
+                ownTurn ? (done, content) => { ownMade.push({ done, content }); } : undefined);
               // Too much to send at once: once more by itself and shorter, before he is told anything.
               const smaller = async (e: unknown, sent: number): Promise<Awaited<ReturnType<typeof ask>>> => {
                 const room = FIT_STEPS.find((n) => n < sent);
@@ -2081,9 +2172,16 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // never true: those sentences come out, and the thread says where the person really stands. A turn that is about changing
               // something is read strictly; one that only read the activity log is reporting earlier work, which is true and is left alone.
               const proposals = turn.outcomes.filter(o => o.state === "proposed");
+              // What his own words saved in this turn is said first, in one receipt, by the app.
+              const savedNow = await flushOwn();
+              const lost = turn.outcomes.filter((o) => o.state === "failed" && o.code === "not_saved").length;
+              if (lost) {
+                setRetryText(text);
+                await say("jarvis", lost === 1 ? "One task could not be saved · Try again" : `${lost} tasks could not be saved · Try again`, { kind: "error" });
+              }
               if (!handoff && proposals.length === 1 && turn.ended === "answered" && (editAsk || asksForChange(text)) &&
                   await maybeFree(proposals[0]!.proposalId, version)) return;
-              const cards = tools.tally(turn.outcomes.flatMap((o) => (o.state === "proposed" && o.proposalId ? [o.proposalId] : [])));
+              const cards = tools.tally(turn.outcomes.flatMap((o) => ((o.state === "proposed" || o.state === "made") && o.proposalId ? [o.proposalId] : [])));
               const strict = turn.outcomes.some((o) => (WRITE_TOOL_NAMES as readonly string[]).includes(o.call.name)) || asksForChange(text) || asksForChange(asked);
               const reportOnly = !strict && turn.outcomes.some((o) => o.call.name === "get_activity" && o.state === "ran");
               const said = reportOnly ? { text: turn.text, screened: false } : screenClaims(turn.text, cards, strict);
@@ -2099,8 +2197,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                   await say("jarvis", kept, { kind: kept === line ? "records" : "ai", ...(cited.length ? { refs: cited } : {}) });
                 }
               } else if (!turn.text) {
-                setRetryText(text);
-                await say("jarvis", "I didn't get an answer back · Try again", { kind: "error" });
+                // The receipt above is the answer when his tasks were saved and the model had nothing to add.
+                if (!savedNow && !lost) {
+                  setRetryText(text);
+                  await say("jarvis", "I didn't get an answer back · Try again", { kind: "error" });
+                }
               } else {
                 const cited = citedRefs(turn.text, turn.outcomes);
                 await say("jarvis", turn.text, { kind: "ai", ...(cited.length ? { refs: cited } : {}) });
@@ -2109,20 +2210,23 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               if (turn.cut) await say("jarvis", "That answer stopped short · Say go on for the rest", { kind: "records" });
               return;
             }
-            const raw = await ai.complete(
+            // A request that died on the way is asked again before he is told anything (ai/again.ts).
+            const turns = recentTurns(await toSend(history), fit.text);
+            const raw = await stepAgain(() => ai.complete(
               // UP-MIND-04: the last six turns ride along, so "and what
               // about the week after" is a question rather than a fragment.
               // Capped hard: the proxy refuses an input over 32 KB
               // (api/ai.ts:61) and the context block below is already most
               // of one prompt.
-              recentTurns(await toSend(history), fit.text),
+              turns,
               chatSystemPrompt(contextToText(ctx), filedInstructions),
               { kind: "chat", background: false, reads: [], asOf, signal: stop.signal },
-            );
+            ), stop.signal);
             setPrior({ question: asked });
             logAnswered("ai");
             await say("jarvis", raw.trim(), { kind: "ai" });
           } catch (e) {
+            await flushOwn().catch(() => 0);
             if (stop.signal.aborted) {
               setRetryText(text);
               await say("jarvis", ranOut ? "The AI took too long to answer · Try again" : "Stopped", { kind: ranOut ? "error" : "records" });
@@ -2166,10 +2270,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const unreadLines: string[] = [];
         // READ FIRST, THEN ASK, THEN SAVE (2026-12-22). The card is drawn from exactly what will be saved. One plain task for his own inbox
         // does not ask while his free grant is on: it goes the way "add X to my inbox" goes, with the same limit, receipt and Undo.
-        let settledAs: "free" | "declined" | "never" | null = null;
+        let settledAs = null as "free" | "declined" | "never" | "parked" | null;
         // His own words save an event at once (Dave, 2026-12-22). Pasted words may be somebody else's, so they are shown.
         let receipt: string | null = null, billNote: string | null = null;
         const confirm = async (plan: PlannedSave[]) => {
+          const all = await peopleSvc.list().catch(() => []);
+          const names = { area: (id: string) => cats.find((c) => c.id === id)?.data.name, person: (id: string) => all.find((x) => x.id === id)?.data.name };
+          // HIS OWN WORDS SAVE AT ONCE (Dave, 26 December 2026; his five calls of 21 December: "his own words save tasks, notes,
+          // reminders and Waiting items at once"). A task, a reminder (a task with its time) or a note he typed or said himself is
+          // saved as it was read, with the receipt and Undo, and no card. An event keeps his own tier just below; money, a fact for
+          // the Brain, a decision and a contact's card were not in his list and still ask; pasted words still ask.
+          if (!pasted && plan.length > 0 && plan.every((p) => p.kind === "task" || p.kind === "note")) { receipt = planLines(plan, names); return true; }
           const plain = tools.store.limits.remaining ? plainInboxTask(plan) : null;
           if (plain) {
             const version = tools.store.limits.version;
@@ -2182,8 +2293,6 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               return false;
             }
           }
-          const all = await peopleSvc.list().catch(() => []);
-          const names = { area: (id: string) => cats.find((c) => c.id === id)?.data.name, person: (id: string) => all.find((x) => x.id === id)?.data.name };
           // His own typed event: at once where HE set that to You're Free, a card at Ask Me, nothing at Never. Pasted words always ask.
           if (!pasted && typedEvents(plan)) {
             const tier = power.now().eventAdd;
@@ -2192,7 +2301,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           }
           const card = planCard(plan, names);
           const yes = await askFirst(card.title, card.preview);
-          if (!yes) settledAs = "declined";
+          // His next line came in over the card: that is not a no. The words are kept, and nothing is saved until he says.
+          if (!yes) settledAs = pushedAside.current ? "parked" : "declined";
           return yes;
         };
         const ok = await attemptWrite(async () => {
@@ -2218,6 +2328,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         });
         if (!ok || settledAs === "free") return;
         if (settledAs === "never") { await say("jarvis", POWER_NEVER.eventAdd, { kind: "records" }); return; }
+        if (settledAs === "parked") return; // kept at the end of the turn, below
         if (settledAs === "declined") {
           if (liveOwner.current === owner) await say("jarvis", "Left It Alone · Nothing Was Saved", { kind: "records" });
           return;
@@ -2316,6 +2427,12 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       }
     } finally {
       clearTimeout(clock);
+      // HIS WORDS ARE NEVER LOST BECAUSE A CARD APPEARED (Dave, 26 December 2026). The card this line was waiting on was set aside by
+      // his next line, not by his no: the line is kept as Saved for Later, and is offered again when he has stopped.
+      if (pushedAside.current) {
+        pushedAside.current = false;
+        if (liveOwner.current === owner) await saveLater(text, about, true).catch(() => false);
+      }
       if (turn.current === mine) { asking.current = false; setBusy(false); }
       // Whatever this turn did not file goes to its line.
       if (say_?.files.length) { releaseOwed(say_.id); payUp.current(); }
@@ -2718,7 +2835,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           </div>
         )}
         {/* d · Clarification, B, Labeled rows (Dave's final picks, 2026-12-18) */}
-        {choice && (<>
+        {choice && !capturing && (<>
           <ChooseRows rows={choice.options.map((o) => ({ id: o.id, label: o.text, ...(o.sub ? { sub: o.sub } : {}) }))}
             onPick={(id) => { const o = choice.options.find((x) => x.id === id); if (o) void pickChoice(o); }} />
           <div className="chip-row chip-picker-open">
@@ -2726,23 +2843,24 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           </div>
         </>)}
         {/* THE CARDS: a change the model asked for, shown whole, waiting for a tap. Not stored: they last five minutes and no longer. */}
-        {approval && <AskCard name="Approval Required" lines={[approval.title, ...approval.preview.split("\n")]} yes={approval.yes ?? "Approve"} danger={/^(delete|cancel)\b/i.test(approval.title)}
+        {approval && !capturing && <AskCard name="Approval Required" lines={[approval.title, ...approval.preview.split("\n")]} yes={approval.yes ?? "Approve"} danger={/^(delete|cancel)\b/i.test(approval.title)}
           onYes={() => approval.answer(true)} onNo={() => approval.answer(false)} {...(approval.also ? { also: approval.also, onAlso: () => approval.answer("also") } : {})} />}
         {/* SAVED FOR LATER, BROUGHT BACK (10/10 item 11): the oldest waiting line, with the day it meant. A day that has passed is never acted on. */}
         {(() => {
-          const w = ai.available && !busy && !approval && !review && !choice ? laterOpen(msgs)[0] : undefined;
+          const waiting = !busy && !approval && !review && !choice && !capturing ? laterOpen(msgs) : [];
+          const w = ai.available ? waiting[0] : waiting.find((l) => l.later.aside);
           if (!w) return null;
           const r = readLater(w.later, todayISO(), hhmm());
           return <AskCard name="Saved for Later" lines={laterLines(w.later, r)} yes={r.stale ? "Say It Again" : "Do It Now"} no="Drop It"
-            onYes={() => void answerLater(w.id, w.later.text, r.run, r.stale ? "box" : "do")} onNo={() => void answerLater(w.id, w.later.text, null, "drop")} />;
+            onYes={() => void answerLater(w.id, w.later.text, r.run, r.stale ? "box" : "do", !!w.later.aside)} onNo={() => void answerLater(w.id, w.later.text, null, "drop")} />;
         })()}
-        {review && review.who === owner && <AskCard name="Review Task Change" danger={review.cmd.kind === "deleteTask"}
+        {review && review.who === owner && !capturing && <AskCard name="Review Task Change" danger={review.cmd.kind === "deleteTask"}
           lines={[review.cmd.kind === "deleteTask" ? "Delete this task?" : review.cmd.kind === "reschedule" ? "Move to " + review.cmd.when + "?" : "Complete this task?",
             review.target.text, (review.before.category || "My Inbox") + " · " + (review.before.due || "No due date")]}
           yes={review.cmd.kind === "deleteTask" ? "Delete Task" : review.cmd.kind === "reschedule" ? "Move Task" : "Mark Done"}
           onYes={() => void runCommand(review.cmd, review.target, review)} onNo={() => setReview(null)} />}
         {/* e · Multiple requests, A, Next action (Dave's final picks, 2026-12-18): each card stays its own approval */}
-        <NextAction steps={tools.proposals} label={(card) => cardLines(card.content)[1] ?? cardLines(card.content)[0] ?? "Change"} render={(card) => <ProposalCards key={card.id}
+        <NextAction steps={capturing ? NO_CARDS : tools.proposals} label={(card) => cardLines(card.content)[1] ?? cardLines(card.content)[0] ?? "Change"} render={(card) => <ProposalCards key={card.id}
           proposals={[card]}
           onApprove={(p) => void approveCard(p)}
           onCancel={(p) => void cancelCard(p)}

@@ -59,10 +59,11 @@ const sendText = (text: string) => {
 
 // With Chat Tools enabled, capture waits for the user. Check that the
 // data is still untouched before approving, then run the same Undo checks.
-async function approveCaptureIfEnabled(facts: number) {
-  if (!flagOn("chat_tools_v1")) return;
+// A task he types is saved at once and has no card (Dave, 26 December 2026); a fact for the Brain still asks.
+async function approveCaptureIfEnabled(facts: number, kind: "fact" | "task" = "fact") {
+  if (!flagOn("chat_tools_v1") || kind === "task") return;
   const card = await screen.findByRole("group", { name: "Approval Required" });
-  expect(card).toHaveTextContent(/Remember This\?|Add Task\?/);
+  expect(card).toHaveTextContent(/Remember This\?/);
   expect(await tasksRef!.listTasks()).toHaveLength(0);
   expect(await strandsRef!.list()).toHaveLength(facts);
   fireEvent.click(screen.getByRole("button", { name: "Approve" }));
@@ -99,7 +100,7 @@ describe("ChatFlow capture undo (S4-Q23)", () => {
   it("an ordinary task typed into chat gets the same real Undo, not just facts", async () => {
     renderChat("u-chat-task");
     sendText("call the plumber back");
-    await approveCaptureIfEnabled(0);
+    await approveCaptureIfEnabled(0, "task");
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
 
     await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
@@ -175,7 +176,7 @@ describe("ChatFlow keeps the message when the store rejects (SHELL-F-17)", () =>
 
     // The store is back: the same words go through on the next tap.
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await approveCaptureIfEnabled(0);
+    await approveCaptureIfEnabled(0, "task");
     await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
     expect(box.value).toBe("");
   });

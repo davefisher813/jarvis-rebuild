@@ -44,6 +44,9 @@ export function proposeDecision(decision: string, deps: TurnDeps["dispatch"]) {
   return dispatch({ id: "local_decision", name: "capture_decision", input: { decision } }, { ...deps, budget: newBudget() });
 }
 
+/** Said to the model, after the person's own words, when its reply to them came back with nothing in it. */
+export const EMPTY_AGAIN = "(From the app, not the person: your last reply came back empty. Answer them now in words, or make the tool call their request needs.)";
+
 /** Further calls one turn may make to finish an answer that ran out of room. */
 export const MAX_CONTINUES = 4;
 const CONTINUE = "Continue your answer from exactly where it was cut off, starting with the very next word: repeat nothing, and add no introduction";
@@ -85,6 +88,7 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
   const outcomes: Outcome[] = [];
   const budget = newBudget();
   let left = MAX_CONTINUES;
+  let emptyLeft = 1;
   // A long answer that went on to look something up: its words so far, which the last step's words follow.
   let before = "";
   // One step, its answer whole. Each part is its own request, reserved and settled like any other.
@@ -113,7 +117,18 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
   try {
     for (let step = 1; step <= max; step++) {
       // A copy: the step's caller may keep what it was handed, and this array grows as the turn goes on.
-      const { turn, text: said, joined, cut } = await ask();
+      let { turn, text: said, joined, cut } = await ask();
+      // AN EMPTY REPLY IS ASKED AGAIN, ONCE (26 December 2026: "I didn't get an answer back · Try again" on a message the server had
+      // answered with a 200). The model sometimes ends a turn with no words and no call. Nothing was done with that reply, so the same
+      // step is asked once more, with a line saying what happened; only a second empty one reaches him.
+      if (turn.toolCalls.length === 0 && !said.trim() && !before && emptyLeft-- > 0) {
+        const last = messages.at(-1);
+        const nudged: AIMessage[] = last && last.role === "user"
+          ? [...messages.slice(0, -1), { role: "user", content: typeof last.content === "string" ? `${last.content}\n\n${EMPTY_AGAIN}` : [...last.content, { type: "text", text: EMPTY_AGAIN }] }]
+          : [...messages];
+        const again = await deps.step(nudged).catch((e) => { if (stopped(e)) throw e; return null; });
+        if (again && (again.text.trim() || again.toolCalls.length)) { turn = again; said = again.text; joined = false; cut = false; }
+      }
       const text = said.trim();
       const whole = [before, text].filter(Boolean).join("\n\n");
       if (turn.toolCalls.length === 0) return { text: whole, outcomes, steps: step, ended: whole ? "answered" : "empty", ...(cut ? { cut } : {}) };

@@ -3,7 +3,6 @@
 // typed into Chat matches contacts the way Quick Capture does, behind
 // memory_v1, so "Need to follow up with Mike about summer roster" lands on
 // Mike's card from either box. AI off throughout.
-import { flagOn } from "../substrate/flags";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useEffect, useState } from "react";
 import type React from "react";
@@ -43,12 +42,9 @@ async function captureInChat(userId: string, line = "Need to follow up with Mike
   render(<NotesProvider userId={userId}><Seed><ChatFlow /></Seed></NotesProvider>);
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: line } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  if (flagOn("chat_tools_v1")) {
-    expect(await screen.findByRole("group", { name: "Approval Required" })).toHaveTextContent("Add Task?");
-    expect(await tasksRef!.listTasks()).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-  }
+  // His own words save at once (Dave, 26 December 2026): no card stands between the line and its receipt.
   await waitFor(() => expect(screen.getByText(/^Saved: /)).toBeInTheDocument());
+  expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
   return (await tasksRef!.listTasks()).find((t) => /summer roster/i.test(t.data.text))!;
 }
 

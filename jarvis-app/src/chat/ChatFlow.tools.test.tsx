@@ -151,7 +151,8 @@ describe("when the turn does not end in an answer", () => {
   });
 
   it("an empty finish says so and can be tried again", async () => {
-    ai.completeTurn.mockResolvedValueOnce(says("")).mockResolvedValueOnce(says("Friday."));
+    // An empty reply is asked again once by the app before he is told (26 December 2026): two empties reach him, the third try answers.
+    ai.completeTurn.mockResolvedValueOnce(says("")).mockResolvedValueOnce(says("")).mockResolvedValueOnce(says("Friday."));
     renderChat("u-tools-empty");
     await ask(Q);
     expect(await screen.findByText("I didn't get an answer back · Try again")).toBeInTheDocument();
@@ -691,13 +692,16 @@ describe("HAiGEN inbox and receipt loop", () => {
     expect(ai.complete).not.toHaveBeenCalled();
   });
 
-  it("keeps a refused proposal out of handled work", async () => {
+  // HIS OWN TASKS SAVE AT ONCE (Dave, 26 December 2026: "It was asking me to sign off and approve on adding tasks but I was still
+  // speaking"). This asked with a card, and a card he turned down was kept out of handled work. There is no card to turn down now.
+  it("his own inbox task is saved at once, with no card and no grant", async () => {
     renderChat("core-reject");
     await ask("Put a task in my inbox: call Henry");
-    fireEvent.click(await screen.findByRole("button", { name: "Not Now" }));
-    await ask("What did you handle?");
-    await screen.findByText("No saved card receipts in this chat");
-    expect(await tasksRef!.listTasks()).toHaveLength(0);
+    await screen.findByText("Added: call Henry");
+    expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Not Now" })).toBeNull();
+    expect((await tasksRef!.listTasks()).map((t) => t.data.text)).toEqual(["call Henry"]);
+    expect(lastToast()).toMatchObject({ message: "Task added", actionLabel: "Undo" });
   });
 
   it("asks for a missing title and preserves the editable request", async () => {
@@ -711,7 +715,9 @@ describe("HAiGEN inbox and receipt loop", () => {
 
 it("closing a tool cancels its pending card and blocks another request on this device", async () => {
   renderChat("limit-session");
-  await ask("Add a task to my inbox to call Henry");
+  // A card for a new task is what the model proposes when he asked a question; a task he asks for himself is saved at once.
+  ai.completeTurn.mockResolvedValueOnce(asks("create_task", { text: "call Henry" })).mockResolvedValueOnce(says("That one is ready for you."));
+  await ask(Q);
   await screen.findByRole("button", { name: "Add Task" });
   // The panel opens By freedom (pick h, Dave 2026-12-18: "Show Free first, then Ask me and Never. Expand the exact account and actions in each").
   for (const text of ["Chat Tools", "Ask Me", "Add Tasks", "Turn Off", "Done"]) {
@@ -835,7 +841,8 @@ describe("Conversation catalog • separate approvals, every line", () => {
     ai.completeTurn.mockResolvedValueOnce(asks("create_task", {text:"Buy milk"}))
       .mockResolvedValueOnce(asks("create_task", {text:"Get batteries"}, "toolu_02BBBBBB"))
       .mockResolvedValueOnce(says("Review both tasks."));
-    await ask("Add milk and add batteries");
+    // Proposed off a question: these are the model's idea, so each is a card. Tasks he asks for himself are in ChatFlow.ownWords.test.tsx.
+    await ask(Q);
     await screen.findByText("Review both tasks.");
     expect(screen.getAllByRole("button",{name:"Add Task"})).toHaveLength(1);
     expect(screen.getByText("Get batteries")).toBeInTheDocument();
@@ -849,14 +856,18 @@ describe("Conversation catalog • separate approvals, every line", () => {
   });
 });
 
-it("does not spend Free on a partial compound response", async () => {
+it("a compound line saves his task at once and spends none of the Free grant", async () => {
   renderChat("partial-free");
   await turnOnInbox();
   ai.completeTurn.mockResolvedValueOnce(asks("create_task", { text: "Buy milk" }))
-    .mockResolvedValueOnce(says("I can prepare the task. I cannot send texts."));
+    .mockResolvedValueOnce(says("I cannot send texts."));
   await ask("Add a task to my inbox to buy milk and text Alex");
-  await screen.findByRole("button", { name: "Add Task" });
-  expect(await tasksRef!.listTasks()).toHaveLength(0);
+  await screen.findByText("Added: Buy milk");
+  expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();
+  expect((await tasksRef!.listTasks()).map((t) => t.data.text)).toEqual(["Buy milk"]);
+  // The grant is for what an assistant proposes; his own words do not draw on it.
+  await ask("Add a task to my inbox to call Henry");
+  await screen.findByText("Added: call Henry");
 });
 
 it("keeps a failed offline handoff intact with no guessed write", async () => {
