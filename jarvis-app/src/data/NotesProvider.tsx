@@ -14,6 +14,7 @@ import { MoneyService } from "../money/MoneyService";
 import { TrackerService } from "../money/TrackerService";
 import { LedgerService } from "../money/ledger/LedgerService";
 import { BackupService } from "../backup/BackupService";
+import { deleteRecordFor } from "../backup/deleteRecord";
 import { RoutineService } from "../routine/RoutineService";
 import { GymService } from "../gym/GymService";
 import { MetricsService } from "../gym/MetricsService";
@@ -154,7 +155,8 @@ export function NotesProvider({
       money: new MoneyService(store, userId, (e) => emit(e)),
       tracker: new TrackerService(store, userId, (e) => emit(e)),
       ledger: new LedgerService(store, userId, (e) => emit(e)),
-      backup: new BackupService(store, userId, async () => new Set((await withTrash(store, accessToken ? supabase : null, userId).list()).map((e) => e.id))),
+      backup: new BackupService(store, userId, async () => new Set((await withTrash(store, accessToken ? supabase : null, userId).list()).map((e) => e.id)),
+        accessToken && supabase ? deleteRecordFor(supabase, userId) : undefined),
       routine: new RoutineService(store, userId),
       gym: new GymService(store, userId, (e) => emit(e)),
       metrics: new MetricsService(store, userId, (e) => emit(e)),

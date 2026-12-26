@@ -67,6 +67,8 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
 - **A store that holds a person's words or work carries the account in its key.** Older ones are on the list in `data/phoneOwner.ts`, set aside when another account
   arrives and put back for their owner; never deleted. A draft is per account (`shared/draftStore.ts`). Record: `docs/catalog/ACCOUNT-ISOLATION.md`.
 - **A restore never brings back what he deleted** (`BackupService`, the Trash's ids). An unread Trash stops the import.
+  Since 26 December 2026 it also asks the database's own delete record (`backup/deleteRecord.ts`, `item_change`), because a note deleted for good and a health log were never in the Trash.
+  Rows are read before deletes, an unread record stops the import, ids given by an earlier restore are kept (`restore.ids.*`), and bringing them back is his own tap. A delete from before 0060 left no trace: that is said, never guessed.
 - **The recorded journeys run on every change** (`laws/journeys.test.ts`, the real app at 390, no model). A new front-door behaviour gets a journey; a line asserted there
   was first seen by hand in the app. They are Chromium, not his iPhone.
 - **Every gateway method is on one side of the stop switch** (`STARTS_A_CHANGE` / `GOES_ON_WHEN_STOPPED`, `stopSwitch.test.ts`). `HAIGEN_WRITES_STOPPED=1` is Alfred's to set.

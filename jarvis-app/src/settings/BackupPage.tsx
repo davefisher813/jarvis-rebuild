@@ -17,6 +17,8 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ bundle: unknown; label: string } | null>(null);
+  // What the last import left deleted, and the file it is in, so he can say he wants it after all.
+  const [left, setLeft] = useState<{ bundle: unknown; count: number } | null>(null);
   const [lastExport, setLastExport] = useState<string>(() => {
     try { return localStorage.getItem(LAST_EXPORT_KEY) ?? ""; } catch { return ""; }
   });
@@ -58,6 +60,7 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    setLeft(null);
     try {
       const text = await file.text();
       const bundle = JSON.parse(text) as { exportedAt?: string; items?: unknown[] };
@@ -70,16 +73,21 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
     }
   };
 
-  const runImport = async () => {
-    if (!pending) return;
+  const runImport = async (bundle: unknown, bringBack = false) => {
     setBusy(true);
+    setLeft(null);
     try {
-      const { imported, unsupportedTypes, leftInTrash } = await backup.importBundle(
-        pending.bundle as Parameters<typeof backup.importBundle>[0],
+      const { imported, unsupportedTypes, leftInTrash, leftDeleted, unchecked } = await backup.importBundle(
+        bundle as Parameters<typeof backup.importBundle>[0], { bringBack },
       );
       let msg = imported === 0 ? "Nothing New · All Already Here" : `Imported ${imported} ${imported === 1 ? "Item" : "Items"} · Duplicates Skipped`;
       // What he deleted since the backup stays deleted, and he is told where it is.
       if (leftInTrash > 0) msg = (imported === 0 ? "Nothing New" : msg) + ` · ${leftInTrash} Left in Trash · You Deleted ${leftInTrash === 1 ? "It" : "Them"}`;
+      if (leftDeleted > 0) {
+        msg = (imported === 0 && leftInTrash === 0 ? "Nothing New" : msg) + ` · ${leftDeleted} You Deleted ${leftDeleted === 1 ? "Stays" : "Stay"} Deleted`;
+        setLeft({ bundle, count: leftDeleted });
+      }
+      if (unchecked > 0) msg += ` · ${unchecked} Could Be Something You Deleted Long Ago`;
       if (unsupportedTypes.length > 0) {
         const shown = unsupportedTypes.slice(0, 3).join(", ");
         const rest = unsupportedTypes.length > 3 ? ` +${unsupportedTypes.length - 3} more` : "";
@@ -112,12 +120,18 @@ export default function BackupPage({ onBack, embedded }: { onBack: () => void; e
       {pending && (
         <div className="set-gap"><Card>
           <Row icon="file" label={pending.label} meta="Identical Items Skipped" />
-          <Row icon="download" label={busy ? "Importing..." : "Import"} onClick={() => void runImport()} disabled={busy} className="set-act" />
+          <Row icon="download" label={busy ? "Importing..." : "Import"} onClick={() => void runImport(pending.bundle)} disabled={busy} className="set-act" />
           <Row icon="cancel" label="Cancel" onClick={() => setPending(null)} disabled={busy} className="set-quiet" />
         </Card></div>
       )}
       {/* Catalog V3.1: the import receipt is a card row, not floating text. */}
       {status && <Foot>{status}</Foot>}
+      {left && !pending && (
+        <div className="set-gap"><Card>
+          <Row icon="redo" label={`Bring Back ${left.count} You Deleted`} onClick={() => void runImport(left.bundle, true)} disabled={busy} className="set-act" />
+          <Row icon="cancel" label="Leave Deleted" onClick={() => { setLeft(null); setStatus(""); }} disabled={busy} className="set-quiet" />
+        </Card></div>
+      )}
       <Head label="Account Sync" />
       {/* Catalog V3.1: the explainer paragraph became three short card rows.
           B4 (2026-09-04): these used to be hardcoded "Off" / "on this device"
