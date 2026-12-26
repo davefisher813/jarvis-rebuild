@@ -75,7 +75,7 @@ for (const pass of ["mends", "still-down"]) {
     await page.getByText(/Your Assistants Flagged \d+ Things?/).first().click();
     await page.getByText("Call the Dentist").first().waitFor({ timeout: 8000 });
     await shot("2-flagged-rows");
-    res.rows = await page.locator("[role=dialog] button").allInnerTexts().then((t) => t.map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => /Reminder$/.test(x)));
+    res.rows = await page.locator(".sheet-scrim .row").evaluateAll((rows) => rows.map((r) => [r.querySelector(".conn-name")?.textContent ?? "", r.querySelector(".opt-val")?.textContent ?? ""]).filter((r) => r[1]));
     res.bareRows = await page.getByText("A Reminder", { exact: true }).count();
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
