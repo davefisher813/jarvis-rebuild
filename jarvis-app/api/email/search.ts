@@ -5,7 +5,8 @@
 // accounts were covered and which failed. No natural language, no inference.
 export const config = { runtime: "edge" };
 
-import { authedUser, ensureAccount, failResponse, fail, fetchMetas, gmail, gmailFail, isEmail, json, LIST_COLUMNS, mailboxToken, newestFirst, readEnv, readBody, serviceRpc, serviceSelect, type CachedListRow, type EmailEnv } from "../_email";
+import { append, versionOf } from "../_mailGuard";
+import { authedUser, ensureAccount, failResponse, fail, fetchMetas, gmail, gmailFail, isEmail, json, LIST_COLUMNS, mailboxToken, newestFirst, readEnv, readBody, serviceSelect, type CachedListRow, type EmailEnv } from "../_email";
 
 export const SEARCH_PAGE = 30;
 export const QUERY_MAX = 200;
@@ -20,9 +21,18 @@ interface Body extends Record<string, unknown> { q?: unknown; email?: unknown; p
 
 export type SearchRow = CachedListRow & { account: string; read: boolean };
 
-async function searchOne(env: EmailEnv, userId: string, email: string, q: string, page: string | null): Promise<{ email: string; rows: SearchRow[]; next_page: string | null } | { email: string; failed: string }> {
+type Found = { email: string; rows: SearchRow[]; next_page: string | null } | { email: string; failed: string };
+
+/** One mailbox searched. Something else was written while it was asked (0100): what it holds may be older by now, so it asks once more. */
+async function searchOne(env: EmailEnv, userId: string, email: string, q: string, page: string | null): Promise<Found> {
+  return (await searchOnce(env, userId, email, q, page)) ?? (await searchOnce(env, userId, email, q, page)) ?? { email, failed: "UNAVAILABLE" };
+}
+
+async function searchOnce(env: EmailEnv, userId: string, email: string, q: string, page: string | null): Promise<Found | null> {
   const account = await ensureAccount(env, userId, email);
   if ("code" in account) return { email, failed: account.code };
+  const version = await versionOf(env, userId, account.id);
+  if (version !== null && typeof version !== "number") return { email, failed: version.code };
   const tok = await mailboxToken(env, userId, email);
   if (!tok.ok) return { email, failed: tok.fail.code };
   const a = await gmail(tok, `/messages?q=${encodeURIComponent(q)}&maxResults=${SEARCH_PAGE}${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`, { safeRead: true });
@@ -30,8 +40,9 @@ async function searchOne(env: EmailEnv, userId: string, email: string, q: string
   const b = a.body as { messages?: { id: string }[]; nextPageToken?: string };
   const metas = await fetchMetas(tok, (b.messages ?? []).map((m) => m.id));
   if (metas.failed) return { email, failed: metas.failed.code };
-  const applied = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: metas.gone, p_cursor: null, p_advance: false });
-  if (applied.error) return { email, failed: "UNAVAILABLE" };
+  const kept = await append(env, userId, account.id, version, metas.rows, metas.gone);
+  if ("moved" in kept) return null;
+  if ("fail" in kept) return { email, failed: kept.fail.code };
   const ids = metas.rows.map((r) => r.provider_id);
   const cached = ids.length ? await serviceSelect<CachedListRow>(env, "email_message", `owner_id=eq.${userId}&account_id=eq.${account.id}&provider_id=in.(${ids.map(encodeURIComponent).join(",")})&select=${LIST_COLUMNS}`) : [];
   const rows: SearchRow[] = (cached ?? []).map((r) => ({ ...r, account: email, read: !(r.provider_labels ?? []).includes("UNREAD") })).sort(newestFirst);

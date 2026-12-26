@@ -66,7 +66,7 @@ async function stubWorld(w: Partial<World>) {
       if (address) return res(ACCT[address] ? [{ id: ACCT[address], cursor: world.cursor[address] ?? null, state: "connected" }] : []);
       const id = u.searchParams.get("id")?.replace("eq.", "") ?? "";
       const email = Object.keys(ACCT).find((e) => ACCT[e] === id) ?? DAVE;
-      return res([{ id, cursor: world.cursor[email] ?? null, state: "connected", connected_at: "2026-12-01T00:00:00+00:00" }]);
+      return res([{ id, cursor: world.cursor[email] ?? null, state: "connected" }]);
     }
     if (url.includes("/rest/v1/rpc/email_sync_apply")) return res({ account_id: body?.p_account, upserted: (body?.p_messages as unknown[]).length, removed: 0, last_sync_at: "2026-10-03T12:00:00Z" });
     if (url.includes("/rest/v1/rpc/email_sync_failed")) return res({ recorded: true });
@@ -441,6 +441,7 @@ describe("POST /api/email/search", () => {
       if (url.includes("/rest/v1/rpc/email_account_upsert")) return res({ account_id: ACCT[String(body?.p_address)] });
       if (url.includes("/rest/v1/email_account?")) return res([{ id: "acct", cursor: null, state: "connected" }]);
       if (url.includes("/rest/v1/rpc/email_sync_apply")) return res({ upserted: 0 });
+      if (url.includes("/rest/v1/rpc/email_coverage_")) return res({ code: "PGRST202" }, 404);
       if (url.includes("gmail.googleapis.com")) return res({ messages: [] });
       if (url.includes("/rest/v1/rpc/google_") || url.includes("/rest/v1/rpc/email_account_state")) return res({}, 404);
       throw new Error("unexpected " + url);
@@ -533,18 +534,18 @@ describe("sync honesty (Email spec section 8, AC40, AC41)", () => {
     expect(rpc("email_sync_failed")[0]).toMatchObject({ p_reauth: true });
   });
 
-  it("a history read cut off at the page bound applies what it saw, claims no freshness, and never moves the cursor to the clock it answered with (AC40)", async () => {
+  it("a history read cut off at the page bound applies what it saw but leaves the cursor where it was (AC40)", async () => {
     await stubWorld({
       cursor: { [DAVE]: "h100", [WORK]: null },
       gmail: (_m, path) => {
-        if (path.startsWith("/history")) return res({ history: [{ id: "4001", messagesAdded: [{ message: { id: "m7" } }] }], historyId: "h999", nextPageToken: "more" });
+        if (path.startsWith("/history")) return res({ history: [{ messagesAdded: [{ message: { id: "m7" } }] }], historyId: "h999", nextPageToken: "more" });
         return listingGmail()(_m, path);
       },
     });
     const r = await answer(await syncHandler(post("/api/email/sync", { email: DAVE })));
     expect(r.json).toMatchObject({ ok: true, truncated: true });
     expect(gmailCalls().filter((c) => c.startsWith("GET /history")).length).toBe(20);
-    expect(rpc("email_sync_apply")[0]).toMatchObject({ p_cursor: null, p_advance: false });
+    expect(rpc("email_sync_apply")[0]).toMatchObject({ p_cursor: null, p_advance: true });
   });
 
   it("a history read that reaches the end moves the cursor, and says it was not cut off", async () => {

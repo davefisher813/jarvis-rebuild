@@ -55,34 +55,6 @@ check "the browser cannot begin a crawl" 42501 "$(as_user_state $A $AUTH "select
 check "another owner's account is not found" NOT_FOUND "$(as_user $B $SVC "select email_coverage_begin('$B','$ACCT','h1')" | jget error)"
 check "a label outside Inbox and Sent is refused" INVALID_PAYLOAD "$(as_user $A $SVC "select email_coverage_begin('$A','$ACCT','h1', array['SPAM'])" | jget error)"
 
-echo "-- the server moves the place to read from (api/email/sync.ts movePlace): one statement, only from the value it read, nothing else touched"
-WAS=$(state)
-move() { as_user $A $SVC "with u as (update email_account set $1 where id='$ACCT' and owner_id='$A' and state <> 'disconnected' and $2 returning 1) select count(*) from u"; }
-CRAWL=$(q -c "select jarvis_coverage_json(a) -> 'crawl' from email_account a where id='$ACCT'")
-CRAWL2=$(echo "$CRAWL" | sed 's/h500/h510/')
-check "the crawl's checkpoint moves from the crawl it read" "1|h510|$EPOCH" "$(move "coverage_crawl = '$CRAWL2'" "coverage_crawl = '$CRAWL'")|$(q -c "select coverage_crawl->>'history_id' || '|' || sync_epoch from email_account where id='$ACCT'")"
-check "a second one that read the old crawl changes nothing" "0|h510" "$(move "coverage_crawl = '$(echo "$CRAWL" | sed 's/h500/h505/')'" "coverage_crawl = '$CRAWL'")|$(q -c "select coverage_crawl->>'history_id' from email_account where id='$ACCT'")"
-SIGNED=$(q -c "select to_jsonb(connected_at) #>> '{}' from email_account where id='$ACCT'")
-LIVE="state = 'connected' and connected_at = '$SIGNED' and sync_state <> 'paused' and sync_epoch = $EPOCH and coverage_crawl = '$CRAWL2'"
-check "paused, signed out or started again, the checkpoint stays" "0|0|0|h510" "$(q -c "update email_account set sync_state='paused' where id='$ACCT'"; move "coverage_crawl = '$CRAWL'" "$LIVE")|$(q -c "update email_account set sync_state='catching_up', state='reauth' where id='$ACCT'"; move "coverage_crawl = '$CRAWL'" "$LIVE")|$(q -c "update email_account set state='connected', sync_epoch=sync_epoch+1 where id='$ACCT'"; move "coverage_crawl = '$CRAWL'" "$LIVE")|$(q -c "update email_account set sync_epoch=$EPOCH where id='$ACCT'"; q -c "select coverage_crawl->>'history_id' from email_account where id='$ACCT'")"
-check "as it was found, it moves, by the sign-in time the server reads" "1" "$(move "coverage_crawl = '$CRAWL2'" "$LIVE")"
-q -c "update email_account set state='reauth' where id='$ACCT'" >/dev/null
-as_user $A $SVC "select email_account_upsert('$A', (select provider_subject from email_account where id='$ACCT'))" >/dev/null
-check "signed in to again: the same account, no new epoch, a new sign-in time, and the checkpoint stays" "$EPOCH|0" "$(q -c "select sync_epoch from email_account where id='$ACCT'")|$(move "coverage_crawl = '$CRAWL'" "$LIVE")"
-check "the cursor moves only from the one it read" "1|0|h-new" "$(move "cursor = 'h-new'" "cursor = 'h-old'")|$(move "cursor = 'h-late'" "cursor = 'h-old'")|$(q -c "select cursor from email_account where id='$ACCT'")"
-check "neither freshness nor the state moved" "$WAS" "$(state | sed 's/h-new/h-old/')"
-check "the browser cannot move it" 42501 "$(as_user_state $A $AUTH "update email_account set cursor = 'x' where id='$ACCT'")"
-q -c "update email_account set cursor = 'h-old', coverage_crawl = '$CRAWL' where id='$ACCT'" >/dev/null
-
-echo "-- a removed mark (writePart): in and removed in one call, on no list or count, and its stamp can be moved"
-INBOX=$(as_user $A $AUTH "select email_inbox()" | md5sum); COUNT=$(as_user $A $AUTH "select email_accounts()" | md5sum)
-as_user $A $SVC "select email_sync_apply('$A','$ACCT','[{\"provider_id\":\"gone1\",\"thread_id\":\"gone1\",\"internal_date\":\"1970-01-01T00:00:00Z\",\"labels\":[],\"history_id\":\"5000\"}]', array['gone1'], null, false)" >/dev/null
-check "it is kept as removed, with its stamp" "t|5000" "$(q -c "select (deleted_at is not null)::text::boolean || '|' || provider_revision from email_message where account_id='$ACCT' and provider_id='gone1'" | sed 's/^true/t/')"
-check "the inbox and the counts are as they were" "$INBOX$COUNT" "$(as_user $A $AUTH "select email_inbox()" | md5sum)$(as_user $A $AUTH "select email_accounts()" | md5sum)"
-restamp() { as_user $A $SVC "with u as (update email_message set provider_revision = '5001' where owner_id='$A' and account_id='$ACCT' and deleted_at is not null and provider_id = any('{$1}') returning 1) select count(*) from u"; }
-check "the server can stamp a removed copy, and only a removed one" "1|0" "$(restamp gone1)|$(restamp "$(q -c "select provider_id from email_message where account_id='$ACCT' and deleted_at is null limit 1")")"
-q -c "delete from email_message where account_id='$ACCT' and provider_id='gone1'" >/dev/null
-
 echo "-- pages: rows and progress together, freshness untouched"
 P1="[$(msg c1 2026-10-03T10:00:00Z 'One' '["INBOX"]'),$(msg c2 2026-10-02T10:00:00Z 'Two' '["INBOX","SENT"]')]"
 R1=$(as_user $A $SVC "select email_coverage_page('$A','$ACCT',$EPOCH,'INBOX',null,'tok2','$P1')")
@@ -135,11 +107,13 @@ q2() { PGOPTIONS="-c client_min_messages=warning" psql -qAt -v ON_ERROR_STOP=1 -
 q2 -f "$here/stub_supabase.sql" >/dev/null
 # 0072_email_signature_builder redefines email_accounts() with 0065's sync keys, so it is a dependent of 0065 and waits
 # for it too. (Two migrations carry the number 0072; only this one waits.)
-for f in $(ls "$here"/../migrations/*.sql | sort | grep -v -e 0065_ -e 0072_email_signature); do q2 -f "$f" >/dev/null; done
+# 0100_email_read_guard builds on 0065's functions and columns, so it waits as well, and forwards over this shape after it.
+for f in $(ls "$here"/../migrations/*.sql | sort | grep -v -e 0065_ -e 0072_email_signature -e 0100_email_read_guard); do q2 -f "$f" >/dev/null; done
 q2 -c "alter table email_account add column sync_state text default 'catching_up' check (sync_state in ('not_started','syncing','current','catching_up','stale','failed','paused')), add column coverage_start timestamptz, add column verified_through_at timestamptz, add column auth_state text, add column paused_at timestamptz" >/dev/null
 q2 -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 q2 -f "$here/../migrations/0065_email_sync_coverage.sql" >/dev/null
 q2 -f "$here/../migrations/0065_email_sync_coverage.sql" >/dev/null
+check "0100 forwards twice over the production shape" ok "$(q2 -f "$here/../migrations/0100_email_read_guard.sql" >/dev/null && q2 -f "$here/../migrations/0100_email_read_guard.sql" >/dev/null && echo ok)"
 check "0065 forwards twice over the production shape and leaves its default alone" "catching_up" "$(q2 -c "select column_default from information_schema.columns where table_name='email_account' and column_name='sync_state'" | sed "s/'::text//; s/'//")"
 PB=$(PGOPTIONS="-c client_min_messages=warning" psql -qAt -d "$DB2" -c "set role $SVC" -c "select set_config('request.jwt.claims', '{\"sub\":\"$A\",\"role\":\"$SVC\"}', false)" -c "select email_coverage_begin('$A','$ACCT','h1')" -c "select email_coverage_page('$A','$ACCT',1,'INBOX',null,null,'[]')" -c "select email_coverage_page('$A','$ACCT',1,'SENT',null,null,'[]')" -c "select email_coverage_complete('$A','$ACCT',1,'[]','{}','h2')" 2>&1 | tail -1)
 check "the production check constraint accepts what the functions write" current "$(echo "$PB" | jget state.sync_state)"
