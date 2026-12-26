@@ -475,7 +475,9 @@
      achievement gold. Its ink is 4.5:1 on canvas, card and quiet in every palette and accent set, both modes
      (laws/workoutColourCode.test.ts); on its own wash it is not, so a best wears no wash. */
   --hl-best: var(--tone-achievement, #E7C17F); --hl-best-tint: transparent; --hl-best-ink: var(--tone-achievement-ink, #E7C17F);
-  --hl-gold: #FFD60A; --hl-gold-tint: rgba(255,214,10,0.16); --hl-gold-ink: #FFD60A;
+  /* ONE GOLD FOR A RECORD (Dave, 26 December 2026, see the light block): a PR's words wear the best's ink, so a new best and a PR are the
+     same gold on every training page. It was #FFD60A, a second, yellower gold beside the palette's. */
+  --hl-gold: #FFD60A; --hl-gold-tint: rgba(255,214,10,0.16); --hl-gold-ink: var(--hl-best-ink);
   /* --tint is the colour of things that are tappable but are not buttons: the
      nav "+", back chevrons, links, sliders, steppers, action-sheet items.
      It was blue here and red in light theme, so the same control changed
@@ -800,11 +802,17 @@
      shaded for white. Ink on its own tint over white and on the raised
      surface, measured: best 6.43 / 6.35, gold 6.60 / 6.05; black on the gold
      fill 9.77. */
-  /* M091, "Gold number" (Dave, 18 December 2026; 22 December: "the pick wins"): BEST was purple and is the palette's
-     achievement gold. Its ink is 4.5:1 on canvas, card and quiet in every palette and accent set, both modes
-     (laws/workoutColourCode.test.ts); on its own wash it is not, so a best wears no wash. */
-  --hl-best: var(--tone-achievement, #84642B); --hl-best-tint: transparent; --hl-best-ink: var(--tone-achievement-ink, #84642B);
-  --hl-gold: #E0A800; --hl-gold-tint: rgba(224,168,0,0.18); --hl-gold-ink: #6B5000;
+  /* M091, "Gold number" (Dave, 18 December 2026; 22 December: "the pick wins"): BEST was purple and is gold, and a best wears no wash.
+     In light its ink is no longer the palette's darkened tone: see the next note. */
+  /* GOLD, NOT BROWN (Dave, 26 December 2026, on "Set 5, 320 x 1, New Best" in his live workout: "This should be more gold. That's
+     brown."). In light the best's ink was the palette's achievement tone darkened until it passed 4.5:1 on the page (#895A0B on his
+     palette), and a gold made that dark IS brown. It is one clear gold now, the same on every palette, hue 45 and nowhere near orange,
+     with no glow and no wash: #B88A00. It measures 2.6:1 or better on every light canvas, card and quiet ground, which is under the
+     4.5:1 the app holds its words to. That is the price of gold on a light page and it is his call; the number stays bold, and
+     "New Best" is said in words beside it, so the colour is never the only thing that says it. Do not darken it back: the law
+     (laws/workoutColourCode.test.ts) holds its hue and how light it is. A PR's words wear the same ink (it was #6B5000, browner still). */
+  --hl-best: var(--tone-achievement, #84642B); --hl-best-tint: transparent; --hl-best-ink: #B88A00;
+  --hl-gold: #E0A800; --hl-gold-tint: rgba(224,168,0,0.18); --hl-gold-ink: var(--hl-best-ink);
   --good-fill: #26A153; --warn-fill: #FF8D0A;
   --yellow: #FAC800; --teal: #27CEC8; --mint: #00C7BE; --pink: #FF6682;
   /* JARVIS RED, LIGHT (Dave 2026-09-27, catalog §AQ): "I hate it. Make all

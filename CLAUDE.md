@@ -143,6 +143,10 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
   `"saves"` stays in the code, off, until he says otherwise. `gym/SessionScreen.spoken.test.tsx` holds every line of it.
 - **Rest counts from the end of his words** (`performedAt`), is only shown while the set waits, and is written with the set. No alert and no moving on until the set is stored; a fix never restarts it.
 - Every number he says is checked before it is believed (`gym/heardSet.ts`): 15 or 50, pounds or kilos, twice his best, another lift in this workout. What it can't place, it asks.
+- **A new best is gold, never brown** (Dave, 26 December 2026, on "Set 5, 320 × 1, New Best" in his live workout: "This should be more gold. That's brown."). In light,
+  `--hl-best-ink` is ONE gold on every palette, #B88A00, with no wash and no glow. It is under 4.5:1 on purpose: a gold dark enough to pass that on a light page is brown, which
+  is what he sent back. The number stays bold and "New Best" is said in words beside it. A PR's words read the same ink (`--hl-gold-ink`), and so does every best on the training
+  pages. Dark is the palette's own gold, as it was. `laws/workoutColourCode.test.ts` holds its hue and how light it is: do not darken it to satisfy a contrast check.
 - One page, three sizes of number, one filled button (`gym/LiveParts.tsx`, `styles/liveLog.css`). What is about the day, not the set, stands one Back away (`gym/WholeWorkout.tsx`).
 - Everything it says aloud is in `gym/spokenLines.ts`. Not proven anywhere yet: a loud gym, and voice in the app on his Home Screen.
 - **Training is the next workout, by name** (`gym/TrainingHome.tsx`): its exercises with the number each opens at, read from `gym/opening.ts` like the page he logs on, one Start, then the rest of the
