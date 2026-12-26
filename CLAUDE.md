@@ -29,6 +29,10 @@ it's not disturbing everything and it doesn't cause an issue like this." The ord
   in the draft; a failure retries from the recording, and one left behind is found when its draft opens again. Live words (`speech/live.ts`) are replaced by the recording's and are
   not his draft until then: Send, the kept draft and the arrow go by what is settled (`ChatBox`'s `settled`). The live session uses `TRANSCRIBE_API_KEY`; no key reaches the phone.
 - **His tap ends a dictation; only 30 s of quiet ends one by itself** (`PAUSE.end`). A shorter number is a voice agent's, not dictation's.
+- **No stretch is lost without a word, and it is two taps** (Dave, 26 December 2026: "there's times where it doesn't get anything at all", "I shouldn't have to hit a lot of buttons").
+  The mic takes a tap while the last stretch is being written down. A voice with no words back is a failure with Try Again, never "Nothing Heard". Swiping a notice keeps the
+  recording (`aside`); only Cancel deletes. The arrow while he talks ends the recording and sends typed and spoken together, and sends nothing if the words did not come.
+  Do not switch the mic off while transcribing, and do not add a tap. Auto-send on silence and a mic with no tap were NOT built: they cross the two lines above.
 - **Tidying is rules, never a model** (`speech/tidy.ts`: fillers, new line, new paragraph, scratch that), and nothing of his records rides with speech.
 - All of it is asked for by the caller (`live: true`). The workout's voice asks for none of it and is as it was.
 - Proven in Chromium at 430 with a scripted speaker (`tools/speech/`), NOT on his iPhone and NOT against the real vendor's live session. This supersedes "the words land ONCE"

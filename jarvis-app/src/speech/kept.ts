@@ -42,7 +42,17 @@ const run = async <T,>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDB
   const d = await soon(db());
   if (!d) return null;
   return soon(new Promise<T | null>((done) => {
-    try { const r = act(d.transaction(STORE, mode).objectStore(STORE)); r.onsuccess = () => done(r.result); r.onerror = () => done(null); } catch { done(null); }
+    try {
+      // Done is when the phone has finished the whole write, not when it took the request: a write that is then aborted (no room left, the
+      // page closing) kept nothing, and saying it did is how a recording would be deleted with no copy behind it.
+      const tx = d.transaction(STORE, mode), r = act(tx.objectStore(STORE));
+      let got: T | null = null, ok = false;
+      r.onsuccess = () => { got = r.result; ok = true; };
+      r.onerror = () => done(null);
+      tx.oncomplete = () => done(ok ? got : null);
+      tx.onabort = () => done(null);
+      tx.onerror = () => done(null);
+    } catch { done(null); }
   }));
 };
 

@@ -184,10 +184,14 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   // first time, opened the microphone's explainer over the thread). For a beat after a send the mic does not take a tap. Send itself is
   // never held: it is off only when the box is empty.
   const sentAt = useRef(0);
+  // TALK, THEN ONE TAP (Dave, 26 December 2026: "I shouldn't have to hit a lot of buttons. It should just be easy."). It was mic, stop, wait for
+  // the words, Send. Now the arrow is there while he talks: a tap on it ends the recording and the message goes the moment its words are in,
+  // all of it together. Nothing is sent that he did not tap Send for, and nothing goes if the words did not come: they wait with Try Again.
+  const [sendAfter, setSendAfter] = useState(false);
   const send = () => {
     const d = now.current, text = settled().trim();
+    if (hearing) { setSendAfter(true); if (dictation.status === "listening") dictation.stop(); return; }
     if (!text && d.files.length === 0) return;
-    if (dictation.status === "listening") dictation.stop();
     if (onSend({ text, files: d.files, pasted: d.pasted && text.includes(d.pasted) ? d.pasted : null, again: sameAgain(d.was, text, d.files) }) === false) return;
     base.current = null;
     hearingNow.current = "";
@@ -196,13 +200,20 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
     sentAt.current = Date.now();
   };
 
+  const sendNow = useRef(send); sendNow.current = send;
+  useEffect(() => {
+    if (!sendAfter || dictation.status === "listening" || dictation.status === "transcribing") return;
+    setSendAfter(false);
+    if (dictation.status === "idle") sendNow.current();
+  }, [sendAfter, dictation.status]);
+
   const speak = () => { stopSpeaking(); dictation.start(); };
   const own: Note | null = why ? { id: "file", text: why, onAway: () => setWhy(null) }
-    : dictation.status === "error" && dictation.error ? { id: "voice", text: dictation.canRetry ? overTryAgain(dictation.error) : dictation.error, onAway: dictation.cancel,
+    : dictation.status === "error" && dictation.error ? { id: "voice", text: dictation.canRetry ? overTryAgain(dictation.error) : dictation.error, onAway: dictation.aside,
       ...(dictation.canRetry ? { act: { label: "Try Again", onClick: dictation.retry } } : {}) } : null;
   const said = own ?? note;
   return <>
-    {hearing ? <VoiceLine writing={dictation.status === "transcribing"} again={dictation.again} startedAt={dictation.startedAt} onCancel={dictation.cancel} /> : said && <BoxNote key={said.id} note={said} />}
+    {hearing ? <VoiceLine writing={dictation.status === "transcribing"} again={dictation.again} sending={sendAfter} startedAt={dictation.startedAt} onCancel={() => { setSendAfter(false); dictation.cancel(); }} /> : said && <BoxNote key={said.id} note={said} />}
     {above}
     {draft.files.length > 0 && <div className="box-files">{draft.files.map((f) => <FileChip key={f.id} f={f} onDrop={() => drop(f.id)} />)}</div>}
     <div className="quietHome inputbar chat-bar"><div className="compose">
@@ -230,13 +241,13 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
       </div>
       {!filled && !hearing && aside}
       {!filled && !hearing && onStop ? <button type="button" key="stop" className="chat-send chat-stop" aria-label="Stop" onClick={onStop}><span className="chat-stop-mark" /></button>
-        : dictation.supported ? <button type="button" key="mic" disabled={dictation.status === "transcribing"} aria-pressed={dictation.status === "listening"}
-          {...(filled && !hearing ? { className: "chat-attach" } : dictation.status === "listening" ? { className: "chat-stop" } : {})} onMouseDown={(e) => e.preventDefault()} aria-label={dictation.status === "listening" ? "Stop Listening" : dictation.status === "transcribing" ? "Writing It Down" : "Speak"}
+        : dictation.supported ? <button type="button" key="mic" aria-pressed={dictation.status === "listening"}
+          {...(dictation.status === "listening" ? { className: "chat-stop" } : filled || hearing ? { className: "chat-attach" } : {})} onMouseDown={(e) => e.preventDefault()} aria-label={dictation.status === "listening" ? "Stop Listening" : "Speak"}
           onPointerDown={() => { if (dictation.status !== "listening" && Date.now() - sentAt.current >= SEND_BEAT_MS && micKnown()) dictation.ready(); }}
           onClick={() => { if (dictation.status === "listening") dictation.stop(); else if (Date.now() - sentAt.current < SEND_BEAT_MS) return; else if (micKnown()) speak(); else setMicAsk(true); }}>{dictation.status === "listening" ? <span className="chat-stop-mark" /> : <Mic size={18} />}</button>
         : null}
       {/* The arrow keeps the keyboard up: the press never takes the focus off the words. */}
-      {(filled || (!dictation.supported && !onStop)) && <button type="button" key="send" className="chat-send" aria-label="Send" disabled={!filled} onMouseDown={(e) => e.preventDefault()} onClick={send}>↑</button>}
+      {(filled || hearing || (!dictation.supported && !onStop)) && <button type="button" key="send" className="chat-send" aria-label="Send" aria-pressed={sendAfter || undefined} disabled={!filled && !hearing} onMouseDown={(e) => e.preventDefault()} onClick={send}>↑</button>}
     </div></div>
     {micAsk && <OptionsSheet title="Talk Instead of Typing" onClose={() => setMicAsk(false)} rows={[
       { key: "why", icon: "sound", label: "Your Phone Will Ask to Use the Microphone" },

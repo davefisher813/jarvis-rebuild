@@ -10,11 +10,11 @@ type Opts = { onText: (t: string, final: boolean) => void; live?: boolean; keep?
 const mic = vi.hoisted(() => ({
   opts: null as Opts | null,
   state: { supported: true, status: "idle" as string, error: null as string | null, startedAt: null as number | null, again: false, canRetry: false, stream: null },
-  start: vi.fn(), stop: vi.fn(), ready: vi.fn(), cancel: vi.fn(), retry: vi.fn(),
+  start: vi.fn(), stop: vi.fn(), ready: vi.fn(), cancel: vi.fn(), retry: vi.fn(), aside: vi.fn(),
 }));
 vi.mock("../shared/useDictation", async (orig) => ({
   ...(await orig<typeof import("../shared/useDictation")>()),
-  useDictation: (o: Opts) => { mic.opts = o; return { ...mic.state, start: mic.start, stop: mic.stop, ready: mic.ready, cancel: mic.cancel, retry: mic.retry }; },
+  useDictation: (o: Opts) => { mic.opts = o; return { ...mic.state, start: mic.start, stop: mic.stop, ready: mic.ready, cancel: mic.cancel, retry: mic.retry, aside: mic.aside }; },
 }));
 const toast = vi.hoisted(() => ({ shown: [] as { message: string }[] }));
 vi.mock("../shared/toast", () => ({ showToast: (t: { message: string }) => { toast.shown.push(t); } }));
@@ -30,14 +30,14 @@ const hear = (words: string, final = false) => act(() => { mic.opts!.onText(word
 function mount(sent: Sent[] = []) {
   const ui = () => <ChatBox boxKey={KEY} label="Message" placeholder="Say It" onSend={(s) => { sent.push(s); }} />;
   const r = render(ui());
-  return { sent, to: (status: string, startedAt: number | null = null) => { mic.state = { ...mic.state, status, startedAt }; r.rerender(ui()); } };
+  return { sent, to: (status: string, startedAt: number | null = null, more: { error?: string; canRetry?: boolean } = {}) => { mic.state = { ...mic.state, error: null, canRetry: false, ...more, status, startedAt }; r.rerender(ui()); } };
 }
 
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("jarvis.mic.explained.v1", "1");
   mic.state = { supported: true, status: "idle", error: null, startedAt: null, again: false, canRetry: false, stream: null };
-  for (const f of [mic.start, mic.stop, mic.ready, mic.cancel, mic.retry]) f.mockClear();
+  for (const f of [mic.start, mic.stop, mic.ready, mic.cancel, mic.retry, mic.aside]) f.mockClear();
   toast.shown = [];
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -96,15 +96,74 @@ describe("words being heard are shown, and are not his draft yet", () => {
     expect(box().value).toBe("Move practice to six.");
   });
 
-  it("a box holding only words still being heard has no arrow: nothing unsettled can be sent", () => {
+  // TALK, THEN ONE TAP (Dave, 26 December 2026: "I shouldn't have to hit a lot of buttons. It should just be easy."). Until then a box holding
+  // only words still being heard had no arrow, and it took mic, stop, a wait and Send. The arrow is there while he talks now. What has not
+  // changed: a preview is never what is sent. The tap ends the recording and the message goes when the recording's own words are in.
+  it("the arrow is there while he talks: one tap ends the recording and the message goes when its words are in, never the preview", () => {
     const m = mount();
     m.to("listening", Date.now());
     hear("Tell Marco the field is");
-    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     expect(screen.getByRole("button", { name: "Stop Listening" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(mic.stop).toHaveBeenCalledTimes(1);
+    expect(m.sent).toHaveLength(0);
+    m.to("transcribing");
+    expect(screen.getByText("Writing It Down, Then Sending")).toBeInTheDocument();
+    expect(m.sent).toHaveLength(0);
     hear("Tell Marco the field is closed.", true);
     m.to("idle");
+    expect(m.sent.map((s) => s.text)).toEqual(["Tell Marco the field is closed."]);
+    expect(box().value).toBe("");
+  });
+
+  it("a tap on Send whose words never came sends nothing: they wait with Try Again, and nothing goes later by itself", () => {
+    const m = mount();
+    m.to("listening", Date.now());
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    m.to("transcribing");
+    m.to("error", null, { error: "Voice Is Busy · Try Again", canRetry: true });
+    expect(m.sent).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    hear("Tell Marco the field is closed.", true);
+    m.to("idle");
+    expect(m.sent).toHaveLength(0);
+    expect(box().value).toBe("Tell Marco the field is closed.");
     expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  });
+
+  it("Cancel after a tap on Send throws the recording away and sends nothing", () => {
+    const m = mount();
+    fireEvent.change(box(), { target: { value: "Running late" } });
+    m.to("listening", Date.now());
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    m.to("transcribing");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    m.to("idle");
+    expect(mic.cancel).toHaveBeenCalledTimes(1);
+    expect(m.sent).toHaveLength(0);
+    expect(box().value).toBe("Running late");
+  });
+
+  // THE MIC IS NEVER DEAD (same day: "there's times where it doesn't get anything at all"). While a stretch was being written down the button
+  // was switched off, so a tap did nothing and he talked to nothing, for as long as a slow signal took.
+  it("the mic takes a tap while the last stretch is still being written down", () => {
+    const m = mount();
+    m.to("transcribing");
+    const speak = screen.getByRole("button", { name: "Speak" });
+    expect(speak).toBeEnabled();
+    fireEvent.click(speak);
+    expect(mic.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("swiping the voice notice away puts it out of view and throws nothing away", () => {
+    const m = mount();
+    m.to("error", null, { error: "Voice Is Busy · Try Again", canRetry: true });
+    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(mic.aside).toHaveBeenCalledTimes(1);
+    expect(mic.cancel).not.toHaveBeenCalled();
   });
 
   it("the kept draft holds what is settled and never the preview, so a closed app cannot keep words the recording will write again", () => {
@@ -118,18 +177,18 @@ describe("words being heard are shown, and are not his draft yet", () => {
     expect(readBox(KEY).text).toBe("Dinner Thursday with Marco at seven.");
   });
 
-  it("Send while he is talking sends what he typed, never the preview, and the recording's words land in the box after", () => {
+  it("Send while he is talking sends what he typed and what he said together, in order, once the words are in", () => {
     const m = mount();
     fireEvent.change(box(), { target: { value: "Running late" } });
     m.to("listening", Date.now());
     hear("and bring the");
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(m.sent.map((s) => s.text)).toEqual(["Running late"]);
     expect(mic.stop).toHaveBeenCalledTimes(1);
-    expect(box().value).toBe("");
+    expect(m.sent).toHaveLength(0);
     hear("And bring the cones.", true);
-    expect(box().value).toBe("And bring the cones.");
-    expect(m.sent).toHaveLength(1);
+    m.to("idle");
+    expect(m.sent.map((s) => s.text)).toEqual(["Running late And bring the cones."]);
+    expect(box().value).toBe("");
   });
 
   it("a key he types while words are coming in is kept, and only the heard words go on being replaced", () => {

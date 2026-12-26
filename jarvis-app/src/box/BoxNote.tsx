@@ -17,7 +17,7 @@ export default function BoxNote({ note }: { note: Note }) {
 }
 
 /** The microphone is on, or what he said is being written down. The box's own words are often his, so its placeholder cannot be the one to say it. */
-export function VoiceLine({ writing, again, startedAt, onCancel }: { writing: boolean; again: boolean; startedAt: number | null; onCancel: () => void }) {
+export function VoiceLine({ writing, again, sending = false, startedAt, onCancel }: { writing: boolean; again: boolean; /** He tapped Send while talking: it goes when the words are in. */ sending?: boolean; startedAt: number | null; onCancel: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!startedAt) return;
@@ -29,7 +29,7 @@ export function VoiceLine({ writing, again, startedAt, onCancel }: { writing: bo
   return <div className="box-live" role="status">
     <span className={"box-live-dot" + (writing || startedAt === null ? " writing" : "")} aria-hidden="true" />
     {/* Listening is said when the microphone is open, and not a moment before: said early, it is the word that costs him his first one. */}
-    <span className="box-live-words">{writing ? again ? "Still Writing It Down" : "Writing It Down" : startedAt === null ? "Starting" : "Listening"}</span>
+    <span className="box-live-words">{writing ? again ? "Still Writing It Down" : sending ? "Writing It Down, Then Sending" : "Writing It Down" : startedAt === null ? "Starting" : "Listening"}</span>
     {!writing && startedAt !== null && <span className="box-live-clock" aria-hidden="true">{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`}</span>}
     <button type="button" className="conn-strip-act box-live-act" onMouseDown={(e) => e.preventDefault()} onClick={onCancel}>Cancel</button>
   </div>;
