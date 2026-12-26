@@ -64,7 +64,12 @@ for (const { id, name, mode, m, declarations } of variants) {
     // words, D5 B a list that stands on the page. They replace pick B, the tinted header (18 December), which this law held before.
     expect(rendered.titleInk).toBe(rgb(m.Ink));
     expect(rendered.heroLeft).toBe("22px");
-    expect(rendered.sect).toEqual(["25px", "none", "400"]);
+    // AMENDED 26 December 2026. The head D4 A drew was 25 regular. Asked "How can we do a better job with subheaders, sectioning off, heirachy,
+    // constrasting, color coding ect?", the team drew three directions and picked Strong Heads; Dave: "finish brainstorming then apply all of
+    // them", and the same evening "Build fucking everything. I told you guys if anything I'll tell you later if I want something changed or
+    // removed". It is still D4 A, a section named in large plain words (never caps, never a label): 24 bold under a line in ink
+    // (haigen-kit.css rule 15, laws/strongHeads.test.ts). Taking rule 15 out puts 25 regular back.
+    expect(rendered.sect).toEqual(["24px", "none", "700"]);
     expect(rendered.list).toEqual(["rgba(0, 0, 0, 0)", "none", "0px"]);
     if (mode === "dark" && id === "glacier") expect(rendered.late).toBe("#FF958D");
   });

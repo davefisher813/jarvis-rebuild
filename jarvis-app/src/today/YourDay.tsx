@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { foldSays } from "./oneOpen";
+import { daySays } from "./daySays";
 import { LATE_CHOICES } from "../schedule/durations";
 import type { EventItem } from "../schedule/types";
 import { fmtTime, minToHHMM } from "../schedule/calendar";
@@ -587,7 +589,7 @@ export default function YourDay({
     <>
     {/* NOW IS A NEUTRAL HEAD (Dave 2026-10-05, D4: brand red only on things you can tap). It was the page's one accent
         head (I3, 2026-08-24, "the only section about this minute"), and it is not tappable. */}
-    <div className="sh2 sh2-quiet">
+    <div className="sh2 sh2-quiet" {...foldSays(...daySays.day(events, now, title === "Tonight"))}>
       <span className="t">{nowHead ? "Now" : title}</span>
       <span className="sec-left">
         {guide && (events.length > 0 || (proposed?.blocks.length ?? 0) > 0) && (

@@ -37,6 +37,22 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - Tests: `connections/connectionFix.test.tsx`, `shared/handOff.test.tsx`, `today/NeedsRaised.test.tsx`, `today/ProblemRow.test.tsx`. Walk: `tools/speech/problems.mjs`. Proven in
   Chromium with stand-ins for mail, Google and the Room, NOT on his iPhone and NOT against his real mailbox.
 
+## Strong heads, the Full Day fold and the Briefing (Dave, 2026-12-26). Record: `docs/catalog/STRONG-HEADS-2026-12-26.md`
+
+"How can we do a better job with subheaders, sectioning off, heirachy, constrasting, color coding ect?" Then, on the team's drawn picks: "finish brainstorming then apply all of them", and
+"Build fucking everything. I told you guys if anything I'll tell you later if I want something changed or removed".
+- **A section head is a strong head on every page** (`styles/haigen-kit.css` rule 15, `laws/strongHeads.test.ts`): a 2px line in ink, the name at 24 bold, its count small at the right. It amends the
+  measured head of D4 A (25 regular) by his order and is still large plain words, never caps. Taking rule 15 out puts the old head back. The section gap stays his 20. Sheets, cards and the workout pages keep theirs.
+- **Full Day opens one section at a time** (`today/oneOpen.ts`, `today/daySays.ts`, rule 16): the first stands open; every other head is one line with its number and one sentence read from what the page
+  already holds. It is done on the page's own lines: nothing is unmounted, a row keeps its check and its swipe, and the frozen guide is not edited (it opens under its own head). No other page folds.
+- **The Briefing sorts goals and projects by what each asks of him** (`today/briefing/`): Needs a Push says why, Moving names the next step with how far along it is, Holding Steady is one sentence. Read in code
+  from the Goals and Projects pages' own derivations, AI on or off. It holds no task and no approval: the list above it is the one queue.
+- **What is due leads and what is done goes last.** Area pages: Coming Up, Up Next, Projects, Goals, then This Week, and "Add to ..." is the page's last line. Finances: Bills, tagged tasks, Accounts, Saving
+  Toward, Paid This Month, and the Tracker is a door at the foot. Health: the doors stay under the week ("Do not bury it"), then Coming Up and Up Next; a reminder taken today goes under what is next.
+  All Areas: while any area holds open work, the ones with none are one sentence at the foot; Health still leads.
+- A name in a sentence that opens something is `.said-name` with `pressable`: words that wrap with the sentence, never a button in the middle of a line.
+- Proven in Chromium at 430 and 320, light and dark, and at large text. NOT on his iPhone.
+
 ## Settings is a closed list of five (Dave through Alfred, 2026-12-26). Record: `docs/catalog/VISUAL-UPGRADE-2026-12-26.md`
 
 "A control enters Settings only if it is about the user or their account and changes rarely. Never in Settings: per-AI freedom rows, notification or check-in rhythm controls, appearance or theme pickers, any 'advanced' section."
