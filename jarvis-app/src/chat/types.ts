@@ -39,6 +39,8 @@ export interface ChatProvenance {
   /** i · Unconfirmed actions, C, Hold card (Dave's final picks, 2026-12-18): a change whose outcome could not be confirmed. What it was
    *  meant to do, so a status check can read the record and say whether it landed. Never a reason to send it again. */
   hold?: HoldExpect;
+  /** Something this line needs of him, or did (chat/ask.ts): the card, and then its receipt, in one record. */
+  ask?: import("./ask").Ask;
   /** F5 A (Dave, 2026-12-20): an answer that shows a place carries the way to it. The rows are drawn on one card with the door beside its name. */
   card?: AnswerCard;
 }

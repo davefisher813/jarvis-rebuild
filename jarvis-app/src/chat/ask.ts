@@ -1,0 +1,128 @@
+// THE ASK (the team's agreement of 22 December 2026, Dave's order of 26 December 2026: "One Ask card system in the conversation: a single
+// record that runs question, answer, queued, running, done or failed, with the receipt or the failure shown in that same card").
+//
+// WHAT IT IS. One line of the conversation (a chat_message) that needs something of him, or did. It is written once and changed in place: the
+// card he answers becomes the line that says what was done. Because it is a line of his conversation it is on every device he has, it is
+// there after a reload, it is in Needs You until it is answered (today/), and it is never copied into a list of its own.
+//
+// FOUR KINDS. A question is answered in words. A choice is answered with a tap, or in words. An approval holds one exact change
+// (tools/proposals.ts, ProposalContent) and what it runs into. A suggestion is a change or a page, with why now, to take or wave off.
+//
+// ONE OPEN AT A TIME. `whichOpen` decides which, from the records and from what he has tapped. The rest are one line each. Nothing here
+// steals the screen or the keyboard, and nothing new is drawn while he is talking or typing (busy.ts).
+//
+// THE CHANGE IS KEPT AS TEXT. The database drops every null inside a record it merges (0031), and "no due date" is a null: kept as data, an
+// approval would come back as a different one. As text it comes back to the letter, and so does its hash.
+//
+// Pure: no service, no clock but the one handed in.
+
+import type { ChatMessage } from "./ChatService";
+import type { ProposalContent, ProposalTool } from "./tools/proposals";
+
+export type AskKind = "question" | "choice" | "approval" | "suggestion";
+export type AskState = "open" | "queued" | "running" | "done" | "failed" | "blocked" | "declined" | "undone";
+
+export interface AskOption {
+  key: string;
+  label: string;
+  sub?: string;
+  /** The change this option makes, exactly (ProposalContent as text). Its label says how it lands. */
+  act?: string;
+  /** Or the words it stands for, answered as if he had typed them. */
+  say?: string;
+}
+
+export interface Ask {
+  kind: AskKind;
+  state: AskState;
+  /** When it was last put up, or last changed state (ms). A card is good for five minutes from here; after that it is drawn again from the
+   *  record as it is now, on his tap. */
+  at: number;
+  title: string;
+  lines?: string[];
+  danger?: true;
+  /** The exact change (ProposalContent as text), and who asked for it. */
+  act?: string;
+  tool?: ProposalTool;
+  /** His own words, under his own setting: it was done with no card, and trying it again needs none. */
+  free?: true;
+  /** What it runs into on his calendar. Worked out again each time the card is drawn, and no part of what he approves. */
+  clash?: string[];
+  options?: AskOption[];
+  /** A question's own words around his answer: "Coffee with Sam Friday at " + what he says. */
+  fill?: string;
+  /** Why now (a suggestion). */
+  why?: string;
+  /** The record it is about, so Needs You never lists the same thing twice. */
+  about?: { kind: string; id: string };
+  /** One of his assistants is asking: their name, and the question's id on the server. */
+  by?: string;
+  question?: string;
+  /** The plan it is a job of (its message id), its place in the order, and the job it waits for. */
+  plan?: { id: string; n: number; after?: number };
+  answer?: { key?: string; words?: string; at: number };
+  /** Why it failed, or what it waits on. `look`: the record is not what the card showed, so it has to be drawn again first. */
+  error?: string;
+  look?: true;
+  /** The way back (tools/jobUndo.ts, as text), and the line once it is undone. */
+  undo?: string;
+  back?: string;
+  /** What of it could not be done, exactly (ProposalContent as text). */
+  rest?: string;
+}
+
+/** A card is good for this long from when it was drawn (tools/proposals.ts, APPROVAL_MS). */
+export const CARD_MS = 5 * 60_000;
+/** How long an Undo stays on the line. */
+export const UNDO_FOR_MS = 7 * 86_400_000;
+/** A change that was being made this long ago, with no end written, was cut off: the app closed on it. */
+export const CUT_OFF_MS = 60_000;
+
+export const askOf = (m: ChatMessage | undefined): Ask | null => m?.data.provenance?.ask ?? null;
+export const actOf = (text: string | undefined): ProposalContent | null => {
+  if (!text) return null;
+  try { const v = JSON.parse(text) as ProposalContent; return v && typeof v.kind === "string" ? v : null; } catch { return null; }
+};
+export const keepAct = (c: ProposalContent): string => JSON.stringify(c);
+
+/** Is it waiting on him? */
+export const isOpen = (a: Ask | null): a is Ask => a?.state === "open";
+export const openAsks = (msgs: readonly ChatMessage[]): ChatMessage[] => msgs.filter((m) => isOpen(askOf(m)));
+
+/** What a screen reader and the assistant's own memory hear of a card: its question, then its lines. */
+export const askWords = (a: Pick<Ask, "title" | "lines" | "clash" | "why">): string => [a.title, ...(a.lines ?? []), ...(a.clash ?? []), ...(a.why ? [a.why] : [])].filter((l) => l !== "").join("\n");
+
+/** What he did last with a card, on this screen. */
+export interface LastAnswer { at: number; kind: AskKind }
+
+/**
+ * The one card drawn open, by its message id; every other open ask is one line. In order:
+ *   the one he tapped, while it is still open;
+ *   the newest one that came up since he last said something. An approval does not open by itself right after he answered an approval: the
+ *   next one would land under a thumb that is still tapping. It opens on his tap. A question may follow a question.
+ */
+export function whichOpen(msgs: readonly ChatMessage[], tapped: string | null, last: LastAnswer | null, now: number): string | null {
+  const open = openAsks(msgs).filter((m) => !askOf(m)!.plan || !hasOpenBefore(msgs, m));
+  if (tapped && open.some((m) => m.id === tapped)) return tapped;
+  const said = [...msgs].reverse().find((m) => m.data.role === "user");
+  const since = said ? said.data.ts : "";
+  const fresh = open.filter((m) => m.data.ts >= since && now - askOf(m)!.at < CARD_MS);
+  const top = fresh[fresh.length - 1];
+  if (!top) return null;
+  const kind = askOf(top)!.kind;
+  const afterAnswer = last && last.kind === "approval" && last.at >= (since ? Date.parse(since) : 0);
+  return afterAnswer && (kind === "approval" || kind === "suggestion") ? null : top.id;
+}
+
+/** Another job of the same plan, earlier in the order, is still waiting on him: that one is asked first. */
+function hasOpenBefore(msgs: readonly ChatMessage[], m: ChatMessage): boolean {
+  const p = askOf(m)!.plan!;
+  return msgs.some((x) => { const a = askOf(x); return isOpen(a) && a.plan?.id === p.id && a.plan.n < p.n; });
+}
+
+/** Has the card run past its five minutes? Then it is a line until he taps it, and is drawn again from the record as it is now. */
+export const isStale = (a: Ask, now: number): boolean => !!a.act && now - a.at >= CARD_MS;
+/** Can the line still be undone? */
+export const canUndo = (a: Ask | null, now: number): a is Ask & { undo: string } => a?.state === "done" && !!a.undo && now - a.at < UNDO_FOR_MS;
+/** A change the app was making when it closed. A free one is made again (its ids and its check make that safe); any other is put back up. */
+export const wasCutOff = (a: Ask | null, now: number): a is Ask => a?.state === "running" && now - a.at > CUT_OFF_MS;

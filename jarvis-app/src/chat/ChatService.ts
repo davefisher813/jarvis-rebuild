@@ -1,6 +1,7 @@
 import { isDuplicateKey, type Store, type Item, type ItemData } from "@core";
 import { ENTITY_CHAT, type ChatMessageData } from "./types";
 import { COACH_THREAD } from "./coachThread";
+import { openAsks } from "./ask";
 
 export interface ChatMessage {
   id: string;
@@ -29,7 +30,8 @@ function within<T>(p: Promise<T>, ms: number, late: () => T): Promise<T> {
 /** The last read, for a moment when the next one is slow. One store is one signed-in user. */
 const LAST = new WeakMap<Store, Item[]>();
 /** Said, and on its way to being saved, or saved and not in a read yet. */
-interface Said { data: ChatMessageData; saved: boolean }
+interface Said { data: ChatMessageData; saved: boolean; /** Its save, for a change to the same line to follow. */ landing?: Promise<unknown>; /** Which turn of the clock it landed on: a read begun before that has not seen it. */ landed?: number }
+let turns = 0;
 const SAVING = new WeakMap<Store, Map<string, Map<string, Said>>>();
 function savingFor(store: Store, owner: string): Map<string, Said> {
   const byOwner = SAVING.get(store) ?? new Map<string, Map<string, Said>>();
@@ -61,14 +63,14 @@ export class ChatService {
   in(thread: string | null): ChatService { return new ChatService(this.store, this.ownerId, thread, this.dropFiles); }
 
   async list(): Promise<ChatMessage[]> {
-    const saving = savingFor(this.store, this.ownerId), kept = LAST.get(this.store);
+    const saving = savingFor(this.store, this.ownerId), kept = LAST.get(this.store), began = ++turns;
     // With a list in hand, a slow read never empties or holds up the conversation: what is known is drawn, with what was said since.
     const items = await within(this.store.listForUser(this.ownerId, ENTITY_CHAT).then((fresh) => {
       LAST.set(this.store, fresh);
-      for (const [id, m] of saving) if (m.saved) saving.delete(id);
+      for (const [id, m] of saving) if (m.saved && (m.landed ?? 0) < began) saving.delete(id);
       return fresh;
     }), kept ? SAID_WAIT_MS : 0, () => kept ?? []);
-    const rows = items.map((i) => ({ id: i.id, data: i.data as unknown as ChatMessageData }));
+    const rows = items.map((i) => ({ id: i.id, data: saving.get(i.id)?.data ?? i.data as unknown as ChatMessageData }));
     const known = new Set(rows.map((r) => r.id));
     return [...rows, ...[...saving].filter(([id]) => !known.has(id)).map(([id, m]) => ({ id, data: m.data }))]
       .filter((m) => !m.data.receipt)
@@ -141,7 +143,8 @@ export class ChatService {
     saving.set(id, said);
     const write = this.store.create(this.ownerId, ENTITY_CHAT, full as unknown as ItemData, id)
       // Our own id is there already: an earlier try landed and its answer was lost.
-      .catch((e: unknown) => { if (isDuplicateKey(e)) return id; throw e; }).then((v) => { said.saved = true; settled?.(true); return v; });
+      .catch((e: unknown) => { if (isDuplicateKey(e)) return id; throw e; }).then((v) => { said.saved = true; said.landed = ++turns; settled?.(true); return v; });
+    said.landing = write;
     write.catch(() => { saving.delete(id); settled?.(false); this.listeners.forEach(fn => fn()); });
     await within(write, SAID_WAIT_MS, () => id);
     this.listeners.forEach(fn => fn());
@@ -163,10 +166,31 @@ export class ChatService {
     return savingFor(this.store, this.ownerId).get(id)?.saved === false ? false : "gone";
   }
 
-  /** The same line, said more truly ("Sent to Alfred" becomes "Alfred has it"). */
+  /** The same line, said more truly ("Sent to Alfred" becomes "Alfred has it"; a card becomes its receipt). Every screen shows it at once and
+   *  the save goes on behind it, after the line's own and after any change to it still on its way. It is tried three times. Throws when the line
+   *  is gone, or when a save that answered in time was refused. */
   async revise(id: string, text: string, provenance: ChatMessageData["provenance"]): Promise<void> {
-    if (await this.store.update(this.ownerId, id, { text, provenance } as unknown as ItemData) === false) throw new Error("Not saved");
+    const saving = savingFor(this.store, this.ownerId), was = saving.get(id);
+    const base = was?.data ?? (LAST.get(this.store)?.find((i) => i.id === id)?.data ?? (await this.store.read(this.ownerId, id))?.data) as unknown as ChatMessageData | undefined;
+    if (!base) throw new Error("Not saved");
+    const next: Said = { data: { ...base, text, provenance }, saved: false };
+    saving.set(id, next);
+    this.listeners.forEach(fn => fn());
+    const save = async () => {
+      await was?.landing?.catch(() => {});
+      for (let tries = 1; ; tries++) {
+        try { if (await this.store.update(this.ownerId, id, { text, provenance } as unknown as ItemData) === false) throw new Error("Not saved"); return; }
+        catch (e) { if (tries >= 3) throw e; await new Promise((r) => setTimeout(r, tries * 400)); }
+      }
+    };
+    const write = save().then(() => { next.saved = true; next.landed = ++turns; });
+    next.landing = write;
+    write.catch(() => { if (saving.get(id) === next) { saving.delete(id); this.listeners.forEach(fn => fn()); } });
+    await within(write, SAID_WAIT_MS, () => undefined);
   }
+
+  /** Everything in his conversations still waiting on him, in every chat, oldest first (chat/ask.ts). */
+  async asks(): Promise<ChatMessage[]> { return openAsks(await new ChatService(this.store, this.ownerId).list()); }
 
   // The Settings button. Hard deletes, every word; what was changed keeps its bare receipt.
   async clearAll(): Promise<number> {
