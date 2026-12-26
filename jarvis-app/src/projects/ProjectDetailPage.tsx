@@ -263,34 +263,6 @@ export default function ProjectDetailPage({
           </div>
         </div>
       )}
-      <div className="sh2 sh2-quiet"><span className="t">Details</span></div>
-      <div className="pad-x"><div className="card list-card-ruled">
-        <div className="row"><div className="row-grow"><div className="conn-name">Status</div></div><span className={"lm-qual lm-" + m.cls}>{m.label}</span></div>
-        <div className="row"><div className="row-grow"><div className="conn-name">Area</div></div>
-          {projectsSvc && catList.length > 0 ? (
-            <HeadMenu variant="value" ariaLabel="Area" value={data.category ?? ""} off={!hasCat}
-              options={[{ value: "", label: "None" }, ...catList.map((c) => ({ value: c.id, label: c.data.name, dot: c.data.color as string }))]}
-              onPick={pickArea} />
-          ) : hasCat ? <span className="proj-detail-cat"><span className={"cat-dot cat-bg-" + catColor(data.category!)} />{tag}</span> : <span className="row-value">None</span>}</div>
-        {guessedArea && (
-          <div className="row proj-guess" role="button" tabIndex={0} onClick={() => pickArea(guessedArea)}>
-            <div className="row-grow">
-              <div className="conn-name">Set Area to {catName(guessedArea)}</div>
-              <div className="conn-meta">Most of This Project&rsquo;s Steps Are Already There</div>
-            </div>
-            <span className={"cat-dot cat-bg-" + catColor(guessedArea)} />
-          </div>
-        )}
-        <div className="row"><div className="row-grow"><div className="conn-name">Goal</div></div>
-          {projectsSvc && goalList.length > 0 ? (
-            <HeadMenu variant="value" ariaLabel="Goal" value={data.goalId ?? ""} off={!data.goalId}
-              // LIFE-F-26 (2026-09-05): this dropped achieved goals and kept
-              // dropped ones, so a project could still be filed under a goal
-              // that had been put down on purpose.
-              options={[{ value: "", label: "None" }, ...goalsHere.map((g) => ({ value: g.id, label: g.data.title }))]}
-              onPick={pickGoal} />
-          ) : <span className="row-value">{goalList.find((g) => g.id === data.goalId)?.data.title ?? "None"}</span>}</div>
-      </div></div>
       {/* THE STEPS. Open work first, finished work folded away behind its
           own count, and one field to add another. Tapping the check
           completes the task everywhere in the app, because it IS the task:
@@ -476,6 +448,36 @@ export default function ProjectDetailPage({
           </div></div>
         </>
       )}
+      {/* WHAT IT BELONGS TO GOES UNDER THE WORK (the hierarchy sweep, 26 December 2026: "Details stand above Tasks. Active is said
+          twice."). The tasks are what he came for, so they follow the head; the area and the goal are the filing, and stand last
+          before the finish. The Status row went: the head above already says it, once. */}
+      <div className="sh2 sh2-quiet"><span className="t">Details</span></div>
+      <div className="pad-x"><div className="card list-card-ruled">
+        <div className="row"><div className="row-grow"><div className="conn-name">Area</div></div>
+          {projectsSvc && catList.length > 0 ? (
+            <HeadMenu variant="value" ariaLabel="Area" value={data.category ?? ""} off={!hasCat}
+              options={[{ value: "", label: "None" }, ...catList.map((c) => ({ value: c.id, label: c.data.name, dot: c.data.color as string }))]}
+              onPick={pickArea} />
+          ) : hasCat ? <span className="proj-detail-cat"><span className={"cat-dot cat-bg-" + catColor(data.category!)} />{tag}</span> : <span className="row-value">None</span>}</div>
+        {guessedArea && (
+          <div className="row proj-guess" role="button" tabIndex={0} onClick={() => pickArea(guessedArea)}>
+            <div className="row-grow">
+              <div className="conn-name">Set Area to {catName(guessedArea)}</div>
+              <div className="conn-meta">Most of This Project&rsquo;s Steps Are Already There</div>
+            </div>
+            <span className={"cat-dot cat-bg-" + catColor(guessedArea)} />
+          </div>
+        )}
+        <div className="row"><div className="row-grow"><div className="conn-name">Goal</div></div>
+          {projectsSvc && goalList.length > 0 ? (
+            <HeadMenu variant="value" ariaLabel="Goal" value={data.goalId ?? ""} off={!data.goalId}
+              // LIFE-F-26 (2026-09-05): this dropped achieved goals and kept
+              // dropped ones, so a project could still be filed under a goal
+              // that had been put down on purpose.
+              options={[{ value: "", label: "None" }, ...goalsHere.map((g) => ({ value: g.id, label: g.data.title }))]}
+              onPick={pickGoal} />
+          ) : <span className="row-value">{goalList.find((g) => g.id === data.goalId)?.data.title ?? "None"}</span>}</div>
+      </div></div>
       {/* FINISHING IT, WHERE IT LIVES (Dave 2026-08-20: "ability to complete
           projects and goals"). Until now the only way to finish a project was
           to open the edit sheet, find the status segmented control, tap Done,

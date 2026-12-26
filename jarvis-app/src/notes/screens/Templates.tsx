@@ -113,7 +113,7 @@ export default function Templates({
     );
   };
   return (
-    <div className="screen">
+    <div className="screen note-templates">
       <div className="nav-bar">
         <BackPill label="Notes" onClick={() => onBack?.()} />
         <span className="nav-title"></span>
