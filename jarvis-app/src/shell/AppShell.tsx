@@ -39,8 +39,9 @@ import { usePhonePings } from "../push/usePhonePings";
 import { saveOwnerClock } from "../intake/ownerSide";
 import { openTrace } from "../box/trace";
 import { newChatId } from "../box/keep";
-import type { RpcClient } from "../hub/hubClient";
+import { roomPostOnce, type RpcClient } from "../hub/hubClient";
 import { askDayPanel } from "../today/dayPanels";
+import { SettingsDoorsContext, type SettingsDoors } from "../more/doors";
 import { useWaiting } from "./useWaiting";
 import { useChat, useTasks, useSchedule, useCategories, useProfile, useAreas, useGoals, useProjects, useMoney, usePeople, useDecisions, useOptionalSeal, useOptionalLedger, useGym, useSettings, useFileStore, useUserId } from "../data/NotesProvider";
 import { useAuth, useOptionalSession } from "../auth/AuthProvider";
@@ -93,6 +94,7 @@ import { ENTITY_CATEGORY } from "../categories/types";
 import { todayISO } from "../tasks/grouping";
 import { setOverwhelmed } from "../tasks/overwhelmed";
 import { showToast } from "../shared/toast";
+import { setHandOffDoor } from "../shared/handOff";
 import { noteScreenChange } from "../shared/screenChange";
 import { useOneShot } from "./intents";
 import { useSessionOpen } from "../gym/sessionChrome";
@@ -712,6 +714,14 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const agentsUnread = useAgentsUnread(supabase as unknown as RpcClient | null, agents);
   // What he sent his agents goes on sending whatever page he is on, and from where it was when the app was closed.
   useEffect(() => { if (supabase) { openTrace(userId, supabase as unknown as RpcClient); openOutbox(userId, supabase as unknown as RpcClient, fileStore); } }, [userId, fileStore]);
+  // A PROBLEM NEVER JUST SITS THERE (Dave, 26 December 2026; shared/handOff.ts). The one way a problem line or a failure toast anywhere
+  // hands itself to his agents: a post to his own Room, under a key, so the same problem handed twice in a day is one message.
+  useEffect(() => {
+    if (!supabase || !session || !userId) { setHandOffDoor(null); return; }
+    const client = supabase as unknown as RpcClient;
+    setHandOffDoor(async (body, key) => (await roomPostOnce(client, body, null, key)).ok, typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "");
+    return () => setHandOffDoor(null);
+  }, [userId, !!session]);
   // His own clock, for the intake his assistants read at check-in (0093): "today" is his, never a server's guess.
   useEffect(() => { if (supabase && session && userId) void saveOwnerClock(supabase as unknown as RpcClient, userId); }, [userId, session]);
   // A tap on a ping lands where it pointed (24 December 2026): the Room for a message, the Hub for a question, a request or trouble.
@@ -820,8 +830,20 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
     record: (kind, id) => { if (kind === "category") open(() => { brainIntent.fire(id); setActive("brain"); }, "Brain"); else void navigateToEntity(kind, id); },
   };
 
+  // The shell's own doors a settings page asks for, wherever that page is opened from (more/doors.tsx): Settings itself, or the page of its
+  // subject since Settings became a closed list of five (26 December 2026).
+  const settingsDoors: SettingsDoors = {
+    onSignOut: backendConfigured ? signOut : undefined,
+    onArrangeSidebar: () => { setArrange((n) => n + 1); setSide(true); },
+    onArrange: () => jump(() => { setActive("needs"); askDayPanel("arrange"); }),
+    onPermissions: () => jump(() => { setActive("needs"); askDayPanel("tools"); }),
+    onAssistants: () => jump(() => { brainIntent.fire("aihub"); setActive("brain"); }),
+    onSubscription: () => sideDoors.setting("subscription"),
+  };
+
   return (
     <NavOriginProvider value={{ origin, back: navBack, claim, claimed: claims > 0, clear: clearOrigin }}>
+    <SettingsDoorsContext.Provider value={settingsDoors}>
     <GoogleSessionProvider>
     <GoogleAutoImport />
     {/* TRACK 3 (2026-09-19): a stranger books an hour through the public link
@@ -908,13 +930,8 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
 
         {active === "more" && (
           <MoreFlow
-            onSignOut={backendConfigured ? signOut : undefined}
             openRoute={moreRoute}
             onRouteConsumed={() => setMoreRoute(null)}
-            onArrangeSidebar={() => { setArrange((n) => n + 1); setSide(true); }}
-            onArrange={() => jump(() => { setActive("needs"); askDayPanel("arrange"); })}
-            onPermissions={() => jump(() => { setActive("needs"); askDayPanel("tools"); })}
-            onAssistants={() => jump(() => { brainIntent.fire("aihub"); setActive("brain"); })}
           />
         )}
         </div>
@@ -941,6 +958,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       {captureOpen && <ErrorBoundary fallback={null} onFail={() => { setCaptureOpen(false); showToast({ error: true, message: "Couldn't Open Quick Capture · Try Again" }); }}><Suspense fallback={null}><QuickCapture ai={ai} screen={active} listen={captureListen} onClose={() => { setCaptureOpen(false); setCaptureListen(false); }} onOpen={(kind, id) => void navigateToEntity(kind, id)} onAsk={(q) => { setCaptureOpen(false); askTalkBar(q); }} /></Suspense></ErrorBoundary>}
     </div>
     </GoogleSessionProvider>
+    </SettingsDoorsContext.Provider>
     </NavOriginProvider>
   );
 }

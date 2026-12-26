@@ -34,7 +34,7 @@ describe("the headline's order", () => {
     // Before the first proof, the cache row's own state is the answer.
     expect(h({ accounts: [acct({ state: "reauth" })] })).toMatchObject({ tier: "auth", action: { kind: "reconnect", email: A } });
     // Gmail refusing the read is an authorization issue with nothing to reconnect.
-    expect(h({ views: new Map([[A, view({ state: "error", headline: "Can't Read Mail", detail: "Gmail Refused the Last Check" })]]) })).toMatchObject({ tier: "auth", action: null });
+    expect(h({ views: new Map([[A, view({ state: "error", headline: "Can't Read Mail", detail: "Gmail Refused the Last Check" })]]) })).toMatchObject({ tier: "auth", action: { kind: "reconnect", email: A } });
   });
 
   it("3. an unknown send outranks a catch-up, and opens that draft's Check Again screen", () => {

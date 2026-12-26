@@ -1,3 +1,4 @@
+import { intakeDates } from "../people/intakeReview";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import RecordSheet, { type RecordAction, type RecordFact, type RecordRef, type RecordView } from "./RecordSheet";
 import { lineMark } from "../shared/lineIcons";
@@ -151,6 +152,9 @@ export function personView(p: Person, d: RecordData, h: PersonHooks): RecordView
   const areas = (x.categoryIds ?? []).map((c) => catName(c)).filter(Boolean).join(", ");
   if (areas) facts.push({ label: "Area", value: areas, mark: lineMark("tag") });
   if (x.birthday) facts.push({ label: "Birthday", value: weekdayless(x.birthday), mark: lineMark("celebrate") });
+  // THREE DATES ON WHAT CAME FROM A FILE (the intake review, 26 December 2026): the file's own day where the phone gave one, the day it
+  // came in, and the last day he confirmed it. A person he added by hand has none, and nothing is drawn.
+  for (const f of intakeDates(x.intake)) facts.push({ label: f.label, value: f.value, mark: lineMark(f.icon) });
   const soon = d.events.filter((e) => e.data.personId === p.id && e.data.date >= d.today).sort((a, b) => a.data.date.localeCompare(b.data.date)).slice(0, 3);
   const open = d.tasks.filter((t) => t.data.personId === p.id && !t.data.done).slice(0, 5);
   return {

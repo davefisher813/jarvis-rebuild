@@ -13,10 +13,12 @@ import { ProposalStore } from "./proposals";
 import { makeProposers } from "./propose";
 import { makeWriteDeps } from "./writeDeps";
 import { ToolLimits, watchLimits } from "./limits";
-import { approveAndRun, approveRequestAndRun, type RequestVerdict } from "./approval";
+import { approveAndRun, approveRequestAndRun, saveOwnAdd, saveOwnFix, type Approved, type RequestVerdict } from "./approval";
 import { agentCard, asked, landed, type AgentCard, type AgentOperation } from "./agentRequests";
 import type { ProposalContent } from "./proposals";
 import { playUndo, undoSpec, type JobUndo } from "./jobUndo";
+import { stepAgain } from "../../ai/again";
+import { alreadyMade, justMade, noteFixed, noteMade } from "./justMade";
 
 // THE CHAT'S TOOLS, WIRED TO THE APP'S OWN SERVICES (chat box order, 2026-10-24).
 //
@@ -126,20 +128,51 @@ export function useChatTools(ai: AIService) {
   // The writes a tap may make. Handed to the approval path and to nothing else.
   const writes = useMemo(() => makeWriteDeps({ tasks, decisions }), [tasks, decisions]);
 
-  const run = useCallback(async (history: AIMessage[], system: AISystem, recordRead?: (tool: string) => Promise<void>, signal?: AbortSignal, asOf?: number): Promise<TurnResult> => {
+  // `own`: this turn is his own line, and a new task in it is saved at once. It is handed the saved task and answers the receipt's line.
+  const run = useCallback(async (history: AIMessage[], system: AISystem, recordRead?: (tool: string) => Promise<void>, signal?: AbortSignal, asOf?: number,
+    own?: (done: Extract<Approved, { ok: true }>, content: ProposalContent) => void): Promise<TurnResult> => {
     ctx.current.now = new Date();
     return runToolTurn(history, {
-      step: (messages) => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }),
-      dispatch: { impls, proposers, proposals: store, limitVersion: store.limits.version, ctx: ctx.current },
+      // A REQUEST THAT DIED ON THE WAY IS ASKED AGAIN (26 December 2026: "Couldn't reach HAiGEN" while the server was answering every
+      // request). One step is one request, and nothing has been done with its answer yet, so asking the same step again repeats nothing.
+      step: (messages) => stepAgain(() => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }), signal),
+      dispatch: { impls, proposers, proposals: store, limitVersion: store.limits.version, ctx: ctx.current,
+        ...(own ? { own: async (p) => {
+          const who = userId ?? "signed-out";
+          const c = p.content;
+          // Asked for a second time in a row, in the same words: it is on his list already, and is not put there again.
+          if (c.kind === "create_task" && alreadyMade(who, c.text, c.due)) { store.cancel(p.id); return { saved: `Already on the list: ${c.text}` }; }
+          const done = c.kind === "create_task" ? await saveOwnAdd(store, p.id, writes) : await saveOwnFix(store, p.id, writes, (id) => justMade(who, id));
+          if (done.ok) {
+            const id = done.refs.find((r) => r.kind === "task")?.id;
+            if (id && c.kind === "create_task") noteMade(who, id, c.text, c.due);
+            if (id && c.kind === "update_task") noteFixed(who, id, c.change);
+            store.finish(p.id, true);
+            own(done, c);
+            return { saved: done.receipt, ...(id ? { ref: `task:${id}` } : {}) };
+          }
+          // The write itself failed: the card is spent and the failure is said. Anything else (adding tasks is switched off here, or
+          // a change to a task he did not just add) leaves the card up.
+          if (done.reason === "failed") { store.finish(p.id, false); throw new Error(done.message); }
+          return null;
+        } } : {}) },
       recordRead,
       working: setWorking,
     });
-  }, [ai, impls, proposers, store]);
+  }, [ai, impls, proposers, store, writes, userId]);
 
   /** The person tapped a card, which drew `shownHash`. The one road to a write. */
   const approve = useCallback((id: string, shownHash: string) => approveAndRun(store, id, shownHash, writes), [store, writes]);
   const delegated = useCallback((id: string, hash: string, version: number) =>
     approveAndRun(store, id, hash, writes, version), [store, writes]);
+  /** His own words, said outside a model turn ("add X to my inbox"): the same save at once. */
+  const own = useCallback(async (id: string) => {
+    const p = store.get(id);
+    const done = await saveOwnAdd(store, id, writes);
+    const made = done.ok ? done.refs.find((r) => r.kind === "task")?.id : undefined;
+    if (made && p?.content.kind === "create_task") noteMade(userId ?? "signed-out", made, p.content.text, p.content.due);
+    return done;
+  }, [store, writes, userId]);
   const cancel = useCallback((id: string) => store.cancel(id), [store]);
   const dismiss = useCallback((id: string) => store.dismiss(id), [store]);
   /** The receipt is written (or the failure said): the card has done its job. */
@@ -154,7 +187,7 @@ export function useChatTools(ai: AIService) {
   const decision = (words: string) => proposeDecision(words, {
     impls, proposers, proposals: store, ctx: { seen: new Set(), now: new Date() },
   });
-  return { store, delegated, decision, inbox, run, working, proposals: store.list(), approve, cancel, dismiss, settle, tally };
+  return { store, delegated, own, decision, inbox, run, working, proposals: store.list(), approve, cancel, dismiss, settle, tally };
 }
 
 // AN OUTSIDE AGENT'S REQUEST, MADE ON THE AI HUB (the agent layer, Phase 3, migration 0076). The Hub draws the card and asks the server

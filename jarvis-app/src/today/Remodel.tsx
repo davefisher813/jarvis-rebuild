@@ -11,7 +11,7 @@ import { setAsked, setListed } from "../shell/shelfCount";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { currentStatus, enableWebPush, type WebPushStatus } from "../shared/webPush";
 import { showToast } from "../shared/toast";
-import { intakeDigest, intakeDismiss, kindOfKey, raisedHead, raisedLine, recordOfKey, type RaisedFinding } from "../intake/ownerSide";
+import { intakeDigest, intakeDismiss, kindOfKey, raisedHead, raisedLine, raisedNames, recordOfKey, stillThere, type RaisedFinding } from "../intake/ownerSide";
 import { kindMark } from "../shared/anatomy";
 import { dayGap, isRealDate } from "../money/ledger/dates";
 import { isPaid } from "../money/ledger/status";
@@ -27,6 +27,8 @@ import { urgencyFor } from "../tasks/grouping";
 import { todayISO } from "../tasks/grouping";
 import { shortDate } from "../shared/dateFormat";
 import { titleCase } from "../shared/casing";
+import { SPENT, WHEN_IT_RUNS_OUT, allowanceSpent, readAllowance, refusedAsSpent } from "../ai/allowance";
+import { useSettingsDoors } from "../more/doors";
 
 export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[], today:string) {
   const due=mergedBills(ledger,tasks,today).filter(b=>{
@@ -44,7 +46,11 @@ export function timing(ledger:Parameters<typeof mergedBills>[0], tasks:TaskItem[
 type Line=Need&{open:()=>void;follow?:string};
 const DAY_MS=86_400_000;
 
-export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,countOnly,also,onUnread}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
+export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,more,waiting,today,openWaiting,addressesOf,above,onLead,countOnly,also,onUnread}:{limit:number;tasks:TaskItem[];open:(id:string)=>void;owner:string;hub:()=>void;more:()=>void;
+  /** EVERY ROW NAMES THE ACTUAL THING (Dave, 26 December 2026). What a flagged line is about is named from all he has: `everyTask` is every
+   *  task and reminder (a reminder is never one of today's `tasks`, which is why seven rows once said "A Reminder"), `events` his calendar.
+   *  Absent means not read, and then nothing is hidden on the strength of it. */
+  everyTask?:readonly TaskItem[];events?:readonly {id:string;title:string}[];openEvent?:(id:string)=>void;
   /** NEEDS YOU EARNS ITS SPACE (10/10 item 18). `above`: the things the page already drew a line for over this list (a clash), so what an
    *  assistant raised about the same thing is not said twice. `onLead`: the line that leads when it is a decision on a clock or trouble
    *  that must show, for the page's opening sentence. */
@@ -64,6 +70,7 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
     const read=()=>{ if(document.visibilityState==="hidden") return;
       void (async()=>{
         const list=await waiting.list();
+        if(live) setWaitNames(new Map(list.map(w=>[w.id,w.data.title])));
         const db=owner==="local" ? null : (supabase as unknown as RpcClient|null);
         const deps={...(db ? {token:()=>tokenOf(db)} : {}),...(addressesOf ? {addressesOf} : {})};
         const draw=async()=>{
@@ -81,6 +88,7 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
     document.addEventListener("visibilitychange",read);
     return ()=>{live=false;document.removeEventListener("visibilitychange",read);};
   },[waiting,today,owner]);
+  const [waitNames,setWaitNames]=useState<Map<string,string>|null>(null);
   const [questions,set]=useState<WorkQuestion[]>([]);
   const [state,setState]=useState<RoomState|null>(null);
   const [looking,look]=useState<FlagLine|null>(null);
@@ -103,6 +111,21 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
   // cannot be mended by the tap, so the tap says where it is mended. A Safari tab and a server with no key are not his phone's to fix.
   const blocked=phone==="denied";
   const quietPhone=(phone==="off" || blocked) && !!state && state.seats.length>0;
+  // THE ALLOWANCE, SPENT (Dave's ruling, adopted 26 December 2026: "one Needs You line with three named doors"). Read from the server when the
+  // list opens and when the app comes back into view; a refusal this session already met says it sooner. A balance nobody could read draws
+  // nothing: the line is a fact or it is absent.
+  const doors=useSettingsDoors();
+  const [spent,setSpent]=useState(false);
+  const [spentOpen,setSpentOpen]=useState(false);
+  const token=session?.access_token;
+  useEffect(()=>{
+    let live=true;
+    const read=()=>{ if(document.visibilityState==="hidden") return;
+      void readAllowance(token).then(b=>{ if(live) setSpent(b ? allowanceSpent(b) : refusedAsSpent()); },()=>{}); };
+    read();
+    document.addEventListener("visibilitychange",read);
+    return ()=>{live=false;document.removeEventListener("visibilitychange",read);};
+  },[token]);
   const turnOn=()=>{
     if(blocked) { showToast({error:true,message:"Alerts Are Blocked · Allow Them in iPhone Settings"}); return; }
     // The permission dialog opens only from the tap itself, so the ask is the first thing the tap does.
@@ -113,8 +136,13 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
       else if(r!=="dismissed") showToast({error:true,message:"Couldn't Turn On Alerts · Try Again"});
     });
   };
+  // NO COUNT BEFORE IT HAS READ (found 26 December 2026, walking the page with nine flagged reminders and nothing else waiting). The page
+  // draws this list in one place when something needs him and in another when nothing does. A copy that had just been put on the page
+  // said "nothing" before its first read came back, the page moved it to the other place, the new copy said "nothing" again, and the two
+  // took turns, asking the server about fifty times a second. A copy says nothing about the count until its own reads have answered.
+  const [seen,setSeen]=useState(false);
   useEffect(()=>{
-    if(!supabase || owner==="local") return;
+    if(!supabase || owner==="local") { setSeen(true); return; }
     let live=true;
     // The overview RPC would mark even the questions below the fold delivered.
     const db=supabase;
@@ -124,15 +152,17 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
       if(live && data) set(data.map(q=>({...q,overdue:!!q.deadline && Date.parse(q.deadline)<Date.now()})) as WorkQuestion[]);
     }
     // The one state (0084, 0085): what went wrong with a job and needs his eye. Read when the page opens and when it comes back into view.
-    const looks=()=>{ if(document.visibilityState==="hidden") return;
-      void roomState(supabase as unknown as RpcClient).then(r=>{if(!live) return; if(r.ok) setState(r.value); setUnread(!r.ok);},()=>{if(live) setUnread(true);});
+    const looks=()=>{ if(document.visibilityState==="hidden") return Promise.resolve();
+      const room=roomState(supabase as unknown as RpcClient).then(r=>{if(!live) return; if(r.ok) setState(r.value); setUnread(!r.ok);},()=>{if(live) setUnread(true);});
       // What his assistants raised from his own day at check-in (0093). A database without it answers an error and nothing is drawn.
-      void intakeDigest(supabase as unknown as RpcClient).then(r=>{if(live && r.ok) setRaised(r.value.raised);},()=>{});
+      const digest=intakeDigest(supabase as unknown as RpcClient).then(r=>{if(live && r.ok) setRaised(r.value.raised);},()=>{});
+      return Promise.all([room,digest]);
     };
-    void load().catch(()=>{});
-    looks();
-    document.addEventListener("visibilitychange",looks);
-    return ()=>{live=false;document.removeEventListener("visibilitychange",looks);};
+    // The allowance line above counts too, so its read (the same one, shared) is waited on with the rest.
+    void Promise.all([load().catch(()=>{}),looks(),readAllowance(token).catch(()=>null)]).then(()=>{ if(live) setSeen(true); });
+    const again=()=>{ void looks(); };
+    document.addEventListener("visibilitychange",again);
+    return ()=>{live=false;document.removeEventListener("visibilitychange",again);};
   },[owner]);
   async function answer(k:string,w:string) {
     if(!asking || busy) return;
@@ -160,6 +190,7 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
   const day=today ?? todayISO(), now=Date.now();
   const dayStart=new Date(day+"T00:00:00").getTime(), dayEnd=dayStart+DAY_MS-1;
   const lines:Line[]=[];
+  if(spent) lines.push({key:"allowance",about:"allowance",cls:"blocker",kind:"assistant",title:SPENT.title,why:SPENT.why,always:true,list:"allowance",open:()=>{fail("");setSpentOpen(true);}});
   if(quietPhone) lines.push({key:"phone",about:"phone",cls:"blocker",kind:"assistant",title:"This Phone Is Not Getting Pings",why:blocked ? "Alerts Are Blocked in iPhone Settings" : "Tap to Turn On Alerts",always:true,list:"phone",open:turnOn});
   for(const f of follow) lines.push({key:"follow:"+f.id,about:"waiting:"+f.id,cls:"consequence",kind:"mail",title:f.title,why:f.fact.text,tone:f.fact.tone,due:f.fact.tone==="red" ? dayStart : dayEnd,list:"follow",follow:f.id,open:()=>openWaiting?.(f.id)});
   // An action nobody can check holds its job until he says which way it went; the watchdog stopping is trouble that must show.
@@ -174,14 +205,20 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
       list:"task",open:()=>open(t.id)}); }
   // ONE LINE PER THING: what an assistant raised about something that already has its own line here, or just above, is that same thing.
   const said=new Set<string>([...(above ?? []),...lines.map(l=>l.about),...due.map(t=>"reminder:"+t.id)]);
-  const raised=raisedAll.filter(f=>!said.has(f.key));
-  if(raised.length) lines.push({key:"raised",about:"raised",cls:"blocker",kind:"assistant",title:raisedHead(raised.length),why:[...new Set(raised.map(r=>r.by))].join(", "),always:true,list:"raised",open:()=>{fail("");setRaisedOpen(true);}});
+  const titleOf=(key:string)=>{ const id=recordOfKey(key), kind=kindOfKey(key); if(!id) return undefined;
+    if(kind==="task"||kind==="reminder") { const t=(everyTask ?? tasks).find(x=>x.id===id)?.data.text; return t ? titleCase(t) : undefined; }
+    if(kind==="event") return events?.find(e=>e.id===id)?.title;
+    return waitNames?.get(id); };
+  const known=(kind:string)=>kind==="task"||kind==="reminder" ? !!everyTask : kind==="event" ? !!events : !!waitNames;
+  const raised=raisedAll.filter(f=>!said.has(f.key) && stillThere(f,titleOf,known));
+  if(raised.length) lines.push({key:"raised",about:"raised",cls:"blocker",kind:"assistant",title:raisedHead(raised.length),why:raisedNames(raised,titleOf),always:true,list:"raised",open:()=>{fail("");setRaisedOpen(true);}});
   const {queue}=rankNeeds(lines,now);
   const byKey=new Map(lines.map(l=>[l.key,l]));
   const {shown,left}=fit(queue,limit);
   const listedTasks=queue.filter(n=>n.list==="task").length;
-  const asked=queue.length-listedTasks+(above?.length ?? 0)+(also ?? 0);
-  const titleOf=(id:string)=>tasks.find(t=>t.id===id)?.data.text;
+  // THE COUNTS ON ONE SCREEN AGREE (Dave, 26 December 2026: the page said "Eight things need you" over a line that said "Flagged 9 Things").
+  // The one line for what his assistants flagged was counted as one thing. Each thing it holds is a thing that needs him.
+  const asked=queue.length-listedTasks+(above?.length ?? 0)+(also ?? 0)+Math.max(0,raised.length-1);
   const clearRaised=(gone:RaisedFinding[])=>{
     const keys=gone.map(g=>g.key);
     setRaised(rs=>rs.filter(r=>!keys.includes(r.key)));
@@ -190,9 +227,10 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
   const openRaised=(f:RaisedFinding)=>{
     const id=recordOfKey(f.key), kind=kindOfKey(f.key);
     setRaisedOpen(false);
-    if(id && (kind==="task"||kind==="reminder") && tasks.some(t=>t.id===id)) open(id); else if(kind==="question"||kind==="request"||kind==="flag") hub();
+    if(id && (kind==="task"||kind==="reminder") && (everyTask ?? tasks).some(t=>t.id===id)) open(id); else if(id && kind==="event" && openEvent) openEvent(id);
+    else if(id && kind==="waiting" && openWaiting) openWaiting(id); else if(kind==="question"||kind==="request"||kind==="flag") hub();
   };
-  useEffect(()=>{setAsked(asked);},[asked]);
+  useEffect(()=>{ if(seen) setAsked(asked); },[asked,seen]);
   useEffect(()=>{setListed(listedTasks);},[listedTasks]);
   useEffect(()=>()=>setListed(null),[]);
   // The line that leads, when it is more pressing than his next task: the page's opening sentence names it.
@@ -214,8 +252,14 @@ export function Needs({limit,tasks,open,owner,hub,more,waiting,today,openWaiting
       {key:"hub",icon:"ai",label:STATE_WORDS.open,onClick:()=>{look(null);hub();}},
     ]} />}
     {raisedOpen && raised.length>0 && <OptionsSheet title={raisedHead(raised.length)} onClose={()=>setRaisedOpen(false)} rows={[
-      ...raised.map(f=>{ const l=raisedLine(f,titleOf); const k=kindOfKey(f.key); return {key:f.key,icon:kindMark(k==="task"?"task":k==="reminder"?"reminder":k==="event"||k==="clash"?"event":k==="waiting"?"person":k==="question"||k==="request"?"decision":"assistant"),label:l.title,value:f.by,onClick:()=>openRaised(f)}; }),
+      ...raised.map(f=>{ const l=raisedLine(f,titleOf,new Set(raised.map(r=>r.by)).size>1); const k=kindOfKey(f.key); return {key:f.key,icon:kindMark(k==="task"?"task":k==="reminder"?"reminder":k==="event"||k==="clash"?"event":k==="waiting"?"person":k==="question"||k==="request"?"decision":"assistant"),label:l.title,value:l.detail,onClick:()=>openRaised(f)}; }),
       {key:"clear",icon:"check" as const,label:"Clear These",onClick:()=>{clearRaised(raised);setRaisedOpen(false);}},
+    ]} />}
+    {/* The two doors that are true today, then what does and does not happen. No door promises a reset date: nothing resets (ai/allowance.ts). */}
+    {spentOpen && <OptionsSheet title={SPENT.title} onClose={()=>setSpentOpen(false)} rows={[
+      {key:"more",icon:"add" as const,label:SPENT.more.label,value:SPENT.more.says,onClick:()=>{setSpentOpen(false);doors.onSubscription?.();}},
+      {key:"own",icon:"link" as const,label:SPENT.own.label,value:SPENT.own.says,onClick:()=>{setSpentOpen(false);(doors.onAssistants ?? hub)();}},
+      ...WHEN_IT_RUNS_OUT.map(l=>({key:l.label,icon:l.icon,label:l.label})),
     ]} />}
     {error && !asking && <div role="status">{error}</div>}
     {asking && <QuestionSheet question={asking} busy={busy} error={error} onAnswer={(k,w)=>void answer(k,w)} onCancel={()=>ask(null)} />}

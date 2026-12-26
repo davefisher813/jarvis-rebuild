@@ -190,7 +190,9 @@ describe("Astra's pass test, in the conversation", () => {
   // takes it away from him.
   const WITH = LINE.replace(" and watch for a reply", " and remind me tomorrow at 9am to bring the contract");
   const reminders = async () => (await tasks!.listTasks()).filter((t) => t.data.reminder);
-  const approve = async () => fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+  // HIS OWN WORDS SAVE AT ONCE (Dave, 26 December 2026: "It was asking me to sign off and approve ... but I was still speaking"). Until that
+  // day each of these waited on the reminder's own card, and Not Now on it left the move alone. A reminder he types has no card now.
+  const noCard = () => expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
 
   it("the move fails and the reminder is still his: held steps are the ones that hang on it", async () => {
     const { id } = await open({ eventMove: "free" });
@@ -198,8 +200,8 @@ describe("Astra's pass test, in the conversation", () => {
     await type(WITH);
     await screen.findByText(/^3 Steps · The Reminder Waits on Nothing/);
     await screen.findByText(/^Not moved · Message unsent/);
-    await approve();
     await screen.findByText(/^Reminder saved: Bring the Contract/);
+    noCard();
     expect(await start(id)).toBe("10:00");
     expect(takeComposeDraft()).toBeNull();
     expect(await reminders()).toHaveLength(1);
@@ -209,24 +211,24 @@ describe("Astra's pass test, in the conversation", () => {
     await open({ eventMove: "never" });
     await type(WITH);
     await screen.findByText(/^Not moved/);
-    await approve();
     await screen.findByText(/^Reminder saved/);
+    noCard();
     expect(await reminders()).toHaveLength(1);
     cleanup(); sched = null;
     await open({ eventMove: "free" });
     await type("Move my yoga class to 11 and remind me tomorrow at 9am to bring the contract");
     await screen.findByText("I can’t find that on your calendar · Nothing changed");
-    await approve();
     await screen.findByText(/^Reminder saved/);
+    noCard();
     expect(await reminders()).toHaveLength(1);
   });
 
-  it("a retry of the message never saves the reminder twice, and Not Now on the reminder leaves the move alone", async () => {
+  it("a retry of the message never saves the reminder twice, and the reminder is saved with no card beside a move that stands", async () => {
     const { id } = await open({ eventMove: "free" }, null);
     await type(WITH);
     await screen.findByText(/^Moved · Message unsent/);
-    await approve();
     await screen.findByText(/^Reminder saved/);
+    noCard();
     fireEvent.click(await screen.findByRole("button", { name: "Try Again" }));
     await waitFor(() => expect(screen.getAllByText(/^Moved · Message unsent/)).toHaveLength(2));
     expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
@@ -235,10 +237,10 @@ describe("Astra's pass test, in the conversation", () => {
     const two = await open({ eventMove: "free" });
     await type(WITH);
     await screen.findByText("Moved · Message drafted, not sent");
-    fireEvent.click(await screen.findByRole("button", { name: "Not Now" }));
-    await screen.findByText("Reminder not saved");
+    await screen.findByText(/^Reminder saved/);
+    noCard();
     expect(await start(two.id)).toBe("11:00");
-    expect(await reminders()).toHaveLength(0);
+    expect(await reminders()).toHaveLength(1);
     expect(id).not.toBe("");
   });
 

@@ -2,7 +2,6 @@
 // A CORRECTION EDITS THE ITEM JUST CAPTURED (Dave, 2026-10-27). He captured "Text Josh Rudd", it was filed under the wrong contact, he typed
 // "no, Josh Rudd", and the correction became a second bogus task. Now the capture files nobody, and a correction right after it fixes that
 // item and saves nothing new.
-import { flagOn } from "../substrate/flags";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useEffect, useState } from "react";
 import type React from "react";
@@ -32,14 +31,13 @@ function Seed({ children, withRudd = true }: { children: React.ReactNode; withRu
   return ready ? <>{children}</> : null;
 }
 
-const say = async (line: string, review = "Add Task?") => {
+// HIS OWN WORDS SAVE AT ONCE (Dave, 26 December 2026): a task he types, and his own correction of it, are saved with no card. These
+// lines used to wait on "Add Task?" and "Apply Correction"; the second argument is kept so each call still says what it is.
+const say = async (line: string, _was = "Add Task?") => {
   fireEvent.change(await screen.findByPlaceholderText("Ask, Tell or Paste"), { target: { value: line } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  if (review && flagOn("chat_tools_v1")) {
-    const card = await screen.findByRole("group", { name: "Approval Required" });
-    expect(card).toHaveTextContent(review);
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-  }
+  await waitFor(() => expect(screen.getByPlaceholderText("Ask, Tell or Paste")).toHaveValue(""));
+  expect(screen.queryByRole("group", { name: "Approval Required" })).toBeNull();
 };
 const rows = async () => (await tasksRef!.listTasks());
 

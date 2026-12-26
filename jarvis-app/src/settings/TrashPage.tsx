@@ -23,7 +23,7 @@ const KIND: Record<string, { word: string; icon: LineIcon; name: string }> = {
 const kindOf = (e: TrashEntry) => KIND[e.entityType] ?? { word: "Item", icon: "trash" as LineIcon, name: "title" };
 const nameOf = (e: TrashEntry) => { const v = e.data[kindOf(e).name]; return typeof v === "string" && v.trim() ? v : `Untitled ${kindOf(e).word}`; };
 
-export default function TrashPage({ onBack }: { onBack: () => void }) {
+export default function TrashPage({ onBack, back = "System" }: { onBack: () => void; back?: string }) {
   const trash = useTrash();
   const [rows, setRows] = useState<TrashEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -37,7 +37,7 @@ export default function TrashPage({ onBack }: { onBack: () => void }) {
   };
   return (
     <Wrap>
-      <LargeTitleNav title="Trash" lead={`What you delete waits here for ${TRASH_DAYS} days.`} back="System" onBack={onBack} />
+      <LargeTitleNav title="Trash" lead={`What you delete waits here for ${TRASH_DAYS} days.`} back={back} onBack={onBack} />
       {failed && <LoadFailed what="the Trash" onRetry={() => void load()} />}
       {!failed && rows?.length === 0 && (
         <div className="empty-state">

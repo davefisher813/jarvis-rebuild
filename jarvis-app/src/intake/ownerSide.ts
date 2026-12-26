@@ -46,14 +46,33 @@ export const kindOfKey = (key: string): string => key.slice(0, Math.max(0, key.i
 /** The record a finding is about, where it is one record of his. */
 export const recordOfKey = (key: string): string | null => { const m = /^(task|reminder|event|waiting):([0-9a-f-]{36})$/.exec(key); return m ? m[2]! : null; };
 
-/** One raised finding, in a line: the record's own name where the phone has it, then what the assistant said, then a plain word for the kind. */
+// EVERY ROW NAMES THE ACTUAL THING (Dave, 26 December 2026, his picture of seven rows that said "A Reminder" and "Claude": "which tells him
+// nothing"). The name is the record's own, read from everything he has, never only from today's tasks: a reminder is not one of today's tasks,
+// so a reminder's name was never found. The kind stands at the right, with who flagged it when more than one assistant did. A kind's bare word is the last resort, for a thing
+// that is not a record of his, and it says which assistant's words to read.
+const KIND_NAME: Record<string, string> = { task: "Task", reminder: "Reminder", event: "Event", waiting: "Waiting", clash: "Clash", question: "Question", request: "Request", flag: "Trouble" };
 const KIND_WORDS: Record<string, string> = { task: "A Task", reminder: "A Reminder", event: "Something on Your Schedule", waiting: "Something You Are Waiting On", clash: "Two Things at the Same Time", question: "A Question for You", request: "Something Waiting on Your OK", flag: "Something That Needs a Look" };
-export function raisedLine(f: RaisedFinding, titleOf: (id: string) => string | undefined): { title: string; detail: string } {
-  const id = recordOfKey(f.key);
-  const own = id ? titleOf(id) : undefined;
+export function raisedLine(f: RaisedFinding, titleOf: (key: string) => string | undefined, several = false): { title: string; detail: string } {
+  const own = (titleOf(f.key) ?? "").replace(/\s+/g, " ").trim();
   const said = (f.reason ?? "").replace(/\s+/g, " ").trim();
-  const title = own || said || KIND_WORDS[kindOfKey(f.key)] || "Something in HAiGEN";
-  return { title, detail: own && said ? `${f.by} · ${said}` : f.by };
+  const kind = KIND_NAME[kindOfKey(f.key)];
+  const title = own ? (said ? `${own} · ${said}` : own) : said || KIND_WORDS[kindOfKey(f.key)] || "Something in HAiGEN";
+  // Who flagged it is said only when more than one assistant did: with one, the same name on every row told him nothing, and at 430 it
+  // took the room the reminder's own name needs.
+  return { title, detail: kind && (own || said) ? (several ? `${kind} · ${f.by}` : kind) : f.by };
+}
+/** A finding about one record of his that is no longer there has nothing to open and nothing to do: it is not drawn and not counted. Asked
+ *  only of a list that was really read (`known`): a list that could not be read hides nothing. */
+export function stillThere(f: RaisedFinding, titleOf: (key: string) => string | undefined, known: (kind: string) => boolean): boolean {
+  const kind = kindOfKey(f.key);
+  return !recordOfKey(f.key) || !known(kind) || titleOf(f.key) !== undefined;
+}
+/** What the one line says under its count: the first names, so the line itself says what was flagged. */
+export function raisedNames(rows: readonly RaisedFinding[], titleOf: (key: string) => string | undefined): string {
+  const names = rows.map((f) => (titleOf(f.key) ?? "").trim()).filter(Boolean);
+  if (!names.length) return [...new Set(rows.map((r) => r.by))].join(", ");
+  const first = names.slice(0, 2), rest = rows.length - first.length;
+  return first.join(", ") + (rest > 0 ? ` and ${rest} More` : "");
 }
 /** The one line Needs You draws for everything raised. */
 export const raisedHead = (n: number): string => (n === 1 ? "Your Assistants Flagged 1 Thing" : `Your Assistants Flagged ${n} Things`);

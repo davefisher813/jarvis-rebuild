@@ -25,7 +25,8 @@ import { usePushDepth } from "../shared/pushNav";
 import { parseContactsFile, parseContactsCSV, csvMapping, type CsvMapping } from "./importContacts";
 import ContactCompareSheet from "./screens/ContactCompareSheet";
 import { planImport, mergeReview, draftFrom, planFacts, summaryLine, describe, type MatchPlan } from "./importMatch";
-import { lineCase } from "../shared/casing";
+import { readBack, readBackLine, readBackFacts, byCause, COLUMN_CHOICES, intakeStamp, type ReadBack } from "./intakeReview";
+import { lineCase, capAfterNumber } from "../shared/casing";
 import HeadMenu from "../shared/HeadMenu";
 
 import { repairCandidates, applyFindings, cleanupCandidates, type NoteFinding } from "./repairNotes";
@@ -426,7 +427,11 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
   // report the file as unreadable and stop; now the columns are shown with
   // the parser's own guess beside each, and the user says which is which.
   // Only for CSV: a vCard's fields are named by the format itself.
-  const [mapping, setMapping] = useState<{ text: string; headers: string[]; field: CsvMapping["field"] } | null>(null);
+  const [mapping, setMapping] = useState<{ text: string; headers: string[]; field: CsvMapping["field"]; ask?: number[] } | null>(null);
+  // THE INTAKE REVIEW (26 December 2026, people/intakeReview.ts). The file as it was read: its name and words, the day the phone says it
+  // was last changed, the columns as they were taken, and what was read back from it. Held only while the sheet is up.
+  const [file, setFile] = useState<{ name: string; text: string; changed?: number; field?: CsvMapping["field"] } | null>(null);
+  const [back, setBack] = useState<ReadBack | null>(null);
   const [resolved, setResolved] = useState<Record<number, string>>({});
   // Both values side by side before two contacts become one (fine:86).
   const [comparing, setComparing] = useState<{ index: number; person: Person } | null>(null);
@@ -446,7 +451,8 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
     setReviewAt((i) => i + 1);
   };
 
-  const startPlan = (parsed: ReturnType<typeof parseContactsFile>) => {
+  const startPlan = (parsed: ReturnType<typeof parseContactsFile>, read: ReadBack | null = null) => {
+    setBack(read);
     setReviewAt(0);
     setResolved({});
     setImportError(null);
@@ -457,7 +463,8 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
   const onImportFile = async (file: File) => {
     const text = await file.text();
     const parsed = parseContactsFile(file.name, text);
-    if (parsed.length > 0) { startPlan(parsed); return; }
+    setFile({ name: file.name, text, changed: file.lastModified });
+    if (parsed.length > 0) { startPlan(parsed, readBack(file.name, text, parsed)); return; }
     // Nothing came back. A CSV that has columns has a mapping problem, not a
     // parse failure, and the handoff asks for those to be told apart.
     const guess = csvMapping(text);
@@ -472,7 +479,19 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
 
   const applyMapping = () => {
     if (!mapping) return;
-    startPlan(parseContactsCSV(mapping.text, mapping.field));
+    const parsed = parseContactsCSV(mapping.text, mapping.field);
+    setFile((f) => ({ name: f?.name ?? "contacts.csv", text: mapping.text, changed: f?.changed, field: mapping.field }));
+    startPlan(parsed, readBack("contacts.csv", mapping.text, parsed, mapping.field));
+  };
+  // ONE QUESTION PER COLUMN NOBODY COULD PLACE. The file read; some of its columns hold something and went nowhere. The sheet asks about
+  // those and no others, each starting on Keep as Reference only once he opens it: until he does, they are left as they were, not read.
+  const askColumns = () => {
+    if (!file || !back?.notRead.length) return;
+    const read = csvMapping(file.text);
+    const base: CsvMapping["field"] = file.field ?? read?.field ?? {};
+    const headers = read?.headers ?? [];
+    setImportPlan(null);
+    setMapping({ text: file.text, headers, field: { ...base }, ask: back.notRead.map((c) => c.index) });
   };
 
   const runImport = async () => {
@@ -491,6 +510,11 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       const person = r.candidates.find((c) => c.id === answer);
       if (person) updates.push({ id: person.id, patch: mergeReview(person, r.contact) });
     });
+    // THREE DATES ON WHAT CAME FROM THE FILE: the file's own day where the phone gave one, the day it came in, and today, the day he
+    // confirmed it by this tap. A person the file changed nothing about is not written, so keeps the dates it had.
+    const today = todayISO();
+    const stamped = (before?: Person) => intakeStamp(today, file?.changed, before?.data.intake);
+    for (const u of updates) u.patch = { ...u.patch, intake: stamped(list.find((p) => p.id === u.id)) };
     const total = creates.length + updates.length;
     let done = 0;
     try {
@@ -502,7 +526,7 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
       }
       const CHUNK = 100;
       for (let i = 0; i < creates.length; i += CHUNK) {
-        await people.createMany(creates.slice(i, i + CHUNK).map(draftFrom));
+        await people.createMany(creates.slice(i, i + CHUNK).map((c) => ({ ...draftFrom(c), intake: stamped() })));
         done = updates.length + Math.min(creates.length, i + CHUNK);
         setImportedSoFar(done);
       }
@@ -615,16 +639,9 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
   // THE MAPPING STEP. One row per column, each saying what the parser made of
   // it, each changeable. A column left as Skip is simply not read, which is
   // the honest answer for the half of an export that is empty anyway.
-  const FIELD_OPTS = [
-    { value: "", label: "Skip" },
-    { value: "name", label: "Full Name" },
-    { value: "first", label: "First Name" },
-    { value: "last", label: "Last Name" },
-    { value: "phone", label: "Phone" },
-    { value: "email", label: "Email" },
-    { value: "birthday", label: "Birthday" },
-    { value: "note", label: "Note" },
-  ];
+  // Keep as Reference stands with the rest, first, on every column (intakeReview.COLUMN_CHOICES).
+  const FIELD_OPTS = COLUMN_CHOICES;
+  const asked = mapping?.ask ? mapping.headers.map((_, i) => i).filter((i) => mapping.ask!.includes(i)) : mapping?.headers.map((_, i) => i) ?? [];
   const mapped = mapping ? Object.values(mapping.field) : [];
   const canMap = mapped.includes("name") || mapped.includes("first");
   const mappingEl = mapping && createPortal(
@@ -638,9 +655,9 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
           {/* The count alone: the head above already asks which column is
               which, and a second clause joined with a dot was a second fact
               in the same grey (§AM, R5 and R6). */}
-          <div className="plan-sub">{lineCase(`${mapping.headers.length} columns read`)}</div>
+          <div className="plan-sub">{mapping.ask ? capAfterNumber(lineCase(`${asked.length} ${asked.length === 1 ? "column" : "columns"} not read`)) : lineCase(`${mapping.headers.length} columns read`)}</div>
           <div className="card list-card-ruled">
-            {mapping.headers.map((h, i) => (
+            {asked.map((i) => [mapping.headers[i] ?? "", i] as const).map(([h, i]) => (
               <div className="row" key={h + i}>
                 <div className="row-grow"><div className="conn-name truncate">{h || "Column " + (i + 1)}</div></div>
                 <HeadMenu variant="value" ariaLabel={"What " + (h || "column " + (i + 1)) + " holds"}
@@ -669,6 +686,12 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
 
   const review = importPlan?.plan.review ?? [];
   const pending = review.filter((_, i) => !resolved[i]).length;
+  // The cause a row stands under, with its place in that cause's own run ("Same Name, Nothing Else in Common · 2 of 3").
+  const causeOf = (i: number): string => {
+    const g = byCause(review).find((x) => x.at.includes(i));
+    if (!g) return "";
+    return g.at.length > 1 ? `${g.label} \u00b7 ${g.at.indexOf(i) + 1} of ${g.at.length}` : g.label;
+  };
   const compareEl = comparing && review[comparing.index] && (
     <ContactCompareSheet person={comparing.person} contact={review[comparing.index]!.contact} onCancel={() => setComparing(null)}
       onSame={() => { answerReview(comparing.index, comparing.person.id); setComparing(null); }} />
@@ -695,6 +718,12 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
                   was all it did. */}
               {/* Each pile its own fact, the separator the stylesheet's, and
                   a count with a meaning in its key colour (§AM). */}
+              {/* SAID BACK FIRST (the intake review): what the file holds, counted from the file, and what of it was not read, before
+                  anything is asked. A column that went nowhere is counted here and opened from the foot; it is never dropped without a word. */}
+              {back && <div className="conn-name" data-readback>{readBackLine(back)}</div>}
+              {back && readBackFacts(back).length > 0 && (
+                <div className="facts plan-sub">{readBackFacts(back).map((t) => <span key={t} className="fact warn">{t}</span>)}</div>
+              )}
               <div className="facts plan-sub">
                 {planFacts(importPlan.plan, Object.keys(resolved).length).map((f) => (
                   <span key={f.text} className={"fact" + (f.tone ? " " + f.tone : "")}>{f.text}</span>
@@ -719,8 +748,9 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
                         Title Case, and no sentence boundary in a rendered line
                         (it read "{name} is already a name you have" over "Same
                         name, nothing else in common. Which is this?"; 2026-10-05). */}
+                    {/* GROUPED BY CAUSE: why this one is asked about stands over it with how many share that cause, and the question under it. */}
+                    <div className="bp-sub" data-cause>{causeOf(reviewAt)}</div>
                     <div className="conn-name">Which One Is {review[reviewAt]!.contact.name}?</div>
-                    <div className="bp-sub">Same Name, Nothing Else in Common</div>
                   </div>
                   {review[reviewAt]!.candidates.map((c) => {
                     const known = describe(c);
@@ -746,6 +776,12 @@ export default function PeopleFlow({ onBack, openId: initialOpenId, openNonce, o
         <div className="pad-x sheet-actions">
           {!importPlan.bad && (importPlan.plan.create.length > 0 || importPlan.plan.update.length > 0 || Object.keys(resolved).length > 0) && (
             <Primary disabled={importing} onClick={runImport} label={importing ? `Saving ${importedSoFar}...` : "Apply"} />
+          )}
+          {/* The columns that went nowhere are a question he can open, in words only, between the one filled button and Cancel. */}
+          {!importPlan.bad && back && back.notRead.length > 0 && (
+            <button className="btn btn-secondary btn-block" disabled={importing} onClick={askColumns}>
+              {capAfterNumber(lineCase(`say what ${back.notRead.length} ${back.notRead.length === 1 ? "column holds" : "columns hold"}`))}
+            </button>
           )}
           <button className="btn btn-secondary btn-block" disabled={importing} onClick={() => setImportPlan(null)}>
             {importPlan.bad ? "Close" : "Cancel"}

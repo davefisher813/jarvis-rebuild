@@ -51,6 +51,8 @@ import { rowDoor, own } from "../shared/rowDoor";
 import { FAILING, WAITING, NEW, RESUME, LIVE, spotIsDuplicate } from "./stream";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { useConnectionStatus } from "../connections/useConnectionStatus";
+import { FIX_LABEL, fixFor, type ConnectionFix } from "../connections/connectionStatus";
+import { useConnectionFix, useWarmReconnect } from "../connections/useConnectionFix";
 import { useIncidentLedger } from "../connections/useConnectionAnnouncements";
 import { bannerModels, incidentNotice } from "../connections/incidentView";
 import { chainQuietToday, dismissChain, nextBest, chainReason } from "../tasks/momentum";
@@ -420,6 +422,15 @@ export default function TodayFlow({
   const authSession = useOptionalSession();
   const conn = useConnectionStatus(authSession?.access_token, authSession?.user.id);
   const incidentsOnToday = useIncidentLedger(authSession?.user.id);
+  // The fix for a connection problem (see "EVERY PROBLEM CARRIES ITS FIX" where the rows are built). These are hooks, so they stand
+  // here with the other hooks: this page returns early for an open event, the gym and the month's report.
+  const incidentModels = conn.answer ? bannerModels(conn.answer.accounts, incidentsOnToday.ledger) : [];
+  const mend = useConnectionFix({ token: authSession?.access_token, refresh: conn.refresh, fallback: onGoConnections, where: "Needs You" });
+  const worstFix = conn.worst ? fixFor(conn.worst.view) ?? "check_again" : null;
+  useWarmReconnect(mend.google, [
+    ...incidentModels.filter((m) => m.reconnect).map((m) => m.email),
+    ...(incidentModels.length === 0 && conn.worst && worstFix === "reconnect" ? [conn.worst.account.email] : []),
+  ]);
   const waitingSvc = useMemo(() => (storeForWaiting && uidForWaiting ? new WaitingService(storeForWaiting, uidForWaiting) : null), [storeForWaiting, uidForWaiting]);
   // NOT THE EMAILS (Dave 2026-09-17: "they must go to the email section").
   // With the Email flag OFF this still holds: a task born from a thread is
@@ -444,6 +455,8 @@ export default function TodayFlow({
   const emailAsNormal = unifiedEmail ? emailTaskIsNormal : undefined;
   const [prevMood, setPrevMood] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
+  // True once every task and the calendar have been read: only then is a flagged record that is not in them known to be gone.
+  const [dayRead, setDayRead] = useState(false);
   // Group C (item 14): the Day Loop's draft for today.
   const [dayDraft, setDayDraft] = useState<DayDraft | null>(null);
   // The draft's Anytime tail, folded by default. The old line was dead grey
@@ -896,6 +909,7 @@ export default function TodayFlow({
       setTomorrowEvents(unifiedEmail ? eventsOnceOnToday(tm) : tm);
       setTaskItems(unifiedEmail ? onceById(tk) : tk);
       setAllEvents(all);
+      setDayRead(true);
       setName(prof?.name ?? "");
       setPlanCap(capRule ? Number(capRule.data.to) || undefined : undefined);
       setEstimates(learnedDurations(durations, Date.now()));
@@ -4390,17 +4404,24 @@ export default function TodayFlow({
   // states drawn in a neutral slate, "nothing is proven wrong". A strip has one colour, the key's amber, and the Email tab
   // already draws both of them as amber facts (AccountStatusSheet), so they are this row too: "Offline" is the one word, as it
   // is there, because the date line above already says so and a second line under it only repeated it.
-  const incidentModels = conn.answer ? bannerModels(conn.answer.accounts, incidentsOnToday.ledger) : [];
   const toConnections = onGoConnections ? { onOpen: onGoConnections } : {};
+  // EVERY PROBLEM CARRIES ITS FIX (Dave, 26 December 2026, his Needs You page: "Mail Not Updating" with a warning mark and nothing to
+  // tap. "Just don't give me problems without solutions all day."). The verb is on the row and it mends the thing right here
+  // (connections/useConnectionFix.ts): Reconnect starts the Gmail reconnect for that address and reads the mailbox, Try Now reads it,
+  // Check Again asks the status again. What a tap could not mend says so and carries Hand It to the Team. This replaces "an outage, a
+  // throttle or a stale answer ... offers no reconnect" above, by his later word.
   const connectionProblems: Problem[] = incidentModels.length > 0
-    ? incidentModels.map((m) => ({
-        key: "connection",
-        notice: incidentNotice(m).id, sign: incidentNotice(m).sign,
-        parts: [m.title, m.address],
-        ...toConnections,
-        ...(m.reconnect && onGoConnections ? { action: { label: "Reconnect", run: onGoConnections } } : {}),
-      }))
-    : conn.worst
+    ? incidentModels.map((m) => {
+        const fix: ConnectionFix = m.reconnect ? "reconnect" : "read_now";
+        return {
+          key: "connection",
+          notice: incidentNotice(m).id, sign: incidentNotice(m).sign,
+          parts: [m.title, m.address],
+          ...toConnections,
+          action: { label: FIX_LABEL[fix], run: () => mend.run(m.email, fix) },
+        };
+      })
+    : conn.worst && worstFix
       ? [{
           key: "connection",
           notice: "conn:" + conn.worst.account.email, sign: conn.worst.view.headline,
@@ -4408,7 +4429,7 @@ export default function TodayFlow({
             ? [conn.worst.view.headline]
             : [conn.worst.view.offerReconnect ? "Gmail Needs Reconnecting" : conn.worst.view.headline, conn.worst.account.email],
           ...toConnections,
-          ...(conn.worst.view.offerReconnect && onGoConnections ? { action: { label: "Reconnect", run: onGoConnections } } : {}),
+          action: { label: FIX_LABEL[worstFix], run: ((email: string, fix: ConnectionFix) => () => mend.run(email, fix))(conn.worst.account.email, worstFix) },
         }]
       : [];
   // THE SWEEP is gated exactly as the card was (issue 102, D2): sweepFailedShown, so a persisted failed receipt whose tasks have
@@ -4424,6 +4445,9 @@ export default function TodayFlow({
     action: { label: "Retry", run: retrySweepNow },
   }] : [];
   const allProblems: Problem[] = [...connectionProblems, ...sweepProblem];
+  // EVERY FLAGGED ROW NAMES THE ACTUAL THING (Dave, 26 December 2026): Needs You reads a name from every task and reminder he has and from
+  // his calendar, once they have been read, never only from today's tasks.
+  const namesForNeeds = dayRead ? { everyTask: taskItems, events: allEvents.map((e) => ({ id: e.id, title: e.data.title })), openEvent: readEvent } : {};
   const problems = allProblems.filter((p) => !isAway(p.notice, p.sign));
   const parked = allProblems.filter((p) => isAway(p.notice, p.sign));
   // Trouble that is over is over: the same thing going wrong later is a new notice, not one already put away.
@@ -4538,7 +4562,7 @@ export default function TodayFlow({
   // On the opening screen the day's own jobs run (the sweep, autopay, the draft) and nothing is drawn: the chat is the front door.
   // And Needs You's own list runs, drawing nothing, so the mark beside its name is the page's number before he opens it (10/10 item 19).
   if (jobsOnly) { const hit = imminentClash(todayEvents, nhm);
-    return <>{watch}<Needs countOnly owner={userId} limit={0} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={()=>{}} hub={()=>{}} more={()=>{}} waiting={waitingSvc} today={today}
+    return <>{watch}<Needs countOnly owner={userId} limit={0} tasks={todaysTasks(taskItems,today,emailAsNormal)} {...namesForNeeds} open={()=>{}} hub={()=>{}} more={()=>{}} waiting={waitingSvc} today={today}
       above={hit ? [`clash:${[hit.first.id, hit.second.id].sort().join("+")}`] : []} also={parked.length}
       addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/></>; }
   return (
@@ -4548,9 +4572,9 @@ export default function TodayFlow({
     {home && reading && <RecordDoor open={reading} onClose={() => { setReading(null); void reload(); }}
       onEdit={(r) => { takeEditor(r.kind, r.id); if (r.kind === "task") void onOpenTask(r.id); else if (r.kind === "event") onOpenEvent(r.id); else onOpenEntity?.(r.kind, r.id); }} />}
     {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
-      parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void (p.onOpen ?? p.action?.run)?.()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span></button>)}</>}
+      parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void p.action.run()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span><span className="hg-line-act">{p.action.label}</span></button>)}</>}
       mail={conn.answer?.accounts ?? null}
-      needs={(limit,x)=><Needs owner={userId} limit={limit} also={parked.length} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
+      needs={(limit,x)=><Needs owner={userId} limit={limit} also={parked.length} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
         waiting={waitingSvc} today={today} openWaiting={(id)=>setReading({kind:"waiting",id})} addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/>}
       briefing={<>
         {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}><KindGlyph kind="money" /><span className="hg-line-words">{moneyTiming.title} · {moneyTiming.sub}</span></button>}

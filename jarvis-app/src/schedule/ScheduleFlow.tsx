@@ -1,5 +1,6 @@
 import { readsStamp } from "../ai/levelStore";
 import DesignPicksPage from "../picks/DesignPicksPage";
+import SettingsGuest from "../more/SettingsGuest";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sourceOpener } from "../shared/openSource";
 import { rowSource } from "../shared/provenance";
@@ -222,6 +223,8 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   // THE VIEW FIRST (the remodel's finish): opened by the shell, Schedule reads his day to him; the planner is one tap in.
   const [planner, setPlanner] = useState(!core);
   const [picksOpen, setPicksOpen] = useState(false);
+  // Booking left Settings (Dave's W18 ruling, adopted 26 December 2026) and opens from the page it is about.
+  const [bookingOpen, setBookingOpen] = useState(false);
   const [allEvents, setAllEvents] = useState<EventItem[]>([]);
   const tasksSvc = useTasks();
   const [taskItems, setTaskItems] = useState<TaskItem[]>([]);
@@ -1767,6 +1770,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
   }
 
   if (picksOpen) return <DesignPicksPage back="Schedule" onBack={() => setPicksOpen(false)} />;
+  if (bookingOpen) return <SettingsGuest route="booking" back="Schedule" onLeave={() => setBookingOpen(false)} />;
 
   return (
     <>
@@ -1775,7 +1779,7 @@ export default function ScheduleFlow({ onEditRoutine, openId, openNonce, onOpenC
           events={allEvents} nowHHMM={nowHHMM}
           onOpenEvent={(id, date) => openRecord({ kind: "event", id }, date)}
           onOpenPlanner={(date, m) => { setSelected(date); syncView(date); setMode(m); setPlanner(true); }}
-          onNew={() => setSheet({ mode: "new" })} onRemove={(id, d) => void onDeleteEventRow(id, d)} onDesignPicks={() => setPicksOpen(true)} />
+          onNew={() => setSheet({ mode: "new" })} onRemove={(id, d) => void onDeleteEventRow(id, d)} onDesignPicks={() => setPicksOpen(true)} onBooking={() => setBookingOpen(true)} />
       ) : (
       <SchedulePage
         onBackToView={core ? () => setPlanner(false) : undefined}

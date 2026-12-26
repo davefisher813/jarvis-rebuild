@@ -76,12 +76,15 @@ describe("item 4: Training hint", () => {
 });
 
 describe("item 7: Account, About, Brain", () => {
-  it("Account: the plan line is one text node with its space", async () => {
+  // The "Personal Plan" line under his name is gone since 26 December 2026: a template is not a plan, and what he pays is said on Your
+  // Subscription. What is left to hold is that the noticed door's grey line is one text node.
+  it("You: no plan line under the name, and the noticed door's grey line is one node", async () => {
     const { container } = render(
-      <AuthProvider><NotesProvider userId="u-copy"><AccountPage onBack={() => {}} /></NotesProvider></AuthProvider>,
+      <AuthProvider><NotesProvider userId="u-copy"><AccountPage onBack={() => {}} onNoticed={() => {}} /></NotesProvider></AuthProvider>,
     );
-    await waitFor(() => expect(container.querySelector(".account-sub")).not.toBeNull());
-    expectOneNode(container.querySelector(".account-sub"), "Personal Plan");
+    await waitFor(() => expect(container.querySelector(".conn-meta")).not.toBeNull());
+    expect(container.querySelector(".account-sub")).toBeNull();
+    expectOneNode(container.querySelector(".conn-meta"), "Correct Me");
   });
 
   it("About: the build label is one node and a real space stands between it and the date", () => {
