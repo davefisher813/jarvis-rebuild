@@ -44,7 +44,7 @@
 export const config = { runtime: "edge" };
 
 import { isMailClock, runMailClock } from "../_mailClock";
-import { append, coverageOf, guarded, versionOf, type Coverage, type Crawl } from "../_mailGuard";
+import { again, append, coverageOf, guarded, versionOf, type Coverage, type Crawl } from "../_mailGuard";
 import { authedUser, ensureAccount, failResponse, fail, fetchMetas, gmail, gmailFail, isEmail, json, mailboxToken, type MailboxAuth, readEnv, readBody, serviceRpc, serviceSelect, META_FIELDS, type EmailEnv, type Fail } from "../_email";
 
 export const INBOX_PAGE = 30;
@@ -68,8 +68,12 @@ const RECONCILE_PAGES = 10;
 
 interface Body extends Record<string, unknown> { email?: unknown; page?: unknown }
 
-async function recordFailure(env: EmailEnv, userId: string, accountId: string, f: Fail): Promise<void> {
-  await serviceRpc(env, "email_sync_failed", { p_owner: userId, p_account: accountId, p_error: f.safe_message, p_reauth: f.code === "PROVIDER_AUTH" });
+/** What went wrong, kept on the mailbox. With 0100 only while the mailbox is as this read found it: a late error from an older read must not ask
+ *  him to sign in again after he has, or stand over a newer read that went well. */
+async function recordFailure(env: EmailEnv, userId: string, accountId: string, f: Fail, version: number | null): Promise<void> {
+  const reauth = f.code === "PROVIDER_AUTH";
+  if (version !== null) await guarded(env, userId, accountId, version, "failed", { args: { error: f.safe_message, reauth } });
+  else await serviceRpc(env, "email_sync_failed", { p_owner: userId, p_account: accountId, p_error: f.safe_message, p_reauth: reauth });
 }
 
 async function listPage(token: string | MailboxAuth, pageToken?: string): Promise<{ ids: string[]; next?: string } | Fail> {
@@ -183,16 +187,17 @@ export default async function handler(req: Request): Promise<Response> {
 
 /** One mailbox, read once: the whole of what a request does after it has proved whose it is. The person's request and the clock both end here. */
 export async function syncMailbox(env: EmailEnv, userId: string, email: string, page: string | null, clock = false): Promise<Response> {
-  if (page) return (await nextPage(env, userId, email, page)) ?? (await nextPage(env, userId, email, page)) ?? failResponse(fail("UNAVAILABLE"));
+  if (page) return (await again(() => nextPage(env, userId, email, page))) ?? failResponse(fail("UNAVAILABLE"));
   const account = await ensureAccount(env, userId, email);
   if ("code" in account) return failResponse(account);
   // The version comes before the sign-in and before Gmail: whatever moves after this line, the write below finds out.
   const cov = await coverageOf(env, userId, account.id);
   const tok = await mailboxToken(env, userId, email);
-  if (!tok.ok) { await recordFailure(env, userId, account.id, tok.fail); return failResponse(tok.fail); }
-  const failed = async (f: Fail): Promise<Response> => { await recordFailure(env, userId, account.id, f); return failResponse(f); };
-  if (cov !== null && "code" in cov) return failed(cov);
+  // The database could not say how the mailbox stands: nothing is known to write a failure against.
+  if (cov !== null && "code" in cov) return failResponse(cov);
   const version = cov?.sync_version ?? null;
+  const failed = async (f: Fail, at: number | null = version): Promise<Response> => { await recordFailure(env, userId, account.id, f, at); return failResponse(f); };
+  if (!tok.ok) return failed(tok.fail);
 
   // THE CLOCK GIVES WAY (25 December 2026, Dot's finding in the Room). He can open HAiGEN while the clock is still reading, and the write takes
   // whatever comes last. The guarded door refuses an older read by itself. Without it (0100 not applied) the clock looks once more right before
@@ -268,9 +273,9 @@ async function nextPage(env: EmailEnv, userId: string, email: string, page: stri
   if ("code" in account) return failResponse(account);
   const version = await versionOf(env, userId, account.id);
   const tok = await mailboxToken(env, userId, email);
-  const failed = async (f: Fail): Promise<Response> => { await recordFailure(env, userId, account.id, f); return failResponse(f); };
+  if (version !== null && typeof version !== "number") return failResponse(version);
+  const failed = async (f: Fail): Promise<Response> => { await recordFailure(env, userId, account.id, f, version); return failResponse(f); };
   if (!tok.ok) return failed(tok.fail);
-  if (version !== null && typeof version !== "number") return failed(version);
   const listed = await listPage(tok, page);
   if ("code" in listed) return failed(listed);
   const metas = await fetchMetas(tok, listed.ids);
@@ -300,10 +305,12 @@ async function begin(env: EmailEnv, userId: string, accountId: string, tok: Mail
   return d;
 }
 
-async function crawl(env: EmailEnv, userId: string, accountId: string, tok: MailboxAuth, start: Coverage, resyncedIn: boolean, failed: (f: Fail) => Promise<Response>, mine: () => Promise<boolean>): Promise<Response> {
+async function crawl(env: EmailEnv, userId: string, accountId: string, tok: MailboxAuth, start: Coverage, resyncedIn: boolean, failedAt: (f: Fail, at: number | null) => Promise<Response>, mine: () => Promise<boolean>): Promise<Response> {
   const started = Date.now();
   let st = start;
   let resynced = resyncedIn;
+  // Each page this call keeps moves the version, so a failure is written against the one it has now.
+  const failed = (f: Fail) => failedAt(f, st.sync_version ?? null);
   let synced = 0;
   let removed = 0;
   let pages = 0;

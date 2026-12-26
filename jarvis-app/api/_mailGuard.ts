@@ -18,7 +18,7 @@ export async function coverageOf(env: EmailEnv, userId: string, accountId: strin
 
 /** THE GUARDED DOOR (0100). `moved`: the mailbox is no longer as this read found it, and nothing was written. */
 export type Guarded = { moved: true } | { fail: Fail } | { upserted: number; removed: number; last_sync_at: string | null; state: Coverage };
-export async function guarded(env: EmailEnv, userId: string, accountId: string, version: number, kind: "append" | "begin" | "page" | "part" | "all",
+export async function guarded(env: EmailEnv, userId: string, accountId: string, version: number, kind: "append" | "begin" | "page" | "part" | "all" | "failed",
   o: { rows?: unknown[]; removed?: string[]; place?: string | null; read?: Record<string, string>; args?: Record<string, unknown> }): Promise<Guarded> {
   const r = await serviceRpc(env, "email_sync_guarded", { p_owner: userId, p_account: accountId, p_version: version, p_kind: kind, p_messages: o.rows ?? [], p_removed: o.removed ?? [], p_place: o.place ?? null, p_read: o.read ?? {}, p_args: o.args ?? {} });
   const d = r.data as { error?: string; upserted: number; removed: number; last_sync_at: string | null; state: Coverage } | null;
@@ -41,4 +41,10 @@ export async function append(env: EmailEnv, userId: string, accountId: string, v
   }
   const r = await guarded(env, userId, accountId, version, "append", { rows, removed });
   return "moved" in r || "fail" in r ? r : { ok: true };
+}
+
+/** A read that may be told the mailbox moved (null) starts over, from the version on. Three times at most: whoever keeps moving it is reading it. */
+export async function again<T>(once: () => Promise<T | null>): Promise<T | null> {
+  for (let i = 0; i < 3; i++) { const r = await once(); if (r !== null) return r; }
+  return null;
 }

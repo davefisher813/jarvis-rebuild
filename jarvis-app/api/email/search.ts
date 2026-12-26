@@ -5,7 +5,7 @@
 // accounts were covered and which failed. No natural language, no inference.
 export const config = { runtime: "edge" };
 
-import { append, versionOf } from "../_mailGuard";
+import { again, append, versionOf } from "../_mailGuard";
 import { authedUser, ensureAccount, failResponse, fail, fetchMetas, gmail, gmailFail, isEmail, json, LIST_COLUMNS, mailboxToken, newestFirst, readEnv, readBody, serviceSelect, type CachedListRow, type EmailEnv } from "../_email";
 
 export const SEARCH_PAGE = 30;
@@ -23,9 +23,9 @@ export type SearchRow = CachedListRow & { account: string; read: boolean };
 
 type Found = { email: string; rows: SearchRow[]; next_page: string | null } | { email: string; failed: string };
 
-/** One mailbox searched. Something else was written while it was asked (0100): what it holds may be older by now, so it asks once more. */
+/** One mailbox searched. Something else was written while it was asked (0100): what it holds may be older by now, so it asks again. */
 async function searchOne(env: EmailEnv, userId: string, email: string, q: string, page: string | null): Promise<Found> {
-  return (await searchOnce(env, userId, email, q, page)) ?? (await searchOnce(env, userId, email, q, page)) ?? { email, failed: "UNAVAILABLE" };
+  return (await again(() => searchOnce(env, userId, email, q, page))) ?? { email, failed: "UNAVAILABLE" };
 }
 
 async function searchOnce(env: EmailEnv, userId: string, email: string, q: string, page: string | null): Promise<Found | null> {

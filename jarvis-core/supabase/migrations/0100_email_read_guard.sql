@@ -9,7 +9,8 @@
 --
 -- What this adds:
 --   email_account.sync_version  moves whenever anything a read depends on moves: the state, the sign-in, the place to read from, the crawl,
---                               the freshness, the pause. A read takes it BEFORE it asks Gmail anything, and hands it back with what it wrote.
+--                               the freshness, the pause. And with every write the door accepts, so of two reads that began together only the
+--                               first to arrive is kept. A read takes it BEFORE it asks Gmail anything, and hands it back with what it wrote.
 --   email_account.sync_read     the messages past the place to read from that were already read, and up to which history record. It is what
 --                               lets one Gmail change that covers more messages than one call may read be finished over several calls. It is
 --                               written in the same transaction as those messages, and it goes when the sign-in changes or the read completes.
@@ -83,6 +84,7 @@ $$;
 --            The mailbox is catching up; the freshness does not move.
 --   all      every change since the place. p_place is the new cursor. Current, as email_sync_apply with email_coverage_checked, or, with a
 --            crawl open, email_coverage_complete.
+--   failed   what went wrong (p_args: error, reauth), as email_sync_failed. A late error from an older read says nothing about the mailbox now.
 -- Answers {error: MOVED, state} when the mailbox is no longer as this read found it, and then nothing was written.
 create or replace function email_sync_guarded(p_owner uuid, p_account uuid, p_version bigint, p_kind text, p_messages jsonb default '[]', p_removed text[] default '{}',
                                               p_place text default null, p_read jsonb default '{}', p_args jsonb default '{}')
@@ -96,7 +98,7 @@ declare
   r jsonb;
 begin
   if not jarvis_is_server() then raise exception 'server only' using errcode = '42501'; end if;
-  if p_kind is null or p_kind not in ('append', 'begin', 'page', 'part', 'all') then return jsonb_build_object('error', 'INVALID_PAYLOAD', 'detail', 'kind'); end if;
+  if p_kind is null or p_kind not in ('append', 'begin', 'page', 'part', 'all', 'failed') then return jsonb_build_object('error', 'INVALID_PAYLOAD', 'detail', 'kind'); end if;
   if jsonb_typeof(coalesce(p_read, '{}'::jsonb)) <> 'object' then return jsonb_build_object('error', 'INVALID_PAYLOAD', 'detail', 'read'); end if;
   if length(coalesce(p_place, '')) > 64 or (p_kind in ('begin', 'all') and coalesce(length(p_place), 0) = 0) then return jsonb_build_object('error', 'INVALID_PAYLOAD', 'detail', 'place'); end if;
   select * into a from email_account where id = p_account and owner_id = p_owner for update;
@@ -105,7 +107,9 @@ begin
     return jsonb_build_object('error', 'MOVED', 'state', jarvis_coverage_json(a));
   end if;
 
-  if p_kind = 'begin' then
+  if p_kind = 'failed' then
+    return email_sync_failed(p_owner, p_account, p_args ->> 'error', coalesce((p_args ->> 'reauth')::boolean, false));
+  elsif p_kind = 'begin' then
     r := email_coverage_begin(p_owner, p_account, p_place, array(select jsonb_array_elements_text(p_args -> 'labels')), (p_args ->> 'days')::integer);
   elsif p_kind = 'page' then
     r := email_coverage_page(p_owner, p_account, (p_args ->> 'epoch')::integer, p_args ->> 'label', p_args ->> 'page', p_args ->> 'next', p_messages, p_removed);
@@ -133,6 +137,8 @@ begin
   elsif p_kind = 'all' then
     update email_account set sync_read = null where id = p_account and sync_read is not null;
   end if;
+  -- Load More and a search move no fact about the mailbox, and still change what is in the cache.
+  update email_account set sync_version = sync_version + 1 where id = p_account and sync_version = p_version;
   select * into a from email_account where id = p_account;
   return jsonb_build_object('upserted', coalesce(r -> 'upserted', '0'::jsonb), 'removed', coalesce(r -> 'removed', '0'::jsonb), 'last_sync_at', a.last_sync_at, 'state', jarvis_coverage_json(a));
 end;

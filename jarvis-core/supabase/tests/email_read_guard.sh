@@ -6,7 +6,8 @@
 # What it proves:
 #   the version moves with everything a read depends on, and with nothing else (an error noted, a label changed, an ordinary upsert, a renewed access token)
 #   a new grant from Google moves it even while the mailbox is connected, and forgets what was read
-#   a write with an older version, on a paused or a disconnected mailbox, writes nothing at all, for every kind
+#   a write with an older version, on a paused or a disconnected mailbox, writes nothing at all, for every kind, a late error included
+#   every accepted write moves the version, Load More and a search too: of two that began together only the first is kept
 #   a part keeps its messages, its place and what was read past it together; "all" makes the mailbox current and forgets it
 #   two real sessions at once: the second waits for the first, then finds the version moved
 #   the browser cannot call it; forwards twice; rollback leaves 0065 as it was, and forward again
@@ -47,13 +48,22 @@ check "a pause, a crawl, a cursor each move it" "1|1|1" "$(moved "q -c \"update 
 
 echo "-- refused whole"
 V=$(v); W=$(f "to_jsonb(email_account)")
-for k in append begin page part all; do check "$k with an older version: MOVED" MOVED "$(door $((V-1)) $k "'9000'" "'{}'" "'{\"labels\":[\"INBOX\"],\"days\":90,\"epoch\":1,\"label\":\"INBOX\"}'" | err)"; done
+for k in append begin page part all failed; do check "$k with an older version: MOVED" MOVED "$(door $((V-1)) $k "'9000'" "'{}'" "'{\"labels\":[\"INBOX\"],\"days\":90,\"epoch\":1,\"label\":\"INBOX\"}'" | err)"; done
 check "nothing was written by any of them" "0|t" "$(row)|$(f "to_jsonb(email_account) = '$W'::jsonb")"
 for s in "sync_state='paused'" "state='disconnected'"; do
   q -c "update email_account set state='connected', sync_state='current' where id='$ACCT'" -c "update email_account set $s where id='$ACCT'" >/dev/null
-  check "$s with the right version: MOVED for every kind, no message" "MOVED MOVED MOVED MOVED MOVED |0" "$(for k in append begin page part all; do door "$(v)" $k "'9000'" "'{}'" "'{\"labels\":[\"INBOX\"],\"days\":90}'" | err | tr '\n' ' '; done)|$(row)"
+  check "$s with the right version: MOVED for every kind, no message" "MOVED MOVED MOVED MOVED MOVED MOVED |0" "$(for k in append begin page part all failed; do door "$(v)" $k "'9000'" "'{}'" "'{\"labels\":[\"INBOX\"],\"days\":90}'" | err | tr '\n' ' '; done)|$(row)"
 done
 q -c "update email_account set state='connected', sync_state='current', cursor='4000' where id='$ACCT'" >/dev/null
+
+echo "-- two that began together, and a late error (Dot, 26 December 2026)"
+V=$(v)
+app() { svc "select email_sync_guarded('$A','$ACCT',$V,'append','[{\"provider_id\":\"two\",\"thread_id\":\"two\",\"labels\":$1,\"history_id\":\"$2\"}]')" | err; }
+check "the newer one is kept, the older one after it is MOVED, and its labels never land" "|MOVED|{}|1" "$(app '[]' 102)|$(app '["INBOX","UNREAD"]' 101)|$(q -c "select provider_labels from email_message where account_id='$ACCT' and provider_id='two'")|$(( $(v) - V ))"
+fails() { svc "select email_sync_guarded('$A','$ACCT',$1,'failed','[]','{}',null,'{}','{\"error\":\"no\",\"reauth\":true}')" | err; }
+check "a late error changes nothing" "MOVED|connected|t" "$(fails $V)|$(f "state || '|' || (sync_error is null)::text" | sed 's/true/t/')"
+check "an error from a read that is still the latest is noted, and moves the version" "|reauth|no" "$(fails "$(v)")|$(f "state || '|' || sync_error")"
+q -c "update email_account set state='connected', sync_error=null where id='$ACCT'" -c "delete from email_message where account_id='$ACCT' and provider_id='two'" >/dev/null
 
 echo "-- a part, then all of it"
 LAST=$(f last_sync_at)

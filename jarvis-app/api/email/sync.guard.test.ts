@@ -28,6 +28,8 @@ interface Backend {
   put(id: string, labels: string[]): void;
   /** The live copies: id to labels. */
   rows(): Map<string, string[]>;
+  /** The error noted on the mailbox. */
+  problem(): string | null;
   /** A new grant from Google for this address. */
   signIn(): void;
   rpc(fn: string, b: Record<string, unknown>): unknown;
@@ -42,11 +44,13 @@ class Model implements Backend {
   private live = new Map<string, string[]>();
   private n = 0;
   private was = "";
-  reset(f: Facts) { this.f = structuredClone(f); this.read = {}; this.live = new Map(); }
+  private error: string | null = null;
+  reset(f: Facts) { this.f = structuredClone(f); this.read = {}; this.live = new Map(); this.error = null; }
   facts() { return structuredClone(this.f); }
   set(f: Partial<Facts>) { this.f = { ...this.f, ...structuredClone(f) }; }
   put(id: string, labels: string[]) { this.live.set(id, labels); }
   rows() { return new Map(this.live); }
+  problem() { return this.error; }
   signIn() { this.n++; this.read = {}; }
   private version() { const now = JSON.stringify([this.f, this.read]); if (now !== this.was) { this.was = now; this.n++; } return this.n; }
   private json() { const { coverage_crawl, ...f } = this.facts(); return { account_id: ACCT, ...f, crawl: coverage_crawl, sync_version: this.version(), read: { ...this.read } }; }
@@ -59,9 +63,9 @@ class Model implements Backend {
   rpc(fn: string, b: Record<string, unknown>): unknown {
     if (fn === "email_account_upsert") { if (this.f.state !== "connected") this.set({ state: "connected", connected_at: this.stamp() }); return { account_id: ACCT }; }
     if (fn === "email_coverage_state") return this.json();
-    if (fn === "email_sync_failed") return { recorded: true };
     if (fn !== "email_sync_guarded") throw new Error("with 0100 every write goes through the guarded door, not " + fn);
     if (b.p_version !== this.version() || this.f.state === "disconnected" || this.f.sync_state === "paused") return { error: "MOVED", state: this.json() };
+    if (b.p_kind === "failed") { const e = b.p_args as { error: string; reauth: boolean }; this.error = e.error; if (e.reauth) this.f.state = "reauth"; return { recorded: true }; }
     const a = b.p_args as { epoch?: number; label?: string; page?: string | null; next?: string | null; labels?: string[]; days?: number };
     const crawl = this.f.coverage_crawl, place = b.p_place as string | null;
     const notListed = !!crawl && Object.values(crawl.labels).some((l) => !l.done);
@@ -94,6 +98,7 @@ class Model implements Backend {
         this.set({ cursor: place, coverage_crawl: null, sync_state: "current", last_sync_at: this.stamp(), verified_through_at: this.stamp() });
         break;
     }
+    this.n++;
     const state = this.json();
     return { ...n, last_sync_at: state.last_sync_at, state };
   }
@@ -119,6 +124,7 @@ class Postgres implements Backend {
       on conflict (account_id, provider_id) do update set provider_labels = excluded.provider_labels, deleted_at = null;`);
   }
   rows() { return new Map(Object.entries(JSON.parse(this.q(`select coalesce(jsonb_object_agg(provider_id, to_jsonb(provider_labels)), '{}') from email_message where account_id = '${ACCT}' and deleted_at is null`)) as Record<string, string[]>)); }
+  problem() { return this.q(`select coalesce(sync_error, '') from email_account where id = '${ACCT}'`) || null; }
   signIn() { this.q(`update google_tokens set granted_at = clock_timestamp() where user_id = '${USER}' and email = '${DAVE}';`); }
   rpc(fn: string, b: Record<string, unknown>): unknown {
     const args = Object.entries(b).map(([k, v]) => `${k} => ${k === "p_removed" || k === "p_scopes" || k === "p_labels" ? this.arr(v) : this.lit(v) + (v !== null && typeof v === "object" ? "::jsonb" : "")}`);
@@ -131,7 +137,8 @@ const db: Backend = PG ? new Postgres() : new Model();
 type Call = { url: string; body: Record<string, unknown> | null };
 let calls: Call[] = [];
 const rpc = (fn: string) => calls.filter((c) => c.url.endsWith(`/rest/v1/rpc/${fn}`)).map((c) => c.body!);
-const writes = () => rpc("email_sync_guarded");
+const writes = () => rpc("email_sync_guarded").filter((b) => b.p_kind !== "failed");
+const failures = () => rpc("email_sync_guarded").filter((b) => b.p_kind === "failed").map((b) => b.p_args);
 const asked = () => calls.filter((c) => c.url.includes("format=metadata")).map((c) => /messages\/([^?]+)/.exec(c.url)![1]!);
 
 type Rec = { id: string; labelsAdded?: Array<{ message: { id: string } }>; labelsRemoved?: Array<{ message: { id: string } }>; messagesDeleted?: Array<{ message: { id: string } }> };
@@ -255,7 +262,7 @@ for (const [name, start] of [["a refresh", refresh], ["the crawl's last step", l
     expect(asked().length).toBe(N);
     expect(db.rows().size).toBe(N);
     expect(db.facts()).toMatchObject({ cursor: "9000", sync_state: "current", coverage_crawl: null });
-    expect(rpc("email_sync_failed")).toEqual([]);
+    expect(failures()).toEqual([]);
   });
 
   it("refused part way, it keeps what it had and asks to be left a minute; refused at the first message, it is a failure as before", async () => {
@@ -266,7 +273,8 @@ for (const [name, start] of [["a refresh", refresh], ["the crawl's last step", l
     expect(db.rows().size).toBe(40);
     left = 0;
     expect((await sync()).status).toBe(429);
-    expect(rpc("email_sync_failed").length).toBe(1);
+    expect(failures()).toHaveLength(1);
+    expect(db.problem()).toBeTruthy();
     expect(db.rows().size).toBe(40);
   });
 
@@ -286,7 +294,8 @@ for (const [name, start] of [["a refresh", refresh], ["the crawl's last step", l
     start();
     await gmailIs({ records: each(ids), meta: () => (left < 260 ? res({ error: { errors: [{ reason: "insufficientPermissions" }] } }, 403) : undefined) });
     expect((await sync()).status).toBe(410);
-    expect(rpc("email_sync_failed")[0]).toMatchObject({ p_reauth: true });
+    expect(failures()).toMatchObject([{ reauth: true }]);
+    expect(db.facts().state).toBe("reauth");
     expect(writes()).toEqual([]);
   });
 
@@ -488,4 +497,92 @@ describe("Load More and a search never put an old copy back", () => {
       expect(db.facts()).toEqual(was);
     });
   }
+
+  // Dot, 26 December 2026, 3:13 PM: neither of these moves a fact about the mailbox, so two that began together both got in, last one last.
+  for (const [older, first] of [["Load More", () => sync({ email: DAVE, page: "p2" })], ["a search", () => ask(searchHandler, { q: "invoice", email: DAVE })]] as const)
+    for (const [newer, second] of [["Load More", () => sync({ email: DAVE, page: "p3" })], ["a search", () => ask(searchHandler, { q: "invoice", email: DAVE })], ["a refresh", () => sync()]] as const) {
+      it(`${older} held up while ${newer} runs from start to end: the older copy never lands`, async () => {
+        refresh();
+        let archived = false;
+        await gmailIs({ records: () => (archived ? [{ id: "8500", labelsRemoved: [{ message: { id: "c0" } }] }] : []), list: ["c0"], labels: () => (archived ? [] : ["INBOX", "UNREAD"]) });
+        const real = globalThis.fetch;
+        let inner = false;
+        vi.stubGlobal("fetch", async (u: string, o?: RequestInit) => {
+          if (u.endsWith("/rpc/email_sync_guarded") && !inner) {
+            inner = true;
+            archived = true;
+            expect((await second()).status).toBe(200);
+            expect(db.rows().get("c0")).toEqual([]);
+          }
+          return real(u, o);
+        });
+        expect((await first()).status).toBe(200);
+        expect(db.rows().get("c0")).toEqual([]);
+      });
+    }
+
+  for (const [newer, second] of [["Load More", () => sync({ email: DAVE, page: "p3" })], ["a search", () => ask(searchHandler, { q: "invoice", email: DAVE })]] as const) {
+    it(`a refresh held up while ${newer} runs from start to end: the older copy never lands`, async () => {
+      refresh();
+      let archived = false;
+      await gmailIs({ records: [one(["c0"])], list: ["c0"], labels: () => (archived ? [] : ["INBOX", "UNREAD"]) });
+      const real = globalThis.fetch;
+      let inner = false;
+      vi.stubGlobal("fetch", async (u: string, o?: RequestInit) => {
+        if (u.endsWith("/rpc/email_sync_guarded") && !inner) { inner = true; archived = true; await second(); }
+        return real(u, o);
+      });
+      expect((await sync()).status).toBe(200);
+      expect(db.rows().get("c0")).toEqual([]);
+      left = 300;
+      expect(await until(1)).toBe(1);
+      expect(db.rows().get("c0")).toEqual([]);
+    });
+  }
+});
+
+describe("an error that arrives late says nothing about the mailbox now", () => {
+  const refused = () => res({ error: { errors: [{ reason: "insufficientPermissions" }] } }, 403);
+  const paths: Array<[string, () => Promise<{ status: number }>]> = [["a refresh", () => sync()], ["Load More", () => sync({ email: DAVE, page: "p2" })]];
+  for (const [what, go] of paths) {
+    it(`${what}: he signed in again and a newer read went well meanwhile, and he is not asked to sign in for nothing`, async () => {
+      refresh();
+      let old = true;
+      await gmailIs({ records: each(ids.slice(0, 5)), list: ["c1"], meta: () => (old ? refused() : undefined) });
+      const real = globalThis.fetch;
+      vi.stubGlobal("fetch", async (u: string, o?: RequestInit) => {
+        if (u.endsWith("/rpc/email_sync_guarded") && old) { old = false; db.signIn(); expect((await sync()).json).toMatchObject({ sync_state: "current" }); }
+        return real(u, o);
+      });
+      expect((await go()).status).toBe(410);
+      expect(db.facts()).toMatchObject({ state: "connected", sync_state: "current", cursor: "9000" });
+      expect(db.problem()).toBeNull();
+    });
+
+    for (const [how, change] of [["paused", { sync_state: "paused" }], ["disconnected", { state: "disconnected" }]] as const) {
+      it(`${what}: ${how} meanwhile, it stays ${how}, with no error put on it`, async () => {
+        refresh();
+        await gmailIs({ records: each(ids.slice(0, 5)), list: ["c1"], meta: () => { db.set(change); return refused(); } });
+        expect((await go()).status).toBe(410);
+        expect(db.facts()).toMatchObject(change);
+        expect(db.problem()).toBeNull();
+      });
+    }
+
+    it(`${what}: with nothing changed meanwhile it is noted, and he is asked to sign in, as before`, async () => {
+      refresh();
+      await gmailIs({ records: each(ids.slice(0, 5)), list: ["c1"], meta: refused });
+      expect((await go()).status).toBe(410);
+      expect(db.facts().state).toBe("reauth");
+      expect(db.problem()).toBeTruthy();
+    });
+  }
+
+  it("the crawl: refused after pages of its own were kept, the error is still noted", async () => {
+    db.reset(FRESH);
+    await gmailIs({ records: each(ids.slice(0, 5)), clock: "4000", list: ["a"], meta: (id) => (id === "a" ? undefined : refused()) });
+    expect((await sync()).status).toBe(410);
+    expect(db.rows().has("a")).toBe(true);
+    expect(db.facts().state).toBe("reauth");
+  });
 });
