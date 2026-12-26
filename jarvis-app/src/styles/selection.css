@@ -55,7 +55,7 @@ html[data-accents] .area-ruled .core-title {font-size:30px}
 .training-desk a {color:inherit}
 .training-who {text-align:start}
 .training-past {margin-block:var(--s-2);font-size:var(--t-sub)}
-.training-best {color:var(--tone-achievement-ink)}
+.training-best {color:var(--hl-best-ink)}
 .training-alert,.training-desk [role=alert] {color:var(--tone-critical-ink)}
 .training-desk textarea {border-inline-start:3px solid var(--tone-creative)}
 html[data-accents] .quietHome .approval .note {color:inherit}
