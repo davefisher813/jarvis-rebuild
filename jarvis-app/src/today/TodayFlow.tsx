@@ -31,6 +31,8 @@ import ReportFlow, { reportSeen, markReportSeen } from "../review/ReportPage";
 import { monthName as monthTitle } from "../review/report";
 import { useOptionalSeal, useOptionalLedger, useOptionalGym, useOptionalMetrics, useOptionalTracker } from "../data/NotesProvider";
 import { healthBrief } from "./healthBrief";
+import { readPush, pushSays } from "./briefing/push";
+import StuckOrMoving from "./briefing/StuckOrMoving";
 import { moneyBrief } from "./moneyBrief";
 import type { TrackerData } from "../money/tracker";
 import type { ReceiptData } from "../money/ledger/types";
@@ -104,7 +106,7 @@ import { inheritFromThread } from "../messages/threadTasks";
 import { endOfAct, type MailAct } from "../messages/mailAct";
 import { dayPhrase } from "../money/bills";
 import { rankProjects, closable, projectPaceParts, projectProgress } from "../bigger/progress";
-import { briefLife, doneToday, promisesNoDay } from "./stackLife";
+import { doneToday, promisesNoDay } from "./stackLife";
 import { commitmentsOf } from "../chat/commitments";
 import { useVerifiedWork, type ProofClient } from "./verifiedWork";
 import { movesCount, goalsMovedToday, movedLine, untouchedGoal, openWorkOf, dismissGoalNudge } from "./goalPulse";
@@ -4558,7 +4560,8 @@ export default function TodayFlow({
   const moneyTiming = timing(ledgerBills,taskItems,today);
   // Today's one next action, in the words of the message: the first of what is due, in Needs You's own order.
   const first = todaysTasks(taskItems,today,emailAsNormal).find((t) => !t.data.done && !t.data.bill);
-  const lifeBrief = briefLife(goalList, projList, taskItems, samples, Date.now(), undefined, healthData.seen);
+  // THE BRIEFING, STUCK OR MOVING (26 December 2026, today/briefing/push.ts): his goals and projects by what each asks of him.
+  const pushed = readPush({ tasks: taskItems, projects: projList, goals: goalList, samples, today, now: Date.now(), seen: healthData.seen });
   // On the opening screen the day's own jobs run (the sweep, autopay, the draft) and nothing is drawn: the chat is the front door.
   // And Needs You's own list runs, drawing nothing, so the mark beside its name is the page's number before he opens it (10/10 item 19).
   if (jobsOnly) { const hit = imminentClash(todayEvents, nhm);
@@ -4576,11 +4579,11 @@ export default function TodayFlow({
       mail={conn.answer?.accounts ?? null}
       needs={(limit,x)=><Needs owner={userId} limit={limit} also={parked.length} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
         waiting={waitingSvc} today={today} openWaiting={(id)=>setReading({kind:"waiting",id})} addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/>}
+      briefSays={pushSays(pushed)}
       briefing={<>
         {moneyTiming && <button className="hg-line" onClick={()=>onOpenEntity?.("bill","")}><KindGlyph kind="money" /><span className="hg-line-words">{moneyTiming.title} · {moneyTiming.sub}</span></button>}
         <Group title="Promises" kind="task" rows={promisesNoDay(commitmentsOf("owe", { waiting: [], tasks: taskItems, jobs: null, people: peopleList }, today))} open={readTask}/>
-        <Group title="Goals" kind="goal" rows={lifeBrief.goals} open={onGoBigger ? id=>onGoBigger(id) : undefined}/>
-        <Group title="Projects" kind="project" rows={lifeBrief.projects} open={onOpenProject}/>
+        <StuckOrMoving things={pushed} open={(t)=>t.kind==="goal" ? onGoBigger?.(t.id) : onOpenProject?.(t.id)}/>
         <Group title="Health" kind="health" rows={healthBrief(healthData.workouts,healthData.defs,healthData.logs,today)} open={gymCatId && onOpenEntity ? ()=>onOpenEntity("category",gymCatId) : undefined}/>
         <Group title="Money" kind="money" rows={moneyBrief(moneyData.tracker, moneyData.receipts, today)} open={onOpenEntity ? ()=>onOpenEntity("money","") : undefined}/>
       </>}
