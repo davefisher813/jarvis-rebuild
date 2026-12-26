@@ -141,4 +141,18 @@ describe("the tap mends it right there", () => {
     expect(h.warm).toHaveBeenCalledTimes(1);
     expect(h.warm).toHaveBeenCalledWith(A);
   });
+  // The session hands out a new warmReconnect each time a token is stored, and getting ready stores a token. A line on the screen
+  // is never a reason to ask the sign-in server twice.
+  it("a new warmReconnect from the session is not a reason to ask again", () => {
+    const asks: string[] = [];
+    const session = () => ({ reconnect: h.reconnect, warmReconnect: (e: string) => { asks.push(e); } }) as never;
+    const { rerender } = renderHook(({ g }: { g: never }) => useWarmReconnect(g, [A]), { initialProps: { g: session() } });
+    for (let i = 0; i < 20; i++) rerender({ g: session() });
+    expect(asks).toEqual([A]);
+  });
+  it("a second address on the screen is made ready too, and the first is not asked twice", () => {
+    const { rerender } = renderHook(({ list }: { list: string[] }) => useWarmReconnect({ reconnect: h.reconnect, warmReconnect: h.warm } as never, list), { initialProps: { list: [A] } });
+    rerender({ list: [A, "second@example.test"] });
+    expect(h.warm.mock.calls.map((c) => c[0])).toEqual([A, "second@example.test"]);
+  });
 });

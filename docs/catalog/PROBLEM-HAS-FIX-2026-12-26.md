@@ -67,6 +67,14 @@ names the first two and how many more.
 Tests: `connections/connectionFix.test.tsx`, `shared/handOff.test.tsx`, `today/NeedsRaised.test.tsx`, `today/ProblemRow.test.tsx`,
 `email/statusHeadline.test.ts`, and the alerts bench in a real browser (`laws/alertLine.test.ts`).
 
+## Found on the way, not fixed here
+
+When Google refuses a token the app has just been given, the mail refresh and the calendar import each ask the sign-in server again and
+start over, and the new token starts them again. Seen in the walk only because the stand-in's token is not a real one: up to 63 asks in one
+open. On a phone it needs Google to refuse a fresh token, which may be rare, but nothing bounds it. The callers are `runRefresh` (the
+inbox list) and `importCalendar`. It is in the mail seat's code and was not changed in this pass; it is reported in the Room. The tap
+this pass adds is made ready once per address, then at most every half minute, so it is no part of it.
+
 ## Not proven, and not done
 
 - Chromium, not his iPhone. Not his real mailbox, not the real Google window, not his real Room.

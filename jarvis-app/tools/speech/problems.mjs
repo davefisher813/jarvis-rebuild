@@ -51,6 +51,9 @@ for (const pass of ["mends", "still-down"]) {
     if (u.pathname === "/api/email/sync") { calls.sync++; if (pass === "still-down") return send({ code: "UNAVAILABLE", safe_message: "Gmail did not answer." }, 503); read = true; return send({ synced: 12, removed: 0, coverage_complete: true }); }
     return send({}, 404);
   });
+  // Google's own servers are stood in for too: nothing in this walk leaves the machine, and a signed-in phone is what is being
+  // walked (his sign-in was good; his mailbox was not being read). An empty answer is a mailbox and a calendar with nothing new.
+  await context.route(/^https:\/\/[a-z.]*googleapis\.com\//, (route) => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
   const page = await context.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "domcontentloaded" });

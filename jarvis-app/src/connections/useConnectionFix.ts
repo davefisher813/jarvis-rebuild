@@ -58,5 +58,28 @@ export function useConnectionFix(d: { token: string | null | undefined; refresh:
 export function useWarmReconnect(google: ReturnType<typeof useOptionalGoogle>, emails: readonly string[]): void {
   const key = emails.join(",");
   const warm = google?.warmReconnect;
-  useEffect(() => { if (warm) for (const e of key ? key.split(",") : []) warm(e); }, [key, warm]);
+  // ONCE PER ADDRESS, THEN AT MOST EVERY HALF MINUTE. The session hands out a new warmReconnect each time a token is stored, and
+  // getting ready stores a token. An effect that ran on every new one would lean on the session to notice it had just been asked.
+  // The address is remembered here, with when, so a line on the screen is never a reason to ask the sign-in server twice.
+  const last = useRef(new Map<string, number>());
+  const fn = useRef(warm);
+  fn.current = warm;
+  const ready = !!warm;
+  useEffect(() => {
+    if (!ready) return;
+    const go = () => {
+      if (document.visibilityState === "hidden") return;
+      for (const e of key ? key.split(",") : []) {
+        if (Date.now() - (last.current.get(e) ?? 0) < WARM_AGAIN_MS) continue;
+        last.current.set(e, Date.now());
+        fn.current?.(e);
+      }
+    };
+    go();
+    document.addEventListener("visibilitychange", go);
+    return () => document.removeEventListener("visibilitychange", go);
+  }, [key, ready]);
 }
+
+/** How long a tap stays prepared before it is prepared again, when the page comes back into view. */
+export const WARM_AGAIN_MS = 30_000;
