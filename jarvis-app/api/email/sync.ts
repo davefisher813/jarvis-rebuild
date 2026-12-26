@@ -221,24 +221,43 @@ async function patch(env: EmailEnv, table: string, where: string, set: Record<st
   } catch { return false; }
 }
 
-/** WHERE THE NEXT READ STARTS, after a part was written. Forward to `to` when nobody moved it meanwhile. When somebody did, a newer read finished while this
- *  one was under way, and an older copy may just have landed over its newer one. A whole read puts that right by itself: it leaves the place where it
- *  started reading, so the next read meets the change again. A part does the same here, by moving the place BACK to what it had read, never forward.
- *  The freshness and the state are not touched. (That older copy can still show until the next read. Stopping it takes a guard inside the database.) */
-async function movePlace(env: EmailEnv, userId: string, accountId: string, was: { cursor: string } | { crawl: Crawl }, to: string | null, covered: boolean): Promise<void> {
-  const row = `id=eq.${accountId}&owner_id=eq.${userId}&state=neq.disconnected`;
-  const move = (from: { cursor: string } | { crawl: Crawl }, place: string) => ("crawl" in from
-    ? patch(env, "email_account", `${row}&coverage_crawl=eq.${encodeURIComponent(JSON.stringify(from.crawl))}`, { coverage_crawl: { ...from.crawl, history_id: place } })
-    : patch(env, "email_account", `${row}&cursor=eq.${encodeURIComponent(from.cursor)}`, { cursor: place }));
-  if (to && await move(was, to)) return;
+/** Where a read started from: the cursor or the open crawl, and the crawl generation (null before 0065, which has none). */
+type Place = ({ cursor: string } | { crawl: Crawl }) & { epoch: number | null };
+interface Now { cursor: string | null; state: string; sync_state?: string | null; sync_epoch?: number; coverage_crawl?: Crawl | null }
+
+const placeNow = async (env: EmailEnv, userId: string, accountId: string, epoch: number | null): Promise<Now | null> =>
+  (await serviceSelect<Now>(env, "email_account", `id=eq.${accountId}&owner_id=eq.${userId}&select=cursor,state${epoch === null ? "" : ",sync_state,sync_epoch,coverage_crawl"}`))?.[0] ?? null;
+
+/** The mailbox is still connected, not paused, in the same generation, and exactly where this read started. */
+function sameAs(was: Place, now: Now | null): boolean {
+  if (!now || now.state !== "connected" || now.sync_state === "paused" || (was.epoch !== null && now.sync_epoch !== was.epoch)) return false;
+  return "crawl" in was ? now.coverage_crawl?.history_id === was.crawl.history_id : !now.coverage_crawl && now.cursor === was.cursor;
+}
+
+/** WHERE THE NEXT READ STARTS, after a part was written. Forward to `to`, in one statement that holds only while the mailbox is as `sameAs` asks: paused,
+ *  signed out, disconnected or started again meanwhile, it stays where it was and the next read goes over the same ground (what was kept is not read
+ *  again). The one other move is BACK. When a newer read finished in the moment between this one's last look and its write, an older copy may have
+ *  landed over a newer one. A whole read puts that right by itself, since it leaves the place where it started; a part does the same here, so the next
+ *  read meets the change again. Freshness and state are never touched. (That copy can still show until then. Stopping it takes a guard in the database.) */
+async function movePlace(env: EmailEnv, userId: string, accountId: string, was: Place, to: string | null): Promise<void> {
+  const row = `id=eq.${accountId}&owner_id=eq.${userId}`;
+  const crawlIs = (c: Crawl) => `coverage_crawl=eq.${encodeURIComponent(JSON.stringify(c))}`;
+  const cursorIs = (c: string) => `cursor=eq.${encodeURIComponent(c)}${was.epoch === null ? "" : "&coverage_crawl=is.null"}`;
+  if (to) {
+    const live = `${row}&state=eq.connected${was.epoch === null ? "" : `&sync_state=neq.paused&sync_epoch=eq.${was.epoch}`}`;
+    if ("crawl" in was ? await patch(env, "email_account", `${live}&${crawlIs(was.crawl)}`, { coverage_crawl: { ...was.crawl, history_id: to } })
+      : await patch(env, "email_account", `${live}&${cursorIs(was.cursor)}`, { cursor: to })) return;
+  }
   const back = to ?? ("crawl" in was ? was.crawl.history_id : was.cursor);
   if (!isRecord(back)) return;
   for (let i = 0; i < 3; i++) {
-    const now = (await serviceSelect<{ cursor: string | null; coverage_crawl?: Crawl | null }>(env, "email_account", `id=eq.${accountId}&owner_id=eq.${userId}&select=cursor${covered ? ",coverage_crawl" : ""}`))?.[0];
-    if (!now) return;
-    const place = now.coverage_crawl ? now.coverage_crawl.history_id : now.cursor;
+    const now = await placeNow(env, userId, accountId, was.epoch);
+    if (!now || now.state === "disconnected") return;
+    const crawl = now.coverage_crawl ?? null;
+    const place = crawl ? crawl.history_id : now.cursor;
     if (!isRecord(place) || BigInt(place) <= BigInt(back)) return;
-    if (await move(now.coverage_crawl ? { crawl: now.coverage_crawl } : { cursor: place }, back)) return;
+    if (crawl ? await patch(env, "email_account", `${row}&${crawlIs(crawl)}`, { coverage_crawl: { ...crawl, history_id: back } })
+      : await patch(env, "email_account", `${row}&${cursorIs(place)}`, { cursor: back })) return;
   }
 }
 
@@ -316,13 +335,16 @@ export async function syncMailbox(env: EmailEnv, userId: string, email: string, 
       const lost = h.truncated && newestRecord(h.records) === null;
       if (!lost) {
         if (!(await mine())) return gaveWay();
+        // A part is written only while the mailbox is where this read found it. Someone read it further, or he paused or left it: nothing is written.
+        const was: Place = { cursor, epoch: cov === null ? null : cov.sync_epoch };
+        if (!all && !sameAs(was, await placeNow(env, userId, account.id, was.epoch))) return gaveWay();
         const gone = [...h.removed, ...metas.gone];
         const applied = all
           ? await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: gone, p_cursor: h.historyId ?? cursor, p_advance: true })
           : { data: null, ...(await writePart(env, userId, account.id, h.changed, metas, [...h.removed])) };
         if (applied.error) return failed(fail("UNAVAILABLE"));
         // Not all of it: what was read is kept and the next call starts after it. The freshness stays where it was until the rest is in.
-        if (!all) await movePlace(env, userId, account.id, { cursor }, settledTo(h.records, h.changed, metas.unread, null), cov !== null);
+        if (!all) await movePlace(env, userId, account.id, was, settledTo(h.records, h.changed, metas.unread, null));
         const r = applied.data as { last_sync_at?: string } | null;
         const out = { ok: true, synced: metas.rows.length, removed: gone.length, next_page: null, complete: false, resynced: false, truncated: h.truncated, last_sync_at: r?.last_sync_at ?? cov?.last_sync_at ?? null, ...(metas.failed ? { rest: true } : {}) };
         if (cov === null) return json(out);
@@ -458,6 +480,9 @@ async function crawl(env: EmailEnv, userId: string, accountId: string, tok: Mail
   if (!(await mine())) return answer({ coverage_complete: false });
   if (truncated || metas.unread.length > 0) {
     // Not all of it: what was read is kept, and the crawl's checkpoint moves up to it, so the next call reads on from there. The cursor and the freshness wait.
+    // Written only while the mailbox is where this read found it.
+    const was: Place = { crawl: c, epoch: c.epoch };
+    if (!sameAs(was, await placeNow(env, userId, accountId, was.epoch))) return answer({ coverage_complete: false });
     const left = [...gone, ...metas.gone];
     if (metas.rows.length + left.length > 0) {
       const part = await writePart(env, userId, accountId, changed, metas, [...gone]);
@@ -465,7 +490,7 @@ async function crawl(env: EmailEnv, userId: string, accountId: string, tok: Mail
       synced += metas.rows.length;
       removed += left.length;
     }
-    await movePlace(env, userId, accountId, { crawl: c }, settledTo(records, changed, metas.unread, horizon), true);
+    await movePlace(env, userId, accountId, was, settledTo(records, changed, metas.unread, horizon));
     return answer({ coverage_complete: false, rest: !!metas.failed });
   }
   const done = await serviceRpc(env, "email_coverage_complete", { p_owner: userId, p_account: accountId, p_epoch: c.epoch, p_messages: metas.rows, p_removed: [...gone, ...metas.gone], p_cursor: cursor ?? c.history_id });
