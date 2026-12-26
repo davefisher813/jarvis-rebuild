@@ -52,3 +52,10 @@ the new gold. It was left alone.
 - Pictures: `new-best-gold-2026-12-26/new-best-before-430.png`, `new-best-after-430.png`, `exercise-page-after-430.png`.
 - The laws, training, insights and palette tests, the type check and the catalog gate.
 - Chromium is not his iPhone. The colour is the same number on both; how it looks on his screen is his to see.
+
+## Live
+
+Landed on main as `132592ee`; the live site reports build `132592e`. Its own stylesheet gives the best's ink as #b88a00 in light and #f3cb76
+in dark, and draws the row's number and "New Best" in rgb(184, 138, 0), bold, no shadow. Picture: `new-best-gold-2026-12-26/live-row-430.png`.
+That picture is the app's own row markup drawn by the live site's stylesheets at 430 in Chromium. His signed-in workout cannot be opened from
+a code seat, so the row on his own phone is the one thing not seen.

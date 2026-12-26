@@ -150,3 +150,11 @@ Each was decided from the settled record, and each is what the app already did, 
 - The real app at 430 wide in Chromium: Settings and each of the five, the delete card, every moved page from its new home and back.
 - This is Chromium, not his iPhone. The demo has no account, so a signed-in delete, a real allowance running out and a real contacts file on
   his phone were proven in tests, not by hand on his records.
+
+## Landed and live (26 December 2026)
+
+Merged to main as `5fd66394`; the live site reported build `5fd6639`. Without an account the live site shows only the sign-in page, so the
+signed-in pages could not be walked on live from a code seat. What was checked on live: the build id, and the live code itself, which
+carries the new pages' words (Your Subscription, Where Your Information Comes From, Take Your Data, Delete Your Information, Voice and
+Speaking, Something I Noticed, Keep as Reference, Stop Suggesting This Kind, The File Is From, Last Confirmed, Suggestions You Stopped).
+The page by page walk at 430 was done on a build of the same code with the demo data, in Chromium. Neither is his iPhone.
