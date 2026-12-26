@@ -7,7 +7,7 @@ import { render, screen, act, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { useRef, useState } from "react";
 
-const mic = vi.hoisted(() => ({ takes: [] as FakeTakeT[], holds: 0, released: 0, preroll: 0, refuse: null as string | null }));
+const mic = vi.hoisted(() => ({ takes: [] as FakeTakeT[], holds: 0, released: 0, preroll: 0, refuse: null as string | null, spare: null as Blob | null }));
 interface FakeTakeT { opts: { preroll?: boolean; onBlock?: (b: Int16Array) => void; onAutoStop?: () => void }; blocks: Int16Array[]; stopped: number | null; cancelled: boolean; prerollMs: number }
 vi.mock("./mic", () => ({
   PREROLL_MS: 500, TOUCH_HOLD_MS: 1500, BLOCK_MS: 20,
@@ -21,15 +21,15 @@ vi.mock("./mic", () => ({
     return {
       stream: {}, prerollMs: t.prerollMs, count: () => all().length, flowing: () => true,
       slice: (from: number, to?: number) => all().subarray(from, to),
-      stop: async (from = 0) => { t.stopped = from; const pcm = all().subarray(from); return { pcm: pcm.length ? pcm : null, clip: null }; },
+      stop: async (from = 0) => { t.stopped = from; const pcm = all().subarray(from); return { pcm: pcm.length ? pcm : null, clip: mic.spare }; },
       cancel: () => { t.cancelled = true; },
     };
   },
 }));
-const disk = vi.hoisted(() => ({ rows: new Map<string, { id: string; owner: string; where: string; at: number; type: string; bytes: ArrayBuffer }>(), n: 0 }));
+const disk = vi.hoisted(() => ({ rows: new Map<string, { id: string; owner: string; where: string; at: number; type: string; bytes: ArrayBuffer }>(), n: 0, wholeRefused: false }));
 vi.mock("./kept", () => ({
   keepClip: async (owner: string | null, where: string | null, take: string, part: number | string, clip: Blob) => {
-    if (!owner || !where) return null;
+    if (!owner || !where || (disk.wholeRefused && part !== "tail")) return null;
     const id = [owner, where, take, part].join("|");
     disk.rows.set(id, { id, owner, where, at: ++disk.n, type: clip.type, bytes: await clip.arrayBuffer() });
     return id;
@@ -96,8 +96,8 @@ const stop = async () => { await act(async () => { api.d.stop(); }); await settl
 
 let waits: number[] = [];
 beforeEach(() => {
-  mic.takes = []; mic.holds = 0; mic.released = 0; mic.preroll = 0; mic.refuse = null;
-  disk.rows.clear(); disk.n = 0;
+  mic.takes = []; mic.holds = 0; mic.released = 0; mic.preroll = 0; mic.refuse = null; mic.spare = null;
+  disk.rows.clear(); disk.n = 0; disk.wholeRefused = false;
   live.on = null; live.pushed = live.commits = live.finished = live.closed = live.asked = 0;
   calls = [];
   waits = VOICE_WAITS.splice(0, VOICE_WAITS.length, 1, 1);
@@ -448,5 +448,158 @@ describe("the recording is kept until its words are in", () => {
     expect(api.d.status).toBe("error");
     expect(api.d.error).toMatch(/Microphone/);
     expect(sent).toHaveLength(0);
+  });
+});
+
+// DAVE, 26 DECEMBER 2026: "it is kind of glitchy like it doesn't save everything sometimes, like if I speak there's times where it doesn't get
+// anything at all. Or gets everything, it's weird." Each test here is one way a stretch he spoke came to nothing with nothing said about it.
+describe("no stretch he speaks is lost without a word", () => {
+  /** A transcriber that answers when the test says so. */
+  function slowServer() {
+    const waiting: ((text: string) => void)[] = [];
+    sent = [];
+    vi.stubGlobal("fetch", vi.fn((_u: string, init: RequestInit) => {
+      const body = init.body as Blob;
+      sent.push({ seconds: Math.round((body.size - 44) / 32) / 1000, type: body.type });
+      return new Promise<Response>((yes) => waiting.push((text) => yes(new Response(JSON.stringify({ text }), { status: 200 }))));
+    }));
+    return { answer: async (text: string) => { await act(async () => { waiting.shift()!(text); }); await settle(5); await settle(5); }, waiting };
+  }
+
+  it("the mic is his while the last stretch is still being written down: the next one is recorded, and both land in the order he said them", async () => {
+    const srv = slowServer();
+    render(<Box />);
+    talk(await start(), 1_500);
+    await stop();
+    expect(api.d.status).toBe("transcribing");
+    // The server has not answered. He taps the mic and talks again: before this day the tap did nothing.
+    const second = await start();
+    expect(mic.takes).toHaveLength(2);
+    expect(api.d.status).toBe("listening");
+    talk(second, 2_000);
+    await srv.answer("Finish the modules.");
+    expect(box().value).toBe("Finish the modules.");
+    expect(api.d.status).toBe("listening"); // nothing took the recording from under him
+    await stop();
+    expect(sent.map((x) => x.seconds)).toEqual([1.5, 2]);
+    await srv.answer("Meet with all the trainers.");
+    expect(box().value).toBe("Finish the modules. Meet with all the trainers.");
+    expect([api.d.status, api.d.error, disk.rows.size]).toEqual(["idle", null, 0]);
+  });
+
+  it("the second stretch ends first and still lands second: one job writes the line down, in order, each part asked once", async () => {
+    const srv = slowServer();
+    render(<Box />);
+    talk(await start(), 1_500);
+    await stop();
+    talk(await start(), 1_000);
+    await stop();
+    expect(sent).toHaveLength(1); // the second waits its turn behind the first
+    await srv.answer("One.");
+    expect(sent).toHaveLength(2);
+    await srv.answer("Two.");
+    expect(box().value).toBe("One. Two.");
+    expect(api.d.status).toBe("idle");
+  });
+
+  it("samples that come back with no words are asked of the phone's own recording of the same stretch", async () => {
+    server("", "Create a game plan for pickleball.");
+    mic.spare = new Blob([new Uint8Array(4_000).fill(3)], { type: "audio/mp4" });
+    render(<Box />);
+    talk(await start(), 1_500);
+    await stop();
+    expect(sent.map((x) => x.type)).toEqual(["audio/wav", "audio/mp4"]);
+    expect(box().value).toBe("Create a game plan for pickleball.");
+    expect([api.d.status, disk.rows.size]).toEqual(["idle", 0]);
+  });
+
+  it("samples with nothing in them at all are never sent in place of a recording that has his voice", async () => {
+    server("Front desk process.");
+    mic.spare = new Blob([new Uint8Array(4_000).fill(3)], { type: "audio/mp4" });
+    render(<Box />);
+    const t = await start();
+    for (let at = 0; at < 1_500; at += 20) { const b = new Int16Array(PER); t.blocks.push(b); t.opts.onBlock?.(b); }
+    await stop();
+    expect(sent.map((x) => x.type)).toEqual(["audio/mp4"]);
+    expect(box().value).toBe("Front desk process.");
+  });
+
+  it("no words back for a stretch the live preview heard: the words he watched come in stay in the box", async () => {
+    server("");
+    render(<Box />);
+    const t = await start();
+    talk(t, 1_500);
+    act(() => live.on!.words(0, "Closing leads game plan", false));
+    await stop();
+    expect(box().value).toBe("Closing leads game plan");
+    expect([api.d.status, api.d.error]).toEqual(["idle", null]);
+  });
+
+  it("a voice and no words is a failure, said plainly, and the recording stays for Try Again", async () => {
+    server("", "Screening and intro.");
+    render(<Box />);
+    talk(await start(), 1_500);
+    await stop();
+    expect([api.d.status, api.d.error, api.d.canRetry]).toEqual(["error", "Couldn’t Write That Down · Try Again", true]);
+    expect(disk.rows.size).toBe(1); // still on the phone
+    await act(async () => { api.d.retry(); }); await settle(5); await settle(5);
+    expect(box().value).toBe("Screening and intro.");
+    expect([api.d.status, disk.rows.size]).toEqual(["idle", 0]);
+  });
+
+  it("a voice and no words twice says so and asks him to say it again; it is never passed over in silence", async () => {
+    server("");
+    render(<Box />);
+    talk(await start(), 1_500);
+    await stop();
+    await act(async () => { api.d.retry(); }); await settle(5); await settle(5);
+    expect([api.d.status, api.d.error, api.d.canRetry]).toEqual(["error", "Couldn’t Write That Down · Say It Again", false]);
+  });
+
+  it("a quiet room is still Nothing Heard", async () => {
+    server("");
+    render(<Box />);
+    quiet(await start(), 1_500);
+    await stop();
+    expect([api.d.status, api.d.error, api.d.canRetry]).toEqual(["error", "Nothing Heard, Try Again", false]);
+  });
+
+  it("putting the notice out of view throws nothing away: the recording stays on the phone and is written down with the next one, first", async () => {
+    server("offline");
+    render(<Box />);
+    talk(await start(), 1_500);
+    await stop(); await settle(20);
+    expect([api.d.status, api.d.canRetry]).toEqual(["error", true]);
+    act(() => api.d.aside());
+    expect([api.d.status, api.d.error, api.d.canRetry]).toEqual(["idle", null, false]);
+    expect(disk.rows.size).toBe(1);
+    server("Workout app.", "Meet the trainers.");
+    talk(await start(), 1_000);
+    await stop();
+    expect(box().value).toBe("Workout app. Meet the trainers.");
+    expect(disk.rows.size).toBe(0);
+  });
+
+  it("a part the phone would not keep whole leaves what was saved of it while he talked on the phone, until its words are in", async () => {
+    // Dot's reading of main 60931a8: the piece saved while he talked was deleted whatever became of the whole part.
+    const srv = slowServer();
+    const now = vi.spyOn(Date, "now");
+    let clock = 1_000_000;
+    now.mockImplementation(() => clock);
+    try {
+      render(<Box />);
+      const t = await start();
+      talk(t, 2_000);
+      clock += 5_100;
+      talk(t, 40);
+      await settle(5);
+      expect([...disk.rows.keys()].map((k) => k.endsWith("|tail"))).toEqual([true]);
+      disk.wholeRefused = true; // no room for the whole part
+      await stop();
+      expect([...disk.rows.keys()].map((k) => k.endsWith("|tail"))).toEqual([true]); // the only copy on the phone is still there
+      await srv.answer("Kept.");
+      expect(box().value).toBe("Kept.");
+      expect(disk.rows.size).toBe(0);
+    } finally { now.mockRestore(); }
   });
 });

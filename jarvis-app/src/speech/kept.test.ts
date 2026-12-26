@@ -12,11 +12,20 @@ function plantDisk(): Map<string, unknown> {
     delete: (id: string) => { rows.delete(id); return later(undefined); },
     getAll: (range: { lower: string; upper: string }) => later([...rows.entries()].filter(([k]) => k >= range.lower && k <= range.upper).map(([, v]) => v)),
   };
-  const db = { createObjectStore: () => store, transaction: () => ({ objectStore: () => store }) };
+  // A transaction is done a turn after its request, as on a phone. `abortNext` makes the next one take the request and then give the write up.
+  const transaction = () => {
+    const tx: { objectStore: () => unknown; oncomplete: (() => void) | null; onabort: (() => void) | null; onerror: (() => void) | null } = { objectStore: () => store, oncomplete: null, onabort: null, onerror: null };
+    const before = new Map(rows), abort = abortNext;
+    abortNext = false;
+    setTimeout(() => { if (abort) { rows.clear(); for (const [k, v] of before) rows.set(k, v); tx.onabort?.(); } else tx.oncomplete?.(); }, 3);
+    return tx;
+  };
+  const db = { createObjectStore: () => store, transaction };
   (globalThis as unknown as { indexedDB: unknown }).indexedDB = { open: () => { const r = later(db) as unknown as { onupgradeneeded: (() => void) | null }; r.onupgradeneeded = null; return r; } };
   (globalThis as unknown as { IDBKeyRange: unknown }).IDBKeyRange = { bound: (lower: string, upper: string) => ({ lower, upper }) };
   return rows;
 }
+let abortNext = false;
 const clip = (n: number, type = "audio/wav") => new Blob([new Uint8Array(n).fill(7)], { type });
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
@@ -25,6 +34,14 @@ beforeEach(() => { forgetKept(); disk = plantDisk(); });
 afterEach(() => { forgetKept(); delete (globalThis as unknown as { indexedDB?: unknown }).indexedDB; delete (globalThis as unknown as { IDBKeyRange?: unknown }).IDBKeyRange; });
 
 describe("a recording is on the phone until its words are in the draft", () => {
+  // Dot's reproduction on main 60931a8 (26 December 2026): the request succeeded, the transaction aborted, and the clip was reported kept.
+  it("is not said to be kept when the phone took the request and then gave the write up", async () => {
+    abortNext = true;
+    expect(await keepClip("u1", "chat:u1", "t9", 0, clip(900))).toBeNull();
+    expect(disk.size).toBe(0);
+    expect(await keepClip("u1", "chat:u1", "t9", 0, clip(900))).toBe(clipId("u1", "chat:u1", "t9", 0));
+    expect(disk.size).toBe(1);
+  });
   it("is written whole, read back oldest first, and gone when its words are in", async () => {
     const a = await keepClip("u1", "chat:u1", "t1", 0, clip(1200));
     await tick();

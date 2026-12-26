@@ -468,6 +468,9 @@ describe("the client call", () => {
     await expect(transcribeAudio(blob, { token: "t", fetchImpl: off as unknown as typeof fetch })).rejects.toMatchObject({ code: "TRANSCRIBE_OFF", retryable: false });
     const busy = vi.fn(async () => new Response("", { status: 502 }));
     await expect(transcribeAudio(blob, { token: "t", fetchImpl: busy as unknown as typeof fetch })).rejects.toMatchObject({ code: "TRANSCRIBE_BUSY", retryable: true });
+    // A code this build does not know reads "Voice Stopped · Try Again": the recording is kept for the try its words promise (26 December 2026).
+    const odd = vi.fn(async () => new Response(JSON.stringify({ code: "SOMETHING_NEW" }), { status: 503 }));
+    await expect(transcribeAudio(blob, { token: "t", fetchImpl: odd as unknown as typeof fetch })).rejects.toMatchObject({ code: "SOMETHING_NEW", retryable: true });
     const down = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
     await expect(transcribeAudio(blob, { token: "t", fetchImpl: down as unknown as typeof fetch })).rejects.toBeInstanceOf(TranscribeError);
   });

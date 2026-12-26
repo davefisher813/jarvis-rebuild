@@ -68,6 +68,8 @@ export interface Dictation {
   /** A clip that could not be turned into words is kept for one more try, so a blinked network never costs the sentence. */
   canRetry: boolean;
   retry: () => void;
+  /** The notice about it is put out of view. Nothing he said goes with it: a recording still waiting is kept and asked for again by itself. */
+  aside: () => void;
   /** The finger is on the mic and has not lifted yet: the microphone is opened now, so the tap that follows loses nothing. Safe to call for a
    *  touch that never becomes a tap. Does nothing for a caller that did not ask for `live`. */
   ready: () => void;
@@ -121,6 +123,10 @@ export function dictationErrorLine(code: string): string {
       return "Allow the Microphone in Settings to Speak";
     case "no-speech":
       return "Nothing Heard, Try Again";
+    case "not-written":
+      return "Couldn’t Write That Down · Try Again";
+    case "not-written-twice":
+      return "Couldn’t Write That Down · Say It Again";
     case "audio-capture":
       return "No Microphone Found";
     case "in-use":
@@ -157,6 +163,14 @@ const CLIP_BLOCKS = 5, CLIP_N = KEPT_RATE / 50, CLIP_LEVEL = 0.03;
 const ROOM_ONLY = 0.006;
 /** A part being written down while he talked is given this long (ms) to land once he stops, before it is asked for afresh. */
 const QUIET_GRACE_MS = 2_500;
+/** A reading at or over this (0 to 1) is a voice, and this many of them (20 ms each, about a third of a second) is somebody talking. */
+const VOICE_LEVEL = 0.02, VOICE_BLOCKS = 15;
+/** Did somebody talk in these samples? A recording with a voice in it that comes back with no words was not silence: it failed. */
+export function voiceIn(pcm: Int16Array): boolean {
+  let n = 0;
+  for (let at = 0; at + CLIP_N <= pcm.length; at += CLIP_N) if (levelOf(pcm, at, at + CLIP_N) >= VOICE_LEVEL && ++n >= VOICE_BLOCKS) return true;
+  return false;
+}
 /** No part goes up larger than this many samples: 60 s is a 1.9 MB file, and the server takes 3 MB. */
 const PART_MOST = 60 * KEPT_RATE;
 /** Who has the microphone, and how to finish it there. */
@@ -180,6 +194,16 @@ interface Part {
   kept: string | null;
   /** Its place in the live preview, or -1 for a part that has none. */
   live: number;
+  /** The recording it is a part of ("" for one found on the phone). */
+  take: string;
+  /** A voice was measured in it: no words back is then a failure, never "nothing heard". */
+  voiced: boolean;
+  /** The phone's own recording of the same stretch, where there is one: asked when the samples come back with no words. */
+  spare: Blob | null;
+  /** What the live preview heard of it, kept when a newer recording takes the preview over. */
+  heard: string;
+  /** Times it has come back with no words. */
+  empties: number;
 }
 
 export function useDictation({ onText, onLate, lang = "en-US", patience, live = false, keep = null, warm = false, onClipped }: {
@@ -240,7 +264,13 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
   const heardAny = useRef(false);
   const quietStop = useRef<AbortController | null>(null);
   /** The live preview's words by part, and the parts whose real words are in. */
-  const preview = useRef<{ words: Map<number, string>; done: Set<number>; landed: Set<number>; shown: boolean }>({ words: new Map(), done: new Set(), landed: new Set(), shown: false });
+  const preview = useRef<{ take: string; words: Map<number, string>; done: Set<number>; landed: Set<number>; shown: boolean }>({ take: "", words: new Map(), done: new Set(), landed: new Set(), shown: false });
+  /** Moved on by Cancel: a recording that was being finished when he threw it away is not written down. */
+  const cancels = useRef(0);
+  /** The one job that turns the line into words. A second recording that ends while it runs joins it and never starts another. */
+  const draining = useRef<Promise<void> | null>(null);
+  /** A stretch with a voice in it came back with no words twice and is gone: he is told when he is not talking. */
+  const lost = useRef(false);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
   const onLateRef = useRef(onLate);
@@ -272,7 +302,7 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
   }, [previewNow]);
   /** A part's real words are in (or it is given up): they stay, and what is still only heard live follows them. */
   const settle = useCallback((part: Part, words: string) => {
-    preview.current.landed.add(part.live);
+    if (part.take === preview.current.take) preview.current.landed.add(part.live);
     const said = live ? tidySpoken(words) : words;
     if (said) land(said, true, said === words ? undefined : words);
     else if (preview.current.shown) { preview.current.shown = false; if (!gone.current) onTextRef.current("", true); }
@@ -298,13 +328,28 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
     }
   }, [patience]);
 
-  /** A recording the server turned down for good. If the live preview heard all of it, those words are his words: they stay. */
-  const givenUp = useCallback((part: Part): boolean => {
+  /** What the live preview heard of a part: the words he watched come onto the screen. */
+  const heardLiveOf = useCallback((part: Part): string => {
     const p = preview.current;
-    const heardLive = part.live >= 0 && p.done.has(part.live) ? p.words.get(part.live) ?? "" : "";
+    return (part.take === p.take && part.live >= 0 ? p.words.get(part.live) ?? "" : "") || part.heard;
+  }, []);
+  /** A recording the server turned down for good. If the live preview heard it, those words are his words: they stay. */
+  const givenUp = useCallback((part: Part): boolean => {
+    const heardLive = heardLiveOf(part);
     settle(part, heardLive);
     return heardLive !== "";
-  }, [settle]);
+  }, [heardLiveOf, settle]);
+
+  // NO WORDS BACK IS NOT ALWAYS SILENCE (Dave, 26 December 2026: "there's times where it doesn't get anything at all"). A stretch that comes back
+  // empty is asked of the phone's own recording of it, then the words the live preview showed him are taken, and only then is it empty. `null`
+  // means a voice was measured in it and still nothing came: that is a failure, and the recording stays for one more try.
+  const wordsOf = useCallback(async (part: Part, ask: (clip: Blob) => Promise<string>): Promise<string | null> => {
+    let words = await ask(part.clip);
+    if (!words && part.spare) { const spare = part.spare; part.spare = null; try { words = await ask(spare); } catch { /* the first copy's answer stands */ } }
+    if (!words) words = heardLiveOf(part);
+    if (!words && part.voiced && ++part.empties < 2) return null;
+    return words;
+  }, [heardLiveOf]);
 
   // WHILE HE TALKS, and for a recording found on the phone: the parts in the line are written down one at a time, asked once each, and nothing is
   // said if one does not go. It stays in the line (and on the phone) for the end of the recording, or the next look, to ask again.
@@ -316,8 +361,10 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
       try {
         while (line.current.length && !work.current && !ctl.signal.aborted) {
           const part = line.current[0]!;
-          const words = await transcribeAudio(part.clip, { token: tokenRef.current, signal: ctl.signal });
+          const words = await wordsOf(part, (clip) => transcribeAudio(clip, { token: tokenRef.current, signal: ctl.signal }));
           if (ctl.signal.aborted || line.current[0] !== part) return;
+          // A voice and no words: it waits in the line for the end of the recording, which says so.
+          if (words === null) return;
           line.current.shift();
           if (words) heardAny.current = true;
           settle(part, words);
@@ -330,55 +377,81 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
     quiet.current = job;
     void job.finally(() => { if (quiet.current === job) { quiet.current = null; quietStop.current = null; } });
     return job;
-  }, [givenUp, settle]);
+  }, [givenUp, settle, wordsOf]);
 
   // The recording path: every clip in the line, oldest first, its words into the draft. Leaving the screen drops them, unless onLate takes them.
-  const send = useCallback(async () => {
-    setStatus("transcribing");
-    setError(null);
-    setCanRetry(false);
-    // A part already on its way is given a moment to land, so it is not asked for twice; one that hangs is let go of and asked for here.
-    if (quiet.current) { await Promise.race([quiet.current, new Promise((go) => setTimeout(go, QUIET_GRACE_MS))]); quietStop.current?.abort(); await quiet.current; }
-    const ctl = new AbortController();
-    abort.current = ctl;
-    let heard = heardAny.current;
-    try {
-      while (line.current.length) {
-        const part = line.current[0]!;
-        const words = await hear(part.clip, ctl.signal);
-        if (ctl.signal.aborted) return;
-        line.current.shift();
-        if (words) heard = true;
-        settle(part, words);
+  // ONE JOB, HOWEVER MANY RECORDINGS (26 December 2026). He may start the next stretch while the last is still being written down: the mic used to
+  // be dead until the words were in, which on a slow signal was up to two minutes of talking to nothing. A recording that ends while this runs
+  // puts its parts in the same line and waits on the same job, so words always land in the order he said them and no part is asked twice.
+  const send = useCallback((): Promise<void> => {
+    if (draining.current) return draining.current;
+    const talking = () => !!take.current || starting.current;
+    const mine: Promise<void> = (async () => {
+      await null; // the line below this function has named the job before any of it runs
+      if (!talking()) setStatus("transcribing");
+      setError(null);
+      setCanRetry(false);
+      // A part already on its way is given a moment to land, so it is not asked for twice; one that hangs is let go of and asked for here.
+      if (quiet.current) { await Promise.race([quiet.current, new Promise((go) => setTimeout(go, QUIET_GRACE_MS))]); quietStop.current?.abort(); await quiet.current; }
+      const ctl = new AbortController();
+      abort.current = ctl;
+      let heard = heardAny.current;
+      try {
+        while (line.current.length) {
+          const part = line.current[0]!;
+          const words = await wordsOf(part, (clip) => hear(clip, ctl.signal));
+          if (ctl.signal.aborted) return;
+          if (words === null) {
+            // He talked and no words came back. The recording stays, on the phone too, and he is told. Never "Nothing Heard".
+            if (talking()) return;
+            setCanRetry(true);
+            fail(dictationErrorLine("not-written"));
+            return;
+          }
+          line.current.shift();
+          if (words) heard = true;
+          else if (part.voiced) lost.current = true; // asked twice, a voice in it, and no words: said below, never passed over
+          settle(part, words);
+        }
+        if (talking()) return; // the recording under way ends in this same job
+        if (lost.current) { lost.current = false; fail(dictationErrorLine("not-written-twice")); return; }
+        if (!heard) { fail(dictationErrorLine("no-speech")); return; }
+        setStatus("idle");
+      } catch (e) {
+        if (gone.current || ctl.signal.aborted) return;
+        // The clip stays: a network that blinked or a server that was busy is not a reason to say the sentence again. A
+        // missing key or a refused level is, so those are not offered again.
+        const more = e instanceof TranscribeError ? e.retryable : true;
+        // Turned down for good is that clip alone. One behind it has not been heard yet. Words the live preview heard are kept.
+        if (!more) { const part = line.current.shift(); if (part && givenUp(part) && !line.current.length && !talking()) { setStatus("idle"); return; } }
+        // While he is talking nothing is said over him: what is waiting goes again when this recording ends.
+        if (talking()) return;
+        setCanRetry(line.current.length > 0);
+        fail(e instanceof TranscribeError ? e.message : dictationErrorLine(""));
+      } finally {
+        if (abort.current === ctl) abort.current = null;
+        if (!gone.current) setAgain(false);
       }
-      if (!heard) { fail(dictationErrorLine("no-speech")); return; }
-      setStatus("idle");
-    } catch (e) {
-      if (gone.current || ctl.signal.aborted) return;
-      // The clip stays: a network that blinked or a server that was busy is not a reason to say the sentence again. A
-      // missing key or a refused level is, so those are not offered again.
-      const more = e instanceof TranscribeError ? e.retryable : true;
-      // Turned down for good is that clip alone. One behind it has not been heard yet. Words the live preview heard whole are kept.
-      if (!more) { const part = line.current.shift(); if (part && givenUp(part) && !line.current.length) { setStatus("idle"); return; } }
-      setCanRetry(line.current.length > 0);
-      fail(e instanceof TranscribeError ? e.message : dictationErrorLine(""));
-    } finally {
-      if (abort.current === ctl) abort.current = null;
-      if (!gone.current) setAgain(false);
-    }
-  }, [fail, givenUp, hear, settle]);
+    })().finally(() => { if (draining.current === mine) draining.current = null; });
+    draining.current = mine;
+    return mine;
+  }, [fail, givenUp, hear, settle, wordsOf]);
 
   /** A stretch of the recording becomes a part: in the line, and on the phone until it is words. */
-  const queue = useCallback((clip: Blob, r: NonNullable<typeof run.current>, livePart: number): Part => {
-    const part: Part = { clip, kept: null, live: livePart };
+  const queue = useCallback((clip: Blob, r: NonNullable<typeof run.current>, livePart: number, more: { voiced?: boolean; spare?: Blob | null } = {}): Part => {
+    const part: Part = { clip, kept: null, live: livePart, take: r.id, voiced: more.voiced ?? false, spare: more.spare ?? null, heard: "", empties: 0 };
     line.current.push(part);
     const tail = r.tail;
     r.tail = null;
     void keepClip(whoRef.current, keepRef.current, r.id, r.part++, clip).then((id) => {
+      const waiting = line.current.includes(part);
+      // The phone would not take the whole part: what was saved of it while he talked is then the only copy on the phone, and it stays until
+      // the words are in.
+      if (!id) { if (tail && waiting) { part.kept = tail; inHand.add(tail); } else dropClip(tail); return; }
+      dropClip(tail); // the same sound, now down whole
       // The words may already be in: then it is not kept a moment longer.
-      if (!id) return;
-      if (line.current.includes(part)) { part.kept = id; inHand.add(id); } else dropClip(id);
-    }).finally(() => dropClip(tail)); // what was saved of it while he talked is the same sound: it goes once the whole part is down
+      if (waiting) { part.kept = id; inHand.add(id); } else dropClip(id);
+    }, () => { if (!line.current.includes(part)) dropClip(tail); });
     return part;
   }, []);
 
@@ -391,22 +464,28 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
     setStream(null);
     setStartedAt(null);
     setStatus("transcribing");
-    const mine = attempt.current;
+    const mine = cancels.current;
     begin((async () => {
       r.live?.finish();
       const { pcm, clip } = await t.stop(r.from);
-      if (gone.current ? !onLateRef.current : mine !== attempt.current) { r.live?.close(); dropClip(r.tail); return; } // left with nowhere for it to go, or taken back
+      // Left with nowhere for it to go, or thrown away by his own Cancel. Never because he began the next stretch: that one is its own recording.
+      if (gone.current ? !onLateRef.current : mine !== cancels.current) { r.live?.close(); dropClip(r.tail); return; }
       // A caller that wants one clip and its words once (the workout's voice) is sent the phone's own recording, as it always was. Dictation is
       // sent the samples, because only they hold the half second before the tap; the phone's recording is its second copy.
       // The end of a long recording that is nothing but the room (he stopped talking, then tapped, or walked off) is not sent: a transcriber
       // handed silence can answer with words nobody said. Only ever a part AFTER one that went up, and only when no reading in it rose above
       // the faintest level: a first or only recording always goes, whatever is in it.
       const onlyRoom = r.part > 0 && r.pause.levels.length > 0 && r.pause.levels.every((l) => l < ROOM_ONLY);
+      // The whole recording in one piece, with the phone's own copy beside it: the copy is asked if the samples come back with no words. And
+      // samples with nothing in them at all (a phone that handed the page silence) are not sent in its place.
+      const one = r.part === 0 && !!pcm && pcm.length <= PART_MOST;
+      const dead = one && !!clip && pcm.length > 0 && levelOf(pcm) < ROOM_ONLY / 4;
       if (onlyRoom) dropClip(r.tail);
-      else if (clip && (!live || !pcm)) queue(clip, r, live && r.part === 0 ? 0 : -1);
-      else if (pcm) for (let at = 0; at < pcm.length; at += PART_MOST) queue(wavOf(pcm.subarray(at, at + PART_MOST)), r, at === 0 ? r.part : -1);
+      else if (clip && (!live || !pcm || dead)) queue(clip, r, live && r.part === 0 ? 0 : -1);
+      else if (pcm) for (let at = 0; at < pcm.length; at += PART_MOST) { const cut = pcm.subarray(at, at + PART_MOST); queue(wavOf(cut), r, at === 0 ? r.part : -1, { voiced: voiceIn(cut), spare: one ? clip : null }); }
       else dropClip(r.tail);
-      if (!line.current.length) { r.live?.close(); if (!heardAny.current) { fail(dictationErrorLine("no-speech")); return; } setStatus("idle"); return; }
+      const talking = !!take.current || starting.current;
+      if (!line.current.length) { r.live?.close(); if (talking) return; if (!heardAny.current) { fail(dictationErrorLine("no-speech")); return; } setStatus("idle"); return; }
       await send();
       r.live?.close();
     })());
@@ -415,7 +494,7 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
 
   const retry = useCallback(() => {
     // Never over a live recording: it would take the page's state from under it. The clips waiting go with that one when it ends.
-    if (!line.current.length || work.current || take.current || starting.current) return;
+    if (!line.current.length || draining.current || take.current || starting.current) return;
     begin(send());
   }, [begin, send]);
 
@@ -436,6 +515,7 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
 
   const cancel = useCallback(() => {
     attempt.current++;
+    cancels.current++;
     starting.current = false;
     untouch();
     take.current?.cancel();
@@ -449,10 +529,12 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
     for (const part of line.current) { dropClip(part.kept); if (part.kept) inHand.delete(part.kept); }
     line.current = [];
     if (preview.current.shown && !gone.current) onTextRef.current("", true);
-    preview.current = { words: new Map(), done: new Set(), landed: new Set(), shown: false };
+    preview.current = { take: "", words: new Map(), done: new Set(), landed: new Set(), shown: false };
     abort.current?.abort();
     quietStop.current?.abort();
     work.current = null; // what was being asked is let go of: the microphone is his again at once
+    draining.current = null; // and the next recording is written down by a job of its own, not the one just stopped
+    lost.current = false;
     setCanRetry(false);
     setAgain(false);
     setStream(null);
@@ -460,6 +542,17 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
     setError(null);
     setStatus((s) => (s === "unsupported" ? s : "idle"));
   }, [untouch]);
+
+  // OUT OF VIEW IS NOT THROWN AWAY (26 December 2026). Swiping the notice off used to delete the recording it was about: the only copy of what he
+  // said. Now the notice goes and the recording stays in the line and on the phone, asked for again with the next one, when the signal is back
+  // and when the app is opened again. Only Cancel throws a recording away.
+  const aside = useCallback(() => {
+    if (take.current || starting.current || draining.current) return;
+    setError(null);
+    setCanRetry(false);
+    setAgain(false);
+    setStatus((s) => (s === "unsupported" ? s : "idle"));
+  }, []);
 
   // Every block of samples as it is heard: up to the live preview, into the measure of the room, and, now and then, onto the phone.
   const onBlock = useCallback((block: Int16Array) => {
@@ -488,7 +581,7 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
       r.savedAt = Date.now(); // the part is on the phone whole: the next look at what is unsaved is a while off
       r.marks = r.marks.slice(heardNow.splitAt);
       r.from = to;
-      if (pcm.length) { queue(wavOf(pcm), r, r.part); r.live?.commit(); void trickle(); }
+      if (pcm.length) { queue(wavOf(pcm), r, r.part, { voiced: voiceIn(pcm) }); r.live?.commit(); void trickle(); }
     } else if (keepRef.current && whoRef.current && Date.now() - r.savedAt >= CHECKPOINT_MS) {
       r.savedAt = Date.now();
       void keepClip(whoRef.current, keepRef.current, r.id, "tail", wavOf(t.slice(r.from))).then((id) => { if (run.current === r) r.tail = id; else if (id && id !== r.tail) dropClip(id); });
@@ -497,19 +590,23 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
   }, [finishRecording, queue, trickle]);
 
   const startRecorded = useCallback(() => {
-    if (take.current || starting.current || work.current) return;
+    // Dictation may begin while the last stretch is still being written down. A caller that wants one clip and its words once waits, as before.
+    if (take.current || starting.current || (work.current && !live)) return;
     if (owner && owner !== mic.current) owner.finish();
     starting.current = true;
     const mine = ++attempt.current;
     setError(null);
+    setCanRetry(false);
     setStatus("listening");
-    preview.current = { words: new Map(), done: new Set(), landed: new Set(), shown: false };
-    heardAny.current = false;
+    // What the preview heard of the stretch before goes with its parts: the preview is this recording's from here.
+    for (const part of line.current) if (part.take && part.take === preview.current.take && part.live >= 0) part.heard = preview.current.words.get(part.live) ?? part.heard;
     const r: NonNullable<typeof run.current> = { id: `${Date.now().toString(36)}-${++takeNo}`, from: 0, part: 0, pause: pauseStart(), marks: [], n: 0, live: null, tail: null, savedAt: Date.now(), cold: false };
+    preview.current = { take: r.id, words: new Map(), done: new Set(), landed: new Set(), shown: false };
+    if (!work.current) heardAny.current = false;
     if (live) {
       // The preview is asked for at once and waited for by nothing: the samples queue from the first one and go up when it is there.
       if (Date.now() >= noLiveUntil) r.live = openLive(liveGrant(tokenRef.current), {
-        words: (part, text, done) => { const p = preview.current; if (p.landed.has(part)) return; p.words.set(part, text); if (done) p.done.add(part); showPreview(); },
+        words: (part, text, done) => { const p = preview.current; if (p.take !== r.id || p.landed.has(part)) return; p.words.set(part, text); if (done) p.done.add(part); showPreview(); },
         // The recording writes the words by itself. A preview that never said a word is left alone for a while.
         down: () => { if (preview.current.words.size === 0) noLiveUntil = Date.now() + LIVE_REST_MS; },
       });
@@ -539,7 +636,7 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
   // tenth of a second before the tap is a tap. The microphone is opened then, and what it hears is in hand when the tap comes. A touch that slides
   // off and is never a tap lets it go again, and nothing it heard was kept.
   const ready = useCallback(() => {
-    if (!canRecord || !live || take.current || starting.current || work.current || touch.current) return;
+    if (!canRecord || !live || take.current || starting.current || touch.current) return;
     const release = holdMic();
     touch.current = { release, at: performance.now(), timer: setTimeout(() => { const t = touch.current; touch.current = null; t?.release(); }, TOUCH_HOLD_MS) };
   }, [canRecord, live]);
@@ -625,7 +722,7 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
         for (const row of rows) {
           if (inHand.has(row.id)) continue;
           inHand.add(row.id);
-          line.current.push({ clip: new Blob([row.bytes], { type: row.type }), kept: row.id, live: -1 });
+          line.current.push({ clip: new Blob([row.bytes], { type: row.type }), kept: row.id, live: -1, take: "", voiced: false, spare: null, heard: "", empties: 0 });
         }
         if (line.current.length) void trickle();
       });
@@ -668,7 +765,7 @@ export function useDictation({ onText, onLate, lang = "en-US", patience, live = 
     };
   }, [begin, finishRecording, send, untouch]);
 
-  return { status, error, supported, start, stop, cancel, again, stream, startedAt, canRetry, retry, ready };
+  return { status, error, supported, start, stop, cancel, again, stream, startedAt, canRetry, retry, ready, aside };
 }
 
 /** Appends spoken words to a draft held in React state. `held` remembers the
