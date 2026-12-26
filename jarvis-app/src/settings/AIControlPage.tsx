@@ -16,6 +16,10 @@ import { titleCase } from "../shared/casing";
 import { Head, Card, Row, Menu, Switch, Foot, focusField } from "./kit";
 import { attemptWrite } from "../shared/guard";
 import { clock12 } from "../shared/clock";
+import { useOptionalSession } from "../auth/AuthProvider";
+import { backendConfigured } from "../data/store";
+import { micSupported } from "../speech/mic";
+import { hearMicReady, readMicReady, writeMicReady } from "../speech/micReady";
 
 const LEVEL_LABEL: Record<AILevel, string> = {
   everything: "Everything",
@@ -127,6 +131,10 @@ export default function AIControlPage({ onBack }: { onBack: () => void }) {
   // calls whatever is chosen here, and the saved choice is left alone so it is
   // still the user's when the admin turns AI back on.
   const adminOff = useAdminAiBlocked();
+  const micOwner = useOptionalSession()?.user?.id ?? null;
+  const [voiceHere] = useState(() => backendConfigured && micSupported());
+  const [micReady, setMicReady] = useState(() => readMicReady(micOwner));
+  useEffect(() => { setMicReady(readMicReady(micOwner)); return hearMicReady(() => setMicReady(readMicReady(micOwner))); }, [micOwner]);
   const aiOn = !adminOff && ctrl.level !== "off";
   const sayAdminOff = () => { haptics.selection(); showToast({ message: "Turned Off by Admin" }); };
   const toggleAI = () => {
@@ -221,6 +229,18 @@ export default function AIControlPage({ onBack }: { onBack: () => void }) {
           <Menu key={k} icon={PIN_ICON[k]} label={PIN_LABEL[k]} value={ctrl.pins?.[k] ?? "match"} options={PIN_OPTIONS} onPick={(v) => setPin(k, v)} />
         ))}
       </Card>
+      {/* KEEP THE MIC READY (speech, 26 December 2026). The one power in the speech build is each person's own switch, off until they turn it on
+          (Dave's standing ruling on power, quoted in speech/micReady.ts). It is on this phone and this account
+          only. The line under it says what it costs, because a switch somebody turns on without that is not their choice. */}
+      {micOwner && voiceHere && (
+        <>
+          <Head label="Voice" />
+          <Card>
+            <Switch icon="mic" label="Keep the Mic Ready" meta="Catches Your First Word" on={micReady} onToggle={() => writeMicReady(micOwner, !micReady)} />
+          </Card>
+          <Foot>The mic stays open while the chat is up, so music may sound thinner, and nothing is kept until you tap</Foot>
+        </>
+      )}
       {/* The spending limit (Dave, 2026-09-28, $5 default). Since the date it
           started, not per day or month: he has not chosen a period, so nothing
           here resets on its own. A balance can read a little low, because a

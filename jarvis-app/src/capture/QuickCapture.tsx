@@ -246,7 +246,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
   // land ONCE in the editable draft; nothing here saves (Logging Standard rule 10).
   // True while the draft holds words that came from the microphone. A spoken line can arrive twice (a retried clip); a typed one cannot.
   const heard = useRef(false);
-  const dict = useDictation({ onText: (words, final) => { heard.current = true; setText((cur) => spokenInto(spokenBase, cur, words, final)); setDupAge(null); } });
+  const dict = useDictation({ live: true, onText: (words, final) => { heard.current = true; setText((cur) => spokenInto(spokenBase, cur, words, final)); setDupAge(null); } });
   const listened = useRef(false);
   useEffect(() => {
     if (!listen || listened.current) return;
@@ -833,6 +833,7 @@ export default function QuickCapture({ ai, onClose, onOpen, onAsk, screen = "tod
                 type="button"
                 className="quiet-action"
                 aria-pressed={dict.supported ? dict.status === "listening" : undefined}
+                onPointerDown={() => { if (dict.status === "idle" || dict.status === "error") dict.ready(); }}
                 onClick={() => {
                   haptics.selection();
                   boxRef.current?.focus();

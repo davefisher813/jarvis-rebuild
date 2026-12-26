@@ -8,6 +8,14 @@
 // This file is read by both sides (api/_transcribe.ts and the app), so it holds only constants and words.
 
 export const TRANSCRIBE_HEADER = "x-jarvis-transcribe";
+/** The header's value that asks for a live session instead of sending a recording (api/_transcribe.ts, liveRequest). */
+export const TRANSCRIBE_LIVE = "live";
+/** The one live protocol the app speaks. A server that names another is not spoken to, and the recording alone writes the words. */
+export const LIVE_ENGINE = "openai-realtime";
+/** Samples a second the live engine is sent. */
+export const LIVE_RATE = 24_000;
+/** What the server hands the phone for one live session. The secret is good for a minute and for transcription only. */
+export interface LiveGrant { engine: string; url: string; secret: string; model: string; rate: number; expiresAt: number; session: unknown }
 
 /** Longest recording, in seconds. The recorder stops itself here; the server's byte cap is the second fence. */
 export const MAX_RECORD_SECONDS = 300;

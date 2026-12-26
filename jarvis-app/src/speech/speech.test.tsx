@@ -173,7 +173,10 @@ describe("Speak records, and the words land in the draft", () => {
     expect(screen.getByLabelText("Message")).toHaveValue("");
   });
 
-  it("speaks again after giving up, and the first grant does not open a second recording", async () => {
+  // Changed 26 December 2026 (speech/mic.ts, the one microphone): a second tap while the phone is still asking used to ask the phone a second
+  // time and throw the first answer away. There is one microphone now, so the second tap waits on the same question, and the answer opens
+  // exactly one recording: the one he is waiting for.
+  it("speaks again after giving up, and the one grant opens one recording", async () => {
     const grants: ((s: unknown) => void)[] = [];
     plant(() => new Promise((r) => { grants.push(r); }));
     serverSays({ text: "second time" });
@@ -181,13 +184,16 @@ describe("Speak records, and the words land in the draft", () => {
     fireEvent.click(screen.getByRole("button", { name: "Speak" }));
     fireEvent.click(screen.getByRole("button", { name: "Listening" }));
     fireEvent.click(screen.getByRole("button", { name: "Speak" }));
-    const old = { stop: vi.fn() };
-    await act(async () => { grants[0]!({ getTracks: () => [old] }); });
-    expect(old.stop).toHaveBeenCalled();
-    await act(async () => { grants[1]!({ getTracks: () => [track] }); });
+    expect(grants).toHaveLength(1);
+    const made: unknown[] = [];
+    const Was = FakeRecorder;
+    (window as unknown as { MediaRecorder: unknown }).MediaRecorder = class extends Was { constructor(s: unknown, o?: { audioBitsPerSecond?: number }) { super(s, o); made.push(this); } };
+    await act(async () => { grants[0]!({ getTracks: () => [track] }); });
+    expect(made).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Listening" }));
     await settle();
     expect(screen.getByLabelText("Message")).toHaveValue("second time");
+    expect(track.stop).toHaveBeenCalled();
   });
 
   it("drops the words and releases the microphone when the screen is left mid-recording", async () => {
