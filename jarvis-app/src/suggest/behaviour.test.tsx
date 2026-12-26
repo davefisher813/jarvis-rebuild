@@ -13,6 +13,7 @@ vi.mock("../today/planningPatterns", async (orig) => ({ ...(await orig<typeof im
 import { NotesProvider, useOptionalStrands, useProfile } from "../data/NotesProvider";
 import { DISMISS_DAYS, KIND_NAME, countWords, pickOne, readMemory, seenNow, stopped, type Seen, type SuggestMemory } from "./behaviour";
 import Seam from "./SuggestionSeam";
+import { rememberPrivateAreas } from "../categories/privateAreas";
 // The page draws the section (today/QuietHome.tsx); here the same one stands in for it.
 const SuggestionSeam = () => <Seam wrap={(line) => <section className="sect" id="noticed"><h2>Something I Noticed</h2>{line}</section>} />;
 import WhatItRemembersPage from "../settings/WhatItRemembersPage";
@@ -49,6 +50,17 @@ describe("the rule: at most one, only what was counted", () => {
     expect(seen[0]!.saw).toMatch(/^\w+days Run Heavy$/);
     const streak = Object.fromEntries([iso(2), iso(1), iso(0)].map((k) => [k, { mood: "under" }]));
     expect(seenNow({ checkin: streak, corrections: [], now: Date.now(), today: iso(0) })).toEqual([]);
+  });
+  it("a private area is never suggested about: its numbers neither lead nor count", () => {
+    const now = Date.now();
+    const run = (category: string) => [1, 2, 3, 4].map((d) => ({ category, deltaMin: 25, ts: now - d * 86400000 }));
+    // Named by nobody as private, the area's pattern is seen.
+    rememberPrivateAreas([]);
+    expect(seenNow({ checkin: undefined, corrections: run("area-quiet"), now, today: todayISO() }).map((x) => x.kind)).toEqual(["planning"]);
+    // Marked private, the same numbers say nothing.
+    rememberPrivateAreas([{ id: "area-quiet", data: { name: "Quiet", private: true } } as never]);
+    expect(seenNow({ checkin: undefined, corrections: run("area-quiet"), now, today: todayISO() })).toEqual([]);
+    rememberPrivateAreas([]);
   });
   it("says its count in words", () => { expect(countWords(4)).toBe("Seen 4 Times"); });
 });

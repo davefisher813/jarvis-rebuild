@@ -1,3 +1,4 @@
+import { inPrivateArea } from "../categories/privateAreas";
 import type { ProfileData } from "../profile/types";
 import { patternObservation } from "../today/patterns";
 import { durationLeader, planningPatternObservation, type DurationCorrection } from "../today/planningPatterns";
@@ -31,7 +32,10 @@ const DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Frid
 /** Everything countable right now. The thresholds are the detectors' own (three changes of at least ten minutes; a weekday heavy every time). */
 export function seenNow(input: { checkin: ProfileData["checkin"] | undefined; corrections: DurationCorrection[]; now: number; today: string }): Seen[] {
   const out: Seen[] = [];
-  const leader = durationLeader(input.corrections, input.now), planning = planningPatternObservation(input.corrections, input.now);
+  // A PRIVATE AREA IS NEVER SUGGESTED ABOUT (categories/privateAreas.ts: private areas stay out of search, suggestions and AI). Its
+  // corrections are left out before anything is counted, so they can neither lead nor add to another area's count.
+  const open = input.corrections.filter((c) => !inPrivateArea({ category: c.category }));
+  const leader = durationLeader(open, input.now), planning = planningPatternObservation(open, input.now);
   if (leader && planning) out.push({ id: planning.id, kind: "planning", count: leader.deltas.length, saw: planning.text });
   const evening = patternObservation(input.checkin, input.today), dow = evening ? /^heavy-(\d)$/.exec(evening.id) : null;
   if (evening && dow && evening.count) out.push({ id: evening.id, kind: "weekday", count: evening.count, saw: `${DAYS[Number(dow[1])]} Run Heavy` });
