@@ -22,6 +22,11 @@ const FOREGROUND_MARGIN_MS = 10 * 60e3;
 // on an expiry that was knowable before it began (2026-09-29).
 const EXPIRY_MARGIN_MS = 60e3;
 
+// A token Google refused is swapped for a new one at most this often per account.
+const REFUSED_AGAIN_MS = 5 * 60e3;
+// And when the sign-in server gave none, asked again after this.
+const NO_ANSWER_AGAIN_MS = 30e3;
+
 // Without a server answer for how long a token lives, the session assumes
 // what Google has always given: an hour.
 const DEFAULT_LIFETIME_MS = 3600e3;
@@ -280,10 +285,28 @@ export function GoogleSessionProvider({
     refreshing.current[key] = p;
     return p;
   }, [storeToken, recordFailure]);
-  const refreshToken = useCallback(
-    (email: string): Promise<string | null> => refreshAccount(email).then((r) => (r.ok ? r.token : null)),
-    [refreshAccount],
-  );
+  // A REFUSED TOKEN IS SWAPPED ONCE (26 December 2026, P1's finding). Every new token re-renders the screens that hold one, and each reads again on
+  // it. When Google refuses the new one as well, swapping it for another started the inbox and the calendar import over with no end: up to 63
+  // asks of the sign-in server in one open. So a 401 on a token that has been replaced since gets the one held now, with no ask; a 401 on the
+  // one held now asks for another, and not again for this account until REFUSED_AGAIN_MS has passed. After that the refusal is the answer, and
+  // the screen says so. His own Reconnect, the return to the foreground and a write's preflight do not come through here.
+  const swappedAt = useRef<Record<string, number>>({});
+  const swapRefused = useCallback((email: string, refused: string): Promise<string | null> => {
+    const key = normalizeAccount(email);
+    const held = tokens.current[key];
+    if (held && held !== refused) return Promise.resolve(held);
+    // One already on its way is everyone's.
+    if (!(key in refreshing.current)) {
+      if (Date.now() - (swappedAt.current[key] ?? -Infinity) < REFUSED_AGAIN_MS) return Promise.resolve(null);
+      swappedAt.current[key] = Date.now();
+    }
+    return refreshAccount(email).then((r) => {
+      if (r.ok) return r.token;
+      // No new token came (a dropped connection, a busy server): nothing was swapped, so a later call may try again soon.
+      swappedAt.current[key] = Date.now() - REFUSED_AGAIN_MS + NO_ANSWER_AGAIN_MS;
+      return null;
+    });
+  }, [refreshAccount]);
 
   // The api for a token: the injected builder when a test gave one, else the
   // real client over a fetch that answers a 401 with one silent re-mint and
@@ -292,8 +315,8 @@ export function GoogleSessionProvider({
   const buildApi = useCallback((token: string, email?: string): GoogleApi => {
     if (makeApi) return makeApi(token, email);
     const base = fetchImpl ?? (fetch as unknown as FetchLike);
-    return createGoogleApi(token, email ? withSilentRefresh(base, () => refreshToken(email)) : base);
-  }, [makeApi, fetchImpl, refreshToken]);
+    return createGoogleApi(token, email ? withSilentRefresh(base, () => swapRefused(email, token)) : base);
+  }, [makeApi, fetchImpl, swapRefused]);
 
   // A token grant always ends with getProfile when the broker didn't already
   // say whose it is: the USER picks the account in Google's UI, so the truth

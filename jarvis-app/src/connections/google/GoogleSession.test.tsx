@@ -204,6 +204,7 @@ describe("the scope gate", () => {
 // re-mint and the replay are exercised end to end.
 import { vi } from "vitest";
 import { act } from "@testing-library/react";
+import GoogleAutoImport from "./AutoImport";
 type FetchInit = { headers?: Record<string, string> };
 const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
 const unauthorized = () => Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({}) });
@@ -282,6 +283,88 @@ describe("silent refresh (PLUMB-F-04)", () => {
     await waitFor(() => expect(screen.getByTestId("out")).toHaveTextContent("err:profile 401"));
     expect(calls).toEqual(["Bearer tok1"]);
     expect(n).toBe(2);
+  });
+
+  // P1, 26 December 2026: Google refused every token it was given, the calendar import and the inbox started over on each new one, and nothing
+  // bounded it: up to 63 asks of the sign-in server in one open.
+  function StartsOver({ runs }: { runs: { n: number } }) {
+    const g = useGoogle();
+    useEffect(() => {
+      if (!g.hasToken) return;
+      runs.n++;
+      for (const { api } of g.apis("mail")) void api.getProfile().catch(() => {});
+      for (const { api } of g.apis("cal")) void api.listUpcomingEvents(5).catch(() => {});
+    }, [g.apis, g.hasToken]);
+    return null;
+  }
+  const always401 = async () => {
+    let asks = 0;
+    const runs = { n: 0 };
+    const broker: TokenBroker = { authorize: async () => { throw new Error("must not go interactive"); }, silent: async (email) => { asks++; return asks > 60 ? new Promise(() => {}) : good("tok" + asks, email); } }; // stops itself, so an endless round fails here instead of hanging
+    const fetchImpl = vi.fn(() => unauthorized());
+    const Host = () => {
+      const profile = useProfile();
+      const [seeded, setSeeded] = useState(false);
+      useEffect(() => { void profile.save({ googleAccounts: [{ email: "a@x.com", mail: true, cal: true, scopes: GOOGLE_SCOPES }] as never }).then(() => setSeeded(true)); }, [profile]);
+      return seeded ? <GoogleSessionProvider broker={broker} fetchImpl={fetchImpl as never}><StartsOver runs={runs} /><RefreshProbe /></GoogleSessionProvider> : null;
+    };
+    render(<NotesProvider userId={"refused-" + Math.random()}><Host /></NotesProvider>);
+    await waitFor(() => expect(screen.getByTestId("tokened")).toHaveTextContent("a@x.com"));
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    return { asks: () => asks, runs, fetchImpl };
+  };
+
+  it("a new token that Google refuses too is not swapped for another, however often a screen starts over on it", async () => {
+    const w = await always401();
+    // The one from opening, and one more when that was refused.
+    expect(w.asks()).toBe(2);
+    expect(w.runs.n).toBeLessThanOrEqual(3);
+    expect(w.fetchImpl.mock.calls.length).toBeLessThanOrEqual(10);
+    // Asking again by hand is answered with the refusal, not with another round.
+    fireEvent.click(screen.getByText("call"));
+    await waitFor(() => expect(screen.getByTestId("out")).toHaveTextContent("err:profile 401"));
+    expect(w.asks()).toBe(2);
+  });
+
+  it("with the sign-in server down as well, the calendar import does not go round either, and it tries again half a minute later", async () => {
+    let asks = 0;
+    const broker: TokenBroker = { authorize: async () => { throw new Error("no"); }, silent: async (email) => { asks++; return asks > 60 ? new Promise(() => {}) : asks === 1 ? good("tok1", email) : bad("GOOGLE_NETWORK_ERROR", email); } };
+    const Host = () => {
+      const profile = useProfile();
+      const [seeded, setSeeded] = useState(false);
+      useEffect(() => { void profile.save({ googleAccounts: [{ email: "a@x.com", mail: true, cal: true, scopes: GOOGLE_SCOPES }] as never }).then(() => setSeeded(true)); }, [profile]);
+      return seeded ? <GoogleSessionProvider broker={broker} fetchImpl={(() => unauthorized()) as never}><GoogleAutoImport /><RefreshProbe /></GoogleSessionProvider> : null;
+    };
+    render(<NotesProvider userId={"down-" + Math.random()}><Host /></NotesProvider>);
+    await waitFor(() => expect(screen.getByTestId("tokened")).toHaveTextContent("a@x.com"));
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    expect(asks).toBe(2);
+    const later = Date.now() + 31_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => later);
+    fireEvent.click(screen.getByText("call"));
+    await waitFor(() => expect(asks).toBe(3));
+    clock.mockRestore();
+  });
+
+  it("a call still holding the old token gets the one already minted, with no second ask", async () => {
+    let n = 0;
+    const broker: TokenBroker = { authorize: async () => { throw new Error("no"); }, silent: async (email) => { n++; return good("tok" + n, email); } };
+    const seen: string[] = [];
+    let old: ReturnType<ReturnType<typeof useGoogle>["api"]> = null;
+    const Keep = () => { const g = useGoogle(); if (!old && g.hasToken) old = g.api("a@x.com"); return null; };
+    const fetchImpl = (_u: string, init?: FetchInit) => { seen.push(init?.headers?.Authorization ?? ""); return init?.headers?.Authorization === "Bearer tok1" ? unauthorized() : ok({ emailAddress: "a@x.com" }); };
+    const Host = () => {
+      const profile = useProfile();
+      const [seeded, setSeeded] = useState(false);
+      useEffect(() => { void profile.save({ googleAccounts: [{ email: "a@x.com", mail: true, cal: true, scopes: GOOGLE_SCOPES }] as never }).then(() => setSeeded(true)); }, [profile]);
+      return seeded ? <GoogleSessionProvider broker={broker} fetchImpl={fetchImpl as never}><Keep /><RefreshProbe /></GoogleSessionProvider> : null;
+    };
+    render(<NotesProvider userId={"old-" + Math.random()}><Host /></NotesProvider>);
+    await waitFor(() => expect(old).not.toBeNull());
+    await act(async () => { await old!.getProfile(); });
+    await act(async () => { await old!.getProfile(); });
+    expect(n).toBe(2);
+    expect(seen).toEqual(["Bearer tok1", "Bearer tok2", "Bearer tok1", "Bearer tok2"]);
   });
 
   it("coming back to the foreground with a token older than 50 minutes re-mints before anything can fail", async () => {
