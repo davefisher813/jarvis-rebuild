@@ -98,7 +98,7 @@ export function budgetMessage(r: BudgetRefusal): string {
         ? `This could cost more than the ${formatMicro(r.remainingMicrousd)} left of your ${limit} limit.`
         : "This could cost more than what is left of your spending limit.";
     case "AI_BUDGET_PAUSED":
-      return "AI paused. A call cost more than expected. Save your limit again in AI Control to resume.";
+      return "AI paused. A call cost more than expected. Save your limit again in Settings, Your Subscription, to resume.";
     case "AI_BUDGET_OFF":
       return "AI is off. Your spending limit is $0.";
     case "AI_BUDGET_UNAVAILABLE":

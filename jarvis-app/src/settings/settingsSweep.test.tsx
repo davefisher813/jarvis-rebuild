@@ -51,7 +51,7 @@ describe("Settings hub: every row wears its own type's colour, one glyph style, 
   it("each line has its kind’s small icon (D5 B, signed 22 December 2026), and no words wear a colour: the one ink, the facts the one grey", () => {
     const { container } = view();
     const rows = [...container.querySelectorAll(".core-line")];
-    expect(rows.length).toBe(14); // two more with Settings B (Dave, 25 December 2026); one more with Arrange Needs You, which is drawn when the page behind it is there
+    expect(rows.length).toBe(5); // the closed five (Dave's W18 ruling, adopted 26 December 2026); it was 14 under Settings B
     for (const r of rows) {
       expect(r.querySelectorAll(".core-line-glyph").length, norm(r.querySelector(".core-line-title"))).toBe(1);
       expect(r.querySelector(".core-line-title[class*='cat-fg-'], .core-line-title [class*='cat-fg-'], .core-line-facts [class*='cat-fg-'], .lib-ico-brand"), norm(r.querySelector(".core-line-title"))).toBeNull();
@@ -66,10 +66,12 @@ describe("Settings hub: every row wears its own type's colour, one glyph style, 
     }
   });
 
-  // AMENDED 24 December 2026, Dave's order relayed by Alfred: twelve things in four groups, and the gear is the only door.
-  it("the list is four sections, so the groups read apart", () => {
+  // AMENDED 26 December 2026 (Dave's W18 ruling, adopted that day): a closed list of five has no groups, so it is one run of lines with no head.
+  // It was twelve things in four groups by his 24 December order.
+  it("the list is one run of five with no group head", () => {
     const { container } = view();
-    expect([...container.querySelectorAll(".core-sect")].map((c) => c.querySelectorAll(".core-line").length)).toEqual([2, 5, 3, 4]);
+    expect([...container.querySelectorAll(".core-sect")].map((c) => c.querySelectorAll(".core-line").length)).toEqual([5]);
+    expect(container.querySelector(".core-sect .core-h2, .core-secthead")).toBeNull();
   });
 });
 
@@ -316,7 +318,8 @@ describe("Empty states are crafted (D9): a glyph in its type's colour, a title, 
       <NotesProvider userId="u-sweep-conn2"><GoogleSessionProvider requestToken={async () => "tok"} makeApi={() => ({}) as never}><ConnectionsPage configured={false} /></GoogleSessionProvider></NotesProvider>,
     );
     expect(container.querySelector(".pagebar")).not.toBeNull();
-    expect(container.querySelector(".core-title")!.textContent).toBe("Connections");
+    // Its name is the Settings line's own since 26 December 2026 (the sidebar's word for a page is the page's own name).
+    expect(container.querySelector(".core-title")!.textContent).toBe("Where Your Information Comes From");
     expect(container.querySelector(".nav-bar, .nav-large"), "the page's own header is gone").toBeNull();
   });
 });

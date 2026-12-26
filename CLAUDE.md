@@ -35,11 +35,27 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - Tests: `connections/connectionFix.test.tsx`, `shared/handOff.test.tsx`, `today/NeedsRaised.test.tsx`, `today/ProblemRow.test.tsx`. Walk: `tools/speech/problems.mjs`. Proven in
   Chromium with stand-ins for mail, Google and the Room, NOT on his iPhone and NOT against his real mailbox.
 
+## Settings is a closed list of five (Dave through Alfred, 2026-12-26). Record: `docs/catalog/VISUAL-UPGRADE-2026-12-26.md`
+
+"A control enters Settings only if it is about the user or their account and changes rarely. Never in Settings: per-AI freedom rows, notification or check-in rhythm controls, appearance or theme pickers, any 'advanced' section."
+- **The five, in this order, and nothing else** (`more/SettingsPage.tsx` `SETTINGS_FIVE`, `settings/closedFive.test.tsx`): You, Your Subscription, Where Your Information Comes From, Your Data, Voice and Speaking.
+  A new control goes on the page of its own subject, never here. This supersedes every older line below about what Settings holds.
+- **What left opens as a guest on its subject's page** (`more/SettingsGuest.tsx`, `settings/homes.ts`), with that page's name on its Back: the AI's rules on the AI Hub, alerts and Arrange Needs You on Needs You,
+  Booking on Schedule, Training Settings on Training, Appearance and the rest on System (found by the menu's search). The sidebar's search still finds each by its old words (`also`).
+- **Your Data is two doors** (`settings/YourDataPage.tsx`): Take Your Data (one tap, one readable file, `backup/takeData.ts`, his five sections in his order, dated, saying what is not in it) and Delete Your Information
+  (the disclosures on the card; no delete button exists until he types DELETE). Delete everything lives nowhere else.
+- **Your Subscription says only what is true** (`settings/SubscriptionPage.tsx`): there is no price, purchase or reset date in the app, so none is drawn. The allowance is the limit he sets, in dollars. A spent one is ONE
+  Needs You line (`ai/allowance.ts`, `today/NeedsAllowance.test.tsx`) with the doors that are true. Never draw "wait until the reset date" before something resets.
+- **At most one suggestion, at the foot of Needs You** (`suggest/`): only from something counted in his records, with its count; Confirm, Dismiss (30 days), Stop Suggesting This Kind. Confirm is the only way it is
+  remembered, and it lands behind the You page's "correct me" door.
+- **A contacts file is said back before anything is asked** (`people/intakeReview.ts`): counted from the file, grouped by cause, Keep as Reference first on every column, three dates on what a file made (`PersonData.intake`).
+- The design journal, PRODUCT.md, DESIGN.md and SECURITY.md could not be opened from a code seat; this was built from the order's quoted rulings. The record lists every reading. If the journal disagrees, the journal wins.
+
 ## Speech: the first word (Dave through Alfred, 2026-12-25: "People just talk and it captures everything from the first sound"). Record: `docs/catalog/SPEECH-2026-12-26.md`
 
 - **There is one microphone** (`speech/mic.ts`), and every recording goes through it. It is opened by the first touch of the mic button (`useDictation.ready`, `onPointerDown`),
   never by the tap, and a line says Starting until it is open and Listening only then. Do not open a second stream, and do not say Listening early: that word cost him his first one.
-- **A microphone open with no tap is the user's switch**: Keep the Mic Ready (`speech/micReady.ts`, AI Control, Voice), per account and per phone, OFF until they turn it on, offered
+- **A microphone open with no tap is the user's switch**: Keep the Mic Ready (`speech/micReady.ts`; Settings, Voice and Speaking, since 26 December 2026), per account and per phone, OFF until they turn it on, offered
   once after a start that was missed (`speech/micOffer.ts`). Never turn it on for anyone, him included, and never let it raise the phone's own question. Only with it on is a word
   begun before the tap kept; with it off, what is said before the phone opens the microphone is lost, and that is said plainly, never claimed fixed.
 - **The recording is the truth and the stream is a preview.** Every part is on the phone (`speech/kept.ts`, keyed by account) before it is sent and is deleted only when its words are
@@ -144,6 +160,10 @@ Astra's 31 items in six groups are the build order; his picks, tiers and design 
   `"saves"` stays in the code, off, until he says otherwise. `gym/SessionScreen.spoken.test.tsx` holds every line of it.
 - **Rest counts from the end of his words** (`performedAt`), is only shown while the set waits, and is written with the set. No alert and no moving on until the set is stored; a fix never restarts it.
 - Every number he says is checked before it is believed (`gym/heardSet.ts`): 15 or 50, pounds or kilos, twice his best, another lift in this workout. What it can't place, it asks.
+- **A new best is gold, never brown** (Dave, 26 December 2026, on "Set 5, 320 × 1, New Best" in his live workout: "This should be more gold. That's brown."). In light,
+  `--hl-best-ink` is ONE gold on every palette, #B88A00, with no wash and no glow. It is under 4.5:1 on purpose: a gold dark enough to pass that on a light page is brown, which
+  is what he sent back. The number stays bold and "New Best" is said in words beside it. A PR's words read the same ink (`--hl-gold-ink`), and so does every best on the training
+  pages. Dark is the palette's own gold, as it was. `laws/workoutColourCode.test.ts` holds its hue and how light it is: do not darken it to satisfy a contrast check.
 - One page, three sizes of number, one filled button (`gym/LiveParts.tsx`, `styles/liveLog.css`). What is about the day, not the set, stands one Back away (`gym/WholeWorkout.tsx`).
 - Everything it says aloud is in `gym/spokenLines.ts`. Not proven anywhere yet: a loud gym, and voice in the app on his Home Screen.
 - **Training is the next workout, by name** (`gym/TrainingHome.tsx`): its exercises with the number each opens at, read from `gym/opening.ts` like the page he logs on, one Start, then the rest of the
@@ -171,7 +191,7 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
 - Seeing his day is his switch per assistant ("See Your Day at Check-In"). The migration gives it to nobody; `ops/intake_day_on.sql` turns it on for ONE owner's assistants, by his order. Never backfill a power level across accounts.
 - Sentences an assistant reads and no screen draws live in `intake/words.ts`, which the short-copy law names. A string the app draws never goes there.
 - 0093 is applied live (Alfred, 2026-12-24), his day turned on for his own five assistants. A check-in that cannot read the intake says so, in those words.
-- Settings from scratch is designed and waits on his sign-off (`docs/catalog/SETTINGS-DESIGN.md`). Replace no live settings page before he signs.
+- Settings was rebuilt as his closed list of five on 26 December 2026 (see the top of this file). `docs/catalog/SETTINGS-DESIGN.md` is the older design and no longer governs.
 
 ## How much power the app and the agents have is the USER'S setting (Dave, 2026-12-24, through Alfred). It governs every permission question
 

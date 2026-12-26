@@ -61,10 +61,17 @@ describe("the conversation is the app", () => {
     }
     // One door to the settings, the gear by his name; the search still finds each by name, and Quick Capture with them.
     expect(side.getByRole("button", { name: "Settings" })).toBeInTheDocument();
-    for (const l of ["Main Conversation", "New Chat", "Quick Capture", "Arrange the Sidebar", "Account", "Appearance", "Connections", "AI Control", "AI Permissions", "Arrange Needs You", "Design Picks", "System and Backup"]) {
+    // Settings' five wear their own names since 26 December 2026 (You, Your Subscription, ...); "Account" and "Connections" are words that find them.
+    for (const l of ["Main Conversation", "New Chat", "Quick Capture", "Arrange the Sidebar", "Your Subscription", "Appearance", "Where Your Information Comes From", "Your Data", "Voice and Speaking", "AI Control", "What HAiGEN May Do", "Arrange Needs You", "Design Picks", "System and Backup"]) {
       expect(side.queryByText(l), l).toBeNull();
       fireEvent.change(side.getByRole("textbox"), { target: { value: l } });
       expect(side.getByText(l), l).toBeInTheDocument();
+      fireEvent.change(side.getByRole("textbox"), { target: { value: "" } });
+    }
+    // A page that changed its name, or left Settings, is still found by the word he knew it by.
+    for (const [old, now] of [["Account", "You"], ["Connections", "Where Your Information Comes From"], ["AI Permissions", "What HAiGEN May Do"], ["Notifications", "When It Interrupts You"], ["Spending Limit", "Your Subscription"], ["Delete Account", "Your Data"]] as const) {
+      fireEvent.change(side.getByRole("textbox"), { target: { value: old } });
+      expect(side.getAllByText(now, { selector: ".side-words" }).length, `${old} finds ${now}`).toBeGreaterThan(0);
       fireEvent.change(side.getByRole("textbox"), { target: { value: "" } });
     }
     expect(screen.getByRole("button", { name: "Quick Capture", hidden: true }).closest(".shell-bar"), "in the bar, over nothing he types").not.toBeNull();
@@ -159,12 +166,15 @@ describe("the way back to the conversation", () => {
     expect(document.querySelector(".app-scroll")?.textContent).not.toContain("Plan the garage");
   }, 40_000);
 
-  it("Settings opens the menu ready to arrange", async () => {
+  // Arrange the Sidebar left Settings with the closed five (26 December 2026). It stands on the System page, which the menu's search finds, and
+  // it still opens the menu ready to arrange.
+  it("the System page opens the menu ready to arrange, and Settings holds no such line", async () => {
     open("u-form-arrange");
     const side = await menu();
-    fireEvent.click(side.getByRole("button", { name: "Settings" }));
-    // The Settings page can still be settling when its line is first found, so the tap is on the line that is standing.
-    await waitFor(() => { fireEvent.click(screen.getByText("Arrange the Sidebar", { selector: ".core-line-title" })); expect(screen.getByText("Done Arranging")).toBeInTheDocument(); }, { timeout: 8000 });
+    fireEvent.change(side.getByRole("textbox"), { target: { value: "System" } });
+    fireEvent.click(side.getByText("System and Backup"));
+    // The page can still be settling when its row is first found, so the tap is on the row that is standing.
+    await waitFor(() => { fireEvent.click(screen.getByText("Arrange the Sidebar", { selector: ".conn-name" })); expect(screen.getByText("Done Arranging")).toBeInTheDocument(); }, { timeout: 8000 });
   }, 40_000);
 });
 

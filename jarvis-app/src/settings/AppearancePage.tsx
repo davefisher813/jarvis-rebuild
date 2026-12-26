@@ -40,7 +40,7 @@ export function resetLines(now: Appearance, first: Appearance): ChangeLine[] {
   ];
 }
 
-export default function AppearancePage({ onBack, also }: { onBack: () => void; also?: { label: string; icon: LineIcon; onOpen: () => void }[] }) {
+export default function AppearancePage({ onBack, also, back = "Settings" }: { onBack: () => void; back?: string; also?: { label: string; icon: LineIcon; onOpen: () => void }[] }) {
   const { appearance, applyAppearance, changeAppearance, onlyHere, setOnlyHere } = useAppearance();
   const settings = useSettings();
 
@@ -92,7 +92,7 @@ export default function AppearancePage({ onBack, also }: { onBack: () => void; a
 
   return (
     <div className="screen ruled">
-      <LargeTitleNav title="Appearance" lead="The colors, the text size, and what moves." back="Settings" onBack={onBack} />
+      <LargeTitleNav title="Appearance" lead="The colors, the text size, and what moves." back={back} onBack={onBack} />
       {/* ONE HEAD, ONE CARD (Dave 2026-10-05, "say it once"): Theme and Text Size were two heads over two rows that said
           the same two words again. */}
       <Head label="Display" />

@@ -44,6 +44,9 @@ const EXEMPT_FILES = new Set([
   // disclosure lines, written into a file the person hands to somebody else.
   "substrate/gateway/protocol.ts",
   "substrate/context/exportImport.ts",
+  // Take Your Data (26 December 2026): the opening lines of the file he takes (when it was taken, what is not in it) are whole sentences
+  // written INTO that file, for whoever opens it later, exactly as the export's disclosure lines above. Nothing in the file is drawn on a screen.
+  "backup/takeData.ts",
   // The intake's routine and its refusals (24 December 2026): whole sentences an OUTSIDE assistant reads in what check-in hands it, never
   // drawn on a screen, for the same reason as the protocol's vocabulary above. The file holds nothing the app renders, and says so.
   "intake/words.ts",

@@ -231,7 +231,18 @@ const NOTE_HEADERS = ["org", "organization", "company", "notes", "note"];
 export interface CsvMapping {
   headers: string[];
   /** header index -> the field it was read as. Absent means "not used". */
-  field: Record<number, "name" | "first" | "last" | "birthday" | "email" | "phone" | "note">;
+  field: Record<number, "name" | "first" | "last" | "birthday" | "email" | "phone" | "note" | "ref">;
+}
+
+/** How many rows a CSV holds under its head, and which columns hold anything at all. The intake's read-back counts from this, never from
+ *  what was kept: a row that was left out is a row he should be told about (intakeReview.ts). */
+export function csvShape(text: string): { rows: number; headers: string[]; filled: boolean[] } | null {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
+  if (lines.length < 2) return null;
+  const headers = csvFields(lines[0]!);
+  const filled = headers.map(() => false);
+  for (const line of lines.slice(1)) csvFields(line).forEach((v, i) => { if (i < filled.length && v.trim() !== "") filled[i] = true; });
+  return { rows: lines.length - 1, headers, filled };
 }
 
 export function csvMapping(text: string): CsvMapping | null {
@@ -269,6 +280,9 @@ export function parseContactsCSV(text: string, mapping?: CsvMapping["field"]): I
   const lastI = cols("last")[0] ?? -1;
   const bdayI = cols("birthday")[0] ?? -1;
   const noteIs = cols("note");
+  // KEEP AS REFERENCE (the intake review, 26 December 2026): a column nobody could place is kept under its own head, word for word, on the
+  // contact's notes. Nothing is read into it: no number becomes a phone and no date a birthday.
+  const refIs = cols("ref");
   const emailIs = cols("email");
   const phoneIs = cols("phone");
   if (nameI < 0 && firstI < 0) return []; // no name column: refuse, do not guess
@@ -297,7 +311,10 @@ export function parseContactsCSV(text: string, mapping?: CsvMapping["field"]): I
     const emails = methods(emailIs);
     if (phones.length) { c.phones = phones; c.phone = phones[0]!.value; }
     if (emails.length) { c.emails = emails; c.email = emails[0]!.value; }
-    const extras = noteIs.map((i) => f[i]).filter((v): v is string => !!v && v.trim() !== "");
+    const extras = [
+      ...noteIs.map((i) => f[i]).filter((v): v is string => !!v && v.trim() !== ""),
+      ...refIs.filter((i) => (f[i] ?? "").trim() !== "").map((i) => `${(rawHeaders[i] ?? "").trim() || "Column " + (i + 1)}: ${f[i]!.trim()}`),
+    ];
     if (extras.length) c.notes = extras.join("\n");
     out.push(c);
   }
