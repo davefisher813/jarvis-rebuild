@@ -55,15 +55,26 @@ check "the browser cannot begin a crawl" 42501 "$(as_user_state $A $AUTH "select
 check "another owner's account is not found" NOT_FOUND "$(as_user $B $SVC "select email_coverage_begin('$B','$ACCT','h1')" | jget error)"
 check "a label outside Inbox and Sent is refused" INVALID_PAYLOAD "$(as_user $A $SVC "select email_coverage_begin('$A','$ACCT','h1', array['SPAM'])" | jget error)"
 
-echo "-- the server moves the place to read from (api/email/sync.ts moveOn): one statement, only from the value it read, nothing else touched"
+echo "-- the server moves the place to read from (api/email/sync.ts movePlace): one statement, only from the value it read, nothing else touched"
 WAS=$(state)
 move() { as_user $A $SVC "with u as (update email_account set $1 where id='$ACCT' and owner_id='$A' and state <> 'disconnected' and $2 returning 1) select count(*) from u"; }
-check "the crawl's checkpoint moves from the one it read" "1|h510|$EPOCH" "$(move "coverage_crawl = jsonb_set(coverage_crawl, '{history_id}', '\"h510\"')" "sync_epoch = $EPOCH and coverage_crawl->>'history_id' = 'h500'")|$(q -c "select coverage_crawl->>'history_id' || '|' || sync_epoch from email_account where id='$ACCT'")"
-check "a second one that read the old checkpoint changes nothing" "0|h510" "$(move "coverage_crawl = jsonb_set(coverage_crawl, '{history_id}', '\"h505\"')" "sync_epoch = $EPOCH and coverage_crawl->>'history_id' = 'h500'")|$(q -c "select coverage_crawl->>'history_id' from email_account where id='$ACCT'")"
+CRAWL=$(q -c "select jarvis_coverage_json(a) -> 'crawl' from email_account a where id='$ACCT'")
+CRAWL2=$(echo "$CRAWL" | sed 's/h500/h510/')
+check "the crawl's checkpoint moves from the crawl it read" "1|h510|$EPOCH" "$(move "coverage_crawl = '$CRAWL2'" "coverage_crawl = '$CRAWL'")|$(q -c "select coverage_crawl->>'history_id' || '|' || sync_epoch from email_account where id='$ACCT'")"
+check "a second one that read the old crawl changes nothing" "0|h510" "$(move "coverage_crawl = '$(echo "$CRAWL" | sed 's/h500/h505/')'" "coverage_crawl = '$CRAWL'")|$(q -c "select coverage_crawl->>'history_id' from email_account where id='$ACCT'")"
 check "the cursor moves only from the one it read" "1|0|h-new" "$(move "cursor = 'h-new'" "cursor = 'h-old'")|$(move "cursor = 'h-late'" "cursor = 'h-old'")|$(q -c "select cursor from email_account where id='$ACCT'")"
 check "neither freshness nor the state moved" "$WAS" "$(state | sed 's/h-new/h-old/')"
 check "the browser cannot move it" 42501 "$(as_user_state $A $AUTH "update email_account set cursor = 'x' where id='$ACCT'")"
-q -c "update email_account set cursor = 'h-old', coverage_crawl = jsonb_set(coverage_crawl, '{history_id}', '\"h500\"') where id='$ACCT'" >/dev/null
+q -c "update email_account set cursor = 'h-old', coverage_crawl = '$CRAWL' where id='$ACCT'" >/dev/null
+
+echo "-- a removed mark (writePart): in and removed in one call, on no list or count, and its stamp can be moved"
+INBOX=$(as_user $A $AUTH "select email_inbox()" | md5sum); COUNT=$(as_user $A $AUTH "select email_accounts()" | md5sum)
+as_user $A $SVC "select email_sync_apply('$A','$ACCT','[{\"provider_id\":\"gone1\",\"thread_id\":\"gone1\",\"internal_date\":\"1970-01-01T00:00:00Z\",\"labels\":[],\"history_id\":\"5000\"}]', array['gone1'], null, false)" >/dev/null
+check "it is kept as removed, with its stamp" "t|5000" "$(q -c "select (deleted_at is not null)::text::boolean || '|' || provider_revision from email_message where account_id='$ACCT' and provider_id='gone1'" | sed 's/^true/t/')"
+check "the inbox and the counts are as they were" "$INBOX$COUNT" "$(as_user $A $AUTH "select email_inbox()" | md5sum)$(as_user $A $AUTH "select email_accounts()" | md5sum)"
+restamp() { as_user $A $SVC "with u as (update email_message set provider_revision = '5001' where owner_id='$A' and account_id='$ACCT' and deleted_at is not null and provider_id = any('{$1}') returning 1) select count(*) from u"; }
+check "the server can stamp a removed copy, and only a removed one" "1|0" "$(restamp gone1)|$(restamp "$(q -c "select provider_id from email_message where account_id='$ACCT' and deleted_at is null limit 1")")"
+q -c "delete from email_message where account_id='$ACCT' and provider_id='gone1'" >/dev/null
 
 echo "-- pages: rows and progress together, freshness untouched"
 P1="[$(msg c1 2026-10-03T10:00:00Z 'One' '["INBOX"]'),$(msg c2 2026-10-02T10:00:00Z 'Two' '["INBOX","SENT"]')]"

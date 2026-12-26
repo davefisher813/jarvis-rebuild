@@ -37,7 +37,7 @@ class Db {
   revisions = new Map<string, string>();
   json() { return { account_id: ACCT, sync_state: this.sync_state, sync_epoch: this.sync_epoch, coverage_start: this.coverage_start, verified_through_at: this.verified_through_at, last_sync_at: this.last_sync_at, cursor: this.cursor, crawl: this.crawl ? JSON.parse(JSON.stringify(this.crawl)) : null }; }
   apply(msgs: Array<{ provider_id: string; labels: string[]; history_id?: string }>, gone: string[], cursor: string | null, advance: boolean) {
-    for (const m of msgs) { this.rows.set(m.provider_id, m.labels); if (m.history_id) this.revisions.set(m.provider_id, m.history_id); }
+    for (const m of msgs) { this.removed.delete(m.provider_id); this.rows.set(m.provider_id, m.labels); if (m.history_id) this.revisions.set(m.provider_id, m.history_id); }
     for (const g of gone) { this.rows.delete(g); this.removed.add(g); }
     if (advance) { this.last_sync_at = "2026-10-10T12:00:00Z"; this.cursor = cursor ?? this.cursor; }
   }
@@ -108,17 +108,24 @@ async function stub(box: Mailbox) {
     if (url.includes("/rest/v1/rpc/email_account_upsert")) return res({ account_id: ACCT });
     if (url.includes("/rest/v1/email_account?") && method === "PATCH") {
       // PostgREST: the filters and the write are one statement, so a row that no longer matches is not touched.
-      const want = (k: string, have: unknown) => !u.searchParams.has(k) || u.searchParams.get(k) === `eq.${have}`;
-      if (want("cursor", db.cursor) && want("sync_epoch", db.sync_epoch) && want("coverage_crawl->>history_id", db.crawl?.history_id)) {
-        if (typeof body!.cursor === "string") db.cursor = body!.cursor;
-        if (body!.coverage_crawl) db.crawl = body!.coverage_crawl as Crawl;
-      }
-      return res(null, 204);
+      const cursorWas = u.searchParams.get("cursor"), crawlWas = u.searchParams.get("coverage_crawl");
+      if ((cursorWas !== null && cursorWas !== `eq.${db.cursor}`) || (crawlWas !== null && crawlWas !== `eq.${JSON.stringify(db.crawl)}`)) return res([]);
+      if (typeof body!.cursor === "string") db.cursor = body!.cursor;
+      if (body!.coverage_crawl) db.crawl = body!.coverage_crawl as Crawl;
+      return res([{ id: ACCT }]);
     }
+    if (url.includes("/rest/v1/email_account?") && url.includes("coverage_crawl")) return res([{ cursor: db.cursor, coverage_crawl: db.crawl }]);
     if (url.includes("/rest/v1/email_account?")) return res([{ id: ACCT, cursor: db.cursor, state: "connected" }]);
     if (url.includes("/rest/v1/email_message?")) {
       const ids = [...u.searchParams.get("provider_id")!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
-      return res(ids.filter((id) => db.rows.has(id)).map((id) => ({ provider_id: id, provider_revision: db.revisions.get(id) ?? null })));
+      if (method === "PATCH") {
+        expect(u.searchParams.get("deleted_at")).toBe("not.is.null");
+        const hit = ids.filter((id) => db.removed.has(id) && db.revisions.has(id));
+        for (const id of hit) db.revisions.set(id, String(body!.provider_revision));
+        return res(hit.map((id) => ({ id })));
+      }
+      // A removed copy is still a row.
+      return res(ids.filter((id) => db.rows.has(id) || (db.removed.has(id) && db.revisions.has(id))).map((id) => ({ provider_id: id, provider_revision: db.revisions.get(id) ?? null })));
     }
     if (url.includes("/rest/v1/rpc/email_sync_apply")) {
       db.apply((body!.p_messages ?? []) as Array<{ provider_id: string; labels: string[] }>, (body!.p_removed ?? []) as string[], (body!.p_cursor as string | null) ?? null, !!body!.p_advance);
@@ -523,11 +530,53 @@ describe("more changes than Gmail gives in one minute", () => {
     expect(Number(db.cursor)).toBeGreaterThan(4500);
   });
 
-  it("a place someone else moved to first is never moved back", async () => {
+  it("a place someone else moved to first is moved back to what this part read, and never forward", async () => {
+    for (const [theirs, ends] of [["8000", record(READS_PER_CALL - 1)], ["4100", "4100"]] as const) {
+      current();
+      await stub(box({ meta: (id) => { db.cursor = theirs; return res({ ...meta(id, ["INBOX"]), historyId: record(Number(id.slice(1))) }); } }));
+      await sync();
+      expect(db.cursor).toBe(ends);
+    }
+  });
+
+  // Dot's third case: one record cannot be split, so what was looked at inside it is remembered message by message.
+  for (const [name, start] of [["a refresh", current], ["the crawl's last step", listed]] as const) for (const [what, cached] of [["never cached", 0], ["some of them cached before", 120]] as const) {
+    it(`${name}: one change covering 251 messages that have all left Gmail (${what}) is finished, each asked for once`, async () => {
+      start();
+      const some = ids.slice(0, 251);
+      for (const id of some.slice(0, cached)) { db.rows.set(id, ["INBOX"]); db.revisions.set(id, "3000"); }
+      await stub(box({
+        history: (label, from) => res({ history: label === "INBOX" && Number(from) < 5000 ? [{ id: "5000", labelsAdded: some.map((id) => ({ message: { id } })) }] : [], historyId: "9000" }),
+        meta: () => res({ error: { code: 404 } }, 404),
+      }));
+      expect(await until(4)).toBe(2);
+      const asked = gmailCalls().filter((p) => p.includes("format=metadata")).map((p) => /messages\/([^?]+)/.exec(p)![1]);
+      expect(asked.length).toBe(251);
+      expect(new Set(asked)).toEqual(new Set(some));
+      expect(db.cursor).toBe("9000");
+      // None of them is a message on any screen, and nothing was written over a copy that was there.
+      expect(some.filter((id) => db.rows.has(id))).toEqual([]);
+      const sent = rpc("email_sync_apply").flatMap((b) => (b.p_messages as Array<{ provider_id: string }>).map((m) => m.provider_id));
+      expect(sent.filter((id) => some.indexOf(id) < cached)).toEqual([]);
+    });
+  }
+
+  it("one change covering 600 messages that are still there is finished too, even when Gmail stamps them older than the change", async () => {
     current();
-    await stub(box({ meta: (id) => { db.cursor = "8000"; return res({ ...meta(id, ["INBOX"]), historyId: record(Number(id.slice(1))) }); } }));
+    const many = ids.slice(0, 600);
+    await stub(box({
+      history: (label, from) => res({ history: label === "INBOX" && Number(from) < 5000 ? [{ id: "5000", labelsAdded: many.map((id) => ({ message: { id } })) }] : [], historyId: "9000" }),
+      meta: (id) => res({ ...meta(id, ["INBOX"]), historyId: "4990" }),
+    }));
+    expect(await until(4)).toBe(3);
+    expect(reads()).toBe(600);
+  });
+
+  it("an ordinary day writes no removed marks", async () => {
+    current();
+    await stub(box({ history: () => res({ history: ids.slice(0, 5).map((id, i) => ({ id: record(i), labelsAdded: [{ message: { id } }] })), historyId: "9000" }), meta: () => res({ error: { code: 404 } }, 404) }));
     await sync();
-    expect(db.cursor).toBe("8000");
+    expect(rpc("email_sync_apply")[0]!.p_messages).toEqual([]);
   });
 
   it("the first of them refused while others came through: nothing moves past the one that is missing", async () => {
@@ -536,4 +585,34 @@ describe("more changes than Gmail gives in one minute", () => {
     expect((await sync()).json).toMatchObject({ coverage_complete: false, rest: true });
     expect(db.cursor).toBe(record(2));
   });
+
+  // TWO READS AT ONCE (Dot, 25 and 26 December 2026). An older read's rows can still land after a newer read's: only a guard inside the database can
+  // stop that. What must always hold here is that it does not last: the next read meets the change again and puts it right.
+  for (const [name, start] of [["a refresh", current], ["the crawl's last step", listed]] as const) for (const [size, n] of [["all of it", 40], ["a part", N]] as const) {
+    it(`${name}, ${size}: an older read landing after a newer one is put right by the next read`, async () => {
+      start();
+      let archived = false;
+      const some = ids.slice(0, n);
+      await stub(box({
+        history: (label, from) => res({
+          history: label === "INBOX" ? [...some.map((id, i) => ({ id: record(i), labelsAdded: [{ message: { id } }] })), ...(archived ? [{ id: "8500", labelsRemoved: [{ message: { id: "c0" } }] }] : [])].filter((h) => Number(h.id) > Number(from)) : [],
+          historyId: archived ? "9000" : "8000",
+        }),
+        meta: (id) => {
+          if (id === "c7" && !archived) {
+            // While this read is under way he archives c0, and a newer read runs from start to end.
+            archived = true;
+            for (const [i, x] of some.entries()) { db.rows.set(x, ["INBOX"]); db.revisions.set(x, record(i)); }
+            db.rows.set("c0", []); db.revisions.set("c0", "8500");
+            db.cursor = "9000"; db.crawl = null; db.sync_state = "current"; db.verified_through_at = "2026-12-26T00:00:00Z"; db.last_sync_at = "2026-12-26T00:00:00Z";
+          }
+          return res({ ...meta(id, id === "c0" && archived ? [] : ["INBOX"]), historyId: id === "c0" ? (archived ? "8500" : "5000") : record(Number(id.slice(1))) });
+        },
+      }));
+      await sync();
+      for (let i = 0; i < 4; i++) { left = 300; await sync(); }
+      expect(db.rows.get("c0")).toEqual([]);
+      expect(db.sync_state).toBe("current");
+    });
+  }
 });

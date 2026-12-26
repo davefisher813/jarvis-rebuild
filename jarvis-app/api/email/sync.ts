@@ -141,41 +141,105 @@ function settledTo(records: readonly string[], changed: ReadonlyMap<string, Touc
 
 /** Ids asked for in one read of the cache. */
 const HELD_CHUNK = 100;
+const some = (ids: readonly string[]): string => `provider_id=in.(${encodeURIComponent(ids.map((id) => `"${id}"`).join(","))})`;
+
+/** The history record each cached copy is as new as, for these ids; an id with no copy is absent. A copy marked removed counts. Null: the cache could not be read. */
+async function heldAt(env: EmailEnv, userId: string, accountId: string, ids: readonly string[]): Promise<Map<string, string | null> | null> {
+  const held = new Map<string, string | null>();
+  for (let i = 0; i < ids.length; i += HELD_CHUNK) {
+    const rows = await serviceSelect<{ provider_id: string; provider_revision: string | null }>(env, "email_message",
+      `owner_id=eq.${userId}&account_id=eq.${accountId}&${some(ids.slice(i, i + HELD_CHUNK))}&select=provider_id,provider_revision`);
+    if (!rows) return null;
+    for (const r of rows) held.set(r.provider_id, r.provider_revision);
+  }
+  return held;
+}
+
+type Row = Awaited<ReturnType<typeof fetchMetas>>["rows"][number];
+interface Changes { rows: Row[]; gone: string[]; failed: Fail | null; unread: string[] }
 
 /** THE CHANGES, A BOUNDED NUMBER A CALL (26 December 2026). This read every changed message in one go or kept none of them. A mailbox with more than
  *  about 300 changes waiting can never do that inside Gmail's minute: it read 320, was refused, threw them away, and read the same 320 an hour
- *  later. So a message whose cached copy is already as new as its last change is not read at all (Gmail stamps each message with the record that
- *  last touched it, and the cache keeps the stamp), and one call reads so many and no more, oldest change first. `unread` is what is still to read. */
-async function readChanged(env: EmailEnv, userId: string, accountId: string, tok: MailboxAuth, changed: ReadonlyMap<string, Touched>, limit: number): Promise<{ rows: Awaited<ReturnType<typeof fetchMetas>>["rows"]; gone: string[]; failed: Fail | null; unread: string[] }> {
+ *  later. So a message whose cached copy is already as new as its last change is not read at all, and one call reads so many and no more, oldest
+ *  change first. Each copy is stamped with the change it was read for, or with Gmail's own stamp when that is later. `unread` is what is still to read. */
+async function readChanged(env: EmailEnv, userId: string, accountId: string, tok: MailboxAuth, changed: ReadonlyMap<string, Touched>, limit: number): Promise<Changes> {
   const at = (id: string): bigint => { const f = changed.get(id)!.first; return isRecord(f) ? BigInt(f) : 0n; };
   const ids = [...changed.keys()].sort((x, y) => (at(x) < at(y) ? -1 : at(x) > at(y) ? 1 : 0));
-  const held = new Map<string, string | null>();
   // A small change is simply read. The cache is asked only when it can save something.
-  if (ids.length > CRAWL_PAGE) {
-    for (let i = 0; i < ids.length; i += HELD_CHUNK) {
-      const some = ids.slice(i, i + HELD_CHUNK).map((id) => `"${id}"`).join(",");
-      const rows = await serviceSelect<{ provider_id: string; provider_revision: string | null }>(env, "email_message",
-        `owner_id=eq.${userId}&account_id=eq.${accountId}&deleted_at=is.null&provider_id=in.(${encodeURIComponent(some)})&select=provider_id,provider_revision`);
-      for (const r of rows ?? []) held.set(r.provider_id, r.provider_revision);
-    }
-  }
+  const held = (ids.length > CRAWL_PAGE ? await heldAt(env, userId, accountId, ids) : null) ?? new Map<string, string | null>();
   const todo = ids.filter((id) => {
     const have = held.get(id), last = changed.get(id)!.last;
     return !(isRecord(have) && isRecord(last) && BigInt(have) >= BigInt(last));
   });
   const metas = await fetchMetas(tok, todo.slice(0, Math.max(0, limit)));
-  const done = new Set([...metas.rows.map((r) => r.provider_id), ...metas.gone]);
-  return { ...metas, unread: todo.filter((id) => !done.has(id)) };
+  const rows = metas.rows.map((r) => {
+    const last = changed.get(r.provider_id)!.last;
+    return isRecord(last) && !(isRecord(r.history_id) && BigInt(r.history_id) >= BigInt(last)) ? { ...r, history_id: last } : r;
+  });
+  const done = new Set([...rows.map((r) => r.provider_id), ...metas.gone]);
+  return { rows, gone: metas.gone, failed: metas.failed, unread: todo.filter((id) => !done.has(id)) };
 }
 
-/** Moves where the next read starts, and nothing else: not the freshness, not the state. `where` names the value it was read from, so a move someone
- *  else made first is never undone (the database checks and writes in one step). */
-async function moveOn(env: EmailEnv, userId: string, accountId: string, where: string, set: Record<string, unknown>): Promise<void> {
+/** A message Gmail no longer has, kept only as removed: no list, count or search reads it. */
+const removedMark = (id: string, last: string): Row => ({
+  provider_id: id, thread_id: id, internal_date: new Date(0).toISOString(), from_address: "", from_name: "", to_addresses: [], cc_addresses: [], subject: "", snippet: "",
+  labels: [], attachments: [], history_id: last, rfc_message_id: null, list_id: null, list_unsubscribe: null, mime_type: null, content_class: null, auto_reply: false,
+});
+
+/** ONE CHANGE THAT COVERS MORE MESSAGES THAN A CALL READS (Dot's third case, 26 December 2026). The place to read from cannot move into the middle of one
+ *  record, so the messages of that record already looked at have to be remembered one by one. A message that came back is: its copy carries the stamp.
+ *  One that has left Gmail left nothing behind. It gets a removed mark with the same stamp, or its old copy, already marked removed, gets the stamp.
+ *  Only for the record the place is stuck at, so an ordinary day writes none. */
+async function writePart(env: EmailEnv, userId: string, accountId: string, changed: ReadonlyMap<string, Touched>, part: Changes, removed: readonly string[]): Promise<{ error: unknown }> {
+  const firsts = part.unread.map((id) => changed.get(id)!.first);
+  let stuck: string[] = [];
+  if (firsts.length && firsts.every(isRecord)) {
+    const stop = firsts.map(BigInt).reduce((a, b) => (b < a ? b : a));
+    stuck = part.gone.filter((id) => { const t = changed.get(id)!; return isRecord(t.first) && isRecord(t.last) && BigInt(t.first) >= stop; });
+  }
+  const held = stuck.length ? await heldAt(env, userId, accountId, stuck) : null;
+  const marks = held ? stuck.filter((id) => !held.has(id)).map((id) => removedMark(id, changed.get(id)!.last)) : [];
+  // The marks go in and are marked removed in the same transaction: none of them is ever a message on a screen.
+  const applied = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: accountId, p_messages: [...part.rows, ...marks], p_removed: [...removed, ...part.gone], p_cursor: null, p_advance: false });
+  if (applied.error) return { error: applied.error };
+  const byStamp = new Map<string, string[]>();
+  for (const id of held ? stuck.filter((x) => held.has(x)) : []) { const last = changed.get(id)!.last; byStamp.set(last, [...(byStamp.get(last) ?? []), id]); }
+  for (const [last, ids] of byStamp) for (let i = 0; i < ids.length; i += HELD_CHUNK)
+    await patch(env, "email_message", `owner_id=eq.${userId}&account_id=eq.${accountId}&deleted_at=not.is.null&${some(ids.slice(i, i + HELD_CHUNK))}`, { provider_revision: last });
+  return { error: null };
+}
+
+/** A service-role write of the rows a filter names, in one statement. True when at least one matched. */
+async function patch(env: EmailEnv, table: string, where: string, set: Record<string, unknown>): Promise<boolean> {
   try {
-    await fetch(`${env.supaUrl}/rest/v1/email_account?id=eq.${accountId}&owner_id=eq.${userId}&state=neq.disconnected&${where}`, {
-      method: "PATCH", headers: { apikey: env.service, Authorization: `Bearer ${env.service}`, "content-type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(set),
+    const r = await fetch(`${env.supaUrl}/rest/v1/${table}?${where}&select=id`, {
+      method: "PATCH", headers: { apikey: env.service, Authorization: `Bearer ${env.service}`, "content-type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(set),
     });
-  } catch { /* the next call starts from the old place and reads the same again */ }
+    if (!r.ok) return false;
+    const rows = (await r.json()) as unknown;
+    return Array.isArray(rows) && rows.length > 0;
+  } catch { return false; }
+}
+
+/** WHERE THE NEXT READ STARTS, after a part was written. Forward to `to` when nobody moved it meanwhile. When somebody did, a newer read finished while this
+ *  one was under way, and an older copy may just have landed over its newer one. A whole read puts that right by itself: it leaves the place where it
+ *  started reading, so the next read meets the change again. A part does the same here, by moving the place BACK to what it had read, never forward.
+ *  The freshness and the state are not touched. (That older copy can still show until the next read. Stopping it takes a guard inside the database.) */
+async function movePlace(env: EmailEnv, userId: string, accountId: string, was: { cursor: string } | { crawl: Crawl }, to: string | null, covered: boolean): Promise<void> {
+  const row = `id=eq.${accountId}&owner_id=eq.${userId}&state=neq.disconnected`;
+  const move = (from: { cursor: string } | { crawl: Crawl }, place: string) => ("crawl" in from
+    ? patch(env, "email_account", `${row}&coverage_crawl=eq.${encodeURIComponent(JSON.stringify(from.crawl))}`, { coverage_crawl: { ...from.crawl, history_id: place } })
+    : patch(env, "email_account", `${row}&cursor=eq.${encodeURIComponent(from.cursor)}`, { cursor: place }));
+  if (to && await move(was, to)) return;
+  const back = to ?? ("crawl" in was ? was.crawl.history_id : was.cursor);
+  if (!isRecord(back)) return;
+  for (let i = 0; i < 3; i++) {
+    const now = (await serviceSelect<{ cursor: string | null; coverage_crawl?: Crawl | null }>(env, "email_account", `id=eq.${accountId}&owner_id=eq.${userId}&select=cursor${covered ? ",coverage_crawl" : ""}`))?.[0];
+    if (!now) return;
+    const place = now.coverage_crawl ? now.coverage_crawl.history_id : now.cursor;
+    if (!isRecord(place) || BigInt(place) <= BigInt(back)) return;
+    if (await move(now.coverage_crawl ? { crawl: now.coverage_crawl } : { cursor: place }, back)) return;
+  }
 }
 
 /** The coverage facts, or null when migration 0065 is not applied (the function is not there: PostgREST answers 404). */
@@ -253,13 +317,14 @@ export async function syncMailbox(env: EmailEnv, userId: string, email: string, 
       if (!lost) {
         if (!(await mine())) return gaveWay();
         const gone = [...h.removed, ...metas.gone];
-        const applied = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: gone, p_cursor: all ? (h.historyId ?? cursor) : null, p_advance: all });
+        const applied = all
+          ? await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: account.id, p_messages: metas.rows, p_removed: gone, p_cursor: h.historyId ?? cursor, p_advance: true })
+          : { data: null, ...(await writePart(env, userId, account.id, h.changed, metas, [...h.removed])) };
         if (applied.error) return failed(fail("UNAVAILABLE"));
         // Not all of it: what was read is kept and the next call starts after it. The freshness stays where it was until the rest is in.
-        const to = all ? null : settledTo(h.records, h.changed, metas.unread, null);
-        if (to) await moveOn(env, userId, account.id, `cursor=eq.${encodeURIComponent(cursor)}`, { cursor: to });
+        if (!all) await movePlace(env, userId, account.id, { cursor }, settledTo(h.records, h.changed, metas.unread, null), cov !== null);
         const r = applied.data as { last_sync_at?: string } | null;
-        const out = { ok: true, synced: metas.rows.length, removed: gone.length, next_page: null, complete: false, resynced: false, truncated: h.truncated, last_sync_at: r?.last_sync_at ?? null, ...(metas.failed ? { rest: true } : {}) };
+        const out = { ok: true, synced: metas.rows.length, removed: gone.length, next_page: null, complete: false, resynced: false, truncated: h.truncated, last_sync_at: r?.last_sync_at ?? cov?.last_sync_at ?? null, ...(metas.failed ? { rest: true } : {}) };
         if (cov === null) return json(out);
         // Current again only when the history was read to its end; cut off at the bound, it is catching up.
         const checked = await serviceRpc(env, "email_coverage_checked", { p_owner: userId, p_account: account.id, p_epoch: cov.sync_epoch, p_complete: all });
@@ -395,13 +460,12 @@ async function crawl(env: EmailEnv, userId: string, accountId: string, tok: Mail
     // Not all of it: what was read is kept, and the crawl's checkpoint moves up to it, so the next call reads on from there. The cursor and the freshness wait.
     const left = [...gone, ...metas.gone];
     if (metas.rows.length + left.length > 0) {
-      const part = await serviceRpc(env, "email_sync_apply", { p_owner: userId, p_account: accountId, p_messages: metas.rows, p_removed: left, p_cursor: null, p_advance: false });
+      const part = await writePart(env, userId, accountId, changed, metas, [...gone]);
       if (part.error) return failed(fail("UNAVAILABLE"));
       synced += metas.rows.length;
       removed += left.length;
     }
-    const to = settledTo(records, changed, metas.unread, horizon);
-    if (to) await moveOn(env, userId, accountId, `sync_epoch=eq.${c.epoch}&coverage_crawl->>history_id=eq.${encodeURIComponent(c.history_id)}`, { coverage_crawl: { ...c, history_id: to } });
+    await movePlace(env, userId, accountId, { crawl: c }, settledTo(records, changed, metas.unread, horizon), true);
     return answer({ coverage_complete: false, rest: !!metas.failed });
   }
   const done = await serviceRpc(env, "email_coverage_complete", { p_owner: userId, p_account: accountId, p_epoch: c.epoch, p_messages: metas.rows, p_removed: [...gone, ...metas.gone], p_cursor: cursor ?? c.history_id });
