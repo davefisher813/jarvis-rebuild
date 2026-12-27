@@ -40,12 +40,25 @@ const fieldsOf = (el: HTMLElement | null): string =>
     .map((f) => f.value).join("\u0000");
 
 /** This sheet's Save, remembered while the sheet is open so an error can offer it again (saveRetry). */
-function useSaveRetry(onSave: () => void): () => void {
+function useSaveRetry(onSave: () => unknown): () => void {
   const latest = useRef(onSave);
   latest.current = onSave;
   const mine = useRef<SaveTry | null>(null);
   useEffect(() => () => endSave(mine.current), []);
-  const press = useRef(() => { mine.current = noteSave(press); latest.current(); }).current;
+  // A DOUBLE TAP NEVER SAVES TWICE (Dave's list, 26 December 2026: "a double tap never does it twice"). A save that hands back its
+  // promise holds the button until it has landed or failed; a second tap inside that time is the same save, so it does nothing.
+  // A save that hands back nothing is as it was: its sheet closes itself, or guards itself.
+  const going = useRef(false);
+  const press = useRef(() => {
+    if (going.current) return;
+    mine.current = noteSave(press);
+    const r = latest.current();
+    if (r && typeof (r as PromiseLike<unknown>).then === "function") {
+      going.current = true;
+      const done = () => { going.current = false; };
+      (r as PromiseLike<unknown>).then(done, done);
+    }
+  }).current;
   return press;
 }
 
@@ -58,7 +71,8 @@ export function FormSheet({ title, onCancel, onDismiss, onSave, saveDisabled = f
       so the two doors out are handed in separately. Absent, the scrim is
       Cancel, as it always was. */
   onDismiss?: () => void;
-  onSave: () => void;
+  /** Hand back the save's promise and a second tap while it is going does nothing. */
+  onSave: () => unknown;
   saveDisabled?: boolean;
   saveLabel?: string;
   children: ReactNode;

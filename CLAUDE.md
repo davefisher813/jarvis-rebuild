@@ -3,6 +3,18 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## Every message action (Dave through Alfred, 26 December 2026, his 34-line list). Record: `docs/catalog/MESSAGE-ACTIONS-2026-12-27.md`
+
+"He wants edit options on messages, and all options like that, every user friendly feature everyone wishes they had at all times." The record says, line by line, what is built, what was already there and what waits.
+- **One menu on every message** (`chat/MessageMenu.tsx`), in his conversations and in the Room: reactions, Reply, Copy, Edit, Star, Remind Me, Make a Task, Log It, then More. A new action goes in that menu, never a second one.
+  His marks ride on the message (`edited`, `reply`, `star`, `pin`, `react`, `fwd`); only a reply's quote is told to the model, as a quote.
+- **Edit changes his words where they stand; Edit and Resend asks again.** Delete of ONE message asks once (M050), goes to the Trash and has Undo; a whole chat's delete is still hard (`chat_message` stays out of `TRASH_TYPES`).
+- **A Room message is never changed from the app**: no edit, delete, star, pin or reaction there (the record is the server's, append-only). A reply is a quote in his own box.
+- **The pinned line is the one thing drawn above his conversation, and only when he pins.** It is close to "nothing is stacked on it": if he calls it stacking, take it out of `chat/ConversationTools.tsx`.
+- An event from a message always asks its day and time. Nothing in the menu sends anything to anyone: forward to a person is the phone's share sheet.
+- Waiting, with reasons in the record: answers word by word, reopen-where-he-left-off, Room edit and delete, a mute inside the Room, the exact message from a notification, a full travel pass.
+- Tests: `chat/ChatFlow.messageMenu.test.tsx`, `hub/roomMessageMenu.test.tsx`. Walk: `tools/speech/messageMenu.mjs`. Proven in Chromium at 430 with a stand-in account and a scripted model, NOT on his iPhone and NOT against the live model.
+
 ## Every wait looks like the app and reads one way (Dave, 27 December 2026, in the Room). Record: `docs/catalog/WAITING-2026-12-27.md`
 
 "haigens visuals and loading, processing, ect still are subpar. Brainstorm on all and vastly improve all."

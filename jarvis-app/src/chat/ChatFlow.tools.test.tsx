@@ -666,15 +666,19 @@ describe("a new thing that opens with an edit verb reaches understanding", () =>
 });
 
 describe("HAiGEN inbox and receipt loop", () => {
-  it("previews, commits once, reads the actual receipt and reports the reversal without a model", async () => {
+  // HIS OWN TASKS SAVE AT ONCE (Dave, 26 December 2026: "No approval card, ever"). This still asked for the card first and tapped it twice.
+  // It passed only by catching the card in the instant before the save landed, and lost that race once the page grew (27 December 2026).
+  // The card is not drawn at all now: one task, its actual receipt, and its reversal, with no model.
+  it("saves his own inbox task once with no card, reads the actual receipt and reports the reversal without a model", async () => {
     ai.available = false;
     renderChat("core-inbox");
+    let carded = false;
+    const watch = new MutationObserver(() => { if (screen.queryByRole("button", { name: "Add Task" })) carded = true; });
+    watch.observe(document.body, { childList: true, subtree: true });
     await ask("Jarvis, add a task to my inbox to call Henry");
-    const save = await screen.findByRole("button", { name: "Add Task" });
-    expect(await tasksRef!.listTasks()).toHaveLength(0);
-    fireEvent.click(save);
-    fireEvent.click(save);
     expect(await screen.findByText("Added: call Henry")).toBeInTheDocument();
+    watch.disconnect();
+    expect(carded, "a card was drawn for his own words, if only for a moment").toBe(false);
     const tasks = await tasksRef!.listTasks();
     expect(tasks).toHaveLength(1);
     expect(tasks[0]!.data.text).toBe("call Henry");

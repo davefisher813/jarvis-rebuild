@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useTrash } from "../data/NotesProvider";
+import { useOptionalChat, useTrash } from "../data/NotesProvider";
 import { TRASH_DAYS, type TrashEntry } from "../data/trash";
 import LargeTitleNav from "../shared/LargeTitleNav";
 import LoadFailed from "../shared/LoadFailed";
@@ -19,12 +19,15 @@ const KIND: Record<string, { word: string; icon: LineIcon; name: string }> = {
   project: { word: "Project", icon: "project", name: "title" }, goal: { word: "Goal", icon: "goal", name: "title" },
   money_bill: { word: "Bill", icon: "receipt", name: "vendor" }, person: { word: "Contact", icon: "account", name: "name" },
   decision_record: { word: "Decision", icon: "check", name: "decision" },
+  // A message he deleted from a conversation (26 December 2026). A whole chat he deletes is still deleted for good, as it always was.
+  chat_message: { word: "Message", icon: "words", name: "text" },
 };
 const kindOf = (e: TrashEntry) => KIND[e.entityType] ?? { word: "Item", icon: "trash" as LineIcon, name: "title" };
-const nameOf = (e: TrashEntry) => { const v = e.data[kindOf(e).name]; return typeof v === "string" && v.trim() ? v : `Untitled ${kindOf(e).word}`; };
+const nameOf = (e: TrashEntry) => { const v = e.data[kindOf(e).name]; const one = typeof v === "string" ? v.trim().split("\n")[0]! : ""; return one ? (one.length > 90 ? one.slice(0, 88).trimEnd() + "…" : one) : `Untitled ${kindOf(e).word}`; };
 
 export default function TrashPage({ onBack, back = "System" }: { onBack: () => void; back?: string }) {
   const trash = useTrash();
+  const chat = useOptionalChat();
   const [rows, setRows] = useState<TrashEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [acting, setActing] = useState<TrashEntry | null>(null);
@@ -43,7 +46,7 @@ export default function TrashPage({ onBack, back = "System" }: { onBack: () => v
         <div className="empty-state">
           <div className="empty-icon cat-fg-slate"><Trash2 className="ic" /></div>
           <div className="empty-title">Nothing in the Trash</div>
-          <div className="empty-sub">Deleted Tasks, Events, Projects, Goals, Bills, Contacts and Decisions Show Here</div>
+          <div className="empty-sub">Deleted Tasks, Events, Projects, Goals, Bills, Contacts, Decisions and Messages Show Here</div>
         </div>
       )}
       {!failed && rows && rows.length > 0 && <>
@@ -55,8 +58,9 @@ export default function TrashPage({ onBack, back = "System" }: { onBack: () => v
       </>}
       <Foot>Deleted notes wait in Notes, under Recently Deleted</Foot>
       {acting && <RowActionSheet title={lineCase(nameOf(acting))} onCancel={() => setActing(null)} actions={[
-        { label: "Restore", onPick: () => { const e = acting; setActing(null); void run(() => trash.restore(e), `${kindOf(e).word} Restored`); } },
-        { label: "Delete Forever", destructive: true, onPick: () => { const e = acting; setActing(null); void run(() => trash.forget(e.id), "Deleted for Good"); } },
+        { label: "Restore", onPick: () => { const e = acting; setActing(null); void run(() => trash.restore(e).then(() => { if (e.entityType === "chat_message") return chat?.heard(e.id); return undefined; }), `${kindOf(e).word} Restored`); } },
+        // What was sent with a message goes with it: the bytes are his, and for good means for good.
+        { label: "Delete Forever", destructive: true, onPick: () => { const e = acting; setActing(null); void run(() => trash.forget(e.id).then(() => { if (e.entityType === "chat_message" && Array.isArray(e.data.files) && e.data.files.length) chat?.forget(e.id); }), "Deleted for Good"); } },
       ]} />}
     </Wrap>
   );

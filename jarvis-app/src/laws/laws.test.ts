@@ -4184,6 +4184,8 @@ describe("LAW 12: a write survives the refresh racing it, and one thing never re
       "brain/BrainFlow.tsx",
       "brain/manual/FiledRows.tsx",
       "brain/manual/TriageScreen.tsx",
+      // The conversation (27 December 2026, his list's line 34): an edit, a star or a delete made on his other device shows here in seconds.
+      "chat/ChatFlow.tsx",
       // Email's Waiting list (2026-10-12): a Track This lands on the server, and the cached list repaints when it arrives.
       "email/EmailFlow.tsx",
       "gym/GymFlow.tsx",

@@ -168,6 +168,72 @@ export class ChatService {
     if (await this.store.update(this.ownerId, id, { text, provenance } as unknown as ItemData) === false) throw new Error("Not saved");
   }
 
+  // HIS OWN HAND ON ONE MESSAGE (26 December 2026). Each of these is one message, by id, in whichever chat it stands, and each tells the open
+  // conversation at once. False: it is not there any more.
+  /** A star, a pin, a reaction: set, or taken off with `undefined`. */
+  async mark(id: string, fields: Pick<ChatMessageData, "star" | "pin" | "react">): Promise<boolean> {
+    const row = await this.store.read(this.ownerId, id);
+    if (!row || row.entityType !== ENTITY_CHAT) return false;
+    // A field taken off is written as null, which the store keeps as "not set": an absent key would leave the old value standing.
+    const next = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v === undefined || (Array.isArray(v) && !v.length) ? null : v]));
+    if (await this.store.update(this.ownerId, id, next as unknown as ItemData) === false) return false;
+    this.listeners.forEach(fn => fn());
+    return true;
+  }
+
+  /** His words, changed in place. The line says it was edited; `was` puts it back exactly (its Undo). */
+  async edit(id: string, text: string, was?: { text: string; edited?: string }): Promise<boolean> {
+    const row = await this.store.read(this.ownerId, id);
+    if (!row || row.entityType !== ENTITY_CHAT || !text.trim()) return false;
+    const fields = was ? { text: was.text, edited: was.edited ?? null } : { text: text.trim(), edited: new Date().toISOString() };
+    if (await this.store.update(this.ownerId, id, fields as unknown as ItemData) === false) return false;
+    this.listeners.forEach(fn => fn());
+    return true;
+  }
+
+  /** One message, taken out of the conversation. The caller keeps the copy that goes to the Trash; a change it made keeps its bare receipt
+   *  (R1), exactly as a deleted chat's does. What was sent with it is not deleted here: see `forget`. */
+  async remove(id: string): Promise<ChatMessage | null> {
+    const row = await this.store.read(this.ownerId, id);
+    if (!row || row.entityType !== ENTITY_CHAT) return null;
+    const d = row.data as unknown as ChatMessageData, op = d.provenance?.kind === "action" ? d.provenance.operation : undefined;
+    if (op && !d.receipt) {
+      const text = op.tool === "create_task" ? "Task Added" : op.tool === "update_task" ? "Task Changed" : "Change Saved";
+      await this.store.create(this.ownerId, ENTITY_CHAT, { role: "jarvis", receipt: true, stoodFor: id, text, ts: d.ts, ...(d.chat ? { chat: d.chat } : {}), provenance: { kind: "action", operation: op } } as unknown as ItemData);
+    }
+    await this.store.delete(this.ownerId, id);
+    LAST.set(this.store, (LAST.get(this.store) ?? []).filter((i) => i.id !== id));
+    savingFor(this.store, this.ownerId).delete(id);
+    this.listeners.forEach(fn => fn());
+    return { id, data: d };
+  }
+
+  /** A removed message, back where it stood, under its own id. */
+  async putBack(m: ChatMessage): Promise<void> {
+    await this.store.create(this.ownerId, ENTITY_CHAT, m.data as unknown as ItemData, m.id).catch((e: unknown) => { if (!isDuplicateKey(e)) throw e; });
+    await this.heard(m.id);
+  }
+
+  /** The bytes that went with a removed message, once its Undo has passed. */
+  forget(id: string): void { void this.dropFiles?.(id).catch(() => {}); }
+
+  /** Every message he starred, in every chat, the newest star first. */
+  async starred(): Promise<ChatMessage[]> {
+    const items = await this.store.listForUser(this.ownerId, ENTITY_CHAT);
+    return items.map((i) => ({ id: i.id, data: i.data as unknown as ChatMessageData })).filter((m) => !m.data.receipt && !!m.data.star)
+      .sort((a, b) => (b.data.star ?? "").localeCompare(a.data.star ?? ""));
+  }
+
+  /** A message came back (Undo, or Restore on the Trash page): the bare receipt that stood in its place goes, and every open
+   *  conversation reads again. Without this the change it made was said twice. */
+  async heard(id?: string): Promise<void> {
+    if (id) {
+      const items = await this.store.listForUser(this.ownerId, ENTITY_CHAT).catch(() => [] as Item[]);
+      for (const r of items) if ((r.data as unknown as ChatMessageData).stoodFor === id) await this.store.delete(this.ownerId, r.id).catch(() => {});
+    }
+    this.listeners.forEach(fn => fn());
+  }
+
   // The Settings button. Hard deletes, every word; what was changed keeps its bare receipt.
   async clearAll(): Promise<number> {
     const items = (await this.store.listForUser(this.ownerId, ENTITY_CHAT)).filter((i) => !(i.data as unknown as ChatMessageData).receipt);

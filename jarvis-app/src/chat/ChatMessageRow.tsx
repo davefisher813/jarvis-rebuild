@@ -2,12 +2,9 @@ import { KindGlyph, kindOf } from "../shared/anatomy";
 import { EdgeLabel, EdgeMark, HoldCard, QuotedEvidence, type HoldVerdict } from "../core/picks";
 import { useRef, useState } from "react";
 import EntityStar from "../shared/EntityStar";
-import RowActionSheet from "../shared/RowActionSheet";
 import RowMenuButton from "../shared/RowMenuButton";
-import { Brain, Copy, PenLine, RotateCcw, Volume2 } from "../shared/icons";
-import { clock12 } from "../shared/clock";
-import { showToast } from "../shared/toast";
-import { canSpeak, speak } from "../messages/readAloud";
+import { Copy, RotateCcw } from "../shared/icons";
+import { MessageMarks, MessageQuote, useMessageMenu } from "./MessageMenu";
 import MessageText from "./MessageText";
 import { useLongPress } from "../shared/useLongPress";
 import type { ChatMessage } from "./ChatService";
@@ -85,7 +82,6 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
   const card = m.data.provenance?.card;
   const place = evidence && onOpen ? placeOf(refs) : null;
   const bubble = useRef<HTMLDivElement | null>(null);
-  const [menu, setMenu] = useState(false);
   // What one of his agents wrote can run long, and several may answer: the opening, then the rest on a tap.
   const [all, setAll] = useState(false);
   const long = kind === "team" && m.data.text.length > 460;
@@ -94,10 +90,12 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
   const mine = m.data.role === "user";
   const newest = onAgain !== undefined && !mine;
   const what = mine ? "Your Message" : "HAiGEN Message";
-  const copy = () => { void navigator.clipboard?.writeText(m.data.text).then(() => showToast({ message: "Copied" }), () => showToast({ error: true, message: "Couldn't copy that" })); };
+  // EVERYTHING HE CAN DO WITH IT is one menu (chat/MessageMenu.tsx, 26 December 2026): this row only opens it.
+  const acts = useMessageMenu(m, { el: () => bubble.current, onEdit, onAgain, onFile });
+  const copy = acts.copy;
   const press = useLongPress({
     enabled: canFile,
-    onLongPress: () => { if (!selectionInside(bubble.current)) setMenu(true); },
+    onLongPress: () => { if (!selectionInside(bubble.current)) acts.open(); },
   });
 
   const body = (
@@ -119,6 +117,7 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
       } : {})}
     >
       {kind === "team" && <div className="chat-who">{m.data.provenance?.who}</div>}
+      <MessageQuote m={m} onOpen={onOpen} />
       {m.data.files?.map((f, i) => <RowFile key={i} f={f} />)}
       {!(m.data.files?.length && m.data.text === m.data.files.map((f) => f.name).join(", ")) && <div className="chat-text"><MessageText text={shownText} {...(mine ? {} : { marks: true })} /></div>}
       {long && <button type="button" className="answer-door chat-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show Less" : "Read All"}</button>}
@@ -170,6 +169,7 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
           ))}
         </div>
       )}
+      <MessageMarks m={m} />
     </div>
   );
 
@@ -180,21 +180,9 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
       <span className="chat-row-menu">
         {newest && <button type="button" className="row-menu-btn" aria-label="Copy" onClick={copy}><Copy className="ic" /></button>}
         {newest && onAgain && <button type="button" className="row-menu-btn" aria-label="Try Again" onClick={onAgain}><RotateCcw className="ic" /></button>}
-        <RowMenuButton what={what} onMenu={() => setMenu(true)} />
+        <RowMenuButton what={what} onMenu={acts.open} />
       </span>
-      {menu && (
-        <RowActionSheet
-          title={what + (Number.isFinite(Date.parse(m.data.ts)) ? ", " + clock12(m.data.ts) : "")}
-          actions={[
-            { label: "Copy", icon: <Copy className="ic" />, onPick: copy },
-            ...(mine && onEdit ? [{ label: "Edit and Resend", icon: <PenLine className="ic" />, onPick: () => onEdit(m) }] : []),
-            ...(onAgain ? [{ label: "Try Again", icon: <RotateCcw className="ic" />, onPick: onAgain }] : []),
-            ...(!mine && canSpeak() ? [{ label: "Read Aloud", icon: <Volume2 className="ic" />, onPick: () => speak(m.data.text, () => {}) }] : []),
-            ...(onFile ? [{ label: "Log It", icon: <Brain className="ic cat-fg-purple" />, onPick: () => onFile(m) }] : []),
-          ]}
-          onCancel={() => setMenu(false)}
-        />
-      )}
+      {acts.sheets}
     </div>
   );
 }
