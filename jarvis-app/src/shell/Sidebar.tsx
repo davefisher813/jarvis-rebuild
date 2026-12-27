@@ -226,7 +226,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
             { key: "values", label: "Values", mark: place("values", "fam-shared"), open: go(() => doors.brain("values")) },
           ]),
           { key: "knows", label: "What HAiGEN Knows", mark: kindMark("insight"), open: go(() => doors.brain("knows")), kids: [
-            { key: "month", label: "Insights", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")) },
+            { key: "month", label: "Insights", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")), also: "monthly review monthly report month weekly review" },
           ] },
         ]),
       ]),

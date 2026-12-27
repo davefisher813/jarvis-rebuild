@@ -103,6 +103,11 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
 - `stage` `{ work_id, track, stage, outcome?, evidence, evidence_ref? }`: track `software` (approved, implemented, tested,
   merged, deployed, verified) or `schedule` (proposed, approved, written, read_back), in order. Approval is Dave's (or cited
   from his ruling); nobody verifies their own work; a failure stays on his screen.
+- **A build is a job** (Dave, 26 December 2026: "We should make it so users automatically get progress trackers for builds"). When you
+  take a build, open it with `checkpoint` (no `work_id`; a title he would know it by, and the goal), and record each stage with `stage`
+  as it is reached, with evidence a person can check: the commit, the test count, the live build id. That record is the whole of the
+  tracker he sees on the AI Hub: steps done of all, and the step in hand by name. The last step is another seat's, because nobody
+  verifies their own work. Until 0088 is applied live (Alfred's to say), record no stage on a live job.
 
 **Request (Ask Me: his card decides)**
 - `request` `{ request_id, operation, payload, work_item_id?, reason? }`: `request_id` is yours, kept for `request.status`;
