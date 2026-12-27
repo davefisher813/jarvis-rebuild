@@ -178,9 +178,10 @@ async function there(o: Outgoing, body: string): Promise<RoomMessage | null | "u
 /** One message to the Room from anywhere else in the app: under its own key, and whole. */
 export async function postWhole(client: RpcClient, body: string, to: string | null, key: string, seat: string | null = null): Promise<RoomMessage | null> {
   // To a named agent on a shared connection (0105). Where the server cannot be told a name, it goes to that agent's connection as it always has.
-  const named = seat && to ? await inTime(roomSay(client, { body, to, key, seat }), TRY_MS) : null;
-  if (named?.ok) return named.value;
-  if (named && !SEAT_GONE.has(named.code) && (named.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX)) return null;
+  const said = seat && to ? await inTime(roomSay(client, { body, to, key, seat }), TRY_MS) : null;
+  if (said?.ok) return said.value;
+  if (said && said.code !== "NOT_FOUND" && said.code !== "MODULE_UNAVAILABLE" && (said.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX)) return null;
+  if (said?.code === "MODULE_UNAVAILABLE" && seat) body = named(seat, body);
   const r = await inTime(roomPostOnce(client, body, to, key), TRY_MS);
   if (r?.ok) return r.value;
   if (r?.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX) return null;
@@ -212,11 +213,19 @@ async function put(o: Outgoing, body: string, key: string): Promise<Try> {
   const r = await inTime(o.seat && o.to ? roomSay(line!.client, { body, to: o.to, key, seat: o.seat }) : roomPostOnce(line!.client, body, o.to, key), TRY_MS);
   if (!r) return { ok: false, why: "UNAVAILABLE", again: true };
   if (r.ok) return { ok: true, id: r.value.id };
-  if (o.seat && SEAT_GONE.has(r.code)) return { ok: false, why: "SEAT_GONE", again: false };
+  // A server that cannot be told a name at all (no 0105): it goes to that agent's connection, which every seat on it reads, with the name
+  // leading his words so the one it is for knows. Under the same key, so a second try is the same message.
+  if (o.seat && r.code === "MODULE_UNAVAILABLE") {
+    const plain = await inTime(roomPostOnce(line!.client, named(o.seat, body), o.to, key), TRY_MS);
+    if (!plain) return { ok: false, why: "UNAVAILABLE", again: true };
+    return plain.ok ? { ok: true, id: plain.value.id } : { ok: false, why: plain.code, again: AGAIN.has(plain.code) };
+  }
+  // The server takes names and has none like this one now (no door, and silent for a week): his to pick again, never sent to another.
+  if (o.seat && r.code === "NOT_FOUND") return { ok: false, why: "SEAT_GONE", again: false };
   return { ok: false, why: r.code, again: AGAIN.has(r.code) };
 }
-/** The server has no such name now (it has no door and has not spoken this week), or cannot be told one at all (no 0105). */
-const SEAT_GONE = new Set(["NOT_FOUND", "MODULE_UNAVAILABLE"]);
+/** His words with the agent's name leading them, for a server that cannot carry the name beside them. Never doubled. */
+export const named = (seat: string, body: string): string => (body.toLowerCase().startsWith("@" + seat.toLowerCase()) ? body : `@${seat} ${body}`);
 /** The answers that mean "not now". A sign-in that is being renewed is one of them. */
 const AGAIN = new Set(["UNAVAILABLE", "OFFLINE", "AUTH_REQUIRED"]);
 

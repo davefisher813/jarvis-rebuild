@@ -9,9 +9,11 @@ const door = (id: string, s: string | null, leads = false, on = true): Door => (
 const AGENTS = [agent("c", "Claude"), agent("d", "Dot"), agent("a", "Alfred CLI"), agent("g", "Gone", "revoked")];
 
 describe("who he can pick", () => {
-  it("without the server's doors it is his assistants as they were, and no seat is offered that the server could not be told", () => {
+  it("without the server's doors the names are whoever has been in the Room by name, and what a message does is not claimed", () => {
     const p = picks(AGENTS, null, state([seat("c", "P1"), seat("c", "Duet")]));
-    expect(p.map((x) => [x.name, x.seat])).toEqual([["Claude", null], ["Dot", null], ["Alfred CLI", null]]);
+    expect(p.map((x) => [x.name, x.seat, x.reach])).toEqual([["P1", "P1", null], ["Duet", "Duet", null], ["Dot", null, null], ["Alfred CLI", null, null]]);
+    // With nobody named in the Room either, there is the connection and nothing else.
+    expect(picks(AGENTS, null, null).map((x) => [x.name, x.seat])).toEqual([["Claude", null], ["Dot", null], ["Alfred CLI", null]]);
   });
   it("a connection several share is shown as them, each by name, never as itself", () => {
     const p = picks(AGENTS, [door("c", "Duet", true), door("c", "P1")], state([seat("c", "P1"), seat("c", "Duet"), seat("c", "Duet on call"), seat("c", ""), seat("c", "Claude")]));

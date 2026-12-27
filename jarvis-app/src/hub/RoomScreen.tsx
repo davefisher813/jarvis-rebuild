@@ -113,7 +113,7 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const toGone = to !== null && !toAgent && !closed;
   // Addressed to a connection that is shown as its named agents (a name the server would not take, or a draft from before there were names):
   // nobody is picked, and it is not sent until he picks, the same as an assistant that is gone.
-  const orphan = to !== null && !!toAgent && seat === null && doors !== null && !chosen;
+  const orphan = to !== null && !!toAgent && seat === null && !chosen;
 
   // WHAT HE SENT, UNTIL IT IS THERE (box/outbox.ts). The list does the sending; this draws it. A message the Room now holds is the Room's to draw.
   const sent = useSyncExternalStore(hearOutbox, outbox);
@@ -283,13 +283,13 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
             const on = a.id === null ? to === null : toKey === a.key;
             return <button key={a.key} type="button" className={"chip" + (on ? " active" : "")} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={() => setTo(a.id, a.id === null ? undefined : a.name, a.seat)}>{a.name}</button>;
           })}
-        </div>{chosen && <div className="hub-room-reach" data-reach={chosen.reach}><HubFacts wrap={false} facts={[{ text: REACH_WORDS[chosen.reach] }]} /></div>}</> : <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0 && !toGone}>
+        </div>{chosen?.reach && <div className="hub-room-reach" data-reach={chosen.reach}><HubFacts wrap={false} facts={[{ text: REACH_WORDS[chosen.reach] }]} /></div>}</> : <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0 && !toGone}>
           {toGone || orphan ? ROOM_WORDS.chooseTo : toAgent ? ROOM_WORDS.to(name ?? toAgent.display_name) : ROOM_WORDS.toEveryone}
         </button>} />
       </div>)}
       {picking && <OptionsSheet title={ROOM_WORDS.pickTo} onClose={() => setPicking(false)} rows={[
         { key: "everyone", icon: "everyone", label: ROOM_WORDS.everyone, value: to === null ? "Chosen" : undefined, onClick: () => { setTo(null); setPicking(false); } },
-        ...choices.map((c) => ({ key: c.key, icon: "ai" as const, label: c.name, value: toKey === c.key ? "Chosen" : REACH_WORDS[c.reach], onClick: () => { setTo(c.id, c.name, c.seat); setPicking(false); } })),
+        ...choices.map((c) => ({ key: c.key, icon: "ai" as const, label: c.name, value: toKey === c.key ? "Chosen" : c.reach ? REACH_WORDS[c.reach] : undefined, onClick: () => { setTo(c.id, c.name, c.seat); setPicking(false); } })),
       ]} />}
     </div>
   );

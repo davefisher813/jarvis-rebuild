@@ -20,7 +20,9 @@ export type Reach = "here" | "wakes" | "later";
 export interface Pick {
   /** Stable for a list and for what the box keeps: the connection, and the seat when one is named. */
   key: string;
-  id: string; seat: string | null; name: string; reach: Reach;
+  id: string; seat: string | null; name: string;
+  /** Null where it is not known: a server that tells no doors cannot say what a message to an agent who is away will do. */
+  reach: Reach | null;
 }
 export const pickKey = (id: string, seat: string | null): string => (seat ? `${id}/${seat.toLowerCase()}` : id);
 
@@ -36,19 +38,21 @@ export function picks(agents: readonly HubAgent[], doors: readonly Door[] | null
     const seats = (state?.seats ?? []).filter((s) => s.connection_id === a.connection_id);
     const mine = (doors ?? []).filter((d) => d.connection_id === a.connection_id && d.on);
     const holding = (seat: string) => seats.some((s) => s.state === "holding" && (same(s.seat, seat) || same(s.seat.replace(ON_CALL, ""), seat)));
-    // Named seats exist only where the server can be told one (0105): without its doors there is the connection and nothing else.
-    const named = doors === null ? [] : [...new Set([
+    // The names are the server's own: its doors (0105), and whoever has been in the Room under a name this week (0085). A server that
+    // tells no doors still tells who is here, so he can pick them by name today; his message then goes to that agent's connection with
+    // the name leading its words (box/outbox.ts), which every seat on it reads.
+    const named = [...new Set([
       ...mine.flatMap((d) => (d.seat ? [d.seat] : [])),
       ...seats.map((s) => s.seat.trim()).filter((s) => s && !ON_CALL.test(s) && !same(s, a.display_name)),
     ].map((s) => s.trim()))].filter((s, i, all) => all.findIndex((x) => same(x, s)) === i);
     if (named.length === 0) {
       out.push({ key: pickKey(a.connection_id, null), id: a.connection_id, seat: null, name: a.display_name,
-        reach: seats.some((s) => s.state === "holding") ? "here" : mine.some((d) => d.leads || !d.seat) ? "wakes" : "later" });
+        reach: seats.some((s) => s.state === "holding") ? "here" : doors === null ? null : mine.some((d) => d.leads || !d.seat) ? "wakes" : "later" });
       continue;
     }
     for (const seat of named) {
       out.push({ key: pickKey(a.connection_id, seat), id: a.connection_id, seat, name: seat,
-        reach: holding(seat) ? "here" : mine.some((d) => d.seat && same(d.seat, seat)) ? "wakes" : "later" });
+        reach: holding(seat) ? "here" : doors === null ? null : mine.some((d) => d.seat && same(d.seat, seat)) ? "wakes" : "later" });
     }
   }
   return out;

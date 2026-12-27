@@ -20,15 +20,16 @@ const door = (id: string, seat: string | null, leads = false): Door => ({ connec
 const STATE: RoomState = { at: "", flags: [], watchdog: { last_tick_at: null, overdue: false },
   seats: [{ connection_id: "a", name: "Alfred CLI", seat: "", state: "holding", occupied: false, available: true }] };
 
-function open(doors: Door[] | null, front = true) {
+function open(doors: Door[] | null, front = true, state: RoomState = STATE) {
   const sent: [string, Record<string, unknown>][] = [];
   const client = { rpc: async (fn: string, a: Record<string, unknown>) => {
     if (fn === "room_doors") return doors === null ? { data: null, error: { code: "PGRST202", message: "none" } } : { data: doors, error: null };
     sent.push([fn, a]);
+    if (fn === "room_say" && doors === null) return { data: null, error: { code: "PGRST202", message: "none" } };
     return { data: { id: "m1", body: a?.p_body, at: new Date().toISOString() }, error: null };
   } } as unknown as RpcClient;
   if (front) { const host = document.createElement("div"); host.id = "chat-dock-host"; document.body.appendChild(host); }
-  render(<RoomScreen {...(front ? { front: { onConnect: () => {} } } : {})} client={client} agents={AGENTS} state={STATE} offline={false} onBack={() => {}} onChanged={() => {}} room={[]} />);
+  render(<RoomScreen {...(front ? { front: { onConnect: () => {} } } : {})} client={client} agents={AGENTS} state={state} offline={false} onBack={() => {}} onChanged={() => {}} room={[]} />);
   return sent;
 }
 const names = () => [...document.querySelectorAll(".hub-room-who .chip")].map((b) => b.textContent);
@@ -39,6 +40,18 @@ describe("the names above the box", () => {
     open(null);
     await act(async () => {});
     expect(names()).toEqual(["Everyone", "Claude", "Dot", "Alfred CLI"]);
+  });
+  it("are the named agents today where they have been in the Room by name, and a message to one leads with its name", async () => {
+    const NAMED: RoomState = { ...STATE, seats: [...STATE.seats, { connection_id: "c", name: "Claude", seat: "P1", state: "away", occupied: false, available: true },
+      { connection_id: "c", name: "Claude", seat: "Duet on call", state: "away", occupied: false, available: true }, { connection_id: "c", name: "Claude", seat: "Duet", state: "away", occupied: false, available: true }] };
+    const sent = open(null, true, NAMED);
+    await waitFor(() => expect(names()).toEqual(["Everyone", "P1", "Duet", "Dot", "Alfred CLI"]));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "P1" })); });
+    expect(reach()).toBeNull();
+    fireEvent.change(document.querySelector<HTMLTextAreaElement>("textarea")!, { target: { value: "where is the build" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
+    await waitFor(() => expect(sent.some(([fn]) => fn === "room_post_once")).toBe(true));
+    expect(sent.find(([fn]) => fn === "room_post_once")![1]).toMatchObject({ p_body: "@P1 where is the build", p_to: "c" });
   });
   it("are the named agents once it does: Claude's connection is shown as Duet and P1", async () => {
     open([door("c", "Duet", true), door("c", "P1")]);

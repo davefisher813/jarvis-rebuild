@@ -3,7 +3,7 @@
 // key every try, and a name the server will not take is his to pick again: it is never sent to someone else in its place.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcClient } from "../hub/hubClient";
-import { forgetOutbox, openOutbox, outbox, post, postWhole } from "./outbox";
+import { forgetOutbox, named, openOutbox, outbox, post, postWhole } from "./outbox";
 
 type Call = [string, Record<string, unknown>];
 function room(say: (a: Record<string, unknown>) => unknown) {
@@ -38,17 +38,26 @@ describe("a message to a named agent", () => {
     await run(50);
     expect(posts(r.calls).map(([fn]) => fn)).toEqual(["room_post_once"]);
   });
-  it("a name the server will not take is his again at once: not sent to the connection, not tried again", async () => {
-    for (const answer of [{ error: "NOT_FOUND" }, new Error("no 0105")]) {
-      forgetOutbox(); localStorage.clear();
-      const r = room(() => answer);
-      openOutbox("dave", r.client, null);
-      const id = post({ text: "for Builder", files: [], to: "c-claude", toName: "Builder", seat: "Builder" });
-      await run(50);
-      expect(outbox().find((o) => o.id === id)).toMatchObject({ state: "failed", why: "SEAT_GONE", text: "for Builder" });
-      await run(60_000);
-      expect(posts(r.calls).map(([fn]) => fn)).toEqual(["room_say"]);
-    }
+  it("a name the server has none like now is his again at once: not sent to the connection, not tried again", async () => {
+    const r = room(() => ({ error: "NOT_FOUND" }));
+    openOutbox("dave", r.client, null);
+    const id = post({ text: "for Builder", files: [], to: "c-claude", toName: "Builder", seat: "Builder" });
+    await run(50);
+    expect(outbox().find((o) => o.id === id)).toMatchObject({ state: "failed", why: "SEAT_GONE", text: "for Builder" });
+    await run(60_000);
+    expect(posts(r.calls).map(([fn]) => fn)).toEqual(["room_say"]);
+  });
+  it("a server that cannot be told a name at all: it goes to that agent's connection with the name leading his words, once", async () => {
+    const r = room(() => new Error("no 0105"));
+    openOutbox("dave", r.client, null);
+    const id = post({ text: "where is the build", files: [], to: "c-claude", toName: "P1", seat: "P1" });
+    await run(50);
+    expect(outbox().find((o) => o.id === id)).toMatchObject({ state: "sent" });
+    expect(posts(r.calls).map(([fn, a]) => [fn, a.p_body, a.p_to, a.p_key])).toEqual([["room_say", "where is the build", "c-claude", id], ["room_post_once", "@P1 where is the build", "c-claude", id]]);
+  });
+  it("the name is never doubled when his words already lead with it", () => {
+    expect(named("P1", "@p1 one more thing")).toBe("@p1 one more thing");
+    expect(named("P1", "one more thing")).toBe("@P1 one more thing");
   });
 });
 
@@ -65,7 +74,7 @@ describe("the main conversation's line to a named agent", () => {
     const p = postWhole(r.client, "ask P1 this", "c-claude", "k2", "P1");
     await run(10);
     expect((await p)?.id).toBe("plain-k2");
-    expect(posts(r.calls).map(([fn]) => fn)).toEqual(["room_say", "room_post_once"]);
+    expect(posts(r.calls).map(([fn, a]) => [fn, a.p_body])).toEqual([["room_say", "ask P1 this"], ["room_post_once", "@P1 ask P1 this"]]);
   });
   it("a failure that is not about the name is not sent a second way", async () => {
     const r = room(() => ({ error: "POLICY_NEVER" }));
