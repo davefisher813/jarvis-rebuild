@@ -4475,7 +4475,9 @@ export default function TodayFlow({
       />
   );
 
-  if (loading) return <SkeletonScreen />;
+  // Behind the conversation this flow only runs the day's jobs and draws no page, so it draws no waiting page either (27 December 2026): a
+  // slow first read put the bars of a page above his thread.
+  if (loading) return jobsOnly ? null : <SkeletonScreen />;
 
   if (remHome) {
     return (

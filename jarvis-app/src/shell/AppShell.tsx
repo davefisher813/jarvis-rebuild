@@ -18,7 +18,7 @@ const MoreFlow = lazyWithRecovery(() => import("../more/MoreFlow"));
 const LifeFlow = lazyWithRecovery(() => import("../life/LifeFlow"));
 const ScheduleFlow = lazyWithRecovery(() => import("../schedule/ScheduleFlow"));
 const BrainFlow = lazyWithRecovery(() => import("../brain/BrainFlow"));
-import { dismissSplash } from "../shared/splash";
+import { dismissSplashAfter } from "../shared/splash";
 import SkeletonScreen from "../shared/SkeletonScreen";
 import { DESTINATIONS } from "./destinations";
 import type { MoreRoute } from "../more/routes";
@@ -440,7 +440,10 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   // shortly after boot (best effort; the real mount still runs the full
   // recovery ladder), so the tap finds them already in the module cache.
   useEffect(() => {
-    const t = setTimeout(() => { QuickCapture.preload(); }, 1500);
+    // THE FIRST SCREEN'S CODE IS ASKED FOR AS THE SHELL MOUNTS (27 December 2026). The app opens on the conversation, which is a file of its
+    // own, and it was only asked for when the boot ended: the boot's reads and that download ran one after the other. Now they run together.
+    void ChatFlow.preload();
+    const t = setTimeout(() => { void QuickCapture.preload(); }, 1500);
     const w = import.meta.env.PROD ? setTimeout(() => void warmPages(), 8000) : undefined;
     return () => { clearTimeout(t); clearTimeout(w); };
   }, []);
@@ -797,9 +800,9 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
   const showChrome = active === "notes" ? notesChrome : !sessionOpen;
   const main = active === "chat" && thread === null;
 
-  // The boot splash (index.html) stays up until the shell is actually ready,
-  // then fades. This is the first real UI of a signed-in launch.
-  useEffect(() => { if (ready) dismissSplash(); }, [ready]);
+  // The boot splash (index.html) stays up until the shell is ready AND the first screen's own code has arrived and drawn, then fades: it
+  // used to lift on an empty page (shared/splash.ts, dismissSplashAfter). The wait has its own limit, so a file that never comes holds nothing.
+  useEffect(() => { if (ready) return dismissSplashAfter(ChatFlow.preload()); }, [ready]);
 
   // THE MONTHLY SEAL (2026-08-25): once the shell is up, check whether the
   // previous month still needs its record and write it silently. Fire and
@@ -929,7 +932,7 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
             tripped instance). The root boundary in main.tsx stays as the
             outermost fallback for pre-shell crashes (Sign In, onboarding),
             where no tab bar exists yet. */}
-        <Suspense fallback={<SkeletonScreen hero={false} />}>
+        <Suspense fallback={<SkeletonScreen />}>
         <ErrorBoundary key={active + ":" + rootNonce}>
         <div key={active + ":" + rootNonce}>
         {/* TODAY-F-02 (2026-09-05): keyed on the local date as well as the

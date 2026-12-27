@@ -424,8 +424,8 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
           // the key's "needs you soon", and it was drawn in the row's plain grey.
           sub={projStep && projStep.projectId === stalled.id ? "Start With: " + projStep.step : <Facts facts={[{ text: "Nothing Is Moving Here", tone: "warn" }]} />}
           action={projStep && projStep.projectId === stalled.id
-            ? { label: projStepBusy ? "Adding..." : "Add", onClick: () => void projStepAccept() }
-            : { label: projStepBusy ? "Thinking..." : "First Step", onClick: () => void projStepAsk() }}
+            ? { label: projStepBusy ? "Adding…" : "Add", onClick: () => void projStepAccept() }
+            : { label: projStepBusy ? "Thinking…" : "First Step", onClick: () => void projStepAsk() }}
           onOpen={() => setDetailId(stalled.id)}
           onDismiss={projStepDismiss}
         />
@@ -753,10 +753,10 @@ export default function BiggerPictureFlow({ openId, openNonce, onOpenConsumed, o
                   {openStep && openStep.projectId === detail.id ? (
                     <>
                       <button className="promo-pill quiet" onClick={() => setOpenStep(null)}>Not That</button>
-                      <button className="promo-pill" disabled={openStepBusy} onClick={() => void openStepAccept(detail)}>{openStepBusy ? "Adding..." : "Add This Step"}</button>
+                      <button className="promo-pill" disabled={openStepBusy} onClick={() => void openStepAccept(detail)}>{openStepBusy ? "Adding…" : "Add This Step"}</button>
                     </>
                   ) : (
-                    <button className="promo-pill" disabled={openStepBusy} onClick={() => void openStepAsk(detail)}>{openStepBusy ? "Thinking..." : "First Step"}</button>
+                    <button className="promo-pill" disabled={openStepBusy} onClick={() => void openStepAsk(detail)}>{openStepBusy ? "Thinking…" : "First Step"}</button>
                   )}
                 </div>
               </div>

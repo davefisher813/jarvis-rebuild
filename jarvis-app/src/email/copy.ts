@@ -18,14 +18,14 @@ export const SEARCH_LABEL = "Search";
 export const REFRESH_LABEL = "Refresh";
 export const SEARCH_PLACEHOLDER = "Search Mail";
 export const LOAD_MORE = "Load More";
-export const LOADING_MORE = "Loading...";
+export const LOADING_MORE = "Loading…";
 export const LOADED_SO_FAR = "Showing what's loaded so far.";
 export const RETRY = "Retry";
 /** The inbox's first load failed with nothing cached: the empty state's title; its sub is the reason, its action is Retry. */
 export const LOAD_FAILED_TITLE = "Couldn't Load Your Mail";
 const SHOW_ALL = "Show All";
 export const PULL_HINT = "Release to Refresh";
-export const REFRESHING = "Refreshing...";
+export const REFRESHING = "Refreshing…";
 
 // The banners. Offline keeps everything readable; reauth keeps the mail and
 // asks for the one thing that fixes it.
@@ -51,7 +51,7 @@ export const NO_CLIENT = { title: "Email Isn't Set Up on This Build", sub: "The 
 
 // Search: provenance and coverage, said plainly (11: "never silently claim
 // the entire account was searched if only a window was fetched").
-export const SEARCHING_GMAIL = "Searching Gmail...";
+export const SEARCHING_GMAIL = "Searching Gmail…";
 export const SAVED_MAIL_ONLY = "Searching Saved Mail Only";
 export const COVER_CACHED = "Saved Mail";
 export const COVER_GMAIL = "Gmail";
@@ -93,7 +93,7 @@ export const SHOW_IMAGES = "Show Images";
 export const BODY_PENDING = "Fetching the Full Message";
 export const NO_BODY_OFFLINE = "Full Message Not Saved on This Phone · Connect to Read It";
 export const ATTACHMENTS = "Attachments";
-export const DOWNLOADING = "Downloading...";
+export const DOWNLOADING = "Downloading…";
 export const ATTACHMENT_TOO_BIG = "Over the 20 MB Limit · Open in Gmail to Get It";
 export const ATTACHMENT_FAILED = "Couldn't Download · Try Again";
 export const ATTACHMENT_SAVED = "Saved";

@@ -117,7 +117,7 @@ export async function warmPages(gap = 250): Promise<void> {
  *  a rule the config lacks is itself a lint ERROR here, caught 2026-08-31.) */
 export function lazyWithRecovery<T extends ComponentType<any>>(
   load: () => Promise<{ default: T }>,
-): ((props: ComponentProps<T>) => ReturnType<typeof createElement>) & { preload: () => void } {
+): ((props: ComponentProps<T>) => ReturnType<typeof createElement>) & { preload: () => Promise<void> } {
   // A failed lazy stays in place for a beat: React re-renders the suspended
   // tree the instant the rejection lands, and swapping right then would make
   // a permanently broken chunk retry forever instead of reaching the boundary.
@@ -139,8 +139,7 @@ export function lazyWithRecovery<T extends ComponentType<any>>(
     }
     return createElement(current as ComponentType<any>, props);
   };
-  Wrapper.preload = () => {
-    load().catch(() => {});
-  };
+  // It never rejects, and it settles when the code is here or has failed: the launch screen waits on it (shared/splash.ts).
+  Wrapper.preload = (): Promise<void> => load().then(() => {}, () => {});
   return Wrapper;
 }

@@ -552,7 +552,7 @@ describe("QuickCapture receipt offers every area", () => {
 });
 
 // SHELL-F-24 (2026-09-05): Cancel and the scrim stayed live during
-// "Saving...", and the save is a promise this sheet cannot abort. Tapping
+// "Saving…", and the save is a promise this sheet cannot abort. Tapping
 // either one closed the sheet while the write went on to succeed: the task
 // existed, with no receipt, no toast and no undo anywhere.
 describe("QuickCapture while the save is in flight", () => {
@@ -568,7 +568,7 @@ describe("QuickCapture while the save is in flight", () => {
     );
     fireEvent.change(screen.getByLabelText("Paste or Type"), { target: { value: "Renew the domain" } });
     fireEvent.click(screen.getByText("Capture"));
-    await waitFor(() => expect(screen.getByText("Saving...")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Saving…")).toBeInTheDocument());
 
     fireEvent.click(screen.getByText("Cancel"));
     fireEvent.click(document.querySelector(".sheet-scrim")!);

@@ -3,6 +3,20 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## Every wait looks like the app and reads one way (Dave, 27 December 2026, in the Room). Record: `docs/catalog/WAITING-2026-12-27.md`
+
+"haigens visuals and loading, processing, ect still are subpar. Brainstorm on all and vastly improve all."
+- **A wait is the page's own line, unfilled, on the page** (`shared/SkeletonRows.tsx`): a mark on the margin (22), words at 54, the row's height. Never a box, a circle or a rule
+  between lines. A page still arriving holds where the name and the one sentence go, inside the real head's boxes (`shared/SkeletonScreen.tsx`). Both draw nothing for 400 ms
+  (his pick fine:47). A new loading state uses one of the two; never an empty screen and never a `fallback` of nothing where a page will stand.
+- **The first paint asks nothing of another server** (`laws/firstPaint.test.ts`): no stylesheet, font or script from another origin in `index.html`. The app's font is its own file.
+- **The launch screen is the mark, the name and one thin line past 700 ms**, and it lifts on a DRAWN first screen (`shared/splash.ts` `dismissSplashAfter`: the first screen's code
+  plus two frames, or 2.5 s). A page above the shell (sign-in, the welcome, booking, `/connect`) lifts it itself: `/connect` once stood under it for ten seconds.
+- **A word that says something is under way ends in the one ellipsis** ("Saving…"), never three full stops (`laws/waitingLook.test.ts`). The conversation's working line is led by
+  three moving dots (`.chat-live`), opacity only, never read out.
+- Pages are already fetched ahead (`shell/chunkRecovery.ts` `warmPages`); do not build a second warm-up. Measured, not his iPhone: the launch screen is on the screen sooner and
+  never lifts on an empty page; the whole open is not measurably faster. Three machinery findings were handed to P1 and are in the record, untouched.
+
 ## The app opens whether or not the server answers (27 December 2026, the night it went silent). Record: `docs/catalog/SERVER-SILENT-2026-12-27.md`
 
 The server stopped answering for about ten minutes and, signed in as Dave, a reload showed the splash and then a blank white page; the Room showed bars and never said so.

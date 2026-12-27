@@ -127,7 +127,7 @@ export default function MemorySheet({
             </div>
             <div className="pad-x sheet-actions">
               <button className="btn btn-secondary btn-block btn-danger-text" disabled={saving}
-                onClick={() => void doForget()}>{saving ? "Forgetting..." : "Yes, Forget"}</button>
+                onClick={() => void doForget()}>{saving ? "Forgetting…" : "Yes, Forget"}</button>
               <button className="btn btn-secondary btn-block" onClick={() => setMode("view")}>Cancel</button>
             </div>
           </>
@@ -154,7 +154,7 @@ export default function MemorySheet({
             </div>
             <div className="pad-x sheet-actions">
               <button className="btn btn-primary btn-block" disabled={saving || !text.trim()}
-                onClick={() => void doEdit()}>{saving ? "Saving..." : "Save"}</button>
+                onClick={() => void doEdit()}>{saving ? "Saving…" : "Save"}</button>
               <button className="btn btn-secondary btn-block" onClick={() => setMode("view")}>Cancel</button>
             </div>
           </>
@@ -206,7 +206,7 @@ export default function MemorySheet({
               )}
               {isDecision && revisiting && (
                 <button className="btn btn-primary btn-block" disabled={saving || !revisitText.trim()}
-                  onClick={() => void doRevisit()}>{saving ? "Saving..." : "Save New Call"}</button>
+                  onClick={() => void doRevisit()}>{saving ? "Saving…" : "Save New Call"}</button>
               )}
               {isDecision && !revisiting && (row.data.status ?? "active") !== "archived" && (
                 <button className="btn btn-secondary btn-block" disabled={saving}

@@ -223,7 +223,7 @@ export default function TriageScreen({ onBack }: { onBack: () => void }) {
           {dups.length === 0 && (
             <div className="pad-x sheet-actions">
               <button className="btn btn-primary btn-block" disabled={busy}
-                onClick={() => void doNext()}>{busy ? "Saving..." : "Next"}</button>
+                onClick={() => void doNext()}>{busy ? "Saving…" : "Next"}</button>
               <button className="btn btn-secondary btn-block" disabled={busy} onClick={doSkip}>Skip</button>
             </div>
           )}

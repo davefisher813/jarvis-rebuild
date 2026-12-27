@@ -529,7 +529,7 @@ export default function DeckFlow({ ai, apiFor, threads, queueSend, limitMs, onDo
   // email is the evidence card underneath, quiet, with the full thread one
   // tap away. Reading becomes optional because deciding was already done.
   const headline = preparing
-    ? "Reading it..."
+    ? "Reading it…"
     : !plan
       ? "Open and reply"
       : plan.kind === "reply" && plan.reply
