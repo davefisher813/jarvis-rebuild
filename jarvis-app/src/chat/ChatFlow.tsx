@@ -44,6 +44,7 @@ import { actOf, askOf, canUndo, CARD_MS, didThings, filledIn, isOpen, jobsOf, ke
 import AskLine, { PlanLine, type LineAct } from "./AskLine";
 import { useAsks } from "./useAsks";
 import { useIdeas } from "./useIdeas";
+import { flaggedBy } from "./flagged";
 import { answerAndMore, saidToCard } from "./saidToCard";
 import { pullMemory, readMemory, resumed as suggestAgain, stopped as stopSuggesting, writeMemory } from "../suggest/behaviour";
 import { recheckStale, watchWaiting } from "../email/followUpRead";
@@ -574,6 +575,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       body: `Hi ${first},\n\nPlease ignore my last message, ${was.title} is staying at ${slotWords(was)}.`, note: `If you sent ${first} the first message, a correction is ready · You send it` }, { own: true, seed: `${id}:correction` });
   };
   const capturing = useCapturing(boxKey);
+  // What his assistants found in his day and put in front of him (raised.ts). It is his, and it is said in the main conversation and nowhere else.
+  const flagged = useMemo(() => (main && owner && supabase ? flaggedBy(supabase as unknown as RpcClient) : null), [main, owner]);
   const { asks, openId, held, on, now: at, said: heSpoke, up, saidTo } = useAsks({
     now: () => Date.now(), power: () => power.now(), list: () => chat.list(),
     append: async (text, provenance, id) => {
@@ -593,7 +596,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const reads = [...ran.refs.map(readRef), ...gone];
       return reads.length ? proofOf(reads) : Promise.resolve(undefined);
     },
-    done: afterDone, undone: afterUndone,
+    done: afterDone, undone: afterUndone, settled: (rows) => flagged?.settle(rows),
     // The conversation cannot hold what happened to its own receipt, so the screen says it, and it stays until he closes it.
     unsaid: (back) => showToast({ error: true, message: back ? "Receipt failed · Change reversed" : "Receipt failed · Check it before you try again" }),
   }, msgs, {
@@ -1628,7 +1631,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // nowhere else. A follow-up is only spoken of over mail that was just checked, the way Needs You does it (email/followUpRead.ts).
   useIdeas({
     on: !!main && !!owner && msgs.length > 0 && !newHere, idle: !busy && !capturing && !handing && (!openId || askOf(msgs.find((m) => m.id === openId))?.kind === "suggestion") && !picked && !next && !pending && !attaching && !answering && !textTo && !record && !panel, msgs, asks,
-    desk: () => deskAt(new Date()), stopped: () => readMemory(owner ?? "local").stopped,
+    desk: () => deskAt(new Date()), stopped: () => readMemory(owner ?? "local").stopped, flagged,
     watch: async (list) => {
       const db = supabase as unknown as RpcClient | null, people = await peopleSvc.list().catch(() => []), today = todayISO();
       const deps = { ...(db ? { token: () => tokenOf(db) } : {}), addressesOf: (id: string) => emailsOf(people.find((p) => p.id === id)?.data ?? {}).map((m) => m.value) };

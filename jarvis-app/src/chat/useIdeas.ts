@@ -1,6 +1,8 @@
 // THE MOMENT FOR A SUGGESTION (Dave's order, 26 December 2026: "one at a time, at a sensible moment"). ideas.ts says what is worth putting to him and whether
 // he has already answered it; this only watches for the moment: the conversation is in front of him, nobody is talking or typing, nothing of his is being
 // answered, no card is waiting, and a little while has gone by since the last thing was said. Off for a while, or in his quiet hours, nothing comes up.
+// What one of his assistants flagged (raised.ts) waits for the same moment, on the same kind of card, and what his own records say is over leaves their list
+// whether or not it is the moment for one.
 //
 // It never opens over anything and it never takes the keyboard: what it puts up is one line of the conversation, folded away the moment he says something.
 import { useEffect, useRef } from "react";
@@ -11,7 +13,9 @@ import type { SuggestKind } from "../suggest/behaviour";
 import type { WaitingItem } from "../substrate/waiting/types";
 import type { Prompt } from "../email/followUp";
 import { askOf } from "./ask";
+import type { Flagged } from "./flagged";
 import { findIdeas, IGNORED_MS, ideaDue, mayOffer, over } from "./ideas";
+import { readRaised, stillRaised } from "./raised";
 import { todayISO } from "../schedule/calendar";
 import { alertRules } from "../shared/alertRules";
 import { inQuietHours } from "../tasks/reminders";
@@ -32,6 +36,8 @@ export function useIdeas(o: {
   desk: () => Desk;
   watch: (list: readonly WaitingItem[]) => Promise<Record<string, Prompt>>;
   stopped: () => readonly SuggestKind[];
+  /** What his assistants have put in front of him. None on a phone with nobody signed in. */
+  flagged?: Flagged | null;
 }): void {
   const now = useRef(o);
   now.current = o;
@@ -41,18 +47,27 @@ export function useIdeas(o: {
     if (!on || !idle) return;
     let live = true, t: ReturnType<typeof setTimeout> | undefined;
     const look = async (): Promise<void> => {
-      const { msgs, asks, desk, watch, stopped } = now.current, at = Date.now(), quiet = alertRules().quiet;
+      const { msgs, asks, desk, watch, stopped, flagged } = now.current, at = Date.now(), quiet = alertRules().quiet;
       if (document.visibilityState === "hidden" || (quiet && inQuietHours(nowHHMM(new Date(at)), quiet.from, quiet.to))) return;
       const up = msgs.find((m) => { const a = askOf(m); return a?.kind === "suggestion" && a.state === "open"; }), shown = askOf(up);
       if (up && shown?.idea) {
         // The one that is up says what is true now. One he has walked past for a day is taken for a "not now".
         if (at - shown.at > IGNORED_MS) { await asks.wave(up.id, shown, "ignored"); return; }
+        if (shown.idea.kind === "raised") {
+          const rows = flagged && await flagged.read(), it = rows ? await stillRaised(rows, shown, { desk: desk(), watch, work: flagged!.work }) : "unread";
+          if (live && it !== "unread") await asks.refresh(up.id, shown, it);
+          return;
+        }
         const d = desk(), it = (await findIdeas(d, watch)).find((i) => i.key === shown.idea!.key) ?? null;
         if (live && (it || (await over(d, shown.idea, shown.about)))) await asks.refresh(up.id, shown, it);
         return;
       }
-      if (msgs.some((m) => { const a = askOf(m); return a?.state === "open" || a?.state === "running"; }) || !ideaDue(msgs, at, dayOf)) return;
-      const all = await findIdeas(desk(), watch), pick = all.find((i) => mayOffer(i, msgs, stopped(), dayOf(at), dayOf));
+      if (msgs.some((m) => { const a = askOf(m); return a?.state === "open" || a?.state === "running"; })) return;
+      const d = desk(), rows = flagged ? await flagged.read() : null, theirs = rows?.length ? await readRaised(rows, msgs, { desk: d, watch, work: flagged!.work }, dayOf) : null;
+      if (live && theirs?.over.length) flagged!.settle(theirs.over);
+      // The one that bites first, whoever saw it. Where they are level, somebody looked at his day for him, and theirs goes first.
+      const all = [...(ideaDue(msgs, at, dayOf, "team") ? theirs?.ideas ?? [] : []), ...(ideaDue(msgs, at, dayOf) ? await findIdeas(d, watch) : [])].sort((a, b) => a.rank - b.rank);
+      const pick = all.find((i) => mayOffer(i, msgs, stopped(), dayOf(at), dayOf));
       if (live && pick && now.current.idle) await asks.suggest(pick);
     };
     const go = (wait: number) => { t = setTimeout(() => { void look().catch(() => {}).finally(() => { if (live) go(IDEA_WAITS.again); }); }, wait); };

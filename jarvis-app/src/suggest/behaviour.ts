@@ -18,10 +18,12 @@ import { countNeeded, earnsItsPlace, quietDays } from "./gate";
 /** A kind is what "Stop Suggesting This Kind" stops, so it is named in words he would use. The first two are what was noticed about how he works, and stand
  *  at the foot of Needs You. The rest are about one thing of his that wants settling, and are put to him in the conversation (chat/ideas.ts, his order of 26
  *  December 2026). One list of what he stopped, and one place to turn a kind back on. */
-export type SuggestKind = "planning" | "weekday" | "clash" | "bill" | "follow" | "late" | "moved" | "birthday";
+export type SuggestKind = "planning" | "weekday" | "clash" | "bill" | "follow" | "late" | "moved" | "birthday" | "raised";
 export const KIND_NAME: Record<SuggestKind, string> = {
   planning: "How Long Tasks Take", weekday: "Heavy Days of the Week",
   clash: "Two Things at Once", bill: "Bills Coming Up", follow: "Follow-Ups", late: "Late Tasks", moved: "Tasks You Keep Moving", birthday: "Birthdays",
+  // What his assistants found in his day and put to him (chat/raised.ts, 27 December 2026). Stopped, it stays a line in Needs You and is not said here.
+  raised: "What Your Assistants Flag",
 };
 
 export interface Seen {

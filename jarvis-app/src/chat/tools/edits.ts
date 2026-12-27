@@ -114,9 +114,11 @@ export function saysOf(set: RecordSet): string {
   }
 }
 
-/** The receipt. `next`: a repeating task went to its next day instead of finishing. */
-export function editReceipt(set: RecordSet, names: string[], next?: string, of: EditOf = "task"): string {
-  const many = names.length > 1, list = "\n" + names.map(plain).join("\n"), one = plain(names[0] ?? "");
+/** A receipt names this many, and counts the rest. */
+const NAMED = 8;
+/** The receipt. `next`: a repeating task went to its next day instead of finishing. `reminders`: every one of them is a reminder, and is called that. */
+export function editReceipt(set: RecordSet, names: string[], next?: string, of: EditOf = "task", reminders = false): string {
+  const many = names.length > 1, list = "\n" + [...names.slice(0, NAMED).map(plain), ...(names.length > NAMED ? [`${names.length - NAMED} More`] : [])].join("\n"), one = plain(names[0] ?? "");
   // What each of these is called when it is finished: a thing he waits for arrives, and a goal is reached.
   if (!many && set.act === "done" && of === "waiting") return `Off Your Waiting List: ${one}`;
   if (!many && set.act === "reopen" && of === "waiting") return `Waiting Again: ${one}`;
@@ -125,10 +127,11 @@ export function editReceipt(set: RecordSet, names: string[], next?: string, of: 
   if (!many && set.act === "saved") return `${formatMoney(set.cents / 100, { always: true })} Toward ${one}\n${weekdayShortDate(set.on)}`;
   if (set.act === "steps") return `Added to ${one}\n${set.add.map(plain).join("\n")}`;
   if (set.act === "tick") return `${saysOf(set)} · ${one}`;
-  const count = `${names.length} ${set.act === "due" || set.act === "done" ? "Tasks" : "Things"}`;
+  const count = `${names.length} ${reminders ? "Reminders" : set.act === "due" || set.act === "done" ? "Tasks" : "Things"}`;
   switch (set.act) {
     case "done": return many ? `Done: ${count}${list}` : next ? `Done for today: ${one} · Next ${weekdayShortDate(next)}` : `Done: ${one}`;
     case "reopen": return many ? `Open Again: ${count}${list}` : `Open Again: ${one}`;
+    case "pause": return many ? `${set.paused ? "Turned Off" : "Turned On"}: ${count}${list}` : lineCase(`${one} · ${saysOf(set)}`);
     case "due": return set.due ? (many ? `Moved ${count} to ${weekdayShortDate(set.due)}${list}` : `Moved to ${weekdayShortDate(set.due)}: ${one}`) : `Cleared the date: ${many ? count + list : one}`;
     case "rename": return `Renamed: ${plain(set.to)}\nWas ${one}`;
     case "note": return `Added to ${one}\n${plain(set.add)}`;

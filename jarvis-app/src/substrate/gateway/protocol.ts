@@ -48,7 +48,9 @@ export const AGENT_METHODS = [
   "wake.open",
   // The automatic intake (0093; Dave, 24 December 2026: "when an agent goes into HAiGEN there's a handful of things it automatically does
   // initially, right away"). checkin leads with it; `intake` reads it again; each finding is answered once, by one assistant.
-  "intake", "intake.answer", "intake.section",
+  // Since 27 December 2026 an assistant is handed it whatever it calls first (entry.ts), answers several findings in one call, and takes an
+  // answer of its own back with `intake.undo`.
+  "intake", "intake.answer", "intake.undo", "intake.section",
 ] as const;
 export type AgentMethod = (typeof AGENT_METHODS)[number];
 
@@ -85,6 +87,20 @@ export const LIMITS = {
   waitBackoffMs: [1000, 2000, 4000, 8000],
   /** Every wait is over this long after the call began, whatever the calls before it took: past 25 s the host cuts it off with no answer. */
   waitEndsMs: 20500,
+  /** COMING IN (entry.ts). A seat that has not been handed the intake for `entryEveryMs` is handed it with its next call, whatever that call is. A
+   *  new connection at the connector door is coming in too, though never sooner than `entryGapMs` after the last time, because some clients connect
+   *  again for every call. The reading runs beside the call it rides on and is given `entryMs`: past it the call answers without it and says so. */
+  entryEveryMs: 3_600_000,
+  entryGapMs: 600_000,
+  entryMs: 2_500,
+  /** After a reading that failed, the next call of the same seat is not made to try again for this long. */
+  entryRetryMs: 60_000,
+  /** Seats remembered for one connection, and for how long. */
+  entrySeats: 20,
+  entryKeepMs: 86_400_000,
+  /** How many answers one intake.answer may carry, and how many findings they may settle with every pile counted by what is in it. */
+  intakeAnswers: 40,
+  intakeWrites: 120,
 } as const;
 
 /** The apps that may push or be pulled: the TS mirror of jarvis_vyzn_apps() (migration 0061). */
@@ -171,6 +187,48 @@ export function protocolError(code: ErrorCode, correlationId: string, say?: stri
   return { code, safe_message: say ?? e.safe_message, retryable: e.retryable, correlation_id: correlationId };
 }
 
+/** WHAT AN ANSWER TO THE INTAKE COMES BACK WITH (27 December 2026: the agents work "under the same rules as the rest": a receipt, a way back, and no
+ *  dead end). Read by an outside assistant and never drawn, like the vocabulary above. A refusal always says what to do instead. */
+export const INTAKE_SAID = {
+  done: {
+    raised: "He gets it as one card in his own conversation and as one line in Needs You. Nothing of his has changed.",
+    handled: "Not handed out again until the record changes.",
+    not_mine: "Off your list. The others still see it.",
+    later: "Nobody is handed it before then.",
+    no_action: "Not handed out again until the record changes.",
+    looking: "Yours for 30 minutes. Answer it again when you are done, or it goes back to everyone.",
+    unavailable: "Open for the others. You are not holding it.",
+  } as Record<string, string>,
+  undone: "Open again for everyone.",
+  undoneRaised: "Off his list, and open again for everyone.",
+  held: (by: string, how: string) => `${by} has this one (${how}).`,
+  heldNext: (until: string | null) => `Leave it to them: one assistant raises a thing, once.${until ? ` It comes back to everyone at ${until} if they do nothing.` : ""}`,
+  changed: "It changed since you read it.",
+  changedNext: "Answer it as it is now, with the rev in `now`.",
+  gone: "Not open any more: done, over, moved or not there.",
+  goneNext: "Nothing to answer. Call intake to read what is open now.",
+  pileGone: "That pile is not there any more: somebody answered it, or fewer than three are left.",
+  twice: "Answered twice in this call.",
+  twiceNext: "The last answer for it is the one that counts.",
+  tooMany: (max: number) => `One call settles ${max} findings at most.`,
+  tooManyNext: "Send this one again by itself.",
+  notWritten: "Not written: the server did not answer.",
+  notWrittenNext: "Send this one again.",
+  needsReason: (how: string) => `${how} needs a reason.`,
+  needsReasonNext: "Say why, in a few words, in reason.",
+  needsUntil: "later needs a time.",
+  needsUntilNext: "Put it in until: a time ahead of now and within 30 days.",
+  refused: "The server would not take it.",
+  one: "Send one finding (key, rev, disposition), or several in answers.",
+  someNot: (n: number) => `${n} of these could not be done. Each says why.`,
+  noAnswer: "No answer stands on it, so there is nothing to take back.",
+  noAnswerNext: "It is open: answer it if it is in your lane.",
+  noKeys: "Name what to take back in keys, as the receipt gave them.",
+  notYours: (by: string) => `${by} answered this one. Only they can take it back.`,
+  notYoursNext: "Say so in the Room if you think it is wrong.",
+  already: "It is open already.",
+} as const;
+
 const uuid: Schema = { type: "uuid" };
 const uuids = (max: number): Schema => ({ type: "array", items: uuid, max });
 const strings = (max: number, each: number): Schema => ({ type: "array", items: { type: "string", max: each }, max });
@@ -181,6 +239,17 @@ const scope: Schema = { type: "string", min: 1, max: 64, pattern: /^[a-z0-9][a-z
 const ISO_AT = /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/;
 /** A seat (0083): one runtime on a connection, by a short plain name, so two runtimes sharing a connection ring each other. */
 const SEAT: Schema = { type: "string", min: 1, max: 40, pattern: /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/ };
+
+/** One finding of the intake, by the record it is about (0093 holds the same pattern). */
+const FINDING_KEY = /^(task|reminder|event|waiting|question|request|flag):[0-9a-f-]{36}$|^clash:[0-9a-f-]{36}\+[0-9a-f-]{36}$/;
+const INTAKE_ANSWER: Record<string, Schema> = {
+  // A pile ("pile:reminder.spent") is answered as one thing: the gateway answers for every finding that was in it.
+  key: { type: "string", min: 6, max: 90, pattern: new RegExp(`${FINDING_KEY.source}|^pile:[a-z]+\\.[a-z_]+$`) },
+  rev: { type: "string", min: 1, max: 120 },
+  disposition: { type: "string", min: 5, max: 11, pattern: /^(looking|raised|handled|not_mine|later|no_action|unavailable)$/ },
+  reason: text(200),
+  until: { type: "string", min: 10, max: 40, pattern: ISO_AT },
+};
 
 /** The params each method accepts, and nothing else. */
 export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
@@ -470,18 +539,15 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
   "room.ack": { type: "object", fields: { ids: uuids(200), seat: SEAT }, optional: ["seat"] },
   "wake.open": { type: "object", fields: { wake: { type: "string", min: 32, max: 32, pattern: /^[0-9a-f]{32}$/ } } },
   // `after` is a block's own `next` ("late_and_due:12"): the findings a capped block did not carry, twelve at a time.
-  intake: { type: "object", fields: { after: { type: "string", min: 3, max: 24, pattern: /^(now|late_and_due|idle|waiting_on_him):\d{1,5}$/ } }, optional: ["after"] },
+  intake: { type: "object", fields: { after: { type: "string", min: 3, max: 24, pattern: /^(now|late_and_due|idle|waiting_on_him):\d{1,5}$/ }, seat: SEAT }, optional: ["after", "seat"] },
+  // One finding, or several at once in `answers`. Which of the two is the handler's to ask for: a tool whose schema is a choice is refused by
+  // some clients whole.
   "intake.answer": {
     type: "object",
-    fields: {
-      key: { type: "string", min: 6, max: 90, pattern: /^(task|reminder|event|waiting|question|request|flag):[0-9a-f-]{36}$|^clash:[0-9a-f-]{36}\+[0-9a-f-]{36}$/ },
-      rev: { type: "string", min: 1, max: 120 },
-      disposition: { type: "string", min: 5, max: 11, pattern: /^(looking|raised|handled|not_mine|later|no_action|unavailable)$/ },
-      reason: text(200),
-      until: { type: "string", min: 10, max: 40, pattern: ISO_AT },
-    },
-    optional: ["reason", "until"],
+    fields: { ...INTAKE_ANSWER, answers: { type: "array", items: { type: "object", fields: INTAKE_ANSWER, optional: ["reason", "until"] }, max: LIMITS.intakeAnswers } },
+    optional: ["key", "rev", "disposition", "reason", "until", "answers"],
   },
+  "intake.undo": { type: "object", fields: { keys: { type: "array", items: { type: "string", min: 6, max: 90, pattern: FINDING_KEY }, max: LIMITS.intakeWrites } } },
   "intake.section": { type: "object", fields: { lines: { type: "array", items: text(160), max: 6 } } },
   "action.status": { type: "object", fields: { action_id: uuid } },
   "connection.revoke": { type: "object", fields: { connection_id: uuid } },
@@ -495,7 +561,7 @@ export type HubTier = "free" | "ask" | "never";
  *  mode and the grants it always was; checkin is how an agent learns its tiers, and it carries only what they allow. */
 export const ACTION_OF: Partial<Record<AgentMethod, HubAction>> = {
   inbox: "read", resume: "read", "rules.resolve": "read", board: "read", preflight: "read", "request.status": "read",
-  intake: "read", "intake.answer": "read", "intake.section": "read",
+  intake: "read", "intake.answer": "read", "intake.undo": "read", "intake.section": "read",
   "room.post": "talk", "room.read": "talk", "room.wait": "talk", "room.ack": "talk", "wake.open": "talk",
   ask: "ask", answer: "ask", "question.applied": "ask",
   claim: "coordinate", release: "coordinate", "handoff.offer": "coordinate", "handoff.accept": "coordinate", "handoff.decline": "coordinate",
@@ -519,7 +585,7 @@ export const GOES_ON_WHEN_STOPPED: readonly AgentMethod[] = [
   "claim", "release", "handoff.offer", "handoff.accept", "handoff.decline", "ask", "answer", "question.applied",
   "preflight", "request.status", "request.withdraw", "stage",
   "checkin", "room.post", "room.read", "room.wait", "room.ack",
-  "claim.start", "effect.settle", "wake.open", "intake", "intake.answer", "intake.section",
+  "claim.start", "effect.settle", "wake.open", "intake", "intake.answer", "intake.undo", "intake.section",
 ];
 
 export const REQUEST_SCHEMA: Schema = {

@@ -3,34 +3,45 @@
 // sitting idle, like I realized today I have a bunch of reminders I need to clear out". What his assistants raise at check-in reaches him as
 // ONE line in Needs You, never one each; a tap lists them, a row opens the record, and clearing the list completes nothing.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { TaskItem } from "../tasks/TasksService";
 
 const h = vi.hoisted(() => {
   const chain: Record<string, unknown> = {};
   for (const m of ["select", "eq", "ilike", "in", "order", "limit"]) chain[m] = () => chain;
   (chain as { then: unknown }).then = (ok: (v: { data: unknown[] }) => unknown) => Promise.resolve({ data: [] }).then(ok);
-  return { chain, raised: [] as unknown[], digestOk: true, dismiss: vi.fn(async () => ({ ok: true, value: { ok: true } })) };
+  // What the server was told, call by call, and whether it can be reached.
+  const told: string[][] = [], net = { up: true };
+  const rpc = async (fn: string, a: Record<string, unknown>) => { if (!net.up) return { data: null, error: { message: "down" } }; if (fn === "intake_digest_dismiss") told.push([String(a.p_key), String(a.p_rev)]); return { data: { ok: true }, error: null }; };
+  const asked: Record<string, unknown> = { ...chain }, open = { questions: [] as unknown[] };
+  for (const m of ["select", "eq", "ilike", "in", "order", "limit"]) asked[m] = () => asked;
+  asked.then = (ok: (v: { data: unknown[] }) => unknown) => Promise.resolve({ data: open.questions }).then(ok);
+  return { rpc, told, net, open, from: (table: string) => (table === "work_question" ? asked : chain), raised: [] as unknown[], digestOk: true };
 });
-vi.mock("../auth/supabaseClient", () => ({ supabase: { from: () => h.chain } }));
+vi.mock("../auth/supabaseClient", () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 vi.mock("../auth/AuthProvider", () => ({ useOptionalSession: () => null }));
 vi.mock("../shared/webPush", () => ({ currentStatus: async () => "on", enableWebPush: vi.fn() }));
 vi.mock("../hub/hubClient", async (orig) => ({ ...(await orig<object>()), roomState: async () => ({ ok: true, value: { at: "", seats: [], flags: [], watchdog: { last_tick_at: null, overdue: false } } }) }));
 vi.mock("../email/MailJobs", () => ({ default: () => null }));
 vi.mock("../intake/ownerSide", async (orig) => ({ ...(await orig<object>()),
-  intakeDigest: async () => (h.digestOk ? { ok: true, value: { raised: h.raised, sections: [], grants: [] } } : { ok: false, code: "UNAVAILABLE" }),
-  intakeDismiss: (...a: unknown[]) => (h.dismiss as unknown as (...x: unknown[]) => unknown)(...a) }));
+  intakeDigest: async () => (h.digestOk ? { ok: true, value: { raised: h.raised, sections: [], grants: [] } } : { ok: false, code: "UNAVAILABLE" }) }));
 
 import { Needs } from "./Remodel";
-import { raisedHead, raisedLine, recordOfKey, kindOfKey } from "../intake/ownerSide";
+import { raisedHead, raisedLine, recordOfKey, kindOfKey, settleRaised } from "../intake/ownerSide";
+import ToastHost from "../shared/ToastHost";
+import { resetToasts } from "../shared/toast";
+import type { EventItem } from "../schedule/types";
+import { addDays, todayISO } from "../schedule/calendar";
 import { setAsked, useAsked } from "../shell/shelfCount";
 
 const T1 = "10000000-0000-4000-8000-000000000001", E1 = "20000000-0000-4000-8000-000000000002";
 const task = { id: T1, data: { text: "Call Mom", done: true, reminder: { time: "17:00" } } } as unknown as TaskItem;
 const draw = (open = vi.fn(), hub = vi.fn()) => { render(<Needs limit={5} tasks={[task]} open={open} owner="user-1" hub={hub} more={() => {}} />); return { open, hub }; };
 
-beforeEach(() => { h.raised = []; h.digestOk = true; h.dismiss.mockClear(); setAsked(0); });
-afterEach(() => { cleanup(); });
+beforeEach(() => { h.raised = []; h.open.questions = []; h.digestOk = true; h.told.length = 0; h.net.up = true; setAsked(0); });
+afterEach(() => { cleanup(); resetToasts(); vi.useRealTimers(); });
+/** He leaves the app, or comes back to it. */
+const seen = (v: "hidden" | "visible") => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => v }); document.dispatchEvent(new Event("visibilitychange")); };
 
 describe("what his assistants flagged is one line", () => {
   it("three findings from two assistants: one line, naming what was flagged", async () => {
@@ -63,13 +74,97 @@ describe("what his assistants flagged is one line", () => {
     expect(open).toHaveBeenCalledWith(T1);
   });
   it("Clear These takes them out of view and asks the server to keep them out; it completes and deletes nothing", async () => {
-    h.raised = [{ key: `reminder:${T1}`, rev: "r1", by: "Dot", reason: null, at: "x" }, { key: `event:${E1}`, rev: "r2", by: "Dot", reason: null, at: "x" }];
+    h.raised = [{ key: `reminder:${T1}`, rev: "clear-1", by: "Dot", reason: null, at: "x" }, { key: `event:${E1}`, rev: "clear-2", by: "Dot", reason: null, at: "x" }];
     const { open } = draw();
+    render(<ToastHost />);
     fireEvent.click(await screen.findByText("Your Assistants Flagged 2 Things"));
     fireEvent.click(screen.getByText("Clear These"));
     await waitFor(() => expect(screen.queryByText(/Your Assistants Flagged/)).toBeNull());
-    expect(h.dismiss.mock.calls.map((c) => (c as unknown[]).slice(1))).toEqual([[`reminder:${T1}`, "r1"], [`event:${E1}`, "r2"]]);
+    expect(screen.getByText("Cleared 2 Things")).toBeTruthy();
+    // Nothing on the server brings one back, so it is told when his Undo is over, or the moment he leaves the app.
+    expect(h.told).toEqual([]);
+    await act(async () => { seen("hidden"); });
+    expect(h.told).toEqual([[`reminder:${T1}`, "clear-1"], [`event:${E1}`, "clear-2"]]);
+    await act(async () => { seen("visible"); });
+    expect(screen.queryByText(/Your Assistants Flagged/)).toBeNull();
     expect(open).not.toHaveBeenCalled();
+  });
+  it("cleared by mistake: Undo puts them back, and the server never hears of it", async () => {
+    h.raised = [{ key: `reminder:${T1}`, rev: "undo-1", by: "Dot", reason: null, at: "x" }];
+    draw();
+    render(<ToastHost />);
+    fireEvent.click(await screen.findByText("Your Assistants Flagged 1 Thing"));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByText("Clear These"));
+    expect(screen.queryByText(/Your Assistants Flagged/)).toBeNull();
+    fireEvent.click(screen.getByText("Undo"));
+    expect(await screen.findByText("Your Assistants Flagged 1 Thing")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+    expect(h.told).toEqual([]);
+  });
+  it("a server that did not hear it: they are put back in front of him, and the page says so", async () => {
+    h.raised = [{ key: `reminder:${T1}`, rev: "down-1", by: "Dot", reason: null, at: "x" }];
+    draw();
+    fireEvent.click(await screen.findByText("Your Assistants Flagged 1 Thing"));
+    h.net.up = false;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByText("Clear These"));
+    expect(screen.queryByText(/Your Assistants Flagged/)).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
+    expect(screen.getByText("Your Assistants Flagged 1 Thing")).toBeTruthy();
+    expect(screen.getByText(/Couldn’t save that/)).toBeTruthy();
+  });
+});
+
+// Dave through Alfred, 27 December 2026: what an assistant brings him goes by the same rules as everything else in the conversation. The page and the
+// conversation go by one rule for what still needs him (intake/standing.ts), so neither can bring up what the other has settled.
+describe("one list, wherever it was settled", () => {
+  const E2 = "20000000-0000-4000-8000-000000000001", today = todayISO(), T2 = "10000000-0000-4000-8000-000000000003";
+  const ev = (id: string, title: string, start: string, end: string, date = addDays(today, 1)) => ({ id, data: { title, date, start, end } }) as unknown as EventItem;
+  const at = () => new Date(Date.now() - 3 * 3600_000).toISOString();
+  const page = (o: { every?: TaskItem[]; events?: EventItem[]; openEvent?: (id: string) => void }) => render(<Needs limit={5} tasks={[]} everyTask={o.every ?? []} events={o.events ?? []} {...(o.openEvent ? { openEvent: o.openEvent } : {})} open={() => {}} owner="user-1" hub={() => {}} more={() => {}} />);
+
+  it("two things at once are named by both of them, and a tap opens the later one, where its time is his to change", async () => {
+    h.raised = [{ key: `clash:${E2}+${E1}`, rev: `c1+c2@${addDays(today, 1)}`, by: "Dot", reason: "You cannot be at both", at: at() }];
+    const openEvent = vi.fn();
+    page({ events: [ev(E1, "Dentist", "10:30", "11:30"), ev(E2, "Interview", "10:00", "11:00")], openEvent });
+    fireEvent.click(await screen.findByText("Your Assistants Flagged 1 Thing"));
+    fireEvent.click(screen.getByText(/^(?:Interview and Dentist|Dentist and Interview) · You cannot be at both$/));
+    expect(openEvent).toHaveBeenCalledWith(E1);
+  });
+  it("one of the two was moved since: they no longer run into each other, so it is not listed", async () => {
+    h.raised = [{ key: `clash:${E2}+${E1}`, rev: `m1+m2@${addDays(today, 1)}`, by: "Dot", reason: null, at: at() }];
+    page({ events: [ev(E1, "Dentist", "14:00", "15:00"), ev(E2, "Interview", "10:00", "11:00")] });
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.queryByText(/Your Assistants Flagged/)).toBeNull();
+  });
+  it("ticked off since it was flagged: it is not listed and not counted", async () => {
+    h.raised = [{ key: `task:${T1}`, rev: "t1", by: "Dot", reason: null, at: at() }, { key: `task:${T2}`, rev: "t2", by: "Dot", reason: null, at: at() }];
+    page({ every: [{ id: T1, data: { text: "Renew Passport", done: true, due: addDays(today, -3) } }, { id: T2, data: { text: "Pay the Ref", done: false, due: addDays(today, -3) } }] as unknown as TaskItem[] });
+    expect(await screen.findByText("Your Assistants Flagged 1 Thing")).toBeTruthy();
+    expect(screen.getByText("Pay the Ref")).toBeTruthy();
+  });
+  // It used to come straight back as "A Question for You" on the flagged line, because its own line had been the only thing hiding it there.
+  it("a question answered here takes what was flagged about it with it", async () => {
+    const Q = "30000000-0000-4000-8000-000000000001";
+    h.open.questions = [{ id: Q, work_item_id: E2, asked_by: "Dot", decision_maker: "Dave", question: "Which bus company?", alternatives: [{ key: "a", label: "Coach USA" }, { key: "b", label: "First Student" }], recommendation: null, delay_cost: null, deadline: null, fallback: null, blocked_work: [], status: "seen", answer_key: null }];
+    h.raised = [{ key: `question:${Q}`, rev: "q1", by: "Dot", reason: "Two days old", at: at() }];
+    page({});
+    fireEvent.click(await screen.findByText("Which bus company?"));
+    expect(screen.queryByText(/Your Assistants Flagged/)).toBeNull();
+    fireEvent.click(await screen.findByText("Coach USA"));
+    await act(async () => { fireEvent.click(screen.getByText("Answer")); });
+    await waitFor(() => expect(screen.queryByText("Which bus company?")).toBeNull());
+    expect(screen.queryByText(/Your Assistants Flagged/)).toBeNull();
+    expect(h.told).toEqual([[`question:${Q}`, "q1"]]);
+  });
+  it("settled on its card in the conversation: the line goes from this page at once", async () => {
+    h.raised = [{ key: `task:${T2}`, rev: "chat-1", by: "Dot", reason: null, at: at() }];
+    page({ every: [{ id: T2, data: { text: "Pay the Ref", done: false, due: addDays(today, -3) } }] as unknown as TaskItem[] });
+    expect(await screen.findByText("Your Assistants Flagged 1 Thing")).toBeTruthy();
+    await act(async () => { await settleRaised({ rpc: h.rpc } as never, [{ key: `task:${T2}`, rev: "chat-1" }]); });
+    expect(screen.queryByText(/Your Assistants Flagged/)).toBeNull();
+    expect(h.told).toEqual([[`task:${T2}`, "chat-1"]]);
   });
 });
 

@@ -24,6 +24,35 @@ export async function intakeDigest(client: RpcClient): Promise<CommandResult<Int
  *  looking at, a line that changed while the sheet was open stays up. */
 export const intakeDismiss = (client: RpcClient, key: string, rev?: string): Promise<CommandResult<{ ok: true }>> =>
   callCommand(client, "intake_digest_dismiss", rev ? { p_key: key, p_rev: rev } : { p_key: key });
+// SETTLED: he answered its card in the conversation, his own records say it is over, or he cleared the list. It leaves every page that draws it at once, and then
+// the server is told. Kept by key and rev for the visit, so a list read again before the server heard does not bring it back; a change to the record is another
+// rev, and is news.
+export type RaisedRef = Pick<RaisedFinding, "key" | "rev">;
+const gone = new Map<string, "told" | "held">(), goneEars = new Set<() => void>(), refMark = (r: RaisedRef) => `${r.key} ${r.rev}`;
+const setGone = (rows: readonly RaisedRef[], to: "told" | "held" | null) => { for (const r of rows) { if (to) gone.set(refMark(r), to); else gone.delete(refMark(r)); } goneEars.forEach((hear) => hear()); };
+export const isGone = (r: RaisedRef): boolean => gone.has(refMark(r));
+/** Cleared, and his Undo still stands: the server has not been told. */
+export const isHeld = (r: RaisedRef): boolean => gone.get(refMark(r)) === "held";
+export function hearGone(fn: () => void): () => void { goneEars.add(fn); return () => { goneEars.delete(fn); }; }
+/** The server is told. One it did not hear stays on its list, and is sent again the next time anything looks (chat/raised.ts). */
+export async function settleRaised(client: RpcClient, rows: readonly RaisedRef[]): Promise<boolean> {
+  setGone(rows, "told");
+  const all = await Promise.all(rows.map((r) => intakeDismiss(client, r.key, r.rev).catch(() => null)));
+  return all.every((r) => !!r?.ok);
+}
+/** CLEARED, WITH A WAY BACK. Nothing on the server brings one back, so it is told when the Undo is over, or when he leaves the app. A server that did not hear puts
+ *  them back in front of him. Returns the Undo: true when they are back. */
+export function clearRaised(client: RpcClient, rows: readonly RaisedRef[], failed: () => void, wait: number): () => boolean {
+  let held = true;
+  setGone(rows, "held");
+  const tell = () => {
+    if (!held) return;
+    held = false; stop();
+    void settleRaised(client, rows).then((ok) => { if (!ok) { setGone(rows, null); failed(); } });
+  }, leaving = () => { if (document.visibilityState === "hidden") tell(); }, timer = setTimeout(tell, wait), stop = () => { clearTimeout(timer); document.removeEventListener("visibilitychange", leaving); };
+  document.addEventListener("visibilitychange", leaving);
+  return () => { if (!held) return false; held = false; stop(); setGone(rows, null); return true; };
+}
 /** May this assistant see his day at check-in? His tap, per assistant. */
 export const intakeGrantSet = (client: RpcClient, connection: string, day: "free" | "never"): Promise<CommandResult<{ ok: true; day: string }>> =>
   callCommand(client, "intake_grant_set", { p_connection: connection, p_day: day });

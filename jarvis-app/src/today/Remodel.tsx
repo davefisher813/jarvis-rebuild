@@ -1,7 +1,7 @@
 import type { AskNeed } from "../chat/askNeeds";
 import { KindGlyph, type RowKind } from "../shared/anatomy";
 import MailJobs from "../email/MailJobs";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { supabase } from "../auth/supabaseClient";
 import { ackFlag, answerQuestion, questionSeen, roomState, settleFlag, type RoomState, type WorkQuestion, type RpcClient } from "../hub/hubClient";
 import QuestionSheet from "../hub/QuestionSheet";
@@ -11,8 +11,12 @@ import { moveReceipts, reverseReceipt, SECTION_NAME } from "../email/sections";
 import { setAsked, setListed } from "../shell/shelfCount";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { currentStatus, enableWebPush, type WebPushStatus } from "../shared/webPush";
-import { showToast } from "../shared/toast";
-import { intakeDigest, intakeDismiss, kindOfKey, raisedHead, raisedLine, raisedNames, recordOfKey, stillThere, type RaisedFinding } from "../intake/ownerSide";
+import { UNDO_TOAST_MS, showToast } from "../shared/toast";
+import { clearRaised, hearGone, intakeDigest, isGone, kindOfKey, raisedHead, raisedLine, raisedNames, recordOfKey, settleRaised, stillThere, type RaisedFinding } from "../intake/ownerSide";
+import { standingOf } from "../intake/standing";
+import type { EventItem } from "../schedule/types";
+import type { WaitingItem } from "../substrate/waiting/types";
+import { nowHHMM } from "../tasks/rightNow";
 import { kindMark } from "../shared/anatomy";
 import { dayGap, isRealDate } from "../money/ledger/dates";
 import { isPaid } from "../money/ledger/status";
@@ -57,7 +61,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   /** EVERY ROW NAMES THE ACTUAL THING (Dave, 26 December 2026). What a flagged line is about is named from all he has: `everyTask` is every
    *  task and reminder (a reminder is never one of today's `tasks`, which is why seven rows once said "A Reminder"), `events` his calendar.
    *  Absent means not read, and then nothing is hidden on the strength of it. */
-  everyTask?:readonly TaskItem[];events?:readonly {id:string;title:string}[];openEvent?:(id:string)=>void;
+  everyTask?:readonly TaskItem[];events?:readonly EventItem[];openEvent?:(id:string)=>void;
   /** NEEDS YOU EARNS ITS SPACE (10/10 item 18). `above`: the things the page already drew a line for over this list (a clash), so what an
    *  assistant raised about the same thing is not said twice. `onLead`: the line that leads when it is a decision on a clock or trouble
    *  that must show, for the page's opening sentence. */
@@ -80,7 +84,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
     const read=()=>{ if(document.visibilityState==="hidden") return;
       void (async()=>{
         const list=await waiting.list();
-        if(live) setWaitNames(new Map(list.map(w=>[w.id,w.data.title])));
+        if(live) setWaits(list);
         const db=owner==="local" ? null : (supabase as unknown as RpcClient|null);
         const deps={...(db ? {token:()=>tokenOf(db)} : {}),...(addressesOf ? {addressesOf} : {})};
         const draw=async()=>{
@@ -98,7 +102,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
     document.addEventListener("visibilitychange",read);
     return ()=>{live=false;document.removeEventListener("visibilitychange",read);};
   },[waiting,today,owner]);
-  const [waitNames,setWaitNames]=useState<Map<string,string>|null>(null);
+  const [waits,setWaits]=useState<readonly WaitingItem[]|null>(null);
   const [questions,set]=useState<WorkQuestion[]>([]);
   const [state,setState]=useState<RoomState|null>(null);
   const [looking,look]=useState<FlagLine|null>(null);
@@ -106,6 +110,9 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   // attention, ever."). Everything his assistants raised is one line here, never one line each; a tap lists them.
   const [raisedAll,setRaised]=useState<RaisedFinding[]>([]);
   const [raisedOpen,setRaisedOpen]=useState(false);
+  // Settled on its card in the conversation (chat/raised.ts), or cleared on another copy of this list: it is gone from this one now, not when the page opens again.
+  const [,drawAgain]=useReducer((n:number)=>n+1,0);
+  useEffect(()=>hearGone(drawAgain),[]);
   const [asking,ask]=useState<WorkQuestion|null>(null);
   const [busy,wait]=useState(false);
   const [error,fail]=useState("");
@@ -181,6 +188,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
       const result=await answerQuestion(client,asking.id,k,w);
       if(!result.ok) {fail("Couldn’t save your answer · Check Assistants");return;}
       set(qs=>qs.filter(q=>q.id!==asking.id)); ask(null);
+      settledHere("question:"+asking.id);
     } catch { fail("Couldn’t verify your answer · Check Assistants"); }
     finally { wait(false); }
   }
@@ -192,7 +200,10 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
     if(!r.ok) { fail("Couldn’t save that · Check Assistants"); return; }
     fail(""); look(null);
     setState(s=>s && {...s,flags:s.flags.filter(f=>f.id!==id)});
+    settledHere("flag:"+id);
   }
+  // Answered: what an assistant flagged about that very thing is answered with it, and does not come up as a line of its own where this one stood.
+  function settledHere(key:string) { const rows=raisedAll.filter(r=>r.key===key); if(rows.length) void settleRaised(client,rows).catch(()=>{}); }
   // ONE QUEUE (item 18). Every line that could stand here is one shape, says what it is about and why now, and is ranked once: a
   // collision, then his decisions on a clock and trouble that must show, then what is late or due, then the rest.
   const looks=needsHim(flagLines(state));
@@ -215,12 +226,18 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
       list:"task",open:()=>open(t.id)}); }
   // ONE LINE PER THING: what an assistant raised about something that already has its own line here, or just above, is that same thing.
   const said=new Set<string>([...(above ?? []),...lines.map(l=>l.about),...due.map(t=>"reminder:"+t.id)]);
-  const titleOf=(key:string)=>{ const id=recordOfKey(key), kind=kindOfKey(key); if(!id) return undefined;
+  const titleOf=(key:string)=>{ const id=recordOfKey(key), kind=kindOfKey(key);
+    // Two that run into each other are named by both of them.
+    if(kind==="clash") { const two=key.slice(6).split("+").map(x=>events?.find(e=>e.id===x)?.data.title); return two.length===2 && two[0] && two[1] ? two[0]+" and "+two[1] : undefined; }
+    if(!id) return undefined;
     if(kind==="task"||kind==="reminder") { const t=(everyTask ?? tasks).find(x=>x.id===id)?.data.text; return t ? titleCase(t) : undefined; }
-    if(kind==="event") return events?.find(e=>e.id===id)?.title;
-    return waitNames?.get(id); };
-  const known=(kind:string)=>kind==="task"||kind==="reminder" ? !!everyTask : kind==="event" ? !!events : !!waitNames;
-  const raised=raisedAll.filter(f=>!said.has(f.key) && stillThere(f,titleOf,known));
+    if(kind==="event") return events?.find(e=>e.id===id)?.data.title;
+    return waits?.find(w=>w.id===id)?.data.title; };
+  const known=(kind:string)=>kind==="task"||kind==="reminder" ? !!everyTask : kind==="event" ? !!events : !!waits;
+  // WHAT HE HAS DONE SINCE IS NOT LISTED (27 December 2026): one he has ticked off, moved or let go by its day is over by his own records, the same rule the
+  // conversation goes by (intake/standing.ts). A list that was not read hides nothing.
+  const lists={tasks:everyTask,events,waiting:waits,today:day,now:nowHHMM(new Date(now)),at:now};
+  const raised=raisedAll.filter(f=>!isGone(f) && !said.has(f.key) && stillThere(f,titleOf,known) && standingOf(f,lists)!=="over");
   if(raised.length) lines.push({key:"raised",about:"raised",cls:"blocker",kind:"assistant",title:raisedHead(raised.length),why:raisedNames(raised,titleOf),always:true,list:"raised",open:()=>{fail("");setRaisedOpen(true);}});
   for(const a of asks ?? []) lines.push({key:"ask:"+a.id,about:a.about,cls:"decision",kind:a.kind,title:a.title,...(a.why ? {parts:a.why} : {}),half:true,list:"ask",open:a.open});
   const {queue}=rankNeeds(lines,now);
@@ -231,16 +248,19 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   // The one line for what his assistants flagged was counted as one thing. Each thing it holds is a thing that needs him.
   // The cards in his conversations are counted where every page can see them (shell/useWaiting.ts), so they are left out of this number.
   const asked=Math.max(0,queue.length-listedTasks-(asks?.length ?? 0))+(above?.length ?? 0)+(also ?? 0)+Math.max(0,raised.length-1);
-  const clearRaised=(gone:RaisedFinding[])=>{
-    const keys=gone.map(g=>g.key);
-    setRaised(rs=>rs.filter(r=>!keys.includes(r.key)));
-    for(const g of gone) void intakeDismiss(client,g.key,g.rev).then(r=>{ if(!r.ok) fail("Couldn’t save that · Check Assistants"); },()=>{});
+  // It takes them out of his view and changes nothing of his, and it has its Undo like everything else he does.
+  const clearThese=()=>{
+    const back=clearRaised(client,raised,()=>fail("Couldn’t save that · Check Assistants"),UNDO_TOAST_MS);
+    setRaisedOpen(false);
+    showToast({message:"Cleared "+raised.length+" Thing"+(raised.length===1 ? "" : "s"),actionLabel:"Undo",onAction:()=>{ if(!back()) showToast({message:"Already Cleared · A Change to One Brings It Back"}); }});
   };
   const openRaised=(f:RaisedFinding)=>{
     const id=recordOfKey(f.key), kind=kindOfKey(f.key);
     setRaisedOpen(false);
     if(id && (kind==="task"||kind==="reminder") && (everyTask ?? tasks).some(t=>t.id===id)) open(id); else if(id && kind==="event" && openEvent) openEvent(id);
     else if(id && kind==="waiting" && openWaiting) openWaiting(id); else if(kind==="question"||kind==="request"||kind==="flag") hub();
+    // Two that run into each other: the later one opens, where its time is his to change.
+    else if(kind==="clash" && openEvent) { const s=standingOf(f,lists), two=typeof s==="string" ? [] : [...(s.pair ?? [])].sort((x,y)=>x.data.start.localeCompare(y.data.start)); if(two[1]) openEvent(two[1].id); }
   };
   const ready=seen && asks!==null;
   useEffect(()=>{ if(ready) setAsked(asked); },[asked,ready]);
@@ -277,7 +297,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
     ]} />}
     {raisedOpen && raised.length>0 && <OptionsSheet title={raisedHead(raised.length)} onClose={()=>setRaisedOpen(false)} rows={[
       ...raised.map(f=>{ const l=raisedLine(f,titleOf,new Set(raised.map(r=>r.by)).size>1); const k=kindOfKey(f.key); return {key:f.key,icon:kindMark(k==="task"?"task":k==="reminder"?"reminder":k==="event"||k==="clash"?"event":k==="waiting"?"person":k==="question"||k==="request"?"decision":"assistant"),label:l.title,value:l.detail,onClick:()=>openRaised(f)}; }),
-      {key:"clear",icon:"check" as const,label:"Clear These",onClick:()=>{clearRaised(raised);setRaisedOpen(false);}},
+      {key:"clear",icon:"check" as const,label:"Clear These",onClick:clearThese},
     ]} />}
     {/* The two doors that are true today, then what does and does not happen. No door promises a reset date: nothing resets (ai/allowance.ts). */}
     {spentOpen && <OptionsSheet title={SPENT.title} onClose={()=>setSpentOpen(false)} rows={[

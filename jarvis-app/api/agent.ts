@@ -25,7 +25,8 @@ import { authorizationServerMetadata, describeRequest, exchange, issueCode, prot
 // THE KNOCK (0087): the scheduled worker behind this route, reached by header, with the clock's own secret and never an assistant's key.
 import { KNOCK_WORKER, runKnocks } from "./_knockWorker";
 import { PING_WORKER, runPings, takeReceipt } from "./_pingWorker";
-import { intakeFromRows } from "../src/intake/build";
+import { RAISED_DAYS, entryFromRows, intakeDesk, intakeFromRows } from "../src/intake/build";
+import { leftAloneOf, visitsOf } from "./_visits";
 
 const DOORS = ["mcp", "prm", "asm", "register", "token", "code", "describe"] as const;
 type Door = (typeof DOORS)[number];
@@ -54,6 +55,8 @@ async function sha256Hex(text: string): Promise<string> {
 
 const QUICK_MS = 4_000;
 const QUICK: ReadonlySet<string> = new Set(["agent_resolve_token", "agent_rate_take", "agent_hub_tier", "continuity_room_deliver"]);
+/** His day is one longer read, and a pure one: past this it is said to be unavailable, and the check-in it leads is not lost with it. */
+const DAY_MS = 8_000;
 
 export default async function handler(req: Request): Promise<Response> {
   const supaUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "";
@@ -73,7 +76,7 @@ export default async function handler(req: Request): Promise<Response> {
         body: JSON.stringify(args),
         // The quick reads at the front of every call and the looks of a wait are given a few seconds, not for ever: a database that is not answering
         // must not hold the call until the host cuts it off. A write is never cut short here: it may have landed.
-        ...(QUICK.has(fn) ? { signal: AbortSignal.timeout(QUICK_MS) } : {}),
+        ...(QUICK.has(fn) ? { signal: AbortSignal.timeout(QUICK_MS) } : fn === "intake_rows" ? { signal: AbortSignal.timeout(DAY_MS) } : {}),
       });
       if (!res.ok) return { data: null, error: { code: String(res.status) } };
       const text = await res.text();
@@ -112,6 +115,7 @@ export default async function handler(req: Request): Promise<Response> {
     return json(out.body, out.status, { "cache-control": "no-store" });
   }
 
+  const rest = { url: supaUrl, service };
   const deps = {
     rpc,
     sha256: sha256Hex,
@@ -119,8 +123,13 @@ export default async function handler(req: Request): Promise<Response> {
     correlationId: () => crypto.randomUUID(),
     // room.wait's pause between looks (the doorbell). The timer lives here, at the edge, never in the substrate.
     sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
-    // The intake an assistant is handed at check-in, read by the app's own calendar and reminder rules (src/intake/build.ts).
+    // The intake, read by the app's own calendar and reminder rules (src/intake/build.ts): whole at check-in, in short with whatever an assistant
+    // calls first when it comes in (entry.ts), and as the desk its answers are checked at.
     intake: intakeFromRows,
+    intakeEntry: entryFromRows,
+    intakeDesk,
+    leftAlone: (owner: string, conn: string) => leftAloneOf(rest, owner, conn, Date.now() - RAISED_DAYS * 86_400_000),
+    visits: visitsOf(rest),
     // The same build string the app reads; record.push is on only when vyzn_sync_v1 is in it.
     flags: parseFlags(process.env.VITE_JARVIS_FLAGS),
     // The stop switch for writes (10/10 item 30): set HAIGEN_WRITES_STOPPED=1 on the deploy and no assistant starts a change.
