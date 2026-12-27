@@ -23,7 +23,8 @@ describe("TodaySuggestions", () => {
     const fetchImpl = vi.fn(async () => ({
       ok: true,
       status: 200,
-      json: async () => ({ text: '["Email Sam the Q3 Plan","Reach out to Maya"]' }),
+      // Each names a task: one that names none has nothing he can do about it and is not drawn (the evidence gate, 27 December 2026).
+      json: async () => ({ text: '[{"text":"Email Sam the Q3 Plan","task":"Email Sam"},{"text":"Reach out to Maya","task":"Call Maya"}]' }),
       text: async () => "",
     })) as unknown as typeof fetch;
     render(<NotesProvider userId="u2"><TodaySuggestions ai={new AIService({ available: true, getToken: () => "t", fetchImpl })} /></NotesProvider>);
@@ -37,6 +38,19 @@ describe("TodaySuggestions", () => {
     // dismissing from the corner reveals the next candidate
     fireEvent.click(screen.getByLabelText("Dismiss"));
     await waitFor(() => expect(screen.queryByText("Email Sam the Q3 Plan")).not.toBeInTheDocument());
+  });
+});
+
+describe("the evidence gate's action leg (suggest/gate.ts, 27 December 2026)", () => {
+  it("a nudge that names no task has nothing he can do about it, and is not drawn; the one behind it that does is", async () => {
+    localStorage.clear();
+    const fetchImpl = vi.fn(async () => ({
+      ok: true, status: 200, text: async () => "",
+      json: async () => ({ text: '["Have a Think About Your Week",{"text":"Send the Invoice","task":"Invoice Marco"}]' }),
+    })) as unknown as typeof fetch;
+    render(<NotesProvider userId="u-gate"><TodaySuggestions ai={new AIService({ available: true, getToken: () => "t", fetchImpl })} /></NotesProvider>);
+    await waitFor(() => expect(screen.getByText(/Noticed: Send the Invoice/)).toBeInTheDocument());
+    expect(screen.queryByText(/Have a Think/)).not.toBeInTheDocument();
   });
 });
 

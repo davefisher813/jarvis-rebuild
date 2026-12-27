@@ -347,7 +347,10 @@ html[data-theme] :is(.conn-strip, .conn-banner, .catchup, .email-note.email-note
   display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: flex-start; gap: var(--s-3) var(--s-5); position: relative; min-height: 0;
   margin: 0 var(--alert-x, var(--screen-x)); padding: var(--alert-pad) 0 var(--alert-pad) calc(22px + var(--alert-step, var(--s-2h))); border: 0; border-radius: 0; background: none; box-shadow: none;
   color: var(--tx-1); font-size: var(--t-body); font-weight: var(--w-sub); line-height: 1.4; }
-:is(.needs-page, .pad-x, .wl-body) { --alert-x: 0px; } /* these already hold the page's margin */
+:is(.needs-page, .pad-x, .wl-body, .chat-thread) { --alert-x: 0px; } /* these already hold the page's margin */
+/* The handover (chat/HandoverLine.tsx, 27 December 2026): the one notice in the thread. It is as wide as the thread and never grows or shrinks with it. */
+.chat-thread > .email-note[data-handover] { flex: none; align-self: stretch; }
+.handover-says { overflow-wrap: anywhere; }
 .needs-page { --alert-step: var(--s-3); } /* the lines under it step 12 */
 html[data-theme] :is(.conn-strip, .conn-banner, .email-note.email-note:has(> .core-line-glyph)) + .email-note.email-note:has(> .core-line-glyph)::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--hg-border); }
 /* The icon stands on the first line of the words. It alone wears the warning colour, and only where something is wrong. */

@@ -10,6 +10,10 @@
 //   off-screen   a control painted past the side of the screen
 //   cut-label    a button whose own words are cut
 //   wide         the page scrolls sideways
+//   small-tap    a control whose hit is under its rung on his ladder (chips 28, capsules 34, the rest 44)
+//   unnamed      a control with no name a screen reader could say
+//   moves        (Reduce Motion) something still animating that is not the frozen day card
+//   light-in-dark (dark) a large surface left near white
 //   last-row     the last thing on the page, scrolled to, is under something else
 //   focus-stuck  Tab stops moving
 //   no-way-out   from the page, Tab never reaches the bar's Menu or back
@@ -22,6 +26,7 @@
 //
 //   BASE=http://localhost:4182 node tools/route-states.mjs            (a fresh account: every empty state)
 //   BASE=http://localhost:4183 SEEDED=1 node tools/route-states.mjs   (a DEMO=1 server: full pages and long text)
+//   PLANT=1 ONLY="Needs You|Schedule" BASE=... node tools/route-states.mjs   (the planted case: proves the checks can fire)
 import { chromium } from "playwright";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -29,10 +34,17 @@ const BASE = process.env.BASE || "http://localhost:4182";
 const OUT = process.env.OUT || "/tmp/route-states";
 const SHOTS = process.env.SHOTS === "1";
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, "i") : null;
+const PLANT = process.env.PLANT === "1";
 mkdirSync(OUT, { recursive: true });
 
 // 320 is not a supported width (Dave, 20 September 2026). 375 x 667 is the smallest phone that runs the iOS this app needs.
+// 27 December 2026 (the standard audit sweep, Dot's state matrix: "large text, VoiceOver, reduced motion, dark/light, keyboard up, smallest
+// supported phone, rotated"): his phone's own width (430), dark, Reduce Motion and the phone on its side joined the four.
 const PASSES = [
+  { name: "430x932", w: 430, h: 932 },
+  { name: "430x932 dark", w: 430, h: 932, dark: true },
+  { name: "430x932 reduce motion", w: 430, h: 932, reduce: true },
+  { name: "932x430 rotated", w: 932, h: 430 },
   { name: "390x844", w: 390, h: 844 },
   { name: "375x667", w: 375, h: 667 },
   { name: "390x844 large text", w: 390, h: 844, scale: 1.4 },
@@ -114,6 +126,56 @@ const MEASURE = () => {
     for (let n = last.parentElement; n && n !== document.body; n = n.parentElement) n.scrollTop = 0;
     window.scrollTo(0, 0);
   }
+  // A tap smaller than a fingertip (Duet's standard list, 23 December 2026, item 7). HIS LADDER GOVERNS, NOT A FLAT 44 (Dave, 20 September
+  // 2026; the rungs are visual-audit.mjs's own, which can no longer walk the app): chips 28, capsules 34, an inline action 24, a button
+  // nested in a row that is itself the door 14, everything else 44. What is measured is the HIT, as that audit measured it: a control
+  // shorter than its rung passes when a finger half the missing height above and below it still lands on it (a row that forwards its
+  // tap says so with data-forwards). A name inside a sentence wraps with its line and is exempt (26 December 2026).
+  const RUNGS = [[/(^| )(chip|uchip)( |$)/, 28], [/(^| )(pill-act|pill-action|see-all|btn-sm|seg|dd-lead|tasks-focus|dd-hdr|sched-late)( |$)/, 34], [/(^| )(set-last-act)( |$)/, 24], [/(^| )(sched-until-btn|sched-time-btn)( |$)/, 14]];
+  for (const e of controls) {
+    if (e.matches(".said-name, .swipe-away-key, .day-first, .legal-link, input, select, textarea") || e.closest("p, .chat-text, .sched-ticker")) continue;
+    let own = e; for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) { const sel = n.getAttribute("data-forwards"); if (sel) { try { if (n.querySelector(sel) === e) own = n; } catch { /* a bad selector forwards nothing */ } } }
+    const r = own.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > vh || r.height >= 44) continue;
+    const cls = String(e.className) + (/(^| )dd( |$)/.test(" " + e.className + " ") && e.closest(".hdr-controls") ? " dd-hdr" : "");
+    const rung = RUNGS.find(([re]) => re.test(" " + cls + " "));
+    const cx = r.left + r.width / 2, CHROME = ".shell-bar, #chat-dock-host, .toast-dock", hit = (y) => {
+      // A point past the edge of the screen, or under the bar while the control itself is clear of it, cannot be asked here: the page
+      // scrolls and the same row is measured whole on another pass (found on the rotated pass, 27 December 2026: a tick 430 points
+      // from the top of a 430 point screen was called small because the point under it was off the glass).
+      if (y < 0 || y >= vh) return true;
+      const t = document.elementFromPoint(cx, y);
+      if (t && t.closest(CHROME) && !own.closest(CHROME)) return true;
+      return !!t && (t === own || own.contains(t));
+    };
+    if (rung) { if (r.height + 0.5 < rung[1]) out.push({ kind: "small-tap", detail: `${String(e.className).slice(0, 40)} "${(e.textContent || "").trim().slice(0, 20)}" is ${Math.round(r.height)} tall, its rung is ${rung[1]}` }); continue; }
+    const need = (44 - r.height) / 2;
+    if (!(hit(r.top - need + 1) && hit(r.bottom + need - 1))) out.push({ kind: "small-tap", detail: `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 40)} "${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 20)}" hit ${Math.round(r.width)}x${Math.round(r.height)}, needs 44` });
+  }
+  // A control a screen reader cannot name: no words of its own, no label, nothing it is labelled by.
+  for (const e of controls) {
+    if (e.tagName === "INPUT" && /^(hidden|file)$/.test(e.type)) continue;
+    const named = (e.getAttribute("aria-label") || "").trim() || (e.getAttribute("aria-labelledby") && document.getElementById(e.getAttribute("aria-labelledby").split(" ")[0])?.textContent?.trim())
+      || (e.getAttribute("title") || "").trim() || (e.textContent || "").trim() || (e.getAttribute("placeholder") || "").trim() || (e.id && document.querySelector(`label[for="${CSS.escape(e.id)}"]`)) || e.closest("label")
+      || (e.tagName === "INPUT" && /^(submit|button)$/.test(e.type) && e.value) || e.querySelector("img[alt]:not([alt=''])");
+    if (!named) out.push({ kind: "unnamed", detail: `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 50)}` });
+  }
+  // Something still moving on a page asked to keep still. The frozen day card is his own exception and takes its own Pause.
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const a of document.getAnimations()) {
+      const t = a.effect?.target, d = a.effect?.getComputedTiming?.();
+      if (!t || a.playState !== "running" || !d || !(Number(d.duration) > 250) || t.closest?.(".sched-ticker")) continue;
+      if (vis(t)) out.push({ kind: "moves", detail: `${String(t.className).slice(0, 50)} ${Math.round(Number(d.duration))}ms x ${d.iterations}` });
+    }
+  }
+  // A light ground left behind in dark: a big surface whose fill is near white.
+  if (document.documentElement.getAttribute("data-theme") === "dark") {
+    const lum = (c) => { const m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(c); if (!m || (m[4] !== undefined && Number(m[4]) < 0.6)) return -1; return (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255; };
+    for (const e of document.querySelectorAll("body, .app-shell, .app-scroll, .screen, .sheet, .sect, .card, [role=dialog]")) {
+      if (!vis(e)) continue; const r = e.getBoundingClientRect();
+      if (r.width * r.height > vw * vh * 0.2 && lum(getComputedStyle(e).backgroundColor) > 0.8) out.push({ kind: "light-in-dark", detail: String(e.className).slice(0, 50) });
+    }
+  }
   const title = (document.querySelector(".core-hero h1, .page-hero h1, h1")?.textContent || "").trim().slice(0, 40);
   return { out, title, dialog: [...document.querySelectorAll("[role=dialog], .sheet-scrim")].some(vis) };
 };
@@ -123,7 +185,7 @@ const report = [];
 let inventory = null;
 
 for (const pass of PASSES) {
-  const ctx = await browser.newContext({ viewport: { width: pass.w, height: pass.h }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
+  const ctx = await browser.newContext({ viewport: { width: pass.w, height: pass.h }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true, colorScheme: pass.dark ? "dark" : "light", reducedMotion: pass.reduce ? "reduce" : "no-preference" });
   // The menu folds (24 December 2026): every group stands open for the walk (a line that only folds is not a page, and pressing it would shut the next ones away), and the settings, which left it for the gear, are opened by the search.
   await ctx.addInitScript(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
   const page = await ctx.newPage();
@@ -156,6 +218,16 @@ for (const pass of PASSES) {
     try {
       await open(label);
       if (pass.scale) await page.evaluate((n) => document.documentElement.style.setProperty("--type-scale", String(n)), pass.scale);
+      // THE PLANTED CASE (PLANT=1): a walk that finds nothing proves nothing until it is shown to find something. Four faults are put
+      // on the page, one for each check added on 27 December 2026, and the run fails unless each is caught where its pass can see it.
+      if (PLANT) await page.evaluate(() => {
+        const b = document.createElement("button"); b.className = "planted-unnamed"; b.style.cssText = "width:44px;height:44px;position:fixed;left:8px;bottom:8px;z-index:9";
+        const m = document.createElement("div"); m.className = "planted-moves"; m.style.cssText = "width:40px;height:40px;position:fixed;right:8px;bottom:8px;z-index:9;background:#888";
+        m.animate([{ opacity: 1 }, { opacity: 0.4 }], { duration: 900, iterations: Infinity });
+        const w = document.createElement("div"); w.className = "card planted-light"; w.style.cssText = "position:fixed;left:0;top:30%;width:100%;height:40%;background:#fff;z-index:8";
+        const t = document.createElement("button"); t.className = "planted-small"; t.setAttribute("aria-label", "Planted Small"); t.style.cssText = "width:24px;height:24px;position:fixed;left:8px;bottom:64px;z-index:9";
+        document.body.append(w, b, m, t);
+      });
       const m = await page.evaluate(MEASURE);
       row.title = m.title; row.findings.push(...m.out);
       // The keyboard: Tab must keep moving, and from a page (not a sheet, which holds focus on purpose) it must reach the bar.
@@ -177,6 +249,20 @@ for (const pass of PASSES) {
 }
 await browser.close();
 
+if (PLANT) {
+  const missed = [];
+  for (const r of report) {
+    const has = (k) => r.findings.some((f) => f.kind === k && /planted/.test(f.detail));
+    const pass = PASSES.find((p) => p.name === r.pass);
+    if (r.findings.some((f) => f.kind === "not-reached")) continue;
+    if (!has("unnamed")) missed.push(`${r.pass} | ${r.route} | unnamed`);
+    if (!has("small-tap")) missed.push(`${r.pass} | ${r.route} | small-tap`);
+    if (pass.reduce && !has("moves")) missed.push(`${r.pass} | ${r.route} | moves`);
+    if (pass.dark && !has("light-in-dark")) missed.push(`${r.pass} | ${r.route} | light-in-dark`);
+  }
+  console.log(missed.length ? `planted and NOT caught:\n${missed.join("\n")}` : `planted and caught on all ${report.length} renders`);
+  process.exit(missed.length ? 1 : 0);
+}
 const real = (f) => f.kind !== "trimmed";
 const bad = report.filter((r) => r.findings.some(real));
 writeFileSync(`${OUT}/report.json`, JSON.stringify({ base: BASE, seeded: !!process.env.SEEDED, inventory, report }, null, 1));

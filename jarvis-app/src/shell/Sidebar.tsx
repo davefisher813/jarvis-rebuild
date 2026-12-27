@@ -226,7 +226,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
             { key: "values", label: "Values", mark: place("values", "fam-shared"), open: go(() => doors.brain("values")) },
           ]),
           { key: "knows", label: "What HAiGEN Knows", mark: kindMark("insight"), open: go(() => doors.brain("knows")), kids: [
-            { key: "month", label: "Insights", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")) },
+            { key: "month", label: "Insights", mark: place("month", "fam-shared"), open: go(() => doors.brain("month")), also: "monthly review monthly report month weekly review" },
           ] },
         ]),
       ]),
@@ -294,7 +294,7 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
   const lit = (l: Line): boolean => (!l.head && (!!l.on || at(l.key))) || !!l.kids?.some(lit);
   const button = (l: Line, depth: number, on: boolean, more: { open?: boolean; press?: () => void } = {}) => (
     <button type="button" key={l.key} className={"side-line" + (on ? " side-on" : "")} {...(depth ? { style: { paddingLeft: `calc(var(--s-3) + ${depth} * var(--s-4))` } } : {})}
-      {...(on ? { "aria-current": "page" as const } : {})} {...(more.open !== undefined ? { "aria-expanded": more.open } : {})} onClick={more.press ?? l.open}>
+      {...(on ? { "aria-current": "page" as const } : {})} {...(more.open !== undefined ? { "aria-expanded": more.open } : {})} onClick={more.press ?? (on ? again(l.open) : l.open)}>
       {l.mark ? <CoreGlyph mark={l.mark} /> : <span className="side-edge"><EdgeMark category={l.edge} /></span>}
       <span className="side-words">{rail && !depth ? soft(l.label) : l.label}</span>
       {l.fact && !(l.head && more.open) && <span className="side-fact">{l.fact}</span>}
@@ -302,6 +302,9 @@ export default function Sidebar({ doors, waiting, thread, here, docked = false, 
       {more.open !== undefined && rail && depth > 0 && chev(more.open)}
     </button>
   );
+  // THE PAGE HE IS ON, TAPPED AGAIN, GOES TO ITS TOP (the standard list, Duet, 23 December 2026, item 4). Never the conversation (`here` is not given
+  // there): its top is its oldest message, and nobody who taps HAiGEN wants last month.
+  const again = (f: () => void) => () => { f(); if (here !== undefined) requestAnimationFrame(() => document.querySelector(".app-scroll")?.scrollTo({ top: 0 })); };
   const chev = (open: boolean) => <ChevronRight className={"side-chev" + (open ? " side-chev-open" : "")} aria-hidden="true" />;
   const line = (l: Line, depth = 0): ReactNode => {
     if (!l.kids || words) return button(l, depth, lit({ ...l, kids: undefined }));

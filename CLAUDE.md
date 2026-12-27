@@ -37,6 +37,29 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - Tests: `connections/connectionFix.test.tsx`, `shared/handOff.test.tsx`, `today/NeedsRaised.test.tsx`, `today/ProblemRow.test.tsx`. Walk: `tools/speech/problems.mjs`. Proven in
   Chromium with stand-ins for mail, Google and the Room, NOT on his iPhone and NOT against his real mailbox.
 
+## The handover, the evidence gate and the four lanes (Alfred's order of 2026-12-26, from the agents' brainstorm). Record: `docs/catalog/DELIVERY-LANES-2026-12-27.md`
+
+- **One item, one lane, decided in code from the item** (`deliver/lanes.ts`): a quiet receipt, a parked Needs You row, a handover on open, an interrupt. Nothing an assistant says about urgency is read.
+  Every lane but the receipt stays in Needs You: a lane decides how loudly, never whether. Only a real clock time before he is next likely to be here (`deliver/opens.ts`, kept on the phone) is an interrupt.
+- **The handover is ONE line in the main conversation** (`chat/HandoverLine.tsx`): how many need him and the one to start with, in Needs You's own words and count (`deliver/words.ts`). Only when something
+  needs him, once a day per lead, never while he talks or types or over a card, never saved, never sent to the model, and a tap on it approves nothing. Never a list, a card, a greeting or a bubble:
+  it is a notice, so it wears the one alert shape (`email-note quiet`) and swipes away. **It sits close to the 23 December redesign ("nothing is stacked on it").** His switch is Needs You, This Page, "Say What Needs You in the Chat". If he calls it stacking, take the one import out of `ChatFlow.tsx`.
+- **A suggestion passes the gate or is not drawn** (`suggest/gate.ts`): a source in his records the sheet names, an action he can take, an impact in numbers, not already handled. A dismissed KIND goes
+  quieter (7, 14, 28, 56 days, and one more counted instance each time) and is his to turn back up behind the "correct me" door. A suggestion left alone is not a dismissal.
+- **The gate never touches a due record.** `today/needsQueue.ts`, `today/Remodel.tsx` and `deliver/` import nothing from `suggest/`; a test holds that. Do not route a bill, a task or an event through it.
+- Not built: a server ping for the interrupt lane (the server does not compute his day), "irreversible loss" (nothing knows one), and the team-work brainstorm's tracker and routing (they need a server record).
+- Proven in Chromium at 430 and 390 with a stand-in server (`tools/speech/handover.mjs`, journey HANDED OVER). NOT on his iPhone.
+
+## The standard audit, as one job (Alfred's order of 2026-12-26). Record: `docs/catalog/STANDARD-AUDIT.md`, "The sweep of 27 December 2026"
+
+- **The walk has eight passes and eleven checks** (`tools/route-states.mjs`, `docs/catalog/STATE-COVERAGE.md`): 430 light, dark, Reduce Motion, rotated, 390, 375, large text, offline. New on 27 December:
+  `unnamed`, `moves`, `light-in-dark`, `small-tap`. `PLANT=1` is its planted case; a new check gets a planted fault, or its silence proves nothing.
+- **A tap is measured by his ladder and as the HIT** (Dave, 20 September 2026: chips 28, capsules 34, the rest 44), never a flat 44 on the drawn box. A line that takes the tap for a small control inside it says so
+  with `data-forwards` (a folded head does, `today/oneOpen.ts`). `.cb::after` is -13, not -11: the bleed is measured from inside the box's border.
+- **The bar's blank ground goes to the top** (`shell/TopBar.tsx` `toTop`), and the menu line of the page he is on does too (`Sidebar` `again`), never on the conversation.
+- **Not met, and not to be claimed:** Dot's evidence standard (a signed-in phone, a database diff). The live site cannot be signed into from a code seat. PRODUCT.md, DESIGN.md and SECURITY.md are not in the repository.
+- Still open: answers word by word, the emailed sign-in code (Duet's branch `claude/sign-in-code-2026-12-25`, waiting on the email template), reopen-where-he-left-off (his redesign opens on the conversation), sheets and pages inside a place not walked.
+
 ## Strong heads, the Full Day fold and the Briefing (Dave, 2026-12-26). Record: `docs/catalog/STRONG-HEADS-2026-12-26.md`
 
 "How can we do a better job with subheaders, sectioning off, heirachy, constrasting, color coding ect?" Then, on the team's drawn picks: "finish brainstorming then apply all of them", and
@@ -53,6 +76,9 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - **The second tier and the tracker** (same record; `laws/secondTier.test.ts`): a field head on a record page is a small label (`.sh2-label`, `.dec-record`), never a strong head over one line. An event
   sheet leads with its day and time (`RecordView.lead`). A job with a track wears its tracker on the Hub by itself (`hub/stages.ts` `trackProgress`): steps done of all over the meter, the step in hand
   by name, never a percent, and only what waits on him is loud. A tracker in chat or on Projects, or one made the moment a build is asked for, needs a server record and is NOT built.
+  It draws in ONE place, a job's line on the Hub's Agents tab, and only once that job has a stage record. A track's first step is his approval, and the live database (0088) refuses an assistant's Approved
+  unless it cites one of his DIRECT rulings by id; three exist (D3, D4, D5). On any other build his own Approve starts it, on the sheet of a job with no step yet (`hub/StageSheet.tsx`, 27 December 2026; before
+  that nobody could start one). Never cite a ruling that does not cover the build, and never report the tracker as visible to him until a live job wears one. The monthly review is the month's report under Insights ("December, So Far"); no screen says "Monthly Review", and the menu's search finds Insights by those words.
 - **What is due leads and what is done goes last.** Area pages: Coming Up, Up Next, Projects, Goals, then This Week, and "Add to ..." is the page's last line. Finances: Bills, tagged tasks, Accounts, Saving
   Toward, Paid This Month, and the Tracker is a door at the foot. Health: the doors stay under the week ("Do not bury it"), then Coming Up and Up Next; a reminder taken today goes under what is next.
   All Areas: while any area holds open work, the ones with none are one sentence at the foot; Health still leads.
@@ -341,7 +367,7 @@ cited from his ruling, nobody verifies their own work, done refused until verifi
 four places only: While You Were Away as proof (`today/verifiedWork.ts`), the Hub row and its sheet (`hub/StageSheet.tsx`), the earned
 line at three a week. Evidence keeps an identifier's exact shape (`proofCase`). The live database was found to hold a different stage tracking under
 0077's names (compared 2026-12-21: other stages, other arguments; since 0084 its table cannot take a row). 0088 puts 0077 back whole, keeping any old row
-in `work_stage_before_0088`; until Alfred has applied it, record no stage on a live job. Proof, against the live text itself: `tests/stagerepair.sh`.
+in `work_stage_before_0088`. 0088 is applied live (P1 in the Room, 22 December 2026; Alfred, 27 December; the live door answered `APPROVAL_REQUIRED` that day, which is 0088's own rule). Proof, against the live text itself: `tests/stagerepair.sh`.
 The hub is built (`docs/catalog/AGENT-HUB.md`, Dave's order of 18 Dec): migration 0078 (agent_room_message, agent_checkin), three methods
 (`checkin`, `room.post`, `room.read`), and his three tiers per assistant per action enforced at the gateway (step 4c, `POLICY_NEVER`) and again
 in the hub's SQL. Request is never Free (Ask Me or Never); delete, contact, spending and calendar are not offered to an assistant at all. The Room

@@ -39,6 +39,9 @@
 .hub .row-act.hub-quiet, [data-theme="light"] .hub .row-act.hub-quiet {
   background-color: var(--surface-2); border: 1px solid var(--surface-2); color: var(--tx-1);
 }
+/* A capsule that stands by itself (Try Again under a read that failed) is the page's one action and takes the full tap (27 December
+   2026, the standard audit sweep: it measured 40). */
+.hub .notice-clear-row > .row-act { min-height: var(--tap-min); }
 .hub .row-act.hub-danger, [data-theme="light"] .hub .row-act.hub-danger {
   background-color: var(--hub-error-tint); border: 1px solid var(--hub-error-tint); color: var(--hub-error);
 }
