@@ -23,7 +23,7 @@ import { handleMcpRequest } from "../src/substrate/gateway/mcp";
 import { authorizationServerMetadata, describeRequest, exchange, issueCode, protectedResourceMetadata, register } from "../src/substrate/gateway/oauth";
 
 // THE KNOCK (0087): the scheduled worker behind this route, reached by header, with the clock's own secret and never an assistant's key.
-import { KNOCK_WORKER, runKnocks } from "./_knockWorker";
+import { KNOCK_WORKER, knockTokens, runKnocks } from "./_knockWorker";
 import { PING_WORKER, runPings, takeReceipt } from "./_pingWorker";
 import { intakeFromRows } from "../src/intake/build";
 
@@ -86,7 +86,7 @@ export default async function handler(req: Request): Promise<Response> {
   if (req.headers.get("x-jarvis-worker") === KNOCK_WORKER) {
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
     const auth = req.headers.get("authorization") ?? "";
-    const out = await runKnocks(auth.startsWith("Bearer ") ? auth.slice(7) : "", { rpc, fetch, tokens: { claude: process.env.JARVIS_KNOCK_CLAUDE_TOKEN || "", duet: process.env.JARVIS_KNOCK_DUET_TOKEN || "", dot: process.env.JARVIS_WAKE_EMAIL_KEY || "" },
+    const out = await runKnocks(auth.startsWith("Bearer ") ? auth.slice(7) : "", { rpc, fetch, tokens: { ...knockTokens(process.env), dot: process.env.JARVIS_WAKE_EMAIL_KEY || "" },
       mail: { from: process.env.JARVIS_WAKE_EMAIL_FROM || "", to: process.env.JARVIS_WAKE_EMAIL_TO || "" } });
     console.log("[knock]", out.status, JSON.stringify(out.body));
     return json(out.body, out.status);
