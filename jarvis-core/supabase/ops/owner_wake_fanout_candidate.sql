@@ -7,10 +7,9 @@ do $$ begin
  if to_regprocedure('public.jarvis_knock_owed(integer)') is null or to_regprocedure('public.room_knock_take()') is null then
   raise exception 'Owner fanout candidate stopped: 0089 and 0101 required';
  end if;
- if position('per_user_root' in pg_get_functiondef('public.jarvis_knock_owed(integer)'::regprocedure))=0
- or position('pg_advisory_xact_lock' in pg_get_functiondef('public.room_knock_take()'::regprocedure))=0
- or position('p_per_day' in pg_get_functiondef('public.jarvis_knock_owed(integer)'::regprocedure))=0 then
-  raise exception 'Owner fanout candidate stopped: compare the live definitions first';
+ if (select md5(prosrc) from pg_proc where oid='public.jarvis_knock_owed(integer)'::regprocedure) is distinct from '8be93c854bb0f0fd2406eeb3fd2f62a2'
+ or (select md5(prosrc) from pg_proc where oid='public.room_knock_take()'::regprocedure) is distinct from '9157051d3a2cd79c04a30f38f956a5b5' then
+  raise exception 'Owner fanout candidate stopped: live definitions differ from reviewed 0101/0089';
  end if;
 end $$;
 create or replace function jarvis_knock_owed(p_per_day integer)
