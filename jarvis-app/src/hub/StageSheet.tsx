@@ -37,8 +37,12 @@ export default function StageSheet({ work, tracks, busy = false, error, onGive, 
   /** He stops the job (0085). Asked twice, because it ends an assistant's work. Absent on work that is finished. */
   onStop?: () => void; onCancel: () => void;
 }) {
-  // The one stage he can give, on the first track that has one.
-  const mine = tracks.map((t) => ({ t, s: hisStage(t) })).find((x) => x.s !== null) ?? null;
+  // The one stage he can give, on the first track that has one. A job with no step yet has one too: his approval is the work's first
+  // step, and his own hand is the only one that can give it where no ruling of his covers the job. The database refuses an assistant's
+  // Approved unless it cites one of his direct rulings by id (0088; found live on 27 December 2026, when no job could start its steps).
+  const open = work.status !== "done" && work.status !== "cancelled";
+  const first: { track: TrackState["track"]; s: "approved" | "verified" | "read_back" | null } | null = tracks.length === 0 && open ? { track: "software", s: "approved" } : null;
+  const mine = tracks.map((t) => ({ track: t.track, s: hisStage(t) })).find((x) => x.s !== null) ?? first;
   const [words, setWords] = useState("");
   const [sure, setSure] = useState(false);
   const can = !!mine && words.trim().length > 0 && !busy;
@@ -46,7 +50,7 @@ export default function StageSheet({ work, tracks, busy = false, error, onGive, 
     <FormSheet title={STAGE_SHEET_WORDS.title} onCancel={onCancel}
       saveLabel={busy ? STAGE_SHEET_WORDS.saving : mine?.s ? HIS_SAVE[mine.s] : STAGE_SHEET_WORDS.close}
       saveDisabled={mine ? !can : false} dirty={words.trim().length > 0}
-      onSave={() => { if (!mine) { onCancel(); return; } if (can && mine.s) onGive(mine.t.track, mine.s, words.trim()); }}>
+      onSave={() => { if (!mine) { onCancel(); return; } if (can && mine.s) onGive(mine.track, mine.s, words.trim()); }}>
       <Group>
         <div className="row" data-work={work.id}>
           <KindGlyph kind="assistant" />
