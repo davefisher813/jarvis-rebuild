@@ -11,10 +11,10 @@ export interface BoxFile {
   line?: string;
 }
 /** What came back from a send that did not go through. Sent again as it is, it goes under the same id, so the server can never hold it twice. */
-export interface CameBack { id: string; text: string; files: string[]; to: string | null }
+export interface CameBack { id: string; text: string; files: string[]; to: string | null; /** The named agent it was for, on a connection several share. */ seat?: string | null }
 export const sameAgain = (was: CameBack | null | undefined, text: string, files: readonly BoxFile[]): CameBack | null =>
   was && was.text.trim() === text.trim() && was.files.join() === files.map((f) => f.id).join() ? was : null;
-export interface BoxDraft { text: string; files: BoxFile[]; /** Words he pasted, or that came back from being kept: what they would save is shown first. */ pasted?: string | null; /** It is a send that came back. */ was?: CameBack | null; /** The Room: who it is for. */ to?: { id: string; name: string } | null }
+export interface BoxDraft { text: string; files: BoxFile[]; /** Words he pasted, or that came back from being kept: what they would save is shown first. */ pasted?: string | null; /** It is a send that came back. */ was?: CameBack | null; /** The Room: who it is for, and the named agent when a connection is shared. */ to?: { id: string; name: string; seat?: string | null } | null }
 
 const KEY = "haigen.box.v1:";
 export const EMPTY: BoxDraft = { text: "", files: [] };

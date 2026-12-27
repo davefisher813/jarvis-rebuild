@@ -31,6 +31,7 @@ import { useMessageMenu } from "../chat/MessageMenu";
 import { quoteOf } from "../chat/types";
 import type { ChatMessage } from "../chat/ChatService";
 import { useLongPress } from "../shared/useLongPress";
+import { picks, pickKey, roomDoors, REACH_WORDS, type Door } from "./doors";
 import RowMenuButton from "../shared/RowMenuButton";
 import { usePicture } from "../box/usePicture";
 import { readBox, type BoxFile } from "../box/keep";
@@ -83,8 +84,17 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const boxKey = `room:${owner}`;
   // Who it is for is kept with the words (box/keep.ts): a private line never comes back addressed to everyone.
   const [picked, setPicked] = useState(() => readBox(boxKey).to ?? null);
-  const to = picked?.id ?? null;
-  const setTo = (id: string | null, name = live.find((a) => a.connection_id === id)?.display_name ?? "One Assistant") => setPicked(id === null ? null : { id, name });
+  const to = picked?.id ?? null, seat = picked?.seat ?? null;
+  const setTo = (id: string | null, name = live.find((a) => a.connection_id === id)?.display_name ?? "One Assistant", named: string | null = null) =>
+    setPicked(id === null ? null : { id, name, ...(named ? { seat: named } : {}) });
+  // WHO HE IS TALKING TO (27 December 2026, hub/doors.ts): each named agent is one he can pick, and a connection several of them share is
+  // shown as them. The names and what his message does on the way to each are the server's own (its doors, and who is here), read when the
+  // Room opens and when his assistants change. A server that has no doors to tell draws his assistants as it did.
+  const [doors, setDoors] = useState<Door[] | null>(null);
+  useEffect(() => { let on = true; void roomDoors(client).then((d) => { if (on) setDoors(d); }, () => {}); return () => { on = false; }; }, [client, live.length]);
+  const choices = useMemo(() => picks(live, doors, state), [agents, doors, state]);
+  const toKey = to === null ? null : pickKey(to, seat);
+  const chosen = choices.find((c) => c.key === toKey) ?? null;
   const [picking, setPicking] = useState(false);
   const [askTo, setAskTo] = useState(false);
   const box = useRef<ChatBoxHandle>(null);
@@ -117,9 +127,11 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const [back, setBack] = useState<string | null>(null);
   useEffect(() => {
     const o = sent.find((x) => x.state === "failed");
-    if (!o || o.parts || !box.current?.give({ text: o.text, files: o.files, was: { id: o.id, text: o.text, files: o.files.map((f) => f.id), to: o.to } })) return;
-    setTo(o.to, o.toName ?? undefined); take(o.id);
-    setBack(o.why === "FILE_GONE" ? ROOM_WORDS.fileGone : o.why === "FILE_REFUSED" ? ROOM_WORDS.fileRefused : ROOM_WORDS.back);
+    if (!o || o.parts || !box.current?.give({ text: o.text, files: o.files, was: { id: o.id, text: o.text, files: o.files.map((f) => f.id), to: o.to, ...(o.seat && o.why !== "SEAT_GONE" ? { seat: o.seat } : {}) } })) return;
+    // A named agent the server would not take: his words are back, addressed to that agent's assistant, and the line says why.
+    if (o.why === "SEAT_GONE") setTo(o.to); else setTo(o.to, o.toName ?? undefined, o.seat ?? null);
+    take(o.id);
+    setBack(o.why === "FILE_GONE" ? ROOM_WORDS.fileGone : o.why === "FILE_REFUSED" ? ROOM_WORDS.fileRefused : o.why === "SEAT_GONE" ? ROOM_WORDS.seatGone : ROOM_WORDS.back);
   }, [sent]);
 
   // At the front a new message never pulls him down while he reads (useKeepFoot); his own always shows.
@@ -128,10 +140,10 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const newest = mine.at(-1)?.id;
   useLayoutEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [room.length > 0, newest]);
 
-  const name = toAgent?.display_name ?? (closed ? picked?.name : null) ?? null;
+  const name = (toAgent ? (seat ? picked?.name : null) ?? toAgent.display_name : null) ?? (closed ? picked?.name : null) ?? null;
   // Still opening, or out of reach: the box is there all the same, and what he sends waits its turn.
-  const people = live.length > 0 || !picked ? live.map((a) => ({ id: a.connection_id, name: a.display_name })) : [picked];
-  const target = useRef({ to, name, toGone }); target.current = { to, name, toGone };
+  const people = live.length > 0 || !picked ? choices.map((c) => ({ key: c.key, id: c.id, name: c.name, seat: c.seat })) : [{ key: pickKey(picked.id, seat), id: picked.id, name: picked.name, seat }];
+  const target = useRef({ to, name, toGone, seat }); target.current = { to, name, toGone, seat };
   // WHO CAN DO THIS (hub/roomCan.ts): his words go to the Room as always, and the app answers beside them from his tiers as read here.
   const [answers, setAnswers] = useState(() => roomAnswers(owner));
   const known = useRef({ agents, room, state: state ?? null, behind: !!fresh?.behind }); known.current = { agents, room, state: state ?? null, behind: !!fresh?.behind };
@@ -139,7 +151,7 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
     const t = target.current;
     if (t.toGone) { setAskTo(true); setPicking(true); return false; }
     setBack(null); setAskTo(false);
-    post({ text: m.text, files: m.files, to: t.to, toName: t.name }, m.again && m.again.to === t.to ? m.again.id : undefined);
+    post({ text: m.text, files: m.files, to: t.to, toName: t.name, ...(t.seat ? { seat: t.seat } : {}) }, m.again && m.again.to === t.to && (m.again.seat ?? null) === t.seat ? m.again.id : undefined);
     const k = known.current, can = m.text.trim() ? roomCan(m.text, k.agents, k.room, k.state, !k.behind) : null;
     if (can) setAnswers(keepRoomAnswer(owner, can));
     return true;
@@ -253,16 +265,18 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
             : [{ text: STATE_WORDS.slow }]} /></div>
         )}
         <ChatBox ref={box} boxKey={boxKey} to={picked} label={ROOM_WORDS.placeholder} placeholder={name ? ROOM_WORDS.message(name) : ROOM_WORDS.placeholder} onSend={send} note={note}
-          above={front && !toGone ? <div className="chip-row hub-room-who" role="group" aria-label={ROOM_WORDS.pickTo}>
-          {[{ id: null as string | null, name: ROOM_WORDS.everyone as string }, ...people].map((a) =>
-            <button key={a.id ?? "everyone"} type="button" className={"chip" + (to === a.id ? " active" : "")} aria-pressed={to === a.id} onMouseDown={(e) => e.preventDefault()} onClick={() => setTo(a.id)}>{a.name}</button>)}
-        </div> : <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0 && !toGone}>
-          {toAgent ? ROOM_WORDS.to(toAgent.display_name) : toGone ? ROOM_WORDS.chooseTo : ROOM_WORDS.toEveryone}
+          above={front && !toGone ? <><div className="chip-row hub-room-who" role="group" aria-label={ROOM_WORDS.pickTo}>
+          {[{ key: "everyone", id: null as string | null, name: ROOM_WORDS.everyone as string, seat: null as string | null }, ...people].map((a) => {
+            const on = a.id === null ? to === null : toKey === a.key;
+            return <button key={a.key} type="button" className={"chip" + (on ? " active" : "")} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={() => setTo(a.id, a.id === null ? undefined : a.name, a.seat)}>{a.name}</button>;
+          })}
+        </div>{chosen && <div className="hub-room-reach" data-reach={chosen.reach}><HubFacts wrap={false} facts={[{ text: REACH_WORDS[chosen.reach] }]} /></div>}</> : <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0 && !toGone}>
+          {toAgent ? ROOM_WORDS.to(name ?? toAgent.display_name) : toGone ? ROOM_WORDS.chooseTo : ROOM_WORDS.toEveryone}
         </button>} />
       </div>)}
       {picking && <OptionsSheet title={ROOM_WORDS.pickTo} onClose={() => setPicking(false)} rows={[
         { key: "everyone", icon: "everyone", label: ROOM_WORDS.everyone, value: to === null ? "Chosen" : undefined, onClick: () => { setTo(null); setPicking(false); } },
-        ...live.map((a) => ({ key: a.connection_id, icon: "ai" as const, label: a.display_name, value: to === a.connection_id ? "Chosen" : undefined, onClick: () => { setTo(a.connection_id); setPicking(false); } })),
+        ...choices.map((c) => ({ key: c.key, icon: "ai" as const, label: c.name, value: toKey === c.key ? "Chosen" : REACH_WORDS[c.reach], onClick: () => { setTo(c.id, c.name, c.seat); setPicking(false); } })),
       ]} />}
     </div>
   );

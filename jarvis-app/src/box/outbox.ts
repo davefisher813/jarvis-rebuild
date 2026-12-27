@@ -11,13 +11,13 @@
 //  - It goes on by itself, a little longer apart each time, for TEN MINUTES, and at once when the phone or the Room comes back. Only then is it his.
 //  - The picture and the message are two steps. What is up is up: a later try starts from there.
 //  - What comes back to the box keeps its id. Sent again as it is, it is the same message.
-import { agentHub, roomPostKeyed, roomPostOnce, type RoomMessage, type RpcClient } from "../hub/hubClient";
+import { agentHub, roomPostKeyed, roomPostOnce, roomSay, type RoomMessage, type RpcClient } from "../hub/hubClient";
 import { dropFile, fileOf, newId, type BoxFile } from "./keep";
 import { code, mark, serverId } from "./trace";
 import { UploadError, type FileStore } from "../files/FileStore";
 
 export interface Outgoing {
-  id: string; text: string; files: BoxFile[]; to: string | null; toName: string | null; at: number;
+  id: string; text: string; files: BoxFile[]; to: string | null; toName: string | null; /** The named agent, on a connection several share. */ seat?: string | null; at: number;
   state: "waiting" | "sending" | "sent" | "failed"; tries: number;
   /** How many pieces are already there, when the Room will not take the whole at once. */
   parts?: number;
@@ -83,7 +83,7 @@ export function tryNow(): void {
 }
 
 /** `again`: the id of a send that came back to the box and is sent again as it was. */
-export function post(m: { text: string; files: BoxFile[]; to: string | null; toName: string | null }, again?: string): string {
+export function post(m: { text: string; files: BoxFile[]; to: string | null; toName: string | null; seat?: string | null }, again?: string): string {
   const id = again && !list.some((o) => o.id === again) ? again : newId();
   // Its trail (box/trace.ts): times and codes under this id, never a word of it.
   mark(id, "tap", { kind: "room" });
@@ -145,7 +145,11 @@ async function there(o: Outgoing, body: string): Promise<RoomMessage | null | "u
 }
 
 /** One message to the Room from anywhere else in the app: under its own key, and whole. */
-export async function postWhole(client: RpcClient, body: string, to: string | null, key: string): Promise<RoomMessage | null> {
+export async function postWhole(client: RpcClient, body: string, to: string | null, key: string, seat: string | null = null): Promise<RoomMessage | null> {
+  // To a named agent on a shared connection (0105). Where the server cannot be told a name, it goes to that agent's connection as it always has.
+  const named = seat && to ? await inTime(roomSay(client, { body, to, key, seat }), TRY_MS) : null;
+  if (named?.ok) return named.value;
+  if (named && !SEAT_GONE.has(named.code) && (named.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX)) return null;
   const r = await inTime(roomPostOnce(client, body, to, key), TRY_MS);
   if (r?.ok) return r.value;
   if (r?.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX) return null;
@@ -167,11 +171,15 @@ async function put(o: Outgoing, body: string, key: string): Promise<Try> {
     if (was === "unknown") return { ok: false, why: "UNAVAILABLE", again: true };
     if (was) return { ok: true, id: was.id };
   }
-  const r = await inTime(roomPostOnce(line!.client, body, o.to, key), TRY_MS);
+  // To a named agent: the one post that can carry a name. A name the server will not take is his to pick again, never sent to someone else.
+  const r = await inTime(o.seat && o.to ? roomSay(line!.client, { body, to: o.to, key, seat: o.seat }) : roomPostOnce(line!.client, body, o.to, key), TRY_MS);
   if (!r) return { ok: false, why: "UNAVAILABLE", again: true };
   if (r.ok) return { ok: true, id: r.value.id };
+  if (o.seat && SEAT_GONE.has(r.code)) return { ok: false, why: "SEAT_GONE", again: false };
   return { ok: false, why: r.code, again: AGAIN.has(r.code) };
 }
+/** The server has no such name now (it has no door and has not spoken this week), or cannot be told one at all (no 0105). */
+const SEAT_GONE = new Set(["NOT_FOUND", "MODULE_UNAVAILABLE"]);
 /** The answers that mean "not now". A sign-in that is being renewed is one of them. */
 const AGAIN = new Set(["UNAVAILABLE", "OFFLINE", "AUTH_REQUIRED"]);
 

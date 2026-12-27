@@ -50,6 +50,6 @@ describe("a Room message's menu", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "More Actions for Dot's Message" })); });
     await act(async () => { fireEvent.click(screen.getByText("Reply")); });
     expect(box.value).toBe("> Dot: The wake proof passed on all five doors.\nand the fifth door?");
-    expect(sent).toEqual([]);
+    expect(sent.filter((c) => (c as [string])[0] !== "room_doors")).toEqual([]);
   });
 });
