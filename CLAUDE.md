@@ -3,6 +3,16 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## The app opens whether or not the server answers (27 December 2026, the night it went silent). Record: `docs/catalog/SERVER-SILENT-2026-12-27.md`
+
+The server stopped answering for about ten minutes and, signed in as Dave, a reload showed the splash and then a blank white page; the Room showed bars and never said so.
+- **Nothing the shell draws waits on the server.** `AppShell`'s boot opens on what the phone holds inside `BOOT_LIMIT_MS`; account settings are taken when they land (`SETTINGS_WAIT_MS`).
+  Never `await` a server read in the boot without a limit: the splash lifts itself at ten seconds and what is behind it is a blank page.
+- **A page's bars have a limit of their own** (`hub/HubFlow.tsx` `ROOM_WAIT_MS`): past it the page says it cannot be reached, with Try Again, while the read goes on. Never hold one page's
+  first read behind another read.
+- A change to the boot or to a first load runs `tools/speech/serverDown.mjs` (a server that takes every request and answers none). `shell/AppShell.serverSilent.test.tsx` holds the boot.
+- The live build number is `/version.json` and About HAiGEN. Why the server went silent was never found from a code seat: the database's own log is Alfred's.
+
 ## His own words save at once, and nothing interrupts him (Dave, 2026-12-26, on his phone, adding his list by voice). It governs over every older line here that says a task, reminder or note he types asks first
 
 "It was asking me to sign off and approve on adding tasks but I was still speaking and trying to let it know what I needed to get done. There has to be a way where when I get pop ups

@@ -101,7 +101,9 @@ describe("H1 Agents", () => {
     // shares are on its detail page, not a second and third grey here.
     expect(screen.getByText("Help Me")).toBeInTheDocument();
     expect(screen.getByText("Connected")).toBeInTheDocument();
-    expect(calls.map((c) => c.fn).filter((f) => f !== "agent_hub_overview").slice(0, 2)).toEqual(["decision_dependencies_check", "hub_overview"]);
+    // The check comes before the overview it feeds. The Room's own reads (its messages, its cards, who is here) start at once and wait
+    // for neither (27 December 2026: a silent server held the Room's bars for as long as the check took).
+    expect(calls.map((c) => c.fn).filter((f) => f !== "agent_hub_overview" && !f.startsWith("room_")).slice(0, 2)).toEqual(["decision_dependencies_check", "hub_overview"]);
     fireEvent.click(screen.getByText("Add Assistant"));
     fireEvent.change(screen.getByLabelText("Assistant name"), { target: { value: "ChatGPT" } });
     fireEvent.click(sheetSave());
@@ -436,6 +438,35 @@ describe("H3 Activity and H7 receipt", () => {
 });
 
 describe("the states every screen inherits", () => {
+  // 27 December 2026, live, signed in as Dave: the server had stopped answering, and the Room showed "grey skeleton bars for over 13 seconds
+  // and never loaded". The bars stood for as long as every read of the Hub took, thirty seconds and more. The Room's own read has its own
+  // limit now: past it the Room says it cannot be reached, with the tap that mends it, and nothing waits for the Hub's other reads.
+  it("the Room beside the conversation says it cannot be reached when the server is silent, and Try Again mends it", async () => {
+    let silent = true;
+    const { client } = rig({ agent_hub_overview: () => ({ agents: [], room: [] }) });
+    const quiet: RpcClient = { rpc: (fn, args) => silent ? new Promise(() => { /* never answered */ }) : client.rpc(fn, args) };
+    const t0 = Date.now();
+    render(<HubFlow front={{ onConnect: () => {} }} initialScreen="room" onBack={() => {}} client={quiet} />);
+    expect(document.querySelector(".skel-row"), "bars while it is being read").not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    expect(await screen.findByText("Couldn't Reach HAiGEN", {}, { timeout: 9000 })).toBeInTheDocument();
+    expect(Date.now() - t0, "said inside the time a person waits, never the thirty seconds it took").toBeLessThan(9000);
+    expect(document.querySelector(".skel-row"), "no bars left standing").toBeNull();
+    silent = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(await screen.findByRole("button", { name: "Connect an Agent" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+  }, 20_000);
+
+  it("an overview that comes back with nothing in it is a failure with Try Again, never bars for good", async () => {
+    let n = 0;
+    const { client } = rig({ hub_overview: () => { n++; return n === 1 ? null : overview; } });
+    render(<HubFlow onBack={() => {}} client={client} />);
+    expect(await screen.findByText("Couldn't Reach HAiGEN")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(await screen.findByText("Claude")).toBeInTheDocument();
+  });
+
   it("an error on first load shows Try Again; a try that answers shows the hub", async () => {
     let n = 0;
     const { client } = rig({ hub_overview: () => { n++; if (n === 1) return { error: "UNAVAILABLE" }; return overview; } });
