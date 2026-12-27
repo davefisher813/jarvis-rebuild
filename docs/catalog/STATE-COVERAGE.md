@@ -25,6 +25,7 @@ cannot be reached), opens each one the way a thumb does (Menu, then the line: tw
 | moves (27 Dec) | with Reduce Motion asked for, something on the page is still animating without end |
 | light-in-dark (27 Dec) | in dark, a card or sheet is still painted a light colour |
 | small-tap (27 Dec) | a control whose hit is under its rung on his ladder (Dave, 20 September 2026: chips 28, capsules 34, the rest 44), measured as the HIT, not the drawn box; a row that forwards its tap says so with `data-forwards` |
+| dead-tap (27 Dec, later) | on the two 430 passes, a button, link or named control that draws nothing while it is pressed (`haigen-kit.css` rule 21). It is put in its pressed state and what is drawn is compared with before. Not asked: a control that is off, the frozen day card, a line being swiped |
 
 Run it against a local server of the current tree:
 

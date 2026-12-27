@@ -26,6 +26,11 @@ the ones a future session would otherwise get wrong.
   plus two frames, or 2.5 s). A page above the shell (sign-in, the welcome, booking, `/connect`) lifts it itself: `/connect` once stood under it for ten seconds.
 - **A word that says something is under way ends in the one ellipsis** ("Saving…"), never three full stops (`laws/waitingLook.test.ts`). The conversation's working line is led by
   three moving dots (`.chat-live`), opacity only, never read out.
+- **A tap is answered the moment it lands** (`styles/haigen-kit.css` rule 21, `laws/pressAnswers.test.ts`, the walk's `dead-tap`). 289 of 575 things he could tap on the menu's
+  pages drew nothing while pressed, all of them the new look's own parts. Every button, link and named control now dims while pressed, unless its family draws its own pressed
+  look (the list in the rule: rows, buttons, chips, checks, the bar). A new control needs nothing; a new family with its own pressed look joins the list. A line being swiped
+  is not dimmed, the frozen guide is not touched, and the phone's own grey tap flash is off only where the app answers. Proven with a held press in Chromium, which does
+  not put a pressed state on a synthetic touch: on his iPhone it rides the same `:active` the bar's buttons and the old rows always have.
 - Pages are already fetched ahead (`shell/chunkRecovery.ts` `warmPages`); do not build a second warm-up. Measured, not his iPhone: the launch screen is on the screen sooner and
   never lifts on an empty page; the whole open is not measurably faster. Of the three machinery findings handed to P1, one is fixed (below) and two are left on purpose, with reasons in the record.
 - **A phone that holds his settings never waits for them at the boot** (`shell/AppShell.tsx`, `held`): only a phone that holds neither his look nor his feedback style waits `SETTINGS_WAIT_MS`. Do not put a server read back in front of the first screen.
@@ -90,8 +95,9 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 
 ## The standard audit, as one job (Alfred's order of 2026-12-26). Record: `docs/catalog/STANDARD-AUDIT.md`, "The sweep of 27 December 2026"
 
-- **The walk has eight passes and eleven checks** (`tools/route-states.mjs`, `docs/catalog/STATE-COVERAGE.md`): 430 light, dark, Reduce Motion, rotated, 390, 375, large text, offline. New on 27 December:
-  `unnamed`, `moves`, `light-in-dark`, `small-tap`. `PLANT=1` is its planted case; a new check gets a planted fault, or its silence proves nothing.
+- **The walk has eight passes and twelve checks** (`tools/route-states.mjs`, `docs/catalog/STATE-COVERAGE.md`): 430 light, dark, Reduce Motion, rotated, 390, 375, large text, offline. New on 27 December:
+  `unnamed`, `moves`, `light-in-dark`, `small-tap`, `dead-tap`. `PLANT=1` is its planted case; a new check gets a planted fault, or its silence proves nothing
+  (`dead-tap`'s first cut threw on every control and called the page clean; only the planted fault showed it).
 - **A tap is measured by his ladder and as the HIT** (Dave, 20 September 2026: chips 28, capsules 34, the rest 44), never a flat 44 on the drawn box. A line that takes the tap for a small control inside it says so
   with `data-forwards` (a folded head does, `today/oneOpen.ts`). `.cb::after` is -13, not -11: the bleed is measured from inside the box's border.
 - **The bar's blank ground goes to the top** (`shell/TopBar.tsx` `toTop`), and the menu line of the page he is on does too (`Sidebar` `again`), never on the conversation.

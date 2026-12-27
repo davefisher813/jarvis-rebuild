@@ -18,6 +18,7 @@
 //   focus-stuck  Tab stops moving
 //   no-way-out   from the page, Tab never reaches the bar's Menu or back
 //   colour-only  one of a row of buttons looks different and tells VoiceOver nothing
+//   dead-tap     (the two 430 passes, light and dark) a control that draws nothing while it is pressed
 // Two taps: every route here is Menu, then its line. The count of taps is printed so a change to that is seen.
 //
 // What it is NOT: his iPhone, VoiceOver, or a real keyboard. Chromium on Linux draws a wider fallback font than SF, so a label cut here
@@ -41,8 +42,8 @@ mkdirSync(OUT, { recursive: true });
 // 27 December 2026 (the standard audit sweep, Dot's state matrix: "large text, VoiceOver, reduced motion, dark/light, keyboard up, smallest
 // supported phone, rotated"): his phone's own width (430), dark, Reduce Motion and the phone on its side joined the four.
 const PASSES = [
-  { name: "430x932", w: 430, h: 932 },
-  { name: "430x932 dark", w: 430, h: 932, dark: true },
+  { name: "430x932", w: 430, h: 932, press: true },
+  { name: "430x932 dark", w: 430, h: 932, dark: true, press: true },
   { name: "430x932 reduce motion", w: 430, h: 932, reduce: true },
   { name: "932x430 rotated", w: 932, h: 430 },
   { name: "390x844", w: 390, h: 844 },
@@ -180,6 +181,46 @@ const MEASURE = () => {
   return { out, title, dialog: [...document.querySelectorAll("[role=dialog], .sheet-scrim")].some(vis) };
 };
 
+// A TAP THAT IS NOT ANSWERED LOOKS LIKE A TAP THAT MISSED (27 December 2026; haigen-kit.css rule 21). Each thing he can press is put in
+// its pressed state and what is drawn is compared with what was drawn before: its own colours, opacity, size and shadow, its two
+// pseudo-elements and the first fourteen things inside it. The same is nothing. On the first run 289 of 575 controls on the menu's
+// pages drew nothing, and all of them were the new look's own parts. Not asked: a control that is off, one inside the frozen day card
+// (never touched), and one on a line that is being moved (a swipe is not a press). The page's transitions are held still while it
+// looks and given back after, so the pressed look is read whole and the Reduce Motion pass is not disturbed.
+const PRESSED_LOOK = `function() { const one = (e, ps) => { const s = getComputedStyle(e, ps); return [s.backgroundColor, s.opacity, s.transform, s.scale, s.color, s.filter, s.boxShadow, s.borderColor].join("|"); }; return [one(this), one(this, "::before"), one(this, "::after"), ...[...this.querySelectorAll("*")].slice(0, 14).map((k) => one(k))].join("#"); }`;
+const PRESSED_NAME = `function() { return this.tagName.toLowerCase() + "." + String(this.className && this.className.baseVal !== undefined ? this.className.baseVal : this.className).slice(0, 40) + " '" + (this.getAttribute("aria-label") || this.textContent || "").trim().slice(0, 24) + "'"; }`;
+const deadTaps = async (page, cdp) => {
+  const out = []; let asked = 0, failed = 0;
+  await page.evaluate(() => {
+    const st = document.createElement("style"); st.id = "walk-still"; st.textContent = "*,*::before,*::after{transition:none!important}"; document.head.append(st);
+    let i = 0;
+    for (const e of document.querySelectorAll('button, summary, a[href], [role="button"], [role="link"], [role="tab"]')) {
+      const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+      if (r.width < 4 || r.height < 4 || cs.visibility === "hidden" || cs.display === "none" || e.disabled || e.getAttribute("aria-disabled") === "true") continue;
+      if (e.closest("[aria-hidden='true'], .sched-ticker, [style*='translateX']")) continue;
+      e.setAttribute("data-walk-press", String(i++));
+    }
+  });
+  const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
+  const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: "[data-walk-press]" });
+  for (const nodeId of nodeIds) {
+    try {
+      const { object } = await cdp.send("DOM.resolveNode", { nodeId });
+      const look = async () => (await cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: PRESSED_LOOK, returnByValue: true })).result.value;
+      const before = await look();
+      await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["active"] });
+      const after = await look();
+      await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] });
+      if (before === after) out.push({ kind: "dead-tap", detail: (await cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: PRESSED_NAME, returnByValue: true })).result.value });
+      asked++;
+    } catch { failed++; /* a control that left the page while it was being asked */ }
+  }
+  // A check that could not ask is not a check that found nothing: the first cut of this one threw on every control and said the page was clean.
+  if (failed > asked) out.push({ kind: "dead-tap", detail: `the check could not ask ${failed} of ${failed + asked} controls` });
+  await page.evaluate(() => { document.getElementById("walk-still")?.remove(); document.querySelectorAll("[data-walk-press]").forEach((e) => e.removeAttribute("data-walk-press")); });
+  return out;
+};
+
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/opt/pw-browsers/chromium" });
 const report = [];
 let inventory = null;
@@ -190,6 +231,8 @@ for (const pass of PASSES) {
   await ctx.addInitScript(() => localStorage.setItem("jarvis.sidebar.v1", JSON.stringify({ doors: ["hub", "myday", "wellness", "yourlife", "memory", "about", "knows"] })));
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
+  const cdp = pass.press ? await ctx.newCDPSession(page) : null;
+  if (cdp) { await cdp.send("DOM.enable"); await cdp.send("CSS.enable"); }
   await page.goto(BASE, { waitUntil: "networkidle" });
   const skip = page.getByText("Skip for now");
   if (await skip.count()) { await skip.first().click(); await page.waitForTimeout(400); }
@@ -218,7 +261,7 @@ for (const pass of PASSES) {
     try {
       await open(label);
       if (pass.scale) await page.evaluate((n) => document.documentElement.style.setProperty("--type-scale", String(n)), pass.scale);
-      // THE PLANTED CASE (PLANT=1): a walk that finds nothing proves nothing until it is shown to find something. Four faults are put
+      // THE PLANTED CASE (PLANT=1): a walk that finds nothing proves nothing until it is shown to find something. Five faults are put
       // on the page, one for each check added on 27 December 2026, and the run fails unless each is caught where its pass can see it.
       if (PLANT) await page.evaluate(() => {
         const b = document.createElement("button"); b.className = "planted-unnamed"; b.style.cssText = "width:44px;height:44px;position:fixed;left:8px;bottom:8px;z-index:9";
@@ -226,10 +269,14 @@ for (const pass of PASSES) {
         m.animate([{ opacity: 1 }, { opacity: 0.4 }], { duration: 900, iterations: Infinity });
         const w = document.createElement("div"); w.className = "card planted-light"; w.style.cssText = "position:fixed;left:0;top:30%;width:100%;height:40%;background:#fff;z-index:8";
         const t = document.createElement("button"); t.className = "planted-small"; t.setAttribute("aria-label", "Planted Small"); t.style.cssText = "width:24px;height:24px;position:fixed;left:8px;bottom:64px;z-index:9";
-        document.body.append(w, b, m, t);
+        // A control that draws nothing while pressed: its own inline style outranks the kit's answer and the browser's own pressed look,
+        // which is the only way left to make one.
+        const d = document.createElement("button"); d.className = "planted-dead"; d.setAttribute("aria-label", "Planted Dead"); d.style.cssText = "width:44px;height:44px;position:fixed;left:64px;bottom:8px;z-index:9;border:0;opacity:1!important;background:#888!important;color:#000!important";
+        document.body.append(w, b, m, t, d);
       });
       const m = await page.evaluate(MEASURE);
       row.title = m.title; row.findings.push(...m.out);
+      if (cdp) row.findings.push(...await deadTaps(page, cdp));
       // The keyboard: Tab must keep moving, and from a page (not a sheet, which holds focus on purpose) it must reach the bar.
       let prev = "", stuck = 0, reached = false, n = 0;
       for (; n < 80; n++) {
@@ -259,6 +306,7 @@ if (PLANT) {
     if (!has("small-tap")) missed.push(`${r.pass} | ${r.route} | small-tap`);
     if (pass.reduce && !has("moves")) missed.push(`${r.pass} | ${r.route} | moves`);
     if (pass.dark && !has("light-in-dark")) missed.push(`${r.pass} | ${r.route} | light-in-dark`);
+    if (pass.press && !has("dead-tap")) missed.push(`${r.pass} | ${r.route} | dead-tap`);
   }
   console.log(missed.length ? `planted and NOT caught:\n${missed.join("\n")}` : `planted and caught on all ${report.length} renders`);
   process.exit(missed.length ? 1 : 0);
