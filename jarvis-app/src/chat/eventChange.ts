@@ -35,7 +35,8 @@ function shift(length: string, way: "later" | "earlier"): string {
   return `${(/hour|hr/.test(l) ? n * 60 : n) + (half ? 30 : 0)} minutes ${way}`;
 }
 
-const isWhen = (s: string) => { const l = normalizeSpoken(hourSaid(s)).toLowerCase().trim(); return onlyWhen(/^\d{1,2}(?::\d{2})?$/.test(l) ? `at ${l}` : l, "2026-01-05"); };
+// "Do it again" has no time in it: "again" is a word that goes with one.
+const isWhen = (s: string) => { const l = normalizeSpoken(hourSaid(s)).toLowerCase().trim(); return !/^(?:(?:again|too|also|and|the|at|on|for|from|in)\b\s*)*$/.test(l) && onlyWhen(/^\d{1,2}(?::\d{2})?$/.test(l) ? `at ${l}` : l, "2026-01-05"); };
 
 /** His words with the asking taken off: "hey can you please move it to 8, thanks" is "move it to 8". */
 export const tidyAsk = (raw: string): string => {
@@ -70,6 +71,9 @@ export function readEventChange(raw: string): EventChange | null {
   const points = (c: EventChange) => !/^(?:it|that|this|them|those|these)$/i.test(c.query) || (c.kind === "move" ? /^\d+ (?:minutes|days) (?:later|earlier)$/.test(c.when) || isWhen(c.when) : /^(?:cancel|call off|take)\b/i.test(t) || CALLED_OFF.test(t));
   const out = <T extends EventChange>(c: T, stated = false): EventChange | null => (c.query && points(c) ? { ...c, ...(stated ? { stated: true as const } : {}), ...(scope ? { scope } : {}) } : null);
 
+  // "Make it 8:30", "actually do that Friday": what the two of them were just on about, and with nothing before it, which one is asked.
+  const it = /^(?:(?:no|nope|ok|okay|so|well|wait|actually|hmm+|um+|uh+|yeah|yes|and|but|then|maybe|let['\u2019]?s|just|also|sorry)[,.\s]+)*(?:make|do|have|try|put)\s+(it|that)\s+(?:(?:at|for|on|to)\s+)?(.+?)(?:\s+instead)?$/i.exec(t);
+  if (it && isWhen(it[2]!)) return out({ kind: "move", query: it[1]!, when: it[2]! });
   // "Push practice back an hour", "start practice 30 minutes earlier", "practice is an hour later tomorrow".
   const by = new RegExp(`^(${MOVES}|start|make)\\s+(.+?)\\s+(?:(${LATER}|${SOONER})\\s+)?(?:by\\s+)?(${LENGTH})(?:\\s+(${LATER}|${SOONER}))?$`, "i").exec(t)
     ?? new RegExp(`^(${MOVES})\\s+(?:(${LATER}|${SOONER})\\s+)(.+?)\\s+(?:by\\s+)?(${LENGTH})$`, "i").exec(t)?.reduce((_a, _b, _i, m) => [m[0]!, m[1]!, m[3]!, m[2]!, m[4]!] as unknown as RegExpExecArray, null as unknown as RegExpExecArray);

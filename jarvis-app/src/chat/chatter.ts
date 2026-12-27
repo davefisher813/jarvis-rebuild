@@ -34,6 +34,9 @@ const REQUEST = /^(tell me|help me|summari[sz]e|explain|describe|show me|give me
 /** "Give me a minute" is said to it, and asks for nothing. */
 const WAIT = /^(?:hold on|hang on|(?:one|just a|give me a) (?:sec|second|minute|min|moment)|wait(?: a (?:sec|second|minute|min|moment))?|brb|be right back)$/;
 
+/** "Don't add anything yet", "don't touch my calendar": what not to do, so nothing is done. It was saved as a task by that name. */
+const HOLD_OFF = /^(?:(?:no|wait|hold on|hold up|hang on|actually|oh|ok|okay|hey|please),? )*(?:please )?(?:don'?t|do not) (?:you )?(?:add|save|keep|log|put|file|do|make|create|schedule|track|record|write|send|change|move|touch|delete|remove|cancel|mess with)(?: down)? (?:(?:anything|nothing|any of (?:it|that|those|this|them)|any (?:tasks?|events?|notes?|reminders?|changes?)|it|that|this|those|these|them)(?: (?:to|on|in|from) (?:my|the) (?:calendar|schedule|list|tasks|to-?do list|notes))?|(?:my|the) (?:calendar|schedule|list|tasks|to-?do list|notes))(?: (?:yet|now|right now|for now|please|just yet|until i (?:say|tell you)(?: so)?|for me))*$/;
+
 export function readChatter(raw: string): Chatter | null {
   const t = norm(raw);
   if (!t || t.length > 120) return null;
@@ -41,7 +44,7 @@ export function readChatter(raw: string): Chatter | null {
   if (/\d/.test(t)) return null;
   if (THANKS.test(t)) return { kind: "thanks", reply: "Anytime" };
   if (GREETING.test(t)) return { kind: "greeting", reply: "Hi · Ask, tell or paste, and I'll help" };
-  if (ACK.test(t) || WAIT.test(t)) return { kind: "ack", reply: "Got it · Nothing was saved" };
+  if (ACK.test(t) || WAIT.test(t) || HOLD_OFF.test(t)) return { kind: "ack", reply: "Got it · Nothing was saved" };
   if (MOOD.test(t) || TALK.test(t) || DAY_TALK.test(t) || ACHES.test(t)) return { kind: "mood" };
   if (REQUEST.test(t)) return { kind: "request" };
   return null;

@@ -21,7 +21,7 @@ import { noteBlockText } from "../../search/search";
 import { readSpan } from "../askSpan";
 import { lastShown } from "../pointing";
 import { meaning, whichNamed } from "../matching";
-import { answered, readQuestion, several, subjectOf } from "./question";
+import { ALL_OF, answered, NAMED, namesHisOwn, readQuestion, several, subjectOf } from "./question";
 import { localDay } from "./work";
 import { nameWords, peopleSaid } from "./who";
 import type { World } from "./world";
@@ -78,6 +78,9 @@ export async function closest(w: World, words: string, kinds?: readonly string[]
 export async function searched(w: World): Promise<Read | null> {
   const words = /^\s*(?:search|look up|find my)\b/i.test(w.ask.raw) ? readFind(w.ask.raw) : null;
   if (!words) return null;
+  // "Look up receipts from Target" says which of his things to look in.
+  const kind = namesHisOwn(words) ? await shelf({ ...w, ask: readQuestion(words) }) : null;
+  if (kind) return kind.kind === "unsure" && kind.otherwise ? kind.otherwise : kind;
   const [{ src, unread }, lines, gone, mail] = await Promise.all([w.everything(), hisLines(w), putAway(w), w.mail ? w.mail(words).catch(() => null) : null]);
   const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows } : {}) }), src.people);
   // Two of his people fit the name: neither one's records are shown until he says which, by a tap.
@@ -118,6 +121,34 @@ async function lookUp(w: World): Promise<Read | null> {
   // The best one when it stands clear of the rest; several when they are level.
   const best = top.filter((h) => h.score >= top[0]!.score - 1), lines = (best.length === 1 && !notes && !mail ? best : top).map(sayHit), a = answered([lines.length > 1 && (notes || mail) ? several(r.hits.length, notes ? "Note" : "Email") : null, ...lines, ...r.gaps], (best.length === 1 && !notes && !mail ? best : top).filter(openable).map(refOf));
   return own || words.length > 1 ? a : { kind: "unsure", otherwise: a };
+}
+/** HIS OWN THINGS, ASKED FOR BY WHAT THEY ARE ("notes about camp", "tasks about the plumber", "everything about the tournament"): every one that has it, or that
+ *  there is none, with the nearest thing he does have. */
+const SHELVES: readonly [RegExp, readonly string[], string, string][] = [
+  [/\bnotes\b/, ["note"], "Note", "Notes"], [/\b(?:tasks|to dos)\b/, ["task"], "Task", "Tasks"], [/\breminders\b/, ["task"], "Reminder", "Reminders"], [/\b(?:events|appointments|meetings|practices|games)\b/, ["event"], "Event", "Events"],
+  [/\b(?:emails?|mail|messages)\b/, ["thread"], "Email", "Emails"], [/\breceipts\b/, ["receipt", "file"], "Receipt", "Receipts"], [/\bbills\b/, ["bill"], "Bill", "Bills"], [/\bdecisions\b/, ["decision"], "Decision", "Decisions"],
+  [/\bprojects\b/, ["project"], "Project", "Projects"], [/\bgoals\b/, ["goal"], "Goal", "Goals"], [/\b(?:files|photos|pictures)\b/, ["file"], "File", "Files"], [/\bfacts\b/, ["fact"], "Fact", "Facts"], [/\bcontacts\b/, ["person"], "Contact", "Contacts"],
+];
+const SHELF_WORDS = new RegExp(`${LOOK_WORDS.source}|\\b(?:tasks|to dos|reminders|events|appointments|meetings|practices|games|mail|receipts|bills|decisions|projects|goals|photos|pictures|facts|contacts|everything|anything|whatever|stuff|all|information|about|regarding|mentioning|related|latest|newest|recent|new|unread|late|overdue|open|old|upcoming|other|important)\\b`);
+async function shelf(w: World): Promise<Read | null> {
+  const { q } = w.ask, every = ALL_OF.test(q);
+  if (!every && !NAMED.test(q)) return null;
+  const named = q.split(/ (?:about|from|regarding|mentioning|related to|due|since|with|for|on|in|under)\b/)[0]!, on = every ? undefined : SHELVES.find(([re]) => re.test(named)), words = subjectOf(q, SHELF_WORDS);
+  if ((!on && !every) || !words.length) return null;
+  const topic = words.join(" "), name = titleCase(topic), mail = !!on?.[1].includes("thread"), r = await search(w, topic, { mail, ...(on ? { kinds: on[1] } : {}) });
+  if (r.ask) return whichOne(w, r.ask);
+  const rows = r.hits.filter((h) => h.kind !== "said" || !on);
+  if (rows.length) return answered([rows.length > 1 && on ? several(rows.length, on[2], on[3]) : null, ...rows.slice(0, 8).map(sayHit), rows.length > 8 ? `${rows.length - 8} More` : null, ...r.gaps], rows.filter(openable).map(refOf));
+  const near = on ? await closest(w, topic) : null;
+  return { kind: "unsure", otherwise: answered([on ? `No ${on[3]} About ${name}` : `Nothing About ${name} in Your Records`, ...(near ? ["Closest I Have", ...near.lines] : []), ...r.gaps], near?.refs ?? []) };
+}
+/** "Notes from today", "notes from last week": the ones written or changed then. */
+async function notesOf(w: World): Promise<Read | null> {
+  const { q } = w.ask, s = /^(?:(?:my|the|all|any) )*notes\b/.test(q) && !subjectOf(q, SHELF_WORDS).length ? readSpan(q, w.desk.today, { past: true }) : null;
+  if (!s || w.desk.missed.has("notes")) return null;
+  const at = (n: unknown) => { const t = (n as { serverTime?: number }).serverTime; return t ? localDay(t) : ""; };
+  const rows = [...await w.desk.notes()].filter((n) => !(n.data as { deletedAt?: string }).deletedAt && at(n) >= s.from && at(n) <= s.to);
+  return answered([rows.length ? `${s.label} · ${several(rows.length, "Note")}` : `${s.label} · No Notes`, ...rows.slice(0, 8).map((n) => n.data.title || "Untitled")], rows.map((n) => ({ kind: "note", id: n.id, label: n.data.title || "Untitled" })));
 }
 async function allNotes(w: World): Promise<Read> {
   const notes = [...await w.desk.notes()].filter((n) => !(n.data as { deletedAt?: string }).deletedAt).sort((a, b) => ((b as { serverTime?: number }).serverTime ?? 0) - ((a as { serverTime?: number }).serverTime ?? 0));
@@ -252,7 +283,7 @@ async function body(w: World): Promise<Read | null> {
     const avg = rows.reduce((n, r) => n + r.hours, 0) / rows.length, low = rows.filter((r) => r.hours < 7).length;
     return answered([`${s?.label ?? "The Last Two Weeks"} · ${avg.toFixed(1)} Hours a Night, ${several(rows.length, "Night")} Logged`, low ? `${low} of Them Under 7 Hours` : "None Under 7 Hours", "From What You Logged"]);
   }
-  if (TRAIN.test(q) && /\b(?:did i|have i|how many|how often|when did|when was|last)\b/.test(q) && !subjectOf(q, new RegExp(`${TRAIN.source}|\\b(?:times?|sessions?|many|often|last|most recent|done|have|days?)\\b`)).length) {
+  if (TRAIN.test(q) && (/\b(?:did i|have i|how many|how often|when did|when was|last)\b/.test(q) || /^(?:(?:my|the|all|any|recent|past|previous) )*workouts\b/.test(q)) && !subjectOf(q, new RegExp(`${TRAIN.source}|\\b(?:times?|sessions?|many|often|last|most recent|recent|past|previous|done|have|days?)\\b`)).length) {
     const all = await w.workouts?.().catch(() => null);
     if (!all) return null;
     const s = readSpan(q, today, { past: true }), rows = [...all].filter((x) => !s || (x.date >= s.from && x.date <= s.to)).sort((a, b) => b.date.localeCompare(a.date)), last = [...all].sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -295,5 +326,5 @@ export async function aboutRest(w: World): Promise<Read | null> {
 }
 export async function lookedUp(w: World): Promise<Read | null> {
   if (BACK.test(w.ask.q)) return lookBack(w);
-  return lookUp(w);
+  return (await notesOf(w)) ?? (await shelf(w)) ?? lookUp(w);
 }

@@ -139,7 +139,7 @@ async function lastTime(w: World, p: Person): Promise<Read> {
 // ---- HOW TO REACH THEM, AND WHO THEY ARE ----
 
 const NUMBER = /\b(?:(?:phone|cell|mobile) ?(?:number|phone)?|(?:work|home) (?:number|phone)|number|digits)\b/, MAIL = /\bemail(?: address)?\b/, BORN = /\b(?:birthdays?|bday|born|turns?)\b/, PLACE = /\b(?:address|lives?|house|live at)\b/, JOB = /\bwhere (?:does|do|is) .* work\b|\bwho does .* work for\b|\bwhat does .* do(?: for (?:a living|work))?$|\b(?:job|company|title|employer)\b/;
-const WHO = /^(?:who (?:is|are|was)|what (?:do|did) (?:i|you|we) (?:know|have)(?: (?:saved|written down|on file))? (?:about|on|for)|(?:tell me |anything |everything )?about|info on|details (?:on|for)|contact info for|how (?:do|can) i (?:reach|contact|get (?:a )?hold of)|what is (?:going on|up|happening|new|the latest) with)\b/;
+const WHO = /^(?:who (?:is|are|was)|what (?:do|did) (?:i|you|we) (?:know|have)(?: (?:saved|written down|on file))? (?:about|on|for)|(?:tell me |anything |everything |all |stuff |info |information |(?:whatever|what) (?:i|we|you) (?:have|know) )?about|info on|everything on|details (?:on|for)|contact info for|how (?:do|can) i (?:reach|contact|get (?:a )?hold of)|what is (?:going on|up|happening|new|the latest) with)\b/;
 /** What he means to raise with somebody the next time they talk: his own points on them, what is open with them and what they owe him. */
 const RAISE = /\b(?:(?:need|want|have|supposed|going|meant) to|should i|do i need to|gotta) (?:talk|speak|ask|tell|say|bring up|raise|discuss|go over|mention|cover)\b/;
 async function details(w: World, p: Person): Promise<Read | null> {
@@ -202,6 +202,11 @@ export async function aboutPeople(w: World): Promise<Read | null> {
   if (HANDLED.test(q)) return owes(w, "handled", null);
   if (DECIDE.test(q) && !/^(?:should|can|could|would|will|help)\b/.test(q) && !/\bshould\b|\bpick(?:ed)? up\b/.test(q)) return decisions(w);
   const who = peopleSaid(q, await desk.people());
+  // "What about Marco", "Marco?": his name and nothing else asks for what there is on him.
+  if (asks && who.length && q.split(/\s+/).every((x) => nameWords(...who).includes(x) || /^(?:about|and|on)$/.test(x))) {
+    if (who.length > 1) return whichPerson(raw, who);
+    return details({ ...w, ask: { ...w.ask, q: `about ${q.replace(/^about /, "")}` } }, who[0]!);
+  }
   if (LAST.test(q)) {
     if (who.length > 1) return whichPerson(raw, who);
     if (who.length === 1) return lastTime(w, who[0]!);

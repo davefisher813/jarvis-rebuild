@@ -25,5 +25,5 @@ export function readQuestion(raw: string): boolean {
   if (!t || REQUEST.test(t) || /^remind me\b/.test(t)) return false;
   // A line that is clearly a note with a question in it (long prose) is kept as written.
   if (t.length > 200) return false;
-  return /\?\s*$/.test(t) || WH.test(t) || (YESNO.test(t) && !doThis(t));
+  return /\?\s*$/.test(t) || WH.test(t) || (YESNO.test(t) && !/^do (?:it|them)\b/.test(t) && !doThis(t));
 }

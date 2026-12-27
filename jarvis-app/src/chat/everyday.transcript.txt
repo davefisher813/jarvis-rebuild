@@ -1431,6 +1431,32 @@
   ~ event Team Practice
   “Moved Team Practice, Now Mon, Dec 28, 6:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Team Practice”
 
+> make it 8:30
+  “Which One? Nothing Changed Yet Session with Kim Sun, Dec 27, 10:00 AM to Sun, Dec 27, 8:30 AM Dinner with Marco Sun, Dec 27, 7:00 PM to Sun, Dec 27, 8:30 PM Team Practice Mon, Dec 28, 5:00 PM to Mon, Dec 28, 8:30 PM Something Else Not Now”
+
+*> Dinner with Sam tomorrow at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Dinner with Sam”
+> actually make it 8:30
+  ~ event Dinner with Sam
+  “Moved Dinner with Sam, Now Sun, Dec 27, 8:30 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Sam”
+
+> when is dinner with Marco
+  “Dinner with Marco · Tomorrow, 7:00 PM Dinner with MarcoOpen Event”
+> do it Friday instead
+  ~ event Dinner with Marco
+  “Moved Dinner with Marco, Now Fri, Jan 1, 7:00 PM Was Sun, Dec 27, 7:00 PM Done Undo Dinner with Marco”
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> do it Friday
+  ~ task Buy Eggs
+  “Moved to Fri, Jan 1: Buy Eggs Done Undo Buy Eggs”
+
+> do that Friday
+  “Which One? Nothing Changed Yet Session with Kim Sun, Dec 27, 10:00 AM to Fri, Jan 1, 10:00 AM Dinner with Marco Sun, Dec 27, 7:00 PM to Fri, Jan 1, 7:00 PM Team Practice Mon, Dec 28, 5:00 PM to Fri, Jan 1, 5:00 PM Something Else Not Now”
+
 ## To Do
 
 *> Move the plumber task to Friday
@@ -2259,6 +2285,27 @@
 > get the garage sorted out for me
   “Get the Garage Sorted Out Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
 
+*> don't call the plumber
+  “Delete this task? Call the plumber My Inbox · No due date Delete Task Not Now”
+
+> don't buy milk after all
+  “Delete this task? Buy milk My Inbox · No due date Delete Task Not Now”
+
+> don't bother calling the plumber
+  “Delete this task? Call the plumber My Inbox · No due date Delete Task Not Now”
+
+> don't text Marco yet
+  + task Don't Text Marco Yet
+  “Saved: Don't Text Marco Yet Done Undo Don't Text Marco Yet”
+
+> don't let me forget the milk
+  + task Don't Forget the Milk
+  “Saved: Don't Forget the Milk Done Undo Don't Forget the Milk”
+
+> get notes from Kim
+  + task Get Notes from Kim
+  “Saved: Get Notes from Kim Done Undo Get Notes from Kim”
+
 ## Notes and Lists
 
 *> idea: summer pitching camp in august
@@ -2398,6 +2445,23 @@
   + note The Score of the Game
   ~ note The Score of the Game
   “Saved: The Score of the Game The score of the game was 6 to 2 Done Undo The Score of the Game”
+
+*> note to self the gate code is 4412
+  + note The Gate Code Is 4412
+  ~ note The Gate Code Is 4412
+  “Saved: The Gate Code Is 4412 Done Undo The Gate Code Is 4412”
+> what's the gate code
+  “The Gate Code Is 4412, a Note The Gate Code Is 4412Open Note”
+
+> note to self: call the plumber back about the boiler
+  + note Call the Plumber Back
+  ~ note Call the Plumber Back
+  “Saved: Call the Plumber Back Call the plumber back about the boiler Done Undo Call the Plumber Back”
+
+> note to self, Kim likes the blue one
+  + note Kim Likes the Blue One
+  ~ note Kim Likes the Blue One
+  “Saved: Kim Likes the Blue One Done Undo Kim Likes the Blue One”
 
 ## Money
 
@@ -3878,6 +3942,92 @@
 > what's the latest I can leave for practice
   “I Can’t Find That in Your Records Looked in Your Notes, Tasks, Calendar, Contacts, Decisions, Mail and What You’ve Told Me”
 
+*> notes about camp
+  “Camp ideas, a Note Camp ideasOpen Note”
+
+> my notes about camp
+  “Camp ideas, a Note Camp ideasOpen Note”
+
+> notes on camp
+  “Camp ideas, a Note Camp ideasOpen Note”
+
+> camp notes
+  “Camp ideas, a Note Camp ideasOpen Note”
+
+> show me notes about camp
+  “Camp ideas, a Note Camp ideasOpen Note”
+
+> find me notes about camp
+  “Camp ideas, a Note Camp ideasOpen Note”
+
+> notes about the tournament
+  “No Notes About Tournament”
+
+> tasks about the plumber
+  “Call the plumber · Your Tasks Call the plumberOpen Task”
+
+> show me tasks about the plumber
+  “Call the plumber · Your Tasks Call the plumberOpen Task”
+
+> receipts from Target
+  “No Receipts About Target”
+
+> look up receipts from Target
+  “No Receipts About Target”
+
+*> everything about Marco
+  “Marco Diaz (555) 201-3344 Next · Dinner with Marco, Sun, Dec 27 Marco DiazOpen Contact 1 More SourceDinner with Marco”
+
+> all about Marco
+  “Marco Diaz (555) 201-3344 Next · Dinner with Marco, Sun, Dec 27 Marco DiazOpen Contact 1 More SourceDinner with Marco”
+
+> what about Marco
+  “Marco Diaz (555) 201-3344 Next · Dinner with Marco, Sun, Dec 27 Marco DiazOpen Contact 1 More SourceDinner with Marco”
+
+> Marco
+  “Marco Diaz (555) 201-3344 Next · Dinner with Marco, Sun, Dec 27 Marco DiazOpen Contact 1 More SourceDinner with Marco”
+
+> Kim Lee
+  “Kim Lee kim@example.com Next · Session with Kim, Sun, Dec 27 Kim LeeOpen Contact 1 More SourceSession with Kim”
+
+> Josh?
+  “Which One? Something Else Josh Miller Josh Rudd Not Now”
+
+> stuff about the tournament
+  “Nothing About Tournament in Your Records”
+
+> meetings with Kim
+  “Session with Kim · Your Calendar, Dec 27 Session with KimOpen Event”
+
+> pictures from the tournament
+  “No Files About Tournament”
+
+> workouts this week
+  “This Week · No Workouts Logged”
+
+> notes from today
+  “Today · No Notes”
+
+> decisions about camp
+  “No Decision Saved About Camp Closest I Have Camp ideas, a Note Camp ideasOpen Note”
+
+> reminders for tomorrow
+  “Tomorrow · No Reminders”
+
+> events next week
+  “Next Week · 1 Event Mon · Team Practice · 5:00 PM Team PracticeOpen Event”
+
+> when is dinner with Marco
+  “Dinner with Marco · Tomorrow, 7:00 PM Dinner with MarcoOpen Event”
+> what about the session with Kim
+  “Session with Kim · Tomorrow, 10:00 AM Session with KimOpen Event”
+
+> remember Marco is allergic to shellfish
+  + brain_memory Marco is allergic to shellfish
+  “HAiGEN will remember that: Marco is allergic to shellfish Done Undo Marco is allergic to shellfish”
+> show me what I told you about Marco
+  ““remember Marco is allergic to shellfish” · Today at 5:45 PM”
+
 ## Put to Him First
 
 > Move the dentist task to Friday
@@ -4314,3 +4464,36 @@
 
 > the kids need a break
   “Holding this · It goes through by itself when the AI is on Try Now Save as Task Save as Note”
+
+*> don't add anything yet
+  “Got it · Nothing was saved”
+
+> don't do anything yet
+  “Got it · Nothing was saved”
+
+> don't change anything
+  “Got it · Nothing was saved”
+
+> hold on don't add that yet
+  “Got it · Nothing was saved”
+
+> don't touch my calendar
+  “Got it · Nothing was saved”
+
+*> Dinner with Sam tomorrow at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Sun, Dec 27, 7:00 PM Overlaps Dinner with Marco at 7:00 PM Done Undo Dinner with Sam”
+> don't save that
+  - event Dinner with Sam
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> don't add that
+  - task Buy Eggs
+
+> buy eggs
+  + task Buy Eggs
+  “Saved: Buy Eggs Done Undo Buy Eggs”
+> no don't
+  - task Buy Eggs

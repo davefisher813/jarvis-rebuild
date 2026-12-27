@@ -134,6 +134,8 @@ const RULES: Rule[] = [
   // ---- off the list ----
   [new RegExp(`^(?:take|get|drop|remove|pull)\\s+(.+?)\\s+(?:off|from|out)\\s+(?:of\\s+)?(?:${LIST}|(?:my\\s+|the\\s+)?(?:tasks?|to-?dos?|inbox))$`, "i"), (m) => ({ act: "delete", query: m[1]!, of: "task" })],
   [/^(?:i|we)\s+(?:don['\u2019]?t|do not|no longer)\s+(?:need|have|want)\s+to\s+(.+?)(?:\s+any\s?more|\s+after all)?$/i, (m) => ({ act: "delete", query: m[1]!, of: "task", ...said })],
+  // "Don't call the plumber", and calling the plumber is on his list: it comes off, on a card. With nothing of the kind there it is a note to himself.
+  [/^(?:(?:actually|ok|okay|no|wait)[,\s]+)*(?:don['\u2019]?t|do not)\s+(?:worry about\s+|bother (?:with\s+)?)?(?!forget|let|remember|tell|say|be\b|have\b|know|think|like|want|care|mind|add|save|change|move|touch|do\b)((?:[a-z]+)\s+.+?)(?:\s+(?:any\s?more|after all))?$/i, (m) => (/\b(?:yet|now|until|till|before|today|tomorrow|tonight|later|too|without|again|if|unless|when)\b/i.test(m[1]!) ? null : { act: "delete", query: m[1]!, of: "task", ...said })],
   [/^(?:never\s?mind|forget)\s+(?:about\s+)?(?:the\s+)?(.+?)\s+(task|reminder)$/i, (m) => ({ act: "delete", query: m[1]!, of: m[2]!.toLowerCase() as Which })],
 
   // ---- a reminder, off and on ----

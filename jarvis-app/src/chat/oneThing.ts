@@ -18,6 +18,8 @@ import type { PlanJob } from "./asks";
 import type { Desk } from "./desk";
 import type { Prior } from "./answers";
 import { detectDecision, looksLikeQuestion } from "./answers";
+import { nameWords, peopleSaid } from "./records/who";
+import { namesHisOwn } from "./records/question";
 import type { AboutRecord } from "./aboutRecord";
 import { onList, type LastDone } from "./lastDone";
 import type { ProposalContent } from "./tools/proposals";
@@ -983,6 +985,7 @@ export function blind(text: string, asked: string, desk: Desk): Extract<Read, { 
 }
 /** Heard, and nothing in it to keep. */
 export const HEARD = "Got it · Nothing was saved";
+const HAVE_IT = /^(?:(?:the|my|our)\s+)?(?:(?!(?:add|make|write|take|start|new|get|buy|print|send|bring|do|finish|review|check|update|type|a|an)\b)[\w'\u2019-]+\s+){1,4}(?:notes?|list|ideas|file|files|receipts?)[.!]*$|^(?:(?:the|my|our)\s+)?(?:notes?|receipts?|files?|list)\s+for\s+\S/i;
 const A_PIN_IN = /^(?:(?:ok|okay|so|and|let['\u2019]?s|we should|can we|please)[,\s]+)*(?:put|stick|leave)\s+a\s+pin\s+in\b/i;
 /** "Add milk to my list": the one list everybody has. */
 const MINE = /^(?:(?:my|the)\s+)?(?:(?:to[ -]?do|task|main|daily)s?\s+)?list$|^(?:my|the)$/i;
@@ -1041,7 +1044,8 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   // "Find me a cheaper phone plan" is not in his records, and is not looked for there.
   const out = /\bfind (?:me|us)\b/i.test(text) ? readErrand(text) : null;
   if (out) return { kind: "errand", job: out.task, text };
-  const q = await c.answer(asked), there_ = OUT_THERE.test(text.trim()), away = there_ && !c.part;
+  // "Look up receipts from Target" looks in his own, and says so when there are none.
+  const q = await c.answer(asked), there_ = OUT_THERE.test(text.trim()) && !namesHisOwn(text.trim().replace(/^(?:please\s+)?(?:look\s+up|look\s+for|find)\s+/i, "")), away = there_ && !c.part;
   // "Find a babysitter" is not in his records, and "I can't find that in your records" is no answer to it.
   if (q && !(there_ && (q.kind === "unsure" || (q.kind === "answer" && !q.refs?.length && !q.card)))) return q;
   const out_ = c.part ? null : await cantCome(tidyAsk(asked), desk);
@@ -1061,6 +1065,10 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
   const chatter = readChatter(asked);
   if (looksLikeQuestion(asked) || looksLikeQuestion(tidyAsk(asked))) return { kind: "unsure" };
   if (chatter) return { kind: "unsure" };
+  // "Marco", and nothing else: one of his people, so what there is on them.
+  if (!c.part) { const people = await desk.people(), t = lower(text).replace(/[.!]+$/, "").trim(), who = peopleSaid(t, people); if (who.length && !t.split(/\s+/).some((x) => !nameWords(...who).includes(x))) { const got = await c.answer(`who is ${text.trim()}`); if (got) return got; } }
+  // "Camp notes", "grocery list", "notes for Kim's session": the one he has is shown. With none by that name it is a thing of his to do or to keep.
+  if (!c.part && HAVE_IT.test(text.trim())) { const got = await c.answer(`show me ${asked}`); if (got?.kind === "answer" && got.refs?.some((r) => r.kind === "note" || r.kind === "file" || r.kind === "receipt")) return got; }
   const e = c.entity ?? classifyLine(text, desk.today, c.ctx);
   const pay = PAY_WHO.exec(text.trim());
   if (pay) return { kind: "question", title: `${titleCase(pay[1]!)} Who?`, fill: `${pay[1]} ${pay[2]} to `, lines: ["Nothing saved yet"] };

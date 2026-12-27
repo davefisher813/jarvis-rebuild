@@ -89,7 +89,8 @@ describe("a question is never left hanging", () => {
     await start();
     await act(async () => { await tasks.createTask("Buy eggs"); });
     await ask("Delete all my tasks");
-    await wait(100);
+    // His no answers a card he has seen: it is on the screen before he types.
+    await screen.findByRole("button", { name: "Delete Task" });
     await ask("actually never mind");
     await wait(300);
     expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();

@@ -62,6 +62,8 @@ const timed = (s: string, today: string) => { const w = readWhen(normalizeSpoken
 
 /** Something he said that will be true tomorrow, or null. */
 export function readFact(raw: string, today: string): Fact | null {
+  // "Note to self" is a note, whatever the rest of it says.
+  if (/^\s*(?:a\s+)?(?:note|reminder)\s+to\s+self\b/i.test(raw)) return null;
   const told = /^\s*(?:[a-z]+[,\s]+)?(?:remember|don['\u2019]?t forget that|remind me that|keep in mind|for (?:future )?reference|just so you know|fyi)\b/i.test(raw);
   // A password may end on the mark a sentence would.
   const said = raw.trim().replace(LEAD, "").replace(/(?<!\S*\d\S*)!+$/, "").replace(/[.\s]+$/, "").trim();

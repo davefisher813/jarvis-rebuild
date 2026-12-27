@@ -4,6 +4,7 @@
 // grounded AI path (or an honest refusal offline) can take it. Never a
 // guess: a fuzzy title match below the floor is a null, not a shrug.
 
+import { namesHisOwn } from "./records/question";
 import type { ChatProvenance } from "./types";
 import { doThis } from "../paste/doThis";
 import { capAfterNumber, lineCase } from "../shared/casing";
@@ -414,7 +415,8 @@ export async function answerQuestion(
 // reversible.
 export function looksLikeQuestion(raw: string): boolean {
   const t = raw.trim().toLowerCase();
-  return t.endsWith("?") || (/^(what|when|where|who|how|why|is|are|do|does|did|can|should)\b/.test(t) && !doThis(t));
+  // "Do it Friday" orders. "Notes about camp" and "emails from Kim" name his own things and nothing else: he wants to see them.
+  return t.endsWith("?") || (/^(what|when|where|who|how|why|is|are|do|does|did|can|should)\b/.test(t) && !/^do (?:it|that|this|them|those|these)\b/.test(t) && !doThis(t)) || namesHisOwn(t);
 }
 
 // --- DECISIONS (C-52, Astra, 2026-09-12) ---

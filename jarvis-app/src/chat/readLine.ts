@@ -284,7 +284,7 @@ export const neverFiled = (raw: string, names: readonly string[] = []): boolean 
 
 /** "Never mind", "no", "cancel that": said over a card, it is his no. */
 export const readNeverMind = (raw: string): boolean =>
-  /^(?:(?:actually|oh|wait|ok|no),?\s+)*(?:never\s?mind|nvm|no|nope|cancel(?: that| it)?|stop|don't|dont|forget it|forget that|leave it|not now)$/i.test(tidy(raw));
+  /^(?:(?:actually|oh|wait|ok|no),?\s+)*(?:never\s?mind|nvm|no|nope|cancel(?: that| it)?|stop|don't|dont|forget it|forget that|leave it|not now|(?:please\s+)?(?:don['\u2019]?t|do not)\s+(?:add|save|keep|log|put|file|do|make|create|schedule|track|record|send|change|move)\s+(?:it|that|this|those|these|them|any of (?:it|that|those|this|them))(?:\s+(?:to|on|in)\s+(?:my|the)\s+(?:calendar|list|notes))?(?:\s+(?:yet|now|right now|please|down))*)$/i.test(tidy(raw));
 
 // ---- A VERY LONG LINE ----
 

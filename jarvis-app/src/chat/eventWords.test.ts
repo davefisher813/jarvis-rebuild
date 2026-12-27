@@ -87,7 +87,8 @@ const LINES: [string, string][] = [
   // Not a change to an event at all.
   ["Dinner with Marco Thursday 7pm", "none"],
   ["I'm off Friday", "none"],
-  ["make it 8:30", "none"],
+  // With nothing before it this was saved as an event called "Make It" (26 December 2026). Which one he means is asked.
+  ["make it 8:30", "?"], ["actually make it 8:30", "?"], ["do it Friday instead", "?"], ["do that tomorrow", "?"], ["make it happen", "none"], ["do it again", "none"],
   ["I have practice at 6 tomorrow", "none"],
 ];
 describe("a change to his calendar, said any way", () => {
