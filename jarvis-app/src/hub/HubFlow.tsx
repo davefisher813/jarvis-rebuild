@@ -58,6 +58,7 @@ import { AddAssistantSheet } from "./sheets";
 import QuestionSheet from "./QuestionSheet";
 import RequestSheet from "./RequestSheet";
 import StageSheet from "./StageSheet";
+import { isYours } from "./WorkSection";
 import RoomScreen from "./RoomScreen";
 import { ROOM_POLL_MS, useRoomRefresh, type RoomFreshness } from "./useRoomRefresh";
 import { ackFlag, agentHub, cancelWork, roomJobs, roomState, settleFlag, type AgentHub, type RoomJobs, type RoomState } from "./hubClient";
@@ -477,6 +478,7 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
       {req && <RequestSheet request={req} card={reqCard} busy={busy === "request"} error={reqError}
         onApprove={(c) => void approveRequest(c)} onDecline={() => void declineRequest()} onCancel={() => setReq(null)} />}
       {proof && <StageSheet work={proof.work} tracks={proof.tracks} busy={busy === "stage" || busy === "stop"} error={proofError} onStop={() => void stopWork()}
+        startsHere={work != null && work.tracks === undefined && isYours(proof.work)}
         onGive={(t, st, w) => void giveStage(t, st, w)} onCancel={() => setProof(null)} />}
       {adding && <AddAssistantSheet busy={busy === "add"} onSave={(n) => void add(n)} onCancel={() => setAdding(false)} />}
     </div>

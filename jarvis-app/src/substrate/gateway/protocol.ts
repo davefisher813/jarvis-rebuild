@@ -114,6 +114,8 @@ export const ERROR_CODES = [
   "WORK_CANCELLED", "TURN_BUDGET",
   // The stop switch (10/10 item 30): this deploy takes no new change from an assistant. Reading, the Room and questions go on.
   "WRITES_STOPPED",
+  // 0102: a stage on a track the job did not say it is, and a second, different word about what a job is.
+  "TRACK_MISMATCH", "TRACK_SET",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -141,7 +143,7 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   LEASE_EXPIRED: { status: 409, safe_message: "Your claim on this work ran out. Claim it again first.", retryable: false },
   OFFER_EXPIRED: { status: 410, safe_message: "This handoff expired.", retryable: false },
   STAGE_SKIPPED: { status: 409, safe_message: "The stage before this one isn't reached yet.", retryable: false },
-  APPROVAL_REQUIRED: { status: 403, safe_message: "Approval is the owner's. Cite a ruling in force or ask.", retryable: false },
+  APPROVAL_REQUIRED: { status: 403, safe_message: "Approval is the owner's. It waits on his Approve, unless the job was opened under the ruling you cite or he set you free to start builds.", retryable: false },
   SELF_VERIFY: { status: 403, safe_message: "Work can't be verified by the one who made it.", retryable: false },
   NOT_VERIFIED: { status: 409, safe_message: "This work isn't verified yet. Done needs its proof: record an artifact, or finish its track.", retryable: false },
   POLICY_NEVER: { status: 403, safe_message: "The owner set this to Never for this assistant.", retryable: false },
@@ -153,6 +155,8 @@ export const PROTOCOL_ERRORS: Record<ErrorCode, { status: number; safe_message: 
   WORK_CANCELLED: { status: 409, safe_message: "This job was cancelled. Stop here; what is already done stays recorded.", retryable: false },
   TURN_BUDGET: { status: 409, safe_message: "Assistants have gone back and forth too long without the owner. Stop, or write to Dave.", retryable: false },
   WRITES_STOPPED: { status: 503, safe_message: "Changes are stopped for now. Reading, the Room and questions still work. Start nothing; try again later.", retryable: true },
+  TRACK_MISMATCH: { status: 409, safe_message: "This job said it is on another track. A build takes no calendar stage, and the other way round.", retryable: false },
+  TRACK_SET: { status: 409, safe_message: "A job says what it is once, before its first stage. Open a new job for other work.", retryable: false },
 };
 
 export function isErrorCode(x: unknown): x is ErrorCode {
@@ -263,6 +267,9 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
           depends_on: uuids(20), safe_next: text(1000), stop_condition: text(1000), proof_required: text(1000),
           known_gap: text(1000), could_fool: text(1000), verified_fact: text(2000), next_step: text(1000),
           changed_files: strings(100, 500), risks: strings(20, 500), uncertain: text(1000),
+          // 0102: what the job is, said once when it opens. A build ("software") gets its tracker then, before any stage. The scope is
+          // the ruling it is done under, by scope; an Approved may cite a ruling only on a job opened under that ruling's scope.
+          track: { type: "string", enum: ["software", "schedule"] }, scope,
           failed_attempts: {
             type: "array", max: 20,
             items: { type: "object", fields: { what: text(500), error: text(1000), conditions: text(1000), retry_when: text(500) }, optional: ["error", "conditions", "retry_when"] },
@@ -284,6 +291,7 @@ export const PARAM_SCHEMAS: Record<AgentMethod, Schema> = {
         optional: [
           "title", "goal", "status", "next_owner", "waiting_on", "due_at", "depends_on", "safe_next", "stop_condition", "proof_required",
           "known_gap", "could_fool", "verified_fact", "next_step", "changed_files", "risks", "uncertain", "failed_attempts", "artifacts",
+          "track", "scope",
         ],
       },
     },
