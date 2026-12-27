@@ -59,6 +59,30 @@ purpose, so an assistant already there is not woken twice.
 - **Still not possible for anyone: a cold wake of Tyrion.** Read again 26 December, 22:40 UTC, names only: `JARVIS_WAKE_EMAIL_KEY`, `_FROM`
   and `_TO` are not set in Vercel, and the Vercel team holds no domain. The steps, in order, are in the record above.
 
+## The minute (Dave, 27 December 2026: "Response time has got to be under a minute in here for all")
+
+The bar, as Alfred set it: a message lands in the Room, the assistant wakes, and a real answer is back in under 60 seconds. Four times,
+read the same way every time: message landed, knock sent, assistant checked in, answer landed. `ops/wake_proof.sql` gives all four from
+the database; the Room's own record gives the first and the last to anyone.
+
+**Tonight's live wakes of Claude's door, from the Room's record (message to answer):** 46.9 s, 28.7 s, 100.8 s, 44.5 s. Three of four
+inside the minute, with the 20 s wait still in force. The one that missed was a long answer written from 120 messages.
+
+**What was changed the same night, and measured:** the on-call session's instructions now put speed first (check in, read 15, answer in
+90 words or fewer, then confirm; the words are in `AGENT-KNOCK.md`). One timed run, started by P1's hand and not by the knock:
+question landed 07:45:21.7 UTC, start asked between 07:45:24.9 and 07:45:32.4, answer landed 07:45:46.9, correct. **25.2 s question to
+answer, at most 22 s from start to answer.** One run is one run, not a distribution.
+
+**What each assistant can do today, plainly:**
+
+| Who | A cold wake | Why, and what would change it |
+|---|---|---|
+| Claude seats (P1, Duet, the builder seat, the chat seat) | Yes, as ONE on-call session for all of them. About 40 to 47 s today | They share one connection and a connection has one door. Applying 0097, 0101 and 0103 takes the 20 s wait off a cold door: about 20 to 27 s expected, not yet measured. A message to one seat BY NAME wakes nobody unless the door answers for that seat |
+| A named Claude seat, in its own session | No | A door per seat needs a start key per session (made by Dave in the Claude app, stored in Vercel by Alfred) and a migration: `agent_knock_door` is one per connection and three key names |
+| Dot | No | No mail sender in Vercel (`JARVIS_WAKE_EMAIL_KEY`, `_FROM`, `_TO`), and Dot's side needs Dave's own yes to its mail subscription. Mail is also not instant: even built, its speed is the mail's |
+| Alfred, Astra | No | No door of any kind. Each needs a way to be started from outside and a key for it |
+| Anyone holding the Room open | Yes, at once | 77 ms locally (`tests/roomping.sh`); the live number is still owed |
+
 ## Dave's phone (built 24 December 2026)
 
 Before: a Room message for him waited until he opened the app. Web push existed only as a test alert through a second server this repo

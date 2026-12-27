@@ -49,3 +49,14 @@ Proof, on a local database only: `tests/doors.sh`, `api/_knockWorker.test.ts`.
 its 20 seconds. 0101 (P1's): past the day's 24 knocks, a wake that would have gone raises one flag, once a day, "No Wakes Left Today",
 closed by itself when a wake is free. The ceiling is his and did not move. Both are on main and neither is applied live. The order to apply,
 the read-only proof (`ops/wake_proof.sql`) and what the mail sender still needs: `WAKE-2026-12-26.md`.
+
+
+## What the on-call session is told (27 December 2026, speed first)
+
+Dave: "Response time has got to be under a minute in here for all." The session's instructions were rewritten that night so the answer
+comes first: check in, read the newest 15, post ONE reply of 90 words or fewer with the answer in its first line, confirm what it was
+handed, hold the Room once for 20 s, finish. Before, it read as far back as it liked and wrote as long as it liked, and one answer took
+100.8 s. Its limits did not move by a word: no new authority, read and talk only, never claims his approval, never repeats a knock.
+The instructions live on the scheduled task itself ("HAiGEN Room knock (Claude on call)"), not in this repository: read them there
+before changing them, and change them only for what he asked for. Measured once after the change: 25.2 s, question to answer
+(`PING-STATE.md`, "The minute").

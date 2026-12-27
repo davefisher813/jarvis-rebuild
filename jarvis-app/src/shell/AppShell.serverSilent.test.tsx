@@ -10,7 +10,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import { NotesProvider } from "../data/NotesProvider";
 import { AppearanceProvider } from "../appearance/AppearanceProvider";
 import { AuthProvider } from "../auth/AuthProvider";
-import { SettingsService, SETTING_APPEARANCE } from "../data/SettingsService";
+import { SettingsService, SETTING_APPEARANCE, writeMirror } from "../data/SettingsService";
 import { ProfileService } from "../profile/ProfileService";
 import AppShell, { BOOT_LIMIT_MS, SETTINGS_WAIT_MS } from "./AppShell";
 
@@ -39,6 +39,26 @@ describe("a server that does not answer", () => {
     await waitFor(() => expect(up()).toBe(true), { timeout: BOOT_LIMIT_MS + 3000 });
     expect(Date.now() - t0).toBeLessThan(BOOT_LIMIT_MS + 3000);
     expect(BOOT_LIMIT_MS, "the splash lifts itself at ten seconds; the shell is up well before").toBeLessThanOrEqual(5000);
+  }, 20_000);
+
+  // A PHONE THAT HOLDS HIS SETTINGS DOES NOT WAIT FOR THEM (27 December 2026). Held on the test's own clock, never a stopwatch: a stopwatch
+  // would pass or fail by how busy the machine is. The clock is walked forward by hand, well short of the wait, and the shell is up.
+  it("a phone that holds his look opens without waiting for the account's copy, and a new phone waits the moment", async () => {
+    vi.spyOn(SettingsService.prototype, "pull").mockImplementation(() => never());
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const walk = async (ms: number) => { for (let t = 0; t < ms && !up(); t += 20) await vi.advanceTimersByTimeAsync(20); };
+    try {
+      mount("u-new-phone");
+      await walk(SETTINGS_WAIT_MS - 200);
+      expect(up(), "a phone that holds neither waits for the account").toBe(false);
+      await walk(400);
+      expect(up(), "and opens when the moment is over").toBe(true);
+      cleanup();
+      writeMirror(SETTING_APPEARANCE, { value: { palette: "sage" }, updatedAt: 1 });
+      mount("u-his-phone");
+      await walk(SETTINGS_WAIT_MS - 200);
+      expect(up(), "his own phone does not wait").toBe(true);
+    } finally { vi.useRealTimers(); }
   }, 20_000);
 
   it("the account's look is still taken when it lands after the shell is up", async () => {
