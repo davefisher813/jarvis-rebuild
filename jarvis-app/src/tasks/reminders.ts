@@ -537,3 +537,10 @@ export function inQuietHours(hhmm: string, from: string, to: string): boolean {
   if (a === b) return false;
   return a < b ? m >= a && m < b : m >= a || m < b;
 }
+
+/** A reminder and nothing more: everything on it fits the reminder's own editor. One that also has steps, notes, a project or a person is a
+ *  task with a reminder on it, and the task's editor is the one that shows all of it. */
+export function onlyAReminder(t: TaskData): boolean {
+  return !!t.reminder && !t.bill && !t.recurrence && !t.steps?.length && !t.notes?.trim() && !t.projectId && !t.goalId && !t.eventId && !t.personId
+    && !t.priority && !t.estimateMin && !t.plan && !t.blockedBy && !t.extraCategories?.length;
+}

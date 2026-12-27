@@ -116,6 +116,8 @@ export interface PlannedSave {
 }
 
 export interface PasteDeps {
+  /** Where the words came from, for the line that says so on the record. The conversation says "chat": what he told HAiGEN was not pasted. */
+  from?: "paste" | "chat";
   // Where a bill goes. Optional like every lane: absent, a bill is refused out
   // loud (onBillNote) and is never made a task instead.
   ledger?: Pick<LedgerService, "addBill" | "removeBill">;
@@ -340,8 +342,8 @@ function keepsEveryWord(title: string, raw: string): boolean {
 // about 25 exact data assertions pin. `fields` is empty whenever the reading
 // that landed is not the rule's own (the model's answer, a refile that
 // dropped the guessed field), because the stamp is a fact about THIS row.
-function pasteStamp(fields: readonly string[]): Source {
-  const stamp = madeBy("paste");
+function pasteStamp(fields: readonly string[], from: PasteDeps["from"] = "paste"): Source {
+  const stamp = madeBy(from);
   return flagOn("memory_v1") ? withInferred(stamp, fields) : stamp;
 }
 
@@ -575,7 +577,7 @@ export async function writePlanned(p: PlannedSave, deps: PasteDeps, saved: Saved
   const personName = deps.people?.find((x) => x.id === result.personId)?.name;
   let applied: Awaited<ReturnType<typeof applyCapture>>;
   try {
-    applied = await applyCapture(result, deps, deps.categories, deps.today, pasteStamp(inferred), billFor,
+    applied = await applyCapture(result, deps, deps.categories, deps.today, pasteStamp(inferred, deps.from), billFor,
       loop ? { ...(personName ? { personName } : {}), ...(result.kind === "task" && (w.details ?? result.notes) ? { taskNotes: w.details ?? result.notes } : {}), ...(result.kind === "event" && w.details ? { eventNotes: w.details } : {}) }
         : w.details && result.kind === "task" ? { taskNotes: w.details } : w.details && result.kind === "event" ? { eventNotes: w.details } : undefined, ...as);
   } catch (e) {
@@ -798,7 +800,7 @@ export async function refileSaved(
     // back again (the leaf 0060 reads).
     const leaf = (f: string) => (toKind === "note" && f === "personId" ? "targetId" : toKind === "task" && f === "targetId" ? "personId" : f);
     const kept = (s.inferred ?? []).map(leaf).filter((f) => f in result || (f === "targetId" && !!person));
-    const { id } = await applyCapture(result, deps, deps.categories, deps.today, pasteStamp(kept), undefined,
+    const { id } = await applyCapture(result, deps, deps.categories, deps.today, pasteStamp(kept, deps.from), undefined,
       person && personName ? { personName } : undefined);
     if (!id) return null;
     next = { ...s, id, kind: toKind, title: result.title, ...(kept.length ? { inferred: kept } : {}) };

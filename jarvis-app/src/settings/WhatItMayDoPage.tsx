@@ -71,7 +71,7 @@ export default function WhatItMayDoPage({ onBack, onTools, back = "Settings" }: 
       </>}
       {onTools && <>
         <Head label="In the Chat" />
-        <Card><Row icon="key" label="Chat Tools" meta="What It May Look Up or Change, One by One" onClick={onTools} chev /></Card>
+        <Card><Row icon="key" label="Chat Tools" meta="What It May Look Up or Change, by Kind" onClick={onTools} chev /></Card>
       </>}
       <div className="screen-foot" />
       {own && <TierSheet action={own} power={power.power} set={power.set} onClose={() => setOwn(null)} onDone={() => setOwn(null)} />}

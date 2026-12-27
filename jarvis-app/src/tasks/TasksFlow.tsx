@@ -38,6 +38,8 @@ import RecordSheet, { type RecordRef, type RecordView } from "../core/RecordShee
 import { askEditor, takeEditor } from "../core/openAs";
 import { taskView, eventView, personView, type RecordData } from "../core/recordViews";
 import BlockingTaskSheet from "./screens/BlockingTaskSheet";
+import RemindersFlow from "./screens/RemindersFlow";
+import { onlyAReminder } from "./reminders";
 import { kindMark } from "../shared/anatomy";
 import { readTasksView, writeTasksView } from "./tasksView";
 import { saveTaskEdit } from "./saveTaskEdit";
@@ -273,6 +275,8 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
   const [linkedNotes, setLinkedNotes] = useState<{ id: string; title: string; category: string }[]>([]);
   // THE READING SHEET (detail B, Dave, 22 December 2026): a tap on a task reads it first; Edit is one tap further. The id of the task open.
   const [record, setRecord] = useState<string | null>(null);
+  // A reminder's Edit is the reminder's editor, whichever page its record was opened from.
+  const [reminderEdit, setReminderEdit] = useState<string | null>(null);
   const [blockFor, setBlockFor] = useState<string | null>(null);
   const linkedTo = record ?? (sheet?.mode === "edit" ? sheet.id : null);
   useEffect(() => {
@@ -572,6 +576,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     const t = await svc.task(id);
     if (!t) return;
     recordSpot({ kind: "task", id, label: t.text }); // Where You Were
+    if (onlyAReminder(t)) { setReminderEdit(id); return; } // the task's editor has no time, repeat or end day to change
     // plan rides into the sheet (2026-08-25): without it the sheet's fields
     // start empty, save() sees an untouched plan, and setPlan(id, null) below
     // silently erased the task's if-then on EVERY edit.
@@ -1300,6 +1305,7 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
     const goal = goals.find((g) => g.id === t.data.goalId);
     return taskView(t, recordData, {
       edit: (id) => void openEdit(id),
+      editReminder: setReminderEdit,
       toggle: (id) => void onToggle(id),
       toggleStep: (id, i, done) => void (async () => {
         const text = t.data.steps?.[i]?.text ?? "";
@@ -1309,7 +1315,8 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
       start: { word: startLabelFor(t.id), run: (id) => void onStartTask(id) },
       openSource: openSourceFor,
       actions: () => t.data.done ? [{ label: "Delete Task", icon: "trash", onRun: () => deleteWithUndo(t.id) }] : [
-        ...(t.data.bill ? [] : [{ label: "Move to Tomorrow", icon: "calendar" as const, onRun: () => void onSnooze(t.id) }, { label: "Add to Schedule", icon: "booking" as const, onRun: () => void onScheduleTask(t.id) }]),
+        // Moving a reminder's due day would not move when it goes off: its own editor does that.
+        ...(t.data.bill || onlyAReminder(t.data) ? [] : [{ label: "Move to Tomorrow", icon: "calendar" as const, onRun: () => void onSnooze(t.id) }, { label: "Add to Schedule", icon: "booking" as const, onRun: () => void onScheduleTask(t.id) }]),
         ...(ai.available && !t.data.bill ? [{ label: "First Step", icon: "idea" as const, onRun: () => void fsAsk(t.id) }] : []),
         { label: t.data.blockedBy?.taskId ? "Change What It Waits On" : "Choose What It Waits On", icon: "hand", onRun: () => setBlockFor(t.id) },
         { label: "Delete Task", icon: "trash", onRun: () => deleteWithUndo(t.id) },
@@ -1522,7 +1529,8 @@ export default function TasksFlow({ openId, openNonce, onOpenConsumed, startId, 
           })() : undefined}
         />
       )}
-      {record && <RecordSheet open={{ kind: "task", id: record }} resolve={resolveRecord} onClose={() => setRecord(null)} />}
+      {record && !reminderEdit && <RecordSheet open={{ kind: "task", id: record }} resolve={resolveRecord} onClose={() => setRecord(null)} />}
+      {reminderEdit && <RemindersFlow key={reminderEdit} pageless editId={reminderEdit} onEditDone={() => { setReminderEdit(null); setRecord(null); void reload(); }} onOpenEntity={onOpenEntity} />}
       {blockFor && (() => {
         const t = allItems.find((x) => x.id === blockFor);
         return t ? <BlockingTaskSheet task={t} tasks={allItems} onPick={(b) => void setBlocker(t.id, b)} onClose={() => setBlockFor(null)} /> : null;

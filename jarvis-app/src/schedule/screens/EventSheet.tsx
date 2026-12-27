@@ -470,7 +470,7 @@ export default function EventSheet({
             setStart(initial?.start ?? "09:00"); setEnd(initial?.end ?? addMinutes(initial?.start ?? "09:00",60)); setReview(false);
           }} /> : <SheetBar title={mode === "new" ? "New Event" : "Edit Event"} onCancel={cancel} onSave={() => save()} saveLabel="Review" />}
         <div className="sheet-form" hidden={review} {...(review ? { inert: "" } : {})}>
-          <Provenance source={source} {...(source && openSourceFor ? { onOpen: openSourceFor(source) } : {})} />
+          {source && <div className="pad-x"><Provenance source={source} {...(openSourceFor ? { onOpen: openSourceFor(source) } : {})} /></div>}
           <div className="grp xs-grp"><div className="eyebrow">Event</div></div>
           <div className="pad-x"><div className="card xs-group">
             <div {...fieldDoor} className="row xs-row">

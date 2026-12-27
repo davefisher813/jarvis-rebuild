@@ -54,7 +54,7 @@ export default function ToolPanel({ store, history, close, agents }: {
   ];
   const more = [
     ...(agents ? [{ key: "agents", icon: "ai" as const, label: "Connected AIs", onClick: agents }] : []),
-    { key: "inbox", icon: "task" as const, label: "My Task Inbox", value: !allowed("create_task") && !allowed("update_task") ? "Off" : limits.remaining ? "Free · " + limits.remaining + " Left" : "Ask me", onClick: () => setGrant(true) },
+    { key: "inbox", icon: "task" as const, label: "My Task Inbox", value: !allowed("create_task") && !allowed("update_task") ? "Off" : limits.remaining ? "Free · " + limits.remaining + " Left" : "Ask Me", onClick: () => setGrant(true) },
     { key: "history", icon: "history" as const, label: "Recent Receipts", onClick: history },
     { key: "stop", icon: "off" as const, label: "Turn Off All Tools", onClick: () => setTarget({ keys: TOOL_NAMES, block: true }) },
   ];

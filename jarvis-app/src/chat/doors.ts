@@ -30,7 +30,7 @@ export const DOORS: readonly Door[] = [
   { key: "writing", label: "How You Write", words: "how (?:you|i) write|writing style", open: brain("writing") },
   { key: "values", label: "Values", words: "values", open: brain("values") },
   { key: "knows", label: "What HAiGEN Knows", words: "what (?:haigen|jarvis|you) knows?(?: about me)?|(?:the )?memory|memories", open: brain("knows") },
-  { key: "month", label: "Insights", words: "insights", open: brain("month") },
+  { key: "month", label: "Insights", words: "insights|(?:monthly|weekly|month['’]?s|week['’]?s) (?:review|report)", open: brain("month") },
   { key: "brain", label: "Brain", words: "brain", open: place("brain") },
   { key: "messages", label: "Communications", words: "communications|e-?mails?|inbox|mail(?:box)?|messages", open: place("messages") },
   { key: "money", label: "Finances", words: "finances?|money|budget|bills|accounts|tracker|subscriptions", open: place("money") },
@@ -46,6 +46,12 @@ export const DOORS: readonly Door[] = [
   { key: "set-aicontrol", label: "AI Control", words: "ai (?:control|level|settings)|(?:the )?ai", open: setting("aicontrol") },
   { key: "set-maydo", label: "What HAiGEN May Do", words: "(?:ai )?permissions|what (?:haigen|you|it) (?:may|can) do(?: page)?", open: setting("maydo") },
   { key: "set-sees", label: "What It Sees", words: "privacy(?: settings)?|what (?:it|haigen|you) sees?", open: setting("sees") },
+  { key: "set-learned", label: "What It Remembers", words: "what (?:it|haigen|you) remembers?(?: about me)?|what (?:it|haigen|you)(?:['’]?ve|['’]?s| has| have)? learn(?:ed|t)", open: setting("learned") },
+  { key: "set-brainsettings", label: "Brain Settings", words: "brain settings", open: setting("brainsettings") },
+  { key: "set-feedbackstyle", label: "Feedback Style", words: "feedback(?: style| settings)?|haptics|sound effects", open: setting("feedbackstyle") },
+  { key: "set-designpicks", label: "Design Picks", words: "design picks", open: setting("designpicks") },
+  { key: "set-learninglab", label: "Learning Lab", words: "learning lab", open: setting("learninglab") },
+  { key: "set-setupsteps", label: "Setup Questions", words: "set ?up(?: questions)?|onboarding", open: setting("setupsteps") },
   { key: "set-emailsignatures", label: "Email Signatures", words: "(?:e-?mail )?signatures?", open: setting("emailsignatures") },
   { key: "set-booking", label: "Booking", words: "booking(?: page| link)?", open: setting("booking") },
   { key: "set-training", label: "Training Settings", words: "training settings|workout settings|gym settings", open: setting("training") },
@@ -58,7 +64,9 @@ export const DOORS: readonly Door[] = [
 
 const by = (said: string): Door | undefined => {
   const t = said.toLowerCase().replace(/^(?:the|my|our|up|your|a|an)\s+/, "").replace(/\s+(?:page|screen|tab|section|app|area|menu)$/, "").trim();
-  const hits = DOORS.filter((d) => new RegExp(`^(?:${d.words})$`).test(t) || new RegExp(`^(?:${d.words})$`).test(said.toLowerCase().trim()));
+  const whole = said.toLowerCase().trim();
+  // Its own name, as the menu writes it, before anything he calls it ("Where Your Information Comes From").
+  const hits = DOORS.filter((d) => d.key !== "set-account" && [t, whole].includes(d.label.toLowerCase())).concat(DOORS.filter((d) => new RegExp(`^(?:${d.words})$`).test(t) || new RegExp(`^(?:${d.words})$`).test(whole)));
   // "Notification settings" is that page. The word on its own ("settings") is the list of them.
   return hits[0] ?? (/\s(?:settings?|preferences|options)$/.test(t) ? by(t.replace(/\s(?:settings?|preferences|options)$/, "")) : undefined);
 };

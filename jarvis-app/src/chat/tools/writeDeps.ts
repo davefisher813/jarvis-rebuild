@@ -114,7 +114,7 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
     save: async (p) => {
       const saved: SavedEntity[] = [];
       let full = false, note: string | undefined;
-      const r = await writePlanned(p, { ...await s.paste(), onFactRefused: () => { full = true; }, onBillNote: (m) => { note = m; } }, saved);
+      const r = await writePlanned(p, { ...await s.paste(), from: "chat", onFactRefused: () => { full = true; }, onBillNote: (m) => { note = m; } }, saved);
       return { saved: r === "saved" ? saved : [], ...(full ? { full: true as const } : {}), ...(note ? { note } : {}) };
     },
     unsave: async (e) => undoSaved(e, await s.paste()),

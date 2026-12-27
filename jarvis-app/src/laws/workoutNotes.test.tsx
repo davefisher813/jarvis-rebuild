@@ -5,6 +5,7 @@ import { join, sep } from "node:path";
 import { renderHook, waitFor } from "@testing-library/react";
 import { NotesProvider, useGym } from "../data/NotesProvider";
 import { useOptionalAIContext, todayISO } from "../ai/useAIContext";
+import { useElsewhere } from "../chat/useElsewhere";
 import { fullPack, identityPack, voicePack } from "../ai/context";
 import { computeSeal, sealLines } from "../review/seal";
 import { evidenceText } from "../brain/explainInsight";
@@ -47,6 +48,17 @@ describe("a workout note never reaches the AI", () => {
       expect(all).toContain("Last workout: Push Day");
       expect(all).not.toContain(MARK);
     });
+  });
+
+  // THE CONVERSATION'S OWN READ OF HIS WORKOUTS (26 December 2026): "when did I last train legs?" is a day and a name.
+  it("nor does what the conversation reads of his workouts", async () => {
+    const { result } = renderHook(() => ({ gym: useGym(), read: useElsewhere(null, { available: false, complete: async () => "" }) }), {
+      wrapper: ({ children }) => <NotesProvider userId="u-workout-notes-chat">{children}</NotesProvider>,
+    });
+    for (let i = 0; i < 3; i++) await result.current.gym.saveWorkout(session(i));
+    const seen = await result.current.read({ history: [], prior: null } as never).workouts!();
+    expect(seen).toHaveLength(3); expect(Object.keys(seen![0]!).sort()).toEqual(["date", "title"]);
+    expect(JSON.stringify(seen)).not.toContain(MARK);
   });
 
   it("nor do the training lines, or the evidence Explain hands over", () => {

@@ -15,6 +15,8 @@ import { WaitingService } from "../substrate/waiting/WaitingService";
 import type { WaitingItem } from "../substrate/waiting/types";
 import { todayISO } from "../tasks/grouping";
 import { blockerOf } from "../tasks/startAction";
+import { describeRepeat, isDone, nextOccurrence, onlyAReminder, repeatRuleOf, runsOn, scheduleKindOf, whenWords } from "../tasks/reminders";
+import { nowHHMM } from "../today/todayData";
 import { cueLine } from "../tasks/ifThen";
 import { addDays, fmtRange, minutesBetween } from "../schedule/calendar";
 import { ownClock } from "../schedule/eventZone";
@@ -48,6 +50,8 @@ export interface TaskHooks {
   /** Start, or the word the row wears for it (Unblock, Resume). */
   start?: { word: string; run: (id: string) => void } | undefined;
   actions?: (t: TaskItem) => RecordAction[];
+  /** The reminder on a task that holds more than one: its line opens the reminder's own editor. */
+  editReminder?: ((id: string) => void) | undefined;
   doors?: (t: TaskItem) => RecordView["doors"];
   openSource?: ((s: Source) => (() => void) | undefined) | undefined;
 }
@@ -58,7 +62,17 @@ export function taskView(t: TaskItem, d: RecordData, h: TaskHooks): RecordView {
   const facts: RecordFact[] = [];
   if (x.done) facts.push({ label: "State", value: "Done", mark: lineMark("check"), tone: "good" });
   if (x.due) facts.push({ label: late ? "Late" : "Due", value: day(x.due, d.today), mark: lineMark("calendar"), ...(late ? { tone: "late" as const } : {}) });
-  if (x.reminder?.time) facts.push({ label: "Reminder", value: clock(x.reminder.time), mark: lineMark("bell") });
+  // A REMINDER SAYS WHEN IT GOES OFF, HOW OFTEN AND UNTIL WHEN (27 December 2026). It said its time alone, so "every morning at 8 until June
+  // 1" opened as "8:00 AM" and nothing else. The words are the reminder's own page's.
+  const r = x.reminder;
+  if (r?.time || (r && scheduleKindOf(r) !== "timed")) {
+    const timed = scheduleKindOf(r) === "timed", rule = repeatRuleOf(r);
+    const next = !timed || r.paused ? null : runsOn(r, d.today) && !isDone(r, d.today) ? { date: d.today, time: r.movedTimes?.[d.today] ?? r.time } : nextOccurrence(r, d.today, nowHHMM());
+    const open = h.editReminder;
+    facts.push({ label: "Reminder", value: timed && !r.paused && !next ? clock(r.time) : whenWords(r, next?.date ?? null, next?.time ?? null, d.today, catName(x.category)), mark: lineMark("bell"), ...(open ? { onOpen: () => open(t.id) } : {}) });
+    if (timed && rule.kind !== "once") facts.push({ label: "Repeats", value: describeRepeat(rule), mark: lineMark("sync") });
+    if (timed && r.until) facts.push({ label: "Until", value: weekdayShortDate(r.until), mark: lineMark("calendar") });
+  }
   if (x.recurrence) facts.push({ label: "Repeats", value: REPEAT[x.recurrence] ?? titleCase(x.recurrence), mark: lineMark("sync") });
   const area = catName(x.category);
   if (area) facts.push({ label: "Area", value: area, mark: lineMark("tag") });
@@ -297,7 +311,7 @@ export function RecordDoor({ open, onEdit, onClose, readJobs }: {
     const edit = () => { askEditor(ref.kind, ref.id); onEdit(ref); };
     if (ref.kind === "task") {
       const t = d.tasks.find((x) => x.id === ref.id);
-      return t ? taskView(t, d, { edit, toggle: (id) => void toggle(id), actions: (x) => x.data.done ? [] : [{ label: "Move to Tomorrow", icon: "calendar", onRun: () => void tomorrow(x) }] }) : null;
+      return t ? taskView(t, d, { edit, toggle: (id) => void toggle(id), actions: (x) => x.data.done || onlyAReminder(x.data) ? [] : [{ label: "Move to Tomorrow", icon: "calendar", onRun: () => void tomorrow(x) }] }) : null;
     }
     if (ref.kind === "event") { const e = d.events.find((x) => x.id === ref.id); return e ? eventView(e, d, { edit }) : null; }
     if (ref.kind === "waiting") {
