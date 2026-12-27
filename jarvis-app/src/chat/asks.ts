@@ -15,6 +15,7 @@ import { actOf, askOf, askWords, isStale, jobsOf, keepAct, openAsks, planNext, w
 import type { ChatMessage } from "./ChatService";
 import type { ChatProvenance } from "./types";
 import { idsFrom } from "./sameId";
+import { flipOf } from "./build";
 import { ruleFor } from "./ownRule";
 import { POWER_NEVER, type Power } from "./power";
 import { clashesOf, isAppChange, leftAlone } from "./tools/changes";
@@ -162,10 +163,16 @@ export class Asks {
     }
   }
 
+  /** Every way on that these offer is one he has set to Never: there is nothing to pick between, and this says where to change it. */
+  shut(options: readonly AskOption[]): string | null {
+    const all = options.map((o) => { const c = actOf(o.act); return c ? ruleFor(c, this.d().power(), true) : null; });
+    return all.length && all.every((r) => r?.rule === "never") ? POWER_NEVER[all[0]!.by!] : null;
+  }
+
   /** A choice of his to make: named options, and always his own words instead. */
-  async choose(title: string, options: AskOption[], o: { seed: string; lines?: string[]; clash?: string[]; plan?: Ask["plan"]; quiet?: boolean }): Promise<string> {
+  async choose(title: string, options: AskOption[], o: { seed: string; lines?: string[]; clash?: string[]; plan?: Ask["plan"]; quiet?: boolean; /** His words up to the gap, when what he types can fill it too ("Practice Friday at "). */ fill?: string; by?: string; question?: string; about?: Ask["about"] }): Promise<string> {
     const [id] = await idsFrom(o.seed, 1);
-    const ask: Ask = { kind: "choice", state: "open", at: this.d().now(), title, options, ...(o.lines?.length ? { lines: o.lines } : {}), ...(o.clash?.length ? { clash: o.clash } : {}), ...(o.plan ? { plan: o.plan } : {}), ...(o.quiet ? { quiet: true as const } : {}) };
+    const ask: Ask = { kind: "choice", state: "open", at: this.d().now(), title, options, ...(o.lines?.length ? { lines: o.lines } : {}), ...(o.clash?.length ? { clash: o.clash } : {}), ...(o.plan ? { plan: o.plan } : {}), ...(o.quiet ? { quiet: true as const } : {}), ...(o.fill !== undefined ? { fill: o.fill } : {}), ...(o.by ? { by: o.by } : {}), ...(o.question ? { question: o.question } : {}), ...(o.about ? { about: o.about } : {}) };
     await this.d().append(askWords(ask), { kind: "records", ask }, id!);
     return id!;
   }
@@ -185,8 +192,9 @@ export class Asks {
     await this.act(id, shown, shown.act ?? null, shown.tool ?? "own");
   }
 
-  /** One of a choice's options. True when it was a change and is made; false when the words it stands for are the caller's to answer. */
-  async pick(id: string, shown: Ask, key: string): Promise<{ say: string } | null> {
+  /** One of a choice's options. Null when it was a change and is made, or is on its own card; otherwise what it stands for is the caller's to
+   *  carry on with: words of his, a job for his agents, or his answer to one of them. */
+  async pick(id: string, shown: Ask, key: string): Promise<{ say: string } | { job: string } | { answered: Ask; option: AskOption } | null> {
     const o = shown.options?.find((x) => x.key === key);
     if (!o) return null;
     const c = actOf(o.act);
@@ -199,7 +207,8 @@ export class Asks {
       return null;
     }
     await this.settle(id, { ...shown, state: "done", at: this.d().now(), answer: { key, at: this.d().now() } }, `${shown.title}\n${o.label}`);
-    return { say: o.say ?? o.label };
+    if (shown.by) return { answered: shown, option: o };
+    return o.job ? { job: o.job } : { say: o.say ?? o.label };
   }
 
   /** Answered in his own words. */
@@ -262,6 +271,15 @@ export class Asks {
     await this.act(id, shown, shown.act ?? null, shown.tool ?? "own");
   }
 
+  /** The other half of the day, on what was just saved. It is a move like any other, with its own line and its own Undo; the offer is over. */
+  async flip(id: string, shown: Ask): Promise<void> {
+    const c = actOf(shown.flip?.act), m = (await this.d().list()).find((x) => x.id === id);
+    if (!c || !m || shown.state !== "done") return;
+    const { flip: _f, ...kept } = shown;
+    await this.settle(id, kept, m.data.text, m.data.provenance);
+    await this.place(c, { own: true, seed: `${id}:flip` });
+  }
+
   async undo(id: string): Promise<void> {
     const m = (await this.d().list()).find((x) => x.id === id), a = askOf(m);
     if (!m || !a?.undo || a.state !== "done" || this.at.has(id)) return;
@@ -271,7 +289,7 @@ export class Asks {
       const c = actOf(a.act);
       const said = left.map((t) => `${t} Changed Since · Undo Left It Alone`);
       const whole = left.length > 0 && !(c?.kind === "save" && c.plan.length > left.length) && !(c?.kind === "delete_tasks" && c.tasks.length > left.length);
-      const { undo: _u, rest: _r, ...kept } = a;
+      const { undo: _u, rest: _r, flip: _f, ...kept } = a;
       await this.d().revise(id, (whole ? said : [a.back ?? "Undone", ...said]).join("\n"), { kind: "records", ...(m.data.provenance?.refs ? { refs: m.data.provenance.refs } : {}), ask: { ...kept, state: whole ? "done" : "undone", at: this.d().now() } });
       if (!whole && c) await this.d().undone?.(c, a, id);
     } finally { this.at.delete(id); }
@@ -429,19 +447,19 @@ export class Asks {
     }
     // What it runs into is said on the receipt too: a change made with no card had no other place to say it.
     const clash = c.kind === "move_event" || c.kind === "save" ? clashesOf(c, await this.d().events().catch(() => []), this.d().home()) : [];
-    const proof = await this.d().proof(ran).catch(() => undefined);
+    const proof = await this.d().proof(ran).catch(() => undefined), flip = flipOf(c, ran.refs[0]);
     const draft = c.kind === "draft_message";
     return {
       text: [ran.receipt, ...clash].join("\n"),
       provenance: {
         // A message nobody has sent is not "Done".
         kind: draft ? "records" : "action", ...(ran.refs.length ? { refs: ran.refs } : {}), ...(proof && !draft ? { proof } : {}),
-        ask: { ...kept, state: "done", at: now, ...(ran.kept ? { undo: JSON.stringify(ran.kept) } : {}), ...(ran.back ? { back: ran.back } : {}), ...(ran.rest ? { rest: keepAct(ran.rest) } : {}) },
+        ask: { ...kept, state: "done", at: now, ...(ran.kept ? { undo: JSON.stringify(ran.kept) } : {}), ...(ran.back ? { back: ran.back } : {}), ...(ran.rest ? { rest: keepAct(ran.rest) } : {}), ...(flip ? { flip } : {}) },
       },
     };
   }
 
-  private async settle(id: string, ask: Ask, text: string): Promise<void> { await this.d().revise(id, text, { kind: "records", ask }); }
+  private async settle(id: string, ask: Ask, text: string, was: ChatProvenance = { kind: "records" }): Promise<void> { await this.d().revise(id, text, { ...was, ask }); }
 }
 
 /** A line that is over: the same words said again may put it up again. */

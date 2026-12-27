@@ -26,7 +26,7 @@ export type PlanStep =
 
 const SPLIT = /\s*(?:,\s*(?:and\s+then\s+|and\s+|then\s+)?|;\s*|\s+and\s+then\s+|\s+then\s+|\s+and\s+)/i;
 const THEM = /^(?:(?:the|my)\s+)?(?:client|customer|other\s+(?:person|side)|them|him|her|everyone\s+(?:in\s+it|invited))$/i;
-const TELL = /^(?:please\s+)?(?:notify|tell|email|text|message|ping|let)\s+(.+?)(?:\s+know)?(?:\s+(?:about\s+(?:it|that|the\s+(?:change|move|new\s+time))|(?:it|that)(?:'s|\s+is|\s+has)?\s+(?:moved|changed|cancell?ed|off)))?$/i;
+const TELL = /^(?:please\s+)?(?:notify|tell|email|text|message|ping|let)\s+(.+?)(?:\s+know)?(?:\s+that(?=\s+it))?(?:\s+(?:about\s+(?:it|that|the\s+(?:change|move|new\s+time))|(?:it|that)(?:'s|\s+is|\s+has)?\s+(?:moved|changed|cancell?ed|off)))?$/i;
 const WATCH = /^(?:please\s+)?(?:(?:watch|wait|look(?:\s+out)?|listen|keep\s+(?:an\s+)?(?:eye|watch)(?:\s+out)?)\s+for\s+(?:a\s+|the\s+|an\s+|any\s+|their\s+|his\s+|her\s+)?(?:reply|response|answer)(?:\s+from\s+\S.*)?|track\s+(?:the\s+|a\s+|their\s+|his\s+|her\s+)?(?:reply|response|answer)|(?:tell|let)\s+me(?:\s+know)?\s+(?:if|when)\s+(?:they|he|she)\s+(?:repl(?:y|ies)|answers?|responds?|writes?\s+back|gets?\s+back(?:\s+to\s+me)?))$/i;
 
 /** The steps a line asks for, in order, or null when it is not a plan the app can run whole. */
@@ -61,10 +61,16 @@ export function readPlan(raw: string, today: string): PlanStep[] | null {
   return steps;
 }
 
+/** The line again with which of a repeat he means said in it: he was asked, and the rest of what he said still stands. */
+export function scoped(raw: string, which: "one" | "all"): string {
+  const cut = SPLIT.exec(raw.trim()), at = cut ? cut.index : raw.trim().length;
+  return `${raw.trim().slice(0, at)} ${which === "one" ? "just this one" : "every time"}${raw.trim().slice(at)}`;
+}
+
 /** The words of the message about a change. Plain, his to edit in Compose, and built from the event as it was and as it is now. */
 export function tellWords(first: string, title: string, change: { kind: "move"; was: string; now: string } | { kind: "cancel"; was: string }): { subject: string; body: string } {
   return change.kind === "move"
-    ? { subject: `${title} is moving`, body: `Hi ${first},\n\n${title} is moving to ${change.now}, from ${change.was}.\n\nDoes the new time work for you?` }
+    ? { subject: `${title} is moving`, body: `Hi ${first},\n\n${title} is moving to ${change.now}${change.was ? `, from ${change.was}` : ""}.\n\nDoes the new time work for you?` }
     : { subject: `${title} is cancelled`, body: `Hi ${first},\n\n${title} on ${change.was} is cancelled.\n\nLet me know if you want to find another time.` };
 }
 

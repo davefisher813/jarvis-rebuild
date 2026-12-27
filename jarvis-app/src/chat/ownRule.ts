@@ -2,7 +2,8 @@
 // and Waiting items at once, and his own calendar events save directly; agent-proposed events, delete, contacting someone and spending take
 // the approval card."). One table, read by every door his words come in by, so a change is never free at one and a card at another.
 //
-//   card    always a card, whatever he has set: a delete, a cancel, a decision taken back, a bill (it is money owed).
+//   card    always a card, whatever he has set: a delete, a cancel, a decision taken back, a bill (it is money owed), and words to somebody
+//           (the card is where he reads exactly what they will get, and his tap on it is what opens Messages or the draft).
 //   free    done at once, with its receipt and its Undo. What a person tells the app to keep is kept, for every account: it is the app doing
 //           what it was told, as the capture box always has, and it is not one of his tiers given to other people (docs/catalog/POWER-MATRIX.md).
 //   ask     a card, because he has set that kind to Ask Me. The two kinds with a setting are adding and moving an event he typed.
@@ -24,6 +25,8 @@ export function ruleFor(c: ProposalContent, power: Power, own: boolean): Ruled {
   const said = ((): Ruled => {
     switch (c.kind) {
       case "delete_tasks": case "cancel_events": case "revoke_decision": case "delete_record": return { rule: "card" };
+      // The word about a move he asked for in the same breath is put in the composer behind the move, and nothing leaves until he sends it.
+      case "draft_message": return { rule: c.medium ? "card" : "free" };
       case "move_event": return tier("eventMove");
       // Its name, its place or how long it runs: a change to his calendar by his own words, under the same setting as its hour.
       case "edit": return c.of === "event" && c.set.act !== "note" && c.set.act !== "alert" ? tier("eventMove") : { rule: "free" };
@@ -34,5 +37,5 @@ export function ruleFor(c: ProposalContent, power: Power, own: boolean): Ruled {
       default: return { rule: "free" };
     }
   })();
-  return own || said.rule === "never" || c.kind === "draft_message" ? said : { ...said, rule: "card" };
+  return own || said.rule === "never" || (c.kind === "draft_message" && !c.medium) ? said : { ...said, rule: "card" };
 }

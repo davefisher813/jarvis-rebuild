@@ -6,6 +6,7 @@ import type { AboutRecord } from "../aboutRecord";
 import type { Prior } from "../answers";
 import type { Desk } from "../desk";
 import type { MailFound } from "../searchMail";
+import type { InboxRow } from "../../email/emailClient";
 import type { Everything } from "../../search/everything";
 import type { WorkItem } from "../../hub/hubClient";
 import type { Account } from "../../money/types";
@@ -24,6 +25,10 @@ export interface Elsewhere {
   mail?: (words: string) => Promise<MailFound>;
   /** The newest message from this address, and when. */
   lastMail?: (email: string) => Promise<{ at: string; subject: string; threadId: string } | null>;
+  /** The newest of his inbox, newest first. Null: it could not be read. */
+  inbox?: () => Promise<readonly InboxRow[] | null>;
+  /** What he wrote to somebody about a thing, in his own sent mail, word for word. Null: it could not be looked for. */
+  wrote?: (who: string, about: string) => Promise<{ quote: string; dateISO: string; subject: string; threadId: string }[] | null>;
   /** A whole message, by thread or message id. */
   letter?: (id: string) => Promise<{ from: string; subject: string; text: string; at?: string } | null>;
   jobs?: () => Promise<readonly WorkItem[] | null>;

@@ -2,6 +2,8 @@
 // already” ends with the thing found, or a plain “I can't find it,” never a guess"). One finder (search/find.ts) over everything of his, this
 // conversation and every other. A thing found is given in its own words with where it lives and its day. A thing not found is said to be not
 // found, with what was not looked at. Someone else's words are read out as theirs, and nothing in them is done.
+import { asksHandled } from "../handled";
+import { readWhy, whyAnswer } from "../rules";
 import type { Read, Refs } from "../oneThing";
 import type { ChatMessage } from "../ChatService";
 import { docsOf, find, type Hit } from "../../search/find";
@@ -239,6 +241,13 @@ export function outside(w: World): Read | null {
 export async function aboutTheLast(w: World): Promise<Read | null> {
   if (TOLD.test(w.ask.raw.trim())) return toldAlready(w);
   if (WRONG.test(w.ask.raw.trim())) return gotWrong(w);
+  if (readWhy(w.ask.raw)) {
+    const [learned, areas] = await Promise.all([w.learned?.().catch(() => []) ?? [], w.desk.areas()]);
+    // His question is the newest line; what was done is looked for before it.
+    const a = whyAnswer(w.history.slice(0, -1), learned, (id) => areas.find((c) => c.id === id)?.data.name ?? null);
+    return { kind: "answer", text: a.text, ...(a.refs?.length ? { refs: a.refs } : {}) };
+  }
+  if (asksHandled(w.ask.raw)) return whatWasDone(w);
   if (/^what (?:did|have) you (?:do|done|add|added|save|saved|change|changed|make|made|handle|handled|get done|gotten done)\b/.test(w.ask.q)) return whatWasDone(w);
   return READ.test(plainly(w)) && w.ask.q.split(" ").length <= 16 ? readAloud(w) : null;
 }

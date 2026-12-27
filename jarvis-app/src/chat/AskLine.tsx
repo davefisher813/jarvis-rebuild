@@ -23,9 +23,14 @@ export interface AskActs {
   open(m: ChatMessage, a: Ask): void;
   retry(m: ChatMessage, a: Ask): void;
   undo(m: ChatMessage): void;
+  /** The other half of the day, when he said neither. */
+  flip(m: ChatMessage, a: Ask): void;
+  /** A message he said yes to, opened again: he sends it from Messages or from Email. */
+  show(m: ChatMessage, a: Ask): void;
   /** Every job of a plan that can still be taken back, last one first. */
   undoAll(ids: string[]): void;
 }
+const FLIP_FOR_MS = 24 * 3_600_000;
 /** A quiet way on under a finished line. */
 export interface LineAct { label: string; onTap: () => void }
 
@@ -91,9 +96,12 @@ export default function AskLine({ m, a, open, now, on, line }: {
     return <div className="ask-next" data-mid={m.id}><span className="ask-next-words">{c ? subjectOf(c) : a.title}</span><span className="fact">Next</span></div>;
   }
   const acts: LineAct[] = [
+    ...(a.state === "done" && c?.kind === "draft_message" && c.medium ? [{ label: confirmLabel(c), onTap: () => on.show(m, a) }] : []),
     ...(a.state === "failed" ? [{ label: a.look ? "Look Again" : "Try Again", onTap: () => on.retry(m, a) }] : []),
     ...(a.state === "done" && a.rest ? [{ label: "Try the Rest Again", onTap: () => on.retry(m, a) }] : []),
     ...(canUndo(a, now) ? [{ label: "Undo", onTap: () => on.undo(m) }] : []),
+    // For as long as it is likely to be noticed: after that the time is changed like any other.
+    ...(a.state === "done" && a.flip && now - a.at < FLIP_FOR_MS ? [{ label: a.flip.label, onTap: () => on.flip(m, a) }] : []),
   ];
   return <>{line(m, acts)}</>;
 }

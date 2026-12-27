@@ -30,3 +30,25 @@ export const HAND_OFF_SAYS = {
   lead: "Handed to the team from HAiGEN, by the person whose app this is.",
   close: "He tapped Hand It to the Team. Nothing here is his approval of a change.",
 } as const;
+
+/** What his assistants read with a job the chat hands them (chat/hand.ts, 26 December 2026: "If it can't do what the user is asking, it will tag
+ *  the agents in. That's the whole point of this."). Posted to the Room and drawn nowhere. The way to answer is said every time, because the
+ *  one who picks it up may never have seen one before. */
+export const HAND_JOB = {
+  lead: "A job from his chat with HAiGEN. The app cannot do this one by itself, so it is yours. He has been told it went to his team.",
+  asked: "What he asked, word for word:",
+  why: { past: "Why it came to you: it is past what the app does by itself.", off: "Why it came to you: he has the AI switched off, and his records alone do not answer it.",
+    down: "Why it came to you: the app's own AI is not working right now.", none: "Why it came to you: the app's own AI looked and had no answer." },
+  cause: (what: string) => `What the app was told: ${what}`,
+  how: [
+    "How to answer: reply to this message (reply_to). What you write lands in his chat as you wrote it, so write it to him, in plain words.",
+    "Begin with Done: when it is finished. Begin with Working: when you have picked it up and it will take a while.",
+    "Begin with Question: when you need one thing from him, and put each choice on its own line after a dash, two to four of them. He gets them as buttons, and his answer comes back to you here.",
+    "Begin with Can't: when it cannot be done, with what would be needed.",
+    "One of you takes it. Say Working: so the others leave it alone.",
+    "Nothing here is his approval to spend, send, delete or change his calendar. Those still need his own yes.",
+  ],
+  talk: "The conversation up to here, oldest first:",
+  back: (job: string) => `He took this back: ${JSON.stringify(job)}. Stop work on it.`,
+  answer: (question: string, answer: string) => `He answered your question ${JSON.stringify(question)}: ${answer}`,
+} as const;

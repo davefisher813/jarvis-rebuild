@@ -53,6 +53,18 @@ export function trackOf(text: string, c: Suggested, people: readonly Person[], t
   return { kind: "track", side: c.side, what, title: titleCase(what), who: person?.data.name ?? c.who, ...(person ? { personId: person.id } : {}), ...(read.date ? { due: read.date } : {}), said: text, at };
 }
 
+/** AM OR PM, WHEN HE SAID NEITHER. The likelier one is saved at once, never a question in his way, and this is the other one: one tap beside
+ *  Undo makes it that. `made`: the record that was just written. Null when nothing was guessed. */
+export function flipOf(c: ProposalContent, made: { kind: string; id: string } | undefined): { label: string; act: string } | null {
+  const p = c.kind === "save" && c.plan.length === 1 ? c.plan[0]! : null, r = p?.result, alt = p?.alt;
+  if (!p || !r || !alt || !made) return null;
+  const label = `Make It ${clock(alt.start)}`;
+  if (r.reminder) return { label, act: keepAct({ kind: "edit", of: "task", items: [{ id: made.id, title: r.title }], set: { act: "remind", time: alt.start, ...(!r.reminder.repeat || r.reminder.repeat.kind === "once" ? { date: alt.date ?? r.reminder.startDate ?? r.date ?? "", from: r.reminder.startDate ?? r.date ?? "" } : {}) } }) };
+  if (p.kind !== "event" || !r.date || !r.start) return null;
+  const was = eventFacts({ title: r.title, date: r.date, start: r.start, ...(r.end ? { end: r.end } : {}), ...(r.recurrence ? { recurrence: "weekly" as const } : {}) });
+  return { label, act: keepAct({ kind: "move_event", id: made.id, was, to: { date: alt.date ?? r.date, start: alt.start, ...(alt.end ? { end: alt.end } : {}) }, ...(r.recurrence ? { scope: "all" as const, on: r.date } : {}) }) };
+}
+
 /** His words kept exactly as he said them, as the one thing he says they are. */
 export const filedAs = (kind: "task" | "note", text: string): AppChange => {
   const title = titleCase(text.trim());

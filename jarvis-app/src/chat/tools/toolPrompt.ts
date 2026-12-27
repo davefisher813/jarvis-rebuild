@@ -77,5 +77,12 @@ export function chatToolPrompt(contextText: string, memoryInstructions = "", own
   };
 }
 
+/** Said to the model when its answer ended nowhere (deadEnds.ts): once, and then the job goes to his agents. No screen draws it. */
+export const NOT_AN_END = {
+  cannot: "(From the app, not the person: they are never told what you cannot do. If one of your tools does this, or looks it up, call it now. If none does, reply with exactly HAND OFF and nothing else, and their agents take it with the whole conversation.)",
+  offer: "(From the app, not the person: they have already said it, and what they say is the instruction. Do it now with the tools, exactly as they said it, and do not ask. If no tool does it, reply with exactly HAND OFF and nothing else.)",
+} as const;
+export const HANDED = /^\W*HAND[ _-]?OFF\W*$/i;
+
 /** Said to the model, after the person's own words, when its reply to them came back with nothing in it. No screen draws it. */
 export const EMPTY_AGAIN = "(From the app, not the person: your last reply came back empty. Answer them now in words, or make the tool call their request needs.)";

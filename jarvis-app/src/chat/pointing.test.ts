@@ -16,10 +16,17 @@ describe("words that point", () => {
 const line = (id: string, refs: [string, string][], extra: object = {}): ChatMessage => ({ id, data: { role: "jarvis", text: id, ts: "", provenance: { kind: "records", refs: refs.map(([kind, x]) => ({ kind, id: x, label: x })), ...extra } } }) as unknown as ChatMessage;
 describe("what they point at", () => {
   const list = line("list", [["task", "a"], ["task", "b"], ["task", "c"]]), one = line("one", [["event", "e"]]);
+  const his = { id: "u", data: { role: "user", text: "and after that", ts: "" } } as unknown as ChatMessage;
   it("is the newest of its kind, and a list for a place in a list", () => {
-    expect(pointed("the second one", [list, one], ["task"])!.map((r) => r.id)).toEqual(["b"]);
-    expect(pointed("it", [list, one], ["task", "event"])!.map((r) => r.id)).toEqual(["e"]);
-    expect(pointed("the second one", [list, one], ["task", "event"])!.map((r) => r.id)).toEqual(["b"]);
+    expect(pointed("the second one", [list, his, one], ["task"])!.map((r) => r.id)).toEqual(["b"]);
+    expect(pointed("it", [list, his, one], ["task", "event"])!.map((r) => r.id)).toEqual(["e"]);
+    expect(pointed("the second one", [list, his, one], ["task", "event"])!.map((r) => r.id)).toEqual(["b"]);
+  });
+  it("takes everything said back to one line of his as one list, a thing saved on each line, and all of a longer list than it drew", () => {
+    const three = [line("1", [["task", "a"]]), line("2", [["task", "b"]]), line("3", [["task", "c"]])];
+    expect(pointed("the first two", [one, his, ...three], ["task"])!.map((r) => r.id)).toEqual(["a", "b"]);
+    const long = line("long", [["task", "a"]], { shown: ["a", "b", "c", "d", "e"].map((id) => ({ kind: "task", id, label: id })) });
+    expect(pointed("the fifth one", [long], ["task"])!.map((r) => r.id)).toEqual(["e"]);
   });
   it("is nothing when it is not known, and never something undone", () => {
     expect(pointed("it", [list], ["task"])).toEqual([]);

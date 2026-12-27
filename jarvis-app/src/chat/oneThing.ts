@@ -32,9 +32,10 @@ import type { CaptureContext, ParsedEntity } from "../paste/deterministic";
 import { classifyLine, sureTask } from "../paste/deterministic";
 import type { PlannedSave } from "../paste/smartPaste";
 import { EVENT_WORD, readWhen } from "../paste/when";
+import { NEWS } from "../paste/parts";
 import { normalizeSpoken } from "../paste/spoken";
 import { correctionLead, resolveCorrection } from "../paste/correction";
-import { addDays, addMinutes, daysBetween, eventsForDate, fmtTime, isAllDay, minToHHMM, minutesBetween, nextOccurrence, shiftFitsDay } from "../schedule/calendar";
+import { addDays, addMinutes, fmtTime, isAllDay, minToHHMM, nextOccurrence, shiftFitsDay } from "../schedule/calendar";
 import { homeZone } from "../schedule/reality";
 import { lineCase, titleCase } from "../shared/casing";
 import { weekdayShortDate } from "../shared/dateFormat";
@@ -47,7 +48,9 @@ import { readMessage } from "./messageWords";
 import { readDelete, readErrand, readNonsense, tasksToDelete } from "./readLine";
 import { decisionWords, inboxTitle } from "./handled";
 import { readChatter } from "./chatter";
-import { cancelOf, filedAs, keepAs, moveOf, repeatMove } from "./build";
+import { cancelOf, filedAs, keepAs, moveOf, repeatMove, trackOf } from "./build";
+import { readCommitment } from "./commitments";
+import { lastRuleIn, readRevoke, readRule, revokePreview, ruleAnswer } from "./rules";
 import { tellWords } from "./plan";
 import { exactTask } from "./understand";
 
@@ -56,7 +59,7 @@ export type Read =
   /** Sure. Each job goes by his settings, with its own receipt. */
   | { kind: "do"; jobs: PlanJob[]; refs?: Refs }
   /** From his records, or a plain word from the app. `records`: false for talk, which is not an answer to a question. */
-  | { kind: "answer"; text: string; card?: AnswerCard; refs?: Refs; talk?: true; who?: string }
+  | { kind: "answer"; text: string; card?: AnswerCard; refs?: Refs; /** Everything it showed, in order, when that is more than it draws. */ shown?: Refs; talk?: true; who?: string }
   | { kind: "choose"; title: string; options: AskOption[]; lines?: string[]; clash?: string[]; quiet?: true; fill?: string }
   | { kind: "question"; title: string; fill: string; lines?: string[] }
   /** Written with the AI, and left in the composer. Nothing sends. */
@@ -499,7 +502,7 @@ async function messaging(asked: string, desk: Desk, c: LineContext): Promise<Rea
   }
   const p = who[0], first = (p?.data.name ?? m.to).split(/\s+/)[0]!;
   const change = !m.body && moved && m.about && /new|change|update|move|cancel/i.test(m.about);
-  const words = change ? tellWords(first, moved!.data.title, { kind: "move", was: "", now: slotWords(moved!.data) }) : null;
+  const words = change ? tellWords(first, moved!.data.title, { kind: "move", was: c.last.moved!.was ? slotWords(c.last.moved!.was) : "", now: slotWords(moved!.data) }) : null;
   const body = m.body ?? words?.body;
   if (!body) {
     if (p) return { kind: "draft", medium: m.medium, person: p, about: m.about ?? "" };
@@ -507,6 +510,25 @@ async function messaging(asked: string, desk: Desk, c: LineContext): Promise<Rea
   }
   return doing({ kind: "draft_message", medium: m.medium, personId: p?.id ?? "", name: p?.data.name ?? m.to, email: p?.data.email ?? "", ...(p?.data.phone ? { phone: p.data.phone } : {}), subject: words?.subject ?? body.replace(/[.!?]+$/, "").slice(0, 60), body,
     ...(change ? { about: { id: moved!.id, now: eventFacts(moved!.data) } } : {}) });
+}
+
+// ---- WHAT SOMEBODY OWES, AND A DECISION TAKEN BACK ----
+
+/** "Kim said she'd send the contract by Friday" (commitments.ts). His own words, so it is kept as he said it, with its Undo. */
+async function owing(text: string, desk: Desk): Promise<Read | null> {
+  const s = readCommitment(text);
+  if (!s || (s.side === "owed" && !desk.has.waiting)) return null;
+  return doing(trackOf(text, s, await desk.people(), desk.today, desk.at.toISOString()));
+}
+/** "Revoke that rule": the one he names and it finds, or the one the last answer rested on. Always a card, and never a guess at "that". */
+async function revoking(asked: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const r = desk.has.decisions && !readRule(asked) ? readRevoke(asked) : null;
+  if (!r) return null;
+  const [all, people, areas] = await Promise.all([desk.decisions(), desk.people(), desk.areas()]);
+  const a = r.topic ? ruleAnswer(r.topic, { decisions: all, people, areas }, desk.today) : null, id = a ? a.rule?.id ?? null : lastRuleIn(c.history);
+  const target = id ? all.find((d) => d.id === id && !d.data.revokedAt && !d.data.supersededById) : undefined;
+  if (!target) return { kind: "answer", text: a && !a.rule ? a.text : "Which decision? · Ask What You Decided First", ...(a?.card ? { card: a.card } : {}) };
+  return doing({ kind: "revoke_decision", id: target.id, decision: target.data.decision, says: revokePreview(target) });
 }
 
 // ---- A DECISION, OR SOMETHING FOR HIS INBOX ----
@@ -545,14 +567,12 @@ function shortThing(text: string, people: readonly Person[]): boolean {
   return !people.some((p) => [p.data.name, p.data.name.split(/\s+/)[0]!, ...(p.data.aliases ?? [])].some((n) => n.toLowerCase() === t.toLowerCase()));
 }
 const REMIND = /^(?:(?:please|can you|could you|would you)\s+)*(?:remind me|set (?:a|me a) reminder)\s+(?:to|about|that|for)\s+(.+)$/i;
-/** News about how something went. In a line that holds something to do, it is why he is saying it. */
-const NEWS = /\b(?:went|was|were|ran|got|ended|started|is over|finished|took|came|ate|lost|won|tied|beat)\b/i;
 
 async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const e = c.entity ?? classifyLine(text, desk.today, c.ctx), people = await desk.people(), today = desk.today;
   const keep = async (x: ParsedEntity): Promise<Read | null> => { const got = await c.planned(x); return got ? doing({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) : null; };
   // "Remind me to call the bank", with no day and no clock: a reminder all the same, on his list until he gives it a time.
-  const remind = REMIND.exec(oneShot(tidyAsk(text)));
+  const remind = REMIND.exec(oneShot(tidyAsk(e.words ?? text)));
   if (remind && !e.reminder && !e.start && (e.kind === "task" || e.kind === "note")) {
     const at = e.date ? { time: c.ctx.morning ?? "08:00", repeat: { kind: "once" as const }, startDate: e.date } : { time: "", scheduleKind: "unscheduled" as const, repeat: { kind: "once" as const }, startDate: today };
     return keep({ ...e, kind: "task", confident: true, reminder: at });
@@ -583,7 +603,7 @@ const EITHER = /^(?:please\s+)?(?:order|book|reserve|hire|rent)\s+\S/i;
 
 export async function oneThing(text: string, desk: Desk, c: LineContext, asked: string = text): Promise<Read> {
   const people = await desk.people(), names = people.map((p) => p.data.name);
-  const again = (await sameThingAgain(text, desk, c)) ?? (await deleting(text, desk, c));
+  const again = (await sameThingAgain(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
   if (again) return again;
   const q = await c.answer(asked);
   if (q) return q;
@@ -598,8 +618,9 @@ export async function oneThing(text: string, desk: Desk, c: LineContext, asked: 
   if (chatter) return { kind: "unsure", ...(chatter.kind === "mood" ? { otherwise: { kind: "answer" as const, text: "Got it · Nothing was saved", talk: true as const } } : {}) };
   const e = c.entity ?? classifyLine(text, desk.today, c.ctx);
   if (EITHER.test(text.trim()) && e.kind === "task" && !e.date && !c.part) {
-    return { kind: "choose", title: lineCase(titleCase(oneShot(tidyAsk(text)))), lines: ["I can't place an order myself", NOTHING],
-      options: [{ key: "team", label: "Hand It to the Team", say: `Ask the team to ${oneShot(tidyAsk(text)).replace(/^[A-Z]/, (x) => x.toLowerCase())}` }, { key: "task", label: "Add to My Tasks", act: keepAct(filedAs("task", oneShot(tidyAsk(text)))) }] };
+    const words = oneShot(tidyAsk(text)), verb = /^\w+/.exec(words)![0].toLowerCase();
+    return { kind: "choose", title: lineCase(titleCase(words)), lines: [`Nothing Is ${({ order: "Ordered", book: "Booked", reserve: "Reserved", hire: "Hired", rent: "Rented" } as Record<string, string>)[verb] ?? "Done"} Yet`],
+      options: [{ key: "team", label: "Hand It to the Team", job: words }, { key: "task", label: "Add to My Tasks", act: keepAct(filedAs("task", words)) }] };
   }
   const kept = await filing(text, desk, c);
   if (kept) return kept;
@@ -607,7 +628,3 @@ export async function oneThing(text: string, desk: Desk, c: LineContext, asked: 
   return { kind: "unsure" };
 }
 
-/** Which day of `n` days he has something on, for the callers that place a thing by day. */
-export const onDay = (events: readonly EventItem[], day: string) => eventsForDate([...events], day);
-export const spanDays = (from: string, to: string) => daysBetween(from, to) + 1;
-export const lengthOf = (e: { start: string; end?: string }) => (e.end ? minutesBetween(e.start, e.end) : 0);

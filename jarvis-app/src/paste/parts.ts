@@ -35,6 +35,7 @@ const plainMeridiem = (line: string): string => line.replace(/\b([ap])\.\s?m\b\.
 });
 /** The seams. A full stop ends a thing, but not in "Dr."; "between 5 and 7" is one stretch. */
 const SEAM = new RegExp([
+  "(?<=\\?)\\s+(?=\\S)",
   "(?<!\\b(?:mr|mrs|ms|dr|st|jr|sr|vs|no|[a-z]))[.!]+\\s+(?=\\S)",
   "\\s*;\\s*",
   "\\s*,?\\s*\\b(?:and\\s+)?(?:right after(?:\\s+that)?|straight after(?:\\s+that)?|immediately after(?:\\s+that)?|after that|followed by)\\b,?\\s+",
@@ -53,6 +54,20 @@ const WANTS = /^(?:i|we)\s+(?:need|have|got|want|should|must|gotta|ought)\s+(?:t
 const REMIND = /^(?:please\s+)?remind me\b/i;
 /** "Call Josh and ask about the field", "pick up the form and sign it": the second half needs the first to mean anything. */
 const LEANS = /^(?:ask|tell|say|see|let|find out|make sure|check (?:if|whether|on)|confirm)\b|\b(?:him|her|them|it|there)\b/i;
+/** What he tells the app to do about something he has, or to keep: as much a thing by itself as something to do. */
+const CHANGES = /^(?:please\s+|can you\s+|could you\s+)*(?:add|put|mark|delete|remove|erase|clear|reschedule|push|bump|change|rename|note|log|remember|snooze|pause|resume|skip|track|save|jot|undo|create)\b\s*:?\s+\S/i;
+/** "Tomorrow morning, call Kim": the day said first is not what he is doing. */
+const DAY_FIRST = /^(?:(?:on|this|next|by)\s+)?(?:today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?:\s+(?:morning|afternoon|evening|night))?\s*,?\s+/i;
+/** "Tell her practice is at 5": what the call before it is for, clock and all. */
+const LEANS_ON = /^(?:ask|tell|text|email|message|let|give|send|bring|take|show|remind)\s+(?:him|her|them|it)\b/i;
+/** A message holds what is said after it, unless what is said is plainly another order of his. */
+const MESSAGE = /^(?:please\s+)?(?:text|tell|email|message|let|ask|write|say|ping)\b/i, ORDER = /^(?:please\s+)?(?:remind me|add|put|cancel|delete|move|reschedule|mark|text|email|call|tell|schedule|book|note|log|pay|buy|remember)\b/i;
+/** The end of a sentence, or a word that starts another. */
+const FRESH = /[.!?;]|^\s+$|\b(?:then|also|plus|after that|finally|later)\b/i;
+/** News about how something went. In a line that holds something to do, it is why he is saying it. */
+export const NEWS = /\b(?:went|was|were|ran|got|ended|started|is over|finished|took|came|ate|lost|won|tied|beat)\b/i;
+/** "Whats Thursday look like" is a question by itself, wherever in the sentence it stands. */
+const asksIt = (raw: string): boolean => readQuestion(bare(raw).replace(/\?+$/, "").replace(/^(what|when|where|who|how)s\b/i, "$1's"));
 const NAME = /^[A-Za-z][\w'\u2019.-]*(?:\s+[A-Za-z][\w'\u2019.-]*){0,2}$/;
 /** The part of a first thing that its neighbours share: "lessons with", "remind me to call". */
 const SHARED = /^(.*?\b(?:with|for|call|text|email|message|see|train|pick up|drop off)\s+)([A-Za-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019.-]*)*)$/i;
@@ -84,20 +99,34 @@ const PAID = /\b(?:paid|spent)\b/i, AMOUNT_FIRST = /^\$?\s?\d[\d,]*(?:\.\d{1,2})
 function stands(raw: string, today: string, before: string | undefined, seam = ""): boolean {
   const text = bare(raw), lower = lowerOf(raw);
   if (!text) return false;
+  if (before !== undefined && asksIt(raw)) return true;
   if (onlyWhen(lower, today)) return before !== undefined;
-  const w = readWhen(lower, today), lead = lower.replace(WANTS, "");
-  const does = TO_DO.test(lead) && /^\S+(?:\s+(?:up|off|out|by|to))?\s+\S/.test(lead) && !/^\S+\s+(?:it|that|this|them)$/.test(lead);
-  if (before !== undefined && does && !w.time && LEANS.test(lead)) return false;
-  if (w.time || does || REMIND.test(text)) return true;
+  const w = readWhen(lower, today), lead = lower.replace(DAY_FIRST, "").replace(WANTS, "");
+  if (REMIND.test(text)) return true;
+  const does = (TO_DO.test(lead) || CHANGES.test(lead)) && /^\S+(?:\s+(?:up|off|out|by|to))?\s+\S/.test(lead) && !/^\S+\s+(?:it|that|this|them)$/.test(lead);
+  if (before !== undefined && does && ((!w.time && LEANS.test(lead)) || LEANS_ON.test(lead))) return false;
+  if (w.time || does) return true;
   if (/\$\s?\d|\b(?:paid|spent)\s+\d/.test(lower) || (before !== undefined && PAID.test(before) && AMOUNT_FIRST.test(lower))) return true;
   if (NEXT_UP.test(seam) && EVENT_WORD.test(lower)) return true;
   // "I have practice", "a game tomorrow": a thing he goes to, said as one. No clock on it is the reader's question, not this one's.
   return EVENT_WORD.test(lower) && (/^(?:i|we)\b|^there\b/.test(lower) || (/^(?:an?|the|my|our)\s/.test(lower) && !!(w.day || w.repeat)));
 }
 
-/** Where one line is cut, each part in his own words. Null when it is one thing, a question, or something that may not happen. */
+/** A question and something else in one breath: "what's tomorrow look like? Remind me to call Kim", "who am I waiting on and what's due today".
+ *  A verb that only follows a question is the question's ("what do I need to buy and pick up"), so an order has to say it is one. */
+function withQuestions(line: string, today: string): Said[] | null {
+  const parts: Said[] = [];
+  for (const p of cutAtSeams(plainMeridiem(line.trim()))) {
+    const last = parts[parts.length - 1], order = REMIND.test(bare(p.text)) || (FRESH.test(p.seam) && stands(p.text, today, undefined));
+    if (!last || asksIt(p.text) || order) parts.push({ ...p }); else last.text += p.seam + p.text;
+  }
+  return parts.length > 1 && parts.length <= 8 && parts.some((p) => asksIt(p.text)) ? parts.map((p) => ({ ...p, text: p.text.trim() })) : null;
+}
+
+/** Where one line is cut, each part in his own words. Null when it is one thing, one question, or something that may not happen. */
 export function splitParts(line: string, today: string): Said[] | null {
-  if (OPEN.test(line) || readQuestion(line)) return null;
+  if (OPEN.test(line)) return null;
+  if (readQuestion(line)) return withQuestions(line, today);
   const text = plainMeridiem(line.trim()).replace(/\?+$/, "");
   // "Tomorrow: call Kim, buy milk, pay rent" names the list first. Everything after the colon is its own line on it.
   const list = /^([^:]{2,60}[^:\d]):\s+(\S.*)$/.exec(text);
@@ -108,6 +137,11 @@ export function splitParts(line: string, today: string): Said[] | null {
   const parts: Said[] = [];
   let open: Said | null = null; // what has been said so far that is not a thing by itself yet
   for (const [i, p] of pieces.entries()) {
+    const before = parts[parts.length - 1];
+    // "Practice went late, remind me to text coach": the news is said, and what follows is a thing by itself.
+    if (open && NEWS.test(open.text) && !readWhen(lowerOf(open.text), today).time && stands(p.text, today, before?.text, p.seam)) { parts.push(open, p); open = null; continue; }
+    // "Text Marco practice is at 5 and bring the jerseys" is one message; "what do I need to buy and pick up" is one question.
+    if (before && !open && !FRESH.test(p.seam) && ((MESSAGE.test(bare(before.text)) && !ORDER.test(bare(p.text)) && !asksIt(p.text)) || (asksIt(before.text) && !REMIND.test(bare(p.text)) && !asksIt(p.text)))) { before.text += p.seam + p.text; continue; }
     const joined: Said = open ? { text: open.text + p.seam + p.text, seam: open.seam } : p;
     const last = parts[parts.length - 1];
     if (stands(joined.text, today, last?.text, joined.seam)) { parts.push(joined); open = null; continue; }
@@ -150,7 +184,7 @@ export function readParts(line: string, today: string, ctx: CaptureContext, clas
   if (texts.some((t, i) => i && PLURAL_HEAD.test(texts[0]!) && t !== bare(parts[i]!.text) && t.endsWith(bare(parts[i]!.text)))) texts[0] = texts[0]!.replace(PLURAL_HEAD, (_m, one: string) => one);
   const read = (i: number, more: Partial<CaptureContext> = {}, text = texts[i]!): ParsedEntity => {
     const day = dayFor(i);
-    return { ...classify(text, today, { ...ctx, ...(day ? { day } : {}), ...more }), raw: parts[i]!.text };
+    return { ...classify(text, today, { ...ctx, ...(day ? { day } : {}), ...more }), raw: parts[i]!.text, ...(text !== parts[i]!.text ? { words: text } : {}) };
   };
   for (const i of parts.keys()) {
     const prev = out[i - 1], day = own[i]?.iso ?? dayFor(i) ?? prev?.date;

@@ -30,6 +30,8 @@ export interface AskOption {
   act?: string;
   /** Or the words it stands for, answered as if he had typed them. */
   say?: string;
+  /** Or a job for his agents, in his words (chat/hand.ts). */
+  job?: string;
 }
 
 export interface Ask {
@@ -66,7 +68,8 @@ export interface Ask {
   question?: string;
   /** The plan it is a job of (its message id), its place in the order, and the job it waits for. */
   plan?: { id: string; n: number; after?: number };
-  answer?: { key?: string; words?: string; at: number };
+  /** `owed`: it is his answer to one of his agents and has not reached them yet. It goes by itself (useTeam.ts). */
+  answer?: { key?: string; words?: string; at: number; owed?: true };
   /** Why it failed, or what it waits on. `look`: the record is not what the card showed, so it has to be drawn again first. */
   error?: string;
   look?: true;
@@ -75,6 +78,8 @@ export interface Ask {
   back?: string;
   /** What of it could not be done, exactly (ProposalContent as text). */
   rest?: string;
+  /** AM or PM he did not say: the likelier one is what was saved, and this makes it the other, one tap beside Undo. */
+  flip?: { label: string; act: string };
 }
 
 /** A card is good for this long from when it was drawn (tools/proposals.ts, APPROVAL_MS). */

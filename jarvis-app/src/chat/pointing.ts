@@ -40,14 +40,22 @@ export function pointsAt(words: string, n: number): number[] | null {
   return null;
 }
 
-/** The newest thing this conversation showed or did that names records of these kinds, in the order it showed them. `many`: a list, not one thing. */
+/** The newest thing this conversation showed or did that names records of these kinds, in the order it showed them. `many`: a list, not one thing.
+ *  Everything it said back to one line of his is one showing: a list he gave is saved a line each, and "the first two" are the first two of them. */
 export function lastShown(history: readonly ChatMessage[], kinds: readonly string[], many = false): Shown[] {
+  let turn: ChatMessage[] = [];
+  const shown = (): Shown[] => {
+    const refs = turn.flatMap((m) => { const p = m.data.provenance; return p?.ask?.state === "undone" ? [] : (p?.shown ?? p?.refs ?? []); }).filter((r) => kinds.includes(r.kind));
+    return [...new Map(refs.map((r) => [r.kind + ":" + r.id, { kind: r.kind, id: r.id, label: r.label }])).values()];
+  };
   for (const m of [...history].reverse()) {
-    if (m.data.role !== "jarvis") continue;
-    const p = m.data.provenance, refs = (p?.refs ?? []).filter((r) => kinds.includes(r.kind));
-    if (refs.length > (many ? 1 : 0) && p?.ask?.state !== "undone") return refs;
+    if (m.data.role === "jarvis") { turn = [m, ...turn]; continue; }
+    const refs = shown();
+    if (refs.length > (many ? 1 : 0)) return refs;
+    turn = [];
   }
-  return [];
+  const refs = shown();
+  return refs.length > (many ? 1 : 0) ? refs : [];
 }
 
 /** What his words point at, of these kinds, from what was shown last. null: they are a name. []: they point at nothing that is known. */

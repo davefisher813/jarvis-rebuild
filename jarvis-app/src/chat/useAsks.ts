@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { ChatMessage } from "./ChatService";
-import { askOf, isStale, openAsks, whichOpen, CARD_MS, type Ask, type LastAnswer } from "./ask";
+import { askOf, isStale, openAsks, whichOpen, CARD_MS, type Ask, type AskOption, type LastAnswer } from "./ask";
 import type { AskActs } from "./AskLine";
 import { Asks, type AskDeps } from "./asks";
 import { hearOpen, takeOpen } from "./askOpen";
@@ -17,9 +17,17 @@ const saysSo = (p: Promise<unknown>) => { void p.catch(() => showToast({ error: 
 
 export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
   /** An option that stands for words, answered as if he had typed them. `key`: which one he picked. */
-  turn: (words: string, key: string) => void;
+  turn: (words: string, key: string, m: ChatMessage) => void;
+  /** One he gave to his agents. */
+  hand: (job: string, m: ChatMessage) => void;
+  /** His answer to one of them. */
+  tell: (a: Ask, o: AskOption, m: ChatMessage) => void;
   /** He answers in his own words: the one box is his, with the question above it. */
   answerIn: (m: ChatMessage, a: Ask) => void;
+  /** In the tap itself, before anything is written: the phone opens another app only from a tap (a text he said yes to). */
+  tapped: (a: Ask) => void;
+  /** Its finished line is tapped to open what it made again: the text, the draft. */
+  show: (a: Ask) => void;
   /** He is talking or typing in the box (box/capturing.ts). */
   busy: boolean;
 }): { asks: Asks; openId: string | null; held: ReadonlySet<string>; on: AskActs; now: number; said: () => void; /** The card that was open when he began the line he is on. */ up: () => string | null } {
@@ -68,14 +76,16 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
 
   const answered = useCallback((a: Ask) => { setLast({ at: Date.now(), kind: a.kind }); setTapped(null); }, [setTapped]);
   const on = useMemo<AskActs>(() => ({
-    yes: (m, a) => { if (!asks.tap()) return; answered(a); saysSo(asks.yes(m.id, a)); },
+    yes: (m, a) => { if (!asks.tap()) return; if (!isStale(a, Date.now())) latest.current.o.tapped(a); answered(a); saysSo(asks.yes(m.id, a)); },
+    show: (_m, a) => { if (asks.tap()) latest.current.o.show(a); },
     no: (m, a) => { if (!asks.tap()) return; answered(a); saysSo(asks.no(m.id, a)); },
-    pick: (m, a, key) => { if (!asks.tap()) return; answered(a); saysSo(asks.pick(m.id, a, key).then((r) => { if (r) latest.current.o.turn(r.say, key); })); },
+    pick: (m, a, key) => { if (!asks.tap()) return; answered(a); saysSo(asks.pick(m.id, a, key).then((r) => { const to = latest.current.o; if (!r) return; if ("say" in r) to.turn(r.say, key, m); else if ("job" in r) to.hand(r.job, m); else to.tell(r.answered, r.option, m); })); },
     words: (m, a) => { latest.current.o.answerIn(m, a); },
     edit: (m, a, key, value) => { setTapped(m.id); saysSo(asks.edit(m.id, a, key, value)); },
     open: (m) => { asks.opened(); setTapped(m.id); },
     retry: (m, a) => { if (asks.tap()) saysSo(asks.retry(m.id, a)); },
     undo: (m) => { saysSo(asks.undo(m.id)); },
+    flip: (m, a) => { if (asks.tap()) saysSo(asks.flip(m.id, a)); },
     undoAll: (ids) => { saysSo((async () => { for (const id of [...ids].reverse()) await asks.undo(id); })()); },
   }), [asks, answered, setTapped]);
   const said = useCallback(() => {

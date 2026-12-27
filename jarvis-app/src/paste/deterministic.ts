@@ -96,6 +96,8 @@ export interface ParsedEntity {
   // pastes the same full sentence twice, so a rule needing two matches is
   // never born. The signal only survives in the original line.
   raw: string;
+  /** One part of a line, with what the first part said for it put back: "buy milk" after "remind me to call Kim and" (parts.ts). */
+  words?: string;
 }
 
 import { selfFact } from "./selfFact";
