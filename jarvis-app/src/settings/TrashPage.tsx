@@ -59,8 +59,9 @@ export default function TrashPage({ onBack, back = "System" }: { onBack: () => v
       <Foot>Deleted notes wait in Notes, under Recently Deleted</Foot>
       {acting && <RowActionSheet title={lineCase(nameOf(acting))} onCancel={() => setActing(null)} actions={[
         { label: "Restore", onPick: () => { const e = acting; setActing(null); void run(() => trash.restore(e).then(() => { if (e.entityType === "chat_message") return chat?.heard(e.id); return undefined; }), `${kindOf(e).word} Restored`); } },
-        // What was sent with a message goes with it: the bytes are his, and for good means for good.
-        { label: "Delete Forever", destructive: true, onPick: () => { const e = acting; setActing(null); void run(() => trash.forget(e.id).then(() => { if (e.entityType === "chat_message" && Array.isArray(e.data.files) && e.data.files.length) chat?.forget(e.id); }), "Deleted for Good"); } },
+        // What was sent with a message goes with it: the bytes are his, and for good means for good. A file that will not go is asked again
+        // at the next look (`TrashService.gone`); it never holds up the delete.
+        { label: "Delete Forever", destructive: true, onPick: () => { const e = acting; setActing(null); void run(() => trash.gone(e).then(() => undefined), "Deleted for Good"); } },
       ]} />}
     </Wrap>
   );

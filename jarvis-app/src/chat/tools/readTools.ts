@@ -18,7 +18,7 @@ import { getAIReads } from "../../ai/levelStore";
 import { overlapScore } from "../../ai/memoryAssemble";
 import { untrustedText } from "../../messages/untrusted";
 import { mapThread, type GmailThreadMeta } from "../../connections/google/map";
-import { eventsForDate, addDays, daysBetween } from "../../schedule/calendar";
+import { eventsForDate, addDays, daysBetween, todayISO } from "../../schedule/calendar";
 import type { EventItem } from "../../schedule/types";
 import type { TaskItem } from "../../tasks/TasksService";
 import type { BrainMemoryRow } from "../../ai/brainMemory";
@@ -170,7 +170,7 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
       from: clip(untrustedText(t.from), 60),
       subject: clip(untrustedText(t.subject), 100),
       snippet: clip(untrustedText(t.snippet), 140),
-      date: t.dateMs ? new Date(t.dateMs).toISOString().slice(0, 10) : undefined,
+      date: t.dateMs ? todayISO(new Date(t.dateMs)) : undefined,
       unread: t.unread,
       messages: t.count,
     }));

@@ -229,10 +229,16 @@ export async function importCalendar(
     const current = currentValues(e.data);
     const next: string[] = current.slice();
     let changed = false;
+    // The travel pass (27 December 2026): what Google last said was written on the clock the phone was on then, and `current` is on the
+    // clock it is on now. A day or a time that only reads differently because the phone has moved is not a change of his, so it is also
+    // held against the record as it was written. Without this the first check after a flight called every time "his edit", for good.
+    const moved = last !== null && [1, 2, 3].some((i) => i < last.length && current[i] !== last[i]);
+    const writtenData = moved ? await schedule.written(e.id) : null;
+    const written = writtenData ? currentValues(writtenData) : current;
     for (let i = 0; i < incoming.length; i++) {
       // A record that predates this field said nothing about it, which is
       // not the same as saying he changed it (PLUMB-F-07's own rule).
-      const untouched = last === null || i >= last.length || current[i] === last[i];
+      const untouched = last === null || i >= last.length || current[i] === last[i] || written[i] === last[i];
       if (untouched && incoming[i] !== current[i]) {
         next[i] = incoming[i]!;
         changed = true;
