@@ -256,23 +256,6 @@ export function readNextAsk(raw: string, now: Date = new Date()): { day: string;
     ? { day: isoOf(now), first: false } : null;
 }
 
-type Dated = { id: string; data: { title: string; start: string } };
-/** The next thing on the calendar, by name, its time and how far off it is. Looks a week ahead. */
-export async function nextAskAnswer(ask: { day: string; first: boolean }, on: (day: string) => Promise<Dated[]>, now: Date = new Date()) {
-  const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, today = isoOf(now);
-  const [y, m, d] = ask.day.split("-").map(Number), from = new Date(y!, m! - 1, d!, 12);
-  for (let i = 0; i < (ask.first ? 1 : 7); i++) {
-    const day = isoOf(dayPlus(from, i));
-    const e = [...await on(day)].sort((a, b) => a.data.start.localeCompare(b.data.start)).find((x) => ask.first || day !== today || x.data.start >= hm);
-    if (!e) continue;
-    const t = fmtTime(e.data.start), mins = Math.round((new Date(`${day}T${e.data.start}:00`).getTime() - now.getTime()) / 60000);
-    const far = day !== today ? "" : mins <= 0 ? " · Now" : mins < 60 ? ` · In ${mins} Min` : ` · In ${Math.floor(mins / 60)} Hr` + (mins % 60 ? ` ${mins % 60} Min` : "");
-    const when = day === today ? "" : `${dayName(new Date(day + "T12:00:00"))}, `;
-    return { text: `${e.data.title} · ${when}${t.time} ${t.ap}${far}`, refs: [{ kind: "event", id: e.id, label: e.data.title }] };
-  }
-  return { text: ask.first ? `Nothing scheduled ${ask.day === today ? "today" : "tomorrow"}` : "Nothing scheduled in the next week", refs: [] };
-}
-
 /** "Undo that", "undo", "put it back": the last change, taken back. */
 export const readUndo = (raw: string): boolean => /^(?:(?:no|wait|oops|actually|never\s?mind),?\s+)*(?:undo(?: (?:that|it|this|those|these|them|both|everything|all|all of (?:that|it|those|them)|what you (?:just )?did|the last (?:one|change|thing|two|few)))?|put (?:it|that|them|those) back(?: (?:how|the way) (?:it was|they were))?|take (?:that|it) back|change (?:it|that) back|scratch that|reverse (?:that|it)|revert(?: (?:that|it))?|(?:i )?did(?:n['\u2019]?t| not) mean (?:to do )?that)$/i.test(tidy(raw));
 /** "Cancel that", said right under what was just done, is about that. Anywhere else it is about whatever was being talked about. */

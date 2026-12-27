@@ -1,0 +1,204 @@
+# The chat, rebuilt (26 and 27 December 2026)
+
+This governs the conversation. Where an older note says something else about how the chat reads, saves, asks, remembers or hands off, this
+one is right. The maps beside it: `POWER-MATRIX.md` (what saves at once and what asks), `docs/jarvis-unified/CHAT-TOOLS.md` (what the AI can
+reach), `AGENT-GUIDE.md` (how an assistant answers a job he handed over).
+
+## What was ordered
+
+Dave, 26 December 2026, after the chat failed him on his phone:
+
+- "I need the HAiGEN chat to have the same level of intelligence, ability to recall, ability to make suggestions, look back on
+  conversations, references, memory, so on and so forth that you have here in Muse."
+- "If it can't do what the user is asking, it will tag the agents in. That's the whole point of this."
+- On "Tomorrow I have an elite squad workout from 10:30 to 12:30 and then a lesson with Ryan Lem from 12:30 to 1:30", which was answered
+  with an offer to save tasks: "Things like this are just unacceptable these are basic functions of the app ... it's like if I asked you to
+  do it why doesn't it feel like that?"
+- "I don't want this to be a case by case thing it should be an overall functionality and ability of the app."
+- "Build all of it and put it all on the app in one shot."
+
+And the team's agreement of 22 December 2026 on one Ask card, built as it was written down in the order. The Room's own messages from that
+day could not be read back; the pieces quoted in the order are the source.
+
+## The rules a later session would otherwise get wrong
+
+1. **Code reads his line first, with the AI on or off, and what it is sure of is done at once.** The model is asked only for what is left.
+   So a wrong reading in code is a wrong write whatever the model could have done: a sure reading has to be sure.
+2. **A statement is the instruction.** An event, a task, a reminder, a note, money spent, a fact: said, it is saved, with a receipt and Undo.
+   Never "want me to do that?", never a task in place of an event, never "I can't".
+3. **What it cannot do goes to his agents**, with the whole conversation, says so in the chat, and the answer lands back in the same place.
+4. **Never `Got it · Nothing was saved` over something with a day still to come**, and never a thing saved under a name that is only a
+   pointing word ("It", "That").
+5. **A sentence is never the name of a thing.** If all that can be read is a sentence, it is asked about, not filed.
+6. **One record for every ask.** A question, a choice, an approval, a plan, a hand-off, a held line and a suggestion are all marks on one
+   message (`provenance`), so they are the same on every device and a finished one is its own receipt.
+7. **Every line changed in `everyday.transcript.txt` is read by a person before it is kept.** A wrong line written down there is a wrong
+   line kept.
+
+## How a line goes through
+
+`chat/ChatFlow.tsx` `send`, in this order. Each step either answers the line or hands it on.
+
+1. What he types while something is going waits its turn in the same box (`box/saying.ts`). It is drawn the moment he sends it.
+2. If it is a reply to an earlier message, that message stands right before it for the reading (`quoted.ts`). Nothing saved is reordered.
+3. If a question of the app's is open and this is nothing but its answer, it is the answer (`onlyAnswer.ts`).
+4. Files and pictures (`withFiles`): where he said they go, or what they are.
+5. A set he logged (`sayASet`), the card that is up answered in words (`saidToCard.ts`), "look back and add ..." (`lookBack.ts`), a line for
+   his agents (`team.ts`).
+6. **Everything his line holds** (`wholeLine.ts`): the final meaning after a change of mind (`finalMeaning.ts`), a chain where one step stands
+   on another (`plan.ts`), one order over several of his things (`manyNamed.ts`), a second half about the first (`sameThing.ts`), or several
+   parts (`paste/parts.ts`), each read by itself (`oneThing.ts`).
+7. What is sure is done (`asks.ts` to `tools/approval.ts`), what his records can say is said (`askRecords.ts`, `records/`), what his words leave
+   open is put to him as something to tap.
+8. What is left goes to the model with the whole thread and the tools (`tools/turn.ts`). Out of reach, the line is held and goes again by
+   itself (`later.ts`, `useHeld.ts`). Off, or past what the app can do, it goes to his agents (`hand.ts`, `useTeam.ts`).
+
+## What words are taken to mean
+
+Team calls, inside his settled picks. Each is held by kept conversations.
+
+**The calendar**
+- A thing with a day and a clock is an event, saved at once at You're Free, a card at Ask Me. AM or PM left out: the likelier half is saved
+  and the other is one tap beside Undo.
+- A day and no clock asks "What Time?", with a usual time, All Day, and his own words. A day that is a thing by itself (picture day, a rest
+  day, a holiday, a day off, a stay) is saved all day.
+- A move or a cancel of one of several puts the choice to him. A repeating one always asks Just This One or Every One, unless his words say.
+  A cancel is always a card.
+- "Cancel practice tomorrow" with none that day says when the next one is.
+- What somebody ELSE said about his calendar ("Kim said practice is cancelled", "Kim wants to move to 11") is a card, You're Free included.
+
+**To do and reminders**
+- "Remind me about X tomorrow at 9" where X is on his list rings that task. If X is due later, its due day stays and the reminder is one of
+  its own.
+- "Remind me to bring the wine" said with a dinner rings an hour before it. "The night before" is 8 PM the night before.
+- "Order more baseballs", "book a plumber": his list or his agents, one tap. "Book THE plumber", "order THE uniforms": his to do, saved.
+- What he says he DID ticks what it surely was. If nothing of his matches, it is heard and nothing is made of it.
+- "Friday at the latest" is due Friday. "Next week" is that Monday.
+
+**Money**
+- A line that opens "remind me" is never a bill. "Pay" and a person, a role or "the ref" is a to-do; "pay Verizon $120" is a bill card.
+- An amount with a place or a thing he bought is spending. A price told ("the field is $75 an hour") is a fact. "Marco paid me $40" is money
+  in. "Tickets $25" asks: I Spent It, or I Have to Pay It.
+- "Paid rent" asks how much. Nothing is ever estimated.
+
+**One line, several things**
+- Each is done under its own rule, in the order he said it, with a row and an Undo of its own, and one Undo for all of them.
+- Several deletes, or several cancels, are one card with every name on it. The same words to several people are a card for each.
+- "It", "her", "them" in a later part is what the line just named.
+
+**Talk**
+- Small talk, a passing mood and a bare day are never saved. News that holds a day still to come is never let go.
+
+## The Ask card (`ask.ts`, `asks.ts`, `useAsks.ts`, `AskCard.tsx`, `AskLine.tsx`)
+
+- Four kinds: Question, Choice, Approval, Suggestion. One is open at a time, the newest; the others are one row each. None opens over
+  anything and none takes the keyboard.
+- **Nothing is drawn while he is talking or typing.** It is in Needs You at once, and comes up in the chat when he stops, or twelve seconds
+  after his last key. A card that was open folds to its row and opens again.
+- What it says is what will happen: the thing, the slot, who it goes to, and what it bumps into, before the tap. Its day and time can be
+  changed on the card; his edit is the version the tap approves.
+- After an approval is answered the next one stays a row until he taps it, and a tap within 0.45 seconds of the last is not taken.
+- An approval is good for five minutes. After that a tap draws it again from the record as it is now, and what changed is said.
+- **A typed or spoken yes answers only the card that was open when he began the line, or the one he replies to.** "Yes, but make it 7" is not
+  a yes. Sending a message is still his tap in Messages or the draft.
+- Several jobs are a plan: a row for each with its own rule, receipt and Undo; one that depends on another waits, and is blocked and says so
+  if that one fails; Try Again repeats only the one that failed.
+- What is finished is a receipt in the same place. Undo stands for seven days and puts back only what is still as the app left it.
+
+## What it remembers
+
+- **The whole conversation is searchable, in every chat, weeks back** (`saidBefore.ts`, `records/found.ts`): "what did I tell you about Ryan
+  Lem", "when did I say that". The answer is his own words with their day, or "I can't find it".
+- **"Look back a few minutes and add the tasks I asked for"** (`lookBack.ts`) is read in code. His own lines in that stretch, what became of
+  each, and the ones nothing was made of, read again as they were meant when he said them. What he said no to, or took back, stays out. What
+  is there already is not added twice.
+- **Facts about his world** are saved when he says them, without being told to (`memory.ts`): people, places, prices, codes, birthdays, how he
+  likes things done. A newer word about the same thing changes that record in place; the old words are one Undo away. Forgetting is a card.
+- A rule he gives ("never book me before 9") is a decision with a scope; the model and the chat both read it.
+- "Actually it's Friday" right after changes the thing just made, not a new one.
+
+## Suggestions (`ideas.ts`, `useIdeas.ts`)
+
+Late tasks, one moved three times, a bill coming due, a follow-up that is due, a clash, a birthday. Each is a record of his with its reason;
+nothing is asked of a model and nothing is guessed. One at a time, never while he talks or types, never over a card, never in his quiet
+hours, three a day. "Not Now" quiets it for a while by kind; "Fine as It Is" for a month; "Stop" ends that kind and the setting that turns it
+back on is where the others are. A dated one speaks again on its day. A tap on a suggestion never approves a delete, a message, money or a
+calendar change: it opens that card.
+
+## Handing off (`hand.ts`, `useTeam.ts`)
+
+- What goes: what needs the live world (a booking, prices, the web), anything the app has no way to do, and what he sends to them by name.
+- It is a Room post under his own sign-in with the job in his words, why it is theirs, and the whole conversation with it, pictures as links.
+- It says what is true and nothing more: on its way, waiting, "Alfred has it" (only on the server's own acknowledgement), needs one thing from
+  him (as taps), done, or could not. Nobody awake, nobody connected and the server out of reach each say so, and it goes by itself later, once.
+- Take It Back and Add to My Tasks stand beside it until it is done.
+- The answer lands under the same line, in the agent's own words, on every device.
+
+## Nothing he says is lost
+
+- A line that could not be answered is held with the reason and goes again by itself: back online, back in the app, the AI back on, and in
+  between at growing waits, for a day. After a day it is put to him instead of done.
+- A turn that never comes back is let go of after three waits of fifteen seconds and held the same way. A model turn has a limit too.
+- A save that meets a dead connection is queued on the phone under the same id, so it lands once.
+- The screen drops its own three-second copy before it is told a fresher list has come (`data/store.ts` `tellFresh`). Before that a change made
+  on another device could be told to a page that then drew the old list and never looked again. It was so on every list in the app.
+
+## The model, and what it costs
+
+- **The strongest first, and the everyday one last** (`ai/chatModel.ts`): Claude Fable 5.2, then Claude Opus 5.6, then Claude Opus 5.5, then
+  `AI_MODEL`. One that turns a request down is passed over for ten minutes and the next one answers. He never hears about it; the server log does.
+- `AI_MODEL_CHAT` (one name, or several with commas) takes the list's place. `AI_CHAT_EFFORT` is how hard it thinks (medium). `AI_MAX_CHAT_BYTES`
+  is the largest request (4.2 MB).
+- **The first two keep a request for 30 days at the provider** and refuse an account set to keep nothing. Opus 5.5 does not need that.
+- A request one of them declines is answered by another inside the same call (the provider's own fallback). It is on.
+- Prices for a million tokens in and out: Fable 5.2 $8 and $40, Opus 5.6 and 5.5 $4 and $20, the everyday model $3 and $15.
+- The conversation is sent so that all but the newest line is the same bytes as last time, and read back at a small part of the price. My
+  estimate, not measured: about five to ten cents for an asked turn on Fable, about twenty cents for the first after a break. Most of what he says
+  never reaches the model at all.
+- The spending limit is his setting and is enforced by the server when `AI_SPEND_CAP=1`. It is off.
+- It reads the whole thread, the pictures and the files in it (`pictures.ts`): up to twelve pictures and four PDFs a turn, a PDF up to 600 pages by
+  link. A closed area, and anything he has turned off for the AI, is left out of what it is sent, of what it can look up and of old lines too.
+
+## Pictures and files
+
+Where he says a thing goes is read with the AI on or off ("put this in the camp note", "this is my schedule"). With nothing said it is placed by
+its name or by what it is, and it says which and why. A receipt is kept and read, and the expense goes up as one card. A PDF of a schedule or a
+program now opens on its review page; it ended in "Couldn't Open That Image" before.
+
+## How it looks
+
+Nothing new was invented: the card, the rows and the lines are the app's own (`hg-line`, `hg-choose`, `AlertWords`). A done job is a line with a green
+check. A row waiting is a line with its icon. Its own title is not drawn when his line stands right above in the same words. At most one coloured
+fact on a line. His lists are named, with their days, up to eight, not counted. Looked at in Chromium at 430, 390 and 320, light and dark.
+
+## Needs You, the count and While You Were Away
+
+- A waiting card is one line in Needs You, ahead of what is late, never the page's lead and never handed over. A tap opens the conversation
+  with the card in sight. Suggestions are not listed there. The menu's count is the page's own.
+- What was done while he was gone is said in groups, one for each thing he asked, newest first, three shown (his picks W1 to W4). "New" is what
+  was done more than two minutes after his last word there, or on HAiGEN's own idea. Which he has marked reviewed is kept on the phone.
+- One Undo, wherever it stands (`useUndo.ts`): the chat, a receipt, Needs You, What HAiGEN May Do.
+- A chat he deletes leaves the bare receipt of what was done, no words.
+
+## How it is held
+
+| What | Where | How to run it |
+|---|---|---|
+| Duet's fifty lines, Dot's eight, his two events, across midnight and the March clock change, each with the AI on, off and out of reach | `chat/battery.test.tsx` | `npx vitest run src/chat/battery.test.tsx` |
+| Everyday talk, a file to be read: what he says, what is written, what he reads back | `chat/everyday.transcript.txt` | `npx vitest run src/chat/everyday` |
+| 237 lines labelled by what a person means | `chat/casualLanguage.corpus.txt` | `npx vitest run src/chat/casualLanguage.test.tsx` |
+| Every change the chat can make, undone, on the real services | `chat/tools/everyChange.test.ts` | the same |
+| Every tool the model has | `chat/tools/everyTool.test.ts` | the same |
+| The recorded journeys, the real app at 390, no model: his two events are one of them | `laws/journeys.test.ts` | with `CHROMIUM_PATH` |
+| The walk at phone width with a stand-in account, Room and model: 32 checks | `tools/speech/chatRebuild.mjs` | `docs/catalog/SPEECH-2026-12-26.md`, "How to run it again" |
+
+To add a line he said: put it in the transcript under its heading as `> what he says`, run with `EVERYDAY_OUT=<path>`, read what changed, and
+copy it over. To see what an old answer says now, the same.
+
+## Item by item
+
+@@ITEMS@@
+
+## What is not proven, and what waits
+
+@@LIMITS@@

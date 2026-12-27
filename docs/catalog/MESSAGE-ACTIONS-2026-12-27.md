@@ -75,7 +75,10 @@ Proven in Chromium at 430, light and dark, with a stand-in account and a scripte
   and reads the line still at the top (`pinAtFoot`).
 - **No card flashes for his own inbox task.** The proposal is open for an instant before the own-words save lands, and its card was drawn
   for that instant on main too. Two older tests tapped that card and passed only by catching it; they now hold "no card, ever"
-  (`ChatFlow.tools.test.tsx`, `ChatFlow.speech.test.tsx`). `ChatFlow`'s `owning` hides it.
+  (`ChatFlow.tools.test.tsx`, `ChatFlow.speech.test.tsx`). Since the chat was rebuilt the same day there is no such instant: what he may have at once
+  is done first and written down as done (`asks.ts`).
+- **A reply steers what his words mean** (27 December 2026, `chat/quoted.ts`). "Make it Saturday" answered to this morning's receipt changes that
+  thing, "yes" answered to a card is that card's yes, and a reply to an assistant's line goes back to that assistant with the line quoted.
 - **The jump moves only the page.** `scrollIntoView` slid the whole conversation out of its frame in the real app; `ConversationTools`
   sets `.app-scroll`'s own `scrollTop`.
 - **A sheet action that goes on inside the same sheet says `stay`** (`RowAction.stay`), or the sheet closes under it (Translate did).

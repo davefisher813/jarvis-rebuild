@@ -295,7 +295,6 @@ export default function TodayFlow({
   home,
   jobsOnly,
   onOpenAgents,
-  onReviewChat,
   onGoBigger,
   reminderOpenId,
   reminderNonce,
@@ -341,7 +340,6 @@ export default function TodayFlow({
   jobsOnly?: boolean;
   /** The AI Hub, where verified work on While You Were Away opens (agent layer Phase 4). */
   onOpenAgents?: () => void;
-  onReviewChat?: () => void;
   onGoBigger?: (goalId?: string) => void;
   onGoEmail?: (threadId?: string, draftId?: string) => void;
   /** Slice 08: the unified Email band's doors (the review line, a waiting record). */

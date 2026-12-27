@@ -84,7 +84,6 @@ export const isAsked = (l: Later, now: number): boolean => !l.why || !!l.aside |
 
 export const LATER_WORDS = "Saved for later · I’ll bring it back when the AI is on";
 export const LATER_ASIDE = "Kept for later · Nothing is saved yet";
-export const LATER_STILL = "Still saved for later · The AI isn’t back yet";
 
 /** The lines still waiting, oldest first: saved for later and neither picked up nor dropped since. */
 export function laterOpen(history: ChatMessage[]): { id: string; later: Later }[] {

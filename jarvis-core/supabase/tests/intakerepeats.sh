@@ -37,6 +37,9 @@ check "a reminder says when it ends" "2027-06-01" "$(q -c "select intake_data('r
 check "his notes on it, and who it is with, still never leave" "" "$(echo "$(ask event "$EVENT")$(ask reminder "$REM")" | grep -oE 'his own|personId|note' | head -1 || true)"
 check "nothing else on the list moved" "same" "$([ "$WAS" = "$(def | sed -e "s/'interval', 'nth', 'exdates'/'interval', 'exdates'/" -e "s/'repeat', 'until', 'paused'/'repeat', 'paused'/")" ] && echo same || echo moved)"
 check "who may call it is as it was" "$WHO" "$(acl)"
+# The query in docs/catalog/AGENT-INTAKE-SQL.md ("0105"), read out of the page and run as it is written there.
+PAGE="$here/../../../docs/catalog/AGENT-INTAKE-SQL.md"
+check "the page's own check reads as it says it will" "t|t|f" "$(q -c "$(awk '/^## 0105/{on=1} on&&/^```sql/{sql=1;next} sql&&/^```/{exit} sql' "$PAGE")")"
 check "a task is handed what it was" '{"due": "2027-01-04", "text": "Rent"}' "$(ask task '{"text":"Rent","due":"2027-01-04","until":"x","nth":[1],"notes":"n"}')"
 check "a kind it does not know is handed nothing" "{}" "$(ask note '{"nth":[1],"until":"x","title":"t"}')"
 

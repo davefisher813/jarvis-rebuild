@@ -62,5 +62,3 @@ export async function known(w: World): Promise<Read | null> {
   });
   return hits.length && hits.length <= 4 ? answered(hits.map(toldLine), refs(hits)) : null;
 }
-/** A fact that has every one of these words, for an answer that found nothing better. */
-export async function toldNear(w: World, words: readonly string[]): Promise<Kept[]> { return w.desk.has.facts && words.length ? factsNamed(words.join(" "), await w.desk.facts()) : []; }

@@ -40,6 +40,8 @@ interface Row extends ScheduleRow {
   // accepted and thrown away on import. Absent means the sheet never set it.
   until?: string;
   interval?: number;
+  /** Which weekday of the month, for a monthly one ("the first Monday"). */
+  nth?: number[] | undefined;
   url?: string;
   notes?: string;
   travelMin?: number | null;
@@ -48,19 +50,25 @@ interface Row extends ScheduleRow {
   remindMin?: number | null;
 }
 
+/** The rhythms that can skip: every other week, every three months, every third day. */
+const SKIPS: ReadonlySet<EventRecurrence> = new Set<EventRecurrence>(["daily", "weekly", "monthly"]);
+
 function toRows(extracted: ExtractedEvent[], fallbackYear: number, existing: EventItem[], defaultCategory: string): Row[] {
   return buildScheduleRows(extracted, fallbackYear, existing.map((e) => ({ id: e.id, title: e.data.title, date: e.data.date })))
     // UP-CORE-11 (2026-09-05): a row the source showed as a weekly grid
     // arrives with its repeat already on, so a printed timetable imports as
     // repeating classes rather than one week of dated events. It is a chip,
     // so the read is visible and one tap from wrong to right.
-    .map((r) => ({
+    .map((r) => {
+      const was = r.matchId ? existing.find((e) => e.id === r.matchId)?.data : undefined;
+      return {
       ...r, category: defaultCategory, recurrence: (r.repeats ? "weekly" : "none") as EventRecurrence, skip: false,
       // A row that updates a 2 Weeks series starts on that cadence (2026-10-04):
       // the fix sheet opens on this row, and the write below would otherwise
       // read its blank as "every week" and quietly clear the cadence.
-      ...(r.matchId && (existing.find((e) => e.id === r.matchId)?.data.interval ?? 1) > 1 ? { interval: existing.find((e) => e.id === r.matchId)!.data.interval! } : {}),
-    }));
+      ...((was?.interval ?? 1) > 1 ? { interval: was!.interval! } : {}), ...(was?.nth?.length ? { nth: was.nth } : {}),
+      };
+    });
 }
 
 // Upload a schedule (photo or pasted text). The model extracts what it can
@@ -181,7 +189,7 @@ export default function ScheduleUploadFlow({
         // 2026-10-05: a Once draft carries no interval, and writing undefined
         // here erased the 2 Weeks cadence toRows seeded from the matched
         // series, so Fix, Save, then Repeats imported every week.
-        until: draft.until || undefined, interval: draft.recurrence === "weekly" ? (draft.interval ?? 1) : r.interval,
+        until: draft.until || undefined, interval: SKIPS.has(draft.recurrence) ? (draft.interval ?? 1) : r.interval, nth: draft.recurrence === "monthly" ? draft.nth : r.nth,
         url: draft.url, notes: draft.notes, travelMin: draft.travelMin, bufferMin: draft.bufferMin, gym: draft.gym, remindMin: draft.remindMin,
       }
       : r)));
@@ -218,6 +226,7 @@ export default function ScheduleUploadFlow({
           await svc.editEnd(r.matchId, r.end);
           await svc.editRecurrence(r.matchId, r.recurrence);
           if (r.recurrence === "weekly") await svc.editWeekdays(r.matchId, r.days, r.interval ?? 1);
+          else if (SKIPS.has(r.recurrence)) await svc.editEvery(r.matchId, { interval: r.interval ?? 1, ...(r.nth ? { nth: r.nth } : {}) });
           await svc.editLocation(r.matchId, r.location);
           await svc.editCategory(r.matchId, r.category);
           // The rest is written only where the fix set it. The sheet opens on
@@ -236,7 +245,7 @@ export default function ScheduleUploadFlow({
             days: r.recurrence === "weekly" ? r.days : undefined,
             // The rest of what the fix sheet set (createEvent drops the ones
             // that mean nothing here: an end on a one-off, travel with no place).
-            until: r.until || undefined, interval: r.recurrence === "weekly" ? r.interval : undefined,
+            until: r.until || undefined, interval: SKIPS.has(r.recurrence) ? r.interval : undefined, nth: r.recurrence === "monthly" ? r.nth : undefined,
             url: r.url, notes: r.notes, travelMin: r.travelMin ?? undefined, bufferMin: r.bufferMin ?? undefined, gym: r.gym, remindMin: r.remindMin ?? undefined,
           });
           if (id) created.push(id);
@@ -269,6 +278,7 @@ export default function ScheduleUploadFlow({
           // back the whole event and not just the columns it used to touch.
           // After the recurrence and the place, which clear their dependants.
           await svc.editWeekdays(u.id, u.prev.days ?? [], u.prev.interval ?? 1);
+          await svc.editEvery(u.id, { interval: u.prev.interval ?? 1, ...(u.prev.nth ? { nth: u.prev.nth } : {}) });
           await svc.editUntil(u.id, u.prev.until ?? null);
           await svc.editTravel(u.id, u.prev.travelMin ?? null, u.prev.bufferMin ?? null);
           await svc.editMeeting(u.id, { url: u.prev.url ?? "", notes: u.prev.notes ?? "" });
@@ -399,6 +409,7 @@ export default function ScheduleUploadFlow({
               // What an earlier fix set, so reopening the row shows it.
               ...(rows[fixIdx]!.until ? { until: rows[fixIdx]!.until } : {}),
               ...(rows[fixIdx]!.interval ? { interval: rows[fixIdx]!.interval } : {}),
+              ...(rows[fixIdx]!.nth ? { nth: rows[fixIdx]!.nth } : {}),
               ...(rows[fixIdx]!.url ? { url: rows[fixIdx]!.url } : {}),
               ...(rows[fixIdx]!.notes ? { notes: rows[fixIdx]!.notes } : {}),
               ...(rows[fixIdx]!.travelMin != null ? { travelMin: rows[fixIdx]!.travelMin } : {}),
