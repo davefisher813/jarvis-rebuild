@@ -23,6 +23,9 @@ export interface Need {
   why?: string; tone?: "warn" | "red";
   /** When it bites, in milliseconds. Past means it already has. */
   due?: number;
+  /** `due` is a real clock time (a question's deadline, an event's start), not the edge of a day. Only such a thing can ever interrupt
+   *  (deliver/lanes.ts): the hour of "Due Today" was never said. */
+  clock?: boolean;
   /** Other work is waiting on it. */
   blocks?: boolean;
   /** Never held back by the page's limit: trouble that must show itself. */

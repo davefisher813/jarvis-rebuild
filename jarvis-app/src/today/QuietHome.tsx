@@ -17,7 +17,9 @@ import { leaveByOf } from "../schedule/leaveBy";
 import { greetingFor } from "./greeting";
 import { useOptionalNotes } from "../data/NotesProvider";
 import { DAY_PARTS, useDayOrder, type DayPart } from "./dayOrder";
-import { imminentClash } from "./imminent";
+import { clashWords, imminentClash } from "./imminent";
+import { needsSays } from "../deliver/words";
+import { setHandoverOn, useHandoverOn } from "../deliver/handover";
 import { cannotVouch, type MailState } from "../shared/freshness";
 import { onDayPanel, takeDayPanel } from "./dayPanels";
 import { useWaiting } from "../shell/useWaiting";
@@ -27,7 +29,6 @@ import SuggestionSeam from "../suggest/SuggestionSeam";
 import { LineGlyph } from "../shared/lineIcons";
 
 /** A count inside a sentence is a word; the same count is the mark on the menu. */
-const COUNT = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const clock = (s: string) => {
   const { time, ap } = fmtTime(s);
   return time + " " + ap;
@@ -66,6 +67,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   // When It Interrupts You left Settings (Dave's W18 ruling, adopted 26 December 2026: "Never in Settings: ... notification or check-in rhythm
   // controls") and opens from the page it is about, with Arrange Needs You beside it.
   const [interrupts, setInterrupts] = useState(false);
+  const handing = useHandoverOn(owner ?? "local");
   useEffect(() => { const take = () => { const p = takeDayPanel(); if (p && p !== "all") setPanel(p); }; take(); return onDayPanel(take); }, []);
   const needing = useWaiting();
   const [history, setHistory] = useState<ChatMessage[] | null>(null);
@@ -118,7 +120,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const [pressing, setPressing] = useState<{ title: string; open: () => void } | null>(null);
   const above = clash ? [`clash:${[clash.first.id, clash.second.id].sort().join("+")}`] : [];
   // Two that are on at once, or one that ends after he has to leave for the next.
-  const clashTitle = clash ? (clash.drive ? `${clash.first.data.title} Ends After You Leave for ${clash.second.data.title}` : `${clash.second.data.title} Overlaps ${clash.first.data.title}`) : "";
+  const clashTitle = clash ? clashWords(clash) : "";
   const lead = clash ? { title: clashTitle, open: () => event(clash.second.id) } : pressing ?? first ?? null;
   const grantEnds = enabled ? store.limits.ends : 0;
   const grantSoon = grantEnds > 0 && grantEnds - Date.now() < 86400000;
@@ -146,7 +148,7 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
   const doubt = cannotVouch({ mail: mail ?? null, assistantsUnread: unread }, now.getTime());
   const close = () => setPanel(null);
   const line = waiting.length === 1 ? "One decision needs you. Nothing else is waiting on you." :
-    waiting.length ? "You have " + waiting.length + " decisions waiting." : needing ? (needing === 1 ? "One thing needs you." : (COUNT[needing] ?? "More than twelve") + " things need you.") : doubt.length ? "Nothing needs you that HAiGEN can see. " + doubt.join(" ") : "Nothing needs you right now.";
+    waiting.length ? "You have " + waiting.length + " decisions waiting." : needing ? needsSays(needing) : doubt.length ? "Nothing needs you that HAiGEN can see. " + doubt.join(" ") : "Nothing needs you right now.";
   const status = error ? "Couldn’t load the conversation" : !history ? "Loading…" : "";
   const parts: Record<DayPart, ReactNode> = {
     needs: !quiet && <section className="sect" id="needs-you" aria-label="Waiting on You">{/* First on the page, the page's own name is its heading; saying Needs You twice said nothing (25 December 2026). */ order[0] !== "needs" && <h2>Waiting on You</h2>}
@@ -190,6 +192,8 @@ export default function QuietHome({ doors, name, date, now, time, events, event,
       <section className="sect" id="this-page"><h2>This Page</h2>
         <button className="hg-line" onClick={() => setInterrupts(true)}><LineGlyph name="bell" /><span className="hg-line-words">When It Interrupts You<span className="detail"><span className="core-fact">Alerts</span><span className="core-fact">Quiet Hours</span></span></span></button>
         <button className="hg-line" onClick={() => setPanel("arrange")}><LineGlyph name="full" /><span className="hg-line-words">Arrange Needs You</span></button>
+        {/* THE HANDOVER'S SWITCH (chat/HandoverLine.tsx): the one line the conversation says when he opens it. His, per phone, on until he turns it off. */}
+        <button className="hg-line" role="switch" aria-checked={handing} onClick={() => setHandoverOn(owner ?? "local", !handing)}><LineGlyph name="chat" /><span className="hg-line-words">Say What Needs You in the Chat<span className="detail">{handing ? "On" : "Off"}</span></span></button>
       </section>
     </div>
     <div className="screen-foot" />

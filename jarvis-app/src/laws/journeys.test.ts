@@ -179,4 +179,32 @@ describe("the recorded journeys, in the real app at 390 wide", () => {
     await enter();
     expect(await box().inputValue()).toBe("Half a thought about the roster");
   }, 180_000);
+
+  // THE HANDOVER (Alfred's order of 26 December 2026, from the agents' brainstorm: "one short handover when Dave opens the conversation,
+  // the thing that needs him first"; chat/HandoverLine.tsx). First seen by hand in the real app on 27 December 2026. This account has
+  // no server, so nothing outlives a reload: "he has been away an hour" is said by the phone's own note of when he was last here, and
+  // the page coming back to the front is the event iOS sends.
+  it("HANDED OVER: back after an hour, one line says what needs him first; its name opens Needs You, and it is not said twice", async () => {
+    const backAfterAnHour = () => page.evaluate(() => {
+      localStorage.setItem("haigen.opens.v1.local", JSON.stringify([Date.now() - 3_600_000]));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await box().fill("");
+    await say("Pay the electrician today");
+    await seen(/Saved: Pay the Electrician/);
+    const line = page.locator("[data-handover]");
+    expect(await line.count()).toBe(0); // never on a send, only on an open
+    await backAfterAnHour();
+    await line.waitFor({ timeout: 15_000 });
+    expect(await line.count()).toBe(1);
+    expect((await line.locator(".handover-says").innerText()).replace(/\s+/g, " ")).toMatch(/needs? you\. (Start with )?Pay the Electrician, Due Today\./);
+    await line.locator(".said-name").click();
+    await page.getByRole("heading", { name: "Needs You" }).waitFor({ timeout: 15_000 });
+    expect(await count("Pay the Electrician")).toBeGreaterThan(0);
+    await page.locator(".shell-back button").first().click();
+    await box().waitFor({ timeout: 15_000 });
+    await backAfterAnHour();
+    await page.waitForTimeout(2_000);
+    expect(await page.locator("[data-handover]").count()).toBe(0);
+  }, 120_000);
 });

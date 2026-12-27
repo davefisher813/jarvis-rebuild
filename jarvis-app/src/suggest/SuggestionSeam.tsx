@@ -50,16 +50,18 @@ export default function SuggestionSeam({ wrap }: {
     });
     if (!ok) return;
     dismissPattern(s.id, today);
-    done(confirmed(readMemory(owner), s));
+    done(confirmed(readMemory(owner), s, today));
     showToast({ message: "Remembered \u00b7 Change It in Settings, You" });
   };
   const dismiss = () => { dismissPattern(seen.id, today); done(dismissed(readMemory(owner), seen, today)); };
-  const stop = () => { const kind = seen.kind; done(stopped(readMemory(owner), kind)); showToast({ message: `Stopped \u00b7 ${KIND_NAME[kind]}` }); };
+  const stop = () => { const kind = seen.kind; done(stopped(readMemory(owner), kind, today)); showToast({ message: `Stopped \u00b7 ${KIND_NAME[kind]}` }); };
 
   return <>
     {wrap(<button className="hg-line" onClick={() => setOpen(true)}><LineGlyph name="idea" /><span className="hg-line-words">{seen.saw}<span className="detail">{countWords(seen.count)}</span></span></button>)}
     {open && <OptionsSheet title="Something I Noticed" onClose={() => setOpen(false)} rows={[
       { key: "saw", icon: "idea", label: seen.saw, value: countWords(seen.count) },
+      // THE EVIDENCE GATE (suggest/gate.ts): where it was counted, and what it adds up to. One without both is never drawn at all.
+      { key: "source", icon: "read", label: seen.source, ...(seen.impact ? { value: seen.impact } : {}) },
       { key: "confirm", icon: "check", label: "Confirm", value: "Remember It", onClick: () => void confirm() },
       { key: "dismiss", icon: "cancel", label: "Dismiss", onClick: dismiss },
       { key: "stop", icon: "off", label: "Stop Suggesting This Kind", onClick: stop },

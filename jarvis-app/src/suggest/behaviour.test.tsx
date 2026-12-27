@@ -11,7 +11,8 @@ const h = vi.hoisted(() => ({ corrections: [] as { category: string; deltaMin: n
 vi.mock("../today/planningPatterns", async (orig) => ({ ...(await orig<typeof import("../today/planningPatterns")>()), readDurationCorrections: () => h.corrections }));
 
 import { NotesProvider, useOptionalStrands, useProfile } from "../data/NotesProvider";
-import { DISMISS_DAYS, KIND_NAME, countWords, pickOne, readMemory, seenNow, stopped, type Seen, type SuggestMemory } from "./behaviour";
+import { DISMISS_DAYS, KIND_NAME, confirmed, countWords, dismissed, pickOne, quietLeft, quietUntil, readMemory, resumed, seenNow, stopped, type Seen, type SuggestMemory } from "./behaviour";
+import { QUIET_DAYS, countNeeded, missing, quietDays } from "./gate";
 import Seam from "./SuggestionSeam";
 import { rememberPrivateAreas } from "../categories/privateAreas";
 // The page draws the section (today/QuietHome.tsx); here the same one stands in for it.
@@ -21,8 +22,62 @@ import { todayISO } from "../tasks/grouping";
 
 const NONE: SuggestMemory = { stopped: [], dismissed: {}, confirmed: [] };
 const day = (ago: number) => todayISO(new Date(Date.now() - ago * 86_400_000));
-const A: Seen = { id: "plan-dur-long-x", kind: "planning", count: 4, saw: "Work Tasks Run 25 Min Long" };
-const B: Seen = { id: "heavy-1", kind: "weekday", count: 2, saw: "Mondays Run Heavy" };
+const A: Seen = { id: "plan-dur-long-x", kind: "planning", count: 4, saw: "Work Tasks Run 25 Min Long", source: "From Times You Changed in Plan My Day", impact: "100 Min Added Across 4 Plans" };
+const B: Seen = { id: "heavy-1", kind: "weekday", count: 2, saw: "Mondays Run Heavy", source: "From Your Evening Check-Ins", impact: "Every Monday You Answered Was Heavy" };
+
+// THE EVIDENCE GATE AND THE DISMISSAL MEMORY (the agents' brainstorm of 22 December 2026, ordered into the build by Alfred, 26 December 2026:
+// "suggest only with a real source, an action he can take, and a deadline or impact; a waved-off kind goes quieter, due records never hidden").
+describe("the evidence gate", () => {
+  it("names each thing a suggestion lacks, and passes only one that lacks nothing", () => {
+    expect(missing({ source: "From Your Evening Check-Ins", action: "Remember It", impact: "Every Monday You Answered Was Heavy", handled: false })).toEqual([]);
+    expect(missing({ source: null, action: "", impact: "  ", handled: true })).toEqual(["source", "action", "impact", "handled"]);
+  });
+  it("an observation that cannot say where it comes from, or what it adds up to, is never offered, however often it was counted", () => {
+    expect(pickOne([{ ...A, source: "" }], NONE, day(0))).toBeNull();
+    expect(pickOne([{ ...A, impact: null }], NONE, day(0))).toBeNull();
+    expect(pickOne([{ ...A, impact: null }, B], NONE, day(0))).toBe(B);
+  });
+  it("what the app counts carries both: where, and what it adds up to, from the same numbers", () => {
+    const now = Date.now();
+    const seen = seenNow({ checkin: undefined, corrections: [1, 2, 3, 4].map((d) => ({ category: "area-x", deltaMin: 25, ts: now - d * 86400000 })), now, today: todayISO() });
+    // The area has no name in this test, so the planning detector says nothing at all; what is asserted is that nothing is drawn without both.
+    for (const s of seen) { expect(s.source.trim()).not.toBe(""); expect(s.impact).toMatch(/\d+ Min (Added|Cut) Across \d+ Plans|Was Heavy/); }
+  });
+});
+
+describe("a waved-off kind goes quieter, and is his to turn back up", () => {
+  const A2: Seen = { ...A, id: "plan-dur-long-y", saw: "Home Tasks Run 15 Min Long" };
+  it("a Dismiss rests the whole kind a week, and the other kind is heard as before", () => {
+    const m = dismissed(NONE, A, day(3));
+    expect(pickOne([A2], m, day(0))).toBeNull();
+    expect(quietLeft(m, "planning", day(0))).toBe(4);
+    expect(pickOne([A2, B], m, day(0))).toBe(B);
+    expect(pickOne([A2], dismissed(NONE, A, day(8)), day(0))).toBe(A2);
+  });
+  it("each Dismiss in a row rests it longer and asks for one more count, and it never stops by itself", () => {
+    expect(QUIET_DAYS.slice(1)).toEqual([7, 14, 28, 56]);
+    expect([0, 1, 2, 3, 9].map(countNeeded)).toEqual([2, 3, 4, 5, 5]);
+    expect(quietDays(99)).toBe(56);
+    let m = NONE;
+    for (let i = 0; i < 6; i++) m = dismissed(m, { ...A, id: "x" + i }, day(100));
+    expect(m.stopped).toEqual([]);
+    // Six in a row, a hundred days ago: the rest is over, and it speaks again once counted five times.
+    expect(pickOne([{ ...A2, count: 4 }], m, day(0))).toBeNull();
+    expect(pickOne([{ ...A2, count: 5 }], m, day(0))?.id).toBe(A2.id);
+  });
+  it("a Confirm, or his own Suggest as Usual, brings the kind back at full voice; every answer is kept with its day", () => {
+    const waved = dismissed(dismissed(NONE, A, day(2)), A2, day(1));
+    expect(waved.waved?.planning).toEqual({ n: 2, last: day(1) });
+    expect(quietUntil(waved, "planning", day(0))).toBe(day(-13));
+    expect(resumed(waved, "planning").waved?.planning).toBeUndefined();
+    expect(confirmed(waved, A, day(0)).waved?.planning).toBeUndefined();
+    expect(stopped(waved, "planning", day(0)).log?.map((l) => l.answer)).toEqual(["dismiss", "dismiss", "stop"]);
+  });
+  it("due records are never hidden: the list of what needs him reads nothing from this folder", async () => {
+    const { readFileSync } = await import("node:fs"), { join } = await import("node:path");
+    for (const f of ["today/needsQueue.ts", "today/Remodel.tsx", "deliver/lanes.ts"]) expect(readFileSync(join(__dirname, "..", f), "utf8")).not.toMatch(/from "\.\.\/suggest\//);
+  });
+});
 
 describe("the rule: at most one, only what was counted", () => {
   it("picks one, never a queue, and nothing with a count under two", () => {

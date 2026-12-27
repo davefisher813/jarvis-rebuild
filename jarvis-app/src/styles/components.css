@@ -1270,7 +1270,9 @@ a.row.person-reach { color: inherit; text-decoration: none; }
 
    `.burst` is `pointer-events: none`, so the celebration inside the box does
    not eat the tap this creates. */
-.cb::after { content: ""; position: absolute; inset: -11px; }
+/* 27 December 2026 (the standard audit sweep, tools/route-states.mjs small-tap): the bleed is measured from INSIDE the box's 2px
+   border, so -11 reached only 9 past the box and the hit was 40, not 44. -13 is the 11 the paragraph above describes. */
+.cb::after { content: ""; position: absolute; inset: -13px; }
 /* The Expressive accent (shared/Burst.tsx) is one span centred on the check,
    drawing one soft shape that leaves it (see CELEBRATION FORMS). It takes no
    taps: the 44px target above stays the box's. The eight confetti dots it
