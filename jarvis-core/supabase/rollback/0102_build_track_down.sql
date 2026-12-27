@@ -1,8 +1,8 @@
--- Rollback of 0102. The three doors go back to what was under them, the stage functions go back to 0088's, word for word, and the
--- word a job said rides nowhere any more.
+-- Rollback of 0102. The three doors go back to what was under them, the stage functions go back to 0088's, word for word, and what
+-- 0102 added is removed: the word a job said it is (work_item.track, work_item.scope) and his switch for starting a build (build_grant).
 --
--- Kept on purpose: work_item.track, work_item.scope and build_grant, with whatever he chose. Nothing reads them once this has run, and
--- a switch he set is his word, so it is not deleted here. Safe to run twice.
+-- Said plainly: this DELETES every assistant's build switch and every job's declared track. A stage already recorded stays, so a job
+-- with stages still wears its tracker; a declared job with no stage yet goes back to a plain line. Safe to run twice.
 begin;
 
 do $$
@@ -150,5 +150,11 @@ revoke all on function jarvis_stage_write(uuid, uuid, text, uuid, jsonb) from pu
 revoke all on function jarvis_checkpoint_0085(uuid, uuid, uuid, integer, jsonb) from public, anon, authenticated, service_role;
 -- Last, because 0102's stage function read it until the lines above replaced that function.
 drop function if exists build_tier_of(uuid, uuid);
+
+drop table if exists build_grant;
+alter table work_item drop constraint if exists work_item_track_check;
+alter table work_item drop constraint if exists work_item_scope_check;
+alter table work_item drop column if exists track;
+alter table work_item drop column if exists scope;
 
 commit;

@@ -8,7 +8,7 @@
 # tracker's read carries a declared job before any stage; his switch is Ask Me for everyone until he moves it, Free starts a build and
 # says 'standing', Never records no build step, and none of it reaches the calendar track; his own hand and the order of the stages are
 # as they were; only the signed-in owner sets his switch; the ops script changes one account and never a choice he made; the rollback
-# puts 0088's functions back word for word; and it is safe to run twice.
+# puts 0088's functions back word for word and removes what 0102 added; and it is safe to run twice.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 DB=buildtrack_test
@@ -152,13 +152,13 @@ check "nobody else's is touched" 0 "$(q -c "select count(*) from build_grant whe
 check "a second run changes nothing" "Checker|free,Claude|free,Maker|free,Never|never" "$(free_on a@example.test)"
 
 echo "-- rollback"
+sed "s/PUT-HIS-SIGN-IN-EMAIL-HERE/a@example.test/" "$OPS" > "$tmp/gone.sql"
 q -f "$DOWN" >/dev/null; q -f "$DOWN" >/dev/null
 check "the rollback puts the old functions back, word for word" "$before" "$(shape)"
-check "his choices are kept" 4 "$(q -c "select count(*) from build_grant where owner_id = '$A'")"
+check "and takes what 0102 added with it" "0|0" "$(q -c "select (select count(*) from information_schema.tables where table_schema = 'public' and table_name = 'build_grant') || '|' || (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'work_item' and column_name in ('track', 'scope'))")"
+check "a stage already recorded stays" approved "$(q -c "select stage from work_stage where work_item_id = '$WD3' and stage = 'approved'")"
+check "with 0102 gone the ops script stops and says so" "build_free_on stopped, nothing changed. Migration 0102 is not here." "$(stops "$tmp/gone.sql" 'build_free_on stopped, nothing changed.*')"
 q -f "$UP" >/dev/null
 check "and forward again is what it was" "$once" "$(shape)"
-sed "s/PUT-HIS-SIGN-IN-EMAIL-HERE/a@example.test/" "$OPS" > "$tmp/gone.sql"
-q -c "alter table build_grant rename to build_grant_away" >/dev/null
-check "with 0102 gone the ops script stops and says so" "build_free_on stopped, nothing changed. Migration 0102 is not here." "$(stops "$tmp/gone.sql" 'build_free_on stopped, nothing changed.*')"
 
 if [ "$fail" = 0 ]; then echo "ALL OK"; else echo "FAILED"; exit 1; fi

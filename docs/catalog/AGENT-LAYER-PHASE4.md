@@ -116,7 +116,8 @@ Then Dave, 27 December, in reply to a report asking for his approval of one job:
 **What it replaces.** Three of 0088's functions (`jarvis_track_json`, `jarvis_stage_write`, `jarvis_checkpoint_0085`), in place, and it
 wraps three doors by renaming what is live to `jarvis_checkpoint_0101`, `jarvis_resume_0101` and `jarvis_overview_0101`. If 0088 is
 ever run again, run 0102 again after it. The rollback (`rollback/0102_build_track_down.sql`) puts all six back word for word (the
-proof compares them) and keeps the two columns and his switches.
+proof compares them) and removes what 0102 added, as every rollback here does: it deletes each assistant's build switch and each
+job's declared track. Stages already recorded stay.
 
 **His own level.** `ops/build_free_on.sql` sets ONE account's assistants free, by sign-in email, and never changes a choice he already
 made. It is run only on his own order for it, in his own words, by whoever holds that order. His two words on 27 December are quoted
