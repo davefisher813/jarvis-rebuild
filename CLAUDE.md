@@ -24,6 +24,7 @@ the ones a future session would otherwise get wrong.
 - **The first paint asks nothing of another server** (`laws/firstPaint.test.ts`): no stylesheet, font or script from another origin in `index.html`. The app's font is its own file.
 - **The launch screen is the mark, the name and one thin line past 700 ms**, and it lifts on a DRAWN first screen (`shared/splash.ts` `dismissSplashAfter`: the first screen's code
   plus two frames, or 2.5 s). A page above the shell (sign-in, the welcome, booking, `/connect`) lifts it itself: `/connect` once stood under it for ten seconds.
+  The mark's place is held before its picture arrives (the tag carries the picture's own width and height): the name once jumped 25 points when the mark landed.
 - **A word that says something is under way ends in the one ellipsis** ("Saving…"), never three full stops (`laws/waitingLook.test.ts`). The conversation's working line is led by
   three moving dots (`.chat-live`), opacity only, never read out.
 - **A tap is answered the moment it lands** (`styles/haigen-kit.css` rule 21, `laws/pressAnswers.test.ts`, the walk's `dead-tap`). 289 of 575 things he could tap on the menu's
