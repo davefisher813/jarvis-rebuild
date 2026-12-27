@@ -59,6 +59,11 @@ export class WaitingService {
     return this.patch(id, { followUpOn: date ?? undefined });
   }
 
+  /** Its name, or the fields a change took off, put back exactly (the chat's rename and its Undo). A null clears one. */
+  putBack(id: string, fields: Record<string, unknown>): Promise<boolean> {
+    return this.patch(id, fields as Partial<WaitingData>);
+  }
+
   async remove(id: string): Promise<WaitingItem | null> {
     const cur = await this.get(id);
     if (!cur) return null;

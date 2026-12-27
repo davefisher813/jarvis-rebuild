@@ -12,6 +12,8 @@ import { quoteOf } from "./types";
 import { openChat } from "./aboutRecord";
 import { closeChatTool, markUnread, openChatTool, oweJump, setJumper, takeOwedJump, useChatTool } from "./chatTools";
 import { showToast } from "../shared/toast";
+import { oweRoomJump, useRoomMarks } from "../hub/roomMarks";
+import { messageLine, showFound } from "./foundLine";
 
 // THE CONVERSATION'S OWN TOOLS, AND ITS PINNED LINE (Dave, 26 December 2026). Search inside this conversation, results as he types and one
 // slip forgiven; jump to a day; every starred message in one place; and a message he pinned, named at the top of its own conversation.
@@ -74,18 +76,28 @@ function SaidRow({ m, line, where, onPick }: { m: ChatMessage; line: string; whe
   </button>;
 }
 
-export default function ConversationTools({ msgs, thread, isEarlier, openEarlier }: {
+/** His starred Room messages, as lines of the same list: the Room's record has no star, so they are read from this phone (hub/roomMarks.ts). */
+const ROOM = "room";
+export const roomStarred = (marks: ReturnType<typeof useRoomMarks>): ChatMessage[] => Object.entries(marks).filter(([, k]) => !!k.star)
+  .map(([id, k]) => ({ id, data: { role: k.who === "You" ? "user" : "jarvis", text: k.text, ts: k.at, star: k.star, chat: ROOM, ...(k.who === "You" ? {} : { provenance: { kind: "team", who: k.who } }) } }) as ChatMessage);
+
+export default function ConversationTools({ msgs, thread, isEarlier, openEarlier, left, onRoom }: {
+  /** The way to the Room, for a starred message that was said there. */
+  onRoom?: (() => void) | undefined;
   /** Every message of the conversation on the screen, the folded earlier days included. */
   msgs: readonly ChatMessage[];
   thread: string | null | undefined;
   isEarlier: (m: ChatMessage) => boolean;
   openEarlier: () => void;
+  /** He is being taken up the page: the conversation stops holding itself at its foot. Kept the same between draws. */
+  left?: () => void;
 }) {
   const tool = useChatTool();
   const chat = useOptionalChat();
   const owner = useUserId();
   const [q, setQ] = useState("");
   const [starred, setStarred] = useState<ChatMessage[] | null>(null);
+  const inRoom = useRoomMarks(owner);
   const [none, setNone] = useState<string | null>(null);
 
   // Opening a conversation is what reads it.
@@ -96,28 +108,10 @@ export default function ConversationTools({ msgs, thread, isEarlier, openEarlier
     if (!m) return false;
     const folded = isEarlier(m);
     if (folded) openEarlier();
-    let tries = 0;
-    const go = () => {
-      const el = document.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`);
-      if (!el) { if (++tries < 120) requestAnimationFrame(go); return; }
-      // Only the page is moved. scrollIntoView also moves every clipped box above the line, and the conversation slid out of its own frame.
-      const page = el.closest<HTMLElement>(".app-scroll");
-      if (page) {
-        const r = el.getBoundingClientRect(), p = page.getBoundingClientRect();
-        page.scrollTop += r.top - p.top - Math.max(0, (p.height - r.height) / 2);
-        // The conversation keeps itself at its foot while he is there (ChatFlow's atFoot), and it learns he has left from a scroll event. The
-        // browser sends that a frame late: the unfolding days resized the thread first, and the page was pulled back to the foot under the
-        // jump, some of the time. Said now, in the same breath as the move.
-        page.dispatchEvent(new Event("scroll"));
-      }
-      else el.scrollIntoView({ block: "center" });
-      el.classList.add("chat-row-found");
-      setTimeout(() => el.classList.remove("chat-row-found"), 1800);
-    };
-    // A line already on the page is gone to at once; one in the folded days waits for them to be drawn.
-    if (folded) requestAnimationFrame(go); else go();
+    // A line already on the page is gone to at once; one in the folded days waits for them to be drawn (chat/foundLine.ts).
+    showFound(messageLine(id), folded, left);
     return true;
-  }, [msgs, isEarlier, openEarlier]);
+  }, [msgs, isEarlier, openEarlier, left]);
   useEffect(() => { setJumper(jump); return () => setJumper(null); }, [jump]);
   // A message picked in another conversation's Starred list: this is the conversation it is in.
   useEffect(() => { if (msgs.length) { const id = takeOwedJump(); if (id && !jump(id)) oweJump(id); } }, [msgs.length, jump]);
@@ -127,9 +121,11 @@ export default function ConversationTools({ msgs, thread, isEarlier, openEarlier
     if (tool !== "starred" || !chat) return;
     let on = true;
     setStarred(null);
-    void chat.starred().then((s) => { if (on) setStarred(s); }, () => { if (on) setStarred([]); });
+    // The Room's are with the rest, the newest star first.
+    const all = (s: ChatMessage[]) => [...s, ...roomStarred(inRoom)].sort((a, b) => (b.data.star ?? "").localeCompare(a.data.star ?? ""));
+    void chat.starred().then((s) => { if (on) setStarred(all(s)); }, () => { if (on) setStarred(all([])); });
     return () => { on = false; };
-  }, [tool, chat]);
+  }, [tool, chat, inRoom]);
 
   const found = useMemo(() => searchSaid(q, msgs), [q, msgs]);
   const days = useMemo(() => [...new Set(msgs.map(dayOf))].sort().reverse(), [msgs]);
@@ -185,8 +181,10 @@ export default function ConversationTools({ msgs, thread, isEarlier, openEarlier
       <div className="chat-tool-list" aria-live="polite">
         {starred === null && <div className="input-hint xs-note">Reading Your Starred Messages</div>}
         {starred?.length === 0 && <div className="input-hint xs-note">No Starred Messages Yet. Hold a Message and Pick Star.</div>}
-        {starred?.map((m) => <SaidRow key={m.id} m={m} line={quoteOf(m.data.text)} {...(sameThread(m) ? {} : { where: "Another Chat" })}
-          onPick={() => { if (sameThread(m)) { pick(m.id); return; } closeChatTool(); oweJump(m.id); openChat(m.data.chat ?? null); }} />)}
+        {starred?.map((m) => m.data.chat === ROOM
+          ? <SaidRow key={m.id} m={m} line={quoteOf(m.data.text)} where="The Room" onPick={() => { closeChatTool(); if (onRoom) { oweRoomJump(m.id); onRoom(); } }} />
+          : <SaidRow key={m.id} m={m} line={quoteOf(m.data.text)} {...(sameThread(m) ? {} : { where: "Another Chat" })}
+            onPick={() => { if (sameThread(m)) { pick(m.id); return; } closeChatTool(); oweJump(m.id); openChat(m.data.chat ?? null); }} />)}
       </div>
     </ToolSheet>}
     {tool === "pins" && <ToolSheet title="Pinned Messages" onClose={closeChatTool}>

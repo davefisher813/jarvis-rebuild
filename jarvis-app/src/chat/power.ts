@@ -21,11 +21,19 @@ export interface Power { eventAdd: Tier; eventMove: Tier }
 
 export const POWER_ACTIONS: readonly PowerAction[] = ["eventAdd", "eventMove"];
 export const POWER_WORDS: Record<PowerAction, string> = { eventAdd: "Add an Event You Typed", eventMove: "Move an Event You Typed" };
+/** WHOSE IDEA IT WAS decides what may be done without a tap, so every page that lists it says it in the same words. His own words, typed or spoken, are
+ *  done at once with a receipt and an Undo (Dave, 26 December 2026: "his own words save tasks, notes, reminders, paid expenses and Waiting items at
+ *  once"); only his calendar has a tier of its own. */
+export const WHOSE = { his: "Your own words", its: "What HAiGEN thinks of by itself" } as const;
+export const HIS_OWN_FREE = "Tasks, Reminders, Notes, Facts, Decisions, What You Spent and What You’re Waiting On";
 /** What the thread says when the tier is Never. Cause, then where to change it. */
 export const POWER_NEVER: Record<PowerAction, string> = {
   eventAdd: "Adding Events From Chat Is Set to Never · Change It in AI Permissions",
   eventMove: "Moving Events From Chat Is Set to Never · Change It in AI Permissions",
 };
+
+/** A line that was turned down by one of them, so the screen can put the way to it beside the words. */
+export const saysNever = (text: string): boolean => Object.values(POWER_NEVER).includes(text);
 
 const ASK: Power = { eventAdd: "ask", eventMove: "ask" };
 const FREE: Power = { eventAdd: "free", eventMove: "free" };

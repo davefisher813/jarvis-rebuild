@@ -6,6 +6,7 @@ import { nextActionOf } from "../bigger/related";
 import { liveGoals, reachLine, reachOf } from "../bigger/reach";
 import { rankProjects, type Progress } from "../bigger/progress";
 import { goalStatus } from "../bigger/goalStatus";
+import { savingsLine } from "../bigger/savings";
 import { measureState, type MeasureContext } from "../bigger/measure";
 import { todayISO } from "../schedule/calendar";
 
@@ -38,7 +39,7 @@ function nextFact(tasks: TaskItem[], projectId: string, p: Progress | null): str
  *  under it. A measure whose source was not handed in (a lift goal with no workouts read) says nothing rather than "No Tasks Yet". */
 function goalFacts(g: Goal, ctx: MeasureContext): string[] {
   const state = measureState(g.data.measure, ctx);
-  const line = state ? state.line : reachLine(ctx.reach);
+  const line = state ? state.line : reachLine(ctx.reach) || (g.data.moneyTarget ? savingsLine(g.data.moneyTarget, g.data.saved) : null);
   const word = goalStatus(g, ctx)?.text;
   const facts = [line, word].filter((f): f is string => !!f);
   return facts.length || g.data.measure ? facts : ["No Tasks Yet"];

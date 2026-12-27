@@ -38,4 +38,16 @@ describe("the first paint", () => {
   it("the launch screen still lifts itself if the app never does", () => {
     expect(live).toMatch(/getElementById\("splash"\)[\s\S]{0,160}\}, 10000\)/);
   });
+
+  it("holds the mark's place before its picture arrives, so the name never jumps", () => {
+    // Measured on the live site, 27 December 2026, three cold opens: the name was drawn at about 90 ms, the mark landed 400 to 600 ms later and
+    // the name jumped 25 points down. The tag had a width and no height, so the picture's box was nothing until its bytes came.
+    const tag = /<img src="\/src\/shared\/haigen-tile\.png" width="(\d+)" height="(\d+)" alt="" \/>/.exec(live);
+    expect(tag, "the launch screen's mark, with the picture's own width and height on the tag").not.toBeNull();
+    // A PNG says its own size in its header: four bytes of width at 16, four of height at 20.
+    const png = readFileSync(join(__dirname, "..", "shared", "haigen-tile.png"));
+    const size = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    expect([Number(tag![1]), Number(tag![2])], "a new mark of another shape brings its own numbers here").toEqual(size);
+    expect(live).toMatch(new RegExp(`#splash img \\{ width: 54px; height: auto; aspect-ratio: ${size[0]} \\/ ${size[1]};`));
+  });
 });

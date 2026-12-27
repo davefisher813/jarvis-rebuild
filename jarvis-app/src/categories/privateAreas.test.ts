@@ -4,6 +4,7 @@ import { CategoriesService } from "./CategoriesService";
 import { inPrivateArea, rememberPrivateAreas } from "./privateAreas";
 import { runSearch, buildSuggestionIndex, type SearchInput } from "../search/search";
 import { planDayUserMessage } from "../schedule/planDayAI";
+import type { Sources } from "../search/find";
 import { makeReadTools } from "../chat/tools/readTools";
 
 // fine:96 "Exclude private spaces unless unlocked" (Dave, 22 December 2026: where a pick and the current app disagree, the pick wins).
@@ -39,9 +40,12 @@ describe("a private area", () => {
   it("is not read by the chat's schedule lookup, and Plan My Day sends its time and not its words", async () => {
     rememberPrivateAreas([{ id: "a", data: { name: "Clinic", color: "blue", order: 0, private: true } }]);
     const d = all("a");
-    const tools = makeReadTools({ searchData: async () => d, events: async () => d.events, tasks: async () => d.tasks, note: async () => null, mail: async () => null, facts: async () => [], activity: async () => [], today: () => "2026-01-05", links: false });
+    const tools = makeReadTools({ everything: async () => ({ src: d as unknown as Sources, unread: [] }), events: async () => d.events, tasks: async () => d.tasks, spent: async () => [], mail: async () => null, said: async () => ({ all: [], sent: [] }), answer: async () => null, today: () => "2026-01-05" });
     const got = await tools.get_schedule!({ from: "2026-01-05", to: "2026-01-05" }, { now: new Date() } as never);
     expect(JSON.stringify(got)).not.toContain("Clinic visit");
+    // Nor by any other of its lookups: a search says nothing of it and the record does not open.
+    const found = await tools.search_items!({ query: "clinic visit", include_done: true }, { now: new Date() } as never);
+    expect(JSON.stringify(found.data)).not.toMatch(/Clinic visit|event:/);
     const said = planDayUserMessage([{ id: "t1", text: "Clinic forms", category: "a", overdue: false }], d.events, 540, 1020);
     expect(said).not.toContain("Clinic");
     expect(said).toContain("[id: t1] Private Task");

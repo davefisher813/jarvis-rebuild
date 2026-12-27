@@ -61,6 +61,7 @@ createRoot(document.getElementById("root")!).render(
         notes={notes} checking outcome={{ status: "failed", copy: { title: "Reconnect Not Finished", lines: ["Google did not grant mail access."], actions: ["finish", "not_now"] } } as never}
         onReconnect={noop} onViewPaused={noop} onAcknowledge={noop} onSeen={noop} />
       <SwipeAway id="b.offline" label="Offline" className="email-note quiet"><LineGlyph name="cloud" /><AlertWords text="Offline · Showing Saved Mail" /></SwipeAway>
+      <SwipeAway id="b.zone" label="Your Phone's Time Zone" className="email-note quiet"><LineGlyph name="clock" /><AlertWords text="Your Phone Is on Pacific Time · Times Are Shown There" /><button className="quiet-action">Open Full Day</button></SwipeAway>
       <SwipeAway id="b.handover" label="What Needs You" className="email-note quiet" data-handover=""><LineGlyph name="task" /><span className="handover-says">Three things need you. Start with <span className="said-name">Pay the Electrician</span>, 2 Days Late.</span></SwipeAway>
       <SwipeAway id="b.auth" label="Auth" className="email-note"><LineGlyph name="warning" /><AlertWords text="Gmail Needs Reconnecting · Saved Mail Is Still Here" /><button className="quiet-action">Reconnect Gmail</button></SwipeAway>
       <SwipeAway id="b.failed" label="Failed" className="email-note"><LineGlyph name="warning" /><AlertWords text={"Sync Failed · " + TO} /><button className="quiet-action">Retry Sync</button></SwipeAway>

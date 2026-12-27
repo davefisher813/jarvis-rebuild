@@ -77,7 +77,7 @@ describe("the Room draws it", () => {
     expect(onFlag.mock.calls).toEqual([["1", "didNot"], ["2", "seen"]]);
   });
   it("a private message never falls back to Everyone when its assistant is gone (Astra's test 9)", () => {
-    const sent: unknown[] = [];
+    const sent: [string, unknown][] = [];
     const client = { rpc: async (fn: string, a: unknown) => { sent.push([fn, a]); return { data: {}, error: null }; } } as unknown as RpcClient;
     const props = { client, room: [], offline: false, onBack: () => {}, onChanged: () => {} };
     const { rerender } = render(<RoomScreen {...props} agents={[agent("a", "Dot")]} />);
@@ -88,7 +88,8 @@ describe("the Room draws it", () => {
     rerender(<RoomScreen {...props} agents={[agent("a", "Dot", { status: "revoked" })]} />);
     expect(screen.queryByText("To Everyone")).toBeNull();
     fireEvent.click(screen.getByLabelText("Send"));
-    expect(sent).toEqual([]);
+    // Nothing was posted. The Room reads its doors when it opens (hub/doors.ts); a read sends nothing of his.
+    expect(sent.filter(([fn]) => fn !== "room_doors")).toEqual([]);
     expect(box).toHaveValue("just for you");
   });
   // 10/10 item 06 (Astra): "ask Who can do this? from Home and Room. Answers match the server."

@@ -25,10 +25,14 @@ export interface ChatProvenance {
   free?: true;
   who?: string;
   /** His words went to his agents and an answer is owed here (chat/team.ts). `id` is the Room message. `has`: it is confirmed. */
-  asked?: { id: string; at: string; to: string | null; name: string | null; has?: boolean };
-  operation?: { id: string; tool: "create_task" | "update_task" | "capture_decision" | "delete_task"; state: "saved" | "undone" };
+  asked?: { id: string; at: string; to: string | null; name: string | null; has?: boolean; also?: string[] };
+  /** A job of his that his agents have, or are to have (chat/hand.ts). `asked` is added once it is in the Room. */
+  hand?: import("./hand").Hand;
+  operation?: { id: string; tool: import("./tools/proposals").ProposalTool | "delete_task"; state: "saved" | "undone" };
   /** `sub`: the exact line that put the record in a search answer, with the field it came from. `when`: its day. */
   refs?: { kind: string; id: string; label: string; area?: string; sub?: string; when?: string }[];
+  /** Everything an answer showed, in its order, when it is more than the few it draws: "the fifth one" is one of these (chat/pointing.ts). */
+  shown?: { kind: string; id: string; label: string }[];
   /** A line kept for when the AI is back (10/10 item 11; chat/later.ts): his words, when he said them and what he was looking at. */
   later?: import("./later").Later;
   /** The saved-for-later line (its message id) this one picks up or drops. Written before anything is done with it. */
@@ -39,6 +43,10 @@ export interface ChatProvenance {
   /** i · Unconfirmed actions, C, Hold card (Dave's final picks, 2026-12-18): a change whose outcome could not be confirmed. What it was
    *  meant to do, so a status check can read the record and say whether it landed. Never a reason to send it again. */
   hold?: HoldExpect;
+  /** Something this line needs of him, or did (chat/ask.ts): the card, and then its receipt, in one record. */
+  ask?: import("./ask").Ask;
+  /** One ask of his that holds several jobs (chat/ask.ts, "Several jobs in one ask"). */
+  plan?: import("./ask").Plan;
   /** F5 A (Dave, 2026-12-20): an answer that shows a place carries the way to it. The rows are drawn on one card with the door beside its name. */
   card?: AnswerCard;
 }
@@ -64,6 +72,8 @@ export interface ChatMessageData {
   role: "user" | "jarvis";
   text: string;
   reads?: string[];
+  /** The words, or some of them, were pasted. They may be somebody else's, so nothing in them is ever taken for his own (tools/own.ts). */
+  pasted?: true;
   /** What he sent with the words. `path` is where it is in his storage, once it is there. */
   files?: { name: string; mime: string; path?: string; /** Until then: which file on this phone it is. */ held?: string }[];
   ts: string; // ISO

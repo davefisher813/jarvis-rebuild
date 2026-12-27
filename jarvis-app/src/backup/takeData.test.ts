@@ -72,6 +72,60 @@ describe("Take Your Data", () => {
     for (const p of ["Trains before work", "Plans the week on Sunday", "Often skips Friday"]) expect(text.slice(prefs, other)).toContain(p);
   });
 
+  // Line 32 of his 34 (27 December 2026): what he did to a message is his data, and it is said beside the message it was done to.
+  describe("his marks on a message", () => {
+    const REPLIED = "77777777-7777-4777-8777-777777777771";
+    const marked = (): BackupBundle => {
+      const b = bundle();
+      b.items.push(
+        { entityType: "chat_message", id: "77777777-7777-4777-8777-777777777773", data: { role: "jarvis", text: "Seven works. Where?", ts: "2026-01-01T18:02:00.000Z", star: "2026-01-01T18:10:00.000Z", pin: "2026-01-01T18:11:00.000Z", react: ["👍", "❤️"] } as never },
+        { entityType: "chat_message", id: "77777777-7777-4777-8777-777777777774", data: { role: "user", text: "At Lupa", ts: "2026-01-01T18:03:00.000Z", edited: "2026-01-01T18:04:00.000Z", star: "2026-01-01T18:20:00.000Z", reply: { id: REPLIED, role: "jarvis", text: "Seven works. Where?" } } as never },
+        { entityType: "chat_message", id: "77777777-7777-4777-8777-777777777775", data: { role: "user", text: "Flight lands at noon", ts: "2026-01-01T18:05:00.000Z", fwd: true, react: ["🦄"] } as never },
+      );
+      return b;
+    };
+
+    it("says each mark in words under the message it belongs to, and nothing under a message he left alone", () => {
+      const text = words(takeDataDoc(marked()).doc);
+      const after = (re: RegExp, n = 1) => text[text.findIndex((t) => re.test(t)) + n];
+      // The file's type has no emoji: a reaction is named, and one it does not know is still said.
+      expect(after(/^\d+:\d\d [AP]M {2}HAiGEN: Seven works\. Where\?$/)).toBe("Starred · Pinned to the Top · You Reacted: Thumbs Up, Heart");
+      expect(after(/^\d+:\d\d [AP]M {2}You: At Lupa$/)).toBe('In Reply to HAiGEN: "Seven works. Where?"');
+      expect(after(/^\d+:\d\d [AP]M {2}You: At Lupa$/, 2)).toMatch(/^Starred · Edited on \w+day, \w+ \d+, 20\d\d at \d+:\d\d [AP]M$/);
+      expect(after(/You: Flight lands at noon$/)).toBe("You Reacted: A Reaction · Forwarded From Another Conversation");
+      // Untouched: the next line after his first message is the receipt, as before.
+      expect(after(/You: Dinner with Marco Friday at 7$/)).toMatch(/Done: Saved: Dinner With Marco$/);
+      expect(JSON.stringify(takeDataDoc(marked()).doc)).not.toMatch(/👍|❤|🦄/u);
+    });
+
+    it("lists every starred message once, the newest star first, at the head of the diary", () => {
+      const taken = takeDataDoc(marked());
+      const text = words(taken.doc);
+      const head = text.indexOf("Starred Messages (2)");
+      expect(head).toBe(text.findIndex((t) => t.startsWith("Diary Record (")) + 1);
+      expect(text[head + 1]).toMatch(/ at \d+:\d\d [AP]M {2}You: At Lupa$/);
+      expect(text[head + 2]).toMatch(/ at \d+:\d\d [AP]M {2}HAiGEN: Seven works\. Where\?$/);
+      // The five sections and their order did not move, and the marks are no record of their own.
+      expect(taken.sections.slice(0, 5).map((s) => s.title)).toEqual([...TAKE_ORDER]);
+      expect(taken.sections[0]).toEqual({ title: "Diary Record", count: 5 });
+      expect(taken.count).toBe(14);
+    });
+
+    it("with nothing starred there is no Starred Messages list, and a bare receipt never wears a mark", () => {
+      const b = bundle();
+      (b.items.find((it) => (it.data as { receipt?: boolean }).receipt)!.data as Record<string, unknown>).star = "2026-01-01T18:30:00.000Z";
+      const text = words(takeDataDoc(b).doc);
+      expect(text.some((t) => t.startsWith("Starred"))).toBe(false);
+    });
+
+    it("the marks reach the PDF, and no id is written", async () => {
+      const taken = takeDataDoc(marked());
+      expect(JSON.stringify(taken.doc)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+      const pdf = await buildExport("pdf", { doc: taken.doc, title: "Your HAiGEN Data", includeTitle: true, images: [], attachmentNames: [] });
+      expect(pdf.type).toBe("application/pdf");
+    });
+  });
+
   it("writes no id, and is one real PDF", async () => {
     const taken = takeDataDoc(bundle());
     expect(JSON.stringify(taken.doc)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);

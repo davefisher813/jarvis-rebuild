@@ -30,8 +30,11 @@ const ask = async (text: string) => {
   fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
 };
-const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+/** Time passes in small steps, as it does: a page is only drawn between them, and what waits on the page (his next line going) waits with it. */
+const wait = async (ms: number) => { for (let left = ms; left > 0; left -= 250) await act(async () => { await vi.advanceTimersByTimeAsync(Math.min(250, left)); }); };
 const thread = () => document.querySelector(".chat-thread")!.textContent ?? "";
+/** Until it is said, and never past `most`: how long each step takes on a busy machine is not what is being tested. */
+const until = async (words: string, most: number) => { for (let left = most; left > 0 && !thread().includes(words); left -= 250) await wait(250); expect(thread()).toContain(words); };
 
 beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); ai.complete.mockReset().mockResolvedValue("ok"); ai.completeTurn.mockReset().mockResolvedValue({ text: "ok", toolCalls: [], stop: "end_turn" }); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -47,30 +50,54 @@ describe("a question is never left hanging", () => {
     expect(screen.getByRole("textbox")).toHaveValue("");
   });
 
-  it("says so, and takes another try, when his records never come back", async () => {
+  // His line is held and goes again by itself (26 December 2026: "No 'try again' dead ends."). It was a Try Again he had to come back and tap.
+  it("says so, and holds his line, when his records never come back", async () => {
     await start();
     await ask("milk");
-    await wait(100);
+    await until("Saved: Milk", 60_000); // how long a save takes on a busy machine is not what is being tested
+    await wait(500);
     net.reads = true;
     vi.spyOn(schedule, "eventsOn").mockImplementation(never);
     await ask("What's my schedule tomorrow");
     await wait(700);
     expect(thread()).toContain("Looking…");
-    await wait(18_000);
-    expect(thread()).toContain("I couldn't reach your records in time");
-    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    await until("I couldn’t reach your records in time", 30_000);
+    expect(thread()).toContain("It goes again by itself");
+    expect(screen.getByRole("button", { name: "Try Now" })).toBeInTheDocument();
+    // They are back: it is answered in its own line, with nothing more from him.
+    net.reads = false;
+    vi.mocked(schedule.eventsOn).mockRestore();
+    await until("Practice · 8:30 AM", 40_000);
+    await wait(500);
+    expect(thread()).not.toContain("Holding this");
   });
 
-  it("lets him talk over a card: the change is not made and his question is answered", async () => {
+  // The server went quiet half a second into a save, and "Looking…" stood for good with his next line behind it (found 27 December 2026).
+  it("a save that neither lands nor fails is let go of: his line is held, and the line he said after it is answered", async () => {
+    await start();
+    await ask("milk");
+    await wait(300);
+    net.reads = true;
+    await ask("What's my schedule tomorrow");
+    await until("It goes again by itself", 90_000);
+    net.reads = false;
+    await until("Practice · 8:30 AM", 90_000);
+    await wait(3_000);
+    expect(thread()).not.toContain("Looking…");
+    expect((await tasks.listTasks()).filter((t) => t.data.text === "Milk")).toHaveLength(1);
+  });
+
+  // "WHAT HE SAYS IS NEVER AN ANSWER TO A CARD" (26 December 2026: his next message turned down every card he had not got to). The card folds
+  // to one row and waits; it used to be marked left alone.
+  it("lets him talk over a card: the change is not made, his question is answered, and the card waits as one row", async () => {
     await start();
     await act(async () => { await tasks.createTask("Buy eggs"); });
     await ask("Delete all my tasks");
-    await wait(100);
-    expect(screen.getByRole("button", { name: "Delete 1 Task" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Delete Task" })).toBeInTheDocument();
     await ask("What's my schedule tomorrow");
+    expect(await screen.findByRole("button", { name: /^Delete This Task\?/ })).toBeInTheDocument();
     await wait(500);
-    expect(screen.queryByRole("button", { name: "Delete 1 Task" })).toBeNull();
-    expect(thread()).toContain("Nothing was deleted");
+    expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();
     expect(thread()).toContain("Practice · 8:30 AM");
     expect(await tasks.listTasks()).toHaveLength(1);
   });
@@ -79,11 +106,13 @@ describe("a question is never left hanging", () => {
     await start();
     await act(async () => { await tasks.createTask("Buy eggs"); });
     await ask("Delete all my tasks");
-    await wait(100);
+    // His no answers a card he has seen: it is on the screen before he types.
+    await screen.findByRole("button", { name: "Delete Task" });
     await ask("actually never mind");
     await wait(300);
-    expect(screen.queryByRole("button", { name: "Delete 1 Task" })).toBeNull();
-    expect(thread()).toMatch(/actually never mind.*Nothing was deleted/);
+    expect(screen.queryByRole("button", { name: "Delete Task" })).toBeNull();
+    // The card itself says so now, above his "never mind", in place of a line of its own under it.
+    expect(thread()).toMatch(/Left it alone[\s\S]*Nothing was deleted[\s\S]*actually never mind/);
     expect(await tasks.listTasks()).toHaveLength(1);
   });
 

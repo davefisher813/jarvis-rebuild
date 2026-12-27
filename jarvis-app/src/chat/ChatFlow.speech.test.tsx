@@ -94,8 +94,8 @@ describe("speaking into the chat box", () => {
   });
 });
 
-// HIS OWN WORDS SAVE AT ONCE, SPOKEN OR TYPED (Dave, 26 December 2026: "No approval card, ever"). This tapped an Add Task card, which was
-// only on the screen for the instant before the save landed; it is not drawn at all now (27 December 2026).
+// VOICE EQUALS TYPING, AND HIS OWN WORDS SAVE AT ONCE (Dave, 26 December 2026: "No approval card, ever"), spoken or typed. This held that it waited on Add
+// Task, a card that was only on the screen for the instant before the save landed; it is not drawn at all now.
 it("moves a spoken inbox draft through Send to a task receipt, with no card", async () => {
   tools.enabled = true;
   const text = "Add a task to my inbox to call Henry";
@@ -109,7 +109,8 @@ it("moves a spoken inbox draft through Send to a task receipt, with no card", as
   expect((await chatRef!.list()).filter(m => m.data.role === "user")).toEqual([]);
   expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  expect(await screen.findByText("Added: call Henry")).toBeInTheDocument();
+  expect(await screen.findByText("Added: Call Henry")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
   expect(ai.complete).not.toHaveBeenCalled();
 });

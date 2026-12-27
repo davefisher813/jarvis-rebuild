@@ -27,6 +27,7 @@ import { ACTIONS, ACTION_WORDS, BUILD_GRANT_WORDS, CHECKIN_WORDS, DAY_GRANT_WORD
 import { dayLabel, timeOf, whenFacts } from "./format";
 import HubFacts, { type HubFact, type HubFactInput } from "./HubFacts";
 import { titleCase } from "../shared/casing";
+import { QUIET_WORDS, setRoomQuiet, useRoomQuiet } from "./roomQuiet";
 
 // 2026-10-05 (catalog gate, R1, R3, R6, R8 and the casing rule). The Status
 // row, the mode rows and the grant rows each drew a middle-dotted string or a
@@ -135,6 +136,16 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
     const was = build;
     setBuild(to);
     void buildGrantSet(client, c.id, to).then((r) => { if (!r.ok) { setBuild(was); showToast({ error: true, message: COMMAND_LINES[r.code] }); } }, () => setBuild(was));
+  };
+  // QUIET (0106; line 17 of his 26 December list): whether this assistant's messages buzz his phone is his switch, here on its own page and
+  // in the Room's message menu. The server holds it, because the server sends the buzz. No row until the server says it reads the list.
+  const quiet = useRoomQuiet(hubOpen && !revoked ? client : null);
+  const pickQuiet = (to: string) => {
+    const on = to === "quiet";
+    if (!quiet.live || quiet.quiet.has(c.id) === on) return;
+    if (offline) { showToast({ error: true, message: COMMAND_LINES.UNAVAILABLE }); return; }
+    haptics.selection();
+    void setRoomQuiet(c.id, on, client).then((ok) => { if (!ok) showToast({ error: true, message: QUIET_WORDS.failed }); });
   };
   useEffect(() => {
     let on = true;
@@ -263,6 +274,8 @@ export default function AgentDetail({ client, connection, projects, aiAllowed, a
           {(rhythm.every === "day" || rhythm.every === "week") && <Menu icon="clock" label={CHECKIN_WORDS.clock} value={rhythm.at} word={clockWords(rhythm.at)} off={offline}
             options={HALF_HOURS.map((h) => ({ value: h, label: clockWords(h) }))}
             onPick={(k) => void saveHub({ ...rhythm, at: k }, policy)} />}
+          {quiet.live && <Menu icon="bell" label={QUIET_WORDS.label} meta={QUIET_WORDS.meta} value={quiet.quiet.has(c.id) ? "quiet" : "buzz"} word={quiet.quiet.has(c.id) ? QUIET_WORDS.quiet : QUIET_WORDS.buzz} off={offline}
+            options={[{ value: "buzz", label: QUIET_WORDS.buzz }, { value: "quiet", label: QUIET_WORDS.quiet }]} onPick={pickQuiet} />}
         </div></div>
         <Foot>{CHECKIN_WORDS.foot}</Foot>
 

@@ -14,6 +14,8 @@ export function replyTo(thread: string | null | undefined, m: { id: string; data
   now.set(key(thread), { id: m.id, role: m.data.role, text: quoteOf(m.data.text) });
   tell();
 }
+/** A line that came back to the box answers what it answered. */
+export function giveReply(thread: string | null | undefined, q: ChatQuote): void { now.set(key(thread), q); tell(); }
 export function clearReply(thread: string | null | undefined): void { if (now.delete(key(thread))) tell(); }
 /** Read and taken off in one step: the line being sent carries it, and the next line does not. */
 export function takeReply(thread: string | null | undefined): ChatQuote | null {

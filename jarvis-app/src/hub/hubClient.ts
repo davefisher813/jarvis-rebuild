@@ -6,7 +6,7 @@
 // in ../substrate/agentClient; receipts in ../substrate/commands/receipts.
 
 import type { AgentMode } from "../substrate/contracts";
-import { callCommand, newRequestId, type CommandResult, type RpcClient } from "../substrate/commands/errors";
+import { callCommand, failure, newRequestId, type CommandResult, type RpcClient } from "../substrate/commands/errors";
 import { apiPost } from "../email/emailClient";
 
 export type { RpcClient };
@@ -432,7 +432,33 @@ export async function roomPostOnce(client: RpcClient, body: string, to: string |
   onceMissing = true;
   return plain(client, body, to);
 }
+/** What a post is for (0083). A correction and a cancellation name the message they are about. */
+export type RoomPurpose = "information" | "question" | "assignment" | "decision" | "correction" | "cancellation";
+/** HIS POST WITH EVERYTHING IT CAN CARRY (0107, room_say): a seat, a purpose, the message it answers. Once per key, as room_post_once.
+ *  A database without it answers MODULE_UNAVAILABLE and nothing is posted another way: a correction sent as a plain post is a second message. */
+export async function roomSay(client: RpcClient, m: { body: string; to: string | null; key: string; seat?: string | null; purpose?: RoomPurpose; replyTo?: string | null }): Promise<CommandResult<RoomMessage>> {
+  let missing = false;
+  const r = await callCommand<RoomMessage>({ rpc: async (fn, args) => {
+    const a = await client.rpc(fn, args);
+    const e = a.error as { code?: unknown } | null;
+    missing = e?.code === "PGRST202" || e?.code === "42883";
+    return a;
+  } }, "room_say", { p_body: m.body.trim(), p_to: m.to, p_key: m.key, p_seat: m.seat ?? null, p_purpose: m.purpose ?? "information", p_reply_to: m.replyTo ?? null });
+  return missing ? failure("MODULE_UNAVAILABLE") : r;
+}
 /** The delivery record of each recent message: who it was for, and whether they have it (0083). */
+/** What was written back to these Room messages, however far back the Room has moved on since. Read under his own sign-in (0078's select policy).
+ *  Null: it could not be read. A client that has no tables to read (a test's) has nothing to say. */
+export async function roomReplies(client: RpcClient, ids: readonly string[]): Promise<RoomMessage[] | null> {
+  const from = (client as unknown as { from?: (t: string) => { select(c: string): { in(c: string, v: readonly string[]): PromiseLike<{ data: unknown; error: unknown }> } } }).from;
+  if (!ids.length || typeof from !== "function") return [];
+  try {
+    const { data, error } = await from.call(client, "agent_room_message").select("id, author_display, author_kind, author_connection, author_seat, to_kind, to_connection, to_seat, work_item_id, body, purpose, reply_to, created_at").in("reply_to", ids);
+    if (error || !Array.isArray(data)) return null;
+    return (data as Record<string, never>[]).map((m) => ({ id: m.id, from: m.author_display, from_kind: m.author_kind, from_connection: m.author_connection, to: m.to_kind, to_connection: m.to_connection, to_name: m.to_seat ?? null,
+      work_item_id: m.work_item_id, body: m.body, at: m.created_at, author_seat: m.author_seat, to_seat: m.to_seat, purpose: m.purpose, reply_to: m.reply_to } as unknown as RoomMessage));
+  } catch { return null; }
+}
 export interface RoomLadder { at: string; messages: { id: string; at: string; to: { name: string; seat: string; state: "queued" | "delivered" | "acknowledged" | "answered" }[] }[] }
 export function roomLadder(client: RpcClient, since: string): Promise<CommandResult<RoomLadder>> {
   return callCommand<RoomLadder>(client, "room_ladder", { p_since: since });

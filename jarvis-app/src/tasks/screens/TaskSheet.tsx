@@ -581,7 +581,7 @@ export default function TaskSheet({
           </>}
           {/* SHARED-F-17 (2026-09-05): the sheet's provenance line opens its
               source too, when the flow has a route to it. */}
-          <Provenance source={source} {...(source && openSourceFor ? { onOpen: openSourceFor(source) } : {})} />
+          {source && <div className="pad-x"><Provenance source={source} {...(openSourceFor ? { onOpen: openSourceFor(source) } : {})} /></div>}
 
           <div className="grp xs-grp"><div className="eyebrow">Task</div></div>
           <div className="pad-x"><div className="card xs-group">

@@ -11,13 +11,19 @@
 //  - It goes on by itself, a little longer apart each time, for TEN MINUTES, and at once when the phone or the Room comes back. Only then is it his.
 //  - The picture and the message are two steps. What is up is up: a later try starts from there.
 //  - What comes back to the box keeps its id. Sent again as it is, it is the same message.
-import { agentHub, roomPostKeyed, roomPostOnce, type RoomMessage, type RpcClient } from "../hub/hubClient";
+//
+// AN EDIT AND A TAKING BACK GO THE SAME WAY (27 December 2026). The Room's record is append-only, so his edit of a message there is a NEW
+// message that says it corrects the first (purpose `correction`, in reply to it), and taking one back is a `cancellation`. Each waits here
+// until his Undo has left the screen (`hold`), so Undo truly un-sends: it takes the entry out of this list before anything was posted.
+// One that cannot be posted is his to try again, and the line stands as it was until it is (hub/roomEdits.ts draws that).
+import { agentHub, roomPostKeyed, roomPostOnce, roomSay, type RoomMessage, type RpcClient } from "../hub/hubClient";
+import { retireOperation } from "../shared/toast";
 import { dropFile, fileOf, newId, type BoxFile } from "./keep";
 import { code, mark, serverId } from "./trace";
 import { UploadError, type FileStore } from "../files/FileStore";
 
 export interface Outgoing {
-  id: string; text: string; files: BoxFile[]; to: string | null; toName: string | null; at: number;
+  id: string; text: string; files: BoxFile[]; to: string | null; toName: string | null; /** The named agent, on a connection several share. */ seat?: string | null; at: number;
   state: "waiting" | "sending" | "sent" | "failed"; tries: number;
   /** How many pieces are already there, when the Room will not take the whole at once. */
   parts?: number;
@@ -30,7 +36,15 @@ export interface Outgoing {
   since?: number;
   /** Three seconds on and still not there: the line under it says so. The list keeps the time, so the page draws and runs no clock. */
   slow?: boolean;
+  /** Not a message of its own: his correction of, or his taking back of, one the Room already holds. Never drawn as a line. */
+  about?: { id: string; purpose: "correction" | "cancellation" };
+  /** Not before this: his Undo is still on the screen. */
+  hold?: number;
 }
+/** How long an edit or a taking back waits before it is posted: his Undo's own time on the screen, and a moment more. */
+// Undo's time on the screen (shared/toast.ts UNDO_TOAST_MS) and half a second. Written out, not read from that module as this one loads:
+// a page under test that stands in for the toast module would stop every file that sends. box/outbox.about.test.ts holds the two together.
+export const HOLD_MS = 8_500;
 /** One try. */
 export const TRY_MS = 10_000;
 /** Past this the line under it says so. */
@@ -44,7 +58,7 @@ const UPLOAD_MS = 90_000;
 const STALE_MS = 60 * 60_000;
 export const ROOM_MAX = 4000;
 /** A signed link lives a week: long enough for an assistant that checks in once a week. */
-const LINK_S = 7 * 24 * 3600;
+export const LINK_S = 7 * 24 * 3600;
 
 const KEY = "haigen.outbox.v1:";
 let who: string | null = null;
@@ -83,7 +97,7 @@ export function tryNow(): void {
 }
 
 /** `again`: the id of a send that came back to the box and is sent again as it was. */
-export function post(m: { text: string; files: BoxFile[]; to: string | null; toName: string | null }, again?: string): string {
+export function post(m: { text: string; files: BoxFile[]; to: string | null; toName: string | null; seat?: string | null }, again?: string): string {
   const id = again && !list.some((o) => o.id === again) ? again : newId();
   // Its trail (box/trace.ts): times and codes under this id, never a word of it.
   mark(id, "tap", { kind: "room" });
@@ -94,6 +108,25 @@ export function post(m: { text: string; files: BoxFile[]; to: string | null; toN
   return id;
 }
 const watch = (id: string) => setTimeout(() => { const o = list.find((x) => x.id === id); if (o && !o.slow && (o.state === "waiting" || o.state === "sending")) patch(id, { slow: true }); }, STILL_MS);
+/** His edit of a message the Room holds, or his taking it back. It waits out his Undo, then goes as every send does. A newer one about the
+ *  same message replaces one still waiting. `text` is what his assistants are sent: the corrected words, or the words that say it is taken back. */
+export function postAbout(m: { about: string; purpose: "correction" | "cancellation"; text: string; to: string | null; toName: string | null; seat?: string | null }, hold = HOLD_MS): string {
+  const id = newId();
+  mark(id, "tap", { kind: "room" });
+  save([...list.filter((o) => !(o.about?.id === m.about && o.state !== "sending" && o.state !== "sent")),
+    { id, text: m.text, files: [], to: m.to, toName: m.toName, ...(m.seat && m.to ? { seat: m.seat } : {}), at: Date.now(), since: Date.now(), state: "waiting", tries: 0, about: { id: m.about, purpose: m.purpose }, hold: Date.now() + hold }]);
+  mark(id, "local");
+  void work();
+  return id;
+}
+/** His Undo: taken out before it was posted. False when it has already gone, and then it cannot be un-sent. */
+export function unsend(id: string): boolean {
+  const o = list.find((x) => x.id === id);
+  if (!o || o.state !== "waiting" || o.tries > 0) return false;
+  mark(id, "gone");
+  save(list.filter((x) => x.id !== id));
+  return true;
+}
 export function tryAgain(id: string): void { patch(id, { state: "waiting", tries: 0, why: undefined, slow: false, next: undefined, since: Date.now() }); watch(id); void work(); }
 /** Taken out of the list: he is editing it again, or the Room draws it now. */
 export function take(id: string): Outgoing | null {
@@ -128,7 +161,7 @@ const wholeOf = (o: Outgoing): string | null => (o.files.every((f) => f.line) ? 
 export function heldAlready(list: readonly Outgoing[], room: readonly RoomMessage[]): Set<string> {
   const taken = new Set(list.flatMap((o) => (o.msg ? [o.msg] : []))), out = new Set<string>();
   for (const o of list) {
-    const body = o.msg || !o.slow || !o.tries || o.parts || o.state === "failed" ? null : wholeOf(o);
+    const body = o.msg || !o.slow || !o.tries || o.parts || o.about || o.state === "failed" ? null : wholeOf(o);
     const m = body && room.find((x) => x.from_kind === "user" && !taken.has(x.id) && x.body.trim() === body && (x.to_connection ?? null) === o.to && Date.parse(x.at) >= o.at - 5_000);
     if (m) { taken.add(m.id); out.add(o.id); }
   }
@@ -145,7 +178,12 @@ async function there(o: Outgoing, body: string): Promise<RoomMessage | null | "u
 }
 
 /** One message to the Room from anywhere else in the app: under its own key, and whole. */
-export async function postWhole(client: RpcClient, body: string, to: string | null, key: string): Promise<RoomMessage | null> {
+export async function postWhole(client: RpcClient, body: string, to: string | null, key: string, seat: string | null = null): Promise<RoomMessage | null> {
+  // To a named agent on a shared connection (0107). Where the server cannot be told a name, it goes to that agent's connection as it always has.
+  const said = seat && to ? await inTime(roomSay(client, { body, to, key, seat }), TRY_MS) : null;
+  if (said?.ok) return said.value;
+  if (said && said.code !== "NOT_FOUND" && said.code !== "MODULE_UNAVAILABLE" && (said.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX)) return null;
+  if (said?.code === "MODULE_UNAVAILABLE" && seat) body = named(seat, body);
   const r = await inTime(roomPostOnce(client, body, to, key), TRY_MS);
   if (r?.ok) return r.value;
   if (r?.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX) return null;
@@ -159,19 +197,40 @@ export async function postWhole(client: RpcClient, body: string, to: string | nu
   return last;
 }
 
+/** A file of his as a message says it: what it is, and a link that opens it. */
+export const fileLine = (f: { name: string; mime: string }, url: string): string => `${/^image\//.test(f.mime) ? "Picture" : "File"}: ${f.name}\n${url}`;
+
 type Try = { ok: true; id: string } | { ok: false; why: string; again: boolean };
 async function put(o: Outgoing, body: string, key: string): Promise<Try> {
+  // A correction or a cancellation goes by the one post that can say what it is about, or not at all: as a plain post it would be a second message.
+  if (o.about) {
+    const r = await inTime(roomSay(line!.client, { body, to: o.to, key, seat: o.seat ?? null, purpose: o.about.purpose, replyTo: o.about.id }), TRY_MS);
+    if (!r) return { ok: false, why: "UNAVAILABLE", again: true };
+    return r.ok ? { ok: true, id: r.value.id } : { ok: false, why: r.code, again: AGAIN.has(r.code) };
+  }
   // Only a Room without 0090, which cannot tell a second try from a second message, has to be read first.
   if (o.tries > 1 && !roomPostKeyed()) {
     const was = await there(o, body);
     if (was === "unknown") return { ok: false, why: "UNAVAILABLE", again: true };
     if (was) return { ok: true, id: was.id };
   }
-  const r = await inTime(roomPostOnce(line!.client, body, o.to, key), TRY_MS);
+  // To a named agent: the one post that can carry a name. A name the server will not take is his to pick again, never sent to someone else.
+  const r = await inTime(o.seat && o.to ? roomSay(line!.client, { body, to: o.to, key, seat: o.seat }) : roomPostOnce(line!.client, body, o.to, key), TRY_MS);
   if (!r) return { ok: false, why: "UNAVAILABLE", again: true };
   if (r.ok) return { ok: true, id: r.value.id };
+  // A server that cannot be told a name at all (no 0107): it goes to that agent's connection, which every seat on it reads, with the name
+  // leading his words so the one it is for knows. Under the same key, so a second try is the same message.
+  if (o.seat && r.code === "MODULE_UNAVAILABLE") {
+    const plain = await inTime(roomPostOnce(line!.client, named(o.seat, body), o.to, key), TRY_MS);
+    if (!plain) return { ok: false, why: "UNAVAILABLE", again: true };
+    return plain.ok ? { ok: true, id: plain.value.id } : { ok: false, why: plain.code, again: AGAIN.has(plain.code) };
+  }
+  // The server takes names and has none like this one now (no door, and silent for a week): his to pick again, never sent to another.
+  if (o.seat && r.code === "NOT_FOUND") return { ok: false, why: "SEAT_GONE", again: false };
   return { ok: false, why: r.code, again: AGAIN.has(r.code) };
 }
+/** His words with the agent's name leading them, for a server that cannot carry the name beside them. Never doubled. */
+export const named = (seat: string, body: string): string => (body.toLowerCase().startsWith("@" + seat.toLowerCase()) ? body : `@${seat} ${body}`);
 /** The answers that mean "not now". A sign-in that is being renewed is one of them. */
 const AGAIN = new Set(["UNAVAILABLE", "OFFLINE", "AUTH_REQUIRED"]);
 
@@ -198,11 +257,12 @@ async function deliver(id: string): Promise<Try> {
     }
     const url = await inTime(store.link(path, LINK_S), TRY_MS);
     if (!url) return { ok: false, why: "UNAVAILABLE", again: true };
-    keep({ line: `${/^image\//.test(mime) ? "Picture" : "File"}: ${f.name}\n${url}` });
+    keep({ line: fileLine({ name: f.name, mime }, url) });
   }
   if (left()) return { ok: false, why: "UNAVAILABLE", again: true };
   o = list.find((x) => x.id === id)!;
   const body = wholeOf(o)!;
+  if (o.about) return put(o, body, o.id);
   if (!o.parts) {
     const whole = await put(o, body, o.id);
     if (whole.ok || body.length <= ROOM_MAX || whole.why !== "INVALID_PAYLOAD") return whole;
@@ -228,14 +288,17 @@ async function work(): Promise<void> {
   try {
     for (;;) {
       if (!line || offline()) return;
-      const waiting = list.filter((o) => o.state === "waiting"), next = waiting.find((o) => !o.next || o.next <= Date.now());
+      const due = (o: Outgoing) => Math.max(o.next ?? 0, o.hold ?? 0);
+      const waiting = list.filter((o) => o.state === "waiting"), next = waiting.find((o) => due(o) <= Date.now());
       if (!next) {
-        if (waiting.length) alarm = setTimeout(() => { alarm = null; void work(); }, Math.max(50, Math.min(...waiting.map((o) => o.next!)) - Date.now()));
+        if (waiting.length) alarm = setTimeout(() => { alarm = null; void work(); }, Math.max(50, Math.min(...waiting.map(due)) - Date.now()));
         return;
       }
       const owner = who, tries = next.tries + 1;
       patch(next.id, { state: "sending", tries, next: undefined });
       mark(next.id, "try");
+      // It is going now: its Undo leaves the screen with it, and "undo that" said in words finds nothing to claim it undid.
+      if (next.about) retireOperation(next.id);
       const r = await deliver(next.id).catch((): Try => ({ ok: false, why: "UNAVAILABLE", again: true }));
       if (who !== owner) return;
       if (r.ok) { next.files.forEach((f) => dropFile(f.id)); patch(next.id, { state: "sent", msg: r.id }); mark(next.id, "server", { msg: serverId(r.id) }); line?.onSent?.(); tryOthers(); continue; }

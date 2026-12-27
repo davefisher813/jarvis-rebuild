@@ -293,10 +293,13 @@ describe("ASTRA law 9: chat auto-capture is user-only and never makes a rule", (
   });
 
   it("the chat capture path never writes a rule strand", () => {
-    const flow = read(join(SRC, "chat/ChatFlow.tsx"));
-    const at = flow.indexOf("detectDecision(");
+    // The reading lives in oneThing.ts since the chat was rebuilt (26 December 2026): it hands back a decision to keep and writes nothing itself.
+    const flow = read(join(SRC, "chat/oneThing.ts"));
+    const at = flow.indexOf("detectDecision({"), end = flow.indexOf("SOMETHING NEW TO KEEP", at);
     expect(at).toBeGreaterThan(0);
-    const block = flow.slice(at, flow.indexOf("// 1. Commands", at));
+    expect(end).toBeGreaterThan(at);
+    const block = flow.slice(at, end);
+    expect(block).toContain("capture_decision");
     expect(block).not.toMatch(/strands\.add|strength|"rule"/);
     const answers = read(join(SRC, "chat/answers.ts"));
     expect(answers).not.toMatch(/strength\s*:/);

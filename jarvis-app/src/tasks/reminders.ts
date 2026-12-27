@@ -1,5 +1,6 @@
 import type { ReminderInfo, TaskData, RepeatRule, FollowUpConfig, ReminderEvent } from "../notes/types";
 import type { TaskItem } from "./TasksService";
+import { everyWords, monthLands, monthlyWords } from "../shared/rhythm";
 
 // REMINDERS (Dave 2026-08-19: "something like taking meds should just be a
 // set reminder").
@@ -78,19 +79,14 @@ export function runsOn(r: ReminderInfo, date: string): boolean {
   const rule = repeatRuleOf(r);
   const start = r.startDate ?? null;
   if (start && date < start) return false;
+  if (r.until && date > r.until) return false;
   switch (rule.kind) {
     case "once": return start ? date === start : true;
     case "daily": return true;
     case "weekdays": return rule.days.length === 0 ? true : rule.days.includes(localNoon(date).getDay());
     case "weekly": return start ? dayDiff(start, date) % 7 === 0 : true;
-    case "monthly": {
-      if (!start) return true;
-      const want = localNoon(start).getDate();
-      const d = localNoon(date);
-      const lastOfMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-      // A month without the date (Jan 31 in February) runs on its last day.
-      return d.getDate() === Math.min(want, lastOfMonth);
-    }
+    // A month without the date (Jan 31 in February) runs on its last day (shared/rhythm.ts, which the calendar reads too).
+    case "monthly": return start ? monthLands(start, date, rule.n, rule.nth, rule.day) : true;
     case "everyNDays": {
       const n = Math.max(1, rule.n);
       return start ? dayDiff(start, date) % n === 0 : true;
@@ -239,8 +235,11 @@ export const DAY_PRESETS: { label: string; days?: number[] }[] = [
 
 // The next occurrence at or after a moment, so a person can see the schedule
 // did what they meant. Null for unscheduled, paused, or nothing within a year.
-export function nextOccurrence(r: ReminderInfo, today: string, now: string, horizonDays = 400): { date: string; time: string } | null {
+export function nextOccurrence(r: ReminderInfo, today: string, now: string, horizonDays?: number): { date: string; time: string } | null {
   if (scheduleKindOf(r) === "unscheduled" || r.paused) return null;
+  // Far enough for the longest one there is: every two years is looked for past two years, and one set for a day to come past that day.
+  const rule = repeatRuleOf(r), ahead = r.startDate && r.startDate > today ? dayDiff(today, r.startDate) : 0;
+  horizonDays ??= ahead + Math.max(400, rule.kind === "monthly" ? 32 * ((rule.n ?? 1) + 1) : rule.kind === "everyNDays" ? rule.n + 1 : 0);
   for (let i = 0; i < horizonDays; i++) {
     const date = isoOf(new Date(localNoon(today).getTime() + i * 86400000));
     if (!runsOn(r, date) || isDone(r, date)) continue;
@@ -249,6 +248,15 @@ export function nextOccurrence(r: ReminderInfo, today: string, now: string, hori
     return { date, time };
   }
   return null;
+}
+
+/** WHICH OF ITS DAYS A MOVE MEANS. A one-off has only the one. For something that comes back, a new hour on a day it already rings is that day's own;
+ *  anything else is the next one still to come, rung on the day he named instead. (Saying it moved while the old day still rings is the wrong it was
+ *  written for.) */
+export function movedFrom(r: ReminderInfo, to: { date: string; time: string }, today: string, now: string): string {
+  if (repeatRuleOf(r).kind === "once" || scheduleKindOf(r) === "unscheduled") return r.startDate ?? to.date;
+  if (runsOn(r, to.date) && effectiveTime(r, to.date) !== to.time) return to.date;
+  return nextOccurrence(r, today, now)?.date ?? to.date;
 }
 
 // The rule in words, for the sheet and the row.
@@ -264,8 +272,8 @@ export function describeRepeat(rule: RepeatRule): string {
       return d.map((x) => names[x] ?? "").filter(Boolean).join(", ") || "Every Day";
     }
     case "weekly": return "Every Week";
-    case "monthly": return "Every Month";
-    case "everyNDays": return rule.n === 1 ? "Every Day" : "Every " + rule.n + " Days";
+    case "monthly": return monthlyWords(rule.n ?? 1, rule.nth, rule.day);
+    case "everyNDays": return everyWords(rule.n, "day");
     case "afterCompletion": return rule.days === 1 ? "1 Day After Completion" : rule.days + " Days After Completion";
   }
 }
@@ -413,7 +421,9 @@ function isRepeating(r: ReminderInfo): boolean {
 }
 
 export function pageSections(items: TaskItem[], tab: PageTab, today: string, now: string, query = "", areaName: (id: string) => string = () => ""): PageSection[] {
-  const h = homeSections(items, today, now);
+  // Everything he has set, however far off: one six weeks out, or once a year, was on no view of this page until it was a month away
+  // (26 December 2026).
+  const h = homeSections(items, today, now, 1200);
   const open = (x: HomeItem): PageRow => ({ ...x, state: "open" });
   const late = new Set(stripPick(items, today, now).missed.map((v) => v.id));
   const missed = (x: HomeItem) => late.has(x.id);
@@ -526,4 +536,11 @@ export function inQuietHours(hhmm: string, from: string, to: string): boolean {
   const m = toMin(hhmm), a = toMin(from), b = toMin(to);
   if (a === b) return false;
   return a < b ? m >= a && m < b : m >= a || m < b;
+}
+
+/** A reminder and nothing more: everything on it fits the reminder's own editor. One that also has steps, notes, a project or a person is a
+ *  task with a reminder on it, and the task's editor is the one that shows all of it. */
+export function onlyAReminder(t: TaskData): boolean {
+  return !!t.reminder && !t.bill && !t.recurrence && !t.steps?.length && !t.notes?.trim() && !t.projectId && !t.goalId && !t.eventId && !t.personId
+    && !t.priority && !t.estimateMin && !t.plan && !t.blockedBy && !t.extraCategories?.length;
 }

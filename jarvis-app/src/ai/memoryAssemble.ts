@@ -309,6 +309,14 @@ function retrievePeople(
   return { texts, lines, ids, omitted: 0, chars, entries };
 }
 
+/** Facts in the order they are given room. They all fit, nearly always, and then the order is what it was; when they do not, the ones this message
+ *  is about go in first, so the one he is asking for is never the one left out. */
+function nearest(rows: BrainMemoryRow[], message: string, room: number): BrainMemoryRow[] {
+  if (rows.reduce((n, r) => n + r.data.text.length + 3, 0) <= room) return rows;
+  const score = new Map(rows.map((r) => [r.id, overlapScore(message, r.data.text)]));
+  return [...rows].sort((a, b) => (score.get(b.id) ?? 0) - (score.get(a.id) ?? 0) || byPinnedThenNewest(a, b));
+}
+
 // ---------------------------------------------------------------------------
 // Assembly.
 // ---------------------------------------------------------------------------
@@ -363,7 +371,9 @@ export function assembleMemory(input: MemoryInput): MemoryAssembly {
 
   // Facts: fill whatever budget is left.
   const facts = buildSection(
-    inCategory("fact"),
+    // One that was replaced is not true any more, and is never told to the model beside the one that is. With more of them than fit, the ones his
+    // words are about come first.
+    nearest(inCategory("fact").filter((r) => !r.data.supersededBy && r.data.status !== "archived"), input.message, MEMORY_BUDGET_CHARS - used),
     Math.max(0, MEMORY_BUDGET_CHARS - used),
     (r) => r.data.text,
     "facts",

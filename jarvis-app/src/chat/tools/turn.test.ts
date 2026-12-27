@@ -60,6 +60,30 @@ describe("runToolTurn", () => {
     expect(results[0]).not.toHaveProperty("is_error");
   });
 
+  // 26 December 2026: a model that thinks takes its turn back exactly as it left it, or starts over.
+  it("a turn that came with what the model left itself goes back whole, in its own order", async () => {
+    const raw = [{ type: "thinking" as const, thinking: "", signature: "sealed" }, { type: "text" as const, text: "Let me check." }, { type: "tool_use" as const, ...c(1) }];
+    const { step, seen } = script([{ ...ask([c(1)], "Let me check."), raw }, say("Done.")]);
+    await runToolTurn(HISTORY, deps(step));
+    expect(seen[1]![1]).toEqual({ role: "assistant", content: raw });
+  });
+
+  it("what it asked to open goes back inside the result, behind its words", async () => {
+    const picture: AIBlock = { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "QUJD" } };
+    const open: ToolImpl = async () => ({ data: { pictures: 1 }, refs: [], shown: [picture] });
+    const { step, seen } = script([ask([c(1, "read_document", { ref: "note:n1" })]), say("It says closed.")]);
+    await runToolTurn(HISTORY, { step, dispatch: { impls: { read_document: open }, ctx: { ...ctx(), seen: new Set(["note:n1"]) } } });
+    const result = blocks(seen[1]![2]!)[0] as { type: string; content: unknown };
+    expect(result.type).toBe("tool_result");
+    expect(result.content).toEqual([{ type: "text", text: expect.stringContaining("pictures") }, picture]);
+  });
+
+  it("the last step is told it is the last, so it answers in words", async () => {
+    const { step } = script(Array.from({ length: MAX_STEPS }, (_, i) => ask([c(i)])));
+    await runToolTurn(HISTORY, deps(step));
+    expect(step.mock.calls.map((x) => (x as unknown[])[1])).toEqual([...Array.from({ length: MAX_STEPS - 1 }, () => false), true]);
+  });
+
   it("sends no empty text block when the model said nothing before its calls (the provider refuses one)", async () => {
     const { step, seen } = script([ask([c(1)]), say("ok")]);
     await runToolTurn(HISTORY, deps(step));
@@ -134,7 +158,8 @@ describe("the ceiling is in code", () => {
 
   it("caps the calls a whole turn may run, across steps: the rest come back refused", async () => {
     const four = [c(1), c(2), c(3), c(4)];
-    const { step } = script([ask(four), ask(four.map((x, i) => c(10 + i))), ask(four.map((x, i) => c(20 + i))), say("done")]);
+    // Four at a step, for as many steps as pass the ceiling.
+    const { step } = script([...Array.from({ length: Math.ceil(MAX_CALLS_PER_TURN / 4) + 1 }, (_, s) => ask(four.map((_x, i) => c(10 * (s + 1) + i)))), say("done")]);
     const r = await runToolTurn(HISTORY, deps(step));
     const ran = r.outcomes.filter((o) => o.state === "ran");
     expect(ran).toHaveLength(MAX_CALLS_PER_TURN);

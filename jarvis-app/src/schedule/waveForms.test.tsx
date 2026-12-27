@@ -58,8 +58,13 @@ describe("fine:79: this and future", () => {
 describe("fine:37 and M050", () => {
   it("Google's zone is kept only when its clock differs from the time shown", () => {
     const g = (tz: string) => mapGoogleEvent({ id: "g", summary: "Call", start: { dateTime: "2026-06-01T09:30:00-04:00", timeZone: tz }, end: { dateTime: "2026-06-01T10:00:00-04:00" } })!;
-    expect(g("America/New_York").zone).toBeUndefined();
-    expect(g("America/Los_Angeles").zone).toBe("America/Los_Angeles");
+    // The time shown is the phone's own clock (the travel pass, 27 December 2026), so the phone is put where the first calendar is.
+    const was = process.env.TZ;
+    process.env.TZ = "America/New_York";
+    try {
+      expect(g("America/New_York").zone).toBeUndefined();
+      expect(g("America/Los_Angeles").zone).toBe("America/Los_Angeles");
+    } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
   });
   it("the confirm names the event and what goes, Cancel first", () => {
     const onDelete = vi.fn(), onCancel = vi.fn();

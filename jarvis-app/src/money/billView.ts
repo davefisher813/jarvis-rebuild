@@ -4,7 +4,7 @@ import { shortDateFromMs } from "../shared/dateFormat";
 import { activeBills, dayPhrase, monthDay } from "./bills";
 import { dayGap, isRealDate } from "./ledger/dates";
 import { billStatus, isPaid } from "./ledger/status";
-import { DEFAULT_CURRENCY, type Bill, type BillData, type HistoryEntry, type PaidEvidence } from "./ledger/types";
+import { DEFAULT_CURRENCY, billEvery, type Bill, type BillData, type HistoryEntry, type PaidEvidence } from "./ledger/types";
 import { formatMoney } from "./types";
 
 // WHAT A LEDGER BILL SAYS ON A SCREEN, PURE (Money ledger, lane B).
@@ -137,7 +137,7 @@ function side(key: string, v: unknown, currency: string): string {
   if (key === "dueDate" || key === "paidAt") return typeof v === "string" && isRealDate(v) ? monthDay(v) : String(v);
   if (key === "autopay") return v ? "On" : "Off";
   if (key === "paidEvidence") return evidenceWord(v);
-  if (key === "recurrence") return lineCase(String(v));
+  if (key === "recurrence") return billEvery(String(v));
   return String(v);
 }
 

@@ -53,6 +53,9 @@ describe("what counts as talk", () => {
   });
 });
 
+/** Only the AI can say what this is. "Summer roster stuff", which stood here, is a short thing said by itself, and those save like "milk" does. */
+// A line only a reader of sentences can take. "Sort the garage thing out somehow" stood here: that is a thing to do, and it is saved as one now.
+const UNREAD = "put a pin in the uniform thing";
 describe("in the chat box", () => {
   it("'thanks' is answered, and no task is made", async () => {
     renderChat("u-j01-thanks");
@@ -84,13 +87,14 @@ describe("in the chat box", () => {
     expect(await taskCount()).toBe(before);
   });
 
-  it("a feeling with no AI says it cannot answer, and saves nothing", async () => {
+  // "AI isn't on right now" was a dead end about the app in answer to how he feels (26 December 2026: "it never dead-ends").
+  it("a feeling with no AI is heard, and saves nothing", async () => {
     ai.available = false;
     renderChat("u-j01-mood-off");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
     await say("I'm tired today");
-    expect(await screen.findByText("That one needs AI, and AI isn't on right now")).toBeInTheDocument();
+    expect(await screen.findByText("Got it · Nothing was saved")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
   });
 
@@ -101,8 +105,8 @@ describe("in the chat box", () => {
     renderChat("u-j01-off");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
-    expect(await screen.findByText("Saved for later · I’ll bring it back when the AI is on")).toBeInTheDocument();
+    await say(UNREAD);
+    expect(await screen.findByText("Holding this · It goes through by itself when the AI is on")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
     expect(screen.queryByText(/^Saved: /)).toBeNull();
     expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
@@ -110,13 +114,14 @@ describe("in the chat box", () => {
   });
 
   it("an AI call that fails mid-capture is the same: said, and nothing saved", async () => {
-    ai.complete.mockRejectedValue(new TypeError("Failed to fetch"));
+    ai.complete.mockRejectedValue(new TypeError("Failed to fetch")); ai.completeTurn.mockRejectedValue(new TypeError("Failed to fetch"));
     renderChat("u-j01-fail");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
-    expect(await screen.findByText("Couldn't reach HAiGEN · Check your connection, then try again")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    await say(UNREAD);
+    // It is held and goes again by itself, so there is no Try Again for him to remember.
+    expect(await screen.findByText(/^Couldn't reach HAiGEN/)).toHaveTextContent("Holding this");
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
     expect(await taskCount()).toBe(before);
   });
 
@@ -125,9 +130,9 @@ describe("in the chat box", () => {
     renderChat("u-j01-manual-task");
     await waitFor(() => expect(tasksRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
+    await say(UNREAD);
     fireEvent.click(await screen.findByRole("button", { name: "Save as Task" }));
-    expect(await screen.findByText("Saved: Summer Roster Stuff")).toBeInTheDocument();
+    expect(await screen.findByText("Saved: Put a Pin in the Uniform Thing")).toBeInTheDocument();
     expect(await taskCount()).toBe(before + 1);
     expect(screen.queryByRole("button", { name: "Save as Task" })).toBeNull();
   });
@@ -137,11 +142,11 @@ describe("in the chat box", () => {
     renderChat("u-j01-manual-note");
     await waitFor(() => expect(notesRef).not.toBeNull());
     const before = await taskCount();
-    await say("summer roster stuff");
+    await say(UNREAD);
     fireEvent.click(await screen.findByRole("button", { name: "Save as Note" }));
-    expect(await screen.findByText("Saved: Summer Roster Stuff")).toBeInTheDocument();
+    expect(await screen.findByText("Saved: Put a Pin in the Uniform Thing")).toBeInTheDocument();
     expect(await taskCount()).toBe(before);
-    expect((await notesRef!.listNotes()).some((n) => /summer roster stuff/i.test(JSON.stringify(n.data)))).toBe(true);
+    expect((await notesRef!.listNotes()).some((n) => /put a pin in the uniform thing/i.test(JSON.stringify(n.data)))).toBe(true);
   });
 
   it("a line the rules DO read is still captured with no AI: that is what the box is for", async () => {

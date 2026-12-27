@@ -35,7 +35,7 @@ for (const pass of ["light", "dark"]) {
     const req = route.request();
     if (req.method() !== "POST") return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
     let body = {}; try { body = JSON.parse(req.postData() || "{}"); } catch {}
-    asked.push({ kind: body.kind, system: String(typeof body.system === "string" ? body.system : JSON.stringify(body.system ?? "")).slice(0, 80), last: JSON.stringify(body.messages?.at(-1)?.content ?? "").slice(0, 200) });
+    asked.push({ kind: body.kind, system: String(typeof body.system === "string" ? body.system : JSON.stringify(body.system ?? "")).slice(0, 80), last: JSON.stringify(body.messages?.at(-1)?.content ?? "").slice(0, 4000) });
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body.kind === "translate" ? { text: "Paga al electricista el viernes." } : { text: "Understood.", toolCalls: [], stop: "end_turn" }) });
   });
   const at = () => new Date().toISOString();

@@ -42,10 +42,6 @@
 .quietHome .agenda li:last-child{border:0}
 .quietHome .time{font-size:12px;color:var(--muted)}
 .quietHome .hint{display:block;font-size:11px;color:var(--muted);margin-top:var(--s-0h)}
-.quietHome .away{padding:var(--s-3) 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:var(--home-space-15);font-size:12px;line-height:1.45}
-.quietHome .away:last-child{border:0}
-.quietHome .away .sub{color:var(--muted);margin-top:var(--home-space-3);font-size:11px}
-.quietHome .away button{background:transparent;color:var(--muted);border:0;text-decoration:underline;font-size:11px;padding:0}
 .quietHome .compose{min-height:54px;border:1px solid var(--line);border-radius:var(--r-home-talk);background:var(--card);display:flex;align-items:center;gap:var(--home-space-9);padding:var(--s-1h) var(--home-space-7) var(--s-1h) var(--home-space-17)}
 .quietHome .compose textarea{resize:none;font-family:inherit;line-height:1.4;padding:0;border:0;outline:0;background:transparent;min-width:0;width:100%;flex:1;color:var(--ink);font-size:13px}
 .quietHome .compose textarea::placeholder{color:var(--muted)}
@@ -58,7 +54,6 @@
 .quietHome .msg.user .words {color:var(--sub)}
 .quietHome .merchant {margin-top:var(--s-2h)}
 .quietHome .action {text-align:center}
-.quietHome .away button {min-height:44px}
 .quietHome .agenda button {text-align:left}
 .quietHome.inputbar {flex:none;z-index:3;padding:var(--s-2) var(--home-space-18) calc(var(--home-space-16) + env(safe-area-inset-bottom));margin:0}
 .quietHome .compose {max-width:394px;margin:auto}
@@ -89,7 +84,7 @@
 @keyframes boxLive {50% {opacity:.35}}
 @media (prefers-reduced-motion: reduce) {.box-live-dot {animation:none}}
 /* Said over the thread's foot, never in the dock: a read that fails while he types moves nothing. */
-.room-fresh {position:absolute;right:0;bottom:100%;left:0;display:flex;justify-content:center;padding:var(--s-1) 0;pointer-events:none;background:var(--bg)}
+.room-fresh {position:absolute;right:0;bottom:calc(100% + var(--toast-clear, 0px));left:0;display:flex;justify-content:center;padding:var(--s-1) 0;pointer-events:none;background:var(--bg)}
 @media(max-width:420px) {
  .quietHome .viewport {padding-inline:var(--home-space-22)}
  .quietHome h1 {font-size:38px}
@@ -115,3 +110,8 @@
 }
 .quietHome .brand img {border-radius:var(--r-sm)}
 body.sheet-open .quietHome.inputbar {visibility:hidden}
+
+/* WHILE YOU WERE AWAY, BY WHAT HE ASKED (his picks W1 to W4; chat/record.ts): a line like every other on the page. Its words are the way to its
+   receipt, or unfold the several things that came of one ask, and its Undo stands at the right. */
+.quietHome .away-line button{min-height:44px;padding:0;border:0;background:none;font-family:inherit;font-size:inherit;line-height:inherit;text-align:start}
+.quietHome .away-line .hg-line-words{justify-content:center;color:inherit;font-weight:inherit}

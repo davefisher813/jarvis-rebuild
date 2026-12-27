@@ -98,5 +98,7 @@ export function landed(content: ProposalContent, find: { taskBySource?: boolean;
       // the request is settled as not done, never run a second time on its own.
       return "changed";
     }
+    // An agent may ask for the three above and nothing else (0076).
+    default: return "changed";
   }
 }

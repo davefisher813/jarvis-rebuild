@@ -203,7 +203,7 @@ describe("Astra's pass test, in the real chat", () => {
     expect((await decisions!.listRevoked()).map((d) => d.id)).toEqual([ids.k]);
 
     // Undo: back in force exactly as it was, and said in the thread.
-    await act(async () => { await (toast.show.mock.calls.at(-1)![0] as { onAction: () => void }).onAction(); });
+    fireEvent.click(screen.getAllByRole("button", { name: "Undo" }).at(-1)!);
     await screen.findByText("Back in Force · Mail the Original Receipts Back");
     expect((await decisions!.get(ids.k))!.data.revokedAt).toBeUndefined();
     await type("What's my rule on receipts for Kim Lee?");
@@ -238,7 +238,8 @@ describe("Astra's pass test, in the real chat", () => {
     expect(rows[0]).toContain(`Starts ${shortDate(soon)}`);
     expect(rows[1]).toContain(`Revoked ${shortDate(TODAY)}`);
     await type("what did I decide about parking");
-    expect(await screen.findByText("Nothing in Force About Parking")).toBeInTheDocument();
+    // Nothing was ever saved about it, and where that was looked for is said ("the thing found, or a plain 'I can't find it', never a guess").
+    expect(await screen.findByText(/^No Decision Saved About Parking/)).toHaveTextContent("Checked Your Decisions, Notes and What You’ve Told Me");
   });
 
   it("why did you do that: his own words, the time, and the record as the link", async () => {
@@ -249,7 +250,7 @@ describe("Astra's pass test, in the real chat", () => {
     await settle();
     const made = (await chat!.list()).find((m) => m.data.provenance?.kind === "action")!;
     await type("Why did you do that?");
-    const line = await screen.findByText(/^You Said “Dinner with Marco Thursday 7pm” · At \d{1,2}:\d{2} [AP]M$/);
+    const line = await screen.findByText(/^You Said “Dinner with Marco Thursday 7pm” · At \d{1,2}:\d{2} [AP]M · Your Own Words, So It Was Done at Once$/);
     // The record it made is the link under the answer: the same one the receipt carried.
     const why = (await chat!.list()).at(-1)!;
     expect(why.data.provenance?.refs?.map((r) => r.id)).toEqual(made.data.provenance!.refs!.map((r) => r.id));

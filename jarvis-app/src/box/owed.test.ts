@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UploadError, type FileStore } from "../files/FileStore";
 import { keepFile } from "./keep";
-import { holdOwed, owe, owes, payOwed, releaseOwed, settleOwed } from "./owed";
+import { holdOwed, owe, owes, payOwed, releaseOwed, settleOwed, storable } from "./owed";
 
 const png = () => keepFile(new File([new Uint8Array([1, 2, 3])], "Van.png", { type: "image/png" }));
 const shelf = (fail: () => Error | null) => {
@@ -88,5 +88,17 @@ describe("a picture owed to a line", () => {
     void payOwed("chat:a", { upload: () => new Promise(() => {}) } as unknown as FileStore, { keepFiles: async () => true });
     const { store } = shelf(() => null);
     expect(await payOwed("chat:b", store, { keepFiles: async () => true })).toBe(true);
+  });
+});
+
+describe("a file of words goes into his storage as plain words", () => {
+  const as = (name: string, type: string) => { const [f, o] = storable(new File(["a,b"], name, { type })); return [f.name, f.type, o?.table ?? false]; };
+  it("a table keeps its kind, any other is plain text, and a picture or a PDF is left alone", () => {
+    expect(as("roster.csv", "text/csv")).toEqual(["roster.csv", "text/csv", true]);
+    expect(as("notes.md", "text/markdown")).toEqual(["notes.md", "text/plain", true]);
+    expect(as("data.json", "application/json")).toEqual(["data.json", "text/plain", true]);
+    expect(as("log", "")).toEqual(["log", "", false]);
+    expect(as("list.txt", "")).toEqual(["list.txt", "text/plain", true]);
+    expect(as("Van.png", "image/png")).toEqual(["Van.png", "image/png", false]);
   });
 });

@@ -59,6 +59,27 @@ Proven in Chromium at 430, light and dark, with a stand-in account and a scripte
 | 33 | Dates, times and zones across travel | **Partly there** (clashes in real instants, `schedule/reality.ts`). A full travel pass is NOT done. |
 | 34 | Changes show on the other device in seconds | **Already there** for his records; **the conversation now hears it too** (`useFreshLists` in `ChatFlow`). A delete from the other device needs migration 0034's setting, as before. |
 
+## The second build (27 December 2026, evening): what waited is built
+
+Dave, through Alfred: "I want them all with a builder right now and I want them all to go directly into the app." Each line below was
+"waits" in the table above. The table is left as the first build's record; this section is what is true now.
+
+| # | Line | Now |
+|---|------|-----|
+| 1, 2 | Edit and delete in the Room | **Built, the Room's way.** The record stays append-only. His edit shows at once with Edited and, once Undo has left the screen, is posted as a `correction` in reply to the first; a delete asks once, the line goes with Undo, and a `cancellation` is posted after. Neither is drawn as a line of its own. Undo before the post un-sends. A Room that cannot take it says so on the line with Try Again and Leave It; a plain post is never made in its place. **Needs `room_say` (0107) live**: until then every edit and delete in the Room says "The Room Cannot Take That Yet". `hub/roomEdits.ts`, `hub/roomLine.tsx`. |
+| 5, 6, 7 | React, pin, star in the Room | **Built, on the phone** (`hub/roomMarks.ts`, `jarvis.room.marks.v1:<account>`). The server's record has no place for them, so they do not travel to his other devices. A Room star is in Starred Messages with the rest; a pin is one line at the top of the Room. |
+| 17 | Mute one assistant | **Built** (`hub/roomQuiet.ts`, migration 0106): Quiet This Assistant under More on its message, and on its page on the Hub. Its messages still arrive and count; the phone is not buzzed for them. A question, a request and trouble still ring. Drawn only once the server says it reads the list, so **nothing shows until 0106 is run.** It quiets every seat on that connection. |
+| 19 | Answers word by word | **Not in the app.** It was built and tested on the chat's old server path (commit d09d0810: whole sentences only, each through the claim filter, the money settled by the same lines). The same day the rebuilt chat landed on main and remade that path (the strongest model first, fall-backs, a reply held open past 14 s). Streaming was held out of the merge rather than laid over a path it was not written for. It has to be built again on `ai/chatModel.ts` and `api/ai.ts` as they now stand. |
+| 25 | Reopen where he left off | **Built around the redesign** (`shell/lastPlace.ts`): only on a return inside 30 minutes, to a place other than the main conversation, and never over a destination he asked for (an alert, a link). Past that it opens on the conversation, as the 23 December redesign says. |
+| 27 | A notification opens the exact thing | **Built** (`push/pingTarget.ts`, `push/pingOwed.ts`, `public/sw.js`): the message in the Room, marked; a question or a request's own sheet; trouble at its line on Needs You. A thing that is gone opens its place and says so once. No migration. **No real push to a real phone was seen.** |
+| 32 | Marks in Take Your Data | **Built**: stars, pins, reactions, Edited and a reply's quote sit under their message, and one Starred Messages list. |
+| 2 | A trashed message's file | **Built** (`data/trash.ts`): the file is removed only when the message ages out or is deleted for good; Restore and Undo keep it. |
+| 13 | The Latest pill over a toast | **Built** (`laws/latestOverToast.test.ts`): the pill stands 8 above any toast. |
+| 33 | Travel | **Built** (`schedule/eventClock.ts`, `travel/`): a timed event is one instant, shown on the clock the phone is on; all-day events, due dates and reminders stay on their day; one line on Needs You says the zone changed. Identity while the phone is in the zone his calendar was written in. **Not fixed:** a repeating event reads an hour off, seen from another zone, in the weeks the two zones change clocks on different nights. |
+
+Walks added: `tools/speech/nothingLost.mjs` (drafts across reload and switch, a refused save returns his words), `tools/speech/pingExact.mjs`,
+`tools/speech/comeBack.mjs`. All Chromium at 430 with a stand-in server, light and dark. NOT his iPhone, NOT the live model, NOT signed in live.
+
 ## Things a future session would get wrong
 
 - **Delete of one message is soft; delete of a whole chat is hard.** `chat_message` is not in `TRASH_TYPES` on purpose: `deleteThread` and
@@ -75,7 +96,10 @@ Proven in Chromium at 430, light and dark, with a stand-in account and a scripte
   and reads the line still at the top (`pinAtFoot`).
 - **No card flashes for his own inbox task.** The proposal is open for an instant before the own-words save lands, and its card was drawn
   for that instant on main too. Two older tests tapped that card and passed only by catching it; they now hold "no card, ever"
-  (`ChatFlow.tools.test.tsx`, `ChatFlow.speech.test.tsx`). `ChatFlow`'s `owning` hides it.
+  (`ChatFlow.tools.test.tsx`, `ChatFlow.speech.test.tsx`). Since the chat was rebuilt the same day there is no such instant: what he may have at once
+  is done first and written down as done (`asks.ts`).
+- **A reply steers what his words mean** (27 December 2026, `chat/quoted.ts`). "Make it Saturday" answered to this morning's receipt changes that
+  thing, "yes" answered to a card is that card's yes, and a reply to an assistant's line goes back to that assistant with the line quoted.
 - **The jump moves only the page.** `scrollIntoView` slid the whole conversation out of its frame in the real app; `ConversationTools`
   sets `.app-scroll`'s own `scrollTop`.
 - **A sheet action that goes on inside the same sheet says `stay`** (`RowAction.stay`), or the sheet closes under it (Translate did).
