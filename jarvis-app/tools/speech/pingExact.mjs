@@ -120,6 +120,9 @@ for (const pass of ["light", "dark"]) {
     await shot("5-behind-trouble");
     // THE WORKER ITSELF: an alert is shown, and its tap is played inside the app's own service worker.
     try {
+      // He goes back to the conversation first: a reload inside thirty minutes puts him back where he stood (shell/lastPlace.ts), and the
+      // last leg left him on Needs You.
+      await page.getByRole("button", { name: /Conversation/ }).first().click({ timeout: 5000 }).catch(() => {});
       await open("/");
       const url = `/?open=room&what=message&id=${PINGED}`;
       await page.evaluate(async (u) => { const reg = await navigator.serviceWorker.ready; await reg.showNotification("Dot", { body: "A stand-in alert", tag: "walk", data: { url: u } }); }, url);
