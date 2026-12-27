@@ -771,7 +771,8 @@ it("closing a tool cancels its pending card and blocks the model's next request 
   await screen.findByRole("button", { name: "Add Task" });
   // The panel opens By freedom (pick h, Dave 2026-12-18: "Show Free first, then Ask me and Never. Expand the exact account and actions in each").
   for (const text of ["Chat Tools", "Ask Me", "Tasks and Reminders", "Turn Off", "Done"]) {
-    fireEvent.click(await screen.findByText(text));
+    // The tier's own head: My Task Inbox says Ask Me at its right too.
+    fireEvent.click(await screen.findByText(text, text === "Ask Me" ? { selector: ".hg-freedom-head, .hg-freedom-head *" } : {}));
   }
   await waitFor(() => expect(screen.queryByRole("button", { name: "Add Task" })).toBeNull());
   ai.completeTurn.mockReset();

@@ -114,7 +114,8 @@ Team calls, inside his settled picks. Each is held by kept conversations.
   is there already is not added twice.
 - **Facts about his world** are saved when he says them, without being told to (`memory.ts`): people, places, prices, codes, birthdays, how he
   likes things done. A newer word about the same thing changes that record in place; the old words are one Undo away. Forgetting is a card.
-- A rule he gives ("never book me before 9") is a decision with a scope; the model and the chat both read it.
+- A rule he gives ("never schedule anything before 10") is kept in his words as something it knows; "we decided to go with blue uniforms" is a
+  decision, with a day it started and a place it applies. Both are answered from and both are in what the model reads.
 - "Actually it's Friday" right after changes the thing just made, not a new one.
 
 ## Suggestions (`ideas.ts`, `useIdeas.ts`)
@@ -197,8 +198,39 @@ copy it over. To see what an old answer says now, the same.
 
 ## Item by item
 
-@@ITEMS@@
+Proven means: the app's own code on its real services, with a scripted model, Room and account. The walk is the real build in Chromium at
+phone width. None of it is his iPhone or the live model.
+
+| What was ordered | What it does now | What holds it |
+|---|---|---|
+| **His two-event sentence** | Both events on Sunday, December 27, 10:30 to 12:30 and 12:30 to 1:30, one receipt, Undo Both, no card, no question, no task, no AI needed | battery (AI on, off, out of reach), walk, a recorded journey at 390 |
+| 1 Look back | His exact words from any chat, weeks back; "add the tasks I asked for" finds every one and doubles none | `lookBack.test.ts`, `ChatFlow.lookBack.test.tsx`, battery 49, walk |
+| 2 Memory | People, places, prices, birthdays, preferences, decisions, one record for a thing that can only be one way | `memory.test.ts`, `rules.test.tsx`, battery 58 |
+| 3 Saves by itself | A date, a fact or a decision said in passing is saved with a receipt | everyday transcript |
+| 4 A correction sticks | "Actually it's Friday" changes the thing just made; a newer fact takes the old one's place everywhere | battery 20, 50, 58, `ChatFlow.correction.test.tsx` |
+| 5 Strongest model, whole thread, pictures, files | The chain above; the thread, twelve pictures and four PDFs a turn | `ai/chatModel` tests, `thread.test.ts`, `pictures.test.ts`, `ChatFlow.pictures.test.tsx` |
+| 6 "That one", "the second task", a change of mind | Worked out from the thread, or put to him as taps; the last meaning is the one done | `itThat.test.ts`, `pointing.test.ts`, battery 18 to 25, everyday transcript |
+| 7 Acts, with proof and Undo | Thirty-two tools and the same changes with no AI; every change it can make is undone in a test | `tools/everyChange.test.ts`, `tools/everyTool.test.ts`, `tools/writesReal.test.ts` |
+| 8 Several jobs in one ask | A row for each with its own receipt; one failing leaves the rest; what depends on it waits and says so | `asks.test.ts`, `severalThings.test.ts`, `plan.test.tsx`, walk |
+| 9 A dropped connection | Held with its reason, sent again by itself, landed once | `later.test.tsx`, `ChatFlow.refused.test.tsx`, `ChatFlow.freeze.test.tsx`, walk |
+| 10 The hand-off | The job and the whole conversation go to the Room; on its way, waiting, has it, one question as taps, done; the answer lands under his line | `hand.test.ts`, `ChatFlow.hand.test.tsx`, walk (forced twice: past the app, and out of credit) |
+| 11 Suggestions | One at a time from his records with the reason, and what he waved off and why | `ideas.test.ts`, `ChatFlow.ideas.test.tsx` |
+| 12 Never in his way | Nothing is drawn while he types or talks; the card is back when he stops; a line he talks past does not answer it | walk (typing, and talking through a scripted microphone), `ChatFlow.ownWords.test.tsx` |
+| 13 Phone and computer | The same thread, cards and answers on a second screen; answered on one, it is answered on the other | walk, battery 53, `ChatFlow.needs.test.tsx` |
+| The Ask card | The section above | `asks.test.ts`, `AskLine.test.tsx`, `saidToCard.test.ts` |
+| The nine domains | Schedule, tasks and reminders, notes and facts, money, records, several jobs, memory, never a dead end, voice as typing | battery and the everyday transcript, each line AI on and off |
 
 ## What is not proven, and what waits
 
-@@LIMITS@@
+- **His iPhone.** Every picture and every walk is Chromium.
+- **The live model.** It could not be called from a code seat. Which model answers, how well and at what price is seen in the server log and
+  the provider's console, not here. If the provider account keeps nothing for 30 days, Fable 5.2 and Opus 5.6 refuse and Opus 5.5 answers.
+- **The Room with real agents.** The hand-off was proven against a stand-in Room. How soon someone answers is theirs (`PING-STATE.md`).
+- **Migration 0105** (an open monthly or weekday repeat on an assistant's check-in) is written and proven on a local database and not applied live. The
+  steps are in `AGENT-INTAKE-SQL.md`. The chat does not need it.
+- Battery lines 31 to 40 ask about his own life. They pass on made-up records; the true answers are his.
+- A timer or an alarm is a reminder with a time, not a ringing clock. A reminder at a place asks for an hour, because the app cannot tell where he is.
+- An all-day event still reads 12:00 AM on the frozen Today guide. The guide is not touched without his word.
+- With the AI off, writing, translating and advice go to his agents when one is connected, and wait when none is.
+- Two readings of a bare clock time changed on purpose: "call mom at 9:15" said at noon is tonight's, and "meet Marco at seven" is read as 7.
+- PRODUCT.md, DESIGN.md and SECURITY.md are not in the repository. This was reviewed against CLAUDE.md and these records.
