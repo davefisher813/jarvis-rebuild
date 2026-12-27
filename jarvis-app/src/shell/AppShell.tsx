@@ -111,7 +111,7 @@ import { onAppUrl } from "../native/appUrl";
 // return pill, or Home where nothing jumped there).
 /** How long the boot may take before the shell opens on what the phone holds. The splash lifts itself at ten seconds; this is well inside it. */
 export const BOOT_LIMIT_MS = 4_000;
-/** How long the account's appearance and feedback style are waited for before the phone's own copy is drawn. They are still taken when they land. */
+/** How long a phone that holds neither waits for the account's appearance and feedback style. A phone that holds one does not wait. They are still taken when they land. */
 export const SETTINGS_WAIT_MS = 1_500;
 /** A promise, or the limit, whichever is first. It never rejects and leaves no timer behind. */
 function within(p: Promise<unknown>, ms: number): Promise<void> {
@@ -530,10 +530,15 @@ export default function AppShell({ seedDemo = false }: { seedDemo?: boolean }) {
       // is slow or silent costs him nothing but the account's copy arriving late.
       const account = <T,>(key: string, take: (v: T) => void): Promise<void> =>
         Promise.resolve(settings?.pull<T>(key)).then((v) => { if (on && v) take(v); }, () => { /* the phone's copy stands */ });
-      await within(Promise.all([
+      // A PHONE THAT HOLDS HIS SETTINGS DOES NOT WAIT FOR THEM (27 December 2026; Dave: "loading, processing, ect still are subpar", and
+      // the builder seat's measure: every open waited on this round trip before the first screen). The wait is only for a phone that
+      // holds neither, a new device, so it does not open in a look that is not his and then change. Either way both are taken when they land.
+      const held = settings?.local(SETTING_APPEARANCE) !== undefined || settings?.local(SETTING_FEEDBACK) !== undefined;
+      const both = Promise.all([
         account<Partial<Appearance>>(SETTING_APPEARANCE, (v) => appearanceRef.current.applyAppearance(v)),
         account<unknown>(SETTING_FEEDBACK, (v) => feedbackRef.current.adopt(v)),
-      ]), SETTINGS_WAIT_MS);
+      ]);
+      if (!held) await within(both, SETTINGS_WAIT_MS);
       // 2026-09-12: and the same for whether a finished thing closes itself
       // (bigger/doneClearing.ts). Pulled for the mirror's sake only: every
       // reader takes it synchronously off the mirror, so there is nothing to

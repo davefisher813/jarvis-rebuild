@@ -32,7 +32,8 @@ the ones a future session would otherwise get wrong.
   is not dimmed, the frozen guide is not touched, and the phone's own grey tap flash is off only where the app answers. Proven with a held press in Chromium, which does
   not put a pressed state on a synthetic touch: on his iPhone it rides the same `:active` the bar's buttons and the old rows always have.
 - Pages are already fetched ahead (`shell/chunkRecovery.ts` `warmPages`); do not build a second warm-up. Measured, not his iPhone: the launch screen is on the screen sooner and
-  never lifts on an empty page; the whole open is not measurably faster. Three machinery findings were handed to P1 and are in the record, untouched.
+  never lifts on an empty page; the whole open is not measurably faster. Of the three machinery findings handed to P1, one is fixed (below) and two are left on purpose, with reasons in the record.
+- **A phone that holds his settings never waits for them at the boot** (`shell/AppShell.tsx`, `held`): only a phone that holds neither his look nor his feedback style waits `SETTINGS_WAIT_MS`. Do not put a server read back in front of the first screen.
 
 ## The app opens whether or not the server answers (27 December 2026, the night it went silent). Record: `docs/catalog/SERVER-SILENT-2026-12-27.md`
 
@@ -289,6 +290,10 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
   PR 222): three wakes a message was 0087's count and it left the fourth and fifth assistant asleep; an assistant's message is counted as before and the
   day's 24 did not move (`tests/wakefanout.sh`). 0104 and the gateway's `roomPage`: a seat is handed the newest 20 it has not confirmed and `more`, never
   200 oldest first (`tests/roomlead.sh`). Never confirm a message for a seat, and never hand a seat more than a page.
+- **The minute** (Dave, 27 December 2026: "Response time has got to be under a minute in here for all"; `PING-STATE.md`, "The minute"). Read four times
+  the same way: message landed, knock sent, checked in, answer landed (`ops/wake_proof.sql`). The on-call session answers first and short (its
+  instructions are on the scheduled task, described in `AGENT-KNOCK.md`): 25.2 s measured once. Every Claude seat is ONE door; Dot, Alfred and
+  Astra have none that works. Never claim "instant for all" while that table says otherwise.
 
 ## The automatic intake (Dave, 2026-12-24, through Alfred: "I don't see anybody going and looking at the schedule and then bringing it to my attention, ever.")
 
