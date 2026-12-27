@@ -82,7 +82,7 @@ record the first stage. His own Approve on a job with no step yet starts it (`hu
 
 ## A build says it is a build (0102, 27 December 2026)
 
-Status: built and proved locally (`tests/buildtrack.sh`, 75 checks on a real local Postgres 16). **NOT applied live** by the session
+Status: built and proved locally (`tests/buildtrack.sh`, 76 checks on a real local Postgres 16). **NOT applied live** by the session
 that wrote it. Applying it is Alfred's step, below.
 
 **Why.** Dave, in the Room, 26 December: "We should make it so users automatically get progress trackers for builds." On 27 December

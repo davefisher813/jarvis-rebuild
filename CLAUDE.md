@@ -58,7 +58,7 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
   the stage), Never. The migration gives Free to nobody; `ops/build_free_on.sql` sets ONE account's assistants free and is run only on his own order, never from a report. A cited ruling counts only on a job
   opened under that ruling's scope; a declared job with no finished track is never done; the calendar track's approval is his alone. Until 0102 is live only a job waiting on him can be started by his tap
   (`StageSheet`'s `startsHere`); a job that never said what it is gets no Approve. Never cite a ruling that does not cover the build, and never report the tracker as visible to him until a live job wears one.
-  Proof: `tests/buildtrack.sh` (75 checks, local Postgres). The monthly review is the month's report under Insights ("December, So Far"); no screen says "Monthly Review", and the menu's search finds Insights by those words.
+  Proof: `tests/buildtrack.sh` (76 checks, local Postgres). The monthly review is the month's report under Insights ("December, So Far"); no screen says "Monthly Review", and the menu's search finds Insights by those words.
 - **What is due leads and what is done goes last.** Area pages: Coming Up, Up Next, Projects, Goals, then This Week, and "Add to ..." is the page's last line. Finances: Bills, tagged tasks, Accounts, Saving
   Toward, Paid This Month, and the Tracker is a door at the foot. Health: the doors stay under the week ("Do not bury it"), then Coming Up and Up Next; a reminder taken today goes under what is next.
   All Areas: while any area holds open work, the ones with none are one sentence at the foot; Health still leads.
