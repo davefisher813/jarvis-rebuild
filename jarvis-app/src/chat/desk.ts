@@ -12,6 +12,9 @@ import type { LedgerService } from "../money/ledger/LedgerService";
 import type { TrackerService } from "../money/TrackerService";
 import type { Category } from "../categories/types";
 import type { WaitingService } from "../substrate/waiting/WaitingService";
+import type { StrandsService } from "../brain/strands/StrandsService";
+import type { BrainMemoryService } from "../ai/brainMemoryService";
+import { standing, type Kept } from "./memory";
 import type { NoteData } from "../notes/types";
 import { eventsForDate, todayISO } from "../schedule/calendar";
 import { dedupeEvents } from "../schedule/eventTwins";
@@ -24,6 +27,8 @@ export interface DeskServices {
   areas: { list(): Promise<Category[]> };
   decisions?: Pick<DecisionService, "listAll"> | null; waiting?: Pick<WaitingService, "list"> | null; projects?: Pick<ProjectsService, "list"> | null; goals?: Pick<GoalService, "list"> | null;
   ledger?: Pick<LedgerService, "listBills"> | null; tracker?: Pick<TrackerService, "load"> | null;
+  /** What he told it to know: about himself, and everything else (chat/memory.ts). */
+  strands?: Pick<StrandsService, "list"> | null; memory?: Pick<BrainMemoryService, "list"> | null;
 }
 export type NoteRow = { id: string; serverTime?: number; data: NoteData };
 
@@ -53,7 +58,13 @@ export function makeDesk(s: DeskServices, o: { power: Power; ai: boolean; at?: D
     goals: once("goals", () => s.goals?.list(), []),
     bills: once("bills", () => s.ledger?.listBills(), []),
     money: once("money", () => s.tracker?.load(), EMPTY_TRACKER),
-    has: { decisions: !!s.decisions, waiting: !!s.waiting, projects: !!s.projects, goals: !!s.goals, ledger: !!s.ledger, tracker: !!s.tracker },
+    /** One list of what he told it, wherever it is kept. What the app worked out for itself is not his word, and is not here. */
+    facts: once<Kept[]>("facts", async () => {
+      const [a, b] = await Promise.all([s.strands?.list() ?? [], s.memory?.list() ?? []]);
+      return standing([...a.filter((x) => x.data.status === "active" && !x.data.derivation).map((x): Kept => ({ id: x.id, of: "strand", text: x.data.text, at: x.data.lastConfirmed || x.data.createdAt, ...(x.data.strength === "rule" ? { rule: true } : {}) })),
+        ...b.filter((x) => x.data.category === "fact" && !x.data.supersededBy && x.data.status !== "archived").map((x): Kept => ({ id: x.id, of: "memory", text: x.data.text, at: x.data.date ?? x.updated_at }))], today);
+    }, []),
+    has: { decisions: !!s.decisions, waiting: !!s.waiting, projects: !!s.projects, goals: !!s.goals, ledger: !!s.ledger, tracker: !!s.tracker, facts: !!s.memory || !!s.strands },
     fresh: () => { held.clear(); },
   };
 }

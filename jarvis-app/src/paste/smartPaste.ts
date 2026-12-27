@@ -556,7 +556,8 @@ export async function writePlanned(p: PlannedSave, deps: PasteDeps, saved: Saved
     const patch = line.field === "relationship" ? { relationship: line.value }
       : line.field === "phone" ? { phone: line.value }
         : line.field === "email" ? { email: line.value }
-          : { notes };
+          : line.field === "birthday" ? { birthday: line.value }
+            : { notes };
     const id = before
       ? (await deps.peopleSvc!.update(before.id, patch) ? before.id : null)
       : await once(() => deps.peopleSvc!.create({ name: line.name, group: "contacts", ...patch }, ...as));

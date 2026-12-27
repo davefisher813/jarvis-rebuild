@@ -31,6 +31,8 @@ export type UndoStep =
   | { act: "cut"; id: string; name: string; lines: string[] }
   /** Fields put back as they were; null is a field it did not have. */
   | { act: "fields"; of: EditOf; id: string; name: string; data: Record<string, unknown>; v?: string }
+  /** Something he told it: `words` puts back what it said before, and without them it is forgotten again. `now` is what this change left there. */
+  | { act: "fact"; of: "strand" | "memory"; id: string; name: string; now: string; words?: string }
   | { act: "unrevoke"; id: string; name: string }
   | { act: "set"; where: SetLogged["where"]; name: string; at: SetLogged["at"]; /** The weight and reps it had; absent takes the set off. */ back?: { w?: number; r?: number } };
 
@@ -65,6 +67,13 @@ export async function playSteps(steps: readonly UndoStep[], own: OwnWrites): Pro
           break;
         case "restore": if (!await own.restore(s.of, s.id, s.data, s.links ?? [])) missed = true; break;
         case "cut": if (!await own.cut(s.id, s.lines)) left.push(s.name); break;
+        case "fact": {
+          const now = await own.fact(s.of, s.id);
+          if (now === null ? s.words !== undefined : now !== s.now && now !== s.words) left.push(s.name);
+          else if (s.words === undefined) { if (now !== null) await own.dropFact(s.of, s.id); }
+          else if (now !== s.words && !await own.setFact(s.of, s.id, s.words)) missed = true;
+          break;
+        }
         case "unrevoke": if (!await own.unrevoke(s.id)) missed = true; break;
         case "set": {
           const at = { where: s.where, name: s.name, at: s.at };

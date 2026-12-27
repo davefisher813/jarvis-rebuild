@@ -58,6 +58,12 @@ export function lastShown(history: readonly ChatMessage[], kinds: readonly strin
   return refs.length > (many ? 1 : 0) ? refs : [];
 }
 
+/** What was said back to the line before this one: what "no, it's 5512" and "forget that" are about, and nothing older. */
+export function lastTurn(history: readonly ChatMessage[]): readonly ChatMessage[] {
+  const his = history.flatMap((m, i) => (m.data.role === "user" ? [i] : []));
+  return history.slice((his.at(-2) ?? -1) + 1, his.at(-1) ?? history.length);
+}
+
 /** What his words point at, of these kinds, from what was shown last. null: they are a name. []: they point at nothing that is known. */
 export function pointed(words: string, history: readonly ChatMessage[], kinds: readonly string[]): Shown[] | null {
   if (pointsAt(words, 1) === null) return null;

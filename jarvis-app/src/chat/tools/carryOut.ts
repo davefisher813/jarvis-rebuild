@@ -54,6 +54,11 @@ export interface OwnWrites {
   /** A repeat stops before this day; every one before it stays as it was. */
   endFrom(id: string, day: string): Promise<boolean>;
   track(c: Extract<AppChange, { kind: "track" }>): Promise<string | null>;
+  /** What he told it. `remember` keeps one under its id and says which list took it; the rest read, reword and drop one. */
+  remember(c: Extract<AppChange, { kind: "remember" }>): Promise<{ of: "strand" | "memory"; id: string } | null>;
+  fact(of: "strand" | "memory", id: string): Promise<string | null>;
+  setFact(of: "strand" | "memory", id: string, text: string): Promise<boolean>;
+  dropFact(of: "strand" | "memory", id: string): Promise<void>;
   revoke(id: string): Promise<boolean>;
   unrevoke(id: string): Promise<boolean>;
   logSet(s: SpokenSet): Promise<Logged | null>;
@@ -212,9 +217,26 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       });
     }
 
+    case "remember": {
+      if (c.was) {
+        // The one it takes the place of is reworded where it is, so there is one record and one answer. Gone since: it is simply kept.
+        const now = await own.fact(c.was.of, c.was.id);
+        if (now !== null && now !== c.was.text && now !== c.text) return failed("That Changed Since · Nothing Was Changed");
+        if (now !== null) {
+          if (now !== c.text && !await own.setFact(c.was.of, c.was.id, c.text)) return failed(OFFLINE);
+          return done(own, { receipt: `HAiGEN will remember that: ${c.text}\nIt was: ${c.was.text}`, toast: "Remembered", refs: [ref("fact", c.was.id, c.text)],
+            steps: [{ act: "fact", of: c.was.of, id: c.was.id, name: c.text, now: c.text, words: c.was.text }], back: `Undone · ${c.was.text}` });
+        }
+      }
+      const made = await own.remember(c);
+      if (!made) return failed(OFFLINE);
+      return done(own, { receipt: `HAiGEN will remember that: ${c.text}`, toast: "Remembered", refs: [ref("fact", made.id, c.text)], steps: [{ act: "fact", ...made, name: c.text, now: c.text }], back: "Undone · Nothing Is Saved" });
+    }
+
     case "delete_record": {
       const was = await own.remove(c.of, c.id);
       if (!was) return failed(`That ${DELETED_WORD[c.of]} Is Gone · Nothing Was Changed`);
+      if (c.of === "strand" || c.of === "memory") return done(own, { receipt: `Forgotten: ${c.title}`, toast: "Forgotten", refs: [], steps: [{ act: "restore", of: c.of, id: c.id, name: c.title, data: was.data }], back: `Undone · ${c.title}` });
       return done(own, { receipt: `Deleted: ${c.title}`, toast: `Deleted: ${c.title}`, refs: [], steps: [{ act: "restore", of: c.of, id: c.id, name: c.title, data: was.data, ...(was.links.length ? { links: was.links } : {}) }], back: `Undone · ${c.title} Is Back` });
     }
 
@@ -288,7 +310,7 @@ async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Pr
   }
   const first = saved[0]!, one = saved.length === 1;
   const lines = [
-    one ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : `Saved: ${planLines(kept, names)}`) : `Saved ${saved.length} items\n\n${planLines(kept, names)}`,
+    one ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : first.kind === "person" ? first.title : `Saved: ${planLines(kept, names)}`) : `Saved ${saved.length} items\n\n${planLines(kept, names)}`,
     ...missed.map((p) => `Not Saved: ${p.title}${full && p.kind === "fact" ? " · The Brain is full" : ""}`),
   ];
   return done(own, {

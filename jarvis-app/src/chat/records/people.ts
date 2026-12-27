@@ -22,6 +22,7 @@ import { answered, several, subjectOf } from "./question";
 import { eventRef } from "./days";
 import { localDay, taskRef } from "./work";
 import { nameWords, peopleSaid } from "./who";
+import { toldAbout } from "./known";
 import type { World } from "./world";
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -137,7 +138,7 @@ async function lastTime(w: World, p: Person): Promise<Read> {
 
 // ---- HOW TO REACH THEM, AND WHO THEY ARE ----
 
-const NUMBER = /\b(?:(?:phone|cell|mobile|work|home) ?(?:number|phone)?|number|digits)\b/, MAIL = /\bemail(?: address)?\b/, BORN = /\b(?:birthdays?|bday|born|turns?)\b/, PLACE = /\b(?:address|lives?|house|live at)\b/, JOB = /\bwhere (?:does|do|is) .* work\b|\bwho does .* work for\b|\bwhat does .* do(?: for (?:a living|work))?$|\b(?:job|company|title|employer)\b/;
+const NUMBER = /\b(?:(?:phone|cell|mobile) ?(?:number|phone)?|(?:work|home) (?:number|phone)|number|digits)\b/, MAIL = /\bemail(?: address)?\b/, BORN = /\b(?:birthdays?|bday|born|turns?)\b/, PLACE = /\b(?:address|lives?|house|live at)\b/, JOB = /\bwhere (?:does|do|is) .* work\b|\bwho does .* work for\b|\bwhat does .* do(?: for (?:a living|work))?$|\b(?:job|company|title|employer)\b/;
 const WHO = /^(?:who (?:is|are|was)|what (?:do|did) (?:i|you|we) (?:know|have)(?: (?:saved|written down|on file))? (?:about|on|for)|(?:tell me |anything |everything )?about|info on|details (?:on|for)|contact info for|how (?:do|can) i (?:reach|contact|get (?:a )?hold of)|what is (?:going on|up|happening|new|the latest) with)\b/;
 /** What he means to raise with somebody the next time they talk: his own points on them, what is open with them and what they owe him. */
 const RAISE = /\b(?:(?:need|want|have|supposed|going|meant) to|should i|do i need to|gotta) (?:talk|speak|ask|tell|say|bring up|raise|discuss|go over|mention|cover)\b/;
@@ -164,7 +165,9 @@ async function details(w: World, p: Person): Promise<Read | null> {
       if (open.length) { lines.push(`${several(open.length, "Open Task")} · ${open.slice(0, 2).map((t) => t.data.text).join(", ")}`); refs.push(...open.slice(0, 3).map(taskRef)); }
       const wait = (await desk.waiting()).filter((x) => x.data.status === "open" && x.data.contactId === p.id);
       if (wait.length) { lines.push(`Waiting On · ${wait.map((x) => x.data.waitingFor || x.data.title).join(", ")}`); refs.push(...wait.map((x) => ({ kind: "waiting", id: x.id, label: x.data.title }))); }
-      const near = await w.closest?.(d.name, ["fact", "note", "decision"]).catch(() => null);
+      const told = toldAbout(p, await desk.facts());
+      lines.push(...told.slice(0, 6).map((k) => k.text)); refs.push(...told.slice(0, 6).map((k) => ({ kind: "fact", id: k.id, label: k.text })));
+      const near = await w.closest?.(d.name, ["note", "decision"]).catch(() => null);
       if (near?.lines.length) { lines.push(...near.lines); refs.push(...near.refs); }
       if (d.notes?.trim()) lines.push(`Notes · ${short(d.notes, 160)}`);
       return answered([d.name, ...(lines.length ? lines : ["Nothing Else Saved Yet"])], refs);

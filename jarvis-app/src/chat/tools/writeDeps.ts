@@ -24,6 +24,8 @@ import type { GoalService } from "../../life/GoalService";
 import type { PeopleService } from "../../people/PeopleService";
 import type { LedgerService } from "../../money/ledger/LedgerService";
 import type { NotesService } from "../../notes/NotesService";
+import type { StrandsService } from "../../brain/strands/StrandsService";
+import type { BrainMemoryService } from "../../ai/brainMemoryService";
 import { refileProject, unfileProject } from "../../projects/unfile";
 import { refileGoal, unfileGoal } from "../../life/unfileGoal";
 import type { OwnWrites } from "./carryOut";
@@ -39,7 +41,7 @@ export interface OwnServices {
   gym: () => GymService | null;
   waiting: () => WaitingService | null;
   /** What can be deleted by its name. Asked for at the moment of the change; absent where that kind is not reached from here. */
-  kept: { notes: NotesService; projects?: ProjectsService; goals?: GoalService; people?: PeopleService; ledger?: LedgerService };
+  kept: { notes: NotesService; projects?: ProjectsService; goals?: GoalService; people?: PeopleService; ledger?: LedgerService; strands?: StrandsService; memory?: BrainMemoryService };
 }
 
 export function makeWriteDeps(s: { tasks: TasksService; decisions: DecisionService; own?: OwnServices }): WriteDeps {
@@ -160,6 +162,8 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
         }
         case "person": { const p = await k.people?.get(id); if (!p || !k.people) return null; await k.people.remove(id); return whole(p.data); }
         case "bill": { const b = await k.ledger?.removeBill(id); return whole(b?.data); }
+        case "strand": { const x = (await k.strands?.list())?.find((y) => y.id === id); if (!x || !k.strands) return null; await k.strands.remove(x); return whole(x.data); }
+        case "memory": { const x = await k.memory?.get(id); if (!x || !k.memory) return null; await k.memory.unfile(id); return whole(x.data); }
       }
     },
     restore: async (of: DeletedOf, id, data, links) => {
@@ -171,6 +175,8 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
           case "goal": if (!k.goals) return false; await k.goals.create(data as never, id); if (k.projects) await refileGoal(id, { projects: refs }, k.projects); return true;
           case "person": if (!k.people) return false; await k.people.create(data as never, id); return true;
           case "bill": if (!k.ledger) return false; await k.ledger.restoreBill({ id, data: data as never }); return true;
+          case "strand": if (!k.strands) return false; await k.strands.putBack({ id, data: data as never }); return true;
+          case "memory": return !!await k.memory?.file(data as never, id);
         }
         // Back already, on another try or another device.
       } catch (e) { if (isDuplicateKey(e)) return true; throw e; }
@@ -199,6 +205,25 @@ function ownWrites(tasks: TasksService, decisions: DecisionService, s: OwnServic
       return once(c.id, () => svc.create({ title: c.title, waitingFor: c.what, counterpartyDisplay: c.who, ...(c.personId ? { contactId: c.personId } : {}), status: "open", startedAt: c.at,
         ...(c.said ? { said: c.said } : {}), ...(c.due ? { dueOn: c.due, followUpOn: c.due } : {}), ...(c.watch ? {} : { zone: Intl.DateTimeFormat().resolvedOptions().timeZone }) }, c.id));
     },
+    remember: async (c) => {
+      const { strands, memory } = s.kept, today = s.today();
+      // About him: with what the app knows of him, while there is room there. That list is short on purpose, so what does not fit is kept with the rest.
+      if (strands && (c.self || c.rule || !memory)) {
+        const id = await once(c.id, () => strands.add(c.text, c.self ?? "values", today, c.rule ? "rule" : "influence", c.type, undefined, c.id));
+        if (id) return { of: "strand", id };
+      }
+      const id = memory && await once(c.id, () => memory.file({ category: "fact", state: "LEARNED", text: c.text, source: "manual-chat", date: today }, c.id));
+      return id ? { of: "memory", id } : null;
+    },
+    fact: async (of, id) => (of === "strand" ? (await s.kept.strands?.list())?.find((x) => x.id === id)?.data.text : (await s.kept.memory?.get(id))?.data.text) ?? null,
+    setFact: async (of, id, text) => {
+      if (of === "memory") return !!await s.kept.memory?.update(id, { text, date: s.today() });
+      const x = (await s.kept.strands?.list())?.find((y) => y.id === id);
+      if (!x) return false;
+      await s.kept.strands!.edit(x, text, s.today());
+      return true;
+    },
+    dropFact: async (of, id) => { if (of === "strand") await s.kept.strands?.letGo(id); else await s.kept.memory?.unfile(id); },
     revoke: (id) => decisions.revoke(id),
     unrevoke: (id) => decisions.unrevoke(id),
     logSet: async (set) => {

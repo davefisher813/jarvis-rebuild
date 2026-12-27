@@ -53,7 +53,8 @@ const glyphFor = (a: Ask): RowKind => {
     case "draft_message": return "mail";
     case "edit": return c.of;
     case "add_to_note": return "note";
-    case "delete_record": return c.of === "bill" ? "money" : c.of;
+    case "remember": return "insight";
+    case "delete_record": return c.of === "bill" ? "money" : c.of === "strand" || c.of === "memory" ? "insight" : c.of;
     case "save": {
       const k = c.plan[0]?.kind;
       return k === "event" || k === "note" || k === "person" || k === "decision" ? k : k === "bill" || k === "expense" ? "money" : k === "fact" ? "insight" : "task";

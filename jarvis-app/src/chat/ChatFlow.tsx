@@ -916,7 +916,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   /** His line with everything it is read against, as things stood when he said it. */
   const readied = async (text: string, o: Omit<Line, "text" | "asked" | "desk" | "c">): Promise<Line> => {
-    const desk = makeDesk({ tasks: tasksSvc, schedule, notes, people: peopleSvc, areas: catsSvc, decisions: decisionsSvc, waiting: waitingStore && waitingUid ? new WaitingService(waitingStore, waitingUid) : null, projects: projectsSvc, goals: goalsSvc, ledger, tracker }, { power: power.now(), ai: aiOn(), at: o.at });
+    const desk = makeDesk({ tasks: tasksSvc, schedule, notes, people: peopleSvc, areas: catsSvc, decisions: decisionsSvc, waiting: waitingStore && waitingUid ? new WaitingService(waitingStore, waitingUid) : null, projects: projectsSvc, goals: goalsSvc, ledger, tracker, strands, memory: brainMemory }, { power: power.now(), ai: aiOn(), at: o.at });
     const [people, areas] = await Promise.all([desk.people(), desk.areas()]);
     const asked = o.pasted ? text : o.about ? readAbout(text, o.about) : meant(text, { prior, history: o.history, people, now: o.at.getTime() });
     const pin = o.pin ?? (o.about && asked !== text ? o.about.id : undefined), given = { history: o.history, prior, about: o.about, ...(pin ? { pin } : {}) };

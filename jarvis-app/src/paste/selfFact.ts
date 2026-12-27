@@ -53,6 +53,10 @@ const SHAPES: RegExp[] = [
   /^i\s+\w+\s+(best|better|worst)\b/i,
 ];
 
+// How something is today, not how it is: "my back is sore" was kept as a standing fact about him (26 December 2026).
+export const FOR_NOW = /^(?:(?:so|really|very|too|still|just|not|all|pretty|kind(?:a| of)|sort of|super|a bit|a little|getting|being|going|about|only|also|already|always|never|almost|completely|totally)\b|(?:sore|tired|sick|late|early|busy|full|dead|broken|slow|fast|fine|good|great|bad|awful|terrible|done|ready|here|there|gone|crazy|insane|killing|stressed|happy|sad|mad|angry|upset|annoying|annoyed|cold|hot|warm|hungry|dying|low|empty|open|closed|down|up|off|on|out|over|back|in|wrong|right|correct|weird|loud|quiet|heavy|light|easy|hard|tough|better|worse|best|worst|amazing|perfect|okay|ok|nice|cool|dumb|stupid|trash|garbage|messed|ruined|lost|missing|stuck|due|coming|waiting|\w+ing)\b)/i;
+const HOW_IT_IS = /^my\s+\w+(?:\s+\w+)?\s+(?:is|are)\s+(.+)$/i;
+
 // Category guesses, in priority order. First match wins; nothing matching
 // lands in values, because a sentence a person volunteers about themselves
 // with no other signal is a stated preference, which is what values holds.
@@ -82,7 +86,10 @@ export function selfFact(line: string): SelfFact | null {
   // A fact is one sentence. Prose is a note; that read already happens in
   // classifyLine, and this bound keeps a pasted paragraph out of the genome.
   if (t.length > 140) return null;
-  if (!SHAPES.some((rx) => rx.test(t))) return null;
+  // An iPhone types a curly apostrophe ("I don’t do mornings"). The sentence itself is kept as it was typed.
+  const read = t.replace(/[\u2019]/g, "'");
+  if (!SHAPES.some((rx) => rx.test(read))) return null;
+  if (FOR_NOW.test(HOW_IT_IS.exec(read)?.[1] ?? "")) return null;
   const bucket = BUCKETS.find((b) => b.rx.test(t));
   return { text: t, category: bucket?.category ?? "values" };
 }

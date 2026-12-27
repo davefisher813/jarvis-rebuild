@@ -42,7 +42,10 @@ import { weekdayShortDate } from "../shared/dateFormat";
 import { isBillTask } from "../money/bills";
 import { readEventChange, readMoveAgain, readCancelDay, eventsNamed, hourSaid, landing, slotWords, tidyAsk, type EventChange, type NamedEvent } from "./eventChange";
 import { readRecordEdit, type RecordEdit } from "./changeWords";
-import { pointed, type Shown } from "./pointing";
+import { lastShown, lastTurn, pointed, type Shown } from "./pointing";
+import { factsNamed, meets, newWords, putRight, readFact, readForget, type Kept } from "./memory";
+import { personLine } from "../paste/personLine";
+import { readPrefix } from "../paste/prefixes";
 import { whichNamed, type Named } from "./matching";
 import { readMessage } from "./messageWords";
 import { readDelete, readErrand, readNonsense, tasksToDelete } from "./readLine";
@@ -259,7 +262,9 @@ async function deleteNamed(query: string, desk: Desk, pin: string | undefined, t
     { of: "bill", rows: (await desk.bills()).map((b) => ({ id: b.id, name: b.data.vendor })) },
     { of: "person", rows: (await desk.people()).map((p) => ({ id: p.id, name: p.data.name })) },
   ];
+  const told = factsNamed(query, await desk.facts());
   const found = kinds.flatMap((k) => whichNamed(query, k.rows, (r) => r.name).map((h) => ({ of: k.of, ...h.row }))).filter((x) => !pin || x.id === pin);
+  if (!found.length && told.length) return forgetOne(told);
   if (found.length === 1) return doing({ kind: "delete_record", of: found[0]!.of, id: found[0]!.id, title: found[0]!.name });
   if (found.length) return { kind: "choose", title: "Which One?", lines: ["Nothing is deleted yet"], options: found.slice(0, CHOOSE).map((x) => ({ key: x.id, label: x.name, sub: DELETED_WORD[x.of], act: keepAct({ kind: "delete_record", of: x.of, id: x.id, title: x.name }) })) };
   // It may be a chore ("delete old photos"). It is his to say so.
@@ -562,6 +567,41 @@ async function revoking(asked: string, desk: Desk, c: LineContext): Promise<Read
   return doing({ kind: "revoke_decision", id: target.id, decision: target.data.decision, says: revokePreview(target) });
 }
 
+// ---- WHAT HE TELLS IT TO KNOW (memory.ts) ----
+
+const factRef = (k: Kept) => ({ kind: "fact", id: k.id, label: k.text });
+/** Forgetting is a delete, so it is a card. */
+function forgetOne(hits: readonly Kept[]): Read {
+  const gone = (k: Kept): ProposalContent => ({ kind: "delete_record", of: k.of, id: k.id, title: k.text });
+  if (hits.length === 1) return doing(gone(hits[0]!));
+  return { kind: "choose", title: "Forget Which One?", lines: ["Nothing is forgotten yet"], options: hits.slice(0, CHOOSE).map((k) => ({ key: k.id, label: k.text, act: keepAct(gone(k)) })) };
+}
+/** "No, it's 5512", right after a fact was kept or read back to him: the same fact with the new answer in it, in the same record. */
+async function factPutRight(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const shown = c.part || !desk.has.facts ? [] : lastShown(lastTurn(c.history), ["fact"]);
+  if (!shown.length || shown.length > 3) return null;
+  const right = (await desk.facts()).filter((k) => shown.some((s) => s.id === k.id)).flatMap((k) => { const now = putRight(text, k.text, desk.today); return now ? [{ k, now }] : []; });
+  return right.length === 1 ? doing({ kind: "remember", text: right[0]!.now, was: { of: right[0]!.k.of, id: right[0]!.k.id, text: right[0]!.k.text } }) : null;
+}
+/** Something that will still be true tomorrow, said in passing or on purpose: kept in his words. Said before, he is told so; said differently before,
+ *  the new word takes the old one's place. */
+async function remembering(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  if (!desk.has.facts) return null;
+  const today = desk.today, gone = c.part ? null : readForget(text);
+  if (gone !== null) {
+    const facts = await desk.facts(), shown = gone ? [] : lastShown(lastTurn(c.history), ["fact"]), hits = gone ? factsNamed(gone, facts) : facts.filter((k) => shown.some((s) => s.id === k.id));
+    // "Forget the milk" is about his list.
+    return hits.length ? forgetOne(hits) : gone ? deleteNamed(gone, desk, c.pin, text) : null;
+  }
+  const pre = readPrefix(text), told = pre?.kind === "rule" ? { text: pre.text, self: pre.category, rule: true as const } : null;
+  // A detail about somebody goes on their card, where the rest of the app reads it (paste/personLine.ts).
+  const card = told ? null : personLine(oneShot(text)), f = told || (card && card.field !== "note") ? null : readFact(text, today);
+  if (!told && !f) return null;
+  const facts = await desk.facts(), { same, was } = f ? meets(f, facts, today) : { same: facts.find((k) => k.text.toLowerCase() === told!.text.toLowerCase()), was: undefined };
+  if (same) return tell(`I have that one already · ${same.text}`, [factRef(same)]);
+  return doing({ kind: "remember", ...(told ?? { text: was ? newWords(f!, was.text, today) : f!.text, ...(f!.self ? { self: f!.self } : {}) }), ...(was ? { was: { of: was.of, id: was.id, text: was.text } } : {}) });
+}
+
 // ---- A DECISION, OR SOMETHING FOR HIS INBOX ----
 
 function deciding(text: string, desk: Desk, c: LineContext): Read | null {
@@ -677,13 +717,15 @@ export async function oneThing(text: string, desk: Desk, c: LineContext, asked: 
 }
 async function reading(text: string, desk: Desk, c: LineContext, asked: string): Promise<Read> {
   const people = await desk.people(), names = people.map((p) => p.data.name);
-  const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
+  const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await factPutRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
   if (again) return again;
   // "Find me a cheaper phone plan" is not in his records, and is not looked for there.
   const out = /\bfind (?:me|us)\b/i.test(text) ? readErrand(text) : null;
   if (out) return { kind: "errand", job: out.task, text };
   const q = await c.answer(asked);
   if (q) return q;
+  const kept = await remembering(text, desk, c);
+  if (kept) return kept;
   if (!c.part && readNonsense(text, names)) return { kind: "choose", title: "What Did You Mean?", options: keepAs(text), lines: ["That doesn't look like a task or a note", "Nothing was saved"], quiet: true };
   // A clock and nothing else, with nothing waiting for one: what is at that time is the missing half.
   if (!c.part && onlyWhen(lower(text), desk.today) && when(text, desk.today).clock) return { kind: "question", title: `What's at ${oneShot(text).replace(/^at\s+/i, "")}?`, fill: `at ${oneShot(text).replace(/^at\s+/i, "")} `, lines: ["Nothing saved yet"] };
@@ -703,8 +745,8 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
     return { kind: "choose", title: lineCase(titleCase(words)), lines: [`Nothing Is ${({ order: "Ordered", book: "Booked", reserve: "Reserved", hire: "Hired", rent: "Rented" } as Record<string, string>)[verb] ?? "Done"} Yet`],
       options: [{ key: "team", label: "Hand It to the Team", job: words }, { key: "task", label: "Add to My Tasks", act: keepAct(filedAs("task", words)) }] };
   }
-  const kept = await filing(text, desk, c);
-  if (kept) return kept;
+  const filed = await filing(text, desk, c);
+  if (filed) return filed;
   if (c.part && NEWS.test(text) && !/^(?:remember|note|remind)/i.test(text)) return { kind: "talk" };
   return { kind: "unsure" };
 }

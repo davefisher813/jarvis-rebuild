@@ -2,6 +2,8 @@
 // already” ends with the thing found, or a plain “I can't find it,” never a guess"). One finder (search/find.ts) over everything of his, this
 // conversation and every other. A thing found is given in its own words with where it lives and its day. A thing not found is said to be not
 // found, with what was not looked at. Someone else's words are read out as theirs, and nothing in them is done.
+import { actOf, askOf } from "../ask";
+import { readFact } from "../memory";
 import { asksHandled } from "../handled";
 import { readWhy, whyAnswer } from "../rules";
 import type { Read, Refs } from "../oneThing";
@@ -31,7 +33,7 @@ const sayWhen = (iso: string, today: string) => { const on = localDay(Date.parse
 /** The line that holds it, with where it is. Quoted when it is somebody's sentence, plain when it is a record's name. */
 function sayHit(h: Hit): string {
   const line = h.line?.replace(/^[^:]+: /, ""), field = h.line?.slice(0, h.line.indexOf(":")), when = h.date ? `, ${shortDate(h.date)}` : "";
-  if (h.kind === "fact") return `${cut(h.label, 200)} · ${WHERE.fact}`;
+  if (h.kind === "fact") return `${cut(h.label, 200)} · ${WHERE.fact}${when}`;
   if (h.kind === "said") return `“${cut(line && line !== "In This Chat" ? line : h.label, 200)}” · You Said${when}`;
   if (h.kind === "note") return `${line ? `${cut(line, 200)} · ` : ""}${h.label}, ${WHERE.note}${when}`;
   if (h.kind === "thread") return `“${cut(h.label, 80)}”${line ? ` · ${field === "From" ? `From ${line}` : cut(line, 140)}` : ""} · ${WHERE.thread}${when}`;
@@ -45,12 +47,20 @@ async function hisLines(w: World): Promise<ChatMessage[]> {
   const all = (await w.allSaid?.().catch(() => null)) ?? w.history, now = w.history.at(-1)?.id;
   return all.filter((m) => m.data.role === "user" && m.id !== now && said(m)).sort((a, b) => b.data.ts.localeCompare(a.data.ts));
 }
-/** A line that tells something, not one that asks. */
-const tells = (m: ChatMessage) => !readQuestion(said(m)).asks && !/^(?:search|find|look up|show|open|undo|yes|no|ok)\b/i.test(said(m));
+/** A line that tells something, not one that asks or orders. */
+const tells = (m: ChatMessage) => !readQuestion(said(m)).asks && !/^(?:search|find|look up|show|open|undo|yes|no|ok|forget|delete|remove)\b/i.test(said(m));
+const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** What he said that was put away as something to remember: from then on the record is what he told it, so a word he has since corrected or had
+ *  forgotten is never read back to him out of the conversation. */
+async function putAway(w: World): Promise<(m: ChatMessage) => boolean> {
+  const all = (await w.allSaid?.().catch(() => null)) ?? w.history;
+  const kept = new Set(all.flatMap((m) => { const c = actOf(askOf(m)?.act); return c?.kind === "remember" ? [c.text, ...(c.was ? [c.was.text] : [])] : []; }).map(flat));
+  return (m) => { const f = kept.size ? readFact(said(m), w.desk.today) : null; return !!f && (kept.has(flat(f.text)) || [...kept].some((k) => k.endsWith(" " + flat(f.value)) && f.one)); };
+}
 
 async function search(w: World, words: string, opts: { mail?: boolean; kinds?: readonly string[] } = {}): Promise<{ hits: Hit[]; gaps: string[]; ask?: { said: string; people: { id: string; name: string }[] } }> {
-  const [{ src, unread }, lines, mail] = await Promise.all([w.everything(), hisLines(w), opts.mail && w.mail ? w.mail(words).catch(() => null) : null]);
-  const f = find(words, docsOf({ ...src, said: lines.filter(tells), ...(mail ? { mail: mail.rows } : {}) }), src.people), cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today);
+  const [{ src, unread }, lines, gone, mail] = await Promise.all([w.everything(), hisLines(w), putAway(w), opts.mail && w.mail ? w.mail(words).catch(() => null) : null]);
+  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows } : {}) }), src.people), cover = coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today);
   return { hits: f.hits.filter((h) => h.kind !== "category" && (!opts.kinds || opts.kinds.includes(h.kind))), gaps: [...cover.always.filter((x) => opts.mail || !/^Mail/.test(x)), ...(opts.mail ? cover.onMiss : [])], ...(f.ask ? { ask: f.ask } : {}) };
 }
 
@@ -67,8 +77,8 @@ export async function closest(w: World, words: string, kinds?: readonly string[]
 export async function searched(w: World): Promise<Read | null> {
   const words = /^\s*(?:search|look up|find my)\b/i.test(w.ask.raw) ? readFind(w.ask.raw) : null;
   if (!words) return null;
-  const [{ src, unread }, lines, mail] = await Promise.all([w.everything(), hisLines(w), w.mail ? w.mail(words).catch(() => null) : null]);
-  const f = find(words, docsOf({ ...src, said: lines.filter(tells), ...(mail ? { mail: mail.rows } : {}) }), src.people);
+  const [{ src, unread }, lines, gone, mail] = await Promise.all([w.everything(), hisLines(w), putAway(w), w.mail ? w.mail(words).catch(() => null) : null]);
+  const f = find(words, docsOf({ ...src, said: lines.filter((m) => tells(m) && !gone(m)), ...(mail ? { mail: mail.rows } : {}) }), src.people);
   // Two of his people fit the name: neither one's records are shown until he says which, by a tap.
   if (f.ask) return whichOne(w, f.ask);
   const a = foundAnswer(f, words, coverageOf(unread, mail?.accounts ?? null, mail?.searched ?? false, w.desk.today));
@@ -93,7 +103,10 @@ async function lookUp(w: World): Promise<Read | null> {
   if (!words.length) return notes ? allNotes(w) : null;
   const own = MINE_ONLY.test(q) || notes || mail, r = await search(w, words.join(" "), { mail, ...(notes ? { kinds: ["note"] } : mail ? { kinds: ["thread"] } : {}) });
   if (r.ask) return whichOne(w, r.ask);
-  const name = titleCase(words.join(" ")), top = r.hits.slice(0, 4);
+  // His own words for it, when he said them together. Words taken from all over the sentence make a name nobody would use.
+  const phrase = subjectOf(q, LOOK_WORDS).join(" "), name = phrase && q.replace(/'s\b/g, "").includes(phrase) ? titleCase(phrase) : "That";
+  // A record is the answer; the sentence he once said about it is not a second one beside it.
+  const record = r.hits.filter((h) => h.kind !== "said"), top = (record.length ? record : r.hits).slice(0, 4);
   if (!top.length) {
     // Not under those words. His mail is looked in before it is called not found, when that was not what he asked.
     const more = !mail && !notes && w.mail ? (await search(w, words.join(" "), { mail: true, kinds: ["thread"] })) : null, gaps = [...r.gaps, ...(more?.gaps ?? [])];

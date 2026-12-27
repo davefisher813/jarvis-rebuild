@@ -38,7 +38,9 @@ interface BillLike { id: string; data: { vendor: string; amountCents: number; du
 interface ReceiptLike { id: string; data: { vendor: string; amountCents: number; transactionDate: string; category?: string } }
 interface MailLike { thread_id: string; subject: string; from_name: string; from_address: string; snippet: string; internal_date: string }
 interface SaidLike { id: string; data: { role: string; text: string; ts: string } }
-export interface Sources extends SearchInput { waiting?: readonly WaitingLike[]; bills?: readonly BillLike[]; receipts?: readonly ReceiptLike[]; mail?: readonly MailLike[]; said?: readonly SaidLike[] }
+/** Something he told it that is about neither him nor one of his records ("the gate code is 4471"). */
+interface FactLike { id: string; data: { text: string; category?: string; status?: string; supersededBy?: string } }
+export interface Sources extends SearchInput { facts?: readonly FactLike[]; waiting?: readonly WaitingLike[]; bills?: readonly BillLike[]; receipts?: readonly ReceiptLike[]; mail?: readonly MailLike[]; said?: readonly SaidLike[] }
 
 const money = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 const day = (s: string | undefined | null): string | undefined => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : undefined);
@@ -70,7 +72,8 @@ export function docsOf(s: Sources): Doc[] {
   for (const d of s.decisions ?? []) docs.push({ kind: "decision", id: d.id, label: d.data.decision, fields: some([["Why", d.data.why], ...(d.data.ruledOut ?? []).map((x): [string, string] => ["Ruled Out", x])]),
     date: effectiveDay(d.data), ...opt("area", linksOf(d.data).find((l) => l.type === "org")?.id), ...opt("people", ids(...linksOf(d.data).filter((l) => l.type === "person").map((l) => l.id))) });
   for (const f of s.files ?? []) docs.push({ kind: "file", id: f.id, label: f.data.name, fields: [], ...opt("date", day((f.data as { createdAt?: string }).createdAt)) });
-  for (const x of s.strands ?? []) docs.push({ kind: "fact", id: x.id, label: x.data.text, fields: [] });
+  for (const x of s.strands ?? []) docs.push({ kind: "fact", id: x.id, label: x.data.text, fields: [], ...opt("date", day((x.data as { lastConfirmed?: string; createdAt?: string }).lastConfirmed ?? (x.data as { createdAt?: string }).createdAt)) });
+  for (const x of s.facts ?? []) if (x.data.category === "fact" && !x.data.supersededBy && x.data.status !== "archived") docs.push({ kind: "fact", id: x.id, label: x.data.text, fields: [], ...opt("date", day((x.data as { date?: string }).date)) });
   for (const w of s.waiting ?? []) docs.push({ kind: "waiting", id: w.id, label: w.data.title, fields: some([["Waiting For", w.data.waitingFor], ["From", w.data.counterpartyDisplay], ["What You Said", w.data.said]]),
     ...opt("date", day(w.data.followUpOn ?? w.data.dueOn ?? w.data.startedAt)), ...opt("people", ids(w.data.contactId)) });
   for (const b of s.bills ?? []) docs.push({ kind: "bill", id: b.id, label: b.data.vendor, fields: [["Amount", money(b.data.amountCents)]], ...opt("date", day(b.data.dueDate)) });
