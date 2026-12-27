@@ -55,14 +55,16 @@ export function readPart(q: string): DayPart | null {
   if (/\b(?:morning|before (?:work|school|lunch))\b/.test(q)) return { from: "00:00", to: "12:00", label: "Morning" };
   if (/\b(?:afternoon|after (?:lunch|school))\b/.test(q)) return { from: "12:00", to: "17:00", label: "Afternoon" };
   if (/\b(?:tonight|evening|last night|after (?:work|dinner)|night)\b/.test(q)) return { from: "17:00", to: "24:00", label: "Evening" };
-  if (/\bat lunch(?:time)?\b/.test(q)) return { from: "11:30", to: "13:30", label: "" };
+  if (/\b(?:at|for|over) lunch(?:time)?\b/.test(q)) return { from: "11:30", to: "13:30", label: "" };
   return null;
 }
 
-/** The days the words name, or null when they name none. */
-export function readSpan(q: string, today: string, o: { past?: boolean } = {}): AskSpan | null {
+/** The days the words name, or null when they name none. `early`: it is before five in the morning, when "tomorrow" may well mean the day that
+ *  has already begun, so tomorrow says which day it is. */
+export function readSpan(q: string, today: string, o: { past?: boolean; early?: boolean } = {}): AskSpan | null {
   const s = days(q, today, !!o.past);
   if (!s) return null;
+  if (o.early && s.label === "Tomorrow") s.label = `Tomorrow, ${dayLabel(s.from, s.from === today ? "" : addDays(today, -9))}`;
   const part = s.from === s.to ? readPart(q) : null;
   return part ? { ...s, part } : s;
 }
@@ -81,7 +83,7 @@ function days(q: string, today: string, past: boolean): AskSpan | null {
   if (/\b(?:rest of|left (?:of|in)|remaining|else) (?:the |my |this )?(?:day|today|tonight)\b|\bleft (?:for )?(?:today|tonight)\b|\b(?:else|remaining)\b.*\b(?:today|tonight)\b/.test(q)) return { ...one(today), label: "The Rest of Today", rest: true };
   if (/\blast week(?!end)\b/.test(q)) return { from: addDays(mon, -7), to: addDays(mon, -1), label: "Last Week" };
   if (/\bnext week(?!end)\b(?!\s+(?:on\s+)?(?:sun|mon|tue|wed|thu|fri|sat))/.test(q)) return { from: addDays(mon, 7), to: addDays(mon, 13), label: "Next Week" };
-  if (/\b(?:this|the|my|rest of the) week(?!end)(?:'s)?\b|\bweek so far\b|\bweekly\b/.test(q)) return past || /\bso far\b/.test(q) ? { from: mon, to: today, label: "This Week" } : /\brest of\b/.test(q) ? { from: today, to: addDays(mon, 6), label: "The Rest of This Week" } : { from: mon, to: addDays(mon, 6), label: "This Week" };
+  if (/\b(?:this|the|my|rest of the) week(?!end)(?:'s)?\b|\bweek so far\b|\bweekly\b/.test(q)) return past || /\bso far\b/.test(q) ? { from: mon, to: today, label: "This Week" } : { from: today, to: addDays(mon, 6), label: today === mon ? "This Week" : "The Rest of This Week" };
   if (/\blast weekend\b/.test(q)) return { from: addDays(mon, -2), to: addDays(mon, -1), label: "Last Weekend" };
   if (/\bnext weekend\b/.test(q)) return { from: addDays(mon, 12), to: addDays(mon, 13), label: "Next Weekend" };
   if (/\bweekend\b/.test(q)) return at(today).getDay() === 0 ? one(today) : { from: addDays(mon, 5), to: addDays(mon, 6), label: "This Weekend" };
@@ -109,8 +111,9 @@ function days(q: string, today: string, past: boolean): AskSpan | null {
   const hits = daysIn(said, today, true), h = hits[0];
   if (!h) return null;
   const since = /\bsince\s+(?:the\s+)?$/.test(q.slice(0, h.at));
-  // A date he looks back on is the last one: "what did I do on December 3rd", asked in January.
-  const iso = past && h.iso > today ? (() => { const d = at(h.iso), b = new Date(d.getFullYear() - 1, d.getMonth(), d.getDate(), 12); return `${b.getFullYear()}-${pad(b.getMonth() + 1)}-${pad(b.getDate())}`; })() : h.iso;
+  // A date he looks back on is the last one: "what did I do on December 3rd", asked in January; "the 20th", asked on the 26th.
+  const dated = new RegExp(`${MONTHS.map((x) => x.slice(0, 3)).join("|")}|\\/|20\\d\\d`).test(h.text);
+  const iso = past && h.iso > today ? (() => { const d = at(h.iso), b = dated ? new Date(d.getFullYear() - 1, d.getMonth(), d.getDate(), 12) : new Date(d.getFullYear(), d.getMonth() - 1, d.getDate(), 12); return `${b.getFullYear()}-${pad(b.getMonth() + 1)}-${pad(b.getDate())}`; })() : h.iso;
   if (since) return { from: iso, to: today, label: `Since ${shortDate(iso)}` };
   const second = hits[1], range = second && /^\s*(?:and|to|through|thru|until|-)\s*(?:the\s+)?$/.test(q.slice(h.end, second.at)) && /\b(?:between|from)\s+(?:the\s+)?$/.test(q.slice(0, h.at)) ? second.iso : h.through;
   return range && range > iso ? { from: iso, to: range, label: `${shortDate(iso)} to ${shortDate(range)}` } : one(iso);

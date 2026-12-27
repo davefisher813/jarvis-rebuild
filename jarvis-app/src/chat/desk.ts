@@ -14,6 +14,7 @@ import type { Category } from "../categories/types";
 import type { WaitingService } from "../substrate/waiting/WaitingService";
 import type { NoteData } from "../notes/types";
 import { eventsForDate, todayISO } from "../schedule/calendar";
+import { dedupeEvents } from "../schedule/eventTwins";
 import { EMPTY_TRACKER } from "../money/tracker";
 import { nowHHMM } from "../tasks/rightNow";
 import type { Power } from "./power";
@@ -41,7 +42,8 @@ export function makeDesk(s: DeskServices, o: { power: Power; ai: boolean; at?: D
     at, today, now: nowHHMM(at), power: o.power, ai: o.ai, missed,
     tasks: once("tasks", () => s.tasks.listTasks(), []),
     events,
-    eventsOn: async (day: string) => eventsForDate(await events(), day),
+    /** One day as he sees it: a twin an importer made is one event, as on the Schedule page. */
+    eventsOn: async (day: string) => eventsForDate(dedupeEvents(await events()), day),
     notes: once("notes", async () => (await s.notes.listNotes()) as unknown as NoteRow[], []),
     people: once("contacts", () => s.people.list(), []),
     areas: once("areas", () => s.areas.list(), []),

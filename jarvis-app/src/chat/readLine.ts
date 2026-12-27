@@ -2,7 +2,7 @@ import { dayPlus, isoOf, mondayOf } from "../ai/clock";
 import { readWhen } from "../messages/meetingRead";
 import { shortDate } from "../shared/dateFormat";
 import { lineCase, titleCase } from "../shared/casing";
-import { fmtTime } from "../schedule/calendar";
+import { fmtTime, isAllDay } from "../schedule/calendar";
 import type { TaskData } from "../notes/types";
 
 // WHAT KIND OF LINE IS THIS, READ BEFORE ANYTHING IS FILED (Dave, 22 December 2026, off his phone: "Delete all my tasks." was saved as a task,
@@ -218,7 +218,7 @@ export function readDueAsk(raw: string, now: Date = new Date()): DayAsk | null {
 const dayName = (d: Date) => `${d.toLocaleDateString("en-US", { weekday: "long" })}, ${shortDate(isoOf(d))}`;
 
 /** The answer, from the events and tasks themselves. `on` is one day's events, repeats worked out. */
-export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ id: string; data: { title: string; start: string } }[]>, tasks: readonly { id?: string; data: { text?: string; due?: string | null; done: boolean } }[]) {
+export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ id: string; data: { title: string; start: string; end?: string } }[]>, tasks: readonly { id?: string; data: { text?: string; due?: string | null; done: boolean } }[]) {
   const days = await Promise.all(ask.days.map(async (day) => ({ day, events: ask.only === "tasks" ? [] : (await on(day)).filter((e) => !ask.from || day !== ask.days[0] || e.data.start >= ask.from).sort((a, b) => a.data.start.localeCompare(b.data.start)) })));
   const all = days.flatMap((d) => d.events), many = ask.days.length > 1;
   // WHAT IS DUE IS NAMED, NOT COUNTED (10/10 item 28): "1 Task Due" told him something was there and not what. Each is a line and a way in.
@@ -232,9 +232,11 @@ export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ i
     return { text: [head, ...dueLines.slice(0, 12), ...(dueLines.length > 12 ? [`${dueLines.length - 12} More in Tasks`] : [])].join("\n"), refs: dueRefs.slice(0, 4) };
   }
   const at = (s: string) => { const t = fmtTime(s); return `${t.time} ${t.ap}`; };
+  // A thing with no clock is on for the day, and one with an end says it: "All Day", "10:30 AM to 12:30 PM".
+  const slot = (e: { start: string; end?: string }) => (isAllDay(e) ? "All Day" : at(e.start) + (e.end ? ` to ${at(e.end)}` : ""));
   const head = `${ask.label} · ` + (all.length ? lineCase(`${all.length} ${all.length === 1 ? "event" : "events"}`) : "Nothing Scheduled") + (due ? " · " + lineCase(`${due} ${due === 1 ? "task" : "tasks"} due`) : "");
   const cap = many ? 14 : 12;
-  const lines = [...days.flatMap((d) => d.events.map((e) => (many ? `${wd(d.day)} · ` : "") + `${e.data.title} · ${at(e.data.start)}`)), ...dueLines];
+  const lines = [...days.flatMap((d) => d.events.map((e) => (many ? `${wd(d.day)} · ` : "") + `${e.data.title} · ${slot(e.data)}`)), ...dueLines];
   const refs = [...[...new Map(all.map((e) => [e.id, { kind: "event", id: e.id, label: e.data.title }])).values()], ...dueRefs].slice(0, 4);
   return { text: [head, ...lines.slice(0, cap), ...(lines.length > cap ? [`${lines.length - cap} More on the Schedule`] : [])].join("\n"), refs };
 }

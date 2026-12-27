@@ -1,0 +1,49 @@
+// WHAT AN ANSWER IS BUILT FROM. His lists come off the desk, read once for the line he said; what lives somewhere else (his mail, his typed
+// balances, the assistants' work, this and the other conversations) is handed in as a read that says null when it could not be made, so an
+// answer can say so and never call it empty.
+import type { ChatMessage } from "../ChatService";
+import type { AboutRecord } from "../aboutRecord";
+import type { Prior } from "../answers";
+import type { Desk } from "../desk";
+import type { MailFound } from "../searchMail";
+import type { Everything } from "../../search/everything";
+import type { WorkItem } from "../../hub/hubClient";
+import type { Account } from "../../money/types";
+import type { LearnedRule } from "../../rules/LearnedRulesService";
+import type { Question } from "./question";
+import type { Refs } from "../oneThing";
+
+export interface Elsewhere {
+  /** This conversation, his line last. */
+  history: readonly ChatMessage[];
+  prior: Prior | null;
+  about?: AboutRecord | null;
+  pin?: string;
+  /** Every list one search reads (search/everything.ts), private areas already out. */
+  everything: () => Promise<Everything>;
+  mail?: (words: string) => Promise<MailFound>;
+  /** The newest message from this address, and when. */
+  lastMail?: (email: string) => Promise<{ at: string; subject: string; threadId: string } | null>;
+  /** A whole message, by thread or message id. */
+  letter?: (id: string) => Promise<{ from: string; subject: string; text: string; at?: string } | null>;
+  jobs?: () => Promise<readonly WorkItem[] | null>;
+  /** Balances he typed on his accounts. */
+  accounts?: () => Promise<readonly Account[] | null>;
+  /** Hours slept, by day, where he logs them. Null: he does not. */
+  sleep?: () => Promise<readonly { date: string; hours: number }[] | null>;
+  /** Days he trained. */
+  workouts?: () => Promise<readonly { date: string; title: string }[] | null>;
+  /** What the paycheck leaves: the same sum the Finances page shows. */
+  left?: () => Promise<{ amount: number; short: boolean; payday: string } | null>;
+  /** The stretches of a day he keeps for himself (work, dinner with his kids). */
+  kept?: (day: string) => Promise<readonly { label: string; start: string; end: string }[]>;
+  /** Tasks ticked off, by when. */
+  ticked?: () => readonly { id?: string; t: number }[];
+  learned?: () => Promise<readonly LearnedRule[]>;
+  /** What his records hold nearest these words, each line saying where it is from (records/found.ts). */
+  closest?: (words: string, kinds?: readonly string[]) => Promise<{ lines: string[]; refs: Refs } | null>;
+  /** Everything said in every conversation, oldest first. */
+  allSaid?: () => Promise<readonly ChatMessage[]>;
+}
+export interface World extends Elsewhere { desk: Desk; ask: Question }
+export type { Refs };

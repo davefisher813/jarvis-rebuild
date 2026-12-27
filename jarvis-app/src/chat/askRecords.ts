@@ -1,0 +1,49 @@
+// A QUESTION HE ASKS, ANSWERED FROM HIS OWN RECORDS (Dave, 26 December 2026: "HIS LIFE AS RECORDS: schedule, tasks, waiting-on, decisions, bills
+// coming, priorities: answered from his real records for any day he names, in any wording, meanings tested not phrases"). Read in code, with the
+// AI on, off or out of reach, so a plain question about his day never waits on it and never comes back wrong because it did.
+//
+// Every topic reads the same question (records/question.ts) and answers only what it is sure is its own; the rest goes on. What no topic knows
+// comes back null, or "unsure" with what can honestly be said if the AI cannot be asked. Nothing here writes.
+import type { Read } from "./oneThing";
+import type { Desk } from "./desk";
+import { readClock, readNextAsk } from "./readLine";
+import { answered, readQuestion } from "./records/question";
+import type { Elsewhere, World } from "./records/world";
+import { aboutDays } from "./records/days";
+import { aboutMoney } from "./records/money";
+import { aboutPeople } from "./records/people";
+import { aboutWork } from "./records/work";
+import { aboutRest, aboutTheLast, closest, lookedUp, outside } from "./records/found";
+
+const MONTH = /^(?:what|which) month (?:is it|are we in)(?: now| right now)?$/, YEAR = /^(?:what|which) year (?:is it|are we in)(?: now| right now)?$/;
+const IS_IT = /^is (?:it|today) (?:a |already |still )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|the weekend|a weekend|weekend|a weekday|weekday)(?: today| already| yet)?$/;
+/** The date, the time, the day of the week: from the phone's own clock, however he puts it. */
+function theClock(w: World): Read | null {
+  const now = w.desk.at, { q, raw } = w.ask, said = readClock(raw, now) ?? readClock(q, now);
+  if (said) return answered([said]);
+  const long = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  if (/\b(?:date|day(?: of the week)?)\b.*\b(?:is it|today|again)\b|\b(?:today is|today's) (?:date|the)\b|^(?:what (?:is )?)?(?:the |today's )?(?:date|day)(?: today)?$|\bknow (?:what (?:day|the date)|the (?:date|day|time))\b/.test(q) && q.split(" ").length <= 9 && !/\b(?:due|have|my|for)\b/.test(q)) return answered([/\btime\b/.test(q) ? readClock("what time is it", now) : long]);
+  if (MONTH.test(q)) return answered([now.toLocaleDateString("en-US", { month: "long", year: "numeric" })]);
+  if (YEAR.test(q)) return answered([String(now.getFullYear())]);
+  const d = IS_IT.exec(q);
+  if (d) { const day = now.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase(), off = day === "saturday" || day === "sunday", yes = /weekend/.test(d[1]!) ? off : /weekday/.test(d[1]!) ? !off : d[1] === day; return answered([`${yes ? "Yes" : "No"} · It's ${long}`]); }
+  return null;
+}
+
+const HELP = /^(?:what (?:can|do) you do(?: for me)?|what (?:can|could|should) i (?:say|ask)(?: you)?|help|how (?:do you work|does this work|do i use (?:this|you))|what are you (?:good for|able to do))$/;
+const CAN = ["Tell me and it is done · Events, tasks, reminders, notes, what you spent, what you decided", "Ask me anything in your records · Your day, what is late, who owes you, bills, what you said before", "What I can’t do here goes to your team · The answer comes back in this chat"];
+
+export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> {
+  const w: World = { ...elsewhere, desk, ask: readQuestion(asked) };
+  w.closest = (words, kinds) => closest(w, words, kinds);
+  const { q } = w.ask;
+  if (!q) return null;
+  if (HELP.test(q)) return answered(CAN);
+  const clock = theClock(w); if (clock) return clock;
+  const last = await aboutTheLast(w); if (last) return last;
+  const live = outside(w); if (live) return live;
+  // His next thing is asked in so few words that a list or a person's name could claim it.
+  if (readNextAsk(asked)) { const d = await aboutDays(w); if (d) return d; }
+  for (const topic of [aboutWork, aboutPeople, aboutMoney, aboutRest, aboutDays, lookedUp]) { const r = await topic(w); if (r) return r; }
+  return null;
+}
