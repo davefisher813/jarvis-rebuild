@@ -58,7 +58,7 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
   with `data-forwards` (a folded head does, `today/oneOpen.ts`). `.cb::after` is -13, not -11: the bleed is measured from inside the box's border.
 - **The bar's blank ground goes to the top** (`shell/TopBar.tsx` `toTop`), and the menu line of the page he is on does too (`Sidebar` `again`), never on the conversation.
 - **Not met, and not to be claimed:** Dot's evidence standard (a signed-in phone, a database diff). The live site cannot be signed into from a code seat. PRODUCT.md, DESIGN.md and SECURITY.md are not in the repository.
-- Still open: answers word by word, the emailed sign-in code (an admin step in the email template), reopen-where-he-left-off (his redesign opens on the conversation), sheets and pages inside a place not walked.
+- Still open: answers word by word, the emailed sign-in code (Duet's branch `claude/sign-in-code-2026-12-25`, waiting on the email template), reopen-where-he-left-off (his redesign opens on the conversation), sheets and pages inside a place not walked.
 
 ## Strong heads, the Full Day fold and the Briefing (Dave, 2026-12-26). Record: `docs/catalog/STRONG-HEADS-2026-12-26.md`
 

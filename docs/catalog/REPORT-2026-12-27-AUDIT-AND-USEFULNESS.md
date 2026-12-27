@@ -45,7 +45,7 @@ dark, Reduce Motion and rotated were not walked before today.
 | A ping that leaves the app for the interrupt lane | The lane is decided on the phone. With the app shut only the server can ping, and the server does not compute his day (the intake law: no recurrence in SQL). Its own build and migration |
 | "Irreversible loss" as an interrupt | Nothing in the app knows a thing will be lost for good at a time. The lane takes it the day a source exists |
 | The team-work brainstorm (tracker in chat and on Projects, routing by capability, claim on ask) | Each needs a server record that does not exist. The Hub's tracker is live |
-| The emailed sign-in code (Duet's 15, item 7) | Needs the Supabase email template to carry the code: an admin step outside the app. **The one P1 left** |
+| The emailed sign-in code (Duet's 15, item 7) | Duet's build on Dave's yes of 25 December: branch `claude/sign-in-code-2026-12-25`, not on main, waiting on one line in the Supabase sign-in email (Alfred's admin step). Not mine to land. **The one P1 left** |
 | Reopen where he left off (Duet's 50, item 6) | **Conflicts with a settled pick:** his redesign opens the app on the conversation. Not built around |
 | Answers word by word (first audit) | An answer is checked for a false "done" before it is shown |
 | Agent intake on entry; the two-events-in-one-line fix | The chat seat's, by the order |

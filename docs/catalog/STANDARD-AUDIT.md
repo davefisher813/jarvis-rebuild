@@ -233,8 +233,9 @@ is NOT met by this sweep for any item. Every "held" below means held in Chromium
   in the journeys (DENIED, MALICIOUS, NO DUPLICATE, HELD), `proofOf` and `stillAs`, the five-minute one-use proposal, the locked
   calendar card, and the restore that asks the delete record. None of it was proven against the live database in this sweep.
 - **P1 (blocked work with no next step, unreadable or cut content, shared-device loss): one, still open.** The emailed sign-in link
-  carries no code to type (Duet's 15, item 7): a link opened in another browser strands him. It needs the Supabase email template to
-  carry the code, which is an admin step outside the app.
+  carries no code to type (Duet's 15, item 7): a link opened in another browser strands him. It is Duet's build, on Dave's yes of
+  25 December (Room, 12:11 AM): the code box is on the branch `claude/sign-in-code-2026-12-25`, not on main, and it waits on one line
+  in the Supabase sign-in email, which is Alfred's admin step. Not touched here.
 - **P2 (confusing controls, drift): five, all built in this sweep.** Three small taps, tap-the-top, and the page's own line going to
   its top.
 
@@ -251,6 +252,6 @@ top, at 1280 and 430); his phone's safe area was not measured. 15 capitals: clos
 
 - Answers arriving word by word (the first audit): an answer is checked for a false "done" before it is shown. Unchanged.
 - Item 6, reopen where he left off: his redesign says the app opens on the conversation.
-- Item 7 of the 15, the sign-in code: an admin step in the email template.
+- Item 7 of the 15, the sign-in code: Duet's branch, not on main, waiting on the email template (an admin step).
 - Items 5, 10, 13, 41, 45 and Dot's evidence standard: need his phone, signed in, or two devices.
 - Pages and sheets inside a place are still not walked (`STATE-COVERAGE.md`).
