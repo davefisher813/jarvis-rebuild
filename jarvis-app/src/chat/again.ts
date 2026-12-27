@@ -153,7 +153,10 @@ export function eventRepeat(ev: EventData, r: RepeatHit | null, m: Moment, says:
   const { today, now } = m, going = comesBack(ev);
   if (!r) return going ? { act: "repeat", again: null, day: nextOfEvent(ev, today) ?? ev.date } : null;
   // What has happened stays as it was. The new way begins with today, unless today's is over.
-  const over = going && occursOn(ev, today) && ev.start <= now && ev.start !== "00:00", soon = going ? (ev.date > today ? ev.date : over ? addDays(today, 1) : today) : ev.date >= today ? ev.date : today;
+  const over = going && occursOn(ev, today) && ev.start <= now && ev.start !== "00:00";
+  // Still to come and put on another day of the week, it is that day of the same week: Tuesday the 29th moved to Mondays starts on the 28th.
+  const monday = addDays(ev.date, -((weekdayOf(ev.date) + 6) % 7)), first = r.days?.length && !r.days.includes(weekdayOf(ev.date)) && r.recurrence === "weekly" ? (monday > today ? monday : today) : ev.date;
+  const soon = ev.date > today ? first : going ? (over ? addDays(today, 1) : today) : ev.date === today ? ev.date : today;
   const cut = says.from && says.from > soon ? says.from : soon;
   // "Every other week" keeps the days it has.
   const rule = r.recurrence === "weekly" && !r.days?.length && ev.recurrence === "weekly" && (ev.days?.length ?? 0) > 1 ? { ...r, days: ev.days } : r;
@@ -177,13 +180,13 @@ export function taskRepeat(t: TaskData, r: RepeatHit | null, m: Moment, says: { 
   return { act: "repeat", again, day, ...(says.start ? { start: says.start } : {}), ...(says.until ? { until: says.until } : {}) };
 }
 
-/** "Every other week starting January 5": the day it begins, which is not one of the days it is on. */
 /** The days it has with these on, or with these off. Null: it is not on days of the week, or none would be left. */
 function otherDays(had: readonly number[] | null, r: RepeatHit, way: "plus" | "less", interval?: number): RepeatHit | null {
   if (!had || !r.days?.length) return null;
   const days = way === "plus" ? [...new Set([...had, ...r.days])].sort((a, b) => a - b) : had.filter((d) => !r.days!.includes(d));
   return days.length && days.length !== had.length ? { recurrence: "weekly", days, text: r.text, ...(interval && interval > 1 ? { interval } : {}) } : null;
 }
+/** What stands beside how often: a clock, a last day, and "starting January 5", which is not one of the days it is on. */
 function beside(said: string, r: RepeatHit | null, today: string) {
   const how = said.toLowerCase(), w = readWhen(how, today), rest = r ? how.replace(r.text, " ").replace(w.until?.text ?? " ", " ") : "", day = readWhen(rest, today).day;
   return { time: w.time, until: w.until, from: day && !day.past ? day.iso : null };

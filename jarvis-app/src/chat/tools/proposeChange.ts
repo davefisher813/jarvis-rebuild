@@ -7,6 +7,7 @@ import type { TaskData } from "../../notes/types";
 import { addMinutes, isAllDay, minutesBetween, nextOccurrence, occursOn, shiftFitsDay } from "../../schedule/calendar";
 import { isPaid } from "../../money/ledger/status";
 import { titleCase } from "../../shared/casing";
+import { weekdayOf } from "../../shared/rhythm";
 import { eventRepeat, skipOf, taskComesBack, taskRepeat } from "../again";
 import { alertFor, repeats } from "../alertFor";
 import { cancelOf, moveOf, repeatMove } from "../build";
@@ -154,8 +155,10 @@ export function makeChanges(deps: ProposeDeps): Record<ChangeName, Proposer> {
       if (stop && (rule || until)) throw new ToolFailure("bad_input", "Stop it or change how often it comes back, not both.");
       if (["title", "location", "alert_minutes", "person_ref", "add_note", "scope", "on"].some((k) => input[k] !== undefined)) throw new ToolFailure("one_at_a_time", "Change how often it comes back in a call of its own, then use the ref that comes back for the rest.");
       const m = { today: t, now: desk.now }, from = dayOr(input.date, t);
-      const set = stop ? eventRepeat(e, null, m) : rule ? eventRepeat(e, { ...rule, text: "" }, m, { ...(from ? { from } : {}), ...(input.start !== undefined ? { start, ...(end ? { end } : !isAllDay(e) && e.end && shiftFitsDay(start, start, minutesBetween(e.start, e.end)) ? { end: addMinutes(start, minutesBetween(e.start, e.end)) } : {}) } : {}), ...(until ? { until } : {}) })
-        : again && until! >= e.date ? { act: "until" as const, day: until! } : null;
+      // A day off with a last day is the days from the one through the other.
+      const stay = !rule && !again && until && isAllDay(e) && until > e.date ? { act: "repeat" as const, again: { recurrence: "daily" as const }, day: e.date, until } : null;
+      const set = stay ?? (stop ? eventRepeat(e, null, m) : rule ? eventRepeat(e, { ...rule, text: "" }, m, { ...(from ? { from } : {}), ...(input.start !== undefined ? { start, ...(end ? { end } : !isAllDay(e) && e.end && shiftFitsDay(start, start, minutesBetween(e.start, e.end)) ? { end: addMinutes(start, minutesBetween(e.start, e.end)) } : {}) } : {}), ...(until ? { until } : {}) })
+        : again && until! >= e.date ? { act: "until" as const, day: until! } : null);
       if (!set) throw new ToolFailure("nothing_to_change", rule ? `${NOTHING_NEW} event.` : "It is on their calendar once. To make it repeat, say how often with repeat.");
       return change(set);
     }
@@ -165,7 +168,15 @@ export function makeChanges(deps: ProposeDeps): Record<ChangeName, Proposer> {
       if (end ? end <= start : long !== null && long > 0 && !shiftFitsDay(start, start, long)) throw new ToolFailure("past_midnight", "It would run past midnight, and an event is on one day. Ask for an end before midnight, or an earlier start.");
       const to: Slot = { date, start, ...(end ? { end } : long ? { end: addMinutes(start, long) } : {}) };
       if (again && !scope) return { choose: repeatMove(ev, on, to) };
-      if (again && scope === "every_one" && date !== on) throw new ToolFailure("not_available", "Moving every one of a repeat to another day is done on its own page. Its hour can be changed here for every one, and one of them can move to another day.");
+      if (again && scope === "every_one" && date !== on) {
+        // Every one of them on another day: the same repeat, on that day of the week or of the month from then on.
+        if (e.recurrence !== "weekly" || (e.days?.length ?? 0) > 1) throw new ToolFailure("say_how_often", "For that repeat, say the new way with repeat and its fields, and the first day of it with date.");
+        const set = eventRepeat(e, { recurrence: "weekly", days: [weekdayOf(date)], ...(e.interval ? { interval: e.interval } : {}), text: "" }, { today: t, now: desk.now }, { from: date, ...(start !== e.start || end ? { start: to.start, ...(to.end ? { end: to.end } : {}) } : {}) });
+        if (!set) throw new ToolFailure("nothing_to_change", `${NOTHING_NEW} event.`);
+        // The one it was moved from goes with the rest of them. Those before it stay.
+        const { cut: _from, ...rest } = set;
+        return change({ ...rest, ...(on > e.date ? { cut: on } : {}) });
+      }
       out.push(moveOf(ev, to, again ? { scope: scope === "every_one" ? "all" : "one", on } : undefined));
     } else if (end && end !== e.end) {
       if (end <= e.start) throw new ToolFailure("bad_input", "It has to end after it starts.");

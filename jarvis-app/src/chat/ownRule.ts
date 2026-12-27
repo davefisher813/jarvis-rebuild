@@ -20,21 +20,32 @@ export interface Ruled { rule: Rule; /** Which of his settings decided, when one
 const STRICT: Rule[] = ["never", "card", "ask", "free"];
 const strictest = (all: Ruled[]): Ruled => all.reduce((a, b) => (STRICT.indexOf(b.rule) < STRICT.indexOf(a.rule) ? b : a), { rule: "free" });
 
+/** What always asks, whatever he has set and whoever's words it is made of. The conversation goes by it (ruleFor), and so does the last door before
+ *  the change is made (tools/approval.ts), so the two can never come to differ. */
+export function alwaysAsks(c: ProposalContent): boolean {
+  switch (c.kind) {
+    case "delete_tasks": case "cancel_events": case "revoke_decision": case "delete_record": return true;
+    // A subscription is a bill that keeps coming, and is asked about as a bill is.
+    case "add_sub": return true;
+    // The word about a move he asked for in the same breath is put in the composer behind the move, and nothing leaves until he sends it.
+    case "draft_message": return !!c.medium;
+    // What a bill comes to, or when it is due, is money owed: it is read before it changes, as adding one is.
+    case "edit": return c.of === "bill";
+    case "save": return c.plan.some((p) => p.kind === "bill");
+    default: return false;
+  }
+}
+
 export function ruleFor(c: ProposalContent, power: Power, own: boolean): Ruled {
   const tier = (by: PowerAction): Ruled => ({ rule: power[by], by });
   const said = ((): Ruled => {
+    // Several things in one save: the strictest of them holds for the whole. An event whose day or time was a guess is not his words yet.
+    if (c.kind === "save") return strictest(c.plan.map((p) => p.kind === "event" ? (p.unsure ? strictest([tier("eventAdd"), { rule: "card" }]) : tier("eventAdd")) : { rule: p.kind === "bill" ? "card" as const : "free" as const }));
+    if (alwaysAsks(c)) return { rule: "card" };
     switch (c.kind) {
-      case "delete_tasks": case "cancel_events": case "revoke_decision": case "delete_record": return { rule: "card" };
-      // A subscription is a bill that keeps coming, and is asked about as a bill is.
-      case "add_sub": return { rule: "card" };
-      // The word about a move he asked for in the same breath is put in the composer behind the move, and nothing leaves until he sends it.
-      case "draft_message": return { rule: c.medium ? "card" : "free" };
       case "move_event": return tier("eventMove");
       // Its name, its place or how long it runs: a change to his calendar by his own words, under the same setting as its hour.
-      // What a bill comes to, or when it is due, is money owed: it is read before it changes, as adding one is.
-      case "edit": return c.of === "bill" ? { rule: "card" } : c.of === "event" && c.set.act !== "note" && c.set.act !== "alert" ? tier("eventMove") : { rule: "free" };
-      // Several things in one save: the strictest of them holds for the whole. An event whose day or time was a guess is not his words yet.
-      case "save": return strictest(c.plan.map((p) => p.kind === "event" ? (p.unsure ? strictest([tier("eventAdd"), { rule: "card" }]) : tier("eventAdd")) : { rule: p.kind === "bill" ? "card" as const : "free" as const }));
+      case "edit": return c.of === "event" && c.set.act !== "note" && c.set.act !== "alert" ? tier("eventMove") : { rule: "free" };
       // A task, a change to one, what he waits for, a set he says between two lifts, a decision, a correction, and words put in the composer
       // for him to read: nothing leaves, and every one of them can be taken back.
       default: return { rule: "free" };
