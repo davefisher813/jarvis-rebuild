@@ -151,7 +151,7 @@ import { phoneBook, phoneFor, telLink, smsLink, colleagueBook, altFor, firstName
   type PhoneBook, type Colleague } from "./reachBy";
 import { nameBook, nameFor, prettyHandle, type NameBook, displayName } from "./names";
 import { clearedToday, bumpCleared, closeOut } from "./cleared";
-import { railClass, railToneForWaiting, railToneForDeadline, ageBands, showBandHeads } from "./rows";
+import { railClass, markWord, railToneForWaiting, railToneForDeadline, ageBands, showBandHeads } from "./rows";
 import { DEFAULT_ANSWERS } from "./quickAnswers";
 import { loadLetGo, letGo, undoLetGo } from "./letGo";
 import { loadDesk, setAtDesk, clearAtDesk, deskCount, deskLine, dropAtDesk, deskRows, isDeskNow, minsOfDay, DESK_WIDE_MIN_PX, type DeskMap } from "./desk";
@@ -5500,7 +5500,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                         nudge would answer a reply he has not read. E-35: what
                         this thread is waiting FOR, as a fact, from the same
                         askKindOf that picked the verb. */}
-                    {(() => { const also = needsYou.some((r) => r.id === w.threadId); return (
+                    {(() => { const also = needsYou.some((r) => r.id === w.threadId); const word = markWord(d.tone, w.waitingDays, nudgeCounts[w.threadId] ?? 0, heads); return (
                     <div className="row" {...pressable(() => (also ? void openThread(w.threadId) : d.alternates.length > 0 ? setMore({ row: w, d }) : void startNudge(w)))}>
                       <KindGlyph kind="mail" /><span className={railClass(false, railToneForWaiting(d.tone))}></span>
                       <div className="row-grow">
@@ -5517,6 +5517,7 @@ export default function MessagesFlow({ ai, configured = googleConfigured(), toke
                             the end of the same run, not as a second grey. */}
                         <Facts facts={[
                           also ? { text: "Also needs you", tone: "warn" } : null,
+                          word ? { text: word, tone: d.tone === "firm" ? "red" : "warn" } : null,
                           { text: nameFor(names, w.toEmail, w.to) + ": " + w.subject
                             + (g.accounts.length > 1 && w.account ? " in " + acctLabel(w.account) : "") },
                         ]} />

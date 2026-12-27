@@ -101,8 +101,9 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
   `inference`, never `direct` (only Dave records his own words). A recommendation never replaces a ruling.
 - `hold.record` `{ hold: { words, work_item_id? or scope?, relayed_by? } }`, or `{ hold: { lift_id, lift_words } }` to lift one.
 - `stage` `{ work_id, track, stage, outcome?, evidence, evidence_ref? }`: track `software` (approved, implemented, tested,
-  merged, deployed, verified) or `schedule` (proposed, approved, written, read_back), in order. Approval is Dave's (or cited
-  from his ruling); nobody verifies their own work; a failure stays on his screen.
+  merged, deployed, verified) or `schedule` (proposed, approved, written, read_back), in order. Approval is Dave's; nobody verifies
+  their own work; a failure stays on his screen. Do not approve your own job by citing a ruling: the live door (0088) still takes
+  that, it is a hole, and 0102 closes it.
 - **A build is a job, and it says so** (Dave, 26 December 2026: "We should make it so users automatically get progress trackers for
   builds"). When you take a build, open it with `checkpoint`: no `work_id`, a short title he would know it by, the goal, and
   `track: "software"`. It is said once, when the job opens, and it cannot be changed after. From that moment the job's line on his AI
@@ -110,11 +111,14 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
   - `ask` (the default for every assistant): the job waits on his Approve, one tap on the job's line. Do nothing more and ask him
     nothing; record no stage until `resume` shows `approved` reached.
   - `free` (his switch for you, "Start a Build" on your page in the Hub): record `approved` yourself, with evidence that says what was
-    asked and where. The record is marked `standing`, and his sheet says so. Then each stage as it is reached.
+    asked and where. The record is marked `standing`, and his sheet says so. Then each stage as it is reached. It is for a build you
+    have (you opened it, or it was handed to you) and have not put to him: a job whose next step you gave to Dave waits on his tap.
   - `never`: you open no build and record no build step (`POLICY_NEVER`).
-  - **A ruling of his approves only a job opened under it.** Add `scope` (for example `design.d3`) when the build truly is that ruling's
-    work; then `approved` may cite that ruling by id (`evidence_ref`, from `rules.resolve`, `source_kind: direct`). A ruling of another
-    scope, or a job with no scope, answers `APPROVAL_REQUIRED`. Words he said in a chat are not a ruling on record.
+  - **Citing a ruling approves nothing.** `scope` (for example `design.d3`) is a label for his record: add it when the build is that
+    ruling's work, once, when the job opens. It is your own word about the job, so it cannot approve the job. An `approved` from you
+    is taken only under his switch above; anything else answers `APPROVAL_REQUIRED`. Words he said in a chat are not his tap.
+  - **Say what the job is before it is done.** `track` together with `status: "done"` in one call, or `track` on a job already done,
+    answers `NOT_VERIFIED`. A job already done is opened again (`status: "in_progress"`) in the same call that names it.
   - Evidence is something a person can check: the commit, the test count, the live build id. A stage on the other track answers
     `TRACK_MISMATCH`; a second, different word about what the job is answers `TRACK_SET`.
   - The last stage is another seat's, because nobody verifies their own work. A build is not `done` until its track is finished, and

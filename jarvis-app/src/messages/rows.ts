@@ -32,6 +32,8 @@
 // for the pile old enough that email itself stopped being the tool.
 
 import { byRank } from "./triage";
+import { toneFor } from "./mailAction";
+import { lineCase } from "../shared/casing";
 
 export type RailTone = "hot" | "warm" | null;
 
@@ -58,6 +60,16 @@ export function railToneForDeadline(by: string | undefined, now = new Date()): R
 export function railClass(unread: boolean, tone: RailTone): string {
   const solid = unread || tone !== null;
   return "msg-rail" + (solid ? " on" : "") + (tone ? " " + tone : "");
+}
+
+// A coloured mark always has its word on the row (2026-12-26, P1's sweep: "red bars with no words for why"). The mark has two
+// causes, the wait and the nudges already sent (mailAction.ts toneFor). When the bands carry heads the head says the wait, so
+// the row says something only when the nudges are what coloured it. A calm row has no mark and says nothing.
+export function markWord(tone: string, waitingDays: number, nudgesSent: number, headed: boolean): string | null {
+  if (tone !== "firm" && tone !== "direct") return null;
+  const byWait = toneFor(waitingDays) === tone;
+  if (byWait) return headed ? null : lineCase(waitingDays === 1 ? "1 day" : waitingDays + " days");
+  return nudgesSent === 1 ? "Nudged once" : nudgesSent === 2 ? "Nudged twice" : "Nudged " + nudgesSent + " times";
 }
 
 export interface AgeBand<T> { label: string; rows: T[] }

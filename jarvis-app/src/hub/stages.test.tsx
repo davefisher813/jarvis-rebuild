@@ -113,7 +113,7 @@ describe("the proof sheet", () => {
     expect(calls.some((c) => c.fn === "stage_record")).toBe(false);
   });
 
-  // Found live on 27 December 2026: an assistant's Approved is refused unless it cites one of his direct rulings, and the sheet gave him
+  // Found live on 27 December 2026: an assistant's Approved was refused unless it cited one of his direct rulings, and the sheet gave him
   // no Approve on a job with no step yet, so a build could never start its steps. His own hand starts them. The first fix offered that
   // Approve on EVERY open job with no step, so a job that was no build could be given a build's tracker (Dot's review, the same day).
   // Now a job says it is a build when it is opened (0102), and only such a job is his to start.
@@ -167,7 +167,8 @@ describe("the proof sheet", () => {
     expect(document.querySelector(".form-sheet")!.textContent).not.toContain("Free to Start Builds");
     cleanup();
     render(<StageSheet work={item()} tracks={[sw({ reached: "approved", stages: [rec("approved", { by: "Duet", evidence_ref: "37053aa7-0dab-42ea-8c5d-b87575c6ea6c" })] })]} onGive={() => {}} onCancel={() => {}} />);
-    expect(document.querySelector(".form-sheet")!.textContent, "and one given under a ruling it cited says that").toContain("Under Your Ruling");
+    expect(document.querySelector(".form-sheet")!.textContent, "and an older one given with a ruling cited says what the assistant did, never that the ruling covered it").toContain("Cited Your Ruling");
+    expect(document.querySelector(".form-sheet")!.textContent).not.toContain("Under Your Ruling");
   });
 
   it("a build its assistant put in front of him waits on him, whatever that assistant's switch says", () => {

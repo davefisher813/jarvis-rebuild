@@ -6438,6 +6438,8 @@ html[data-theme][data-palette] .form-sheet.form-sheet .xs-row > .dd.dd-value { b
 .facts > .fact { min-width: 0; flex-shrink: 0.001; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .facts > .fact:nth-last-child(2) { flex-shrink: 1; }
 .facts > .fact:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1000; }
+/* An email row that opens on its mark's own word keeps the word whole at 320; the subject after it gives way (2026-12-26). */
+.msg-line + .facts > .fact.red:first-child, .msg-line + .facts > .fact.warn:first-child { flex-shrink: 0; }
 /* A FACT IN A SHEET IS NEVER CUT (Dave 2026-10-05, the review: "21 Completio..." and "Enough Evidence, Waiting f..." in the
    one sheet that exists to say them). A row's one line is an economy, a sheet has the room: the earlier facts hold their
    width, the last takes what is left and wraps its words under its own dot instead of ending in an ellipsis. */

@@ -19,8 +19,9 @@ export const STAGE_SHEET_WORDS = {
   by: (who: string) => titleCase(`By ${who}`),
   /** An approval the assistant gave itself because he set it free to start builds (0102). Said on the stage, never hidden. */
   standing: "Free to Start Builds",
-  /** An approval an assistant recorded by citing one of his rulings. The database takes it only on a job opened under that ruling. */
-  ruling: "Under Your Ruling",
+  /** An approval an assistant recorded by citing one of his rulings, from before 0102: the database no longer takes one. It says what the
+   *  assistant did, never that the ruling covered the job, because nothing checked that. */
+  ruling: "Cited Your Ruling",
   yours: "Your Words",
   hint: {
     // His approval is his tap; the words are his to add (27 December 2026). The line must not read as a toll.
@@ -36,7 +37,7 @@ export const STAGE_SHEET_WORDS = {
   stopNote: "What Is Already Done Stays Recorded",
 } as const;
 
-/** How an approval that was not his own tap came to be: under his switch, or under a ruling of his the assistant cited by id. */
+/** How an approval that was not his own tap came to be: under his switch, or, on a record from before 0102, with a ruling of his cited by id. */
 const RULING_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function approvalFact(s: TrackState["stages"][number]): Array<{ text: string }> {
   if (s.stage !== "approved" || !s.evidence_ref) return [];

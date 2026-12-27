@@ -9,20 +9,29 @@
 --   2. An assistant could cite ANY of his direct rulings, whatever it was about. The rule was written down and held by nobody.
 --   3. A job whose first stage FAILED read as neither complete nor incomplete (NULL), and the done gate let it through.
 --   4. A build that never recorded a stage could be marked done with a link as its proof.
+-- And in Dot's review of this file's first form, each reproduced on a real database before it was closed (tests/buildtrack.sh):
+--   5. A job could say it is a build and be done in the same call, new or old, and a job already done could be called a build after.
+--      The done gate reads the job's row, and the word was not on the row yet.
+--   6. An assistant could approve a calendar job, and any build, by opening the job under a ruling's scope and citing that ruling. The
+--      scope a job is opened under is the assistant's own word, so that was the assistant approving itself.
+--   7. An assistant set free could start a job another assistant has, or one it had itself put to him.
 --
 -- What this adds:
 --   work_item.track   what the job is: 'software' (a build) or 'schedule'. Said once, by the assistant that opens it (checkpoint takes
 --                     "track"), and it cannot change after. A job that says nothing is as it always was.
---   work_item.scope   the ruling the job is done under, by scope ('design.d3'), also said once. An assistant's Approved may cite a ruling
---                     only when the job's scope is that ruling's scope, so what it claims is on the job's record before the work is.
+--   work_item.scope   the ruling the job says it is done under, by scope ('design.d3'), also said once. It is a label for his record and
+--                     it approves NOTHING: no assistant approves by citing a ruling any more, on a build or on the calendar.
 --   build_grant       his switch, per assistant, for starting a build: 'ask' (the default for everyone: the job waits on his Approve),
---                     'free' (its own first step is taken as approved, and the record says so), 'never' (it records no build step at all).
+--                     'free' (the first step of a build that assistant has, and has not put to him, is taken as approved, and the record
+--                     says 'standing'), 'never' (it records no build step at all). It is the ONLY way an assistant's Approved is taken.
 --                     This file gives 'free' to nobody. His own are turned on by his order with ops/build_free_on.sql.
---   The done gate     a declared job is not done until its track is finished, stage or no stage; a failed first stage is not finished.
+--   The done gate     a declared job is not done until its track is finished, stage or no stage; a failed first stage is not finished;
+--                     and a job is never named and done in one call, nor named after it is done without being opened again.
 --   The Hub's read    continuity_overview carries each open declared job's track, so the tracker can draw at nothing of six.
 --
 -- What does not move: the order of the stages, his own hand (stage_record), nobody verifying their own work, 0086's proof rule, and every
--- job with no declared track. The calendar track's approval is still his alone: the switch is for builds only.
+-- job with no declared track. The calendar track's approval is his hand alone: the switch is for builds only.
+-- What does move, said plainly: under 0088 an assistant could record Approved by citing any direct ruling of his. After this it cannot.
 --
 -- Needs 0086 and 0088. Safe to run twice. If 0088 is ever run again, run this again after it: 0088 writes its own stage functions back.
 -- Rollback: rollback/0102_build_track_down.sql. Proof: tests/buildtrack.sh.
@@ -200,15 +209,13 @@ begin
       return jsonb_build_object('error', 'STAGE_SKIPPED', 'needs', prev);
     end if;
   end if;
-  -- Approval is his. An assistant records it two ways only: under one of his own rulings in force, cited by id, when the job was opened
-  -- under that ruling's scope; or, for a build, when he set that assistant free to start builds. The second is written as 'standing', so
-  -- the record never reads as a ruling it did not have.
+  -- Approval is his. An assistant's is taken one way only: on a build, when he set THAT assistant free to start builds, the assistant
+  -- has the job (it opened it, or it was handed it), and the job is not put to him. It is written as 'standing', whatever the assistant
+  -- sent, so the record never reads as his tap or as a ruling. Citing a ruling approves nothing, and the calendar's approval is his hand.
   if st = 'approved' and p_conn is not null then
-    if oc = 'failed' then return jsonb_build_object('error', 'APPROVAL_REQUIRED'); end if;
-    if ref is not null and ref ~ '^[0-9a-f-]{36}$' and w.scope is not null and exists (
-      select 1 from ruling r where r.id = ref::uuid and r.owner_id = p_owner and r.status = 'active' and r.source_kind = 'direct' and r.scope = w.scope) then
-      null;
-    elsif tr = 'software' and tier = 'free' then
+    if oc = 'reached' and tr = 'software' and tier = 'free'
+       and coalesce(w.owner_connection_id, w.created_by_connection) = p_conn
+       and lower(btrim(w.next_owner)) <> 'dave' then
       ref := 'standing';
     else
       return jsonb_build_object('error', 'APPROVAL_REQUIRED');
@@ -278,14 +285,14 @@ revoke all on function jarvis_resume_0101(uuid, uuid, uuid, bigint) from public,
 revoke all on function jarvis_overview_0101() from public, anon, authenticated, service_role;
 
 -- checkpoint: "track" and "scope" are taken here and nowhere below. Said once: a second, different word is refused, and so is a first
--- word on a job that already has a stage.
+-- word on a job that already has a stage, and a first word on a job that is done or would be done by the same call.
 create or replace function continuity_checkpoint(p_owner uuid, p_connection uuid, p_work uuid, p_expected_revision integer, p_update jsonb)
 returns jsonb
 language plpgsql
 security definer
 set search_path = public
 as $$
-declare u jsonb := coalesce(p_update, '{}'::jsonb); v_track text; v_scope text; w work_item%rowtype; res jsonb; tier text;
+declare u jsonb := coalesce(p_update, '{}'::jsonb); v_track text; v_scope text; w work_item%rowtype; res jsonb; tier text; here boolean := false; ord text[];
 begin
   if jsonb_typeof(u) is distinct from 'object' or not (u ? 'track' or u ? 'scope') then
     return jarvis_checkpoint_0101(p_owner, p_connection, p_work, p_expected_revision, p_update);
@@ -301,13 +308,21 @@ begin
   end if;
   if p_work is not null then
     select * into w from work_item where id = p_work and owner_id = p_owner for update;
-    if found and (
+    here := found;
+    if here and (
          (v_track is not null and w.track is distinct from v_track
             and (w.track is not null or exists (select 1 from work_stage s where s.work_item_id = w.id)))
       or (v_scope is not null and w.scope is distinct from v_scope
             and (w.scope is not null or exists (select 1 from work_stage s where s.work_item_id = w.id)))) then
       return jsonb_build_object('error', 'TRACK_SET', 'track', w.track, 'scope', w.scope);
     end if;
+  end if;
+  -- A job is never named and done in one call, and a job already done is not named without being opened again. The done gate under
+  -- this reads the job's row, and the word is not on the row until this call has written it: so a job being named here for the first
+  -- time is refused if it would end this call done. A named job is done only through its track.
+  if v_track is not null and (p_work is null or (here and w.track is null)) and coalesce(u->>'status', w.status, 'in_progress') = 'done' then
+    ord := jarvis_stage_order(v_track);
+    return jsonb_build_object('error', 'NOT_VERIFIED', 'track', v_track, 'needs', ord[array_length(ord, 1)], 'reached', null);
   end if;
   perform set_config('jarvis.work_for', coalesce(p_work::text, 'new'), true);
   perform set_config('jarvis.work_track', coalesce(v_track, ''), true);
@@ -340,6 +355,8 @@ $$;
 
 -- His Hub: each open job that said what it is, and whether its first step waits on him ('ask') or is the assistant's own ('free').
 -- Whose it is goes by the assistant that has the job now (a handoff moves it), and by the one that opened it where nobody has it.
+-- A job put to him waits on him whatever that assistant's switch says. It is the same rule the stage function keeps, so the Hub never
+-- says a step waits on him that then starts without him, nor the other way round.
 create or replace function continuity_overview()
 returns jsonb
 language plpgsql
@@ -352,8 +369,10 @@ begin
   if base is null or base ? 'error' then return base; end if;
   return base || jsonb_build_object(
     'tracks', coalesce((select jsonb_object_agg(w.id, jsonb_build_object('track', w.track, 'scope', w.scope,
-                                                  'starts', case when w.track = 'software'
-                                                                 then build_tier_of(w.owner_id, coalesce(w.owner_connection_id, w.created_by_connection)) else 'ask' end))
+                                                  'starts', case when w.track <> 'software' then 'ask'
+                                                                 when lower(btrim(w.next_owner)) = 'dave' then
+                                                                   case build_tier_of(w.owner_id, coalesce(w.owner_connection_id, w.created_by_connection)) when 'never' then 'never' else 'ask' end
+                                                                 else build_tier_of(w.owner_id, coalesce(w.owner_connection_id, w.created_by_connection)) end))
                           from work_item w where w.owner_id = me and w.track is not null and w.status not in ('done', 'cancelled')), '{}'::jsonb));
 end;
 $$;
