@@ -1267,12 +1267,30 @@ button:disabled, .btn:disabled { opacity: 0.38; cursor: default; }
 .empty-title { font-size: var(--t-h3); font-weight: var(--w-semi); color: var(--tx-1); }
 .empty-state .btn { margin-top: var(--s-2); }
 
-.skel-row { padding: var(--s-3h) var(--s-4); display: flex; gap: var(--s-3); align-items: center; }
-.skel-row + .skel-row { border-top: 0.5px solid var(--divider); }
-.skel-circle { width: 40px; height: 40px; border-radius: var(--r-circle); background: var(--skel); animation: shimmer 1.4s linear infinite; }
-.skel-stack { flex: 1; display: flex; flex-direction: column; gap: var(--s-1h); }
-.skel-line { height: 13px; border-radius: var(--r-xs); background: var(--skel); animation: shimmer 1.4s linear infinite; }
-.skel-line.short { width: 60%; }
+/* A LIST THAT IS STILL BEING READ IS THE PAGE'S OWN LINE, UNFILLED (27 December 2026; shared/SkeletonRows.tsx). The mark stands on the page
+   margin and the words start where a real line's do (rule 14: mark at 22, words at 54), at the app's row height, on the page: no box, no
+   circle and no rule between them. It was a rounded card of bars and 40px circles, the look his redesign took off every real page. Each
+   line breathes a beat after the one above it, so the wait reads as one slow wave and not as a grid blinking. */
+.skel-rows { animation: skelLate 1ms linear 400ms both; }
+.skel-screen .skel-rows { animation: none; }
+.skel-row { min-height: var(--row-h); padding: 0 var(--screen-x); display: flex; gap: var(--s-2h); align-items: center; }
+.skel-mark { flex: none; width: 22px; height: 22px; border-radius: var(--r-sm); background: var(--skel); animation: shimmer 1.6s ease-in-out infinite; }
+.skel-stack { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.skel-line { height: 11px; border-radius: var(--r-xs); background: var(--skel); animation: shimmer 1.6s ease-in-out infinite; }
+.skel-row .skel-line { width: 62%; }
+.skel-row .skel-line.short { width: 34%; height: 9px; }
+.skel-row:nth-child(2) .skel-line { width: 48%; }
+.skel-row:nth-child(2) .skel-line.short { width: 40%; }
+.skel-row:nth-child(3) .skel-line { width: 70%; }
+.skel-row:nth-child(3) .skel-line.short { width: 28%; }
+.skel-row:nth-child(4) .skel-line { width: 54%; }
+.skel-row:nth-child(4) .skel-line.short { width: 30%; }
+.skel-row:nth-child(5) .skel-line { width: 66%; }
+.skel-row:nth-child(5) .skel-line.short { width: 44%; }
+.skel-row:nth-child(2) :is(.skel-mark, .skel-line) { animation-delay: 120ms; }
+.skel-row:nth-child(3) :is(.skel-mark, .skel-line) { animation-delay: 240ms; }
+.skel-row:nth-child(4) :is(.skel-mark, .skel-line) { animation-delay: 360ms; }
+.skel-row:nth-child(n+5) :is(.skel-mark, .skel-line) { animation-delay: 480ms; }
 @keyframes shimmer { 0%,100% { background: var(--skel); } 50% { background: var(--skel-shim); } }
 
 .spinner { width: 24px; height: 24px; border: 2.5px solid var(--press-5); border-top-color: var(--tint); border-radius: var(--r-circle); animation: spin 0.8s linear infinite; display: inline-block; }

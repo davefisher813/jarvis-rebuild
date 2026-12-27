@@ -62,7 +62,7 @@ describe("UploadFlow: Read and Paste Text", () => {
     fireEvent.change(screen.getByPlaceholderText(/Paste the Program/), { target: { value: "some notes" } });
     fireEvent.click(screen.getByText("Read the Pasted Text"));
     expect(await screen.findByText("Read the Pasted Text")).toBeInTheDocument();
-    // Still on the source-pick sheet, button is not stuck on "Reading...".
+    // Still on the source-pick sheet, button is not stuck on "Reading…".
     expect(screen.queryByText("What I Read · Fix Anything")).not.toBeInTheDocument();
   });
 

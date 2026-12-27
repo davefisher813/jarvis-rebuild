@@ -12,7 +12,7 @@ import { FailedCard } from "./monitoring/ErrorBoundary";
 import { captureError } from "./monitoring/monitor";
 import { useTouchMoves } from "./shared/useTouchMoves";
 import { useBrowserBack } from "./shared/useBrowserBack";
-import { dismissSplash } from "./shared/splash";
+import { dismissSplash, dismissSplashAfter } from "./shared/splash";
 import { useSheetEscape } from "./shared/useSheetEscape";
 import { useLayerFocus } from "./shared/useLayerFocus";
 import { useFocusReveal } from "./shared/useFocusReveal";
@@ -130,7 +130,15 @@ export default function App() {
   useLayerFocus();
   useFocusReveal();
   // A visitor's page has no shell to lift the launch screen for it: it stood over the booking page for ten seconds (22 December 2026).
-  useEffect(() => { if (bookingSlug) dismissSplash(); }, [bookingSlug]);
+  // It lifts when the page's own code is here and drawn, or at the limit (27 December 2026): lifted at once, it left a blank page while
+  // that code was still on its way.
+  useEffect(() => { if (bookingSlug) return dismissSplashAfter((cancelId ? PublicCancelPage : PublicBookingPage).preload()); }, [bookingSlug, cancelId]);
+  // THE CONNECTOR'S CONSENT PAGE HAS NO SHELL EITHER (27 December 2026). Signed in already and sent to /connect by Claude or ChatGPT, nothing
+  // lifted the launch screen, so it stood over the page for the whole ten seconds of its safety net.
+  const atConnect = typeof window !== "undefined" && isConnectPath(window.location.pathname);
+  useEffect(() => {
+    if (ready && session && atConnect && !recovery && !bookingSlug && backendConfigured) return dismissSplashAfter(ConnectAssistant.preload());
+  }, [ready, session, atConnect, recovery, bookingSlug]);
   if (bookingSlug) {
     return (
       <Suspense fallback={null}>

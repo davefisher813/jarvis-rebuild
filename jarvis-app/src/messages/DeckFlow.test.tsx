@@ -83,7 +83,7 @@ describe("DeckFlow prepare race", () => {
 
     // Card A is stuck preparing; Later is deliberately still enabled.
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
-    expect(screen.getByText("Reading it...")).toBeInTheDocument();
+    expect(screen.getByText("Reading it…")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Later"));
 
     // The deck advances to B and B's plan arrives.
@@ -98,7 +98,7 @@ describe("DeckFlow prepare race", () => {
       expect(screen.getByText("Bravo")).toBeInTheDocument();
       expect(screen.getByText(/REPLY-FOR-B/)).toBeInTheDocument();
       expect(screen.queryByText(/REPLY-FOR-A/)).not.toBeInTheDocument();
-      expect(screen.queryByText("Reading it...")).not.toBeInTheDocument();
+      expect(screen.queryByText("Reading it…")).not.toBeInTheDocument();
     });
   });
 
@@ -123,7 +123,7 @@ describe("DeckFlow prepare race", () => {
       </NotesProvider>,
     );
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     fireEvent.click(screen.getByText("Later"));
     // Still on the card, not advanced past it: deferring never means losing.
     await waitFor(() => expect(screen.getByText("Alpha")).toBeInTheDocument());
@@ -166,16 +166,16 @@ describe("DeckFlow re-prepare", () => {
     });
     render(<Parent api={api} threads={[row("tA", "Alpha", "First"), row("tB", "Bravo", "Second")]} />);
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     expect(fetched).toEqual(["tA"]);
 
     fireEvent.click(screen.getByText("rerender"));
     fireEvent.click(screen.getByText("rerender"));
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     // Still one fetch for card A, and the card never flipped back to
-    // "Reading it..." under him.
+    // "Reading it…" under him.
     expect(fetched).toEqual(["tA"]);
-    expect(screen.queryByText("Reading it...")).not.toBeInTheDocument();
+    expect(screen.queryByText("Reading it…")).not.toBeInTheDocument();
 
     // Advancing the deck is what prepares the next card, exactly once.
     fireEvent.click(screen.getByText("Later"));
@@ -214,7 +214,7 @@ describe("DeckFlow progress bar", () => {
     expect(fill()).toBeTruthy();
     expect(fill()!.style.width).toBe("0%");
 
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     fireEvent.click(screen.getByText("Later"));
     await screen.findByText("Bravo");
     // One of four done. The bar is the only thing on screen that says a deck
@@ -227,7 +227,7 @@ describe("DeckFlow progress bar", () => {
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
     const ring = () => container.querySelector(".sweep-ring-n");
     expect(ring()!.textContent).toBe("2");
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     fireEvent.click(screen.getByText("Later"));
     await screen.findByText("Bravo");
     // The number fell. "1 of 2" is dead: an up-counter is a guilt meter.
@@ -245,7 +245,7 @@ describe("DeckFlow progress bar", () => {
   it("wears the card's cost once the plan is known (5A)", async () => {
     const { container } = mount([row("tA", "Alpha", "First")]);
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     // ai unavailable = no plan = open and reply, honestly the slowest.
     // Casing sweep 3 (2026-09-27): Title Case by the whole rule (§H2); durations through shared/duration ("45 Min", "About 1 Min").
     expect(container.querySelector(".sweep-cost")!.textContent).toBe("About 1 Min");
@@ -299,15 +299,15 @@ describe("DeckFlow parked session", () => {
     const onDone = vi.fn();
     mount(three(), { onDone });
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     const archive = screen.getByRole("button", { name: "Archive" });
     fireEvent.click(archive);
     fireEvent.click(archive);
     await screen.findByText("Bravo");
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     fireEvent.click(screen.getByText("Later"));
     await screen.findByText("Cara");
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     fireEvent.click(screen.getByText("Later"));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const [handled, , receipts] = onDone.mock.calls[0]!;
@@ -320,10 +320,10 @@ describe("DeckFlow parked session", () => {
     const onDone = vi.fn(); const onPark = vi.fn();
     mount(three(), { onDone, onPark });
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     fireEvent.click(screen.getByText("Later"));
     await screen.findByText("Bravo");
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     const s = loadSweepSession();
     expect(s?.handIds).toEqual(["tA", "tB", "tC"]);
     expect(s?.idx).toBe(1);
@@ -348,10 +348,10 @@ describe("DeckFlow parked session", () => {
     expect(await screen.findByText("Bravo")).toBeInTheDocument();
     expect(container.querySelector(".sweep-ring-n")!.textContent).toBe("2");
     // Finishing the hand reports BOTH sittings' receipts and clears the store.
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     fireEvent.click(screen.getByText("Later"));
     await screen.findByText("Cara");
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     fireEvent.click(screen.getByText("Later"));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const [handled, ms, receipts] = onDone.mock.calls[0]!;
@@ -455,7 +455,7 @@ describe("DeckFlow time's up (E-21)", () => {
     const onDone = vi.fn(); const clock = { t: 3_000_000 };
     const { container } = mountTimed(onDone, clock);
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     clock.t += 2500;
     await tick();
     await screen.findByText(/Time’s up/);
@@ -497,14 +497,14 @@ describe("DeckFlow one task per thread", () => {
     );
     const first = mountOnce();
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     fireEvent.click(screen.getByText("Later"));
     await waitFor(async () => expect(existingTaskFor("tDup", await seen!.listTasks())).not.toBeNull());
     first.unmount();
     localStorage.removeItem(SESSION_KEY);
     mountOnce();
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Reading it...")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Reading it…")).not.toBeInTheDocument());
     fireEvent.click(screen.getByText("Later"));
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
     const all = (await seen!.listTasks()).filter((t) => t.data.fromThread === "tDup");

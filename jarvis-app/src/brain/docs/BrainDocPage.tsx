@@ -372,7 +372,7 @@ export default function BrainDocPage({ topic, onBack }: { topic: string; onBack:
               <div {...pressable(() => !reading && fileRef.current?.click())} className="row">
                 <div className="sec-ico ico-blue">{PHOTO}</div>
                 <div className="row-grow">
-                  <div className="conn-name">{reading ? "Reading your photo..." : "Add a Photo"}</div>
+                  <div className="conn-name">{reading ? "Reading your photo…" : "Add a Photo"}</div>
                   {/* ONE FACT, NOT TWO (Dave 2026-09-03, pic 2). "JARVIS
                       reads it · Learns from it" was a two-token
                       concatenation under a title, which the subtext law

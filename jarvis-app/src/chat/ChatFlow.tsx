@@ -2906,9 +2906,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           onCancel={(p) => void cancelCard(p)}
           onDismiss={(p) => tools.dismiss(p.id)}
         />} />
-        {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands. */}
+        {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands.
+            The three dots before it move (27 December 2026): still words were the only sign of life for as long as an answer took, and a
+            long one read as stuck. They are drawn, never read out, and stand still under Reduce Motion. */}
         {(tools.working || thinking || (slow && !approval)) && (
-          <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text">{tools.working ?? (thinking ? "Thinking" : "Looking")}…</div></div>
+          <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text"><span className="chat-live" aria-hidden="true"><i /><i /><i /></span>{tools.working ?? (thinking ? "Thinking" : "Looking")}…</div></div>
         )}
         {/* 2026-10-24: Try Again only after a failure that asking again can fix: a button that cannot work would be the old "Try again"
             lying in a new place. 26 December 2026 ("Just don't give me problems without solutions all day"): a failure only the team can

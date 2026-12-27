@@ -380,7 +380,7 @@ describe("Search: the coverage line is facts, wrapping, with every fact whole", 
     expect(red.container.querySelector(".email-cover .fact.red")).toHaveTextContent("Couldn't Reach HAiGEN");
     cleanup();
     const searching = search({ coverage: "cached", window: 40, searching: true });
-    expect(texts(searching.container, ".email-cover .fact")).toEqual(["Saved Mail", "40 Messages Searched", "Searching Gmail..."]);
+    expect(texts(searching.container, ".email-cover .fact")).toEqual(["Saved Mail", "40 Messages Searched", "Searching Gmail…"]);
     expect(catalogViolations(searching.container)).toEqual([]);
   });
 });

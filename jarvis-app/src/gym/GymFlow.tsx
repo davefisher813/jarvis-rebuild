@@ -221,7 +221,7 @@ function NameSheet({ title, initial, placeholder, backOff, season, gameCategory,
         </div>
         <div className="pad-x sheet-actions">
           <button className="btn btn-primary btn-launch btn-block" disabled={busy}
-            onClick={() => { if (v.trim()) { setBusy(true); onSave(workoutTitle(v.trim())); } }}>{busy ? "Saving..." : "Save"}</button>
+            onClick={() => { if (v.trim()) { setBusy(true); onSave(workoutTitle(v.trim())); } }}>{busy ? "Saving…" : "Save"}</button>
           {onDelete && (
             <button className={"btn btn-block " + (armed ? "btn-danger" : "btn-secondary btn-danger-text")}
               onClick={() => (armed ? onDelete() : setArmed(true))}>
