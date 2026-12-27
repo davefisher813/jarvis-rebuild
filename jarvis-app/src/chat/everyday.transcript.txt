@@ -154,7 +154,7 @@
 
 *> piano lessons Tuesdays at 4 for 6 weeks
   + event Piano Lessons
-  “Saved: Piano Lessons Tue, Dec 29, 4:00 PM Every Week Through Sat, Feb 6 Done Undo Piano Lessons”
+  “Saved: Piano Lessons Tue, Dec 29, 4:00 PM Every Week Through Mon, Feb 8 Done Undo Piano Lessons”
 
 > keep Sunday free
   + event Blocked Off
@@ -213,6 +213,191 @@
 > 6
   + event Parent Meeting
   “Saved: Parent Meeting Thu, Dec 31, 6:00 PM Done Undo Make It 6:00 AM Parent Meeting”
+
+*> practice every Tuesday
+  “What Time? Practice · Every Tuesday Nothing saved yet 5:00 PM When It Usually Is All Day Something Else Not Now”
+> 6pm
+  + event Practice
+  “Saved: Practice Tue, Dec 29, 6:00 PM Every Week Done Undo Practice”
+
+> practice every Tuesday and Thursday
+  “What Time? Practice · Tuesday and Thursday Every Week Nothing saved yet 5:00 PM When It Usually Is All Day Something Else Not Now”
+> 5 to 7
+  + event Practice
+  “Saved: Practice Tue, Dec 29, 5:00 PM to 7:00 PM Every Tue, Thu Done Undo Practice”
+
+> work out three times a week
+  “Which Days? Work Out · Three Times a Week Nothing saved yet Something Else Every Monday, Wednesday and Friday Every Tuesday, Thursday and Saturday Not Now”
+> Monday Wednesday and Friday
+  “What Time? Work Out · Monday, Wednesday and Friday Every Week Nothing saved yet Something Else All Day Not Now”
+
+> haircut every third Friday at 10
+  “How Often? Haircut · Every Third Friday Nothing saved yet Something Else The Third Friday of Every Month Every 3 Weeks on Friday Not Now”
+> {The Third Friday}
+  + event Haircut
+  “Saved: Haircut Fri, Jan 15, 10:00 AM Third Friday of the Month Done Undo Make It 10:00 PM Haircut”
+
+> haircut every third Friday at 10
+  “How Often? Haircut · Every Third Friday Nothing saved yet Something Else The Third Friday of Every Month Every 3 Weeks on Friday Not Now”
+> {Every 3 Weeks}
+  + event Haircut
+  “Saved: Haircut Fri, Jan 1, 10:00 AM Every 3 Weeks Done Undo Make It 10:00 PM Haircut”
+
+*> lesson with Ryan twice a week at 4
+  “Which Days? Lesson with Ryan · Twice a Week Nothing saved yet Something Else Every Monday and Thursday Every Tuesday and Friday Not Now”
+> Tuesday and Friday
+  + event Lesson with Ryan
+  “Saved: Lesson with Ryan Tue, Dec 29, 4:00 PM Every Tue, Fri Done Undo Lesson with Ryan”
+
+> church every Sunday at 10
+  + event Church
+  “Saved: Church Sun, Dec 27, 10:00 AM Every Week Overlaps Session with Kim at 10:00 AM Done Undo Church”
+
+*> staff meeting biweekly on Tuesday at 9
+  + event Staff Meeting
+  “Saved: Staff Meeting Tue, Dec 29, 9:00 AM Every Other Week Done Undo Make It 9:00 PM Staff Meeting”
+
+*> quarterly review the first Monday of every quarter at 10am
+  + event Quarterly Review
+  “Saved: Quarterly Review Mon, Jan 4, 10:00 AM First Monday, Every 3 Months Done Undo Quarterly Review”
+
+> physical therapy every Monday and Thursday at 3 for 6 weeks
+  + event Physical Therapy
+  “Saved: Physical Therapy Mon, Dec 28, 3:00 PM Every Mon, Thu Through Sun, Feb 7 Done Undo Physical Therapy”
+
+> kids to school every weekday at 7:45 until June 11
+  + task Kids to School
+  “Saved: Kids to School Mon, Dec 28, 7:45 AM Mon, Tue, Wed, Thu, Fri Through Fri, Jun 11 Done Undo Make It 7:45 PM Kids to School”
+
+*> soccer practice Mondays and Wednesdays 5:30 to 7 starting January 11 until March 20
+  + event Soccer Practice
+  “Saved: Soccer Practice Mon, Jan 11, 5:30 PM to 7:00 PM Every Mon, Wed Through Sat, Mar 20 Done Undo Soccer Practice”
+
+*> practice every Monday at 5 and Thursday at 6
+  + event Practice
+  “Practice every Monday at 5 and Thursday at 6 All 2 Done Saved: Practice Mon, Dec 28, 5:00 PM Every Week Overlaps Team Practice at 5:00 PM Saved: Practice Thu, Dec 31, 6:00 PM Every Week Undo All 2”
+
+> the first Friday of every year is the kickoff at 9am
+  + event Kickoff
+  “Saved: Kickoff Fri, Jan 1, 9:00 AM First Friday, Every Year Done Undo Kickoff”
+
+*> put the kids to bed at 8
+  + event Put the Kids to Bed
+  “Saved: Put the Kids to Bed Sat, Dec 26, 8:00 PM Done Undo Put the Kids to Bed”
+
+> put dinner with Sam on Friday at 7
+  + event Dinner with Sam
+  “Saved: Dinner with Sam Fri, Jan 1, 7:00 PM Done Undo Dinner with Sam”
+
+> start practice at 5
+  + event Practice
+  “Saved: Practice Sun, Dec 27, 5:00 PM Done Undo Practice”
+
+*> set up a call with Kim tomorrow morning
+  + event Call with Kim
+  “Saved: Call with Kim Sun, Dec 27, 8:00 AM Done Undo Call with Kim”
+
+> have lunch with Kim Friday at noon
+  + event Lunch with Kim
+  “Saved: Lunch with Kim Fri, Jan 1, 12:00 PM Done Undo Lunch with Kim”
+
+> have a call with Marco at 3
+  + event Call with Marco
+  “Saved: Call with Marco Sun, Dec 27, 3:00 PM Done Undo Call with Marco”
+
+> take the dog to the vet Tuesday at 2
+  + event Take the Dog to the Vet
+  “Saved: Take the Dog to the Vet Tue, Dec 29, 2:00 PM Done Undo Take the Dog to the Vet”
+
+> pick up the kids from school at 3
+  + event Pick Up the Kids from School
+  “Saved: Pick Up the Kids from School Sun, Dec 27, 3:00 PM Done Undo Pick Up the Kids from School”
+
+*> get to the airport by 5
+  + event Get to the Airport
+  “Saved: Get to the Airport Sun, Dec 27, 5:00 PM Done Undo Get to the Airport”
+
+> be home by 6
+  + event Be Home
+  “Saved: Be Home Sat, Dec 26, 6:00 PM Done Undo Be Home”
+
+> lock the gym at 9
+  + event Lock the Gym
+  “Saved: Lock the Gym Sat, Dec 26, 9:00 PM Done Undo Lock the Gym”
+
+> go over the roster with Kim Thursday at 4
+  + event Go Over the Roster with Kim
+  “Saved: Go Over the Roster with Kim Thu, Dec 31, 4:00 PM Done Undo Go Over the Roster with Kim”
+
+> interview the new coach Tuesday at 2
+  + event Interview the New Coach
+  “Saved: Interview the New Coach Tue, Dec 29, 2:00 PM Done Undo Interview the New Coach”
+
+> plan lunch with Marco Thursday
+  “What Time? Lunch with Marco · Thu, Dec 31 Nothing saved yet Something Else All Day Not Now”
+> noon
+  + event Lunch with Marco
+  “Saved: Lunch with Marco Thu, Dec 31, 12:00 PM Done Undo Lunch with Marco”
+
+> grab lunch with Marco Friday at noon
+  + event Lunch with Marco
+  “Saved: Lunch with Marco Fri, Jan 1, 12:00 PM Done Undo Lunch with Marco”
+
+*> meeting with Kim next week
+  “What Day? Meeting with Kim Next Week Nothing saved yet Answer Not Now”
+> Tuesday at 3
+  + event Meeting with Kim
+  “Saved: Meeting with Kim Tue, Dec 29, 3:00 PM Done Undo Meeting with Kim”
+
+> team dinner next month
+  “What Day? Team Dinner Next Month Nothing saved yet Answer Not Now”
+> January 15 at 6
+  + event Team Dinner
+  “Saved: Team Dinner Fri, Jan 15, 6:00 PM Done Undo Team Dinner”
+
+*> I'm off next week
+  + event Off
+  “Saved: Off Mon, Dec 28, All Day Every Day Through Fri, Jan 1 Done Undo Off”
+
+> I'm on vacation next week
+  + event On Vacation
+  “Saved: On Vacation Mon, Dec 28, All Day Every Day Through Sun, Jan 3 Done Undo On Vacation”
+
+> we're in Boston next week
+  + event In Boston
+  “Saved: In Boston Mon, Dec 28, All Day Every Day Through Sun, Jan 3 Done Undo In Boston”
+
+> we have camp next week
+  + event Camp
+  “Saved: Camp Mon, Dec 28, All Day Every Day Through Sun, Jan 3 Done Undo Camp”
+
+> vacation the first week of March
+  + event Vacation
+  “Saved: Vacation Mon, Mar 1, All Day Every Day Through Sun, Mar 7 Done Undo Vacation”
+
+> vacation from January 5 to January 12
+  + event Vacation
+  “Saved: Vacation Tue, Jan 5, All Day Every Day Through Tue, Jan 12 Done Undo Vacation”
+
+*> spring break is March 8 to 14
+  + event Spring Break
+  “Saved: Spring Break Mon, Mar 8, All Day Every Day Through Sun, Mar 14 Done Undo Spring Break”
+
+*> no school next week
+  + event No School
+  “Saved: No School Mon, Dec 28, All Day Every Day Through Fri, Jan 1 Done Undo No School”
+
+> Marco is out next week
+  + event Marco Out
+  “Saved: Marco Out Mon, Dec 28, All Day Every Day Through Sun, Jan 3 Done Undo Marco Out”
+
+> Kim is on vacation next week
+  + event Kim on Vacation
+  “Saved: Kim on Vacation Mon, Dec 28, All Day Every Day Through Sun, Jan 3 Done Undo Kim on Vacation”
+
+> I'm out of the office this week
+  + event Out of the Office
+  “Saved: Out of the Office Sat, Dec 26, All Day Every Day Through Sun, Dec 27 Done Undo Out of the Office”
 
 ## Moved, Changed or Called Off
 
@@ -336,6 +521,33 @@
 > practice Monday is in the big gym
   ~ event Team Practice
   “Team Practice · At Big Gym Done Undo Team Practice”
+
+*> push the session with Kim to next week
+  ~ event Session with Kim
+  “Moved Session with Kim, Now Sun, Jan 3, 10:00 AM Was Sun, Dec 27, 10:00 AM Done Undo Session with Kim”
+
+> switch practice to Thursday
+  ~ event Team Practice
+  “Moved Team Practice, Now Thu, Dec 31, 5:00 PM Was Mon, Dec 28, 5:00 PM Done Undo Team Practice”
+
+*> make practice 90 minutes
+  ~ event Team Practice
+  “Team Practice · Ends at 6:30 PM Done Undo Team Practice”
+
+> push camp to next week
+  “I Can't Find Camp on Your Calendar · Nothing changed”
+
+*> move the plumber task to next week
+  ~ task Call the plumber
+  “Moved to Mon, Dec 28: Call the plumber Done Undo Call the plumber”
+
+> push the monthly report to next month
+  ~ task Finish the monthly report
+  “Moved to Fri, Jan 1: Finish the monthly report Done Undo Finish the monthly report”
+
+*> complete the plumber task
+  ~ task Call the plumber
+  “Done: Call the plumber Undo Call the plumber”
 
 ## To Do
 
@@ -803,7 +1015,7 @@
 
 > trash every other Tuesday
   + task Trash
-  “Saved: Trash Tue, Dec 29, 8:00 AM Every 14 Days Done Undo Trash”
+  “Saved: Trash Tue, Dec 29, 8:00 AM Every Other Week Done Undo Trash”
 
 > add a task to call the bank
   + task Call the Bank
@@ -841,6 +1053,179 @@
 > {Make It a Goal}
   + goal Learn Guitar
   “New Goal: Learn Guitar Done Undo Learn Guitar”
+
+> take out the trash every Monday and Thursday
+  + task Take Out the Trash
+  “Saved: Take Out the Trash 8:00 AM Mon, Thu Done Undo Take Out the Trash”
+
+> take vitamins every morning
+  + task Take Vitamins
+  “Saved: Take Vitamins Every Day Done Undo Take Vitamins”
+
+> date night every other Friday
+  “What Time? Date Night · Every 2 Weeks on Friday Nothing saved yet Something Else All Day Not Now”
+
+*> change the furnace filter every 90 days
+  + task Change the Furnace Filter
+  “Saved: Change the Furnace Filter Sun, Dec 27, 8:00 AM Every 90 Days Done Undo Change the Furnace Filter”
+
+> remind me every 6 months to change the smoke detector batteries
+  + task Change the Smoke Detector Batteries
+  “Saved: Change the Smoke Detector Batteries Sun, Dec 27, 8:00 AM Every 6 Months Done Undo Change the Smoke Detector Batteries”
+
+> give the dog his pill on the 1st of every month
+  + task Give the Dog His Pill
+  “Saved: Give the Dog His Pill Due Fri, Jan 1 Every Month Done Undo Give the Dog His Pill”
+
+*> remind me the last Friday of every month to submit my hours
+  + task Submit My Hours
+  “Saved: Submit My Hours Fri, Jan 29, 8:00 AM Last Friday of the Month Done Undo Submit My Hours”
+
+> remind me weekday mornings at 7 to pack lunch
+  + task Pack Lunch
+  “Saved: Pack Lunch 7:00 AM Mon, Tue, Wed, Thu, Fri Done Undo Pack Lunch”
+
+> remind me daily at 9pm to take melatonin for 2 weeks
+  + task Take Melatonin
+  “Saved: Take Melatonin Sat, Dec 26, 9:00 PM Every Day Through Fri, Jan 8 Done Undo Take Melatonin”
+
+*> remind me next week to call the plumber
+  + task Call the Plumber
+  “Saved: Call the Plumber Mon, Dec 28, 8:00 AM Just Once Done Undo Call the Plumber”
+
+> remind me in 3 days to pay the coach
+  + task Pay the Coach
+  “Saved: Pay the Coach Tue, Dec 29, 8:00 AM Just Once Done Undo Pay the Coach”
+
+> put a reminder to call Sam tomorrow
+  + task Call Sam
+  “Saved: Call Sam Sun, Dec 27, 8:00 AM Just Once Done Undo Call Sam”
+
+> give the dog his pill tomorrow
+  + task Give the Dog His Pill
+  “Saved: Give the Dog His Pill Due Sun, Dec 27 Done Undo Give the Dog His Pill”
+
+> make a dentist appointment for Sam
+  + task Make a Dentist Appointment for Sam
+  “Saved: Make a Dentist Appointment for Sam Done Undo Make a Dentist Appointment for Sam”
+
+> write the parents letter by Friday
+  + task Write the Parents Letter
+  “Saved: Write the Parents Letter Due Fri, Jan 1 Done Undo Write the Parents Letter”
+
+> read chapter 4 by Monday
+  + task Read Chapter 4
+  “Saved: Read Chapter 4 Due Mon, Dec 28 Done Undo Read Chapter 4”
+
+> prepare the lesson plan for Tuesday
+  + task Prepare the Lesson Plan
+  “Saved: Prepare the Lesson Plan Due Tue, Dec 29 Done Undo Prepare the Lesson Plan”
+
+> fill out the permission slip
+  + task Fill Out the Permission Slip
+  “Saved: Fill Out the Permission Slip Done Undo Fill Out the Permission Slip”
+
+*> turn in the timesheet by 5
+  + task Turn in the Timesheet by 5
+  “Saved: Turn in the Timesheet by 5 Due Sun, Dec 27 Done Undo Turn in the Timesheet by 5”
+
+> set up the projector before practice
+  + task Set Up the Projector Before Practice
+  “Saved: Set Up the Projector Before Practice Done Undo Set Up the Projector Before Practice”
+
+> send thank you notes to the parents
+  + task Send Thank You Notes to the Parents
+  “Saved: Send Thank You Notes to the Parents Done Undo Send Thank You Notes to the Parents”
+
+*> return the library books that are due next week
+  + task Return the Library Books
+  “Saved: Return the Library Books Due Mon, Dec 28 Done Undo Return the Library Books”
+
+> have the car inspected by the 31st
+  + task Have the Car Inspected
+  “Saved: Have the Car Inspected Due Thu, Dec 31 Done Undo Have the Car Inspected”
+
+> figure out the carpool for Saturday
+  + task Figure Out the Carpool
+  “Saved: Figure Out the Carpool Due Sat, Jan 2 Done Undo Figure Out the Carpool”
+
+> figure out who can drive Saturday
+  + task Figure Out Who Can Drive
+  “Saved: Figure Out Who Can Drive Due Sat, Jan 2 Done Undo Figure Out Who Can Drive”
+
+*> call the plumber next week
+  + task Call the Plumber
+  “Saved: Call the Plumber Due Mon, Dec 28 Done Undo Call the Plumber”
+
+> call the bank by 5pm
+  + task Call the Bank by 5pm
+  “Saved: Call the Bank by 5pm Due Sun, Dec 27 Done Undo Call the Bank by 5pm”
+
+*> call the bank before noon
+  + task Call the Bank Before Noon
+  “Saved: Call the Bank Before Noon Due Sun, Dec 27 Done Undo Call the Bank Before Noon”
+
+> finish the report by the end of the week
+  + task Finish the Report
+  “Saved: Finish the Report Due Sun, Dec 27 Done Undo Finish the Report”
+
+*> clean the garage next month
+  + task Clean the Garage
+  “Saved: Clean the Garage Due Fri, Jan 1 Done Undo Clean the Garage”
+
+> put the bins out tonight
+  + task Put the Bins Out
+  “Saved: Put the Bins Out Due Sat, Dec 26 Done Undo Put the Bins Out”
+
+*> put the trash out every Thursday night
+  + task Put the Trash Out
+  “Saved: Put the Trash Out Due Thu, Dec 31 Every Week Done Undo Put the Trash Out”
+
+> make a decision about the van
+  + task Make a Decision About the Van
+  “Saved: Make a Decision About the Van Done Undo Make a Decision About the Van”
+
+> make sure the gate is locked
+  + task Make Sure the Gate Is Locked
+  “Saved: Make Sure the Gate Is Locked Done Undo Make Sure the Gate Is Locked”
+
+> leave the check for the cleaner
+  + task Leave the Check for the Cleaner
+  “Saved: Leave the Check for the Cleaner Done Undo Leave the Check for the Cleaner”
+
+*> have the van washed Friday
+  + task Have the Van Washed
+  “Saved: Have the Van Washed Due Fri, Jan 1 Done Undo Have the Van Washed”
+
+*> submit the grant by January 31 at 5pm
+  + task Submit the Grant by 5pm
+  “Saved: Submit the Grant by 5pm Due Sun, Jan 31 Done Undo Submit the Grant by 5pm”
+
+> start the coffee
+  + task Start the Coffee
+  “Saved: Start the Coffee Done Undo Start the Coffee”
+
+> plan the banquet
+  + task Plan the Banquet
+  “Saved: Plan the Banquet Done Undo Plan the Banquet”
+
+> plan practice for Tuesday
+  + task Plan Practice
+  “Saved: Plan Practice Due Tue, Dec 29 Done Undo Plan Practice”
+
+> change the oil in the van next week
+  + task Change the Oil in the Van
+  “Saved: Change the Oil in the Van Due Mon, Dec 28 Done Undo Change the Oil in the Van”
+
+*> call the plumber, find a babysitter for the tournament weekend and buy eggs
+  + task Find a Babysitter for the Tournament Weekend
+  + task Buy Eggs
+  “Call the plumber, find a babysitter for the tournament weekend and buy eggs All 2 Done Saved: Find a Babysitter for the Tournament Weekend Saved: Buy Eggs Undo All 2”
+  “Call the Plumber Is on Your List Already · No Date Call the plumberOpen Task”
+
+*> let Marco know I'm late and remind me to bring the cones
+  + task Bring the Cones
+  “Let Marco know I'm late and remind me to bring the cones 1 of 2 Done Text Marco Diaz? To (555) 201-3344 I'm late. Open in Messages Not Now Saved: Bring the Cones No Time Set”
 
 ## Notes and Lists
 
@@ -1576,6 +1961,71 @@
 > invite Marco to the game Saturday at 2
   “Text Marco Diaz? To (555) 201-3344 Do you want to come to the game Saturday at 2? Open in Messages Not Now”
 
+*> tell the team practice is at 5
+  “Text the Team? Practice is at 5. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> tell the parents practice is cancelled
+  “Text the Parents? Practice is cancelled. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> let everyone know the game is at 7
+  “Text Everyone? The game is at 7. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> text my wife I'm on my way
+  “Text My Wife? I'm on my way. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> remind the team about the bus
+  “Text the Team? Just a reminder about the bus. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+*> remind Kim to bring the ball bag
+  “Text Kim Lee? Just a reminder to bring the ball bag. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+*> tell Kim I'll pick her up at 5
+  “Text Kim Lee? I'll pick you up at 5. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> tell Kim she can come at 5
+  “Text Kim Lee? You can come at 5. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> tell the parents they need to bring water
+  “Text the Parents? You need to bring water. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+*> text Josh Rudd that his check is ready
+  “Text Josh Rudd? Your check is ready. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> text Kim is she still coming
+  “Text Kim Lee? Are you still coming? No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> tell the team they did great
+  “Text the Team? You did great. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+*> text Marco to bring the cones
+  “Text Marco Diaz? To (555) 201-3344 Can you bring the cones? Open in Messages Not Now”
+
+> ask Kim to send me her schedule
+  “Email Kim Lee? To kim@example.com Can you send me your schedule? Open the Draft Not Now”
+
+> let Marco know I got his message and I'll call him tomorrow
+  “Text Marco Diaz? To (555) 201-3344 I got your message and I'll call you tomorrow. Open in Messages Not Now”
+
+*> text Kim the game is at 7 and add it to my calendar
+  + event Game
+  “Text Kim the game is at 7 and add it to my calendar 1 of 2 Done Text Kim Lee? The game is at 7. No Number Saved · You Pick Them in Messages Open in Messages Not Now Saved: Game Sat, Dec 26, 7:00 PM”
+
+*> let Kim know when practice is
+  “Text Kim Lee? Team Practice is Mon, Dec 28 at 5:00 PM. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> tell Marco what time dinner is
+  “Text Marco Diaz? To (555) 201-3344 Dinner is Sun, Dec 27 at 7:00 PM. Open in Messages Not Now”
+
+*> let Kim know when the banquet is
+  “What Should It Say? I Can’t Find Banquet on Your Calendar Nothing Was Written Yet Answer Not Now”
+> the banquet is March 3
+  “Text Kim Lee? The banquet is March 3. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
+> tell Kim when I'm free tomorrow
+  “What Should It Say? Tomorrow Session with Kim · 10:00 AM Dinner with Marco · 7:00 PM Free 8:00 AM to 10:00 AM · 11:00 AM to 7:00 PM · 8:00 PM to 9:00 PM Nothing Was Written Yet Answer Not Now”
+> tomorrow after 11 works
+  “Text Kim Lee? Tomorrow after 11 works. No Number Saved · You Pick Them in Messages Open in Messages Not Now”
+
 ## Health and Training
 
 *> I weighed 205 this morning
@@ -2120,6 +2570,12 @@
 > who's at practice on Monday
   “Team Practice · Monday, Dec 28, 5:00 PM · In 2 Days Team PracticeOpen Event”
 
+*> plan my week
+  “The Rest of This Week · 2 Events Sun · Session with Kim · 10:00 AM Sun · Dinner with Marco · 7:00 PM Session with KimOpen Event 1 More SourceDinner with Marco Schedule”
+
+> plan out next week
+  “Next Week · 1 Event Mon · Team Practice · 5:00 PM Team PracticeOpen Event”
+
 ## Put to Him First
 
 > Move the dentist task to Friday
@@ -2299,7 +2755,7 @@
   “Order a Pizza Nothing Is Ordered Yet Something Else Hand It to the Team Add to My Tasks Not Now”
 
 > book a flight to Boston for Friday
-  “Book a Flight to Boston for Friday Nothing Is Booked Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+  “Book a Flight to Boston for Friday Nothing Is Booked Yet Hand It to the Team Add to My Tasks Due Fri, Jan 1 Something Else Not Now”
 
 *> the electric bill is 120
   “Add Bill? Electric Bill $120 Approve Not Now”
@@ -2335,7 +2791,8 @@
   “Which One? I Can't Find Taxes in Your Tasks Nothing Was Changed Show 1 More Finish the monthly report My Inbox · No Date Call the plumber My Inbox · No Date Email Josh about Friday My Inbox · No Date Something Else Not Now”
 
 > finish the plumber task
-  “Change This Task? Call the plumber Done Approve Not Now”
+  ~ task Call the plumber
+  “Done: Call the plumber Undo Call the plumber”
 
 *> add a subscription to Hulu
   “How Much Is Hulu? Nothing saved yet Answer Not Now”
@@ -2344,6 +2801,38 @@
 
 > I'd love to get better at chess
   “Get Better at Chess Nothing saved yet Something Else Make It a Goal Add to My Tasks Not Now”
+
+> work out three times a week
+  “Which Days? Work Out · Three Times a Week Nothing saved yet Something Else Every Monday, Wednesday and Friday Every Tuesday, Thursday and Saturday Not Now”
+> {Every Monday, Wednesday and Friday}
+  “What Time? Work Out · Monday, Wednesday and Friday Every Week Nothing saved yet Something Else All Day Not Now”
+
+> book a table for 4 Friday at 7
+  “Book a Table for 4 Friday at 7 Nothing Is Booked Yet Hand It to the Team Put It on My Calendar Fri, Jan 1, 7:00 PM Something Else Not Now”
+
+> make a reservation for 6 on Friday at 7
+  “Make a Reservation for 6 on Friday at 7 Nothing Is Booked Yet Hand It to the Team Put It on My Calendar Fri, Jan 1, 7:00 PM Something Else Not Now”
+
+> find a new barber
+  “Find a New Barber Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+
+> find a babysitter for Saturday
+  “Find a Babysitter for Saturday Nothing Is Done Yet Hand It to the Team Add to My Tasks Due Sat, Jan 2 Something Else Not Now”
+
+> look into summer camps
+  “Look Into Summer Camps Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+
+> research electric bikes
+  “Research Electric Bikes Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+
+> compare car insurance quotes
+  “Compare Car Insurance Quotes Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+
+> plan a trip to Denver
+  “Plan a Trip to Denver Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
+
+> look up flights to Denver
+  “Look Up Flights to Denver Nothing Is Done Yet Something Else Hand It to the Team Add to My Tasks Not Now”
 
 ## Just Talk
 
@@ -2414,4 +2903,16 @@
   “Got it · Nothing was saved”
 
 > my knee hurts
+  “Got it · Nothing was saved”
+
+*> give me a minute
+  “Got it · Nothing was saved”
+
+> cut the grass yesterday
+  “Got it · Nothing was saved”
+
+> read chapter 4 last night
+  “Got it · Nothing was saved”
+
+> we won by 5
   “Got it · Nothing was saved”

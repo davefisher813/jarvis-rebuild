@@ -756,7 +756,7 @@ function stripDateWords(t: string, spans: string[]): string {
     .replace(/[,.\s]+$/, "")
     .replace(/^\s*(at|on)\s+/i, "");
   // And one left hanging at the end by a day and a time taken out together ("... on the calendar for").
-  if (cut) out = out.replace(/\s+(?:at|on|by|before|until|till|due|for|(?:is|are)(?:\s+due)?)$/i, "").trim() || out;
+  if (cut) out = out.replace(/\s+(?:at|on|by|before|until|till|due|for|(?:(?:that|which|who)\s+)?(?:is|are)(?:\s+due)?)$/i, "").trim() || out;
   if (!out) out = t.trim();
   return out;
 }
