@@ -48,7 +48,7 @@ describe("a message to a named agent", () => {
     expect(posts(r.calls).map(([fn]) => fn)).toEqual(["room_say"]);
   });
   it("a server that cannot be told a name at all: it goes to that agent's connection with the name leading his words, once", async () => {
-    const r = room(() => new Error("no 0105"));
+    const r = room(() => new Error("no 0107"));
     openOutbox("dave", r.client, null);
     const id = post({ text: "where is the build", files: [], to: "c-claude", toName: "P1", seat: "P1" });
     await run(50);
@@ -70,7 +70,7 @@ describe("the main conversation's line to a named agent", () => {
     expect(posts(r.calls).map(([fn, a]) => [fn, a.p_seat])).toEqual([["room_say", "P1"]]);
   });
   it("where the server cannot be told a name it goes to that agent's connection, as before, and is said once", async () => {
-    const r = room(() => new Error("no 0105"));
+    const r = room(() => new Error("no 0107"));
     const p = postWhole(r.client, "ask P1 this", "c-claude", "k2", "P1");
     await run(10);
     expect((await p)?.id).toBe("plain-k2");

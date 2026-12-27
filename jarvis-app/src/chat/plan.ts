@@ -19,14 +19,16 @@ import { classifyLine } from "../paste/deterministic";
 export type PlanStep =
   | { kind: "change"; change: EventChange }
   /** `who` is the name he said; null is "the client", "her", "them": whoever the event is with. */
-  | { kind: "tell"; who: string | null }
+  | { kind: "tell"; who: string | null; /** He said which way it goes: "text her", "email him". */ by?: "text" | "email" }
   | { kind: "watch" }
   /** His own words for a reminder with a time in it. It hangs on no other step. */
   | { kind: "remind"; words: string };
 
 const SPLIT = /\s*(?:,\s*(?:and\s+then\s+|and\s+|then\s+)?|;\s*|\s+and\s+then\s+|\s+then\s+|\s+and\s+)/i;
 const THEM = /^(?:(?:the|my)\s+)?(?:client|customer|other\s+(?:person|side)|them|him|her|everyone\s+(?:in\s+it|invited))$/i;
-const TELL = /^(?:please\s+)?(?:notify|tell|email|text|message|ping|let)\s+(.+?)(?:\s+know)?(?:\s+(?:about\s+(?:it|that|the\s+(?:change|move|new\s+time))|(?:it|that)(?:'s|\s+is|\s+has)?\s+(?:moved|changed|cancell?ed|off)))?$/i;
+const TELL = /^(?:please\s+)?(?:notify|tell|email|text|message|ping|let)\s+(.+?)(?:\s+know)?(?:\s+that(?=\s+it))?(?:\s+(?:about\s+(?:it|that|the\s+(?:change|move|new\s+time))|(?:it|that)(?:'s|\s+is|\s+has)?\s+(?:moved|changed|cancell?ed|off)))?$/i;
+/** "Ask him if that works": the message about the change asks just that. */
+const ASK = /^(?:please\s+)?ask\s+(.+?)\s+(?:if|whether)\s+(?:that|it|this|the\s+new\s+(?:time|day))(?:['\u2019]s|\s+is|\s+works?|\s+will\s+work|\s+would\s+work)(?:\s+(?:ok(?:ay)?|fine|good|alright|all\s+right))?(?:\s+(?:for|with)\s+(?:him|her|them))?$/i;
 const WATCH = /^(?:please\s+)?(?:(?:watch|wait|look(?:\s+out)?|listen|keep\s+(?:an\s+)?(?:eye|watch)(?:\s+out)?)\s+for\s+(?:a\s+|the\s+|an\s+|any\s+|their\s+|his\s+|her\s+)?(?:reply|response|answer)(?:\s+from\s+\S.*)?|track\s+(?:the\s+|a\s+|their\s+|his\s+|her\s+)?(?:reply|response|answer)|(?:tell|let)\s+me(?:\s+know)?\s+(?:if|when)\s+(?:they|he|she)\s+(?:repl(?:y|ies)|answers?|responds?|writes?\s+back|gets?\s+back(?:\s+to\s+me)?))$/i;
 
 /** The steps a line asks for, in order, or null when it is not a plan the app can run whole. */
@@ -52,19 +54,26 @@ export function readPlan(raw: string, today: string): PlanStep[] | null {
       steps.push({ kind: "remind", words });
       continue;
     }
-    const tell = TELL.exec(part);
+    const tell = TELL.exec(part) ?? ASK.exec(part);
     if (!tell || steps.some((s) => s.kind !== "change" && s.kind !== "remind")) return null;
     const who = tell[1]!.trim();
     if (/^me$/i.test(who)) return null;
-    steps.push({ kind: "tell", who: THEM.test(who) ? null : who });
+    const by = /^(?:please\s+)?text\b/i.test(part) ? "text" as const : /^(?:please\s+)?email\b/i.test(part) ? "email" as const : undefined;
+    steps.push({ kind: "tell", who: THEM.test(who) ? null : who, ...(by ? { by } : {}) });
   }
   return steps;
+}
+
+/** The line again with which of a repeat he means said in it: he was asked, and the rest of what he said still stands. */
+export function scoped(raw: string, which: "one" | "all"): string {
+  const cut = SPLIT.exec(raw.trim()), at = cut ? cut.index : raw.trim().length;
+  return `${raw.trim().slice(0, at)} ${which === "one" ? "just this one" : "every time"}${raw.trim().slice(at)}`;
 }
 
 /** The words of the message about a change. Plain, his to edit in Compose, and built from the event as it was and as it is now. */
 export function tellWords(first: string, title: string, change: { kind: "move"; was: string; now: string } | { kind: "cancel"; was: string }): { subject: string; body: string } {
   return change.kind === "move"
-    ? { subject: `${title} is moving`, body: `Hi ${first},\n\n${title} is moving to ${change.now}, from ${change.was}.\n\nDoes the new time work for you?` }
+    ? { subject: `${title} is moving`, body: `Hi ${first},\n\n${title} is moving to ${change.now}${change.was ? `, from ${change.was}` : ""}.\n\nDoes the new time work for you?` }
     : { subject: `${title} is cancelled`, body: `Hi ${first},\n\n${title} on ${change.was} is cancelled.\n\nLet me know if you want to find another time.` };
 }
 

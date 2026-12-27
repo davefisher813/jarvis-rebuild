@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // HIS EDIT OF A ROOM MESSAGE AND HIS TAKING ONE BACK, IN FLIGHT (27 December 2026). Each waits out his Undo before anything is posted,
-// so Undo truly un-sends; each goes by the one post that can say what it is about (room_say, 0105) and never as a plain post; and one
+// so Undo truly un-sends; each goes by the one post that can say what it is about (room_say, 0107) and never as a plain post; and one
 // that cannot be posted is his, with the reason.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RpcClient } from "../hub/hubClient";

@@ -40,13 +40,15 @@ import { todayISO } from "../tasks/grouping";
 // (none, then two hundred) read as "he sent something": the open was over before the list had answered. It was only ever walked on an
 // empty thread. Now it is told when his newest own line was said, and only a line said after this one was put on the page is a send. A
 // thread that loads, an answer that lands, an agent's reply and a line from his other phone end nothing.
-export default function HandoverLine({ hold, said, open }: {
+export default function HandoverLine({ hold, said, open, onUp }: {
   /** He is talking or typing, a turn is in hand, or a card is up. */
   hold: boolean;
   /** When his newest own line in this thread was said (ISO), if he has one. A later one than the open is a send: the line has done its work. */
   said: string | undefined;
   /** Opens Needs You. */
   open: () => void;
+  /** It is on the page, or has left it: nothing else of the app's own is brought up beside it (useIdeas.ts). */
+  onUp?: (up: boolean) => void;
 }) {
   const owner = useUserId() ?? "local";
   const h = useHandover(), on = useHandoverOn(owner), count = useWaiting();
@@ -76,6 +78,9 @@ export default function HandoverLine({ hold, said, open }: {
   // The line says what the list says now. The thing done or gone, the line goes with it.
   const line = showing && h && h.about === showing.about ? h : null;
   useEffect(() => { if (showing && !line) show(null); }, [showing, line]);
+  const up = !!line, tell = useRef(onUp);
+  tell.current = onUp;
+  useEffect(() => { tell.current?.(up); }, [up]);
   if (!line) return null;
   const away = () => { handed(owner, line, today); show(null); };
   const go = () => { handed(owner, line, today); show(null); open(); };

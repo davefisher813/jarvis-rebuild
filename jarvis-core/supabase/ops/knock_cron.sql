@@ -26,7 +26,7 @@ revoke all on function public.knock_cron_ok(text) from public, anon, authenticat
 grant execute on function public.knock_cron_ok(text) to service_role;
 
 -- Claude's door: the scheduled task "HAiGEN Room knock (Claude on call)". Its address is not a secret; it opens nothing without its key.
--- Since 0105 a connection can have several doors, so this no longer leans on the one-door key: it makes the first door only where the
+-- Since 0107 a connection can have several doors, so this no longer leans on the one-door key: it makes the first door only where the
 -- connection has none, and turns the one it finds back on. It never renames a door and never makes a second.
 do $$
 begin

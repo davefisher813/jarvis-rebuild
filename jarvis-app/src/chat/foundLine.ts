@@ -17,8 +17,8 @@ export const messageLine = (id: string) => lineBy("data-mid", id);
 
 /** Moves the page to the line `find` returns and marks it. A line that is not drawn yet (folded days opening, a page arriving) is waited
  *  for, a frame at a time, for about two seconds; `wait` asks for the first look on the next frame. */
-export function showFound(find: () => HTMLElement | null, wait = false): void {
-  let tries = 0;
+export function showFound(find: () => HTMLElement | null, wait = false, left?: () => void): void {
+  let tries = 0, again = true;
   const go = () => {
     const el = find();
     if (!el) { if (++tries < 120) requestAnimationFrame(go); return; }
@@ -26,7 +26,11 @@ export function showFound(find: () => HTMLElement | null, wait = false): void {
     const page = el.closest<HTMLElement>(".app-scroll");
     if (page) {
       const r = el.getBoundingClientRect(), p = page.getBoundingClientRect();
+      // A page that keeps itself at its foot is told he has left it, before the move (ChatFlow's leftFoot).
+      left?.();
       page.scrollTop += r.top - p.top - Math.max(0, (p.height - r.height) / 2);
+      // A card gone to from Needs You opens as he lands on it, and is taller than the line it was: the whole of it is brought into sight, once.
+      if (again) { again = false; setTimeout(() => { const now = find(); if (now && Math.abs(now.getBoundingClientRect().height - r.height) > 4) go(); }, 250); }
       // The conversation keeps itself at its foot while he is there (ChatFlow's atFoot), and it learns he has left from a scroll event. The
       // browser sends that a frame late: the unfolding days resized the thread first, and the page was pulled back to the foot under the
       // jump, some of the time. Said now, in the same breath as the move.

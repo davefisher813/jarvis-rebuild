@@ -512,8 +512,8 @@ export default function StrandsPage({ onBack, openId: initialOpenId, openNonce, 
         </div></div>
       )}
 
-      {/* Brain Manual v1: facts filed from a note or the + menu. */}
-      <FiledRows categories={["fact"]} rowClass="row strand-row" />
+      {/* Brain Manual v1: facts filed from a note or the + menu, and what he tells the chat about anything but himself (chat/memory.ts). */}
+      <FiledRows categories={["fact"]} rowClass="row strand-row" {...(openId ? { open: openId } : {})} {...(openNonce !== undefined ? { openNonce } : {})} />
       <div className="screen-foot" />
 
       {open && !editing && (

@@ -1,3 +1,4 @@
+import { useAskNeeds } from "../chat/askNeeds";
 import QuietHome, { type HomeDoors } from "./QuietHome";
 import ZoneNotice from "../travel/ZoneNotice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -295,7 +296,6 @@ export default function TodayFlow({
   home,
   jobsOnly,
   onOpenAgents,
-  onReviewChat,
   onGoBigger,
   reminderOpenId,
   reminderNonce,
@@ -341,7 +341,6 @@ export default function TodayFlow({
   jobsOnly?: boolean;
   /** The AI Hub, where verified work on While You Were Away opens (agent layer Phase 4). */
   onOpenAgents?: () => void;
-  onReviewChat?: () => void;
   onGoBigger?: (goalId?: string) => void;
   onGoEmail?: (threadId?: string, draftId?: string) => void;
   /** Slice 08: the unified Email band's doors (the review line, a waiting record). */
@@ -428,6 +427,8 @@ export default function TodayFlow({
   // The fix for a connection problem (see "EVERY PROBLEM CARRIES ITS FIX" where the rows are built). These are hooks, so they stand
   // here with the other hooks: this page returns early for an open event, the gym and the month's report.
   const incidentModels = conn.answer ? bannerModels(conn.answer.accounts, incidentsOnToday.ledger) : [];
+  // Every card still waiting on him in a conversation (chat/askNeeds.ts): a line in Needs You, and one door on Full Day.
+  const waitingInChat = useAskNeeds();
   const mend = useConnectionFix({ token: authSession?.access_token, refresh: conn.refresh, fallback: onGoConnections, where: "Needs You" });
   const worstFix = conn.worst ? fixFor(conn.worst.view) ?? "check_again" : null;
   useWarmReconnect(mend.google, [
@@ -1061,7 +1062,7 @@ export default function TodayFlow({
     // section of the sheet was unusable from the tab today's events live on.
     // Travel, the weekday set and the guest list were missing for the same
     // reason and told the same lie. One literal now, matching openEdit's.
-    setEventSheet({ id, occurrence, initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null } });
+    setEventSheet({ id, occurrence, initial: { title: e.title, date: occurrence, start: e.start, end: e.end ?? "", category: e.category ?? "", location: e.location ?? "", recurrence: e.recurrence ?? "none", until: e.until ?? "", taskIds: e.taskIds ?? [], gym: !!e.gym, travelMin: e.travelMin ?? null, bufferMin: e.bufferMin ?? null, url: e.url ?? "", notes: e.notes ?? "", attendees: e.attendees ?? [], days: e.days ?? [], interval: e.interval ?? 1, nth: e.nth ?? [], projectId: e.projectId ?? "", personId: e.personId ?? "", remindMin: e.remindMin ?? null } });
   };
   // EVENTS ARE FIRST-CLASS (Dave, on the list since 2026-09-07; built
   // 2026-09-09). Tapping an event opens its PAGE, here as well as on Schedule.
@@ -1397,6 +1398,7 @@ export default function TodayFlow({
         // After editRecurrence, which clears the weekday set for anything
         // that is not weekly. Same order ScheduleFlow.onSave uses.
         if (draft.recurrence === "weekly") await schedule.editWeekdays(id, draft.days ?? [], draft.interval ?? 1);
+          else if (draft.interval || draft.nth) await schedule.editEvery(id, { interval: draft.interval, nth: draft.nth });
         await schedule.editUntil(id, draft.until || null);
         await schedule.editCategory(id, draft.category);
         await schedule.editLocation(id, draft.location);
@@ -4571,7 +4573,7 @@ export default function TodayFlow({
   const clashNow = imminentClash(todayEvents, nhm);
   const handClash = clashNow ? {about:`clash:${[clashNow.first.id, clashNow.second.id].sort().join("+")}`,title:clashWords(clashNow),at:new Date(`${today}T${clashNow.leaveBy ?? clashNow.second.data.start}:00`).getTime()} : null;
   if (jobsOnly) { const hit = clashNow;
-    return <>{watch}<Needs countOnly owner={userId} limit={0} tasks={todaysTasks(taskItems,today,emailAsNormal)} {...namesForNeeds} open={()=>{}} hub={()=>{}} more={()=>{}} waiting={waitingSvc} today={today}
+    return <>{watch}<Needs countOnly asks={waitingInChat} owner={userId} limit={0} tasks={todaysTasks(taskItems,today,emailAsNormal)} {...namesForNeeds} open={()=>{}} hub={()=>{}} more={()=>{}} waiting={waitingSvc} today={today}
       above={hit ? [`clash:${[hit.first.id, hit.second.id].sort().join("+")}`] : []} also={parked.length}
       clash={handClash}
       addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/></>; }
@@ -4584,7 +4586,7 @@ export default function TodayFlow({
     {home ? <QuietHome key={userId} note={onOpenEntity ? (id) => onOpenEntity("note", id) : undefined} first={first ? { title: first.data.text, open: () => readTask(first.id) } : null} doors={home} name={name} date={longDate(now)} now={now} time={nhm}
       parked={parked.length === 0 ? null : <>{parked.map((p) => <button key={p.notice} className="hg-line" onClick={() => void p.action.run()}><KindGlyph kind={p.key === "connection" ? "mail" : "task"} /><span className="hg-line-words">{p.parts[0]}<span className="detail">{p.parts[1]}</span></span><span className="hg-line-act">{p.action.label}</span></button>)}</>}
       mail={conn.answer?.accounts ?? null}
-      needs={(limit,x)=><Needs owner={userId} limit={limit} also={parked.length} clash={handClash} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
+      needs={(limit,x)=><Needs asks={waitingInChat} owner={userId} limit={limit} also={parked.length} clash={handClash} {...(x ? {above:x.above,onLead:x.onLead,onUnread:x.onUnread,...(x.countOnly ? {countOnly:true} : {})} : {})} {...namesForNeeds} tasks={todaysTasks(taskItems,today,emailAsNormal)} open={readTask} hub={()=>home.visit("aihub")} more={home.full}
         waiting={waitingSvc} today={today} openWaiting={(id)=>setReading({kind:"waiting",id})} addressesOf={(id)=>emailsOf(peopleList.find(p=>p.id===id)?.data ?? {}).map(m=>m.value)}/>}
       briefSays={pushSays(pushed)}
       briefing={<>
@@ -4600,7 +4602,7 @@ export default function TodayFlow({
       </>}
       events={todayEvents} event={readEvent}
       problem={<><ZoneNotice onFullDay={home.full} />{problems.length > 0 ? <ProblemRow problems={problems} /> : null}</>} /> : <TodayPage
-      pendingReviews={flagOn("chat_tools_v1") && onReviewChat ? <PendingReviews open={onReviewChat} /> : null}
+      pendingReviews={waitingInChat?.length ? <PendingReviews waiting={waitingInChat} /> : null}
       greeting={name ? `${greetingFor(now)}, ${name}` : greetingFor(now)}
       dateLong={longDate(now)}
       summary={daySummary(todayEvents, taskItems, today, movesCount(goalIdx, todaysTasks(taskItems, today, emailAsNormal)), emailAsNormal)}

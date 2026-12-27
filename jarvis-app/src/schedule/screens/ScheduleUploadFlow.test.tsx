@@ -162,6 +162,31 @@ describe("Schedule upload: what the fix sheet sets reaches the calendar", () => 
     });
   });
 
+  it("the first Monday of the month can be kept on an update, and Undo puts the whole event back", async () => {
+    const svc = new ScheduleService(new Store(new InMemoryAdapter()), "u-upload-nth");
+    const id = (await svc.createEvent("Board Meeting", { date: "2026-10-05", start: "19:00", end: "20:00", recurrence: "monthly", interval: 2, nth: [1], category: "c1" }))!;
+    const onDone = vi.fn();
+    render(
+      <ScheduleUploadFlow backLabel="Schedule" ai={fakeAI(reply([
+        { title: "Board Meeting", month: 10, day: 5, year: 2026, start: "19:00", end: "20:30", location: "" },
+      ]))} svc={svc} categories={CATS} existingEvents={await svc.listEvents()} onDone={onDone} onCancel={() => {}} />,
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Paste the Schedule/), { target: { value: "anything" } });
+    fireEvent.click(screen.getByText("Read the Pasted Text"));
+    await screen.findByText("Review the Schedule");
+    // The page it was read from says one day. Told it repeats monthly, the sheet still offers the Monday it was.
+    fireEvent.click(screen.getByLabelText("Fix Board Meeting"));
+    fireEvent.click(screen.getByLabelText("Repeat")); fireEvent.click(screen.getByRole("menuitemradio", { name: "Monthly" }));
+    fireEvent.click(screen.getByLabelText("On")); fireEvent.click(screen.getByRole("menuitemradio", { name: "First Monday" }));
+    fireEvent.click(screen.getByText("Review", { selector: ".sheet-bar-save" }));
+    fireEvent.click(screen.getByText("Confirm", { selector: ".hg-review button" }));
+    fireEvent.click(await screen.findByText("Add 1 to Calendar"));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(await svc.event(id)).toMatchObject({ recurrence: "monthly", nth: [1], end: "20:30" });
+    await onDone.mock.calls[0]![0].undo();
+    expect(await svc.event(id)).toMatchObject({ recurrence: "monthly", interval: 2, nth: [1], end: "20:00" });
+  });
+
   it("travel and buffer set beside a place are written", async () => {
     const svc = new ScheduleService(new Store(new InMemoryAdapter()), "u-upload-fix-2");
     await fixRow(svc);

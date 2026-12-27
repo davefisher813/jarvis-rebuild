@@ -14,7 +14,7 @@
 -- Only a message is held. A question that assistant asks him, a request waiting on his OK and trouble still ring: those need him.
 -- If 0096 or 0099 is run again after this, its text puts its own take back and this list stops being read. owner_ping_agents answers
 -- "live": false then, the app stops offering the switch, and running this file again puts the line back.
--- Needs 0092, 0096 and 0099. It does not need 0105. Safe to run twice. No row of his is rewritten and no Room table is written.
+-- Needs 0092, 0096 and 0099. It does not need 0107. Safe to run twice. No row of his is rewritten and no Room table is written.
 -- Rollback: rollback/0106_owner_ping_agent_quiet_down.sql. Proof: tests/pingmute.sh.
 begin;
 

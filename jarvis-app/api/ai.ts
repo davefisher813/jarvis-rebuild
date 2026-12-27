@@ -25,17 +25,17 @@ import { aiCallAllowed, effectiveLevel, refusalCode, refusalMessage, adminAiAllo
 import { classifyUpstream, outageCode, providerWords, retryableCode, type ProviderFailure } from "../src/ai/providerFailure";
 import { schemaOk, toolPayload, extractText } from "../src/ai/structured";
 import { wireTools } from "../src/chat/tools/registry";
-import { shapeReply, toolBlockOk, utf8Bytes } from "../src/chat/tools/wire";
+import { isOwnKind, ownBlockOk, shapeReply, toolBlockOk, utf8Bytes } from "../src/chat/tools/wire";
+import { askPlain, asksTheNext, askedWrong, awake, chatChain, chatCostMicrousd, chatRequest, effortOf, isPlain, restModel, thinks, type ChatBase } from "../src/ai/chatModel";
 import { tokenRow, withoutCacheCounts } from "../src/ai/tokenLog";
 import { systemPayload } from "../src/ai/systemPrompt";
 import {
-  PRICE_VERSION, actualCostMicrousd, budgetMessage, maxCostMicrousd, multiplierPermille,
+  PRICE_VERSION, actualCostMicrousd, budgetMessage, maxCostMicrousd, multiplierPermille, nanoPriceOf,
   type BudgetErrorCode,
 } from "../src/ai/aiBudget";
 import { TRANSCRIBE_HEADER, TRANSCRIBE_LIVE } from "../src/speech/wire";
 import { liveRequest, transcribeRequest } from "./_transcribe";
 import { capEnforced, markDispatched, releaseBudget, requestHash, reserveBudget, settleBudget } from "./_aiBudget";
-import { streamAnswer } from "./_aiStream";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const MODEL = process.env.AI_MODEL || "claude-sonnet-4-6";
@@ -44,14 +44,17 @@ const MODEL = process.env.AI_MODEL || "claude-sonnet-4-6";
 // are the same model, so this costs nothing until AI_MODEL_WRITE is set.
 const WRITE_MODEL = process.env.AI_MODEL_WRITE || MODEL;
 // Not raised for a long answer: this function answers only when the whole reply is in, and the edge gives it about 25 s to begin. The app
-// asks for the rest in further calls (chat/tools/turn.ts). A reply that streams (below) begins at once, and keeps the same ceiling: the
-// hold is sized by it.
+// asks for the rest in further calls (chat/tools/turn.ts).
 const MAX_TOKENS = 1024;
+// THE CHAT (tier "chat", 26 December 2026) is asked of the strongest model there is and given room to think (src/ai/chatModel.ts), which can take longer
+// than those 25 s: see inTime, at the foot of this file.
+const HOLD_MS = 14_000;
+const BEAT_MS = 5_000;
+/** The platform ends a streamed answer at 300 s. This ends first, so what he gets is a sentence. */
+const LONGEST_MS = 270_000;
 
-/** What the platform hands a function beside the request: a way to keep work alive past a reply nobody is reading any more. */
-interface Platform { waitUntil?(work: Promise<unknown>): void }
-
-export default async function handler(req: Request, platform?: Platform): Promise<Response> {
+export default async function handler(req: Request): Promise<Response> {
+  const started = Date.now();
   if (req.method !== "POST") {
     return json({ error: "Method not allowed" }, 405);
   }
@@ -98,8 +101,10 @@ export default async function handler(req: Request, platform?: Platform): Promis
   // A tool turn carries the tool results of its earlier steps, and a message of his up to 100,000 characters
   // (chat/readLine FIT_TOOLS), so it gets a larger envelope than a plain question. Counted in BYTES; maxVision above still bounds it.
   const maxToolInput = parseInt(process.env.AI_MAX_TOOL_INPUT_BYTES || "400000", 10);
-  if (raw.length > maxVision) return json({ error: "Request too large" }, 413);
-  let body: { messages?: unknown; system?: unknown; tier?: unknown; kind?: unknown; background?: unknown; schema?: unknown; tools?: unknown; pin?: unknown; reads?: unknown; closed?: unknown; requestId?: unknown; stream?: unknown };
+  // A line of his with pictures or a document on it goes to the chat's model with the whole conversation. The platform takes 4.5 MB.
+  const maxChat = parseInt(process.env.AI_MAX_CHAT_BYTES || "4200000", 10);
+  if (raw.length > Math.max(maxVision, maxChat)) return json({ error: "Request too large" }, 413);
+  let body: Asked;
   try {
     body = JSON.parse(raw) as typeof body;
   } catch {
@@ -119,15 +124,16 @@ export default async function handler(req: Request, platform?: Platform): Promis
   const toolList = body.tools === undefined ? null : wireTools(body.tools);
   if (body.tools !== undefined && !toolList) return json({ error: "Bad tools" }, 400);
   if (toolList && body.schema !== undefined) return json({ error: "Bad request" }, 400);
-  // AS IT IS WRITTEN (line 19 of his list of 26 December 2026): a caller may ask for the answer's words as they come. Only a plain or a
-  // tool call can; a forced structured call is one JSON value and is never sent in pieces. A caller that does not ask gets exactly the
-  // reply it always got, and every gate, count and hold below is made the same way whichever was asked for.
-  const streaming = body.stream === true && body.schema === undefined;
-  const allowedTools = new Set((toolList ?? []).map((t) => t.name));
+  const allowedTools: ReadonlySet<string> = new Set((toolList ?? []).map((t) => t.name));
+  const chat = body.tier === "chat";
+  if (chat && body.schema !== undefined) return json({ error: "Bad request" }, 400);
+  if (raw.length > (chat ? maxChat : maxVision)) return json({ error: "Request too large" }, 413);
   const messages = Array.isArray(body.messages) ? body.messages : [];
   if (messages.length === 0) return json({ error: "No messages" }, 400);
-  if (!visionShapeOk(messages, allowedTools)) return json({ error: "Bad request" }, 400);
-  if (countImages(messages) === 0 && (toolList ? utf8Bytes(raw) > maxToolInput : raw.length > maxInput)) return json({ error: "Request too large" }, 413);
+  if (!visionShapeOk(messages, allowedTools, chat ? `${supaUrl}/storage/v1/object/sign/user-files/${me.id}/` : null)) return json({ error: "Bad request" }, 400);
+  // What it carries besides its pictures and documents: those have their own limits, each and together.
+  const files = filesIn(messages);
+  if (chat && files.length ? utf8Bytes(JSON.stringify(withoutFileData(body as { messages: unknown[] }))) > maxToolInput : files.length === 0 && (toolList ? utf8Bytes(raw) > maxToolInput : raw.length > maxInput)) return json({ error: "Request too large" }, 413);
   // What the call says it is. kind feeds What Ran (a short slug, bounded and
   // cleaned here because clients lie); background marks anything the user did
   // not just ask for, which is what AI Control gates hardest.
@@ -268,6 +274,18 @@ export default async function handler(req: Request, platform?: Platform): Promis
     });
   } catch { /* never block the reply on analytics */ }
 
+  const work = answer({ req, body, raw, messages, toolList, allowedTools, chat, capOn, key, kind, user: me.id, supaUrl, serviceKey });
+  return chat ? inTime(work, started) : work;
+}
+
+interface Asked { messages?: unknown; system?: unknown; tier?: unknown; kind?: unknown; background?: unknown; schema?: unknown; tools?: unknown; pin?: unknown; reads?: unknown; closed?: unknown; requestId?: unknown; last?: unknown }
+interface Ask {
+  req: Request; body: Asked; raw: string; messages: unknown[]; toolList: ReturnType<typeof wireTools>; allowedTools: ReadonlySet<string>;
+  chat: boolean; capOn: boolean; key: string; kind: string; user: string; supaUrl: string; serviceKey: string | undefined;
+}
+
+/** Everything that is counted, asked, paid for and written down, once the request itself has been let in. */
+async function answer({ req, body, raw, messages, toolList, allowedTools, chat, capOn, key, kind, user, supaUrl, serviceKey }: Ask): Promise<Response> {
   // ---- THE DOLLAR CAP (migration 0043) ----
   //
   // Reserve a defensible MAXIMUM cost atomically before the one provider
@@ -275,8 +293,8 @@ export default async function handler(req: Request, platform?: Platform): Promis
   // database serialises per user, so cumulative dispatch cannot pass the cap
   // however many of these run at once. See src/ai/aiBudget.ts for the bound
   // and the price table, and _aiBudget.ts for the calls.
-  const model = body.tier === "write" ? WRITE_MODEL : MODEL;
-  const upstreamBody = {
+  const permille = multiplierPermille(process.env.AI_PRICE_MULTIPLIER_PERMILLE);
+  const plainBody = (model: string) => ({
     model,
     max_tokens: MAX_TOKENS,
     // UP-PLAT-02 (2026-09-06): a system prompt may arrive as one string, as
@@ -289,29 +307,39 @@ export default async function handler(req: Request, platform?: Platform): Promis
     // The model may ask for any of the named tools or answer in words (tool_choice defaults to auto). It only ever ASKS: nothing runs here.
     ...(toolList ? { tools: toolList } : {}),
     messages,
-    ...(streaming ? { stream: true } : {}),
-  };
-  const permille = multiplierPermille(process.env.AI_PRICE_MULTIPLIER_PERMILLE);
-  const upstreamJson = JSON.stringify(upstreamBody);
+  });
+  // The chat's models, strongest first, and the everyday one last (src/ai/chatModel.ts). Every other call has the one model it always had. While money is
+  // being counted, a model with no price is not asked, and nothing runs inside a call that the hold was not made for.
+  const chain = chat ? awake(chatChain(process.env.AI_MODEL_CHAT, MODEL), Date.now()).filter((m) => !capOn || nanoPriceOf(m)) : [body.tier === "write" ? WRITE_MODEL : MODEL];
+  const base: ChatBase = { ...(systemPayload(body.system) ?? {}), tools: toolList, messages };
+  const shaped = (model: string, bare: boolean): { body: Record<string, unknown>; headers: Record<string, string> } => chat
+    ? chatRequest(model, base, { effort: effortOf(process.env.AI_CHAT_EFFORT), last: body.last === true, bare, fallback: !capOn }) : { body: plainBody(model), headers: {} };
   const benv = { supaUrl: supaUrl as string, serviceKey: serviceKey as string };
   const requestId = pickRequestId(req, body);
   let maxCost = 0;
   if (capOn) {
-    const m = maxCostMicrousd({
-      model,
-      textBytes: new TextEncoder().encode(JSON.stringify(stripImageData(upstreamBody))).length,
-      imageCount: countImages(messages),
-      usesCache: upstreamJson.includes('"cache_control"'),
-      usesTools: schemaOk(body.schema) || !!toolList,
-      maxTokens: MAX_TOKENS,
-      permille,
-    });
-    // No defensible maximum (an unpriced model) means no call. Never a guess.
-    if (m === null) return budgetRefusal("AI_BUDGET_UNAVAILABLE");
-    maxCost = m;
+    // How long a document behind a link is cannot be known from here, so neither can the most it could cost.
+    if (filesIn(messages).some((f) => (f.source as { type?: unknown } | undefined)?.type === "url")) return budgetRefusal("AI_BUDGET_REQUEST_TOO_LARGE");
+    // Held for the dearest of them: any one may be the one that answers.
+    for (const m of chain) {
+      const ask = shaped(m, false).body;
+      const most = maxCostMicrousd({
+        model: m,
+        textBytes: new TextEncoder().encode(JSON.stringify(withoutFileData(ask as { messages: unknown[] }, "image"))).length,
+        imageCount: countImages(messages),
+        usesCache: JSON.stringify(ask).includes('"cache_control"'),
+        usesTools: schemaOk(body.schema) || !!toolList,
+        maxTokens: ask.max_tokens as number,
+        permille,
+      });
+      // No defensible maximum (an unpriced model) means no call. Never a guess.
+      if (most === null) return budgetRefusal("AI_BUDGET_UNAVAILABLE");
+      maxCost = Math.max(maxCost, most);
+    }
+    if (!chain.length) return budgetRefusal("AI_BUDGET_UNAVAILABLE");
 
     const verdict = await reserveBudget(benv, {
-      user: me.id, requestId, hash: await requestHash(raw), model, priceVersion: PRICE_VERSION, maxCost,
+      user, requestId, hash: await requestHash(raw), model: chain[0]!, priceVersion: PRICE_VERSION, maxCost,
     });
     if (verdict.status === "unavailable") return budgetRefusal("AI_BUDGET_UNAVAILABLE");
     if (verdict.status === "replay" || verdict.status === "hash_mismatch") return budgetRefusal("AI_BUDGET_REPLAY");
@@ -325,127 +353,155 @@ export default async function handler(req: Request, platform?: Platform): Promis
     // The one-way step. Exactly one caller wins it per request id, so a
     // duplicate can never dispatch twice. If it cannot be recorded, nothing
     // was sent, so the hold goes back.
-    if (!(await markDispatched(benv, me.id, requestId))) {
-      await releaseBudget(benv, me.id, requestId);
+    if (!(await markDispatched(benv, user, requestId))) {
+      await releaseBudget(benv, user, requestId);
       return budgetRefusal("AI_BUDGET_REPLAY");
     }
   }
 
-  let upstream: Response;
-  try {
-    upstream = await fetch(ANTHROPIC_URL, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-      },
-      body: upstreamJson,
-    });
-  } catch {
-    // The request may or may not have reached the provider, so it may or may
-    // not have been billed. The hold STAYS until it is reconciled; releasing
-    // on a guess is how a cap gets exceeded.
-    return providerRefusal(classifyUpstream(502, ""));
-  }
-  if (!upstream.ok) {
+  let upstream: Response, model = chain[0]!, plainly = false;
+  const passed: { model: string; failure: ProviderFailure }[] = [];
+  for (let i = 0, bare = chat && isPlain(model); ;) {
+    model = chain[i]!;
+    const ask = shaped(model, bare);
+    try {
+      upstream = await fetch(ANTHROPIC_URL, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": key,
+          "anthropic-version": "2023-06-01",
+          ...ask.headers,
+        },
+        body: JSON.stringify(ask.body),
+        ...(chat ? { signal: AbortSignal.timeout(LONGEST_MS) } : {}),
+      });
+    } catch {
+      // The request may or may not have reached the provider, so it may or may
+      // not have been billed. The hold STAYS until it is reconciled; releasing
+      // on a guess is how a cap gets exceeded.
+      return providerRefusal(classifyUpstream(502, ""));
+    }
+    if (upstream.ok) { plainly = bare; break; }
     const detail = await upstream.text().catch(() => "");
+    // WHAT IT MEANS comes from the body, not the status (providerFailure): an account out of credit is a 400 here. The hold rule
+    // below stays on the status on purpose; only the words, the retry advice and the outage memory read the body.
+    const failure = classifyUpstream(upstream.status, detail);
+    // THE CHAT ASKS THE NEXT ONE (src/ai/chatModel.ts). A 4xx or an overloaded provider ran nothing. Any other 5xx may have, so while money is being
+    // counted it is the end of this call.
+    if (chat && !bare && thinks(model) && askedWrong(failure)) { bare = true; console.error(`[ai] chat: ${model} would not be asked that way (${upstream.status}, ${told(failure)})`); continue; }
+    if (chat && i + 1 < chain.length && asksTheNext(failure) && (!capOn || upstream.status < 500 || upstream.status === 529)) { passed.push({ model, failure }); i++; bare = isPlain(chain[i]!); continue; }
     // A 4xx is the provider saying it refused the request: nothing ran,
     // nothing was billed, so the hold can go back. A 5xx or 529 is not that
     // certain, so it stays held.
-    if (capOn && upstream.status >= 400 && upstream.status < 500) await releaseBudget(benv, me.id, requestId, true);
-    // WHAT IT MEANS comes from the body, not the status (providerFailure): an account out of credit is a 400 here. The hold rule
-    // above stays on the status on purpose; only the words, the retry advice and the outage memory read the body.
-    const failure = classifyUpstream(upstream.status, detail);
+    if (capOn && upstream.status >= 400 && upstream.status < 500) await releaseBudget(benv, user, requestId, true);
     // The one line the operator reads in the log when the account itself is the problem. The code and the status, never the request.
     if (outageCode(failure.code)) console.error(`[ai] the provider refused: ${failure.code} (status ${upstream.status})`);
     return providerRefusal(failure, detail);
   }
-  // WHAT IS DONE WITH A REPLY THAT IS WHOLE, however it arrived (read in one piece, or as it was written): settle, account, and shape
-  // the envelope the app parses. One function, so a reply that streamed is settled by the very lines one that did not is.
-  const finish = async (data: Reply): Promise<Record<string, unknown>> => {
-    // Settle from what the provider says it used. Usage that is missing or
-    // malformed settles at the reserved maximum: an unknown cost is assumed to
-    // be the worst one. One settlement, never a retried generation.
-    let settled = true;
-    if (capOn) {
-      const actual = actualCostMicrousd(model, data.usage, permille) ?? maxCost;
-      settled = await settleBudget(benv, me.id as string, requestId, actual);
-    }
-
-    // Token accounting (item 12): record what this call actually cost, into
-    // ai_tokens (migration 0026), service-role only, best effort. A failed or
-    // impossible accounting write never blocks a served reply; until 0026 runs
-    // this insert 404s quietly and the app behaves exactly as before.
-    try {
-      const row = tokenRow(me.id as string, kind, model, data.usage);
-      if (row && serviceKey) {
-        const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "content-type": "application/json", Prefer: "return=minimal" };
-        const post = (r: unknown) => fetch(`${supaUrl}/rest/v1/ai_tokens`, { method: "POST", headers, body: JSON.stringify(r) });
-        const wrote = await post(row);
-        // UP-PLAT-02 (2026-09-06): the row gained the two cache counters, and
-        // PostgREST rejects an insert naming a column the table does not have
-        // yet. One retry without them, so the whole ledger does not go dark
-        // between this deploy and Dave running migration 0033.
-        if (!wrote.ok) await post(withoutCacheCounts(row));
-      }
-    } catch { /* accounting must never break the reply */ }
-
-    // extractText returns the forced tool call's input stringified when a
-    // schema rode along, and the joined text blocks otherwise: the { text }
-    // envelope every existing client parses stays exactly the same shape.
-    // A valid answer is never thrown away over bookkeeping: if the ledger did
-    // not confirm the settlement the hold stays reserved (it is conservative),
-    // and the reply says so.
-    if (toolList) {
-      // A tool turn answers in words AND in the calls the model asked for, each checked (src/chat/tools/wire.ts). `stop` says why it stopped.
-      const reply = shapeReply(data.content, allowedTools);
-      return {
-        text: reply.text,
-        toolCalls: reply.toolCalls,
-        stop: typeof data.stop_reason === "string" ? data.stop_reason : null,
-        ...(settled ? {} : { accounting: "pending" }),
-      };
-    }
-    return { text: extractText(data.content), ...(settled ? {} : { accounting: "pending" }) };
+  // Someone answered him. The ones that would not are left alone for a while, and the log says so: it is how the account's owner learns that a setting stands
+  // between the chat and a stronger model.
+  for (const p of passed) { restModel(p.model, p.failure, Date.now()); console.error(`[ai] chat: ${p.model} would not answer (${p.failure.code}, ${told(p.failure)}); ${model} did`); }
+  if (plainly) askPlain(model);
+  let data: {
+    model?: unknown;
+    stop_reason?: unknown;
+    content?: { type: string; text?: string; id?: string; name?: string; input?: unknown }[];
+    usage?: {
+      input_tokens?: unknown;
+      output_tokens?: unknown;
+      cache_read_input_tokens?: unknown;
+      cache_creation_input_tokens?: unknown;
+      iterations?: unknown;
+    };
   };
-
-  if (streaming && upstream.body) {
-    // The provider has begun. Its words go on to the app as they land; the hold is settled when it says the message is over, on the
-    // usage of that last frame. A stream that breaks before then (the provider's own error frame, or the connection) is the same
-    // uncertainty as a 5xx: it may have been billed, so the hold STAYS, and the app is told in the typed body it already reads.
-    return streamAnswer(upstream.body, {
-      whole: (read) => finish({ stop_reason: read.stop, content: read.content, usage: read.usage as Reply["usage"] }),
-      failed: (read) => {
-        const failure = classifyUpstream(read.ended === "error" ? 529 : 502, read.said);
-        if (outageCode(failure.code)) console.error(`[ai] the provider refused part-way: ${failure.code}`);
-        return refusalBody(failure, read.said);
-      },
-    }, platform?.waitUntil ? (work) => platform.waitUntil!(work) : undefined);
-  }
-
-  let data: Reply;
   try {
-    data = (await upstream.json()) as Reply;
+    data = (await upstream.json()) as typeof data;
   } catch {
     // Billed but unreadable: settle at the reserved maximum, the worst case,
     // rather than at zero.
-    if (capOn) await settleBudget(benv, me.id, requestId, maxCost);
+    if (capOn) await settleBudget(benv, user, requestId, maxCost);
     return providerRefusal(classifyUpstream(502, ""));
   }
-  return json(await finish(data));
+
+  // Which one answered: a request one model declined may have been answered by another inside the same call.
+  const answered = chat && typeof data.model === "string" && data.model ? data.model : model;
+  // Settle from what the provider says it used. Usage that is missing or
+  // malformed settles at the reserved maximum: an unknown cost is assumed to
+  // be the worst one. One settlement, never a retried generation.
+  let settled = true;
+  if (capOn) {
+    const actual = (chat ? chatCostMicrousd(model, answered, data.usage, permille) : actualCostMicrousd(model, data.usage, permille)) ?? maxCost;
+    settled = await settleBudget(benv, user, requestId, actual);
+  }
+
+  // Token accounting (item 12): record what this call actually cost, into
+  // ai_tokens (migration 0026), service-role only, best effort. A failed or
+  // impossible accounting write never blocks a served reply; until 0026 runs
+  // this insert 404s quietly and the app behaves exactly as before.
+  try {
+    const row = tokenRow(user, kind, answered, data.usage);
+    if (row && serviceKey) {
+      const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "content-type": "application/json", Prefer: "return=minimal" };
+      const post = (r: unknown) => fetch(`${supaUrl}/rest/v1/ai_tokens`, { method: "POST", headers, body: JSON.stringify(r) });
+      const wrote = await post(row);
+      // UP-PLAT-02 (2026-09-06): the row gained the two cache counters, and
+      // PostgREST rejects an insert naming a column the table does not have
+      // yet. One retry without them, so the whole ledger does not go dark
+      // between this deploy and Dave running migration 0033.
+      if (!wrote.ok) await post(withoutCacheCounts(row));
+    }
+  } catch { /* accounting must never break the reply */ }
+
+  // extractText returns the forced tool call's input stringified when a
+  // schema rode along, and the joined text blocks otherwise: the { text }
+  // envelope every existing client parses stays exactly the same shape.
+  // A valid answer is never thrown away over bookkeeping: if the ledger did
+  // not confirm the settlement the hold stays reserved (it is conservative),
+  // and the reply says so.
+  // Declined, by every model that was let try: whatever it had begun to say is not an answer.
+  if (chat && data.stop_reason === "refusal") data.content = [];
+  if (toolList) {
+    // A tool turn answers in words AND in the calls the model asked for, each checked (src/chat/tools/wire.ts). `stop` says why it stopped.
+    const reply = shapeReply(data.content, allowedTools);
+    return json({
+      text: reply.text,
+      toolCalls: reply.toolCalls,
+      stop: typeof data.stop_reason === "string" ? data.stop_reason : null,
+      ...(reply.raw ? { raw: reply.raw } : {}),
+      ...(chat ? { model: answered } : {}),
+      ...(settled ? {} : { accounting: "pending" }),
+    });
+  }
+  return json({ text: extractText(data.content), ...(settled ? {} : { accounting: "pending" }) });
 }
 
-/** A reply from the provider, as much of it as this function reads. */
-interface Reply {
-  stop_reason?: unknown;
-  content?: { type: string; text?: string; id?: string; name?: string; input?: unknown }[];
-  usage?: {
-    input_tokens?: unknown;
-    output_tokens?: unknown;
-    cache_read_input_tokens?: unknown;
-    cache_creation_input_tokens?: unknown;
-  };
+/** The provider's own sentence for the log, short. It is about the request's shape or the account, never what is in it. */
+const told = (f: ProviderFailure): string => (f.said ?? "no reason given").slice(0, 160);
+
+// THE ANSWER HAS BEGUN (26 December 2026). The edge wants a first byte inside about 25 s of the request, and a model that thinks may need longer. So once
+// HOLD_MS have gone by the reply is opened and a space goes out every few seconds, which whatever reads the JSON passes over, and the answer follows
+// when it is there. What goes wrong after that point can no longer travel as a status, so it travels in the body with the status it would have had
+// (AIService reads both). A quick answer, and a quick refusal, is exactly what it always was.
+async function inTime(work: Promise<Response>, started: number): Promise<Response> {
+  let clock: ReturnType<typeof setTimeout> | undefined;
+  const soon = await Promise.race([work, new Promise<null>((done) => { clock = setTimeout(() => done(null), Math.max(1_000, HOLD_MS - (Date.now() - started))); })]);
+  clearTimeout(clock);
+  if (soon) return soon;
+  const bytes = new TextEncoder();
+  let beat: ReturnType<typeof setInterval> | undefined;
+  const stream = new ReadableStream<Uint8Array>({
+    start(out) {
+      const say = (s: string) => { try { out.enqueue(bytes.encode(s)); } catch { clearInterval(beat); } };
+      say(" ");
+      beat = setInterval(() => say(" "), BEAT_MS);
+      void work.then(async (res) => { const text = await res.text(); return res.ok ? text : JSON.stringify({ ...(JSON.parse(text) as object), status: res.status }); })
+        .catch(() => JSON.stringify({ error: providerWords("AI_PROVIDER_BUSY"), code: "AI_PROVIDER_BUSY", retryable: true, status: 502 }))
+        .then((text) => { clearInterval(beat); say(text); try { out.close(); } catch { /* he has gone */ } });
+    },
+    cancel() { clearInterval(beat); },
+  });
+  return new Response(stream, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store, no-transform" } });
 }
 
 // The status each refusal travels under: 402 for "you are out", 409 for a
@@ -462,17 +518,12 @@ const BUDGET_STATUS: Record<BudgetErrorCode, number> = {
 // A provider failure, answered as { error, code, retryable, detail }: plain words for a person, a stable code for the app, and the
 // provider's own body in `detail` for anything that wants it (failureLine reads it). The status is the code's own (providerFailure).
 function providerRefusal(f: ProviderFailure, detail?: string): Response {
-  return json(refusalBody(f, detail), f.status);
-}
-
-/** The same body, for a failure that arrives after a reply has begun (api/_aiStream.ts): there is no status left to send it under. */
-function refusalBody(f: ProviderFailure, detail?: string): Record<string, unknown> {
-  return {
+  return json({
     error: providerWords(f.code, f.said),
     code: f.code,
     retryable: retryableCode(f.code),
     ...(detail ? { detail } : {}),
-  };
+  }, f.status);
 }
 
 function budgetRefusal(code: BudgetErrorCode, limitMicrousd?: number, remainingMicrousd?: number): Response {
@@ -492,24 +543,20 @@ function pickRequestId(req: Request, body: { requestId?: unknown }): string {
   return /^[A-Za-z0-9_-]{8,64}$/.test(cand) ? cand : crypto.randomUUID();
 }
 
-// The request with the base64 of IMAGE BLOCKS blanked, for sizing the text of
-// a call. Image tokens are bounded separately (a fixed per-image ceiling);
-// counting the base64 as text would inflate the bound by orders of magnitude.
-// Only a real image block's source.data is blanked, never a key that merely
-// happens to be called "data", so nothing else can hide bytes from the bound.
-function stripImageData(req: { messages: unknown[] } & Record<string, unknown>): unknown {
-  const messages = req.messages.map((m) => {
-    const c = (m as { content?: unknown }).content;
-    if (!Array.isArray(c)) return m;
-    return {
-      ...(m as object),
-      content: c.map((b) => {
-        const blk = b as { type?: string; source?: Record<string, unknown> };
-        return blk.type === "image" && blk.source ? { ...blk, source: { ...blk.source, data: "" } } : b;
-      }),
-    };
-  });
-  return { ...req, messages };
+// The request with the base64 of its files blanked, for sizing what else is in it. Image tokens are bounded separately (a fixed per-image
+// ceiling); counting the base64 as text would inflate the bound by orders of magnitude, so `only: "image"` is what the dollar cap sizes: a
+// document stays counted by its bytes there, which is more than it can cost. Only a real file block's source.data is blanked, never a key that
+// merely happens to be called "data", so nothing else can hide bytes from the bound.
+type Block = { type?: string; source?: Record<string, unknown>; content?: unknown };
+const isFile = (b: Block): boolean => b.type === "image" || b.type === "document";
+function withoutFileData(req: { messages: unknown[] } & Record<string, unknown>, only?: "image"): unknown {
+  const bare = (b: Block): Block => isFile(b) && b.source && (!only || b.type === only) ? { ...b, source: { ...b.source, data: "" } } : b.type === "tool_result" && Array.isArray(b.content) ? { ...b, content: (b.content as Block[]).map(bare) } : b;
+  return { ...req, messages: req.messages.map((m) => { const c = (m as { content?: unknown }).content; return Array.isArray(c) ? { ...(m as object), content: (c as Block[]).map(bare) } : m; }) };
+}
+/** Every picture and document in it, the ones inside a tool's result too. */
+function filesIn(messages: unknown[]): Block[] {
+  const from = (c: unknown): Block[] => (Array.isArray(c) ? (c as Block[]).flatMap((b) => (isFile(b) ? [b] : b.type === "tool_result" ? from(b.content) : [])) : []);
+  return messages.flatMap((m) => from((m as { content?: unknown }).content));
 }
 
 function json(obj: unknown, status = 200): Response {
@@ -524,40 +571,50 @@ function json(obj: unknown, status = 200): Response {
 // NAMES tools, the tool_use and tool_result blocks of the turn so far (each
 // judged by chat/tools/wire.ts). Anything else is rejected so the proxy can
 // never be used to smuggle arbitrary payloads upstream.
+//
+// The chat's own requests (26 December 2026) may carry several pictures and his PDFs, in the messages he sent them with: a PDF as its bytes, or, when it is
+// too big for one request, as a link into HIS OWN folder of the app's own storage and nowhere else. And what a thinking model left itself goes back with it.
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_IMAGE_B64 = 450000; // ~340KB binary, far above a downscaled screenshot
+const MAX_IMAGES = 12, MAX_PDFS = 4, MAX_PDF_B64 = 3_200_000; // ~2.4 MB binary
 
-function countImages(messages: unknown[]): number {
-  let n = 0;
-  for (const m of messages) {
-    const c = (m as { content?: unknown }).content;
-    if (Array.isArray(c)) for (const b of c) if ((b as { type?: string }).type === "image") n++;
-  }
-  return n;
+const countImages = (messages: unknown[]): number => filesIn(messages).filter((b) => b.type === "image").length;
+
+/** One PDF of his: its bytes, or a link into `home`, his own folder. */
+function pdfOk(blk: Record<string, unknown>, home: string): boolean {
+  if (Object.keys(blk).some((k) => !["type", "source", "title"].includes(k)) || (blk.title !== undefined && (typeof blk.title !== "string" || blk.title.length > 200))) return false;
+  const s = blk.source as { type?: unknown; media_type?: unknown; data?: unknown; url?: unknown } | null | undefined;
+  if (s?.type === "base64") return s.media_type === "application/pdf" && typeof s.data === "string" && s.data.length <= MAX_PDF_B64;
+  if (s?.type !== "url" || typeof s.url !== "string" || s.url.length > 4000) return false;
+  // Read the way whoever opens it will read it, so no spelling of ".." leads out of his folder.
+  try { const at = new URL(s.url), own = new URL(home); return at.origin === own.origin && !at.username && at.pathname.startsWith(own.pathname); } catch { return false; }
 }
 
-function visionShapeOk(messages: unknown[], allowedTools: ReadonlySet<string>): boolean {
-  let images = 0;
+function visionShapeOk(messages: unknown[], allowedTools: ReadonlySet<string>, home: string | null): boolean {
+  let images = 0, pdfs = 0;
+  const fileOk = (blk: Record<string, unknown>, role: unknown): boolean => {
+    if (blk.type === "image") {
+      images++;
+      const s = blk.source as { type?: string; media_type?: string; data?: unknown } | undefined;
+      return !!s && s.type === "base64" && IMAGE_TYPES.includes(s.media_type || "") && typeof s.data === "string" && s.data.length <= MAX_IMAGE_B64;
+    }
+    if (!home || blk.type !== "document" || role !== "user") return false;
+    pdfs++;
+    return pdfOk(blk, home);
+  };
   for (const m of messages) {
-    const c = (m as { content?: unknown }).content;
+    const c = (m as { content?: unknown }).content, role = (m as { role?: unknown }).role;
     if (typeof c === "string") continue;
     if (!Array.isArray(c)) return false;
     for (const b of c) {
-      const blk = b as { type?: string; text?: unknown; source?: { type?: string; media_type?: string; data?: unknown } };
+      const blk = b as Record<string, unknown>;
       // The two tool kinds are judged by their own rules (chat/tools/wire.ts): the role, the tool NAMED on this request, the shapes and sizes.
-      if (blk.type === "tool_use" || blk.type === "tool_result") {
-        if (!toolBlockOk(blk as Record<string, unknown>, (m as { role?: unknown }).role, allowedTools)) return false;
-      } else if (blk.type === "text") {
-        if (typeof blk.text !== "string") return false;
-      } else if (blk.type === "image") {
-        images++;
-        const s = blk.source;
-        if (!s || s.type !== "base64" || !IMAGE_TYPES.includes(s.media_type || "")) return false;
-        if (typeof s.data !== "string" || s.data.length > MAX_IMAGE_B64) return false;
-      } else {
-        return false;
-      }
+      const ok = blk.type === "tool_use" || blk.type === "tool_result" ? toolBlockOk(blk, role, allowedTools, home ? (f) => fileOk(f, role) : undefined)
+        : blk.type === "text" ? typeof blk.text === "string"
+          : isOwnKind(blk.type) ? !!home && allowedTools.size > 0 && ownBlockOk(blk, role)
+            : fileOk(blk, role);
+      if (!ok) return false;
     }
   }
-  return images <= 1;
+  return home ? images <= MAX_IMAGES && pdfs <= MAX_PDFS : images <= 1;
 }

@@ -29,6 +29,7 @@ function world() {
   /** A model's call, as a card on screen, then the person's tap on it. */
   const propose = async (tool: "create_task" | "update_task" | "capture_decision", input: Record<string, unknown>) => {
     const content = await proposers[tool](input);
+    if (Array.isArray(content) || "choose" in content) throw new Error("one change was asked for");
     return proposals.open(tool, content);
   };
   const tap = (p: { id: string; hash: string }) => approveAndRun(proposals, p.id, p.hash, writes);

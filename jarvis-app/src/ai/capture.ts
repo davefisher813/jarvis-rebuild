@@ -12,7 +12,7 @@ import { todayISO as isoOf } from "../schedule/calendar";
 import type { Recurrence, RepeatRule } from "../notes/types";
 import type { LedgerService } from "../money/ledger/LedgerService";
 import { fileManualBill, noteFor } from "../money/ledger/emailBill";
-import type { BillRecurrence } from "../money/ledger/types";
+import { BILL_MONTHS, type BillRecurrence } from "../money/ledger/types";
 import type { TrackerService } from "../money/TrackerService";
 import { fileTrackerPayment } from "../money/paymentTx";
 
@@ -32,7 +32,7 @@ export interface CaptureResult {
   // read and the AI fallback is allowed to fill in. Every one is a field
   // TasksService already takes; applyCapture passes them straight through.
   recurrence?: Recurrence;
-  reminder?: { time: string; days?: number[]; repeat?: RepeatRule; startDate?: string };
+  reminder?: { time: string; days?: number[]; repeat?: RepeatRule; startDate?: string; until?: string; /** Said with no time: it stands on his list until he gives it one. */ scheduleKind?: "timed" | "unscheduled" };
   // The model's own doubt (the speech box, 2026-10-31). Read by smartPaste to ask instead of guessing; never stored.
   confidence?: "high" | "low";
   alternative?: "task" | "event" | "note";
@@ -46,6 +46,16 @@ export interface CaptureResult {
   // the deterministic layer only (toCaptureResult); the model is not asked.
   estimateMin?: number;
   end?: string; // HH:MM 24h
+  // What a repeat said beyond its word (26 December 2026): the weekdays it runs on, every so many of its own unit, which weekday of the month,
+  // and the last day of it. An event's; a bill keeps the count alone, and twelve months of it are a year.
+  days?: number[];
+  interval?: number;
+  nth?: number[];
+  until?: string; // yyyy-mm-dd
+  // Said of it to the chat's model (26 December 2026): where an event is, how long before it he wants to hear, and how much a task matters.
+  place?: string;
+  alertMin?: number;
+  priority?: "high" | "low";
 }
 
 // Structured-output schema (item 12): sent with the capture call so the proxy
@@ -221,9 +231,10 @@ interface ApplyServices {
   tracker?: Pick<TrackerService, "saveTx" | "load">;
 }
 
-/** A task's repeat word as a bill's. A bill is not daily and has no weekdays. */
-export function billRecurrenceOf(r: Recurrence | undefined): BillRecurrence | undefined {
-  return r === "weekly" || r === "monthly" ? r : undefined;
+/** A task's repeat word as a bill's. A bill is not daily and has no weekdays; one every five weeks or five months is no bill's repeat at all. */
+export function billRecurrenceOf(r: Recurrence | undefined, every = 1): BillRecurrence | undefined {
+  if (r === "weekly") return every === 1 ? r : undefined;
+  return r === "monthly" ? (Object.keys(BILL_MONTHS) as (keyof typeof BILL_MONTHS)[]).find((k) => BILL_MONTHS[k] === every) : undefined;
 }
 
 /** The vendor a captured line names: its title without the leading verb. */
@@ -281,14 +292,18 @@ export async function applyCapture(
   // Phase 0.5 (behind memory_v1, passed only by smartPaste): the person's name
   // for a note's person connection, and the line kept on a task's Notes.
   // Absent, every write below is exactly what it was.
-  extra?: { personName?: string; taskNotes?: string },
+  extra?: { personName?: string; taskNotes?: string; /** The same, on an event's own notes. */ eventNotes?: string },
+  // The id the record is made under, when a card waiting for his answer already chose it: a second yes or a retry is the same record.
+  given?: string,
 ): Promise<Applied> {
+  // Handed on only when there is one, so every other caller's write is exactly the call it was.
+  const as = given ? [given] as const : [];
   // A PAYMENT ALREADY MADE IS MONEY'S TOO: one transaction in the tracker, on
   // the day he named (today when none), under the category this merchant last
   // had and the first account, the same defaults the New Transaction sheet opens on.
   if (r.kind === "task" && r.expense) {
     if (!svc.tracker) return { id: null, kind: "expense", note: "Money Isn't Available Right Now" };
-    const id = await fileTrackerPayment(svc.tracker, { merchant: r.expense.merchant, amountCents: r.expense.amountCents, date: r.date ?? today });
+    const id = await fileTrackerPayment(svc.tracker, { merchant: r.expense.merchant, amountCents: r.expense.amountCents, date: r.date ?? today }, ...as);
     return id ? { id, kind: "expense" } : { id: null, kind: "expense", note: "That Payment Could Not Be Saved" };
   }
   // A BILL IS MONEY'S, NEVER A TASK (ledger hard rule 1). A line that read as a
@@ -303,8 +318,8 @@ export async function applyCapture(
       amount: r.bill.amount,
       dueDate: r.date ?? null,
       notes: notes || null,
-      recurrence: billRecurrenceOf(r.recurrence) ?? null,
-    });
+      recurrence: billRecurrenceOf(r.recurrence, r.interval) ?? null,
+    }, ...as);
     if (filed.status === "added") return { id: filed.id, kind: "bill" };
     return { id: null, kind: "bill", note: noteFor(filed, svc.ledger).message };
   }
@@ -315,12 +330,16 @@ export async function applyCapture(
     // repeat. EventRecurrence has no "weekdays", so that one stays a task's
     // word and is not translated into something the calendar would misread.
     const evRepeat = r.recurrence && r.recurrence !== "weekdays" ? r.recurrence : undefined;
-    id = await svc.schedule.createEvent(r.title, { date: r.date ?? today, start: r.start ?? "09:00", category: catId, source, recurrence: evRepeat, ...(r.end ? { end: r.end } : {}) });
+    id = await svc.schedule.createEvent(r.title, {
+      date: r.date ?? today, start: r.start ?? "09:00", category: catId, source, recurrence: evRepeat, ...(r.end ? { end: r.end } : {}),
+      ...(evRepeat ? { ...(r.days ? { days: r.days } : {}), ...(r.interval ? { interval: r.interval } : {}), ...(r.nth ? { nth: r.nth } : {}), ...(r.until ? { until: r.until } : {}) } : {}),
+      ...(r.place ? { location: r.place } : {}), ...(r.alertMin !== undefined ? { remindMin: r.alertMin } : {}), ...(r.personId ? { personId: r.personId } : {}), ...(extra?.eventNotes ? { notes: extra.eventNotes } : {}),
+    }, ...as);
   } else if (r.kind === "note") {
     // UP-CORE-05 (2026-09-05): a captured note carries the same provenance
     // stamp a captured task and event have carried since item 8.
     const conns = r.personId && extra?.personName ? [newConnection("person", extra.personName, r.personId)] : [];
-    id = await svc.notes.createNote(r.title, catId ?? "", conns, source);
+    id = await svc.notes.createNote(r.title, catId ?? "", conns, source, ...as);
     // A paste-born note keeps the copied text VERBATIM as its body (Smart
     // Paste law: copied text is never rewritten).
     if (id && r.notes) await svc.notes.addBlock(id, { type: "text", text: r.notes });
@@ -335,11 +354,12 @@ export async function applyCapture(
       source,
       ...(r.recurrence ? { recurrence: r.recurrence } : {}),
       ...(r.reminder ? { reminder: r.reminder } : {}),
+      ...(r.priority ? { priority: r.priority } : {}),
       ...(r.personId ? { personId: r.personId } : {}),
       ...(r.projectId ? { projectId: r.projectId } : {}),
       ...(extra?.taskNotes ? { notes: extra.taskNotes } : {}),
       ...(r.estimateMin ? { estimateMin: r.estimateMin } : {}),
-    });
+    }, ...as);
   }
   return { id, kind: r.kind };
 }

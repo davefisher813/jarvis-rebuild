@@ -75,6 +75,38 @@ export function routeFile(input: RouteInput): FileRoute | null {
   return null;
 }
 
+// WITH THE AI ON, HIS WORDS ARE READ WITH WHAT HE SENT (26 December 2026: "pictures and files included in what it reads before answering"), so a line is only
+// taken here when it says where the file itself goes. "Put these on my calendar" is what to do with what it SAYS, which is the AI's to read; "the season
+// schedule" and nothing more is the page that reads a whole one and shows it to him first; a receipt is kept with his receipts, and is read after; "save this in my
+// camp note" is that note. The file's own name counts for nothing against a line of his.
+export interface SaidWhere extends FileRoute {
+  /** The note he named for it, in his words. Absent: one of its own. */
+  note?: string;
+  /** What else his line asks for, once the file is where he said. */
+  more?: string;
+}
+const THING = "(?:this|these|that|it|them|both|all(?:\\s+of)?(?:\\s+(?:this|these|them))?|(?:the|my|this|these|that)\\s+(?:picture|photo|pic|image|pdf|document|doc|file|page|flyer|flier|form|sheet|screenshot|letter)s?)";
+const IN_NOTE = new RegExp(`\\b(?:save|keep|put|file|attach|add|store|stick|drop)\\s+(?:${THING}\\s+)?(?:to|in|into|on|with|as|under)\\s+(?:(?:my|the|our|a|an)\\s+)?(?:new\\s+)?((?:(?!and\\b|then\\b)[\\w'\u2019&-]+\\s+){0,5}?)notes?\\b(?:\\s+(?:called|named|titled|about|for)\\s+["\u201c]?((?:(?!and\\s)[^"\u201d.,!?])+?)["\u201d]?(?=$|[.,!?]|\\s+and\\b))?`, "i");
+const KEEP = new RegExp(`^\\W*(?:please\\s+|just\\s+|can\\s+you\\s+)*(?:save|keep|store|file|hold\\s+on\\s?to|hang\\s+on\\s?to)\\s+${THING}(?:\\s+(?:for\\s+(?:me|later|now|my\\s+records)|somewhere|please|safe|away))*\\W*$`, "i");
+/** His line has more in it than the name of the thing. */
+const MORE = /\b(?:remind|alert|before|after|except|only|but|skip|without|leave|just|which|who|when|what|how|where|tell|text|email|send|call|and|then|about|if|because|changed?|different|wrong|conflicts?|clash(?:es)?|compare|check|move|cancel|pay)\b/i;
+const DOC = /\b(?:schedule|season|fixtures?|itinerary)\b/i;
+/** A calendar he sent, not his own that something is to go on. */
+const isCalendar = (said: string): boolean => /\bcalendar\b/i.test(said) && !/\b(?:on|to|in|into|onto|from)\s+(?:(?:my|the|our)\s+)?calendar\b/i.test(said);
+const RECEIPT = /\b(?:receipt|invoice|expense|refund)s?\b/i;
+export function saidWhere(text: string): SaidWhere | null {
+  const said = text.trim(), note = IN_NOTE.exec(said);
+  if (note || KEEP.test(said)) {
+    const name = (note?.[2] ?? note?.[1] ?? "").trim(), more = note ? said.replace(note[0], " ").replace(/^[\s,.;!]*(?:and\s+|then\s+|please\b\s*)*|[\s,.;!]+$/gi, "").replace(/\s+(?:and|then)$/i, "") : "";
+    return { to: "note", why: "You said a note", ...(name ? { note: name } : {}), ...(more.split(/\s+/).length > 1 ? { more } : {}) };
+  }
+  // "Bill sent me this" is a man. A bill is written small, or is what the line opens on and goes on to say whose.
+  if (RECEIPT.test(said) || /\bbills?\b/.test(said) || /^Bills?\s+(?:from|for|came|is|due)\b/.test(said)) return { to: "money", why: "You called it a receipt" };
+  if (MORE.test(said) || said.split(/\s+/).length > 14) return null;
+  if (DOC.test(said) || isCalendar(said)) return { to: "schedule", why: "You called it a schedule" };
+  return SAYS[2]!.words.test(said) ? { to: "gym", why: SAYS[2]!.why } : null;
+}
+
 /**
  * Reads the model's one-word answer from the vision fallback. Anything that
  * is not one of the four destinations is not an answer, and the caller falls

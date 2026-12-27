@@ -1,9 +1,16 @@
 // THE PICTURE STAYS WITH THE LINE (24 December 2026). A picture he sent went up in one silent try beside the answer, so a slow minute, or the app closing, left
 // his line with a file name and no picture, and nothing said so. It is owed from the moment its line is saved: written on this phone, and sent until it is
 // there, or until the file has been filed somewhere else. Each try goes to the same place, so it is never there twice.
-import type { FileStore } from "../files/FileStore";
+import type { FileStore, UploadOpts } from "../files/FileStore";
 import { UploadError } from "../files/FileStore";
 import { dropFile, fileOf, type BoxFile } from "./keep";
+
+/** A file as his storage takes it. One of words (a list, a table) goes in as plain words: the store takes no other kind of them. */
+export function storable(file: File): [File, UploadOpts?] {
+  const words = /^text\/|\/(?:json|csv)$/.test(file.type) || (!file.type && /\.(?:txt|csv|tsv|md|json|ics|log)$/i.test(file.name));
+  if (!words) return [file];
+  return [/^text\/(?:csv|tab-separated-values|plain)$/.test(file.type) ? file : new File([file], file.name, { type: "text/plain" }), { table: true }];
+}
 
 interface Owed { id: string; files: BoxFile[]; at: number }
 interface Keeper { keepFiles(id: string, files: { name: string; mime: string; path?: string }[]): Promise<boolean | "gone"> }
@@ -41,7 +48,7 @@ export function payOwed(key: string, store: FileStore, chat: Keeper): Promise<bo
         const file = await fileOf(f);
         if (!file) { up.push({ name: f.name, mime: f.mime }); continue; }
         try {
-          const s = await store.upload(o.id, file, { uniq: f.id.slice(0, 8) });
+          const [as, opts] = storable(file), s = await store.upload(o.id, as, { ...opts, uniq: f.id.slice(0, 8) });
           up.push({ name: s.name, mime: s.mime, path: s.path });
           // What is up is up: a line that is not there yet does not send it again.
           write(key, read(key).map((x) => (x.id === o.id ? { ...x, files: x.files.map((y) => (y.id === f.id ? { ...y, name: s.name, mime: s.mime, path: s.path } : y)) } : x)));

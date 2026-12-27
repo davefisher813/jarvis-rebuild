@@ -58,7 +58,7 @@ const UPLOAD_MS = 90_000;
 const STALE_MS = 60 * 60_000;
 export const ROOM_MAX = 4000;
 /** A signed link lives a week: long enough for an assistant that checks in once a week. */
-const LINK_S = 7 * 24 * 3600;
+export const LINK_S = 7 * 24 * 3600;
 
 const KEY = "haigen.outbox.v1:";
 let who: string | null = null;
@@ -179,7 +179,7 @@ async function there(o: Outgoing, body: string): Promise<RoomMessage | null | "u
 
 /** One message to the Room from anywhere else in the app: under its own key, and whole. */
 export async function postWhole(client: RpcClient, body: string, to: string | null, key: string, seat: string | null = null): Promise<RoomMessage | null> {
-  // To a named agent on a shared connection (0105). Where the server cannot be told a name, it goes to that agent's connection as it always has.
+  // To a named agent on a shared connection (0107). Where the server cannot be told a name, it goes to that agent's connection as it always has.
   const said = seat && to ? await inTime(roomSay(client, { body, to, key, seat }), TRY_MS) : null;
   if (said?.ok) return said.value;
   if (said && said.code !== "NOT_FOUND" && said.code !== "MODULE_UNAVAILABLE" && (said.code !== "INVALID_PAYLOAD" || body.length <= ROOM_MAX)) return null;
@@ -196,6 +196,9 @@ export async function postWhole(client: RpcClient, body: string, to: string | nu
   }
   return last;
 }
+
+/** A file of his as a message says it: what it is, and a link that opens it. */
+export const fileLine = (f: { name: string; mime: string }, url: string): string => `${/^image\//.test(f.mime) ? "Picture" : "File"}: ${f.name}\n${url}`;
 
 type Try = { ok: true; id: string } | { ok: false; why: string; again: boolean };
 async function put(o: Outgoing, body: string, key: string): Promise<Try> {
@@ -215,7 +218,7 @@ async function put(o: Outgoing, body: string, key: string): Promise<Try> {
   const r = await inTime(o.seat && o.to ? roomSay(line!.client, { body, to: o.to, key, seat: o.seat }) : roomPostOnce(line!.client, body, o.to, key), TRY_MS);
   if (!r) return { ok: false, why: "UNAVAILABLE", again: true };
   if (r.ok) return { ok: true, id: r.value.id };
-  // A server that cannot be told a name at all (no 0105): it goes to that agent's connection, which every seat on it reads, with the name
+  // A server that cannot be told a name at all (no 0107): it goes to that agent's connection, which every seat on it reads, with the name
   // leading his words so the one it is for knows. Under the same key, so a second try is the same message.
   if (o.seat && r.code === "MODULE_UNAVAILABLE") {
     const plain = await inTime(roomPostOnce(line!.client, named(o.seat, body), o.to, key), TRY_MS);
@@ -254,7 +257,7 @@ async function deliver(id: string): Promise<Try> {
     }
     const url = await inTime(store.link(path, LINK_S), TRY_MS);
     if (!url) return { ok: false, why: "UNAVAILABLE", again: true };
-    keep({ line: `${/^image\//.test(mime) ? "Picture" : "File"}: ${f.name}\n${url}` });
+    keep({ line: fileLine({ name: f.name, mime }, url) });
   }
   if (left()) return { ok: false, why: "UNAVAILABLE", again: true };
   o = list.find((x) => x.id === id)!;

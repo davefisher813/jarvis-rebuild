@@ -11,10 +11,10 @@ describe("the AI-core picks", () => {
     const pick = vi.fn();
     const rows = ["Maya Chen", "Maya Ortiz", "Maya Patel", "Maya Stone"].map((n, i) => ({ id: "p" + i, label: n, sub: "Work" }));
     render(<ChooseRows rows={rows} onPick={pick} />);
-    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(document.querySelectorAll("button.hg-choose-row")).toHaveLength(3);
     expect(screen.getAllByText("Work")).toHaveLength(3);
     fireEvent.click(screen.getByText("Show 1 More"));
-    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    expect(document.querySelectorAll("button.hg-choose-row")).toHaveLength(4);
     fireEvent.click(screen.getByText("Maya Ortiz"));
     expect(pick).toHaveBeenCalledWith("p1");
   });

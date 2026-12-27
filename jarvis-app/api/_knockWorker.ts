@@ -2,7 +2,7 @@
 // it takes the knocks that are due and presses each assistant's own start button. A module, not a route: it lives behind POST /api/agent with
 // x-jarvis-worker: knock (the host plan caps the function files).
 //
-// What a knock carries: one fixed sentence, and since 0105 (27 December 2026, a door per named agent) the two names on the DOOR'S OWN ROW: who
+// What a knock carries: one fixed sentence, and since 0107 (27 December 2026, a door per named agent) the two names on the DOOR'S OWN ROW: who
 // the door answers for and the seat its session takes. Both were written when the door was made, both are checked against a plain-name
 // shape here, and neither is read from a message. Never the message, who wrote it, a subject or a permission. What it can never do: decide who is knocked
 // or how often (the database does, before anything is sent), or try again after an unclear answer (the provider has no idempotency key, so a

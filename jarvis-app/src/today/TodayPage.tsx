@@ -774,7 +774,7 @@ export default function TodayPage({
             <div className="row" {...(onOpenTask ? rowDoor(() => onOpenTask(d.id)) : {})}>
               <div className="task-check done" aria-hidden="true" />
               <KindGlyph kind="task" />
-              <div className="row-grow"><div className="conn-name truncate">{titleCase(d.text)}</div>{d.next && <div className="sub">Done{(d.count ?? 0)>1 ? " × "+d.count : ""} · Next {d.next}</div>}</div>
+              <div className="row-grow"><div className="conn-name truncate">{titleCase(d.text)}</div>{d.next && <div className="conn-meta"><span className="fact">Done{(d.count ?? 0)>1 ? " × "+d.count : ""}</span><span className="fact">Next {d.next}</span></div>}</div>
             </div>
           </div>
         ))}

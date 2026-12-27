@@ -36,7 +36,7 @@ const REMINDER_DRAFT = draftStore("jarvis.reminder.draft.v1");
 // test and the sheet's own scroll-to-it all mean the same sentence.
 const TIME_MISSING = "Pick a time to save this reminder, or choose Unscheduled.";
 
-type RepeatKey = "once" | "daily" | "weekdaysOnly" | "weekends" | "weekly" | "monthly" | "every3" | "after3";
+type RepeatKey = "once" | "daily" | "weekdaysOnly" | "weekends" | "weekly" | "monthly" | "every3" | "after3" | "other";
 const REPEAT_OPTIONS: { value: RepeatKey; label: string; rule: RepeatRule }[] = [
   { value: "once", label: "Never", rule: { kind: "once" } },
   { value: "daily", label: "Daily", rule: { kind: "daily" } },
@@ -47,10 +47,9 @@ const REPEAT_OPTIONS: { value: RepeatKey; label: string; rule: RepeatRule }[] = 
   { value: "every3", label: "Every 3 Days", rule: { kind: "everyNDays", n: 3 } },
   { value: "after3", label: "3 Days After Completion", rule: { kind: "afterCompletion", days: 3 } },
 ];
-function keyOf(rule: RepeatRule): RepeatKey {
-  const hit = REPEAT_OPTIONS.find((o) => JSON.stringify(o.rule) === JSON.stringify(rule));
-  return hit?.value ?? (rule.kind === "weekdays" ? "weekdaysOnly" : rule.kind === "everyNDays" ? "every3" : rule.kind === "afterCompletion" ? "after3" : "daily");
-}
+/** One this list has no line for ("every 6 weeks", Tuesdays and Thursdays) is its own line, in its own words. It read as the nearest one, so a
+ *  reminder every other week said "Every 3 Days" here (26 December 2026). */
+const keyOf = (rule: RepeatRule): RepeatKey => REPEAT_OPTIONS.find((o) => JSON.stringify(o.rule) === JSON.stringify(rule))?.value ?? "other";
 
 type WhenKey = "time" | "area" | "task" | "none";
 const WHEN_OPTIONS: { value: WhenKey; label: string }[] = [
@@ -135,6 +134,8 @@ export default function ReminderSheet({
   const [category, setCategory] = useState(initial?.category ?? "");
   const [repeat, setRepeat] = useState<RepeatRule>(init ? repeatRuleOf(init) : { kind: "once" });
   const [repeatTouched, setRepeatTouched] = useState(mode === "edit");
+  // The last day it runs, when it was said with one ("for 10 days"). Shown so it never just stops, and it can be moved or taken off.
+  const [until, setUntil] = useState(init?.until ?? "");
   const initFollow = init ? followUpOf(init) : (defaultFollowUp ? { delayMinutes: 60, maxCount: 1, stopAt: null } : null);
   const [follow, setFollow] = useState<FollowKey>(followKeyOf(initFollow));
   const [fixedZone, setFixedZone] = useState(!!init?.tz && init.tz !== "local");
@@ -179,6 +180,7 @@ export default function ReminderSheet({
       scheduleKind: timed ? "timed" : "unscheduled",
       startDate: timed ? (effDay || today) : undefined,
       repeat: timed ? rule : { kind: "once" },
+      until: timed && rule.kind !== "once" && until ? until : undefined,
       followUp: fu,
       tz: fixedZone ? tzName : "local",
       linkedItem: link ?? undefined,
@@ -275,8 +277,11 @@ export default function ReminderSheet({
             </Strip>
             <ErrorLine text={errTime ? TIME_MISSING : null} />
             <MenuRow tone="sky" glyph={<RepeatGlyph />} label="Repeat" value={keyOf(effRepeat)} word={REPEAT_OPTIONS.find((o) => o.value === keyOf(effRepeat))?.label ?? describeRepeat(effRepeat)} ariaLabel="Repeat"
-              options={REPEAT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              options={[...REPEAT_OPTIONS.map((o) => ({ value: o.value, label: o.label })), ...(keyOf(effRepeat) === "other" ? [{ value: "other" as const, label: describeRepeat(effRepeat) }] : [])]}
               onPick={(v) => { const o = REPEAT_OPTIONS.find((x) => x.value === v); if (o) setRepeat(o.rule); setRepeatTouched(true); if (readActive) setReadOff(true); }} />
+            {!!init?.until && effRepeat.kind !== "once" && (
+              <PickRow tone="indigo" glyph={<Calendar className="ic" />} label="Until" kind="date" value={until} display={dayWord(until, today)} emptyWord="No End" onChange={setUntil} ariaLabel="Last day" />
+            )}
           </>
         )}
         {(when === "area" || when === "task") && (

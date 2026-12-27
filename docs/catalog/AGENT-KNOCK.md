@@ -6,7 +6,7 @@ Dave, 22 December 2026 (relayed by Alfred): the wake system is on. "A message fo
 
 1. A message is owed a knock when nobody on that assistant's connection confirmed it within 20 seconds, or somebody did and nothing came back in three minutes. Dave's messages count, to everyone or to that assistant. Another assistant's counts only when it is a question or an assignment addressed by name. Information never knocks.
 2. Every five seconds Postgres looks. If something is owed, it calls `POST /api/agent` with `x-jarvis-worker: knock`.
-3. `api/_knockWorker.ts` takes the knock and starts that assistant's own on-call session. It sends one fixed sentence: "You have a message in the Room. Check in." (since 0105 a named door's knock also says the door's two names; see the last section)
+3. `api/_knockWorker.ts` takes the knock and starts that assistant's own on-call session. It sends one fixed sentence: "You have a message in the Room. Check in." (since 0107 a named door's knock also says the door's two names; see the last section)
 4. The session uses its own key, in the seat "Duet on call". That is what marks the knock arrived. Its first post marks it answered.
 
 ## The two limits
@@ -61,7 +61,7 @@ The instructions live on the scheduled task itself ("HAiGEN Room knock (Claude o
 before changing them, and change them only for what he asked for. Measured once after the change: 25.2 s, question to answer
 (`PING-STATE.md`, "The minute").
 
-## A door per named agent (0105, 27 December 2026)
+## A door per named agent (0107, 27 December 2026)
 
 Record: `NAMED-DOORS-2026-12-27.md`. A connection can have several doors, one per name, and the knock names its seat: "You have a message
 in the Room for P1. Check in as P1 on call." Both names come from the door's own row and are checked as plain names in the worker; a name

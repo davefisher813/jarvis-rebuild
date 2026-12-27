@@ -19,7 +19,7 @@ select jsonb_pretty(jsonb_build_object(
                   else coalesce((xpath('/row/schedule/text()', query_to_xml('select schedule from cron.job where jobname = ''jarvis-knock''', false, true, '')))[1]::text, 'not scheduled') end,
     'knocks_last_day', (select count(*) from agent_knock where asked_at > now() - interval '1 day' and state <> 'refused'),
     'ceiling_a_day', (jarvis_knock_limits()->>'per_day')::int,
-    'named_doors_0105', to_regprocedure('public.room_doors()') is not null,
+    'named_doors_0107', to_regprocedure('public.room_doors()') is not null,
     'doors', coalesce((select jsonb_agg(jsonb_build_object('assistant', c.display_name, 'answers_for', to_jsonb(d)->>'answers_for', 'kind', d.kind, 'on', d.enabled,
                          'connected', c.status = 'connected',
                          'on_a_held_wait_now', exists (select 1 from agent_seat s where s.connection_id = d.connection_id and s.holding_until > now())) order by c.display_name, d.seat)
@@ -34,7 +34,7 @@ select jsonb_pretty(jsonb_build_object(
         'seconds_question_to_awake', round(extract(epoch from k.arrived_at - m.created_at)::numeric, 1),
         'seconds_question_to_answer', round(extract(epoch from k.answered_at - m.created_at)::numeric, 1)) w
         from agent_knock k join agent_connection c on c.id = k.connection_id
-        -- one door a connection before 0105; after it, the knock says which door (door_seat), and an older knock is its connection's first
+        -- one door a connection before 0107; after it, the knock says which door (door_seat), and an older knock is its connection's first
         left join lateral (select x.* from agent_knock_door x where x.connection_id = k.connection_id
                             order by (x.seat = coalesce(to_jsonb(k)->>'door_seat', x.seat)) desc, x.created_at limit 1) d on true
         join agent_room_message m on m.id = k.message_id

@@ -40,7 +40,10 @@ Each finding: `key` (record kind and id), `rev` (the record's revision), `title`
 - **It changes nothing of his.** No answer completes, deletes, moves or sends anything. `tests/intake.sh` hashes his records before and
   after every answer. A change is still a request he approves.
 - **Private areas are out**, in SQL, before a row leaves the database. The rows are a whitelist of fields; notes, goals, money and health
-  are not in it.
+  are not in it. **0105 adds two field names to that list** (27 December 2026, NOT applied live by the session that wrote it): which weekday
+  of the month an event falls on (`nth`, "the first Monday") and the day a reminder ends (`until`). Until it is applied an assistant can be
+  told such an event falls on the wrong day and that an ended reminder still runs. The app itself is right either way. Steps:
+  `AGENT-INTAKE-SQL.md`, "0105".
 - **Seeing his day is his switch, per assistant** (his ruling the same day: power is the user's setting). The migration gives it to
   nobody, in any account: his level is never another person's default. `ops/intake_day_on.sql`, run once by Alfred for Dave's account,
   turns it on for the assistants he has now, by his order. An assistant connected later starts at Never until he turns it on: the assistant's page,

@@ -294,6 +294,7 @@ export function draftFromEvent(e: EventData): EventDraft {
     ...(e.taskIds ? { taskIds: e.taskIds } : {}),
     ...(e.days ? { days: e.days } : {}),
     ...(e.interval ? { interval: e.interval } : {}),
+    ...(e.nth ? { nth: e.nth } : {}),
     ...(e.attendees ? { attendees: e.attendees } : {}),
     ...(e.travelMin !== undefined ? { travelMin: e.travelMin } : {}),
     ...(e.bufferMin !== undefined ? { bufferMin: e.bufferMin } : {}),
@@ -304,7 +305,7 @@ export function draftFromEvent(e: EventData): EventDraft {
   };
 }
 
-type DraftSvc = Pick<ScheduleService, "event" | "editCategory" | "editLocation" | "editRecurrence" | "editWeekdays" | "editUntil" | "editTravel" | "editMeeting" | "editTaskIds" | "editGymDoor" | "editProject">;
+type DraftSvc = Pick<ScheduleService, "event" | "editCategory" | "editLocation" | "editRecurrence" | "editWeekdays" | "editEvery" | "editUntil" | "editTravel" | "editMeeting" | "editTaskIds" | "editGymDoor" | "editProject">;
 
 /**
  * Everything on the event sheet EXCEPT the four the door owns (title, day,
@@ -323,6 +324,7 @@ export async function applyEventDraft(svc: DraftSvc, eventId: string, d: EventDr
     if ((d.location ?? "") !== (cur.location ?? "")) await svc.editLocation(eventId, d.location ?? "");
     if ((d.recurrence ?? "none") !== (cur.recurrence ?? "none")) await svc.editRecurrence(eventId, d.recurrence ?? "none");
     if (d.recurrence === "weekly") await svc.editWeekdays(eventId, d.days ?? [], d.interval ?? 1);
+    else if (d.interval || d.nth) await svc.editEvery(eventId, { interval: d.interval, nth: d.nth });
     if ((d.until ?? "") !== (cur.until ?? "")) await svc.editUntil(eventId, d.until || null);
     if ((d.travelMin ?? null) !== (cur.travelMin ?? null) || (d.bufferMin ?? null) !== (cur.bufferMin ?? null)) await svc.editTravel(eventId, d.travelMin ?? null, d.bufferMin ?? null);
     if ((d.url ?? "") !== (cur.url ?? "") || (d.notes ?? "") !== (cur.notes ?? "")) await svc.editMeeting(eventId, { url: d.url ?? "", notes: d.notes ?? "" });

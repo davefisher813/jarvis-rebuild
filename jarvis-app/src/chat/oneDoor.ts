@@ -3,7 +3,8 @@ import { pickNext, reasonFor, rankOpen } from "../upnext/upnext";
 import { totalHits, type SearchResults } from "../search/search";
 import type { AnswerCard } from "./types";
 import { lineCase, titleCase } from "../shared/casing";
-import { shortDate } from "../shared/dateFormat";
+import { shortDate, weekdayShortDate } from "../shared/dateFormat";
+import { daysBetween } from "../schedule/calendar";
 import type { Found as FoundAll } from "../search/find";
 import type { Coverage } from "../search/coverage";
 
@@ -109,7 +110,8 @@ export function taskListAnswer(list: TaskList, tasks: TaskItem[], today: string)
   const word = list === "late" ? "late" : list === "due" ? "due today" : "open";
   if (pick.length === 0) return { text: lineCase(`nothing ${word}`), refs: [] };
   const ranked = rankOpenFirst(pick, today);
-  return { text: lineCase(`${pick.length} ${word}`), refs: ranked.map((t) => ({ kind: "task", id: t.id, label: t.data.text, ...(t.data.category ? { area: t.data.category } : {}) })) };
+  const when = (due: string | null | undefined) => (!due ? null : due < today ? `${daysBetween(due, today)} ${daysBetween(due, today) === 1 ? "Day" : "Days"} Late` : due === today ? "Due Today" : `Due ${weekdayShortDate(due)}`);
+  return { text: lineCase(`${pick.length} ${word}`), refs: ranked.map((t) => { const w = when(t.data.due); return { kind: "task", id: t.id, label: t.data.text, ...(t.data.category ? { area: t.data.category } : {}), ...(w ? { when: w } : {}) }; }) };
 }
 
 function rankOpenFirst(tasks: TaskItem[], today: string): TaskItem[] {

@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { MAX_WIRE_TOOLS, READ_TOOL_NAMES, REF_PATTERN, TOOL_NAMES, TOOL_REGISTRY, WRITE_TOOL_NAMES, isToolName, wireTools } from "./registry";
+import { MAX_WIRE_TOOLS, READ_TOOL_NAMES, REF_PATTERN, TALK_TOOL_NAMES, TOOL_NAMES, TOOL_REGISTRY, WRITE_TOOL_NAMES, isToolName, wireTools } from "./registry";
 import { validateInput } from "./validate";
 
 // THE MENU (chat box order, 2026-10-24). The model is offered tools by name from this registry and nowhere else; these hold the registry
-// itself to its shape and the wire list to what the proxy may build from it.
+// itself to its shape and the wire list to what the proxy may build from it. It held nine tools until 26 December 2026, when a plain event had no tool
+// and Dave was told so: "Think about it all now give it all the ability to do everything now." It is still a closed menu, and every write is still a card
+// or his own words under his tiers.
 
 describe("the registry", () => {
   it("defines every name it lists, once, under its own name", () => {
@@ -12,19 +14,30 @@ describe("the registry", () => {
     expect(Object.keys(TOOL_REGISTRY).sort()).toEqual([...TOOL_NAMES].sort());
   });
 
-  it("reads are tier 0 and the three writes are tier 1: the menu has nothing above a card", () => {
-    expect([...READ_TOOL_NAMES, ...WRITE_TOOL_NAMES]).toEqual([...TOOL_NAMES]);
+  it("reads are tier 0 and the writes are tier 1: the menu has nothing above a card", () => {
+    expect([...READ_TOOL_NAMES, ...WRITE_TOOL_NAMES, ...TALK_TOOL_NAMES]).toEqual([...TOOL_NAMES]);
     for (const n of READ_TOOL_NAMES) expect(TOOL_REGISTRY[n].tier, n).toBe(0);
     for (const n of WRITE_TOOL_NAMES) expect(TOOL_REGISTRY[n].tier, n).toBe(1);
-    expect([...WRITE_TOOL_NAMES]).toEqual(["create_task", "update_task", "capture_decision"]);
+    // Asking him, handing off and taking back what this chat did: none of them changes a record by itself that he did not already say yes to.
+    for (const n of TALK_TOOL_NAMES) expect(TOOL_REGISTRY[n].tier, n).toBeLessThanOrEqual(1);
+    expect([...WRITE_TOOL_NAMES].sort()).toEqual(["add_bill", "add_to_note", "capture_decision", "create_event", "create_note", "create_reminder", "create_task", "delete_items", "draft_message", "keep_free", "log_expense", "log_health", "remember", "save_contact", "set_money", "start_project", "track_waiting", "update_event", "update_record", "update_task"]);
+    expect([...TALK_TOOL_NAMES].sort()).toEqual(["hand_off", "offer_choices", "undo_change"]);
+  });
+
+  it("nothing sends: the one that writes to somebody else ends in a draft he sends himself", () => {
+    expect(TOOL_NAMES.filter((n) => /send|post|pay_|transfer|purchase|buy/.test(n))).toEqual([]);
+    expect(TOOL_REGISTRY.draft_message.description).toMatch(/nothing is ever sent/i);
   });
 
   it("a write names a record only by a ref, so the id rule covers it; a new task names nothing it was not handed", () => {
     const refFieldsOf = (n: keyof typeof TOOL_REGISTRY) => Object.entries((TOOL_REGISTRY[n].input_schema.properties ?? {}) as Record<string, { pattern?: string }>).filter(([, v]) => v.pattern === REF_PATTERN).map(([k]) => k);
-    expect(refFieldsOf("update_task")).toEqual(["ref"]);
+    expect(refFieldsOf("update_task")).toEqual(["ref", "person_ref"]);
     expect(refFieldsOf("create_task")).toEqual(["person_ref"]);
-    expect(refFieldsOf("capture_decision")).toEqual([]);
-    expect(TOOL_REGISTRY.update_task.input_schema.required).toEqual(["ref"]);
+    // The decision it takes the place of, and nothing else.
+    expect(refFieldsOf("capture_decision")).toEqual(["replaces_ref"]);
+    for (const n of ["update_task", "update_event", "update_record", "add_to_note"] as const) expect(TOOL_REGISTRY[n].input_schema.required, n).toContain("ref");
+    // A field called an id, a name or a title is never how a record is pointed at.
+    for (const n of WRITE_TOOL_NAMES) for (const k of Object.keys((TOOL_REGISTRY[n].input_schema.properties ?? {}) as object)) expect(k, `${n}.${k}`).not.toMatch(/(?:^|_)ids?$/);
   });
 
   it("every tool says what it does, says what it is doing while it runs, and takes a closed object", () => {
@@ -85,7 +98,31 @@ describe("wireTools: what the proxy may build the provider's list from", () => {
       create_task: { text: "Call the plumber", due: "2026-10-30", priority: "high", person_ref: "person:m1" },
       update_task: { ref: "task:t1", due: "2026-10-30", priority: "none" },
       capture_decision: { decision: "Use Ridgeline", why: "Best warranty", ruled_out: "Summit" },
+      check_records: { question: "How much did I spend on gas this month?" },
+      search_conversation: { words: "roof quote", from: "2026-10-01", who: "me", limit: 5 },
+      read_conversation: { minutes: 30 },
+      create_reminder: { text: "Take vitamins", time: "08:00", repeat: "daily" },
+      create_event: { title: "Practice", date: "2026-10-30", start: "17:00", end: "18:30", repeat: "weekly", days: [5] },
+      update_event: { ref: "event:e1", date: "2026-10-31", start: "18:00", scope: "this_one", on: "2026-10-30" },
+      create_note: { title: "Camp", text: "Archery", items: ["canoes"] },
+      add_to_note: { ref: "note:n1", lines: ["Tents"] },
+      remember: { text: "The gate code is 4417" },
+      log_expense: { merchant: "Shell", amount: 42.5, date: "2026-10-26" },
+      add_bill: { vendor: "Electric", amount: 95, due: "2026-11-05", repeat: "monthly" },
+      set_money: { what: "budget", name: "Food", amount: 500 },
+      track_waiting: { side: "they_owe", who: "Marco", what: "the roof quote", due: "2026-10-30" },
+      save_contact: { name: "Kim Lee", phone: "555 201 3344" },
+      draft_message: { medium: "text", to: "Marco", body: "Running late" },
+      start_project: { kind: "project", title: "Summer Camp", tasks: ["Book the field"] },
+      update_record: { ref: "bill:b1", done: true },
+      log_health: { metric: "bodyweight", value: 205 },
+      keep_free: { label: "Kids", start: "18:00", end: "20:00", days: [1, 3] },
+      delete_items: { refs: ["task:t1", "task:t2"] },
+      hand_off: { job: "Book a table for four on Friday at 7" },
+      offer_choices: { question: "Which Josh?", choices: [{ label: "Josh Rudd", means: "Text Josh Rudd" }, { label: "Josh Miller", means: "Text Josh Miller" }] },
+      undo_change: { refs: ["message:m1"] },
     };
+    expect(Object.keys(fine).sort()).toEqual([...TOOL_NAMES].sort());
     for (const n of TOOL_NAMES) expect(validateInput(TOOL_REGISTRY[n].input_schema, fine[n]), n).toBeNull();
   });
 });

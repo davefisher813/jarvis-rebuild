@@ -98,12 +98,11 @@ describe("Chat > Task deleted > Undo", () => {
     await waitFor(() => expect(screen.getByText("Deleted: Water the plants")).toBeInTheDocument());
     expect(await tasksRef!.task(id)).toBeNull();
 
-    const undo = toastNamed("Task deleted")!;
-    expect(undo.actionLabel).toBe("Undo");
-    await act(async () => { await undo.onAction!(); });
+    // The way back stands on the line that says it was deleted (26 December 2026).
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
 
     // Every field, and the very same id: a note that links to it still opens it.
-    expect(await tasksRef!.task(id)).toEqual(snapshot);
+    await waitFor(async () => expect(await tasksRef!.task(id)).toEqual(snapshot));
     expect(await tasksRef!.listTasks()).toHaveLength(1);
   });
 });

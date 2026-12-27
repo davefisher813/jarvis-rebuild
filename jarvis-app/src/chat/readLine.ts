@@ -2,7 +2,7 @@ import { dayPlus, isoOf, mondayOf } from "../ai/clock";
 import { readWhen } from "../messages/meetingRead";
 import { shortDate } from "../shared/dateFormat";
 import { lineCase, titleCase } from "../shared/casing";
-import { fmtTime } from "../schedule/calendar";
+import { fmtTime, isAllDay } from "../schedule/calendar";
 import type { TaskData } from "../notes/types";
 
 // WHAT KIND OF LINE IS THIS, READ BEFORE ANYTHING IS FILED (Dave, 22 December 2026, off his phone: "Delete all my tasks." was saved as a task,
@@ -35,8 +35,11 @@ export function readDelete(raw: string): DeleteAsk | null {
   const m = new RegExp(`^${ASK}(${VERB})\\s+(.+)$`, "i").exec(t);
   if (!m) return null;
   const verb = m[1]!.toLowerCase(), rest = m[2]!.trim();
+  // "Trash every other Tuesday" is the bins.
+  if (verb === "trash" && /^(?:every|each|on|out|day|days|night|nights|pick-?up|goes|is|bill|service|\$|today|tomorrow|tonight|weekly|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b/i.test(rest)) return null;
   const sweep = new RegExp(`^(${ALL}\\s+)?(?:my\\s+|the\\s+)?(.*?)\\b(to-?do\\s+list|task\\s+list|tasks?|to-?dos?|list)\\b(.*)$`, "i").exec(rest);
-  const plural = /\b(?:tasks|to-?dos|(?:to-?do|task)\s+list)\b/i.test(rest);
+  // "Clear my list": the list everybody has is their tasks.
+  const plural = /\b(?:tasks|to-?dos|(?:to-?do|task)\s+list)\b/i.test(rest) || (/^(?:clear|empty|wipe|erase|delete)/.test(verb) && /^(?:my|the)\s+(?:whole\s+|entire\s+)?list$/i.test(rest));
   if (sweep && (sweep[1] || (plural && !/^(?:the\s+)?task\s/i.test(rest)))) {
     const inner = `${sweep[2]} ${sweep[4]}`;
     let which: "all" | "done" | "open" | "late" | "today" = "all", left = inner;
@@ -51,7 +54,7 @@ export function readDelete(raw: string): DeleteAsk | null {
     return { kind: "other", what: rest };
   }
   // "Remove the old deck boards", "clear the garage" and "empty the dishwasher" are chores. Only these verbs are said to an app about one thing.
-  if (!/^(?:delete|erase|trash)$/.test(verb) && !/^(?:the\s+|my\s+)?(?:task|event|note|reminder)\b/i.test(rest)) return null;
+  if (!/^(?:delete|erase|trash)$/.test(verb) && !/^(?:the\s+|my\s+)?(?:task|event|note|reminder)\b|\s(?:task|to-?do|event|note|reminder)$/i.test(rest)) return null;
   // "the task X" and "the X task" both name X.
   const query = rest.replace(/^(?:the\s+|my\s+|this\s+)?(?:(?:task|event|note|reminder)\s+(?:called\s+|named\s+)?)?/i, "").replace(/\s+(?:task|event|note|reminder)$/i, "").replace(/^["“]|["”]$/g, "").trim();
   return query ? { kind: "one", query } : { kind: "other", what: "that" };
@@ -127,7 +130,9 @@ export function readErrand(raw: string): Errand | null {
   const verb = m[1]!.toLowerCase(), what = m[2]!.trim();
   // Things it does do: a meeting on his calendar, a draft, a search of his own records.
   if (/\b(?:meeting|appointment|event|time|block|session|reminder|task|note)\b/i.test(what) && /^(?:book|find|get|send)$/.test(verb)) return null;
-  if (/^(?:get|find|send|text|email)$/.test(verb) && !/\b(?:flights?|hotels?|tables?|rides?|uber|lyft|cab|taxi|tickets?|cars?|rooms?|pizza|food|groceries|dinner|lunch|train|airbnb|rental|reservations?)\b/i.test(what)) return null;
+  // "Find me a cheaper phone plan", "find us the best place for wings": out in the world, whatever it is. What is his own is found here.
+  const outThere = verb === "find" && /^(?:an?|some|the (?:best|cheapest|nearest|closest|fastest))\s/i.test(what) && !/\b(?:slot|gap|day|days|hour|hours|free|opening|way|email|message|file|photo|picture|receipt|contact|decision|goal|project|workout)\b/i.test(what);
+  if (!outThere && /^(?:get|find|send|text|email)$/.test(verb) && !/\b(?:flights?|hotels?|tables?|rides?|uber|lyft|cab|taxi|tickets?|cars?|rooms?|pizza|food|groceries|dinner|lunch|train|airbnb|rental|reservations?)\b/i.test(what)) return null;
   const needs = /\b(?:flights?|fly|plane)\b/i.test(what) ? "What day do you leave, what day are you back, and from which airport?"
     : /\btrain|bus\b/i.test(what) ? "What day, what time, and from where?"
     : /\b(?:hotels?|rooms?|airbnb)\b/i.test(what) ? "Which nights, how many people, and what budget?"
@@ -218,7 +223,7 @@ export function readDueAsk(raw: string, now: Date = new Date()): DayAsk | null {
 const dayName = (d: Date) => `${d.toLocaleDateString("en-US", { weekday: "long" })}, ${shortDate(isoOf(d))}`;
 
 /** The answer, from the events and tasks themselves. `on` is one day's events, repeats worked out. */
-export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ id: string; data: { title: string; start: string } }[]>, tasks: readonly { id?: string; data: { text?: string; due?: string | null; done: boolean } }[]) {
+export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ id: string; data: { title: string; start: string; end?: string } }[]>, tasks: readonly { id?: string; data: { text?: string; due?: string | null; done: boolean } }[]) {
   const days = await Promise.all(ask.days.map(async (day) => ({ day, events: ask.only === "tasks" ? [] : (await on(day)).filter((e) => !ask.from || day !== ask.days[0] || e.data.start >= ask.from).sort((a, b) => a.data.start.localeCompare(b.data.start)) })));
   const all = days.flatMap((d) => d.events), many = ask.days.length > 1;
   // WHAT IS DUE IS NAMED, NOT COUNTED (10/10 item 28): "1 Task Due" told him something was there and not what. Each is a line and a way in.
@@ -232,9 +237,11 @@ export async function dayAskAnswer(ask: DayAsk, on: (day: string) => Promise<{ i
     return { text: [head, ...dueLines.slice(0, 12), ...(dueLines.length > 12 ? [`${dueLines.length - 12} More in Tasks`] : [])].join("\n"), refs: dueRefs.slice(0, 4) };
   }
   const at = (s: string) => { const t = fmtTime(s); return `${t.time} ${t.ap}`; };
+  // A thing with no clock is on for the day, and one with an end says it: "All Day", "10:30 AM to 12:30 PM".
+  const slot = (e: { start: string; end?: string }) => (isAllDay(e) ? "All Day" : at(e.start) + (e.end ? ` to ${at(e.end)}` : ""));
   const head = `${ask.label} · ` + (all.length ? lineCase(`${all.length} ${all.length === 1 ? "event" : "events"}`) : "Nothing Scheduled") + (due ? " · " + lineCase(`${due} ${due === 1 ? "task" : "tasks"} due`) : "");
   const cap = many ? 14 : 12;
-  const lines = [...days.flatMap((d) => d.events.map((e) => (many ? `${wd(d.day)} · ` : "") + `${e.data.title} · ${at(e.data.start)}`)), ...dueLines];
+  const lines = [...days.flatMap((d) => d.events.map((e) => (many ? `${wd(d.day)} · ` : "") + `${e.data.title} · ${slot(e.data)}`)), ...dueLines];
   const refs = [...[...new Map(all.map((e) => [e.id, { kind: "event", id: e.id, label: e.data.title }])).values()], ...dueRefs].slice(0, 4);
   return { text: [head, ...lines.slice(0, cap), ...(lines.length > cap ? [`${lines.length - cap} More on the Schedule`] : [])].join("\n"), refs };
 }
@@ -249,25 +256,10 @@ export function readNextAsk(raw: string, now: Date = new Date()): { day: string;
     ? { day: isoOf(now), first: false } : null;
 }
 
-type Dated = { id: string; data: { title: string; start: string } };
-/** The next thing on the calendar, by name, its time and how far off it is. Looks a week ahead. */
-export async function nextAskAnswer(ask: { day: string; first: boolean }, on: (day: string) => Promise<Dated[]>, now: Date = new Date()) {
-  const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, today = isoOf(now);
-  const [y, m, d] = ask.day.split("-").map(Number), from = new Date(y!, m! - 1, d!, 12);
-  for (let i = 0; i < (ask.first ? 1 : 7); i++) {
-    const day = isoOf(dayPlus(from, i));
-    const e = [...await on(day)].sort((a, b) => a.data.start.localeCompare(b.data.start)).find((x) => ask.first || day !== today || x.data.start >= hm);
-    if (!e) continue;
-    const t = fmtTime(e.data.start), mins = Math.round((new Date(`${day}T${e.data.start}:00`).getTime() - now.getTime()) / 60000);
-    const far = day !== today ? "" : mins <= 0 ? " · Now" : mins < 60 ? ` · In ${mins} Min` : ` · In ${Math.floor(mins / 60)} Hr` + (mins % 60 ? ` ${mins % 60} Min` : "");
-    const when = day === today ? "" : `${dayName(new Date(day + "T12:00:00"))}, `;
-    return { text: `${e.data.title} · ${when}${t.time} ${t.ap}${far}`, refs: [{ kind: "event", id: e.id, label: e.data.title }] };
-  }
-  return { text: ask.first ? `Nothing scheduled ${ask.day === today ? "today" : "tomorrow"}` : "Nothing scheduled in the next week", refs: [] };
-}
-
 /** "Undo that", "undo", "put it back": the last change, taken back. */
-export const readUndo = (raw: string): boolean => /^(?:undo(?: that| it| the last (?:one|change|thing))?|put (?:it|that) back|take that back)$/i.test(tidy(raw));
+export const readUndo = (raw: string): boolean => /^(?:(?:no|wait|oops|actually|never\s?mind),?\s+)*(?:undo(?: (?:that|it|this|those|these|them|both|everything|all|all of (?:that|it|those|them)|what you (?:just )?did|the last (?:one|change|thing|two|few)))?|put (?:it|that|them|those) back(?: (?:how|the way) (?:it was|they were))?|take (?:that|it) back|change (?:it|that) back|scratch that|reverse (?:that|it)|revert(?: (?:that|it))?|(?:i )?did(?:n['\u2019]?t| not) mean (?:to do )?that)$/i.test(tidy(raw));
+/** "Cancel that", said right under what was just done, is about that. Anywhere else it is about whatever was being talked about. */
+export const readTakeBack = (raw: string): boolean => /^(?:(?:no|wait|oops|actually),?\s+)*(?:cancel (?:that|it)|never\s?mind (?:that|it)|forget (?:that|it)(?: one)?|remove (?:that|it)|delete (?:that|it)|erase (?:that|it))$/i.test(tidy(raw));
 
 /** Does this line belong in the conversation and never in a filing lane, whichever box it was typed in? */
 export const neverFiled = (raw: string, names: readonly string[] = []): boolean =>
@@ -275,7 +267,7 @@ export const neverFiled = (raw: string, names: readonly string[] = []): boolean 
 
 /** "Never mind", "no", "cancel that": said over a card, it is his no. */
 export const readNeverMind = (raw: string): boolean =>
-  /^(?:(?:actually|oh|wait|ok|no),?\s+)*(?:never\s?mind|nvm|no|nope|cancel(?: that| it)?|stop|don't|dont|forget it|forget that|leave it|not now)$/i.test(tidy(raw));
+  /^(?:(?:actually|oh|wait|ok|no),?\s+)*(?:never\s?mind|nvm|no|nope|cancel(?: that| it)?|stop|don't|dont|forget it|forget that|leave it|not now|(?:please\s+)?(?:don['\u2019]?t|do not)\s+(?:add|save|keep|log|put|file|do|make|create|schedule|track|record|send|change|move)\s+(?:it|that|this|those|these|them|any of (?:it|that|those|this|them))(?:\s+(?:to|on|in)\s+(?:my|the)\s+(?:calendar|list|notes))?(?:\s+(?:yet|now|right now|please|down))*)$/i.test(tidy(raw));
 
 // ---- A VERY LONG LINE ----
 

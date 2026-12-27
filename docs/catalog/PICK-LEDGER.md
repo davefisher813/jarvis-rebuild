@@ -31,7 +31,7 @@ Amended by Dave's redesign order, 23 December 2026: F1 A (the day as the first m
 - [x] M061 proposed times on the opening screen (comes with the guide); fine:77 pinned first; M066 choose a new date instead of a silent move
 - [x] M035 speak icon in the chat box; T1 T3 the open record as the chat's target; M074 what it will see
 - [x] C1 before and after on the card; C3 order lock; M076 why and alternative; search-overflow C remaining count, best first; M095 fine:31 area filter
-- [x] R1 receipts survive clearing or deleting a chat; W1 W3 kept until reviewed, grouped by request; R4 reversal plan
+- [x] R1 receipts survive clearing or deleting a chat; W1 W3 kept until reviewed, grouped by request; R4 reversal plan (all of it real since 27 December 2026: `CHAT-REBUILD-2026-12-26.md`)
 - [x] resume A, brief B, conflict B read real records; G4 24-hour warning; toast B every error stays; M4 list before clearing
 - [x] fine:2 fine:3 fine:7 pin, reorder, hide in the sidebar
 
@@ -61,13 +61,15 @@ Amended by Dave's redesign order, 23 December 2026: F1 A (the day as the first m
 - M090: Missed is known only for a one week plan pinned to days.
 - M050: Restore brings a record back under its own id; links removed when it was deleted stay removed.
 - detail B: the conversation, Tasks and Schedule. Contacts and an area's page still open their own page.
-- W3, R4, C3 have nothing to act on: a request here is one change with its own Undo, and no card depends on another.
+- W3, R4, C3 are working since 27 December 2026: a line that holds several jobs is a plan with a row, a receipt and an Undo for each, one Undo for all,
+  and a job that depends on another waits for it. While You Were Away shows one group for each request.
 - M1: "separate conversations" is read as 30 minutes or more apart, because a correction carries no chat id.
 
 ## Not finishable from the app alone
 - [~] K1 to K5 the 07:00 digest, alert digest: a server clock and a migration (Alfred applies), push to reach a closed app
 - [~] Coach and client live sharing, floor A across devices, fine:75, fine:95, M081 with a real other person: server and migration
-- [~] G2, W1 and mail receipts across devices; M5 and R2 timed purge: server
+- [~] G2, W1 and mail receipts across devices; M5 and R2 timed purge: server. (The conversation's own receipts are the same on every device since
+  27 December 2026; which of them he has marked reviewed is still kept on the phone.)
 - [~] fine:49 passkeys: auth configuration. fine:81 guest reschedule and policy: server route
 - [~] fine:4 device text size, fine:51 Face ID: the native build
 - [~] lesson B: needs his demo videos

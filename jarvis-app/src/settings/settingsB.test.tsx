@@ -100,12 +100,15 @@ describe("What HAiGEN May Do", () => {
     const v = render(<NotesProvider userId="u-maydo"><Grab /></NotesProvider>);
     await chat.append({ role: "jarvis", text: "Saved: Dinner\nFri 7 PM", provenance: { kind: "action", free: true } });
     v.rerender(<NotesProvider userId="u-maydo"><Grab /><WhatItMayDoPage onBack={() => {}} /></NotesProvider>);
-    // A new account asks first for everything.
-    expect(screen.getByRole("button", { name: /You’re Free/ })).toHaveTextContent("0");
+    // His own words save at once for everybody (Dave, 26 December 2026: "his own words save tasks, notes, reminders, paid expenses and Waiting items at
+    // once"); what a new account is asked first about is its calendar, a tier of its own. (Until then this said nothing was free.)
+    expect(screen.getByRole("button", { name: /You’re Free/ })).toHaveTextContent("1");
+    expect(screen.getByText(/^Tasks, Reminders, Notes, Facts, Decisions/)).toBeInTheDocument();
+    expect(screen.queryByText("Any Other Task or Reminder")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Ask Me/ }));
     fireEvent.click(screen.getByText("Move an Event You Typed"));
     fireEvent.click(await screen.findByText("You’re Free", { selector: ".opt-label, .conn-name, .row *" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /You’re Free/ })).toHaveTextContent("1"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /You’re Free/ })).toHaveTextContent("2"));
     for (const l of ["Delete Anything", "Send a Message or an Email", "Spend Money", "Change These Settings"]) expect(screen.getByText(l).closest("[role=button],button")).toBeNull();
     fireEvent.click(await screen.findByText("1 Change in the Last 7 Days"));
     expect(screen.getByText("Saved: Dinner")).toBeInTheDocument();

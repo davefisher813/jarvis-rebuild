@@ -2974,7 +2974,7 @@ button {
 /* UP-MIND-02: the records the answer was built from, tappable. Sits under
    the provenance line because the line says where it came from and these
    say exactly which rows. */
-.chat-refs { margin-top: var(--s-1h); }
+.chat-refs { margin-top: var(--s-1h); padding-inline: 0; }
 .chat-inputbar { display: flex; gap: var(--s-2); padding: var(--s-2h) var(--s-4); padding-bottom: calc(var(--s-2h) + var(--s-safe-b)); }
 .chat-inputbar .input { flex: 1; }
 /* CHAT'S BOX IS THE TALK BAR (22 December 2026): .quietHome .compose draws both. It stands in the shell's footer, so it cannot scroll away.

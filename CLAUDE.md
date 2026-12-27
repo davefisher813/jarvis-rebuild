@@ -3,24 +3,45 @@
 Decisions that outlive the session that made them. Short, dated, and only
 the ones a future session would otherwise get wrong.
 
+## The chat, rebuilt (Dave, 26 December 2026: "it's like if I asked you to do it"). It governs the conversation over every older note here. Record: `docs/catalog/CHAT-REBUILD-2026-12-26.md`
+
+"I need the HAiGEN chat to have the same level of intelligence, ability to recall, ability to make suggestions, look back on conversations, references, memory ... that you have here in Muse."
+"I don't want this to be a case by case thing it should be an overall functionality and ability of the app."
+- **Code reads his line first, AI on or off, and does what it is sure of at once** (`chat/wholeLine.ts`, `oneThing.ts`); the model gets only what is left. A statement is the instruction: his two
+  events in one sentence are two events with a receipt and Undo, never "want me to do that?", never a task instead. A sure reading has to be SURE: a sentence is never the name of a thing, and
+  a pointing word ("it", "her") is worked out or asked about, never saved.
+- **Never "I can't", never a dead end.** What the app cannot do goes to his agents with the whole conversation (`chat/hand.ts`, `useTeam.ts`) and the answer lands back in the same place. A line that
+  could not be answered is held and goes again by itself (`later.ts`, `useHeld.ts`); there is no Try Again to come back to.
+- **Everything put to him is ONE record, the ask** (`chat/ask.ts`, `asks.ts`), a mark on a message: question, choice, approval, suggestion, plan. One open at a time; none while he talks or types; a waiting
+  one is one line in Needs You. A done one is its own receipt with its Undo. An ask's change, Undo and options are JSON TEXT inside `provenance`, because every update strips nulls. Do not add a second kind of card.
+- **What asks is one list** (`chat/ownRule.ts`): a delete, a cancel, a bill, a subscription, a message to somebody, a decision taken back; what he pasted or a picture says; what somebody ELSE said about
+  his calendar; and events under Ask Me. Everything else in his own words is done at once. A spoken or typed yes answers only the card that was open. Table: `POWER-MATRIX.md`.
+- **The conversation remembers.** His exact words, in every chat, weeks back (`saidBefore.ts`); facts saved as he says them, one record per thing that can only be one way (`memory.ts`); "look back and add
+  what I asked for" in code (`lookBack.ts`). It puts his own real records to him unasked, one at a time (`ideas.ts`); that is the chat's, and the page's one at the foot of Needs You is still one.
+- **The strongest model first, the everyday one last** (`ai/chatModel.ts`; `AI_MODEL_CHAT` takes the list's place). A `schema` call stays on `AI_MODEL`: the newest models refuse a forced tool.
+- **A fresher list drops the store's three-second copy before a page is told** (`data/store.ts` `tellFresh`). Do not call `notifyFreshLists` from a sync path by itself: the page then draws the old list and never looks again.
+- **To change how a line is read:** add it to `chat/everyday.transcript.txt`, run with `EVERYDAY_OUT=<path>`, and READ every line that changed before it is kept. Then the battery, the corpus and the journeys.
+  Walk: `tools/speech/chatRebuild.mjs` (32 checks at 430). Proven in Chromium with a stand-in account, Room and model: NOT on his iPhone and NOT against the live model until the record says so.
+- It supersedes, below: "Still a card" for facts, decisions, money and changes to older tasks; `ProposalCards.tsx`; six reads and three proposals (`CHAT-TOOLS.md` has the thirty-two); the plan as one line.
+
 ## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
 
 "Each named agent has its own door in the app, Dave can pick who he is talking to, and a ping to a named agent wakes that agent."
-- **Who he can pick is read from the server, never a list in code** (`hub/doors.ts` `picks`): its doors (0105, `room_doors`) and who has been in the Room by name (`room_state`).
+- **Who he can pick is read from the server, never a list in code** (`hub/doors.ts` `picks`): its doors (0107, `room_doors`) and who has been in the Room by name (`room_state`).
   A connection several agents share is shown as them, above the box and in Who Is Here, never as itself. The line under the names says what his message does
   (`REACH_WORDS`: Here Now, Your Message Wakes It, Reads It at Its Next Check-In) and is not drawn where the server cannot say. Never a promise of a time.
-- **A message to a name goes by `room_say` with the seat** (`box/outbox.ts`). A server with no 0105 gets it on that agent's connection with `@Name` leading his words. A server
+- **A message to a name goes by `room_say` with the seat** (`box/outbox.ts`). A server with no 0107 gets it on that agent's connection with `@Name` leading his words. A server
   that takes names and has none like it gives his words back ("Not Sent · That Agent Can't Be Named Now"); it is never sent to someone else. A draft addressed to a shared
   connection waits for a name.
 - **One routine and one start key serve every Claude door**; the knock names the seat ("... for P1. Check in as P1 on call."), from the door's own row and nothing in a message
   (`api/_knockWorker.ts` `knockSentence`). A woken named session is a fresh one answering under that name, NOT that agent's desk session. Another kind's key is `JARVIS_KNOCK_<NAME>_TOKEN`.
   Everyone-messages knock only the connection's lead door: the 24 a day did not move.
-- 0105, `ops/named_doors.sql` and `ops/knock_kick.sql` are NOT applied live by the session that wrote them. `room_knock_kick` was never missing by a rename: it is made by `ops/knock_kick.sql`.
+- 0107, `ops/named_doors.sql` and `ops/knock_kick.sql` are NOT applied live by the session that wrote them. `room_knock_kick` was never missing by a rename: it is made by `ops/knock_kick.sql`.
   Dot (no mail sender), Alfred (a machine at home on a loop) and Astra (no connection) have no door that can start them; the record says what each needs. Proof: `tests/nameddoors.sh` (48 checks).
 - **The Room's own menu now does everything the chat's does, the Room's way** (`hub/roomLine.tsx`): an edit is a `correction`, a delete a `cancellation`, each posted after Undo has left
   the screen; marks live on the phone; Quiet This Assistant is 0106 and is drawn only when the server reads it. This replaces "A Room message is never changed from the app" below:
   the record is still never changed, it is added to.
-- Answers arrive as they are written (`api/_aiStream.ts`), whole sentences through the claim filter; the app reopens where he left off inside 30 minutes (`shell/lastPlace.ts`), never over
+- The app reopens where he left off inside 30 minutes (`shell/lastPlace.ts`), never over
   a destination he asked for; an alert opens the exact thing (`push/pingTarget.ts`); a timed event is one instant on the phone's clock (`schedule/eventClock.ts`). Each is in
   `docs/catalog/MESSAGE-ACTIONS-2026-12-27.md`, "The second build". None is proven on his iPhone or against the live model.
 
@@ -33,7 +54,8 @@ the ones a future session would otherwise get wrong.
 - **A Room message is never changed from the app**: no edit, delete, star, pin or reaction there (the record is the server's, append-only). A reply is a quote in his own box.
 - **The pinned line is the one thing drawn above his conversation, and only when he pins.** It is close to "nothing is stacked on it": if he calls it stacking, take it out of `chat/ConversationTools.tsx`.
 - An event from a message always asks its day and time. Nothing in the menu sends anything to anyone: forward to a person is the phone's share sheet.
-- What waited on 26 December (word by word, reopen, Room edit and delete, a mute in the Room, the exact message from an alert, travel) was built on 27 December: see the note above.
+- What waited on 26 December (reopen, Room edit and delete, a mute in the Room, the exact message from an alert, travel) was built on 27 December: see the note above.
+  **Answers word by word are NOT in the app.** They were built on the old chat path and held out when the rebuilt chat landed the same day (strongest model first, with fall-backs): it has to be built again on `ai/chatModel.ts`'s path.
 - Tests: `chat/ChatFlow.messageMenu.test.tsx`, `hub/roomMessageMenu.test.tsx`. Walk: `tools/speech/messageMenu.mjs`. Proven in Chromium at 430 with a stand-in account and a scripted model, NOT on his iPhone and NOT against the live model.
 
 ## Every wait looks like the app and reads one way (Dave, 27 December 2026, in the Room). Record: `docs/catalog/WAITING-2026-12-27.md`
@@ -71,13 +93,13 @@ The server stopped answering for about ten minutes and, signed in as Dave, a rel
 
 "It was asking me to sign off and approve on adding tasks but I was still speaking and trying to let it know what I needed to get done. There has to be a way where when I get pop ups
 it's not disturbing everything and it doesn't cause an issue like this." The order: "Adding a task from Dave's own words, typed or spoken, saves immediately with a receipt and Undo. No approval card, ever."
-- **A task, a reminder or a note in his own typed or spoken words is saved with a receipt and Undo, no card**, with the AI on or off (`ChatFlow`'s `confirm`, `ownNow`). A task the AI reads
-  out of his own line is saved by the app as it is read (`tools/dispatcher.ts` `own`, `approval.ts` `saveOwnAdd`), any number in a turn, one receipt and one Undo (`ownReceipt`), no contact
-  attached, none of the inbox grant spent. His correction of a task he added in the last ten minutes is the same (`saveOwnFix`, `tools/justMade.ts`). `execute.ts` is still imported by `approval.ts` alone.
-- **Still a card, his words or not:** a delete, a cancel, an event under Ask Me, money, a fact for the Brain, a decision, a contact's card, a change to any older task, and everything pasted.
+- **Whatever he says in his own words is saved with a receipt and Undo, no card**, with the AI on or off, any number in a line, one Undo for all (widened the same day by his order for the rebuilt chat,
+  above: facts, decisions, spending, waiting and changes to a task he names included). What the AI reads out of his own line is his only when every word that carries it is in his line
+  (`tools/own.ts`); then it goes by his rule and spends none of the inbox grant. `execute.ts` is still imported by `approval.ts` alone.
+- **Still a card, his words or not:** the list in `chat/ownRule.ts` (above), an event under Ask Me, and everything pasted.
   The 18 December inbox grant is what an ASSISTANT may do without asking; do not widen it, and do not read this note as widening it.
-- **No card and no question is drawn while he is talking or typing** (`box/capturing.ts`: the mic open, or words in the box and a key in the last 12 s). A card set aside by his next line keeps
-  its words as "Kept for later" (`saveLater`, `aside`), never "Left It Alone". A "no" only answers a card that was on the screen when he began the line (`cardsSeen`).
+- **No card and no question is drawn while he is talking or typing** (`box/capturing.ts`: the mic open, or words in the box and a key in the last 12 s). A card his next line talks past folds to one
+  row and waits; it is never turned down by it. A "no" only answers a card that was open when he began the line (`chat/saidToCard.ts`).
 - **A request that dies on the way is asked again before he is told** (`ai/again.ts`, three more tries over about eleven seconds; one step at a time, so nothing saved is repeated), and an
   empty reply is asked again once (`tools/turn.ts`). Tests turn the waits off (`laws/catalogSetup.ts`) unless they ask for them.
 - Tests: `chat/ChatFlow.ownWords.test.tsx`. The table: `docs/catalog/POWER-MATRIX.md`. Proven in Chromium with a scripted model, NOT on his iPhone and not against the live model.
@@ -92,8 +114,8 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - **Where no tap of his can mend it, it carries Hand It to the Team** (`shared/handOff.ts`, one door set by the shell): the problem's own words go to the Room, once a day per
   problem. A failure toast with no fix of its own gets it from `ToastHost`. It grants no assistant anything and nothing in it is his approval. A new failure passes its own fix
   (`actionLabel`) where one exists; do not write a dead-end error line.
-  In the conversation a failed AI turn carries Try Again when a second try can work and Hand It to the Team when only the team can mend it
-  (`chat/failureWords.ts` `teamCanFix`); his own limit and his own switch carry neither.
+  In the conversation a failed AI turn is held and goes again by itself when a second try can work, and goes to the team by itself when only they can mend it
+  (`chat/failureWords.ts` `teamCanFix`); his own limit and his own switch say where he moves them.
 - **A flagged row names the actual thing** (`intake/ownerSide.ts` `raisedLine`, `raisedNames`): the record's own name from ALL his tasks and reminders, his calendar and his Waiting
   list, never only today's tasks. The kind at the right; who flagged it only when more than one assistant did. A flagged record he has since deleted is not drawn or counted.
 - **Counts on one screen agree.** Each flagged thing is a thing that needs him (`Remodel.tsx` `asked`). A copy of the list says nothing about the count until its own reads have
@@ -624,7 +646,7 @@ the hold, a 5xx or a dropped connection keeps it. The words are two fragments jo
 provenance `error` and never rides back to the model as conversation. Not done and not claimed: this is the words and the retry advice, not the
 credit itself (Dave restores that) and not a circuit breaker on the server.
 
-## The chat's model has hands, and they are a closed menu (Dave's chat box order, 2026-10-24)
+## The chat's model has hands, and they are a closed menu (Dave's chat box order, 2026-10-24). The menu, the cards and the roads to a change are `CHAT-TOOLS.md`'s since 26 December 2026; what follows is how it began
 
 `src/chat/tools/`, mapped in `docs/jarvis-unified/CHAT-TOOLS.md`. The model proposes; only the dispatcher acts. The app names tools by NAME, the proxy
 attaches the definitions from the registry it holds (`registry.ts`), and the dispatcher checks every call in code: the name, the turn's budget, the

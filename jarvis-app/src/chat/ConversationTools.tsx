@@ -81,7 +81,7 @@ const ROOM = "room";
 export const roomStarred = (marks: ReturnType<typeof useRoomMarks>): ChatMessage[] => Object.entries(marks).filter(([, k]) => !!k.star)
   .map(([id, k]) => ({ id, data: { role: k.who === "You" ? "user" : "jarvis", text: k.text, ts: k.at, star: k.star, chat: ROOM, ...(k.who === "You" ? {} : { provenance: { kind: "team", who: k.who } }) } }) as ChatMessage);
 
-export default function ConversationTools({ msgs, thread, isEarlier, openEarlier, onRoom }: {
+export default function ConversationTools({ msgs, thread, isEarlier, openEarlier, left, onRoom }: {
   /** The way to the Room, for a starred message that was said there. */
   onRoom?: (() => void) | undefined;
   /** Every message of the conversation on the screen, the folded earlier days included. */
@@ -89,6 +89,8 @@ export default function ConversationTools({ msgs, thread, isEarlier, openEarlier
   thread: string | null | undefined;
   isEarlier: (m: ChatMessage) => boolean;
   openEarlier: () => void;
+  /** He is being taken up the page: the conversation stops holding itself at its foot. Kept the same between draws. */
+  left?: () => void;
 }) {
   const tool = useChatTool();
   const chat = useOptionalChat();
@@ -107,9 +109,9 @@ export default function ConversationTools({ msgs, thread, isEarlier, openEarlier
     const folded = isEarlier(m);
     if (folded) openEarlier();
     // A line already on the page is gone to at once; one in the folded days waits for them to be drawn (chat/foundLine.ts).
-    showFound(messageLine(id), folded);
+    showFound(messageLine(id), folded, left);
     return true;
-  }, [msgs, isEarlier, openEarlier]);
+  }, [msgs, isEarlier, openEarlier, left]);
   useEffect(() => { setJumper(jump); return () => setJumper(null); }, [jump]);
   // A message picked in another conversation's Starred list: this is the conversation it is in.
   useEffect(() => { if (msgs.length) { const id = takeOwedJump(); if (id && !jump(id)) oweJump(id); } }, [msgs.length, jump]);

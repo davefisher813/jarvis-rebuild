@@ -10,8 +10,6 @@ import { appendFileSync } from "node:fs";
 import { capsuleSites, loneActionBoxes, numberCaseViolations } from "./catalogCheck";
 import { CAPSULE_ROSTER, LONE_ACTION_ROSTER, NUMBER_CASE_ROSTER } from "./catalogRoster";
 import { setAgainWaits } from "../ai/again";
-import { setLivePace } from "../chat/livePace";
-import { resetStreamOff } from "../ai/AIService";
 
 // jsdom's File and Blob have no arrayBuffer(), and the box copies a file's bytes the moment it is picked (box/keep.ts). Give them the one every browser has.
 if (typeof Blob !== "undefined" && typeof FileReader !== "undefined" && !Blob.prototype.arrayBuffer) {
@@ -23,11 +21,6 @@ if (typeof Blob !== "undefined" && typeof FileReader !== "undefined" && !Blob.pr
 // A request that dies on the way is asked again over eleven seconds (ai/again.ts). A test that scripts one failure means that failure,
 // so here every failure is final at once; the tests of asking again turn the waits on themselves (setAgainWaits).
 beforeEach(() => setAgainWaits([]));
-// An answer's words are let onto the page a frame apart as it is written (chat/LiveAnswer.tsx). Here a released sentence is whole at
-// once, so a test reads what was released and never a frame of it; the tests of the pace turn it on themselves (setLivePace).
-beforeEach(() => setLivePace(false));
-// One test's empty stream must not turn the next test's stream off (AIService `streamOff`, kept for a visit).
-beforeEach(() => resetStreamOff());
 
 let seen: Set<string> | null = null;
 let obs: MutationObserver | null = null;

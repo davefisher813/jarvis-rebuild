@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { useCategories, useOptionalDecisions, useOptionalFiles, useOptionalGoals, useOptionalLedger, useOptionalMoney, useOptionalNotes, useOptionalPeople, useOptionalProjects, useOptionalStrands, useSchedule, useStore, useTasks, useUserId } from "../data/NotesProvider";
+import { useCategories, useOptionalDecisions, useOptionalFiles, useOptionalGoals, useOptionalLedger, useOptionalMoney, useOptionalNotes, useOptionalPeople, useOptionalProjects, useOptionalStrands, useOptionalBrainMemory, useSchedule, useStore, useTasks, useUserId } from "../data/NotesProvider";
 import { WaitingService } from "../substrate/waiting/WaitingService";
 import { withoutPrivate } from "../categories/privateAreas";
 import { docsOf, find, type Sources } from "./find";
@@ -13,7 +13,7 @@ export interface Everything { src: Sources; unread: string[] }
  *  letter reads once; the conversation asks for a fresh one. */
 export function useEverything(): (fresh?: boolean) => Promise<Everything> {
   const tasks = useTasks(), schedule = useSchedule(), cats = useCategories(), notes = useOptionalNotes(), people = useOptionalPeople(), projects = useOptionalProjects();
-  const goals = useOptionalGoals(), decisions = useOptionalDecisions(), strands = useOptionalStrands(), files = useOptionalFiles(), money = useOptionalMoney(), ledger = useOptionalLedger();
+  const goals = useOptionalGoals(), decisions = useOptionalDecisions(), strands = useOptionalStrands(), told = useOptionalBrainMemory(), files = useOptionalFiles(), money = useOptionalMoney(), ledger = useOptionalLedger();
   const store = useStore(), uid = useUserId();
   const held = useRef<{ at: number; all: Promise<Everything> } | null>(null);
   // `fresh`: a question asked in the conversation reads now, so what he saved a moment ago is found. Typing reuses the held read.
@@ -22,16 +22,16 @@ export function useEverything(): (fresh?: boolean) => Promise<Everything> {
     if (fresh || !h || Date.now() - h.at > 20_000) h = held.current = { at: Date.now(), all: (async () => {
       const unread: string[] = [];
       const read = <T,>(what: string, p: Promise<T[]> | undefined): Promise<T[]> => (p ? p.catch(() => { unread.push(what); return [] as T[]; }) : Promise.resolve([]));
-      const [t, e, n, p, pr, a, g, c, d, f, st, bills, receipts, waiting] = await Promise.all([read("Tasks", tasks.listTasks()), read("Your Schedule", schedule.listEvents()), read("Notes", notes?.listNotes()),
+      const [t, e, n, p, pr, a, g, c, d, f, st, facts, bills, receipts, waiting] = await Promise.all([read("Tasks", tasks.listTasks()), read("Your Schedule", schedule.listEvents()), read("Notes", notes?.listNotes()),
         read("Contacts", people?.list()), read("Projects", projects?.list()), read("Accounts", money?.list()), read("Goals", goals?.list()), read("Areas", cats.list()), read("Decisions", decisions?.list()),
-        read("Files", files?.list("money")), read("What HAiGEN Knows", strands?.list()), read("Bills", ledger?.listBills()), read("Receipts", ledger?.listReceipts()),
+        read("Files", files?.list("money")), read("What HAiGEN Knows", strands?.list()), read("What HAiGEN Knows", told?.list()), read("Bills", ledger?.listBills()), read("Receipts", ledger?.listReceipts()),
         read("Waiting", store && uid ? new WaitingService(store, uid).list() : undefined)]);
       // Private areas stay out of search, as they always have.
       const open = withoutPrivate({ tasks: t, events: e, notes: n, people: p, projects: pr, accounts: a, goals: g, categories: c, decisions: d, files: f, strands: st });
-      return { src: { ...open, bills, receipts, waiting }, unread };
+      return { src: { ...open, facts, bills, receipts, waiting }, unread: [...new Set(unread)] };
     })() };
     return h.all;
-  }, [tasks, schedule, cats, notes, people, projects, goals, decisions, strands, files, money, ledger, store, uid]);
+  }, [tasks, schedule, cats, notes, people, projects, goals, decisions, strands, told, files, money, ledger, store, uid]);
 }
 
 /** Everything of his the words find, best first, as he types: read once when he starts, then matched here with no wait and no AI. */

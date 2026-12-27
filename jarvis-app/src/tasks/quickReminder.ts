@@ -8,8 +8,8 @@
 // left in the title and no time is guessed for it.
 
 import { resolveDay, resolveTime, resolveRepeat } from "../paste/deterministic";
+import { reminderRule } from "../paste/when";
 import type { RepeatRule } from "../notes/types";
-import { WEEKDAYS } from "./reminders";
 
 export interface QuickRead {
   title: string;
@@ -25,16 +25,6 @@ const TIME_RE = /\b(?:at\s+)?(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|noon|midnight|(?:
 const DAY_RE = /\b(?:on\s+)?(?:tomorrow|today|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\b/i;
 const REPEAT_RE = /\b(?:every\s+(?:day|morning|night|weekday|weekdays|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|daily|nightly|weekly|monthly)\b/i;
 
-function ruleOf(rep: { recurrence: string; days?: number[] }): RepeatRule {
-  switch (rep.recurrence) {
-    case "daily": return { kind: "daily" };
-    case "weekdays": return { kind: "weekdays", days: WEEKDAYS };
-    case "weekly": return rep.days && rep.days.length ? { kind: "weekdays", days: rep.days } : { kind: "weekly" };
-    case "monthly": return { kind: "monthly" };
-    default: return { kind: "daily" };
-  }
-}
-
 /** `opts.time` false leaves a clock time in the title unread (a caller with
  *  nowhere to put one, the Logging Standard 2026-10-17); it still licenses
  *  the short weekday names beside it. */
@@ -46,7 +36,7 @@ export function readQuick(text: string, today: string, opts: { time?: boolean } 
   const day = resolveDay(lower, today, !!clock);
   const time = opts.time === false ? null : clock;
   const rep = resolveRepeat(lower);
-  if (rep) { matched.push(rep.text); title = title.replace(REPEAT_RE, " "); }
+  if (rep) { matched.push(rep.text); title = title.toLowerCase().includes(rep.text) ? title.slice(0, title.toLowerCase().indexOf(rep.text)) + " " + title.slice(title.toLowerCase().indexOf(rep.text) + rep.text.length) : title.replace(REPEAT_RE, " "); }
   if (time) { const m = title.match(TIME_RE); if (m) { matched.push(m[0].trim()); title = title.replace(TIME_RE, " "); } }
   if (day) { const m = title.match(DAY_RE); if (m) { matched.push(m[0].trim()); title = title.replace(DAY_RE, " "); } }
   title = title.replace(/\s+/g, " ").replace(/\s+([,.!?])/g, "$1").trim().replace(/^[,.\s]+|[,.\s]+$/g, "");
@@ -54,7 +44,7 @@ export function readQuick(text: string, today: string, opts: { time?: boolean } 
     title: title ? title.charAt(0).toUpperCase() + title.slice(1) : "",
     day: day ?? null,
     time: time ?? null,
-    repeat: rep ? ruleOf(rep) : null,
+    repeat: rep ? reminderRule(rep) : null,
     matched,
   };
 }

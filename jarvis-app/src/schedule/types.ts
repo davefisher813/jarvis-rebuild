@@ -55,9 +55,14 @@ export interface EventData {
   // only means anything on a weekly series; absent means the anchor's own
   // weekday, which is exactly what weekly did before this and is why no
   // existing event changes. `interval` of 2 is every other week, counted
-  // from the anchor's week.
+  // from the anchor's week. It counts the repeat's own unit (26 December
+  // 2026): 6 on a weekly series is every 6 weeks, 2 on a daily one is every
+  // other day, 12 on a monthly one is every year.
   days?: number[];
-  interval?: 1 | 2;
+  interval?: number;
+  // "The first Monday of every month" (26 December 2026): which of the
+  // anchor's weekday it is, 1 to 4 or -1 for the last. A monthly series only.
+  nth?: number[];
   // fine:53 (22 December 2026): this event's own reminder, in minutes before it starts; -1 is none. Absent means the usual ones.
   remindMin?: number;
   // fine:37 (22 December 2026): the zone it was made in, kept only when its clock differs from the calendar's (schedule/eventZone.ts).

@@ -22,7 +22,7 @@ import { Amounts } from "./MoneyFacts";
 import { billAmount, ledgerBillsOut, ledgerChip, ledgerLine, ledgerPaidThisMonth, mergedBills } from "./billView";
 import { suggestMonthly } from "./ledger/recurring";
 import { isPaid } from "./ledger/status";
-import { DEFAULT_CURRENCY, ENTITY_MONEY_BILL, type Bill, type BillRecurrence } from "./ledger/types";
+import { DEFAULT_CURRENCY, ENTITY_MONEY_BILL, isBillRecurrence, type Bill } from "./ledger/types";
 import { dismissSuggestion, isSuggestionDismissed, suggestionKey } from "./suggestionMemory";
 import TrackerScreen from "./screens/TrackerScreen";
 import ReceiptsSection from "./screens/ReceiptsSection";
@@ -477,7 +477,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
     notes: d.notes || null,
     autopay: !!d.bill.autopay,
     payUrl: d.bill.payUrl ?? null,
-    recurrence: (d.recurrence === "weekly" || d.recurrence === "monthly" || d.recurrence === "yearly" ? d.recurrence : null) as BillRecurrence | null,
+    recurrence: isBillRecurrence(d.recurrence) ? d.recurrence : null,
   });
   const saveBill = async (d: BillDraft): Promise<boolean> => {
     let note: string | null = null;

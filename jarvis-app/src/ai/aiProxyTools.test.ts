@@ -3,7 +3,7 @@ import { FakeBudget } from "./fakeBudgetRpc";
 import { maxCostMicrousd } from "./aiBudget";
 import { FIT_TOOLS } from "../chat/readLine";
 import { IMAGE_BYTE_BUDGET } from "../shared/imageEncode";
-import { utf8Bytes } from "../chat/tools/wire";
+import { MAX_TOOL_INPUT_BYTES, MAX_TOOL_RESULT_BYTES, utf8Bytes } from "../chat/tools/wire";
 import { TOOL_NAMES, wireTools } from "../chat/tools/registry";
 
 // THE PROXY AND THE MODEL'S TOOLS (chat box order, 2026-10-24). The app names the tools it wants; the proxy looks each up in the
@@ -179,10 +179,10 @@ describe("the conversation a tool turn carries", () => {
 
   it("refuses a result larger than a result may be, and an input larger than an input may be", async () => {
     const fat = structuredClone(turn);
-    (fat[2]!.content as { content: string }[])[0]!.content = "x".repeat(6001);
+    (fat[2]!.content as { content: string }[])[0]!.content = "x".repeat(MAX_TOOL_RESULT_BYTES + 1);
     expect((await handler(post({ ...CALL, messages: fat }))).status).toBe(400);
     const wide = structuredClone(turn);
-    ((wide[1]!.content as { input: Record<string, unknown> }[])[1]!).input = { query: "x".repeat(2001) };
+    ((wide[1]!.content as { input: Record<string, unknown> }[])[1]!).input = { query: "x".repeat(MAX_TOOL_INPUT_BYTES + 1) };
     expect((await handler(post({ ...CALL, messages: wide }))).status).toBe(400);
   });
 

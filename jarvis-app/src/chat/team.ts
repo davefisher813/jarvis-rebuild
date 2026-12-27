@@ -64,6 +64,9 @@ export function rosterOf(hub: AgentHub, state: RoomState | null, now: Date = new
   return out;
 }
 
+/** One he has not revoked whose connection is not up. A message to it would sit where nobody reads. */
+export const notConnected = (m: Member | null | undefined): boolean => !!m && m.standing === "unreachable" && m.words === "Not Connected";
+
 /** What he might ask about an agent's reach. The first five are his tiers' own actions; the rest are never offered to an assistant. */
 export type Ability = HubAction | "calendar" | "send" | "spend" | "delete";
 
@@ -152,6 +155,12 @@ export function carry(text: string, before: string | null): string {
   return t + "\n\nHAiGEN had just said this to him in his chat:\n\"" + (quoted.length > 1700 ? quoted.slice(0, 1700).trimEnd() + "…" : quoted) + "\"";
 }
 
+/** The same, where his line answers an earlier message: that message is what it is about, however long ago it was said. `who`: "he", or the name of who said it. */
+export const onMessage = (text: string, who: string, said: string): string => {
+  const quoted = said.trim();
+  return `${text.trim()}\n\nHe is answering this, which ${who} said earlier in his chat:\n"${quoted.length > 1700 ? quoted.slice(0, 1700).trimEnd() + "\u2026" : quoted}"`;
+};
+
 export const TEAM_WORDS = {
   sent: (who: string | null) => (who ? `Sent to ${who} · The answer will show up here` : "Sent to your whole team · What they say will show up here"),
   has: (who: string | null) => (who ? `${who} has it · The answer will show up here` : "Your team has it · What they say will show up here"),
@@ -231,7 +240,7 @@ export function saidWords(who: Member, room: readonly RoomMessage[], members: re
 }
 
 /** A line sent to his agents, still open for an answer. `id` and `at` are the Room message's own. */
-export interface Asked { id: string; at: string; to: string | null; name: string | null }
+export interface Asked { id: string; at: string; to: string | null; name: string | null; /** What he told them about it since: his answer to a question of theirs, by its Room id. */ also?: string[] }
 const DAY = 24 * 3600_000, ROUND = 45 * 60_000, MOST = 10;
 /** Which Room messages answer which of his lines: a reply by its own mark, else what the agent he asked said next, else what the team said. */
 export function answersTo(asks: readonly Asked[], room: readonly RoomMessage[], members: readonly Member[], brought: ReadonlySet<string>, now = Date.now()): { m: RoomMessage; ask: Asked; who: string }[] {

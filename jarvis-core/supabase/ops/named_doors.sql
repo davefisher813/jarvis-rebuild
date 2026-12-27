@@ -1,6 +1,6 @@
--- OPS SCRIPT, NOT A MIGRATION. Run once, by hand, after migration 0105. Safe to run twice.
+-- OPS SCRIPT, NOT A MIGRATION. Run once, by hand, after migration 0107. Safe to run twice.
 --
--- A DOOR PER NAMED AGENT (Dave through Alfred, 27 December 2026). Every Claude seat posts from the one connection "Claude". Until 0105 it
+-- A DOOR PER NAMED AGENT (Dave through Alfred, 27 December 2026). Every Claude seat posts from the one connection "Claude". Until 0107 it
 -- had one door, answering for Duet, so a message to P1 by name woke nobody (Alfred's proof ping of 27 December waited 7 hours 48 minutes).
 --
 -- This makes P1's door. It presses the SAME scheduled task as Duet's (its address is not a secret and opens nothing without its key, which

@@ -1,7 +1,7 @@
-// A stand-in `item` table that keeps what is written, so a save can be read back as the app does. In memory, per browser context.
+// A stand-in `item` table that keeps what is written, so a save can be read back as the app does. In memory, per browser context, or one table for two
+// screens of the same account when `rows` is handed in.
 import crypto from "node:crypto";
-export async function itemTable(context, USER) {
-  const rows = new Map();
+export async function itemTable(context, USER, rows = new Map()) {
   const now = () => new Date().toISOString();
   await context.route("https://standin.supabase.co/rest/v1/**", async (route) => {
     const req = route.request(), u = new URL(req.url()), m = req.method();

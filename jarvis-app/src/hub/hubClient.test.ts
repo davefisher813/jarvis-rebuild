@@ -89,7 +89,7 @@ describe("the calls", () => {
   });
 });
 
-// HIS POST WITH A PURPOSE (0105, room_say). His edit of a Room message and his taking one back go by it and by nothing else.
+// HIS POST WITH A PURPOSE (0107, room_say). His edit of a Room message and his taking one back go by it and by nothing else.
 describe("roomSay", () => {
   it("sends the body, who it is for, its key, and what it is about; a plain one is information about nothing", async () => {
     const r = recorder({ id: "m9", body: "New words" });

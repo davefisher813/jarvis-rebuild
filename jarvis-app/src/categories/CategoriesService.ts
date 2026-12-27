@@ -29,12 +29,13 @@ export class CategoriesService {
     return { id: item.id, data: item.data as unknown as CategoryData };
   }
 
-  async create(name: string, color: ColorSlot, icon?: string): Promise<string | null> {
+  /** `given`: an id chosen before the write (the chat's), so a retry never makes a second one. */
+  async create(name: string, color: ColorSlot, icon?: string, given?: string): Promise<string | null> {
     if (!name || !name.trim()) return null;
     const order = (await this.list()).length;
     const data: CategoryData = { name: name.trim(), color, order };
     if (icon) data.icon = icon;
-    const id = await this.store.create(this.ownerId, ENTITY_CATEGORY, data as unknown as ItemData);
+    const id = await this.store.create(this.ownerId, ENTITY_CATEGORY, data as unknown as ItemData, given);
     this.onEvent({ type: "entity.created", entityType: ENTITY_CATEGORY, entityId: id });
     return id;
   }

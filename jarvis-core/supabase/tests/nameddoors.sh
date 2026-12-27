@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real-Postgres proof for migration 0105 (a door per named agent). No real project.
+# Real-Postgres proof for migration 0107 (a door per named agent). No real project.
 #
 # Usage: eval "$(./local_pg.sh start)"; ./nameddoors.sh
 set -euo pipefail
@@ -19,7 +19,7 @@ print('' if v is None else (json.dumps(v) if isinstance(v,(dict,list)) else (str
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$2] got [$3]"; fail=1; fi; }
 
-M="$here/../migrations/0105_named_doors.sql"; DOWN="$here/../rollback/0105_named_doors_down.sql"
+M="$here/../migrations/0107_named_doors.sql"; DOWN="$here/../rollback/0107_named_doors_down.sql"
 M103="$here/../migrations/0103_owner_wake_fanout.sql"
 q -f "$here/stub_supabase.sql" >/dev/null
 for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 01*) continue;; esac; q -f "$f" >/dev/null; done
@@ -47,9 +47,9 @@ hear $CL Duet >/dev/null; hear $CL P1 >/dev/null; hear $CL Builder >/dev/null; h
 q -c "update agent_seat set holding_until=null" >/dev/null
 
 echo "-- it runs only on 0103's rule"
-check "0105 refuses to run before 0103" "0105 stopped, nothing changed. No jarvis_knock_owed(integer) here. Apply 0097, 0101 and 0103 first." "$(qerr -f "$M")"
+check "0107 refuses to run before 0103" "0107 stopped, nothing changed. No jarvis_knock_owed(integer) here. Apply 0097, 0101 and 0103 first." "$(qerr -f "$M")"
 q -f "$here/../migrations/0101_wake_held_back.sql" >/dev/null
-check "and before 0103 with 0101 in" "0105 stopped, nothing changed. The wake rule here is not 0103's. Apply 0103 first." "$(qerr -f "$M")"
+check "and before 0103 with 0101 in" "0107 stopped, nothing changed. The wake rule here is not 0103's. Apply 0103 first." "$(qerr -f "$M")"
 q -f "$M103" >/dev/null
 
 echo "-- the fault, on 0103 as it is"
@@ -58,7 +58,7 @@ check "(0103: his message to P1 by name is owed at no door)" "0" "$(q -c "select
 check "(0103: a second door on one connection is refused)" "23505" "$(PGOPTIONS="-c client_min_messages=warning" psql -qAt -v VERBOSITY=verbose -d "$DB" -c "insert into agent_knock_door (connection_id, owner_id, kind, address, seat, answers_for, key_name) values ('$CL','$A','claude_task','trig_one','P1 on call','P1','claude')" 2>&1 | sed -n 's/^ERROR:  \([0-9A-Z]\{5\}\):.*/\1/p' | head -1)"
 clean
 
-echo "-- 0105"
+echo "-- 0107"
 q -f "$M" >/dev/null; q -f "$M" >/dev/null
 check "running it twice is fine: one rule, one take, the key is two columns" "1|1|2" "$(q -c "select (select count(*) from pg_proc where proname='jarvis_knock_owed')||'|'||(select count(*) from pg_proc where proname='room_knock_take')||'|'||(select array_length(conkey,1) from pg_constraint where conrelid='agent_knock_door'::regclass and contype='p')")"
 check "every door there was leads its connection" "t,t" "$(q -c "select string_agg(leads::text, ',') from agent_knock_door" | sed 's/true/t/g')"
@@ -72,7 +72,7 @@ for name,gone,came in (('jarvis_knock_owed',9,13),('room_knock_take',3,6)):
     d=[l for l in difflib.unified_diff(a,b,lineterm='',n=0) if l[:1] in '+-' and l[:3] not in ('+++','---')]
     minus=[l for l in d if l[0]=='-']; plus=[l for l in d if l[0]=='+']
     # every line that left 0103 has a line here that names the door (door_seat, answers_for or leads)
-    ok=len(minus)<=gone and len(plus)<=came and all(any(w in l for w in ('door_seat','answers_for','leads','0105','per door')) for l in plus)
+    ok=len(minus)<=gone and len(plus)<=came and all(any(w in l for w in ('door_seat','answers_for','leads','0107','per door')) for l in plus)
     out.append('same' if ok else 'differs %d/%d'%(len(minus),len(plus)))
 print('same' if all(o=='same' for o in out) else '|'.join(out))
 PY
@@ -158,7 +158,7 @@ else echo "ok   (ceiling rows not insertable here without their messages: $N; he
 clean
 
 echo "-- the undo"
-check "it refuses while a connection has two doors" "0105 undo stopped, nothing changed. A connection has more than one door. Delete the doors that do not lead first." "$(qerr -f "$DOWN")"
+check "it refuses while a connection has two doors" "0107 undo stopped, nothing changed. A connection has more than one door. Delete the doors that do not lead first." "$(qerr -f "$DOWN")"
 q -c "delete from agent_knock_door where not leads" >/dev/null
 q -f "$DOWN" >/dev/null; q -f "$DOWN" >/dev/null
 check "undone twice: one door a connection, his post and the list gone, the rule 0103's again" "1|0|0|0" "$(q -c "select (select array_length(conkey,1) from pg_constraint where conrelid='agent_knock_door'::regclass and contype='p')||'|'||(select count(*) from pg_proc where proname in ('room_say','room_doors'))||'|'||(select count(*) from information_schema.columns where table_name='agent_knock' and column_name='door_seat')||'|'||(select position('door_seat' in pg_get_functiondef('jarvis_knock_owed(integer)'::regprocedure)))")"

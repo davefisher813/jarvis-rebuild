@@ -11,7 +11,7 @@ update public.agent_knock_door set answers_for = 'Duet', key_name = 'claude'
 --   select c.id, c.owner_id, 'wake_email', 'dot', 'Dot on call', 'dot' from public.agent_connection c
 --    where c.id = '556db1b1-6b64-4bcf-8e9c-007a879a9889' and c.status = 'connected'
 --   on conflict do nothing;
--- (After 0105 add ", leads" to the columns and ", true" to the values: Dot's one door takes every message for Dot.)
--- The other named doors on Claude's connection are ops/named_doors.sql (after 0105).
+-- (After 0107 add ", leads" to the columns and ", true" to the values: Dot's one door takes every message for Dot.)
+-- The other named doors on Claude's connection are ops/named_doors.sql (after 0107).
 
 select c.display_name, d.kind, d.seat, d.answers_for, d.enabled from public.agent_knock_door d join public.agent_connection c on c.id = d.connection_id;

@@ -23,6 +23,9 @@ const ai = vi.hoisted(() => ({ available: true, complete: vi.fn(), completeTurn:
 vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
 
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+/** The line is read against his records first, which takes real time on a busy machine: waited for, never guessed at. */
+const until = async (ok: () => boolean) => { for (let i = 0; i < 60 && !ok(); i++) await wait(100); };
+const asked = () => ai.completeTurn.mock.calls.length + ai.complete.mock.calls.length > 0;
 let toast: ToastState | null = null;
 let off = () => {};
 let net: InMemoryAdapter;
@@ -148,7 +151,8 @@ describe("a message's own menu", () => {
     expect(document.querySelector("[data-replying]")).toHaveTextContent("Replying to HAiGEN: Noted. The electrician is on your list.");
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "what was the quote he gave me, do you remember it" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
-    await wait(800);
+    await until(asked);
+    await wait(300);
     const sent = await byText("what was the quote he gave me, do you remember it");
     expect(sent.reply).toMatchObject({ role: "jarvis", text: "Noted. The electrician is on your list." });
     expect(document.querySelector("[data-replying]")).toBeNull();

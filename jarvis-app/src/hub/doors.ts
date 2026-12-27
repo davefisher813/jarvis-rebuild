@@ -1,6 +1,6 @@
 // A DOOR PER NAMED AGENT (Dave through Alfred, 27 December 2026: "each named agent has its own door in the app, Dave can pick who he is
 // talking to, and a ping to a named agent wakes that agent"). Who he can pick, and what happens when he writes to each, is read here from
-// two things the server already says: its doors (0105, `room_doors`) and the one state of who is here (0085). Nothing in this file is a
+// two things the server already says: its doors (0107, `room_doors`) and the one state of who is here (0085). Nothing in this file is a
 // list of names in code, and nothing here promises a time: a door that is not there is said as it is.
 import { callCommand, type CommandResult, type RpcClient } from "../substrate/commands/errors";
 import type { HubAgent, RoomState } from "./hubClient";
@@ -8,7 +8,7 @@ import type { HubAgent, RoomState } from "./hubClient";
 /** One door as the server tells it: whose connection, the name it answers to (none on a door that is its assistant's only one), and whether it is on. */
 export interface Door { connection_id: string; name: string; seat: string | null; kind: string; on: boolean; leads: boolean }
 
-/** His doors. A database without 0105 has no such list: that is `null`, never an empty list, and the Room draws as it did. */
+/** His doors. A database without 0107 has no such list: that is `null`, never an empty list, and the Room draws as it did. */
 export async function roomDoors(client: RpcClient): Promise<Door[] | null> {
   const r: CommandResult<Door[]> = await callCommand<Door[]>(client, "room_doors", {});
   return r.ok && Array.isArray(r.value) ? r.value : null;
@@ -38,7 +38,7 @@ export function picks(agents: readonly HubAgent[], doors: readonly Door[] | null
     const seats = (state?.seats ?? []).filter((s) => s.connection_id === a.connection_id);
     const mine = (doors ?? []).filter((d) => d.connection_id === a.connection_id && d.on);
     const holding = (seat: string) => seats.some((s) => s.state === "holding" && (same(s.seat, seat) || same(s.seat.replace(ON_CALL, ""), seat)));
-    // The names are the server's own: its doors (0105), and whoever has been in the Room under a name this week (0085). A server that
+    // The names are the server's own: its doors (0107), and whoever has been in the Room under a name this week (0085). A server that
     // tells no doors still tells who is here, so he can pick them by name today; his message then goes to that agent's connection with
     // the name leading its words (box/outbox.ts), which every seat on it reads.
     const named = [...new Set([
