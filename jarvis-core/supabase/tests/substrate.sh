@@ -64,7 +64,8 @@ check "rollback leaves item alone" 1 "$(q -c "select count(*) from information_s
 check "rollback leaves the private schema gone" 0 "$(q -c "select count(*) from information_schema.schemata where schema_name = 'jarvis_private'")"
 q -f "$here/../migrations/0044_jarvis_unified_substrate.sql" >/dev/null
 check "forward again is idempotent (second run)" ok "$(q -f "$here/../migrations/0044_jarvis_unified_substrate.sql" >/dev/null 2>&1 && echo ok)"
-for later in $(ls "$here"/../migrations/004[5-9]_*.sql "$here"/../migrations/00[5-9]*_*.sql 2>/dev/null | sort); do q -f "$later" >/dev/null; done
+# Every migration after 0044, the ones numbered 0100 and up included: the list stopped at 0099 and so the check below went red the day 0100 landed.
+for later in $(ls "$here"/../migrations/004[5-9]_*.sql "$here"/../migrations/00[5-9]*_*.sql "$here"/../migrations/0[1-9]*_*.sql 2>/dev/null | sort); do q -f "$later" >/dev/null; done
 schema_after_again=$(q -c "select string_agg(table_schema||'.'||table_name||':'||column_name||':'||data_type, ',' order by table_schema, table_name, ordinal_position) from information_schema.columns where table_schema in ('public','jarvis_private')")
 check "schema identical after rollback and forward" "$schema_after_forward" "$schema_after_again"
 

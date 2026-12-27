@@ -103,16 +103,26 @@ Not offered to an assistant at all: deleting, contacting another person, spendin
 - `stage` `{ work_id, track, stage, outcome?, evidence, evidence_ref? }`: track `software` (approved, implemented, tested,
   merged, deployed, verified) or `schedule` (proposed, approved, written, read_back), in order. Approval is Dave's (or cited
   from his ruling); nobody verifies their own work; a failure stays on his screen.
-- **A build is a job** (Dave, 26 December 2026: "We should make it so users automatically get progress trackers for builds"). When you
-  take a build, open it with `checkpoint` (no `work_id`; a short title he would know it by, and the goal). Its stages are the whole of
-  the tracker he sees on the AI Hub: steps done of all, and the step in hand by name.
-  - **The first stage is his approval, and you can record it only by citing one of his direct rulings by id** (`evidence_ref`, from
-    `rules.resolve`, `source_kind: direct`). Cite one only when it truly covers the build. Words he said in a chat are not a ruling
-    on record, and the door answers `APPROVAL_REQUIRED`.
-  - **Where no ruling covers it, ask him on the job itself:** `checkpoint` with `next_owner: "Dave"` and `waiting_on` saying what he is
-    approving. The job stands under Waiting on You, and its sheet gives him Approve. When he has, `checkpoint` the next owner back to
-    yourself, then record each stage as it is reached, with evidence a person can check: the commit, the test count, the live build id.
-  - The last stage is another seat's, because nobody verifies their own work. 0088 is applied live (27 December 2026).
+- **A build is a job, and it says so** (Dave, 26 December 2026: "We should make it so users automatically get progress trackers for
+  builds"). When you take a build, open it with `checkpoint`: no `work_id`, a short title he would know it by, the goal, and
+  `track: "software"`. It is said once, when the job opens, and it cannot be changed after. From that moment the job's line on his AI
+  Hub wears its tracker at 0 of 6. The answer carries `build`, which says whose the first step is:
+  - `ask` (the default for every assistant): the job waits on his Approve, one tap on the job's line. Do nothing more and ask him
+    nothing; record no stage until `resume` shows `approved` reached.
+  - `free` (his switch for you, "Start a Build" on your page in the Hub): record `approved` yourself, with evidence that says what was
+    asked and where. The record is marked `standing`, and his sheet says so. Then each stage as it is reached.
+  - `never`: you open no build and record no build step (`POLICY_NEVER`).
+  - **A ruling of his approves only a job opened under it.** Add `scope` (for example `design.d3`) when the build truly is that ruling's
+    work; then `approved` may cite that ruling by id (`evidence_ref`, from `rules.resolve`, `source_kind: direct`). A ruling of another
+    scope, or a job with no scope, answers `APPROVAL_REQUIRED`. Words he said in a chat are not a ruling on record.
+  - Evidence is something a person can check: the commit, the test count, the live build id. A stage on the other track answers
+    `TRACK_MISMATCH`; a second, different word about what the job is answers `TRACK_SET`.
+  - The last stage is another seat's, because nobody verifies their own work. A build is not `done` until its track is finished, and
+    a link is no longer enough for a build with no stage (`NOT_VERIFIED`).
+  - The calendar track (`schedule`) is as it was: its approval is his alone, whatever his build switch says.
+  - **Until 0102 is applied live** (it is written and proved, not applied, 27 December 2026) the door does not know `track`: open the
+    job as before, and where no ruling covers it put it in front of him (`next_owner: "Dave"`, `waiting_on` saying what he is
+    approving). Only such a job gives him Approve. 0088 is applied live.
 
 **Request (Ask Me: his card decides)**
 - `request` `{ request_id, operation, payload, work_item_id?, reason? }`: `request_id` is yours, kept for `request.status`;

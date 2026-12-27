@@ -111,6 +111,9 @@ Stale: a move or cancel approved after the event changed elsewhere, or was delet
 | Stale at his tap: other payload, seven days, used twice, newer ruling, hold, record changed | `tests/execution.sh`, `hub/RequestSheet.test.tsx` |
 | Stale at his tap: the assistant's asks set to Never while the card waited | `tests/requestnever.sh` (20 checks, local Postgres), `hub/RequestSheet.test.tsx`. 0094 is live |
 | Only his own ruling is direct; an agent cannot approve on its own word | `tests/continuity.sh`, `tests/verification.sh` |
+| Starting a build (0102, NOT applied live): Ask Me unless he set that assistant free; Free is marked `standing` on the record; Never opens no build and records no build step; none of it reaches the calendar track | `tests/buildtrack.sh` (76 checks, local Postgres), `hub/agentHub.test.tsx`, `hub/stages.test.tsx`, `gateway/verification.test.ts` |
+| A ruling approves only a job opened under its scope; a build with no finished track is never done | `tests/buildtrack.sh` |
+| Only the signed-in owner sets his build switch; the migration gives Free to nobody; the ops script changes one account and never a choice he made | `tests/buildtrack.sh` |
 
 ### 5. Words that claim a power
 

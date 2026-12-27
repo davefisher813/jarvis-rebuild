@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { Profiler } from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import InsightEvidence, { InsightCard, EXPLAIN_NOTE } from "./InsightEvidence";
 import { evidenceText, explainEvidence, EXPLAIN_SYSTEM } from "./explainInsight";
@@ -52,6 +53,28 @@ describe("InsightEvidence", () => {
     // Hiding the evidence hides the words, and the note that goes with them.
     fireEvent.click(screen.getByRole("button", { name: "Hide Evidence" }));
     await waitFor(() => expect(screen.queryByText(EXPLAIN_NOTE)).toBeNull());
+  });
+
+  // 27 December 2026: main's check went red on the test above. The receipt showed the words, and only then, in an effect, told the
+  // card to draw the note, so for one render the words stood with nothing saying what they were. This looks at the page in every
+  // render the card commits, not only at the end, so it does not depend on how fast the machine is.
+  it("the words never stand on the page without their note, in any render", async () => {
+    let release!: (words: string) => void;
+    const onExplain = vi.fn(() => new Promise<string>((r) => { release = r; }));
+    const bare: string[] = [];
+    const look = () => { if (screen.queryByText(/It moved more on better nights/) && !screen.queryByText(EXPLAIN_NOTE)) bare.push("words without their note"); };
+    render(<Profiler id="card" onRender={look}><InsightCard evidence={ev} onExplain={onExplain}><div className="ins-line">A finding</div></InsightCard></Profiler>);
+    fireEvent.click(screen.getByRole("button", { name: "Evidence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Explain" }));
+    await act(async () => { release("It moved more on better nights."); });
+    expect(screen.getByText(/It moved more on better nights/)).toBeInTheDocument();
+    expect(screen.getByText(EXPLAIN_NOTE)).toBeInTheDocument();
+    expect(bare).toEqual([]);
+    // And the other way: hiding the evidence takes both away in the same render.
+    const left: string[] = [];
+    fireEvent.click(screen.getByRole("button", { name: "Hide Evidence" }));
+    if (screen.queryByText(EXPLAIN_NOTE)) left.push("note without its words");
+    expect(left).toEqual([]);
   });
 
   it("a card's own note sits under the card, and an open explanation joins it rather than adding a second", async () => {
