@@ -140,6 +140,13 @@ required, as on every stage he gives. A standing approval that needs no tap woul
 only he can record one, and no screen but Design Picks records a ruling today. That is NOT built, and it is a power-level choice for
 the team to settle inside his settings frame, never a default.
 
+**Amended 27 December 2026, on his "I approve"** (0102, written and proved, NOT applied live). The Approve above stood on every
+open job with no step, which Dot's review found could hang a build's tracker on work that was no build. Now a job says it is a build
+when it opens, the line wears its tracker at 0 of 6 from that moment, and whose the first step is, is his switch per assistant ("Start
+a Build": Ask Me for everyone, You're Free, Never). Under Ask Me his Approve is one tap and his words are optional; a blank records
+"Your tap on this job". The whole of it, with the three database holes it closes: `AGENT-LAYER-PHASE4.md`, "A build says it is a
+build". Picture: `strong-heads-2026-12-26/build-tracker-at-open.png`, a bench of the real Hub with a stand-in database.
+
 Not built, because each needs a server record or a ruling: a tracker made by itself the moment a build is asked for in chat (a job
 record has to exist first, and only an assistant or the Hub makes one today), a copy of the tracker inside the chat thread or on
 Projects (his balance rule names four places), who is on it by name, and the age of the last real update on the line.

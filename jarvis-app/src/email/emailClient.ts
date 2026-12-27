@@ -172,7 +172,7 @@ export function answerSuggestion(client: RpcClient, id: string, answer: "accepte
 // ---- the provider, through the server --------------------------------------
 
 /** `coverage_complete` false: the coverage crawl has more to list or reconcile, so call again (a little later). Absent before migration 0065. */
-export interface SyncResult { synced: number; removed: number; next_page: string | null; complete: boolean; resynced: boolean; last_sync_at?: string | null; coverage_complete?: boolean; sync_state?: SyncState }
+export interface SyncResult { synced: number; removed: number; next_page: string | null; complete: boolean; resynced: boolean; last_sync_at?: string | null; coverage_complete?: boolean; sync_state?: SyncState; /** Gmail gave this mailbox all it will this minute: asking again right away brings nothing. */ rest?: boolean }
 export interface OpenResult { message_id: string; labels: string[]; attachments: number }
 export interface LabelResult { message_id: string; labels: string[]; read: boolean; in_inbox: boolean; in_trash: boolean; receipt: string | null }
 export type MessageOp = "open" | "read" | "unread" | "archive" | "unarchive" | "trash" | "untrash";

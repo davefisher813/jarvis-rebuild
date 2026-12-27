@@ -107,11 +107,13 @@ q2() { PGOPTIONS="-c client_min_messages=warning" psql -qAt -v ON_ERROR_STOP=1 -
 q2 -f "$here/stub_supabase.sql" >/dev/null
 # 0072_email_signature_builder redefines email_accounts() with 0065's sync keys, so it is a dependent of 0065 and waits
 # for it too. (Two migrations carry the number 0072; only this one waits.)
-for f in $(ls "$here"/../migrations/*.sql | sort | grep -v -e 0065_ -e 0072_email_signature); do q2 -f "$f" >/dev/null; done
+# 0100_email_read_guard builds on 0065's functions and columns, so it waits as well, and forwards over this shape after it.
+for f in $(ls "$here"/../migrations/*.sql | sort | grep -v -e 0065_ -e 0072_email_signature -e 0100_email_read_guard); do q2 -f "$f" >/dev/null; done
 q2 -c "alter table email_account add column sync_state text default 'catching_up' check (sync_state in ('not_started','syncing','current','catching_up','stale','failed','paused')), add column coverage_start timestamptz, add column verified_through_at timestamptz, add column auth_state text, add column paused_at timestamptz" >/dev/null
 q2 -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 q2 -f "$here/../migrations/0065_email_sync_coverage.sql" >/dev/null
 q2 -f "$here/../migrations/0065_email_sync_coverage.sql" >/dev/null
+check "0100 forwards twice over the production shape" ok "$(q2 -f "$here/../migrations/0100_email_read_guard.sql" >/dev/null && q2 -f "$here/../migrations/0100_email_read_guard.sql" >/dev/null && echo ok)"
 check "0065 forwards twice over the production shape and leaves its default alone" "catching_up" "$(q2 -c "select column_default from information_schema.columns where table_name='email_account' and column_name='sync_state'" | sed "s/'::text//; s/'//")"
 PB=$(PGOPTIONS="-c client_min_messages=warning" psql -qAt -d "$DB2" -c "set role $SVC" -c "select set_config('request.jwt.claims', '{\"sub\":\"$A\",\"role\":\"$SVC\"}', false)" -c "select email_coverage_begin('$A','$ACCT','h1')" -c "select email_coverage_page('$A','$ACCT',1,'INBOX',null,null,'[]')" -c "select email_coverage_page('$A','$ACCT',1,'SENT',null,null,'[]')" -c "select email_coverage_complete('$A','$ACCT',1,'[]','{}','h2')" 2>&1 | tail -1)
 check "the production check constraint accepts what the functions write" current "$(echo "$PB" | jget state.sync_state)"
