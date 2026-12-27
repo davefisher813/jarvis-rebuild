@@ -36,6 +36,21 @@ describe("his exact sentence", () => {
   });
 });
 
+describe("his list of seven, said out loud (26 December 2026)", () => {
+  it("is seven tasks, all with the day he gave once at the end", () => {
+    const r = said("I need to finish modules for Lifetime, meet with all the trainers, create a game plan for pickleball, the front desk process, the workout app, screening and intro, and a closing leads game plan, all due this upcoming Friday");
+    expect(r).toEqual({ sure: true, things: ["Finish Modules for Lifetime", "Meet with All the Trainers", "Create a Game Plan for Pickleball", "Front Desk Process", "Workout App", "Screening and Intro", "Closing Leads Game Plan"].map((t) => `task ; ${t} ; 2027-01-01`) });
+  });
+  it("said once, \"I need to\" is about both", () => {
+    expect(said("I need to finish modules and meet with all the trainers tomorrow")).toEqual({ sure: true, things: ["task ; Finish Modules ; 2026-12-27", "task ; Meet with All the Trainers ; 2026-12-27"] });
+  });
+  it("one verb is one errand, and what a thing to do is about stays with it", () => {
+    expect(said("I need to buy milk, eggs, bread, and butter by Friday").things).toHaveLength(1);
+    expect(said("Call Kim, text Josh about the bus, the hotel, and the food").things).toHaveLength(2);
+    expect(said("Pick up the kids, grab the bags, the chairs, and the tent").things).toHaveLength(2);
+  });
+});
+
 /** [what he says, what it means]. Several things are separated by " | ". */
 const ONE: [string, string][] = [
   ["I have practice from 5 to 7 tomorrow", "event ; Practice ; 2026-12-27 ; 17:00-19:00"],

@@ -95,14 +95,20 @@ describe("a problem he reports goes to his team", () => {
     expect(await tasks.listTasks()).toHaveLength(1);
   });
 
+  // It waits on its own line and goes by itself (Dave, 26 December 2026: "it is never dropped and never faked as done"; no "try again" to be told).
   it("never says it went when it did not", async () => {
     room.post.mockResolvedValue({ ok: false });
     await start();
     await send("This chat is EXTREMELY glitchy too");
     await wait(500);
-    expect(thread().textContent).toContain("This hasn’t gone to them yet");
+    expect(thread().textContent).toContain("I can’t reach them right now · It goes by itself as soon as I can");
     expect(thread().textContent).not.toContain("Sent to");
-    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Take It Back" })).toBeInTheDocument();
+    // It is through again: the same words go, once, and only then does the line say so.
+    room.post.mockResolvedValue({ ok: true, value: { id: "m-late", at: new Date().toISOString() } });
+    await wait(5_000);
+    expect(thread().textContent).toContain("Sent to your whole team");
+    expect(thread().querySelectorAll("[data-mid]")).toHaveLength(2);
   });
 
   it("sends nothing of his own life there", async () => {
@@ -259,14 +265,20 @@ describe("the front door knows his team", () => {
     expect(t).not.toContain("Away");
   });
 
-  it("one whose connection is down is not posted to, and his words stay for another try", async () => {
+  it("one whose connection is down is not posted to, and his words wait on their own line and go when it is back", async () => {
     serves([full("c-d", "Dot", "ask", "unavailable")]);
     await start();
     await send("Ask Dot to check the build");
     await wait(500);
-    expect(thread().textContent).toContain("Dot is not connected right now · Nothing was sent");
+    expect(thread().textContent).toContain("Dot is not connected right now · It goes by itself as soon as Dot is");
+    await wait(2_000);
     expect(room.post).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send to the Whole Team" })).toBeInTheDocument();
+    serves([full("c-d", "Dot")]);
+    await wait(5_000);
+    expect(room.post).toHaveBeenCalledTimes(1);
+    expect(room.post.mock.calls[0]![2]).toBe("c-d");
+    expect(thread().textContent).toContain("Sent to Dot");
   });
 
   it("tells the model who they are, so it can never say there is no team", async () => {

@@ -66,10 +66,15 @@ export function flipOf(c: ProposalContent, made: { kind: string; id: string } | 
 }
 
 /** His words kept exactly as he said them, as the one thing he says they are. */
-export const filedAs = (kind: "task" | "note", text: string): AppChange => {
-  const title = titleCase(text.trim());
-  const plan: PlannedSave = { kind, title, result: { kind, title, ...(kind === "note" ? { notes: text.trim() } : {}) }, write: { raw: text.trim() } };
-  return { kind: "save", plan: [plan] };
+export const filedAs = (kind: "task" | "note", text: string | readonly string[]): AppChange => {
+  const one = (words: string): PlannedSave => {
+    // "Book me a flight" is his to do now, so it is "Book a Flight". A name is one short line; what does not fit in it goes under it, whole.
+    const whole = words.trim(), said = (kind === "task" ? whole.replace(/^(?:please\s+)?(book|find|get|order|buy|reserve|make|send|call|grab|bring)\s+me\s+(?=\S)/i, "$1 ") : whole).split("\n").find((l) => l.trim())?.trim().replace(/[.!]+$/, "") ?? "";
+    const max = kind === "note" ? 80 : 160, name = said.length > max ? said.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : said, title = titleCase(name.charAt(0).toUpperCase() + name.slice(1));
+    return { kind, title, result: { kind, title, ...(kind === "note" ? { notes: whole } : {}) }, write: { raw: whole, ...(kind === "task" && (said.length > max || whole.includes("\n")) ? { details: whole } : {}) } };
+  };
+  const all = typeof text === "string" ? [text] : text;
+  return { kind: "save", plan: kind === "note" ? [one(all.join("\n"))] : all.map(one) };
 };
 /** The two ways to keep a line the app could not read, for a choice of his. */
 export const keepAs = (text: string): AskOption[] => [

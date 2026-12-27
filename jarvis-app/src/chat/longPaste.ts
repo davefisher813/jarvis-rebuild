@@ -17,9 +17,13 @@ function looksLike(text: string): string {
   return "A Document";
 }
 
-/** What to ask about it, or null: it is short enough to read, or he said what he wants. `pasted`: the part of it that was pasted. */
+/** Long enough that it is told, not told to do: a long message of his own goes to the AI whole, and no part of it is acted on by a rule. */
+export const isLong = (text: string): boolean => count(text) >= LONG_WORDS;
+
+/** What to ask about it, or null: he wrote or said it himself, it is short enough to read, or he said what he wants. `pasted`: what was pasted of it. */
 export function longPaste(text: string, pasted: string | null, line: string): { title: string; lines: string[]; options: AskOption[] } | null {
-  const own = pasted && text.includes(pasted) ? text.replace(pasted, " ").trim() : "", body = own && pasted ? pasted : text;
+  if (!pasted) return null;
+  const own = text.includes(pasted) ? text.replace(pasted, " ").trim() : "", body = own ? pasted : text;
   if (count(body) < LONG_WORDS || count(own) > 1) return null;
   const first = body.trim().split("\n").find((l) => l.trim())!.trim(), open = first.length > 70 ? first.slice(0, 69).replace(/\s+\S*$/, "") + "…" : first;
   return {

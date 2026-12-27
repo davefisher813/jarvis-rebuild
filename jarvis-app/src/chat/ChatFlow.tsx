@@ -9,7 +9,7 @@ import { fromRecords } from "./askRecords";
 import { useElsewhere } from "./useElsewhere";
 import { meant } from "./meant";
 import { threadFor } from "./thread";
-import { longPaste, longPick } from "./longPaste";
+import { isLong, longPaste, longPick } from "./longPaste";
 import { handOpen, handWords, wantsAnswer, type Hand, type HandWhy } from "./hand";
 import { useHeld } from "./useHeld";
 import { beginTurn, endTurn, unfinished } from "./turnMark";
@@ -34,7 +34,7 @@ import AskLine, { PlanLine, type LineAct } from "./AskLine";
 import { useAsks } from "./useAsks";
 import type { Placed, PlanJob } from "./asks";
 import { filedAs, keepAs, outcomeOf } from "./build";
-import { lastDone, madeJustNow } from "./lastDone";
+import { lastDone, madeJustNow, onList } from "./lastDone";
 import { eventFacts } from "./tools/changes";
 import { slotOf, type ProposalContent, type ProposalTool } from "./tools/proposals";
 import type { Executed } from "./tools/execute";
@@ -61,7 +61,7 @@ import { chatFailure, teamCanFix } from "./failureWords";
 import { HAND_OFF, canHandOff, handOff } from "../shared/handOff";
 import { readProblem } from "./readProblem";
 import type { RpcClient } from "../hub/hubClient";
-import { canWords, carry as carryWords, readTeam, saidWords, TEAM_WORDS, whoWords, type Ability } from "./team";
+import { notConnected, canWords, carry as carryWords, readTeam, saidWords, TEAM_WORDS, whoWords, type Ability } from "./team";
 import { useTeam } from "./useTeam";
 import { clock12 } from "../shared/clock";
 import { supabase } from "../auth/supabaseClient";
@@ -610,7 +610,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (!l || laterDoing.current.has(m.id) || busy) return;
     laterDoing.current.add(m.id);
     try {
-      const p = await asks.place(filedAs(kind, l.left?.join("\n") ?? l.text), { own: true, seed: `${m.id}:${kind}` });
+      const p = await asks.place(filedAs(kind, l.left ?? l.text), { own: true, seed: `${m.id}:${kind}` });
       if (p.state === "never") { await say("jarvis", p.text, { kind: "records" }); return; }
       // Filed, so it is not brought back: the line that kept it says so, on every device.
       if (p.state !== "failed") await chat.revise(m.id, "Filed by Hand", { kind: "records" });
@@ -783,10 +783,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const body = (to?.seat && !new RegExp("\\b" + to.name + "\\b", "i").test(text) ? to.name + ": " : "") + carryWords(text, before);
     // One he has not revoked whose connection is down is not posted to where nobody reads. His words wait on their own line, which says so, and go by
     // themselves the moment they can (Dave, 26 December 2026: "If no agent is awake, the job queues and the chat says so; it is never dropped").
-    const down = !!to && to.standing === "unreachable" && to.words === "Not Connected";
-    const asked = down ? null : await team.post(body, to, from);
+    const down = notConnected(to), asked = down ? null : await team.post(body, to, from);
     if (!asked) {
-      const hand: Hand = { job: text, why: "asked", key: from, state: "waiting", at: Date.now(), to: to ? { connection: to.connection, name: to.name } : null, body };
+      const hand: Hand = { job: text, why: "asked", key: from, state: "waiting", at: Date.now(), to: to ? { connection: to.connection, name: to.name } : null, body, ...(down ? { off: true as const } : {}) };
       await say("jarvis", handWords(hand), { kind: "records", refs: ROOM, hand });
       void team.go();
       return true;
@@ -967,7 +966,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     if (wrong) throw (wrong as { e: unknown }).e;
     // News and nothing else ("practice went late"): it asks for nothing and files nothing, and he is still answered.
     if (!more && !reply) return parts.map((p) => ({ ...p, read: { kind: "unsure", otherwise: { kind: "answer", text: "Got it · Nothing was saved", talk: true } } }));
-    return parts.filter((p) => p.read.kind === "unsure");
+    return parts.filter((p) => p.read.kind === "unsure" || p.read.kind === "unread");
   };
 
   /** PAST WHAT THE CHAT DOES ITSELF, HIS AGENTS HAVE IT (hand.ts). The line is written before the job is sent, with the key it goes under, so it is
@@ -1015,6 +1014,9 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       return true;
     };
     const keep = (why: HeldFor, cause?: string) => hold(l, did.length ? left.map((p) => p.text) : undefined, why, cause);
+    // A list of his it needs could not be read: it waits for that, and nothing is guessed from what was left.
+    const unread = [...new Set(left.flatMap((p) => (p.read.kind === "unread" ? p.read.lists : [])))];
+    if (unread.length) return keep(offline() ? "net" : "busy", `I couldn’t read your ${unread.join(" or your ")}`);
     const theirs = async (why: HandWhy, cause?: string): Promise<"went"> => { await handOver(words, why, cause ? { cause } : {}); return "went"; };
     /** There is somebody to hand it to, and it is something they can do or tell him. */
     const able = async () => (l.doc === "sum" || (!l.pasted && wantsAnswer(words))) && (await team.known()).members.length > 0;
@@ -1110,6 +1112,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         // The same thing asked for twice in a few minutes is on his list once.
         const there = madeJustNow(await chat.list(), content, Date.now());
         if (there) return { state: "done", id: there.id, text: there.data.text, refs: there.data.provenance?.refs ?? [] };
+        const had = content.kind === "create_task" ? onList(content.text, content.due, await tasksSvc.listTasks().catch(() => [])) : null;
+        if (had) return { state: "done", id: l.from, text: `${had.data.text} is on the list already`, refs: [{ kind: "task", id: had.id, label: had.data.text }] };
         making.current++;
         try {
           if (!first) { const p = await asks.place(content, { own, tool, seed: seedOf(content) }); if ("id" in p) first = p.id; return p; }
@@ -1254,11 +1258,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         if (o.doc) { ended = await theRest(l, [{ text, read: { kind: "unsure" } }], []); return ended; }
         // Pasted words are somebody else's until he says otherwise: a question in them is answered, and nothing else in them is acted on here.
         const answer = pasted && text.length <= 300 && looksLikeQuestion(text) ? await l.c.answer(text) : null;
-        const parts: Part[] = pasted ? [{ text, read: answer ?? { kind: "unsure" } }] : await wholeLine(text, l.desk, l.c, l.asked);
+        const parts: Part[] = pasted || isLong(text) ? [{ text, read: answer ?? { kind: "unsure" } }] : await wholeLine(text, l.desk, l.c, l.asked);
         if (turn.current !== mine) return "went";
         const left = await carry(l, parts);
         if (left.length) ended = await theRest(l, left, parts.filter((p) => !left.includes(p) && p.read.kind !== "talk").map((p) => p.text));
-      } catch (dbg) { (await import("node:fs")).appendFileSync("/tmp/claude-0/s/095617147051/scratchpad/err.txt", String((dbg as Error)?.stack ?? dbg) + "\n---\n");
+      } catch {
         // The line is in the thread; what failed is reading the records behind the answer, or writing it. It is held like anything else that could not go.
         if (turn.current === mine) ended = await hold(line, undefined, offline() ? "net" : "busy", "I couldn’t reach your records").catch(() => { spoke.current = true; showToast({ error: true, message: "Couldn't reach your records · Your words are still here" }); return "went" as const; });
       } finally {
@@ -1679,9 +1683,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const l = later.get(m.id), h = m.data.provenance?.hand;
     // A question is nothing to file.
     if (l) return [...(l.why && !l.going ? [{ label: "Try Now", onTap: () => now.current.goNow(m.id) }] : []), ...(looksLikeQuestion(l.text) || l.doc ? [] : byHand(m))];
-    if (!h || h.state === "done" || h.state === "answered") return undefined;
+    if (!h || h.state === "done" || h.state === "answered" || h.state === "back") return undefined;
     const act = (how: "task" | "back" | "all") => () => void now.current.handAct(m, how);
-    return [...(h.why === "asked" && h.to ? [{ label: "Send to the Whole Team", onTap: act("all") }] : []), { label: "Add to My Tasks", onTap: act("task") }, ...(handOpen(h) ? [{ label: "Take It Back", onTap: act("back") }] : [])];
+    // What he said to one of them himself is no task of his.
+    return [...(h.why === "asked" ? (h.to ? [{ label: "Send to the Whole Team", onTap: act("all") }] : []) : [{ label: "Add to My Tasks", onTap: act("task") }]), ...(handOpen(h) ? [{ label: "Take It Back", onTap: act("back") }] : [])];
   };
   // ONE LINE OF THE CONVERSATION, WHATEVER IT IS: words, a card in any of its states, or a plan with its jobs in it (AskLine.tsx).
   const lineOf = (m: ChatMessage): ReactNode => {

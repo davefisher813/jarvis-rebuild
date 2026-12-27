@@ -64,6 +64,9 @@ export function rosterOf(hub: AgentHub, state: RoomState | null, now: Date = new
   return out;
 }
 
+/** One he has not revoked whose connection is not up. A message to it would sit where nobody reads. */
+export const notConnected = (m: Member | null | undefined): boolean => !!m && m.standing === "unreachable" && m.words === "Not Connected";
+
 /** What he might ask about an agent's reach. The first five are his tiers' own actions; the rest are never offered to an assistant. */
 export type Ability = HubAction | "calendar" | "send" | "spend" | "delete";
 

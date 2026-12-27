@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { agentHub, answerQuestion, continuityOverview, roomLadder, roomReplies, roomState, type RoomMessage, type RpcClient, type WorkQuestion } from "../hub/hubClient";
 import { canListen } from "../hub/useRoomRefresh";
 import type { ChatMessage, ChatService } from "./ChatService";
-import { answersTo, rosterOf, speaker, TEAM_WORDS, type Asked, type Member } from "./team";
+import { notConnected, answersTo, rosterOf, speaker, TEAM_WORDS, type Asked, type Member } from "./team";
 import { ANSWER_OWED, HAND_ROOM, handAfter, handBody, handOpen, handWords, readReply, repliesTo, replyOptions, type Hand } from "./hand";
 import { askOf, askWords, type Ask, type AskOption } from "./ask";
 import { transcript } from "./thread";
@@ -98,10 +98,11 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
     const recent = mine.filter((m) => isJob(m) && handOpen(m.data.provenance.hand) && Date.now() - Date.parse(m.data.ts) < HAND_FOR_MS) as (ChatMessage & { data: { provenance: { hand: Hand; asked?: Asked & { has?: boolean } } } })[];
     const write = async (m: ChatMessage, hand: Hand, asked?: Asked) => { changed = true; await every.revise(m.id, handWords(hand), { ...m.data.provenance!, hand, ...(asked ? { asked } : {}) }).catch(() => {}); };
     for (const m of recent.filter((x) => !x.data.provenance.asked)) {
-      const h = m.data.provenance.hand, { alone: _a, asleep: _s, tried: _t, ...bare } = h;
+      const h = m.data.provenance.hand, { alone: _a, asleep: _s, tried: _t, off: _o, ...bare } = h;
       if (!now.reached) { if (!h.tried && !h.alone) await write(m, { ...bare, tried: true }); continue; }
       if (!now.members.length) { if (!h.alone && h.why !== "asked") await write(m, { ...bare, alone: true }); continue; }
       const to = h.to ? now.members.find((x) => x.name === h.to!.name) : undefined;
+      if (notConnected(to)) { if (!h.off) await write(m, { ...bare, off: true }); continue; }
       const same = mine.filter((x) => (x.data.chat ?? null) === (m.data.chat ?? null)), said = same.slice(0, same.findIndex((x) => x.id === m.id)), talk = h.why === "asked" ? "" : transcript(await (opts.current.shareable?.(said) ?? Promise.resolve(said)).catch(() => []), HAND_ROOM);
       const sent = await postWhole(client, handBody(h, talk), to?.connection ?? h.to?.connection ?? null, h.key).catch(() => null);
       if (!sent) { if (!h.tried) await write(m, { ...bare, tried: true }); continue; }

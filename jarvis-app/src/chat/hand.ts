@@ -34,6 +34,8 @@ export interface Hand {
   alone?: true;
   /** It was sent and did not get there. Until then nothing is said about reaching them. */
   tried?: true;
+  /** `asked` only: the one he named is not connected, so it is not posted to where nobody reads. */
+  off?: true;
   /** `asked` only: who he said it to, and exactly what goes to them. */
   to?: { connection: string | null; name: string } | null;
   body?: string;
@@ -49,7 +51,8 @@ const first = (s: string, n = 70) => { const one = s.replace(/\s+/g, " ").trim()
 
 /** What its line says: the job in his words, then where it stands. */
 export function handWords(h: Hand): string {
-  if (h.why === "asked") return `Going to ${h.to?.name ?? "your team"} · ${first(h.job)}\nI can’t reach them right now · It goes by itself as soon as I can`;
+  if (h.why === "asked") return `Going to ${h.to?.name ?? "your team"} · ${first(h.job)}\n${h.off && h.to ? `${h.to.name} is not connected right now · It goes by itself as soon as ${h.to.name} is` : "I can’t reach them right now · It goes by itself as soon as I can"}`;
+  if (h.state === "back") return `${first(h.job)}\n${h.told ? "You took it back · They were told to stop" : "You took it back · Nobody has it"}`;
   const who = h.who ?? "Your team", head = `${h.state === "waiting" ? "Going to" : "Handed to"} your team · ${first(h.job)}`;
   const now = ((): string => {
     switch (h.state) {
@@ -60,7 +63,6 @@ export function handWords(h: Hand): string {
       case "answered": return `${who} answered · It is just below`;
       case "done": return `Done by ${who} · ${clock12(new Date(h.at))}`;
       case "cannot": return `${who} couldn’t do it · What they said is below`;
-      case "back": return h.told ? "You took it back · They were told to stop" : "You took it back";
     }
   })();
   return `${head}\n${now}`;

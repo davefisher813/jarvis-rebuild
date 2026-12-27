@@ -47,18 +47,26 @@ describe("a question is never left hanging", () => {
     expect(screen.getByRole("textbox")).toHaveValue("");
   });
 
-  it("says so, and takes another try, when his records never come back", async () => {
+  // His line is held and goes again by itself (26 December 2026: "No 'try again' dead ends."). It was a Try Again he had to come back and tap.
+  it("says so, and holds his line, when his records never come back", async () => {
     await start();
     await ask("milk");
-    await wait(100);
+    await wait(600);
     net.reads = true;
     vi.spyOn(schedule, "eventsOn").mockImplementation(never);
     await ask("What's my schedule tomorrow");
     await wait(700);
     expect(thread()).toContain("Looking…");
     await wait(18_000);
-    expect(thread()).toContain("I couldn't reach your records in time");
-    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
+    expect(thread()).toContain("I couldn’t reach your records in time");
+    expect(thread()).toContain("It goes again by itself");
+    expect(screen.getByRole("button", { name: "Try Now" })).toBeInTheDocument();
+    // They are back: it is answered in its own line, with nothing more from him.
+    net.reads = false;
+    vi.mocked(schedule.eventsOn).mockRestore();
+    await wait(20_000);
+    expect(thread()).toContain("Practice · 8:30 AM");
+    expect(thread()).not.toContain("Holding this");
   });
 
   // "WHAT HE SAYS IS NEVER AN ANSWER TO A CARD" (26 December 2026: his next message turned down every card he had not got to). The card folds

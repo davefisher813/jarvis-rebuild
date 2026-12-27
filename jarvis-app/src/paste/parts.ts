@@ -22,8 +22,8 @@ import { readQuestion } from "../capture/intent";
 import { fmtTime } from "../schedule/calendar";
 
 type Classify = (line: string, today: string, ctx?: CaptureContext) => ParsedEntity;
-/** One part in his own words, and the words that joined it to the one before. */
-export interface Said { text: string; seam: string }
+/** One part in his own words, and the words that joined it to the one before. `whole`: a line of his list, which shares no word with its neighbours. */
+export interface Said { text: string; seam: string; whole?: true }
 
 /** What he said may not happen, or is one of two things: never cut into sure ones. */
 const OPEN = /\b(?:if|unless|except|instead of|rather than|but not|maybe|either|or|whether|do not)\b|\bdon'?t\b(?!\s+(?:let me\s+)?forget\b)/i;
@@ -123,6 +123,32 @@ function withQuestions(line: string, today: string): Said[] | null {
   return parts.length > 1 && parts.length <= 8 && parts.some((p) => asksIt(p.text)) ? parts.map((p) => ({ ...p, text: p.text.trim() })) : null;
 }
 
+/** "All due Friday", "everything by tomorrow", "for Monday": the day of a whole list, said once at its end. */
+const ALL_BY = /^(?:(?:they|these|those|it)(?:'re|'s| are| is| all)?\s+)?(?:(?:all|both|each|everything)(?:\s+of\s+(?:them|it|those|these|that))?\s+)?(?:(?:is|are)\s+)?(?:(?:needs?|has|have)\s+to\s+be\s+done\s+)?(?:due\s+)?(?:by|for|on|before)?\s*(?=\S)/i;
+/** What only makes sense hanging on the words before it, so it is never a line of his list. */
+const HANGS = /^(?:who|which|that|because|since|so|but|if|when|while|though|with|for|to|from|at|in|on|or|not|including|like|such|as|then|where|he|she|they|it|we|you|is|are|was|were)\b/i;
+/**
+ * A LIST HE SAID OUT LOUD: "I need to finish modules, meet with all the trainers, create a game plan for pickleball, the front desk process,
+ * the workout app, and a closing leads game plan, all due this Friday" is a line for each (Dave, 26 December 2026: he said seven tasks and
+ * three cards came up). Two or more things to do say it is a list, and what follows them with no verb is on it too. With one verb it is one
+ * errand ("buy milk, eggs and bread"), and what a thing to do is about stays with it ("text Josh about the bus, the hotel and the food").
+ */
+function toldList(text: string, today: string): Said[] | null {
+  const pieces = text.split(/\s*,\s+(?:and\s+)?/).map((t) => t.trim()).filter(Boolean);
+  if (pieces.length < 4) return null;
+  const end = pieces[pieces.length - 1]!.replace(ALL_BY, ""), day = daysIn(lowerOf(end), today, true)[0];
+  const tail = day && onlyWhen(lowerOf(end), today) ? pieces.pop()! && end : "";
+  const does = pieces.map((p) => TO_DO.test(lowerOf(p).replace(DAY_FIRST, "").replace(WANTS, "").replace(/^remind me to\s+/, "")));
+  const first = does.indexOf(false), names = pieces.filter((_, i) => !does[i]);
+  if (first < 2 || names.length < 2) return null;
+  const before = pieces[first - 1]!, article = /^(?:the|my|our)\s/i;
+  if (/\babout\s+\S[^,]*$/i.test(before)) return null;
+  if (names.length < 3 && article.test(names[0]!) && /^\S+(?:\s+(?:up|off|out))?\s+(?:the|my|our)\s/i.test(before.replace(WANTS, ""))) return null;
+  const fits = (p: string) => /^\S+\s+\S/.test(p) && p.split(/\s+/).length <= 8 && !HANGS.test(p) && !NEWS.test(p) && !/[.!?;:]\s/.test(p) && !asksIt(p);
+  if (!names.every(fits)) return null;
+  return pieces.map((p, i) => ({ text: does[i] ? p : p.replace(/^(?:the|an?)\s+(?=\S)/i, ""), seam: i ? ", " : `${tail || "to do"}: `, whole: true }));
+}
+
 /** Where one line is cut, each part in his own words. Null when it is one thing, one question, or something that may not happen. */
 export function splitParts(line: string, today: string): Said[] | null {
   if (OPEN.test(line)) return null;
@@ -131,6 +157,8 @@ export function splitParts(line: string, today: string): Said[] | null {
   // "Tomorrow: call Kim, buy milk, pay rent" names the list first. Everything after the colon is its own line on it.
   const list = /^([^:]{2,60}[^:\d]):\s+(\S.*)$/.exec(text);
   const listed = !!list && (LIST_HEAD.test(list[1]!) || onlyWhen(lowerOf(list[1]!), today));
+  const told = listed ? null : toldList(text.replace(/[.!]+$/, ""), today);
+  if (told) return told;
   const pieces = cutAtSeams(listed ? list![2]! : text);
   if (listed) return pieces.map((p, i) => ({ text: p.text.trim(), seam: i ? p.seam : list![1]! + ": " })).filter((p) => p.text);
   if (pieces.length < 2) return null;
@@ -179,7 +207,7 @@ export function readParts(line: string, today: string, ctx: CaptureContext, clas
     return lead;
   };
   const texts: string[] = [], out: ParsedEntity[] = [];
-  for (const p of parts) texts.push(texts.length ? withHead(bare(p.text), texts[0]!, texts[texts.length - 1]!, today) : bare(p.text));
+  for (const p of parts) texts.push(texts.length && !p.whole ? withHead(bare(p.text), texts[0]!, texts[texts.length - 1]!, today) : bare(p.text));
   // "Lessons with Josh at 3, Marco at 4": the word they share was said once, for all of them. Each is a lesson.
   if (texts.some((t, i) => i && PLURAL_HEAD.test(texts[0]!) && t !== bare(parts[i]!.text) && t.endsWith(bare(parts[i]!.text)))) texts[0] = texts[0]!.replace(PLURAL_HEAD, (_m, one: string) => one);
   const read = (i: number, more: Partial<CaptureContext> = {}, text = texts[i]!): ParsedEntity => {
@@ -200,8 +228,10 @@ export function readParts(line: string, today: string, ctx: CaptureContext, clas
     const e = out[i]!, next = out[i + 1]!;
     if (e.clocks && e.kind === "event" && next.kind === "event" && !next.clocks && next.date === e.date && next.start) out[i] = read(i, { before: next.start });
   }
-  // A line on a list is a thing to do, whatever it opens with: "to do tomorrow: milk, eggs".
-  return heads ? out.map((e) => (e.kind === "task" && !e.confident ? { ...e, confident: true } : e)) : out;
+  // A line on a list is a thing to do, whatever it opens with: "to do tomorrow: milk, eggs". "I need to finish modules and meet with all the
+  // trainers" says it once for both.
+  const his = WANTS.test(bare(parts[0]!.text)), todo = (i: number) => !!heads || (his && TO_DO.test(lowers[i]!.replace(DAY_FIRST, "").replace(WANTS, "")));
+  return out.map((e, i) => (e.kind === "task" && !e.confident && todo(i) ? { ...e, confident: true } : e));
 }
 
 const spanned = (text: string, w: WhenRead): string =>

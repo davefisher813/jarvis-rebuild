@@ -271,7 +271,9 @@ const TASK_OPENERS = /^(call|email|text|send|pay|buy|book|schedule|renew|cancel|
 const NO_OBJECT = /^\S+(?:\s+(?:up|off|out))?(?:\s+(?:it|that|this|them|those|these|one))?[.!]*$/i;
 const ASKED_OF_THE_APP = /^\S+\s+me\b/i;
 /** It opens with something to do, and says what. */
-export const sureTask = (t: string) => sureOpener(plainWords(t));
+export const sureTask = (t: string) => sureOpener(plainWords(t)) || SAID_TODO.test(t.trim());
+/** "I need to meet with all the trainers": he said it is something he has to do, whatever the verb. Not "I need to know", which asks. */
+const SAID_TODO = /^(?:(?:ok(?:ay)?|so|and|also|oh)[,\s]+)*(?:(?:(?:i|we)(?:['’]ve)?\s+)?(?:(?:really|still|also|just)\s+)*(?:need\s+to|have\s+to|got\s+to|gotta|must)|(?:please\s+)?(?:don['’]?t\s+(?:let\s+me\s+)?forget|remember|make\s+sure)\s+(?:to|i|we)|to-?do\s*:)\s+(?!(?:know|say|admit|be|think|sleep|rest|relax|breathe|vent|cry|believe|feel|understand|hear|see|stop|talk to you|ask you|tell you|show you|do (?:it|that|this|better|more|something))\b)[a-z]+\s+(?!(?:it|that|this|them)\s*[.!]*$)\S/i;
 const sureOpener = (t: string) => TASK_OPENERS.test(t) && !NO_OBJECT.test(t.trim()) && !ASKED_OF_THE_APP.test(t.trim());
 // Phase 0.5: "Need to follow up with Mike" puts the to-do mid line. Only these
 // four phrases (follow up spelt open, hyphenated or closed), and only with

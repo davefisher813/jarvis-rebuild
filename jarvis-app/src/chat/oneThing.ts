@@ -19,7 +19,7 @@ import type { Desk } from "./desk";
 import type { Prior } from "./answers";
 import { detectDecision, looksLikeQuestion } from "./answers";
 import type { AboutRecord } from "./aboutRecord";
-import type { LastDone } from "./lastDone";
+import { onList, type LastDone } from "./lastDone";
 import type { WriteToolName } from "./tools/registry";
 import type { ProposalContent } from "./tools/proposals";
 import type { DeletedOf } from "./tools/changes";
@@ -31,7 +31,7 @@ import type { Person } from "../people/types";
 import type { CaptureContext, ParsedEntity } from "../paste/deterministic";
 import { classifyLine, sureTask } from "../paste/deterministic";
 import type { PlannedSave } from "../paste/smartPaste";
-import { EVENT_WORD, readWhen } from "../paste/when";
+import { EVENT_WORD, onlyWhen, readWhen } from "../paste/when";
 import { NEWS } from "../paste/parts";
 import { normalizeSpoken } from "../paste/spoken";
 import { correctionLead, resolveCorrection } from "../paste/correction";
@@ -68,6 +68,8 @@ export type Read =
   | { kind: "errand"; job: string; text: string }
   /** Said, and nothing to do about it. */
   | { kind: "talk" }
+  /** About something he has, and the list it would be on could not be read. The line waits until it can be. */
+  | { kind: "unread"; lists: string[] }
   | { kind: "unsure"; otherwise?: Read };
 
 export interface LineContext {
@@ -155,6 +157,22 @@ async function sameThingAgain(text: string, desk: Desk, c: LineContext): Promise
     return h >= 12 === pm ? null : doing(remindAt(t, { time: minToHHMM(((h + 12) % 24) * 60 + Number(time.slice(3))), date: t.data.reminder?.startDate ?? t.data.due ?? today }, today));
   }
   return moveTask(t, again!, desk);
+}
+/** "The due date is this upcoming Friday, not tomorrow", "those are due Monday", "it's at 5, not 6": what the last turn put there, with its day or its
+ *  clock put right. Said about several, it is all of them. */
+const PUT_RIGHT = /^(?:(?:no|nope|actually|sorry|wait|oh)\b[,.\s]*)*(?:(?:(?:the|their|its)\s+)?(?:due dates?|deadlines?|day|date|time)\s+(?:is|are|should be|was supposed to be)|(?:it|that|they|those|these|both|all(?:\s+of\s+(?:them|those|these))?)(?:['’](?:s|re)|\s+(?:is|are|should(?:\s+all)?\s+be|needs?\s+to\s+be|(?:was|were)\s+supposed\s+to\s+be))|(?:make|change|put|set)\s+(?:it|that|them|those|these|both|all(?:\s+of\s+(?:them|those|these))?))\s+(?:all\s+)?(?:due\s+)?(?:(?:on|by|for|to)\s+)?(.+?)(?:,?\s*(?:and\s+)?not\s+.+)?[.!]*$/i;
+async function puttingRight(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
+  const m = c.part || !c.last.made.length ? null : PUT_RIGHT.exec(text.trim()), today = desk.today;
+  if (!m || !onlyWhen(lower(m[1]!), today)) return null;
+  const to = when(m[1]!, today), tasks = c.last.made.filter((x) => x.of === "task"), events = c.last.made.filter((x) => x.of === "event");
+  if (events.length === 1 && !tasks.length) {
+    const ev = (await desk.events()).find((e) => e.id === events[0]!.id), at = ev && !repeats(ev) ? landing(ev.data, m[1]!, today) : null;
+    return ev && at ? doing(moveOf(ev, at)) : null;
+  }
+  if (events.length) return null;
+  const rows = (await desk.tasks()).filter((t) => !t.data.done && tasks.some((x) => x.id === t.id));
+  if (rows.length === 1) return moveTask(rows[0]!, m[1]!, desk);
+  return rows.length && to.day && !to.clock ? doing({ kind: "edit", of: "task", items: rows.map((t) => ({ id: t.id, title: t.data.text })), set: { act: "due", due: to.day } }) : null;
 }
 function otherHalf(ev: EventItem, word: string) {
   const h = Number(ev.data.start.slice(0, 2)), pm = /^(?:pm|p\.m|evening|afternoon|night)/i.test(word);
@@ -568,9 +586,22 @@ function shortThing(text: string, people: readonly Person[]): boolean {
 }
 const REMIND = /^(?:(?:please|can you|could you|would you)\s+)*(?:remind me|set (?:a|me a) reminder)\s+(?:to|about|that|for)\s+(.+)$/i;
 
+/** "The insurance form is due January 5", "Marco needs a call by Friday": a day to have it done by makes it something to do, whatever else it says. */
+const DEADLINE = /\b(?:due(?:\s+(?:on|by))?|by|before|no later than)\s+(?:(?:the|this|next|end of|coming|upcoming)\s+)*(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|week|month|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{1,2}(?:st|nd|rd|th|\/))/i;
+
 async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | null> {
   const e = c.entity ?? classifyLine(text, desk.today, c.ctx), people = await desk.people(), today = desk.today;
-  const keep = async (x: ParsedEntity): Promise<Read | null> => { const got = await c.planned(x); return got ? doing({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) : null; };
+  const keep = async (x: ParsedEntity): Promise<Read | null> => {
+    // Said again because he was not sure it was heard: it is there once.
+    if (x.kind === "task" && !x.reminder && !x.recurrence && !x.bill) {
+      const had = onList(x.title, x.date, await desk.tasks());
+      if (had) return tell(lineCase(`${had.data.text} Is on Your List Already · ${had.data.due ? `Due ${weekdayShortDate(had.data.due)}` : "No Date"}`), [{ kind: "task", id: had.id, label: had.data.text }]);
+    }
+    if (x.kind === "event" && x.date && x.start && !x.recurrence) {
+      const had = (await desk.events()).find((e) => e.data.date === x.date && e.data.start === x.start && !repeats(e) && e.data.title.trim().toLowerCase() === x.title.trim().toLowerCase());
+      if (had) return tell(lineCase(`${had.data.title} Is on Your Calendar Already · ${slotWords(had.data)}`), [{ kind: "event", id: had.id, label: had.data.title }]);
+    }
+    const got = await c.planned(x); return got ? doing({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) : null; };
   // "Remind me to call the bank", with no day and no clock: a reminder all the same, on his list until he gives it a time.
   const remind = REMIND.exec(oneShot(tidyAsk(e.words ?? text)));
   if (remind && !e.reminder && !e.start && (e.kind === "task" || e.kind === "note")) {
@@ -580,8 +611,8 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   const sure = e.confident && (e.kind === "event" ? !!e.date && (!!e.start || !!e.allDay) : true);
   if (sure) return keep(e);
   // A thing people meet for, on a day, with no clock: his usual time when his calendar has one, or the whole day. Never a guess, never a task.
-  if (e.kind === "task" && e.date && !e.start && !e.recurrence && !sureTask(text) && EVENT_WORD.test(e.title)) return whatTime(text, e, desk);
-  if (sureTask(text)) return keep({ ...e, kind: "task", confident: true });
+  if (e.kind === "task" && !e.confident && e.date && !e.start && !e.recurrence && !sureTask(text) && !DEADLINE.test(text) && EVENT_WORD.test(e.title)) return whatTime(text, e, desk);
+  if (sureTask(text) || (e.kind === "task" && e.date && !e.start && DEADLINE.test(text))) return keep({ ...e, kind: "task", confident: true });
   if (e.kind === "task" && !e.date && shortThing(text, people) && !readNonsense(text, people.map((p) => p.data.name))) return keep({ ...e, confident: true });
   return null;
 }
@@ -598,12 +629,33 @@ async function whatTime(text: string, e: ParsedEntity, desk: Desk): Promise<Read
 
 // ---- THE READING ----
 
+/**
+ * A FAILED READ IS NEVER AN EMPTY LIST (10/10 item 17). A line about something he has, with the list it would be on unread, is never "I can't find
+ * it", never the one that happened to be left, and never saved as something new ("Complete the plumber" became a task called that). Null: every list
+ * it needs was read, or it is about none.
+ */
+export function blind(text: string, asked: string, desk: Desk): Extract<Read, { kind: "unread" }> | null {
+  if (!desk.missed.size) return null;
+  const e = readRecordEdit(asked);
+  const on = readDelete(text) ? ["tasks", "calendar", "notes"] : readCancelDay(asked, desk.today) ? ["calendar"] : readEventChange(asked) ? ["calendar", "tasks"]
+    : !e ? [] : e.of === "note" ? ["notes"] : e.of === "event" || EVENT_ONLY.has(e.act) ? ["calendar"] : e.of || TASK_ONLY.has(e.act) ? ["tasks"] : ["tasks", "calendar", "notes"];
+  const lists = on.filter((l) => desk.missed.has(l));
+  return lists.length ? { kind: "unread", lists } : null;
+}
+/** What it found is one of his own records: the rest of what could not be read does not change that. */
+const NEW = new Set(["save", "create_task", "capture_decision"]);
+const landed = (r: Read) => r.kind === "do" && r.jobs.every((j) => !NEW.has(j.content.kind) && j.own !== false);
+
 /** "Order more baseballs": his to do, or somebody's to do for him. Which is his to say, and either way it is one tap. */
 const EITHER = /^(?:please\s+)?(?:order|book|reserve|hire|rent)\s+\S/i;
 
 export async function oneThing(text: string, desk: Desk, c: LineContext, asked: string = text): Promise<Read> {
+  const r = await reading(text, desk, c, asked);
+  return landed(r) ? r : blind(text, asked, desk) ?? r;
+}
+async function reading(text: string, desk: Desk, c: LineContext, asked: string): Promise<Read> {
   const people = await desk.people(), names = people.map((p) => p.data.name);
-  const again = (await sameThingAgain(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
+  const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
   if (again) return again;
   const q = await c.answer(asked);
   if (q) return q;

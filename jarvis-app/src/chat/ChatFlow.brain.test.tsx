@@ -79,15 +79,19 @@ describe.each(roads)("with %s", (_name, set) => {
     expect(await tasks.listTasks()).toHaveLength(0);
     expect(screen.getByRole("button", { name: "Save as Note" })).toBeInTheDocument();
   });
-  it("Book me a flight to Boston: asks for what is missing, then keeps the answer as he gave it", async () => {
+  // PAST WHAT THE APP DOES, IT IS HANDED TO HIS AGENTS (Dave, 26 December 2026: "It hands the job to Alfred and the agents with the whole
+  // conversation attached, says so in the chat, and the answer lands back in that same conversation."). It asked what day and made a task of it.
+  it("Book me a flight to Boston: it goes to his agents, says so, writes nothing, and is his to keep as a task instead", async () => {
     open();
     await ask("Book me a flight to Boston.");
-    await waitFor(async () => expect(await last()).toMatch(/What day do you leave/));
+    await waitFor(async () => expect(await last()).toMatch(/^Going to your team · Book me a flight to Boston\n/));
+    expect(await last()).not.toMatch(/can.t|want me to/i);
     expect(await tasks.listTasks()).toHaveLength(0);
-    await waitFor(() => expect(screen.getByPlaceholderText("Ask, Tell or Paste")).toHaveValue(""));
-    await ask("Jan 5 to Jan 8 from Philly");
-    // His own words, so there is no card (26 December 2026). It was one.
-    await waitFor(async () => expect((await tasks.listTasks()).map((t) => [t.data.text, t.data.notes])).toEqual([["Book a Flight to Boston", "Jan 5 to Jan 8 from Philly"]]));
+    expect(screen.getByRole("button", { name: "Take It Back" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add to My Tasks" }));
+    await waitFor(async () => expect((await tasks.listTasks()).map((t) => t.data.text)).toEqual(["Book a Flight to Boston"]));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Add to My Tasks" })).toBeNull());
+    expect(document.querySelector(".chat-thread")).toHaveTextContent("You took it back");
   });
   it("What's my schedule tomorrow: the answer, from the records", async () => {
     open();
@@ -142,11 +146,12 @@ describe("a long message", () => {
     await waitFor(() => expect(ai.completeTurn).toHaveBeenCalledTimes(2));
     await waitFor(async () => expect((await chat.list()).map((m) => m.data.text)).toContain("ok"));
   });
-  it("a real failure keeps his words and offers to keep them for good", async () => {
+  it("a real failure holds his words, sends them again by itself, and offers to keep them for good", async () => {
     ai.completeTurn.mockRejectedValue(new Error("boom"));
     open();
     await ask(long);
-    await waitFor(async () => expect(await last()).toMatch(/Your message is still here/));
+    await waitFor(async () => expect(await last()).toMatch(/Holding this · It goes again by itself/));
+    expect((await chat.list()).at(-1)?.data.provenance?.later?.text).toBe(long.trim());
     expect(await screen.findByRole("button", { name: "Save as Note" })).toBeInTheDocument();
   });
 });

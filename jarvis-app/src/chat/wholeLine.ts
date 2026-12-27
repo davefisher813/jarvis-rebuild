@@ -22,7 +22,7 @@ import { clashesOf, eventFacts } from "./tools/changes";
 import { homeZone } from "../schedule/reality";
 import type { ProposalContent } from "./tools/proposals";
 import { eventsNamed, landing, slotWords } from "./eventChange";
-import { oneThing, type LineContext, type Read, type Refs } from "./oneThing";
+import { blind, oneThing, type LineContext, type Read, type Refs } from "./oneThing";
 import { pointed } from "./pointing";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
 
@@ -45,7 +45,7 @@ async function chained(text: string, steps: PlanStep[], desk: Desk, c: LineConte
   const hits = pinned.length ? pinned.map((ev) => ({ ev, on: nextOccurrence(ev.data, today) ?? ev.data.date }))
     : shown ? events.filter((e) => shown.some((s) => s.id === e.id)).map((ev) => ({ ev, on: nextOccurrence(ev.data, today) ?? ev.data.date })) : eventsNamed(change.query, events, today);
   // A task of that name, or nothing of that name: not a chain about his calendar. Its parts are read on their own.
-  if (!hits.length) return change.stated ? null : alone({ kind: "unsure", otherwise: { kind: "answer", text: NOT_THERE } });
+  if (!hits.length) return change.stated ? null : alone(blind(text, change.query ? `${change.kind} ${change.query}${change.kind === "move" ? ` to ${change.when}` : ""}` : text, desk) ?? { kind: "unsure", otherwise: { kind: "answer", text: NOT_THERE } });
   if (hits.length > 1) return alone({ kind: "choose", title: "Which One?", options: hits.slice(0, 4).map((n): AskOption => ({ key: n.ev.id, label: n.ev.data.title, sub: slotWords({ ...n.ev.data, date: n.on }), say: text })) });
   const { ev, on } = hits[0]!, was = { ...ev.data, date: on }, to = change.kind === "move" ? landing(was, change.when, today) : null;
   if (change.kind === "move" && !to) return alone({ kind: "question", title: "When To?", fill: `Move ${was.title} to `, lines: ["Nothing Changed"] });

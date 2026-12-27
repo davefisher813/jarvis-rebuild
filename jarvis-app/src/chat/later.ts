@@ -59,7 +59,7 @@ export const HELD_WORDS: Record<HeldFor, string> = {
 export const GOING = "Going through now", WENT = "Went through";
 /** `cause`: what went wrong, in the words the thread uses for it (failureWords.ts), without its advice to try again. */
 export const heldWords = (why: HeldFor, cause?: string): string => {
-  const said = cause?.split(" · ").filter((p) => !/\btry (?:again|a )|\bcheck your connection\b/i.test(p)).join(" · ");
+  const said = cause?.split(" · ").map((p) => p.replace(/, then (?:ask|try) again$/i, "")).filter((p) => !/\btry (?:again|a )|\bcheck your connection\b/i.test(p)).join(" · ");
   return (said ? `${said}\n` : "") + HELD_WORDS[why];
 };
 /** How long until it goes again by itself: soon at first, then less often, and never faster than the outage it waits on is asked about. */

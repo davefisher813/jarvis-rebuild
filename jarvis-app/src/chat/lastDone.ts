@@ -7,9 +7,21 @@ import type { ChatMessage } from "./ChatService";
 import type { ProposalContent } from "./tools/proposals";
 
 export interface LastSaved { id: string; of: "task" | "event"; title: string; personId?: string }
-export interface LastDone { saved: LastSaved | null; /** `was`: the day and time it left. */ moved: { id: string; title: string; was?: { date: string; start: string } } | null }
+export interface LastDone {
+  saved: LastSaved | null;
+  /** Every task and event the last turn put there, however many: "those are due Friday" is about all of them. */
+  made: LastSaved[];
+  /** `was`: the day and time it left. */
+  moved: { id: string; title: string; was?: { date: string; start: string } } | null;
+}
 
 export const LAST_FOR_MS = 10 * 60_000;
+
+const plainName = (s: string) => s.trim().toLowerCase().replace(/^(?:the|a|an|my)\s+/, "").replace(/[.!]+$/, "");
+/** A thing he says again is on his list once: the open task of that very name, on that day, or any day when he gave none. */
+export function onList<T extends { data: { text: string; due?: string | null; done?: boolean; reminder?: unknown } }>(title: string, due: string | null | undefined, tasks: readonly T[]): T | null {
+  return tasks.find((t) => !t.data.done && !t.data.reminder && plainName(t.data.text) === plainName(title) && (!due || (t.data.due ?? null) === due)) ?? null;
+}
 
 /** The same task, on the same day, that this conversation put on his list a few minutes ago and that still stands: he said his list again
  *  because he was not sure it was heard, and it is there once. */
@@ -26,7 +38,7 @@ export function madeJustNow(msgs: readonly ChatMessage[], c: ProposalContent, no
 export function lastDone(msgs: readonly ChatMessage[], now: number): LastDone {
   const users = msgs.flatMap((m, i) => (m.data.role === "user" ? [i] : []));
   const end = users.at(-1) ?? msgs.length, start = users.at(-2) ?? -1;
-  const saved: LastSaved[] = [];
+  const saved: LastSaved[] = [], made: LastSaved[] = [];
   let moved: LastDone["moved"] = null, several = false;
   for (const m of msgs.slice(start + 1, end)) {
     const a = askOf(m), c = actOf(a?.act), ref = m.data.provenance?.refs?.[0];
@@ -37,6 +49,7 @@ export function lastDone(msgs: readonly ChatMessage[], now: number): LastDone {
       moved = ref ? { id: ref.id, title: c.was.title, was: first ?? { date: c.on ?? c.was.date, start: c.was.start } } : null;
       continue;
     }
+    if (c.kind === "save" || c.kind === "create_task" || c.kind === "correct" || (c.kind === "edit" && c.set.act !== "done")) made.push(...(m.data.provenance?.refs ?? []).flatMap((r) => (r.kind === "task" || r.kind === "event" ? [{ id: r.id, of: r.kind, title: r.label } as LastSaved] : [])));
     if (!ref || (ref.kind !== "task" && ref.kind !== "event")) continue;
     if (c.kind === "save") {
       if (c.plan.length > 1) several = true;
@@ -47,5 +60,5 @@ export function lastDone(msgs: readonly ChatMessage[], now: number): LastDone {
   }
   // A correction is about one thing. After several it is not known which, and it is not guessed.
   const ids = new Set(saved.map((s) => s.id));
-  return { saved: !several && ids.size === 1 ? saved.at(-1)! : null, moved };
+  return { saved: !several && ids.size === 1 ? saved.at(-1)! : null, made: [...new Map(made.map((x) => [x.id, x] as const)).values()], moved };
 }
