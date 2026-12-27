@@ -6,7 +6,7 @@ import { todayISO } from "../../ai/useAIContext";
 import { flagOn } from "../../substrate/flags";
 import type { AIService, AIMessage, AISystem } from "../../ai/AIService";
 import { makeReadTools } from "./readTools";
-import { proposeDecision, proposeInboxTask, runToolTurn, type TurnResult } from "./turn";
+import { proposeDecision, proposeInboxTask, runToolTurn, type TurnDeps, type TurnResult } from "./turn";
 import { TOOL_NAMES } from "./registry";
 import type { ToolContext } from "./dispatcher";
 import { ProposalStore } from "./proposals";
@@ -129,13 +129,17 @@ export function useChatTools(ai: AIService) {
   const writes = useMemo(() => makeWriteDeps({ tasks, decisions }), [tasks, decisions]);
 
   // `own`: this turn is his own line, and a new task in it is saved at once. It is handed the saved task and answers the receipt's line.
+  // `writing`: the answer's words as they are written (turn.ts). Only a caller that passes it has its steps answered that way.
   const run = useCallback(async (history: AIMessage[], system: AISystem, recordRead?: (tool: string) => Promise<void>, signal?: AbortSignal, asOf?: number,
-    own?: (done: Extract<Approved, { ok: true }>, content: ProposalContent) => void): Promise<TurnResult> => {
+    own?: (done: Extract<Approved, { ok: true }>, content: ProposalContent) => void, writing?: TurnDeps["writing"]): Promise<TurnResult> => {
     ctx.current.now = new Date();
     return runToolTurn(history, {
       // A REQUEST THAT DIED ON THE WAY IS ASKED AGAIN (26 December 2026: "Couldn't reach HAiGEN" while the server was answering every
       // request). One step is one request, and nothing has been done with its answer yet, so asking the same step again repeats nothing.
-      step: (messages) => stepAgain(() => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }), signal),
+      // A try that died after some of its words were heard takes them back before it is made again (or before the failure is said): the
+      // next try writes its own, and a half answer is never left standing as if it were one. His own Stop keeps what was heard.
+      step: (messages, words) => stepAgain(() => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}), ...(words ? { onWords: words } : {}) })
+        .catch((e: unknown) => { if (words && !signal?.aborted) words(""); throw e; }), signal),
       dispatch: { impls, proposers, proposals: store, limitVersion: store.limits.version, ctx: ctx.current,
         ...(own ? { own: async (p) => {
           const who = userId ?? "signed-out";
@@ -158,6 +162,7 @@ export function useChatTools(ai: AIService) {
         } } : {}) },
       recordRead,
       working: setWorking,
+      ...(writing ? { writing } : {}),
     });
   }, [ai, impls, proposers, store, writes, userId]);
 

@@ -71,7 +71,7 @@ import { eligible, ownInbox } from "./tools/freedom";
 import type { TaskData } from "../notes/types";
 import { decisionWords, asksHandled, handled, inboxTitle } from "./handled";
 import { chatToolPrompt } from "./tools/toolPrompt";
-import { citedRefs } from "./tools/turn";
+import { citedRefs, readingOf } from "./tools/turn";
 import { chatToolsOn, useChatTools } from "./tools/useChatTools";
 import AskCard from "./AskCard";
 import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/reality";
@@ -103,8 +103,8 @@ const shownOf = (msgs: ChatMessage[], today: boolean) => { if (!today) return ms
 const clockWords = (t: string) => { const { time, ap } = fmtTime(t); return time + " " + ap; };
 import { subjectOf, type Proposal, type ProposalContent } from "./tools/proposals";
 import type { Approved } from "./tools/approval";
-import { asksForChange, looksLikeEdit, notDoneLine, screenClaims } from "./tools/turnWords";
-import { WRITE_TOOL_NAMES } from "./tools/registry";
+import { asksForChange, looksLikeEdit, notDoneLine, screenClaims, wordsSoFar } from "./tools/turnWords";
+import { LiveAnswer, useLiveAnswer } from "./LiveAnswer";
 import { nowHHMM } from "../today/todayData";
 import { addDays } from "../schedule/calendar";
 import { answerQuestion, looksLikeQuestion, rewriteFollowUp, detectDecision, type AnswerSnapshot, type Prior } from "./answers";
@@ -423,6 +423,10 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // THE AI IS READING (22 December 2026): said at once, and he can stop it. Null while nothing is being asked.
   const [thinking, setThinking] = useState<AbortController | null>(null);
   const asking = useRef(false);
+  // THE ANSWER AS IT IS WRITTEN (line 19 of his list; chat/LiveAnswer.tsx): the judged sentences of the answer on its way. Not a message.
+  // `wroteId` is the saved answer that took its place, so the page does not jump to the top of an answer he has just watched arrive.
+  const arriving = useLiveAnswer();
+  const wroteId = useRef<string | null>(null);
   // Still looking after a moment: the thread says so, so a slow answer never looks like a dead screen.
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -572,7 +576,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     const page = endRef.current?.closest<HTMLElement>(".app-scroll");
     const answer = page && last?.data.role === "jarvis" ? page.querySelector<HTMLElement>(`[data-mid="${last.id}"]`) : null;
     // An answer longer than the page starts at its first line, not its last.
-    if (page && answer && answer.offsetHeight > page.clientHeight * 0.7) { atFoot.current = false; answer.scrollIntoView({ block: "start" }); return; }
+    if (page && answer && last?.id !== wroteId.current && answer.offsetHeight > page.clientHeight * 0.7) { atFoot.current = false; answer.scrollIntoView({ block: "start" }); return; }
     endRef.current?.scrollIntoView({ block: "end" });
     // The chips under an answer (Try Again, Save as Task) are drawn once the turn is over, so the foot is brought up for them too.
   }, [msgs.length, choice, review, approval, !!thinking, tools.working, tools.proposals.length, !busy && !!(retryText || unread || handText)]);
@@ -583,12 +587,19 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
     setMsgs((list) => [...list, { id, data: { ...data, ts: new Date().toISOString() } }]);
     return id;
   };
-  const say = async (role: "user" | "jarvis", text: string, provenance?: ChatProvenance) => {
+  const say = async (role: "user" | "jarvis", text: string, provenance?: ChatProvenance, id?: string) => {
     if (role === "user") atFoot.current = true;
     if (role === "jarvis") spoke.current = true;
-    await chat.append({ role, text, ...(provenance ? { provenance } : {}) }, draw({ role, text, ...(provenance ? { provenance } : {}) }));
+    await chat.append({ role, text, ...(provenance ? { provenance } : {}) }, draw({ role, text, ...(provenance ? { provenance } : {}) }, id));
     await reload();
   };
+  // The turn's own answer, said once: it takes the place of the words drawn as it was written, in the same breath.
+  const writtenId = () => {
+    const id = crypto.randomUUID();
+    if (arriving.take()) wroteId.current = id;
+    return id;
+  };
+  const answer = (text: string, provenance: ChatProvenance) => say("jarvis", text, provenance, writtenId());
 
   // SAVED FOR LATER (10/10 item 11; chat/later.ts). The line is written into his conversation first, with when he said it, and the
   // words "Saved for later" are shown only once that write has landed. One that cannot be written says so and gives him his words back.
@@ -2183,8 +2194,13 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // a task the model reads out of it is saved by the app as it is read, and so is his correction of one he added minutes ago.
               // Pasted words may be somebody else's, and a question asked for nothing, so neither is this.
               const ownTurn = !pasted && !chatter && (handoff || !looksLikeQuestion(asked) || asksForChange(asked));
+              // AS IT IS WRITTEN (line 19 of his list). Each telling of the answer so far is read by the rule the whole answer is read by
+              // below (readingOf), and only its whole sentences that pass the claim filter are drawn (wordsSoFar): nothing unjudged
+              // reaches the page. What is saved when the turn ends is worked out below exactly as it always was.
+              const asks = asksForChange(text) || asksForChange(asked);
               const ask = (turns: ReturnType<typeof recentTurns>) => tools.run(turns, chatToolPrompt(contextToText(ctx), filedInstructions, ownTurn), reading, stop.signal, asOf,
-                ownTurn ? (done, content) => { ownMade.push({ done, content }); } : undefined);
+                ownTurn ? (done, content) => { ownMade.push({ done, content }); } : undefined,
+                (soFar, outs) => { const r = readingOf(outs, asks); arriving.hear(wordsSoFar(soFar, tools.tally(r.cardIds), r.strict, !r.reportOnly)); });
               // Too much to send at once: once more by itself and shorter, before he is told anything.
               const smaller = async (e: unknown, sent: number): Promise<Awaited<ReturnType<typeof ask>>> => {
                 const room = FIT_STEPS.find((n) => n < sent);
@@ -2210,12 +2226,11 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               }
               if (!handoff && proposals.length === 1 && turn.ended === "answered" && (editAsk || asksForChange(text)) &&
                   await maybeFree(proposals[0]!.proposalId, version)) return;
-              const cards = tools.tally(turn.outcomes.flatMap((o) => ((o.state === "proposed" || o.state === "made") && o.proposalId ? [o.proposalId] : [])));
-              const strict = turn.outcomes.some((o) => (WRITE_TOOL_NAMES as readonly string[]).includes(o.call.name)) || asksForChange(text) || asksForChange(asked);
-              const reportOnly = !strict && turn.outcomes.some((o) => o.call.name === "get_activity" && o.state === "ran");
+              const { strict, reportOnly, cardIds } = readingOf(turn.outcomes, asks);
+              const cards = tools.tally(cardIds);
               const said = reportOnly ? { text: turn.text, screened: false } : screenClaims(turn.text, cards, strict);
               if (turn.ended === "cap") {
-                await say("jarvis", "That took more lookups than one question gets · Try asking it a narrower way", { kind: "error" });
+                await answer("That took more lookups than one question gets · Try asking it a narrower way", { kind: "error" });
               } else if (said.screened || (!turn.text && cards.opened > 0)) {
                 // Something is left to say, or the cards' own lines already said it all. What the model kept is still its answer; the line
                 // after it is the app's.
@@ -2223,17 +2238,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
                 const kept = said.screened ? said.text : line ?? "";
                 if (kept) {
                   const cited = kept === line ? [] : citedRefs(kept, turn.outcomes);
-                  await say("jarvis", kept, { kind: kept === line ? "records" : "ai", ...(cited.length ? { refs: cited } : {}) });
+                  await answer(kept, { kind: kept === line ? "records" : "ai", ...(cited.length ? { refs: cited } : {}) });
                 }
               } else if (!turn.text) {
                 // The receipt above is the answer when his tasks were saved and the model had nothing to add.
                 if (!savedNow && !lost) {
                   setRetryText(text);
-                  await say("jarvis", "I didn't get an answer back · Try again", { kind: "error" });
+                  await answer("I didn't get an answer back · Try again", { kind: "error" });
                 }
               } else {
                 const cited = citedRefs(turn.text, turn.outcomes);
-                await say("jarvis", turn.text, { kind: "ai", ...(cited.length ? { refs: cited } : {}) });
+                await say("jarvis", turn.text, { kind: "ai", ...(cited.length ? { refs: cited } : {}) }, writtenId());
               }
               if (fit.cut) await say("jarvis", "I read the start and the end of that · The middle was too long", { kind: "records" });
               if (turn.cut) await say("jarvis", "That answer stopped short · Say go on for the rest", { kind: "records" });
@@ -2249,15 +2264,20 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
               // of one prompt.
               turns,
               chatSystemPrompt(contextToText(ctx), filedInstructions),
-              { kind: "chat", background: false, reads: [], asOf, signal: stop.signal },
-            ), stop.signal);
+              // As it is written: whole sentences, as they will be saved. This lane saves the answer as it comes, so nothing is taken out here either.
+              { kind: "chat", background: false, reads: [], asOf, signal: stop.signal, onWords: (soFar) => arriving.hear(wordsSoFar(soFar.trimStart(), tools.tally([]), false, false)) },
+            ).catch((e: unknown) => { if (!stop.signal.aborted) arriving.hear(""); throw e; }), stop.signal);
             setPrior({ question: asked });
             logAnswered("ai");
-            await say("jarvis", raw.trim(), { kind: "ai" });
+            await answer(raw.trim(), { kind: "ai" });
           } catch (e) {
             await flushOwn().catch(() => 0);
+            // HIS STOP KEEPS WHAT WAS WRITTEN: the sentences already on the page stay as the answer, and the line under them says it was
+            // stopped, as it always has. Every other end takes them away: a half answer is never left looking finished.
+            const written = arriving.take();
             if (stop.signal.aborted) {
               setRetryText(text);
+              if (written && !ranOut) await say("jarvis", written, { kind: "ai" }, (wroteId.current = crypto.randomUUID()));
               await say("jarvis", ranOut ? "The AI took too long to answer · Try again" : "Stopped", { kind: ranOut ? "error" : "records" });
               return;
             }
@@ -2271,6 +2291,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
             await say("jarvis", text.length > 400 ? f.text + " · Your message is still here" : f.text, { kind: "error" });
           } finally {
             clearTimeout(limit);
+            arriving.take();
             modelTook(say_?.id, Date.now() - askedAt);
             asking.current = false;
             setThinking(null);
@@ -2856,6 +2877,8 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           </div>
         )}
         {lines}
+        {/* The answer as it is written (chat/LiveAnswer.tsx): where the saved answer will stand, in its own look, so the swap moves nothing. */}
+        <LiveAnswer text={arriving.text} foot={atFoot} />
         {/* The handover (chat/HandoverLine.tsx): one line of what needs him first, when he opens the main conversation. Never while he is
             talking or typing, never over a card. Not a message: nothing of it is saved or sent to the model. */}
         {main && goTo && <HandoverLine hold={capturing || busy || anyCard} said={lastSaid(msgs)} open={() => goTo("needs", "")} />}
@@ -2909,7 +2932,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         {/* While the model looks things up, one honest line of what is being looked at. Not stored: it is gone when the answer lands.
             The three dots before it move (27 December 2026): still words were the only sign of life for as long as an answer took, and a
             long one read as stuck. They are drawn, never read out, and stand still under Reduce Motion. */}
-        {(tools.working || thinking || (slow && !approval)) && (
+        {!arriving.text && (tools.working || thinking || (slow && !approval)) && (
           <div className="chat-bubble chat-jarvis chat-thinking" role="status" aria-live="polite"><div className="chat-text"><span className="chat-live" aria-hidden="true"><i /><i /><i /></span>{tools.working ?? (thinking ? "Thinking" : "Looking")}…</div></div>
         )}
         {/* 2026-10-24: Try Again only after a failure that asking again can fix: a button that cannot work would be the old "Try again"

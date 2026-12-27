@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { asksForChange, claimsDone, looksLikeEdit, notDoneLine, screenClaims, type CardTally } from "./turnWords";
+import { asksForChange, claimsDone, looksLikeEdit, notDoneLine, screenClaims, wordsSoFar, type CardTally } from "./turnWords";
 
 // THREE JUDGEMENTS ABOUT A TURN'S WORDS (chat box order, 2026-10-24). The first keeps a claim of something done out of the thread, because in
 // the tool lane nothing is done until the person taps; the second sends "move the plumber to Friday" to the model instead of filing it as a
@@ -141,5 +141,75 @@ describe("a sentence that asks for a change at all", () => {
     for (const said of ["What's on today?", "When is the dentist?", "Who is Marco?", "Show me Friday", "The plumber called", "Call the plumber Friday"]) {
       expect(asksForChange(said), said).toBe(false);
     }
+  });
+});
+
+// AS IT IS WRITTEN (line 19 of his list of 26 December 2026). What may be drawn of an answer still on its way: whole sentences only, each
+// judged by the test the whole answer is judged by. Every case below is checked at EVERY length the answer passes through, a letter at a time.
+describe("the words of an answer still being written", () => {
+  const ANSWERS: [string, boolean, CardTally][] = [
+    ["Here is what I found. I've moved the plumber to Friday. It is still open, and nothing else is due.", false, none],
+    ["Moved the plumber task to Friday. It has been saved! Anything else?", true, none],
+    ["Done. The plumber is booked.\n\nHe comes Friday at 9.", false, none],
+    ["I put it on a card for you. Tap Move Task to confirm. Nothing has been changed yet.", true, none],
+    ["I put it on a card for you. Tap Move Task to confirm. Nothing has been changed yet.", true, waiting],
+    ["Call the plumber is open and has no date.\n- It is in My Inbox\n- I added nothing to it", false, none],
+    ["It weighs 3.5 pounds... or so? Yes! I've saved that.", false, none],
+    ["The plumber said: \"I have moved it.\" That is all I know", true, none],
+  ];
+  const kept = (text: string, strict: boolean, cards: CardTally) => {
+    const out = screenClaims(text, cards, strict);
+    // What screenClaims keeps of the model's own words, without the line the app adds after them.
+    const line = notDoneLine(cards);
+    return out.screened && line && out.text.endsWith(line) ? out.text.slice(0, out.text.length - line.length).trim() : out.text.trim();
+  };
+
+  it("no claim is ever in what may be drawn, at any length of the answer", () => {
+    for (const [text, strict, cards] of ANSWERS) {
+      for (let n = 0; n <= text.length; n++) {
+        const drawn = wordsSoFar(text.slice(0, n), cards, strict);
+        expect(claimsDone(drawn, strict) && !/nothing/i.test(drawn), `${JSON.stringify(text.slice(0, n))} drew ${JSON.stringify(drawn)}`).toBe(false);
+        // Sentence by sentence it is exactly screenClaims' own verdict: screening what was drawn takes nothing more out.
+        expect(screenClaims(drawn, cards, strict).screened, drawn).toBe(false);
+      }
+    }
+  });
+
+  it("only grows: each telling starts with the one before it, so nothing drawn is ever taken back or moved", () => {
+    for (const [text, strict, cards] of ANSWERS) {
+      let before = "";
+      for (let n = 0; n <= text.length; n++) {
+        const drawn = wordsSoFar(text.slice(0, n), cards, strict);
+        expect(drawn.startsWith(before), `${JSON.stringify(before)} then ${JSON.stringify(drawn)}`).toBe(true);
+        before = drawn;
+      }
+    }
+  });
+
+  it("everything drawn on the way is in the saved answer, in the same order, and the whole answer drawn is the saved answer", () => {
+    for (const [text, strict, cards] of ANSWERS) {
+      const saved = kept(text, strict, cards);
+      for (let n = 0; n <= text.length; n++) expect(saved.startsWith(wordsSoFar(text.slice(0, n), cards, strict)), `${n} of ${JSON.stringify(text)}`).toBe(true);
+      expect(wordsSoFar(text, cards, strict, true, true)).toBe(saved);
+    }
+  });
+
+  it("a sentence waits until it is whole: its last word could be the one that makes it a claim", () => {
+    expect(wordsSoFar("The plumber is booked", none, false)).toBe("");
+    expect(wordsSoFar("The plumber is booked.", none, false)).toBe("");
+    expect(wordsSoFar("The plumber is booked. H", none, false)).toBe("The plumber is booked.");
+    expect(wordsSoFar("The task has now been", none, true)).toBe("");
+    expect(wordsSoFar("The task has now been completed. N", none, true)).toBe("");
+    expect(wordsSoFar("The task has now been looked at. N", none, true)).toBe("The task has now been looked at.");
+  });
+
+  it("a pointer to a card is drawn only while a card is waiting, as in the saved answer", () => {
+    const said = "Tap Move Task to confirm. Then";
+    expect(wordsSoFar(said, none, true)).toBe("");
+    expect(wordsSoFar(said, waiting, true)).toBe("Tap Move Task to confirm.");
+  });
+
+  it("an answer nothing is taken out of (a report of the activity log, the plain chat) is still drawn a whole sentence at a time", () => {
+    expect(wordsSoFar("I added Call the plumber yesterday. I also mov", none, false, false)).toBe("I added Call the plumber yesterday.");
   });
 });

@@ -93,6 +93,25 @@ export function screenClaims(text: string, cards: CardTally, strict: boolean): {
   return { text: [kept.join("").trim(), notDoneLine(cards)].filter(Boolean).join("\n"), screened: true };
 }
 
+/**
+ * AS IT IS WRITTEN (line 19 of his list of 26 December 2026: answers word by word). The part of an answer still being written that may
+ * be drawn NOW. Two rules, and both are the first judgement's own:
+ *
+ *   - only a WHOLE sentence. The last piece may still grow (its next word could be the one that makes it a claim), so it waits for the
+ *     piece after it to begin. Pieces are cut by the same PIECES the whole answer is cut by, and every piece but the last of a text is a
+ *     piece of any longer text that starts with it, so what is drawn here is judged exactly as it will be when the answer is whole.
+ *   - only a sentence that passes claimIn, the very test screenClaims runs. A sentence that claims a change is left out as it arrives,
+ *     so it is never on the screen, not for a frame; the sentences after it go on.
+ *
+ * `judged: false` is for the two answers screenClaims is not run on either (a turn that only reported the activity log, and the plain
+ * chat with no tools): whole sentences, as written. `done` says the text is whole, so its last piece is too.
+ */
+export function wordsSoFar(text: string, cards: CardTally, strict: boolean, judged = true, done = false): string {
+  const pieces = text.match(PIECES) ?? [];
+  const whole = done ? pieces : pieces.slice(0, -1);
+  return (judged ? whole.filter((p) => /^\n+$/.test(p) || !claimIn(p, strict, cards.waiting > 0)) : whole).join("").trim();
+}
+
 // "please", "can you", "could you (please)", "would you", "I need you to": the ways a request wraps its verb.
 const ASK = "^\\s*(?:please\\s+)?(?:(?:can|could|would|will)\\s+you\\s+(?:please\\s+)?|i\\s+(?:need|want|would\\s+like)\\s+you\\s+to\\s+)?";
 
