@@ -23,7 +23,8 @@ export function knockSentence(k: Pick<KnockRow, "for" | "as">): string {
   if (!k.for || !k.as || !PLAIN_NAME.test(k.for) || !PLAIN_NAME.test(k.as)) return KNOCK_SENTENCE;
   return `You have a message in the Room for ${k.for}. Check in as ${k.as}.`;
 }
-/** Every start key the server holds, by the name a door's row carries: JARVIS_KNOCK_P1_TOKEN is "p1". Values are never logged or answered. */
+/** Every start key the server holds, by the name a door's row carries: JARVIS_KNOCK_CLAUDE_TOKEN is "claude", JARVIS_KNOCK_DUET_TOKEN is
+ *  "duet", JARVIS_KNOCK_P1_TOKEN would be "p1". Read by their shape, so a new door's key needs no change here. Values are never logged or answered. */
 export function knockTokens(env: Record<string, string | undefined>): Record<KeyName, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) {

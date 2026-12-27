@@ -17,7 +17,7 @@
 // until his Undo has left the screen (`hold`), so Undo truly un-sends: it takes the entry out of this list before anything was posted.
 // One that cannot be posted is his to try again, and the line stands as it was until it is (hub/roomEdits.ts draws that).
 import { agentHub, roomPostKeyed, roomPostOnce, roomSay, type RoomMessage, type RpcClient } from "../hub/hubClient";
-import { UNDO_TOAST_MS, retireOperation } from "../shared/toast";
+import { retireOperation } from "../shared/toast";
 import { dropFile, fileOf, newId, type BoxFile } from "./keep";
 import { code, mark, serverId } from "./trace";
 import { UploadError, type FileStore } from "../files/FileStore";
@@ -42,7 +42,9 @@ export interface Outgoing {
   hold?: number;
 }
 /** How long an edit or a taking back waits before it is posted: his Undo's own time on the screen, and a moment more. */
-export const HOLD_MS = UNDO_TOAST_MS + 500;
+// Undo's time on the screen (shared/toast.ts UNDO_TOAST_MS) and half a second. Written out, not read from that module as this one loads:
+// a page under test that stands in for the toast module would stop every file that sends. box/outbox.about.test.ts holds the two together.
+export const HOLD_MS = 8_500;
 /** One try. */
 export const TRY_MS = 10_000;
 /** Past this the line under it says so. */

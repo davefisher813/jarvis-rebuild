@@ -135,3 +135,11 @@ describe("one that cannot be posted", () => {
     expect(r.calls.map((c) => c.key)).toEqual([id, id]);
   });
 });
+
+describe("the hold", () => {
+  it("is Undo's time on the screen and half a second, so nothing is posted while Undo can still be tapped", async () => {
+    const { UNDO_TOAST_MS } = await import("../shared/toast");
+    const { HOLD_MS } = await import("./outbox");
+    expect(HOLD_MS).toBe(UNDO_TOAST_MS + 500);
+  });
+});
