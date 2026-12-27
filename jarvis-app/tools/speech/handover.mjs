@@ -93,7 +93,7 @@ for (const pass of ["light", "dark"]) {
     await page.getByRole("switch", { name: /Say What Needs You/ }).click();
     res.switchOff = await page.getByRole("switch", { name: /Say What Needs You/ }).getAttribute("aria-checked");
     await shot("3-switch-off");
-    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("haigen.handover.")) { const v = JSON.parse(localStorage.getItem(k)); delete v.said; localStorage.setItem(k, JSON.stringify(v)); } });
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("haigen.handover.")) { const v = JSON.parse(localStorage.getItem(k)); delete v.had; localStorage.setItem(k, JSON.stringify(v)); } });
     await load();
     await page.waitForTimeout(3000);
     res.offSays = await line.count();
