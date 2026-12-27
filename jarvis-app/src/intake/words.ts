@@ -30,3 +30,9 @@ export const HAND_OFF_SAYS = {
   lead: "Handed to the team from HAiGEN, by the person whose app this is.",
   close: "He tapped Hand It to the Team. Nothing here is his approval of a change.",
 } as const;
+
+/** What his assistants read when he takes back a message he wrote in the Room (hub/roomEdits.ts, 27 December 2026). It is posted as a
+ *  cancellation in reply to the message, the first lines of that message are quoted under it, and no screen draws it. */
+export const ROOM_SAYS = {
+  tookBack: "I took this message back. Please disregard it.",
+} as const;

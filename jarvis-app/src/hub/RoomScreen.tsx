@@ -27,9 +27,8 @@ import { clock12 } from "../shared/clock";
 import { STATE_WORDS, flagLines, whoLines } from "./agentState";
 import type { RoomFreshness } from "./useRoomRefresh";
 import ChatBox, { type ChatBoxHandle } from "../box/ChatBox";
-import { useMessageMenu } from "../chat/MessageMenu";
+import { MessageMarks, useMessageMenu } from "../chat/MessageMenu";
 import { quoteOf } from "../chat/types";
-import type { ChatMessage } from "../chat/ChatService";
 import { useLongPress } from "../shared/useLongPress";
 import { picks, pickKey, roomDoors, REACH_WORDS, type Door } from "./doors";
 import RowMenuButton from "../shared/RowMenuButton";
@@ -39,10 +38,13 @@ import type { Sent } from "../box/ChatBox";
 import type { Note } from "../box/BoxNote";
 import { heldAlready, hearOutbox, openOutbox, outbox, post, take, tryAgain, tryNow, type Outgoing } from "../box/outbox";
 import { mark } from "../box/trace";
-import { joinParts, splitBody, type RoomFile } from "../box/roomBody";
+import { splitBody, type RoomFile } from "../box/roomBody";
 import { useFileStore, useUserId } from "../data/NotesProvider";
 import { useFileUrl } from "../files/useFileUrl";
 import { keepRoomAnswer, roomAnswers, roomCan } from "./roomCan";
+import { roomView, type RoomLineMsg } from "./roomEdits";
+import { useRoomLine } from "./roomLine";
+import RoomTools from "./RoomTools";
 
 /** What the Room's job cards act through: the Hub's own request handlers, so a card here and the card on the Hub are one path. */
 export interface RoomJobActions {
@@ -124,12 +126,13 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const readAt = fresh?.readAt ?? null, behind = !!fresh?.behind;
   useEffect(() => { if (readAt && !behind) tryNow(); }, [readAt, behind, room]);
   const landed = useMemo(() => heldAlready(sent, room), [sent, room]);
-  const mine = sent.filter((o) => !(o.msg && held.has(o.msg)) && !landed.has(o.id));
+  // His edit of a message, or his taking one back, is never a line of its own: it is read into the line it is about (hub/roomEdits.ts).
+  const mine = sent.filter((o) => !o.about && !(o.msg && held.has(o.msg)) && !landed.has(o.id));
   // A send that failed goes back in the box, and the arrow is the retry. If he has started on something else it waits in the thread with its own.
   // It keeps its id: sent again as it was, it is the same message, and the Room can never hold it twice.
   const [back, setBack] = useState<string | null>(null);
   useEffect(() => {
-    const o = sent.find((x) => x.state === "failed");
+    const o = sent.find((x) => x.state === "failed" && !x.about);
     if (!o || o.parts || !box.current?.give({ text: o.text, files: o.files, was: { id: o.id, text: o.text, files: o.files.map((f) => f.id), to: o.to, ...(o.seat && o.why !== "SEAT_GONE" ? { seat: o.seat } : {}) } })) return;
     // A named agent the server would not take: his words are back, addressed to that agent's assistant, and the line says why.
     if (o.why === "SEAT_GONE") setTo(o.to); else setTo(o.to, o.toName ?? undefined, o.seat ?? null);
@@ -161,7 +164,8 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   }, [owner]);
 
   const note: Note | null = askTo && (toGone || orphan) ? { id: "gone", text: ROOM_WORDS.gone, onAway: () => setAskTo(false) } : back ? { id: "back", text: back, onAway: () => setBack(null) } : null;
-  const days = useMemo(() => byDay([...joinParts(room), ...answers].sort((x, y) => x.at.localeCompare(y.at))), [room, answers]);
+  const lines = useMemo(() => roomView(room, sent), [room, sent]);
+  const days = useMemo(() => byDay([...lines, ...answers].sort((x, y) => x.at.localeCompare(y.at))), [lines, answers]);
   const now = new Date();
   // A connection several named agents share is shown as them here too, each by whether its own session is holding the line.
   const who = whoLines(live, state, now).flatMap((w) => {
@@ -189,6 +193,7 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   return (
     <div className="screen ruled chat-ruled hub-room">
       {!front && <PageHeader title={ROOM_WORDS.title} lead="You and your assistants, all in one conversation." back={HUB_TITLE} onBack={onBack} />}
+      <RoomTools client={client} lines={lines} />
       <div className="chat-thread">
         {flags.length > 0 && (
           <div className="hub-room-day hub-jobs">
@@ -291,30 +296,32 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
 }
 
 /** One day of the thread. It is drawn again only when its messages change, never because of the box. */
-const RoomDay = memo(function RoomDay({ day, msgs, onReply }: { day: string; msgs: RoomMessage[]; onReply: (who: string, text: string) => void }) {
+const RoomDay = memo(function RoomDay({ day, msgs, onReply }: { day: string; msgs: RoomLineMsg[]; onReply: (who: string, text: string) => void }) {
   return <div className="hub-room-day">
     <div className="day-divide">{day}</div>
     {msgs.map((m) => <RoomLine key={m.id} m={m} onReply={onReply} />)}
   </div>;
-}, (a, b) => a.day === b.day && a.msgs.length === b.msgs.length && a.msgs.every((m, i) => m.id === b.msgs[i]!.id && m.body === b.msgs[i]!.body));
+}, (a, b) => a.day === b.day && a.msgs.length === b.msgs.length && a.msgs.every((m, i) => m.id === b.msgs[i]!.id && m.body === b.msgs[i]!.body && m.edited === b.msgs[i]!.edited && m.trouble?.id === b.msgs[i]!.trouble?.id));
 
 /** One message. A hold on it (or its button, for a keyboard and VoiceOver) opens what he can do with it: the same menu as a message in
- *  his own conversation (chat/MessageMenu.tsx), less what the Room's record cannot take. Nothing in it changes the Room. */
-function RoomLine({ m, onReply }: { m: RoomMessage; onReply: (who: string, text: string) => void }) {
+ *  his own conversation (chat/MessageMenu.tsx). How each thing is done in the Room, whose record is append-only, is hub/roomLine.tsx. */
+function RoomLine({ m, onReply }: { m: RoomLineMsg; onReply: (who: string, text: string) => void }) {
   const mine = m.from_kind === "user", { text, files } = splitBody(m.body);
   const who = mine ? "You" : bubbleWho(m) ?? "An Assistant";
   const bubble = useRef<HTMLDivElement>(null);
-  const as = useMemo<ChatMessage>(() => ({ id: m.id, data: { role: mine ? "user" : "jarvis", text, ts: m.at, ...(mine ? {} : { provenance: { kind: "team", who } }) } }) as ChatMessage, [m.id, m.at, mine, text, who]);
-  const acts = useMessageMenu(as, { el: () => bubble.current, room: { reply: () => onReply(who, text) } });
+  const line = useRoomLine(m, who, text, () => onReply(who, text));
+  const acts = useMessageMenu(line.as, { el: () => bubble.current, room: line.room });
   const press = useLongPress({ enabled: !!text, onLongPress: acts.open });
   return <div className={"hub-room-msg " + (mine ? "mine" : "theirs")} data-mid={m.id}>
     <div ref={bubble} className={"chat-bubble " + (mine ? "chat-user" : "chat-jarvis")}
       {...(text ? { onTouchStart: press.onTouchStart, onTouchMove: press.onTouchMove, onTouchEnd: press.onTouchEnd, onTouchCancel: press.onTouchCancel, onClickCapture: press.onClickCapture, onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); acts.open(); } } : {})}>
       {text && <div className="chat-text">{text}</div>}
       {files.map((f) => <SentFile key={f.url} f={f} />)}
+      <MessageMarks m={line.as} onMark={line.onMark} />
     </div>
     {/* Who and when sit under the bubble, never on its fill: the grey on his Mono bubble would not read. */}
     <HubFacts facts={[{ text: bubbleWho(m) ?? "" }, { text: clock12(new Date(m.at)), tone: "date" }]} />
+    {line.under}
     {text && <span className="chat-row-menu hub-room-menu"><RowMenuButton what={mine ? "Your Message" : `${who}'s Message`} onMenu={acts.open} /></span>}
     {acts.sheets}
   </div>;

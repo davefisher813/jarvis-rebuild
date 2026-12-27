@@ -11,7 +11,13 @@
 //  - It goes on by itself, a little longer apart each time, for TEN MINUTES, and at once when the phone or the Room comes back. Only then is it his.
 //  - The picture and the message are two steps. What is up is up: a later try starts from there.
 //  - What comes back to the box keeps its id. Sent again as it is, it is the same message.
+//
+// AN EDIT AND A TAKING BACK GO THE SAME WAY (27 December 2026). The Room's record is append-only, so his edit of a message there is a NEW
+// message that says it corrects the first (purpose `correction`, in reply to it), and taking one back is a `cancellation`. Each waits here
+// until his Undo has left the screen (`hold`), so Undo truly un-sends: it takes the entry out of this list before anything was posted.
+// One that cannot be posted is his to try again, and the line stands as it was until it is (hub/roomEdits.ts draws that).
 import { agentHub, roomPostKeyed, roomPostOnce, roomSay, type RoomMessage, type RpcClient } from "../hub/hubClient";
+import { UNDO_TOAST_MS, retireOperation } from "../shared/toast";
 import { dropFile, fileOf, newId, type BoxFile } from "./keep";
 import { code, mark, serverId } from "./trace";
 import { UploadError, type FileStore } from "../files/FileStore";
@@ -30,7 +36,13 @@ export interface Outgoing {
   since?: number;
   /** Three seconds on and still not there: the line under it says so. The list keeps the time, so the page draws and runs no clock. */
   slow?: boolean;
+  /** Not a message of its own: his correction of, or his taking back of, one the Room already holds. Never drawn as a line. */
+  about?: { id: string; purpose: "correction" | "cancellation" };
+  /** Not before this: his Undo is still on the screen. */
+  hold?: number;
 }
+/** How long an edit or a taking back waits before it is posted: his Undo's own time on the screen, and a moment more. */
+export const HOLD_MS = UNDO_TOAST_MS + 500;
 /** One try. */
 export const TRY_MS = 10_000;
 /** Past this the line under it says so. */
@@ -94,6 +106,25 @@ export function post(m: { text: string; files: BoxFile[]; to: string | null; toN
   return id;
 }
 const watch = (id: string) => setTimeout(() => { const o = list.find((x) => x.id === id); if (o && !o.slow && (o.state === "waiting" || o.state === "sending")) patch(id, { slow: true }); }, STILL_MS);
+/** His edit of a message the Room holds, or his taking it back. It waits out his Undo, then goes as every send does. A newer one about the
+ *  same message replaces one still waiting. `text` is what his assistants are sent: the corrected words, or the words that say it is taken back. */
+export function postAbout(m: { about: string; purpose: "correction" | "cancellation"; text: string; to: string | null; toName: string | null; seat?: string | null }, hold = HOLD_MS): string {
+  const id = newId();
+  mark(id, "tap", { kind: "room" });
+  save([...list.filter((o) => !(o.about?.id === m.about && o.state !== "sending" && o.state !== "sent")),
+    { id, text: m.text, files: [], to: m.to, toName: m.toName, ...(m.seat && m.to ? { seat: m.seat } : {}), at: Date.now(), since: Date.now(), state: "waiting", tries: 0, about: { id: m.about, purpose: m.purpose }, hold: Date.now() + hold }]);
+  mark(id, "local");
+  void work();
+  return id;
+}
+/** His Undo: taken out before it was posted. False when it has already gone, and then it cannot be un-sent. */
+export function unsend(id: string): boolean {
+  const o = list.find((x) => x.id === id);
+  if (!o || o.state !== "waiting" || o.tries > 0) return false;
+  mark(id, "gone");
+  save(list.filter((x) => x.id !== id));
+  return true;
+}
 export function tryAgain(id: string): void { patch(id, { state: "waiting", tries: 0, why: undefined, slow: false, next: undefined, since: Date.now() }); watch(id); void work(); }
 /** Taken out of the list: he is editing it again, or the Room draws it now. */
 export function take(id: string): Outgoing | null {
@@ -128,7 +159,7 @@ const wholeOf = (o: Outgoing): string | null => (o.files.every((f) => f.line) ? 
 export function heldAlready(list: readonly Outgoing[], room: readonly RoomMessage[]): Set<string> {
   const taken = new Set(list.flatMap((o) => (o.msg ? [o.msg] : []))), out = new Set<string>();
   for (const o of list) {
-    const body = o.msg || !o.slow || !o.tries || o.parts || o.state === "failed" ? null : wholeOf(o);
+    const body = o.msg || !o.slow || !o.tries || o.parts || o.about || o.state === "failed" ? null : wholeOf(o);
     const m = body && room.find((x) => x.from_kind === "user" && !taken.has(x.id) && x.body.trim() === body && (x.to_connection ?? null) === o.to && Date.parse(x.at) >= o.at - 5_000);
     if (m) { taken.add(m.id); out.add(o.id); }
   }
@@ -165,6 +196,12 @@ export async function postWhole(client: RpcClient, body: string, to: string | nu
 
 type Try = { ok: true; id: string } | { ok: false; why: string; again: boolean };
 async function put(o: Outgoing, body: string, key: string): Promise<Try> {
+  // A correction or a cancellation goes by the one post that can say what it is about, or not at all: as a plain post it would be a second message.
+  if (o.about) {
+    const r = await inTime(roomSay(line!.client, { body, to: o.to, key, seat: o.seat ?? null, purpose: o.about.purpose, replyTo: o.about.id }), TRY_MS);
+    if (!r) return { ok: false, why: "UNAVAILABLE", again: true };
+    return r.ok ? { ok: true, id: r.value.id } : { ok: false, why: r.code, again: AGAIN.has(r.code) };
+  }
   // Only a Room without 0090, which cannot tell a second try from a second message, has to be read first.
   if (o.tries > 1 && !roomPostKeyed()) {
     const was = await there(o, body);
@@ -211,6 +248,7 @@ async function deliver(id: string): Promise<Try> {
   if (left()) return { ok: false, why: "UNAVAILABLE", again: true };
   o = list.find((x) => x.id === id)!;
   const body = wholeOf(o)!;
+  if (o.about) return put(o, body, o.id);
   if (!o.parts) {
     const whole = await put(o, body, o.id);
     if (whole.ok || body.length <= ROOM_MAX || whole.why !== "INVALID_PAYLOAD") return whole;
@@ -236,14 +274,17 @@ async function work(): Promise<void> {
   try {
     for (;;) {
       if (!line || offline()) return;
-      const waiting = list.filter((o) => o.state === "waiting"), next = waiting.find((o) => !o.next || o.next <= Date.now());
+      const due = (o: Outgoing) => Math.max(o.next ?? 0, o.hold ?? 0);
+      const waiting = list.filter((o) => o.state === "waiting"), next = waiting.find((o) => due(o) <= Date.now());
       if (!next) {
-        if (waiting.length) alarm = setTimeout(() => { alarm = null; void work(); }, Math.max(50, Math.min(...waiting.map((o) => o.next!)) - Date.now()));
+        if (waiting.length) alarm = setTimeout(() => { alarm = null; void work(); }, Math.max(50, Math.min(...waiting.map(due)) - Date.now()));
         return;
       }
       const owner = who, tries = next.tries + 1;
       patch(next.id, { state: "sending", tries, next: undefined });
       mark(next.id, "try");
+      // It is going now: its Undo leaves the screen with it, and "undo that" said in words finds nothing to claim it undid.
+      if (next.about) retireOperation(next.id);
       const r = await deliver(next.id).catch((): Try => ({ ok: false, why: "UNAVAILABLE", again: true }));
       if (who !== owner) return;
       if (r.ok) { next.files.forEach((f) => dropFile(f.id)); patch(next.id, { state: "sent", msg: r.id }); mark(next.id, "server", { msg: serverId(r.id) }); line?.onSent?.(); tryOthers(); continue; }

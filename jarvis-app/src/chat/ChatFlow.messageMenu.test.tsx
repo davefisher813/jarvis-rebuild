@@ -15,7 +15,8 @@ import type { AIService } from "../ai/AIService";
 import { resetToasts, subscribeToast, type ToastState } from "../shared/toast";
 import { ENTITY_NOTE, ENTITY_TASK } from "../notes/types";
 import { clearReply } from "./replyTo";
-import { closeChatTool } from "./chatTools";
+import { closeChatTool, openChatTool } from "./chatTools";
+import { forgetRoomMarks, markRoom, takeRoomJump } from "../hub/roomMarks";
 
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 const ai = vi.hoisted(() => ({ available: true, complete: vi.fn(), completeTurn: vi.fn() }));
@@ -117,6 +118,26 @@ describe("a message's own menu", () => {
     expect(clear.star).toBeUndefined(); expect(clear.pin).toBeUndefined(); expect(clear.react ?? []).toHaveLength(0);
     expect(document.querySelector(".chat-pinned")).toBeNull();
     expect(row("and call the plumber").querySelector(".chat-marks")).toBeNull();
+  });
+
+  it("Starred Messages lists a starred Room message with the rest, says where it is, and a tap goes to the Room for it", async () => {
+    forgetRoomMarks();
+    markRoom(OWNER, "room-m1", { who: "Dot", text: "The wake proof passed on all five doors.", at: new Date().toISOString() }, { star: new Date().toISOString() });
+    net = new InMemoryAdapter();
+    await net.create(OWNER, ENTITY_CHAT, { role: "user", text: "and call the plumber", ts: new Date(Date.now() - 60_000).toISOString(), star: new Date(Date.now() - 30_000).toISOString() } as never);
+    const went: string[] = [];
+    render(<NotesProvider userId={OWNER} store={new Store(net)}><ChatFlow main onOpen={(kind) => went.push(kind)} /></NotesProvider>);
+    await wait(300);
+    await act(async () => { openChatTool("starred"); });
+    await wait(100);
+    const rows = [...document.querySelectorAll<HTMLElement>(".chat-tool-sheet .chat-said-row")];
+    expect(rows.map((r) => r.querySelector(".chat-said-line")?.textContent)).toEqual(["The wake proof passed on all five doors.", "and call the plumber"]);
+    expect(rows[0]).toHaveTextContent("Dot"); expect(rows[0]).toHaveTextContent("The Room");
+    expect(rows[1]).not.toHaveTextContent("The Room");
+    await act(async () => { fireEvent.click(rows[0]!); });
+    expect(went).toEqual(["room"]);
+    expect(takeRoomJump(), "the Room is owed the line to go to").toBe("room-m1");
+    forgetRoomMarks();
   });
 
   it("a reply names what it answers above the box, carries it on the line, and tells the model as a quote", async () => {
