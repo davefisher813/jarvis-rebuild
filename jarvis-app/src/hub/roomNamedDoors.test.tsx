@@ -86,10 +86,24 @@ describe("the names above the box", () => {
     open([door("c", "Duet", true), door("c", "P1")], false);
     await act(async () => {});
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send To" })); });
-    await waitFor(() => expect(screen.getByText("P1")).toBeInTheDocument());
+    await waitFor(() => expect(document.querySelector(".sheet-scrim .row")).not.toBeNull());
     const rows = [...document.querySelectorAll(".sheet-scrim .row")].map((b) => (b.textContent ?? "").replace(/\s+/g, " ").trim());
     expect(rows.some((r) => r.startsWith("P1") && r.includes("Your Message Wakes It"))).toBe(true);
     expect(rows.some((r) => r.startsWith("Dot") && r.includes("Reads It at Its Next Check-In"))).toBe(true);
     expect(rows.some((r) => r.startsWith("Claude"))).toBe(false);
+  });
+  it("Who Is Here names them too, and a draft addressed to the shared connection is not sent until he picks a name", async () => {
+    localStorage.setItem("haigen.box.v1:room:local", JSON.stringify({ text: "old words", files: [], pasted: null, to: { id: "c", name: "Claude" } }));
+    const sent = open([door("c", "Duet", true), door("c", "P1")]);
+    await waitFor(() => expect(names()).toContain("P1"));
+    const here = [...document.querySelectorAll(".core-line-title")].map((n) => n.textContent);
+    expect(here).toEqual(expect.arrayContaining(["Duet", "P1", "Dot", "Alfred CLI"]));
+    expect(here).not.toContain("Claude");
+    expect(document.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe("old words");
+    expect(document.querySelectorAll('.hub-room-who .chip[aria-pressed="true"]').length).toBe(0);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
+    expect(sent.some(([fn]) => fn === "room_post_once" || fn === "room_say" || fn === "room_post")).toBe(false);
+    expect(document.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe("old words");
+    expect(document.body.textContent).toContain("Choose Who");
   });
 });

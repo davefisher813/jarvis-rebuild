@@ -109,6 +109,9 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const toAgent = live.find((a) => a.connection_id === to) ?? null;
   // A private message never falls back to Everyone (Astra, blocker 6): whoever it was for is gone, so it is not sent, and his words stay.
   const toGone = to !== null && !toAgent && !closed;
+  // Addressed to a connection that is shown as its named agents (a name the server would not take, or a draft from before there were names):
+  // nobody is picked, and it is not sent until he picks, the same as an assistant that is gone.
+  const orphan = to !== null && !!toAgent && seat === null && doors !== null && !chosen;
 
   // WHAT HE SENT, UNTIL IT IS THERE (box/outbox.ts). The list does the sending; this draws it. A message the Room now holds is the Room's to draw.
   const sent = useSyncExternalStore(hearOutbox, outbox);
@@ -140,16 +143,16 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
   const newest = mine.at(-1)?.id;
   useLayoutEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [room.length > 0, newest]);
 
-  const name = (toAgent ? (seat ? picked?.name : null) ?? toAgent.display_name : null) ?? (closed ? picked?.name : null) ?? null;
+  const name = orphan ? null : (toAgent ? (seat ? picked?.name : null) ?? toAgent.display_name : null) ?? (closed ? picked?.name : null) ?? null;
   // Still opening, or out of reach: the box is there all the same, and what he sends waits its turn.
   const people = live.length > 0 || !picked ? choices.map((c) => ({ key: c.key, id: c.id, name: c.name, seat: c.seat })) : [{ key: pickKey(picked.id, seat), id: picked.id, name: picked.name, seat }];
-  const target = useRef({ to, name, toGone, seat }); target.current = { to, name, toGone, seat };
+  const target = useRef({ to, name, toGone, seat, orphan }); target.current = { to, name, toGone, seat, orphan };
   // WHO CAN DO THIS (hub/roomCan.ts): his words go to the Room as always, and the app answers beside them from his tiers as read here.
   const [answers, setAnswers] = useState(() => roomAnswers(owner));
   const known = useRef({ agents, room, state: state ?? null, behind: !!fresh?.behind }); known.current = { agents, room, state: state ?? null, behind: !!fresh?.behind };
   const send = useCallback((m: Sent) => {
     const t = target.current;
-    if (t.toGone) { setAskTo(true); setPicking(true); return false; }
+    if (t.toGone || t.orphan) { setAskTo(true); if (t.toGone || !front) setPicking(true); return false; }
     setBack(null); setAskTo(false);
     post({ text: m.text, files: m.files, to: t.to, toName: t.name, ...(t.seat ? { seat: t.seat } : {}) }, m.again && m.again.to === t.to && (m.again.seat ?? null) === t.seat ? m.again.id : undefined);
     const k = known.current, can = m.text.trim() ? roomCan(m.text, k.agents, k.room, k.state, !k.behind) : null;
@@ -157,10 +160,15 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
     return true;
   }, [owner]);
 
-  const note: Note | null = askTo && toGone ? { id: "gone", text: ROOM_WORDS.gone, onAway: () => setAskTo(false) } : back ? { id: "back", text: back, onAway: () => setBack(null) } : null;
+  const note: Note | null = askTo && (toGone || orphan) ? { id: "gone", text: ROOM_WORDS.gone, onAway: () => setAskTo(false) } : back ? { id: "back", text: back, onAway: () => setBack(null) } : null;
   const days = useMemo(() => byDay([...joinParts(room), ...answers].sort((x, y) => x.at.localeCompare(y.at))), [room, answers]);
   const now = new Date();
-  const who = whoLines(live, state, now);
+  // A connection several named agents share is shown as them here too, each by whether its own session is holding the line.
+  const who = whoLines(live, state, now).flatMap((w) => {
+    const named = choices.filter((c) => c.id === w.id && c.seat);
+    if (named.length === 0) return [w];
+    return named.map((c) => ({ ...w, id: c.key, name: c.name, ...(c.reach === "here" ? (w.state.text.startsWith("Here") ? {} : { state: { text: "Here Now" }, at: "" }) : w.state.text.startsWith("Here") ? { state: { text: "Away" }, at: "" } : {}) }));
+  });
   const flags = flagLines(state, now);
   const waiting = (jobs?.waiting ?? []).map((r) => waitingCard(r, now));
   // Tyrion's follow-up (Dec 21): when something needs him, the decision comes first and the roster follows the jobs.
@@ -271,7 +279,7 @@ export default function RoomScreen({ front, closed = null, client, room, agents,
             return <button key={a.key} type="button" className={"chip" + (on ? " active" : "")} aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={() => setTo(a.id, a.id === null ? undefined : a.name, a.seat)}>{a.name}</button>;
           })}
         </div>{chosen && <div className="hub-room-reach" data-reach={chosen.reach}><HubFacts wrap={false} facts={[{ text: REACH_WORDS[chosen.reach] }]} /></div>}</> : <button type="button" className="hub-room-to" aria-label={ROOM_WORDS.pickTo} onClick={() => setPicking(true)} disabled={live.length === 0 && !toGone}>
-          {toAgent ? ROOM_WORDS.to(name ?? toAgent.display_name) : toGone ? ROOM_WORDS.chooseTo : ROOM_WORDS.toEveryone}
+          {toGone || orphan ? ROOM_WORDS.chooseTo : toAgent ? ROOM_WORDS.to(name ?? toAgent.display_name) : ROOM_WORDS.toEveryone}
         </button>} />
       </div>)}
       {picking && <OptionsSheet title={ROOM_WORDS.pickTo} onClose={() => setPicking(false)} rows={[
