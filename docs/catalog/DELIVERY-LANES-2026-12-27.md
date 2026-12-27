@@ -35,7 +35,7 @@ One item, one lane, decided in code from the item itself. Nothing an assistant s
 
 ## The handover (`src/chat/HandoverLine.tsx`, `src/deliver/handover.ts`)
 
-When he opens the main conversation and something needs him, HAiGEN says it in one line: how many, and the one to start with. "Three
+When he opens the main conversation and something needs him, one line says so: how many, and the one to start with. "Three
 things need you. Start with Pay the Electrician, 2 Days Late." The name opens Needs You.
 
 - Only when something needs him. With nothing waiting nothing is drawn: no greeting and no all-clear.
@@ -43,6 +43,9 @@ things need you. Start with Pay the Electrician, 2 Days Late." The name opens Ne
 - Once. Sent past, swiped, tapped, or seen on Needs You itself, it is not said again that day unless a different thing leads.
 - Never while he is talking or typing, never over a card or a turn in hand. It waits. Once drawn it stays put, so typing moves nothing.
 - It is not saved and not sent to the model. A tap on it approves nothing.
+- **It is a notice, so it wears the one alert shape** (Dave, 24 December 2026: "One alert, one shape"): the quiet note, its icon in ink
+  on the margin and the words right after it. It was first drawn as a bubble in HAiGEN's voice and `laws/alertLine.test.ts` refused
+  it, rightly: nothing saved it and no model wrote it, so it must not look like a message. It is on `bench/alertBench.tsx` with the rest.
 - **His switch:** Needs You, This Page, "Say What Needs You in the Chat". On for everyone until they turn it off, per account and per
   phone. Off, only the interrupt lane still speaks.
 
@@ -50,7 +53,7 @@ things need you. Start with Pay the Electrician, 2 Days Late." The name opens Ne
 
 The redesign of 23 December 2026 says: "The app opens on the conversation and nothing is stacked on it. No greeting, no day card, no
 Needs You, no Briefing." A handover line in the conversation sits close to that. It was built as the smallest thing that is still a
-handover: one line in the flow of the thread, in the conversation's own voice, that a swipe takes away and one switch takes out for
+handover: one quiet line in the flow of the thread, in the app's one alert shape, that a swipe takes away and one switch takes out for
 good. It is not a block, a card or a greeting. If he reads it as stacking all the same, the fix is the switch for him and one import
 (`ChatFlow.tsx`) for the build. Nothing else rests on it.
 

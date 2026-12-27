@@ -192,12 +192,12 @@ describe("the recorded journeys, in the real app at 390 wide", () => {
     await box().fill("");
     await say("Pay the electrician today");
     await seen(/Saved: Pay the Electrician/);
-    const line = page.locator(".chat-handover");
+    const line = page.locator("[data-handover]");
     expect(await line.count()).toBe(0); // never on a send, only on an open
     await backAfterAnHour();
     await line.waitFor({ timeout: 15_000 });
     expect(await line.count()).toBe(1);
-    expect((await line.locator(".chat-text").innerText()).replace(/\s+/g, " ")).toMatch(/needs? you\. (Start with )?Pay the Electrician, Due Today\./);
+    expect((await line.locator(".handover-says").innerText()).replace(/\s+/g, " ")).toMatch(/needs? you\. (Start with )?Pay the Electrician, Due Today\./);
     await line.locator(".said-name").click();
     await page.getByRole("heading", { name: "Needs You" }).waitFor({ timeout: 15_000 });
     expect(await count("Pay the Electrician")).toBeGreaterThan(0);
@@ -205,6 +205,6 @@ describe("the recorded journeys, in the real app at 390 wide", () => {
     await box().waitFor({ timeout: 15_000 });
     await backAfterAnHour();
     await page.waitForTimeout(2_000);
-    expect(await page.locator(".chat-handover").count()).toBe(0);
+    expect(await page.locator("[data-handover]").count()).toBe(0);
   }, 120_000);
 });

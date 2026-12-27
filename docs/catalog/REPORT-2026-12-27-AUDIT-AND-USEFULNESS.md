@@ -11,6 +11,7 @@ CLAUDE.md and the catalog records.
 **The usefulness brainstorm** (record: `DELIVERY-LANES-2026-12-27.md`)
 - **The handover.** One line when he opens the conversation and something needs him: "Three things need you. Start with Pay the
   Electrician, 2 Days Late." Its name opens Needs You. Once a day per lead, never while he talks or types, swiped it is gone.
+  It is drawn as the app's one quiet alert line (icon on the margin, words after it), never as a chat bubble: it is not a message.
   His switch: Needs You, This Page, "Say What Needs You in the Chat".
 - **The four lanes.** Quiet receipt, parked Needs row, handover on open, interrupt. Decided in code from the item. Only a real clock
   time that falls before he is next likely to be here interrupts; an assistant calling something urgent changes nothing.

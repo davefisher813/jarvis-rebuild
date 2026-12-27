@@ -32,7 +32,7 @@ for (const pass of ["light", "dark"]) {
     for (let i = 0; i < 6; i++) { const b = page.getByRole("button", { name: /skip for now/i }); if (!(await b.count())) break; await b.first().click(); await page.waitForTimeout(1000); }
   };
   const shot = (n) => page.screenshot({ path: `${OUT}/handover-${pass}-${n}.png` });
-  const line = page.locator(".chat-handover");
+  const line = page.locator("[data-handover]");
   const res = (results[pass] = {});
   try {
     await load();

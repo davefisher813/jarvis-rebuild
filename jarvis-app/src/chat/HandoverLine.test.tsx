@@ -15,7 +15,7 @@ import { todayISO } from "../tasks/grouping";
 
 const LEAD: Handing = { about: "task:1", sign: "Pay the Electrician", kind: "task", title: "pay the electrician", why: "2 Days Late", lane: "handover" };
 const CLOCK: Handing = { about: "question:9", sign: "123", kind: "decision", title: "Which Venue for Saturday", why: "Answer by Dec 27", lane: "interrupt" };
-const line = () => document.querySelector(".chat-handover");
+const line = () => document.querySelector("[data-handover]");
 const draw = (p: Partial<{ hold: boolean; turn: number; open: () => void }> = {}) => render(<HandoverLine hold={p.hold ?? false} turn={p.turn ?? 4} open={p.open ?? (() => {})} />);
 
 beforeEach(() => { localStorage.clear(); h.waiting = 3; act(() => setHandover(null)); });
@@ -27,8 +27,9 @@ describe("one line when he opens the conversation", () => {
     draw({ open });
     act(() => setHandover(LEAD));
     expect(line()).toHaveTextContent("Three things need you. Start with Pay the Electrician, 2 Days Late.");
-    expect(line()!.className).toMatch(/chat-row-jarvis/);
-    expect(document.querySelectorAll(".chat-handover")).toHaveLength(1);
+    expect(line()!.className).toMatch(/email-note quiet/); // the one alert shape, never a bubble
+    expect(line()!.querySelector(".chat-bubble")).toBeNull();
+    expect(document.querySelectorAll("[data-handover]")).toHaveLength(1);
     fireEvent.click(screen.getByText("Pay the Electrician"));
     expect(open).toHaveBeenCalledTimes(1);
     expect(line()).toBeNull();

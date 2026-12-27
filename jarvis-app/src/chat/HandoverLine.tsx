@@ -4,6 +4,7 @@ import { handed, owedToday, useHandover, useHandoverOn, type Handing } from "../
 import { noteOpen } from "../deliver/opens";
 import { needsSays } from "../deliver/words";
 import { useWaiting } from "../shell/useWaiting";
+import { LineGlyph } from "../shared/lineIcons";
 import { pressable } from "../shared/pressable";
 import SwipeAway from "../shared/SwipeAway";
 import { titleCase } from "../shared/casing";
@@ -12,7 +13,7 @@ import { todayISO } from "../tasks/grouping";
 // THE HANDOVER, AS ONE LINE (Alfred's order of 26 December 2026, from the agents' brainstorm: "one short handover when Dave opens the
 // conversation, the thing that needs him first, single pop-ups only for what cannot wait").
 //
-// When he opens the main conversation and something needs him, HAiGEN says so in one line, as the newest thing in the thread: how many,
+// When he opens the main conversation and something needs him, one line says so, as the newest thing in the thread: how many,
 // and the one to start with, in the same words and the same count as the Needs You page. The name opens that page. That is all of it.
 //
 //  - ONLY WHEN SOMETHING NEEDS HIM. With nothing waiting, nothing is drawn: never a greeting, never an all-clear.
@@ -25,8 +26,13 @@ import { todayISO } from "../tasks/grouping";
 //  - WHAT CANNOT WAIT IS THE SAME LINE, drawn at once and not only on an open (deliver/lanes.ts, the interrupt lane): a thing with a
 //    clock time that falls before he is next likely to be here.
 //
+// IT IS A NOTICE, SO IT WEARS THE ONE ALERT SHAPE AND SWIPES AWAY (laws/alertLine.test.ts, laws/swipeAway.test.ts; Dave, 24 December
+// 2026: "One alert, one shape"): the quiet note, its icon in ink on the thread's margin and the words right after it. It was first
+// drawn as a bubble in HAiGEN's voice, and the law refused it, rightly: it is not a message, nothing saved it and no model wrote it,
+// so it must not look like one.
+//
 // HIS REDESIGN OF 23 DECEMBER 2026 says nothing is stacked on the conversation: no greeting, no day card, no Needs You block. This is
-// read as inside that: a line in the flow of the thread, in the conversation's own voice, that leaves on a swipe, and one switch on
+// read as inside that: one quiet line in the flow of the thread that leaves on a swipe, and one switch on
 // Needs You (This Page) takes it out for good. If he reads it as stacking, it is one switch for him and one import for the build.
 export default function HandoverLine({ hold, turn, open }: {
   /** He is talking or typing, a turn is in hand, or a card is up. */
@@ -68,10 +74,11 @@ export default function HandoverLine({ hold, turn, open }: {
   const away = () => { handed(owner, line, today); show(null); };
   const go = () => { handed(owner, line, today); show(null); open(); };
   return (
-    <SwipeAway id={"handover:" + line.about} sign={line.sign} label="What Needs You" onAway={away} className="chat-row chat-row-jarvis chat-handover" data-lane={line.lane}>
-      <div className="chat-bubble chat-jarvis"><div className="chat-text">
+    <SwipeAway id={"handover:" + line.about} sign={line.sign} label="What Needs You" onAway={away} className="email-note quiet" role="status" data-handover="" data-lane={line.lane}>
+      <LineGlyph name="task" />
+      <span className="handover-says">
         {count > 0 && <>{needsSays(count)} </>}{count > 1 ? "Start with " : ""}<span className="said-name" {...pressable(go)}>{titleCase(line.title)}</span>{line.why && <>, {line.why}</>}.
-      </div></div>
+      </span>
     </SwipeAway>
   );
 }
