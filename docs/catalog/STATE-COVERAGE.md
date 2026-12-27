@@ -63,7 +63,8 @@ menu and the closed list of five (26 December 2026).
 | 390 x 844, offline | every route opened once, then the network taken away | 53, no findings | 53, no findings |
 
 Seeded: 424 renders. Fresh: 424 renders. Ellipsis on purpose (a long title trimmed in a row) is counted apart and is not a finding:
-24 seeded, 14 fresh. The planted case was caught on all 16 of its renders.
+26 seeded, 14 fresh. The planted case was caught on all 16 of its renders. The whole walk was run twice: once to find the faults, and
+again on the tree that shipped, after the handover line was redrawn.
 
 ## What the 27 December run found, and what was done
 
