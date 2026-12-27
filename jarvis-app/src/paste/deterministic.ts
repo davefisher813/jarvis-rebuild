@@ -206,7 +206,7 @@ const MONEY_RE = /\$\s?(\d[\d,]*(?:\.\d{1,2})?)/;
 const PAID_WORD = /\b(?:paid|spent)\b/i;
 const NOT_DONE = /\b(?:not|never|haven'?t|hasn'?t|didn'?t|don'?t|won'?t|unpaid|yet to|need to|needs to|have to|has to|must|should|gonna|going to|when|until|before|once|if)\b/i;
 const DOLLAR_AMOUNT = /\$\s?(\d[\d,]*(?:\.\d{1,2})?)/;
-const BARE_AMOUNT = /\b(?:paid|spent)\s+(\d[\d,]*(?:\.\d{1,2})?)(?=\s+(?:on|at|for|to)\b)/i;
+const BARE_AMOUNT = /\b(?:paid|spent)\s+(\d[\d,]*(?:\.\d{1,2})?)(?=\s+(?:on|at|for|to)\b|\s*[.!]*\s*$|\s+(?:already|just now|today|yesterday|this (?:morning|afternoon|evening)|tonight|last night)\b)/i;
 
 /** The payment a line reports as already made, or null. `spans` are the day and time words already read, cut from the payee. */
 export function readExpense(t: string, spans: string[]): { amountCents: number; merchant: string } | null {
@@ -218,7 +218,7 @@ export function readExpense(t: string, spans: string[]): { amountCents: number; 
   const amount = Number(m[1]!.replace(/,/g, ""));
   if (!Number.isFinite(amount) || amount <= 0) return null;
   // The payee is what is left once the amount, the "I already paid" words and the day words are out.
-  let rest = t.replace(dollar ? DOLLAR_AMOUNT : /\b(\d[\d,]*(?:\.\d{1,2})?)(?=\s+(?:on|at|for|to)\b)/, " ");
+  let rest = t.replace(dollar ? DOLLAR_AMOUNT : /(?<=\b(?:paid|spent)\s+)\d[\d,]*(?:\.\d{1,2})?/i, " ");
   for (const sp of spans) rest = rest.replace(new RegExp("(?:\\b(?:at|on|from)\\s+)?" + sp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), " ");
   rest = rest
     .replace(/\b(?:i|we|i've|we've|already|just|have|had)\b/gi, " ")
@@ -241,6 +241,20 @@ function matchAmount(lower: string): { amount: number; text: string } | null {
   if (!Number.isFinite(amount) || amount <= 0) return null;
   return { amount, text: m[0] };
 }
+
+// "When I leave", "before I head out": what he will be doing when he wants to hear it.
+const WHEN_I = /[\s,]*\b(?:when|before|once|after|as soon as|as)\s+i(?:'?m| am| get)?\s*(?:leave|leaving|go|going|head(?:ing)? out|home|up|back|out|in|there|done|finished|wake up|get off)?(?:\s+(?:work|home|the house|the gym|the office|practice|for the day))?\s*$/i;
+
+// SOMEBODY ELSE SAID IT (Dave's team, 22 December 2026: "Coach said practice is moving indoors for January" is a note). It is worth keeping, in the
+// words it came in, and it is never a change to anything of his: that is for him to say.
+const THEY_SAID = /^(?:(?:so|and|hey|oh|fyi|btw)[,\s]+)*(?:my |the |our )?[a-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019-]*)?\s+(?:said|says|told (?:me|us)|mentioned|let (?:me|us) know|confirmed)\s+(?:that\s+)?(?!to\b|yes\b|no\b|ok(?:ay)?\b|hi\b|hello\b|thanks?\b|so\b)(?:\S+\s+){2,}\S/i;
+/** The first words of something longer, never ending on one that only leads to the next ("The Party Is Saturday At"). */
+const headline = (s: string, n: number): string => {
+  const words = s.trim().split(/\s+/), cut = words.length <= n ? words : words.slice(0, n);
+  while (words.length > n && cut.length > 2 && /^(?:at|on|in|of|to|for|from|with|by|the|an?|my|our|his|her|and|or|but|is|are|was|that|this|around|about)$/i.test(cut[cut.length - 1]!)) cut.pop();
+  return cut.join(" ").replace(/[.,;:]+$/, "");
+};
+const ABOUT_US = /\b(?:meet|see|pick|call|visit|join|have)(?:ing)?\s+(?:me|us)\b/i;
 
 // "remind me", the one phrase that says outright which lane this belongs in.
 const REMIND_RE = /\bremind me\b(?:\s+to\b)?/i;
@@ -372,7 +386,9 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "Finish the report in 2 hours", "a lesson with Josh for 1 hour": the length is out, and the word that led to it goes with it.
   if (dur) rest = rest.replace(/\s+(?:in|within|for|about|of)$/i, "").trim() || rest;
   // "Remind me every Monday at 6:30 to lift": the "to" belonged to the words that are out now.
-  const words = remindMe ? rest.replace(/^to\s+(?=\S)/i, "") : rest;
+  const bare = remindMe ? rest.replace(/^to\s+(?=\S)/i, "") : rest;
+  // "Gym bag in the car, remind me when I leave tonight": with a clock on it, "when I leave" has said its piece. With none it stays, because it is all there is.
+  const words = remindMe && time ? bare.replace(WHEN_I, "").replace(/[\s,]+$/, "").trim() || bare : bare;
   const clocks = (withDay: boolean): Pick<ParsedEntity, "clocks"> => {
     if (!timeHit?.other) return {};
     const pick = (h: { hhmm: string; end?: string }): ClockPick => {
@@ -428,10 +444,15 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // "NOTE TO SELF" SAYS WHERE IT GOES (the speech box, 2026-10-31). A stated destination beats a guessed one (C-49): the words
   // after it are kept verbatim as the note, even when they carry a day or a time ("Note to self: the gate code changes Friday").
   // Bare "note" with no colon or comma is left alone, because "Note the score" is something to do.
-  const noteLead = orig.match(/^\s*(?:note to self\s*[:,.\-]?|note\s*[:,])\s*(.+)$/is);
-  if (noteLead && noteLead[1]!.trim()) {
-    const body = noteLead[1]!.trim();
-    return { kind: "note", title: titleCase(body.split(/\s+/).slice(0, 6).join(" ")), body, confident: true, raw: orig, inferred: [] };
+  // "Idea: canoe day for camp", "jot down that Kim prefers mornings" and "make a note that ..." say it as plainly (26 December 2026). An idea is
+  // found again by that word, so the note keeps it.
+  const noteLead = orig.match(/^\s*(?:(?:please|can you|could you)\s+)*(note to self\s*[:,.\-]?|note\s*[:,]|note that\b|(?:new\s+)?ideas?\s*[:\-]|jot (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|write (?:(?:this|that|it) )?down(?:\s*[:,])?(?:\s+that\b)?|(?:make|take|add|save) a note\s*(?:[:,]|\bthat\b|\bsaying\b|\bto self\b)[:,]?)\s*(.+)$/is);
+  if (noteLead && noteLead[2]!.trim()) {
+    const said = noteLead[2]!.trim(), body = /^(?:new\s+)?idea/i.test(noteLead[1]!) ? orig.trim() : said[0]!.toUpperCase() + said.slice(1);
+    return { kind: "note", title: titleCase(headline(said, 6)), body, confident: true, raw: orig, inferred: [] };
+  }
+  if (THEY_SAID.test(t) && !ABOUT_US.test(t) && !/\?\s*$/.test(t) && t.length <= 400) {
+    return { kind: "note", title: titleCase(headline(t, 8)), body: orig.trim(), confident: true, raw: orig, inferred: [] };
   }
   // "REMIND ME" ON A DAY IS A REMINDER THAT RUNS ONCE (the speech box, 2026-10-31). "Remind me to email the landlord tomorrow
   // morning" was filed for today, repeating every day: a reminder could not run once when this lane was written, so a dated

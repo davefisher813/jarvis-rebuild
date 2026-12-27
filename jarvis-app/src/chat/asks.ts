@@ -235,7 +235,16 @@ export class Asks {
   }
 
   /** He opened a card that had run past its time: it is drawn again from the record as it is now. */
-  async redraw(id: string, shown: Ask): Promise<void> {
+  redraw(id: string, shown: Ask): Promise<void> {
+    // Asked for twice at once (his tap, and the card noticing its time is up) it is drawn once.
+    const now = this.redrawing.get(id);
+    if (now) return now;
+    const run = this.drawAgain(id, shown).finally(() => { this.redrawing.delete(id); });
+    this.redrawing.set(id, run);
+    return run;
+  }
+  private redrawing = new Map<string, Promise<void>>();
+  private async drawAgain(id: string, shown: Ask): Promise<void> {
     this.opened();
     const c = actOf(shown.act);
     if (!c) { await this.d().revise(id, askWords(shown), { kind: "records", ask: { ...shown, at: this.d().now() } }); return; }

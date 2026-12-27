@@ -63,10 +63,14 @@ function factRows(p: PlannedSave, names: PlanNames, i: number | null): CardRow[]
     out.push(slotParts({ date: r.date!, start: r.start!, ...(r.end ? { end: r.end } : {}) }, i === null ? null : { date: `${i}.date`, start: `${i}.start`, end: `${i}.end` }));
   } else if (r.reminder) {
     const m = r.reminder;
+    // Said with no time: it stands on his list until he gives it one, and never reads as midnight.
+    if (m.scheduleKind === "unscheduled") out.push(only("No Time Set"));
+    else {
     const on = m.startDate ?? (m.repeat?.kind === "once" ? r.date : undefined);
     out.push([...(on ? [{ text: weekdayShortDate(on) + ",", ...(day(on) ? { edit: day(on)! } : {}) }] : []),
       { text: clock(m.time), ...(i === null ? {} : { edit: { key: `${i}.time`, kind: "time" as const, value: m.time, label: "Change the Time" } }) }]);
     out.push(only(m.repeat ? describeRepeat(m.repeat) : m.days?.length ? m.days.map((d) => DAYS[d]).join(", ") : "Every Day"));
+    }
   } else if (r.date) {
     out.push([{ text: p.kind === "expense" ? "Paid" : "Due" }, { text: weekdayShortDate(r.date), ...(day(r.date) ? { edit: day(r.date)! } : {}) }]);
   }

@@ -42,8 +42,13 @@ const SAYS = /[\s,]+(?:is|are|was|will be|starts?|begins?|kicks? off|tips? off|r
 const HANGING = /[\s,]+(?:for|from|at|on|by|until|till|of|about|around|to|and|then|is|are)$/i;
 
 /** The name a line gives an event, or the line itself when nothing would be left. */
+/** "Marco said he'd meet me": what is on is the two of them, not that he said so. */
+const WITH_US = /^((?:my\s+|the\s+)?[A-Za-z][\w'\u2019.-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(?:said|says|told me)\s+(?:that\s+)?(?:he|she|they)(?:['\u2019]?(?:d|ll)|\s+(?:would|will|can|could|wants to|is going to))\s+(meet|see|call|visit|join)\s+(?:up with\s+|with\s+)?(?:me|us)\b/i;
+
 export function eventTitle(line: string): string {
   const t = line.replace(JOINED, "").trim();
+  const us = WITH_US.exec(t);
+  if (us) return `${/^call$/i.test(us[2]!) ? "Call with" : /^(?:join|visit)$/i.test(us[2]!) ? "Meet" : us[2]![0]!.toUpperCase() + us[2]!.slice(1).toLowerCase()} ${us[1]!}`;
   let out = t;
   const cut = (re: RegExp) => { const next = out.replace(re, "").trim(); if (!next) return false; const was = out; out = next; return was !== next; };
   if (/^(?:block|hold|save|reserve)(?:\s+(?:off|out))?$/i.test(out)) return "Blocked Off";

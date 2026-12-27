@@ -22,7 +22,7 @@ import { clashesOf, eventFacts } from "./tools/changes";
 import { homeZone } from "../schedule/reality";
 import type { ProposalContent } from "./tools/proposals";
 import { eventsNamed, landing, slotWords } from "./eventChange";
-import { blind, oneThing, type LineContext, type Read, type Refs } from "./oneThing";
+import { BY_PHONE, blind, oneThing, type LineContext, type Read, type Refs } from "./oneThing";
 import { pointed } from "./pointing";
 import { readPlan, scoped, tellWords, type PlanStep } from "./plan";
 
@@ -117,6 +117,8 @@ const LEANS = /^(?:(?:and|then|also|please)\s+)*[a-z]+(?:\s+[a-z]+)?\s+(?:it|the
 export async function wholeLine(text: string, desk: Desk, c: LineContext, asked: string = text): Promise<Part[]> {
   const today = desk.today, steps = readPlan(text, today);
   if (steps && steps.length > 1) { const chain = await chained(text, steps, desk, c); if (chain) return chain; }
+  // One call, and what the call is for.
+  if (BY_PHONE.test(text.trim())) return [{ text, read: await oneThing(text, desk, c, asked) }];
   const said = splitParts(text, today), read = said && readParts(text, today, c.ctx, classifyLine);
   if (!said || !read || read.length !== said.length) return [{ text, read: await oneThing(text, desk, c, asked) }];
   const parts: Part[] = [];

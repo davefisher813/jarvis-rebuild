@@ -127,7 +127,9 @@ export function readErrand(raw: string): Errand | null {
   const verb = m[1]!.toLowerCase(), what = m[2]!.trim();
   // Things it does do: a meeting on his calendar, a draft, a search of his own records.
   if (/\b(?:meeting|appointment|event|time|block|session|reminder|task|note)\b/i.test(what) && /^(?:book|find|get|send)$/.test(verb)) return null;
-  if (/^(?:get|find|send|text|email)$/.test(verb) && !/\b(?:flights?|hotels?|tables?|rides?|uber|lyft|cab|taxi|tickets?|cars?|rooms?|pizza|food|groceries|dinner|lunch|train|airbnb|rental|reservations?)\b/i.test(what)) return null;
+  // "Find me a cheaper phone plan", "find us the best place for wings": out in the world, whatever it is. What is his own is found here.
+  const outThere = verb === "find" && /^(?:an?|some|the (?:best|cheapest|nearest|closest|fastest))\s/i.test(what) && !/\b(?:slot|gap|day|days|hour|hours|free|opening|way|email|message|file|photo|picture|receipt|contact|decision|goal|project|workout)\b/i.test(what);
+  if (!outThere && /^(?:get|find|send|text|email)$/.test(verb) && !/\b(?:flights?|hotels?|tables?|rides?|uber|lyft|cab|taxi|tickets?|cars?|rooms?|pizza|food|groceries|dinner|lunch|train|airbnb|rental|reservations?)\b/i.test(what)) return null;
   const needs = /\b(?:flights?|fly|plane)\b/i.test(what) ? "What day do you leave, what day are you back, and from which airport?"
     : /\btrain|bus\b/i.test(what) ? "What day, what time, and from where?"
     : /\b(?:hotels?|rooms?|airbnb)\b/i.test(what) ? "Which nights, how many people, and what budget?"

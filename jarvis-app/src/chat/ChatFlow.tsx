@@ -95,8 +95,7 @@ import { nowHHMM } from "../today/todayData";
 import { looksLikeQuestion, type Prior } from "./answers";
 import { slotWords } from "./eventChange";
 import { contextFor, plannedFor, smartPasteSave, type PasteDeps, type PlannedSave } from "../paste/smartPaste";
-import { normalizeSpoken } from "../paste/spoken";
-import { onlyWhen } from "../paste/when";
+import { onlyAnswer } from "./onlyAnswer";
 import { saysNever, usePower } from "./power";
 import { attemptWrite, WRITE_FAILED_MESSAGE } from "../shared/guard";
 import { showToast, takeLastUndo } from "../shared/toast";
@@ -1239,11 +1238,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         // Its answer takes the place of the line that was holding it, unless he has said something since: then it lands at the foot, where he is.
         const over = o.held && history.slice(history.findIndex((m) => m.id === from) + 1).some((m) => m.data.role === "user");
         if (o.held && !over) inPlace.current = { id: o.held.id, used: false };
-        // SAID TO A QUESTION. He opened it and answered in his own words, or it asked what time and he said a time and nothing else.
+        // SAID TO A QUESTION. He opened it and answered in his own words, or what he said is only what it asked for (onlyAnswer.ts).
         const askedId = say_ ? answers.current.get(say_.id) : undefined;
         if (say_) answers.current.delete(say_.id);
-        const bare = !pasted && !!say_ && !askedId && onlyWhen(normalizeSpoken(text).toLowerCase().replace(/[.!]+$/, ""), todayISO()) ? text.trim().replace(/[.!]+$/, "").replace(/^(?:at|on|for)\s+/i, "") : null;
-        const to_ = history.find((m) => m.id === askedId) ?? (bare ? [...history].reverse().find((m) => { const a = askOf(m); return !!a && isOpen(a) && !a.by && !!a.fill && Date.now() - a.at < CARD_MS; }) : undefined), said_to = askOf(to_);
+        let bare: string | null = null;
+        const before = history.slice(0, history.findIndex((m) => m.id === from)), last = before.map((m) => m.data.role).lastIndexOf("user");
+        const to_ = history.find((m) => m.id === askedId) ?? (pasted || !say_ ? undefined : [...before].reverse().find((m) => {
+          const a = askOf(m);
+          if (!a || !isOpen(a) || a.by || !a.fill || Date.now() - a.at >= CARD_MS || bare) return false;
+          bare = onlyAnswer(a, text, todayISO(), before.indexOf(m) > last);
+          return !!bare;
+        })), said_to = askOf(to_);
         if (to_ && isOpen(said_to) && !pasted) {
           await asks.words(to_.id, said_to, text);
           // One of his agents asked it: the answer is theirs.

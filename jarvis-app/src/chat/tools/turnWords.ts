@@ -108,9 +108,9 @@ export function notDoneLine(cards: CardTally): string | null {
  */
 export function screenClaims(text: string, cards: CardTally, strict: boolean): { text: string; screened: boolean } {
   const pieces = text.match(PIECES) ?? [];
-  // Everything it asked for is made, so saying so is true.
+  // Everything it asked for is made, so saying so is true. A card it points at is not there any more.
   const all = cards.made > 0 && cards.waiting === 0 && !cards.failed;
-  const kept = pieces.filter((p) => /^\n+$/.test(p) || !(all ? NOT_OURS.test(p) : claimIn(p, strict, cards.waiting > 0)));
+  const kept = pieces.filter((p) => /^\n+$/.test(p) || !(all ? NOT_OURS.test(p) || CARD_POINTER.test(p) : claimIn(p, strict, cards.waiting > 0)));
   if (kept.length === pieces.length) return { text, screened: false };
   return { text: [kept.join("").trim(), notDoneLine(cards)].filter(Boolean).join("\n"), screened: true };
 }

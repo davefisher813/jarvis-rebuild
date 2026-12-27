@@ -143,10 +143,13 @@ export function eventsNamed(query: string, events: readonly EventItem[], today: 
 
 export interface Slot { date: string; start: string; end?: string }
 
+/** "Move it to four", "to five thirty": what stands where a time goes is one, said as a word or not. */
+export const hourSaid = (when: string): string => (/^(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b(?!\s+(?:minutes?|mins?|hours?|days?|weeks?|months?)\b)/i.test(when.trim()) ? `at ${when.trim()}` : when);
+
 /** Where the event lands: the day and time the words give, the rest kept as it was, its length kept. null when the words name neither,
  *  or the kept length would run past midnight. AM or PM he did not say is the one nearest where it was. */
 export function landing(e: Pick<EventData, "date" | "start" | "end">, when: string, today: string): Slot | null {
-  const lower = normalizeSpoken(when).toLowerCase().trim(), len = e.end ? minutesBetween(e.start, e.end) : 0;
+  const lower = normalizeSpoken(hourSaid(when)).toLowerCase().trim(), len = e.end ? minutesBetween(e.start, e.end) : 0;
   const by = /^(\d+) (minutes|days) (later|earlier)$/.exec(lower);
   if (by) {
     const n = Number(by[1]) * (by[3] === "later" ? 1 : -1);

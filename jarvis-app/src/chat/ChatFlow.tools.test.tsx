@@ -141,31 +141,34 @@ describe("a question the model looks up", () => {
 });
 
 describe("when the turn does not end in an answer", () => {
-  it("a model that never stops asking is ended in code, with a line that says so and nothing to retry", async () => {
+  // NO "TRY AGAIN" DEAD ENDS (Dave, 26 December 2026): a turn that comes back with no answer keeps his words and goes again by itself, or goes to his
+  // agents where there are any (ChatFlow.brain.test.tsx). These held the old lines, which told him to do it over.
+  it("a model that never stops asking is ended in code, and his question is held, never handed back to him", async () => {
     ai.completeTurn.mockResolvedValue(asks("search_items", { query: "plumber" }));
     renderChat("u-tools-cap");
     await ask(Q);
-    expect(await screen.findByText("That took more lookups than one question gets · Try asking it a narrower way")).toBeInTheDocument();
+    expect(await screen.findByText(/^I didn’t get an answer back/)).toHaveTextContent("Holding this · It goes again by itself in a moment");
     expect(ai.completeTurn).toHaveBeenCalledTimes(MAX_STEPS);
-    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    expect((await chatRef!.list()).find((m) => m.data.provenance?.later)!.data.provenance!.later!.text).toBe(Q);
   });
 
-  it("an empty finish says so and can be tried again", async () => {
+  it("an empty finish is held, and Try Now asks it again in the same place", async () => {
     // An empty reply is asked again once by the app before he is told (26 December 2026): two empties reach him, the third try answers.
     ai.completeTurn.mockResolvedValueOnce(says("")).mockResolvedValueOnce(says("")).mockResolvedValueOnce(says("Friday."));
     renderChat("u-tools-empty");
     await ask(Q);
-    expect(await screen.findByText("I didn't get an answer back · Try again")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    await screen.findByText(/^I didn’t get an answer back/);
+    fireEvent.click(screen.getByRole("button", { name: "Try Now" }));
     expect(await screen.findByText("Friday.")).toBeInTheDocument();
+    // The answer takes the place of the line that said it was held.
+    expect(screen.queryByText(/didn’t get an answer/)).toBeNull();
   });
 
   it("a provider failure on any step is told in its own words, as it is without tools", async () => {
     ai.completeTurn.mockResolvedValueOnce(asks("search_items", { query: "plumber" })).mockRejectedValueOnce(new AIProviderError("AI_PROVIDER_CREDIT"));
     renderChat("u-tools-credit");
     await ask(Q);
-    expect(await screen.findByText("The AI provider account is out of credit · Add credit, then ask again")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    expect(await screen.findByText(/^The AI provider account is out of credit · Add credit/)).toHaveTextContent("Holding this · It goes through by itself when the AI is back");
   });
 
   it("nothing a tool does is ever written to the person's records, and a model that says it was is not believed", async () => {
@@ -206,6 +209,8 @@ const IDEA = "Should I move the plumber task to Friday?";
 /** The way back stands on the line that says what was done, for as long as it can still be taken back (26 December 2026: one record from the
  *  question to the receipt). It was a toast that was gone in five seconds. */
 const undoIt = async () => { fireEvent.click((await screen.findAllByRole("button", { name: "Undo" })).at(-1)!); };
+/** A tap that lands where a card has just been answered is taken for the end of the last one (asks.ts, THUMB_MS). A person's next tap is later. */
+const thumbUp = () => new Promise((r) => setTimeout(r, 480));
 const stored = async () => (await chatRef!.list()).map((m) => ({ role: m.data.role, text: m.data.text, kind: m.data.provenance?.kind }));
 
 async function setUpPlumber(userId: string) {
@@ -296,6 +301,7 @@ describe("a change the model proposes", () => {
     expect(await screen.findByText(/That task changed since this card was drawn · Nothing was changed/)).toHaveTextContent("Call the plumber");
     expect((await tasksRef!.task(id))!.due).toBe(D14);
     await waitFor(() => expect(screen.queryByRole("group", { name: "Proposed Change" })).toBeNull());
+    await thumbUp();
     fireEvent.click(screen.getByRole("button", { name: "Look Again" }));
     expect((await screen.findByRole("group", { name: "Proposed Change" })).textContent).toContain(`Due ${C1} (was ${C(D14)})`);
     expect((await tasksRef!.task(id))!.due).toBe(D14);

@@ -39,6 +39,8 @@ export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewher
   w.closest = (words, kinds) => closest(w, words, kinds);
   const { q } = w.ask;
   if (!q) return null;
+  // "Or should it be Monday?" is about what was just said, and what he should do is not in his records.
+  if (/^(?:(?:or|and|so|but|then|ok|okay|hmm)[,\s]+)*(?:should|shouldn't|would|could|can) (?:it|that|this|they|those|these) (?:be|go|move|happen|wait)\b/.test(q)) return null;
   if (HELP.test(q)) return answered(CAN);
   const clock = theClock(w); if (clock) return clock;
   const last = await aboutTheLast(w); if (last) return last;

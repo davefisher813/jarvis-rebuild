@@ -1,0 +1,23 @@
+// HIS NEXT LINE ANSWERS THE QUESTION WHEN IT IS ONLY WHAT WAS ASKED FOR (26 December 2026). "What Time?" and he says "9am"; "Pay Who?" and he says
+// "Marco"; "What Should the Task Say?" and he says "call Henry". Anything else he says is said for itself, and the question stays where it is: what he
+// says is never taken for an answer to something he has moved on from. Pure.
+import type { Ask } from "./ask";
+import { readChatter } from "./chatter";
+import { readNeverMind, readUndo } from "./readLine";
+import { looksLikeQuestion } from "./answers";
+import { normalizeSpoken } from "../paste/spoken";
+import { onlyWhen } from "../paste/when";
+
+const NAME = /^(?:(?:to|for|with|it'?s|that'?s)\s+)?((?:my\s+|the\s+)?[A-Za-z][\w'\u2019.-]*(?:\s+[A-Za-z][\w'\u2019.-]*){0,2})$/i;
+/** A first word that starts an order, not a name. */
+const ORDER = /^(?:add|put|move|cancel|delete|remind|text|email|call|show|open|find|search|what|when|where|who|why|how|note|log|mark|undo|change|make|set|buy|pick|send|skip|stop|start|done|nothing|nobody|no|yes|yeah|yep|nope|ok|okay|sure|thanks|thank|hey|hi|hello|later|wait|never|forget)\b/i;
+
+/** The answer his line is, in the words that finish the question's own sentence. Null: it is about something else. `next`: nothing of his has been said since. */
+export function onlyAnswer(a: Pick<Ask, "title" | "fill">, text: string, today: string, next: boolean): string | null {
+  const plain = text.trim().replace(/[.!]+$/, "");
+  if (!plain || /\n/.test(plain) || plain.length > 200 || a.fill === undefined) return null;
+  if (onlyWhen(normalizeSpoken(plain).toLowerCase(), today)) return /\b(?:When|Time)\b/.test(a.title) ? plain.replace(/^(?:at|on|for)\s+/i, "") : null;
+  if (!next || readChatter(plain) || readNeverMind(plain) || readUndo(plain) || looksLikeQuestion(plain)) return null;
+  if (/\bWho\b/.test(a.title)) { const m = NAME.exec(plain); return m && !ORDER.test(m[1]!) ? m[1]! : null; }
+  return /\bSay\?$|\bof What\?$|^What's at\b/.test(a.title) ? plain.replace(/^to\s+/i, "") : null;
+}

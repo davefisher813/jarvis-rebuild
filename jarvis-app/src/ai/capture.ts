@@ -32,7 +32,7 @@ export interface CaptureResult {
   // read and the AI fallback is allowed to fill in. Every one is a field
   // TasksService already takes; applyCapture passes them straight through.
   recurrence?: Recurrence;
-  reminder?: { time: string; days?: number[]; repeat?: RepeatRule; startDate?: string };
+  reminder?: { time: string; days?: number[]; repeat?: RepeatRule; startDate?: string; /** Said with no time: it stands on his list until he gives it one. */ scheduleKind?: "timed" | "unscheduled" };
   // The model's own doubt (the speech box, 2026-10-31). Read by smartPaste to ask instead of guessing; never stored.
   confidence?: "high" | "low";
   alternative?: "task" | "event" | "note";

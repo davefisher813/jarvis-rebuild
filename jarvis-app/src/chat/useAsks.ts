@@ -78,14 +78,20 @@ export function useAsks(deps: AskDeps, msgs: readonly ChatMessage[], o: {
 
   const answered = useCallback((a: Ask) => { setLast({ at: Date.now(), kind: a.kind }); setTapped(null); }, [setTapped]);
   const on = useMemo<AskActs>(() => ({
-    yes: (m, a) => { if (!asks.tap()) return; if (!isStale(a, Date.now())) latest.current.o.tapped(a); answered(a); saysSo(asks.yes(m.id, a)); },
+    yes: (m, a) => {
+      if (!asks.tap()) return;
+      // Past its five minutes it is not acted on: the tap draws it again where it stands, open, and the next tap is on what is true now.
+      if (isStale(a, Date.now())) { setTapped(m.id); saysSo(asks.redraw(m.id, a)); return; }
+      latest.current.o.tapped(a); answered(a); saysSo(asks.yes(m.id, a));
+    },
     show: (_m, a) => { if (asks.tap()) latest.current.o.show(a); },
     no: (m, a) => { if (!asks.tap()) return; answered(a); saysSo(asks.no(m.id, a)); },
     pick: (m, a, key) => { if (!asks.tap()) return; answered(a); saysSo(asks.pick(m.id, a, key).then((r) => { const to = latest.current.o; if (!r) return; if ("say" in r) to.turn(r.say, key, m); else if ("job" in r) to.hand(r.job, m); else to.tell(r.answered, r.option, m); })); },
     words: (m, a) => { latest.current.o.answerIn(m, a); },
     edit: (m, a, key, value) => { setTapped(m.id); saysSo(asks.edit(m.id, a, key, value)); },
     open: (m) => { asks.opened(); setTapped(m.id); },
-    retry: (m, a) => { if (asks.tap()) saysSo(asks.retry(m.id, a)); },
+    // Drawn again, it is the card he has just tapped, so it stands open.
+    retry: (m, a) => { if (!asks.tap()) return; setTapped(m.id); saysSo(asks.retry(m.id, a)); },
     undo: (m) => { saysSo(asks.undo(m.id)); },
     flip: (m, a) => { if (asks.tap()) saysSo(asks.flip(m.id, a)); },
     allow: () => { latest.current.o.allow(); },

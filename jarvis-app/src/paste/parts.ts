@@ -249,7 +249,7 @@ function withHead(text: string, first: string, before: string, today: string): s
   }
   if (REMIND.test(first) && !REMIND.test(text) && !EVENT_WORD.test(lower) && !/^(?:i|we)\b/i.test(text)) return `remind me to ${text.replace(WANTS, "")}`;
   if (PAID.test(first) && !PAID.test(text) && AMOUNT_FIRST.test(lower)) return `spent ${text}`;
-  if (TO_DO.test(lower) || EVENT_WORD.test(lower)) return text;
+  if (TO_DO.test(lower) || CHANGES.test(lower) || EVENT_WORD.test(lower)) return text;
   if (!NAME.test(spanned(plain, w))) return text;
   const said = normalizeSpoken(first), head = SHARED.exec(spanned(said, readWhen(said.toLowerCase(), today)));
   return head ? `${head[1]!.replace(PLURAL_HEAD, (_m, one: string) => one)}${text}` : text;
