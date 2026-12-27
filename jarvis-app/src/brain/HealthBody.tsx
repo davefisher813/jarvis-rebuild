@@ -234,6 +234,10 @@ export default function HealthBody({
         </CoreSection>
       )}
 
+      {/* WHAT IS ON THE CALENDAR AND WHAT IS NEXT STAND ABOVE WHAT IS ALREADY DONE (26 December 2026, the hierarchy sweep). The doors stay immediately
+          under the week, as he ruled ("Do not bury it"); Coming Up, Up Next and the goals come next, then the workouts behind him and his progress. */}
+      {sections}
+
       {/* RECENT WORKOUTS: up to three, newest first; See All is History. Drawn only when there is a workout. */}
       {onOpenWorkout && recentWorkouts.length > 0 && (
         <CoreSection title="Recent Workouts" action={onOpenHistory ? <CoreDoor onClick={onOpenHistory}>See All</CoreDoor> : undefined}>
@@ -261,7 +265,6 @@ export default function HealthBody({
           ))}
       </CoreSection>
 
-      {sections}
       {more}
 
       {logOpen && (

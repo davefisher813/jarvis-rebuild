@@ -395,7 +395,9 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
       const { extraCategories: _e, ...data } = t.data;
       return { ...t, data: { ...data, category: rest[0] ?? "", ...(rest.length > 1 ? { extraCategories: rest.slice(1) } : {}) } };
     };
-    setTagged(allTasks.filter((t) => !t.data.done && !t.data.bill && moneyCatIds.has(t.data.category ?? "")).map(unMoney));
+    // What is late leads, then what is due soonest; a task with no day keeps its place after them (26 December 2026, the hierarchy sweep).
+    setTagged(allTasks.filter((t) => !t.data.done && !t.data.bill && moneyCatIds.has(t.data.category ?? "")).map((t, i) => ({ t, i }))
+      .sort((a, b) => (a.t.data.due ?? "9999").localeCompare(b.t.data.due ?? "9999") || a.i - b.i).map(({ t }) => t).map(unMoney));
   }, [svc, tasksSvc, profileSvc, catsSvc, trackerSvc, ledger]);
   const reload = useCallback(async () => {
     try {
@@ -867,10 +869,11 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
   // with no accounts yet is precisely where someone arrives to import a
   // month of transactions, and hiding the way in until they have typed a
   // balance would be the wrong way round.
-  // The stack's form (the remodel, Alfred 19 Dec relaying Dave: "The inside pages get the remodel for real"): the Tracker is a line
-  // under its own head, its net the line's state and its words the one grey; a month with nothing tracked says nothing.
+  // The stack's form (the remodel, Alfred 19 Dec relaying Dave: "The inside pages get the remodel for real"): the Tracker is a line,
+  // its net the line's state and its words the one grey; a month with nothing tracked says nothing. Since 26 December 2026 it is a door at the
+  // foot of the page with no head of its own: a head over one line is not a section (the hierarchy sweep).
   const trackerRow = (
-    <CoreSection title="Where It Went">
+    <div className="pad-x money-door">
       <CoreLine mark={kindMark("money")} title="Tracker" onOpen={() => setTracker(true)}
         tone={monthNet != null && monthNet > 0 ? "good" : undefined}
         facts={[
@@ -879,7 +882,7 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
           monthNet === 0 && "Even This Month",
           "Spending, Budgets and Subscriptions",
         ]} />
-    </CoreSection>
+    </div>
   );
 
   return (
@@ -981,14 +984,9 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
             </>
           )}
 
-          {/* THE TOTAL IS SAID ONCE, IN THE OPENING SENTENCE (total C, "17px opening with a bold amount"; Dave, 22 December 2026: "Where a
-              pick and the current app disagree, the pick wins."), so the accounts are their rows and the day they were entered. */}
-          <div className="sh2 sh2-quiet"><span className="t">Accounts</span>{accounts.length > 0 && <span className="n">{accounts.length}</span>}{addAccountCapsule}</div>
-          {accounts.length > 0 && balanceFacts}
-          {accounts.length > 0 && <div className="pad-x"><div className="card list-card-ruled money-hero-card">{accounts.map(accountRow)}</div></div>}
-
-          {trackerRow}
-
+          {/* WHAT IS DUE LEADS, AND WHAT IS PAID GOES LAST (26 December 2026, the hierarchy sweep: "What is due is below what is not"; Dave: "finish
+              brainstorming then apply all of them"). Bills and the tasks tagged Money come first, then what he holds and what he is saving toward,
+              then what is already paid, and the doors out (the Tracker, a receipt) are plain lines at the foot. Nothing left the page. */}
           <MatchesCard />
 
           {/* ADD BILL IS THE HEAD'S CAPSULE, and a Bills section with nothing in it is its head and the capsule, no empty
@@ -1023,26 +1021,35 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
             </div></div>
           )}
 
-          {/* UP-CORE-13 (2026-09-05): PAID THIS MONTH. Money could say what
-              is owed and never what has gone out, so the receipts a person
-              files added up to nothing. It counts the paid bills in the app
-              and claims nothing more: not a balance, not a budget, and not a
-              statement about the account. Absent on a month with none, which
-              is a fact rather than a zero. */}
-          {paidMonth.count > 0 && (
+          {tagged.length > 0 && (
             <>
-              <div className="sh2 sh2-quiet"><span className="t">Paid This Month</span><span className="n">{paidMonth.count}</span></div>
+              <div className="sh2 sh2-quiet"><span className="t">Also Tagged Money</span><span className="n">{tagged.length}</span></div>
               <div className="pad-x"><div className="card list-card-ruled">
-                {/* A paid amount is green (the lead, 2026-09-26: "A paid
-                    amount is --good"), the same green the paid bill's amount
-                    above it already wears. The count stays the one grey. */}
-                <div className="row">
-                  <div className="row-grow"><span className="money-amt paid">{formatMoney(paidMonth.total)}</span></div>
-                  <span className="conn-meta">{lineCase(`${paidMonth.count} ${paidMonth.count === 1 ? "bill" : "bills"} in the app`)}</span>
-                </div>
+                {/* These are TASKS, so they wear the task row (locked law: all
+                    task lists look identical), check, swipe and all. */}
+                {tagged.map((t) => (
+                  <TaskRow
+                    key={t.id}
+                    item={t}
+                    today={today}
+                    onToggle={(id) => void (async () => {
+                      if (!(await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); }))) return;
+                      await reload();
+                    })()}
+                    onOpen={onOpenTask}
+                    onDelete={(id) => void deleteTagged(id)}
+                    dueFact
+                  />
+                ))}
               </div></div>
             </>
           )}
+
+          {/* THE TOTAL IS SAID ONCE, IN THE OPENING SENTENCE (total C, "17px opening with a bold amount"; Dave, 22 December 2026: "Where a
+              pick and the current app disagree, the pick wins."), so the accounts are their rows and the day they were entered. */}
+          <div className="sh2 sh2-quiet"><span className="t">Accounts</span>{accounts.length > 0 && <span className="n">{accounts.length}</span>}{addAccountCapsule}</div>
+          {accounts.length > 0 && balanceFacts}
+          {accounts.length > 0 && <div className="pad-x"><div className="card list-card-ruled money-hero-card">{accounts.map(accountRow)}</div></div>}
 
           {/* PICK 24 (Dave 2026-08-22): MONEY FLOWS INTO SAVINGS GOALS.
               A savings goal has been able to hold real logged money since
@@ -1087,29 +1094,28 @@ export default function MoneyFlow({ onBack, inTabBar, onOpenTask, onOpenEntity, 
             </>
           )}
 
-          {tagged.length > 0 && (
+          {/* UP-CORE-13 (2026-09-05): PAID THIS MONTH. Money could say what
+              is owed and never what has gone out, so the receipts a person
+              files added up to nothing. It counts the paid bills in the app
+              and claims nothing more: not a balance, not a budget, and not a
+              statement about the account. Absent on a month with none, which
+              is a fact rather than a zero. */}
+          {paidMonth.count > 0 && (
             <>
-              <div className="sh2 sh2-quiet"><span className="t">Also Tagged Money</span><span className="n">{tagged.length}</span></div>
+              <div className="sh2 sh2-quiet"><span className="t">Paid This Month</span><span className="n">{paidMonth.count}</span></div>
               <div className="pad-x"><div className="card list-card-ruled">
-                {/* These are TASKS, so they wear the task row (locked law: all
-                    task lists look identical), check, swipe and all. */}
-                {tagged.map((t) => (
-                  <TaskRow
-                    key={t.id}
-                    item={t}
-                    today={today}
-                    onToggle={(id) => void (async () => {
-                      if (!(await attemptWrite(async () => { if (!(await tasksSvc.toggleDone(id))) throw new Error("not written"); }))) return;
-                      await reload();
-                    })()}
-                    onOpen={onOpenTask}
-                    onDelete={(id) => void deleteTagged(id)}
-                    dueFact
-                  />
-                ))}
+                {/* A paid amount is green (the lead, 2026-09-26: "A paid
+                    amount is --good"), the same green the paid bill's amount
+                    above it already wears. The count stays the one grey. */}
+                <div className="row">
+                  <div className="row-grow"><span className="money-amt paid">{formatMoney(paidMonth.total)}</span></div>
+                  <span className="conn-meta">{lineCase(`${paidMonth.count} ${paidMonth.count === 1 ? "bill" : "bills"} in the app`)}</span>
+                </div>
               </div></div>
             </>
           )}
+
+          {trackerRow}
 
           {receiptsSection}
 

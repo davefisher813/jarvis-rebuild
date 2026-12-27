@@ -48,7 +48,9 @@ describe("AreasTab", () => {
   it("leads with what HAiGEN sees across the areas, then a section per non-money area, Health first", async () => {
     render(<NotesProvider userId="areas-1"><Seeded /></NotesProvider>);
     expect(await screen.findByText("Bridge", {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(document.querySelector(".core-title")!.textContent).toBe("Life");
+    // The menu calls this page All Areas, under Your Life, so the page says the same (26 December 2026: "The menu's word is the page's own name").
+    expect(document.querySelector(".core-title")!.textContent).toBe("All Areas");
+    expect(document.querySelector(".core-micro")!.textContent).toBe("Your Life");
     expect(document.querySelector(".core-lead")!.textContent).toBe("Across your areas, nothing is late or due today.");
     const names = [...document.querySelectorAll(".core-sect .core-h2")].map((h) => h.textContent);
     expect(names).toEqual(["Health", "Bridge"]);
@@ -116,5 +118,39 @@ describe("AreasTab", () => {
     fireEvent.click(screen.getByText("Save"));
     expect(await screen.findByText("Garden", {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.queryByText("New Area")).toBeNull();
+  });
+
+  // 26 December 2026, the hierarchy sweep: "An area with nothing in it takes as much room as one with work due."
+  it("while any area holds open work, an area with none is one sentence at the foot, and its name is still its door", async () => {
+    const onOpenCategory = vi.fn();
+    function Mixed() {
+      const cats = useCategories(); const tasks = useTasks();
+      const [ready, setReady] = useState(false);
+      useEffect(() => { void (async () => {
+        const b = (await cats.create("Bridge", "blue"))!; await tasks.createTask("Book the venue", { category: b });
+        await cats.create("Garden", "green"); await cats.create("Travel", "purple");
+        setReady(true);
+      })(); }, [cats, tasks]);
+      return ready ? <AreasTab onOpenCategory={onOpenCategory} /> : null;
+    }
+    render(<NotesProvider userId="areas-quiet"><Mixed /></NotesProvider>);
+    await screen.findByText("Bridge", {}, { timeout: 3000 });
+    expect([...document.querySelectorAll(".core-sect .core-h2")].map((h) => h.textContent)).toEqual(["Bridge"]);
+    expect(document.querySelector(".core-said")!.textContent!.replace(/\s+/g, " ").trim()).toBe("Garden and Travel have nothing open.");
+    fireEvent.click(screen.getByRole("button", { name: "Travel" }));
+    expect(onOpenCategory).toHaveBeenCalledTimes(1);
+  });
+
+  it("with nothing open anywhere the page is the map of his areas, every one a section", async () => {
+    function Empty() {
+      const cats = useCategories();
+      const [ready, setReady] = useState(false);
+      useEffect(() => { void (async () => { await cats.create("Garden", "green"); await cats.create("Travel", "purple"); setReady(true); })(); }, [cats]);
+      return ready ? <AreasTab onOpenCategory={vi.fn()} /> : null;
+    }
+    render(<NotesProvider userId="areas-empty-map"><Empty /></NotesProvider>);
+    await screen.findByText("Garden", {}, { timeout: 3000 });
+    expect([...document.querySelectorAll(".core-sect .core-h2")].map((h) => h.textContent)).toEqual(["Garden", "Travel"]);
+    expect(document.querySelector(".core-said")).toBeNull();
   });
 });

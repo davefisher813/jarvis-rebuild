@@ -106,8 +106,11 @@ export function joinUrl(url: string | undefined): string | null { const u = url?
 
 export function eventView(e: EventItem, d: RecordData, h: EventHooks, occurrence?: string): RecordView {
   const x = e.data;
-  const facts: RecordFact[] = [{ label: "When", value: day(occurrence ?? x.date, d.today), mark: lineMark("calendar") }];
-  if (x.start) facts.push({ label: "Time", value: fmtRange(x.start, x.end), mark: lineMark("clock") });
+  // THE DAY AND THE TIME LEAD (the hierarchy sweep, 26 December 2026: "The date and time, what he came for, are the size of everything
+  // else"). They were the first two of eight lines alike. They are the sheet's opening words now, said once, and the lines under them
+  // are the rest.
+  const facts: RecordFact[] = [];
+  const lead = { day: day(occurrence ?? x.date, d.today), time: x.start ? fmtRange(x.start, x.end) : undefined };
   const own = ownClock({ date: occurrence ?? x.date, start: x.start, zone: x.zone });
   if (own) facts.push({ label: "In " + own.place, value: own.says, mark: lineMark("globe") });
   if (x.remindMin !== undefined) facts.push({ label: "Reminder", value: remindWord(x.remindMin), mark: lineMark("bell") });
@@ -126,7 +129,7 @@ export function eventView(e: EventItem, d: RecordData, h: EventHooks, occurrence
   const who = x.personId ? d.people.find((p) => p.id === x.personId) : undefined;
   const join = joinUrl(x.url);
   return {
-    kind: "event", id: e.id, title: titleCase(x.title), facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(e.id),
+    kind: "event", id: e.id, title: titleCase(x.title), lead, facts, notes: x.notes?.trim() || undefined, edit: () => h.edit(e.id),
     primary: join ? { label: "Join Meeting", icon: "globe", onRun: () => { window.open(join, "_blank", "noopener,noreferrer"); } } : undefined,
     actions: h.actions?.(e) ?? [],
     checks: prep.length ? { title: "Prep Tasks", items: prep.map((t) => ({ text: titleCase(t.data.text), done: t.data.done, ref: { kind: "task" as const, id: t.id }, onToggle: h.toggleTask ? () => h.toggleTask!(t.id) : undefined })) } : undefined,

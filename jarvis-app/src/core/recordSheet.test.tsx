@@ -76,6 +76,16 @@ describe("what a record says", () => {
     const home = eventView({ id: "e", data: { title: "Call", date: todayISO(), start: "10:00", zone: mine } } as never, { ...base, tasks: [] }, { edit: () => {} });
     expect(home.facts.some((f) => f.label.startsWith("In "))).toBe(false);
   });
+  it("an event leads with its day and its time, said once and never again among its lines", () => {
+    // The hierarchy sweep, 26 December 2026: "The date and time, what he came for, are the size of everything else."
+    const v = eventView({ id: "e", data: { title: "Standup", date: todayISO(), start: "08:30", end: "09:00" } } as never, { ...base, tasks: [] }, { edit: () => {} });
+    expect(v.lead?.day).toBe("Today");
+    expect(v.lead?.time).toBe("8:30 - 9:00 AM");
+    expect(v.facts.map((f) => f.label)).not.toContain("When");
+    expect(v.facts.map((f) => f.label)).not.toContain("Time");
+    const allDay = eventView({ id: "e", data: { title: "Trip", date: todayISO() } } as never, { ...base, tasks: [] }, { edit: () => {} });
+    expect(allDay.lead).toEqual({ day: "Today", time: undefined });
+  });
 });
 
 describe("the sheet the conversation opens", () => {

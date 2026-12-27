@@ -32,12 +32,17 @@ purpose, so an assistant already there is not woken twice.
   side needs Dave's own word for its mail subscription. The request waits on his phone.
 - **Alfred has no door.** A message to Alfred waits until Alfred next looks.
 
-- **PR 221 (0097, his message to everyone wakes every cold door at once) is reviewed and not applied** (P1, 26 December 2026,
-  `docs/catalog/REVIEW-PR221-2026-12-26.md`). 0097 is safe to apply as written; its own proof passed on a real Postgres for the first time,
-  alone and merged onto main. Two fixes are owed on the optional kick script (it has no undo; it is skipped when an older message is still
-  owed). Read again the same day, names only: the three mail names are still not set in Vercel, so there is no sender to verify and no cold
-  wake of Tyrion can be run by anyone. With 0097 the day's ceiling of 24 knocks is reached after 8 to 12 of his messages to everyone, and
-  nothing tells him when it is: that silence is owed a flag or his word on the ceiling.
+- **PR 221 (0097, his message to everyone wakes every cold door at once) is on main and not applied live** (P1, 26 December 2026,
+  `docs/catalog/WAKE-2026-12-26.md`). Dot's amended head `dee7a6ab` was read again and passed on a real Postgres: 53 of 53, alone and merged
+  onto main. The two fixes owed on the optional kick are in it (it has an undo; an older owed message no longer hides a new one).
+- **A wake held back by the day's ceiling now shows itself** (0101, on main, not applied live). Past 24 knocks in a day, the first message
+  that finds an assistant asleep raises ONE flag, once a day: Needs You says "No Wakes Left Today", his phone is pinged in those words, and
+  the flag closes by itself when a wake is free. Nothing is lost: the assistant gets the message at its next check-in. The ceiling did not
+  move; raising it is his word. Proof: `tests/wakeheld.sh`, 42 of 42.
+- **The wake's proof is one read** (`ops/wake_proof.sql`, read only): question time, knock time, the provider's yes, awake time, answer
+  time, and each assistant's confirmations over the last day. Awake empty means not proven. No 95th under 200 samples.
+- **Still not possible for anyone: a cold wake of Tyrion.** Read again 26 December, 22:40 UTC, names only: `JARVIS_WAKE_EMAIL_KEY`, `_FROM`
+  and `_TO` are not set in Vercel, and the Vercel team holds no domain. The steps, in order, are in the record above.
 
 ## Dave's phone (built 24 December 2026)
 

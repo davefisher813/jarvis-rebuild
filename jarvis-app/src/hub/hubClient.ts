@@ -418,7 +418,7 @@ export function agentWaiting(client: RpcClient, connectionId: string): Promise<C
 // all read this and nothing else. A database without it answers an error and each surface draws as it did before.
 export type SeatState = "holding" | "scheduled" | "away" | "gone_quiet" | "unreachable";
 export interface SeatLine { connection_id: string; name: string; seat: string; state: SeatState; occupied: boolean; available: boolean; unacknowledged?: number; next_due_at?: string | null; last_wait_at?: string | null }
-export type FlagKind = "unacknowledged" | "stalled" | "urgent_start_missed" | "uncertain_effect" | "urgent_unclaimed" | "knock_no_answer" | SendFlagKind;
+export type FlagKind = "unacknowledged" | "stalled" | "urgent_start_missed" | "uncertain_effect" | "urgent_unclaimed" | "knock_no_answer" | "knock_held_back" | SendFlagKind;
 /** 0091: the send trace's own flags. They are for whoever keeps the app running, and no screen draws them (agentState.ts). */
 export type SendFlagKind = "send_stuck" | "send_failing" | "send_probe_failed" | "send_watch_overdue";
 export const isSendFlag = (kind: string): kind is SendFlagKind => kind.startsWith("send_");

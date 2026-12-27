@@ -42,3 +42,10 @@ Dave: "Figure out Dot and Duet." Built here, waiting on the steps below.
 - **What it needs.** `0089_second_doors.sql`, then `ops/knock_doors.sql`. Dot's door also needs a mail sender: `JARVIS_WAKE_EMAIL_KEY`, `JARVIS_WAKE_EMAIL_FROM`, `JARVIS_WAKE_EMAIL_TO` in Vercel. HAiGEN has no mail sender today. Do not enable the door before it does.
 
 Proof, on a local database only: `tests/doors.sh`, `api/_knockWorker.test.ts`.
+
+## His message to everyone, and the day's ceiling (0097 and 0101, 26 December 2026)
+
+0097 (Dot's, PR 221): a message of his to everyone is due at every cold door at once, the mail door included; a seat on a held wait keeps
+its 20 seconds. 0101 (P1's): past the day's 24 knocks, a wake that would have gone raises one flag, once a day, "No Wakes Left Today",
+closed by itself when a wake is free. The ceiling is his and did not move. Both are on main and neither is applied live. The order to apply,
+the read-only proof (`ops/wake_proof.sql`) and what the mail sender still needs: `WAKE-2026-12-26.md`.

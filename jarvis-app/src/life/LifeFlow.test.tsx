@@ -27,10 +27,10 @@ function Seeded() {
 }
 
 describe("LifeFlow is Areas", () => {
-  it("lands on Areas under a head called Life, with no lens strip", async () => {
+  it("lands on Areas under the menu's own name for it, All Areas, with no lens strip", async () => {
     render(<NotesProvider userId="life-areas-1"><Seeded /></NotesProvider>);
     expect(await screen.findByText("Work", {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(document.querySelector(".core-title")).toHaveTextContent("Life");
+    expect(document.querySelector(".core-title")).toHaveTextContent("All Areas");
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
     // Each area says what HAiGEN sees in it, not what is filed there (the remodel's finish: a section, never a folder card).
     expect(screen.getByText("1 Due Today")).toBeInTheDocument();

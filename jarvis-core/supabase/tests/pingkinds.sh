@@ -27,7 +27,7 @@ stops() { q -f "$1" 2>&1 | grep -o "$2" | head -1 || true; }
 
 echo "-- the database: stub, every migration through 0091, fixtures"
 q -f "$here/stub_supabase.sql" >/dev/null
-for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 009[2-9]*) continue;; esac; q -f "$f" >/dev/null; done
+for f in $(ls "$here"/../migrations/*.sql | sort); do case "$(basename "$f")" in 009[2-9]*|01*) continue;; esac; q -f "$f" >/dev/null; done
 q -f "$here/fixtures/substrate_fixtures.sql" >/dev/null
 A=00000000-0000-0000-0000-00000000000a; B=00000000-0000-0000-0000-00000000000b
 CL=50000000-0000-0000-0000-00000000000a

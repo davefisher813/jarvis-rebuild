@@ -16,14 +16,34 @@ export const FAILED_WORDS: Record<StageName, string> = {
   verified: "Check Failed", proposed: "Proposal Failed", written: "Couldn’t Save to the Calendar", read_back: "Not on the Calendar",
 };
 
+const orderOf = (t: TrackState): StageName[] => t.track === "software"
+  ? ["approved", "implemented", "tested", "merged", "deployed", "verified"]
+  : ["proposed", "approved", "written", "read_back"];
+
 /** The stage that comes next on a track, or null when it is complete. */
 export function nextStage(t: TrackState): StageName | null {
   if (t.complete) return null;
-  const order: StageName[] = t.track === "software"
-    ? ["approved", "implemented", "tested", "merged", "deployed", "verified"]
-    : ["proposed", "approved", "written", "read_back"];
+  const order = orderOf(t);
   if (t.failed) return t.failed.stage;
   return t.reached ? order[order.indexOf(t.reached) + 1] ?? null : order[0]!;
+}
+
+// THE PROGRESS TRACKER (Dave, in the Room, 26 December 2026: "We should make it so users automatically get progress trackers for builds", "Design
+// the visuals and functions/features"). The team's design, Dot's and Duet's: one tracker per job, read from the job's own stage records and
+// nothing else, steps done of steps in all and never a percent, the step in hand by name, and only what waits on him is loud. Every job with a
+// track gets one with nothing for anyone to set up. It is drawn on the Hub, which is one of the four places work may show (his balance rule).
+
+/** The step in hand: what is being done now, which is the stage after the last one reached. */
+export const DOING_WORDS: Record<StageName, string> = {
+  approved: "Waiting on Your Approval", implemented: "Building", tested: "Testing", merged: "Merging", deployed: "Going Live", verified: "Live, Not Checked Yet",
+  proposed: "Being Proposed", written: "Going on the Calendar", read_back: "On the Calendar, Not Checked Yet",
+};
+
+export interface TrackProgress { done: number; total: number; /** The step in hand, or null when the track is complete or a step failed. */ now: string | null }
+/** How far a track is: stages reached, of the stages it has. A failed step is not counted and names no step in hand: its own line says what failed. */
+export function trackProgress(t: TrackState): TrackProgress {
+  const order = orderOf(t), next = nextStage(t);
+  return { done: t.complete ? order.length : t.reached ? order.indexOf(t.reached) + 1 : 0, total: order.length, now: t.failed || !next ? null : DOING_WORDS[next] };
 }
 
 /** The stage Dave can give himself next: his approval, or his own check once it is live or written. */

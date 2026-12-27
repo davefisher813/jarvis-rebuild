@@ -10,7 +10,7 @@ import type { Fact } from "../messages/factsLine";
 // from the records the same way the stack reads them (a task in the area by isIn, the next by upnext.pickNext, done by the
 // completion log's area), so the card and the area's own page cannot disagree.
 
-export interface AreaWords { facts: Fact[]; next: string | null; nextId?: string; late: number; due: number }
+export interface AreaWords { facts: Fact[]; next: string | null; nextId?: string; late: number; due: number; /** Open tasks in the area, late and due included. */ open?: number }
 
 const WEEK_MS = 7 * 86400000;
 
@@ -25,5 +25,5 @@ export function areaWords(categoryId: string, tasks: TaskItem[], samples: { t: n
   if (doneWeek > 0) facts.push({ text: lineCase(`${doneWeek} done this week`) });
   if (late === 0 && due === 0) facts.push({ text: open.length > 0 ? lineCase(`${open.length} open`) : "Nothing Open" });
   const next = pickNext(open, today);
-  return { facts, next: next ? next.data.text : null, nextId: next?.id, late, due };
+  return { facts, next: next ? next.data.text : null, nextId: next?.id, late, due, open: open.length };
 }

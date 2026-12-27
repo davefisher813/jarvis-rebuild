@@ -28,12 +28,36 @@ without solutions all day." Record: `docs/catalog/PROBLEM-HAS-FIX-2026-12-26.md`
 - **Where no tap of his can mend it, it carries Hand It to the Team** (`shared/handOff.ts`, one door set by the shell): the problem's own words go to the Room, once a day per
   problem. A failure toast with no fix of its own gets it from `ToastHost`. It grants no assistant anything and nothing in it is his approval. A new failure passes its own fix
   (`actionLabel`) where one exists; do not write a dead-end error line.
+  In the conversation a failed AI turn carries Try Again when a second try can work and Hand It to the Team when only the team can mend it
+  (`chat/failureWords.ts` `teamCanFix`); his own limit and his own switch carry neither.
 - **A flagged row names the actual thing** (`intake/ownerSide.ts` `raisedLine`, `raisedNames`): the record's own name from ALL his tasks and reminders, his calendar and his Waiting
   list, never only today's tasks. The kind at the right; who flagged it only when more than one assistant did. A flagged record he has since deleted is not drawn or counted.
 - **Counts on one screen agree.** Each flagged thing is a thing that needs him (`Remodel.tsx` `asked`). A copy of the list says nothing about the count until its own reads have
   answered (`seen`): two copies once took turns saying zero and asked the server about fifty times a second.
 - Tests: `connections/connectionFix.test.tsx`, `shared/handOff.test.tsx`, `today/NeedsRaised.test.tsx`, `today/ProblemRow.test.tsx`. Walk: `tools/speech/problems.mjs`. Proven in
   Chromium with stand-ins for mail, Google and the Room, NOT on his iPhone and NOT against his real mailbox.
+
+## Strong heads, the Full Day fold and the Briefing (Dave, 2026-12-26). Record: `docs/catalog/STRONG-HEADS-2026-12-26.md`
+
+"How can we do a better job with subheaders, sectioning off, heirachy, constrasting, color coding ect?" Then, on the team's drawn picks: "finish brainstorming then apply all of them", and
+"Build fucking everything. I told you guys if anything I'll tell you later if I want something changed or removed".
+- **A section head is a strong head on every page** (`styles/haigen-kit.css` rule 15, `laws/strongHeads.test.ts`): a 2px line in ink, the name at 24 bold, its count small at the right. It amends the
+  measured head of D4 A (25 regular) by his order and is still large plain words, never caps. Taking rule 15 out puts the old head back. The section gap stays his 20. Sheets, cards and the workout pages keep theirs.
+- **Full Day opens one section at a time** (`today/oneOpen.ts`, `today/daySays.ts`, rule 16): the first stands open; every other head is one line with its number and one sentence read from what the page
+  already holds. It is done on the page's own lines: nothing is unmounted, a row keeps its check and its swipe, and the frozen guide is not edited (it opens under its own head). No other page folds.
+- **The Briefing sorts goals and projects by what each asks of him** (`today/briefing/`): Needs a Push says why, Moving names the next step with n of m, Holding Steady is one line. Read in code
+  from the Goals and Projects pages' own derivations, AI on or off. It holds no task and no approval: the list above it is the one queue.
+- **His three findings on his phone the same evening** ("It's too many lines", "They don't look like progress bars", "That's a huge eyesore"): the last line above a strong head draws no hairline of its
+  own (rule 20); how far along is `.hg-meter`, 64 wide and green under the count, never a bar the width of a row; three or more Holding Steady are ONE line with a count that opens on a tap, shut on every
+  open (`steadySays`). Never draw a list of names as a paragraph.
+- **The second tier and the tracker** (same record; `laws/secondTier.test.ts`): a field head on a record page is a small label (`.sh2-label`, `.dec-record`), never a strong head over one line. An event
+  sheet leads with its day and time (`RecordView.lead`). A job with a track wears its tracker on the Hub by itself (`hub/stages.ts` `trackProgress`): steps done of all over the meter, the step in hand
+  by name, never a percent, and only what waits on him is loud. A tracker in chat or on Projects, or one made the moment a build is asked for, needs a server record and is NOT built.
+- **What is due leads and what is done goes last.** Area pages: Coming Up, Up Next, Projects, Goals, then This Week, and "Add to ..." is the page's last line. Finances: Bills, tagged tasks, Accounts, Saving
+  Toward, Paid This Month, and the Tracker is a door at the foot. Health: the doors stay under the week ("Do not bury it"), then Coming Up and Up Next; a reminder taken today goes under what is next.
+  All Areas: while any area holds open work, the ones with none are one sentence at the foot; Health still leads.
+- A name in a sentence that opens something is `.said-name` with `pressable`: words that wrap with the sentence, never a button in the middle of a line.
+- Proven in Chromium at 430 and 320, light and dark, and at large text. NOT on his iPhone.
 
 ## Settings is a closed list of five (Dave through Alfred, 2026-12-26). Record: `docs/catalog/VISUAL-UPGRADE-2026-12-26.md`
 
@@ -182,6 +206,10 @@ It sits at the top with the chat box. The record, leg by leg, proven and not, is
 - A phone not set to get pings says so in Needs You ("This Phone Is Not Getting Pings", one tap). Never a line above the box.
 - 0091 (send trace) and 0092 are applied live with their clocks (Alfred, 2026-12-24); no ping has been proven to land on his phone yet. 0091's flags are drawn on no screen and owe no ping.
 - An assistant acks a Room message at once, before thinking: a late ack is an unconfirmed message on the board.
+- **A wake held back says so** (0097 Dot's, 0101; record `docs/catalog/WAKE-2026-12-26.md`). His message to everyone knocks every cold door at once; past the day's 24
+  knocks ONE flag a day says "No Wakes Left Today" (`knock_held_back`, `hub/agentState.ts`). The ceiling is his loop limit: never raise it in code. `jarvis_knock_owed` is 0097's
+  rule word for word (`tests/wakeheld.sh` compares the texts): change the rule in one place or the proof fails. Neither is applied live yet; Dot's mail door waits on a Resend sender.
+  A new migration numbered 01xx is skipped by the proofs that skip 009x; keep that pattern.
 
 ## The automatic intake (Dave, 2026-12-24, through Alfred: "I don't see anybody going and looking at the schedule and then bringing it to my attention, ever.")
 

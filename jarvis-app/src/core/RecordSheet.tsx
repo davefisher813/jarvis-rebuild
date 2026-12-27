@@ -28,6 +28,8 @@ export interface RecordView extends RecordRef {
   facts: RecordFact[];
   /** The one thing this record is most likely open for. */
   primary?: RecordAction | undefined;
+  /** An event's day and time: what he opened it for, said large above the lines and not repeated in them. */
+  lead?: { day: string; time?: string | undefined } | undefined;
   /** Today's editor or page. */
   edit: () => void;
   /** What that button says when the record has no editor of its own, only a page it lives on. */
@@ -66,6 +68,12 @@ export default function RecordSheet({ open, resolve, onClose }: {
     <CoreSheet title={view.title} onClose={onClose} tall {...(back ? { back } : {})}>
       {/* Keyed by the record, so a related one opens at its top; the shell around it stays, so Close still knows the first row. */}
       <div className="rec-scroll" key={here.kind + here.id}>
+      {view.lead && (
+        <p className="rec-lead">
+          <span className={view.lead.time ? "rec-lead-day" : "rec-lead-main"}>{view.lead.day}</span>
+          {view.lead.time && <span className="rec-lead-main">{view.lead.time}</span>}
+        </p>
+      )}
       <div className="core-lines">
         {view.facts.map((f) => <CoreLine key={f.label} mark={f.mark} title={f.value} facts={[f.label]} {...(f.tone ? { tone: f.tone } : {})}
           {...(f.onOpen ? { onOpen: f.onOpen, label: `${f.label}: ${f.value}` } : {})} />)}

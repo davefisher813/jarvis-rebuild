@@ -1534,6 +1534,120 @@ export default function CategoryDetail({
     && !learnedDay;
   const areaSections = (
     <>
+      {/* WHAT IS DUE LEADS, AND WHAT IS DONE GOES LAST (26 December 2026, the hierarchy sweep; Dave: "finish brainstorming then apply all of them").
+          The calendar and the tasks stood under Projects and Goals, and a week of finished work stood over all four, so the page opened on
+          what was already behind him. The order is now what is on the calendar, what is next, then the projects and goals they move, and
+          finished work after everything open. The calendar still stands above the task list, as he ruled on 9 September 2026. */}
+      {/* WHAT IS ON THE CALENDAR FOR THIS PART OF LIFE (Dave 2026-09-09:
+          "there's also no events section on these pages").
+          There was one, and two things were wrong with it: it was gated on
+          this area already HAVING an event, so an area with none showed
+          nothing and offered no way to make one, and it sat below Up Next,
+          Notes and People, which is under the fold on every phone. An event is
+          the most time-bound thing an area owns, so it goes above the task
+          list, and it stands whether or not it holds anything, the way
+          Projects and Goals Here now do.
+          The rows stay read-only and the Schedule tab still owns editing;
+          Add Event opens the same EventSheet it does, with the area filled
+          in. comingUpFor walks the days through occursOn, so a weekly
+          practice shows its NEXT date rather than being dropped for having an
+          anchor in the past (BRAIN-F-07). */}
+      {/* ONE SHAPE FOR ALL FOUR (Dave 2026-09-10: "I can also tell that events
+          is going to render differently on that page. It's clear as day
+          because that that has a glass look where it says add event and the
+          rest don't").
+          He read it right off the screen. An empty Projects / Goals / Up Next
+          section is a card holding ONE create row, and `.card:has(>
+          .row-create:only-child)` strips the ground so it reads as a line of
+          red text. Coming Up always rendered its .sched-list wrapper, empty or
+          not, so the create row was never an only child and the slab stayed.
+          The wrapper renders only when it has rows now, so all four sections
+          are the same shape empty and the same shape full. */}
+      <>
+      {upcoming.length > 0 && <div className="sh2 sh2-quiet">
+        <span className="t">Coming Up</span>{upcoming.length > 0 && <span className="n">{upcoming.length}</span>}
+        <button type="button" className="see-all pill-action" onClick={() => setSheet({ kind: "event" })}>Add Event</button>
+      </div>}
+      {upcoming.length > 0 && <div className="pad-x"><div className="card list-card-ruled sched-card sched-coming"><div className="sched-list">
+        {upcoming.map((e) => {
+          const when = dayPhrase(e.date, today);
+          const whenTone = dayTone(e.date, today);
+          const t = e.start ? fmtTime(e.start) : null;
+          return (
+            // Row tap (Dave 2026-09-15, "I want all rows clickable"): the gym
+            // block's row starts the session, as its Start pill does.
+            <div className="sched-row sched-row-bare" key={e.id} {...(gymDoor?.id === e.id ? pressable(startGymFromBlock) : {})}>
+              <KindGlyph kind="event" />
+              <div className="sched-time">{t ? <>{t.time}{" "}<span className="ampm">{t.ap}</span></> : <span className="ampm">All Day</span>}</div>
+              <div className="sched-body">
+                <AreaAbove area={{ name: cat.data.name, slot: cat.data.color }} />
+                {/* THE TITLE IS THE ROW'S .sched-t, SO IT TAKES THE TWO-LINE WRAP AND ENDS IN AN ELLIPSIS, NEVER A CUT LETTER (Dave
+                    2026-09-26; the round-2 review: "Fall Clinic Walkthrou"). The bare div had no clamp to take. */}
+                <div className="sched-title"><span className="sched-t">{titleCase(e.title)}</span></div>
+                {/* The area stands above the title. The day wears the key where it has a meaning: today and tomorrow are due, so
+                    amber; a day behind us is late, red; a later one is a neutral date, small caps (§AM F5, R8). Each is a .fact, so the
+                    dot between them is the facts line's own (.fact + .fact::before), never a typed middle dot. */}
+                <div className="sched-cat">{whenTone === "date" ? <span className="fact date">{when}</span> : <span className={"fact " + whenTone}>{when}</span>}</div>
+              </div>
+              {/* THE GYM BLOCK IS NOT A NOTICE, IT IS A DOOR (Dave 2026-09-10,
+                  on making the health page read as training). Today's gym
+                  block sat here as an inert calendar row while the card at the
+                  top of the same page offered Start on the same session --
+                  two renderings of one thing, one of which did nothing. It
+                  starts the session, carrying the block's own event id so
+                  finishing stamps the block, which is the whole reason
+                  gymDoor exists (B5). */}
+              {/* CLEAN ROW (Dave 2026-10-05): the capsule is gone. Today's block has come, so its one action is the quiet word
+                  on the row, and the row's own tap starts it as it always did. */}
+              <RowCtxAction when={gymDoor?.id === e.id} label="Start" ariaLabel={"Start " + e.title} onAct={startGymFromBlock} />
+            </div>
+          );
+        })}
+      </div></div></div>}
+      </>
+
+      <>
+      {open.length > 0 && <div className="sh2 sh2-quiet" ref={upNextRef}>
+        <span className="t">Up Next</span>{open.length > 0 && <span className="n">{open.length}</span>}
+        <button type="button" className="see-all pill-action" onClick={() => setSheet({ kind: "task" })}>Add Task</button>
+      </div>}
+      {/* THE SAME ROW AS EVERYWHERE (Dave 2026-09-02, on the Health page:
+          "should render as a task there like it does everywhere else. It
+          should have the same clearing ability as well"). */}
+      {open.length > 0 && <div className="pad-x"><div className="card list-card-ruled">
+        {/* WHAT IS TAKEN GOES UNDER WHAT IS NEXT (26 December 2026, the hierarchy sweep: "Medicine already taken stands above what is next").
+            A reminder ticked today keeps its line and its check, below the ones still to do; the order among each is as it was. */}
+        {[...open].sort((a, b) => Number(!!a.data.reminder && isDone(a.data.reminder, today)) - Number(!!b.data.reminder && isDone(b.data.reminder, today))).map((t) => {
+          // THE INVARIANT (the reminders rebuild): an unscheduled reminder
+          // prints no clock, here as everywhere.
+          const rem = t.data.reminder ? timeLabelFor(t.data.reminder, today) : null;
+          // TaskRow's checkbox reads item.data.done, which a reminder row
+          // never sets true (its completion is lastDone, per day, never the
+          // task's own done -- see toggle() above). Displaying the real
+          // item would leave the checkbox permanently unchecked even right
+          // after ticking it today, so a reminder row shows a clone whose
+          // done mirrors today's actual tick; toggle() itself still reads
+          // the real task, so the write is unaffected by this clone.
+          const displayItem = t.data.reminder ? { ...t, data: { ...t.data, done: isDone(t.data.reminder, today) } } : t;
+          return (
+            <TaskRow
+              key={t.id}
+              item={displayItem}
+              today={today}
+              kicker={t.data.reminder && rem ? `${fmtTime(rem).time} ${fmtTime(rem).ap}` : null}
+              parent={(() => { const par = parentForTask(parentIdx, t); return par && par.kind !== "category" ? par : null; })()}
+              inArea={categoryId}
+              onToggle={(id) => void toggle(id)}
+              onOpen={onOpenTask}
+              onDelete={(id) => void deleteTask(id)}
+              onSnooze={t.data.reminder ? undefined : (id) => void snoozeTask(id)}
+              onStart={t.data.reminder ? undefined : (id) => void startTask(id)}
+            />
+          );
+        })}
+      </div></div>}
+      </>
+
       {/* EVERY AREA PAGE SHOWS ALL FOUR, AND EVERY ONE HAS AN ADD (Dave
           2026-09-09, ruling it directly: "every single page that shows your
           categories shows goals shows projects shows tasks it should show
@@ -1688,118 +1802,12 @@ export default function CategoryDetail({
         ))}
       </div></div>}
       </>)}
-
-      {/* WHAT IS ON THE CALENDAR FOR THIS PART OF LIFE (Dave 2026-09-09:
-          "there's also no events section on these pages").
-          There was one, and two things were wrong with it: it was gated on
-          this area already HAVING an event, so an area with none showed
-          nothing and offered no way to make one, and it sat below Up Next,
-          Notes and People, which is under the fold on every phone. An event is
-          the most time-bound thing an area owns, so it goes above the task
-          list, and it stands whether or not it holds anything, the way
-          Projects and Goals Here now do.
-          The rows stay read-only and the Schedule tab still owns editing;
-          Add Event opens the same EventSheet it does, with the area filled
-          in. comingUpFor walks the days through occursOn, so a weekly
-          practice shows its NEXT date rather than being dropped for having an
-          anchor in the past (BRAIN-F-07). */}
-      {/* ONE SHAPE FOR ALL FOUR (Dave 2026-09-10: "I can also tell that events
-          is going to render differently on that page. It's clear as day
-          because that that has a glass look where it says add event and the
-          rest don't").
-          He read it right off the screen. An empty Projects / Goals / Up Next
-          section is a card holding ONE create row, and `.card:has(>
-          .row-create:only-child)` strips the ground so it reads as a line of
-          red text. Coming Up always rendered its .sched-list wrapper, empty or
-          not, so the create row was never an only child and the slab stayed.
-          The wrapper renders only when it has rows now, so all four sections
-          are the same shape empty and the same shape full. */}
-      <>
-      {upcoming.length > 0 && <div className="sh2 sh2-quiet">
-        <span className="t">Coming Up</span>{upcoming.length > 0 && <span className="n">{upcoming.length}</span>}
-        <button type="button" className="see-all pill-action" onClick={() => setSheet({ kind: "event" })}>Add Event</button>
-      </div>}
-      {upcoming.length > 0 && <div className="pad-x"><div className="card list-card-ruled sched-card sched-coming"><div className="sched-list">
-        {upcoming.map((e) => {
-          const when = dayPhrase(e.date, today);
-          const whenTone = dayTone(e.date, today);
-          const t = e.start ? fmtTime(e.start) : null;
-          return (
-            // Row tap (Dave 2026-09-15, "I want all rows clickable"): the gym
-            // block's row starts the session, as its Start pill does.
-            <div className="sched-row sched-row-bare" key={e.id} {...(gymDoor?.id === e.id ? pressable(startGymFromBlock) : {})}>
-              <KindGlyph kind="event" />
-              <div className="sched-time">{t ? <>{t.time}{" "}<span className="ampm">{t.ap}</span></> : <span className="ampm">All Day</span>}</div>
-              <div className="sched-body">
-                <AreaAbove area={{ name: cat.data.name, slot: cat.data.color }} />
-                {/* THE TITLE IS THE ROW'S .sched-t, SO IT TAKES THE TWO-LINE WRAP AND ENDS IN AN ELLIPSIS, NEVER A CUT LETTER (Dave
-                    2026-09-26; the round-2 review: "Fall Clinic Walkthrou"). The bare div had no clamp to take. */}
-                <div className="sched-title"><span className="sched-t">{titleCase(e.title)}</span></div>
-                {/* The area stands above the title. The day wears the key where it has a meaning: today and tomorrow are due, so
-                    amber; a day behind us is late, red; a later one is a neutral date, small caps (§AM F5, R8). Each is a .fact, so the
-                    dot between them is the facts line's own (.fact + .fact::before), never a typed middle dot. */}
-                <div className="sched-cat">{whenTone === "date" ? <span className="fact date">{when}</span> : <span className={"fact " + whenTone}>{when}</span>}</div>
-              </div>
-              {/* THE GYM BLOCK IS NOT A NOTICE, IT IS A DOOR (Dave 2026-09-10,
-                  on making the health page read as training). Today's gym
-                  block sat here as an inert calendar row while the card at the
-                  top of the same page offered Start on the same session --
-                  two renderings of one thing, one of which did nothing. It
-                  starts the session, carrying the block's own event id so
-                  finishing stamps the block, which is the whole reason
-                  gymDoor exists (B5). */}
-              {/* CLEAN ROW (Dave 2026-10-05): the capsule is gone. Today's block has come, so its one action is the quiet word
-                  on the row, and the row's own tap starts it as it always did. */}
-              <RowCtxAction when={gymDoor?.id === e.id} label="Start" ariaLabel={"Start " + e.title} onAct={startGymFromBlock} />
-            </div>
-          );
-        })}
-      </div></div></div>}
-      </>
-
-      <>
-      {open.length > 0 && <div className="sh2 sh2-quiet" ref={upNextRef}>
-        <span className="t">Up Next</span>{open.length > 0 && <span className="n">{open.length}</span>}
-        <button type="button" className="see-all pill-action" onClick={() => setSheet({ kind: "task" })}>Add Task</button>
-      </div>}
-      {/* THE SAME ROW AS EVERYWHERE (Dave 2026-09-02, on the Health page:
-          "should render as a task there like it does everywhere else. It
-          should have the same clearing ability as well"). */}
-      {open.length > 0 && <div className="pad-x"><div className="card list-card-ruled">
-        {open.map((t) => {
-          // THE INVARIANT (the reminders rebuild): an unscheduled reminder
-          // prints no clock, here as everywhere.
-          const rem = t.data.reminder ? timeLabelFor(t.data.reminder, today) : null;
-          // TaskRow's checkbox reads item.data.done, which a reminder row
-          // never sets true (its completion is lastDone, per day, never the
-          // task's own done -- see toggle() above). Displaying the real
-          // item would leave the checkbox permanently unchecked even right
-          // after ticking it today, so a reminder row shows a clone whose
-          // done mirrors today's actual tick; toggle() itself still reads
-          // the real task, so the write is unaffected by this clone.
-          const displayItem = t.data.reminder ? { ...t, data: { ...t.data, done: isDone(t.data.reminder, today) } } : t;
-          return (
-            <TaskRow
-              key={t.id}
-              item={displayItem}
-              today={today}
-              kicker={t.data.reminder && rem ? `${fmtTime(rem).time} ${fmtTime(rem).ap}` : null}
-              parent={(() => { const par = parentForTask(parentIdx, t); return par && par.kind !== "category" ? par : null; })()}
-              inArea={categoryId}
-              onToggle={(id) => void toggle(id)}
-              onOpen={onOpenTask}
-              onDelete={(id) => void deleteTask(id)}
-              onSnooze={t.data.reminder ? undefined : (id) => void snoozeTask(id)}
-              onStart={t.data.reminder ? undefined : (id) => void startTask(id)}
-            />
-          );
-        })}
-      </div></div>}
-      </>
-      {/* AN EMPTY SECTION IS NOT DRAWN (Dave, 23 December 2026: "Empty sections do not render at all"), so the way to start any of them is one line here. */}
-      <div className="pad-x area-add"><CoreLine mark={lineMark("add")} title={"Add to " + cat.data.name} onOpen={() => setSheet({ kind: "add" })} /></div>
     </>
   );
+  // AN EMPTY SECTION IS NOT DRAWN (Dave, 23 December 2026: "Empty sections do not render at all"), so the way to start any of them is one line. It
+  // is the page's last line (26 December 2026), under everything open and everything done, and on Health under the page's own sections: "should
+  // be at the very very bottom" (Dave, 13 September 2026).
+  const areaAdd = <div className="pad-x area-add"><CoreLine mark={lineMark("add")} title={"Add to " + cat.data.name} onOpen={() => setSheet({ kind: "add" })} /></div>;
   // THE CREATES, AT THE FOOT (Dave 2026-09-13). One compact row of three
   // capsules, the last thing on the health page, so starting a task, an event
   // or a project is always one tap and never costs a section of height. The
@@ -2262,7 +2270,7 @@ export default function CategoryDetail({
           // other area page renders, handed in rather than re-declared, so
           // the health page cannot show two of any of them (Dave 2026-09-10).
           sections={areaSections}
-          more={healthMore}
+          more={<>{healthMore}{areaAdd}</>}
           view={healthView}
           onView={setHealthView}
         />
@@ -2338,6 +2346,15 @@ export default function CategoryDetail({
           />
         </div></div>
       )}
+      {areaEmpty ? (
+        <div className="pad-x"><div className="empty-state empty-compact">
+          <div className={"empty-icon cat-fg-" + cat.data.color}>{catIcon(cat.data.icon)}</div>
+          <div className="empty-title">{titleCase(`nothing in ${cat.data.name} yet`)}</div>
+          <div className="empty-sub">{titleCase("add a task, an event, a project or a goal and it lands here")}</div>
+          <button type="button" className="pill-act" onClick={() => setSheet({ kind: "add" })}>Add</button>
+        </div></div>
+      ) : areaSections}
+
       {rec.recent.length > 0 && (
         <>
           <div className="sh2 sh2-quiet"><span className="t">This Week</span><span className="n">{rec.recent.length}</span>
@@ -2467,14 +2484,6 @@ export default function CategoryDetail({
         </>
       )}
 
-      {areaEmpty ? (
-        <div className="pad-x"><div className="empty-state empty-compact">
-          <div className={"empty-icon cat-fg-" + cat.data.color}>{catIcon(cat.data.icon)}</div>
-          <div className="empty-title">{titleCase(`nothing in ${cat.data.name} yet`)}</div>
-          <div className="empty-sub">{titleCase("add a task, an event, a project or a goal and it lands here")}</div>
-          <button type="button" className="pill-act" onClick={() => setSheet({ kind: "add" })}>Add</button>
-        </div></div>
-      ) : areaSections}
 
       {notes.length > 0 && (
         <>
@@ -2489,6 +2498,7 @@ export default function CategoryDetail({
           </div></div>
         </>
       )}
+      {!areaEmpty && areaAdd}
         </>
       )}
       <div className="screen-foot" />

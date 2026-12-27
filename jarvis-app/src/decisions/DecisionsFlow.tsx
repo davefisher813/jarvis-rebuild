@@ -300,7 +300,10 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
     const srcAt = d.source ? new Date(d.source.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
     return (
       <div className={pushCls} key={"r-" + record.id}>
-        <div className="screen ruled">
+        {/* dec-record: on one decision's own page a head names a field, not a section. The hierarchy sweep of 26 December 2026 found
+            seven heads, each over one line, and what was ruled out as bold as what was chosen. The call is the page's one large
+            thing; the kit draws these heads as small labels and the closed options in the quieter ink (rule 19). */}
+        <div className="screen ruled dec-record">
           <PageHeader
             title="Decision"
             back="Decisions"
@@ -391,7 +394,7 @@ export default function DecisionsFlow({ onBack, openId, openNonce, onOpenConsume
           {(editing || (d.ruledOut?.length ?? 0) > 0) && (
             <>
               <div className="sh2 sh2-quiet"><span className="t">Ruled Out</span></div>
-              <div className="pad-x"><div className="card">
+              <div className="pad-x"><div className="card dec-out">
                 {/* ROWS, NOT CHIPS (Dave 2026-10-05, locked: no pills inside a card). Each closed option is a row in its own
                     words (Title Case, stored as typed); while editing, its one quiet verb is Remove, as text. */}
                 {(d.ruledOut ?? []).map((r) => (
