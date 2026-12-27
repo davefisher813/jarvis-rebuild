@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Head, Card, Row, Foot, Menu } from "../../settings/kit";
 import Stepper from "../../shared/Stepper";
 import { monthDay } from "../../money/bills";
+import { todayISO } from "../../schedule/calendar";
 import {
   type PageData, type PageRecord, type RosterChange,
   golfTotals, holeWord, scoreOf, toParLabel, recordName, labelOf,
@@ -161,7 +162,7 @@ export function LineupView({ page, changes, onOpen, onAdd, onRefresh, onOpenTeam
           quietly, and changes nothing unless he asks. */}
       {changes && changes.length > 0 && (
         <>
-          <Foot>Roster Changed Since {monthDay(new Date(l.takenAt).toISOString().slice(0, 10))}</Foot>
+          <Foot>Roster Changed Since {monthDay(todayISO(new Date(l.takenAt)))}</Foot>
           {onRefresh && <Head label="Roster" action={{ label: "Use Roster Names", onClick: onRefresh }} />}
         </>
       )}

@@ -62,6 +62,10 @@ export interface EventData {
   remindMin?: number;
   // fine:37 (22 December 2026): the zone it was made in, kept only when its clock differs from the calendar's (schedule/eventZone.ts).
   zone?: string;
+  // The travel pass (27 December 2026): the zone this event's day and clock are written in, when that is not the zone his calendar is
+  // written in (travel/calendarZone.ts). Absent on nearly every event: the calendar's own zone. Never read by a page: ScheduleService
+  // hands every event out on the phone's clock (schedule/eventClock.ts). It is not `zone`, which is the place an event happens in.
+  tz?: string;
   exdates?: string[]; // occurrence dates removed/overridden from the series
   gcalId?: string; // Google Calendar event id, when imported (dedupe key)
   // TRACK 3 (2026-09-19): the Track 3 booking a stranger made through the
