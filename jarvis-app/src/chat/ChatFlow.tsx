@@ -2839,7 +2839,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       ]} />}
       {/* Outside the thread on purpose: the thread is a scroll box of its own (it never scrolls, but a pinned line inside it had nothing to
           stay against and slid away with the page). */}
-      <ConversationTools msgs={msgs} thread={thread} isEarlier={isEarlier} openEarlier={openPast} />
+      <ConversationTools msgs={msgs} thread={thread} isEarlier={isEarlier} openEarlier={openPast} {...(goTo ? { onRoom: () => goTo("room", "") } : {})} />
       <div className="chat-thread">
         {/* The coach's own first screen: four questions it can answer, which fill the box rather than send. Every other empty chat starts with
             the three questions above the box, further down. */}
