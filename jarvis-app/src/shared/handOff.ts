@@ -9,6 +9,7 @@
 // It sends words the app wrote about its own trouble and nothing of his records. The same problem handed twice in a day is one message
 // (the Room's own key, 0090). It grants no assistant anything: what they may do is still his tiers.
 import { HAND_OFF_SAYS } from "../intake/words";
+import { todayISO } from "../schedule/calendar";
 import { showToast } from "./toast";
 
 export const HAND_OFF = "Hand It to the Team";
@@ -32,7 +33,7 @@ export const wasHanded = (words: string): boolean => handed.has(keyOf(words));
 export function onHandOff(f: () => void): () => void { subs.add(f); return () => { subs.delete(f); }; }
 
 // One message a day for one problem. Not a secret and not an identity: only a name for "the same words today".
-function keyOf(words: string, day = new Date().toISOString().slice(0, 10)): string {
+function keyOf(words: string, day = todayISO()): string {
   let h = 2166136261;
   for (const c of day + "|" + words.toLowerCase().replace(/\s+/g, " ").trim()) { h ^= c.codePointAt(0)!; h = Math.imul(h, 16777619); }
   return "handoff-" + day + "-" + (h >>> 0).toString(16);

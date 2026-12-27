@@ -2039,7 +2039,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         { key: "keep", icon: "back", label: "Keep It", onClick: () => setDeleting(false) },
       ]} />}
       {/* Search inside it, a day, what is starred, and the one line he pinned (ConversationTools.tsx). Outside the thread: what stands in the thread was said. */}
-      <ConversationTools msgs={msgs} thread={thread} isEarlier={isEarlier} openEarlier={openPast} left={leftFoot} />
+      <ConversationTools msgs={msgs} thread={thread} isEarlier={isEarlier} openEarlier={openPast} left={leftFoot} {...(goTo ? { onRoom: () => goTo("room", "") } : {})} />
       <div className="chat-thread">
         {/* The coach's own first screen: four questions it can answer, which fill the box rather than send. Every other empty chat starts with
             the three questions above the box, further down. */}

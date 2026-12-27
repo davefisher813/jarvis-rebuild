@@ -4,7 +4,7 @@ import RowActionSheet, { type RowAction } from "../shared/RowActionSheet";
 import { FieldRow, FormSheet, Group, Note, TextRow } from "../shared/FormSheet";
 import { DateChipsRow } from "../shared/DateChips";
 import {
-  Bell, Brain, Calendar, CalendarPlus, Clock, Copy, CornerUpLeft, Forward, Languages, ListTodo, MoreHorizontal, PenLine, Pin, RotateCcw, Search, Share,
+  Bell, BellRing, Brain, Calendar, CalendarPlus, Clock, Copy, CornerUpLeft, Forward, Languages, ListTodo, MoreHorizontal, PenLine, Pin, RotateCcw, Search, Share,
   Star, StickyNote, TextSelect, Trash2, Type, Volume2,
 } from "../shared/icons";
 import { showToast } from "../shared/toast";
@@ -43,6 +43,8 @@ import { openChatTool } from "./chatTools";
 //     anything to anyone; a person is reached through the phone's own share sheet.
 //   - Translate asks the AI for the words in another language and shows them. It saves nothing and changes nothing; with the AI off it says so.
 //   - A star, a pin and a reaction are his own marks on his own conversation. They are never sent to the model.
+//   - In the Room the same menu stands, and the Room says how each is done there (hub/roomLine.tsx): an edit is a correction posted in
+//     reply, a delete is a taking back, his marks are kept on the phone, and an assistant can be made quiet. Never a second menu.
 // Outside the app's providers (a component test, the bench) the services are absent and the actions that need them are not offered.
 
 export const REACTIONS = ["👍", "❤️", "😂", "🎉", "✅", "👀"] as const;
@@ -55,6 +57,22 @@ export const nameFrom = (text: string): string => { const one = text.trim().spli
 const failed = (message: string) => showToast({ error: true, message });
 const when = (day: string, time: string) => `${weekdayShortDate(day)}, ${clock12(new Date(`${day}T${time}:00`))}`;
 
+/** A message in the Room. The Room's record is the server's and is append-only, so the Room says how each thing is done there: a reply is
+ *  a quote put into the Room's own box, which he sends himself; his marks are kept on the phone; an edit and a delete of his own message
+ *  are posted as a correction and a cancellation (hub/roomLine.tsx). What the Room does not hand in is not offered. */
+export interface RoomMenu {
+  reply: () => void;
+  /** The menu has just opened: the moment to read what one of its lines needs from the server. */
+  opened?: (() => void) | undefined;
+  mark?: ((fields: MarkOf) => void) | undefined;
+  edit?: ((text: string) => void) | undefined;
+  takeBack?: (() => void) | undefined;
+  /** The assistant who said it, and his switch for its buzz. Only while the server is reading that switch. */
+  quiet?: { on: boolean; set: (on: boolean) => void } | null | undefined;
+  words?: { editNote: string; backAsk: string; backAct: string } | undefined;
+}
+/** His marks on one message. A key given with nothing takes the mark off. */
+export type MarkOf = { star?: string | undefined; pin?: string | undefined; react?: string[] | undefined };
 type Step = null | "more" | "edit" | "select" | "remind" | "event" | "forward" | "translate" | "delete";
 
 export function useMessageMenu(m: ChatMessage, d: {
@@ -63,9 +81,8 @@ export function useMessageMenu(m: ChatMessage, d: {
   onEdit?: ((m: ChatMessage) => void) | undefined;
   onAgain?: (() => void) | null | undefined;
   onFile?: ((m: ChatMessage) => void) | undefined;
-  /** A message in the Room. The Room's record is the server's and is append-only, so there is no edit, delete, star, pin or reaction
-   *  on it; a reply is a quote put into the Room's own box, which he sends himself. */
-  room?: { reply: () => void } | undefined;
+  /** A message in the Room: how each thing is done there. */
+  room?: RoomMenu | undefined;
 }): { open: () => void; copy: () => void; sheets: ReactNode } {
   const chat = useOptionalChat(), tasks = useOptionalTasks(), notes = useOptionalNotes(), schedule = useOptionalSchedule(), trash = useOptionalTrash();
   // "Added" and "Saved" are said only of what the server has (shared/saved.ts): held on the phone, the toast says Will Sync.
@@ -84,7 +101,12 @@ export function useMessageMenu(m: ChatMessage, d: {
   const close = () => setStep(null);
 
   const copy = () => { void copyText(text).then(() => showToast({ message: "Copied" }), () => failed("Couldn't copy that")); };
-  const mark = (fields: Parameters<NonNullable<typeof chat>["mark"]>[1]) => { void chat?.mark(m.id, fields).then((ok) => { if (!ok) failed("Couldn't Save · Try Again"); }, () => failed("Couldn't Save · Try Again")); };
+  /** His marks have somewhere to go: his own conversation's store, or the Room's on this phone. */
+  const marks = d.room ? !!d.room.mark : !!own;
+  const mark = (fields: MarkOf) => {
+    if (d.room) { d.room.mark?.(fields); return; }
+    void chat?.mark(m.id, fields).then((ok) => { if (!ok) failed("Couldn't Save · Try Again"); }, () => failed("Couldn't Save · Try Again"));
+  };
   const react = (e: string) => { const had = m.data.react ?? []; mark({ react: had.includes(e) ? had.filter((x) => x !== e) : [...had, e] }); };
 
   const makeTask = async () => {
@@ -118,9 +140,9 @@ export function useMessageMenu(m: ChatMessage, d: {
   const first: RowAction[] = [
     { label: "Reply", icon: <CornerUpLeft className="ic" />, onPick: () => (d.room ? d.room.reply() : replyTo(thread, m)) },
     { label: "Copy", icon: <Copy className="ic" />, onPick: copy },
-    ...(mine && own ? [{ label: "Edit", icon: <PenLine className="ic" />, onPick: () => setStep("edit") }] : []),
+    ...(mine && (own || d.room?.edit) ? [{ label: "Edit", icon: <PenLine className="ic" />, onPick: () => setStep("edit") }] : []),
     ...(d.onAgain ? [{ label: "Try Again", icon: <RotateCcw className="ic" />, onPick: d.onAgain }] : []),
-    ...(own ? [{ label: m.data.star ? "Remove Star" : "Star", icon: <Star className="ic" />, onPick: () => mark({ star: m.data.star ? undefined : new Date().toISOString() }) }] : []),
+    ...(marks ? [{ label: m.data.star ? "Remove Star" : "Star", icon: <Star className="ic" />, onPick: () => mark({ star: m.data.star ? undefined : new Date().toISOString() }) }] : []),
     ...(tasks ? [{ label: "Remind Me", icon: <Bell className="ic" />, onPick: () => setStep("remind") }] : []),
     ...(tasks ? [{ label: "Make a Task", icon: <ListTodo className="ic" />, onPick: () => void makeTask() }] : []),
     // Log It stays where his hand knows it (29 September 2026); a task, a reminder, a note and an event are what it grew into.
@@ -130,7 +152,7 @@ export function useMessageMenu(m: ChatMessage, d: {
   const more: RowAction[] = [
     { label: "Select Text", icon: <TextSelect className="ic" />, onPick: () => setStep("select") },
     ...(mine && d.onEdit ? [{ label: "Edit and Resend", icon: <Type className="ic" />, onPick: () => d.onEdit!(m) }] : []),
-    ...(own ? [{ label: m.data.pin ? "Unpin" : "Pin to Top", icon: <Pin className="ic" />, onPick: () => mark({ pin: m.data.pin ? undefined : new Date().toISOString() }) }] : []),
+    ...(marks ? [{ label: m.data.pin ? "Unpin" : "Pin to Top", icon: <Pin className="ic" />, onPick: () => mark({ pin: m.data.pin ? undefined : new Date().toISOString() }) }] : []),
     ...(chat ? [{ label: "Forward", icon: <Forward className="ic" />, onPick: () => setStep("forward") }] : []),
     ...(canSpeak() ? [{ label: "Read Aloud", icon: <Volume2 className="ic" />, onPick: () => { stopSpeaking(); if (speak(text, () => {})) showToast({ message: "Reading Aloud", actionLabel: "Stop", onAction: stopSpeaking }); } }] : []),
     { label: "Translate", icon: <Languages className="ic" />, onPick: () => setStep("translate") },
@@ -139,18 +161,24 @@ export function useMessageMenu(m: ChatMessage, d: {
     { label: "Share as Text", icon: <Share className="ic" />, onPick: shareWords },
     { label: "Share as a Picture", icon: <Share className="ic" />, onPick: () => void sharePicture() },
     ...(d.room ? [] : [{ label: "Search This Conversation", icon: <Search className="ic" />, onPick: () => openChatTool("search") }]),
-    ...(own && trash ? [{ label: "Delete", icon: <Trash2 className="ic" />, destructive: true, onPick: () => setStep("delete") }] : []),
+    ...(d.room?.quiet ? [d.room.quiet.on
+      ? { label: "Let This Assistant Buzz", icon: <BellRing className="ic" />, onPick: () => d.room!.quiet!.set(false) }
+      : { label: "Quiet This Assistant", icon: <Bell className="ic" />, onPick: () => d.room!.quiet!.set(true) }] : []),
+    ...((own && trash) || (mine && d.room?.takeBack) ? [{ label: "Delete", icon: <Trash2 className="ic" />, destructive: true, onPick: () => setStep("delete") }] : []),
   ];
 
   const sheets = <>
     {menu && <RowActionSheet title={title} actions={first} onCancel={() => setMenu(false)}
-      {...(own ? { head: <div className="chat-react-row" role="group" aria-label="React">
+      {...(marks ? { head: <div className="chat-react-row" role="group" aria-label="React">
         {REACTIONS.map((e) => <button type="button" key={e} className="chat-react-pick" aria-pressed={(m.data.react ?? []).includes(e)} aria-label={`React ${e}`}
           onClick={() => { setMenu(false); react(e); }}>{e}</button>)}
       </div> } : {})} />}
     {step === "more" && <RowActionSheet title={title} actions={more} onCancel={close} />}
-    {step === "delete" && <RowActionSheet cancelFirst title="Delete This Message?" actions={[{ label: "Delete Message", destructive: true, onPick: () => void remove() }]} onCancel={close} />}
-    {step === "edit" && chat && <EditSheet was={text} onClose={close} onSave={async (next) => {
+    {step === "delete" && (d.room
+      ? <RowActionSheet cancelFirst title={d.room.words?.backAsk ?? "Delete This Message?"} actions={[{ label: d.room.words?.backAct ?? "Delete Message", destructive: true, onPick: () => d.room!.takeBack?.() }]} onCancel={close} />
+      : <RowActionSheet cancelFirst title="Delete This Message?" actions={[{ label: "Delete Message", destructive: true, onPick: () => void remove() }]} onCancel={close} />)}
+    {step === "edit" && d.room?.edit && <EditSheet was={text} {...(d.room.words ? { note: d.room.words.editNote } : {})} onClose={close} onSave={async (next) => { close(); d.room!.edit!(next); }} />}
+    {step === "edit" && !d.room && chat && <EditSheet was={text} onClose={close} onSave={async (next) => {
       const before = { text, ...(m.data.edited ? { edited: m.data.edited } : {}) };
       if (!(await chat.edit(m.id, next).catch(() => false))) { failed("Couldn't Save the Edit · Try Again"); return; }
       close();
@@ -185,16 +213,16 @@ export function useMessageMenu(m: ChatMessage, d: {
       toPerson={shareWords} />}
     {step === "translate" && <TranslateSheet text={text} onClose={close} />}
   </>;
-  return { open: () => setMenu(true), copy, sheets };
+  return { open: () => { d.room?.opened?.(); setMenu(true); }, copy, sheets };
 }
 
-function EditSheet({ was, onSave, onClose }: { was: string; onSave: (text: string) => Promise<void>; onClose: () => void }) {
+function EditSheet({ was, note, onSave, onClose }: { was: string; note?: string; onSave: (text: string) => Promise<void>; onClose: () => void }) {
   const [text, setText] = useState(was);
   // A dim Save still takes the tap (shared/SheetBar): what it would save is checked here.
   const same = !text.trim() || text.trim() === was.trim();
   return <FormSheet title="Edit Message" onCancel={onClose} onSave={() => (same ? undefined : onSave(text))} saveDisabled={same}>
     <Group><TextRow value={text} onChange={setText} ariaLabel="Your message" rows={5} autoFocus /></Group>
-    <Note>Changes your words where they stand. To ask again, use Edit and Resend.</Note>
+    {note ? <Note>{note}</Note> : <Note>Changes your words where they stand. To ask again, use Edit and Resend.</Note>}
   </FormSheet>;
 }
 
@@ -308,7 +336,7 @@ function TranslateSheet({ text, onClose }: { text: string; onClose: () => void }
 }
 
 /** His marks on a message, under its words: what he did to it, in words, and his reactions as chips he can take back. */
-export function MessageMarks({ m }: { m: ChatMessage }) {
+export function MessageMarks({ m, onMark }: { m: ChatMessage; /** Where a Room message's marks are kept: the phone, never the conversation's store. */ onMark?: ((fields: MarkOf) => void) | undefined }) {
   const chat = useOptionalChat();
   const react = m.data.react ?? [];
   const facts = [m.data.fwd ? "Forwarded" : null, m.data.edited ? "Edited" : null, m.data.star ? "Starred" : null, m.data.pin ? "Pinned" : null].filter((x): x is string => !!x);
@@ -316,7 +344,7 @@ export function MessageMarks({ m }: { m: ChatMessage }) {
   return <div className="chat-marks">
     {facts.length > 0 && <span className="facts">{facts.map((f) => <span className="fact" key={f}>{f}</span>)}</span>}
     {react.map((e) => <button type="button" key={e} className="chip chat-reacted" aria-pressed aria-label={`Remove ${e}`}
-      onClick={() => void chat?.mark(m.id, { react: react.filter((x) => x !== e) })}>{e}</button>)}
+      onClick={() => { const left = react.filter((x) => x !== e); if (onMark) onMark({ react: left }); else void chat?.mark(m.id, { react: left }); }}>{e}</button>)}
   </div>;
 }
 

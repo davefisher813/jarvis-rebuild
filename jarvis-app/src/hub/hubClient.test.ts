@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { addManualAssistant, conflictsOf, destinationKindOf, keepExploration, openJob, proposalSegment, saveDecision, setMode, withdrawDecision, type HubProposal, type RpcClient } from "./hubClient";
+import { addManualAssistant, conflictsOf, destinationKindOf, keepExploration, openJob, proposalSegment, roomSay, saveDecision, setMode, withdrawDecision, type HubProposal, type RpcClient } from "./hubClient";
 import { failure } from "../substrate/commands/errors";
 
 const at = <T,>(xs: T[], i: number): T => { const x = xs[i]; if (x === undefined) throw new Error(`no item ${i}`); return x; };
@@ -86,5 +86,30 @@ describe("the calls", () => {
     // The shell's navigateToEntity has no person branch an Open button could reach; null keeps the button
     // off the receipt rather than drawing one that does nothing.
     expect(destinationKindOf("record_person")).toBeNull();
+  });
+});
+
+// HIS POST WITH A PURPOSE (0107, room_say). His edit of a Room message and his taking one back go by it and by nothing else.
+describe("roomSay", () => {
+  it("sends the body, who it is for, its key, and what it is about; a plain one is information about nothing", async () => {
+    const r = recorder({ id: "m9", body: "New words" });
+    const out = await roomSay(r.client, { body: "  New words ", to: "c1", key: "k1", purpose: "correction", replyTo: "m2" });
+    expect(out).toEqual({ ok: true, value: { id: "m9", body: "New words" } });
+    expect(at(r.calls, 0)).toEqual({ fn: "room_say", args: { p_body: "New words", p_to: "c1", p_key: "k1", p_seat: null, p_purpose: "correction", p_reply_to: "m2" } });
+    await roomSay(r.client, { body: "Hello", to: null, key: "k2", seat: "Duet" });
+    expect(at(r.calls, 1).args).toEqual({ p_body: "Hello", p_to: null, p_key: "k2", p_seat: "Duet", p_purpose: "information", p_reply_to: null });
+  });
+  it("a database without it says so in a code of its own, and posts nothing another way", async () => {
+    const calls: string[] = [];
+    for (const code of ["PGRST202", "42883"]) {
+      const client: RpcClient = { rpc: async (fn) => { calls.push(fn); return { data: null, error: { code, message: "Could not find the function" } }; } };
+      expect(await roomSay(client, { body: "New words", to: null, key: "k", purpose: "correction", replyTo: "m2" })).toEqual(failure("MODULE_UNAVAILABLE"));
+    }
+    expect(calls).toEqual(["room_say", "room_say"]);
+  });
+  it("the Room's own refusal and a dead line keep their own codes", async () => {
+    expect(await roomSay(recorder({ error: "NOT_FOUND" }).client, { body: "x", to: null, key: "k" })).toMatchObject({ ok: false, code: "NOT_FOUND" });
+    const dead: RpcClient = { rpc: async () => ({ data: null, error: { message: "fetch failed" } }) };
+    expect(await roomSay(dead, { body: "x", to: null, key: "k" })).toMatchObject({ ok: false, code: "UNAVAILABLE" });
   });
 });

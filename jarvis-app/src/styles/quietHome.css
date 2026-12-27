@@ -84,7 +84,7 @@
 @keyframes boxLive {50% {opacity:.35}}
 @media (prefers-reduced-motion: reduce) {.box-live-dot {animation:none}}
 /* Said over the thread's foot, never in the dock: a read that fails while he types moves nothing. */
-.room-fresh {position:absolute;right:0;bottom:100%;left:0;display:flex;justify-content:center;padding:var(--s-1) 0;pointer-events:none;background:var(--bg)}
+.room-fresh {position:absolute;right:0;bottom:calc(100% + var(--toast-clear, 0px));left:0;display:flex;justify-content:center;padding:var(--s-1) 0;pointer-events:none;background:var(--bg)}
 @media(max-width:420px) {
  .quietHome .viewport {padding-inline:var(--home-space-22)}
  .quietHome h1 {font-size:38px}

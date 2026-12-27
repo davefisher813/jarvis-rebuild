@@ -69,6 +69,12 @@ export const HAND_OFF_SAYS = {
   close: "He tapped Hand It to the Team. Nothing here is his approval of a change.",
 } as const;
 
+/** What his assistants read when he takes back a message he wrote in the Room (hub/roomEdits.ts, 27 December 2026). It is posted as a
+ *  cancellation in reply to the message, the first lines of that message are quoted under it, and no screen draws it. */
+export const ROOM_SAYS = {
+  tookBack: "I took this message back. Please disregard it.",
+} as const;
+
 /** What his assistants read with a job the chat hands them (chat/hand.ts, 26 December 2026: "If it can't do what the user is asking, it will tag
  *  the agents in. That's the whole point of this."). Posted to the Room and drawn nowhere. The way to answer is said every time, because the
  *  one who picks it up may never have seen one before. */

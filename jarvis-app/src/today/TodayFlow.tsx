@@ -1,5 +1,6 @@
 import { useAskNeeds } from "../chat/askNeeds";
 import QuietHome, { type HomeDoors } from "./QuietHome";
+import ZoneNotice from "../travel/ZoneNotice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { focusStarted } from "../events/focus";
 import { useUserId, useSchedule, useTasks, useProfile, useCategories, useRoutine, usePeople, useProjects, useGoals, useDecisions, useNotes, useOptionalRules, useBrainDocs, useOptionalStrands, useStore } from "../data/NotesProvider";
@@ -4600,7 +4601,7 @@ export default function TodayFlow({
         <Away owner={userId} done={doneToday(taskItems,samples,dayStart,dayEnd)} open={readTask}/>
       </>}
       events={todayEvents} event={readEvent}
-      problem={problems.length > 0 ? <ProblemRow problems={problems} /> : null} /> : <TodayPage
+      problem={<><ZoneNotice onFullDay={home.full} />{problems.length > 0 ? <ProblemRow problems={problems} /> : null}</>} /> : <TodayPage
       pendingReviews={waitingInChat?.length ? <PendingReviews waiting={waitingInChat} /> : null}
       greeting={name ? `${greetingFor(now)}, ${name}` : greetingFor(now)}
       dateLong={longDate(now)}

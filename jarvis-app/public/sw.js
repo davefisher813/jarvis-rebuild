@@ -38,7 +38,10 @@
 const HTML_CACHE = "jarvis-html-v4";
 const ASSET_CACHE = "jarvis-assets-v5";
 const STABLE_CACHE = "jarvis-shell-v6";
-const KEEP = [HTML_CACHE, ASSET_CACHE, STABLE_CACHE];
+// The last alert he tapped, for the app to pick up (see notificationclick, below). Kept through an activate: a tap may be what woke this worker.
+const TAP_CACHE = "jarvis-tap-v1";
+const TAP_KEY = "/__tapped";
+const KEEP = [HTML_CACHE, ASSET_CACHE, STABLE_CACHE, TAP_CACHE];
 const STABLE = ["/manifest.webmanifest", "/haigen-icon-192.png", "/haigen-icon-512.png"];
 const ASSET_LIMIT = 480; // ~3 deploys of bundles (one is about 150 files; at 60 a deploy evicted its own pages); trimmed oldest-first
 
@@ -175,15 +178,30 @@ function receipt(d, opened) {
 
 // A tap lands somewhere: the open app, told where to go, or a new window at
 // the url the payload named. Never nowhere.
+//
+// AND IT LANDS ON THE EXACT THING (27 December 2026, line 27 of his list). The url a ping carries names what it is about by id
+// (src/push/pingTarget.ts: the message, the question, the request, the flag), and it reaches the app three ways, because no one of them
+// holds on every phone: the message to a window that is open; the address of a window opened new; and a note of the tap left where the
+// app looks when it starts and when it comes back to the front (an installed iPhone app has been seen to open at its start page whatever
+// address it was handed, and a window asleep in the background may hear nothing). The note is an address and a time, never a word, and
+// the app reads it once and deletes it.
+function keepTap(url, at) {
+  return caches.open(TAP_CACHE)
+    .then((c) => c.put(TAP_KEY, new Response(JSON.stringify({ url, at }), { headers: { "Content-Type": "application/json" } })))
+    .catch(() => undefined);
+}
+
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || "/";
+  const at = Date.now();
   e.waitUntil(receipt(e.notification.data, true));
+  e.waitUntil(keepTap(url, at));
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {
         if ("focus" in c) {
-          c.postMessage({ type: "jarvis:open", url });
+          c.postMessage({ type: "jarvis:open", url, at });
           return c.focus();
         }
       }

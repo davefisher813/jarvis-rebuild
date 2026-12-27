@@ -10,10 +10,10 @@ import { groupFor, urgencyFor } from "./grouping";
 
 export const TODAY = "2026-05-23";
 
-const DAY = 86400000;
-export function addDays(iso: string, n: number): string {
-  return new Date(new Date(iso + "T00:00:00").getTime() + n * DAY).toISOString().slice(0, 10);
-}
+// The calendar's own day arithmetic. This once added 24 hours to local midnight and read the UTC day back, which east of UTC (Tokyo) is
+// the day before, and across a clock change is an hour short of the next day.
+import { addDays } from "../schedule/calendar";
+export { addDays };
 
 export interface Ctx {
   ids: Record<string, string>;

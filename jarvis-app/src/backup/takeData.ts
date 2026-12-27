@@ -11,7 +11,8 @@ import { drawGroup, groupsOf, heading, line, namesOf } from "./readable";
 //
 // WHAT EACH OF THE FIVE IS IN THIS APP. The written ruling behind these words could not be read from the repo when this was built, so each is the
 // plainest reading of the record here, and docs/catalog/VISUAL-UPGRADE-2026-12-26.md says so:
-//   Diary Record            his conversation with HAiGEN, day by day, in his words and its own, with the bare receipt of each change made.
+//   Diary Record            his conversation with HAiGEN, day by day, in his words and its own, with the bare receipt of each change made, what he
+//                           did to each message said under it, and every message he starred listed once at its head.
 //   Tasks                   every task.
 //   Calendar                every event, soonest day first.
 //   Corrections             what HAiGEN learned from his corrections (the learned rules), each with the corrections that made it.
@@ -37,19 +38,57 @@ function confirmed(it: BackupItem): boolean {
   return it.entityType === "strand";
 }
 
-/** The conversation as a diary: a head for each day, then each line with its time and who said it. A receipt is the bare record of a change. */
+// HIS MARKS ARE HIS DATA (line 32 of his 34, 27 December 2026: "His stars, pins and reactions are NOT said in that file yet"). What he did to a
+// message rides on the message (`edited`, `reply`, `star`, `pin`, `react`, `fwd`), so it is said beside the message it belongs to, in words. The
+// file's own type has no emoji, so a reaction is named: a picture it cannot draw would be a blank where his mark was.
+const REACTION_WORDS: Record<string, string> = { "👍": "Thumbs Up", "❤️": "Heart", "❤": "Heart", "😂": "Laughing", "🎉": "Celebration", "✅": "Check Mark", "👀": "Eyes" };
+const speaker = (role: unknown): string => (role === "user" ? "You" : "HAiGEN");
+const when = (iso: unknown): string => { const at = new Date(String(iso ?? "")); return Number.isNaN(at.getTime()) ? "" : `${dayWords(at)} at ${clock(at)}`; };
+const short = (text: string, n = 200): string => { const one = text.trim().replace(/\s+/g, " "); return one.length > n ? one.slice(0, n - 1).trimEnd() + "…" : one; };
+const aside = (text: string): JSONContent => ({ type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+/** What he did to one message, each mark in plain words, in the order the app's menu holds them. Empty: he did nothing to it. */
+export function marksOf(d: Data): string[] {
+  const out: string[] = [];
+  if (typeof d.star === "string" && d.star) out.push("Starred");
+  if (typeof d.pin === "string" && d.pin) out.push("Pinned to the Top");
+  if (typeof d.edited === "string" && d.edited) out.push(when(d.edited) ? `Edited on ${when(d.edited)}` : "Edited");
+  const react = Array.isArray(d.react) ? (d.react as unknown[]).filter((e): e is string => typeof e === "string" && !!e) : [];
+  if (react.length) out.push(`You Reacted: ${react.map((e) => REACTION_WORDS[e] ?? "A Reaction").join(", ")}`);
+  if (d.fwd === true) out.push("Forwarded From Another Conversation");
+  return out;
+}
+
+/** The message a line answers, as its quote. Its id is never written. */
+function quoteOf(d: Data): string {
+  const q = d.reply as { role?: unknown; text?: unknown } | undefined;
+  const text = q && typeof q.text === "string" ? short(q.text) : "";
+  return text ? `In Reply to ${speaker(q!.role)}: "${text}"` : "";
+}
+
+/** The conversation as a diary: a head for each day, then each line with its time and who said it. A receipt is the bare record of a change.
+ *  Under a line, set in: the message it answers, then what he did to it. Before the first day, every message he starred, the newest star first. */
 function diary(items: BackupItem[]): JSONContent[] {
   const said = items.map((it) => ({ d: data(it), at: new Date(String(data(it).ts ?? "")) })).filter((m) => !Number.isNaN(m.at.getTime()))
     .sort((a, b) => a.at.getTime() - b.at.getTime());
   const out: JSONContent[] = [heading(`Diary Record (${said.length})`)];
+  const starred = said.filter((m) => !m.d.receipt && typeof m.d.star === "string" && m.d.star).sort((a, b) => String(b.d.star).localeCompare(String(a.d.star)));
+  if (starred.length) {
+    out.push(heading(`Starred Messages (${starred.length})`, 2));
+    for (const m of starred) out.push(line(`${dayWords(m.at)} at ${clock(m.at)}  ${speaker(m.d.role)}: ${short(String(m.d.text ?? "")) || "(No Words)"}`));
+  }
   let day = "";
   for (const m of said) {
     const words = dayWords(m.at);
     if (words !== day) { day = words; out.push(heading(words, 2)); }
-    const who = m.d.receipt ? "Done" : m.d.role === "user" ? "You" : "HAiGEN";
+    const who = m.d.receipt ? "Done" : speaker(m.d.role);
     const text = String(m.d.text ?? "").trim();
     const files = Array.isArray(m.d.files) ? (m.d.files as { name?: string }[]).map((f) => f.name).filter(Boolean).join(", ") : "";
     out.push(line(`${clock(m.at)}  ${who}: ${text || "(No Words)"}${files ? `  [Sent With: ${files}]` : ""}`));
+    if (m.d.receipt) continue;
+    const quote = quoteOf(m.d), marks = marksOf(m.d);
+    if (quote) out.push(aside(quote));
+    if (marks.length) out.push(aside(marks.join(" · ")));
   }
   return out;
 }

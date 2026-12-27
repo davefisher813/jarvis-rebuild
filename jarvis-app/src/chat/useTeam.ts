@@ -250,7 +250,8 @@ export function useTeam(client: RpcClient | null, chat: ChatService, reload: () 
     let who = to;
     // Known by name while the register was out of reach: it has to answer now, or the words stay here.
     if (to && !to.connection) { const now = await read(); who = now.reached ? now.members.find((m) => m.name === to.name) ?? null : null; if (!who) return null; }
-    const sent = await postWhole(client, body, who?.connection ?? null, key).catch(() => null);
+    // A named agent on a shared connection is sent to by name (0107), so its own door is the one knocked.
+    const sent = await postWhole(client, body, who?.connection ?? null, key, who?.seat ? who.name : null).catch(() => null);
     return sent ? { id: sent.id, at: sent.at, to: who?.connection ?? null, name: who?.name ?? null } : null;
   }, [client, read]);
 

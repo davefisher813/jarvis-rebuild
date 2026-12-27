@@ -621,7 +621,7 @@ export default function PageScreen({ noteId, backLabel = "Notes", onBack, onOpen
           <Head label="Originals" count={page.originals!.length} />
           <Card>
             {[...page.originals!].reverse().map((o) => {
-              const iso = new Date(o.at).toISOString().slice(0, 10);
+              const iso = todayISO(new Date(o.at));
               return (
                 <Row key={o.at} lead={<KindGlyph kind="file" />} label={<U>{o.name}</U>} chev
                   onClick={() => (!o.used && (page.kind === "team" || (def && def.view !== "scoreboard" && def.view !== "standings")) ? void bringIn(o) : setSheet({ k: "original", o }))}

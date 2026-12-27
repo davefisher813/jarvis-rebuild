@@ -6,7 +6,7 @@
 // in ../substrate/agentClient; receipts in ../substrate/commands/receipts.
 
 import type { AgentMode } from "../substrate/contracts";
-import { callCommand, newRequestId, type CommandResult, type RpcClient } from "../substrate/commands/errors";
+import { callCommand, failure, newRequestId, type CommandResult, type RpcClient } from "../substrate/commands/errors";
 import { apiPost } from "../email/emailClient";
 
 export type { RpcClient };
@@ -431,6 +431,20 @@ export async function roomPostOnce(client: RpcClient, body: string, to: string |
   if (!missing) return r;
   onceMissing = true;
   return plain(client, body, to);
+}
+/** What a post is for (0083). A correction and a cancellation name the message they are about. */
+export type RoomPurpose = "information" | "question" | "assignment" | "decision" | "correction" | "cancellation";
+/** HIS POST WITH EVERYTHING IT CAN CARRY (0107, room_say): a seat, a purpose, the message it answers. Once per key, as room_post_once.
+ *  A database without it answers MODULE_UNAVAILABLE and nothing is posted another way: a correction sent as a plain post is a second message. */
+export async function roomSay(client: RpcClient, m: { body: string; to: string | null; key: string; seat?: string | null; purpose?: RoomPurpose; replyTo?: string | null }): Promise<CommandResult<RoomMessage>> {
+  let missing = false;
+  const r = await callCommand<RoomMessage>({ rpc: async (fn, args) => {
+    const a = await client.rpc(fn, args);
+    const e = a.error as { code?: unknown } | null;
+    missing = e?.code === "PGRST202" || e?.code === "42883";
+    return a;
+  } }, "room_say", { p_body: m.body.trim(), p_to: m.to, p_key: m.key, p_seat: m.seat ?? null, p_purpose: m.purpose ?? "information", p_reply_to: m.replyTo ?? null });
+  return missing ? failure("MODULE_UNAVAILABLE") : r;
 }
 /** The delivery record of each recent message: who it was for, and whether they have it (0083). */
 /** What was written back to these Room messages, however far back the Room has moved on since. Read under his own sign-in (0078's select policy).

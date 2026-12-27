@@ -71,6 +71,9 @@ import type { CommandErrorCode } from "../substrate/commands/errors";
 import { shownOverview } from "./format";
 import { Foot } from "../settings/kit";
 import type { DependencyOption } from "./DecisionSheet";
+import { oweThing, owedThing, takeThing, useOwedThing, type Owed } from "../push/pingOwed";
+import { PING_WORDS } from "../push/pingTarget";
+import { messageLine, showFound } from "../chat/foundLine";
 
 type Screen =
   | { kind: "root" }
@@ -384,6 +387,51 @@ export default function HubFlow({ back = "", onBack, onOpenEntity, onOpenEmail, 
   } : undefined;
   const connectionOf = (id: string) => overview?.connections.find((c) => c.id === id) ?? null;
   const projectTitle = (id: string) => overview?.projects.find((p) => p.id === id)?.title ?? "Project";
+
+  // A TAPPED ALERT OPENS THE EXACT THING (27 December 2026, line 27 of his list; push/pingOwed.ts). The shell opened this place; what the
+  // alert named is taken here. A message: the Room goes to its line and marks it, the way the conversation's search does. A question or a
+  // request: its own sheet opens over the Hub. What is on the screen may be older than the alert, so a thing that is not there is read
+  // for once before anything is said: gone is said in one line with the place open behind it, and a read that failed says so with Try
+  // Again. Trouble is Needs You's (today/Remodel.tsx). Nothing here answers, approves or confirms anything: it opens what he tapped.
+  const owed = useOwedThing();
+  const sought = useRef<Owed | null>(null);
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const doors = useRef({ openQuestion, openRequest });
+  doors.current = { openQuestion, openRequest };
+  useEffect(() => {
+    if (!owed || !client || owed.kind === "trouble") return;
+    const missed = (t: Owed) => { takeThing(t); showToast({ error: true, message: PING_WORDS.unread[t.kind], actionLabel: PING_WORDS.again, onAction: () => oweThing(t) }); };
+    const still = (t: Owed) => here.current && owedThing() === t;
+    if (owed.kind === "message") {
+      if (screen.kind !== "room") return;
+      if (hub?.room.some((m) => m.id === owed.id)) { takeThing(owed); showFound(messageLine(owed.id)); return; }
+      if (sought.current === owed) return;
+      sought.current = owed;
+      void agentHub(client).then((h) => {
+        if (!still(owed)) return;
+        if (!h.ok) { missed(owed); return; }
+        // There now: the Room is drawn with it, and this runs again and goes to it.
+        setHub(h.value); setRoomError(null);
+        if (!h.value.room.some((m) => m.id === owed.id)) { takeThing(owed); showToast({ message: PING_WORDS.gone.message }); }
+      }, () => { if (still(owed)) missed(owed); });
+      return;
+    }
+    // The Room beside the conversation is not the Hub: the shell opens the Hub for these.
+    if (front || sought.current === owed) return;
+    sought.current = owed;
+    void continuityOverview(client).then((w) => {
+      if (!still(owed)) return;
+      if (!w.ok) { missed(owed); return; }
+      takeThing(owed);
+      setWork(w.value);
+      const q = owed.kind === "question" ? w.value.questions?.find((x) => x.id === owed.id) : undefined;
+      const r = owed.kind === "request" ? w.value.requests?.find((x) => x.id === owed.id) : undefined;
+      if (!q && !r) { showToast({ message: PING_WORDS.gone[owed.kind] }); return; }
+      setRule(null); setTab("agents"); setScreen({ kind: "root" });
+      if (q) doors.current.openQuestion(q); else if (r) doors.current.openRequest(r);
+    }, () => { if (still(owed)) missed(owed); });
+  }, [owed, hub, screen.kind, client, !!front]);
 
   if (client && overview && screen.kind === "agent") {
     const c = connectionOf(screen.id);

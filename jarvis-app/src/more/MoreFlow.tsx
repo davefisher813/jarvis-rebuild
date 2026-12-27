@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
+import { useSaysSpot } from "../shell/lastPlace";
 import SkeletonScreen from "../shared/SkeletonScreen";
 import { lazyWithRecovery } from "../shell/chunkRecovery";
 import type { MoreRoute } from "./routes";
@@ -88,6 +89,8 @@ export default function MoreFlow({
     ? createAdminApi(session?.access_token || "", isAdmin || adminConfigured())
     : makeSampleAdminSource();
   const [route, setRoute] = useState<"hub" | MoreRoute | "terms" | "privacy" | "support" | "admin">(guest?.route ?? "hub");
+  // The settings page that is open, for a return to it (shell/lastPlace.ts). A guest is a page of its subject, and says nothing.
+  useSaysSpot(guest ? null : "route", route === "hub" ? "settings" : route);
 
   useEffect(() => {
     if (openRoute) { setRoute(openRoute); onRouteConsumed?.(); }

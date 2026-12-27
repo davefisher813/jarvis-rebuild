@@ -24,6 +24,27 @@ the ones a future session would otherwise get wrong.
   Walk: `tools/speech/chatRebuild.mjs` (32 checks at 430). Proven in Chromium with a stand-in account, Room and model: NOT on his iPhone and NOT against the live model until the record says so.
 - It supersedes, below: "Still a card" for facts, decisions, money and changes to older tasks; `ProposalCards.tsx`; six reads and three proposals (`CHAT-TOOLS.md` has the thirty-two); the plan as one line.
 
+## A door per named agent (Dave through Alfred, 27 December 2026). Record: `docs/catalog/NAMED-DOORS-2026-12-27.md`
+
+"Each named agent has its own door in the app, Dave can pick who he is talking to, and a ping to a named agent wakes that agent."
+- **Who he can pick is read from the server, never a list in code** (`hub/doors.ts` `picks`): its doors (0107, `room_doors`) and who has been in the Room by name (`room_state`).
+  A connection several agents share is shown as them, above the box and in Who Is Here, never as itself. The line under the names says what his message does
+  (`REACH_WORDS`: Here Now, Your Message Wakes It, Reads It at Its Next Check-In) and is not drawn where the server cannot say. Never a promise of a time.
+- **A message to a name goes by `room_say` with the seat** (`box/outbox.ts`). A server with no 0107 gets it on that agent's connection with `@Name` leading his words. A server
+  that takes names and has none like it gives his words back ("Not Sent · That Agent Can't Be Named Now"); it is never sent to someone else. A draft addressed to a shared
+  connection waits for a name.
+- **One routine and one start key serve every Claude door**; the knock names the seat ("... for P1. Check in as P1 on call."), from the door's own row and nothing in a message
+  (`api/_knockWorker.ts` `knockSentence`). A woken named session is a fresh one answering under that name, NOT that agent's desk session. Another kind's key is `JARVIS_KNOCK_<NAME>_TOKEN`.
+  Everyone-messages knock only the connection's lead door: the 24 a day did not move.
+- 0107, `ops/named_doors.sql` and `ops/knock_kick.sql` are NOT applied live by the session that wrote them. `room_knock_kick` was never missing by a rename: it is made by `ops/knock_kick.sql`.
+  Dot (no mail sender), Alfred (a machine at home on a loop) and Astra (no connection) have no door that can start them; the record says what each needs. Proof: `tests/nameddoors.sh` (48 checks).
+- **The Room's own menu now does everything the chat's does, the Room's way** (`hub/roomLine.tsx`): an edit is a `correction`, a delete a `cancellation`, each posted after Undo has left
+  the screen; marks live on the phone; Quiet This Assistant is 0106 and is drawn only when the server reads it. This replaces "A Room message is never changed from the app" below:
+  the record is still never changed, it is added to.
+- The app reopens where he left off inside 30 minutes (`shell/lastPlace.ts`), never over
+  a destination he asked for; an alert opens the exact thing (`push/pingTarget.ts`); a timed event is one instant on the phone's clock (`schedule/eventClock.ts`). Each is in
+  `docs/catalog/MESSAGE-ACTIONS-2026-12-27.md`, "The second build". None is proven on his iPhone or against the live model.
+
 ## Every message action (Dave through Alfred, 26 December 2026, his 34-line list). Record: `docs/catalog/MESSAGE-ACTIONS-2026-12-27.md`
 
 "He wants edit options on messages, and all options like that, every user friendly feature everyone wishes they had at all times." The record says, line by line, what is built, what was already there and what waits.
@@ -33,7 +54,8 @@ the ones a future session would otherwise get wrong.
 - **A Room message is never changed from the app**: no edit, delete, star, pin or reaction there (the record is the server's, append-only). A reply is a quote in his own box.
 - **The pinned line is the one thing drawn above his conversation, and only when he pins.** It is close to "nothing is stacked on it": if he calls it stacking, take it out of `chat/ConversationTools.tsx`.
 - An event from a message always asks its day and time. Nothing in the menu sends anything to anyone: forward to a person is the phone's share sheet.
-- Waiting, with reasons in the record: answers word by word, reopen-where-he-left-off, Room edit and delete, a mute inside the Room, the exact message from a notification, a full travel pass.
+- What waited on 26 December (reopen, Room edit and delete, a mute in the Room, the exact message from an alert, travel) was built on 27 December: see the note above.
+  **Answers word by word are NOT in the app.** They were built on the old chat path and held out when the rebuilt chat landed the same day (strongest model first, with fall-backs): it has to be built again on `ai/chatModel.ts`'s path.
 - Tests: `chat/ChatFlow.messageMenu.test.tsx`, `hub/roomMessageMenu.test.tsx`. Walk: `tools/speech/messageMenu.mjs`. Proven in Chromium at 430 with a stand-in account and a scripted model, NOT on his iPhone and NOT against the live model.
 
 ## Every wait looks like the app and reads one way (Dave, 27 December 2026, in the Room). Record: `docs/catalog/WAITING-2026-12-27.md`

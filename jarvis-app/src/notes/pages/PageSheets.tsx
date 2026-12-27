@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { todayISO } from "../../schedule/calendar";
 import { createPortal } from "react-dom";
 import { FormSheet, Group, Row, FieldRow, MenuRow, Note, DeleteRow, SwitchRow, Strip } from "../../shared/FormSheet";
 import { FileText, Share as ShareIcon } from "../../shared/icons";
@@ -415,7 +416,7 @@ export function GameSheet({ page, game, onSave, onCancel, onRemove }: {
   const [b, setB] = useState(game?.b ?? teams[1]?.id ?? "");
   const [sa, setSa] = useState(game ? String(game.sa) : "");
   const [sb, setSb] = useState(game ? String(game.sb) : "");
-  const [date, setDate] = useState(game?.date ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(game?.date ?? todayISO());
   const na = Number(sa), nb = Number(sb);
   const ok = !!a && !!b && a !== b && sa.trim() !== "" && sb.trim() !== "" && Number.isFinite(na) && Number.isFinite(nb) && na >= 0 && nb >= 0;
   const opts = teams.map((t) => ({ value: t.id, label: t.name }));

@@ -90,7 +90,7 @@ const ChatBox = memo(forwardRef<ChatBoxHandle, Props>(function ChatBox({ boxKey,
   const base = useRef<string | null>(null);
   const change = (next: BoxDraft) => { now.current = next; setDraft(next); keepBox(boxKey, { ...next, to }); };
   const words = (text: string) => change({ ...now.current, text, pasted: now.current.pasted && text.includes(now.current.pasted) ? now.current.pasted : null });
-  useEffect(() => { keepBox(boxKey, { ...now.current, to }); }, [boxKey, to?.id]);
+  useEffect(() => { keepBox(boxKey, { ...now.current, to }); }, [boxKey, to?.id, to?.seat]);
 
   // WORDS BEING HEARD ARE SHOWN, NOT YET HIS DRAFT (26 December 2026). While he talks the words come into the box as a preview and are replaced
   // as they change; what the recording says replaces them for good. Until then they are not the draft: the kept draft, Send and the arrow all go

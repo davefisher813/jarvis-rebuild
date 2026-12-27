@@ -33,6 +33,8 @@ export const ROOM_WORDS = {
   fileGone: "That File Isn’t on This Phone Now · Attach It Again",
   fileRefused: "That File Can’t Be Sent · Try Another",
   message: (name: string) => `Message ${name}`,
+  /** A named agent the server would not take: his words stay, and he picks again. */
+  seatGone: "Not Sent · That Agent Can’t Be Named Now",
 } as const;
 
 /** Catalog M075: "Each assistant > Action > Never, Ask me or Free". The words for each action. */

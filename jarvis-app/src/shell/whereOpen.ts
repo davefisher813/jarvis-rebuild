@@ -23,6 +23,10 @@ export function useNamesPlace(key: string | null, depth: number): void {
     return () => { open.delete(me); tell(); };
   }, [key, depth]);
 }
+/** Every page that names itself now, the outermost first: Training stands inside its area, and a return to it needs both (shell/lastPlace.ts). */
+export function placesOpen(): string[] {
+  return [...open.values()].sort((a, b) => a.depth - b.depth).map((o) => o.key);
+}
 /** The line of the menu the open page belongs to, or null when the tab itself says it. */
 export function usePlaceOpen(): string | null {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, now, () => null);

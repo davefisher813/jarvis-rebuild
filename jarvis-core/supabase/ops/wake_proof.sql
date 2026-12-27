@@ -19,12 +19,14 @@ select jsonb_pretty(jsonb_build_object(
                   else coalesce((xpath('/row/schedule/text()', query_to_xml('select schedule from cron.job where jobname = ''jarvis-knock''', false, true, '')))[1]::text, 'not scheduled') end,
     'knocks_last_day', (select count(*) from agent_knock where asked_at > now() - interval '1 day' and state <> 'refused'),
     'ceiling_a_day', (jarvis_knock_limits()->>'per_day')::int,
-    'doors', coalesce((select jsonb_agg(jsonb_build_object('assistant', c.display_name, 'kind', d.kind, 'on', d.enabled, 'connected', c.status = 'connected',
-                         'on_a_held_wait_now', exists (select 1 from agent_seat s where s.connection_id = d.connection_id and s.holding_until > now())) order by c.display_name)
+    'named_doors_0107', to_regprocedure('public.room_doors()') is not null,
+    'doors', coalesce((select jsonb_agg(jsonb_build_object('assistant', c.display_name, 'answers_for', to_jsonb(d)->>'answers_for', 'kind', d.kind, 'on', d.enabled,
+                         'connected', c.status = 'connected',
+                         'on_a_held_wait_now', exists (select 1 from agent_seat s where s.connection_id = d.connection_id and s.holding_until > now())) order by c.display_name, d.seat)
                 from agent_knock_door d join agent_connection c on c.id = d.connection_id), '[]'::jsonb)),
   'wakes', coalesce((select jsonb_agg(w order by w->>'knock' desc) from (
       select jsonb_build_object(
-        'assistant', c.display_name, 'door', d.kind, 'from', case m.author_kind when 'user' then 'Dave' else 'an assistant' end,
+        'assistant', c.display_name, 'door', d.kind, 'for', coalesce(to_jsonb(d)->>'answers_for', c.display_name), 'from', case m.author_kind when 'user' then 'Dave' else 'an assistant' end,
         'question', m.created_at, 'knock', k.asked_at, 'provider_said_yes', k.accepted_at, 'awake', k.arrived_at, 'answer', k.answered_at,
         'state', k.state, 'code', k.code,
         'seconds_question_to_knock', round(extract(epoch from k.asked_at - m.created_at)::numeric, 1),
@@ -32,7 +34,9 @@ select jsonb_pretty(jsonb_build_object(
         'seconds_question_to_awake', round(extract(epoch from k.arrived_at - m.created_at)::numeric, 1),
         'seconds_question_to_answer', round(extract(epoch from k.answered_at - m.created_at)::numeric, 1)) w
         from agent_knock k join agent_connection c on c.id = k.connection_id
-        left join agent_knock_door d on d.connection_id = k.connection_id
+        -- one door a connection before 0107; after it, the knock says which door (door_seat), and an older knock is its connection's first
+        left join lateral (select x.* from agent_knock_door x where x.connection_id = k.connection_id
+                            order by (x.seat = coalesce(to_jsonb(k)->>'door_seat', x.seat)) desc, x.created_at limit 1) d on true
         join agent_room_message m on m.id = k.message_id
        order by k.asked_at desc limit 20) x), '[]'::jsonb),
   'acks', coalesce((select jsonb_agg(a order by a->>'assistant') from (

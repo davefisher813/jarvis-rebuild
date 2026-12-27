@@ -1,7 +1,10 @@
 import type { Store, Item, ItemData } from "@core";
 import type { EventInput } from "../events";
 import { ENTITY_EVENT, type EventData, type EventItem, type EventRecurrence } from "./types";
-import { addDays, eventsForDate, dotsForMonth } from "./calendar";
+import { addDays, eventsForDate, dotsForMonth, todayISO } from "./calendar";
+import { shownOn, stampFor, touchesWhen, WHEN_KEYS } from "./eventClock";
+import { calendarZone } from "../travel/calendarZone";
+import { phoneZone } from "../travel/zones";
 import { planDuplicateIds, supersededPlanEventIds } from "./planDedupe";
 import { dedupeEvents, twinsToHeal, findTwin } from "./eventTwins";
 import { recordPicks } from "../events/planOutcome";
@@ -26,10 +29,29 @@ export class ScheduleService {
     private onEvent: (e: EventInput) => void = () => {},
   ) {}
 
-  private async get(id: string): Promise<EventData | null> {
+  // ONE REAL INSTANT, ON THE PHONE'S CLOCK (the travel pass, 27 December 2026; schedule/eventClock.ts). Every event this service hands out
+  // is on the clock the phone is on now, and every clock it writes says which wall it was read off. With the phone in the calendar's own
+  // zone, which is nearly always, both are exactly the record as stored.
+  private shown(e: EventData): EventData {
+    return shownOn(e, calendarZone(this.ownerId), phoneZone(), todayISO());
+  }
+
+  /** The record as it is stored, on whatever wall it was written. Only `patch` needs it. */
+  private async raw(id: string): Promise<EventData | null> {
     const item = await this.store.read(this.ownerId, id);
     if (!item || item.entityType !== ENTITY_EVENT) return null;
     return item.data as unknown as EventData;
+  }
+
+  /** The record on the wall it was written on. For the Google check alone, which holds it against what Google last said; a page reads
+   *  `event`, and nothing is ever drawn from this. */
+  written(id: string): Promise<EventData | null> {
+    return this.raw(id);
+  }
+
+  private async get(id: string): Promise<EventData | null> {
+    const e = await this.raw(id);
+    return e ? this.shown(e) : null;
   }
 
   async event(id: string): Promise<EventData | null> {
@@ -98,6 +120,9 @@ export class ScheduleService {
     if (opts.personId) data.personId = opts.personId;
     if (isRemind(opts.remindMin)) data.remindMin = opts.remindMin;
     if (opts.zone) data.zone = opts.zone;
+    // Made while the phone is away from the calendar's zone: the clock he typed is this place's, and the event says so.
+    const tz = stampFor(calendarZone(this.ownerId), phoneZone());
+    if (tz) data.tz = tz;
     const id = await this.store.create(this.ownerId, ENTITY_EVENT, data as unknown as ItemData, id_);
     this.onEvent({ type: "entity.created", entityType: ENTITY_EVENT, entityId: id });
     return id;
@@ -121,8 +146,18 @@ export class ScheduleService {
   }
 
   private async patch(id: string, patch: Partial<EventData>): Promise<boolean> {
-    const e = await this.get(id);
+    const e = await this.raw(id);
     if (!e) return false;
+    // A change to WHEN, made on a phone that is not on the wall this event was written on: the caller read it on the phone's clock and
+    // is writing on the phone's clock, so everything that says when is written together, on that clock, with its stamp. A change that
+    // says nothing about when (a title, a place) leaves the clock, and its wall, exactly as they were.
+    const calendar = calendarZone(this.ownerId), phone = phoneZone();
+    if (touchesWhen(patch) && phone && (e.tz || calendar) !== phone) {
+      const merged = { ...this.shown(e), ...patch } as EventData;
+      const when: Partial<EventData> = { tz: stampFor(calendar, phone) };
+      for (const k of WHEN_KEYS) (when as Record<string, unknown>)[k] = merged[k];
+      patch = { ...patch, ...when };
+    }
     await this.store.update(this.ownerId, id, patch as unknown as ItemData);
     this.onEvent({ type: "entity.updated", entityType: ENTITY_EVENT, entityId: id });
     return true;
@@ -395,7 +430,8 @@ export class ScheduleService {
 
   async listEvents(): Promise<EventItem[]> {
     const items: Item[] = await this.store.listForUser(this.ownerId, ENTITY_EVENT);
-    return items.map((i) => ({ id: i.id, data: i.data as unknown as EventData }));
+    const calendar = calendarZone(this.ownerId), phone = phoneZone(), today = todayISO();
+    return items.map((i) => ({ id: i.id, data: shownOn(i.data as unknown as EventData, calendar, phone, today) }));
   }
 
   // WHAT THE TABS DRAW (2026-10-01, audit #3). Every door onto the calendar
