@@ -87,6 +87,10 @@ type Built = Edit & { query: string } & Partial<Pick<RecordEdit, "of" | "stated"
 type Rule = [RegExp, (m: RegExpExecArray) => Built | null];
 const said = { stated: true as const };
 
+/** A place as his calendar keeps it: "the church from now on" is Church. "From now on" says which of them, and never where. */
+export const placeName = (said: string): string =>
+  said.trim().replace(/\s*,?\s+(?:from\s+(?:now|here|then)\s+on(?:ward)?s?|going\s+forward|permanently|for\s+good|now|instead)$/i, "").replace(/^the\s+(?=\S)/, "");
+
 const RULES: Rule[] = [
   // ---- a line of a list, a note at the top ----
   [/^(?:cross|check|tick|take|mark)\s+(?:off\s+)?(.+?)\s+(?:off|from|on)\s+(?:of\s+)?(?:my\s+|the\s+|our\s+)?((?:[a-z][\w'\u2019-]*\s+){1,4}list)$/i, (m) => (OWN_LIST.test(m[2]!) ? null : { act: "tick", line: m[1]!.replace(/^(?:the|my)\s+/i, ""), done: true, query: m[2]!, of: "note" })],
@@ -149,9 +153,9 @@ const RULES: Rule[] = [
   [/^(.+?)(?:\s+(?:is|are)|['\u2019]s)\s+(?:now\s+)?due\s+(?:on\s+|by\s+)?(.+)$/i, (m) => (isWhen(m[2]!) && !/^(?:what|who|which|how)\b/i.test(m[1]!) ? { act: "due", query: m[1]!, when: m[2]!, of: "task", ...said } : null)],
 
   // ---- where an event is, and how long ----
-  [/^(?:set|change|update)\s+the\s+(?:location|place|address|venue)\s+(?:of|for)\s+(.+?)\s+to\s+(.+)$/i, (m) => ({ act: "place", query: m[1]!, to: m[2]!, of: "event" })],
-  [/^(.+?)(?:\s+(?:is|will be|got moved to|moved to)|['\u2019]s)\s+(?:now\s+)?(?:at|in)\s+(?!\d)(.+)$/i, (m) => (isWhen(m[2]!) || /^(?:i|we|he|she|they|it|what|who|where|there)$/i.test(m[1]!) || readsWhen(m[2]!) ? null : { act: "place", query: m[1]!, to: m[2]!.replace(/\s+(?:now|instead)$/i, "").replace(/^the\s+(?=\S)/i, ""), of: "event", ...said })],
-  [/^the\s+(?:location|place|address|venue)\s+(?:of|for)\s+(.+?)\s+is\s+(.+)$/i, (m) => ({ act: "place", query: m[1]!, to: m[2]!, of: "event", ...said })],
+  [/^(?:set|change|update)\s+the\s+(?:location|place|address|venue)\s+(?:of|for)\s+(.+?)\s+to\s+(.+)$/i, (m) => ({ act: "place", query: m[1]!, to: placeName(m[2]!), of: "event" })],
+  [/^(.+?)(?:\s+(?:is|will be|got moved to|moved to)|['\u2019]s)\s+(?:now\s+)?(?:at|in)\s+(?!\d)(.+)$/i, (m) => (isWhen(m[2]!) || /^(?:i|we|he|she|they|it|what|who|where|there)$/i.test(m[1]!) || readsWhen(m[2]!) ? null : { act: "place", query: m[1]!, to: placeName(m[2]!), of: "event", ...said })],
+  [/^the\s+(?:location|place|address|venue)\s+(?:of|for)\s+(.+?)\s+is\s+(.+)$/i, (m) => ({ act: "place", query: m[1]!, to: placeName(m[2]!), of: "event", ...said })],
   [/^(?:make|set)\s+(.+?)\s+((?:\d{1,3}(?:\.5)?|half an?|an?|one|two|three|four)\s*(?:minutes?|mins?|hours?|hrs?)(?:\s+and\s+a\s+half)?)(?:\s+long)?$/i, (m) => ({ act: "length", query: m[1]!, when: m[2]!, of: "event" })],
   [/^(?:extend|shorten|stretch|cut)\s+(.+?)\s+(?:to|until|till)\s+(.+)$/i, (m) => ({ act: "length", query: m[1]!, when: /\d\s*(?:h|m)/i.test(m[2]!) && !/[ap]\.?m/i.test(m[2]!) ? m[2]! : `until ${m[2]!}`, of: "event" })],
   [/^extend\s+(.+?)\s+by\s+(.+)$/i, (m) => ({ act: "length", query: m[1]!, when: `+${m[2]!}`, of: "event" })],

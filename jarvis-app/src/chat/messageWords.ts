@@ -26,6 +26,10 @@ const OPENS = /^(?:(?:send|shoot|write|draft|drop)\s+(?:an?\s+)?(quick\s+)?(text
 const SAYS = /^(?:that|with|saying|to say|and say|and tell (?:him|her|them)|know that|know|:|-)\s*[,:]?\s*(.+)$/i;
 /** What follows the name reads as words said to somebody, not as a subject. */
 const CLAUSE = /^(?:i|i'?m|im|i'?ll|i'?ve|ill|ive|we|we'?re|we'?ll|it'?s|its|he|she|they|you|can you|could you|are you|do you|did you|is|are|sorry|happy|thanks|thank you|on my way|omw|running|be there|see you|call me|yes|yeah|no|ok|okay|good|great|practice|the .+? (?:is|are|was|will|has|starts|moved|got)|.+? (?:is|are|was|were|will|has|have|starts|moved|got|can't|cant|won't)\b)/i;
+/** People he has under no name: the parents, my wife, everyone. The words are written, and he picks who they go to in Messages. */
+const GROUP = /^((?:(?:all\s+(?:of\s+)?)?(?:the|my|our)\s+|all\s+(?:of\s+)?)?(?:(?:other|new|whole|entire|team|soccer|football|basketball|baseball|school)\s+)?(?:parents?|team|players?|famil(?:y|ies)|coach(?:es)?|staff|guys|girls|boys|kids|group(?:\s+chat)?|crew|class|squad|board|committee|volunteers?|neighbou?rs?|tenants?|landlord|wife|husband|partner|girlfriend|boyfriend|fianc[e\u00e9]e?|mom|mum|dad|mother|father|brothers?|sisters?|sons?|daughters?|grandma|grandpa|boss|assistant|accountant|lawyer|doctor|dentist|teachers?|roommates?|babysitter|nanny|cleaner|plumber|electrician|contractor|mechanic|barber|agent|manager|clients?|customers?)|everyone|everybody)\b\s*(.*)$/i;
+/** "Remind Kim to bring the ball bag": said to Kim. With a day right after the name it is a thing for him to do that day. */
+const REMIND_THEM = /^remind\s+(?!me\b|us\b|myself\b)(.+?)\s+(to|about|that|of)\s+(\S.*)$/i;
 const NOT_NAMES = /^(?:me|us|myself|everyone|everybody|all|the team|team|it|that|this|him|her|them|a|an|the)\b/i;
 
 /** "im running late" as he would send it. */
@@ -77,16 +81,18 @@ const INVITE = /^(?:please\s+|can you\s+|could you\s+)*invite\s+(.+?)\s+(?:to|ov
 const invited = (raw: string): string => { const m = INVITE.exec(raw.trim()); return m && !/\b(?:event|calendar|practice group)\b/i.test(m[2]!) ? `text ${m[1]} do you want to come to ${m[2]}?` : raw; };
 export function readMessage(raw_: string, people: readonly Person[], o: { changed?: boolean } = {}): MessageAsk | null {
   const raw = invited(raw_);
-  const t = raw.trim().replace(/\s+/g, " ").replace(POLITE, "");
+  const t_ = raw.trim().replace(/\s+/g, " ").replace(POLITE, ""), nudge = REMIND_THEM.exec(t_), called = nudge ? nudge[1]!.replace(/^(?:the|my|our)\s+/i, "") : "";
+  if (nudge && (called.split(/\s+/).length > 3 || !(GROUP.exec(nudge[1]!)?.[2] === "" || opensWith(nudge[1]!, people)?.rest === ""))) return null;
+  const t = nudge ? `tell ${nudge[1]} just a reminder ${nudge[2]!.toLowerCase()} ${nudge[3]}` : t_;
   if (t.length > 1200 || /\?\s*$/.test(t) && !/^(?:text|email|message|tell|send)\b/i.test(t)) return null;
   const m = OPENS.exec(t);
   if (!m) return null;
   const kind = (m[2] ?? m[4] ?? "").toLowerCase(), reply = !!m[5], write = !!m[2] && /^(?:write|draft)\b/i.test(t);
   const asks = !!m[6], after = m[7]!.trim().replace(reply ? /['\u2019]s\s+(?:last\s+)?(?:e-?mail|text|message|note)\b/i : /$^/, "");
-  if (NOT_NAMES.test(after)) return null;
-  const who = opensWith(after, people);
-  let to = who?.to ?? "", rest = who?.rest ?? "";
-  if (!who) {
+  const who = opensWith(after, people), group = who ? null : GROUP.exec(after);
+  if (!group && NOT_NAMES.test(after)) return null;
+  let to = who?.to ?? group?.[1] ?? "", rest = who?.rest ?? group?.[2] ?? "";
+  if (!who && !group) {
     // Nobody saved under it: the name is what stands before the words themselves.
     const cut = /^([A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+(.+)$/.exec(after);
     if (!cut) return null;

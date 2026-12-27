@@ -72,7 +72,7 @@ const SENT = /^((?:i|we)\s+)?(?:just\s+)?(?:venmo(?:['\u2019]?d|ed)|zelle(?:['\u
 /** "I paid Marco 20 for pizza". */
 const PAID_THEM = /^((?:[Ii]|[Ww]e)\s+)?(?:[Jj]ust\s+)?(?:[Pp]aid|[Gg]ave|[Ss]ent)\s+((?!(?:the|for|on|at|my|off|out|in)\b)[A-Za-z][\w'\u2019-]*(?:\s+[A-Z][\w'\u2019-]*)?)\s+\$?(\d[\d,]*(?:\.\d{1,2})?)(?:\s+(?:dollars|bucks))?(\s+(?:for|on|at|yesterday|today|last|this)\b.*|)[.!]*$/;
 /** "The rent is due on the 1st": the thing is the rent, not "The Rent Is". */
-const IS_DUE = /^(?!remind\b)(?!(?:the\s+)?(?:first|second|third|fourth|fifth|last|next|other|rest)\b|(?:it|that|this|these|those|they|everything|what|when|which|nothing)\b)(?:the\s+|my\s+|our\s+)?([a-z][\w'\u2019 -]{1,50}?)\s+(?:is|are)\s+due\s+((?!to\b)\S.*)$/i;
+const IS_DUE = /^(?!remind\b)(?!(?:the\s+)?(?:first|second|third|fourth|fifth|last|next|other|rest)\b|(?:it|that|this|these|those|they|everything|what|when|which|nothing)\b)(?:the\s+|my\s+|our\s+)?([a-z][\w'\u2019 -]{1,50}?)(?<!\b(?:that|which|what))\s+(?:is|are)\s+due\s+((?!to\b)\S.*)$/i;
 const REFUND = /^(?:(?:i|we)\s+)?(?:just\s+)?(?:got\s+|received\s+)?(?:an?\s+|my\s+|the\s+)?(?:\$\s?(\d[\d,]*(?:\.\d{1,2})?)\s+)?refund(?:ed)?\s*(?:of\s+|for\s+)?(?:\$?\s?(\d[\d,]*(?:\.\d{1,2})?)\s*(?:dollars\s+|bucks\s+)?)?(?:back\s+)?(?:from|by|at)\s+(.+)$/i;
 const OWED_FOR = "rent|mortgage|electric(?:ity)?|water|gas|internet|wifi|phone|cable|insurance|car insurance|health insurance|car payment|car note|tuition|day\\s?care|hoa|trash|heat|heating|credit card|student loans?|gym";
 const BILL_LEAD = /^(?:(?:can|could)\s+you\s+|please\s+)*(?:add|new|save|track|put\s+in|log|enter)\s+(?:(?:an?|the|my)\s+)?(?:new\s+)?bill\b\s*(?:for\s+|from\s+|called\s+|[:,\u2013-]\s*)?(?:my\s+|the\s+)?/i;

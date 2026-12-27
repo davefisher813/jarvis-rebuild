@@ -247,7 +247,7 @@ function toCaptureResult(e: ParsedEntity, kind: CaptureResult["kind"]): CaptureR
     // words named ride through to the writer (applyCapture).
     ...(e.estimateMin ? { estimateMin: e.estimateMin } : {}),
     ...(e.end ? { end: e.end } : {}),
-    ...(kind === "event" ? { ...(e.days ? { days: e.days } : {}), ...(e.interval ? { interval: e.interval } : {}), ...(e.until ? { until: e.until } : {}) } : {}),
+    ...(kind === "event" ? { ...(e.days ? { days: e.days } : {}), ...(e.interval ? { interval: e.interval } : {}), ...(e.nth ? { nth: e.nth } : {}), ...(e.until ? { until: e.until } : {}) } : e.bill && e.interval ? { interval: e.interval } : {}),
     ...(e.category ? { category: e.category } : {}),
   };
 }

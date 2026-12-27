@@ -62,10 +62,16 @@ export type ProposalContent =
 
 /** Who asked for the card: one of the model's tools, or the app itself, reading his own words ("own"), which the chat tools' switches do not govern. */
 export type ProposalTool = WriteToolName | "own";
-/** The one kind of change each tool's card may hold. */
-const MAKES: Record<WriteToolName, ProposalContent["kind"]> = { create_task: "create_task", update_task: "update_task", capture_decision: "capture_decision" };
-const fits = (tool: ProposalTool, c: ProposalContent): boolean => tool === "own" || MAKES[tool] === c.kind;
-/** The tool a card is on record under: a model write by its name, anything else as the app's own. */
+/** The kinds of change each tool may make, and no others. */
+const MAKES: Record<WriteToolName, readonly ProposalContent["kind"][]> = {
+  create_task: ["create_task", "save"], update_task: ["update_task", "edit"], capture_decision: ["capture_decision"], create_reminder: ["save"],
+  create_event: ["save"], update_event: ["move_event", "edit", "save"], create_note: ["save", "add_to_note"], add_to_note: ["add_to_note"], remember: ["remember"],
+  log_expense: ["save"], add_bill: ["save"], set_money: ["set_budget", "set_balance", "add_sub"], track_waiting: ["track"], save_contact: ["save"], draft_message: ["draft_message"],
+  start_project: ["create_record"], update_record: ["edit", "pay_bill"], log_health: ["log_metric"], keep_free: ["protect"],
+  delete_items: ["delete_tasks", "cancel_events", "delete_record", "revoke_decision"],
+};
+const fits = (tool: ProposalTool, c: ProposalContent): boolean => tool === "own" || MAKES[tool].includes(c.kind);
+/** The tool a card is on record under: one of the three first writes by its name, anything else as the app's own. */
 export const toolFor = (c: ProposalContent): ProposalTool => (isAppChange(c) ? "own" : c.kind);
 
 export type ProposalState = "open" | "approved" | "executed" | "failed" | "cancelled" | "expired" | "superseded";

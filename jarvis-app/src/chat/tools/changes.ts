@@ -23,7 +23,7 @@ import type { TaskData } from "../../notes/types";
 import { planRows, rowText, slotParts, type CardRow } from "../capturePlan";
 import { slotWords, type Slot } from "../eventChange";
 import { clashWords, trueClashes } from "../../schedule/reality";
-import { fmtTime } from "../../schedule/calendar";
+import { fmtTime, isAllDay } from "../../schedule/calendar";
 import { lineCase, titleCase } from "../../shared/casing";
 import { weekdayShortDate } from "../../shared/dateFormat";
 import { plain } from "./plain";
@@ -48,8 +48,9 @@ export type AppChange =
   /** What somebody owes him, or he owes them. `watch`: a reply he asked to be told about. */
   | { kind: "track"; side: "owed" | "owe"; id?: string; what: string; title: string; who: string; personId?: string; due?: string; said?: string; watch?: string; at: string }
   | { kind: "revoke_decision"; id: string; decision: string; says: string }
-  /** The same change to one record he has, or to several (edits.ts). */
-  | { kind: "edit"; of: EditOf; items: { id: string; title: string }[]; set: RecordSet }
+  /** The same change to one record he has, or to several (edits.ts). `on`: only that day of an event that repeats, which becomes an event of its
+   *  own with the change in it, under `copyId`; the rest stay as they were. */
+  | { kind: "edit"; of: EditOf; items: { id: string; title: string }[]; set: RecordSet; on?: string; copyId?: string }
   /** Lines put on the end of a note, as the next items when it ends in a list. `make`: there is no such note yet, so it starts here. */
   | { kind: "add_to_note"; id?: string; title: string; lines: string[]; make?: true }
   /** One thing of his by its name. Always a card. */
@@ -154,7 +155,7 @@ export function faceOf(c: AppChange): Face {
     case "correct": return { title: "Apply Correction", rows: [only(`${c.title} · ${c.said}`)], yes: "Approve" };
     case "edit": {
       const noun = EDIT_NOUN[c.of], many = c.items.length > 1;
-      return { title: many ? `Change ${n(c.items.length, noun)}?` : `Change This ${noun}?`, rows: [...c.items.slice(0, 8).map((i) => only(plain(i.title))), ...(c.items.length > 8 ? [only(`${c.items.length - 8} More`)] : []), only(saysOf(c.set))], yes: "Approve" };
+      return { title: many ? `Change ${n(c.items.length, noun)}?` : `Change This ${noun}?`, rows: [...c.items.slice(0, 8).map((i) => only(plain(i.title))), ...(c.items.length > 8 ? [only(`${c.items.length - 8} More`)] : []), only(saysOf(c.set)), ...(c.on ? [only(`Just This One · ${weekdayShortDate(c.on)}`)] : [])], yes: "Approve" };
     }
     case "add_to_note": return { title: lineCase(c.make ? `Start a Note Called ${c.title}?` : `Add to ${c.title}?`), rows: c.lines.map((l) => only(plain(l))), yes: "Approve" };
     case "remember": return { title: c.was ? "Change What I Know?" : "Remember This?", rows: [only(c.text), ...(c.was ? [only(`Was ${c.was.text}`)] : [])], yes: "Remember It" };
@@ -261,7 +262,8 @@ export function clashesOf(c: { kind: string }, events: readonly EventItem[], hom
   }
   if (c.kind === "save") return c.plan.flatMap((p) => {
     const r = p.result;
-    if (p.kind !== "event" || !r?.date || !r.start) return [];
+    // The whole day overlaps nothing by the clock: it was said to run into itself at midnight.
+    if (p.kind !== "event" || !r?.date || !r.start || isAllDay({ start: r.start, end: r.end })) return [];
     return lines({ title: p.title, category: "", date: r.date, start: r.start, ...(r.end ? { end: r.end } : {}) } as EventData, { date: r.date, start: r.start, ...(r.end ? { end: r.end } : {}) }, p.write?.id);
   });
   return [];
@@ -277,7 +279,7 @@ export function withChangeIds(c: AppChange, id: (i: number) => string): AppChang
   if (c.kind === "create_record" && c.tasks) return c.id ? c : { ...c, id: id(0), taskIds: c.tasks.map((_t, i) => id(i + 1)) };
   if (c.kind === "create_record" || c.kind === "add_sub" || c.kind === "protect" || (c.kind === "set_balance" && c.where === "new")) return c.id ? c : { ...c, id: id(0) };
   if (c.kind === "pay_bill") return c.txId ? c : { ...c, txId: id(0) };
-  if (c.kind === "move_event" && c.scope === "one") return c.copyId ? c : { ...c, copyId: id(0) };
+  if ((c.kind === "move_event" && c.scope === "one") || (c.kind === "edit" && c.on)) return c.copyId ? c : { ...c, copyId: id(0) };
   return c;
 }
 

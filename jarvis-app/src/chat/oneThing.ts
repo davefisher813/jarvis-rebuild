@@ -25,11 +25,12 @@ import type { ProposalContent } from "./tools/proposals";
 import type { DeletedOf } from "./tools/changes";
 import { DELETED_WORD, clashesOf, eventFacts, taskFacts } from "./tools/changes";
 import type { RecordSet } from "./tools/edits";
-import type { EventItem } from "../schedule/types";
+import type { EventData, EventItem } from "../schedule/types";
+import { cadenceOf } from "../schedule/repeats";
 import type { TaskItem } from "../tasks/TasksService";
 import type { Person } from "../people/types";
 import type { CaptureContext, ParsedEntity } from "../paste/deterministic";
-import { classifyLine, sureTask } from "../paste/deterministic";
+import { classifyLine, eachDay, sureTask } from "../paste/deterministic";
 import type { PlannedSave } from "../paste/smartPaste";
 import { EVENT_WORD, endAfter, onlyWhen, readWhen, sameNight } from "../paste/when";
 import { NEWS } from "../paste/parts";
@@ -42,7 +43,8 @@ import { lineCase, titleCase } from "../shared/casing";
 import { weekdayShortDate } from "../shared/dateFormat";
 import { isBillTask } from "../money/bills";
 import { readEventChange, readMoveAgain, readCancelDay, readCancelPart, readMoveDay, type MoveDay, eventsNamed, hourSaid, landing, slotWords, tidyAsk, type EventChange, type NamedEvent } from "./eventChange";
-import { readRecordEdit, sweep, type RecordEdit } from "./changeWords";
+import { howOften } from "./howOften";
+import { placeName, readRecordEdit, sweep, type RecordEdit } from "./changeWords";
 import { alsoDoes, spentRight } from "./alsoDoes";
 import { listLines } from "../notes/docModel";
 import { nextFor } from "./records/days";
@@ -58,6 +60,8 @@ import { decisionWords, inboxTitle } from "./handled";
 import { cancelSpan, cantCome, dayOff, halfRead, isTold, offSpan, PASSED, ranOut, whereabouts } from "./alsoHeard";
 import { readChatter } from "./chatter";
 import { cancelOf, filedAs, keepAs, moveOf, repeatMove, trackOf } from "./build";
+import { alertFor } from "./alertFor";
+import { saysOf } from "./tools/edits";
 import { readCommitment } from "./commitments";
 import { lastRuleIn, readRevoke, readRule, revokePreview, ruleAnswer } from "./rules";
 import { tellWords } from "./plan";
@@ -324,7 +328,8 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
   const next = (ev: EventItem): NamedEvent => ({ ev, on: repeats(ev) ? nextOccurrence(ev.data, today) ?? ev.data.date : ev.data.date, named: false });
   let hits: NamedEvent[] = [], rows: Named<TaskItem>[] = [];
   const shown = c.pin ? null : pointed(e.query, c.history, ["event", "task"]);
-  if (c.pin) { hits = events.filter((x) => x.id === c.pin).map(next); rows = (await desk.tasks()).filter((t) => t.id === c.pin).map((row) => ({ row, sure: true, exact: true })); }
+  // Picked out of several: the day his words named goes with it.
+  if (c.pin) { hits = events.filter((x) => x.id === c.pin).map((x) => eventsNamed(e.query, [x], today)[0] ?? next(x)); rows = (await desk.tasks()).filter((t) => t.id === c.pin).map((row) => ({ row, sure: true, exact: true })); }
   else if (shown) {
     if (!shown.length) return e.stated ? null : { kind: "unsure", otherwise: tell("Which one? · Say its name · Nothing changed") };
     hits = events.filter((x) => shown.some((s) => s.kind === "event" && s.id === x.id)).map(next);
@@ -362,7 +367,7 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
   const n = hits[0]!, ev = n.ev, was = ev.data;
   if (e.kind === "cancel") return doing(repeats(ev) && e.scope === "all" ? { ...(cancelOf(ev, "cancel", n.on) as Extract<ProposalContent, { kind: "cancel_events" }>), rest: true } : cancelOf(ev, "cancel", repeats(ev) ? n.on : undefined));
   const to = landing(placedOn(n), e.when, today);
-  if (!to && elsewhere) return doing({ kind: "edit", of: "event", items: [{ id: ev.id, title: was.title }], set: { act: "place", to: titleCase(e.when.replace(/^(?:at|in)\s+/i, "")) } });
+  if (!to && elsewhere) return setOn(n, { act: "place", to: titleCase(placeName(e.when.replace(/^(?:at|in)\s+/i, ""))) }, text);
   if (!to) return { kind: "question", title: "When To?", fill: `Move ${was.title} to `, lines: ["Nothing Changed"] };
   // "Practice runs from 5 to 7", and it starts at 5 already: what is new is when it ends.
   if (!repeats(ev) && to.date === was.date && to.start === was.start && to.end && to.end !== was.end) return doing({ kind: "edit", of: "event", items: [{ id: ev.id, title: was.title }], set: { act: "length", end: to.end } });
@@ -371,6 +376,15 @@ async function moving(e: EventChange, text: string, desk: Desk, c: LineContext):
   if (e.scope) return doing(moveOf(ev, to, { scope: e.scope, on: n.on }));
   const r = repeatMove(ev, n.on, to);
   return { kind: "choose", title: r.title, options: r.options, lines: r.lines, clash: clashesOf(moveOf(ev, to), events, homeZone()) };
+}
+/** One of a repeat, or every one: he said which, or he is asked, once, by a tap. "Thursday's practice is at Lincoln Park" changed every Thursday there
+ *  was going to be. */
+const EVERY_ONE = /\b(?:every|all (?:the|of|my)|each|from now on|going forward|always|permanently|now)\b/i;
+function setOn(n: NamedEvent, set: RecordSet, text: string): Read {
+  const change = { kind: "edit" as const, of: "event" as const, items: [{ id: n.ev.id, title: n.ev.data.title }], set };
+  if (!repeats(n.ev) || (!n.named && EVERY_ONE.test(text))) return doing(change);
+  if (n.named) return doing({ ...change, on: n.on });
+  return { kind: "choose", title: `${lineCase(`${n.ev.data.title} · ${saysOf(set)}`)}?`, options: [{ key: "one", label: "Just This One", sub: slotWords(placedOn(n)), act: keepAct({ ...change, on: n.on }) }, { key: "all", label: "Every One", act: keepAct(change) }] };
 }
 /** A CHANGE TO SOMETHING THAT IS NOT THERE IS NEVER A NEW EVENT (10/10 item 07: zero wrong writes). He is told so, and offered it as one tap. */
 async function notThere(e: EventChange, text: string, desk: Desk, c: LineContext): Promise<Read | null> {
@@ -521,7 +535,7 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
   if (c.pin || shown) {
     const has = (kind: string, id: string) => (c.pin ? id === c.pin : shown!.some((s) => s.kind === kind && s.id === id));
     rows = [...tasks.filter((t) => wantTask && has("task", t.id)).map((t): Row => ({ of: "task", t })),
-      ...events.filter((ev) => wantEvent && has("event", ev.id)).map((ev): Row => ({ of: "event", n: { ev, on: nextOccurrence(ev.data, today) ?? ev.data.date, named: false } })),
+      ...events.filter((ev) => wantEvent && has("event", ev.id)).map((ev): Row => ({ of: "event", n: (c.pin ? eventsNamed(e.query, [ev], today)[0] : undefined) ?? { ev, on: nextOccurrence(ev.data, today) ?? ev.data.date, named: false } })),
       ...(shown ?? []).filter((s) => wantNote && s.kind === "note").map((s): Row => ({ of: "note", id: s.id, title: s.label }))].map((row) => ({ row, sure: true, exact: true }));
     if (!rows.length) {
       // "Done", "mark it done" with nothing shown to point at: news with nothing behind it is only talk; an order names what it can.
@@ -566,12 +580,15 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
     const ts = rows.flatMap((r) => (r.row.of === "task" ? [r.row.t] : []));
     if (shown && ts.length === rows.length) { const set = make({ of: "task", t: ts[0]! }); return set ? doing({ kind: "edit", of: "task", items: ts.map((t) => ({ id: t.id, title: t.data.text })), set }) : null; }
     const options = (await Promise.all(rows.slice(0, CHOOSE).map(async (r): Promise<AskOption | null> => {
-      const change = edit(r.row, make(r.row));
+      const set = make(r.row), late = r.row.of === "event" && set?.act === "alert" ? ringing(r.row.n, set.mins, desk, c, text) : null;
+      const change = late ? ("change" in late ? late.change : null) : edit(r.row, set);
       if (!change) return null;
       if (r.row.of === "task") return taskRow(r.row.t, desk, change);
+      // One that repeats, with no day said: which of them is asked once he has said which one it is.
+      if (r.row.of === "event" && repeats(r.row.n.ev) && !r.row.n.named && (set?.act === "place" || set?.act === "length")) return { key: r.row.n.ev.id, label: r.row.n.ev.data.title, sub: slotWords(placedOn(r.row.n)), say: text };
       return r.row.of === "event" ? { key: r.row.n.ev.id, label: r.row.n.ev.data.title, sub: slotWords(placedOn(r.row.n)), act: keepAct(change) } : { key: r.row.id, label: r.row.title, sub: r.row.of === "note" ? "Note" : r.row.of === "project" ? "Project" : "Goal", act: keepAct(change) };
     }))).filter((o): o is AskOption => !!o);
-    return options.length ? { kind: "choose", title: "Which One?", options } : null;
+    return options.length ? { kind: "choose", title: "Which One?", options } : e.act === "alert" ? tell(`That Time Has Passed\n${NOTHING}`) : null;
   }
   const row = rows[0]!.row, set = make(row);
   if (!set) {
@@ -579,8 +596,11 @@ async function onRecord(e: RecordEdit, text: string, desk: Desk, c: LineContext,
     const name = row.of === "task" ? row.t.data.text : row.of === "event" ? row.n.ev.data.title : row.title;
     return e.act === "length" ? { kind: "question", title: "Until When?", fill: `${name} goes until `, lines: ["Nothing Changed"] } : e.act === "snooze" ? { kind: "question", title: "Until When?", fill: `Snooze ${name} until `, lines: ["Nothing Changed"] } : { kind: "unsure" };
   }
+  // Hearing about it more than a day ahead is a reminder of its own, and one whose hour has gone is said so (alertFor.ts).
+  if (row.of === "event" && set.act === "alert") { const a = ringing(row.n, set.mins, desk, c, text); return "past" in a ? tell(`${a.past}\n${NOTHING}`) : doing(a.change); }
+  if (row.of === "event" && set.act === "place") return setOn(row.n, set, text);
   // How long one of a repeat runs is that repeat's question: this one, or every one.
-  if (row.of === "event" && set.act === "length" && repeats(row.n.ev)) {
+  if (row.of === "event" && set.act === "length" && repeats(row.n.ev) && !row.n.named) {
     const r = repeatMove(row.n.ev, row.n.on, { date: row.n.on, start: row.n.ev.data.start, end: set.end });
     return { kind: "choose", title: lineCase(`${row.n.ev.data.title} Until ${clockOf(set.end)}?`), options: r.options, lines: [`This One · ${slotWords({ date: row.n.on, start: row.n.ev.data.start })}`, "Every One · From Then On"] };
   }
@@ -593,11 +613,13 @@ function itsOwnName(query: string, title: string, people: readonly Person[], tod
   const q = readWhen(lower(query), today), words = [q.day?.text, q.time?.text].reduce<string>((t, x) => (x ? t.replace(x, " ") : t), lower(query)).replace(/^(?:my|the|our)\s+/, "").trim();
   return !!namedBy(words, title)?.sure && !people.some((p) => [p.data.name, p.data.name.split(/\s+/)[0]!, ...(p.data.aliases ?? [])].some((n) => n.toLowerCase() === words));
 }
+/** `on`: he named the day of one that repeats, so that day is all that changes. */
 function edit(row: Row, set: RecordSet | null): ProposalContent | null {
   if (!set) return null;
   const item = row.of === "task" ? { id: row.t.id, title: row.t.data.text } : row.of === "event" ? { id: row.n.ev.id, title: row.n.ev.data.title } : { id: row.id, title: row.title };
-  return { kind: "edit", of: row.of, items: [item], set };
+  return { kind: "edit", of: row.of, items: [item], set, ...(row.of === "event" && row.n.named && repeats(row.n.ev) ? { on: row.n.on } : {}) };
 }
+const ringing = (n: NamedEvent, mins: number, desk: Desk, c: LineContext, text: string) => alertFor(n.ev, n.on, mins, { today: desk.today, now: desk.now, morning: c.ctx.morning ?? "08:00", text, one: n.named });
 
 /** Everything his words can say about something he has. Null: they are not about a change. */
 /** "Move dinner with Marco", and no more: it is his dinner, and when to is the one thing missing. "Move the couch" is something to do. */
@@ -812,7 +834,11 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
           { key: "both", label: "Add a Second One", sub: slotWords({ date: x.date, start: x.start }), act: keepAct({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) }] };
       }
     }
-    const got = await c.planned(x); return got ? doing({ kind: "save", plan: [got.plan], ...(got.names ? { names: got.names } : {}) }) : null; };
+    // "8am and 8pm", "the 1st and 15th": one thing he said, and a record for each time it comes round.
+    const got: NonNullable<Awaited<ReturnType<LineContext["planned"]>>>[] = [];
+    for (const one of eachDay(x)) { const g = await c.planned(one); if (!g) return null; got.push(g); }
+    const names = Object.assign({}, ...got.map((g) => g.names ?? {})) as Record<string, string>;
+    return doing({ kind: "save", plan: got.map((g) => g.plan), ...(Object.keys(names).length ? { names } : {}) }); };
   // "Remind me to call the bank", with no day and no clock: a reminder all the same, on his list until he gives it a time.
   const remind = REMIND.exec(oneShot(tidyAsk(e.words ?? text)));
   if (remind && !e.reminder && !e.start && (e.kind === "task" || e.kind === "note")) {
@@ -830,10 +856,13 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
   if (/^(?:nothing|something|anything|everything|stuff|things?|it|that|this)$/i.test(e.title)) return null;
   if ((e.kind === "event" || e.kind === "task") && !e.bill && halfRead(e.title)) return null;
   if (e.expense && /\b\d[\d,.]*\s+(?:on|for|at|to)\s/i.test(e.expense.merchant)) return null;
+  if (e.noHour && !DEADLINE.test(text)) return whatTime(text, e, desk);
   const sure = e.confident && (e.kind === "event" ? !!e.date && (!!e.start || !!e.allDay) : true);
   if (sure) return keep(e);
   // A thing people meet for, on a day, with no clock: his usual time when his calendar has one, or the whole day. Never a guess, never a task.
   if (e.kind === "task" && !e.confident && e.date && !e.start && !e.recurrence && !sureTask(text) && !DEADLINE.test(text) && EVENT_WORD.test(lower(e.title))) return whatTime(text, e, desk);
+  // "Work out three times a week" leaves one thing out, and it is asked for: which days they are.
+  if (e.often) return { kind: "choose", ...howOften(e.words ?? text, e.often), lines: [lineCase(`${titleCase(e.title)} · ${titleCase(e.often)}`), "Nothing saved yet"] };
   if (sureTask(text) || (e.kind === "task" && e.date && !e.start && DEADLINE.test(text))) return keep({ ...e, kind: "task", confident: true });
   if (e.kind === "task" && e.date && !e.start && !EVENT_WORD.test(lower(e.title)) && shortThing(e.title, people) && !looksLikeQuestion(text)) return keep({ ...e, confident: true });
   if (e.kind === "task" && !e.date && shortThing(text, people) && !readNonsense(text, people.map((p) => p.data.name))) return keep({ ...e, confident: true });
@@ -842,10 +871,12 @@ async function filing(text: string, desk: Desk, c: LineContext): Promise<Read | 
 async function whatTime(text: string, e: ParsedEntity, desk: Desk): Promise<Read> {
   const events = await desk.events(), name = e.title, date = e.date!;
   const same = events.filter((x) => !isAllDay(x.data) && whichNamed(name, [x], (y) => y.data.title).length > 0).sort((a, b) => b.data.date.localeCompare(a.data.date));
-  const option = (key: string, label: string, sub: string | undefined, r: { start: string; end?: string }): AskOption => ({ key, label, ...(sub ? { sub } : {}), act: keepAct({ kind: "save", plan: [{ kind: "event", title: name, result: { kind: "event", title: name, date, ...r }, write: { raw: text } }] }) });
+  // "Practice every Tuesday": the hour is asked for once, and it is every Tuesday whichever he picks.
+  const again = e.recurrence ? { ...(e.recurrence === "weekdays" ? { recurrence: "weekly" as const, days: [1, 2, 3, 4, 5] } : { recurrence: e.recurrence, ...(e.days ? { days: e.days } : {}) }), ...(e.interval ? { interval: e.interval } : {}), ...(e.nth ? { nth: e.nth } : {}), ...(e.until ? { until: e.until } : {}) } : {};
+  const option = (key: string, label: string, sub: string | undefined, r: { start: string; end?: string }): AskOption => ({ key, label, ...(sub ? { sub } : {}), act: keepAct({ kind: "save", plan: [date, ...(e.alsoOn ?? [])].map((day) => ({ kind: "event" as const, title: name, result: { kind: "event" as const, title: name, date: day, ...r, ...again }, write: { raw: text } })) }) });
   const usual = same[0]?.data;
   return {
-    kind: "choose", title: "What Time?", lines: [lineCase(`${name} · ${weekdayShortDate(date)}`), "Nothing saved yet"], fill: `${oneShot(text)} at `,
+    kind: "choose", title: "What Time?", lines: [lineCase(`${name} · ${e.recurrence ? cadenceOf({ date, start: "00:00", ...again } as EventData) : weekdayShortDate(date)}`), "Nothing saved yet"], fill: `${oneShot(text)} at `,
     options: [...(usual ? [option("usual", clockOf(usual.start), "When It Usually Is", { start: usual.start, ...(usual.end ? { end: usual.end } : {}) })] : []), option("all", "All Day", undefined, { start: "00:00" })],
   };
 }

@@ -15,7 +15,7 @@ import { slotWords, type Slot } from "./eventChange";
 import { keepAct, type AskOption } from "./ask";
 import { eventFacts, taskFacts, type AppChange } from "./tools/changes";
 import type { ProposalContent, Priority } from "./tools/proposals";
-import { rollOf } from "./tools/propose";
+import { rollOf } from "./tools/proposeKit";
 
 /** A command about one of his tasks. Null when it is already so (a repeating task ticked off today). */
 export function taskChange(cmd: Exclude<ChatCommand, { kind: "draft" }>, id: string, now: TaskData, today: string, area?: string): ProposalContent | null {

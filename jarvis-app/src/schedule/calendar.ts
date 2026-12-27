@@ -1,5 +1,6 @@
 import type { EventItem, EventData } from "./types";
 import { spanLabel } from "../shared/duration";
+import { monthLands } from "../shared/rhythm";
 
 // Pure calendar logic shared by the service and the UI. No engine, no state.
 
@@ -88,7 +89,9 @@ export function occursOn(e: EventData, date: string): boolean {
   if (e.until && date > e.until) return false;
   const base = new Date(e.date + "T00:00:00");
   const day = new Date(date + "T00:00:00");
-  if (rec === "daily") return true;
+  // EVERY SO MANY (26 December 2026): every third day, every 6 weeks, every other month, every year (twelve of them). One is every one.
+  const every = Math.max(1, e.interval ?? 1);
+  if (rec === "daily") return every === 1 || daysBetween(e.date, date) % every === 0;
   if (rec === "weekly") {
     // UP-CORE-11 (2026-09-05): a weekly series can name its own weekdays and
     // can run every other week. Absent `days` means the anchor's weekday,
@@ -97,7 +100,7 @@ export function occursOn(e: EventData, date: string): boolean {
     // view, the Repeats list, the plan dedupe and every day list follow.
     const days = weekdaysOf(e);
     if (!days.includes(day.getDay())) return false;
-    if (e.interval === 2 && weeksBetween(base, day) % 2 !== 0) return false;
+    if (every > 1 && weeksBetween(base, day) % every !== 0) return false;
     return true;
   }
   // B2-5 (2026-09-04): an unclamped day-of-month check meant a series
@@ -105,11 +108,8 @@ export function occursOn(e: EventData, date: string): boolean {
   // a shorter month, and the Repeats list still showed it as standing. Rent
   // due "on the 31st" is understood everywhere else as "the last day", so a
   // target month with no 31st clamps to its own last day instead of skipping.
-  if (rec === "monthly") {
-    const wantDay = base.getDate();
-    const lastDayOfTargetMonth = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
-    return day.getDate() === Math.min(wantDay, lastDayOfTargetMonth);
-  }
+  // And "the first Monday of the month" is that Monday, whatever its date (shared/rhythm.ts, which the reminders read too).
+  if (rec === "monthly") return monthLands(e.date, date, every, e.nth);
   return false;
 }
 
@@ -143,7 +143,8 @@ export function nextOccurrence(e: EventData, from: string): string | null {
   let day = from < e.date ? e.date : from;
   // A month plus a leap day is enough for every cadence stored here; past
   // that the series has ended or been skipped away entirely.
-  for (let i = 0; i <= 366; i++) {
+  const far = Math.max(366, (e.interval ?? 1) * (e.recurrence === "monthly" ? 31 : 7) + 7);
+  for (let i = 0; i <= far; i++) {
     if (occursOn(e, day)) return day;
     if (e.until && day > e.until) return null;
     day = addDays(day, 1);

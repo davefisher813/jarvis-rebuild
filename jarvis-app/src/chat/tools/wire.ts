@@ -21,8 +21,9 @@ export interface ToolCall {
 
 /** A list he dictates is one call for each thing in it, all in one reply (26 December 2026: he said seven tasks; four was the most that got through). */
 export const MAX_TOOL_USE_PER_REPLY = 24;
-export const MAX_TOOL_INPUT_BYTES = 2000;
-export const MAX_TOOL_RESULT_BYTES = 6000;
+/** A note he dictates goes through as its own words, up to what the note tool takes (registry.ts), and a job for his agents whole. */
+export const MAX_TOOL_INPUT_BYTES = 16000;
+export const MAX_TOOL_RESULT_BYTES = 12000;
 
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 

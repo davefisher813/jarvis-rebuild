@@ -8,16 +8,20 @@ import { fmtTime } from "../schedule/calendar";
 import { weekdayShortDate } from "../shared/dateFormat";
 import { formatMoney } from "../money/types";
 import { describeRepeat } from "../tasks/reminders";
-import type { Tier } from "./power";
+import { everyWords, monthlyWords, weekdayOf } from "../shared/rhythm";
+import { titleCase } from "../shared/casing";
+import { spanWords } from "./tools/edits";
 
-const REPEATS: Record<string, string> = { daily: "Every Day", weekdays: "Weekdays", weekly: "Every Week", monthly: "Every Month" };
+const REPEATS: Record<string, string> = { weekdays: "Weekdays" };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-/** How an event repeats, in the words he used: "Every Tue, Thu", "Every Other Week", "Every Day · Through Sun, Jan 3". */
-function seriesWords(r: Pick<CaptureResult, "recurrence" | "days" | "interval" | "until">): CardRow[] {
+/** How an event repeats, in the words he used: "Every Tue, Thu", "Every Other Week", "First Monday of the Month", "Every Day · Through Sun, Jan 3". */
+function seriesWords(r: Pick<CaptureResult, "recurrence" | "days" | "interval" | "nth" | "until" | "date">): CardRow[] {
   if (!r.recurrence || r.recurrence === "weekdays") return [];
-  const days = r.days ?? [], every = r.interval ? "Every Other" : "Every";
-  const how = r.recurrence !== "weekly" ? REPEATS[r.recurrence]! : days.join("") === "12345" && !r.interval ? "Every Weekday" : `${every} ${days.length ? days.map((d) => DAYS[d]).join(", ") : "Week"}`;
-  return [only(how), ...(r.until ? [only(`Through ${weekdayShortDate(r.until)}`)] : [])];
+  const days = r.days ?? [], n = r.interval ?? 1, on = days.map((d) => DAYS[d]).join(", ");
+  const how = r.recurrence === "daily" ? [everyWords(n, "day")]
+    : r.recurrence === "monthly" ? [monthlyWords(n, r.nth, r.date ? weekdayOf(r.date) : undefined)]
+      : !on ? [everyWords(n, "week")] : days.join("") === "12345" && n === 1 ? ["Every Weekday"] : n > 2 ? [everyWords(n, "week"), on] : [`Every ${n === 2 ? "Other " : ""}${on}`];
+  return [...how.map(only), ...(r.until ? [only(`Through ${weekdayShortDate(r.until)}`)] : [])];
 }
 const clock = (t: string) => { const c = fmtTime(t); return `${c.time} ${c.ap}`; };
 
@@ -72,16 +76,20 @@ function factRows(p: PlannedSave, names: PlanNames, i: number | null): CardRow[]
     out.push([...(on ? [{ text: weekdayShortDate(on) + ",", ...(day(on) ? { edit: day(on)! } : {}) }] : []),
       { text: clock(m.time), ...(i === null ? {} : { edit: { key: `${i}.time`, kind: "time" as const, value: m.time, label: "Change the Time" } }) }]);
     out.push(only(m.repeat ? describeRepeat(m.repeat) : m.days?.length ? m.days.map((d) => DAYS[d]).join(", ") : "Every Day"));
+    if (m.until) out.push(only(`Through ${weekdayShortDate(m.until)}`));
     }
   } else if (r.date) {
     out.push([{ text: cameIn(p) ? "Came In" : p.kind === "expense" ? "Paid" : "Due" }, { text: weekdayShortDate(r.date), ...(day(r.date) ? { edit: day(r.date)! } : {}) }]);
   }
   // The calendar has no weekdays repeat, and the save leaves it off (applyCapture); so does the card. A week on named days says them.
   if (p.kind === "event") out.push(...seriesWords(r));
-  else if (r.recurrence) out.push(only(REPEATS[r.recurrence] ?? r.recurrence));
+  else if (r.recurrence) out.push(only(r.recurrence === "weekdays" ? REPEATS.weekdays! : everyWords(r.interval ?? 1, r.recurrence === "daily" ? "day" : r.recurrence === "weekly" ? "week" : "month")));
   if (r.bill) out.push(only(formatMoney(r.bill.amount, { always: true })));
   if (r.expense) out.push(only(`${formatMoney(Math.abs(r.expense.amountCents) / 100, { always: true })}${cameIn(p) && !r.date ? " Came In" : ""}`));
   if (r.estimateMin && p.kind === "task") out.push(only(`${r.estimateMin} Minutes`));
+  if (r.priority && p.kind === "task") out.push(only(`${titleCase(r.priority)} Priority`));
+  if (p.kind === "event" && r.place) out.push(only(`At ${r.place}`));
+  if (p.kind === "event" && r.alertMin !== undefined) out.push(only(r.alertMin ? `Alert ${spanWords(r.alertMin)} Before` : "Alert When It Starts"));
   const who = r.personId ? names.person(r.personId) : undefined;
   if (who) out.push(only(`With ${who}`));
   const area = r.category ? names.area(r.category) : undefined;
@@ -93,9 +101,25 @@ function factRows(p: PlannedSave, names: PlanNames, i: number | null): CardRow[]
 }
 const facts = (p: PlannedSave, names: PlanNames): string[] => factRows(p, names, null).map(rowText);
 
-/** The receipt's own lines, from the same reading: the title, then the day, the time, the area. */
+/** The receipt's own lines, from the same reading: the title, then the day, the time, the area. ONE THING HE SAID IS ONE BLOCK: his pills at 8 AM
+ *  and 8 PM are two reminders the phone rings, and one line to him with both clocks on it. */
 export function planLines(plan: PlannedSave[], names: PlanNames): string {
-  return plan.map((p) => [p.title, ...facts(p, names)].join("\n")).join("\n\n");
+  return sameThings(plan).map((same) => {
+    if (same.length === 1) return [same[0]!.title, ...facts(same[0]!, names)].join("\n");
+    const all = same.map((p) => facts(p, names)), rows = Array.from({ length: Math.max(...all.map((f) => f.length)) }, (_, i) => [...new Set(all.map((f) => f[i]).filter((x): x is string => !!x))]);
+    // "Sun, Dec 27, 8:00 AM" and "Sun, Dec 27, 8:00 PM" are one day with two clocks on it.
+    const joined = (r: string[]) => { const m = r.map((x) => /^(.*?)(\d{1,2}:\d{2} [AP]M)$/.exec(x)); return r.length > 1 && m.every((x) => x && x[1] === m[0]![1]) ? [m[0]![1] + m.map((x) => x![2]).join(", ")] : r; };
+    return [same[0]!.title, ...rows.flatMap(joined)].join("\n");
+  }).join("\n\n");
+}
+/** The things of a plan, with what is only one of them again (the same name, read from the same words) beside the first. */
+export function sameThings(plan: readonly PlannedSave[]): PlannedSave[][] {
+  const out: PlannedSave[][] = [];
+  for (const p of plan) {
+    const last = out[out.length - 1];
+    if (last && last[0]!.kind === p.kind && last[0]!.title === p.title && !!p.write?.raw && last[0]!.write?.raw === p.write.raw) last.push(p); else out.push([p]);
+  }
+  return out;
 }
 
 /** The card's question, and its lines with the parts he can change. An empty line stands between two things. */

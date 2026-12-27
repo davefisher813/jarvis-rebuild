@@ -1,4 +1,5 @@
 import type { AskState } from "../ask";
+import type { Outcome } from "./dispatcher";
 
 // THREE SMALL JUDGEMENTS ABOUT A TURN'S WORDS (chat box order, 2026-10-24), all pure, all in code where a prompt cannot argue with them.
 //
@@ -78,16 +79,22 @@ export function claimsDone(text: string, strict = true): boolean {
 export interface CardTally { opened: number; waiting: number; made: number; failed?: number }
 
 /** The same, from each change's own line in the conversation as it is now. A change with no line (his setting refused it) counts as not made. */
-export function tallyOf(outcomes: readonly { state: string; proposalId?: string; code?: string }[], stateOf: (id: string) => AskState | undefined): CardTally {
+export function tallyOf(outcomes: readonly Pick<Outcome, "state" | "proposalId" | "placed" | "code" | "talk">[], stateOf: (id: string) => AskState | undefined): CardTally {
   const t = { opened: 0, waiting: 0, made: 0, failed: 0 };
   for (const o of outcomes) {
-    if (o.state === "failed" && (o.code === "switched_off" || o.code === "not_saved")) { t.opened++; t.failed++; continue; }
-    if (!o.proposalId || (o.state !== "done" && o.state !== "proposed")) continue;
-    const now = stateOf(o.proposalId) ?? (o.state === "done" ? "done" : "open");
-    t.opened++;
-    if (now === "done") t.made++;
-    else if (now === "open" || now === "queued" || now === "running") t.waiting++;
-    else if (now === "failed" || now === "blocked") t.failed++;
+    // What was taken back is a change that was made, and its line says so already.
+    if (o.talk === "undone") { t.opened++; t.made++; continue; }
+    // One call can be several changes, each with a line of its own.
+    const all = o.placed ?? (o.state === "failed" && (o.code === "switched_off" || o.code === "not_saved") ? [{ state: "failed" as const }]
+      : o.proposalId && (o.state === "done" || o.state === "proposed") ? [{ id: o.proposalId, state: o.state === "done" ? "done" as const : "open" as const }] : []);
+    for (const p of all) {
+      t.opened++;
+      if (p.state === "never" || p.state === "failed") { t.failed++; continue; }
+      const now = (p.id ? stateOf(p.id) : undefined) ?? p.state;
+      if (now === "done") t.made++;
+      else if (now === "open" || now === "queued" || now === "running") t.waiting++;
+      else if (now === "failed" || now === "blocked") t.failed++;
+    }
   }
   return t;
 }
@@ -98,7 +105,7 @@ export function tallyOf(outcomes: readonly { state: string; proposalId?: string;
  */
 export function notDoneLine(cards: CardTally): string | null {
   if (cards.waiting > 0) return cards.made > 0 ? "Waiting for your OK on the card below" : "Waiting for your OK on the card below · Nothing has changed yet";
-  if (cards.opened === 0) return "Nothing was changed · Ask again and I'll put it on a card for you to confirm";
+  if (cards.opened === 0) return "Nothing was changed · Tell me what to change and it’s done";
   return null;
 }
 
@@ -113,6 +120,13 @@ export function screenClaims(text: string, cards: CardTally, strict: boolean): {
   const kept = pieces.filter((p) => /^\n+$/.test(p) || !(all ? NOT_OURS.test(p) || CARD_POINTER.test(p) : claimIn(p, strict, cards.waiting > 0)));
   if (kept.length === pieces.length) return { text, screened: false };
   return { text: [kept.join("").trim(), notDoneLine(cards)].filter(Boolean).join("\n"), screened: true };
+}
+
+/** WHAT IS LEFT TO SAY BESIDE CHOICES HE IS LOOKING AT, OR A JOB HIS AGENTS HAVE. The card is the question and the line is where the job stands, so a
+ *  sentence that asks it again, or says it was handed over, is the same thing twice. What else it told him stays. */
+export function besideTheCard(text: string, kind: "asked" | "handed"): string {
+  const twice = kind === "asked" ? /\?\s*$|\b(?:which (?:one|of)|pick|choose|select|tap|options?|below|let me know|tell me|need to know|just need)\b/i : /\b(?:hand(?:ed|ing)|pass(?:ed|ing)|gave|giving|team|agents?|alfred|get back to you|will (?:come|land) back)\b/i;
+  return (text.match(PIECES) ?? []).filter((p) => /^\n+$/.test(p) || !twice.test(p.trim())).join("").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 // "please", "can you", "could you (please)", "would you", "I need you to": the ways a request wraps its verb.

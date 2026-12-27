@@ -12,7 +12,7 @@ import { todayISO as isoOf } from "../schedule/calendar";
 import type { Recurrence, RepeatRule } from "../notes/types";
 import type { LedgerService } from "../money/ledger/LedgerService";
 import { fileManualBill, noteFor } from "../money/ledger/emailBill";
-import type { BillRecurrence } from "../money/ledger/types";
+import { BILL_MONTHS, type BillRecurrence } from "../money/ledger/types";
 import type { TrackerService } from "../money/TrackerService";
 import { fileTrackerPayment } from "../money/paymentTx";
 
@@ -32,7 +32,7 @@ export interface CaptureResult {
   // read and the AI fallback is allowed to fill in. Every one is a field
   // TasksService already takes; applyCapture passes them straight through.
   recurrence?: Recurrence;
-  reminder?: { time: string; days?: number[]; repeat?: RepeatRule; startDate?: string; /** Said with no time: it stands on his list until he gives it one. */ scheduleKind?: "timed" | "unscheduled" };
+  reminder?: { time: string; days?: number[]; repeat?: RepeatRule; startDate?: string; until?: string; /** Said with no time: it stands on his list until he gives it one. */ scheduleKind?: "timed" | "unscheduled" };
   // The model's own doubt (the speech box, 2026-10-31). Read by smartPaste to ask instead of guessing; never stored.
   confidence?: "high" | "low";
   alternative?: "task" | "event" | "note";
@@ -46,10 +46,16 @@ export interface CaptureResult {
   // the deterministic layer only (toCaptureResult); the model is not asked.
   estimateMin?: number;
   end?: string; // HH:MM 24h
-  // What a repeat said beyond its word (26 December 2026): the weekdays it runs on, every other week, and the last day of it. An event's only.
+  // What a repeat said beyond its word (26 December 2026): the weekdays it runs on, every so many of its own unit, which weekday of the month,
+  // and the last day of it. An event's; a bill keeps the count alone, and twelve months of it are a year.
   days?: number[];
-  interval?: 2;
+  interval?: number;
+  nth?: number[];
   until?: string; // yyyy-mm-dd
+  // Said of it to the chat's model (26 December 2026): where an event is, how long before it he wants to hear, and how much a task matters.
+  place?: string;
+  alertMin?: number;
+  priority?: "high" | "low";
 }
 
 // Structured-output schema (item 12): sent with the capture call so the proxy
@@ -225,9 +231,10 @@ interface ApplyServices {
   tracker?: Pick<TrackerService, "saveTx" | "load">;
 }
 
-/** A task's repeat word as a bill's. A bill is not daily and has no weekdays. */
-export function billRecurrenceOf(r: Recurrence | undefined): BillRecurrence | undefined {
-  return r === "weekly" || r === "monthly" ? r : undefined;
+/** A task's repeat word as a bill's. A bill is not daily and has no weekdays; one every five weeks or five months is no bill's repeat at all. */
+export function billRecurrenceOf(r: Recurrence | undefined, every = 1): BillRecurrence | undefined {
+  if (r === "weekly") return every === 1 ? r : undefined;
+  return r === "monthly" ? (Object.keys(BILL_MONTHS) as (keyof typeof BILL_MONTHS)[]).find((k) => BILL_MONTHS[k] === every) : undefined;
 }
 
 /** The vendor a captured line names: its title without the leading verb. */
@@ -311,7 +318,7 @@ export async function applyCapture(
       amount: r.bill.amount,
       dueDate: r.date ?? null,
       notes: notes || null,
-      recurrence: billRecurrenceOf(r.recurrence) ?? null,
+      recurrence: billRecurrenceOf(r.recurrence, r.interval) ?? null,
     }, ...as);
     if (filed.status === "added") return { id: filed.id, kind: "bill" };
     return { id: null, kind: "bill", note: noteFor(filed, svc.ledger).message };
@@ -325,7 +332,8 @@ export async function applyCapture(
     const evRepeat = r.recurrence && r.recurrence !== "weekdays" ? r.recurrence : undefined;
     id = await svc.schedule.createEvent(r.title, {
       date: r.date ?? today, start: r.start ?? "09:00", category: catId, source, recurrence: evRepeat, ...(r.end ? { end: r.end } : {}),
-      ...(evRepeat ? { ...(r.days ? { days: r.days } : {}), ...(r.interval ? { interval: r.interval } : {}), ...(r.until ? { until: r.until } : {}) } : {}),
+      ...(evRepeat ? { ...(r.days ? { days: r.days } : {}), ...(r.interval ? { interval: r.interval } : {}), ...(r.nth ? { nth: r.nth } : {}), ...(r.until ? { until: r.until } : {}) } : {}),
+      ...(r.place ? { location: r.place } : {}), ...(r.alertMin !== undefined ? { remindMin: r.alertMin } : {}), ...(r.personId ? { personId: r.personId } : {}),
     }, ...as);
   } else if (r.kind === "note") {
     // UP-CORE-05 (2026-09-05): a captured note carries the same provenance
@@ -346,6 +354,7 @@ export async function applyCapture(
       source,
       ...(r.recurrence ? { recurrence: r.recurrence } : {}),
       ...(r.reminder ? { reminder: r.reminder } : {}),
+      ...(r.priority ? { priority: r.priority } : {}),
       ...(r.personId ? { personId: r.personId } : {}),
       ...(r.projectId ? { projectId: r.projectId } : {}),
       ...(extra?.taskNotes ? { notes: extra.taskNotes } : {}),

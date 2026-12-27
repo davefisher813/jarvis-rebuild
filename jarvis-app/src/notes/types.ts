@@ -191,6 +191,8 @@ export interface ReminderInfo {
   // The rhythm, richer than days[]: when present it wins over days, which is
   // kept written alongside for every older reader.
   repeat?: RepeatRule;
+  // The last day it runs, inclusive ("twice a day for 10 days", 26 December 2026). Absent means it does not end.
+  until?: string;
   // The record this reminder is about. One way: deleting the reminder never
   // touches the record.
   linkedItem?: LinkedItem;
@@ -222,7 +224,8 @@ export type RepeatRule =
   | { kind: "daily" }
   | { kind: "weekdays"; days: number[] }
   | { kind: "weekly" }
-  | { kind: "monthly" }
+  // Every `n` months (12 is every year), or on a weekday of the month: `nth` 1 to 4, -1 for the last, of `day` (26 December 2026).
+  | { kind: "monthly"; n?: number; nth?: number[]; day?: number }
   | { kind: "everyNDays"; n: number }
   | { kind: "afterCompletion"; days: number };
 

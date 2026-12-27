@@ -9,6 +9,7 @@ import { fromRecords } from "./askRecords";
 import { PLACE_JOB } from "./records/weather";
 import { writeCoords } from "../weather/weather";
 import { useElsewhere } from "./useElsewhere";
+import type { Elsewhere } from "./records/world";
 import { meant } from "./meant";
 import { threadFor } from "./thread";
 import { isLong, longPaste, longPick } from "./longPaste";
@@ -40,7 +41,7 @@ import { lastDone, madeJustNow, onList } from "./lastDone";
 import { eventFacts } from "./tools/changes";
 import { slotOf, type ProposalContent, type ProposalTool } from "./tools/proposals";
 import type { Executed } from "./tools/execute";
-import { asHis } from "./tools/own";
+import { asHis, asksBack } from "./tools/own";
 import { weekdayLongDate } from "../shared/dateFormat";
 import { canSpeak, speak, stopSpeaking } from "../messages/readAloud";
 import { useUserId, useChat, useTasks, useSchedule, useNotes, useCategories, useOptionalStrands, useOptionalDecisions, useOptionalLedger, useOptionalTracker, useOptionalMoney, useOptionalMetrics, usePeople, useOptionalFiles, useFileStore, useOptionalGym, useOptionalBrainMemory, useOptionalGoals, useOptionalProjects, useStore } from "../data/NotesProvider";
@@ -70,9 +71,9 @@ import { supabase } from "../auth/supabaseClient";
 import OptionsSheet from "../shared/OptionsSheet";
 import ToolPanel from "./ToolPanel";
 import { handled } from "./handled";
-import { chatToolPrompt, HANDED, NOT_AN_END } from "./tools/toolPrompt";
+import { chatToolPrompt, HANDED, NOT_AN_END, NOT_DONE_YET, UNDO_TEXT } from "./tools/toolPrompt";
 import { citedRefs } from "./tools/turn";
-import { chatToolsOn, useChatTools } from "./tools/useChatTools";
+import { chatToolsOn, useChatTools, type TurnOpts } from "./tools/useChatTools";
 import AskCard from "./AskCard";
 import { clashWords, homeZone, repairFor, trueClashes } from "../schedule/reality";
 import type { HoldVerdict } from "../core/picks";
@@ -91,7 +92,7 @@ import { lineMark } from "../shared/lineIcons";
 /** What is said today in the main conversation, or everything in a separate chat. */
 const shownOf = (msgs: ChatMessage[], today: boolean) => { if (!today) return msgs; const d = new Date(); d.setHours(0, 0, 0, 0); return msgs.filter((m) => Date.parse(m.data.ts) >= d.getTime()); };
 
-import { asksForChange, looksLikeEdit, notDoneLine, screenClaims, tallyOf } from "./tools/turnWords";
+import { asksForChange, besideTheCard, looksLikeEdit, notDoneLine, screenClaims, tallyOf } from "./tools/turnWords";
 import { WRITE_TOOL_NAMES, type WriteToolName } from "./tools/registry";
 import { nowHHMM } from "../today/todayData";
 import { looksLikeQuestion, type Prior } from "./answers";
@@ -155,7 +156,7 @@ import { capturePeople } from "../paste/captureContext";
 /** How long after a picture did not get to its line it is tried again. */
 const OWED_AGAIN_MS = 15_000;
 /** The longest a turn may wait on his records, and on the AI, before it says so. A long answer comes in up to five parts, each its own request. */
-const TURN_MS = 15_000, ASK_MS = 60_000, ASK_TOOLS_MS = 150_000;
+const TURN_MS = 15_000, ASK_MS = 60_000, ASK_TOOLS_MS = 240_000;
 /** What the proxy takes of a conversation beside a call with no tools. */
 const PLAIN_ROOM = 6_000;
 /** "Undo that", in words, is about something just done. A change from this morning is undone on its own line, where it says what it is. */
@@ -193,6 +194,8 @@ interface Line {
   doc?: "pull" | "sum";
   history: ChatMessage[];
   desk: Desk;
+  /** What the desk does not hold: his mail, the other conversations, the rest (useElsewhere.ts). */
+  off: Elsewhere;
   c: LineContext;
 }
 
@@ -944,14 +947,14 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   };
 
   /** His line with everything it is read against, as things stood when he said it. */
-  const readied = async (text: string, o: Omit<Line, "text" | "asked" | "desk" | "c">): Promise<Line> => {
+  const readied = async (text: string, o: Omit<Line, "text" | "asked" | "desk" | "off" | "c">): Promise<Line> => {
     const desk = makeDesk({ tasks: tasksSvc, schedule, notes, people: peopleSvc, areas: catsSvc, decisions: decisionsSvc, waiting: waitingStore && waitingUid ? new WaitingService(waitingStore, waitingUid) : null, projects: projectsSvc, goals: goalsSvc, ledger, tracker, accounts: moneySvc, metrics: !!metricsSvc, strands, memory: brainMemory }, { power: power.now(), ai: aiOn(), at: o.at });
     const [people, areas] = await Promise.all([desk.people(), desk.areas()]);
     const asked = o.pasted ? text : o.about ? readAbout(text, o.about) : meant(text, { prior, history: o.history, people, now: o.at.getTime() });
     const pin = o.pin ?? (o.about && asked !== text ? o.about.id : undefined), given = { history: o.history, prior, about: o.about, ...(pin ? { pin } : {}) };
     const deps: PasteDeps = { ai, gather, tasks: tasksSvc, schedule, notes, categories: areas, today: desk.today, peopleSvc, ...money, ...(strands ? { strands } : {}), ...(decisionsSvc ? { decisions: decisionsSvc } : {}), ...(flagOn("memory_v1") ? { people: capturePeople(people) } : {}) };
     const off = elsewhere(given);
-    return { text, asked, desk, ...o, c: { ...given, last: lastDone(o.history, o.at.getTime()), from: o.from, ctx: { ...await contextFor(deps), now: desk.now }, may: mayUse,
+    return { text, asked, desk, off, ...o, c: { ...given, last: lastDone(o.history, o.at.getTime()), from: o.from, ctx: { ...await contextFor(deps), now: desk.now }, may: mayUse,
       planned: async (e) => {
         // Nowhere for it here is said by whoever asked, never saved as something else.
         if ((e.bill && !ledger) || (e.expense && !tracker)) return null;
@@ -1005,15 +1008,17 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
 
   /** PAST WHAT THE CHAT DOES ITSELF, HIS AGENTS HAVE IT (hand.ts). The line is written before the job is sent, with the key it goes under, so it is
    *  never lost in between, and the same line of his handed on twice is one job. */
-  const handOver = async (job: string, why: HandWhy, o: { cause?: string; seed?: string } = {}): Promise<void> => {
+  const handOver = async (job: string, why: HandWhy, o: { cause?: string; seed?: string } = {}): Promise<string> => {
     if (job.length > LONG_JOB) job = `${job.slice(0, LONG_JOB)}…`;
     spoke.current = true;
     const [id, key] = await idsFrom(o.seed ?? `${lineNow.current.id}:hand:${job}`, 2);
-    if ((await chat.list()).some((m) => m.data.provenance?.hand?.key === key)) return;
+    const had = (await chat.list()).find((m) => m.data.provenance?.hand?.key === key);
+    if (had) return had.data.text;
     const now = await team.known(), hand: Hand = { job, why, key: key!, state: "waiting", at: Date.now(), ...(o.cause ? { cause: o.cause } : {}), ...(!supabase || (now.reached && !now.members.length) ? { alone: true as const } : {}) };
     logAnswered("action");
     await say("jarvis", handWords(hand), { kind: "records", hand, refs: ROOM }, id);
     void team.go();
+    return handWords(hand);
   };
 
   /** NOTHING HE SAYS IS LOST, AND NOTHING ENDS IN "TRY AGAIN" (later.ts). What could not go through is written on its own line, with when he said it and
@@ -1163,7 +1168,20 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       };
       const own = !pasted && !readChatter(asked) && (!looksLikeQuestion(asked) || asksForChange(asked));
       const system = chatToolPrompt(contextToText(ctx), instructions, own);
-      const ask = (turns: AIMessage[]) => tools.run(turns, system, { recordRead: reading, place, signal: stop.signal, asOf });
+      const talk: TurnOpts["talk"] = {
+        // What it can't do here is a job for his agents, with the conversation behind it. The same job asked for twice in one line is one job.
+        handOff: (job) => handOver(job, "past"),
+        choose: async (c) => { making.current++; try { await asks.choose(c.title, c.options, { seed: `${lineNow.current.id}:ask:${c.title.toLowerCase()}`, ...(c.lines ? { lines: c.lines } : {}) }); } finally { making.current--; } },
+        undoes: !pasted && (asksBack(l.text) || asksBack(asked)),
+        async undo(id) {
+          const at = async () => (await chat.list()).find((m) => m.id === id), was = askOf(await at());
+          if (!canUndo(was, Date.now())) return { ok: false, text: was?.state === "undone" ? UNDO_TEXT.already : UNDO_TEXT.not_here };
+          await asks.undo(id);
+          const now_ = await at();
+          return { ok: askOf(now_)?.state === "undone", text: now_?.data.text ?? "" };
+        },
+      };
+      const ask = (turns: AIMessage[]) => tools.run(turns, system, { recordRead: reading, place, talk, signal: stop.signal, asOf, line: { id: l.from, desk: l.desk, elsewhere: l.off, send: toSend } });
       // Too much to send at once: once more by itself and shorter, before he is told anything.
       const smaller = async (e: unknown, sent: number): Promise<Awaited<ReturnType<typeof ask>>> => {
         const room = FIT_STEPS.find((n) => n < sent);
@@ -1180,28 +1198,31 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       const strict = turn.outcomes.some((o) => (WRITE_TOOL_NAMES as readonly string[]).includes(o.call.name)) || asksForChange(l.text) || asksForChange(asked);
       // NEVER "I CAN'T", NEVER AN OFFER OF THE THING HE JUST ASKED FOR (tools/deadEnds.ts). It is told once what it missed; after that it is somebody
       // else's job, and never his to say again.
-      const end = needs ? deadEnd(turn.text, { made: cards.made > 0 || cards.opened > 0, question: !own }) : null;
+      /** Something came of the turn: a change made or up for his tap, a question put to him, a job his agents have. */
+      const talked = () => turn.outcomes.some((o) => o.talk), came = () => cards.made > 0 || cards.opened > 0 || talked();
+      const end = needs ? deadEnd(turn.text, { made: came(), question: !own }) : null;
       if (end) {
-        const before = turn, once = await ask([...thread, { role: "assistant", content: turn.text }, { role: "user", content: NOT_AN_END[end] }]);
+        const before = turn, once = await ask([...thread, { role: "assistant", content: turn.text }, { role: "user", content: end === "claimed" ? NOT_DONE_YET : NOT_AN_END[end] }]);
         turn = { ...once, outcomes: [...before.outcomes, ...once.outcomes] };
         cards = await stands();
-        const made = cards.made > 0 || cards.opened > 0;
-        if (!made && (HANDED.test(turn.text) || deadEnd(turn.text, { made, question: !own }))) return { ended: "none", why: "cannot" };
+        if (!came() && (HANDED.test(turn.text) || deadEnd(turn.text, { made: false, question: !own }))) return { ended: "none", why: "cannot" };
         if (HANDED.test(turn.text)) turn = { ...turn, text: "" };
       }
-      if (turn.ended === "cap" && !cards.opened) return { ended: "none", why: "cap" };
+      if (turn.ended === "cap" && !came()) return { ended: "none", why: "cap" };
+      // The choices are the question and the job's line is where it stands: neither is said a second time in the model's words.
+      for (const kind of ["asked", "handed"] as const) if (turn.outcomes.some((o) => o.talk === kind)) turn = { ...turn, text: besideTheCard(turn.text, kind) };
       setPrior({ question: asked });
       logAnswered("ai");
       // What it says it did is shown only when all of it is so; otherwise those sentences come out, and the thread says where he really stands. A turn
       // that only read the activity log is reporting earlier work, which is true and is left alone.
-      const reportOnly = !strict && turn.outcomes.some((o) => o.call.name === "get_activity" && o.state === "ran");
+      const reportOnly = !strict && turn.outcomes.some((o) => o.state === "ran" && ["get_activity", "read_conversation", "search_conversation", "check_records"].includes(o.call.name));
       const said = reportOnly ? { text: turn.text, screened: false } : screenClaims(turn.text, cards, strict);
       if (said.screened || (!turn.text && cards.opened > 0)) {
         // Something is left to say, or the cards' own lines already said it all. What the model kept is still its answer; the line after it is the app's.
         const line = notDoneLine(cards), kept = said.screened ? said.text : line ?? "", cited = !kept || kept === line ? [] : citedRefs(kept, turn.outcomes);
         if (kept) await say("jarvis", kept, { kind: kept === line ? "records" : "ai", ...(cited.length ? { refs: cited } : {}) });
       } else if (!turn.text) {
-        if (!cards.made) return { ended: "none", why: "empty" };
+        if (!cards.made && !talked()) return { ended: "none", why: "empty" };
       } else {
         const cited = citedRefs(turn.text, turn.outcomes);
         await say("jarvis", turn.text, { kind: "ai", ...(cited.length ? { refs: cited } : {}) });

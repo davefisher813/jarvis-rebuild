@@ -29,8 +29,9 @@ export interface TurnResult {
   /** Every call the dispatcher handled, in order. */
   outcomes: Outcome[];
   steps: number;
-  /** answered: the model finished in words. cap: it kept asking until the budget was spent. empty: it finished with nothing to say. */
-  ended: "answered" | "cap" | "empty";
+  /** answered: the model finished in words. asked: it put a question of his up as choices, and the next word is his. cap: it kept asking until the
+   *  budget was spent. empty: it finished with nothing to say. */
+  ended: "answered" | "asked" | "cap" | "empty";
   /** The answer still stops short: it used every continuation, or one of them failed. */
   cut?: boolean;
 }
@@ -135,10 +136,12 @@ export async function runToolTurn(history: AIMessage[], deps: TurnDeps): Promise
       for (const call of turn.toolCalls) {
         deps.working?.(TOOL_REGISTRY[call.name]?.working ?? null);
         const o = await dispatch(call, { ...deps.dispatch, budget });
-        if (o.state === "ran") await deps.recordRead?.(call.name);
+        if (o.state === "ran" && !o.talk) await deps.recordRead?.(call.name);
         outcomes.push(o);
         results.push({ type: "tool_result", tool_use_id: call.id, content: o.content, ...(o.isError ? { is_error: true } : {}) });
       }
+      // The choices are the question, and nothing more is said until he has picked. What else it asked for in the same breath is done by now.
+      if (turn.toolCalls.some((c, i) => c.name === "offer_choices" && outcomes[outcomes.length - turn.toolCalls.length + i]?.talk === "asked")) return { text: whole, outcomes, steps: step, ended: "asked" };
       // Before the last step the model is told, in the same message as the last results, that no more lookups are coming.
       messages.push({ role: "user", content: step + 1 === max ? [...results, { type: "text", text: WRAP_UP }] : results });
     }

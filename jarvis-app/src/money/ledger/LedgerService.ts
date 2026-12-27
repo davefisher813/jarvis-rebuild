@@ -10,7 +10,7 @@ import { linkBill, linkReceipt, proposeBillMatches, proposeReceiptMatches, unlin
 import { billStatus } from "./status";
 import { checkCore, optionalDate } from "./validate";
 import {
-  ENTITY_MONEY_BILL, ENTITY_MONEY_RECEIPT,
+  BILL_MONTHS, ENTITY_MONEY_BILL, ENTITY_MONEY_RECEIPT,
   type Bill, type BillData, type BillRecurrence, type BillSource, type HistoryEntry, type PaidEvidence, type Receipt, type ReceiptData, type ReceiptSource,
 } from "./types";
 
@@ -327,7 +327,7 @@ export class LedgerService {
   static nextDue(due: string, r: BillRecurrence): string {
     if (r === "weekly") return addDays(due, 7);
     const [y, m, d] = due.split("-").map(Number) as [number, number, number];
-    const target = r === "monthly" ? new Date(Date.UTC(y, m, 1)) : new Date(Date.UTC(y + 1, m - 1, 1));
+    const target = new Date(Date.UTC(y, m - 1 + BILL_MONTHS[r], 1));
     const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
     const day = Math.min(d, last);
     return `${target.getUTCFullYear()}-${String(target.getUTCMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;

@@ -43,13 +43,16 @@ export function useElsewhere(client: RpcClient | null, ai: Pick<AIService, "avai
         return at ? { at: new Date(at).toISOString(), subject: "", threadId: "" } : null;
       },
       letter: async (id) => {
-        if (!client) return null;
         // A thread is read by its newest message; a message by itself.
-        const row = [...((await inbox()) ?? [])].filter((r) => r.thread_id === id || r.id === id).sort((a, b) => b.internal_date.localeCompare(a.internal_date))[0];
-        const r = await readMessage(client, row?.id ?? id).catch(() => null);
-        if (!r?.ok) return row ? { from: row.from_name || row.from_address, subject: row.subject, text: row.snippet, at: row.internal_date } : null;
-        const m = r.value;
-        return { from: m.from_name || m.from_address, subject: m.subject, text: cleanBody(m.text ?? "") || m.snippet, at: m.internal_date };
+        const row = client ? [...((await inbox()) ?? [])].filter((r) => r.thread_id === id || r.id === id).sort((a, b) => b.internal_date.localeCompare(a.internal_date))[0] : undefined;
+        const r = client && (row || /-/.test(id)) ? await readMessage(client, row?.id ?? id).catch(() => null) : null;
+        if (r?.ok) { const m = r.value; return { from: m.from_name || m.from_address, subject: m.subject, text: cleanBody(m.text ?? "") || m.snippet, at: m.internal_date }; }
+        // Older than what this app holds: the whole thread, from where his mail lives, the newest message first.
+        for (const api of apis()) {
+          const [t] = await fullThreadsFor(api, [{ id }], 1), last = t?.messages.at(-1);
+          if (t && last) return { from: last.from, subject: t.subject, ...(last.dateMs ? { at: new Date(last.dateMs).toISOString() } : {}), text: [...t.messages].reverse().map((m) => (t.messages.length > 1 ? `${m.from}, ${m.date}:\n` : "") + cleanBody(m.body)).join("\n\n") };
+        }
+        return row ? { from: row.from_name || row.from_address, subject: row.subject, text: row.snippet, at: row.internal_date } : null;
       },
       weather: once(async () => (readCoords() ? getWeather().catch(() => null) : readSnapshot() ?? "no place")),
       jobs: async () => { if (!client) return []; const r = await continuityOverview(client).catch(() => null); return r?.ok ? r.value.items : null; },

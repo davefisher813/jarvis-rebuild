@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useStore, useOptionalGym, useOptionalMetrics, useOptionalRoutine, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalFiles, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
+import { useStore, useOptionalGym, useOptionalMetrics, useOptionalRoutine, useOptionalLedger, useOptionalTracker, useOptionalTasks, useOptionalDecisions, useTasks, useSchedule, useNotes, usePeople, useProjects, useMoney, useGoals, useCategories, useDecisions, useChat, useUserId, useOptionalStrands, useOptionalBrainMemory } from "../../data/NotesProvider";
 import { useOptionalGoogle } from "../../connections/google/GoogleSession";
-import { noteBlockText } from "../../search/search";
+import { useEverything } from "../../search/everything";
+import { morningTime } from "../../tasks/quickReminder";
+import { fromRecords } from "../askRecords";
+import type { ChatMessage } from "../ChatService";
+import type { Desk } from "../desk";
+import type { Elsewhere } from "../records/world";
+import { deskForAI, elsewhereForAI } from "./sharedDesk";
+import { UNDO_TEXT } from "./toolPrompt";
 import { todayISO, useAIContext } from "../../ai/useAIContext";
 import { WaitingService } from "../../substrate/waiting/WaitingService";
 import { flagOn } from "../../substrate/flags";
@@ -9,7 +16,7 @@ import type { AIService, AIMessage, AISystem } from "../../ai/AIService";
 import { makeReadTools } from "./readTools";
 import { runToolTurn, type TurnResult } from "./turn";
 import { TOOL_NAMES } from "./registry";
-import type { DispatchDeps, ToolContext } from "./dispatcher";
+import { ToolFailure, type DispatchDeps, type TalkDeps, type ToolContext } from "./dispatcher";
 import { ProposalStore } from "./proposals";
 import { makeProposers } from "./propose";
 import { makeWriteDeps } from "./writeDeps";
@@ -28,6 +35,10 @@ import { stepAgain } from "../../ai/again";
 // ChatFlow is already a thousand lines, so the wiring lives here: this hook reads the services the chat already sits on, hands the read
 // tools plain functions over them (never the services, so a read cannot reach a write), and returns one `run` that carries a turn through
 // the dispatcher. `working` is the one honest line of what is being looked at while it does.
+//
+// THE MODEL READS WHAT THE APP READS (26 December 2026: "it should have the same specs that Muse does"). A turn is handed his line as the app has it
+// (`line`): the same desk of records, the same mail and conversations, the same reader of questions, less what he has closed to the AI or made
+// private (sharedDesk.ts). So an answer with the AI on and one with it off come from one place.
 //
 // `seen` is the dispatcher's memory of the records it has handed back in this conversation. It lives as long as the screen does and no
 // longer: a ref from last week is not a ref the model may use, it searches again.
@@ -50,7 +61,15 @@ export function storeFor(userId: string): ProposalStore {
 }
 
 /** What a turn is given besides the conversation. `place` is the engine's (chat/asks.ts): the one thing a change it asks for is handed to. */
-export interface TurnOpts { place: NonNullable<DispatchDeps["place"]>; recordRead?: (tool: string) => Promise<void>; signal?: AbortSignal; asOf?: number }
+export interface TurnOpts {
+  place: NonNullable<DispatchDeps["place"]>;
+  /** His line, as the app is reading it: its id, the desk it is read against, what lies beyond that, and what of the conversation the AI may be sent. */
+  line: { id: string; desk: Desk; elsewhere: Elsewhere; send(said: ChatMessage[]): Promise<ChatMessage[]> };
+  /** To his agents, to him, and back again (dispatcher.ts, "the three that talk"). `undo` takes back what one line did and says how it went, and only
+   *  where he asked for something to be taken back (`undoes`): the model never undoes a thing on an idea of its own. */
+  talk?: Pick<TalkDeps, "handOff" | "choose"> & { undoes: boolean; undo(id: string): Promise<{ ok: boolean; text: string }> };
+  recordRead?: (tool: string) => Promise<void>; signal?: AbortSignal; asOf?: number;
+}
 
 export function useChatTools(ai: AIService) {
   const tasks = useTasks();
@@ -63,7 +82,6 @@ export function useChatTools(ai: AIService) {
   const categories = useCategories();
   const decisions = useDecisions();
   const chat = useChat();
-  const files = useOptionalFiles();
   const strands = useOptionalStrands();
   const brainMemory = useOptionalBrainMemory();
   const google = useOptionalGoogle();
@@ -73,46 +91,38 @@ export function useChatTools(ai: AIService) {
 
   const [working, setWorking] = useState<string | null>(null);
   const ctx = useRef<ToolContext>({ seen: new Set(), now: new Date() });
+  const everything = useEverything();
+  /** The line being answered. A turn is one at a time, and nothing here is asked for outside one. */
+  const line = useRef<TurnOpts["line"] | null>(null);
 
   const store = useMemo(() => storeFor(userId ?? "signed-out"), [userId]);
   useEffect(() => {
     const sync = () => store.invalidate();
     return watchLimits(sync);
   }, [store]);
-  const impls = useMemo(() => makeReadTools({
-    // Every list Search reads, each answering with nothing on its own failure so a broken read cannot blank the rest.
-    async searchData() {
-      const none = () => [] as never[];
-      const [t, e, n, p, pr, ac, g, c, dec, fl, st] = await Promise.all([
-        tasks.listTasks().catch(none), schedule.listEvents().catch(none), notes.listNotes().catch(none), people.list().catch(none),
-        projects.list().catch(none), money.list().catch(none), goals.list().catch(none), categories.list().catch(none), decisions.list().catch(none),
-        files ? files.list("money").catch(none) : Promise.resolve([]),
-        strands ? strands.list().catch(none) : Promise.resolve([]),
-      ]);
-      return { tasks: t, events: e, notes: n, people: p, projects: pr, accounts: ac, goals: g, categories: c, decisions: dec, files: fl, strands: st };
-    },
-    async note(id) {
-      const d = await notes.note(id);
-      return d ? { title: d.title, text: noteBlockText(d), ...(d.category ? { category: d.category } : {}) } : null;
-    },
-    events: () => schedule.listDisplayEvents(),
-    tasks: () => tasks.listTasks(),
-    async mail() {
-      const api = google?.apis("mail")[0]?.api;
-      return api ? { searchThreads: (q, max) => api.searchThreads(q, max) } : null;
-    },
-    facts: async () => (brainMemory ? brainMemory.list() : []),
-    async activity(sinceMs) {
-      return (await chat.list())
-        .filter((m) => m.data.role === "jarvis" && m.data.provenance?.kind === "action" && Date.parse(m.data.ts) >= sinceMs)
-        .reverse()
-        .map((m) => ({ at: m.data.ts, text: m.data.text, ...(m.data.provenance?.refs ? { refs: m.data.provenance.refs } : {}) }));
-    },
-    today: () => todayISO(),
-    links: flagOn("memory_v1"),
-  }), [tasks, schedule, notes, people, projects, money, goals, categories, decisions, chat, files, strands, brainMemory, google]);
+  const impls = useMemo(() => {
+    // Everything said, in every conversation: the line being answered is not something he said before.
+    const heard = async () => (await chat.list()).filter((m) => m.id !== line.current?.id && !m.data.receipt);
+    return makeReadTools({
+      everything: () => everything(true),
+      events: () => schedule.listDisplayEvents(),
+      tasks: () => tasks.listTasks(),
+      spent: async () => (tracker ? (await tracker.load()).txs : []),
+      async mail() {
+        const api = google?.apis("mail")[0]?.api;
+        return api ? { searchThreads: (q, max) => api.searchThreads(q, max) } : null;
+      },
+      letter: async (id) => (await line.current?.elsewhere.letter?.(id)) ?? null,
+      async said() { const all = await heard(), l = line.current; return { all, sent: l ? await l.send(all) : [] }; },
+      async answer(question) {
+        const l = line.current;
+        return l ? fromRecords(question, deskForAI(l.desk), elsewhereForAI(l.elsewhere, async () => l.send(await heard()))) : null;
+      },
+      today: () => todayISO(),
+    });
+  }, [everything, tasks, schedule, chat, tracker, google]);
 
-  // What turns a write the model asked for into the content of a card. Two reads and nothing else (propose.ts).
+  // What turns a change the model asked for into its exact content. Reads and nothing else (propose.ts).
   const proposers = useMemo(() => makeProposers({
     task: (id) => tasks.task(id),
     async person(id) {
@@ -120,6 +130,8 @@ export function useChatTools(ai: AIService) {
       return p ? { name: p.data.name } : null;
     },
     today: () => todayISO(),
+    desk: () => { if (!line.current) throw new Error("no line"); return deskForAI(line.current.desk); },
+    morning: morningTime,
   }), [tasks, people]);
 
   // The writes a card may make. Handed to the approval path and to nothing else.
@@ -139,13 +151,24 @@ export function useChatTools(ai: AIService) {
     waiting: () => (store0 && userId ? new WaitingService(store0, userId) : null),
   } }), [tasks, decisions, schedule, notes, categories, people, projects, goals, money, metrics, routine, strands, brainMemory, ledger, tracker, gym, store0, userId, ai, gather]);
 
-  const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, signal, asOf }: TurnOpts): Promise<TurnResult> => {
+  const run = useCallback(async (history: AIMessage[], system: AISystem, { recordRead, place, line: his, talk, signal, asOf }: TurnOpts): Promise<TurnResult> => {
     ctx.current.now = new Date();
+    line.current = his;
     return runToolTurn(history, {
       // A REQUEST THAT DIED ON THE WAY IS ASKED AGAIN (26 December 2026: "Couldn't reach HAiGEN" while the server was answering every
       // request). One step is one request, and nothing has been done with its answer yet, so asking the same step again repeats nothing.
       step: (messages) => stepAgain(() => ai.completeTurn(messages, system, { tools: TOOL_NAMES, kind: "chat", reads: [], ...(asOf === undefined ? {} : { asOf }), ...(signal ? { signal } : {}) }), signal),
-      dispatch: { impls, proposers, place, proposals: store, limitVersion: store.limits.version, ctx: ctx.current },
+      dispatch: {
+        impls, proposers, ...(talk ? { talk: { handOff: talk.handOff, choose: talk.choose, async undo(ids: string[]) {
+          if (!talk.undoes) throw new ToolFailure("not_asked", UNDO_TEXT.not_asked);
+          const out: { id: string; ok: boolean; text: string }[] = [];
+          for (const id of ids) out.push({ id, ...await talk.undo(id) });
+          his.desk.fresh();
+          return out;
+        } } } : {}), proposals: store, limitVersion: store.limits.version, ctx: ctx.current,
+        // What it does next is worked out from the records as they are after this one.
+        place: async (tool, content) => { const p = await place(tool, content); if (p.state === "done") his.desk.fresh(); return p; },
+      },
       ...(recordRead ? { recordRead } : {}),
       working: setWorking,
     });

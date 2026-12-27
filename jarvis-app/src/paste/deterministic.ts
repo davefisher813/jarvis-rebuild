@@ -38,7 +38,7 @@ export interface ParsedEntity {
   // All optional, all additive: a line with none of these parses exactly as
   // it did before.
   recurrence?: Recurrence;
-  reminder?: { time: string; days?: number[]; repeat?: RepeatRule; startDate?: string };
+  reminder?: { time: string; days?: number[]; repeat?: RepeatRule; startDate?: string; until?: string };
   bill?: { amount: number };
   // A payment already made ("Spent 30 on gas"): Money's transaction, never a
   // task and never a bill (a bill is owed; this is paid). Stated words only.
@@ -61,12 +61,20 @@ export interface ParsedEntity {
   // A REPEAT AS HE SAID IT (26 December 2026): "every Tuesday and Thursday" is one series on two weekdays, "every other Saturday" skips a
   // week, "until March 3rd" ends it. The calendar has held all three since UP-CORE-11; the words just never reached it.
   days?: number[];
-  interval?: 2;
+  /** Every so many of its own unit, and which weekday of the month (when.ts, RepeatHit). */
+  interval?: number;
+  nth?: number[];
   until?: string;
+  /** How often he said it comes round, when nothing here can hold it ("three times a week"). Which days is the one thing to ask. */
+  often?: string;
+  /** Something people meet for, on days that come round, and no hour said ("practice every Tuesday"). Whoever can ask him, asks. */
+  noHour?: true;
   /** No clock belongs to it: "I'm off Friday", "tournament all day Saturday". Stored as the calendar's own all-day shape, 00:00 with no end. */
   allDay?: true;
   /** The same thing on other days too ("practice Monday, Wednesday and Friday at 5"): one record each. */
   alsoOn?: string[];
+  /** And again in the same line with something else about it: the other clocks of "8am and 8pm", the 15th of "the 1st and 15th". */
+  also?: Partial<ParsedEntity>[];
   /** The weekday and the date he said are two different days ("Friday the 3rd", a Saturday). Both, for him to pick; neither is chosen. */
   dayClash?: readonly [string, string];
   // AM OR PM WAS NOT SAID, and the words around it do not settle it ("gym tomorrow at 6:30"). What stands above is the likelier reading;
@@ -109,7 +117,7 @@ import { normalizeSpoken, partOfDayTime } from "./spoken";
 import { exactMentions } from "../people/mentions";
 import { readDuration, readAreaTag, cutWords } from "../tasks/quickWords";
 import { addDays, minToHHMM, todayISO } from "../schedule/calendar";
-import { EVENT_WORD, endAfter, firstOf, matchRepeat, matchSoon, readWhen, sameNight, settle, type TimeHit } from "./when";
+import { EVENT_WORD, clocksOf, endAfter, firstDay, firstOf, matchSoon, nextDate, readWhen, reminderRule, sameNight, settle, type TimeHit } from "./when";
 import { eventTitle } from "./eventTitle";
 import { readParts } from "./parts";
 export { resolveDay, resolveRepeat, resolveTime } from "./when";
@@ -317,6 +325,25 @@ function matchProject(raw: string, projects: { id: string; title: string }[]): s
 
 // The imperative openers that make a line read as a to-do.
 const TASK_OPENERS = /^(call|email|text|send|pay|buy|book|schedule|renew|cancel|fix|finish|check|review|remember to|pick up|drop off|order|sign|submit|follow up|confirm|complete|return|clean|wash|mow|water|feed|walk|pack|print|mail|ship|replace|install|grab|get|bring|take|cook|register|ask|tell|forward|message)\b/i;
+// THE REST OF WHAT PEOPLE PUT ON A LIST (26 December 2026). "Give the dog his pill tomorrow", "fill out the permission slip", "go to the bank":
+// plain things to do, each held for the AI because its verb was not one of the forty above. Words that open an event ("practice", "train", "play",
+// "meet"), that are said to the app ("show", "open the ...", "add", "move", "put ... on my calendar") or that ask it to write something are not here.
+const MORE_OPENERS = new RegExp(`^(?:${[
+  "give|change|charge|recharge|vacuum|mop|sweep|dust|scrub|iron|fold|sew|hem|paint|patch|repair|assemble|build|unload|load|refill|fill|empty|deposit|withdraw|wrap|unwrap|post|hang|cut|trim|rake|shovel|plant|weed|salt",
+  "defrost|thaw|marinate|bake|grill|chop|tidy|straighten|declutter|sort|organi[sz]e|purge|unpack|collect|gather|borrow|lend|exchange|donate|recycle|throw|toss|dump|haul|tow|wax|detail|fuel|swap|switch|tighten|oil|inspect",
+  "test|scan|copy|fax|shred|laminate|label|turn|stop\\s+(?:by|at|in)|swing|talk\\s+(?:to|with)|speak\\s+(?:to|with)|double[\\s-]check|verify|invoice|reimburse|settle|split|transfer|update|upgrade|upload|install|uninstall|back\\s?up|reset",
+  "restart|plug|unplug|set\\s+(?:up|out|aside)|lay\\s+out|thank|congratulate|apologi[sz]e|enroll|apply|study|memori[sz]e|rehearse|groom|bathe|brush|prep|prepare|start|complete|wipe|measure|pick|choose|decide|work\\s+on|hand\\s+(?:out|in)",
+  "pass\\s+out|clear|close|lock|unlock|shut|respond|interview|evaluate|grade|watch(?!\\s+for\\b)|read|go\\s+(?:to|get|by|buy|pick|see|through|over)|head\\s+(?:to|over)|run\\s+(?:to|by)|drive\\s+to|open\\s+an?|remind",
+  "put\\s+(?:out|away|up|together|back|gas|air)|put\\s+(?:the|my|our|some|all)\\s+(?:\\S+\\s+){1,4}?(?:out|away|together|back|in\\s+the)|have\\s+(?:the|my|our)\\s+(?:\\S+\\s+){1,3}?\\w+ed",
+].join("|")})\\s+(?!(?:it|them|me|us)\\b|(?:that|this|those|these)\\s*(?:$|[.!,]|(?:to|in|out|off|up|back|down|on|at|for|by|today|tonight|tomorrow|now|later)\\b)|(?:in|out|off|up|down|on)\\s*(?:$|[.!,]))`
+  // Said about the app itself, it is an order to the app and never a line on his list.
+  + "(?!(?:\\S+\\s+){0,2}(?:my|the|all|your)\\s+(?:calendar|inbox|(?:to-?do|task)\\s+list|tasks|reminders|notifications|alerts|settings|app|ai|chat)\\b|(?:\\S+\\s+){0,2}my\\s+(?:schedule|day|week|list|afternoon|morning|evening)\\b|(?:\\S+\\s+){0,2}(?:dark|light)\\s+mode\\b)\\S", "i");
+/** "Start practice at 5" is the practice, and not something to start. */
+const startsOne = (t: string): boolean => /^start\b/i.test(t) && EVENT_WORD.test(t.toLowerCase());
+/** "Cut the grass yesterday" is done. The word is the same either way, and the day says which. */
+const DID_IT = /^(?:read|cut|put|set|split|shut|spread|hit|let)\s.*\b(?:yesterday|last\s+(?:night|week|month|year|\w+day)|already|earlier|this\s+morning|(?:an?|\d+|two|three)\s+\w+\s+ago)\b/i;
+/** The same, for whoever would otherwise file it. */
+export const didIt = (t: string): boolean => DID_IT.test(t.trim());
 // AN OPENER WITH NOTHING TO DO IT TO IS NOT A THING TO DO (10/10 item 07). "Finish" alone was saved as a task called Finish and
 // "send it" as one called Send It; "tell me a joke" and "send me my schedule" are asked of the app. None of these is sure.
 const NO_OBJECT = /^\S+(?:\s+(?:up|off|out))?(?:\s+(?:it|that|this|them|those|these|one))?[.!]*$/i;
@@ -325,7 +352,7 @@ const ASKED_OF_THE_APP = /^\S+\s+me\b/i;
 export const sureTask = (t: string) => sureOpener(plainWords(t)) || SAID_TODO.test(t.trim());
 /** "I need to meet with all the trainers": he said it is something he has to do, whatever the verb. Not "I need to know", which asks. */
 const SAID_TODO = /^(?:(?:ok(?:ay)?|so|and|also|oh)[,\s]+)*(?:(?:(?:i|we)(?:['’]ve)?\s+)?(?:(?:really|still|also|just)\s+)*(?:need\s+to|have\s+to|got\s+to|gotta|must)|(?:please\s+)?(?:don['’]?t\s+(?:let\s+me\s+)?forget|remember|make\s+sure)\s+(?:to|i|we)|to-?do\s*:)\s+(?!(?:know|say|admit|be|think|sleep|rest|relax|breathe|vent|cry|believe|feel|understand|hear|see|stop|talk to you|ask you|tell you|show you|do (?:it|that|this|better|more|something))\b)[a-z]+\s+(?!(?:it|that|this|them)\s*[.!]*$)\S/i;
-const sureOpener = (t: string) => TASK_OPENERS.test(t) && !NO_OBJECT.test(t.trim()) && !ASKED_OF_THE_APP.test(t.trim());
+const sureOpener = (t: string) => (TASK_OPENERS.test(t) || (MORE_OPENERS.test(t) && !startsOne(t))) && !NO_OBJECT.test(t.trim()) && !ASKED_OF_THE_APP.test(t.trim()) && !DID_IT.test(t.trim());
 // Phase 0.5: "Need to follow up with Mike" puts the to-do mid line. Only these
 // four phrases (follow up spelt open, hyphenated or closed), and only with
 // "with" after them, so the line names someone.
@@ -375,6 +402,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const remindLead = REMIND_RE.test(t);
   const when = readWhen(lower, today);
   const repeat = when.repeat;
+  /** The repeat, when it is one something here can hold. */
+  const rule = repeat && !repeat.odd ? repeat : null;
   const anyDay = when.day && !when.day.past ? when.day : null;
   // A reminder needs a clock, and "remind me tomorrow morning" names one: the part of the day, read only on this lane.
   const soon = when.time || (anyDay && anyDay.iso !== today) ? null : matchSoon(lower, today, ctx.now);
@@ -387,7 +416,10 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   const timeHit = heard ? settle(heard, lower, { today, date: named ?? ctx.day, ...(repeat ? {} : { now: ctx.now, after: ctx.after, before: ctx.before }), habit: ctx.habit }) : null;
   const time = timeHit?.hhmm ?? null;
   // The day: the one he named, the one the sentence is on, or the first a repeat lands on.
-  const date = named ?? ctx.day ?? (repeat?.days ? firstOf(repeat.days, today, time ?? undefined, ctx.now) : null);
+  // A repeat with days of its own starts on one of them: "practice every Tuesday starting January 1st" is not on that Friday.
+  const said = named ?? ctx.day ?? null, onDays = rule?.recurrence === "weekdays" ? [1, 2, 3, 4, 5] : rule?.nth ? undefined : rule?.days;
+  const date = (rule?.days || rule?.dates || (said && onDays)) && !(said && onDays?.includes(new Date(said + "T12:00:00").getDay()))
+    ? firstDay({ ...rule!, ...(onDays ? { days: onDays } : {}) }, said ?? (time && ctx.now && time <= ctx.now ? addDays(today, 1) : today)) : said;
   const money = matchAmount(lower);
   const remindMe = remindLead ? REMIND_RE.exec(t) : null;
   const spans = [dayHit?.text, timeHit?.text, repeat && !repeat.odd ? repeat.text : null, when.until?.text, money?.text, remindMe?.[0]].filter(Boolean) as string[];
@@ -438,19 +470,40 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   /** The day a time with no day falls on: today, or tomorrow once it has passed. */
   const nextTime = (hhmm: string) => (!ctx.now || hhmm > ctx.now ? today : addDays(today, 1));
   const taskExtra = { ...(dur ? { estimateMin: dur.minutes } : {}), ...(area ? { category: area.id } : {}) };
+  /** The last day of a repeat that starts on `first`. "For 10 days" is counted from there. */
+  const ends = (first: string) => (when.until ? (when.until.days ? addDays(first, when.until.days - 1) : when.until.iso) : dayHit?.through);
+  /** The other days it starts on, where one record cannot hold them all: the 15th of "the 1st and 15th", the Sunday of every other weekend. */
+  const others = (first: string): string[] => (rule?.dates ? rule.dates.map((n) => nextDate(n, first)).filter((d) => d !== first).sort() : rule?.interval && rule.days?.includes(0) && rule.days.includes(6) ? [addDays(first, 1)] : []);
   /** A repeat as the calendar holds it. Every weekday is a week on five days, because a series has no other word for it. */
-  const series = (): Partial<ParsedEntity> => {
-    const more = dayHit?.more ? { alsoOn: dayHit.more } : {};
-    const until = when.until?.iso ?? dayHit?.through;
-    if (repeat?.recurrence === "weekdays") return { recurrence: "weekly", days: [1, 2, 3, 4, 5], ...(until ? { until } : {}) };
-    if (repeat) return { recurrence: repeat.recurrence, ...(repeat.days && repeat.days.length > 1 ? { days: repeat.days } : {}), ...(repeat.interval ? { interval: repeat.interval } : {}), ...(until ? { until } : {}) };
+  const series = (first: string): Partial<ParsedEntity> => {
+    const until = ends(first), last = until ? { until } : {}, on = others(first), also = on.length ? { alsoOn: on } : {};
+    if (rule?.recurrence === "weekdays") return { recurrence: "weekly", days: [1, 2, 3, 4, 5], ...last };
+    if (rule) return { recurrence: rule.recurrence, ...(rule.nth ? { nth: rule.nth } : rule.days && rule.days.length > 1 && !on.length ? { days: rule.days } : {}), ...(rule.interval ? { interval: rule.interval } : {}), ...last, ...also };
     // "Camp Monday through Wednesday, 9 to 12": the same clock on each of those days.
-    return dayHit?.through ? { recurrence: "daily", until: dayHit.through } : more;
+    return dayHit?.through ? { recurrence: "daily", until: dayHit.through } : dayHit?.more ? { alsoOn: dayHit.more } : {};
   };
-  const eventExtra = (start: string) => {
+  const eventExtra = (start: string, first: string) => {
     const end = timeHit?.end ?? (dur ? endAfter(start, dur.minutes) : start === "00:00" ? "01:00" : undefined);
-    return { ...(end ? { end } : {}), ...series(), ...(area ? { category: area.id } : {}) };
+    return { ...(end ? { end } : {}), ...series(first), ...(area ? { category: area.id } : {}), ...(timeHit?.more ? { also: timeHit.more.map((at) => ({ start: at, end: dur ? endAfter(at, dur.minutes) : undefined })) } : {}) };
   };
+  // A REPEAT AS REMINDERS HOLD IT. One reminder rings once on the days it runs, so what comes round more often is one for each clock, and what
+  // falls on two dates of the month is one for each date. `at`: the clock he said, or none.
+  const reminders = (at: string | null, first: string | null): Pick<ParsedEntity, "reminder" | "also"> => {
+    const clock = rule?.daily ? clocksOf(rule.daily, at ?? ctx.morning) : [at ?? ctx.morning ?? "08:00", ...(timeHit?.more ?? [])];
+    const one = (time: string, day: string | null): NonNullable<ParsedEntity["reminder"]> => {
+      const start = day ?? nextTime(time), until = when.until ? { until: ends(start)! } : {};
+      if (!rule) return { time, repeat: { kind: "once" }, startDate: start };
+      if (rule.interval || rule.recurrence === "monthly") return { time, repeat: reminderRule(rule), startDate: start, ...until };
+      // "Every week" with no day named is the day he said it on.
+      const days = onDays ?? (rule.recurrence === "weekly" ? [new Date((said ?? today) + "T00:00:00").getDay()] : undefined);
+      return { time, ...(days ? { days } : {}), ...((said && said > today) || when.until ? { startDate: firstOf(days, start) } : {}), ...until };
+    };
+    const starts = first && rule ? [first, ...others(first), ...(rule.interval && rule.recurrence === "weekly" && (rule.days?.length ?? 0) > 1 && !others(first).length ? rule.days!.map((d) => firstOf([d], first)).filter((d) => d !== first) : [])] : first ? [first, ...(dayHit?.more ?? [])] : [null];
+    const all = starts.flatMap((day) => clock.map((time) => one(time, day)));
+    return { reminder: all[0]!, ...(all.length > 1 ? { also: all.slice(1).map((reminder) => ({ reminder })) } : {}) };
+  };
+  /** What a task cannot hold: a task comes back every day, week or month, and no other way. "Every Monday and Thursday" was kept as Mondays. */
+  const counts = !!rule && ((rule.recurrence === "weekly" && (rule.days?.length ?? 0) > 1) || !!rule.interval || !!rule.nth || !!rule.daily || (rule.dates?.length ?? 0) > 1 || !!when.until);
   /** Nothing about when is left open: the two days he said agree, and the repeat is one the calendar can hold. */
   const settled = !dayHit?.clash && !repeat?.odd;
   const clash = dayHit?.clash ? { dayClash: dayHit.clash } : {};
@@ -499,7 +552,7 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
     return {
       kind: "task",
       title: titleCase(words),
-      reminder: { time, repeat: { kind: "once" }, startDate: date },
+      ...reminders(time, date),
       ...taskExtra,
       ...clocks(true),
       confident: true,
@@ -510,7 +563,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // A time plus a day (or just a time with "tonight"-style words caught by
   // resolveDay) is an event, confidently.
   // "Remind me every Monday at 6:30" is a reminder on Mondays, never an event (22 December 2026).
-  const weekly = !!repeat && repeat.recurrence !== "monthly";
+  // Any repeat, a monthly one too: "remind me monthly on the 1st at 9 to pay rent" was put on the calendar (26 December 2026).
+  const again = !!repeat;
   // "Send the report by 5pm tomorrow" is due tomorrow. The clock is how late it can be, so it stays in his words.
   const led = timeHit && !remindMe ? DEADLINE.test(lower.slice(0, lower.indexOf(timeHit.text))) : false;
   if (time && date && led && sureOpener(t)) {
@@ -519,15 +573,15 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   }
   // A thing people meet for, or one he says he has, is an appointment on every day it runs. A habit with a clock is a reminder (below).
   const met = !!repeat && !remindMe && (!!timeHit?.end || HAS.test(t) || MET.test(t));
-  const starts = date ?? (met && time ? firstOf(repeat!.recurrence === "weekdays" ? [1, 2, 3, 4, 5] : undefined, today, time, ctx.now) : null);
-  if (time && starts && !(remindMe && weekly) && !FREE.test(t)) {
-    return { kind: "event", title: titleCase(eventTitle(words)), date: starts, start: time, ...eventExtra(time), ...clocks(true), ...clash, confident: settled, raw: orig, ...who };
+  const starts = date ?? (met && time ? firstOf(onDays, today, time, ctx.now) : null);
+  if (time && starts && !repeat?.odd && !(remindMe && again) && !rule?.daily && !FREE.test(t)) {
+    return { kind: "event", title: titleCase(eventTitle(words)), date: starts, start: time, ...eventExtra(time, starts), ...clocks(true), ...clash, confident: settled, raw: orig, ...who };
   }
   // The whole day is his, or a stretch of days is ("camp Monday through Wednesday"): nothing is missing, so nothing is asked.
   const whole = !time && date && !remindMe && !money && !repeat ? ALL_DAY.test(t) || AWAY.test(t) || (!!dayHit?.through && EVENT_WORD.test(lower)) : false;
   if (whole && date && !sureOpener(t)) {
     const title = eventTitle(words.replace(ALL_DAY, " ").replace(/\s{2,}/g, " ").trim() || words);
-    return { kind: "event", title: titleCase(title), date, start: "00:00", allDay: true, ...series(), ...(area ? { category: area.id } : {}), ...clash, confident: settled, raw: orig, ...who };
+    return { kind: "event", title: titleCase(title), date, start: "00:00", allDay: true, ...series(date), ...(area ? { category: area.id } : {}), ...clash, confident: settled, raw: orig, ...who };
   }
   // QUICK ADD (handoff 5.0): a standing fact about the user, before the
   // to-do reads. It sits here and not lower because "I never work out on
@@ -571,15 +625,15 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // the dated read on purpose: a reminder has no date, only a time and the
   // days it runs, so "remind me tomorrow at 9" must stay a dated thing
   // rather than become a ping that repeats every morning forever.
-  const remindable = !!remindMe || (!!repeat && (repeat.recurrence === "daily" || repeat.recurrence === "weekdays"));
-  if (time && remindable) {
-    // "Every week" with no day named is the day he said it on. No repeat said is once, the next time that comes round: "remind me to call
-    // the bank at 3:45" rang every day for good (22 December 2026). Every day is only when he says every day.
-    const days = repeat?.recurrence === "weekdays" ? [1, 2, 3, 4, 5] : repeat?.recurrence === "weekly" && !repeat.days ? [new Date(today + "T00:00:00").getDay()] : repeat?.days;
+  const remindable = !repeat?.odd && (!!remindMe || (!!rule && (rule.recurrence === "daily" || rule.recurrence === "weekdays")));
+  // "Remind me every Monday to call mom" rings too, at his morning; it was a task, which does not ring (26 December 2026).
+  if ((time && remindable) || (!money && rule && (remindMe || rule.daily))) {
+    // No repeat said is once, the next time that comes round: "remind me to call the bank at 3:45" rang every day for good (22 December 2026).
+    // Every day is only when he says every day.
     return {
       kind: "task",
       title: titleCase(words),
-      reminder: repeat ? { time, ...(days ? { days } : {}) } : { time, repeat: { kind: "once" }, startDate: nextTime(time) },
+      ...reminders(time, date),
       ...taskExtra,
       ...clocks(!!repeat),
       confident: true,
@@ -603,8 +657,9 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
       title: titleCase(stripDateWords(t, spans)),
       bill: { amount: money.amount },
       ...(date ? { date } : {}),
-      ...(repeat ? { recurrence: repeat.recurrence } : {}),
-      confident: true,
+      ...(rule ? { recurrence: rule.recurrence, ...(rule.interval ? { interval: rule.interval } : {}) } : {}),
+      // A bill comes round every week, or every one, two, three, six or twelve months. One that comes any other way is not filed as if it did.
+      confident: !repeat?.odd && !(rule?.interval && !(rule.recurrence === "monthly" && [2, 3, 6, 12].includes(rule.interval))),
       raw: orig,
       ...who,
     };
@@ -616,8 +671,8 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // clock time is an appointment; with no day named, it is today's, which is
   // what the AI-less fallback in ai/capture.ts has always assumed. It sits
   // below the fact read so "I don't do anything before 7am" is still a fact.
-  if (time && !FREE.test(t)) {
-    return { kind: "event", title: titleCase(eventTitle(words)), date: nextTime(time), start: time, ...eventExtra(time), ...clocks(false), confident: settled, raw: orig, ...who, inferred: [...who.inferred, "date"] };
+  if (time && !repeat?.odd && !FREE.test(t)) {
+    return { kind: "event", title: titleCase(eventTitle(words)), date: nextTime(time), start: time, ...eventExtra(time, nextTime(time)), ...clocks(false), confident: settled, raw: orig, ...who, inferred: [...who.inferred, "date"] };
   }
   // Long prose, URLs, confirmation codes: kept verbatim as a note (below).
   const prose = t.length > 160 || /https?:\/\//.test(t) || t.split(/[.!?]\s/).length > 2;
@@ -625,20 +680,24 @@ export function classifyLine(line: string, today: string, ctx: CaptureContext = 
   // Phase 0.5: the follow up opener never claims prose (a pasted message is
   // copied text, kept verbatim), a question (the model may know better), or
   // someone else's doing (followUpOpener above).
-  if (!repeat?.interval && (sureOpener(t) || (ctx.followUp && !prose && !/\?\s*$/.test(t) && followUpOpener(t, spans)))) {
-    return { kind: "task", title: titleCase(words), ...(date ? { date } : {}), ...(repeat ? { recurrence: repeat.recurrence } : {}), ...taskExtra, confident: true, raw: orig, ...who };
+  if (!counts && !repeat?.odd && (sureOpener(t) || (ctx.followUp && !prose && !/\?\s*$/.test(t) && followUpOpener(t, spans)))) {
+    return { kind: "task", title: titleCase(words), ...(date ? { date } : {}), ...(rule ? { recurrence: rule.recurrence } : {}), ...taskExtra, confident: true, raw: orig, ...who };
   }
   // A REPEAT WITH NO CLOCK ("water the plants every week"): the repeat is the
   // whole signal, and a repeating thing is a task the app already knows how
   // to roll forward. Confident, because he wrote the word "every".
   // A task repeats every week and no way every other one, and "trash every other Tuesday" was saved as every Tuesday. What people go to or get on
   // that day is on the calendar, which can hold it; a thing to do is a reminder every fourteen days.
-  if (repeat?.interval && date) {
-    if (EVENT_WORD.test(words.toLowerCase()) || /\b(?:pay ?day|visit|visitation|weekend|day off|days off)\b/i.test(words)) return { kind: "event", title: titleCase(words), date, start: "00:00", allDay: true, ...series(), ...(area ? { category: area.id } : {}), confident: true, raw: orig, ...who };
-    return { kind: "task", title: titleCase(words), reminder: { time: ctx.morning ?? "08:00", repeat: { kind: "everyNDays", n: 7 * repeat.interval }, startDate: date }, ...taskExtra, confident: true, raw: orig, ...who };
+  if (counts) {
+    // "The kids are with me every other weekend" is those two whole days, both of them.
+    const wholeDay = /\bweekends?\b/.test(rule!.text) || /\b(?:pay ?day|visit|visitation|weekend|day off|days off)\b/i.test(words);
+    if (date && !sureOpener(t) && (EVENT_WORD.test(words.toLowerCase()) || wholeDay)) return { kind: "event", title: titleCase(eventTitle(words)), date, start: "00:00", allDay: true, ...(wholeDay ? {} : { noHour: true as const }), ...series(date), ...(area ? { category: area.id } : {}), confident: true, raw: orig, ...who };
+    return { kind: "task", title: titleCase(words), ...reminders(rule?.daily ? null : partOfDayTime(rule!.text, ctx.morning)?.hhmm ?? null, date), ...taskExtra, confident: true, raw: orig, ...who };
   }
+  // "Work out three times a week": which days is his to say, and it is never made into something it is not.
+  if (repeat?.odd) return { kind: "task", title: titleCase(stripDateWords(words, [repeat.text])), ...taskExtra, often: repeat.text, confident: false, raw: orig, ...who };
   if (repeat) {
-    return { kind: "task", title: titleCase(words), ...(date ? { date } : {}), recurrence: repeat.recurrence, ...taskExtra, confident: true, raw: orig, ...who };
+    return { kind: "task", title: titleCase(words), ...(date ? { date } : {}), recurrence: repeat.recurrence, ...(date && EVENT_WORD.test(words.toLowerCase()) ? { noHour: true as const } : {}), ...taskExtra, confident: true, raw: orig, ...who };
   }
   // A date, no time, not imperative: an all-day-ish event is a guess; a task
   // due that day is the safe, reversible read.
@@ -669,7 +728,7 @@ function stripDateWords(t: string, spans: string[]): string {
   for (const span of [...spans].sort((a, b) => b.length - a.length)) {
     const esc = span.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // The word that led to the day goes with it: "send the invoice by Friday" was left as "Send the Invoice By".
-    out = out.replace(new RegExp(`(?:\\b(?:at|on|from|by|before|until|till|due|due on|due by|for|this|next)\\s+)?${esc}\\.?`, "i"), " ");
+    out = out.replace(new RegExp(`(?:\\b(?:starting|beginning|effective|as of)\\s+)?(?:\\b(?:at|on|from|by|before|until|till|due|due on|due by|for|this|next)\\s+)?${esc}\\.?`, "i"), " ");
   }
   const cut = out !== t;
   out = out
@@ -691,10 +750,10 @@ export interface ParseOutcome {
 }
 
 /** "Practice Monday, Wednesday and Friday at 5" is three practices: the same record on each day he named. */
-function eachDay(e: ParsedEntity): ParsedEntity[] {
-  if (!e.alsoOn?.length) return [e];
-  const { alsoOn, ...first } = e;
-  return [first, ...alsoOn.map((date) => ({ ...first, date }))];
+export function eachDay(e: ParsedEntity): ParsedEntity[] {
+  if (!e.alsoOn?.length && !e.also?.length) return [e];
+  const { alsoOn, also, ...first } = e;
+  return [first, ...(also ?? []).map((x) => ({ ...first, ...x }))].flatMap((x) => [x, ...(alsoOn ?? []).map((date) => ({ ...x, date }))]);
 }
 
 // The whole paste. Multi-entity ONLY on the unambiguous split: two or more

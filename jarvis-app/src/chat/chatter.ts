@@ -29,6 +29,9 @@ const ACHES = /^(?:man|ugh|ow|ouch)?,? ?my (?:lower |upper |left |right )?(?:bac
 const TALK = /^(?:(?:man|ugh|dude|bro|wow|oh|haha|lol),? )?(?:what a (?:day|night|week|morning|game|mess|joke)|(?:it|that|this|today|tonight|yesterday|work|life|everything)(?:'?s| is| was| has been| went)? (?:(?:so|really|very|pretty|such|just|kind of|kinda|a bit|super|too|been) )*(?:a )?(?:rough|hard|tough|long|great|good|bad|crazy|funny|hilarious|awesome|amazing|terrible|awful|fun|boring|weird|insane|wild|nuts|ridiculous|annoying|perfect|nice|cool|sweet|sad|exhausting|stressful|better|worse|fine|okay|well)(?: (?:day|night|week|one|game|time|idea|job|stuff|today|tonight))?|(?:it|that|this) (?:sucks|sucked|rocks|rocked|works|worked)|i (?:love|hate|like|can'?t stand) (?:it|this|that|you|this app|the app)|i can'?t (?:sleep|believe it|believe this|focus|do this|even|deal)|you(?:'?re| are) (?:the best|great|awesome|amazing|funny|good|smart|dumb|useless|wrong|right|killing it|a lifesaver)|you rock|good (?:bot|stuff|work|one)|nice (?:one|work|job)|love (?:it|this|that|you)|hate (?:it|this|that)|i (?:need|want) a (?:break|nap|vacation|drink|hug)|long day|rough day|big day|here we go|let'?s go|we (?:won|lost)|i'?m (?:back|here|home|up|awake)|just (?:checking|checking in|saying|kidding)|(?:just )?(?:testing|test)|are you (?:there|awake|up|okay|ok)|you (?:there|up|awake))$/;
 const REQUEST = /^(tell me|help me|summari[sz]e|explain|describe|show me|give me|walk me through|talk to me|let'?s talk|can you|could you|would you|will you|please)\b/;
 
+/** "Give me a minute" is said to it, and asks for nothing. */
+const WAIT = /^(?:hold on|hang on|(?:one|just a|give me a) (?:sec|second|minute|min|moment)|wait(?: a (?:sec|second|minute|min|moment))?|brb|be right back)$/;
+
 export function readChatter(raw: string): Chatter | null {
   const t = norm(raw);
   if (!t || t.length > 120) return null;
@@ -36,7 +39,7 @@ export function readChatter(raw: string): Chatter | null {
   if (/\d/.test(t)) return null;
   if (THANKS.test(t)) return { kind: "thanks", reply: "Anytime" };
   if (GREETING.test(t)) return { kind: "greeting", reply: "Hi · Ask, tell or paste, and I'll help" };
-  if (ACK.test(t)) return { kind: "ack", reply: "Got it · Nothing was saved" };
+  if (ACK.test(t) || WAIT.test(t)) return { kind: "ack", reply: "Got it · Nothing was saved" };
   if (MOOD.test(t) || TALK.test(t) || ACHES.test(t)) return { kind: "mood" };
   if (REQUEST.test(t)) return { kind: "request" };
   return null;

@@ -41,6 +41,10 @@ const ARTICLE = /^(?:an?|my|our|that|some)\s+(?=\S)/i;
 const THE = /^[Tt]he\s+(?=[a-z0-9])/;
 /** What was said about it, not what it is: "practice is", "my flight leaves", "the game starts". */
 const SAYS = /[\s,]+(?:is|are|was|will be|starts?|begins?|kicks? off|tips? off|runs?|goes|leaves?|happens?|(?:is|are|has been|got)\s+(?:set|scheduled|booked|on|going|now))$/i;
+/** "The first Friday is the kickoff": with the day out, what is left opens on the "is". */
+const IS = /^(?:is|are|will be|it'?s)\s+(?=\S)/i;
+/** "Start practice at 5" is practice, at 5. */
+const START = new RegExp(`^(?:start|begin|kick off)\\s+(?:the\\s+)?(?=${EVENT_WORD.source})`, "i");
 const HANGING = /[\s,]+(?:for|from|at|on|by|until|till|of|about|around|to|and|then|is|are)$/i;
 
 /** The name a line gives an event, or the line itself when nothing would be left. */
@@ -60,6 +64,8 @@ export function eventTitle(line: string): string {
     const rest = out.replace(DOING, "");
     out = ARTICLE.test(rest) || THE.test(rest) || EVENT_WORD.test(rest.split(/\s+/).slice(0, 3).join(" ").toLowerCase()) ? rest : out.replace(AM, "");
   } else if (!cut(HAVE) && !cut(GOING_TO) && !cut(AM)) cut(I_DO);
+  cut(IS);
+  cut(START);
   cut(NAMED);
   cut(ARTICLE);
   cut(THE);

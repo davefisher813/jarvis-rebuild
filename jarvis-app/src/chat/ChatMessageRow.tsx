@@ -80,6 +80,8 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
   const kind = m.data.provenance?.kind;
   // The Room is a place, not a record, and so is any page he asks for by name (chat/doors.ts): one plain door to it, never quoted as evidence.
   const room = given.find((r) => r.kind === "room" || r.kind === "door"), refs = given.filter((r) => r !== room);
+  // His pills at 8 AM and 8 PM are two reminders of one name: one door to it, never the same word twice.
+  const doors = refs.filter((r, i) => refs.findIndex((x) => x.kind === r.kind && x.label === r.label) === i);
   // A search answer is always drawn as its list, however short: each hit shows the line that matched and its day (10/10 item 17).
   const grouped = kind === "records" && LISTED.test(m.data.text) && (refs.length > 3 || refs.some((r) => r.sub || r.when));
   const evidence = m.data.role === "jarvis" && (kind === "records" || kind === "ai") && m.data.text !== "Which one?";
@@ -163,7 +165,7 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
       </>)}
       {onOpen && !grouped && refs.length > 0 && !evidence && (
         <div className="chip-row chat-refs">
-          {refs.map((r) => (
+          {doors.map((r) => (
             <button
               key={r.kind + ":" + r.id}
               type="button"

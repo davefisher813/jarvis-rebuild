@@ -21,8 +21,9 @@
 // Pure. The text given to every read here is lower case and has been through
 // normalizeSpoken, so "half past ten" is already "10:30".
 
-import type { Recurrence } from "../notes/types";
+import type { Recurrence, RepeatRule } from "../notes/types";
 import { addDays, addMinutes } from "../schedule/calendar";
+import { firstNth } from "../shared/rhythm";
 
 // ---- days ------------------------------------------------------------------
 
@@ -229,60 +230,167 @@ export function resolveDay(lower: string, today: string, hasTime = false): strin
 
 export interface RepeatHit {
   recurrence: Recurrence;
-  /** The weekdays it lands on, 0 = Sunday. */
+  /** The weekdays it lands on, 0 = Sunday. With `nth`, the one weekday that is counted. */
   days?: number[];
-  /** 2 = every other week. */
-  interval?: 2;
+  /** Every so many of its own unit: 2 on a weekly one is every other week, 12 on a monthly one is every year. */
+  interval?: number;
+  /** "The first Monday of the month": 1 to 4, -1 for the last. */
+  nth?: number[];
+  /** "The 1st and 15th of every month". 31 is the last day of it. */
+  dates?: number[];
+  /** More than once in the same day: "twice a day", "every 4 hours", "every morning and night". */
+  daily?: { times: number } | { hours: number } | { parts: DayPartWord[] };
   text: string;
-  /** A repeat the calendar has no shape for ("every third Tuesday", "every other day"). It is never quietly made into something else. */
+  /** A repeat nothing here has a shape for ("every few days", "three times a week"). It is never quietly made into something else. */
   odd?: true;
 }
+type DayPartWord = "morning" | "afternoon" | "evening" | "night";
 
 const JOIN = "\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*|\\/\\s*|\\s)\\s*";
 const PLURAL = `(?:${FULL})s|(?:mon|tue|tues|wed|thu|thurs|fri|sat|sun)s`;
-const UNIT = "days?|mornings?|afternoons?|evenings?|nights?|weekdays?|weekends?|weeks?|months?|years?";
-const EVERY_LIST = new RegExp(`\\b(?:(?:on|every|each)\\s+)?(?:every|each)\\s+((?:${SHORT})(?:s)?(?:${JOIN}(?:every\\s+)?(?:${SHORT})s?)*)\\b(?:\\s+(?:morning|afternoon|evening|night)s?\\b)?`);
-const PLURAL_LIST = new RegExp(`\\b(?:on\\s+)?((?:${PLURAL})(?:${JOIN}(?:${PLURAL}))*)\\b(?:\\s+(?:morning|afternoon|evening|night)s?\\b)?`);
-const EVERY_OTHER = new RegExp(`\\b(?:every|each)\\s+(?:other|second|2|two)\\s+(${UNIT}|(?:${FULL})s?)\\b(?:\\s+on\\s+(?:the\\s+)?(${FULL})s?\\b)?`);
-const EVERY_UNIT = new RegExp(`\\b(?:every|each)\\s+(?:single\\s+)?(day|morning|afternoon|evening|night|weekday|weekdays|weekend|weekends|week|month)\\b|\\b(daily|nightly|weekly|monthly)\\b`);
-const ODD = new RegExp(`\\b(?:(?:every|each)\\s+(?:third|3rd|three|3|fourth|4th|four|4|five|5|six|6|few|year|quarter|(?:first|1st|last|second|2nd|third|3rd|fourth|4th)\\s+(?:${FULL}))|(?:first|1st|second|2nd|third|3rd|fourth|4th|last)\\s+(?:${FULL})\\s+of\\s+(?:every|each|the)\\s+month|yearly|annually|quarterly|(?:twice|two times|three times|\\d times)\\s+a\\s+(?:week|month|day))\\b(?:\\s+(?:days?|weeks?|months?|${FULL}))?`);
+const TAIL = "(?:\\s+(?:morning|afternoon|evening|night)s?\\b)?";
+const EVERY_LIST = new RegExp(`\\b(?:(?:on|every|each)\\s+)?(?:every|each)\\s+((?:${SHORT})(?:s)?(?:${JOIN}(?:every\\s+)?(?:${SHORT})s?)*)\\b${TAIL}`);
+const PLURAL_LIST = new RegExp(`\\b(?:on\\s+)?((?:${PLURAL})(?:${JOIN}(?:${PLURAL}))*)\\b${TAIL}`);
+// "Yoga Monday mornings", "Sunday nights": it is the part of the day that says there is more than one.
+const PART_PLURAL = new RegExp(`\\b(?:on\\s+)?((?:${FULL})(?:${JOIN}(?:${FULL}))*)\\s+(?:mornings|afternoons|evenings|nights)\\b`);
+// "Payroll on the 1st and 15th" is twice a month, every month, to anybody who has been paid that way. Two dates with a month beside them, or
+// something people come to, are those two days.
+const PAY_DATES = new RegExp(`(?<!\\b(?:${MONTH})\\.?\\s)\\b(?:on\\s+)?(?:the\\s+)?(?:(?:1st|first)\\s*(?:and|&)\\s*(?:the\\s+)?(?:15th|fifteenth)|(?:15th|fifteenth)\\s*(?:and|&)\\s*(?:the\\s+)?(?:30th|31st|last(?:\\s+day)?))\\b(?:\\s+(?:of\\s+)?(?:the|each|every)\\s+month\\b|(?!\\s+(?:of|day)\\b))`);
+const EVERY_UNIT = new RegExp(`\\b(?:every|each)\\s+(?:single\\s+)?(day|morning|afternoon|evening|night|weekday|weekdays|weekend|weekends|week|month|quarter|year)\\b|\\b(daily|nightly|weekly|monthly|quarterly|yearly|annually|bi-?weekly|fortnightly)\\b|\\b(?:once|1x|one time)\\s+(?:an?|per|each|every)\\s+(day|week|month|quarter|year)\\b`);
+
+// EVERY SO MANY, AND WHICH OF THE MONTH (26 December 2026). "Every 3 days", "every 6 weeks on Friday", "every other month", "the second and fourth
+// Tuesday of the month", "the 1st and 15th of every month", "twice a day" and "every 4 hours" were each saved as every week, and said so to him
+// as if they were right.
+const STEPS: Record<string, number> = { other: 2, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
+const STEP = `(?:a\\s+)?couple(?:\\s+of)?|\\d{1,3}(?:st|nd|rd|th)?|${Object.keys(STEPS).join("|")}`;
+const stepOf = (w: string): number => (/couple/.test(w) ? 2 : STEPS[w] ?? parseInt(w, 10));
+const EVERY_STEP = new RegExp(`\\b(?:every|each)\\s+(${STEP})\\s+(days?|mornings?|afternoons?|evenings?|nights?|weekends?|months?|quarters?|years?|(?:${FULL})s?(?:${JOIN}(?:${FULL})s?)*)\\b${TAIL}`);
+const EVERY_WEEKS = new RegExp(`\\b(?:every|each)\\s+(${STEP})\\s+weeks?\\b(?:\\s+(?:on\\s+)?((?:${FULL})s?(?:${JOIN}(?:${FULL})s?)*)\\b${TAIL})?`);
+const NTHS = "first|1st|second|2nd|third|3rd|fourth|4th|last";
+const nthOf = (w: string): number => (w === "last" ? -1 : /^\d/.test(w) ? parseInt(w, 10) : ["first", "second", "third", "fourth"].indexOf(w) + 1);
+const NTH_LIST = `(?:${NTHS})(?:\\s*(?:,|and|&)\\s*(?:the\\s+)?(?:${NTHS}))*`;
+const EVERY_MONTHS = `(?:every|each)\\s+(?:(${STEP})\\s+)?(?:months?|quarters?|years?)`;
+const NTH_OF = new RegExp(`\\b(?:on\\s+)?(?:(?:the|every|each)\\s+)?(${NTH_LIST})\\s+(${FULL})s?\\s+(?:of|in)\\s+(?:the\\s+month\\b|${EVERY_MONTHS}\\b)`);
+const NTH_AFTER = new RegExp(`\\b(?:monthly|${EVERY_MONTHS})\\s*,?\\s+on\\s+the\\s+(${NTH_LIST})\\s+(${FULL})s?\\b`);
+const DATE_LIST = "\\d{1,2}(?:st|nd|rd|th)(?:\\s*(?:,|and|&)\\s*(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th))*|first(?:\\s+day)?|last\\s+day";
+const DATES_OF = new RegExp(`\\b(?:(?:on|by|due)\\s+)?(?:the\\s+)?(${DATE_LIST})\\s+of\\s+${EVERY_MONTHS}\\b`);
+const DATES_AFTER = new RegExp(`\\b(?:monthly|${EVERY_MONTHS})\\s*,?\\s+(?:on|by)\\s+(?:the\\s+)?(\\d{1,2}(?:st|nd|rd|th)(?:\\s*(?:,|and|&)\\s*(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th))+|last\\s+day)\\b`);
+const datesOf = (w: string): number[] => (/^last/.test(w) ? [31] : /^first/.test(w) ? [1] : [...w.matchAll(/\d+/g)].map((m) => Number(m[0])).filter((n) => n >= 1 && n <= 31));
+const HOW_OFTEN = "once|twice|(?:two|three|four|five|six|\\d)\\s*(?:x|times)";
+const oftenOf = (w: string): number => (/^once/.test(w) ? 1 : /^twice/.test(w) ? 2 : STEPS[w.split(/[\sx]/)[0]!] ?? parseInt(w, 10));
+const A_DAY = new RegExp(`\\b(${HOW_OFTEN})\\s+(?:(?:a|per|each|every)\\s+day|daily)\\b`);
+const HOURLY = new RegExp(`\\b(?:every|each)\\s+(?:(${STEP})\\s+)?(?:hours?|hrs?)\\b|\\bhourly\\b`);
+const PART_WORD = "morning|afternoon|evening|night";
+const PARTS_OF = new RegExp(`\\b(?:(?:every|each)\\s+day,?\\s+(?:(?:in the|at)\\s+)?|(?:every|each)\\s+)(${PART_WORD})s?((?:\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*)(?:(?:every|each|in the|at)\\s+)?(?:${PART_WORD})s?)+)\\b|\\b(${PART_WORD})s((?:\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*)(?:${PART_WORD})s)+)\\b`);
+const ODD = new RegExp(`\\b(?:(?:every|each)\\s+(?:few\\s+\\w+|(?:third|3rd|fourth|4th|fifth|5th)\\s+(?:${FULL})|half\\s+hour|\\d{1,2}\\s+min(?:ute)?s?)|(?:${HOW_OFTEN})\\s+(?:a|per|each|every)\\s+(?:week|month|year)|semi-?(?:annually|monthly|weekly)|bi-?(?:monthly|annually))\\b`);
+
+// "Weekdays at 7", "weekday mornings": said without an "every", and every one of them all the same.
+const WEEKDAYS_AT = /\b(?:on\s+)?(weekdays?|weekends?)\s+(?:mornings|afternoons|evenings|nights)\b|\b(?:on\s+)?(weekdays|weekends)\b/;
 
 // "MONTHLY REPORT" NAMES THE REPORT (10/10 item 07, Astra's own case: "Finish the monthly report" was filed as "Finish the Report",
 // repeating every month). A bare weekly, monthly, daily or nightly is a repeat only where it stands as one: at the end of the line,
 // or before a day, a time or a word that leads to one. In front of the thing it describes it is part of that thing's name.
-const REPEAT_STANDS = /^\s*(?:$|[,.;!)]|(?:on|at|by|from|starting|until|till|for|in|each|every|before|after|and|\d|mon|tue|wed|thu|fri|sat|sun|morning|night|evening|afternoon|today|tomorrow|tonight)\b)/;
+const REPEAT_STANDS = /^\s*(?:$|[,.;!)]|(?:on|at|by|from|starting|until|till|for|in|each|every|before|after|and|to|\d|mon|tue|wed|thu|fri|sat|sun|morning|night|evening|afternoon|today|tomorrow|tonight)\b)/;
 const listOf = (words: string): number[] => [...new Set([...words.matchAll(new RegExp(`(?:${SHORT})`, "g"))].map((m) => weekdayOf(m[0])))].sort((a, b) => a - b);
+const step = (w: string | undefined, unit = 1): { interval?: number } => { const n = (w ? stepOf(w) : 1) * unit; return n > 1 ? { interval: n } : {}; };
 
 export function matchRepeat(lower: string): RepeatHit | null {
+  const nth = NTH_OF.exec(lower), after = nth ? null : NTH_AFTER.exec(lower);
+  if (nth) return { recurrence: "monthly", nth: nthsIn(nth[1]!), days: [weekdayOf(nth[2]!)], ...step(nth[3], monthsIn(nth[0])), text: nth[0] };
+  if (after) return { recurrence: "monthly", nth: nthsIn(after[2]!), days: [weekdayOf(after[3]!)], ...step(after[1], monthsIn(after[0])), text: after[0] };
+  const of = DATES_OF.exec(lower), on = of ? null : DATES_AFTER.exec(lower);
+  if (of) return { recurrence: "monthly", dates: datesOf(of[1]!), ...step(of[2], monthsIn(of[0])), text: of[0] };
+  if (on) return { recurrence: "monthly", dates: datesOf(on[2]!), ...step(on[1], monthsIn(on[0])), text: on[0] };
+  const pay = EVENT_WORD.test(lower) ? null : PAY_DATES.exec(lower);
+  if (pay) return { recurrence: "monthly", dates: /\b(?:1st|first)\b/.test(pay[0]) ? [1, 15] : [15, 31], text: pay[0] };
   const odd = ODD.exec(lower);
   if (odd) return { recurrence: "weekly", text: odd[0], odd: true };
-  const other = EVERY_OTHER.exec(lower);
-  if (other) {
-    const unit = other[1]!, day = other[2] ?? (weekdayOf(unit) >= 0 && new RegExp(`^(?:${FULL})s?$`).test(unit) ? unit : "");
-    if (day) return { recurrence: "weekly", days: [weekdayOf(day)], interval: 2, text: other[0] };
-    return /^week(?:s)?$/.test(unit) ? { recurrence: "weekly", interval: 2, text: other[0] } : { recurrence: "weekly", text: other[0], odd: true };
+  const often = A_DAY.exec(lower);
+  if (often) { const times = oftenOf(often[1]!); return { recurrence: "daily", ...(times > 1 ? { daily: { times } } : {}), text: often[0] }; }
+  const hourly = HOURLY.exec(lower);
+  if (hourly) return { recurrence: "daily", daily: { hours: hourly[1] ? stepOf(hourly[1]) : 1 }, text: hourly[0] };
+  const weeks = EVERY_WEEKS.exec(lower);
+  if (weeks) return { recurrence: "weekly", ...step(weeks[1]), ...(weeks[2] ? { days: listOf(weeks[2]) } : {}), text: weeks[0] };
+  const every = EVERY_STEP.exec(lower);
+  if (every) {
+    const unit = every[2]!, n = every[1]!;
+    if (/^(?:day|morning|afternoon|evening|night)/.test(unit)) return { recurrence: "daily", ...step(n), text: every[0] };
+    if (/^(?:month|quarter|year)/.test(unit)) return { recurrence: "monthly", ...step(n, unit[0] === "q" ? 3 : unit[0] === "y" ? 12 : 1), text: every[0] };
+    return { recurrence: "weekly", days: unit.startsWith("weekend") ? [0, 6] : listOf(unit), ...step(n), text: every[0] };
   }
-  const named = EVERY_LIST.exec(lower) ?? PLURAL_LIST.exec(lower);
+  const parts = PARTS_OF.exec(lower);
+  if (parts) return { recurrence: "daily", daily: { parts: [...new Set([...parts[0].matchAll(new RegExp(PART_WORD, "g"))].map((m) => m[0] as DayPartWord))] }, text: parts[0] };
+  const named = EVERY_LIST.exec(lower) ?? PLURAL_LIST.exec(lower) ?? PART_PLURAL.exec(lower);
   if (named) return { recurrence: "weekly", days: listOf(named[1]!), text: named[0] };
-  const m = EVERY_UNIT.exec(lower) ?? /\bon (weekdays|weekends)\b/.exec(lower);
+  const m = EVERY_UNIT.exec(lower) ?? WEEKDAYS_AT.exec(lower);
   if (!m) return null;
+  if (m[0].startsWith("weekend") && !m[0].includes(" ") && !REPEAT_STANDS.test(lower.slice(m.index + m[0].length))) return null;
   if (m[2] && !REPEAT_STANDS.test(lower.slice(m.index + m[0].length))) return null;
-  const word = m[1] ?? m[2]!;
+  const word = m[1] ?? m[2] ?? m[3]!;
   if (/^weekday/.test(word)) return { recurrence: "weekdays", text: m[0] };
   if (/^weekend/.test(word)) return { recurrence: "weekly", days: [0, 6], text: m[0] };
+  if (/^(?:bi-?weekly|fortnightly)$/.test(word)) return { recurrence: "weekly", interval: 2, text: m[0] };
   if (word === "week" || word === "weekly") return { recurrence: "weekly", text: m[0] };
+  if (/^quarter/.test(word)) return { recurrence: "monthly", interval: 3, text: m[0] };
+  if (/^(?:year|annual)/.test(word)) return { recurrence: "monthly", interval: 12, text: m[0] };
   if (word === "month" || word === "monthly") return { recurrence: "monthly", text: m[0] };
   return { recurrence: "daily", text: m[0] };
 }
+const monthsIn = (text: string): number => (/\bquarters?$/.test(text) ? 3 : /\byears?$/.test(text) ? 12 : 1);
+const nthsIn = (words: string): number[] => [...new Set([...words.matchAll(new RegExp(NTHS, "g"))].map((m) => nthOf(m[0])))];
 
-/** The repeat a line names, for the reminder sheet's quick read. One the sheet has no shape for is left in the words. */
-export function resolveRepeat(lower: string): { recurrence: Recurrence; days?: number[]; text: string } | null {
-  const r = matchRepeat(lower);
-  return r && !r.odd && !r.interval ? r : null;
+/** A repeat as the rule one reminder runs by (tasks/reminders.ts). */
+export function reminderRule(r: Pick<RepeatHit, "recurrence" | "days" | "interval" | "nth">): RepeatRule {
+  const n = r.interval ?? 1;
+  if (r.recurrence === "monthly") return { kind: "monthly", ...(n > 1 ? { n } : {}), ...(r.nth?.length ? { nth: r.nth, ...(r.days?.length ? { day: r.days[0]! } : {}) } : {}) };
+  if (n > 1) return { kind: "everyNDays", n: r.recurrence === "daily" ? n : 7 * n };
+  if (r.recurrence === "weekdays") return { kind: "weekdays", days: [1, 2, 3, 4, 5] };
+  return r.recurrence === "daily" ? { kind: "daily" } : r.days?.length ? { kind: "weekdays", days: r.days } : { kind: "weekly" };
+}
+/** The first day it falls on, from `from` on. Null: it says no day of its own, and starts when it is started. */
+export function firstDay(r: RepeatHit, from: string): string | null {
+  // "The first Monday of every quarter" is January's, April's, July's and October's, whenever it was said.
+  const unit = monthsIn(r.text);
+  if (unit > 1 && (r.nth || r.dates)) {
+    const [y, m] = from.split("-").map(Number) as [number, number], off = (m - 1) % unit, one = { ...r, text: "" };
+    if (!off) { const now = firstDay(one, from); if (now && now.slice(0, 7) === from.slice(0, 7)) return now; }
+    const next = new Date(y, m - 1 - off + unit, 1);
+    return firstDay(one, `${next.getFullYear()}-${pad(next.getMonth() + 1)}-01`);
+  }
+  if (r.nth) return firstNth(r.nth, r.days![0]!, from);
+  if (r.dates) return r.dates.map((n) => nextDate(n, from)).sort()[0] ?? null;
+  // Every other weekend starts on its Saturday.
+  return r.days ? firstOf(r.interval && r.days.includes(0) && r.days.includes(6) ? [6] : r.days, from) : null;
+}
+/** The next time that day of the month comes round; the last day of a month that has no such day. */
+export function nextDate(n: number, from: string): string {
+  const [y, m] = from.split("-").map(Number) as [number, number];
+  const on = (k: number) => { const d = new Date(y, m - 1 + k, 1), last = new Date(y, m + k, 0).getDate(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(Math.min(n, last))}`; };
+  return on(0) >= from ? on(0) : on(1);
+}
+/** The clocks of a thing that comes round more than once a day, from his own morning on. Every hour or two is his waking day; four and up go
+ *  right round the clock, because a dose every eight hours is three of them. */
+export function clocksOf(d: NonNullable<RepeatHit["daily"]>, morning = "08:00"): string[] {
+  const start = minsOf(morning);
+  if ("parts" in d) return d.parts.map((p) => ({ morning, afternoon: "14:00", evening: "18:00", night: "20:00" })[p]).sort();
+  if ("hours" in d) {
+    const every = Math.max(1, d.hours) * 60, last = d.hours >= 4 ? start + 1439 : Math.max(start, 1200);
+    return Array.from({ length: Math.floor((last - start) / every) + 1 }, (_, i) => hm((start + i * every) % 1440)).sort();
+  }
+  const end = Math.max(start + 60, 1200), n = Math.min(8, d.times);
+  return Array.from({ length: n }, (_, i) => hm(Math.round((start + ((end - start) * i) / Math.max(1, n - 1)) / 30) * 30));
 }
 
-/** The last day a repeat runs: "until March 3rd", "through the end of January", "for the next 6 weeks". */
-export function matchUntil(lower: string, today: string): { iso: string; text: string } | null {
+/** The repeat a line names, for the reminder sheet's quick read. One a single reminder has no shape for is left in the words. */
+export function resolveRepeat(lower: string): RepeatHit | null {
+  const r = matchRepeat(lower);
+  return r && !r.odd && !r.dates && !r.daily && !(r.interval && (r.days?.length ?? 0) > 1) ? r : null;
+}
+
+/** `days`: how many he gave it, counted from the day it starts, whichever day that turns out to be. */
+export interface UntilHit { iso: string; text: string; days?: number }
+/** The last day a repeat runs: "until March 3rd", "through the end of January", "for the next 6 weeks", "for 10 days". */
+export function matchUntil(lower: string, today: string): UntilHit | null {
   for (const m of lower.matchAll(/\b(?:until|till|through|thru|ending(?:\s+on)?|up to)\s+(?=\S)/g)) {
     const from = m.index! + m[0].length, rest = lower.slice(from);
     const whole = new RegExp(`^(?:the\\s+)?(?:end\\s+of\\s+)?(?:(${MONTH})\\b(?!\\s*\\d)|the\\s+(month|year)\\b)`).exec(rest);
@@ -295,10 +403,13 @@ export function matchUntil(lower: string, today: string): { iso: string; text: s
     const day = daysIn(rest, today)[0];
     if (day && day.at <= 4 && !day.past) return { iso: day.iso, text: lower.slice(m.index!, from + day.end) };
   }
-  const span = new RegExp(`\\bfor\\s+(?:the\\s+)?(?:next\\s+)?(${HOW_MANY})\\s+(weeks?|months?)\\b`).exec(lower);
+  const span = new RegExp(`\\bfor\\s+(?:the\\s+)?(?:next\\s+)?(${HOW_MANY})\\s+(days?|weeks?|months?)\\b`).exec(lower);
   if (!span) return null;
   const n = Math.round(countOf(span[1]!));
-  const to = span[2]!.startsWith("w") ? addDays(today, n * 7) : comingMonthDay(today, Math.min(28, Number(today.slice(8))), n);
+  // "Every Sunday for 6 weeks" is six of them, so the last day is the one before the seventh would come.
+  const days = span[2]!.startsWith("d") ? n : span[2]!.startsWith("w") ? n * 7 : 0;
+  if (days) return n > 0 ? { iso: addDays(today, days - 1), text: span[0], days } : null;
+  const to = comingMonthDay(today, Math.min(28, Number(today.slice(8))), n);
   return to ? { iso: to, text: span[0] } : null;
 }
 
@@ -317,6 +428,8 @@ export interface TimeHit {
   end?: string;
   /** The other half of the clock, when nothing in the words says which. */
   other?: { hhmm: string; end?: string };
+  /** "At 8am and 8pm": the rest of them, in the order he said them. */
+  more?: string[];
 }
 
 const hm = (mins: number) => `${pad(Math.floor(mins / 60) % 24)}:${pad(mins % 60)}`;
@@ -330,8 +443,12 @@ export const EVENT_WORD = /\b(?:practices?|practise|games?|scrimmages?|try-?outs
 // lunchtime. One to six with nothing else said is the afternoon, because nobody books a haircut for 3:45 in the morning.
 const AM_WORDS = /\b(?:breakfast|mornings?|sunrise|wake ?up|alarm|church|mass|sunday school|before (?:work|school))\b/;
 const PM_WORDS = /\b(?:dinner|supper|evenings?|tonight|nights?|afternoons?|happy hour|drinks|bedtime|after (?:work|school|practice)|lunch|party|concert|movie|banquet)\b/;
+/** "Weekday mornings at 7 to pack lunch": the part of the day he said comes before what the thing puts anybody in mind of. */
+const SAID_AM = /\bmornings?\b/, SAID_PM = /\b(?:afternoons?|evenings?|nights?|tonight)\b/;
 function halves(h: number, lower: string): { likely: "am" | "pm"; sure: boolean } {
   if (h === 12) return { likely: "pm", sure: true };
+  const a = SAID_AM.test(lower), p = SAID_PM.test(lower);
+  if (a !== p) return { likely: a ? "am" : "pm", sure: true };
   if (/\b(?:lunch|brunch)\b/.test(lower)) return { likely: h >= 9 ? "am" : "pm", sure: true };
   const am = AM_WORDS.test(lower), pm = PM_WORDS.test(lower);
   if (am !== pm) return { likely: am ? "am" : "pm", sure: true };
@@ -391,8 +508,27 @@ const NEAR_HOUR = new RegExp(`\\b(?:around|about|by|for)\\s+(\\d{1,2})(?:ish)?\\
 /** "In the morning", "at night": the half of the day said after the clock. Those words are part of the time. */
 const SAID_AFTER = /^\s+(?:in the (?:morning|afternoon|evening)|at night|sharp)\b/;
 
+// "TAKE MY MEDS AT 8AM AND 8PM" is two clocks of one thing (26 December 2026: it was saved as a reminder called "Remind Me at 8am" and another).
+// A half nobody said is the first one after the clock before it, so "at 8 and 8" is morning and night.
+const ONE_CLOCK = "(?:noon|midnight|\\d{1,2}(?::[0-5]\\d)?\\s*(?:am|pm)?)";
+const CLOCKS = new RegExp(`(?:\\b(at)\\s+|@\\s*)?(?<![\\d/$.:-])\\b(${ONE_CLOCK}(?:\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*)(?:at\\s+)?${ONE_CLOCK})+)(?=\\s*(?:$|[.,;!?]|(?:to|on|for|with|every|each|daily|today|tonight|tomorrow|this|next|and|then|so|${FULL}|${MONTH})\\b))`, "g");
+function matchClocks(lower: string): TimeHit | null {
+  for (const m of lower.matchAll(CLOCKS)) {
+    if ((!m[1] && !/am|pm|:|noon|midnight/.test(m[2]!)) || COUNT_BEFORE.test(lower.slice(0, m.index))) continue;
+    const out: number[] = [];
+    for (const t of m[2]!.matchAll(/noon|midnight|(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?/g)) {
+      const h = +(t[1] ?? 0), mins = +(t[2] ?? 0), prev = out[out.length - 1];
+      if (!t[1]) out.push(t[0] === "noon" ? 720 : 0);
+      else if (h < 1 || h > 12) { out.length = 0; break; }
+      else out.push(t[3] ? at(h, mins, t[3] as "am" | "pm") : prev === undefined ? at(h, mins, halves(h, lower).likely) : [at(h, mins, "am"), at(h, mins, "pm")].find((x) => x > prev) ?? at(h, mins, "am"));
+    }
+    const each = [...new Set(out)];
+    if (each.length > 1) return { hhmm: hm(each[0]!), more: each.slice(1).map(hm), text: m[0].trim() };
+  }
+  return null;
+}
 function matchClock(lower: string, loose: boolean, days: readonly { at: number; end: number }[]): TimeHit | null {
-  const range = matchRange(lower, loose);
+  const range = matchRange(lower, loose) ?? matchClocks(lower);
   if (range) return range;
   const ap = lower.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
   if (ap && +ap[1]! >= 1 && +ap[1]! <= 12) return { hhmm: hm(at(+ap[1]!, +(ap[2] ?? 0), ap[3] as "am" | "pm")), text: ap[0] };
@@ -497,26 +633,33 @@ export function settle(hit: TimeHit, lower: string, h: ClockHints): TimeHit {
 // "finish the report in 2 hours"). It needs the clock the line was said at; a line read on another day has none and is left alone.
 const SOON_RE = new RegExp(`\\b(?:in\\s+(?:about\\s+|like\\s+)?(?:(half an hour|half hour)|(${HOW_MANY})\\s*(hours?|hrs?|hr|h|minutes?|mins?|min|m)(\\s+and\\s+a\\s+half)?(?:\\s+(?:and\\s+)?(\\d{1,2})\\s*(?:minutes?|mins?|min|m))?)(?:\\s+from\\s+now)?|(${HOW_MANY})\\s*(hours?|hrs?|hr|minutes?|mins?|min)\\s+from\\s+now)\\b`);
 const TOOK = /\b(?:miles?|mi|km|k|laps?|reps?|sets?|pages?|ran|did|took|done|ready|finish(?:ed|ing)?|complet(?:e|ed|ing)|wrap(?:ped)? up)\b/;
+const MORE_SOON = new RegExp(`^\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*)(?:(?:then|again)\\s+)*(?:in\\s+)?(${HOW_MANY})\\s*(hours?|hrs?|minutes?|mins?)\\b`);
 export function matchSoon(lower: string, today: string, now: string | undefined): (TimeHit & { date: string }) | null {
   const m = now ? SOON_RE.exec(lower) : null;
   if (!m) return null;
-  const before = lower.slice(0, m.index), after = lower.slice(m.index + m[0].length);
+  // "In 20 minutes and in 40 minutes": twice, both counted from now.
+  const more: number[] = [];
+  let end = m.index + m[0].length;
+  for (let x = MORE_SOON.exec(lower.slice(end)); x; x = MORE_SOON.exec(lower.slice(end))) { more.push(Math.round(countOf(x[1]!) * (/^h/.test(x[2]!) ? 60 : 1))); end += x[0].length; }
+  const before = lower.slice(0, m.index), after = lower.slice(end);
   if (TOOK.test(before) || (before.trim() && !/^\s*(?:remind me|ping me|nudge me|alert me)\s*$/.test(before) && !/^\s*(?:$|[,.;!?]|please\b|pls\b|to\b)/.test(after))) return null;
   const said = m[2] ?? m[6], unit = m[3] ?? m[7];
   const n = said ? countOf(said) : 0;
   const mins = m[1] ? 30 : /^h/.test(unit!) ? Math.round(n * 60) + (m[4] ? 30 : 0) + +(m[5] ?? 0) : Math.round(n);
   if (!mins || mins >= 1440) return null;
-  const then = minsOf(now!) + mins;
-  return { hhmm: hm(then % 1440), text: m[0], date: addDays(today, Math.floor(then / 1440)) };
+  const then = minsOf(now!) + mins, day = Math.floor(then / 1440), rest = more.map((x) => minsOf(now!) + x).filter((x) => x > then && Math.floor(x / 1440) === day);
+  return { hhmm: hm(then % 1440), ...(rest.length ? { more: rest.map((x) => hm(x % 1440)) } : {}), text: lower.slice(m.index, end), date: addDays(today, day) };
 }
 
 /** Everything one line says about when. The settling of AM and PM is the caller's, who knows the day and the calendar. */
-export interface WhenRead { time: TimeHit | null; day: DayHit | null; repeat: RepeatHit | null; until: { iso: string; text: string } | null }
+export interface WhenRead { time: TimeHit | null; day: DayHit | null; repeat: RepeatHit | null; until: UntilHit | null }
 export function readWhen(lower: string, today: string): WhenRead {
   const repeat = matchRepeat(lower), until = repeat ? matchUntil(lower, today) : null;
   // The days a repeat runs on, and the day it ends, are not the day it starts. Blanked, so every other position stands.
   const without = (s: string, text?: string) => (text ? s.replace(text, " ".repeat(text.length)) : s);
-  const open = without(without(lower, until?.text), repeat?.days || repeat?.odd ? repeat.text : undefined);
+  // The part of the day in it stays, because it is what settles the clock: "yoga Monday mornings at 6".
+  const said = repeat?.days || repeat?.dates || repeat?.daily || repeat?.odd || repeat?.interval ? repeat.text : undefined, blanked = without(lower, until?.text);
+  const open = said ? blanked.replace(said, said.replace(/\S+/g, (w) => (/^(?:morning|afternoon|evening|night)s?$/.test(w) ? w : " ".repeat(w.length)))) : blanked;
   // "January 3 to 6" is four days. It was read as 3:00 to 6:00.
   const timed = daysIn(open, today, true).filter((d) => d.through && !/^\s*(?:am|pm|a\.m|p\.m|o'?clock|:)/.test(open.slice(d.end))).reduce((s, d) => s.slice(0, d.at) + " ".repeat(d.end - d.at) + s.slice(d.end), open), strict = matchTime(timed);
   let days = daysIn(open, today, !!strict);

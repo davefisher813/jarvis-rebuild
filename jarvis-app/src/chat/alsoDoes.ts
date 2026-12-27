@@ -7,6 +7,7 @@
 // ("Kim sent the contract") only when it is about something he has. Null: it is about none of these. It writes nothing.
 import type { LineContext, Read, Refs } from "./oneThing";
 import type { Desk } from "./desk";
+import { whichAccount, type AccountRow } from "./accountNamed";
 import { keepAct, type AskOption } from "./ask";
 import { filedAs } from "./build";
 import type { ProposalContent } from "./tools/proposals";
@@ -381,12 +382,8 @@ const BALANCE: [RegExp, (m: RegExpExecArray) => [string, number]][] = [
 async function balance(t: string, desk: Desk): Promise<Read | null> {
   const hit = BALANCE.map(([re, get]) => { const m = re.exec(t); return m ? get(m) : null; }).find(Boolean);
   if (!hit || (!desk.has.tracker && !desk.has.accounts) || !Number.isFinite(hit[1])) return null;
-  const said = bare(hit[0]).replace(/\s*\b(?:account|balance)\b/gi, "").trim() || "Cash", [typed, m] = await Promise.all([desk.accounts(), desk.money()]), on = desk.today;
-  const kind = /\bcredit|\bcard\b/i.test(said) ? "credit" : /\bsavings?\b/i.test(said) ? "savings" : /\bchecking\b/i.test(said) ? "checking" : null;
-  const fits = (name: string, type: string) => !!namedBy(said, name) || (!!kind && (type.startsWith(kind) || new RegExp(kind, "i").test(name)));
-  const rows = [...typed.filter((a) => fits(a.data.name, a.data.kind)).map((a) => ({ where: "typed" as const, id: a.id, name: a.data.name })), ...m.accounts.filter((a) => fits(a.data.name, a.data.type)).map((a) => ({ where: "tracker" as const, id: a.id, name: a.data.name }))];
-  const set = (r: (typeof rows)[number]): ProposalContent => ({ kind: "set_balance", ...r, cents: hit[1], on });
-  const exact = rows.filter((r) => same(r.name, said)), fit = exact.length ? exact : rows;
+  const said = bare(hit[0]).replace(/\s*\b(?:account|balance)\b/gi, "").trim() || "Cash", on = desk.today, fit = await whichAccount(said, desk);
+  const set = (r: AccountRow): ProposalContent => ({ kind: "set_balance", ...r, cents: hit[1], on });
   if (fit.length === 1) return doing(set(fit[0]!));
   if (fit.length) return { kind: "choose", title: "Which Account?", options: fit.slice(0, 4).map((r): AskOption => ({ key: r.id, label: r.name, act: keepAct(set(r)) })) };
   return desk.has.accounts ? doing({ kind: "set_balance", where: "new", id: "", name: titleCase(said), cents: hit[1], on }) : null;

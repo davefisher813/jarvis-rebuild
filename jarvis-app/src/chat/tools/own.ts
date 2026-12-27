@@ -9,6 +9,7 @@
 // It answers one question only. Whether his own words go through is his setting (chat/ownRule.ts), and a delete, a cancel, a bill and a
 // send ask whatever this says.
 import { classifyLine } from "../../paste/deterministic";
+import type { PlannedSave } from "../../paste/smartPaste";
 import type { ProposalContent } from "./proposals";
 import { asksForChange } from "./turnWords";
 import { looksLikeQuestion } from "../answers";
@@ -111,20 +112,99 @@ export function asHis(c: ProposalContent, s: Said): ProposalContent | null {
       const { due: d, ...rest } = c, on = due(d);
       return { ...rest, ...(on ? { due: on } : {}) };
     }
-    case "save": return tells(s.line) && c.plan.every((p) => {
-      const r = p.result;
-      if (p.kind === "person") return hisWords([p.write?.person?.name, p.write?.person?.value].filter(Boolean).join(" "), said);
-      if (p.kind === "expense" || p.kind === "bill") {
-        const cents = r?.expense?.amountCents ?? (r?.bill?.amount !== undefined ? Math.round(Number(r.bill.amount) * 100) : null);
-        return cents !== null && amounts(said).has(cents) && hisWords(r?.expense?.merchant ?? p.title, said);
+    case "save": {
+      if (!tells(s.line)) return null;
+      const plan = c.plan.map(mine);
+      return plan.every((p): p is PlannedSave => !!p) ? { ...c, plan, ...(c.names ? { names: named_(c.names, plan) } : {}) } : null;
+    }
+    // One thing set on a record of his: he named it, or it is what the two of them were just looking at, and every part of what is set is in his words.
+    case "edit": {
+      const about = (t: string) => hisWords(t, s.line) || roots(s.line).some((w) => w.length >= 4 && roots(t).includes(w)) || near(t), { set } = c;
+      if (!tells(s.line) || !(asked(s.line) || SAYS_SO.test(s.line)) || !c.items.every((i) => about(i.title))) return null;
+      switch (set.act) {
+        case "done": case "reopen": case "pause": case "hold": case "pin": return c;
+        case "due": { const on = due(set.due); return !set.due ? c : on ? { ...c, set: { act: "due", due: on } } : null; }
+        case "priority": return !set.priority || PRIORITY.test(said) ? c : null;
+        case "rename": case "place": case "category": return hisWords(set.to, said) ? c : null;
+        case "note": return hisWords(set.add, said) ? c : null;
+        case "steps": return set.add.every((x) => hisWords(x, said)) ? c : null;
+        case "tick": return hisWords(set.line, said) ? c : null;
+        case "area": return hisWords(set.name, said) ? c : null;
+        case "remind": { const on = due(set.date); return (time(set.time) || WHEN.test(said)) && (!set.date || on) ? { ...c, set: { ...set, ...(on ? { date: on } : {}) } } : null; }
+        case "snooze": return time(set.to) || LENGTH.test(said) ? c : null;
+        case "length": return time(set.end) || LENGTH.test(said) ? c : null;
+        case "alert": return LENGTH.test(said) ? c : null;
+        case "person": return !set.person || hisWords(set.name.split(/\s+/)[0]!, said) ? c : null;
+        case "amount": case "saved": return amounts(said).has(set.cents) ? c : null;
       }
-      if (p.kind === "event") return hisWords(p.title, said) && day(r?.date) && time(r?.start);
-      return hisWords(p.title, said) && (day(r?.date) || WHEN.test(said)) && (day(r?.reminder?.startDate) || WHEN.test(said)) && (time(r?.reminder?.time) || WHEN.test(said));
-    }) ? c : null;
-    // A draft stays his to send whoever thought of it. The rest is only ever read by the app's own readers.
+      return null;
+    }
+    // The items are his. What the list is called is only its label. A list or a note he asked to have written is his asking, whoever finds the words.
+    case "add_to_note": return tells(s.line) && ((c.make || hisWords(c.title, said) || near(c.title)) && c.lines.every((l) => hisWords(l, said)) || (!!c.make && WRITE_ME.test(s.line))) ? c : null;
+    case "remember": return tells(s.line) && hisWords(c.text, said) ? c : null;
+    case "create_record": {
+      if (!tells(s.line) || !hisWords(c.title, said) || (c.target !== undefined && !amounts(said).has(Math.round(c.target * 100))) || !(c.tasks ?? []).every((t) => hisWords(t, said))) return null;
+      const { due: d, ...rest } = c, on = due(d);
+      return { ...rest, ...(on ? { due: on } : {}) };
+    }
+    case "pay_bill": return tells(s.line) && /\b(?:paid|pay|payed|took care of|settled|cleared|sent)\b/i.test(s.line) && (hisWords(c.vendor, said) || near(c.vendor)) && (c.on === s.today || day(c.on)) ? c : null;
+    case "set_budget": return tells(s.line) && hisWords(c.name, said) && (c.cents === null ? /\b(?:no limit|remove|take|off|drop|clear|unlimited)\b/i.test(said) : amounts(said).has(c.cents)) ? c : null;
+    case "set_balance": return tells(s.line) && amounts(said).has(c.cents) && (hisWords(c.name, said) || near(c.name) || roots(said).some((w) => roots(c.name).includes(w))) ? c : null;
+    case "log_metric": return tells(s.line) && numbers(said).has(c.value) && (c.on === s.today || day(c.on)) ? c : null;
+    case "protect": return tells(s.line) && time(clockAt(c.startMin)) && time(clockAt(c.endMin)) ? c : null;
+    // A draft stays his to send whoever thought of it. A delete, a cancel and the rest ask whatever this says.
     case "draft_message": return c;
     default: return null;
   }
+
+  /** One thing to save, with what he never said about it taken off. Null: the thing, its day, its hour or its amount is not his. */
+  function mine(p: PlannedSave): PlannedSave | null {
+    const r = p.result;
+    if (p.kind === "person") return hisWords([p.write?.person?.name, p.write?.person?.value].filter(Boolean).join(" "), said) ? p : null;
+    if (p.kind === "expense" || p.kind === "bill") {
+      const cents = r?.expense?.amountCents ?? (r?.bill?.amount !== undefined ? Math.round(Number(r.bill.amount) * 100) : null);
+      return cents !== null && amounts(said).has(Math.abs(cents)) && hisWords(r?.expense?.merchant ?? p.title, said) ? p : null;
+    }
+    if (p.kind === "note") return hisWords(p.title, said) && (!r?.notes || hisWords(r.notes, said)) || WRITE_ME.test(s.line) ? p : null;
+    if (!r) return hisWords(p.title, said) ? p : null;
+    // A name in his words never picks a person, so none is filed without his tap; and a repeat, a place or an alert he never said is not his.
+    const { personId: _who, recurrence, days, interval, until, place, alertMin, end, priority, ...rest } = r, again = REPEATS.test(said);
+    const kept: typeof r = { ...rest,
+      ...(again && recurrence ? { recurrence, ...(days ? { days } : {}), ...(interval ? { interval } : {}) } : !again && recurrence === "daily" && until && THROUGH.test(said) ? { recurrence } : {}),
+      ...((again || THROUGH.test(said)) && until ? { until } : {}), ...(place && hisWords(place, said) ? { place } : {}), ...(alertMin !== undefined && LENGTH.test(said) ? { alertMin } : {}),
+      ...(end && (time(end) || LENGTH.test(said)) ? { end } : {}), ...(priority && PRIORITY.test(said) ? { priority } : {}) };
+    if (!hisWords(p.title, said)) return null;
+    if (p.kind === "event") {
+      // His calendar is read to the minute: the hour is one he said. The day is the one the app reads for itself, whatever the model made of it, and one it
+      // cannot read is a card.
+      const on = r.date && when().days.has(r.date) ? r.date : due(r.date);
+      return on && when().days.has(on) && (r.start === "00:00" && !r.end ? true : time(r.start)) ? { ...p, result: { ...kept, date: on } } : null;
+    }
+    const m = r.reminder, on = due(r.date);
+    if (m) {
+      const from = m.startDate ? due(m.startDate) ?? (when().days.size ? null : m.startDate) : undefined;
+      if (from === null || !(time(m.time) || WHEN.test(said) || !AT_ALL.test(said))) return null;
+      return { ...p, result: { ...kept, ...(r.date ? { date: on } : {}), reminder: { ...m, ...(from ? { startDate: from } : {}) } } };
+    }
+    const { date: _d, ...bare } = kept;
+    return { ...p, result: { ...bare, ...(on ? { date: on } : {}) } };
+  }
 }
+/** The names still in use, so a card never shows one that was taken off. */
+const named_ = (names: Record<string, string>, plan: readonly PlannedSave[]) => Object.fromEntries(Object.entries(names).filter(([id]) => plan.some((p) => p.result?.personId === id || p.result?.category === id)));
+
+const REPEATS = /\b(?:every|each|daily|weekly|monthly|yearly|weekdays|weekends|(?:mon|tues|wednes|thurs|fri|satur|sun)days|once a (?:week|month|day)|twice a)\b/i;
+const THROUGH = /\b(?:through|thru|until|till|to|for (?:\d+|two|three|four|five|six|a) (?:days?|nights?|weeks?))\b|\d\s*[-\u2013]\s*\d/i;
+/** A length of time in his words: "2 hours before", "for an hour and a half", "in 20 minutes". */
+const LENGTH = /\b(?:\d+|an?|half|one|two|three|four|five|six|ten|fifteen|twenty|thirty|forty|sixty|couple)\b[\w\s-]{0,14}\b(?:min(?:ute)?s?|h(?:ou)?rs?|days?|weeks?)\b|\b(?:starts?|starting)\b/i;
+const AT_ALL = /\bat\s+\d|\d\s*(?:am|pm)\b|\d:\d\d/i;
+/** Said as how it is, which is how a change is told: "practice is at Lincoln Park now", "the gas bill came to 80". */
+const SAYS_SO = /\b(?:is|are|was|were|will be|it'?s|has been|got)\s+(?:now\s+|actually\s+)?(?:at|in|on|with|called|due|until|done|off|back|moved|changed|cancell?ed|going to)\b|\b(?:ends?|starts?|goes|runs|lasts?|came to|costs?)\b/i;
+/** He asked for it to be written, so the words in it are the answer to him and not an idea nobody asked for. */
+const WRITE_ME = /\b(?:make|write|create|put together|draft|start|build|give|draw up|come up with|save|turn|jot)\b[\s\S]{0,60}\b(?:list|note|notes|plan|agenda|outline|summary|checklist|schedule|program|packing|menu|script|recap)\b/i;
+const clockAt = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+const numbers = (text: string) => new Set([...text.matchAll(/\d[\d,]*(?:\.\d+)?/g)].flatMap((m) => { const n = Number(m[0].replace(/,/g, "")); return [n, n + (/\b(?:and a half|and a \u00bd)\b/i.test(text.slice(m.index)) ? 0.5 : 0), n * 1000]; }));
+/** Did he ask for something to be taken back? Nothing is undone on the model's own idea. */
+export const asksBack = (line: string): boolean => /\b(?:un-?do|take\s+(?:it|that|those|them|this|all\s+of\s+(?:it|that|them))\s+(?:back|off|out)|put\s+(?:it|that|them|those|everything|all\s+of\s+it)\s+back|revert|roll\s*back|reverse|never\s?mind|did\s?n['\u2019]?t\s+(?:mean|want|ask)|should\s?n['\u2019]?t\s+have|get\s+rid\s+of)\b/i.test(line);
 
 const amounts = (text: string) => new Set([...text.matchAll(/\$?\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/g)].map((m) => Number(m[1]!.replace(/,/g, "")) * 100 + Number((m[2] ?? "0").padEnd(2, "0"))));

@@ -146,7 +146,7 @@ export function normalizeSpoken(line: string): string {
 // passed in so this file stays pure; the others are fixed and said on the
 // receipt, so a wrong one is seen and changed.
 export function partOfDayTime(lower: string, morning = "08:00"): { hhmm: string; text: string } | null {
-  const m = lower.match(/\b(?:(?:this|tomorrow|in the)\s+)?(morning|afternoon|evening|tonight|night)\b/);
+  const m = lower.match(/\b(?:(?:this|tomorrow|in the)\s+)?(morning|afternoon|evening|tonight|night)s?\b/);
   if (!m) return null;
   const word = m[1]!;
   const hhmm = word === "morning" ? morning : word === "afternoon" ? "14:00" : word === "evening" ? "18:00" : "20:00";

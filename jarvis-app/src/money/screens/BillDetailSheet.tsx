@@ -11,7 +11,7 @@ import { lineCase, titleCase } from "../../shared/casing";
 import { monthDay, payHref } from "../bills";
 import { billAmount, evidenceLine, historyLines, ledgerChip, ledgerStatusWord } from "../billView";
 import { isPaid } from "../ledger/status";
-import { ENTITY_MONEY_BILL, type Bill } from "../ledger/types";
+import { ENTITY_MONEY_BILL, billEvery, type Bill } from "../ledger/types";
 import type { TrackerTx } from "../tracker";
 
 // THE BILL'S OWN PAGE (Money ledger, lane B). Everything the ledger knows
@@ -92,7 +92,7 @@ export default function BillDetailSheet({ bill, today, onClose, onEdit, onMarkPa
             <span className={"bill-val fact" + (paid ? " good" : stateTone ? " " + stateTone : "")}>{chip ? chip.text : ledgerStatusWord(d, today)}</span>
           </Row>
         )}
-        {d.recurrence && <Row tone="sky" glyph={<RepeatGlyph />} label="Repeats"><span className="bill-val">{lineCase(d.recurrence)}</span></Row>}
+        {d.recurrence && <Row tone="sky" glyph={<RepeatGlyph />} label="Repeats"><span className="bill-val">{billEvery(d.recurrence)}</span></Row>}
         {d.autopay && <Row tone="blue" glyph={<RepeatGlyph />} label="Autopay"><span className="bill-val">On</span></Row>}
         {d.notes && <Row label="Notes"><span className="bill-val bill-notes">{d.notes}</span></Row>}
         {d.payUrl && !paid && (

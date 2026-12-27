@@ -16,12 +16,12 @@ import { carriedFields } from "../../schedule/dayEdit";
 import { fmtTime } from "../../schedule/calendar";
 import { lineCase, titleCase } from "../../shared/casing";
 import { weekdayShortDate } from "../../shared/dateFormat";
-import { planLines } from "../capturePlan";
+import { planLines, sameThings } from "../capturePlan";
 import { slotWords, type Slot } from "../eventChange";
 import type { RecordRef } from "./dispatcher";
 import type { Executed } from "./execute";
 import { DELETED_WORD, eventFacts, sameEvent, sameTask, taskFacts, type AppChange, type DeletedOf } from "./changes";
-import { EDIT_NOUN, editReceipt, fieldsOf, type EditOf, type RecordSet } from "./edits";
+import { EDIT_NOUN, editReceipt, fieldsOf, saysOf, type EditOf, type RecordSet } from "./edits";
 import { isOther, otherSays, otherSubject, type OtherChange } from "./otherChanges";
 import { fingerprint, playSteps, type StepKind, type UndoStep } from "./undoSteps";
 
@@ -229,7 +229,7 @@ export async function carryOut(c: AppChange, own: OwnWrites): Promise<Executed> 
       });
     }
 
-    case "edit": return edit(c, own);
+    case "edit": return c.on ? editOne(c, c.on, own) : edit(c, own);
 
     case "add_to_note": {
       const id = await own.addLines(c.id ?? "", c.title, c.lines, !!c.make);
@@ -341,6 +341,32 @@ async function edit(c: Extract<AppChange, { kind: "edit" }>, own: OwnWrites): Pr
   });
 }
 
+/** One day of a repeat, changed by itself ("Thursday's practice is at Lincoln Park instead"): it leaves the repeat for that day and stands on its own
+ *  with the change in it, as "Just This One" does on the calendar. The rest stay as they were. */
+async function editOne(c: Extract<AppChange, { kind: "edit" }>, day: string, own: OwnWrites): Promise<Executed> {
+  const item = c.items[0]!, now = await own.read("event", item.id).catch(() => null) as EventData | null, set = c.set;
+  if (!now) return failed(GONE.event);
+  if (now.title !== item.title) return failed("That Event Changed Since · Nothing Was Changed");
+  const title = set.act === "rename" ? set.to : now.title;
+  const made = await own.moveOneDay(item.id, day, { title, opts: {
+    ...dayCopy(now), date: day, start: now.start, ...(now.end ? { end: now.end } : {}),
+    ...(set.act === "place" ? { location: set.to } : set.act === "length" ? { end: set.end } : set.act === "alert" ? { remindMin: set.mins } : set.act === "area" ? { category: set.area }
+      : set.act === "note" ? { notes: [now.notes, set.add].filter(Boolean).join("\n") } : {}),
+    ...(set.act === "person" ? { personId: set.person ?? undefined } : {}),
+  } }, c.copyId);
+  if (!made) return failed("Not Saved · Check the Event");
+  return done(own, {
+    receipt: lineCase(set.act === "rename" ? `Renamed: ${title}` : `${title} · ${saysOf(set)}`) + `\n${weekdayShortDate(day)} · The Rest Stay as They Were`, toast: lineCase(`${title} · ${saysOf(set)}`), refs: [ref("event", made, title)],
+    steps: [
+      { act: "drop", of: "event", id: made, name: title, ...(await v(own, "event", made)) },
+      { act: "fields", of: "event", id: item.id, name: now.title, data: { exdates: now.exdates ?? null } },
+    ],
+    back: lineCase(`Undone, ${now.title} Is as It Was`),
+  });
+}
+/** Everything one day of a repeat takes with it when it stands on its own: its area, its place, its alert and the rest. */
+const dayCopy = (e: EventData) => ({ ...(e.category ? { category: e.category } : {}), ...(e.location ? { location: e.location } : {}), ...(typeof e.remindMin === "number" ? { remindMin: e.remindMin } : {}), ...carriedFields(e) });
+
 async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Promise<Executed> {
   const saved: SavedEntity[] = [], missed: PlannedSave[] = [];
   let full = false, note: string | undefined, lost = false;
@@ -360,7 +386,7 @@ async function save(c: Extract<AppChange, { kind: "save" }>, own: OwnWrites): Pr
     const print = await fingerprint(await own.readSaved(s).catch(() => undefined));
     steps.push({ act: "unsave", entity: s, ...(print ? { v: print } : {}) });
   }
-  const first = saved[0]!, one = saved.length === 1;
+  const first = saved[0]!, one = saved.length === 1 || sameThings(kept).length === 1;
   const lines = [
     one ? (first.kind === "fact" ? `HAiGEN will remember that: ${first.title}` : first.kind === "person" ? first.title : `Saved: ${planLines(kept, names)}`) : `Saved ${saved.length} items\n\n${planLines(kept, names)}`,
     ...missed.map((p) => `Not Saved: ${p.title}${full && p.kind === "fact" ? " · The Brain is full" : ""}`),
@@ -396,7 +422,7 @@ async function moved(c: Move, now: EventData, own: OwnWrites): Promise<Executed>
 
 async function moveOne(c: Move, now: EventData, own: OwnWrites): Promise<Executed> {
   const day = c.on ?? now.date;
-  const made = await own.moveOneDay(c.id, day, { title: now.title, opts: { date: c.to.date, start: c.to.start, ...(c.to.end ? { end: c.to.end } : {}), ...(now.category ? { category: now.category } : {}), ...(now.location ? { location: now.location } : {}), ...carriedFields(now) } }, c.copyId);
+  const made = await own.moveOneDay(c.id, day, { title: now.title, opts: { date: c.to.date, start: c.to.start, ...(c.to.end ? { end: c.to.end } : {}), ...dayCopy(now) } }, c.copyId);
   if (!made) return failed("Not Saved · Check the Event");
   return done(own, {
     receipt: lineCase(`Moved ${now.title}, Now ${slotWords(c.to)}`) + "\nJust This One · The Rest Stay as They Were", toast: lineCase(`Moved ${now.title}`), refs: [ref("event", made, now.title)],
@@ -414,7 +440,10 @@ async function moveAll(c: Move, now: EventData, own: OwnWrites): Promise<Execute
   const series = await own.moveFrom(c.id, day, c.to);
   if (!series) return failed("Not Saved · Check the Event");
   return done(own, {
-    receipt: lineCase(`Moved Every ${now.title} to ${at(c.to.start)}`) + `\nFrom ${dayOf({ date: day, start: c.to.start })} · Was ${at(now.start)}`, toast: lineCase(`Moved Every ${now.title}`), refs: [ref("event", series, now.title)],
+    // "Piano ends at 6:30", every one of them: it starts when it always did.
+    receipt: c.to.start === now.start && c.to.end ? lineCase(`Every ${now.title} Ends at ${at(c.to.end)}`) + `\nFrom ${dayOf({ date: day, start: c.to.start })}${now.end ? ` · Was ${at(now.end)}` : ""}`
+      : lineCase(`Moved Every ${now.title} to ${at(c.to.start)}`) + `\nFrom ${dayOf({ date: day, start: c.to.start })} · Was ${at(now.start)}`,
+    toast: lineCase(`Moved Every ${now.title}`), refs: [ref("event", series, now.title)],
     steps: series === c.id
       ? [{ act: "fields", of: "event", id: c.id, name: now.title, data: { start: now.start, end: now.end ?? null }, ...(await v(own, "event", c.id)) }]
       : [{ act: "drop", of: "event", id: series, name: now.title, ...(await v(own, "event", series)) }, { act: "fields", of: "event", id: c.id, name: now.title, data: { until: now.until ?? null } }],

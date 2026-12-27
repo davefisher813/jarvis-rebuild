@@ -38,7 +38,7 @@ interface Row extends ScheduleRow {
   // training door. applyFix used to read none of them, so they were drawn,
   // accepted and thrown away on import. Absent means the sheet never set it.
   until?: string;
-  interval?: 1 | 2;
+  interval?: number;
   url?: string;
   notes?: string;
   travelMin?: number | null;
@@ -58,7 +58,7 @@ function toRows(extracted: ExtractedEvent[], fallbackYear: number, existing: Eve
       // A row that updates a 2 Weeks series starts on that cadence (2026-10-04):
       // the fix sheet opens on this row, and the write below would otherwise
       // read its blank as "every week" and quietly clear the cadence.
-      ...(r.matchId && existing.find((e) => e.id === r.matchId)?.data.interval === 2 ? { interval: 2 as const } : {}),
+      ...(r.matchId && (existing.find((e) => e.id === r.matchId)?.data.interval ?? 1) > 1 ? { interval: existing.find((e) => e.id === r.matchId)!.data.interval! } : {}),
     }));
 }
 
@@ -267,7 +267,7 @@ export default function ScheduleUploadFlow({
           // And every field the import now writes (2026-10-04), so Undo puts
           // back the whole event and not just the columns it used to touch.
           // After the recurrence and the place, which clear their dependants.
-          await svc.editWeekdays(u.id, u.prev.days ?? [], u.prev.interval === 2 ? 2 : 1);
+          await svc.editWeekdays(u.id, u.prev.days ?? [], u.prev.interval ?? 1);
           await svc.editUntil(u.id, u.prev.until ?? null);
           await svc.editTravel(u.id, u.prev.travelMin ?? null, u.prev.bufferMin ?? null);
           await svc.editMeeting(u.id, { url: u.prev.url ?? "", notes: u.prev.notes ?? "" });

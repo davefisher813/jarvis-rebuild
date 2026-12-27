@@ -80,6 +80,15 @@ const bare = (s: string) => s.replace(JOINED, "").trim();
 const lowerOf = (s: string) => normalizeSpoken(bare(s)).toLowerCase();
 const clockWords = (hhmm: string) => { const t = fmtTime(hhmm); return `${t.time} ${t.ap}`; };
 
+/** A line that comes round again, or that he wants to be reminded of. */
+const AGAIN = /\b(?:remind me|every|each|daily|nightly|twice|\d\s*(?:x|times)\s+a\s+day)\b/i;
+const CLOCK_END = /(?:\b(?:at|@)\s*\d{1,2}(?::[0-5]\d)?|\d\s*(?:am|pm)|\d:[0-5]\d|\b(?:noon|midnight)|\b(?:mornings?|afternoons?|evenings?|nights?)|\b\d{1,2}(?:st|nd|rd|th))\s*$/i;
+/** "Every Monday and Thursday": the days of one thing. It was cut there, and saved as one on Mondays and another on both. */
+const A_DAY = "(?:mon|tues|wednes|thurs|fri|satur|sun)days?";
+const DAY_END = new RegExp(`\\b${A_DAY}\\s*$`, "i");
+const DAY_NEXT = new RegExp(`^(?:every\\s+|on\\s+)?${A_DAY}\\b(?!\\s+(?:at\\s+)?\\d)`, "i");
+const CLOCK_NEXT = /^(?:at\s+|the\s+|every\s+|each\s+|in the\s+)?(?:\d{1,2}(?::[0-5]\d)?\s*(?:am|pm)?|noon|midnight|(?:morning|afternoon|evening|night)s?|\d{1,2}(?:st|nd|rd|th))\s*(?:$|[,.;!?&]|(?:and|to|of|every|each|for|on|daily|today|tonight|tomorrow|this|next|starting|until)\b)/i;
+
 function cutAtSeams(line: string): Said[] {
   const out: Said[] = [];
   let from = 0, seam = "";
@@ -87,6 +96,8 @@ function cutAtSeams(line: string): Said[] {
     const before = line.slice(from, m.index), after = line.slice(m.index! + m[0].length);
     if (!before.trim() || !after.trim()) continue;
     // "5 and 6 year olds", "2 and a half": two numbers that count one thing.
+    // "Take my meds at 8am and 8pm every day", "twice, every morning and every night": one thing, and the clocks or the days it comes round on.
+    if (AGAIN.test(line) && ((CLOCK_END.test(before) && CLOCK_NEXT.test(after)) || (DAY_END.test(before) && DAY_NEXT.test(after)))) continue;
     if (/\d\s*$/.test(before) && /^(?:\d+\s+(?!am\b|pm\b|today\b|tonight\b|tomorrow\b|on\b|(?:sun|mon|tue|wed|thu|fri|sat))[a-z]|a\s+(?:half|quarter)\b)/i.test(after)) continue;
     out.push({ text: before, seam });
     seam = m[0]; from = m.index! + m[0].length;
@@ -215,7 +226,7 @@ export function readParts(line: string, today: string, ctx: CaptureContext, clas
   const texts: string[] = [], out: ParsedEntity[] = [];
   for (const p of parts) texts.push(texts.length && !p.whole ? withHead(bare(p.text), texts[0]!, texts[texts.length - 1]!, today) : bare(p.text));
   // "Lessons with Josh at 3, Marco at 4": the word they share was said once, for all of them. Each is a lesson.
-  if (texts.some((t, i) => i && PLURAL_HEAD.test(texts[0]!) && t !== bare(parts[i]!.text) && t.endsWith(bare(parts[i]!.text)))) texts[0] = texts[0]!.replace(PLURAL_HEAD, (_m, one: string) => one);
+  if (texts.some((t, i) => i && PLURAL_HEAD.test(texts[0]!) && t !== bare(parts[i]!.text) && t.endsWith(bare(parts[i]!.text)))) for (const i of texts.keys()) if (!i || texts[i] !== bare(parts[i]!.text)) texts[i] = texts[i]!.replace(PLURAL_HEAD, (_m, one: string) => one);
   const read = (i: number, more: Partial<CaptureContext> = {}, text = texts[i]!): ParsedEntity => {
     const day = dayFor(i);
     return { ...classify(text, today, { ...ctx, ...(day ? { day } : {}), ...more }), raw: parts[i]!.text, ...(text !== parts[i]!.text ? { words: text } : {}) };
@@ -250,7 +261,10 @@ function withHead(text: string, first: string, before: string, today: string): s
     // "Game at 5 and 7", "practice Monday at 5 and Wednesday": the same thing again, with whatever this part does not say kept.
     const was = normalizeSpoken(before), r = readWhen(was.toLowerCase(), today);
     const clocked = /\d|\b(?:noon|midnight)\b/.test(lower.replace(/\b\d{1,2}(?:st|nd|rd|th)\b|\d+\/\d+/g, "")), dayed = daysIn(lower, today, true).length > 0;
-    const head = spanned(was, { ...r, time: clocked ? r.time : null, day: dayed ? r.day : null });
+    // "Practice every Monday at 5 and Thursday at 6": every Thursday, and Monday is the other one's.
+    const every = dayed && r.repeat?.days && !r.day ? r.repeat.text : null;
+    const head = spanned(every ? was.replace(new RegExp(every.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), every.replace(/\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b.*$/, "").trim() || "every") : was, { ...r, time: clocked ? r.time : null, day: dayed ? r.day : null });
+    if (every) return `${head} ${plain}`;
     return `${head} ${/^\d/.test(plain) && clocked ? "at " : ""}${plain}`;
   }
   if (REMIND.test(first) && !REMIND.test(text) && !EVENT_WORD.test(lower) && !/^(?:i|we)\b/i.test(text)) return `remind me to ${text.replace(WANTS, "")}`;
