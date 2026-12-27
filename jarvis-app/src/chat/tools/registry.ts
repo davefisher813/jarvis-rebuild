@@ -230,7 +230,7 @@ export const TOOL_REGISTRY: Record<ToolName, ToolDef> = {
     tier: 0,
     working: "Checking your records",
     description: [
-      "Ask the app's own reader one plain question about the person's records and get its worked-out answer: what they spent and on what, what is left, which bills are coming, who owes them, who they owe, what they are waiting on, when they last saw somebody, how their week looks, how a goal stands, when they are free.",
+      "Ask the app's own reader one plain question about the person's records and get its worked-out answer: what they spent and on what, what is left, which bills are coming, who owes them, who they owe, what they are waiting on, when they last saw somebody, how their week looks, how a goal stands, when they are free, what needs them, what their assistants flagged and why, which assistants have looked at their day and which may see it.",
       "Write the question the way a person would, one thing at a time (\"how much did I spend on gas in December\", \"what bills are due next week\").",
       "Money, dates and counts come from here and are exact: use them as they are, never add up or estimate your own.",
       "When it has no worked-out answer it says so: look with the searches before you tell them it is not there.",

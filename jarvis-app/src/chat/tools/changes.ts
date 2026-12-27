@@ -90,6 +90,8 @@ const ringsWhen = (r: NonNullable<TaskData["reminder"]>): string => {
 };
 export const taskFacts = (t: Pick<TaskData, "text" | "due" | "done" | "reminder">): TaskFacts => ({ text: t.text, due: t.due ?? null, done: !!t.done, ...(t.reminder ? { rings: ringsWhen(t.reminder) } : {}) });
 /** What these are called: his reminders, or his tasks. */
+/** The card that takes these off his list, each kept as it stands so an Undo puts it back whole. */
+export const deletionOf = (rows: readonly { id: string; data: TaskData }[], area?: string): Extract<AppChange, { kind: "delete_tasks" }> => ({ kind: "delete_tasks", tasks: rows.map((t) => ({ id: t.id, was: taskFacts(t.data) })), ...(area ? { area } : {}) });
 export const deletedNoun = (c: Extract<AppChange, { kind: "delete_tasks" }>): "Reminder" | "Task" => (c.tasks.every((t) => t.was.rings !== undefined) ? "Reminder" : "Task");
 export const sameTask = (a: TaskFacts, b: TaskFacts): boolean => a.text === b.text && a.due === b.due && a.done === b.done;
 

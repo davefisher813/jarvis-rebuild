@@ -136,7 +136,7 @@ export function editReceipt(set: RecordSet, names: string[], next?: string, of: 
     case "rename": return `Renamed: ${plain(set.to)}\nWas ${one}`;
     case "note": return `Added to ${one}\n${plain(set.add)}`;
     case "repeat": return `${lineCase(`${one} · ${saysOf(set)}`)}\n${set.again ? `From ${weekdayShortDate(set.day)}${set.start ? `, ${at(set.start)}` : ""}${set.until ? ` · Through ${weekdayShortDate(set.until)}` : ""}` : `The Last One Is ${weekdayShortDate(set.day)}`}`;
-    case "skip": return `${lineCase(`${one} · ${saysOf(set)}`)}${set.next ? `\nNext Is ${weekdayShortDate(set.next)}` : ""}`;
+    case "skip": return many ? `${saysOf(set)}: ${count}${list}` : `${lineCase(`${one} · ${saysOf(set)}`)}${set.next ? `\nNext Is ${weekdayShortDate(set.next)}` : ""}`;
     default: return many ? `${saysOf(set)}: ${count}${list}` : lineCase(`${one} · ${saysOf(set)}`);
   }
 }

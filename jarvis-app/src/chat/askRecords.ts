@@ -15,6 +15,8 @@ import { aboutMail } from "./records/mail";
 import { aboutMoney } from "./records/money";
 import { aboutPeople, notTold } from "./records/people";
 import { aboutWork, toDoTo, whenItIs } from "./records/work";
+import { aboutPiles } from "./records/reminders";
+import { aboutFlagged, aboutTheirs } from "./records/flagged";
 import { known } from "./records/known";
 import { aboutRest, aboutTheLast, closest, lookedUp, outside, searched } from "./records/found";
 import { clocks } from "./records/clocks";
@@ -41,6 +43,9 @@ const HELP = /^(?:(?:please )?help me(?: please)?|i need (?:some )?help|what (?:
 const WHO = /^(?:who|what) (?:are|r) you(?: exactly| anyway)?$|^what is your name$|^introduce yourself$/;
 const CAN = ["Tell me and it is done · Events, tasks, reminders, notes, what you spent, what you decided", "Ask me anything in your records · Your day, what is late, who owes you, bills, what you said before", "What I can’t do here goes to your team · The answer comes back in this chat"];
 
+/** What he says to do about what his assistants flagged, or about who sees his day. Null: his line is about neither. */
+export const theirSide = (text: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> => aboutTheirs({ ...elsewhere, desk, ask: readQuestion(text) }, elsewhere.history);
+
 export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewhere): Promise<Read | null> {
   const w: World = { ...elsewhere, desk, ask: readQuestion(sameNight(asked, desk.today, desk.now)) };
   w.closest = (words, kinds) => closest(w, words, kinds);
@@ -54,6 +59,10 @@ export async function fromRecords(asked: string, desk: Desk, elsewhere: Elsewher
   const there = clocks(q, desk.at); if (there) return answered(there);
   const clock = theClock(w); if (clock) return clock;
   const last = await aboutTheLast(w); if (last) return last;
+  // What his assistants flagged, who looked and what needs him, before a day in the line makes it a question about his calendar.
+  const theirs = await aboutFlagged(w); if (theirs) return theirs;
+  // "What reminders did I never do" is about why they sit, never one with those words in its name.
+  const pile = await aboutPiles(w); if (pile) return pile;
   const week = await theWeek(w); if (week) return week;
   const sky = await theWeather(w); if (sky) return sky;
   // What a thing costs may be something he told it, or a bill of his: only then is it the world's to say.

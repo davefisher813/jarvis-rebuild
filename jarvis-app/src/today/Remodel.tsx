@@ -11,7 +11,7 @@ import { moveReceipts, reverseReceipt, SECTION_NAME } from "../email/sections";
 import { setAsked, setListed } from "../shell/shelfCount";
 import { useOptionalSession } from "../auth/AuthProvider";
 import { currentStatus, enableWebPush, type WebPushStatus } from "../shared/webPush";
-import { UNDO_TOAST_MS, showToast } from "../shared/toast";
+import { SAID_UNDO_MS, showToast } from "../shared/toast";
 import { clearRaised, hearGone, intakeDigest, isGone, kindOfKey, raisedHead, raisedLine, raisedNames, recordOfKey, settleRaised, stillThere, type RaisedFinding } from "../intake/ownerSide";
 import { standingOf } from "../intake/standing";
 import type { EventItem } from "../schedule/types";
@@ -31,6 +31,7 @@ import { fit, pressing, rankNeeds, type Need } from "./needsQueue";
 import { laneOf } from "../deliver/lanes";
 import { nextLikelyOpen } from "../deliver/opens";
 import { handed, setHandover, type Handing } from "../deliver/handover";
+import { dropNeedsNow, setNeedsNow, type NeedsNow } from "../deliver/queue";
 import { urgencyFor } from "../tasks/grouping";
 import { todayISO } from "../tasks/grouping";
 import { shortDate } from "../shared/dateFormat";
@@ -253,7 +254,7 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   const asked=Math.max(0,queue.length-listedTasks-(asks?.length ?? 0))+(above?.length ?? 0)+(also ?? 0)+Math.max(0,raised.length-1);
   // It takes them out of his view and changes nothing of his, and it has its Undo like everything else he does.
   const clearThese=()=>{
-    const back=clearRaised(client,raised,()=>fail("Couldn’t save that · Check Assistants"),UNDO_TOAST_MS);
+    const back=clearRaised(client,raised,()=>fail("Couldn’t save that · Check Assistants"),SAID_UNDO_MS);
     setRaisedOpen(false);
     showToast({message:"Cleared "+raised.length+" Thing"+(raised.length===1 ? "" : "s"),actionLabel:"Undo",onAction:()=>{ if(!back()) showToast({message:"Already Cleared · A Change to One Brings It Back"}); }});
   };
@@ -267,6 +268,12 @@ export function Needs({limit,tasks,everyTask,events,openEvent,open,owner,hub,mor
   };
   const ready=seen && asks!==null;
   useEffect(()=>{ if(ready) setAsked(asked); },[asked,ready]);
+  // "WHAT NEEDS ME?" is answered in the conversation from this very list (deliver/queue.ts): its lines, in its order, with its count.
+  const readOut=ready ? [...(clash ? [{title:clash.title}] : []),...queue.map(n=>{ const l=byKey.get(n.key)!, why=l.parts ?? (n.why ? [n.why] : []); return {title:n.title,about:n.about,...(why.length ? {why} : {})}; })] : null;
+  const outKey=readOut ? JSON.stringify([asked,listedTasks,asks?.length ?? 0,unread,readOut]) : "";
+  const told=useRef<NeedsNow|null>(null);
+  useEffect(()=>{ if(!readOut) return; told.current={count:asked+listedTasks+(asks?.length ?? 0),lines:readOut,...(unread ? {unread:true as const} : {})}; setNeedsNow(told.current); },[outKey]);
+  useEffect(()=>()=>dropNeedsNow(told.current),[]);
   useEffect(()=>{setListed(listedTasks);},[listedTasks]);
   useEffect(()=>()=>setListed(null),[]);
   // The line that leads, when it is more pressing than his next task: the page's opening sentence names it.

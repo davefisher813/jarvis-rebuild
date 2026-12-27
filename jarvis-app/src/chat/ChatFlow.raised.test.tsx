@@ -11,6 +11,7 @@ import { Store } from "@core";
 import { IDEA_WAITS } from "./useIdeas";
 import type { Ask } from "./ask";
 import { standIn, type StandIn } from "../intake/standin.test.kit";
+import { viewOf } from "../tasks/reminders";
 import door from "../../api/agent";
 
 const was = { ...IDEA_WAITS };
@@ -164,7 +165,7 @@ describe("every other way it can go", () => {
     await flag(/Call Mom/);
     await reopen(); fresh();
     await wait(500);
-    expect(words(card()!)).toMatch(/^From Dot Call Mom Was for Sat, Dec 12 It Was Never Marked Done Mark It Done Delete It Not Now$/);
+    expect(words(card()!)).toMatch(/^From Dot Call Mom Was for Sat, Dec 12 It Was Never Marked Done Mark It Done Remind Me Tonight, 7:00 PM Not Now$/);
     await tap("Not Now");
     expect(thread()).toMatch(/Call Mom Was for Sat, Dec 12 Left for Now \u00b7 Still in Needs You/);
     expect(raised()).toHaveLength(1);
@@ -172,6 +173,43 @@ describe("every other way it can go", () => {
     await wait(500);
     expect((await asks()).filter((a) => a.idea?.kind === "raised")).toHaveLength(1);
     expect(raised()).toHaveLength(1);
+  });
+
+  it("one that is still worth doing goes off again tonight, and one that is not is deleted by his words, on a card of its own", async () => {
+    await back("on", PILE);
+    await flag(/Call Mom/);
+    await reopen();
+    await wait(500);
+    fresh();
+    await tap("Remind Me Tonight, 7:00 PM");
+    expect(writes()).toEqual(["~ task Call Mom"]);
+    expect((await rings()).find((t) => t.data.text === "Call Mom")!.data.reminder).toMatchObject({ time: "19:00", startDate: "2026-12-26" });
+    expect(thread()).toMatch(/Call Mom.*7:00 PM.*Undo/);
+    await wait(500);
+    expect(raised()).toEqual([]);
+
+    await back("on", PILE);
+    await flag(/Call Mom/);
+    await reopen();
+    await wait(500);
+    fresh();
+    expect(await say("delete it")).toMatch(/Delete This Reminder\? Call Mom/);
+    expect(writes()).toEqual([]);
+    await tap("Delete Reminder");
+    expect((await rings()).some((t) => t.data.text === "Call Mom")).toBe(false);
+  });
+
+  it("one with no time, and one that is off: the time he taps is the time it goes off", async () => {
+    await back("on", async () => { await s.tasks.createReminder("Call the Dentist", { time: "", scheduleKind: "unscheduled", repeat: { kind: "daily" } } as never); });
+    await flag(/Dentist/);
+    await reopen();
+    await wait(500);
+    expect(words(card()!)).toMatch(/^From Dot Call the Dentist Has No Time Set It Will Not Go Off Without One Remind Me Tonight, 7:00 PM Delete It Not Now$/);
+    await tap("Remind Me Tonight, 7:00 PM");
+    const r = (await rings()).find((t) => t.data.text === "Call the Dentist")!;
+    expect(viewOf(r, "2026-12-26", "17:45")).toMatchObject({ time: "19:00", unscheduled: false, missed: false });
+    expect(await say("undo")).not.toMatch(/Nothing/);
+    expect(viewOf((await rings()).find((t) => t.data.text === "Call the Dentist")!, "2026-12-26", "17:45")).toMatchObject({ unscheduled: true });
   });
 
   it("done some other way while the card is up: it says so, and it is off the list", async () => {

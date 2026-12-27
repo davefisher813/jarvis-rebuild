@@ -27,6 +27,7 @@ vi.mock("../intake/ownerSide", async (orig) => ({ ...(await orig<object>()),
   intakeDigest: async () => (h.digestOk ? { ok: true, value: { raised: h.raised, sections: [], grants: [] } } : { ok: false, code: "UNAVAILABLE" }) }));
 
 import { Needs } from "./Remodel";
+import { SAID_UNDO_MS } from "../shared/toast";
 import { raisedHead, raisedLine, recordOfKey, kindOfKey, settleRaised } from "../intake/ownerSide";
 import ToastHost from "../shared/ToastHost";
 import { resetToasts } from "../shared/toast";
@@ -110,7 +111,8 @@ describe("what his assistants flagged is one line", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(screen.getByText("Clear These"));
     expect(screen.queryByText(/Your Assistants Flagged/)).toBeNull();
-    await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
+    // The toast is up for eight seconds and a typed "undo" takes it back for two minutes, so the server is told when that is over.
+    await act(async () => { await vi.advanceTimersByTimeAsync(SAID_UNDO_MS + 1000); });
     expect(screen.getByText("Your Assistants Flagged 1 Thing")).toBeTruthy();
     expect(screen.getByText(/Couldn’t save that/)).toBeTruthy();
   });

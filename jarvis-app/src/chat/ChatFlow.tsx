@@ -5,7 +5,7 @@ import { fitForAI, FIT_PLAIN, FIT_STEPS, FIT_TOOLS, readNeverMind, readTakeBack,
 import { wholeLine, jobsIn, type Part } from "./wholeLine";
 import { HEARD, type LineContext, type Refs } from "./oneThing";
 import { makeDesk, type Desk } from "./desk";
-import { fromRecords } from "./askRecords";
+import { fromRecords, theirSide } from "./askRecords";
 import { PLACE_JOB } from "./records/weather";
 import { writeCoords } from "../weather/weather";
 import { useElsewhere } from "./useElsewhere";
@@ -44,7 +44,7 @@ import { actOf, askOf, canUndo, CARD_MS, didThings, filledIn, isOpen, jobsOf, ke
 import AskLine, { PlanLine, type LineAct } from "./AskLine";
 import { useAsks } from "./useAsks";
 import { useIdeas } from "./useIdeas";
-import { flaggedBy } from "./flagged";
+import { flaggedBy, withThem } from "./flagged";
 import { answerAndMore, saidToCard } from "./saidToCard";
 import { pullMemory, readMemory, resumed as suggestAgain, stopped as stopSuggesting, writeMemory } from "../suggest/behaviour";
 import { recheckStale, watchWaiting } from "../email/followUpRead";
@@ -75,6 +75,7 @@ import ScheduleUploadFlow from "../schedule/screens/ScheduleUploadFlow";
 import GymUploadFlow from "../gym/UploadFlow";
 import { useAI } from "../ai/useAI";
 import { useAIContext, todayISO, gatherFiledMemory } from "../ai/useAIContext";
+import { isAllDay } from "../schedule/calendar";
 import { contextToText } from "../ai/context";
 import { alreadyDone, chatSystemPrompt, documentAsk, saidThen, teamForModel } from "./chatPrompt";
 import { backOver, besides, failedName, readAgain, readLookBack, tallyLines, type Back, type LookBack, nothingIn } from "./lookBack";
@@ -552,7 +553,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
       closeFirstWin(owner);
       const ref = ran.refs[0], p = c.kind === "save" ? c.plan[0] : null, r = p?.result;
       const due = ref?.kind === "task" ? (await tasksSvc.task(ref.id).catch(() => null))?.due ?? null : null;
-      const words = ref && (!p || (c.kind === "save" && c.plan.length === 1)) ? firstWinLine({ kind: ref.kind === "expense" ? "bill" : ref.kind, title: ref.label, due, ...(r?.date ? { date: r.date } : {}), ...(r?.start ? { start: r.start } : {}) }, todayISO()) : null;
+      const words = ref && (!p || (c.kind === "save" && c.plan.length === 1)) ? firstWinLine({ kind: ref.kind === "expense" ? "bill" : ref.kind, title: ref.label, due, ...(r?.date ? { date: r.date } : {}), ...(r?.start && !isAllDay({ start: r.start, ...(r.end ? { end: r.end } : {}) }) ? { start: r.start } : {}) }, todayISO()) : null;
       if (words) await say("jarvis", words, { kind: "records" });
     }
     // ONE REPAIR, WITH WHAT IT COSTS (10/10 item 20). A card, so nothing more moves without his tap; no room that day, no offer.
@@ -819,7 +820,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
   // HIS AGENTS (chat/team.ts), and A PROBLEM HE REPORTS IS THEIRS (chat/readProblem.ts). His words go to the Room as he said them, to the one he named or to all
   // of them; he is told where they went and what came of it, and the answer is brought back here. Never a records search, a shrug or a task card.
   const team = useTeam(supabase as unknown as RpcClient | null, chat, reload, owner, { ...(main ? { all: allChat } : {}), shareable: (said) => toSend(said), link: async (path, seconds) => (await fileStore?.link(path, seconds)) ?? null });
-  const elsewhere = useElsewhere(supabase as unknown as RpcClient | null, ai);
+  const elsewhere = useElsewhere(supabase as unknown as RpcClient | null, ai, async () => (await team.known()).members);
   const toTheTeam = async (text: string, history: ChatMessage[], from: string, about?: { kind: string } | null, of?: Quoted | null): Promise<boolean> => {
     const now = await team.known();
     // An account with no sign-in has no register to ask: nothing here is for agents. One whose register answered with nobody, or did
@@ -1046,7 +1047,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         const plan = await plannedFor(e, deps), used = JSON.stringify(plan);
         return plan ? { plan, names: Object.fromEntries([...areas.map((x) => [x.id, x.data.name] as const), ...people.map((x) => [x.id, x.data.name] as const)].filter(([id]) => used.includes(id))) } : null;
       },
-      ...(off.kept ? { kept: off.kept } : {}), answer: (q) => fromRecords(q, desk, off) } };
+      ...(off.kept ? { kept: off.kept } : {}), answer: (q) => fromRecords(q, desk, off), theirs: (t) => theirSide(t, desk, off) } };
   };
 
   /** What each part of his line came to, carried out: everything sure is done first, in its order, and then what there is to say or to ask. One part
@@ -1069,7 +1070,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
           if (r.talk && r.text === HEARD) { await say("jarvis", heardAfter(l.history), { kind: "records" }); return; }
           if (!r.talk) setPrior({ question: text, ...(r.refs ? { refs: r.refs } : {}) });
           logAnswered("records");
-          await say("jarvis", r.text, { kind: "records", ...(r.refs?.length ? { refs: r.refs } : {}), ...(r.shown?.length ? { shown: r.shown } : {}), ...(r.card ? { card: r.card } : {}), ...(r.who ? { who: r.who } : {}) });
+          await say("jarvis", r.text, { kind: "records", ...(r.refs?.length ? { refs: r.refs } : {}), ...(r.shown?.length ? { shown: r.shown } : {}), ...(r.flags?.length ? { flags: r.flags.map((f) => ({ key: f.key, rev: f.rev })) } : {}), ...(r.card ? { card: r.card } : {}), ...(r.who ? { who: r.who } : {}) });
           // "Open my calendar" opens it. A line that waited for something and went by itself moves nothing under him.
           if (r.open && !l.held && !l.pasted) onOpen?.(r.open.kind, r.open.id);
           return;
@@ -1082,6 +1083,7 @@ export default function ChatFlow({ onOpen: goTo, onCompose, askPersonId, askNonc
         case "question": return void await asks.question(r.title, r.fill, { seed: seed(), ...(r.lines ? { lines: r.lines } : {}) });
         case "draft": return runDraft(r);
         case "errand": return handOver(r.text, "past");
+        case "theirs": { const done = await withThem(supabase as unknown as RpcClient, r); return void await say("jarvis", done.text, { kind: "records", refs: [done.door], ...("see" in r ? { grant: { see: r.see.map((g) => ({ id: g.id, name: g.name })), to: r.to } } : {}) }); }
         default: return;
       }
     });

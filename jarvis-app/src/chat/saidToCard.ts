@@ -59,6 +59,8 @@ function option(a: Ask, t: string): string | null {
   const list = a.options ?? [], has = (key: string) => list.some((o) => o.key === key);
   if (has("team") && has("task")) { const who = WHOSE.find(([key, says]) => has(key) && says.test(t)); if (who) return who[0]; }
   if (has("one") && has("all")) { const bare = t.replace(/^(?:(?:yes|yeah|ok|okay|no|do|change|move|make it),?\s+)+/, "").replace(/\s+please$/, ""); if (THIS_ONE.test(bare)) return "one"; if (EVERY_ONE.test(bare)) return "all"; }
+  // "Clear out my reminders" asks which, and he says "the old ones" or "all of them" (reminderPile.ts).
+  if (has("show") && (has("old") || has("all"))) { const said = t.replace(/^(?:(?:just|only|yes|yeah|ok|okay|no|delete|clear(?: out)?|remove|get rid of|erase),?\s+)+/, "").replace(/\s+(?:please|out)$/, ""); if (has("old") && /^(?:(?:just|only|all) )*(?:the |my |of the )*(?:\d{1,3} )?old(?:er)?(?: ones| reminders| stuff)?$/.test(said)) return "old"; if (has("all") && /^(?:all(?: of (?:it|them))?|them all|every(?:thing| ?one| single one)|the whole (?:thing|lot)|all my reminders)$/.test(said)) return "all"; }
   const same = list.find((o) => plain(o.label) === t);
   if (same) return same.key;
   const at = pointsAt(t.replace(/^(?:the\s+)?(?:option|choice)\s+(?:number\s+)?/, "number ").replace(/^(?:i(?:'ll| will) (?:take|go with|do)|let's do|go with|do)\s+/, ""), list.length);

@@ -94,6 +94,8 @@ function minutes(s: string): number | null {
 
 type Built = Edit & { query: string } & Partial<Pick<RecordEdit, "of" | "stated" | "todo" | "bulk">>;
 type Rule = [RegExp, (m: RegExpExecArray) => Built | null];
+/** What he says of reminders he was just shown. "It" by itself, so "turn it off" about the oven is asked about and changes nothing. */
+const SHOWN = "(?:it|that|them|those|these|both|all|all of (?:them|those|these)|them all)(?: (?:one|ones|reminders?))?|the (?:first|second|third|fourth|fifth|last)(?: (?:one|two|three|reminders?))?";
 const said = { stated: true as const };
 
 /** A place as his calendar keeps it: "the church from now on" is Church. "From now on" says which of them, and never where. */
@@ -147,6 +149,10 @@ const RULES: Rule[] = [
   [/^(?:stop|quit)\s+reminding\s+me\s+(?:to|about)\s+(.+)$/i, (m) => ({ act: "pause", on: false, query: m[1]!, of: "reminder" })],
   [/^(?:pause|mute|turn off|switch off|stop)\s+(.+?)\s+(reminders?|alerts?)$/i, (m) => ({ act: "pause", on: false, query: m[1]!, of: "reminder" })],
   [/^(?:resume|un-?pause|un-?mute|turn (?:back )?on|switch on|restart|start)\s+(.+?)\s+reminders?(?:\s+(?:again|back on))?$/i, (m) => ({ act: "pause", on: true, query: m[1]!, of: "reminder" })],
+  // "Turn it back on", "pause those": the ones just shown.
+  [new RegExp(`^(?:turn|switch)\\s+(${SHOWN})\\s+(?:back\\s+)?(on|off)(?:\\s+again)?$`, "i"), (m) => ({ act: "pause", on: /on/i.test(m[2]!), query: m[1]!, of: "reminder" })],
+  [new RegExp(`^(?:turn|switch)\\s+(?:back\\s+)?(on|off)\\s+(${SHOWN})(?:\\s+again)?$`, "i"), (m) => ({ act: "pause", on: /on/i.test(m[1]!), query: m[2]!, of: "reminder" })],
+  [new RegExp(`^(pause|mute|un-?pause|un-?mute|resume)\\s+(${SHOWN})$`, "i"), (m) => ({ act: "pause", on: /^(?:un|res)/i.test(m[1]!), query: m[2]!, of: "reminder" })],
   [/^(?:snooze|remind me again about)\s+(.+?)\s+(?:for|until|till|to|in)\s+(.+)$/i, (m) => ({ act: "snooze", query: m[1]!, when: m[2]!, of: "reminder" })],
   [/^(?:snooze|remind me again|ask me again|try me again)\s*(?:it|that)?\s*(?:(?:for|until|till|to|in|at)\s+(.+))?$/i, (m) => ({ act: "snooze", query: "it", when: m[1] ?? "half an hour", of: "reminder" })],
   [/^snooze\s+(.+)$/i, (m) => ({ act: "snooze", query: m[1]!, when: "half an hour", of: "reminder" })],
@@ -158,7 +164,9 @@ const RULES: Rule[] = [
 
   // ---- how much it matters ----
   [/^(?:make|mark|set|flag)\s+(.+?)\s+(?:as\s+|to\s+|to be\s+)?(?:a\s+|my\s+)?(?:(high|highest|top|low|lowest|normal|regular|medium|no)\s+priority|(urgent|important|critical))$/i, (m) => ({ act: "priority", query: m[1]!, to: RANK[(m[2] ?? m[3])!.toLowerCase()]! })],
-  [/^(?:prioritize|flag|star)\s+(.+)$/i, (m) => ({ act: "priority", query: m[1]!, to: "high" })],
+  // Flag football is a game.
+  [/^(?:prioritize|flag(?!\s+(?:football|day)\b)|star)\s+(.+)$/i, (m) => ({ act: "priority", query: m[1]!, to: "high" })],
+  [/^(?:un-?flag|un-?star|un-?prioritize)\s+(.+)$/i, (m) => ({ act: "priority", query: m[1]!, to: null })],
   [/^(?:take|remove)\s+the\s+priority\s+(?:off|from)\s+(?:of\s+)?(.+)$/i, (m) => ({ act: "priority", query: m[1]!, to: null })],
   [/^(.+?)(?:\s+(?:is|are)|['\u2019]s)\s+(?:now\s+)?(?:a\s+|my\s+)?(?:(?:number one|#1|(high|top|low))\s+priority|(urgent|important|critical))$/i, (m) => (/^(?:what|which|who|it|that|this)$/i.test(m[1]!) && !/^(?:it|that|this)$/i.test(m[1]!) ? null : { act: "priority", query: m[1]!, to: RANK[(m[2] ?? m[3] ?? "top").toLowerCase()]!, ...said })],
 

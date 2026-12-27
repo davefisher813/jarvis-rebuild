@@ -24,7 +24,7 @@ import type { AboutRecord } from "./aboutRecord";
 import { onList, type LastDone } from "./lastDone";
 import type { ProposalContent } from "./tools/proposals";
 import type { DeletedOf } from "./tools/changes";
-import { DELETED_WORD, clashesOf, eventFacts, taskFacts } from "./tools/changes";
+import { DELETED_WORD, clashesOf, deletionOf as deleteTasks, eventFacts } from "./tools/changes";
 import type { RecordSet } from "./tools/edits";
 import type { EventData, EventItem } from "../schedule/types";
 import { cadenceOf } from "../schedule/repeats";
@@ -61,6 +61,7 @@ import { meaning, namedBy, whichNamed, type Named } from "./matching";
 import { decisionLine } from "../paste/decisionLine";
 import { readMessage } from "./messageWords";
 import { readDelete, readErrand, readNonsense, tasksToDelete } from "./readLine";
+import { clearing } from "./reminderPile";
 import { decisionWords, inboxTitle } from "./handled";
 import { onlyDay } from "./carriedOn";
 import { NOT_THEN } from "./finalMeaning";
@@ -75,20 +76,24 @@ import { readCommitment } from "./commitments";
 import { lastRuleIn, readRevoke, readRule, revokePreview, ruleAnswer } from "./rules";
 import { tellWords } from "./plan";
 import { exactTask } from "./understand";
+import type { RaisedRef } from "../intake/ownerSide";
 
-export type Refs = { kind: string; id: string; label: string }[];
+export type Refs = { kind: string; id: string; label: string; area?: string; sub?: string; when?: string; as?: "reminder" }[];
 export type Read =
   /** Sure. Each job goes by his settings, with its own receipt. */
   | { kind: "do"; jobs: PlanJob[]; refs?: Refs }
   /** From his records, or a plain word from the app. `records`: false for talk, which is not an answer to a question. */
   | { kind: "answer"; text: string; card?: AnswerCard; refs?: Refs; /** Everything it showed, in order, when that is more than it draws. */ shown?: Refs; talk?: true; who?: string;
-      /** He said to open it, so it opens (chat/doors.ts). */ open?: { kind: string; id: string } }
+      /** He said to open it, so it opens (chat/doors.ts). */ open?: { kind: string; id: string }; /** What his assistants flagged, when the answer is those: "clear them" is about these, each as it stood when it was shown. */ flags?: readonly RaisedRef[] }
   | { kind: "choose"; title: string; options: AskOption[]; lines?: string[]; clash?: string[]; quiet?: true; fill?: string }
   | { kind: "question"; title: string; fill: string; lines?: string[] }
   /** Written with the AI, and left in the composer. Nothing sends. */
   | { kind: "draft"; medium: "text" | "email"; person: Person; about: string }
   /** Past what the app does by itself: the agents' (handOff.ts). */
   | { kind: "errand"; job: string; text: string }
+  /** BETWEEN HIM AND HIS ASSISTANTS (records/flagged.ts), and no record of his changes: what they flagged is taken off his list, or one of them may see his day
+   *  from now on, or may not. */
+  | { kind: "theirs"; clear: readonly RaisedRef[] } | { kind: "theirs"; see: readonly { id: string; name: string }[]; to: "free" | "never" }
   /** Said, and nothing to do about it. */
   | { kind: "talk" }
   /** About something he has, and the list it would be on could not be read. The line waits until it can be. */
@@ -103,6 +108,8 @@ export interface LineContext {
   about?: AboutRecord | null;
   /** The one he picked, of several his words fit. */
   pin?: string;
+  /** What he says to do about what his assistants flagged, or about who sees his day. Null: the line is about neither. */
+  theirs?: (text: string) => Promise<Read | null>;
   /** His line's own message id, for a decision's source. */
   from: string;
   /** This is one part of a line that holds several. */
@@ -156,7 +163,6 @@ async function whichTask(rows: readonly TaskItem[], desk: Desk, act: (t: TaskIte
   const options = (await Promise.all(rows.slice(0, CHOOSE).map((t) => taskRow(t, desk, act(t))))).filter((o): o is AskOption => !!o);
   return { kind: "choose", title, options, ...(lines ? { lines } : {}) };
 }
-const deleteTasks = (rows: readonly TaskItem[], area?: string): ProposalContent => ({ kind: "delete_tasks", tasks: rows.map((t) => ({ id: t.id, was: taskFacts(t.data) })), ...(area ? { area } : {}) });
 
 // ---- WHAT WAS JUST DONE ----
 
@@ -276,6 +282,8 @@ async function deleting(text: string, desk: Desk, c: LineContext): Promise<Read 
     const part = readCancelPart(text.replace(/^\s*(?:please\s+)?(?:delete|remove|erase|wipe(?:\s+out)?)\b/i, "clear"), today);
     if (part === "which") return { kind: "question", title: "Which Day Should I Clear?", fill: "clear my schedule ", lines: ["Nothing Was Changed"] };
     if (part) return cancelDay(part.day, desk, part);
+    // "Empty my reminders list", "erase everything in my reminders": what there is, and a tap for each way.
+    if (/\breminders?\b/i.test(del.what)) return clearing(text, desk, c.answer, { do: "clear", which: "some" });
     return tell("From here I can delete your tasks, or one thing by its name · Nothing was deleted");
   }
   const tasks = await desk.tasks();
@@ -284,7 +292,7 @@ async function deleting(text: string, desk: Desk, c: LineContext): Promise<Read 
     if (del.area && !area) return tell("Which tasks? · Say all, done, late or an area's name · Nothing was deleted");
     const rows = tasksToDelete(tasks, del, today, area?.id);
     if (!rows.length) return tell("No tasks like that · Nothing was deleted");
-    return doing({ ...(deleteTasks(rows) as Extract<ProposalContent, { kind: "delete_tasks" }>), ...(tasks.some((t) => t.data.bill || t.data.reminder) ? { stay: true as const } : {}) });
+    return doing({ ...deleteTasks(rows), ...(tasks.some((t) => t.data.bill || t.data.reminder) ? { stay: true as const } : {}) });
   }
   const shown = pointed(del.query, c.history, ["task", "event", "note", "person", "project", "goal", "bill"]);
   if (shown) {
@@ -1183,7 +1191,7 @@ async function reading(text: string, desk: Desk, c: LineContext, asked: string):
     return put ?? reading(left, desk, c, left);
   }
   const people = await desk.people(), names = people.map((p) => p.data.name);
-  const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await factPutRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await spentRight(tidyAsk(asked), text, desk, c)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
+  const again = (await sameThingAgain(text, desk, c)) ?? (await puttingRight(text, desk, c)) ?? (await factPutRight(text, desk, c)) ?? (await revoking(asked, desk, c)) ?? (await spentRight(tidyAsk(asked), text, desk, c)) ?? (await c.theirs?.(text)) ?? (await clearing(text, desk, c.answer)) ?? (await deleting(text, desk, c)) ?? (await owing(text, desk));
   if (again) return again;
   const also = await alsoDoes(text, asked, desk, c);
   if (also) return also;

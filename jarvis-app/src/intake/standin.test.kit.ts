@@ -30,6 +30,7 @@ export function standIn(o: { seats?: Seat[]; timezone?: string | null } = {}) {
   /** Names of functions that do not answer (a 500), or never do. */
   const down = new Set<string>(), hung = new Set<string>();
   const room: { id: string; from: string; body: string; at: string }[] = [], posts: Args[] = [];
+  const checkins = new Map<string, string>();
   let timezone: string | null = o.timezone === undefined ? "America/New_York" : o.timezone, n = 0, tick = 0;
   const hashes = new Map<string, Seat>();
   const hashOf = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -48,7 +49,7 @@ export function standIn(o: { seats?: Seat[]; timezone?: string | null } = {}) {
     agent_rate_take: () => true,
     agent_hub_tier: (a) => ({ tier: a.p_action === "read" ? seat(a.p_connection)?.read ?? "free" : "free" }),
     access_denied_record: () => null,
-    continuity_checkin: (a) => ({ agent: seat(a.p_connection)?.name, room: [], inbox: {}, policy: {} }),
+    continuity_checkin: (a) => { checkins.set(String(a.p_connection), iso(Date.now())); return { agent: seat(a.p_connection)?.name, room: [], inbox: {}, policy: {} }; },
     continuity_board: () => ({ items: [] }),
     continuity_room_deliver: () => ({ messages: [] }),
     continuity_room_seen: () => null,
@@ -82,9 +83,21 @@ export function standIn(o: { seats?: Seat[]; timezone?: string | null } = {}) {
     },
     intake_section_set: () => ({ ok: true, lines: 1 }),
     // HIS SIDE.
+    agent_hub_overview: () => ({ agents: seats.map((s) => ({ connection_id: s.id, display_name: s.name, status: "connected", rhythm: { every: "none" }, timezone: timezone ?? "UTC", policy: { read: s.read ?? "free", talk: "free", ask: "free", coordinate: "free", request: "ask" }, last_checkin_at: checkins.get(s.id) ?? null, next_due_at: null, late: false, waiting: {} })), room: [] }),
+    continuity_overview: () => ({ items: [], holds: [], rulings: [],
+      questions: waiting.filter((w) => w.kind === "question").map((w) => ({ id: w.id, work_item_id: null, asked_by: seats[0]!.name, decision_maker: "dave", question: w.title, alternatives: [], recommendation: null, delay_cost: null, deadline: null, fallback: null, blocked_work: [], status: "delivered", answer_key: null, overdue: false })),
+      requests: waiting.filter((w) => w.kind === "request").map((w) => ({ id: w.id, request_id: w.id, operation: "task.create", payload: { text: w.title }, payload_hash: "", work_item_id: null, work_title: null, agent: seats[0]!.name, reason: null, status: "pending", stale_reason: null, created_at: iso(w.at), expires_at: iso(w.at + 7 * 86_400_000), decided_at: null, settled_at: null, result: null, failure: null })) }),
+    room_state: () => ({ at: iso(Date.now()), seats: seats.map((s) => ({ connection_id: s.id, name: s.name, seat: "", state: "away", occupied: false, available_at: null })), flags: [], watchdog: { last_tick_at: null, overdue: false } }),
     intake_digest: () => {
       const all = [...findings.values()].filter((f) => f.disposition === "raised" && !f.dismissed).sort((x, y) => x.answered.localeCompare(y.answered) || x.key.localeCompare(y.key));
       return { raised: all.slice(0, 50).map((f) => ({ key: f.key, rev: f.rev, by: f.by, reason: f.reason, at: f.answered })), more: all.length > 50, sections: [], grants: seats.map((s) => ({ connection: s.id, name: s.name, day: s.day ?? "free" })) };
+    },
+    /** His switch for one of them, on its page or said in the conversation. */
+    intake_grant_set: (a) => {
+      const s = seat(a.p_connection);
+      if (!s) return { ok: false, error: "NOT_FOUND" };
+      s.day = a.p_day === "free" ? "free" : "never";
+      return { ok: true };
     },
     intake_digest_dismiss: (a) => {
       const f = findings.get(String(a.p_key));
@@ -124,7 +137,7 @@ export function standIn(o: { seats?: Seat[]; timezone?: string | null } = {}) {
   return {
     OWNER, seats, recs, findings, settings, waiting, calls, down, hung, room, posts, run, fetch: fetchLike as typeof fetch,
     /** Dave's phone, as the app's own client asks. */
-    client: { rpc: run },
+    client: { rpc: run, from: (name: string) => ({ select: () => ({ like: async (_c: string, v: string) => { calls.push({ path: `select ${name}`, args: { like: v } }); return down.has(name) ? { data: null, error: { message: "down" } } : { data: name === "scalar_setting" ? [...settings].filter(([k]) => k.startsWith(v.replace(/%$/, ""))).map(([key, x]) => ({ key, value: x.value })) : [], error: null }; } }) }) },
     zone: (z: string | null) => { timezone = z; },
     put(type: Rec["type"], data: Record<string, unknown>, daysAgo = 1, id = `10000000-0000-4000-8000-${String(++n).padStart(12, "0")}`): Rec { const r = { id, type, data, at: Date.now() - daysAgo * 86_400_000 }; recs.set(id, r); return r; },
     /** A change of his: the record moves, and so does its revision. */

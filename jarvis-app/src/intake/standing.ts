@@ -93,7 +93,9 @@ export function standingOf(f: RaisedFinding, l: Lists): Standing | "over" | "lea
       if (!l.waiting) return "leave";
       const w = l.waiting.find((x) => x.id === id);
       if (!w) return absent(f, l);
-      return w.data.status !== "open" || (!!w.data.followUpOn && w.data.followUpOn > l.today) ? "over" : { f, cause: "old", waiting: w };
+      if (w.data.status !== "open") return "over";
+      // He put the follow-up off to a later day, and nobody is handed one before its day (build.ts).
+      return w.data.followUpOn && w.data.followUpOn > l.today ? elseOver(f) : { f, cause: "old", waiting: w };
     }
     // Theirs, not his: a question, an approval or trouble with a job, and over when the server no longer holds it open.
     case "question": case "request": case "flag": { const open = l.work?.[kind]; return open && !open.has(id) ? "over" : "leave"; }

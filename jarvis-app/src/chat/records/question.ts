@@ -67,6 +67,8 @@ export function readQuestion(raw: string): Question {
   }
   // "Tomorrow is looking busy", "Friday is wide open": how full the day is, and his calendar says.
   q = q.replace(HOW_FULL, (_m, day: string, how: string) => `is ${day} ${/^(?:open|free|clear|light|empty)$/.test(how) ? "free" : "busy"}`);
+  // "What needs to get done today" is what he has to do today.
+  q = q.replace(/^what (?:still |all |else )?(?:needs|has) (?:to (?:get|be) (?:done|finished|handled|taken care of)|doing|to happen)\b/, "what do i need to do");
   // "Last Tuesday, what did I have": the day said first.
   q = q.replace(FRONT, (all: string, day: string, stop: string, rest: string) => (!marked && !led && !stop && TELLS_DAY.test(rest) ? all : `${rest} ${day}`));
   q = q.replace(TURNED, "$1 $3 $2$4").replace(/^i am (?=(?:free|busy|available|booked|open|late|behind|forgetting|missing|waiting|sleeping)\b)/, "am i ").replace(/\s+(?:please|thanks|thank you|again|real quick|for me|haigen|jarvis|bro|man|dude)$/g, "").replace(/\s+/g, " ").trim();

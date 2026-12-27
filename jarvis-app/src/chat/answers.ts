@@ -416,7 +416,7 @@ export async function answerQuestion(
 export function looksLikeQuestion(raw: string): boolean {
   const t = raw.trim().toLowerCase();
   // "Do it Friday" orders. "Notes about camp" and "emails from Kim" name his own things and nothing else: he wants to see them.
-  return t.endsWith("?") || (/^(what|when|where|who|how|why|is|are|do|does|did|can|should)\b/.test(t) && !/^do (?:it|that|this|them|those|these)\b/.test(t) && !doThis(t)) || namesHisOwn(t);
+  return t.endsWith("?") || (/^(?:what|when|where|who|how|why|is|are|do|does|did|can|should|any(?:thing|one|body))\b/.test(t) && !/^do (?:it|that|this|them|those|these)\b/.test(t) && !doThis(t)) || namesHisOwn(t);
 }
 
 // --- DECISIONS (C-52, Astra, 2026-09-12) ---

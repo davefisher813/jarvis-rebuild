@@ -215,7 +215,9 @@ export function makeReadTools(deps: ReadDeps): Partial<Record<ToolName, ToolImpl
 
   const check_records: ToolImpl = async (input) => {
     const question = String(input.question), r = await deps.answer(question);
-    const of = (x: Extract<Read, { kind: "answer" }>) => ({ lines: x.text.split("\n").filter(Boolean).slice(0, 40), refs: (x.refs ?? []).filter((y) => y.id && y.kind !== "door").slice(0, 25) });
+    // A list is drawn as rows, and what each row says (its day, who said what about it) is on the row and not in the words above them.
+    const row = (y: { label: string; when?: string; sub?: string }) => [y.label, y.when, y.sub].filter(Boolean).join(" · ");
+    const of = (x: Extract<Read, { kind: "answer" }>) => ({ lines: [...x.text.split("\n").filter(Boolean), ...(x.refs ?? []).filter((y) => y.when || y.sub).map(row)].slice(0, 40), refs: (x.refs ?? []).filter((y) => y.id && y.kind !== "door").slice(0, 25) });
     const say = (x: Extract<Read, { kind: "answer" }>, sure: boolean) => { const a = of(x); return { data: { question, ...notShared(), answer: a.lines, ...(sure ? {} : { note: LOOKUP_TEXT.nearest_answer }), ...(a.refs.length ? { records: a.refs.map((y) => ({ ref: `${y.kind}:${y.id}`, title: clip(y.label, 90) })) } : {}) }, refs: a.refs.map((y): RecordRef => ({ kind: y.kind, id: y.id, label: clip(y.label, 90) })) }; };
     if (r?.kind === "answer" && !r.talk) return say(r, true);
     if (r?.kind === "unsure" && r.otherwise?.kind === "answer") return say(r.otherwise, false);

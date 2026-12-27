@@ -13,11 +13,11 @@ import { forgetCapture } from "../box/capturing";
 import { FIRST_WIN_ASK } from "./firstWin";
 import { powerKey } from "./power";
 import { writeMirror } from "../data/SettingsService";
+import { resetToasts } from "../shared/toast";
 
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 const ai = vi.hoisted(() => ({ available: true, complete: vi.fn(), completeTurn: vi.fn() }));
 vi.mock("../ai/useAI", () => ({ useAI: () => ai as unknown as AIService }));
-vi.mock("../shared/toast", () => ({ showToast: () => {}, takeLastUndo: () => null }));
 const db = vi.hoisted(() => ({ client: null as object | null }));
 vi.mock("../auth/supabaseClient", async (real) => ({ ...(await real<object>()), get supabase() { return db.client; } }));
 vi.mock("../data/realtimeSync", async (real) => ({ ...(await real<object>()), wireRealtime: () => () => {} }));
@@ -102,7 +102,7 @@ export async function seed(over: { marcos?: number; people?: boolean; plain?: tr
   });
 }
 export async function open(way: Way, o: { when?: string; seed?: Parameters<typeof seed>[0] | false; store?: Store; keep?: boolean; power?: { eventAdd: "free" | "ask" | "never"; eventMove: "free" | "ask" | "never" }; room?: { client: object }; /** The conversation the app opens on, and not one of his separate chats. */ main?: true } = {}) {
-  if (!o.keep) { cleanup(); localStorage.clear(); forgetCapture(); }
+  if (!o.keep) { cleanup(); localStorage.clear(); forgetCapture(); resetToasts(); }
   at(o.when ?? NIGHT);
   wrote = []; watching = false; kinds.clear(); names.clear(); db.client = o.room?.client ?? {};
   ai.available = way !== "off";

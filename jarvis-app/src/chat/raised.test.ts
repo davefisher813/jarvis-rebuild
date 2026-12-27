@@ -26,8 +26,13 @@ describe("nine old reminders are one card", () => {
     const w = world(), id = await old(w, "call mom", 9);
     const { ideas, over } = await read(w, [flag("reminder", id, { hoursAgo: 40 })]);
     expect(over).toEqual([]);
-    expect(ideas.map(face)).toEqual([{ by: "Dot", title: `Call Mom Was for ${weekdayShortDate(day(-9))}`, why: "It Was Never Marked Done", ways: ["Mark It Done", "Delete It"] }]);
+    expect(ideas.map(face)).toEqual([{ by: "Dot", title: `Call Mom Was for ${weekdayShortDate(day(-9))}`, why: "It Was Never Marked Done", ways: ["Mark It Done", expect.stringMatching(/^Remind Me /), "Delete It"] }]);
     expect(content(ideas[0]!, "done")).toMatchObject({ kind: "edit", of: "task", items: [{ id, title: "call mom" }], set: { act: "done" }, reminders: true });
+    // Still worth doing: it goes off again, at a time that has not gone by.
+    const again = content(ideas[0]!, "again") as { set: { act: string; date: string } };
+    expect(again).toMatchObject({ kind: "edit", of: "task", items: [{ id, title: "call mom" }], set: { act: "remind" } });
+    expect(again.set.date >= day(0)).toBe(true);
+    expect(alwaysAsks(content(ideas[0]!, "again")!)).toBe(false);
     expect(content(ideas[0]!, "drop")).toMatchObject({ kind: "delete_tasks", tasks: [{ id }] });
     // Marking his own done is done at the tap; taking one away never is.
     expect(alwaysAsks(content(ideas[0]!, "done")!)).toBe(false);

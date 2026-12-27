@@ -8,7 +8,7 @@ import { MessageMarks, MessageQuote, useMessageMenu } from "./MessageMenu";
 import MessageText from "./MessageText";
 import { useLongPress } from "../shared/useLongPress";
 import type { ChatMessage } from "./ChatService";
-import { LISTED, placeOf } from "./oneDoor";
+import { IN_ORDER, LISTED, placeOf } from "./oneDoor";
 import { useFileStore } from "../data/NotesProvider";
 import { useFileUrl } from "../files/useFileUrl";
 import { usePicture } from "../box/usePicture";
@@ -88,7 +88,7 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
   const card = m.data.provenance?.card;
   // One record behind a receipt, whose name its words already say: the way to it is one more quiet act, never a line of its own.
   const sole = onOpen && kind === "action" && !grouped && doors.length === 1 ? doors[0] : undefined;
-  const place = evidence && onOpen ? placeOf(refs) : null;
+  const place = evidence && onOpen && !(grouped && room) ? placeOf(refs) : null;
   const bubble = useRef<HTMLDivElement | null>(null);
   // What one of his agents wrote can run long, and several may answer: the opening, then the rest on a tap.
   const [all, setAll] = useState(false);
@@ -146,7 +146,7 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
       )}
       {(!!ways?.length || !!sole || (onOpen && room)) && <div className="chat-acts">
         {ways?.map((a) => <button key={a.label} type="button" className="answer-door" onClick={a.onTap}>{a.label}</button>)}
-        {sole && <button type="button" className="answer-door" onClick={() => onOpen!(sole.kind, sole.id)}>{"Open " + kindWord(sole.kind)}</button>}
+        {sole && <button type="button" className="answer-door" onClick={() => onOpen!(sole.kind, sole.id)}>{"Open " + kindWord(sole.as ?? sole.kind)}</button>}
         {onOpen && room && <button type="button" className="answer-door" onClick={() => onOpen(room.kind, room.id)}>{room.label}</button>}
       </div>}
       {/* i · Hold card: the outcome could not be confirmed. Checks at 30 seconds and 5 minutes; never sent again. */}
@@ -162,10 +162,10 @@ export default function ChatMessageRow({ m, prov, refs: given, onOpen, onFile, h
           <span className="answer-time">{r.when}</span><EdgeMark category={r.area} />
           <span className="answer-words"><EdgeLabel category={r.area} />{r.label}{r.sub && <span className="answer-sub">{r.sub}</span>}</span></button>)}
       </div>}
-      {onOpen && grouped && <FoundGroups hits={refs} open={onOpen} {...(search ? {} : { most: 8 })} />}
+      {onOpen && grouped && <FoundGroups hits={refs} open={onOpen} {...(search ? {} : { most: 8 })} {...(IN_ORDER.test(m.data.text) ? { inOrder: true } : {})} />}
       {onOpen && grouped && place && <button type="button" className="hg-line answer-place" onClick={() => onOpen(place.kind, place.id)}><KindGlyph kind={kindOf(place.id)} /><span className="hg-line-words">{place.label}</span></button>}
       {onOpen && !card && !grouped && refs.length > 0 && evidence && (<>
-        <QuotedEvidence quote={refs[0]!.label} source={"Open " + kindWord(refs[0]!.kind)} onOpen={() => onOpen(refs[0]!.kind, refs[0]!.id)} />
+        <QuotedEvidence quote={refs[0]!.label} source={"Open " + kindWord(refs[0]!.as ?? refs[0]!.kind)} onOpen={() => onOpen(refs[0]!.kind, refs[0]!.id)} />
         {refs.length > 1 && <details className="hg-evidence-more"><summary>{refs.length - 1} More {refs.length === 2 ? "Source" : "Sources"}</summary>
           <div className="chip-row chat-refs">{refs.slice(1).map((r) => <button key={r.kind + ":" + r.id} type="button" className="chip" onClick={() => onOpen(r.kind, r.id)}>{r.label}</button>)}</div>
         </details>}
@@ -210,11 +210,11 @@ function RowFile({ f }: { f: NonNullable<ChatMessage["data"]["files"]>[number] }
   return <a className="room-file" href={src} target="_blank" rel="noreferrer">{f.mime.startsWith("image/") ? <img src={src} alt={f.name} loading="lazy" /> : f.name}</a>;
 }
 
-type Found = { id: string; kind: string; label: string; area?: string; sub?: string; when?: string };
+type Found = { id: string; kind: string; label: string; area?: string; sub?: string; when?: string; as?: "reminder" };
 const plural = (w: string) => (w === "Waiting" || w === "Schedule" ? w : w + "s");
 /** Every match, grouped by what it is, the best group open with three links and its full list one tap away (search-overflow C), narrowed
  *  to one area where the matches live in more than one (M095, fine:31). Three are his pick for a search; a list of his own he asked for shows a day's worth. */
-export function FoundGroups({ hits, open, most = 3 }: { hits: Found[]; open: (kind: string, id: string) => void; most?: number }) {
+export function FoundGroups({ hits, open, most = 3, inOrder }: { hits: Found[]; open: (kind: string, id: string) => void; most?: number; /** One list in the order given, whatever kind each is. */ inOrder?: boolean }) {
   const [active, setActive] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [area, setArea] = useState<string | null>(null);
@@ -222,9 +222,9 @@ export function FoundGroups({ hits, open, most = 3 }: { hits: Found[]; open: (ki
   const groups = new Map<string, Found[]>();
   for (const hit of hits) {
     if (area && hit.area !== area) continue;
-    const group = groups.get(hit.kind) ?? [];
+    const kind = inOrder ? "" : hit.kind, group = groups.get(kind) ?? [];
     group.push(hit);
-    groups.set(hit.kind, group);
+    groups.set(kind, group);
   }
   const kinds = [...groups.keys()];
   const shown = active && groups.has(active) ? active : kinds[0] ?? "";
@@ -239,7 +239,7 @@ export function FoundGroups({ hits, open, most = 3 }: { hits: Found[]; open: (ki
       <button type="button" className="chip" key={k} aria-pressed={k === shown} onClick={() => { setActive(k); setAll(false); }}>
         {items.length === 1 ? kindWord(k) : plural(kindWord(k))} · {items.length}
       </button>)}</div>}
-    {rows.slice(0, all ? undefined : most).map((r) => <button type="button" className="row" key={r.kind + r.id} onClick={() => open(r.kind, r.id)}><KindGlyph kind={kindOf(r.kind)} />
+    {rows.slice(0, all ? undefined : most).map((r) => <button type="button" className="row" key={r.kind + r.id + (r.kind === "door" ? r.label : "")} onClick={() => open(r.kind, r.id)}><KindGlyph kind={kindOf(r.as ?? r.kind)} />
       {/* The day, then the exact line that matched with the field it came from. A hit found by its own name says nothing more. */}
       {r.sub || r.when ? <span className="hg-line-words"><span>{r.label}</span><span className="facts rep-facts">{r.when && <span className={/ Late$/.test(r.when) ? "fact red" : "fact date"}>{r.when}</span>}{r.sub && <span className="fact">{r.sub}</span>}</span></span> : r.label}</button>)}
     {rows.length > most && <button type="button" className="see-all" onClick={() => setAll(!all)}>{all ? "Show Less" : `Show All ${rows.length}`}</button>}
